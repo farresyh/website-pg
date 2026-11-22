@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Label } from "@/components/ui/label";
+import SharedTextNote from "@/components/seo/SharedTextNote";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ImageUrlInput } from "@/components/gallery/ImageUrlInput";
@@ -83,6 +84,7 @@ export default function SeoGlobalSettingsPage() {
           <p className="mb-4 text-theme-xs text-gray-500 dark:text-gray-400">
             Fallback used wherever a specific game&apos;s own SEO title/description is empty.
           </p>
+          <SharedTextNote className="mb-4" />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <Label htmlFor="default_meta_title">Default meta title ({(settings.default_meta_title ?? "").length}/70)</Label>
