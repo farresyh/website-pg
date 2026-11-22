@@ -2,7 +2,7 @@
 
 /**
  * ADR-016: the full Price Sync Center — stat cards, Last Sync
- * Details, Pending Reactivation (SYNC-5/6, ADR-015), Manually
+ * Details, Off at Supplier (ADR-147 decision 20), Manually
  * Dismissed Packages, and a paginated Sync History opening a
  * per-game Sync Details modal. Currency Rate (SYNC-3) was originally
  * omitted per ADR-016 decision #6 (no non-MYR supplier existed yet) —
@@ -35,7 +35,6 @@ import {
   type PriceSyncRun,
   type PriceSyncRunPage,
   type PriceSyncStats,
-  type PendingReactivation,
   type DismissedPackage,
   type DismissedPackagePage,
   type PendingPriceChange,
@@ -44,11 +43,6 @@ import {
   getPriceSyncRun,
   getPriceSyncStats,
   listPriceSyncRuns,
-  listPendingReactivations,
-  approvePendingReactivation,
-  dismissPendingReactivation,
-  bulkApprovePendingReactivations,
-  bulkDismissPendingReactivations,
   listDismissedPackages,
   restoreDismissedPackage,
   listPendingPriceChanges,
@@ -59,6 +53,7 @@ import {
 import SyncDetailsModal from "@/components/price-sync/SyncDetailsModal";
 import PendingPriceChangeSection from "@/components/price-sync/PendingPriceChangeSection";
 import FxRateHistorySection from "@/components/price-sync/FxRateHistorySection";
+import OffAtSupplierSection from "@/components/price-sync/OffAtSupplierSection";
 
 function formatRm(sen: number): string {
   return `RM ${(sen / 100).toFixed(2)}`;
@@ -88,11 +83,8 @@ export default function PriceSyncPage() {
 
   const [stats, setStats] = useState<PriceSyncStats | null>(null);
   const [run, setRun] = useState<PriceSyncRun | null>(null);
-  const [pending, setPending] = useState<PendingReactivation[] | null>(null);
-  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [offAtSupplierKey, setOffAtSupplierKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [rowBusyId, setRowBusyId] = useState<number | null>(null);
-  const [bulkBusy, setBulkBusy] = useState(false);
 
   const [dismissedPage, setDismissedPage] = useState<DismissedPackagePage | null>(null);
   const [dismissedPageNumber, setDismissedPageNumber] = useState(1);
@@ -122,17 +114,6 @@ export default function PriceSyncPage() {
       .then(setStats)
       .catch((err: unknown) => {
         setError(err instanceof ApiError ? err.message : "Could not load Price Sync stats.");
-      });
-  }, []);
-
-  const refreshPending = useCallback(() => {
-    listPendingReactivations()
-      .then((rows) => {
-        setPending(rows);
-        setSelected(new Set());
-      })
-      .catch((err: unknown) => {
-        setError(err instanceof ApiError ? err.message : "Could not load pending reactivations.");
       });
   }, []);
 
@@ -171,7 +152,8 @@ export default function PriceSyncPage() {
   const refreshAll = useCallback(
     () => {
       refreshStats();
-      refreshPending();
+      // The Off at Supplier section loads itself on mount; this reloads it.
+      setOffAtSupplierKey((k) => k + 1);
       refreshDismissed(dismissedPageNumber);
       refreshHistory(historyPageNumber);
       refreshPendingPriceChanges();
@@ -179,7 +161,6 @@ export default function PriceSyncPage() {
     },
     [
       refreshStats,
-      refreshPending,
       refreshDismissed,
       refreshHistory,
       refreshPendingPriceChanges,
@@ -192,7 +173,10 @@ export default function PriceSyncPage() {
 
   useEffect(() => {
     if (!session) return;
-    refreshAll();
+    // Not refreshAll(): it bumps the Off at Supplier key, a setState the
+    // section's own first load already covers.
+    refreshStats();
+    refreshPendingPriceChanges();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session]);
 
@@ -284,59 +268,6 @@ export default function PriceSyncPage() {
     refreshAll();
   }
 
-  async function handleApprove(packageId: number) {
-    if (!session) return;
-    setError(null);
-    setRowBusyId(packageId);
-    try {
-      await approvePendingReactivation(packageId);
-      setPending((prev) => prev?.filter((p) => p.id !== packageId) ?? null);
-      refreshStats();
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not approve reactivation.");
-    } finally {
-      setRowBusyId(null);
-    }
-  }
-
-  async function handleDismiss(packageId: number) {
-    if (!session) return;
-    setError(null);
-    setRowBusyId(packageId);
-    try {
-      await dismissPendingReactivation(packageId);
-      setPending((prev) => prev?.filter((p) => p.id !== packageId) ?? null);
-      refreshStats();
-      refreshDismissed(dismissedPageNumber);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not dismiss reactivation.");
-    } finally {
-      setRowBusyId(null);
-    }
-  }
-
-  async function handleBulk(action: "approve" | "dismiss") {
-    if (!session || selected.size === 0 || bulkBusy) return;
-    setError(null);
-    setBulkBusy(true);
-    const ids = Array.from(selected);
-    try {
-      if (action === "approve") {
-        await bulkApprovePendingReactivations(ids);
-      } else {
-        await bulkDismissPendingReactivations(ids);
-      }
-      setPending((prev) => prev?.filter((p) => !selected.has(p.id)) ?? null);
-      setSelected(new Set());
-      refreshStats();
-      if (action === "dismiss") refreshDismissed(dismissedPageNumber);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : `Could not bulk ${action}.`);
-    } finally {
-      setBulkBusy(false);
-    }
-  }
-
   async function handleRestore(pkg: DismissedPackage) {
     if (!session) return;
     setError(null);
@@ -383,18 +314,6 @@ export default function PriceSyncPage() {
     }
   }
 
-  function toggleSelected(id: number) {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      return next;
-    });
-  }
-
   const isRunInFlight = run !== null && RUN_IN_FLIGHT.has(run.status);
   const lastHistoryRun = historyPage?.data[0] ?? null;
 
@@ -436,8 +355,8 @@ export default function PriceSyncPage() {
           <p className="mt-1 text-lg font-semibold text-ink">{stats?.active_packages ?? "—"}</p>
         </div>
         <div className="rounded-2xl border border-border bg-surface p-4">
-          <p className="text-theme-xs text-ink-muted">Pending Reactivation</p>
-          <p className="mt-1 text-lg font-semibold text-ink">{stats?.pending_reactivation_count ?? "—"}</p>
+          <p className="text-theme-xs text-ink-muted">Off at Supplier</p>
+          <p className="mt-1 text-lg font-semibold text-ink">{stats?.off_at_supplier_count ?? "—"}</p>
         </div>
         <div className="rounded-2xl border border-border bg-surface p-4">
           <p className="text-theme-xs text-ink-muted">Held Price Changes</p>
@@ -510,82 +429,15 @@ export default function PriceSyncPage() {
         </div>
       )}
 
-      {/* Pending Reactivation (SYNC-5/6, ADR-015) */}
-      <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-section-title font-semibold text-ink">Pending Reactivation</h2>
-        {selected.size > 0 && (
-          <div className="flex gap-2">
-            <Button size="small" variant="outlined" disabled={bulkBusy} onClick={() => handleBulk("approve")}>
-              Approve All ({selected.size})
-            </Button>
-            <Button size="small" variant="outlined" disabled={bulkBusy} onClick={() => handleBulk("dismiss")}>
-              Dismiss All ({selected.size})
-            </Button>
-          </div>
-        )}
-      </div>
-
-      <div className="mb-8 overflow-hidden rounded-2xl border border-border bg-surface">
-        <div className="max-w-full overflow-x-auto">
-          <DataTable data={pending ?? []} dataKey="id">
-            <DataTableTableContainer>
-              <DataTableTable>
-                <DataTableTHead className="border-b border-border">
-                  <DataTableTHeadRow>
-                    <DataTableTHeadCell className="w-10 px-5 py-3">{null}</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Package</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Game</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Cost</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Selling Price</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Days Inactive</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Actions</DataTableTHeadCell>
-                  </DataTableTHeadRow>
-                </DataTableTHead>
-                <DataTableTBody className="divide-y divide-border">
-                  {({ item }) => {
-                    const p = item as unknown as PendingReactivation;
-
-                    return (
-                      <DataTableRow key={p.id}>
-                        <DataTableCell className="px-5 py-4">
-                          <input type="checkbox" checked={selected.has(p.id)} onChange={() => toggleSelected(p.id)} />
-                        </DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm">
-                          <span className="font-medium text-ink">{p.name}</span>
-                          <br />
-                          <span className="text-theme-xs text-ink-subtle">{p.supplier_package_ref} · {p.supplier?.name}</span>
-                        </DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{p.game?.name ?? "—"}</DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm">{formatRm(p.cost_price)}</DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm">{formatRm(p.standard_selling_price)}</DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{daysInactive(p.deactivated_at)}</DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm">
-                          <div className="flex gap-2">
-                            <Button size="small" disabled={rowBusyId === p.id} onClick={() => handleApprove(p.id)}>
-                              Approve
-                            </Button>
-                            <Button size="small" variant="outlined" disabled={rowBusyId === p.id} onClick={() => handleDismiss(p.id)}>
-                              Dismiss
-                            </Button>
-                          </div>
-                        </DataTableCell>
-                      </DataTableRow>
-                    );
-                  }}
-                </DataTableTBody>
-              </DataTableTable>
-            </DataTableTableContainer>
-          </DataTable>
-          {pending?.length === 0 && (
-            <p className="p-6 text-center text-sm text-ink-muted">
-              Nothing pending — no deactivated package&apos;s supplier item has come back active.
-            </p>
-          )}
-          {pending === null && !error && (
-            <p className="p-6 text-center text-sm text-ink-muted">Loading…</p>
-          )}
-        </div>
-      </div>
+      {/* Off at Supplier (ADR-147 decision 20) */}
+      <OffAtSupplierSection
+        refreshKey={offAtSupplierKey}
+        onChanged={() => {
+          refreshStats();
+          refreshDismissed(dismissedPageNumber);
+        }}
+        onError={setError}
+      />
 
       {/* Held Price Changes (ADR-138) */}
       <PendingPriceChangeSection

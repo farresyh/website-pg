@@ -116,6 +116,7 @@ On success you get **HTTP 201** and the order:
   "wallet_refunded": false,
   "wallet_refund": null,
   "created_at": "2026-09-10T09:14:52+00:00",
+  "held_until": null,
   "delivered_at": null
 }
 ```
@@ -130,7 +131,7 @@ own — see the table below.
 
 | `delivery_status` | Meaning |
 | --- | --- |
-| `not_started` | Accepted, not yet submitted for fulfilment. |
+| `not_started` | Accepted, not yet submitted for fulfilment. It can come back here once: when the first seller is unavailable and PekanGame sends the same product through another, or while delivery waits for a supplier's scheduled cutoff to end (`held_until` then says until when, in UTC). It starts again on its own. |
 | `processing` | Being fulfilled. |
 | `pending` | Submitted; awaiting the final result. |
 | `delivered` | Done. `delivered_at` is set. |

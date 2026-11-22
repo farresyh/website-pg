@@ -2145,6 +2145,25 @@ Third of ADR-147's four PRs (decisions 9–14, and the 2026-11-22 build addendum
 
 **Tests.** `OrderFailoverTest` (17 cases: floors per channel, live price gate, once only, rc 51 never, cutoff ranking, excluded siblings, admin resend, hold, cap, unknown window, webhook path, reconcile). `OrderFailoverConcurrencyTest` covers the four proofs ADR-147 requires: failover against the wallet auto-refund sweep, against an admin settle, a released hold's job against the reconcile re-dispatch, and two webhooks for the refused reference. `php artisan test`: 4,111 passed. Admin: `tsc` and `eslint` clean.
 
+## 2026-11-22 — ADR-147 PR 4: held status, cutoff times and "Off at supplier" on every surface (item 202)
+
+Last of ADR-147's four PRs (decisions 8, 14 and 20; the second 2026-11-22 addendum).
+
+**What changed.**
+- **Held orders.** `Order::heldUntil()` (NotStarted with `fulfil_not_before` in the future) reaches the storefront track page and live push, the portal's order lists, the Reseller API `Order` (`held_until`) and the bot's status reply. The storefront shows "Held until HH:MM", and any paid NotStarted order now reads Processing instead of "Waiting for Payment".
+- **Cutoff times.** The Reseller API catalogue and the bot's `.list` carry `available_at` for a package inside its supplier cutoff. It still orders. Each surface formats UTC in Malaysia time from one helper.
+- **Storefront cache.** The package listing and the games index (`price_from_sen`) moved to the 60-second `scheduledCatalogCache`, since the cutoff-ranked pick changes with the clock.
+- **Off at supplier.** `OffAtSupplierController` replaces `PendingReactivationController`: packages off for `supplier_sync`, `supplier_issue` or `unfunded`, with reason, age, supplier status and cutoff; Dismiss and bulk Dismiss only. The admin section is its own component, which takes the Price Sync page from 760 to about 610 lines. The stat card is `off_at_supplier_count`.
+- **Product Manager** shows each product's cutoff (WIB) under its ID.
+- **Docs-site.** `openapi.json` re-exported; `first-order.md` explains `held_until` and the one-time return to `not_started`.
+
+**Gotchas.**
+- Scramble published `available_at` as plain `string` whatever the docblock said (`?string` or `string|null`), because it infers from the code. An explicit `!== null ? (string) … : null` made it `string|null`. A `//` comment on that line also reached the public spec as the field's description, so it is now a partner-facing docblock.
+- Calling `refreshAll()` from the page's mount effect tripped `react-hooks/set-state-in-effect` once it bumped the section's reload key. The mount effect now loads only what has no effect of its own.
+- `PackageSwitchOffTest`'s allow-list named the old controller file.
+
+**Tests.** `php artisan test`: 4,112 passed (new: `OffAtSupplierControllerTest`, `Adr147HeldOrderDisplayTest`, the catalogue `available_at` case; `OrderWireShapeTest` and the catalogue shape updated). Admin, storefront and portal: `tsc`, `eslint` and unit tests pass (`display-time.test.ts`, portal `deliveryBadge` held case). Checked in a browser on a local stack (this branch's backend on the dev DB, rows set temporarily and restored after): "Off at Supplier" lists reason, age, supplier status and cutoff, the stat card follows, Dismiss moves a row to Manually Dismissed; Product Manager shows the cutoff; the Digiflazz form shows the three failover settings; the storefront status page of a held order reads PAID, PROCESSING and "Held until 20:28" (12:28 UTC). The browser check showed the cutoff unpadded ("23:0–0:30"), so `SupplierCutoff::label()` and the admin's `formatCutoff()` now pad it ("23:00–00:30 WIB"). The Vercel previews call the production API, which runs `main`, so they could not show these screens. Not checked in a browser: the portal's held badge (covered by its unit test).
+
 ## 2026-11-22 — Another brand no longer names PekanGame in search (ADR-140 2026-11-22 addendum)
 
 The founder saw Google answers placing OhahaStore "under PekanGame".

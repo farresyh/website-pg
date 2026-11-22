@@ -54,6 +54,8 @@ export interface OrderListItem {
   affiliate_profit?: number | null;
   payment_status: PaymentStatus;
   delivery_status: DeliveryStatus;
+  /** ADR-147: set (UTC) while a paid order waits for its supplier's cutoff to end. */
+  held_until?: string | null;
   /** Wallet-order compensation is separate from delivery status. */
   wallet_refunded?: boolean;
   wallet_refund?: { amount_sen: number; refunded_at: string | null } | null;

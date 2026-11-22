@@ -2,7 +2,7 @@
     "openapi": "3.1.0",
     "info": {
         "title": "PekanGame Reseller API",
-        "version": "1.6.2",
+        "version": "1.7.0",
         "description": "Order placement, order status, price list, and Purchase Balance for a PekanGame reseller account. Every request needs a Bearer API key issued by PekanGame \u2014 Authorization: Bearer <key>."
     },
     "servers": [
@@ -161,7 +161,7 @@
         "/v1/catalog": {
             "get": {
                 "operationId": "catalog.index",
-                "description": "Every orderable product for the calling reseller, grouped by game. Each package's `price_sen` is your own price for that package, in sen. Order against `packages[].code` (`{game code}-{denomination}`). `checkout_input` is the game's input contract: `player_id_format` (`numeric` = digits only, `text` = letters, digits and `# . _ -`), and `field` (`null` = send no `server_id`; `server_id` = digits only; `zone_id` = one of `options`).",
+                "description": "Every orderable product for the calling reseller, grouped by game. Each package's `price_sen` is your own price for that package, in sen. `available_at` is `null`, or the time (UTC) a scheduled supplier cutoff on that package ends: it can still be ordered, but delivery may be held until then (see the order's `held_until`). Order against `packages[].code` (`{game code}-{denomination}`). `checkout_input` is the game's input contract: `player_id_format` (`numeric` = digits only, `text` = letters, digits and `# . _ -`), and `field` (`null` = send no `server_id`; `server_id` = digits only; `zone_id` = one of `options`).",
                 "summary": "List the catalogue",
                 "tags": [
                     "Catalog"
@@ -188,12 +188,14 @@
                                                         {
                                                             "code": "MLMY-14",
                                                             "name": "14 Diamonds",
-                                                            "price_sen": 1200
+                                                            "price_sen": 1200,
+                                                            "available_at": null
                                                         },
                                                         {
                                                             "code": "MLMY-86",
                                                             "name": "86 Diamonds",
-                                                            "price_sen": 6300
+                                                            "price_sen": 6300,
+                                                            "available_at": "2026-11-22T17:30:00Z"
                                                         }
                                                     ]
                                                 }
@@ -260,12 +262,20 @@
                                                                 },
                                                                 "price_sen": {
                                                                     "type": "integer"
+                                                                },
+                                                                "available_at": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "`null`, or when (UTC) a scheduled supplier cutoff on this package ends. It can still be ordered."
                                                                 }
                                                             },
                                                             "required": [
                                                                 "code",
                                                                 "name",
-                                                                "price_sen"
+                                                                "price_sen",
+                                                                "available_at"
                                                             ]
                                                         }
                                                     }
@@ -1208,6 +1218,14 @@
                         ],
                         "format": "date-time"
                     },
+                    "held_until": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "description": "Set while delivery waits for a scheduled supplier cutoff to end: the\norder is paid and stays `not_started` until this time (UTC), then\ndelivery starts on its own. `null` otherwise."
+                    },
                     "delivered_at": {
                         "type": [
                             "string",
@@ -1228,6 +1246,7 @@
                     "wallet_refunded",
                     "wallet_refund",
                     "created_at",
+                    "held_until",
                     "delivered_at"
                 ],
                 "title": "Order"

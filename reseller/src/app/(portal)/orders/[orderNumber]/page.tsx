@@ -58,8 +58,8 @@ export default function OrderDetailPage() {
                 {paymentBadge(order.payment_status).label}
               </Badge>
               <span className="ml-1.5 text-[13px] text-ink-subtle">Delivery</span>
-              <Badge tone={deliveryBadge(order.delivery_status).tone} large>
-                {deliveryBadge(order.delivery_status).label}
+              <Badge tone={deliveryBadge(order.delivery_status, order.held_until).tone} large>
+                {deliveryBadge(order.delivery_status, order.held_until).label}
               </Badge>
             </div>
           )}

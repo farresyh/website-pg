@@ -245,8 +245,8 @@ class PackageSwitchOffTest extends TestCase
     {
         $allowed = [
             realpath(app_path('Services/Catalog/PackageActivation.php')),
-            // Reason only, on a package already off: it files a Pending Reactivation under Dismissed.
-            realpath(app_path('Http/Controllers/Middleware/PendingReactivationController.php')),
+            // Reason only, on a package already off: Dismiss files it under Manually Dismissed (ADR-147 decision 20).
+            realpath(app_path('Http/Controllers/Middleware/OffAtSupplierController.php')),
         ];
         $offenders = [];
 

@@ -11,9 +11,9 @@ use Illuminate\Database\Eloquent\Collection;
  * Detection turned off (`deactivated_reason === 'supplier_sync'`)
  * whose supplier item reports active again, computed live against the
  * current `supplier_products` snapshot on every call — never a stored
- * flag. Shared between PendingReactivationController (the actual
- * queue) and PriceSyncController::stats() (just the count), so the
- * query lives in exactly one place.
+ * flag. Its one caller is PendingReactivationAutoApprover, which resells
+ * what it finds (ADR-147 decision 15); the admin list is "Off at supplier"
+ * (OffAtSupplierController, decision 20).
  *
  * A `supplier_products` row's `status_raw` is only ever touched by a
  * sync run that actually saw that item — a package deactivated for

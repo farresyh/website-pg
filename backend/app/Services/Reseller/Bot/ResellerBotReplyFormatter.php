@@ -79,9 +79,14 @@ final class ResellerBotReplyFormatter
             /** @var Package $package */
             $package = $row['package'];
 
+            // ADR-147: a package inside its supplier's cutoff still sells, but may wait.
+            $cutoff = ($row['available_at'] ?? null) !== null
+                ? "\nNota  : Cut off pembekal hingga ".self::formatDisplayTime($row['available_at'])
+                : '';
+
             return "{$package->name}\n"
                 .'Harga : RM'.self::formatSen($sellingPriceSen($package))."\n"
-                ."Kod   : {$row['code']}";
+                ."Kod   : {$row['code']}".$cutoff;
         })->all();
 
         $separator = "\n━━━━━━━━━━━━━━━\n";
@@ -193,7 +198,10 @@ final class ResellerBotReplyFormatter
             .'Produk       : '.($payload['package_name'] ?? '-')."\n"
             .'Player ID    : '.$payload['player_id'].($payload['server_id'] !== null ? " ({$payload['server_id']})" : '')."\n"
             .'Bayaran      : '.self::paymentStatusLabel($payload['payment_status'])."\n"
-            .'Penghantaran : '.self::deliveryStatusLabel($payload['delivery_status'])
+            .'Penghantaran : '.($payload['held_until'] !== null
+                // ADR-147 decision 14: held through the supplier's cutoff, sent on its own after.
+                ? 'Ditahan hingga '.self::formatDisplayTime($payload['held_until']).' (cut off pembekal)'
+                : self::deliveryStatusLabel($payload['delivery_status']))
         );
     }
 
@@ -498,6 +506,12 @@ final class ResellerBotReplyFormatter
     public static function formatSen(int $sen): string
     {
         return number_format($sen / 100, 2);
+    }
+
+    /** ADR-147 decision 8: a UTC instant as a time of day in the display timezone (Malaysia), 24-hour. */
+    public static function formatDisplayTime(string $iso): string
+    {
+        return CarbonImmutable::parse($iso)->setTimezone(MalaysiaTime::TIMEZONE)->format('H:i');
     }
 
     private static function paymentStatusLabel(string $status): string
