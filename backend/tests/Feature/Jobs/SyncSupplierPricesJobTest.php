@@ -4,6 +4,7 @@ namespace Tests\Feature\Jobs;
 
 use App\Jobs\SyncSupplierCatalogJob;
 use App\Jobs\SyncSupplierPricesJob;
+use App\Models\DeactivationLog;
 use App\Models\Game;
 use App\Models\Package;
 use App\Models\PackageReactivationLog;
@@ -387,17 +388,9 @@ class SyncSupplierPricesJobTest extends TestCase
         $this->assertNotNull($run->finished_at);
     }
 
-    /**
-     * ADR-100 — end-to-end wiring: with the toggle on, a package
-     * already confirmed active + stable enough gets auto-approved as
-     * part of this same run, and the run itself still succeeds.
-     */
-    public function test_job_auto_approves_a_stability_confirmed_pending_reactivation_when_enabled(): void
+    /** ADR-147 decision 15: end to end, the run that sees the product active resells it. */
+    public function test_job_resells_a_package_its_supplier_lists_active_again(): void
     {
-        config([
-            'packages.pending_reactivation_auto_approve' => true,
-            'packages.reactivation_stability_syncs' => 1,
-        ]);
 
         $supplier = Supplier::query()->create([
             'name' => 'Gamevion', 'slug' => 'gamevion', 'api_config' => self::FAKE_CONFIG, 'currency' => 'MYR',
@@ -420,20 +413,15 @@ class SyncSupplierPricesJobTest extends TestCase
         $this->assertSame('success', $run->refresh()->status);
         $this->assertTrue($package->fresh()->is_active);
         $this->assertDatabaseHas('package_reactivation_logs', [
-            'package_id' => $package->id, 'trigger' => 'stability_confirmed', 'price_sync_run_id' => $run->id,
+            'package_id' => $package->id, 'trigger' => 'supplier_confirmed', 'price_sync_run_id' => $run->id,
         ]);
     }
 
-    /**
-     * ADR-100 — the same scenario as above, toggle off (the real
-     * default): the run still succeeds, but nothing gets auto-approved.
-     */
-    public function test_job_leaves_pending_reactivation_untouched_when_auto_approve_is_disabled(): void
+    /** ADR-147 decision 18: the supplier's minimum wait, set in /middleware, holds a fresh comeback. */
+    public function test_job_holds_a_comeback_for_the_suppliers_minimum_wait(): void
     {
-        config(['packages.pending_reactivation_auto_approve' => false]);
-
         $supplier = Supplier::query()->create([
-            'name' => 'Gamevion', 'slug' => 'gamevion', 'api_config' => self::FAKE_CONFIG, 'currency' => 'MYR',
+            'name' => 'Gamevion', 'slug' => 'gamevion', 'api_config' => self::FAKE_CONFIG + ['resale_min_wait_minutes' => 60], 'currency' => 'MYR',
         ]);
         $game = Game::query()->create(['name' => 'Mobile Legends', 'slug' => 'mobile-legends']);
         $package = Package::query()->create([
@@ -580,7 +568,6 @@ class SyncSupplierPricesJobTest extends TestCase
     /** @return array{0: Supplier, 1: Package} a package on sale whose item has been active for 6 syncs */
     private function establishedPackage(array $items): array
     {
-        config(['packages.pending_reactivation_auto_approve' => true, 'packages.reactivation_stability_syncs' => 6]);
         $supplier = Supplier::query()->create(['name' => 'Gamevion', 'slug' => 'gamevion', 'api_config' => self::FAKE_CONFIG, 'currency' => 'MYR']);
         $game = Game::query()->create(['name' => 'PUBG', 'slug' => 'pubg']);
         $package = Package::query()->create([
@@ -614,8 +601,8 @@ class SyncSupplierPricesJobTest extends TestCase
         $this->assertTrue($package->fresh()->is_active);
     }
 
-    /** Item 173: the supplier saying inactive is real evidence, so the package waits out the full streak. */
-    public function test_a_package_the_supplier_marks_inactive_waits_six_syncs(): void
+    /** ADR-147 decision 15 (replacing item 173's six-sync wait): the supplier saying active again resells on that sync. */
+    public function test_a_package_the_supplier_marks_inactive_resells_when_it_lists_it_active_again(): void
     {
         $active = new SupplierCatalogItem('pubgm_global:60', '60 UC', 'PUBG', 12.0, 'active');
         [$supplier, $package] = $this->establishedPackage([$active]);
@@ -623,12 +610,32 @@ class SyncSupplierPricesJobTest extends TestCase
         $this->syncAt($supplier, [new SupplierCatalogItem('pubgm_global:60', '60 UC', 'PUBG', 12.0, 'inactive')], 180);
         $this->assertFalse($package->fresh()->is_active);
 
-        foreach (range(1, 5) as $sync) {
-            $this->syncAt($supplier, [$active], 180 + $sync * 30);
-            $this->assertFalse($package->fresh()->is_active, "sync {$sync}");
-        }
-
-        $this->syncAt($supplier, [$active], 360);
+        $this->syncAt($supplier, [$active], 210);
         $this->assertTrue($package->fresh()->is_active);
+    }
+
+    /**
+     * ADR-147 decision 17: a supplier-wide switch-off waits one run, then
+     * applies when the next sync shows the same, and the run records it.
+     */
+    public function test_a_supplier_wide_switch_off_waits_one_run(): void
+    {
+        $supplier = Supplier::query()->create(['name' => 'Gamevion', 'slug' => 'gamevion', 'api_config' => self::FAKE_CONFIG + ['status_breaker_pct' => 10], 'currency' => 'MYR']);
+        $game = Game::query()->create(['name' => 'PUBG', 'slug' => 'pubg']);
+        $refs = collect(range(1, 10))->map(fn (int $i) => "uc:{$i}");
+        $refs->each(fn (string $ref) => Package::query()->create([
+            'game_id' => $game->id, 'name' => $ref, 'cost_price' => 1200, 'standard_selling_price' => 1320,
+            'is_active' => true, 'supplier_id' => $supplier->id, 'supplier_package_ref' => $ref,
+        ]));
+        $items = fn (string $status) => $refs->map(fn (string $ref) => new SupplierCatalogItem($ref, $ref, 'PUBG', 12.0, $status))->all();
+
+        $this->syncAt($supplier, $items('active'), 0);
+        $this->syncAt($supplier, $items('inactive'), 30);
+        $this->assertSame(10, Package::query()->where('is_active', true)->count(), 'held: first sight of a supplier-wide flip');
+        $this->assertSame([['slug' => 'gamevion', 'direction' => 'off', 'proposed' => 10, 'applied' => 0]], PriceSyncRun::query()->latest('id')->first()->stats['status_breaker']);
+
+        $this->syncAt($supplier, $items('inactive'), 60);
+        $this->assertSame(0, Package::query()->where('is_active', true)->count(), 'applied: the next sync showed the same');
+        $this->assertSame(10, DeactivationLog::query()->where('code', 'supplier_sync')->count());
     }
 }

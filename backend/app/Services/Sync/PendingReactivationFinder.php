@@ -44,25 +44,21 @@ final class PendingReactivationFinder
             ->when($supplierId !== null, fn ($query) => $query->where('supplier_id', $supplierId))
             ->get();
 
-        $confirmedActiveSince = SupplierProduct::query()
-            // ADR-100 — scoped by supplier whenever the caller gives
-            // one (PendingReactivationAutoApprover always does), since
-            // `external_ref` is only unique *per supplier*
-            // (`supplier_products`' own unique key is
-            // `[supplier_id, external_ref]`) — left unscoped for the
-            // default/no-argument call to keep every existing caller's
-            // behavior byte-for-byte unchanged.
-            ->when($supplierId !== null, fn ($query) => $query->where('supplier_id', $supplierId))
+        // ADR-147 decision 16: keyed by (supplier, ref). `external_ref` is
+        // unique only per supplier, so an unscoped call used to let one
+        // supplier's product vouch for another supplier's package.
+        $confirmedActive = SupplierProduct::query()
+            ->whereIn('supplier_id', $packages->pluck('supplier_id')->unique())
             ->whereIn('external_ref', $packages->pluck('supplier_package_ref'))
             ->where('status_raw', 'active')
-            ->get(['external_ref', 'last_synced_at'])
-            ->keyBy('external_ref');
+            ->get(['supplier_id', 'external_ref', 'last_synced_at'])
+            ->keyBy(fn (SupplierProduct $product) => "{$product->supplier_id}|{$product->external_ref}");
 
-        return $packages->filter(function (Package $package) use ($confirmedActiveSince) {
-            $product = $confirmedActiveSince->get($package->supplier_package_ref);
+        return $packages->filter(function (Package $package) use ($confirmedActive) {
+            $product = $confirmedActive->get("{$package->supplier_id}|{$package->supplier_package_ref}");
 
             return $product && $package->deactivated_at !== null
                 && $product->last_synced_at?->greaterThan($package->deactivated_at);
-        });
+        })->values();
     }
 }

@@ -12,36 +12,11 @@
 return [
     'default_markup_percent' => (float) env('PACKAGE_DEFAULT_MARKUP_PERCENT', 15),
 
-    // ADR-015 decision #6: env-configurable so the Schedule::call()
-    // entry in routes/console.php picks up the cadence from env. Live on
-    // the Forge box's OS cron. ADR-077 PR-3 decision 6 dropped the
-    // default 10 -> 60: supplier catalogue prices don't move on a
-    // 10-minute timescale, and Price Propagation stays manually
-    // triggerable from the Price Sync Center for an urgent change.
+    // ADR-015 decision #6: the Price Sync cadence, scheduled in
+    // App\Console\TaskSchedule. Prod runs 30. ADR-147 made nothing depend
+    // on it any more (resale reads `status_since`, a time, not a run count).
     'price_sync_interval_minutes' => (int) env('PRICE_SYNC_INTERVAL_MINUTES', 60),
 
-    // ADR-100 — kill-switch for PendingReactivationAutoApprover.
-    // Default OFF: Pending Reactivation stays fully manual (the
-    // ADR-015 decision #3 behavior this project has always had)
-    // until explicitly turned on — a one-line env flip either way,
-    // no deploy needed to disable it again.
-    'pending_reactivation_auto_approve' => (bool) env('PENDING_REACTIVATION_AUTO_APPROVE', false),
-
-    // ADR-100 addendum (2026-09-24) — the original flap-count gate
-    // (a package deactivated more than N times in a trailing 14-day
-    // window was treated as unstable and never auto-approved, however
-    // long its current streak) is retired: live data showed it
-    // permanently blocking exactly the popular SKUs it was meant to
-    // protect (Valorant Singapore VP, confirmed active ~20h straight
-    // per the founder's own Digiflazz dashboard, still stuck on a
-    // rolling flap count that couldn't age out while the package kept
-    // legitimately flapping). Streak length is now the only gate.
-
-    // ADR-100 decision (raised by its 2026-09-24 addendum from 2 to 3
-    // now that streak is the sole stability signal) — consecutive
-    // hourly syncs a package must show 'active' before
-    // PendingReactivationAutoApprover trusts the signal enough to
-    // auto-approve (the non-cutoff path only — a cutoff-window match
-    // auto-approves immediately, decision Q5).
-    'reactivation_stability_syncs' => (int) env('REACTIVATION_STABILITY_SYNCS', 3),
+    // ADR-147 decision 18: the resale, cutoff and breaker settings live per
+    // supplier in /middleware (SupplierSyncPolicy), not here.
 ];

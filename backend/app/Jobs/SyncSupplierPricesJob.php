@@ -22,8 +22,8 @@ use Illuminate\Support\Facades\Log;
  *
  * A failure here (Gamevion timeout, adapter error) is not retried —
  * unlike FulfillOrderJob, nothing time-sensitive is waiting on this
- * job succeeding; the admin (or the next scheduled tick, once real
- * cron infra exists) simply triggers it again.
+ * job succeeding; the next scheduled run (TaskSchedule) or the admin's
+ * Sync Now simply runs it again.
  */
 final class SyncSupplierPricesJob implements ShouldQueue
 {
@@ -89,9 +89,9 @@ final class SyncSupplierPricesJob implements ShouldQueue
     }
 
     /**
-     * `$tries = 1`, so an exception thrown outside handle()'s own
-     * per-supplier try/catch (a worker timeout, OOM, or a bug in the
-     * orchestration itself) goes straight here. Nothing else ever writes
+     * `$tries = 1`, so an exception in the orchestration itself (a
+     * worker timeout, OOM, a bug before the batch is dispatched; each
+     * supplier's own failure is SyncSupplierCatalogJob's) goes straight here. Nothing else ever writes
      * a terminal status onto this run and there is no reconcile sweep for
      * PriceSyncRun the way there is for orders/payments — without this,
      * the row is stranded at 'running' forever and /middleware/price-sync

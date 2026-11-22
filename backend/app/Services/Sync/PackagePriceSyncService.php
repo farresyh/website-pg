@@ -4,6 +4,7 @@ namespace App\Services\Sync;
 
 use App\Models\Package;
 use App\Models\PendingPriceChange;
+use App\Models\PriceSyncRun;
 use App\Models\Supplier;
 use App\Models\SupplierProduct;
 use App\Services\Backup\BackupFailureAlerter;
@@ -74,7 +75,7 @@ final class PackagePriceSyncService
             ->get()
             ->keyBy('external_ref');
 
-        $policy = PriceSwingPolicy::for($supplier);
+        $policy = SupplierSyncPolicy::for($supplier);
         $openRows = PendingPriceChange::query()->where('status', 'pending')->whereIn('package_id', $packages->pluck('id'))->pluck('id', 'package_id');
         $massChange = $this->isMassChange($supplier, $packages, $supplierProducts, $syncedAt, $policy);
 
@@ -83,6 +84,7 @@ final class PackagePriceSyncService
         $floorRejected = 0;
         $anomaliesFlagged = 0;
         $affectedGameIds = [];
+        $toDeactivate = collect();
 
         foreach ($packages as $package) {
             $product = $supplierProducts->get($package->supplier_package_ref);
@@ -102,10 +104,7 @@ final class PackagePriceSyncService
                     $affectedGameIds[] = $package->game_id;
                 }
 
-                if ($this->activation->deactivate($package, PackageActivation::SUPPLIER_SYNC, $priceSyncRunId)) {
-                    $deactivated++;
-                    $affectedGameIds[] = $package->game_id;
-                }
+                $toDeactivate->push([$package, $product]);
 
                 continue;
             }
@@ -135,7 +134,22 @@ final class PackagePriceSyncService
                 }
             }
 
-            if ($product->status_raw !== 'active' && $this->activation->deactivate($package, PackageActivation::SUPPLIER_SYNC, $priceSyncRunId)) {
+            if ($product->status_raw !== 'active') {
+                $toDeactivate->push([$package, $product]);
+            }
+        }
+
+        // ADR-147 decision 17: a supplier-wide flip waits one run unless the previous sync already saw it.
+        $proposed = $toDeactivate->filter(fn (array $pair) => $pair[0]->is_active)->values();
+        $sellable = $packages->where('is_active', true)->where('is_combo', false)->count();
+        $applied = $policy->throughStatusBreaker($proposed, $sellable, fn (array $pair) => $pair[1]?->status_since === null || $pair[1]->status_since->timestamp < $syncedAt->timestamp);
+
+        if ($applied->count() < $proposed->count() && $priceSyncRunId !== null) {
+            PriceSyncRun::query()->find($priceSyncRunId)?->recordStatusBreaker($supplier->slug, 'off', $proposed->count(), $applied->count());
+        }
+
+        foreach ($applied as [$package]) {
+            if ($this->activation->deactivate($package, PackageActivation::SUPPLIER_SYNC, $priceSyncRunId)) {
                 $deactivated++;
                 $affectedGameIds[] = $package->game_id;
             }
@@ -203,7 +217,7 @@ final class PackagePriceSyncService
      * @param  Collection<int, Package>  $packages
      * @param  Collection<string, SupplierProduct>  $products
      */
-    private function isMassChange(Supplier $supplier, Collection $packages, Collection $products, Carbon $syncedAt, PriceSwingPolicy $policy): bool
+    private function isMassChange(Supplier $supplier, Collection $packages, Collection $products, Carbon $syncedAt, SupplierSyncPolicy $policy): bool
     {
         $swinging = $packages->filter(function (Package $package) use ($products, $syncedAt, $policy) {
             $product = $products->get($package->supplier_package_ref);
@@ -239,7 +253,7 @@ final class PackagePriceSyncService
      *
      * @return 'applied'|'floor_rejected'|'anomaly_flagged'|'skipped'
      */
-    private function evaluatePriceChange(Package $package, int $newCostPrice, ?int $priceSyncRunId, PriceSwingPolicy $policy, bool $massChange, bool $productActive, bool $held): string
+    private function evaluatePriceChange(Package $package, int $newCostPrice, ?int $priceSyncRunId, SupplierSyncPolicy $policy, bool $massChange, bool $productActive, bool $held): string
     {
         if ($newCostPrice <= 0) {
             Log::error('Price Sync: rejected a non-positive supplier price', [

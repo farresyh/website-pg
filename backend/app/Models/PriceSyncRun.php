@@ -45,7 +45,18 @@ class PriceSyncRun extends Model
             'fx_rates_used' => [],
             'failed_suppliers' => [],
             'synced_suppliers' => [],
+            'status_breaker' => [],
         ];
+    }
+
+    /** ADR-147 decision 17: changes the status breaker held back one run. */
+    public function recordStatusBreaker(string $slug, string $direction, int $proposed, int $applied): void
+    {
+        $this->mutateStats(function (array $stats) use ($slug, $direction, $proposed, $applied) {
+            $stats['status_breaker'][] = ['slug' => $slug, 'direction' => $direction, 'proposed' => $proposed, 'applied' => $applied];
+
+            return $stats;
+        });
     }
 
     public function recordSupplierSynced(string $slug, ProductSyncResult $catalog, PackagePriceSyncResult $packages): void
