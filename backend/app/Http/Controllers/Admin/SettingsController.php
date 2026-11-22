@@ -22,6 +22,7 @@ use App\Models\Package;
 use App\Models\PaymentMethod;
 use App\Models\PlatformSettings;
 use App\Models\PriceChangeLog;
+use App\Services\Cache\NextRevalidation;
 use App\Services\Media\ImageIngestService;
 use App\Services\Pricing\ComboPricingService;
 use App\Services\Pricing\PackageMarkupService;
@@ -158,6 +159,12 @@ class SettingsController extends Controller
     {
         $settings = PlatformSettings::current();
         $settings->update($request->validated());
+
+        // ADR-140 2026-11-22 addendum (2): every storefront states these; the
+        // backend reads them fresh, so only the storefront's Data Cache holds them.
+        if ($settings->wasChanged(['delivery_estimate', 'support_hours'])) {
+            NextRevalidation::purge();
+        }
 
         return response()->json($settings);
     }

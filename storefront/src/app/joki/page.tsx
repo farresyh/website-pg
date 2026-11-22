@@ -9,10 +9,12 @@ import { getJokiCatalog } from "@/lib/joki";
 import { listPaymentChannels } from "@/lib/payment-methods";
 import { getBranding } from "@/lib/branding";
 import { canonicalMetadata } from "@/lib/seo";
+import { CLOSED_PAGE_META } from "@/lib/page-meta";
 import { resolveWhatsappHref } from "@/lib/whatsapp";
 
 export async function generateMetadata(_props: unknown, parent: ResolvingMetadata): Promise<Metadata> {
   const branding = await getBranding();
+  if (!branding.capabilities.joki) return CLOSED_PAGE_META;
 
   return {
     ...(await canonicalMetadata("/joki", parent, null)),
@@ -29,7 +31,9 @@ export async function generateMetadata(_props: unknown, parent: ResolvingMetadat
  */
 export default async function JokiPage() {
   const [catalog, paymentChannels, branding] = await Promise.all([getJokiCatalog(), listPaymentChannels(), getBranding()]);
-  if (!catalog) notFound();
+  // ADR-140 2026-11-22 addendum (2): the page answers to `branding.capabilities`, the
+  // same answer the menus use, so the page and its menu item never disagree.
+  if (!branding.capabilities.joki || !catalog) notFound();
 
   const { game, settings } = catalog;
 

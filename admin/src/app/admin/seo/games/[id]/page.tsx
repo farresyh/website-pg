@@ -11,6 +11,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { Label } from "@/components/ui/label";
+import SharedTextNote from "@/components/seo/SharedTextNote";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
@@ -257,6 +258,7 @@ export default function GameSeoEditPage() {
           <p className="mb-4 mt-1 text-sm text-ink-muted">
             Leave blank to use the summary, then the Meta Templates. Shown on every brand&apos;s storefront — use <code>{"{store_name}"}</code> (and <code>{"{game_name}"}</code>) rather than a store name.
           </p>
+          <SharedTextNote className="mb-4" />
           <div className="space-y-4">
             <div>
               <Label htmlFor="seo_title">SEO title ({(game.seo_title ?? "").length}/70)</Label>

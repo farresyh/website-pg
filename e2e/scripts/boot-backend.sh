@@ -94,6 +94,13 @@ export OPENWA_BASE_URL=http://127.0.0.1:9
 export OPENWA_SESSION_ID=e2e-bot
 export OPENWA_API_KEY=e2e-bot-key
 export OPENWA_WEBHOOK_SECRET=e2e-openwa-secret
+# ADR-071 PR2 + ADR-140 2026-11-22 addendum (2): an admin save purges the
+# storefront's Data Cache exactly as in production (NextRevalidation →
+# PurgeNextCatalogCache on the `revalidation` lane → the storefront's
+# /api/revalidate). Without it a 300s cached branding hid a switch the spec
+# had just turned on. The secret matches playwright.config.ts.
+export NEXT_REVALIDATE_URL=http://localhost:3001/api/revalidate
+export NEXT_REVALIDATE_SECRET=e2e-revalidate-secret
 
 rm -f "$DB_DATABASE"
 touch "$DB_DATABASE"
@@ -105,7 +112,7 @@ php artisan db:seed --class="Database\\Seeders\\E2ESeeder" --force
 # real queued job (FulfillOrderJob) must actually run for the checkout
 # golden path to ever reach "Delivered".
 trap 'kill 0' EXIT INT TERM
-php artisan queue:work --queue=orders,price-sync,backups --tries=1 --sleep=1 &
+php artisan queue:work --queue=orders,price-sync,backups,revalidation --tries=1 --sleep=1 &
 
 # --no-reload is NOT optional here: Laravel's ServeCommand re-reads
 # backend/.env for the actual served process and only passes through a

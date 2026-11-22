@@ -1,4 +1,3 @@
-import { getJokiCatalog } from "@/lib/joki";
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import Script from "next/script";
@@ -13,9 +12,6 @@ import { SiteConfigProvider } from "@/context/SiteConfigContext";
 import SiteHeader from "@/components/layout/SiteHeader";
 import BottomNav from "@/components/layout/BottomNav";
 import { getBranding } from "@/lib/branding";
-import { listPlans } from "@/lib/membership";
-import { listPlayerCheckFamilies } from "@/lib/player-check";
-import { getResellerPriceListEnabled } from "@/lib/reseller-price-list";
 import { getSeoSettings, jsonLdHtml } from "@/lib/seo";
 import { spacedBrandName } from "@/lib/brand-name";
 import { resolveSiteMeta } from "@/lib/seo-meta";
@@ -75,18 +71,9 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const [branding, settings, plans, priceListEnabled, playerCheck, jokiCatalog] = await Promise.all([
-    getBranding(),
-    getSeoSettings(),
-    listPlans(),
-    getResellerPriceListEnabled(),
-    listPlayerCheckFamilies(),
-    getJokiCatalog(),
-  ]);
-  const membershipEnabled = plans.length > 0;
-  const checkIdEnabled = playerCheck.families.length > 0;
-  // ADR-126 decision 2: the "Joki Rank" menu item, only where /joki answers.
-  const jokiEnabled = jokiCatalog !== null;
+  // ADR-140 2026-11-22 addendum (2): what this brand offers (menus, drawer)
+  // comes with the branding, `branding.capabilities`; nothing is inferred here.
+  const [branding, settings] = await Promise.all([getBranding(), getSeoSettings()]);
 
   const themePreset = getThemePreset(branding.themePreset);
   const themeCss = generateThemeCss(themePreset, branding.themeMode);
@@ -162,7 +149,7 @@ export default async function RootLayout({
           * client components with no server fetch, so they add no
           * Suspense point to the layout. SiteFooter (async) stays
           * per-page — it is below the fold during any navigation. */}
-        <SiteConfigProvider value={{ membershipEnabled, priceListEnabled, checkIdEnabled, jokiEnabled, branding }}>
+        <SiteConfigProvider value={{ branding }}>
           <SearchProvider>
             <SiteHeader />
             <PromoSavedNote />

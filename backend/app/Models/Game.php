@@ -246,8 +246,15 @@ class Game extends Model
         return $this->member_pricing_enabled ?? true;
     }
 
+    /** ADR-140 2026-11-22 addendum (2): the default is the platform's delivery estimate, set in Settings → Platform. */
     public function effectiveDeliverySubtext(): string
     {
-        return $this->delivery_subtext ?? 'Average delivery: 1–3 minutes';
+        return $this->delivery_subtext ?? self::defaultDeliverySubtext();
+    }
+
+    /** Static, so `once()` reads the setting once per request, not once per game instance. */
+    private static function defaultDeliverySubtext(): string
+    {
+        return once(fn () => PlatformSettings::current()->delivery_estimate);
     }
 }

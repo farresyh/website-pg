@@ -10,6 +10,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Label } from "@/components/ui/label";
+import SharedTextNote from "@/components/seo/SharedTextNote";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { getClientSession } from "@/lib/session";
@@ -65,6 +66,7 @@ export default function SeoTemplatesPage() {
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
           Pattern used for every game page&apos;s meta title/description. Supported tokens: <code>{"{game_name}"}</code>, <code>{"{store_name}"}</code> — any other brace sequence is left as-is.
         </p>
+        <SharedTextNote className="mt-3" />
       </div>
 
       {error && (

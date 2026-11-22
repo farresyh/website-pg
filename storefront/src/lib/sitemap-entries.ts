@@ -1,4 +1,5 @@
 import { indexableGames } from "./indexable-games.ts";
+import { LEGAL_PAGE_PATHS } from "./page-meta.ts";
 
 /**
  * ADR-029 addendum decision 16 + ADR-140 decision 4. The sitemap's rows as a
@@ -30,6 +31,8 @@ export interface SitemapInput {
   checkIdSlugs: string[];
   /** ADR-126: /joki renders on this brand. */
   joki: boolean;
+  /** The legal pages are indexed on the primary brand only (`legalPageRobots`). */
+  legalPages: boolean;
 }
 
 export interface SitemapEntry {
@@ -37,13 +40,10 @@ export interface SitemapEntry {
   lastModified?: Date;
 }
 
-export function buildSitemapEntries({ origin, games, priceList, checkIdSlugs, joki }: SitemapInput): SitemapEntry[] {
+export function buildSitemapEntries({ origin, games, priceList, checkIdSlugs, joki, legalPages }: SitemapInput): SitemapEntry[] {
   const entries: SitemapEntry[] = [
     { url: origin },
-    { url: `${origin}/terms` },
-    { url: `${origin}/privacy` },
-    { url: `${origin}/about-us` },
-    { url: `${origin}/refund-policy` },
+    ...(legalPages ? LEGAL_PAGE_PATHS.map((path) => ({ url: `${origin}${path}` })) : []),
     { url: `${origin}/track-order` },
   ];
 

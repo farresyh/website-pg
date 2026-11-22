@@ -1,3 +1,4 @@
+import { CLOSED_PAGE_META } from "@/lib/page-meta";
 import type { Metadata, ResolvingMetadata } from "next";
 import { notFound } from "next/navigation";
 import SiteFooter from "@/components/layout/SiteFooter";
@@ -15,7 +16,7 @@ interface CheckIdFamilyPageProps {
 export async function generateMetadata({ params }: CheckIdFamilyPageProps, parent: ResolvingMetadata): Promise<Metadata> {
   const { slug } = await params;
   const [branding, found] = await Promise.all([getBranding(), getPlayerCheckFamily(slug)]);
-  if (!found) return { title: `Game ID Checker - ${branding.storeName}` };
+  if (!found || !branding.capabilities.checkId) return CLOSED_PAGE_META;
 
   const { family, indexable } = found;
   const idWord = guideFor(family.key).idLabel;
@@ -33,7 +34,9 @@ export default async function CheckIdFamilyPage({ params }: CheckIdFamilyPagePro
   const { slug } = await params;
   const [branding, found, { families }] = await Promise.all([getBranding(), getPlayerCheckFamily(slug), listPlayerCheckFamilies()]);
 
-  if (!found) {
+  // ADR-140 2026-11-22 addendum (2): the page answers to `branding.capabilities`, the
+  // same answer the menus use, so the page and its menu item never disagree.
+  if (!found || !branding.capabilities.checkId) {
     notFound();
   }
 

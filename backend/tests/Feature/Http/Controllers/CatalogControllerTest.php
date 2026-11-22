@@ -11,6 +11,7 @@ use App\Models\Game;
 use App\Models\Membership;
 use App\Models\MembershipPlan;
 use App\Models\Package;
+use App\Models\PlatformSettings;
 use App\Models\Supplier;
 use App\Services\Affiliate\AffiliateDomainStatus;
 use App\Services\Affiliate\AffiliateSubscriptionStatus;
@@ -193,7 +194,7 @@ class CatalogControllerTest extends TestCase
 
         $response->assertOk();
         $response->assertJsonPath('delivery_mode', 'instant');
-        $response->assertJsonPath('delivery_subtext', 'Average delivery: 1–3 minutes');
+        $response->assertJsonPath('delivery_subtext', PlatformSettings::DEFAULT_DELIVERY_ESTIMATE);
         $response->assertJsonPath('description', null);
         $response->assertJsonPath('important_notes', []);
     }

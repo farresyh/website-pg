@@ -6,10 +6,12 @@ import SiteFooter from "@/components/layout/SiteFooter";
 import MembershipClient from "@/components/order/MembershipClient";
 import { MembershipFormSkeleton } from "@/components/skeletons/ContentPageSkeletons";
 import { getBranding } from "@/lib/branding";
-import { getMembershipOffer, listPlans } from "@/lib/membership";
+import { getMembershipOffer } from "@/lib/membership";
+import { CLOSED_PAGE_META } from "@/lib/page-meta";
 
 export async function generateMetadata(_props: unknown, parent: ResolvingMetadata): Promise<Metadata> {
   const branding = await getBranding();
+  if (!branding.capabilities.membership) return CLOSED_PAGE_META;
   return {
     ...(await canonicalMetadata("/membership", parent)),
     title: `Membership - ${branding.storeName}`,
@@ -21,15 +23,14 @@ export async function generateMetadata(_props: unknown, parent: ResolvingMetadat
 // MembershipClient below — the page itself is a static shell.
 
 export default async function MembershipPage() {
-  // ADR-080 decision 3: on a brand where Membership is not enabled
-  // (`membershipEnabledEffective()` false — the brand's own toggle or
-  // the global kill switch), the whole `/membership` surface is closed.
-  // `listPlans()` returns `[]` in that case; the layout has already
-  // called it this request, so this is a cache hit, not a round-trip.
-  // The backend `/api/membership/me` stays reachable for an existing
-  // member's own read-only view — this only removes the storefront page.
-  const [plans, branding, offer] = await Promise.all([listPlans(), getBranding(), getMembershipOffer()]);
-  if (plans.length === 0) notFound();
+  // ADR-080 decision 3: on a brand where Membership is not on (the brand's
+  // own toggle, the global kill switch, or no plan to sell), the whole
+  // `/membership` surface is closed: `branding.capabilities.membership`
+  // (ADR-140 2026-11-22 addendum 2). The backend `/api/membership/me` stays
+  // reachable for an existing member's own read-only view — this only
+  // removes the storefront page.
+  const [branding, offer] = await Promise.all([getBranding(), getMembershipOffer()]);
+  if (!branding.capabilities.membership) notFound();
 
   return (
     <>

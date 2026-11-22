@@ -59,6 +59,9 @@ export interface PlatformSettings {
   reseller_dormancy_days: number;
   reseller_dormancy_warning_days: number;
   reseller_support_whatsapp: string | null;
+  // ADR-140 2026-11-22 addendum (2) — stated on every brand's storefront.
+  delivery_estimate: string;
+  support_hours: string | null;
 }
 
 export interface PaymentMethodChoice {
@@ -92,7 +95,7 @@ export type UpdatePlatformValues = Pick<
   | "vip_spend_threshold_sen"
   | "whatsapp_notifications_enabled"
 > &
-  Partial<Pick<PlatformSettings, "company_legal_name" | "company_reg_no" | "company_address">>;
+  Partial<Pick<PlatformSettings, "company_legal_name" | "company_reg_no" | "company_address" | "delivery_estimate" | "support_hours">>;
 
 export type UpdatePurchaseBalancePolicyValues = Pick<
   PlatformSettings,

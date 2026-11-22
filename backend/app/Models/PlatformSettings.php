@@ -17,6 +17,9 @@ class PlatformSettings extends Model
     /** ADR-124 decision 8: the consent a credential order snapshots, until an admin edits it. */
     public const DEFAULT_CREDENTIAL_CONSENT_TEXT = 'I allow this store to use my game login only to complete this order. It is deleted once the order is finished, and I will change my password afterwards.';
 
+    /** ADR-140 2026-11-22 addendum (2): what a game without its own delivery text shows, and the storefront's delivery promise. */
+    public const DEFAULT_DELIVERY_ESTIMATE = 'Average delivery: 1–5 minutes';
+
     protected $table = 'platform_settings';
 
     protected $fillable = [
@@ -48,6 +51,8 @@ class PlatformSettings extends Model
         'reseller_dormancy_days',
         'reseller_dormancy_warning_days',
         'reseller_support_whatsapp',
+        'delivery_estimate',
+        'support_hours',
     ];
 
     protected $casts = [
@@ -104,6 +109,7 @@ class PlatformSettings extends Model
             'reseller_dormancy_enabled' => false,
             'reseller_dormancy_days' => 7,
             'reseller_dormancy_warning_days' => 3,
+            'delivery_estimate' => self::DEFAULT_DELIVERY_ESTIMATE,
         ]);
     }
 }
