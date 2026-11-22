@@ -9,7 +9,6 @@ use App\Models\Supplier;
 use App\Models\SupplierProduct;
 use App\Services\Catalog\PackageActivation;
 use App\Services\Pricing\ComboPricingService;
-use Illuminate\Support\Carbon;
 
 /**
  * ADR-100 — the automated half of Pending Reactivation, running once
@@ -20,22 +19,10 @@ use Illuminate\Support\Carbon;
  * ADR-015 decision #3's manual queue is the only thing that happens
  * until a founder explicitly turns this on.
  *
- * Two independent triggers, deliberately not one merged threshold:
+ * One trigger since ADR-147 (2026-11-22) removed the cutoff window
+ * (a cutoff is now a ranking input, never a reason to resell):
  *
- * - **Cutoff window** (Digiflazz only — the one adapter that maps
- *   `start_cut_off`/`end_cut_off`): a package whose supplier item
- *   reports active again, where the current Asia/Jakarta time falls
- *   inside that item's own documented daily cutoff window, approves
- *   immediately. No waiting — Digiflazz's own schedule is the
- *   evidence, not a signal this project needs to independently trust
- *   over several syncs. An ambiguous `cutoff_start === cutoff_end`
- *   (Digiflazz shows this for both "no cutoff set" and a genuine
- *   instant-midnight window — indistinguishable without more data)
- *   is treated as "no cutoff data" and falls through to the stability
- *   gate below, never silently suppressed.
- * - **Stability confirmed**: every other case (every non-Digiflazz
- *   supplier; a Digiflazz item with no usable cutoff data; a Digiflazz
- *   item confirmed active *outside* its own cutoff window). Requires
+ * - **Stability confirmed**: requires
  *   `consecutive_active_syncs` (ProductSyncService's own per-row
  *   streak) to reach `reactivation_stability_syncs` — a sustained
  *   run of confirmed-active syncs, reset to 0 the instant a row goes
@@ -94,15 +81,13 @@ final class PendingReactivationAutoApprover
                 continue;
             }
 
-            $trigger = match (true) {
-                $this->withinCutoffWindow($product, Carbon::now()) => 'cutoff_window',
-                $this->stabilityConfirmed($product) => 'stability_confirmed',
-                default => null,
-            };
-
-            if ($trigger === null) {
+            // ADR-147: the cutoff_window trigger is gone (it read unpadded times as
+            // strings and resold packages inside their cutoff). PR 2 replaces this streak too.
+            if (! $this->stabilityConfirmed($product)) {
                 continue;
             }
+
+            $trigger = 'stability_confirmed';
 
             if ($this->approve($package, $priceSyncRunId, $trigger)) {
                 $approved++;
@@ -115,33 +100,6 @@ final class PendingReactivationAutoApprover
     private function stabilityConfirmed(SupplierProduct $product): bool
     {
         return $product->consecutive_active_syncs >= (int) config('packages.reactivation_stability_syncs');
-    }
-
-    /**
-     * Digiflazz's own window can cross midnight (e.g. `23:00`-`01:00`)
-     * — a plain `start <= now <= end` string comparison breaks for
-     * that case, so the wraparound branch below mirrors it.
-     */
-    private function withinCutoffWindow(SupplierProduct $product, Carbon $at): bool
-    {
-        if ($product->cutoff_start === null || $product->cutoff_end === null) {
-            return false;
-        }
-
-        // Q7 — ambiguous, treated as "no cutoff data" rather than a
-        // genuine instant-midnight window.
-        if ($product->cutoff_start === $product->cutoff_end) {
-            return false;
-        }
-
-        // "hh:mm", Asia/Jakarta local time per Digiflazz's own docs.
-        $time = $at->copy()->setTimezone('Asia/Jakarta')->format('H:i');
-
-        if ($product->cutoff_start <= $product->cutoff_end) {
-            return $time >= $product->cutoff_start && $time <= $product->cutoff_end;
-        }
-
-        return $time >= $product->cutoff_start || $time <= $product->cutoff_end;
     }
 
     private function approve(Package $package, ?int $priceSyncRunId, string $trigger): bool
