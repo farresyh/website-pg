@@ -846,7 +846,7 @@ feature.** Every open item, sorted by what it needs to finish. Re-verify
 before building.
 
 **A. Buildable now: code, no new design**
-- None open.
+- **202** Supplier cutoff and Price Sync revamp ([ADR-147](./adr/ADR-147-supplier-cutoff-and-price-sync-revamp.md), Accepted, founder, 2026-11-22): cutoff as a ranking preference through one `PackageAvailability` seam, automatic sibling failover on a confirmed "seller unavailable" Gagal with no-loss floors, a hold on rc 58, resell at the first confirmed-active sync, a status breaker, an atomic Stage 1. Four PRs, before item 200. Details below.
 
 **B. Needs a short grill / ADR addendum first**
 - None open.
@@ -894,6 +894,34 @@ before building.
 - **194** Leader and agents on a Telegram bot ([ADR-143](./adr/ADR-143-leader-agent-telegram-bot.md), Proposed, founder, 2026-11-18): a reseller becomes a leader with their own agents (agent balances, leader markup, top-ups paid to the leader). Gated on the founder confirming demand with resellers. Details below.
 
 ## Details
+
+202. **Supplier cutoff and Price Sync revamp (ADR-147, Accepted, 2026-11-22).**
+    Build order (ADR-147 decision 23), each its own PR into `staging`:
+    1. Cutoff data and the seam: WIB minutes-of-day parser in the Digiflazz
+       adapter (`supplier_products.cutoff_start_min/end_min`, null = no
+       cutoff), one WIB helper, `PackageAvailability`, cutoff-ranked
+       cheapest-picks (two cost picks merged, the storefront's kept, an
+       invariant test), the bot's `maxPriceSen`; remove the buggy
+       `cutoff_window` trigger. Tests use prod's unpadded values (`0:15`,
+       `23:0`, `5:0`).
+    2. Pipeline: `status_since` replaces the streak, resell at once (minimum
+       wait setting, default 0), atomic bulk Stage 1 that marks a missing
+       promoted product inactive, the status breaker, the finder always
+       scoped, deactivation reasons, the 180-day prune of the two log tables,
+       validated numeric settings in `SupplierConfigSchema` and one
+       `SupplierSyncPolicy`; env keys removed.
+    3. Failover and hold: one "on confirmed failure" method in
+       `OrderFulfillmentService` (both `fulfill()` and
+       `finalizePendingDelivery()`), before Failed is written; the resend
+       money core shared; gate cost max(catalog, live); floors storefront
+       0 sen, reseller 0.5%; `attempt_type = failover`; `fulfil_not_before`
+       honoured by reconcile; four subprocess concurrency proofs (ADR-147
+       money code trace).
+    4. Display: storefront held-order status and 60 s package cache, reseller
+       API status and error fields plus `scramble:export`, bot texts, the
+       "Off at supplier" screen and cutoff in Product Manager.
+    After PR 2 is live, review flap churn on `status_since` data after two
+    weeks (ADR-147 Consequences).
 
 187. **Night Market (ADR-141, Proposed, 2026-11-14).** The founder's idea,
     from Panera's coffee subscription (a cheap product that brings customers
