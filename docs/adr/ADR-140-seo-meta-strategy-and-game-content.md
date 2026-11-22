@@ -1,6 +1,6 @@
 # ADR-140: SEO meta strategy and per-game content — one meta rule per page type, a structured primary-only "About this game", and the one status that tracks it
 
-> **Standing (2026-11-11):** In force; revises ADR-120 decisions 5 and 6, ADR-043 decision 22 and ADR-029 decision 1. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-11-22):** In force; revises ADR-120 decisions 5 and 6, ADR-043 decision 22 and ADR-029 decision 1. The **2026-11-22 addendum** keeps another brand from naming the primary: legal pages are noindex off the primary brand. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted (design only). Grilled with the founder in three rounds (`/mattpocock-skills:grilling`, Q1–Q17) after a live audit of Search Console, the code and the public catalog API, then stress-tested against real code (the findings are decisions 5, 7, 8 and 11). Build: two PRs into `staging` (PR 1 meta strategy, PR 2 game content), one branch each, after the founder has read this file. PRD §16 item 178.
 
@@ -80,3 +80,18 @@ PR 2 is built on `feature/game-content`. Where the build had to choose:
 The PR 2 build notes above define `Game::scopeTracked()` as "active, not `no_index`". That was narrower than decision 8 ("visible to the primary brand") and drifted on production: the admin counted 38 tracked games, the sitemap listed 37. The difference was `joki-mlbb`, which the catalog leaves out through `AffiliateGame::hiddenGameIdsFor` (brand-hidden games plus every joki game, ADR-126 decision 2) and the scope did not. So "Published N of M" and `sitemap_url_count` were one too high.
 
 `scopeTracked()` now reads that same seam for the primary brand: active, not in `hiddenGameIdsFor(primary)`, not `no_index`. Adding `is_joki = false` alone was rejected, because a game the founder hides on PekanGame would drift the count the same way. A test pins the invariant: the tracked games equal the primary brand's catalog listing minus `no_index`, with an inactive, a `noindex`, a joki and a primary-hidden game in the fixture. The storefront's `indexableGames()` still only drops `no_index`, because it reads that already-filtered listing.
+
+### 2026-11-22 addendum — another brand never names the primary in search
+
+**Status:** Accepted, 2026-11-22 (founder, in Malay: searches for PekanGame showed OhahaStore as "under PekanGame"; the focus is SEO and GEO).
+
+**Context.** A live read of ohahastore.com and pajostore.com (2026-11-22) found the primary's name in visible text on four page types: the home page's "Why Choose PekanGame?" (hardcoded), and the shared legal text (Terms, Refund Policy, About Us), which carried literal "PekanGame"/"Pekan Game" where it should have carried `{store_name}`. pekangame.com names no other brand. The legal text also names the operating company (LWF Group Sdn. Bhd., registration number) and the shared support email, which the law and CHIP require and the founder keeps.
+
+**Decision.**
+1. **The home page heading uses the serving brand's `storeName`.**
+2. **A legal page (`/terms`, `/privacy`, `/about-us`, `/refund-policy`) is indexed on the primary brand only.** On another brand it stays reachable (CHIP and customers need it) with `robots: noindex, follow`, and that brand's sitemap leaves it out (`legalPageRobots()`, `LEGAL_PAGE_PATHS`, `buildSitemapEntries({ legalPages })`). `llms.txt` never listed these pages.
+3. **The legal text is written with `{store_name}`, never the primary's name.** The founder fixed most of it in the admin; the rest (Terms ×4 including the link to `pekangame.com/refund-policy`, About Us ×4, Refund Policy ×2) was replaced through the admin's own editor on 2026-11-22. The shared email `business@pekangame.com` stays (founder).
+
+**Not changed.** The `PG-` order number prefix (founder: not a search or AI signal). Image URLs on `cdn.pekangame.space` (a weak signal; revisit only if image search shows the link).
+
+**Consequence to track.** After release, request indexing in Search Console for each other brand's home page and four legal URLs; snippets usually follow within days to weeks, AI answers later.

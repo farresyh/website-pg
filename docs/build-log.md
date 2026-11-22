@@ -2144,3 +2144,15 @@ Third of ADR-147's four PRs (decisions 9–14, and the 2026-11-22 build addendum
 - A stale `llm_report_*` view in docker MySQL broke the first concurrency run (`backend/AGENTS.md` gotcha 8).
 
 **Tests.** `OrderFailoverTest` (17 cases: floors per channel, live price gate, once only, rc 51 never, cutoff ranking, excluded siblings, admin resend, hold, cap, unknown window, webhook path, reconcile). `OrderFailoverConcurrencyTest` covers the four proofs ADR-147 requires: failover against the wallet auto-refund sweep, against an admin settle, a released hold's job against the reconcile re-dispatch, and two webhooks for the refused reference. `php artisan test`: 4,111 passed. Admin: `tsc` and `eslint` clean.
+
+## 2026-11-22 — Another brand no longer names PekanGame in search (ADR-140 2026-11-22 addendum)
+
+The founder saw Google answers placing OhahaStore "under PekanGame".
+
+**Found (live HTML, read-only).** ohahastore.com and pajostore.com showed "Why Choose PekanGame?" on the home page (hardcoded), and the shared legal text still carried literal "PekanGame"/"Pekan Game" in Terms (4, plus a link to `pekangame.com/refund-policy`), About Us (4) and Refund Policy (2). Privacy was already clean. pekangame.com names no other brand. Robots, sitemaps and `llms.txt` were clean.
+
+**Production content change (founder asked, 2026-11-22).** Through the admin's own editor (Settings → Footer Settings), every remaining "PekanGame"/"Pekan Game" became `{store_name}` and the refund link became `/refund-policy`, then Save. Prod after: Terms 15 `{store_name}` / 0 "pekangame"; Privacy 12 / 0; About Us 6 / 1 (the email); Refund 2 / 2 (the email, text and `mailto`). Before: Terms 12/5, About 2/5, Refund 0/4. The shared email stays (founder).
+
+**Code.** The home heading takes the serving brand's name. Legal pages are `noindex, follow` and out of the sitemap on every brand but the primary (`legalPageRobots`, `buildSitemapEntries({ legalPages })`). Storefront `tsc`, `eslint` and unit tests pass (new: sitemap without legal pages, `legalPageRobots`). Not checked in a browser: a Vercel preview cannot pose as another brand's host; check the live `<meta name="robots">` on ohahastore.com/terms after release.
+
+**Gotcha.** "Cheaper With Membership" in the same home section also shows on an affiliate brand, which has no membership. Not a search issue; left as is.
