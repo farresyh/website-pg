@@ -25,11 +25,11 @@ class SupplierProduct extends Model
         'raw_price',
         'raw_currency',
         'status_raw',
+        'status_since',
         'cutoff_start',
         'cutoff_end',
         'cutoff_start_min',
         'cutoff_end_min',
-        'consecutive_active_syncs',
         'last_synced_at',
     ];
 
@@ -38,7 +38,7 @@ class SupplierProduct extends Model
         'raw_price' => 'decimal:2',
         'cutoff_start_min' => 'integer',
         'cutoff_end_min' => 'integer',
-        'consecutive_active_syncs' => 'integer',
+        'status_since' => 'datetime',
         'last_synced_at' => 'datetime',
     ];
 
