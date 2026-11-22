@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Games;
 
+use App\Rules\SharedBrandText;
 use App\Services\Catalog\GameFulfilmentRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -30,8 +31,8 @@ class StoreLoginGameRequest extends FormRequest
             'name' => ['required', 'string', 'max:255'],
             'slug' => ['nullable', 'string', 'max:255', 'alpha_dash', Rule::unique('games', 'slug')],
             'category' => ['nullable', 'string', 'max:255'],
-            'description' => ['nullable', 'string', 'max:2000'],
-            'delivery_subtext' => ['required', 'string', 'max:255'],
+            'description' => ['nullable', 'string', 'max:2000', new SharedBrandText],
+            'delivery_subtext' => ['required', 'string', 'max:255', new SharedBrandText],
             'member_pricing_enabled' => ['required', 'boolean'],
             'credential_fields' => ['required', 'array', 'min:1', 'max:'.GameFulfilmentRule::MAX_FIELDS],
             ...GameFulfilmentRule::schemaRules(),

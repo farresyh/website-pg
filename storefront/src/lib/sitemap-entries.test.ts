@@ -7,7 +7,7 @@ import { indexableGames } from "./indexable-games.ts";
 // it is a real date; "now" on every request teaches Google to ignore it.
 
 const ORIGIN = "https://pekangame.com";
-const base = { origin: ORIGIN, games: [], priceList: false, checkIdSlugs: [], joki: false };
+const base = { origin: ORIGIN, games: [], priceList: false, checkIdSlugs: [], joki: false, legalPages: true };
 
 test("static pages carry no lastmod", () => {
   const entries = buildSitemapEntries(base);
@@ -67,4 +67,14 @@ test("the shared filter drops only noindex games and keeps order", () => {
     { slug: "c", noIndex: false },
   ];
   assert.deepEqual(indexableGames(games).map((g) => g.slug), ["a", "c"]);
+});
+
+// The shared legal text names the operating company, so another brand's
+// sitemap leaves those pages out (they are noindex there too).
+test("another brand's sitemap leaves out the legal pages", () => {
+  const entries = buildSitemapEntries({ ...base, origin: "https://ohahastore.com", legalPages: false });
+  assert.deepEqual(
+    entries.map((e) => e.url),
+    ["https://ohahastore.com", "https://ohahastore.com/track-order"],
+  );
 });

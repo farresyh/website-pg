@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PAGE_META_KEYS, pageMeta } from "./page-meta.ts";
+import { PAGE_META_KEYS, legalPageRobots, pageMeta } from "./page-meta.ts";
 
 // ADR-140 decisions 1–2: one registry gives every static page its own title
 // and description, in the words Malaysians type, with no claim the data
@@ -47,4 +47,9 @@ test("no page states a delivery time", () => {
 test("the store name is substituted as plain text", () => {
   const { title } = pageMeta("about-us", "A {store_name} B");
   assert.ok(title.includes("A {store_name} B"));
+});
+
+test("legal pages are noindex on every brand but the primary", () => {
+  assert.deepEqual(legalPageRobots(true), {});
+  assert.deepEqual(legalPageRobots(false), { robots: { index: false, follow: true } });
 });

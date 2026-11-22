@@ -1,7 +1,5 @@
-import { getJokiCatalog } from "@/lib/joki";
 import type { MetadataRoute } from "next";
 import { listGames } from "@/lib/catalog";
-import { getResellerPriceListEnabled } from "@/lib/reseller-price-list";
 import { getBranding } from "@/lib/branding";
 import { listPlayerCheckFamilies } from "@/lib/player-check";
 import { buildSitemapEntries } from "@/lib/sitemap-entries";
@@ -22,23 +20,20 @@ export const dynamic = "force-dynamic";
  * brand's own canonical origin, never the platform's.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [branding, games, priceListEnabled, playerCheck, jokiCatalog] = await Promise.all([
-    getBranding(),
-    listGames(),
-    getResellerPriceListEnabled(),
-    listPlayerCheckFamilies(),
-    getJokiCatalog(),
-  ]);
+  const [branding, games, playerCheck] = await Promise.all([getBranding(), listGames(), listPlayerCheckFamilies()]);
+  const { capabilities } = branding;
 
   // The rows and their rules (honest lastmod, noindex games out) live in
   // lib/sitemap-entries.ts, where they are tested (ADR-140 decision 4).
   return buildSitemapEntries({
     origin: branding.canonicalOrigin,
     games,
-    priceList: priceListEnabled,
+    // ADR-140 2026-11-22 addendum (2): a page is listed only where the brand offers it.
+    priceList: capabilities.priceList,
     // ADR-123 decision 10: the Game ID Checker is listed on the primary brand only.
-    checkIdSlugs: playerCheck.indexable ? playerCheck.families.map((family) => family.slug) : [],
-    // ADR-126 decision 2: only where /joki renders on this brand.
-    joki: jokiCatalog !== null,
+    checkIdSlugs: capabilities.checkId && playerCheck.indexable ? playerCheck.families.map((family) => family.slug) : [],
+    joki: capabilities.joki,
+    // The shared legal text names the operating company: indexed on the primary brand only.
+    legalPages: branding.isPrimary,
   });
 }

@@ -55,7 +55,25 @@ const BrandingWireSchema = z.object({
   payments_enabled: z.boolean().optional(),
   // ADR-140 decision 4: true only for the platform's own brand. Optional so an older backend parses; absent means false.
   is_primary: z.boolean().optional(),
+  // ADR-140 2026-11-22 addendum (2): what this brand offers, from the backend's
+  // BrandCapabilities (the same rule each feature's endpoint uses). Optional so
+  // an older backend parses; absent means every feature is off.
+  capabilities: z
+    .object({ membership: z.boolean(), joki: z.boolean(), price_list: z.boolean(), check_id: z.boolean() })
+    .optional(),
+  // Settings → Platform: the delivery promise and the WhatsApp team's hours, the same on every brand.
+  delivery_estimate: z.string().optional(),
+  support_hours: z.string().nullable().optional(),
 });
+
+export interface BrandCapabilities {
+  membership: boolean;
+  joki: boolean;
+  priceList: boolean;
+  checkId: boolean;
+}
+
+const NO_CAPABILITIES: BrandCapabilities = { membership: false, joki: false, priceList: false, checkId: false };
 
 export interface Branding {
   storeName: string;
@@ -76,6 +94,16 @@ export interface Branding {
   paymentsEnabled: boolean;
   /** ADR-140: the platform's own brand (one row, DB-enforced). Organization `alternateName` is its only. */
   isPrimary: boolean;
+  /**
+   * ADR-140 2026-11-22 addendum (2): the one answer to "does this brand offer X".
+   * Every page, menu, sitemap row and claim reads it; nothing infers a feature
+   * from another endpoint's shape.
+   */
+  capabilities: BrandCapabilities;
+  /** e.g. "Average delivery: 1–5 minutes". Null on an older backend: say nothing rather than guess. */
+  deliveryEstimate: string | null;
+  /** When the WhatsApp team answers, e.g. "11am – 2am daily", or null when not set. */
+  supportHours: string | null;
 }
 
 const BRANDING_FALLBACK: Branding = {
@@ -94,6 +122,9 @@ const BRANDING_FALLBACK: Branding = {
   footerGames: [],
   paymentsEnabled: true,
   isPrimary: false,
+  capabilities: NO_CAPABILITIES,
+  deliveryEstimate: null,
+  supportHours: null,
 };
 
 /**
@@ -125,6 +156,16 @@ export async function getBranding(): Promise<Branding> {
         footerGames: wire.footer_games,
         paymentsEnabled: wire.payments_enabled ?? true,
         isPrimary: wire.is_primary ?? false,
+        capabilities: wire.capabilities
+          ? {
+              membership: wire.capabilities.membership,
+              joki: wire.capabilities.joki,
+              priceList: wire.capabilities.price_list,
+              checkId: wire.capabilities.check_id,
+            }
+          : NO_CAPABILITIES,
+        deliveryEstimate: wire.delivery_estimate?.trim() || null,
+        supportHours: wire.support_hours?.trim() || null,
       };
     },
     BRANDING_FALLBACK,

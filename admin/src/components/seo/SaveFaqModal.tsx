@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Times as CloseIcon } from "@primeicons/react/times";
 import { Label } from "@/components/ui/label";
+import SharedTextNote from "@/components/seo/SharedTextNote";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import type { Faq, SaveFaqValues } from "@/lib/seo";
@@ -55,6 +56,7 @@ function Fields({ faq, nextSortOrder, onClose, onSubmit }: Omit<Props, "isOpen">
       <p className="mb-5 text-sm text-gray-500 dark:text-gray-400">
         Plain text. <code>{"{store_name}"}</code> becomes each brand&apos;s own store name.
       </p>
+      <SharedTextNote className="mb-5" />
 
       {error && (
         <p className="mb-4 rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>

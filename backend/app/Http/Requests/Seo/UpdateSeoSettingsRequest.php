@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Seo;
 
+use App\Rules\SharedBrandText;
 use Illuminate\Foundation\Http\FormRequest;
 
 /** ADR-029 decision 2/8: SEO-2 defaults, SEO-3 template patterns, SEO-7 pixel IDs, JSON-LD toggles. */
@@ -18,11 +19,12 @@ class UpdateSeoSettingsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'default_meta_title' => ['nullable', 'string', 'max:70'],
-            'default_meta_description' => ['nullable', 'string', 'max:160'],
+            // ADR-120: these four are central, so every brand renders them (`SharedBrandText`).
+            'default_meta_title' => ['nullable', 'string', 'max:70', new SharedBrandText],
+            'default_meta_description' => ['nullable', 'string', 'max:160', new SharedBrandText],
             'default_og_image' => ['nullable', 'string', 'max:2048'],
-            'meta_title_template' => ['nullable', 'string', 'max:255'],
-            'meta_description_template' => ['nullable', 'string', 'max:500'],
+            'meta_title_template' => ['nullable', 'string', 'max:255', new SharedBrandText],
+            'meta_description_template' => ['nullable', 'string', 'max:500', new SharedBrandText],
             'ga_measurement_id' => ['nullable', 'string', 'max:32'],
             'fb_pixel_id' => ['nullable', 'string', 'max:32'],
             'tiktok_pixel_id' => ['nullable', 'string', 'max:32'],

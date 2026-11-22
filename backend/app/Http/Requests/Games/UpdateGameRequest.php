@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Games;
 
 use App\Models\Game;
+use App\Rules\SharedBrandText;
 use App\Services\Catalog\GameFulfilmentRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -104,11 +105,12 @@ class UpdateGameRequest extends FormRequest
             'region_label' => ['nullable', 'string', 'max:40'],
             'image_url' => ['nullable', 'string', 'max:2048'],
             'banner_url' => ['nullable', 'string', 'max:2048'],
-            'description' => ['nullable', 'string', 'max:2000'],
+            // Every brand's order page shows these three (`SharedBrandText`).
+            'description' => ['nullable', 'string', 'max:2000', new SharedBrandText],
             'important_notes' => ['nullable', 'array'],
-            'important_notes.*' => ['string', 'max:500'],
+            'important_notes.*' => ['string', 'max:500', new SharedBrandText],
             'delivery_mode' => ['sometimes', Rule::in(['instant', 'manual'])],
-            'delivery_subtext' => ['nullable', 'string', 'max:255'],
+            'delivery_subtext' => ['nullable', 'string', 'max:255', new SharedBrandText],
             'is_active' => ['required', 'boolean'],
             'player_validator_profile_id' => ['nullable', 'integer', Rule::exists('player_validator_profiles', 'id')],
             'player_validator_enabled' => ['sometimes', 'boolean'],

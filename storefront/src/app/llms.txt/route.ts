@@ -64,7 +64,7 @@ export async function GET() {
   }
 
   // ADR-123 decision 10: primary brand only, same rule as the sitemap.
-  if (playerCheck.indexable && playerCheck.families.length > 0) {
+  if (branding.capabilities.checkId && playerCheck.indexable && playerCheck.families.length > 0) {
     lines.push("## Game ID Checker");
     lines.push(`- [Game ID Checker](${origin}/check-id): free lookup of a game account's nickname and the store that tops it up`);
     for (const family of playerCheck.families) {

@@ -15,6 +15,8 @@ import { listApprovedReviews } from "@/lib/review";
 import { canonicalMetadata, jsonLdHtml } from "@/lib/seo";
 import { faqPageJsonLd } from "@/lib/faq-json-ld";
 import { listFaqs } from "@/lib/faq";
+import { getBranding } from "@/lib/branding";
+import type { HighlightFacts } from "@/lib/home-highlights";
 
 // ADR-071 PR1: `force-dynamic` removed — catalog/hero reads are cached
 // in Next's Data Cache (`catalogCache`), so this page is served from
@@ -29,26 +31,35 @@ export async function generateMetadata(_props: unknown, parent: ResolvingMetadat
 }
 
 export default async function HomePage() {
-  const [games, slides, paymentChannels, reviews, faqs] = await Promise.all([
+  const [games, slides, paymentChannels, reviews, faqs, branding] = await Promise.all([
     listGames(),
     listHeroSlides(),
     listPaymentChannels(),
     listApprovedReviews(),
     listFaqs(),
+    getBranding(),
   ]);
 
   // ADR-120 decision 13: the same items FaqSection renders, so the
   // structured data always matches visible text.
   const faqJsonLd = faqPageJsonLd(faqs);
 
+  // ADR-140 2026-11-22 addendum (2): the home page promises only what this brand offers.
+  const facts: HighlightFacts = {
+    capabilities: branding.capabilities,
+    deliveryEstimate: branding.deliveryEstimate,
+    supportHours: branding.supportHours,
+    gameCount: games.length,
+  };
+
   return (
     <>
       {faqJsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(faqJsonLd) }} />}
       <main className="pb-nav lg:pb-0">
-        <HeroSection games={games} slides={slides} />
+        <HeroSection games={games} slides={slides} facts={facts} />
         <PopularPicksSection games={games} />
         <NewArrivalsSection games={games} />
-        <WhyChooseUsSection />
+        <WhyChooseUsSection storeName={branding.storeName} facts={facts} />
         <PaymentMethodsSection channels={paymentChannels} />
         <TestimonialsSection reviews={reviews} />
         <FaqSection items={faqs} />

@@ -7,10 +7,11 @@ import { faqFor } from "@/components/player-check/guides";
 import { getBranding } from "@/lib/branding";
 import { listPlayerCheckFamilies } from "@/lib/player-check";
 import { canonicalMetadata } from "@/lib/seo";
-import { pageMeta } from "@/lib/page-meta";
+import { CLOSED_PAGE_META, pageMeta } from "@/lib/page-meta";
 
 export async function generateMetadata(_props: unknown, parent: ResolvingMetadata): Promise<Metadata> {
   const [branding, { indexable }] = await Promise.all([getBranding(), listPlayerCheckFamilies()]);
+  if (!branding.capabilities.checkId) return CLOSED_PAGE_META;
   return {
     ...(await canonicalMetadata("/check-id", parent)),
     ...pageMeta("check-id", branding.storeName),
@@ -23,7 +24,9 @@ export async function generateMetadata(_props: unknown, parent: ResolvingMetadat
 export default async function CheckIdPage() {
   const [branding, { families }] = await Promise.all([getBranding(), listPlayerCheckFamilies()]);
 
-  if (families.length === 0) {
+  // ADR-140 2026-11-22 addendum (2): the page answers to `branding.capabilities`, the
+  // same answer the menus use, so the page and its menu item never disagree.
+  if (!branding.capabilities.checkId || families.length === 0) {
     notFound();
   }
 

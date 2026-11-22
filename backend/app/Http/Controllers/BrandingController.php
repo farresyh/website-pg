@@ -6,7 +6,9 @@ use App\Models\Affiliate;
 use App\Models\AffiliateBranding;
 use App\Models\AffiliateFooterSettings;
 use App\Models\Game;
+use App\Models\PlatformSettings;
 use App\Services\Cache\NextRevalidation;
+use App\Support\BrandCapabilities;
 use App\Support\StorefrontBrand;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
@@ -33,7 +35,7 @@ class BrandingController extends Controller
 
     public function __construct(private readonly StorefrontBrand $brand) {}
 
-    public function show(): JsonResponse
+    public function show(BrandCapabilities $capabilities): JsonResponse
     {
         $affiliate = $this->brand->get();
 
@@ -102,6 +104,14 @@ class BrandingController extends Controller
         // ADR-131 decision 20: per domain, so it stays out of the per-brand cache above (two
         // domains of one brand share that payload but not their approval).
         $payload['payments_enabled'] = $this->brand->paymentsEnabled();
+
+        // ADR-140 2026-11-22 addendum (2): what this brand offers and the two
+        // platform-wide facts every storefront states. Read fresh, outside the
+        // cache above, so a toggle or a settings save needs no new purge here.
+        $platform = PlatformSettings::current();
+        $payload['capabilities'] = $capabilities->of($affiliate);
+        $payload['delivery_estimate'] = $platform->delivery_estimate;
+        $payload['support_hours'] = $platform->support_hours;
 
         return response()->json($payload);
     }
