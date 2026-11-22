@@ -15,6 +15,8 @@ use Illuminate\Support\Collection;
  *   `mass_swing_limit`. A non-positive value is the default too.
  * - ADR-147: `cutoff_buffer_minutes` (5), `resale_min_wait_minutes` (0),
  *   `status_breaker_pct` (10; 0 turns the breaker off). Zero is a real value.
+ * - ADR-147 decisions 12 and 14: `hold_cap_minutes` (120; 0 never holds),
+ *   `failover_storefront_floor_sen` (0), `failover_reseller_floor_pct` (0.5).
  */
 final class SupplierSyncPolicy
 {
@@ -25,6 +27,9 @@ final class SupplierSyncPolicy
         public readonly int $cutoffBufferMinutes,
         public readonly int $resaleMinWaitMinutes,
         public readonly float $statusBreakerPct,
+        public readonly int $holdCapMinutes,
+        public readonly int $failoverStorefrontFloorSen,
+        public readonly float $failoverResellerFloorPct,
     ) {}
 
     public static function for(Supplier $supplier): self
@@ -41,6 +46,9 @@ final class SupplierSyncPolicy
             (int) $zeroOrMore('cutoff_buffer_minutes', 5),
             (int) $zeroOrMore('resale_min_wait_minutes', 0),
             $zeroOrMore('status_breaker_pct', 10),
+            (int) $zeroOrMore('hold_cap_minutes', 120),
+            (int) $zeroOrMore('failover_storefront_floor_sen', 0),
+            $zeroOrMore('failover_reseller_floor_pct', 0.5),
         );
     }
 
@@ -48,6 +56,18 @@ final class SupplierSyncPolicy
     public function isSwing(int $costSen, int $priceSen): bool
     {
         return $costSen > 0 && abs($priceSen - $costSen) * 100 >= $this->holdPercent * $costSen;
+    }
+
+    /**
+     * Decision 12: the least platform profit a failover may leave, per channel.
+     * A reseller order keeps a share of its selling price as headroom against
+     * real cost; a storefront order (owned or affiliate brand) keeps a fixed sum.
+     */
+    public function failoverFloorSen(bool $resellerOrder, int $sellingPriceSen): int
+    {
+        return $resellerOrder
+            ? (int) ceil($sellingPriceSen * $this->failoverResellerFloorPct / 100)
+            : $this->failoverStorefrontFloorSen;
     }
 
     /**

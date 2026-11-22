@@ -77,7 +77,11 @@ final class SupplierConfigSchema
         //
         // ADR-147 decision 18 — `cutoff_buffer_minutes` (absent = 5),
         // `resale_min_wait_minutes` (absent = 0), `status_breaker_pct`
-        // (absent = 10, 0 = off). Read only through SupplierSyncPolicy.
+        // (absent = 10, 0 = off). Decisions 12 and 14, Digiflazz only (its
+        // rc codes drive failover and hold): `hold_cap_minutes` (absent =
+        // 120, 0 = never hold), `failover_storefront_floor_sen` (absent = 0),
+        // `failover_reseller_floor_pct` (absent = 0.5). Read only through
+        // SupplierSyncPolicy.
         //
         // A `number` field is blank (the default) or numeric; anything
         // else is refused on save (invalidNumberKeys()).
@@ -97,6 +101,9 @@ final class SupplierConfigSchema
             'cutoff_buffer_minutes' => 'number',
             'resale_min_wait_minutes' => 'number',
             'status_breaker_pct' => 'number',
+            'hold_cap_minutes' => 'number',
+            'failover_storefront_floor_sen' => 'number',
+            'failover_reseller_floor_pct' => 'number',
         ],
         // ADR-137 decision 9: `webhook_secret` only authenticates
         // GamevionWebhookController, so it does not gate the adapter.

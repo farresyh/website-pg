@@ -69,6 +69,18 @@ final class DigiflazzAdapter implements SupplierAdapter
     ];
 
     /**
+     * ADR-147 decision 9: the Gagal codes that mean the seller or product is
+     * unavailable, not that the customer's input is wrong (51, 54, 57, 59
+     * stay out), from Digiflazz's rc table: 58 "Sedang Cut Off" and 66 "Cut
+     * Off (Perbaikan Sistem Seller)" among them. A protocol fact, like the
+     * table above.
+     */
+    public const SELLER_UNAVAILABLE_RC_CODES = ['53', '55', '58', '62', '66', '68', '71'];
+
+    /** ADR-147 decision 14: "Sedang Cut Off", a scheduled window with a known end. */
+    public const CUTOFF_RC = '58';
+
+    /**
      * Public + static so every caller that needs this classification
      * (this adapter's own submitTransaction(), DigiflazzWebhookController
      * classifying a raw webhook payload's rc, ReconcilePendingDeliveriesCommand's

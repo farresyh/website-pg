@@ -144,6 +144,9 @@ export const SUPPLIER_FIELD_DEFINITIONS: Record<string, SupplierField[]> = {
     { key: "cutoff_buffer_minutes", label: "Cutoff Buffer (minutes)", type: "number", placeholder: "5 (blank = 5; prefer a sibling this long before a cutoff starts)" },
     { key: "resale_min_wait_minutes", label: "Resale Wait (minutes)", type: "number", placeholder: "0 (blank = 0; resell as soon as the supplier lists it active)" },
     { key: "status_breaker_pct", label: "Status Breaker %", type: "number", placeholder: "10 (blank = 10; 0 = off; more on/off changes than this share wait one sync)" },
+    { key: "hold_cap_minutes", label: "Cutoff Hold Cap (minutes)", type: "number", placeholder: "120 (blank = 120; 0 = never hold; rc 58 with no sibling waits for the cutoff to end only if it ends within this)" },
+    { key: "failover_storefront_floor_sen", label: "Failover Floor, Storefront (sen)", type: "number", placeholder: "0 (blank = 0; least platform profit an automatic failover may leave on a storefront order)" },
+    { key: "failover_reseller_floor_pct", label: "Failover Floor, Reseller %", type: "number", placeholder: "0.5 (blank = 0.5; least platform profit, as a share of the selling price, on a reseller order)" },
   ],
 };
 
