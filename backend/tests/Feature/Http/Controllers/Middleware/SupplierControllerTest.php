@@ -97,7 +97,7 @@ class SupplierControllerTest extends TestCase
         // decision 13 adds the optional low_balance_threshold (null
         // until set); ADR-083 decision 6 adds drift_threshold likewise, ADR-015's 2026-10-17 addendum price_sync_stale_alert_minutes, ADR-134 the transfer spread band.
         $this->assertSame(
-            ['base_url' => 'https://gamevion.cloud', 'games' => null, 'low_balance_threshold' => null, 'drift_threshold' => null, 'price_sync_stale_alert_minutes' => null, 'transfer_spread_min_pct' => null, 'transfer_spread_max_pct' => null, 'topup_lead_days' => null, 'buffer_margin_pct' => null, 'price_drop_hold_pct' => null, 'price_hold_hours' => null, 'mass_swing_limit' => null],
+            ['base_url' => 'https://gamevion.cloud', 'games' => null, 'low_balance_threshold' => null, 'drift_threshold' => null, 'price_sync_stale_alert_minutes' => null, 'transfer_spread_min_pct' => null, 'transfer_spread_max_pct' => null, 'topup_lead_days' => null, 'buffer_margin_pct' => null, 'price_drop_hold_pct' => null, 'price_hold_hours' => null, 'mass_swing_limit' => null, 'cutoff_buffer_minutes' => null, 'resale_min_wait_minutes' => null, 'status_breaker_pct' => null],
             $body['visible_config'],
         );
 
@@ -642,5 +642,23 @@ class SupplierControllerTest extends TestCase
             ->assertJsonPath('visible_config.games', ['mlbb_sgmy', 'hok']);
 
         $this->assertSame('gvk_x', $supplier->refresh()->api_config['api_key']);
+    }
+
+    /** ADR-147 decision 18: a number setting is blank (default), a number (0 included), or refused. */
+    public function test_number_settings_are_validated_and_zero_is_kept(): void
+    {
+        $this->actingAsAdmin();
+        $supplier = $this->supplier(['api_config' => ['base_url' => 'https://gamevion.cloud', 'api_key' => 'k', 'mass_swing_limit' => 'legacy typo']]);
+        $this->app->bind('supplier-adapter.gamevion', fn () => $this->fakeAdapter(true));
+
+        $this->putJson("/api/middleware/suppliers/{$supplier->id}", ['api_config' => ['cutoff_buffer_minutes' => '5 min']])
+            ->assertUnprocessable()->assertJsonValidationErrors('api_config.cutoff_buffer_minutes');
+
+        // Only the keys sent are checked, so a legacy value elsewhere never blocks a save.
+        $this->putJson("/api/middleware/suppliers/{$supplier->id}", ['api_config' => ['cutoff_buffer_minutes' => ' 0 ', 'status_breaker_pct' => '']])->assertOk();
+
+        $config = $supplier->refresh()->api_config;
+        $this->assertSame(0, $config['cutoff_buffer_minutes']);
+        $this->assertNull($config['status_breaker_pct']);
     }
 }
