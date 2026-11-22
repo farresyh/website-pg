@@ -10,6 +10,17 @@ export function formatRm(sen: number): string {
   })}`;
 }
 
+/**
+ * ADR-147 decision 8: the backend sends instants in UTC; the portal shows a
+ * time of day in one display timezone, Malaysia time today, changed here only.
+ */
+export const DISPLAY_TIME_ZONE = "Asia/Kuala_Lumpur";
+
+/** "00:30" in the display timezone, 24-hour. */
+export function formatDisplayTime(iso: string): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: DISPLAY_TIME_ZONE, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
+}
+
 export function formatDateTime(iso: string | null): string {
   if (!iso) return "—";
   return new Date(iso).toLocaleString("en-MY", {
@@ -86,8 +97,12 @@ export function paymentBadge(status: string): StatusBadge {
   )[status as "paid"] ?? { tone: "neutral", label: humanize(status) };
 }
 
-/** ADR-104 delivery words. "pending" (waiting on the supplier) reads as Pending; a partner is never told which supplier. */
-export function deliveryBadge(status: string): StatusBadge {
+/**
+ * ADR-104 delivery words. "pending" (waiting on the supplier) reads as Pending; a partner is never told which supplier.
+ * ADR-147 decision 14: a paid order held through a supplier cutoff reads "Held until HH:MM".
+ */
+export function deliveryBadge(status: string, heldUntil?: string | null): StatusBadge {
+  if (heldUntil) return { tone: "warning", label: `Held until ${formatDisplayTime(heldUntil)}` };
   const map: Record<string, StatusBadge> = {
     not_started: { tone: "neutral", label: "Not started" },
     processing: { tone: "warning", label: "Processing" },

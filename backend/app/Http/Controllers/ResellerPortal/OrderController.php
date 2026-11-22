@@ -84,6 +84,8 @@ class OrderController extends Controller
             'final_amount' => $order->final_amount,
             'payment_status' => $order->payment_status->value,
             'delivery_status' => $order->delivery_status->value,
+            // ADR-147 decision 14: when a held order will be sent (UTC).
+            'held_until' => $order->heldUntil()?->toIso8601ZuluString(),
             'wallet_refunded' => $walletRefund !== null,
             'wallet_refund' => $walletRefund !== null ? [
                 'amount_sen' => $walletRefund->amount,

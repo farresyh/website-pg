@@ -2,7 +2,7 @@ import type { FaqEntry } from "@/lib/faq-json-ld";
 import { z } from "zod";
 import { apiFetch, ApiError } from "@/lib/api-client";
 import { parseResponse } from "@/lib/schema-validation";
-import { catalogCache, safeRead } from "@/lib/cache";
+import { catalogCache, safeRead, scheduledCatalogCache } from "@/lib/cache";
 
 /**
  * Real request/response contracts for the public catalog endpoints
@@ -258,7 +258,8 @@ export async function listGames(): Promise<Game[]> {
   return safeRead(
     "listGames",
     async () => {
-      const raw = await apiFetch<unknown>(path, { next: catalogCache });
+      // ADR-147: `price_from_sen` follows the cutoff-ranked pick, which moves with the clock.
+      const raw = await apiFetch<unknown>(path, { next: scheduledCatalogCache });
       const wire = parseResponse(z.array(CatalogGameWireSchema), raw, "CatalogGameWire[]", path);
       return wire.map(toGame);
     },
@@ -313,7 +314,8 @@ export async function getGamePackages(slug: string, membershipToken?: string): P
     async () => {
       const raw = membershipToken
         ? await apiFetch<unknown>(path, { token: membershipToken, cache: "no-store" })
-        : await apiFetch<unknown>(path, { next: catalogCache });
+        : // ADR-147: which sibling is listed moves with each supplier's cutoff, with no save to purge it.
+          await apiFetch<unknown>(path, { next: scheduledCatalogCache });
       const wire = parseResponse(z.array(CatalogPackageWireSchema), raw, "CatalogPackageWire[]", path);
       return wire.map(toPackage);
     },

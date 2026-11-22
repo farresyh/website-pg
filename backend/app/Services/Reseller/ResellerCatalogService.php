@@ -88,20 +88,24 @@ final class ResellerCatalogService
      * global key, invalidated at `CatalogController::forgetIndexCache()`
      * — the same choke point every catalog write already passes through.
      *
-     * @return Collection<int, array{code: string, package: Package}>
+     * ADR-147 decision 8: `available_at` is when the package's supplier
+     * cutoff ends (UTC, ISO 8601), or null outside one. It still sells.
+     *
+     * @return Collection<int, array{code: string, package: Package, available_at: ?string}>
      */
     public function listAvailable(): Collection
     {
         return collect($this->cachedListing())->map(fn (array $row): array => [
             'code' => $row['code'],
             'package' => (new Package)->forceFill($row['package'])->syncOriginal(),
+            'available_at' => $row['available_at'] ?? null,
         ]);
     }
 
     public const CACHE_KEY = 'reseller.catalog.available';
 
     /**
-     * @return array<int, array{code: string, package: array<string, mixed>}>
+     * @return array<int, array{code: string, package: array<string, mixed>, available_at: ?string}>
      */
     private function cachedListing(): array
     {
@@ -127,6 +131,7 @@ final class ResellerCatalogService
                         'id', 'game_id', 'name', 'denomination', 'catalog_code',
                         'cost_price', 'standard_selling_price',
                     ]),
+                    'available_at' => $availability->availableAt($package)?->toIso8601ZuluString(),
                 ])
                 ->values())
                 ->values()

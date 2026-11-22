@@ -111,6 +111,16 @@ class OrderResource extends JsonResource
              */
             'created_at' => $order->created_at?->toIso8601String(),
             /**
+             * Set while delivery waits for a scheduled supplier cutoff to end: the
+             * order is paid and stays `not_started` until this time (UTC), then
+             * delivery starts on its own. `null` otherwise.
+             *
+             * @var string|null
+             *
+             * @format date-time
+             */
+            'held_until' => $order->heldUntil()?->toIso8601ZuluString(),
+            /**
              * Set when the order is delivered.
              *
              * @var string|null

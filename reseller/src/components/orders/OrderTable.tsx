@@ -42,7 +42,7 @@ export default function OrderTable({ orders, ownerType }: { orders: OrderListIte
           </thead>
           <tbody>
             {orders.map((order) => {
-              const delivery = deliveryBadge(order.delivery_status);
+              const delivery = deliveryBadge(order.delivery_status, order.held_until);
               const payment = paymentBadge(order.payment_status);
               const note = compensationNote(order);
               const when = dateAndTime(order.paid_at ?? order.created_at);
@@ -94,7 +94,7 @@ export default function OrderTable({ orders, ownerType }: { orders: OrderListIte
 }
 
 function OrderCard({ order, affiliate }: { order: OrderListItem; affiliate: boolean }) {
-  const delivery = deliveryBadge(order.delivery_status);
+  const delivery = deliveryBadge(order.delivery_status, order.held_until);
   const payment = paymentBadge(order.payment_status);
   const note = compensationNote(order);
   const when = dateAndTime(order.paid_at ?? order.created_at);

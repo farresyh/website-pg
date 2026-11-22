@@ -9,6 +9,7 @@ import { checkOrderPayment, trackOrder, TrackedOrderSchema, type TrackedOrder } 
 import { useSiteConfig } from "@/context/SiteConfigContext";
 import Button from "@/components/ui/Button";
 import StatusBadge from "@/components/order/StatusBadge";
+import { formatDisplayTime } from "@/lib/display-time";
 import { CHANNEL_GROUPS } from "@/components/order/PaymentChannelPicker";
 import RateOrderModal from "@/components/order/RateOrderModal";
 
@@ -88,6 +89,10 @@ function deriveStages(order: TrackedOrder): Stage[] {
   // resolving it (webhook/poll vs. a synchronous call) isn't their
   // concern.
   const delivering = order.delivery_status === "processing" || order.delivery_status === "pending";
+  // ADR-147: a paid order not yet sent (just paid, being moved to another
+  // package, or held through the supplier's cutoff) is still in progress.
+  const queued = paid && order.delivery_status === "not_started";
+  const held = queued && order.held_until ? `Held until ${formatDisplayTime(order.held_until)}` : null;
 
   return [
     { label: "Payment Received", sub: paid ? "Paid" : "Waiting", state: paid ? "done" : "active" },
@@ -97,8 +102,8 @@ function deriveStages(order: TrackedOrder): Stage[] {
       // is the one canonical "Delivered" label; a second identical string
       // in the tracker breaks Playwright's strict getByText (E2E golden
       // path) and reads as repetition.
-      sub: order.delivery_status === "delivered" ? "Complete" : delivering ? "Delivering…" : "Waiting",
-      state: order.delivery_status === "delivered" ? "done" : paid && delivering ? "active" : "pending",
+      sub: order.delivery_status === "delivered" ? "Complete" : held ?? (delivering || queued ? "Delivering…" : "Waiting"),
+      state: order.delivery_status === "delivered" ? "done" : paid && (delivering || queued) ? "active" : "pending",
     },
     { label: "Order Complete", sub: order.delivery_status === "delivered" ? "Done" : "Waiting", state: order.delivery_status === "delivered" ? "done" : "pending" },
   ];
@@ -356,7 +361,10 @@ export default function OrderStatusTracker({ orderNumber }: { orderNumber: strin
             </div>
             <div className="flex gap-2">
               <StatusBadge type="payment" status={order.payment_status} />
-              {!paymentFailed && <StatusBadge type="delivery" status={order.delivery_status} />}
+              {/* A paid order not yet sent reads as Processing, never "Waiting for Payment". */}
+              {!paymentFailed && (
+                <StatusBadge type="delivery" status={order.payment_status === "paid" && order.delivery_status === "not_started" ? "processing" : order.delivery_status} />
+              )}
             </div>
           </div>
 
