@@ -32,6 +32,22 @@ The version number on this documentation (shown in the API Reference) is the
 
 ## Changelog
 
+### 2026-11 — v1.7.0
+
+New response fields; nothing removed or renamed.
+
+- `GET /v1/catalog`: each package has `available_at`, `null` or the time
+  (UTC) a scheduled supplier cutoff on it ends. The package can still be
+  ordered; its delivery may wait until then.
+- The `Order` object (responses and the webhook body) has `held_until`: while
+  a paid order waits for a supplier's scheduled cutoff to end, it stays
+  `not_started` and `held_until` says until when (UTC). Delivery then starts
+  on its own; no webhook is sent for the wait.
+- An order can return to `not_started` once, without a webhook, when its
+  first seller is unavailable and PekanGame sends the same product through
+  another. The price you were charged does not change
+  ([Your first order](/first-order/#order-status-values)).
+
 ### 2026-11 — v1.6.2
 
 The `error` code is unchanged; only its `message` is new.
