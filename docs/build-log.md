@@ -2105,3 +2105,23 @@ First of ADR-147's four PRs (decisions 1–8).
 - Local `/api/catalog/games` 500s under `CACHE_STORE=database` (`backend/AGENTS.md` gotcha 5), not this change. Checked with `CACHE_STORE=redis php artisan serve --no-reload`: both catalog endpoints return 200.
 
 `php artisan test`: 4,089 passed.
+
+## 2026-11-22 — ADR-147 PR 2: resell at once, atomic Stage 1, status breaker, validated supplier settings (item 202)
+
+Second of ADR-147's four PRs (decisions 15–21).
+
+**What changed.**
+- **Resale.** `supplier_products.status_since` (written by Stage 1 only when `status_raw` changes) replaces `consecutive_active_syncs`, which the migration drops. `PendingReactivationAutoApprover` is now one rule: a package off for `supplier_sync` goes back on sale at the first successful sync that sees its product active after the deactivation, once the supplier's `resale_min_wait_minutes` (default 0) has passed. Its log trigger is `supplier_confirmed`. The `PENDING_REACTIVATION_AUTO_APPROVE` / `REACTIVATION_*` env keys are gone from config and `.env.example`.
+- **Stage 1.** `ProductSyncService` writes one transaction per supplier with bulk `upsert`s in chunks of 500, instead of about 3,170 queries. A product missing from a successful price list turns inactive with `status_since` now, but its `last_synced_at` stays stale so the vanish check still sees it. An empty list marks nothing, the same guard as the prune.
+- **Status breaker.** `SupplierSyncPolicy::throughStatusBreaker()` is shared by both directions. When more than `status_breaker_pct` (default 10%, at least 1, 0 = off) of a supplier's sellable non-combo packages would switch in one run, only changes the previous sync already saw apply. The run's `stats.status_breaker` records what was held.
+- **Finder.** `PendingReactivationFinder` keys products by (supplier, ref), so one supplier's product can no longer vouch for another supplier's package.
+- **Logs.** `deactivation_logs.code` records why a package went off. `app:prune-sync-logs` (daily, `sync-log-pruning`) drops `deactivation_logs` and `package_reactivation_logs` rows older than 180 days. `price_sync_runs` and `price_change_logs` are kept.
+- **Settings.** `SupplierSyncPolicy` replaces `PriceSwingPolicy` and is the one reader. `SupplierConfigSchema` has a `number` type: blank is the default, 0 is kept, and anything else is refused on save, only for the keys sent so a legacy value never blocks a save. Every numeric supplier setting now uses it. The admin form (`SUPPLIER_FIELD_DEFINITIONS`) mirrors it and adds Cutoff Buffer, Resale Wait and Status Breaker %. `PackageAvailability` reads each supplier's buffer, querying suppliers only when a cutoff is present.
+
+**Gotchas.**
+- The breaker needs a floor of 1: with nothing on sale its limit was 0, so one comeback tripped it.
+- `datetime` columns drop microseconds, so "seen before this run" compares whole-second timestamps, as `PackagePriceSyncService` already does.
+- Dropping a column on `supplier_products`, which `llm_report_catalog` reads, was checked on a copy of the dev sqlite first (`backend/AGENTS.md` gotcha 10). Laravel uses sqlite's native `DROP COLUMN`, so the views survive.
+- Item 173's "waits six syncs" test became "resells on the next sync" (decision 15).
+
+`php artisan test`: 4,094 passed. Admin: `tsc`, `lint` and 25 unit tests pass. The admin form change was not checked in a browser; check it on the PR's Vercel preview.
