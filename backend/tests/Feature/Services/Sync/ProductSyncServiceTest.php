@@ -9,6 +9,7 @@ use App\Models\SupplierProduct;
 use App\Models\SupplierTransfer;
 use App\Services\Supplier\SupplierAdapter;
 use App\Services\Supplier\SupplierCatalogItem;
+use App\Services\Supplier\SupplierCutoff;
 use App\Services\Supplier\SupplierOrderRequest;
 use App\Services\Supplier\SupplierResponse;
 use App\Services\Supplier\SupplierStatusCheckRequest;
@@ -444,12 +445,7 @@ class ProductSyncServiceTest extends TestCase
         $this->assertSame(0, SupplierProduct::query()->count());
     }
 
-    /**
-     * ADR-100 — Digiflazz's own `start_cut_off`/`end_cut_off`, carried
-     * from the adapter's `SupplierCatalogItem` straight onto the row,
-     * unvalidated (PendingReactivationAutoApprover decides what an
-     * ambiguous value means, not this pure-mirror stage).
-     */
+    /** ADR-147 decision 1: the raw strings for display, the parsed minutes for every reader; no cutoff is null. */
     public function test_sync_persists_the_cutoff_window_fields(): void
     {
         Http::fake(['open.er-api.com/*' => Http::response(['result' => 'success', 'rates' => ['MYR' => 0.000228]], 200)]);
@@ -458,15 +454,21 @@ class ProductSyncServiceTest extends TestCase
         $adapter = $this->fakeAdapter(true, [
             new SupplierCatalogItem(
                 'xld10', 'MLBB 10 Diamonds', 'Mobile Legends', 3200.0, 'active',
-                cutOffStart: '23:00', cutOffEnd: '01:00',
+                cutOffStart: '23:0', cutOffEnd: '1:0', cutoff: SupplierCutoff::fromRaw('23:0', '1:0'),
+            ),
+            new SupplierCatalogItem(
+                'xld20', 'MLBB 20 Diamonds', 'Mobile Legends', 6400.0, 'active',
+                cutOffStart: '23:0', cutOffEnd: '23:0', cutoff: SupplierCutoff::fromRaw('23:0', '23:0'),
             ),
         ]);
 
         $this->service()->sync($supplier, $adapter);
 
         $row = SupplierProduct::query()->where('external_ref', 'xld10')->firstOrFail();
-        $this->assertSame('23:00', $row->cutoff_start);
-        $this->assertSame('01:00', $row->cutoff_end);
+        $this->assertSame('23:0', $row->cutoff_start);
+        $this->assertSame('1:0', $row->cutoff_end);
+        $this->assertSame([1380, 60], [$row->cutoff_start_min, $row->cutoff_end_min]);
+        $this->assertNull(SupplierProduct::query()->where('external_ref', 'xld20')->firstOrFail()->cutoff());
     }
 
     /**
