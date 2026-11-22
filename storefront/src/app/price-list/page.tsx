@@ -1,6 +1,6 @@
 import type { Metadata, ResolvingMetadata } from "next";
 import { canonicalMetadata } from "@/lib/seo";
-import { pageMeta } from "@/lib/page-meta";
+import { CLOSED_PAGE_META, pageMeta } from "@/lib/page-meta";
 import { notFound } from "next/navigation";
 import SiteFooter from "@/components/layout/SiteFooter";
 import ResellerPriceListBrowser from "@/components/price-list/ResellerPriceListBrowser";
@@ -9,6 +9,7 @@ import { getResellerPriceList } from "@/lib/reseller-price-list";
 
 export async function generateMetadata(_props: unknown, parent: ResolvingMetadata): Promise<Metadata> {
   const branding = await getBranding();
+  if (!branding.capabilities.priceList) return CLOSED_PAGE_META;
   return {
     ...(await canonicalMetadata("/price-list", parent)),
     ...pageMeta("price-list", branding.storeName),

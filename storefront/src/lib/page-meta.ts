@@ -100,3 +100,10 @@ export const LEGAL_PAGE_PATHS = ["/terms", "/privacy", "/about-us", "/refund-pol
 export function legalPageRobots(isPrimary: boolean): { robots?: { index: false; follow: true } } {
   return isPrimary ? {} : { robots: { index: false, follow: true } };
 }
+
+/**
+ * ADR-140 2026-11-22 addendum (2): the metadata of a feature page on a brand
+ * that does not offer the feature (`branding.capabilities`). The page body is a
+ * 404, so the tab title and the search snippet must not name the feature either.
+ */
+export const CLOSED_PAGE_META = { title: "Page not found", robots: { index: false, follow: false } } as const;

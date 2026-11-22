@@ -9,10 +9,12 @@ import { getJokiCatalog } from "@/lib/joki";
 import { listPaymentChannels } from "@/lib/payment-methods";
 import { getBranding } from "@/lib/branding";
 import { canonicalMetadata } from "@/lib/seo";
+import { CLOSED_PAGE_META } from "@/lib/page-meta";
 import { resolveWhatsappHref } from "@/lib/whatsapp";
 
 export async function generateMetadata(_props: unknown, parent: ResolvingMetadata): Promise<Metadata> {
   const branding = await getBranding();
+  if (!branding.capabilities.joki) return CLOSED_PAGE_META;
 
   return {
     ...(await canonicalMetadata("/joki", parent, null)),

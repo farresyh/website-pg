@@ -1,3 +1,4 @@
+import { CLOSED_PAGE_META } from "@/lib/page-meta";
 import type { Metadata, ResolvingMetadata } from "next";
 import { notFound } from "next/navigation";
 import SiteFooter from "@/components/layout/SiteFooter";
@@ -15,7 +16,7 @@ interface CheckIdFamilyPageProps {
 export async function generateMetadata({ params }: CheckIdFamilyPageProps, parent: ResolvingMetadata): Promise<Metadata> {
   const { slug } = await params;
   const [branding, found] = await Promise.all([getBranding(), getPlayerCheckFamily(slug)]);
-  if (!found) return { title: `Game ID Checker - ${branding.storeName}` };
+  if (!found || !branding.capabilities.checkId) return CLOSED_PAGE_META;
 
   const { family, indexable } = found;
   const idWord = guideFor(family.key).idLabel;

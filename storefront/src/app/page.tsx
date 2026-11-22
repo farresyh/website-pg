@@ -16,6 +16,7 @@ import { canonicalMetadata, jsonLdHtml } from "@/lib/seo";
 import { faqPageJsonLd } from "@/lib/faq-json-ld";
 import { listFaqs } from "@/lib/faq";
 import { getBranding } from "@/lib/branding";
+import type { HighlightFacts } from "@/lib/home-highlights";
 
 // ADR-071 PR1: `force-dynamic` removed — catalog/hero reads are cached
 // in Next's Data Cache (`catalogCache`), so this page is served from
@@ -43,14 +44,22 @@ export default async function HomePage() {
   // structured data always matches visible text.
   const faqJsonLd = faqPageJsonLd(faqs);
 
+  // ADR-140 2026-11-22 addendum (2): the home page promises only what this brand offers.
+  const facts: HighlightFacts = {
+    capabilities: branding.capabilities,
+    deliveryEstimate: branding.deliveryEstimate,
+    supportHours: branding.supportHours,
+    gameCount: games.length,
+  };
+
   return (
     <>
       {faqJsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(faqJsonLd) }} />}
       <main className="pb-nav lg:pb-0">
-        <HeroSection games={games} slides={slides} />
+        <HeroSection games={games} slides={slides} facts={facts} />
         <PopularPicksSection games={games} />
         <NewArrivalsSection games={games} />
-        <WhyChooseUsSection storeName={branding.storeName} />
+        <WhyChooseUsSection storeName={branding.storeName} facts={facts} />
         <PaymentMethodsSection channels={paymentChannels} />
         <TestimonialsSection reviews={reviews} />
         <FaqSection items={faqs} />
