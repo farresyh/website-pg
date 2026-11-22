@@ -77,7 +77,7 @@ class OffAtSupplierControllerTest extends TestCase
         $this->assertFalse($rows->has($adminOff->id));
         $this->assertSame('Not listed as available', $rows[$unlisted->id]['reason_label']);
         $this->assertSame('inactive', $rows[$unlisted->id]['supplier_status']);
-        $this->assertSame('23:0–0:30 WIB', $rows[$unlisted->id]['cutoff']);
+        $this->assertSame('23:00–00:30 WIB', $rows[$unlisted->id]['cutoff']);
         $this->assertSame('Supplier has no deposit', $rows[$unfunded->id]['reason_label']);
         $this->assertNull($rows[$unfunded->id]['cutoff']);
         $this->assertArrayNotHasKey('cost_price', $rows[$unlisted->id]);

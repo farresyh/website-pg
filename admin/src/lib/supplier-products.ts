@@ -23,8 +23,9 @@ export interface SupplierProduct {
   /** ADR-147 decision 1: the supplier's cutoff as it gives it (WIB, e.g. "23:0"). */
   cutoff_start?: string | null;
   cutoff_end?: string | null;
-  /** Null when the product has no cutoff (start equal to end, missing or unreadable). */
+  /** Minutes of the day, WIB; null when the product has no cutoff (start equal to end, missing or unreadable). */
   cutoff_start_min?: number | null;
+  cutoff_end_min?: number | null;
   last_synced_at: string;
   is_promoted: boolean;
 }

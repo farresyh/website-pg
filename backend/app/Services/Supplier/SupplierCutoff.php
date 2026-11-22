@@ -34,6 +34,14 @@ final class SupplierCutoff
     }
 
     /** Inside the window at $at, the window opening $bufferMin earlier. */
+    /** "23:00–00:30 WIB", for an admin screen. */
+    public function label(): string
+    {
+        $hhmm = fn (int $min) => sprintf('%02d:%02d', intdiv($min, 60), $min % 60);
+
+        return $hhmm($this->startMin).'–'.$hhmm($this->endMin).' WIB';
+    }
+
     public function contains(CarbonInterface $at, int $bufferMin = 0): bool
     {
         $now = self::minuteOfDay($at);

@@ -49,7 +49,7 @@ class OffAtSupplierController extends Controller
         $products = SupplierProduct::query()
             ->whereIn('supplier_id', $packages->pluck('supplier_id')->unique())
             ->whereIn('external_ref', $packages->pluck('supplier_package_ref')->unique())
-            ->get(['supplier_id', 'external_ref', 'status_raw', 'status_since', 'cutoff_start', 'cutoff_end', 'cutoff_start_min'])
+            ->get(['supplier_id', 'external_ref', 'status_raw', 'status_since', 'cutoff_start_min', 'cutoff_end_min'])
             ->keyBy(fn (SupplierProduct $p) => "{$p->supplier_id}|{$p->external_ref}");
 
         return response()->json($packages->map(function (Package $package) use ($products) {
@@ -67,8 +67,8 @@ class OffAtSupplierController extends Controller
                 // The supplier's own word on the product, from the last sync that saw it.
                 'supplier_status' => $product?->status_raw,
                 'supplier_status_since' => $product?->status_since?->toIso8601String(),
-                // Shown as the supplier gives it (WIB); null when it has none (ADR-147 decision 1).
-                'cutoff' => $product?->cutoff_start_min !== null ? "{$product->cutoff_start}–{$product->cutoff_end} WIB" : null,
+                // WIB, the supplier's own zone; null when it has none (ADR-147 decision 1).
+                'cutoff' => $product?->cutoff()?->label(),
             ];
         })->values());
     }

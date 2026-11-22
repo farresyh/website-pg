@@ -47,6 +47,7 @@ import {
   promoteSupplierProduct,
   repointSupplierProduct,
 } from "@/lib/supplier-products";
+import { formatCutoff } from "@/lib/cutoff";
 import {
   CUSTOMER_NO_SEPARATOR_OPTIONS,
   EXTRA_FIELD_OPTIONS,
@@ -433,12 +434,10 @@ export default function ProductManagerPage() {
                                   <br />
                                   <span className="text-theme-xs text-ink-subtle">ID: {product.external_ref}</span>
                                   {/* ADR-147 decision 20: still sells inside it; a sibling outside ranks first. */}
-                                  {product.cutoff_start_min != null && (
+                                  {formatCutoff(product) && (
                                     <>
                                       <br />
-                                      <span className="text-theme-xs text-ink-subtle">
-                                        Cutoff {product.cutoff_start}–{product.cutoff_end} WIB
-                                      </span>
+                                      <span className="text-theme-xs text-ink-subtle">Cutoff {formatCutoff(product)}</span>
                                     </>
                                   )}
                                 </DataTableCell>
