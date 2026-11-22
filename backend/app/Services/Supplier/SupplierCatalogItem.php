@@ -37,12 +37,12 @@ final class SupplierCatalogItem
         // downstream uses.
         public readonly ?float $rawPrice = null,
         public readonly ?string $rawCurrency = null,
-        // ADR-100 — Digiflazz's own `start_cut_off`/`end_cut_off`
-        // ("hh:mm", Asia/Jakarta local time), a seller's documented
-        // daily maintenance window. `null` for every other supplier
-        // (no adapter maps these but Digiflazz's) and for a Digiflazz
-        // product with no cutoff set.
+        // Digiflazz's own `start_cut_off`/`end_cut_off`, raw for display.
+        // `null` for every other supplier.
         public readonly ?string $cutOffStart = null,
         public readonly ?string $cutOffEnd = null,
+        // ADR-147 decision 1: the same window parsed by the adapter; null
+        // when the seller has none (start equal to end) or it is unreadable.
+        public readonly ?SupplierCutoff $cutoff = null,
     ) {}
 }

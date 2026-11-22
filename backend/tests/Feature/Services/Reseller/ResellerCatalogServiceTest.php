@@ -220,6 +220,7 @@ class ResellerCatalogServiceTest extends TestCase
         DB::disableQueryLog();
 
         $this->assertCount(4, $items);
-        $this->assertLessThanOrEqual(2, $count, "expected 2 queries (games + packages), got {$count}");
+        // ADR-147: one more for every cutoff in the listing, still flat in the game count.
+        $this->assertLessThanOrEqual(3, $count, "expected 3 queries (games + packages + cutoffs), got {$count}");
     }
 }

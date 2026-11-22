@@ -10,12 +10,14 @@ use App\Models\PlayerValidation;
 use App\Models\PlayerValidatorProfile;
 use App\Models\Reseller;
 use App\Models\Supplier;
+use App\Models\SupplierProduct;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
 use App\Services\PlayerValidation\PlayerValidationResult;
 use App\Services\PlayerValidation\PlayerValidator;
 use App\Services\PlayerValidation\ProviderUnavailableException;
 use App\Services\Reseller\Bot\ResellerBotService;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\ResellerBotFixtures;
@@ -45,6 +47,39 @@ class ResellerBotOrderTest extends TestCase
 
         $this->assertSame(10000 - 1100, app(LedgerService::class)->balance(LedgerOwnerType::ResellerWallet, $reseller->id));
         $this->assertDatabaseHas('orders', ['player_id' => '51049607', 'server_id' => '2005', 'wallet_reseller_id' => $reseller->id]);
+    }
+
+    /**
+     * ADR-147 decision 7: `.list` is cached for 60 s while `.order` resolves
+     * fresh. When PG1 enters its cutoff inside that minute, the order would
+     * pick the dearer PG2; it is refused instead, with nothing debited.
+     */
+    public function test_order_never_debits_more_than_the_listed_price(): void
+    {
+        Queue::fake();
+        $pg1 = $this->makePackage(costPrice: 1000, resellerCode: 'MLMY');
+        $pg2 = Package::query()->create([
+            'game_id' => $pg1->game_id, 'name' => '14 Diamond PG2', 'denomination' => 14,
+            'cost_price' => 1050, 'standard_selling_price' => 1250,
+            'supplier_id' => $pg1->supplier_id, 'supplier_package_ref' => 'B', 'is_active' => true,
+        ]);
+        foreach ([[$pg1, 1425, 15], [$pg2, null, null]] as [$package, $start, $end]) {
+            SupplierProduct::query()->create([
+                'supplier_id' => $package->supplier_id, 'external_ref' => $package->supplier_package_ref, 'name' => 'x',
+                'status_raw' => 'active', 'last_synced_at' => now(), 'cutoff_start_min' => $start, 'cutoff_end_min' => $end,
+            ]);
+        }
+        $reseller = $this->makeLinkedReseller(walletBalance: 10000, markupPercent: 10);
+
+        $this->travelTo(CarbonImmutable::parse('2026-11-22 23:39:30', 'Asia/Jakarta'));
+        app(ResellerBotService::class)->handle(self::GROUP_ID, '.list MLMY', 'msg-1', now()->getTimestamp());
+
+        $this->travelTo(CarbonImmutable::parse('2026-11-22 23:40:10', 'Asia/Jakarta'));
+        app(ResellerBotService::class)->handle(self::GROUP_ID, '.order MLMY-14 51049607 2005', 'msg-2', now()->getTimestamp());
+
+        $this->assertSame(0, Order::query()->count());
+        $this->assertSame(10000, app(LedgerService::class)->balance(LedgerOwnerType::ResellerWallet, $reseller->id));
+        $this->assertStringContainsString('Harga baru berubah kepada RM11.55', collect($this->replies())->last());
     }
 
     public function test_order_is_idempotent_on_a_repeated_whatsapp_message_id(): void

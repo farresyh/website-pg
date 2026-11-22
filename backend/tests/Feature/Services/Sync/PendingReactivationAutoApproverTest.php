@@ -6,7 +6,6 @@ use App\Models\DeactivationLog;
 use App\Models\Game;
 use App\Models\Package;
 use App\Models\PackageReactivationLog;
-use App\Models\PriceSyncRun;
 use App\Models\Supplier;
 use App\Models\SupplierProduct;
 use App\Services\Sync\PendingReactivationAutoApprover;
@@ -68,48 +67,18 @@ class PendingReactivationAutoApproverTest extends TestCase
         $this->assertSame(0, PackageReactivationLog::query()->count());
     }
 
-    public function test_cutoff_window_match_approves_immediately_regardless_of_streak(): void
-    {
-        config(['packages.pending_reactivation_auto_approve' => true]);
-        // 2026-09-16 16:30 UTC = 23:30 Asia/Jakarta — inside a
-        // 23:00-01:00 (wraparound) cutoff window.
-        Carbon::setTestNow(Carbon::parse('2026-09-16 16:30:00', 'UTC'));
-
-        [$supplier, $package] = $this->pendingPackage(productOverrides: [
-            'cutoff_start' => '23:00', 'cutoff_end' => '01:00', 'consecutive_active_syncs' => 0,
-        ]);
-        $run = PriceSyncRun::query()->create(['status' => 'running']);
-
-        $approved = app(PendingReactivationAutoApprover::class)->run($supplier, $run->id);
-
-        $this->assertSame(1, $approved);
-        $package->refresh();
-        $this->assertTrue($package->is_active);
-        $this->assertNull($package->deactivated_reason);
-        $this->assertNull($package->deactivated_at);
-
-        $log = PackageReactivationLog::query()->where('package_id', $package->id)->firstOrFail();
-        $this->assertSame('cutoff_window', $log->trigger);
-        $this->assertSame($run->id, $log->price_sync_run_id);
-    }
-
-    public function test_ambiguous_cutoff_start_equals_end_falls_through_to_stability_gate(): void
+    /** ADR-147: a cutoff no longer puts a package back on sale; only the streak does. */
+    public function test_being_inside_a_cutoff_window_never_approves_on_its_own(): void
     {
         config(['packages.pending_reactivation_auto_approve' => true]);
         Carbon::setTestNow(Carbon::parse('2026-09-16 16:30:00', 'UTC')); // 23:30 WIB
 
-        // Would match a real "23:30-ish" window, but start===end is
-        // Digiflazz's own "possibly unset" sentinel — must NOT
-        // auto-approve via the cutoff trigger. Streak is also below
-        // the stability threshold, so this package must stay pending
-        // via EITHER path.
         [$supplier, $package] = $this->pendingPackage(productOverrides: [
-            'cutoff_start' => '00:00', 'cutoff_end' => '00:00', 'consecutive_active_syncs' => 0,
+            'cutoff_start' => '23:0', 'cutoff_end' => '1:0', 'cutoff_start_min' => 1380, 'cutoff_end_min' => 60,
+            'consecutive_active_syncs' => 0,
         ]);
 
-        $approved = app(PendingReactivationAutoApprover::class)->run($supplier, null);
-
-        $this->assertSame(0, $approved);
+        $this->assertSame(0, app(PendingReactivationAutoApprover::class)->run($supplier, null));
         $this->assertFalse($package->fresh()->is_active);
     }
 

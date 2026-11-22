@@ -6,6 +6,7 @@ use App\Services\Http\TransientFailureRetryPolicy;
 use App\Services\Supplier\RequestLog\SupplierRequestLogger;
 use App\Services\Supplier\SupplierAdapter;
 use App\Services\Supplier\SupplierCatalogItem;
+use App\Services\Supplier\SupplierCutoff;
 use App\Services\Supplier\SupplierOrderRequest;
 use App\Services\Supplier\SupplierResponse;
 use App\Services\Supplier\SupplierStatusCheckRequest;
@@ -477,12 +478,10 @@ final class DigiflazzAdapter implements SupplierAdapter
             // line in the Product Manager.
             rawPrice: isset($item['price']) ? (float) $item['price'] : null,
             rawCurrency: isset($item['price']) ? 'IDR' : null,
-            // ADR-100 — carried raw, "hh:mm" or absent; validated/used
-            // only downstream (PendingReactivationAutoApprover), never
-            // here (Stage 1 stays a pure mirror, per this class's own
-            // docblock).
+            // ADR-147 decision 1: raw for display, parsed once here.
             cutOffStart: $item['start_cut_off'] ?? null,
             cutOffEnd: $item['end_cut_off'] ?? null,
+            cutoff: SupplierCutoff::fromRaw($item['start_cut_off'] ?? null, $item['end_cut_off'] ?? null),
         );
     }
 

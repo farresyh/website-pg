@@ -2085,3 +2085,23 @@ The first dormancy run (21 Nov, 10:00 MYT) warned the right two resellers (#1 Fi
 - A red-first test runs the sender on both dormancy rows and asserts `sent`. It reproduces the prod error without the fix.
 
 **Still open after release.** The 21 Nov group warnings stay skipped. Re-sending them is a prod write that needs the founder's go-ahead. Without a transaction, Naeem Industries is deactivated on 24 Nov, so this fix must reach `main` before then for that group notice to arrive. FixFast transacted later on 21 Nov, so its idle spell restarted.
+
+## 2026-11-22 — ADR-147 PR 1: Digiflazz cutoff parsed once, one "sellable now" seam, cutoff as a preference (item 202)
+
+First of ADR-147's four PRs (decisions 1–8).
+
+**What changed.**
+- `SupplierCutoff` is the one parser of Digiflazz's `start_cut_off`/`end_cut_off`. It reads prod's unpadded values (`0:15`, `23:0`, `5:0`), the window is `[start, end)` in WIB and may wrap midnight, and start equal to end (the founder: no cutoff, sells 24 hours), missing or unreadable is null. `WibTime` is the only place that names `Asia/Jakarta`.
+- `supplier_products.cutoff_start_min/end_min` hold the parsed window, backfilled from the raw strings by the migration. The raw strings stay for display.
+- `PackageAvailability::snapshot()` loads every cutoff a listing needs in one query (plus two for combos) and answers per package: in cutoff (with a 5-minute buffer, a constant until PR 2's per-supplier setting), and when it ends (UTC). A combo is in cutoff when any component is.
+- `AvailabilitySnapshot::cheapest()` is the one pick: outside cutoff first, then the caller's price, then id. `Package::cheapestActiveFor()` (reseller API and bot) and `dedupeActivePerGame()` (reseller listing) use it with cost. `CatalogController` uses it with the brand's selling price, and `price_from_sen` now follows the package the listing shows. An invariant test pins that the two picks agree.
+- A package in cutoff still sells when every sibling is in cutoff, and `is_active` is never touched (decision 4).
+- The bot's `.order` passes the price `.list` shows now as `maxPriceSen`, and a pick that moved inside the 60 s listing cache is refused with "Harga baru berubah…", nothing debited (decision 7).
+- `PendingReactivationAutoApprover`'s `cutoff_window` trigger is removed; its two tests are replaced by one proving a cutoff never resells on its own.
+
+**Gotchas.**
+- Every old cutoff test used padded `'23:00'`/`'01:00'`, which is why the string-compare bug never showed. The new tests use prod's formats.
+- `ResellerCatalogServiceTest`'s query bound went 2 → 3 (one cutoff query, still flat in the game count).
+- Local `/api/catalog/games` 500s under `CACHE_STORE=database` (`backend/AGENTS.md` gotcha 5), not this change. Checked with `CACHE_STORE=redis php artisan serve --no-reload`: both catalog endpoints return 200.
+
+`php artisan test`: 4,089 passed.

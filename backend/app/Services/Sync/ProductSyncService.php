@@ -106,12 +106,11 @@ final class ProductSyncService
                     'raw_price' => $item->rawPrice,
                     'raw_currency' => $item->rawCurrency,
                     'status_raw' => $item->status,
-                    // ADR-100 — Digiflazz-only (null on every other
-                    // adapter); PendingReactivationAutoApprover decides
-                    // what an ambiguous `cutoff_start === cutoff_end`
-                    // means, not this pure-mirror stage.
+                    // ADR-147 decision 1: raw for display, minutes for every reader.
                     'cutoff_start' => $item->cutOffStart,
                     'cutoff_end' => $item->cutOffEnd,
+                    'cutoff_start_min' => $item->cutoff?->startMin,
+                    'cutoff_end_min' => $item->cutoff?->endMin,
                     'consecutive_active_syncs' => $consecutiveActiveSyncs,
                     'last_synced_at' => $syncedAt,
                 ],

@@ -138,8 +138,8 @@ class DigiflazzAdapterTest extends TestCase
                         'price' => 3200,
                         'buyer_product_status' => true,
                         'seller_product_status' => true,
-                        'start_cut_off' => '23:00',
-                        'end_cut_off' => '01:00',
+                        'start_cut_off' => '23:45',
+                        'end_cut_off' => '0:15',
                     ],
                 ],
             ], 200),
@@ -161,9 +161,11 @@ class DigiflazzAdapterTest extends TestCase
         // figure is kept for a Product Manager sanity line.
         $this->assertSame(3200.0, $result->data[0]->rawPrice);
         $this->assertSame('IDR', $result->data[0]->rawCurrency);
-        // ADR-100 — carried raw for PendingReactivationAutoApprover.
-        $this->assertSame('23:00', $result->data[0]->cutOffStart);
-        $this->assertSame('01:00', $result->data[0]->cutOffEnd);
+        // ADR-147 decision 1: raw for display, parsed once (prod sends it unpadded).
+        $this->assertSame('23:45', $result->data[0]->cutOffStart);
+        $this->assertSame('0:15', $result->data[0]->cutOffEnd);
+        $this->assertSame(1425, $result->data[0]->cutoff->startMin);
+        $this->assertSame(15, $result->data[0]->cutoff->endMin);
     }
 
     /**
@@ -187,6 +189,7 @@ class DigiflazzAdapterTest extends TestCase
 
         $this->assertNull($result->data[0]->cutOffStart);
         $this->assertNull($result->data[0]->cutOffEnd);
+        $this->assertNull($result->data[0]->cutoff);
     }
 
     /**
