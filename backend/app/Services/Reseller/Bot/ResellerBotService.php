@@ -24,6 +24,7 @@ use App\Services\Pricing\OrderPricingResolver;
 use App\Services\Reseller\InvalidWalletTopupAmountException;
 use App\Services\Reseller\NoResellerTierAssignedException;
 use App\Services\Reseller\PendingWalletTopupAlreadyExistsException;
+use App\Services\Reseller\PriceAboveMaxException;
 use App\Services\Reseller\ResellerAccountStatus;
 use App\Services\Reseller\ResellerCatalogService;
 use App\Services\Reseller\ResellerInactiveException;
@@ -381,6 +382,8 @@ final class ResellerBotService
 
         try {
             $order = $this->placement->placeOrder($reseller, new ResellerOrderPlacementRequest(
+                // ADR-147 decision 7: never debit more than `.list` shows now.
+                maxPriceSen: $this->listedPriceSen($reseller, (string) $command->productCode),
                 playerId: (string) $command->playerId,
                 serverId: $command->serverId,
                 costPriceSen: $package->cost_price,
@@ -404,6 +407,10 @@ final class ResellerBotService
             $this->logFailure($reseller, $groupId, $command->raw, 'insufficient_balance');
 
             return ['Baki Pembelian tidak mencukupi.', null];
+        } catch (PriceAboveMaxException $e) {
+            $this->logFailure($reseller, $groupId, $command->raw, 'price_changed');
+
+            return ['Harga baru berubah kepada RM'.ResellerBotReplyFormatter::formatSen($e->currentPriceSen).'. Order tidak diproses dan Baki Pembelian tidak ditolak. Sila hantar .order semula dalam seminit.', null];
         }
 
         // ADR-076 decision 4 — capture the exact originating group now,
@@ -419,6 +426,19 @@ final class ResellerBotService
         );
 
         return [ResellerBotReplyFormatter::orderPlaced($order), $order->id];
+    }
+
+    /** The price `.list` shows this reseller for the code right now; null when it lists nothing for it. */
+    private function listedPriceSen(Reseller $reseller, string $code): ?int
+    {
+        $listed = $this->catalog->listAvailable()->firstWhere('code', strtoupper(trim($code)));
+        $tier = $reseller->tier;
+
+        return $listed === null || $tier === null ? null : $this->pricingResolver->resolveResellerWallet(
+            $listed['package']->cost_price,
+            $listed['package']->standard_selling_price,
+            (float) $tier->markup_percent,
+        )->sellingPriceSen;
     }
 
     /**
