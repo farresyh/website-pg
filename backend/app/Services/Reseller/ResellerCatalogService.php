@@ -4,6 +4,7 @@ namespace App\Services\Reseller;
 
 use App\Models\Game;
 use App\Models\Package;
+use App\Services\Catalog\PackageAvailability;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 
@@ -110,13 +111,15 @@ final class ResellerCatalogService
                 ->where('is_active', true)
                 ->get(['id', 'reseller_code']);
 
-            $packagesByGame = Package::query()
+            $packages = Package::query()
                 ->whereIn('game_id', $games->pluck('id'))
                 ->where('is_active', true)
-                ->get()
-                ->groupBy('game_id');
+                ->get();
+            // ADR-147: one cutoff snapshot for the whole listing, not one per game.
+            $availability = app(PackageAvailability::class)->snapshot($packages);
+            $packagesByGame = $packages->groupBy('game_id');
 
-            return $games->flatMap(fn (Game $game) => Package::dedupeActivePerGame($packagesByGame->get($game->id, collect()))
+            return $games->flatMap(fn (Game $game) => Package::dedupeActivePerGame($packagesByGame->get($game->id, collect()), $availability)
                 ->filter(fn (Package $package) => $package->denomination !== null || $package->catalog_code !== null)
                 ->map(fn (Package $package): array => [
                     'code' => $game->reseller_code.'-'.($package->denomination ?? $package->catalog_code),
