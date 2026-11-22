@@ -1,6 +1,6 @@
 # ADR-015: Price Sync — cost propagation + deactivation detection (built 2026-07-26)
 
-> **Standing (2026-11-06):** In force; decision 3 (manual-only reactivation) reversed by ADR-100; a package is switched on only through one seam with live blockers (2026-11-05 addendum); ownership of switch-off and creation moved to [ADR-138](./ADR-138-package-sale-lifecycle.md). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-11-22):** In force; decision 3 (manual-only reactivation) reversed by ADR-100, whose triggers [ADR-147](./ADR-147-supplier-cutoff-and-price-sync-revamp.md) replaced (a package resells at the first confirmed-active sync; Pending Reactivation became "Off at supplier", Dismiss only); a package is switched on only through one seam with live blockers (2026-11-05 addendum); ownership of switch-off and creation moved to [ADR-138](./ADR-138-package-sale-lifecycle.md). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted (design) — 2026-07-26 (grilled with the founder one decision at a time, using the `codebase-design`/`domain-modeling` vocabulary, before any code — explicit founder instruction: this session is audit + research + plan only, build happens next session)
 
