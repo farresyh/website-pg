@@ -8,7 +8,7 @@ namespace App\Services\Supplier;
  * AppServiceProvider — see the fix/supplier-config-guard branch that
  * introduced this class). Single source of truth for which
  * `api_config` keys a supplier driver needs and how each is classified
- * (`text`/`secret`/`boolean`/`list`). Mirrored (not shared — different
+ * (`text`/`number`/`secret`/`boolean`/`list`). Mirrored (not shared — different
  * language) by the frontend's SUPPLIER_FIELD_DEFINITIONS
  * (admin/src/lib/suppliers.ts); keep both in sync by hand when a
  * supplier's real field shape changes.
@@ -74,28 +74,38 @@ final class SupplierConfigSchema
         //
         // ADR-138 decision 15 — `price_drop_hold_pct` (absent = 30),
         // `price_hold_hours` (absent = 24), `mass_swing_limit` (absent = 10).
+        //
+        // ADR-147 decision 18 — `cutoff_buffer_minutes` (absent = 5),
+        // `resale_min_wait_minutes` (absent = 0), `status_breaker_pct`
+        // (absent = 10, 0 = off). Read only through SupplierSyncPolicy.
+        //
+        // A `number` field is blank (the default) or numeric; anything
+        // else is refused on save (invalidNumberKeys()).
         'digiflazz' => [
             'category_whitelist' => 'list',
             'webhook_secret' => 'secret',
-            'low_balance_threshold' => 'text',
-            'drift_threshold' => 'text',
-            'price_sync_stale_alert_minutes' => 'text',
-            'transfer_spread_min_pct' => 'text',
-            'transfer_spread_max_pct' => 'text',
-            'topup_lead_days' => 'text',
-            'buffer_margin_pct' => 'text',
-            'price_drop_hold_pct' => 'text',
-            'price_hold_hours' => 'text',
-            'mass_swing_limit' => 'text',
+            'low_balance_threshold' => 'number',
+            'drift_threshold' => 'number',
+            'price_sync_stale_alert_minutes' => 'number',
+            'transfer_spread_min_pct' => 'number',
+            'transfer_spread_max_pct' => 'number',
+            'topup_lead_days' => 'number',
+            'buffer_margin_pct' => 'number',
+            'price_drop_hold_pct' => 'number',
+            'price_hold_hours' => 'number',
+            'mass_swing_limit' => 'number',
+            'cutoff_buffer_minutes' => 'number',
+            'resale_min_wait_minutes' => 'number',
+            'status_breaker_pct' => 'number',
         ],
         // ADR-137 decision 9: `webhook_secret` only authenticates
         // GamevionWebhookController, so it does not gate the adapter.
         // ADR-137 2026-11-05 decision 1: `games`, the codes chosen in the
         // games picker; empty fails the sync with a message, so it is optional.
-        'gamevion' => ['games' => 'list', 'webhook_secret' => 'secret', 'low_balance_threshold' => 'text', 'drift_threshold' => 'text', 'price_sync_stale_alert_minutes' => 'text', 'transfer_spread_min_pct' => 'text', 'transfer_spread_max_pct' => 'text', 'topup_lead_days' => 'text', 'buffer_margin_pct' => 'text', 'price_drop_hold_pct' => 'text', 'price_hold_hours' => 'text', 'mass_swing_limit' => 'text'],
+        'gamevion' => ['games' => 'list', 'webhook_secret' => 'secret', 'low_balance_threshold' => 'number', 'drift_threshold' => 'number', 'price_sync_stale_alert_minutes' => 'number', 'transfer_spread_min_pct' => 'number', 'transfer_spread_max_pct' => 'number', 'topup_lead_days' => 'number', 'buffer_margin_pct' => 'number', 'price_drop_hold_pct' => 'number', 'price_hold_hours' => 'number', 'mass_swing_limit' => 'number', 'cutoff_buffer_minutes' => 'number', 'resale_min_wait_minutes' => 'number', 'status_breaker_pct' => 'number'],
         // ADR-125 decisions 2-3: a manual supplier's own settings. Absent
         // `reply_sla_minutes` means the default (Supplier::DEFAULT_MANUAL_SLA_MINUTES).
-        'manual' => ['reply_sla_minutes' => 'text'],
+        'manual' => ['reply_sla_minutes' => 'number'],
     ];
 
     /**
@@ -156,6 +166,14 @@ final class SupplierConfigSchema
                 continue;
             }
 
+            // ADR-147 decision 18: blank is the default; a number is stored as one.
+            if ($type === 'number') {
+                $value = is_string($config[$key]) ? trim($config[$key]) : $config[$key];
+                $config[$key] = $value === '' || $value === null ? null : (is_numeric($value) ? $value + 0 : $value);
+
+                continue;
+            }
+
             // ADR-069 stress-test Q6 — trim every scalar string value
             // (`text` + `secret`). A paste artifact (trailing newline in
             // `webhook_secret` → every signature 401s; trailing space in
@@ -167,6 +185,23 @@ final class SupplierConfigSchema
         }
 
         return $config;
+    }
+
+    /**
+     * ADR-147 decision 18: `number` keys holding something that is neither
+     * blank nor numeric, after normalizeConfig(). A typo like "5 min" used
+     * to fall silently back to the default.
+     *
+     * @param  array<string, mixed>  $config
+     * @return list<string>
+     */
+    public static function invalidNumberKeys(string $driver, array $config): array
+    {
+        return array_values(array_keys(array_filter(
+            self::fieldsFor($driver),
+            fn (string $type, string $key) => $type === 'number' && isset($config[$key]) && ! is_int($config[$key]) && ! is_float($config[$key]),
+            ARRAY_FILTER_USE_BOTH,
+        )));
     }
 
     /**

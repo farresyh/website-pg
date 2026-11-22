@@ -87,7 +87,19 @@ class SupplierConfigSchemaTest extends TestCase
         ]);
 
         $this->assertSame('sha1-secret', $out['webhook_secret']);
-        $this->assertSame('100000', $out['low_balance_threshold']);
+        // ADR-147 decision 18: a `number` field is stored as a number.
+        $this->assertSame(100000, $out['low_balance_threshold']);
         $this->assertTrue($out['testing']);
+    }
+
+    /** ADR-147 decision 18: blank is the default (null), garbage is reported, 0 is kept. */
+    public function test_number_fields_are_blank_numeric_or_reported(): void
+    {
+        $out = SupplierConfigSchema::normalizeConfig('digiflazz', [
+            'cutoff_buffer_minutes' => '0', 'status_breaker_pct' => '  ', 'resale_min_wait_minutes' => '5 min', 'price_drop_hold_pct' => '12.5',
+        ]);
+
+        $this->assertSame([0, null, 12.5], [$out['cutoff_buffer_minutes'], $out['status_breaker_pct'], $out['price_drop_hold_pct']]);
+        $this->assertSame(['resale_min_wait_minutes'], SupplierConfigSchema::invalidNumberKeys('digiflazz', $out));
     }
 }

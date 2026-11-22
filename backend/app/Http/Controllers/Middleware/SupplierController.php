@@ -137,6 +137,7 @@ class SupplierController extends Controller
 
         if (array_key_exists('api_config', $data)) {
             $data['api_config'] = SupplierConfigSchema::normalizeConfig($data['driver'], $data['api_config']);
+            $this->assertNumbers($data['driver'], $data['api_config']);
         }
 
         // ADR-125 decision 56: a manual supplier starts inactive. It is
@@ -195,10 +196,12 @@ class SupplierController extends Controller
         }
 
         if ($configChanged) {
+            $sent = $data['api_config'];
             $data['api_config'] = SupplierConfigSchema::normalizeConfig(
                 $supplier->driver,
                 array_merge($supplier->api_config ?? [], $data['api_config']),
             );
+            $this->assertNumbers($supplier->driver, array_intersect_key($data['api_config'], $sent));
         }
 
         $supplier->update($data);
@@ -383,6 +386,18 @@ class SupplierController extends Controller
         return response()->json($request->validated('is_active')
             ? $packages->reactivate($supplier, $request->user()->id, $gameId)
             : $packages->deactivate($supplier, $request->user()->id, $request->validated('reason'), $gameId));
+    }
+
+    /** ADR-147 decision 18: a `number` setting is blank or a number, never silently the default. */
+    private function assertNumbers(string $driver, array $config): void
+    {
+        $bad = SupplierConfigSchema::invalidNumberKeys($driver, $config);
+
+        if ($bad !== []) {
+            throw ValidationException::withMessages(collect($bad)->mapWithKeys(fn (string $key) => [
+                "api_config.{$key}" => ['Enter a number, or leave it blank for the default.'],
+            ])->all());
+        }
     }
 
     /**

@@ -25,7 +25,7 @@ use Throwable;
  * batch by SyncSupplierPricesJob on the same `price-sync` queue.
  *
  * Stage 1 (ProductSyncService), then price propagation and deactivation
- * (PackagePriceSyncService), then the best-effort auto-approver (ADR-100),
+ * (PackagePriceSyncService), then resale (PendingReactivationAutoApprover, ADR-147),
  * exactly as the single job ran them per supplier before.
  */
 final class SyncSupplierCatalogJob implements ShouldQueue
@@ -72,10 +72,10 @@ final class SyncSupplierCatalogJob implements ShouldQueue
             GameController::forgetIndexCache();
         }
 
-        // ADR-100: best-effort automation on top of a sync that already
-        // succeeded, so its failure never turns this supplier into a failure.
+        // ADR-147 decision 15: resale on top of a sync that already succeeded,
+        // so its failure never turns this supplier into a failure.
         try {
-            $autoApprover->run($this->supplier, $this->run->id);
+            $autoApprover->run($this->supplier, $this->run->id, $catalog->syncedAt);
         } catch (Throwable $e) {
             Log::error('SyncSupplierCatalogJob: PendingReactivationAutoApprover failed', [
                 'run_id' => $this->run->id,

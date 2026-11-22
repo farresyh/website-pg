@@ -179,6 +179,7 @@ final class PackageActivation
 
         DeactivationLog::query()->insert($packageIds->map(fn (int $packageId) => [
             'package_id' => $packageId,
+            'code' => $code,
             'price_sync_run_id' => $priceSyncRunId,
             'admin_user_id' => $adminUserId,
             'reason' => $note,

@@ -11,6 +11,7 @@ use App\Services\Currency\LandedCostRate;
 use App\Services\Supplier\SupplierAdapter;
 use App\Services\Supplier\SupplierPackageStatusService;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Stage 1 of Price Sync (MID-1/MID-6, SYNC-4): pulls a supplier's raw
@@ -63,64 +64,55 @@ final class ProductSyncService
         $fxRateUsed = $supplier->currency === 'MYR' && $averageSen === 100.0 ? null : $this->rateUsed($supplier, $averageSen / 100);
 
         $syncedAt = Carbon::now();
-        $created = 0;
-        $updated = 0;
-        $seenRefs = [];
-
-        // ADR-100 — the one piece of history this table has ever kept
-        // across a run: how many syncs in a row a row was 'active',
-        // for PendingReactivationAutoApprover's N-consecutive-sync
-        // gate. `updateOrCreate` below is a blind upsert with no read
-        // of the row it's about to overwrite, so the previous streak
-        // has to be fetched up front — one bulk query per supplier per
-        // run (same shape PackagePriceSyncService::apply() already
-        // uses), not one extra query per item.
-        $existingStreaks = SupplierProduct::query()
+        $existing = SupplierProduct::query()
             ->where('supplier_id', $supplier->id)
-            ->pluck('consecutive_active_syncs', 'external_ref');
+            ->get(['external_ref', 'status_raw', 'status_since'])
+            ->keyBy('external_ref');
 
+        $rows = [];
         foreach ($items as $item) {
-            $isActive = $item->status === 'active';
-            $consecutiveActiveSyncs = $isActive
-                ? ($existingStreaks->get($item->productRef) ?? 0) + 1
-                : 0;
+            $before = $existing->get($item->productRef);
 
-            $row = SupplierProduct::query()->updateOrCreate(
-                [
-                    'supplier_id' => $supplier->id,
-                    'external_ref' => $item->productRef,
-                ],
-                [
-                    'name' => $item->name ?? $item->productRef,
-                    'category_raw' => $item->category,
-                    // ADR-067 decision 4: the adapter sets groupLabel from
-                    // whichever of its fields is the real "which game"
-                    // identity; fall back to category when it has no
-                    // opinion (keeps pre-ADR-067 Gamevion grouping intact
-                    // even before its adapter was taught to set it).
-                    'group_label' => $item->groupLabel ?? $item->category ?? '',
-                    'type' => $item->type,
-                    'price_sen' => $this->landedCost->toCatalogSenAt($averageSen, $item->price),
-                    // ADR-069 decision 10 — the supplier's pre-conversion
-                    // figure, display-only. Adapter-set, no branching here.
-                    'raw_price' => $item->rawPrice,
-                    'raw_currency' => $item->rawCurrency,
-                    'status_raw' => $item->status,
-                    // ADR-147 decision 1: raw for display, minutes for every reader.
-                    'cutoff_start' => $item->cutOffStart,
-                    'cutoff_end' => $item->cutOffEnd,
-                    'cutoff_start_min' => $item->cutoff?->startMin,
-                    'cutoff_end_min' => $item->cutoff?->endMin,
-                    'consecutive_active_syncs' => $consecutiveActiveSyncs,
-                    'last_synced_at' => $syncedAt,
-                ],
-            );
-
-            $row->wasRecentlyCreated ? $created++ : $updated++;
-            $seenRefs[] = $item->productRef;
+            $rows[$item->productRef] = [
+                'supplier_id' => $supplier->id,
+                'external_ref' => $item->productRef,
+                'name' => $item->name ?? $item->productRef,
+                'category_raw' => $item->category,
+                // ADR-067 decision 4: the adapter sets groupLabel from
+                // whichever of its fields is the real "which game"
+                // identity; fall back to category when it has no opinion.
+                'group_label' => $item->groupLabel ?? $item->category ?? '',
+                'type' => $item->type,
+                'price_sen' => $this->landedCost->toCatalogSenAt($averageSen, $item->price),
+                // ADR-069 decision 10 — the supplier's pre-conversion figure, display-only.
+                'raw_price' => $item->rawPrice,
+                'raw_currency' => $item->rawCurrency,
+                'status_raw' => $item->status,
+                // ADR-147 decision 15: moves only when the status does.
+                'status_since' => $before !== null && $before->status_raw === $item->status ? $before->status_since : $syncedAt,
+                // ADR-147 decision 1: raw for display, minutes for every reader.
+                'cutoff_start' => $item->cutOffStart,
+                'cutoff_end' => $item->cutOffEnd,
+                'cutoff_start_min' => $item->cutoff?->startMin,
+                'cutoff_end_min' => $item->cutoff?->endMin,
+                'last_synced_at' => $syncedAt,
+            ];
         }
 
-        $pruned = $this->pruneVanishedRows($supplier, $seenRefs);
+        // ADR-147 decision 16: the snapshot changes all at once or not at
+        // all, so a failure partway never leaves half a catalog stamped new.
+        $pruned = DB::transaction(function () use ($supplier, $rows, $existing, $syncedAt) {
+            foreach (array_chunk(array_values($rows), 500) as $chunk) {
+                SupplierProduct::query()->upsert($chunk, ['supplier_id', 'external_ref'], array_keys(array_diff_key($chunk[0], ['supplier_id' => 0, 'external_ref' => 0])));
+            }
+
+            $this->markMissingInactive($supplier, $existing->keys()->diff(array_keys($rows))->values()->all(), $syncedAt, $rows !== []);
+
+            return $this->pruneVanishedRows($supplier, array_keys($rows));
+        });
+
+        $created = count(array_diff_key($rows, $existing->all()));
+        $updated = count($rows) - $created;
 
         $durationMs = (int) round((microtime(true) - $startedAt) * 1000);
 
@@ -159,6 +151,30 @@ final class ProductSyncService
             'market_rate' => $market,
             'spread_pct' => $market ? round(($landed / $market - 1) * 100, 2) : null,
         ];
+    }
+
+    /**
+     * ADR-147 decision 16: a row a successful run did not see is not on sale
+     * at the supplier. It turns inactive with `status_since` now, so its
+     * return starts a fresh spell instead of passing the minimum wait on old
+     * evidence. `last_synced_at` is left alone: PackagePriceSyncService reads
+     * its staleness as "vanished". A promoted row is the only kind kept
+     * (pruneVanishedRows drops the rest).
+     *
+     * @param  list<string>  $missingRefs
+     */
+    private function markMissingInactive(Supplier $supplier, array $missingRefs, Carbon $syncedAt, bool $sawAny): void
+    {
+        // Same guard as pruneVanishedRows: an empty list is a whitelist typo or a blank catalog, not "everything is off".
+        if ($missingRefs === [] || ! $sawAny) {
+            return;
+        }
+
+        SupplierProduct::query()
+            ->where('supplier_id', $supplier->id)
+            ->whereIn('external_ref', $missingRefs)
+            ->where('status_raw', '!=', 'inactive')
+            ->update(['status_raw' => 'inactive', 'status_since' => $syncedAt]);
     }
 
     /**

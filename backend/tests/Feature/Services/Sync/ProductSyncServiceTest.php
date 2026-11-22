@@ -471,54 +471,63 @@ class ProductSyncServiceTest extends TestCase
         $this->assertNull(SupplierProduct::query()->where('external_ref', 'xld20')->firstOrFail()->cutoff());
     }
 
-    /**
-     * ADR-100 — `consecutive_active_syncs` climbs by one per run while
-     * a row stays 'active', starting from 0 on first creation.
-     */
-    public function test_sync_increments_the_consecutive_active_streak_across_runs(): void
+    /** ADR-147 decision 15: `status_since` moves only when the status does. */
+    public function test_status_since_moves_only_when_the_status_changes(): void
     {
         $supplier = $this->supplier();
-        $adapter = $this->fakeAdapter(true, [
-            new SupplierCatalogItem('FFP5', 'Free Fire 5 Diamonds', 'Free Fire', 10.0, 'active'),
-        ]);
         $service = $this->service();
+        $item = fn (string $status) => $this->fakeAdapter(true, [new SupplierCatalogItem('FFP5', 'Free Fire 5 Diamonds', 'Free Fire', 10.0, $status)]);
+        $since = fn () => SupplierProduct::query()->where('external_ref', 'FFP5')->value('status_since');
 
-        $service->sync($supplier, $adapter);
-        $this->assertSame(1, SupplierProduct::query()->where('external_ref', 'FFP5')->value('consecutive_active_syncs'));
+        $this->travelTo('2026-11-22 10:00:00');
+        $service->sync($supplier, $item('active'));
+        $this->assertSame('2026-11-22 10:00:00', (string) $since());
 
-        $service->sync($supplier, $adapter);
-        $this->assertSame(2, SupplierProduct::query()->where('external_ref', 'FFP5')->value('consecutive_active_syncs'));
+        $this->travelTo('2026-11-22 10:30:00');
+        $service->sync($supplier, $item('active'));
+        $this->assertSame('2026-11-22 10:00:00', (string) $since(), 'unchanged status keeps its start');
 
-        $service->sync($supplier, $adapter);
-        $this->assertSame(3, SupplierProduct::query()->where('external_ref', 'FFP5')->value('consecutive_active_syncs'));
+        $this->travelTo('2026-11-22 11:00:00');
+        $service->sync($supplier, $item('inactive'));
+        $this->assertSame('2026-11-22 11:00:00', (string) $since());
     }
 
     /**
-     * ADR-100 — a single 'inactive' run resets the streak to 0
-     * outright, not a decrement — the N-consecutive-sync gate needs an
-     * unbroken run, not a rolling average.
+     * ADR-147 decision 16: a promoted product missing from a successful price
+     * list turns inactive, so its return starts a fresh spell (the old streak
+     * survived a vanish). `last_synced_at` stays stale for the vanish check.
      */
-    public function test_sync_resets_the_consecutive_active_streak_the_moment_status_flips_inactive(): void
+    public function test_a_promoted_product_missing_from_a_successful_list_turns_inactive(): void
+    {
+        $supplier = $this->supplier();
+        $service = $this->service();
+        $game = Game::query()->create(['name' => 'Free Fire', 'slug' => 'free-fire']);
+        Package::query()->create([
+            'game_id' => $game->id, 'name' => '5 Diamonds', 'cost_price' => 100, 'standard_selling_price' => 115,
+            'supplier_id' => $supplier->id, 'supplier_package_ref' => 'FFP5',
+        ]);
+        $both = [new SupplierCatalogItem('FFP5', 'FF 5', 'Free Fire', 10.0, 'active'), new SupplierCatalogItem('FFP10', 'FF 10', 'Free Fire', 20.0, 'active')];
+
+        $this->travelTo('2026-11-22 10:00:00');
+        $service->sync($supplier, $this->fakeAdapter(true, $both));
+        $this->travelTo('2026-11-22 10:30:00');
+        $service->sync($supplier, $this->fakeAdapter(true, [$both[1]]));
+
+        $row = SupplierProduct::query()->where('external_ref', 'FFP5')->firstOrFail();
+        $this->assertSame('inactive', $row->status_raw);
+        $this->assertSame('2026-11-22 10:30:00', (string) $row->status_since);
+        $this->assertSame('2026-11-22 10:00:00', (string) $row->last_synced_at);
+    }
+
+    /** Same guard as the prune: an empty list never turns the whole catalog off. */
+    public function test_an_empty_list_marks_nothing_inactive(): void
     {
         $supplier = $this->supplier();
         $service = $this->service();
 
-        $service->sync($supplier, $this->fakeAdapter(true, [
-            new SupplierCatalogItem('FFP5', 'Free Fire 5 Diamonds', 'Free Fire', 10.0, 'active'),
-        ]));
-        $service->sync($supplier, $this->fakeAdapter(true, [
-            new SupplierCatalogItem('FFP5', 'Free Fire 5 Diamonds', 'Free Fire', 10.0, 'active'),
-        ]));
-        $this->assertSame(2, SupplierProduct::query()->where('external_ref', 'FFP5')->value('consecutive_active_syncs'));
+        $service->sync($supplier, $this->fakeAdapter(true, [new SupplierCatalogItem('FFP5', 'FF 5', 'Free Fire', 10.0, 'active')]));
+        $service->sync($supplier, $this->fakeAdapter(true, []));
 
-        $service->sync($supplier, $this->fakeAdapter(true, [
-            new SupplierCatalogItem('FFP5', 'Free Fire 5 Diamonds', 'Free Fire', 10.0, 'inactive'),
-        ]));
-        $this->assertSame(0, SupplierProduct::query()->where('external_ref', 'FFP5')->value('consecutive_active_syncs'));
-
-        $service->sync($supplier, $this->fakeAdapter(true, [
-            new SupplierCatalogItem('FFP5', 'Free Fire 5 Diamonds', 'Free Fire', 10.0, 'active'),
-        ]));
-        $this->assertSame(1, SupplierProduct::query()->where('external_ref', 'FFP5')->value('consecutive_active_syncs'));
+        $this->assertSame('active', SupplierProduct::query()->where('external_ref', 'FFP5')->value('status_raw'));
     }
 }

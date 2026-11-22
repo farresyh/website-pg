@@ -60,6 +60,8 @@ function EditSupplierFields({ onClose, onSubmit, supplier }: Omit<EditSupplierMo
     if (key in visibleValues) return visibleValues[key];
     const fromServer = supplier.visible_config[key];
     if (Array.isArray(fromServer)) return fallback;
+    // ADR-147 decision 18: number settings come back as numbers; the form edits text.
+    if (typeof fromServer === "number") return String(fromServer);
     return fromServer ?? fallback;
   }
 
@@ -228,6 +230,7 @@ function EditSupplierFields({ onClose, onSubmit, supplier }: Omit<EditSupplierMo
                     </label>
                     <input
                       className={inputClass}
+                      inputMode={field.type === "number" ? "decimal" : undefined}
                       placeholder={field.placeholder}
                       value={displayValue}
                       onChange={(e) => setVisibleValues((v) => ({ ...v, [field.key]: e.target.value }))}

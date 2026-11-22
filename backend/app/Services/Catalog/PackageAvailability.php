@@ -3,8 +3,10 @@
 namespace App\Services\Catalog;
 
 use App\Models\Package;
+use App\Models\Supplier;
 use App\Models\SupplierProduct;
 use App\Services\Supplier\SupplierCutoff;
+use App\Services\Sync\SupplierSyncPolicy;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -22,9 +24,6 @@ use Illuminate\Support\Facades\DB;
  */
 final class PackageAvailability
 {
-    /** Decision 5. ponytail: one value for every supplier until PR 2's per-supplier setting (decision 18). */
-    public const BUFFER_MINUTES = 5;
-
     /** @param  Collection<int, Package>  $packages */
     public function snapshot(Collection $packages, ?CarbonInterface $at = null): AvailabilitySnapshot
     {
@@ -33,13 +32,15 @@ final class PackageAvailability
         $componentsByCombo = $this->componentsByCombo($packages);
         $all = $packages->concat($componentsByCombo->flatten(1));
         $cutoffs = $this->cutoffs($all);
+        // Decision 5: each supplier's own buffer (SupplierSyncPolicy, default 5 minutes).
+        $buffers = $cutoffs === [] ? collect() : Supplier::query()->whereIn('id', collect(array_keys($cutoffs))->map(fn (string $key) => (int) strstr($key, '|', true))->unique())->get()
+            ->mapWithKeys(fn (Supplier $supplier) => [$supplier->id => SupplierSyncPolicy::for($supplier)->cutoffBufferMinutes]);
 
         $endsAt = [];
         foreach ($packages as $package) {
             $legs = $package->is_combo ? $componentsByCombo->get($package->id, collect()) : collect([$package]);
-            $ends = $legs->map(fn (Package $leg) => $cutoffs[self::key($leg)] ?? null)
-                ->filter(fn (?SupplierCutoff $cutoff) => $cutoff?->contains($at, self::BUFFER_MINUTES))
-                ->map(fn (SupplierCutoff $cutoff) => $cutoff->endsAfter($at));
+            $ends = $legs->filter(fn (Package $leg) => ($cutoffs[self::key($leg)] ?? null)?->contains($at, $buffers[$leg->supplier_id] ?? 0) ?? false)
+                ->map(fn (Package $leg) => $cutoffs[self::key($leg)]->endsAfter($at));
 
             $endsAt[$package->id] = $ends->isEmpty() ? null : $ends->max();
         }
