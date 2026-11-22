@@ -116,3 +116,14 @@ Three forks, read-only, against code and prod:
 8. **Entry points.** `fulfill()` phase 1 returns without change while `fulfil_not_before` is in the future. `ReconcilePendingDeliveriesCommand` skips such an order, and alerts once (then re-dispatches as for any stuck order) when a held order is still unsent 15 minutes after its cutoff ended.
 9. **Settings** (Digiflazz only, since its rc codes drive both): `hold_cap_minutes`, `failover_storefront_floor_sen`, `failover_reseller_floor_pct`, read through `SupplierSyncPolicy::failoverFloorSen()`.
 10. **Display is PR 4.** Until it ships, the storefront badge reads "Waiting for Payment" for a paid NotStarted order, beside "Paid", for the seconds of a failover or up to two hours of a hold. PR 4 should be released with PR 3.
+
+### 2026-11-22 addendum — what PR 4 shows, and where (decisions 8, 14, 20)
+
+**Status:** Accepted, 2026-11-22. Build choices inside decisions 8, 14 and 20; none changes a decision.
+
+1. **Two wire fields, UTC.** `held_until` (an order still waiting for its cutoff to end, else null; `Order::heldUntil()`) on the storefront's track-order payload and live push, the portal's order lists, and the Reseller API `Order`. `available_at` (when a listed package's cutoff ends, else null) on the Reseller API catalogue and the bot's `.list`. The storefront shows no per-package cutoff: the package still sells (decision 4), and a note would only put buyers off a product that usually delivers.
+2. **One display timezone per surface**, Malaysia time: `storefront/src/lib/display-time.ts`, `formatDisplayTime()` in the portal's `lib/format.ts`, and `ResellerBotReplyFormatter::formatDisplayTime()` beside `formatSen()`.
+3. **A paid NotStarted order reads "Processing"** on the storefront (never "Waiting for Payment"); held, it reads "Held until HH:MM". The portal badge reads "Held until HH:MM"; the bot's status reads "Ditahan hingga HH:MM (cut off pembekal)".
+4. **The storefront's package listing and `price_from_sen` use the 60-second cache** (`scheduledCatalogCache`), since the cutoff-ranked pick moves with the clock and no save purges it. Storefront 60 s plus backend 60 s stays inside the 5-minute buffer.
+5. **"Off at supplier"** lists packages off for `supplier_sync`, `supplier_issue` or `unfunded`, with the reason, how long, the supplier's status for the product and its cutoff. Dismiss (single and bulk) sets the reason to `admin`; Approve and its routes are removed. The stat card counts the same query. `PendingReactivationFinder` stays as the auto-approver's own query.
+6. **Product Manager** shows a product's cutoff under its ID, as the supplier gives it (WIB).
