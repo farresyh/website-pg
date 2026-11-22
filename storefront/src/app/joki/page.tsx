@@ -31,7 +31,9 @@ export async function generateMetadata(_props: unknown, parent: ResolvingMetadat
  */
 export default async function JokiPage() {
   const [catalog, paymentChannels, branding] = await Promise.all([getJokiCatalog(), listPaymentChannels(), getBranding()]);
-  if (!catalog) notFound();
+  // ADR-140 2026-11-22 addendum (2): the page answers to `branding.capabilities`, the
+  // same answer the menus use, so the page and its menu item never disagree.
+  if (!branding.capabilities.joki || !catalog) notFound();
 
   const { game, settings } = catalog;
 

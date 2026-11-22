@@ -24,7 +24,9 @@ export async function generateMetadata(_props: unknown, parent: ResolvingMetadat
 export default async function CheckIdPage() {
   const [branding, { families }] = await Promise.all([getBranding(), listPlayerCheckFamilies()]);
 
-  if (families.length === 0) {
+  // ADR-140 2026-11-22 addendum (2): the page answers to `branding.capabilities`, the
+  // same answer the menus use, so the page and its menu item never disagree.
+  if (!branding.capabilities.checkId || families.length === 0) {
     notFound();
   }
 

@@ -34,7 +34,9 @@ export default async function CheckIdFamilyPage({ params }: CheckIdFamilyPagePro
   const { slug } = await params;
   const [branding, found, { families }] = await Promise.all([getBranding(), getPlayerCheckFamily(slug), listPlayerCheckFamilies()]);
 
-  if (!found) {
+  // ADR-140 2026-11-22 addendum (2): the page answers to `branding.capabilities`, the
+  // same answer the menus use, so the page and its menu item never disagree.
+  if (!found || !branding.capabilities.checkId) {
     notFound();
   }
 
