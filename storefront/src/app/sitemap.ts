@@ -40,5 +40,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     checkIdSlugs: playerCheck.indexable ? playerCheck.families.map((family) => family.slug) : [],
     // ADR-126 decision 2: only where /joki renders on this brand.
     joki: jokiCatalog !== null,
+    // The shared legal text names the operating company: indexed on the primary brand only.
+    legalPages: branding.isPrimary,
   });
 }

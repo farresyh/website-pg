@@ -7,11 +7,12 @@ const REASONS = [
   { icon: ChatCircleDots, title: "Customer Support", description: "Friendly support via WhatsApp & email, 24/7" },
 ];
 
-export default function WhyChooseUsSection() {
+/** `storeName` is the serving brand's: another brand's home page never names the primary. */
+export default function WhyChooseUsSection({ storeName }: { storeName: string }) {
   return (
     <section className="border-y-2 border-ink bg-surface-container py-9 lg:py-12">
       <div className="mx-auto max-w-[1200px] px-4">
-        <h2 className="font-display mb-9 text-center text-headline-md tracking-tight">Why Choose PekanGame?</h2>
+        <h2 className="font-display mb-9 text-center text-headline-md tracking-tight">Why Choose {storeName}?</h2>
         <div className="grid grid-cols-2 gap-6 lg:grid-cols-4">
           {REASONS.map(({ icon: Icon, title, description }) => (
             <div key={title} className="flex flex-col items-center gap-3 text-center">

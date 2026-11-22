@@ -87,3 +87,16 @@ export function pageMeta(key: PageMetaKey, storeName: string): PageMeta {
   const { title, description } = PAGE_META[key];
   return { title: withStoreName(title, storeName), description: withStoreName(description, storeName) };
 }
+
+/**
+ * The one legal company text is shared by every brand (ADR-060 addendum), and
+ * it names the operating company. Indexed on another brand, it ties that brand
+ * to the primary in search and AI answers. So a legal page is indexed on the
+ * primary brand only; elsewhere it stays reachable (payments need it) but is
+ * `noindex`, and the sitemap leaves it out.
+ */
+export const LEGAL_PAGE_PATHS = ["/terms", "/privacy", "/about-us", "/refund-policy"] as const;
+
+export function legalPageRobots(isPrimary: boolean): { robots?: { index: false; follow: true } } {
+  return isPrimary ? {} : { robots: { index: false, follow: true } };
+}

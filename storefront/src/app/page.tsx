@@ -15,6 +15,7 @@ import { listApprovedReviews } from "@/lib/review";
 import { canonicalMetadata, jsonLdHtml } from "@/lib/seo";
 import { faqPageJsonLd } from "@/lib/faq-json-ld";
 import { listFaqs } from "@/lib/faq";
+import { getBranding } from "@/lib/branding";
 
 // ADR-071 PR1: `force-dynamic` removed — catalog/hero reads are cached
 // in Next's Data Cache (`catalogCache`), so this page is served from
@@ -29,12 +30,13 @@ export async function generateMetadata(_props: unknown, parent: ResolvingMetadat
 }
 
 export default async function HomePage() {
-  const [games, slides, paymentChannels, reviews, faqs] = await Promise.all([
+  const [games, slides, paymentChannels, reviews, faqs, branding] = await Promise.all([
     listGames(),
     listHeroSlides(),
     listPaymentChannels(),
     listApprovedReviews(),
     listFaqs(),
+    getBranding(),
   ]);
 
   // ADR-120 decision 13: the same items FaqSection renders, so the
@@ -48,7 +50,7 @@ export default async function HomePage() {
         <HeroSection games={games} slides={slides} />
         <PopularPicksSection games={games} />
         <NewArrivalsSection games={games} />
-        <WhyChooseUsSection />
+        <WhyChooseUsSection storeName={branding.storeName} />
         <PaymentMethodsSection channels={paymentChannels} />
         <TestimonialsSection reviews={reviews} />
         <FaqSection items={faqs} />
