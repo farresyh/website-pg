@@ -94,7 +94,7 @@ class GameFulfilmentRule
         }
 
         if (blank($value('delivery_subtext'))) {
-            $errors['delivery_subtext'] = 'A login game needs its own delivery subtext (the default promises 1–3 minutes).';
+            $errors['delivery_subtext'] = 'A login game needs its own delivery subtext (the default states the automatic delivery time).';
         }
 
         return $errors;

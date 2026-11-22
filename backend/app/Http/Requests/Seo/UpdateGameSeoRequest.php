@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Seo;
 
+use App\Rules\SharedBrandText;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -22,8 +23,9 @@ class UpdateGameSeoRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'seo_title' => ['nullable', 'string', 'max:70'],
-            'seo_description' => ['nullable', 'string', 'max:160'],
+            // Global across brands (decision 1), so never the primary's name (`SharedBrandText`).
+            'seo_title' => ['nullable', 'string', 'max:70', new SharedBrandText],
+            'seo_description' => ['nullable', 'string', 'max:160', new SharedBrandText],
             'seo_og_image' => ['nullable', 'string', 'max:2048'],
             'schema_brand' => ['nullable', 'string', 'max:255'],
             'schema_category' => ['nullable', 'string', 'max:255'],
