@@ -855,7 +855,6 @@ before building.
 
 **C. Founder actions (no code)**
 - **158** Grade the CS assistant's drafts; PR 4 (Live) is built once a category meets the Live gate (ADR-136). Details below.
-- **199** Move the box's PHP source from Ondrej's PPA mirror to `packages.sury.org/php` (ADR-145 2026-11-21 addendum): the PPA is labelled deprecated. Founder runs it, at the latest in the next patch window. Details below.
 - **11** Sentry (error tracking) is still not set up. Details below.
 
 **D. Waiting on a trigger: don't build early**
@@ -1260,21 +1259,9 @@ before building.
      shows `excluded_tables_absent` empty. A resize fails over briefly: pick a
      quiet hour, then record it here and in `docs/build-log.md`.
 
-199. **PHP source to `packages.sury.org`** ([ADR-145](./adr/ADR-145-server-patching-policy-and-alert.md)
-     2026-11-21 addendum). On 2026-11-21 `apt update` showed Ondrej's PPA
-     relabelled "PPA for PHP (deprecated)", on both Launchpad and the
-     `ppa.setup-php.com` mirror the box uses
-     (`/etc/apt/sources.list.d/ondrej-php.list`). The packages are moving to
-     `packages.sury.org/php`, and 24.04 is still served from both for now.
-     The founder swaps the list and keyring for sury.org's (Claude hands over
-     the exact commands), runs `apt update`, and checks that
-     `apt-cache policy php8.4-fpm` shows the sury.org origin with the same
-     or a newer version. No upgrade or reboot is needed by itself. Do it at the latest in
-     the next patch window, or sooner if the daily alert says PHP is behind
-     and the PPA has stalled.
-
 ## Recently closed (full detail in `docs/build-log.md` or, before 2026-11-05, `docs/build-log-archive.md`; why in `docs/adr.md`)
 
+- **199** 2026-11-23: the box's PHP source moved from Ondrej's PPA mirror (`ppa.setup-php.com`) to `packages.sury.org/php` ([ADR-145](./adr/ADR-145-server-patching-policy-and-alert.md) 2026-11-21 addendum). The founder ran the swap; `apt-cache policy php8.4-fpm` shows sury.org as the only origin (candidate 8.4.28-3, installed 8.4.28-2, upgraded in the next patch window). Detail in `build-log.md`.
 - **201** 2026-11-22: `cs:reclassify-outgoing` ran on prod after release #832 (ADR-136 2026-11-21 addendum): the dry run and the real run each found 129 of our own sends kept as staff and 188 Shadow drafts to grade again; a second run found 0. Item 158's Live gate can now be read.
 - **198** 2026-11-21: first server patch window ([ADR-145](./adr/ADR-145-server-patching-policy-and-alert.md) 2026-11-21 addendum): PHP 8.4.27 → 8.4.28, kernel 6.8.0-124 → 151 after the reboot, nginx 1.31.9, Redis 8.10.3 bound to localhost, Memcached and six unused PHP extensions purged; health, Horizon, scheduler and both OpenWA sessions checked after. `docs/build-log.md` 2026-11-21.
 - **183** 2026-11-20: OpenWA upgraded v0.29.1 → v0.30.3 through `scripts/openwa-upgrade.sh` (no OpenWA DB migration; backup tarball kept, v0.29.1 release kept for rollback), `TRUSTED_PROXIES=127.0.0.1,::1` set in its `.env` (nginx already resolves the Cloudflare client IP), and the retired `SendResellerBotReplyJob` deleted.

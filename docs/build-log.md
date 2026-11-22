@@ -2228,3 +2228,9 @@ Reviewed with the founder, then applied from the founder's logged-in admin tab t
 - **New #22 (application documents, PekanGame)** from S314: MyKad front and back plus a bank statement; without a MyKad, contact the team first. The founder wants a passport accepted when there is no MyKad. The onboarding form only asks for the MyKad (`ic_front`/`ic_back`, `reseller/src/lib/application.ts`), so the bot does not promise that.
 - **New #23 (delivered but not in game, all brands)** from S303 plus S319's question: restart the game, check the in-game mail, then send the order number and a screenshot.
 - **23 rejected:** opt-in messages the system already answers, single-order problems (the assistant should hand those over), questions #1 and #8 already cover, and small talk.
+
+## 2026-11-23 — PHP source moved to packages.sury.org (ADR-145, §16 item 199 closed)
+
+**Production write, run by the founder in the DigitalOcean console.** Checked first, read-only: sury.org serves `noble`, its `InRelease` verifies against the `debsuryorg-archive-keyring` key (gpgv "Good signature", on the box), and it carries every installed PHP package except `php-pear` (apt keeps the installed one and never downgrades it). The founder installed `debsuryorg-archive-keyring` (2025.11.18), wrote `/etc/apt/sources.list.d/sury-php.list` (`signed-by=/usr/share/keyrings/debsuryorg-archive-keyring.gpg`), moved `ondrej-php.list` to `/root/ondrej-php.list.bak` (rollback: move it back, delete `sury-php.list`, `apt update`), then ran `apt update`. Nothing was upgraded or restarted.
+
+Before: `php8.4-fpm` 8.4.28-2 from `ppa.setup-php.com`. After (checked by Claude): the only origin is `https://packages.sury.org/php noble/main`, candidate `8.4.28-3+debsuryorg24.04.1+1`, installed still 8.4.28-2, FPM active, `/api/health` 200. 21 PHP packages and 34 packages in all now wait for the next patch window, where `full-upgrade` restarts PHP-FPM.
