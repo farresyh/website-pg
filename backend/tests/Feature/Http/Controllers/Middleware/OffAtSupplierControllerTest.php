@@ -5,14 +5,17 @@ namespace Tests\Feature\Http\Controllers\Middleware;
 use App\Models\AdminUser;
 use App\Models\Game;
 use App\Models\Package;
-use App\Models\PackageReactivationLog;
 use App\Models\Supplier;
 use App\Models\SupplierProduct;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
-class PendingReactivationControllerTest extends TestCase
+/**
+ * ADR-147 decision 20: "Off at supplier" lists every package off for a
+ * supplier reason, with Dismiss only (a package resells by itself).
+ */
+class OffAtSupplierControllerTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -48,170 +51,90 @@ class PendingReactivationControllerTest extends TestCase
         ]);
     }
 
-    public function test_index_only_lists_supplier_sync_deactivated_packages_whose_supplier_item_is_active_again(): void
+    public function test_index_lists_every_package_off_for_a_supplier_reason_with_its_status_and_cutoff(): void
     {
         $supplier = $this->supplier();
         $game = $this->game();
 
-        $pending = $this->deactivatedBySync($supplier, $game, 'GV733');
+        $unlisted = $this->deactivatedBySync($supplier, $game, 'GV733');
         SupplierProduct::query()->create([
-            'supplier_id' => $supplier->id, 'external_ref' => 'GV733', 'name' => '14 Diamond', 'status_raw' => 'active', 'last_synced_at' => now(),
+            'supplier_id' => $supplier->id, 'external_ref' => 'GV733', 'name' => '14 Diamond', 'status_raw' => 'inactive',
+            'status_since' => now()->subHour(), 'cutoff_start' => '23:0', 'cutoff_end' => '0:30', 'cutoff_start_min' => 1380, 'cutoff_end_min' => 30,
+            'last_synced_at' => now(),
         ]);
-
-        $stillInactiveAtSupplier = $this->deactivatedBySync($supplier, $game, 'GV999');
-        SupplierProduct::query()->create([
-            'supplier_id' => $supplier->id, 'external_ref' => 'GV999', 'name' => '14 Diamond', 'status_raw' => 'inactive', 'last_synced_at' => now(),
-        ]);
-
-        $adminDeactivated = Package::query()->create([
+        $unfunded = $this->deactivatedBySync($supplier, $game, 'GV734');
+        $unfunded->update(['deactivated_reason' => 'unfunded']);
+        $adminOff = Package::query()->create([
             'game_id' => $game->id, 'name' => 'Admin Off', 'cost_price' => 500, 'standard_selling_price' => 575,
             'is_active' => false, 'deactivated_reason' => 'admin', 'deactivated_at' => now(),
             'supplier_id' => $supplier->id, 'supplier_package_ref' => 'GV1',
         ]);
-        SupplierProduct::query()->create([
-            'supplier_id' => $supplier->id, 'external_ref' => 'GV1', 'name' => '14 Diamond', 'status_raw' => 'active', 'last_synced_at' => now(),
-        ]);
 
         $this->actingAsAdmin();
-        $response = $this->getJson('/api/middleware/price-sync/pending-reactivations');
+        $rows = collect($this->getJson('/api/middleware/price-sync/off-at-supplier')->assertOk()->json())->keyBy('id');
 
-        $response->assertOk();
-        $ids = collect($response->json())->pluck('id');
-        $this->assertTrue($ids->contains($pending->id));
-        $this->assertFalse($ids->contains($stillInactiveAtSupplier->id));
-        $this->assertFalse($ids->contains($adminDeactivated->id));
+        $this->assertEqualsCanonicalizing([$unlisted->id, $unfunded->id], $rows->keys()->all());
+        $this->assertFalse($rows->has($adminOff->id));
+        $this->assertSame('Not listed as available', $rows[$unlisted->id]['reason_label']);
+        $this->assertSame('inactive', $rows[$unlisted->id]['supplier_status']);
+        $this->assertSame('23:0–0:30 WIB', $rows[$unlisted->id]['cutoff']);
+        $this->assertSame('Supplier has no deposit', $rows[$unfunded->id]['reason_label']);
+        $this->assertNull($rows[$unfunded->id]['cutoff']);
+        $this->assertArrayNotHasKey('cost_price', $rows[$unlisted->id]);
     }
 
-    public function test_approve_reactivates_and_clears_deactivation_fields(): void
+    public function test_approve_is_gone(): void
     {
-        $supplier = $this->supplier();
-        $package = $this->deactivatedBySync($supplier, $this->game());
+        $package = $this->deactivatedBySync($this->supplier(), $this->game());
         $this->actingAsAdmin();
 
-        $response = $this->patchJson("/api/middleware/price-sync/pending-reactivations/{$package->id}/approve");
-
-        $response->assertOk();
-        $package->refresh();
-        $this->assertTrue($package->is_active);
-        $this->assertNull($package->deactivated_reason);
-        $this->assertNull($package->deactivated_at);
+        $this->patchJson("/api/middleware/price-sync/off-at-supplier/{$package->id}/approve")->assertNotFound();
+        $this->patchJson("/api/middleware/price-sync/pending-reactivations/{$package->id}/approve")->assertNotFound();
     }
 
-    /**
-     * ADR-094 addendum (2026-09-24) — approving the last inactive
-     * component of a cascade-deactivated combo reactivates the combo
-     * too, logging the admin who approved the component.
-     */
-    public function test_approve_cascades_to_reactivate_a_dependent_combo_once_complete(): void
-    {
-        $supplier = $this->supplier();
-        $game = $this->game();
-        $component = $this->deactivatedBySync($supplier, $game, 'GV733');
-        SupplierProduct::query()->create([
-            'supplier_id' => $supplier->id, 'external_ref' => 'GV733', 'name' => '14 Diamond', 'status_raw' => 'active', 'last_synced_at' => now(),
-        ]);
-
-        $combo = Package::query()->create([
-            'game_id' => $game->id, 'name' => 'Combo', 'is_combo' => true,
-            'denomination' => 0, 'cost_price' => 0, 'standard_selling_price' => 0, 'markup_percent' => 0,
-            'is_active' => false, 'deactivated_reason' => 'combo_component_deactivated', 'deactivated_at' => now(),
-        ]);
-        $combo->components()->attach($component->id, ['quantity' => 1, 'sort_order' => 0]);
-
-        $admin = AdminUser::factory()->create(['role' => 'super_admin']);
-        Sanctum::actingAs($admin);
-
-        $this->patchJson("/api/middleware/price-sync/pending-reactivations/{$component->id}/approve")->assertOk();
-
-        $combo->refresh();
-        $this->assertTrue($combo->is_active);
-        $this->assertNull($combo->deactivated_reason);
-
-        $log = PackageReactivationLog::query()->where('package_id', $combo->id)->firstOrFail();
-        $this->assertSame('combo_components_all_active', $log->trigger);
-        $this->assertSame($admin->id, $log->admin_user_id);
-    }
-
-    public function test_approve_rejects_a_package_that_is_not_pending(): void
-    {
-        $supplier = $this->supplier();
-        $package = Package::query()->create([
-            'game_id' => $this->game()->id, 'name' => 'Active One', 'cost_price' => 1000, 'standard_selling_price' => 1150,
-            'is_active' => true, 'supplier_id' => $supplier->id, 'supplier_package_ref' => 'GV1',
-        ]);
-        $this->actingAsAdmin();
-
-        $response = $this->patchJson("/api/middleware/price-sync/pending-reactivations/{$package->id}/approve");
-
-        $response->assertUnprocessable();
-        $this->assertTrue($package->refresh()->is_active);
-    }
-
-    /**
-     * ADR-015 decision #3: Dismiss converts it into an admin decision
-     * — stays inactive, but stops being monitored for reactivation.
-     */
+    /** An admin's "never sell this on its own again": stays off, restorable from Manually Dismissed. */
     public function test_dismiss_converts_the_reason_to_admin_and_keeps_it_inactive(): void
     {
-        $supplier = $this->supplier();
-        $package = $this->deactivatedBySync($supplier, $this->game());
+        $package = $this->deactivatedBySync($this->supplier(), $this->game());
         $this->actingAsAdmin();
 
-        $response = $this->patchJson("/api/middleware/price-sync/pending-reactivations/{$package->id}/dismiss");
+        $this->patchJson("/api/middleware/price-sync/off-at-supplier/{$package->id}/dismiss")->assertOk();
 
-        $response->assertOk();
         $package->refresh();
         $this->assertFalse($package->is_active);
         $this->assertSame('admin', $package->deactivated_reason);
     }
 
-    public function test_bulk_approve_only_processes_ids_that_are_actually_pending(): void
+    public function test_dismiss_rejects_a_package_not_off_at_its_supplier(): void
+    {
+        $package = Package::query()->create([
+            'game_id' => $this->game()->id, 'name' => 'Active One', 'cost_price' => 1000, 'standard_selling_price' => 1150,
+            'is_active' => true, 'supplier_id' => $this->supplier()->id, 'supplier_package_ref' => 'GV1',
+        ]);
+        $this->actingAsAdmin();
+
+        $this->patchJson("/api/middleware/price-sync/off-at-supplier/{$package->id}/dismiss")->assertUnprocessable();
+        $this->assertTrue($package->refresh()->is_active);
+    }
+
+    public function test_bulk_dismiss_only_touches_packages_off_at_their_supplier(): void
     {
         $supplier = $this->supplier();
         $game = $this->game();
-
-        $pending = $this->deactivatedBySync($supplier, $game, 'GV733');
-        SupplierProduct::query()->create([
-            'supplier_id' => $supplier->id, 'external_ref' => 'GV733', 'name' => '14 Diamond', 'status_raw' => 'active', 'last_synced_at' => now(),
-        ]);
-
-        $notPending = Package::query()->create([
+        $first = $this->deactivatedBySync($supplier, $game, 'GV733');
+        $second = $this->deactivatedBySync($supplier, $game, 'GV734');
+        $active = Package::query()->create([
             'game_id' => $game->id, 'name' => 'Active One', 'cost_price' => 1000, 'standard_selling_price' => 1150,
             'is_active' => true, 'supplier_id' => $supplier->id, 'supplier_package_ref' => 'GV1',
         ]);
 
         $this->actingAsAdmin();
-        $response = $this->postJson('/api/middleware/price-sync/pending-reactivations/bulk-approve', [
-            'package_ids' => [$pending->id, $notPending->id],
-        ]);
+        $this->postJson('/api/middleware/price-sync/off-at-supplier/bulk-dismiss', ['package_ids' => [$first->id, $second->id, $active->id]])
+            ->assertOk()->assertJsonPath('processed', 2);
 
-        $response->assertOk();
-        $response->assertJsonPath('processed', 1);
-        $this->assertTrue($pending->refresh()->is_active);
-        $this->assertTrue($notPending->refresh()->is_active); // untouched, was already active
-    }
-
-    public function test_bulk_dismiss_converts_reason_to_admin_for_every_pending_id(): void
-    {
-        $supplier = $this->supplier();
-        $game = $this->game();
-
-        $first = $this->deactivatedBySync($supplier, $game, 'GV733');
-        $second = $this->deactivatedBySync($supplier, $game, 'GV734');
-        foreach (['GV733', 'GV734'] as $ref) {
-            SupplierProduct::query()->create([
-                'supplier_id' => $supplier->id, 'external_ref' => $ref, 'name' => '14 Diamond', 'status_raw' => 'active', 'last_synced_at' => now(),
-            ]);
-        }
-
-        $this->actingAsAdmin();
-        $response = $this->postJson('/api/middleware/price-sync/pending-reactivations/bulk-dismiss', [
-            'package_ids' => [$first->id, $second->id],
-        ]);
-
-        $response->assertOk();
-        $response->assertJsonPath('processed', 2);
         $this->assertSame('admin', $first->refresh()->deactivated_reason);
         $this->assertSame('admin', $second->refresh()->deactivated_reason);
+        $this->assertTrue($active->refresh()->is_active);
+        $this->assertNull($active->deactivated_reason);
     }
 }

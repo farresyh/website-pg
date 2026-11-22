@@ -3,100 +3,89 @@
 namespace App\Http\Controllers\Middleware;
 
 use App\Http\Controllers\Controller;
-use App\Http\Controllers\GameController;
-use App\Http\Requests\Middleware\BulkPendingReactivationRequest;
+use App\Http\Requests\Middleware\BulkOffAtSupplierRequest;
 use App\Models\Package;
+use App\Models\SupplierProduct;
 use App\Services\Catalog\PackageActivation;
-use App\Services\Pricing\ComboPricingService;
-use App\Services\Sync\PendingReactivationFinder;
+use App\Services\Supplier\SupplierPackageStatusService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
 
 /**
- * SYNC-5/6, ADR-015 decision #3: a package Deactivation Detection
- * turned off (`deactivated_reason === 'supplier_sync'`) whose
- * supplier item reports active again — never auto-reactivated,
- * surfaced here for an admin to Approve or Dismiss instead. The
- * finding query itself lives in PendingReactivationFinder, shared with
- * PriceSyncController::stats()'s count.
+ * ADR-147 decision 20: "Off at supplier", which replaces Pending
+ * Reactivation. Since decision 15 a package off for `supplier_sync` goes
+ * back on sale by itself at the first sync that sees its product active, so
+ * there is nothing left to approve. This lists every package off for a
+ * supplier reason (the supplier no longer lists it, the supplier is
+ * switched off, or unfunded) with why, since when, and its product's
+ * status and cutoff at the supplier. Dismiss stays: an admin's "never
+ * sell this on its own again" (the reason becomes `admin`, restorable from
+ * Manually Dismissed Packages).
  */
-class PendingReactivationController extends Controller
+class OffAtSupplierController extends Controller
 {
-    public function __construct(
-        private readonly PendingReactivationFinder $finder,
-        private readonly ComboPricingService $comboPricing,
-        private readonly PackageActivation $activation,
-    ) {}
+    /** The stored reasons whose own supplier path brings a package back. */
+    public const REASONS = [
+        PackageActivation::SUPPLIER_SYNC,
+        SupplierPackageStatusService::REASON,
+        SupplierPackageStatusService::UNFUNDED,
+    ];
+
+    private const LABELS = [
+        PackageActivation::SUPPLIER_SYNC => 'Not listed as available',
+        SupplierPackageStatusService::REASON => 'Supplier switched off',
+        SupplierPackageStatusService::UNFUNDED => 'Supplier has no deposit',
+    ];
+
+    public static function query(): Builder
+    {
+        return Package::query()->where('is_active', false)->whereIn('deactivated_reason', self::REASONS);
+    }
 
     public function index(): JsonResponse
     {
-        return response()->json($this->finder->find()->values());
-    }
+        $packages = self::query()->with('game:id,name', 'supplier:id,name')->orderByDesc('deactivated_at')->get();
 
-    public function approve(Request $request, Package $package): JsonResponse
-    {
-        $this->assertPending($package);
+        $products = SupplierProduct::query()
+            ->whereIn('supplier_id', $packages->pluck('supplier_id')->unique())
+            ->whereIn('external_ref', $packages->pluck('supplier_package_ref')->unique())
+            ->get(['supplier_id', 'external_ref', 'status_raw', 'status_since', 'cutoff_start', 'cutoff_end', 'cutoff_start_min'])
+            ->keyBy(fn (SupplierProduct $p) => "{$p->supplier_id}|{$p->external_ref}");
 
-        if (! $this->activation->activate($package, PackageActivation::SUPPLIER_SYNC)) {
-            throw ValidationException::withMessages(['package' => [PackageActivation::explain($package->deactivated_reason)]]);
-        }
+        return response()->json($packages->map(function (Package $package) use ($products) {
+            $product = $products->get("{$package->supplier_id}|{$package->supplier_package_ref}");
 
-        $this->comboPricing->cascadeReactivate($package, priceSyncRunId: null, adminUserId: $request->user()?->id);
-        $this->forgetCaches($package);
-
-        return response()->json($package);
+            return [
+                'id' => $package->id,
+                'name' => $package->name,
+                'supplier_package_ref' => $package->supplier_package_ref,
+                'game' => $package->game?->only(['id', 'name']),
+                'supplier' => $package->supplier?->only(['id', 'name']),
+                'deactivated_reason' => $package->deactivated_reason,
+                'reason_label' => self::LABELS[$package->deactivated_reason] ?? $package->deactivated_reason,
+                'deactivated_at' => $package->deactivated_at?->toIso8601String(),
+                // The supplier's own word on the product, from the last sync that saw it.
+                'supplier_status' => $product?->status_raw,
+                'supplier_status_since' => $product?->status_since?->toIso8601String(),
+                // Shown as the supplier gives it (WIB); null when it has none (ADR-147 decision 1).
+                'cutoff' => $product?->cutoff_start_min !== null ? "{$product->cutoff_start}–{$product->cutoff_end} WIB" : null,
+            ];
+        })->values());
     }
 
     public function dismiss(Package $package): JsonResponse
     {
-        $this->assertPending($package);
+        abort_unless($package->is_active === false && in_array($package->deactivated_reason, self::REASONS, true), 422, 'This package is not off at its supplier.');
 
-        // Converts it into an admin decision (ADR-015 decision #3) —
-        // stays inactive, but future supplier flips stop being
-        // monitored for reactivation on this package.
-        $package->update(['deactivated_reason' => 'admin']);
+        $package->update(['deactivated_reason' => PackageActivation::ADMIN]);
 
-        return response()->json($package);
+        return response()->json(['id' => $package->id]);
     }
 
-    public function bulkApprove(BulkPendingReactivationRequest $request): JsonResponse
+    public function bulkDismiss(BulkOffAtSupplierRequest $request): JsonResponse
     {
-        $pendingIds = $this->finder->find()->pluck('id')->all();
+        $processed = self::query()->whereIn('id', $request->validated('package_ids'))->update(['deactivated_reason' => PackageActivation::ADMIN]);
 
-        Package::query()
-            ->whereIn('id', array_intersect($request->validated('package_ids'), $pendingIds))
-            ->get()
-            ->each(function (Package $package) use ($request) {
-                if (! $this->activation->activate($package, PackageActivation::SUPPLIER_SYNC)) {
-                    return;
-                }
-
-                $this->comboPricing->cascadeReactivate($package, priceSyncRunId: null, adminUserId: $request->user()?->id);
-                $this->forgetCaches($package);
-            });
-
-        return response()->json(['processed' => count($pendingIds)]);
-    }
-
-    public function bulkDismiss(BulkPendingReactivationRequest $request): JsonResponse
-    {
-        $pendingIds = $this->finder->find()->pluck('id')->all();
-        $targetIds = array_intersect($request->validated('package_ids'), $pendingIds);
-
-        Package::query()->whereIn('id', $targetIds)->update(['deactivated_reason' => 'admin']);
-
-        return response()->json(['processed' => count($targetIds)]);
-    }
-
-    private function assertPending(Package $package): void
-    {
-        abort_unless($package->deactivated_reason === 'supplier_sync', 422, 'This package is not pending reactivation.');
-    }
-
-    private function forgetCaches(Package $package): void
-    {
-        GameController::forgetPackagesCache($package->game_id);
-        GameController::forgetIndexCache();
+        return response()->json(['processed' => $processed]);
     }
 }

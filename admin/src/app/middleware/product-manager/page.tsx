@@ -432,6 +432,15 @@ export default function ProductManagerPage() {
                                   <span className="font-medium text-ink">{product.name}</span>
                                   <br />
                                   <span className="text-theme-xs text-ink-subtle">ID: {product.external_ref}</span>
+                                  {/* ADR-147 decision 20: still sells inside it; a sibling outside ranks first. */}
+                                  {product.cutoff_start_min != null && (
+                                    <>
+                                      <br />
+                                      <span className="text-theme-xs text-ink-subtle">
+                                        Cutoff {product.cutoff_start}–{product.cutoff_end} WIB
+                                      </span>
+                                    </>
+                                  )}
                                 </DataTableCell>
                                 <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">
                                   {formatRm(product.price_sen)}

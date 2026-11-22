@@ -8,7 +8,6 @@ use App\Models\Game;
 use App\Models\Package;
 use App\Models\PendingPriceChange;
 use App\Models\PriceSyncRun;
-use App\Services\Sync\PendingReactivationFinder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -21,8 +20,6 @@ use Illuminate\Http\Request;
  */
 class PriceSyncController extends Controller
 {
-    public function __construct(private readonly PendingReactivationFinder $pendingReactivations) {}
-
     /**
      * ADR-016 decision #1: Sync History, most recent run first.
      */
@@ -42,9 +39,9 @@ class PriceSyncController extends Controller
     /**
      * ADR-016 decision #1: the stat cards. "Total Games"/"Active
      * Packages" are simple platform-wide counts (only one supplier
-     * exists today, so no per-supplier scoping is needed yet). Pending
-     * Reactivation count reuses the same live query the queue itself
-     * uses, not a separate cached number that could drift from it.
+     * exists today, so no per-supplier scoping is needed yet). The "Off
+     * at supplier" count reuses the same live query its list uses
+     * (ADR-147 decision 20), not a separate number that could drift.
      * `pending_price_change_count` (ADR-025 decision #8) is the same
      * live-count pattern for the sixth section.
      */
@@ -55,7 +52,8 @@ class PriceSyncController extends Controller
         return response()->json([
             'total_games' => Game::query()->count(),
             'active_packages' => Package::query()->where('is_active', true)->count(),
-            'pending_reactivation_count' => $this->pendingReactivations->find()->count(),
+            // ADR-147 decision 20: replaces the Pending Reactivation count.
+            'off_at_supplier_count' => OffAtSupplierController::query()->count(),
             'pending_price_change_count' => PendingPriceChange::query()->where('status', 'pending')->count(),
             'last_sync_status' => $lastRun?->status,
             'last_sync_at' => $lastRun?->finished_at ?? $lastRun?->created_at,

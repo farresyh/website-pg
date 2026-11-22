@@ -79,11 +79,11 @@ use App\Http\Controllers\Middleware\BackupController;
 use App\Http\Controllers\Middleware\CurrencyRateController;
 use App\Http\Controllers\Middleware\DeveloperToolController;
 use App\Http\Controllers\Middleware\DismissedPackageController;
+use App\Http\Controllers\Middleware\OffAtSupplierController;
 use App\Http\Controllers\Middleware\OpsAccessController;
 use App\Http\Controllers\Middleware\PaymentGatewayController;
 use App\Http\Controllers\Middleware\PaymentMethodController;
 use App\Http\Controllers\Middleware\PendingPriceChangeController;
-use App\Http\Controllers\Middleware\PendingReactivationController;
 use App\Http\Controllers\Middleware\PlayerRegionMappingController;
 use App\Http\Controllers\Middleware\PlayerValidatorProfileController;
 use App\Http\Controllers\Middleware\PriceSyncController;
@@ -825,11 +825,10 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::get('/runs/{price_sync_run}', [PriceSyncController::class, 'show']);
         Route::get('/runs/{price_sync_run}/details', [PriceSyncController::class, 'details']);
 
-        Route::get('/pending-reactivations', [PendingReactivationController::class, 'index']);
-        Route::patch('/pending-reactivations/{package}/approve', [PendingReactivationController::class, 'approve']);
-        Route::patch('/pending-reactivations/{package}/dismiss', [PendingReactivationController::class, 'dismiss']);
-        Route::post('/pending-reactivations/bulk-approve', [PendingReactivationController::class, 'bulkApprove']);
-        Route::post('/pending-reactivations/bulk-dismiss', [PendingReactivationController::class, 'bulkDismiss']);
+        // ADR-147 decision 20: replaces Pending Reactivation; a package resells by itself, so no Approve.
+        Route::get('/off-at-supplier', [OffAtSupplierController::class, 'index']);
+        Route::patch('/off-at-supplier/{package}/dismiss', [OffAtSupplierController::class, 'dismiss']);
+        Route::post('/off-at-supplier/bulk-dismiss', [OffAtSupplierController::class, 'bulkDismiss']);
 
         Route::get('/dismissed-packages', [DismissedPackageController::class, 'index']);
         Route::patch('/dismissed-packages/{package}/restore', [DismissedPackageController::class, 'restore']);

@@ -11,7 +11,6 @@ use App\Models\PendingPriceChange;
 use App\Models\PriceChangeLog;
 use App\Models\PriceSyncRun;
 use App\Models\Supplier;
-use App\Models\SupplierProduct;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Laravel\Sanctum\Sanctum;
@@ -121,11 +120,11 @@ class PriceSyncControllerTest extends TestCase
             'is_active' => false, 'deactivated_reason' => 'supplier_sync', 'deactivated_at' => now()->subMinutes(20),
             'supplier_id' => $supplier->id, 'supplier_package_ref' => 'GV2',
         ]);
-        // last_synced_at must be AFTER deactivated_at — PendingReactivationFinder
-        // only counts a supplier_products row as confirming reactivation when it
-        // was touched by a sync run that happened after the package went offline.
-        SupplierProduct::query()->create([
-            'supplier_id' => $supplier->id, 'external_ref' => 'GV2', 'name' => 'Pending', 'status_raw' => 'active', 'last_synced_at' => now(),
+        // ADR-147 decision 20: counted whatever the supplier now says; an admin-off package is not.
+        Package::query()->create([
+            'game_id' => $game->id, 'name' => 'Admin off', 'cost_price' => 1000, 'standard_selling_price' => 1150,
+            'is_active' => false, 'deactivated_reason' => 'admin', 'deactivated_at' => now(),
+            'supplier_id' => $supplier->id, 'supplier_package_ref' => 'GV3',
         ]);
         $run = PriceSyncRun::query()->create(['status' => 'success', 'finished_at' => now()]);
         $this->actingAsAdmin();
@@ -135,14 +134,14 @@ class PriceSyncControllerTest extends TestCase
         $response->assertOk();
         $response->assertJsonPath('total_games', 1);
         $response->assertJsonPath('active_packages', 1);
-        $response->assertJsonPath('pending_reactivation_count', 1);
+        $response->assertJsonPath('off_at_supplier_count', 1);
         $response->assertJsonPath('last_sync_status', 'success');
         $response->assertJsonPath('last_sync_at', $run->finished_at->toJSON());
     }
 
     /**
      * ADR-025 decision #8: same live-count pattern as
-     * pending_reactivation_count, for the sixth section's stat card.
+     * off_at_supplier_count, for the sixth section's stat card.
      */
     public function test_stats_reports_the_pending_price_change_count(): void
     {

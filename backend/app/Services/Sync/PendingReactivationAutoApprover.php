@@ -84,9 +84,7 @@ final class PendingReactivationAutoApprover
         // a combo that's been sitting cascade-deactivated.
         $this->comboPricing->cascadeReactivate($package, $priceSyncRunId);
 
-        // Matches PendingReactivationController::forgetCaches()'s own
-        // per-package pattern exactly — default `withIndex=true`
-        // purges both in one call.
+        // Per package — default `withIndex=true` purges both in one call.
         GameController::forgetPackagesCache($package->game_id);
 
         return true;

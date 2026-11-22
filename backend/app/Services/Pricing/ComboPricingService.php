@@ -166,8 +166,7 @@ final class ComboPricingService
      * happening to find it in /admin/games — see PRD §16 item 21.
      *
      * Called from every place a component's `is_active` can flip
-     * false->true (`PendingReactivationController::approve()`/
-     * `bulkApprove()`, `DismissedPackageController::restore()`,
+     * false->true (`DismissedPackageController::restore()`,
      * `PendingPriceChangeController::approve()`/`dismiss()`,
      * `PackageController::updateStatus()`, `PendingReactivationAutoApprover::approve()`).
      * For every combo still `deactivated_reason='combo_component_deactivated'`
