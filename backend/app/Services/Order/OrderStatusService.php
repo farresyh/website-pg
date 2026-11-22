@@ -148,6 +148,24 @@ final class OrderStatusService
         return DeliveryStatus::PartiallyDelivered;
     }
 
+    /**
+     * ADR-147 decisions 10 and 14: a confirmed Gagal that will be sent again
+     * automatically (to a sibling package, or after a scheduled cutoff) goes
+     * back to NotStarted, never through Failed: Failed fires the reseller
+     * webhook, the bot message and the wallet auto-refund. Reached from
+     * fulfill()'s failure branch (Processing) or a Pending order's finalize.
+     */
+    public function requeueAfterConfirmedFailure(DeliveryStatus $currentDeliveryStatus): DeliveryStatus
+    {
+        if (! in_array($currentDeliveryStatus, [DeliveryStatus::Processing, DeliveryStatus::Pending], true)) {
+            throw new InvalidOrderTransitionException(
+                "Cannot requeue delivery: delivery_status is {$currentDeliveryStatus->value}, must be processing or pending",
+            );
+        }
+
+        return DeliveryStatus::NotStarted;
+    }
+
     public function markPending(DeliveryStatus $currentDeliveryStatus): DeliveryStatus
     {
         if ($currentDeliveryStatus !== DeliveryStatus::Processing) {

@@ -2125,3 +2125,22 @@ Second of ADR-147's four PRs (decisions 15–21).
 - Item 173's "waits six syncs" test became "resells on the next sync" (decision 15).
 
 `php artisan test`: 4,094 passed. Admin: `tsc`, `lint` and 25 unit tests pass. The admin form change was not checked in a browser; check it on the PR's Vercel preview.
+
+## 2026-11-22 — ADR-147 PR 3: automatic sibling failover and the rc 58 hold (item 202)
+
+Third of ADR-147's four PRs (decisions 9–14, and the 2026-11-22 build addendum).
+
+**What changed.**
+- **`OrderFailoverService::requeue()`**, called under the order lock from `fulfill()`'s confirmed-Gagal branch and from `finalizePendingDelivery()`, before Failed is written. On rc 53, 55, 58, 62, 66, 68 or 71 from Digiflazz it swaps once to the cheapest sibling (same game and denomination or catalog code, active, not a combo, on an active API supplier, outside cutoff first) whose gate cost leaves the platform at least its channel's floor. The order goes back to NotStarted with no reference, and a fresh `FulfillOrderJob` sends the sibling under a new reference. Failed is never written in between, so the reseller webhook, bot message and wallet auto-refund don't fire.
+- **Hold.** On rc 58 with no sibling, when the stored window ends within `hold_cap_minutes` (default 120), the order waits as NotStarted with `orders.fulfil_not_before` and one delayed job. `fulfill()` phase 1 returns without change before then, the reconcile sweep skips it, and it alerts once if still unsent 15 minutes after. The founder chose to fail at once when the window ends past the cap or isn't stored.
+- **One money formula.** `ResendImpact::of()` / `apply()` hold the resend's formula and swap write, used by the admin resend and the failover. The affiliate share is kept; the platform absorbs the cost difference. The gate cost is the higher of catalog cost and the synced supplier price.
+- **History.** The refused attempt is recorded first, then a `failover` or `hold` row (pending) that the next attempt closes with its outcome.
+- **Settings.** `hold_cap_minutes`, `failover_storefront_floor_sen` (0), `failover_reseller_floor_pct` (0.5) on Digiflazz in `/middleware`.
+
+**Gotchas.**
+- `supplier_id, supplier_package_ref` is unique on `packages`, so a "same seller product under another package" exclusion would be dead code. Dropped.
+- An admin's package resend is never swapped (`recordAttempt: false`, or a Pending `resend` row), and a NeedsReview order is never requeued: `requeueAfterConfirmedFailure()` accepts only Processing or Pending.
+- The storefront labels a paid NotStarted order "Waiting for Payment". PR 4 owns the held display and should ship with this.
+- A stale `llm_report_*` view in docker MySQL broke the first concurrency run (`backend/AGENTS.md` gotcha 8).
+
+**Tests.** `OrderFailoverTest` (17 cases: floors per channel, live price gate, once only, rc 51 never, cutoff ranking, excluded siblings, admin resend, hold, cap, unknown window, webhook path, reconcile). `OrderFailoverConcurrencyTest` covers the four proofs ADR-147 requires: failover against the wallet auto-refund sweep, against an admin settle, a released hold's job against the reconcile re-dispatch, and two webhooks for the refused reference. `php artisan test`: 4,111 passed. Admin: `tsc` and `eslint` clean.

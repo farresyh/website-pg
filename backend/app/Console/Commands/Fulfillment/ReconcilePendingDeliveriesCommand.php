@@ -7,6 +7,7 @@ use App\Jobs\FulfillOrderJob;
 use App\Models\Order;
 use App\Models\OrderDeliveryLeg;
 use App\Models\Supplier;
+use App\Services\Backup\BackupFailureAlerter;
 use App\Services\Fulfillment\OrderFulfillmentService;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\OrderStatusService;
@@ -17,6 +18,7 @@ use App\Services\Supplier\SupplierAdapterFactory;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -57,12 +59,15 @@ use Illuminate\Support\Facades\Log;
 #[Description('Retry ambiguously-stuck deliveries once, and flag genuinely unresolvable ones for manual review.')]
 class ReconcilePendingDeliveriesCommand extends Command
 {
-    public function handle(OrderStatusService $orderStatus, OrderFulfillmentService $fulfillment, SupplierGroupNotifier $notifier): int
+    /** ADR-147 decision 14: a held order still not sent this long after its cutoff ended alerts. */
+    public const HELD_ALERT_AFTER_MINUTES = 15;
+
+    public function handle(OrderStatusService $orderStatus, OrderFulfillmentService $fulfillment, SupplierGroupNotifier $notifier, BackupFailureAlerter $alerter): int
     {
         $staleAfterMinutes = (int) config('services.delivery_reconciliation.stale_after_minutes');
 
         $this->retryStuckProcessing($staleAfterMinutes, $orderStatus, $fulfillment);
-        $this->retryStuckNotStarted($staleAfterMinutes);
+        $this->retryStuckNotStarted($staleAfterMinutes, $alerter);
         $this->reclassifyConfirmedFailedNeedsReview($orderStatus);
         $this->checkStalePending($orderStatus);
         $this->remindStaleManualPending($notifier);
@@ -163,13 +168,15 @@ class ReconcilePendingDeliveriesCommand extends Command
      * both already surfaced on the existing admin KPI cards, rather
      * than silently repeating the same stuck state).
      */
-    private function retryStuckNotStarted(int $staleAfterMinutes): void
+    private function retryStuckNotStarted(int $staleAfterMinutes, BackupFailureAlerter $alerter): void
     {
         $orders = Order::query()
             ->where('payment_status', PaymentStatus::Paid->value)
             ->where('delivery_status', DeliveryStatus::NotStarted->value)
             ->where('is_test', false)
             ->where('updated_at', '<=', now()->subMinutes($staleAfterMinutes))
+            // ADR-147 decision 14: a held order waits for its cutoff to end.
+            ->where(fn ($q) => $q->whereNull('fulfil_not_before')->orWhere('fulfil_not_before', '<=', now()))
             ->get();
 
         $this->info("Retrying {$orders->count()} stuck-not-started delivery(ies)...");
@@ -177,6 +184,16 @@ class ReconcilePendingDeliveriesCommand extends Command
         foreach ($orders as $order) {
             Log::withContext(['order_number' => $order->order_number]);
             Log::warning('Delivery reconciliation: re-dispatching a paid order stuck at not_started');
+
+            // Its delayed release never ran: say so once, then keep re-dispatching as for any stuck order.
+            if ($order->fulfil_not_before?->lte(now()->subMinutes(self::HELD_ALERT_AFTER_MINUTES))
+                && Cache::add("held-order-alert:{$order->id}", true, now()->addDay())) {
+                $alerter->alert(
+                    'A held order was not released',
+                    "Order {$order->order_number} was held through its supplier's cutoff until {$order->fulfil_not_before->toIso8601ZuluString()} and has still not been sent. It is being re-dispatched now; check the order page.",
+                    'Held order',
+                );
+            }
 
             FulfillOrderJob::dispatch($order);
         }
