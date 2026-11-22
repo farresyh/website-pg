@@ -14,6 +14,9 @@ test("status words follow the design system", () => {
   assert.deepEqual(deliveryBadge("pending"), { tone: "warning", label: "Pending" });
   assert.deepEqual(deliveryBadge("needs_review"), { tone: "review", label: "Needs review" });
   assert.deepEqual(deliveryBadge("something_new"), { tone: "neutral", label: "something new" });
+  // ADR-147: a held order shows when it will be sent, in Malaysia time.
+  assert.deepEqual(deliveryBadge("not_started", "2026-11-22T17:30:00Z"), { tone: "warning", label: "Held until 01:30" });
+  assert.deepEqual(deliveryBadge("not_started", null), { tone: "neutral", label: "Not started" });
 });
 
 test("a failed order says where the money went", () => {

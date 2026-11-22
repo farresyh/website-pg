@@ -38,25 +38,14 @@ final class OrderResendService
      * ADR-105 2026-10-06 decision 12 — the one owner of every resend rule.
      * Reads only; never throws for a business rule (a broken one becomes
      * `blockedReason`, so the admin preview can show it per package).
-     * Decisions 9-10: one profit rule for every basis — the affiliate's
-     * checkout share is kept, and the platform takes whatever is left of
-     * what the customer actually paid after this package's live cost.
+     * The money itself is ResendImpact::of(), shared with the automatic
+     * failover (ADR-147 decision 12).
      */
     public function preflight(Order $order, Package $targetPackage): ResendImpact
     {
         [$blockedField, $blockedReason] = $this->blockedBy($order, $targetPackage) ?? [null, null];
-        // ADR-126 decision 9: a joki order's cost is the penjoki's agreed
-        // payout, never its package's (unread) price fields.
-        $liveCostPrice = $order->isJoki() ? $order->cost_price : $targetPackage->cost_price;
 
-        return new ResendImpact(
-            costPriceSen: $liveCostPrice,
-            costDiffSen: $liveCostPrice - $order->cost_price,
-            affiliateProfitSen: $order->affiliate_profit,
-            platformProfitSen: Order::residualProfit($order->selling_price, $liveCostPrice, $order->affiliate_profit),
-            blockedField: $blockedField,
-            blockedReason: $blockedReason,
-        );
+        return ResendImpact::of($order, $targetPackage, $blockedField, $blockedReason);
     }
 
     /**
@@ -146,19 +135,8 @@ final class OrderResendService
                 ]);
             }
 
-            // Decision 13: cost_price follows the package actually sent;
-            // selling_price/final_amount/transaction_fee never move
-            // (ADR-017 decision 2). affiliate_profit is unchanged by
-            // definition (decision 10) and so is not written.
-            $locked->update([
-                'package_id' => $targetPackage->id,
-                'supplier_id' => $targetPackage->supplier_id,
-                'supplier_product_ref' => $targetPackage->supplier_package_ref,
-                'player_id' => $locked->player_id,
-                'server_id' => $locked->server_id,
-                'cost_price' => $impact->costPriceSen,
-                'platform_profit' => $impact->platformProfitSen,
-            ]);
+            $locked->update(['player_id' => $locked->player_id, 'server_id' => $locked->server_id]);
+            $impact->apply($locked, $targetPackage);
 
             return [$locked, $costBefore];
         });

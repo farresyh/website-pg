@@ -1,6 +1,6 @@
 # ADR-105: Order resend profit-recompute correctness — reconcile against the order's own frozen snapshot, not the target package's live pricing
 
-> **Standing (2026-10-09):** In force. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-11-22):** In force; its money core is shared with ADR-147's automatic failover ([ADR-147](./ADR-147-supplier-cutoff-and-price-sync-revamp.md)). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted — grilled (`/mattpocock-skills:grilling`) 2026-09-17, sparked by the founder walking a real order (`PG-KWKBUHNDMKQT`, order id 15) end-to-end and noticing the reported profit didn't move the way the resend's own "platform absorbs RM0.09" note implied. **Built same day** (`fix/adr-105-resend-profit-recompute` off `staging`), **then extended same day by a founder-discovered addendum** (decision 8 below — a second, distinct money-conservation bug in decision 2's own formula, found while explaining decision 2 to the founder) — see `docs/build-log-archive.md`'s matching entries for the full file list and test coverage. Order 15's own RM0.10 ledger correction (via ADR-083's Adjust mechanism) is still founder-owed, not part of this PR.
 
@@ -98,3 +98,7 @@ Confirmed via prod query that the actual blast radius today is small: 7 `order_r
 - **Decision 16's row fills its NOT NULL columns.** A `rejected` row records the target package's live `cost_price_sen` / `standard_selling_price_sen` and the real `price_diff_sen`. The job's early return for a deleted target package writes no row (cost unknown) and stays `Log::error`.
 
 *Build note (2026-10-06).* Built as decided, with the corrections above. Small deviations: the modal picks the preview endpoint from its existing `sandbox` flag (no fetcher prop, pages unchanged); player-ID checks stay in `resend()` under the lock rather than in `preflight()` (the preview has no correction to check); the sandbox resend request now accepts `override_reason` (a sandbox loss could never be submitted before). The decision 14 window is pinned deterministically in `OrderResendServiceTest` (an `Order::updated` + `DB::afterCommit` hook) and a two-process race is in `tests/Concurrency/OrderResendConcurrencyTest.php`. Backend 2612/2612, concurrency 30/30.
+
+### 2026-11-22 addendum — the money core is shared with the automatic failover (ADR-147)
+
+[ADR-147](./ADR-147-supplier-cutoff-and-price-sync-revamp.md) decision 12 moves `OrderResendService::preflight()`'s money core and its swap write into one method that both the admin resend and the new automatic sibling failover call. The formula is unchanged: the frozen snapshot, `affiliate_profit` untouched, `cost_price` follows the package sent. Only the failover's entry differs (it runs before the order is Failed) and it adds per-channel profit floors on the higher of catalog and live cost. The override-reason escape stays admin-only.

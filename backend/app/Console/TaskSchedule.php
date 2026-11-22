@@ -58,6 +58,7 @@ class TaskSchedule
         'supplier-request-log-pruning',
         'job-batch-pruning',
         'report-assistant-audit-log-pruning',
+        'sync-log-pruning',
         'credential-reveal-pruning',
         'supplier-login-link-pruning',
         'reseller-whatsapp-pending-link-pruning',
@@ -233,6 +234,12 @@ class TaskSchedule
         $schedule->command('app:prune-report-assistant-audit-logs')
             ->daily()
             ->name('report-assistant-audit-log-pruning')
+            ->withoutOverlapping($overlap);
+
+        // ADR-147 decision 19 — package on/off history kept 180 days.
+        $schedule->command('app:prune-sync-logs')
+            ->daily()
+            ->name('sync-log-pruning')
             ->withoutOverlapping($overlap);
 
         // ADR-124 decision 7 (2026-10-18 addendum) — the one place a

@@ -132,6 +132,9 @@ class TrackOrderController extends Controller
             'final_amount' => $order->final_amount,
             'payment_status' => $order->payment_status->value,
             'delivery_status' => $order->delivery_status->value,
+            // ADR-147 decision 14: set while a paid order waits for its
+            // supplier's cutoff to end (UTC); the storefront formats it.
+            'held_until' => $order->heldUntil()?->toISOString(),
             'created_at' => $order->created_at?->toISOString(),
             // ADR-053 decisions 3/4 — drives the storefront's review
             // popup: shown once delivery_status=delivered and this is

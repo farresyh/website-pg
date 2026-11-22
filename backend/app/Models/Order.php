@@ -84,6 +84,7 @@ class Order extends Model
         'gateway_fee_sen',
         'delivery_status',
         'delivered_at',
+        'fulfil_not_before',
         'recognised_at',
         'manual_activity_at',
         'payment_method',
@@ -119,6 +120,7 @@ class Order extends Model
         'delivery_status' => DeliveryStatus::class,
         'placed_via' => PlacedVia::class,
         'delivered_at' => 'datetime',
+        'fulfil_not_before' => 'datetime',
         'recognised_at' => 'datetime',
         'manual_activity_at' => 'datetime',
         'supplier_response' => 'array',
@@ -412,6 +414,18 @@ class Order extends Model
      * the affiliate's share. The one formula for every recompute: delivery,
      * resend, settlement, and the cost basis read back from a stored profit.
      */
+    /**
+     * ADR-147 decision 14: when a paid order held through its supplier's
+     * cutoff will be sent, while it still waits. Null once it has started
+     * (the column is kept as the record of the hold) or when never held.
+     */
+    public function heldUntil(): ?Carbon
+    {
+        return $this->delivery_status === DeliveryStatus::NotStarted && $this->fulfil_not_before?->isFuture()
+            ? $this->fulfil_not_before
+            : null;
+    }
+
     public static function residualProfit(int $revenueSen, int $costSen, int $affiliateProfitSen): int
     {
         return $revenueSen - $costSen - $affiliateProfitSen;

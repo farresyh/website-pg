@@ -90,6 +90,8 @@ class OrderController extends Controller
             'affiliate_profit' => $earned['affiliate'] ?? null,
             'payment_status' => $order->payment_status->value,
             'delivery_status' => $order->delivery_status->value,
+            // ADR-147 decision 14: when a held order will be sent (UTC).
+            'held_until' => $order->heldUntil()?->toIso8601ZuluString(),
             'has_compensation_voucher' => (bool) $order->has_compensation_voucher,
             'has_voucher_restored' => (bool) $order->has_voucher_restored,
             'paid_at' => $order->paid_at?->toIso8601String(),

@@ -46,6 +46,9 @@ export const TrackedOrderSchema = z.object({
   // ADR-094 decision 28: "partially_delivered" — final; an unknown value
   // here would drop the realtime push and leave the page polling forever.
   delivery_status: z.enum(["not_started", "processing", "delivered", "failed", "pending", "needs_review", "partially_delivered"]),
+  // ADR-147 decision 14: set (UTC) while a paid order waits for its
+  // supplier's scheduled cutoff to end. Optional so an older backend parses.
+  held_until: z.string().nullable().optional(),
   created_at: z.string(),
   // ADR-053 decisions 3/4 — drives the review popup: shown once
   // delivered and this is still false, never re-shown once a review

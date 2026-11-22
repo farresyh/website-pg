@@ -10,6 +10,8 @@ use App\Models\MembershipPlan;
 use App\Models\Package;
 use App\Models\PlatformSettings;
 use App\Services\Cache\NextRevalidation;
+use App\Services\Catalog\AvailabilitySnapshot;
+use App\Services\Catalog\PackageAvailability;
 use App\Services\Membership\MembershipSessionTokenService;
 use App\Services\Membership\MembershipStatus;
 use App\Services\Pricing\MembershipPricingService;
@@ -52,6 +54,7 @@ class CatalogController extends Controller
         private readonly MembershipPricingService $membershipPricing,
         private readonly MembershipSessionTokenService $membershipSessionTokens,
         private readonly StorefrontBrand $storefrontBrand,
+        private readonly PackageAvailability $availability,
     ) {}
 
     public function index(): JsonResponse
@@ -65,15 +68,19 @@ class CatalogController extends Controller
         $games = Cache::tags(['catalog.index', "catalog.index.brand.{$brandId}"])->remember(
             self::indexCacheKey($brandId),
             self::CACHE_TTL_SECONDS,
-            fn () => Game::query()
-                ->where('is_active', true)
-                ->whereNotIn('id', $this->hiddenGameIds())
-                ->with(['packages' => fn ($query) => $query->where('is_active', true)])
-                ->orderBy('sort_order')
-                ->orderBy('name')
-                ->get()
-                ->map(fn (Game $game) => $this->publicGameSummary($game))
-                ->all(),
+            function () {
+                $games = Game::query()
+                    ->where('is_active', true)
+                    ->whereNotIn('id', $this->hiddenGameIds())
+                    ->with(['packages' => fn ($query) => $query->where('is_active', true)])
+                    ->orderBy('sort_order')
+                    ->orderBy('name')
+                    ->get();
+                // ADR-147: one cutoff snapshot for the whole index, not one per game.
+                $availability = $this->availability->snapshot($games->flatMap->packages);
+
+                return $games->map(fn (Game $game) => $this->publicGameSummary($game, $availability))->all();
+            },
         );
 
         return response()->json($games);
@@ -215,10 +222,11 @@ class CatalogController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function publicGameSummary(Game $game): array
+    private function publicGameSummary(Game $game, AvailabilitySnapshot $availability): array
     {
-        $activePackages = $game->packages->where('is_active', true);
-        $cheapest = $activePackages->isEmpty() ? null : $activePackages->min(
+        // ADR-147: "from" is the cheapest package the listing actually shows.
+        $listed = $this->dedupByDenomination($game->packages->where('is_active', true), $availability);
+        $cheapest = $listed->isEmpty() ? null : $listed->min(
             fn (Package $package) => $this->sellingPriceSen($package),
         );
 
@@ -376,14 +384,18 @@ class CatalogController extends Controller
      * @param  Collection<int, Package>  $packages
      * @return Collection<int, Package>
      */
-    private function dedupByDenomination($packages)
+    private function dedupByDenomination($packages, ?AvailabilitySnapshot $availability = null)
     {
+        // ADR-147 decision 6: the shared pick, a sibling outside its cutoff
+        // first, then this brand's selling price.
+        $availability ??= $this->availability->snapshot($packages);
+
         // ADR-104 2026-11-03 addendum: Package::productKey() is the one
         // definition of "the same product" (denomination, else catalog
         // code, else the package alone), shared with Reports.
         return $packages
             ->groupBy(fn (Package $package) => $package->productKey())
-            ->map(fn ($group) => $this->cheapestInGroup($group))
+            ->map(fn ($group) => $availability->cheapest($group, fn (Package $package) => $this->sellingPriceSen($package)))
             ->values()
             ->sortBy([
                 // ADR-034 follow-up (founder feedback, 2026-08-25):
@@ -398,19 +410,6 @@ class CatalogController extends Controller
                 fn (Package $a, Package $b) => strcmp($a->name, $b->name),
             ])
             ->values();
-    }
-
-    /**
-     * @param  Collection<int, Package>  $group
-     */
-    private function cheapestInGroup($group): Package
-    {
-        return $group
-            ->sortBy([
-                fn (Package $a, Package $b) => $this->sellingPriceSen($a) <=> $this->sellingPriceSen($b),
-                fn (Package $a, Package $b) => $a->id <=> $b->id,
-            ])
-            ->first();
     }
 
     /**

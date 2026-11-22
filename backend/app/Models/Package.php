@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\Catalog\AvailabilitySnapshot;
+use App\Services\Catalog\PackageAvailability;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -114,18 +116,9 @@ class Package extends Model
      * ADR-075's catalog-code addendum (2026-09-04), decision 7: the
      * single-code resolution the Reseller API/Bot channels
      * (`ResellerCatalogService::resolveByCode()`) use — pass exactly
-     * one of `$denomination`/`$catalogCode`, never both. Cheapest
-     * active package wins ties broken by lowest `id`, ordered on
-     * `cost_price` directly (not the storefront's customer-facing
-     * selling price) since that ordering is equivalent for any single
-     * fixed markup percentage and needs no `PricingService`/
-     * `Affiliate` dependency inside the model layer.
-     *
-     * Bulk storefront listing (`CatalogController::dedupByDenomination()`)
-     * is a separate, pre-existing code path (ADR-034) — left as-is for
-     * the `denomination` branch to avoid any behavior change to a
-     * live, money-adjacent screen; it's extended with the same
-     * cheapest-wins rule for the new `catalog_code` branch there.
+     * one of `$denomination`/`$catalogCode`, never both. ADR-147
+     * decision 6: the same pick as the bulk listing — a sibling outside
+     * its cutoff first, then lowest `cost_price`, then lowest `id`.
      */
     public static function cheapestActiveFor(int $gameId, ?int $denomination, ?string $catalogCode): ?self
     {
@@ -139,7 +132,10 @@ class Package extends Model
             return null;
         }
 
-        return $query->orderBy('cost_price')->orderBy('id')->first();
+        $group = $query->get();
+
+        // ADR-147 decision 6: the same pick as the bulk listing, a sibling outside its cutoff first.
+        return $group->isEmpty() ? null : app(PackageAvailability::class)->snapshot($group)->cheapest($group, fn (self $p) => $p->cost_price);
     }
 
     /**
@@ -187,16 +183,22 @@ class Package extends Model
      * can fetch every game's packages in one `whereIn` query and dedupe
      * each group in PHP, instead of one query per game.
      *
+     * ADR-147 decision 6: a bulk caller passes one snapshot for every game it
+     * dedupes, so the cutoff lookup stays one query however many games.
+     *
      * @param  Collection<int, self>  $packages  one game's active packages
      * @return Collection<int, self>
      */
-    public static function dedupeActivePerGame(Collection $packages): Collection
+    public static function dedupeActivePerGame(Collection $packages, ?AvailabilitySnapshot $availability = null): Collection
     {
+        $availability ??= app(PackageAvailability::class)->snapshot($packages);
+        $cheapest = fn (Collection $group) => $availability->cheapest($group, fn (self $p) => $p->cost_price);
+
         [$withDenomination, $rest] = $packages->partition(fn (self $p) => $p->denomination !== null);
         [$withCatalogCode, $neither] = $rest->partition(fn (self $p) => $p->catalog_code !== null);
 
-        $cheapestPerDenomination = $withDenomination->groupBy('denomination')->map(fn ($group) => self::cheapestInGroup($group));
-        $cheapestPerCatalogCode = $withCatalogCode->groupBy('catalog_code')->map(fn ($group) => self::cheapestInGroup($group));
+        $cheapestPerDenomination = $withDenomination->groupBy('denomination')->map($cheapest);
+        $cheapestPerCatalogCode = $withCatalogCode->groupBy('catalog_code')->map($cheapest);
 
         return $neither
             ->concat($cheapestPerDenomination->values())
@@ -207,18 +209,5 @@ class Package extends Model
                 fn (self $a, self $b) => strcmp($a->name, $b->name),
             ])
             ->values();
-    }
-
-    /**
-     * @param  Collection<int, self>  $group
-     */
-    private static function cheapestInGroup(Collection $group): self
-    {
-        return $group
-            ->sortBy([
-                fn (self $a, self $b) => $a->cost_price <=> $b->cost_price,
-                fn (self $a, self $b) => $a->id <=> $b->id,
-            ])
-            ->first();
     }
 }

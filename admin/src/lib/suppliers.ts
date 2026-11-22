@@ -34,7 +34,7 @@ export interface Supplier {
   /** Secret-type keys (per slug) that actually have a value set — never the value itself. Drives each secret field's own badge. */
   configured_secret_keys: string[];
   /** ADR-046 decision 3 — only the non-secret api_config keys (base_url/sandbox/testing/category_whitelist/etc.), pre-fills the Edit form. */
-  visible_config: Record<string, string | boolean | string[] | null>;
+  visible_config: Record<string, string | number | boolean | string[] | null>;
   /** ADR-046 addendum — null when this supplier has no sandbox/testing-mode field at all. */
   is_sandbox: boolean | null;
   reference_counts: {
@@ -59,7 +59,7 @@ export interface Supplier {
  * supplier's real shape is confirmed. Mirror of the backend's
  * SupplierConfigSchema; keep both in sync by hand.
  */
-export type SupplierFieldType = "text" | "boolean" | "secret" | "list" | "games";
+export type SupplierFieldType = "text" | "number" | "boolean" | "secret" | "list" | "games";
 
 export interface SupplierField {
   key: string;
@@ -72,7 +72,7 @@ export interface SupplierField {
 export const SUPPLIER_FIELD_DEFINITIONS: Record<string, SupplierField[]> = {
   // ADR-125 decisions 2-3: keyed by driver, so every manual supplier shares this.
   manual: [
-    { key: "reply_sla_minutes", label: "Reply SLA (minutes)", type: "text", placeholder: "30 (blank = 30) — a Pending order counts as stuck after this" },
+    { key: "reply_sla_minutes", label: "Reply SLA (minutes)", type: "number", placeholder: "30 (blank = 30) — a Pending order counts as stuck after this" },
   ],
   gamevion: [
     // ADR-137: gamevion.cloud takes one `gvk_` key; the webhook secret is shown once when the webhook URL is set.
@@ -83,25 +83,29 @@ export const SUPPLIER_FIELD_DEFINITIONS: Record<string, SupplierField[]> = {
     { key: "games", label: "Games to sync", type: "games" },
     // ADR-069 decision 13 + ADR-115 2026-11-05: the buffer's floor, in the
     // supplier's balance currency.
-    { key: "low_balance_threshold", label: "Low-balance Floor", type: "text", placeholder: "e.g. 50 (blank = no floor; the busiest window still applies)" },
+    { key: "low_balance_threshold", label: "Low-balance Floor", type: "number", placeholder: "e.g. 50 (blank = no floor; the busiest window still applies)" },
     // ADR-083 decision 6: max acceptable gap between the polled balance
     // above and this supplier's own funding-ledger sum before the
     // Dashboard Health drift chip lights up. Blank = never checked.
-    { key: "drift_threshold", label: "Drift Threshold", type: "text", placeholder: "e.g. 50 (blank = drift never checked)" },
+    { key: "drift_threshold", label: "Drift Threshold", type: "number", placeholder: "e.g. 50 (blank = drift never checked)" },
     // ADR-015 2026-10-17 addendum: email admins when this supplier's prices
     // haven't synced for this many minutes. Blank = 90, 0 = off.
-    { key: "price_sync_stale_alert_minutes", label: "Price-sync Stale Alert (minutes)", type: "text", placeholder: "90 (blank = 90; 0 = no alert)" },
+    { key: "price_sync_stale_alert_minutes", label: "Price-sync Stale Alert (minutes)", type: "number", placeholder: "90 (blank = 90; 0 = no alert)" },
     // ADR-134 decision 16: a recorded transfer whose rate sits outside this band against that day's
     // market rate must be confirmed before it saves (it prices the whole catalogue). Blank = −2 / +12.
-    { key: "transfer_spread_min_pct", label: "Transfer Spread Min %", type: "text", placeholder: "-2 (blank = -2)" },
-    { key: "transfer_spread_max_pct", label: "Transfer Spread Max %", type: "text", placeholder: "12 (blank = 12)" },
+    { key: "transfer_spread_min_pct", label: "Transfer Spread Min %", type: "number", placeholder: "-2 (blank = -2)" },
+    { key: "transfer_spread_max_pct", label: "Transfer Spread Max %", type: "number", placeholder: "12 (blank = 12)" },
     // ADR-115 2026-11-05 addendum: the buffer's lead time and margin; Low-balance Floor above is its floor.
-    { key: "topup_lead_days", label: "Top-up Lead Time (days)", type: "text", placeholder: "2 (blank = 2; Thu–Sun always cover through Monday)" },
-    { key: "buffer_margin_pct", label: "Buffer Margin %", type: "text", placeholder: "0 (blank = 0; added on top of the busiest window)" },
+    { key: "topup_lead_days", label: "Top-up Lead Time (days)", type: "number", placeholder: "2 (blank = 2; Thu–Sun always cover through Monday)" },
+    { key: "buffer_margin_pct", label: "Buffer Margin %", type: "number", placeholder: "0 (blank = 0; added on top of the busiest window)" },
     // ADR-138 decision 15: a drop this big is held at the old cost until it has stayed low for the hold time; more packages than the limit swinging in one run is treated as bad data.
-    { key: "price_drop_hold_pct", label: "Price Drop Hold %", type: "text", placeholder: "30 (blank = 30)" },
-    { key: "price_hold_hours", label: "Price Hold Time (hours)", type: "text", placeholder: "24 (blank = 24)" },
-    { key: "mass_swing_limit", label: "Mass Swing Limit (packages)", type: "text", placeholder: "10 (blank = 10)" },
+    { key: "price_drop_hold_pct", label: "Price Drop Hold %", type: "number", placeholder: "30 (blank = 30)" },
+    { key: "price_hold_hours", label: "Price Hold Time (hours)", type: "number", placeholder: "24 (blank = 24)" },
+    { key: "mass_swing_limit", label: "Mass Swing Limit (packages)", type: "number", placeholder: "10 (blank = 10)" },
+    // ADR-147 decision 18: the cutoff buffer, the wait before a package resells, and the status breaker.
+    { key: "cutoff_buffer_minutes", label: "Cutoff Buffer (minutes)", type: "number", placeholder: "5 (blank = 5; prefer a sibling this long before a cutoff starts)" },
+    { key: "resale_min_wait_minutes", label: "Resale Wait (minutes)", type: "number", placeholder: "0 (blank = 0; resell as soon as the supplier lists it active)" },
+    { key: "status_breaker_pct", label: "Status Breaker %", type: "number", placeholder: "10 (blank = 10; 0 = off; more on/off changes than this share wait one sync)" },
   ],
   digiflazz: [
     { key: "base_url", label: "Base URL", type: "text", placeholder: "https://api.digiflazz.com (no trailing slash)" },
@@ -118,24 +122,31 @@ export const SUPPLIER_FIELD_DEFINITIONS: Record<string, SupplierField[]> = {
     { key: "webhook_secret", label: "Webhook Secret", type: "secret" },
     // ADR-069 decision 13 + ADR-115 2026-11-05: the buffer's floor, in IDR —
     // the email and the Dashboard chip fire below max(floor, busiest window).
-    { key: "low_balance_threshold", label: "Low-balance Floor", type: "text", placeholder: "e.g. 10000000 (IDR; blank = no floor; the busiest window still applies)" },
+    { key: "low_balance_threshold", label: "Low-balance Floor", type: "number", placeholder: "e.g. 10000000 (IDR; blank = no floor; the busiest window still applies)" },
     // ADR-083 decision 6: max acceptable gap (IDR) between the polled
     // balance above and this supplier's own funding-ledger sum.
-    { key: "drift_threshold", label: "Drift Threshold", type: "text", placeholder: "e.g. 50000 (IDR; blank = drift never checked)" },
+    { key: "drift_threshold", label: "Drift Threshold", type: "number", placeholder: "e.g. 50000 (IDR; blank = drift never checked)" },
     // ADR-015 2026-10-17 addendum: email admins when this supplier's prices
     // haven't synced for this many minutes. Blank = 90, 0 = off.
-    { key: "price_sync_stale_alert_minutes", label: "Price-sync Stale Alert (minutes)", type: "text", placeholder: "90 (blank = 90; 0 = no alert)" },
+    { key: "price_sync_stale_alert_minutes", label: "Price-sync Stale Alert (minutes)", type: "number", placeholder: "90 (blank = 90; 0 = no alert)" },
     // ADR-134 decision 16: a recorded transfer whose rate sits outside this band against that day's
     // market rate must be confirmed before it saves (it prices the whole catalogue). Blank = −2 / +12.
-    { key: "transfer_spread_min_pct", label: "Transfer Spread Min %", type: "text", placeholder: "-2 (blank = -2)" },
-    { key: "transfer_spread_max_pct", label: "Transfer Spread Max %", type: "text", placeholder: "12 (blank = 12)" },
+    { key: "transfer_spread_min_pct", label: "Transfer Spread Min %", type: "number", placeholder: "-2 (blank = -2)" },
+    { key: "transfer_spread_max_pct", label: "Transfer Spread Max %", type: "number", placeholder: "12 (blank = 12)" },
     // ADR-115 2026-11-05 addendum: the buffer's lead time and margin; Low-balance Floor above is its floor.
-    { key: "topup_lead_days", label: "Top-up Lead Time (days)", type: "text", placeholder: "2 (blank = 2; Thu–Sun always cover through Monday)" },
-    { key: "buffer_margin_pct", label: "Buffer Margin %", type: "text", placeholder: "0 (blank = 0; added on top of the busiest window)" },
+    { key: "topup_lead_days", label: "Top-up Lead Time (days)", type: "number", placeholder: "2 (blank = 2; Thu–Sun always cover through Monday)" },
+    { key: "buffer_margin_pct", label: "Buffer Margin %", type: "number", placeholder: "0 (blank = 0; added on top of the busiest window)" },
     // ADR-138 decision 15: a drop this big is held at the old cost until it has stayed low for the hold time; more packages than the limit swinging in one run is treated as bad data.
-    { key: "price_drop_hold_pct", label: "Price Drop Hold %", type: "text", placeholder: "30 (blank = 30)" },
-    { key: "price_hold_hours", label: "Price Hold Time (hours)", type: "text", placeholder: "24 (blank = 24)" },
-    { key: "mass_swing_limit", label: "Mass Swing Limit (packages)", type: "text", placeholder: "10 (blank = 10)" },
+    { key: "price_drop_hold_pct", label: "Price Drop Hold %", type: "number", placeholder: "30 (blank = 30)" },
+    { key: "price_hold_hours", label: "Price Hold Time (hours)", type: "number", placeholder: "24 (blank = 24)" },
+    { key: "mass_swing_limit", label: "Mass Swing Limit (packages)", type: "number", placeholder: "10 (blank = 10)" },
+    // ADR-147 decision 18: the cutoff buffer, the wait before a package resells, and the status breaker.
+    { key: "cutoff_buffer_minutes", label: "Cutoff Buffer (minutes)", type: "number", placeholder: "5 (blank = 5; prefer a sibling this long before a cutoff starts)" },
+    { key: "resale_min_wait_minutes", label: "Resale Wait (minutes)", type: "number", placeholder: "0 (blank = 0; resell as soon as the supplier lists it active)" },
+    { key: "status_breaker_pct", label: "Status Breaker %", type: "number", placeholder: "10 (blank = 10; 0 = off; more on/off changes than this share wait one sync)" },
+    { key: "hold_cap_minutes", label: "Cutoff Hold Cap (minutes)", type: "number", placeholder: "120 (blank = 120; 0 = never hold; rc 58 with no sibling waits for the cutoff to end only if it ends within this)" },
+    { key: "failover_storefront_floor_sen", label: "Failover Floor, Storefront (sen)", type: "number", placeholder: "0 (blank = 0; least platform profit an automatic failover may leave on a storefront order)" },
+    { key: "failover_reseller_floor_pct", label: "Failover Floor, Reseller %", type: "number", placeholder: "0.5 (blank = 0.5; least platform profit, as a share of the selling price, on a reseller order)" },
   ],
 };
 

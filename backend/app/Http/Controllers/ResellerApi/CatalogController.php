@@ -51,7 +51,7 @@ class CatalogController extends Controller
 
     #[Endpoint(
         title: 'List the catalogue',
-        description: "Every orderable product for the calling reseller, grouped by game. Each package's `price_sen` is your own price for that package, in sen. Order against `packages[].code` (`{game code}-{denomination}`). `checkout_input` is the game's input contract: `player_id_format` (`numeric` = digits only, `text` = letters, digits and `# . _ -`), and `field` (`null` = send no `server_id`; `server_id` = digits only; `zone_id` = one of `options`).",
+        description: "Every orderable product for the calling reseller, grouped by game. Each package's `price_sen` is your own price for that package, in sen. `available_at` is `null`, or the time (UTC) a scheduled supplier cutoff on that package ends: it can still be ordered, but delivery may be held until then (see the order's `held_until`). Order against `packages[].code` (`{game code}-{denomination}`). `checkout_input` is the game's input contract: `player_id_format` (`numeric` = digits only, `text` = letters, digits and `# . _ -`), and `field` (`null` = send no `server_id`; `server_id` = digits only; `zone_id` = one of `options`).",
     )]
     #[Response(status: 200, description: 'Your priced catalogue.', examples: [[
         'games' => [[
@@ -59,8 +59,8 @@ class CatalogController extends Controller
             'name' => 'Mobile Legends (Malaysia)',
             'checkout_input' => ['field' => 'server_id', 'options' => null, 'player_id_format' => 'numeric'],
             'packages' => [
-                ['code' => 'MLMY-14', 'name' => '14 Diamonds', 'price_sen' => 1200],
-                ['code' => 'MLMY-86', 'name' => '86 Diamonds', 'price_sen' => 6300],
+                ['code' => 'MLMY-14', 'name' => '14 Diamonds', 'price_sen' => 1200, 'available_at' => null],
+                ['code' => 'MLMY-86', 'name' => '86 Diamonds', 'price_sen' => 6300, 'available_at' => '2026-11-22T17:30:00Z'],
             ],
         ]],
     ]])]
@@ -84,7 +84,7 @@ class CatalogController extends Controller
     }
 
     /**
-     * @return array<int, array{code: string, name: string, checkout_input: array{field: ?string, options: ?array<int, string>, player_id_format: string}, packages: array<int, array{code: string, name: string, price_sen: int}>}>
+     * @return array<int, array{code: string, name: string, checkout_input: array{field: ?string, options: ?array<int, string>, player_id_format: string}, packages: array<int, array{code: string, name: string, price_sen: int, available_at: ?string}>}>
      */
     private function pricedCatalogForTier(int $tierId, float $markupPercent): array
     {
@@ -122,8 +122,8 @@ class CatalogController extends Controller
      * — the same seam `ResellerOrderPlacementService` charges through, so the
      * quoted price and the debited price can never drift.
      *
-     * @param  Collection<int, array{code: string, package: Package}>  $rows
-     * @return array<int, array{code: string, name: string, price_sen: int}>
+     * @param  Collection<int, array{code: string, package: Package, available_at: ?string}>  $rows
+     * @return array<int, array{code: string, name: string, price_sen: int, available_at: ?string}>
      */
     private function packagesFor(Collection $rows, float $markupPercent): array
     {
@@ -135,6 +135,8 @@ class CatalogController extends Controller
                 $row['package']->standard_selling_price,
                 $markupPercent,
             )->sellingPriceSen,
+            /** `null`, or when (UTC) a scheduled supplier cutoff on this package ends. It can still be ordered. */
+            'available_at' => $row['available_at'] !== null ? (string) $row['available_at'] : null,
         ])->values()->all();
     }
 }

@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Services\Sync;
 
-use App\Models\DeactivationLog;
 use App\Models\Game;
 use App\Models\Package;
 use App\Models\PackageReactivationLog;
@@ -10,30 +9,24 @@ use App\Models\PriceSyncRun;
 use App\Models\Supplier;
 use App\Models\SupplierProduct;
 use App\Services\Sync\PendingReactivationAutoApprover;
+use App\Services\Sync\PendingReactivationFinder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 /**
- * ADR-100 — PendingReactivationAutoApprover's own decision tree,
- * tested in isolation from the sync job that calls it. Every test
- * sets `pending_reactivation_auto_approve` explicitly (never relies
- * on the real default) so this file stays correct however that
- * default is ever configured.
+ * ADR-147 decision 15: a package off for `supplier_sync` resells at the
+ * first successful sync that sees its product active after the
+ * deactivation, once the supplier's minimum wait (default 0) has passed;
+ * decision 17's breaker holds a supplier-wide comeback one run.
  */
 class PendingReactivationAutoApproverTest extends TestCase
 {
     use RefreshDatabase;
 
-    protected function tearDown(): void
-    {
-        Carbon::setTestNow();
-        parent::tearDown();
-    }
+    private int $refs = 0;
 
-    /**
-     * @return array{0: Supplier, 1: Package}
-     */
+    /** @return array{0: Supplier, 1: Package} */
     private function pendingPackage(array $supplierOverrides = [], array $productOverrides = [], array $packageOverrides = []): array
     {
         // MYR: an IDR supplier with no recorded deposit is unfunded, which
@@ -41,180 +34,119 @@ class PendingReactivationAutoApproverTest extends TestCase
         $supplier = Supplier::query()->create(array_merge([
             'name' => 'Digiflazz', 'slug' => 'digiflazz', 'api_config' => [], 'currency' => 'MYR',
         ], $supplierOverrides));
-        $game = Game::query()->create(['name' => 'Mobile Legends', 'slug' => 'mobile-legends-'.$supplier->id]);
+
+        return [$supplier, $this->pendingFor($supplier, $productOverrides, $packageOverrides)];
+    }
+
+    private function pendingFor(Supplier $supplier, array $productOverrides = [], array $packageOverrides = []): Package
+    {
+        $ref = 'HOK'.(++$this->refs);
+        $game = Game::query()->firstOrCreate(['slug' => 'hok-'.$supplier->id], ['name' => 'Honor of Kings']);
         $package = Package::query()->create(array_merge([
-            'game_id' => $game->id, 'name' => '16 Tokens', 'cost_price' => 1000, 'standard_selling_price' => 1150,
+            'game_id' => $game->id, 'name' => "{$ref} Tokens", 'cost_price' => 1000, 'standard_selling_price' => 1150,
             'is_active' => false, 'deactivated_reason' => 'supplier_sync', 'deactivated_at' => now()->subHours(3),
-            'supplier_id' => $supplier->id, 'supplier_package_ref' => 'HOK16',
+            'supplier_id' => $supplier->id, 'supplier_package_ref' => $ref,
         ], $packageOverrides));
 
         SupplierProduct::query()->create(array_merge([
-            'supplier_id' => $supplier->id, 'external_ref' => 'HOK16', 'name' => '16 Tokens',
-            'status_raw' => 'active', 'last_synced_at' => now(), 'consecutive_active_syncs' => 0,
+            'supplier_id' => $supplier->id, 'external_ref' => $package->supplier_package_ref, 'name' => $ref,
+            'status_raw' => 'active', 'status_since' => now()->subMinutes(30), 'last_synced_at' => now(),
         ], $productOverrides));
 
-        return [$supplier, $package];
+        return $package;
     }
 
-    public function test_config_off_by_default_is_a_no_op(): void
+    private function resell(Supplier $supplier, ?int $runId = null): int
     {
-        config(['packages.pending_reactivation_auto_approve' => false]);
-        [$supplier, $package] = $this->pendingPackage(productOverrides: ['consecutive_active_syncs' => 5]);
-
-        $approved = app(PendingReactivationAutoApprover::class)->run($supplier, null);
-
-        $this->assertSame(0, $approved);
-        $this->assertFalse($package->fresh()->is_active);
-        $this->assertSame(0, PackageReactivationLog::query()->count());
+        return app(PendingReactivationAutoApprover::class)->run($supplier, $runId, Carbon::now());
     }
 
-    public function test_cutoff_window_match_approves_immediately_regardless_of_streak(): void
+    public function test_resells_at_the_first_confirmed_active_sync(): void
     {
-        config(['packages.pending_reactivation_auto_approve' => true]);
-        // 2026-09-16 16:30 UTC = 23:30 Asia/Jakarta — inside a
-        // 23:00-01:00 (wraparound) cutoff window.
-        Carbon::setTestNow(Carbon::parse('2026-09-16 16:30:00', 'UTC'));
-
-        [$supplier, $package] = $this->pendingPackage(productOverrides: [
-            'cutoff_start' => '23:00', 'cutoff_end' => '01:00', 'consecutive_active_syncs' => 0,
-        ]);
+        [$supplier, $package] = $this->pendingPackage(productOverrides: ['status_since' => now()]);
         $run = PriceSyncRun::query()->create(['status' => 'running']);
 
-        $approved = app(PendingReactivationAutoApprover::class)->run($supplier, $run->id);
+        $this->assertSame(1, $this->resell($supplier, $run->id));
 
-        $this->assertSame(1, $approved);
         $package->refresh();
         $this->assertTrue($package->is_active);
         $this->assertNull($package->deactivated_reason);
-        $this->assertNull($package->deactivated_at);
-
-        $log = PackageReactivationLog::query()->where('package_id', $package->id)->firstOrFail();
-        $this->assertSame('cutoff_window', $log->trigger);
+        $log = PackageReactivationLog::query()->where('package_id', $package->id)->sole();
+        $this->assertSame('supplier_confirmed', $log->trigger);
         $this->assertSame($run->id, $log->price_sync_run_id);
     }
 
-    public function test_ambiguous_cutoff_start_equals_end_falls_through_to_stability_gate(): void
+    public function test_the_minimum_wait_is_read_from_status_since(): void
     {
-        config(['packages.pending_reactivation_auto_approve' => true]);
-        Carbon::setTestNow(Carbon::parse('2026-09-16 16:30:00', 'UTC')); // 23:30 WIB
-
-        // Would match a real "23:30-ish" window, but start===end is
-        // Digiflazz's own "possibly unset" sentinel — must NOT
-        // auto-approve via the cutoff trigger. Streak is also below
-        // the stability threshold, so this package must stay pending
-        // via EITHER path.
-        [$supplier, $package] = $this->pendingPackage(productOverrides: [
-            'cutoff_start' => '00:00', 'cutoff_end' => '00:00', 'consecutive_active_syncs' => 0,
-        ]);
-
-        $approved = app(PendingReactivationAutoApprover::class)->run($supplier, null);
-
-        $this->assertSame(0, $approved);
-        $this->assertFalse($package->fresh()->is_active);
-    }
-
-    public function test_stability_confirmed_approves_after_the_required_streak(): void
-    {
-        config([
-            'packages.pending_reactivation_auto_approve' => true,
-            'packages.reactivation_stability_syncs' => 2,
-        ]);
         [$supplier, $package] = $this->pendingPackage(
-            supplierOverrides: ['slug' => 'gamevion', 'currency' => 'MYR'],
-            productOverrides: ['consecutive_active_syncs' => 2],
+            supplierOverrides: ['api_config' => ['resale_min_wait_minutes' => 60]],
+            productOverrides: ['status_since' => now()->subMinutes(59)],
         );
 
-        $approved = app(PendingReactivationAutoApprover::class)->run($supplier, null);
+        $this->assertSame(0, $this->resell($supplier));
 
-        $this->assertSame(1, $approved);
+        $this->travel(1)->minutes();
+        $this->assertSame(1, $this->resell($supplier));
         $this->assertTrue($package->fresh()->is_active);
-        $this->assertSame(
-            'stability_confirmed',
-            PackageReactivationLog::query()->where('package_id', $package->id)->value('trigger'),
-        );
     }
 
-    public function test_insufficient_streak_does_not_approve(): void
+    /** ADR-147: a cutoff never puts a package back on sale on its own. */
+    public function test_being_inside_a_cutoff_window_changes_nothing(): void
     {
-        config([
-            'packages.pending_reactivation_auto_approve' => true,
-            'packages.reactivation_stability_syncs' => 2,
+        $this->travelTo(Carbon::parse('2026-09-16 16:30:00', 'UTC')); // 23:30 WIB
+        [$supplier, $package] = $this->pendingPackage(productOverrides: [
+            'status_raw' => 'inactive', 'cutoff_start' => '23:0', 'cutoff_end' => '1:0', 'cutoff_start_min' => 1380, 'cutoff_end_min' => 60,
         ]);
-        [$supplier, $package] = $this->pendingPackage(productOverrides: ['consecutive_active_syncs' => 1]);
 
-        $approved = app(PendingReactivationAutoApprover::class)->run($supplier, null);
-
-        $this->assertSame(0, $approved);
+        $this->assertSame(0, $this->resell($supplier));
         $this->assertFalse($package->fresh()->is_active);
-    }
-
-    /**
-     * ADR-100 addendum (2026-09-24) — a package can have flapped any
-     * number of times in its past; only the CURRENT streak matters now
-     * that the flap-count gate is retired. Regression test for the
-     * exact bug found live: Valorant Singapore VP packages stuck
-     * despite a long confirmed-active streak, because their (now
-     * irrelevant) flap history sat over the old limit.
-     */
-    public function test_a_long_prior_flap_history_no_longer_blocks_approval_once_the_streak_is_met(): void
-    {
-        config([
-            'packages.pending_reactivation_auto_approve' => true,
-            'packages.reactivation_stability_syncs' => 2,
-        ]);
-        [$supplier, $package] = $this->pendingPackage(productOverrides: ['consecutive_active_syncs' => 5]);
-
-        // 5 historical flaps in the last 14 days — would have blocked
-        // approval under the old flap-limit gate.
-        for ($i = 0; $i < 5; $i++) {
-            Carbon::setTestNow(now()->subDays(1 + $i));
-            DeactivationLog::query()->create(['package_id' => $package->id]);
-        }
-        Carbon::setTestNow();
-
-        $approved = app(PendingReactivationAutoApprover::class)->run($supplier, null);
-
-        $this->assertSame(1, $approved);
-        $this->assertTrue($package->fresh()->is_active);
-        $this->assertSame(
-            'stability_confirmed',
-            PackageReactivationLog::query()->where('package_id', $package->id)->value('trigger'),
-        );
     }
 
     public function test_a_supplier_product_not_confirmed_active_since_deactivation_is_never_touched(): void
     {
-        config(['packages.pending_reactivation_auto_approve' => true]);
+        [$supplier, $package] = $this->pendingPackage(productOverrides: ['last_synced_at' => now()->subHours(4)]);
 
-        [$supplier, $package] = $this->pendingPackage(
-            productOverrides: ['status_raw' => 'inactive', 'consecutive_active_syncs' => 0],
-        );
-
-        $approved = app(PendingReactivationAutoApprover::class)->run($supplier, null);
-
-        $this->assertSame(0, $approved);
+        $this->assertSame(0, $this->resell($supplier));
         $this->assertFalse($package->fresh()->is_active);
     }
 
     public function test_scoped_to_the_given_supplier_only(): void
     {
-        config([
-            'packages.pending_reactivation_auto_approve' => true,
-            'packages.reactivation_stability_syncs' => 2,
-        ]);
+        [$digiflazz, $digiflazzPackage] = $this->pendingPackage();
+        [, $gamevionPackage] = $this->pendingPackage(supplierOverrides: ['slug' => 'gamevion']);
 
-        [$digiflazz, $digiflazzPackage] = $this->pendingPackage(productOverrides: ['consecutive_active_syncs' => 5]);
-        [$gamevion, $gamevionPackage] = $this->pendingPackage(
-            supplierOverrides: ['slug' => 'gamevion', 'currency' => 'MYR'],
-            productOverrides: ['consecutive_active_syncs' => 5],
-            packageOverrides: ['supplier_package_ref' => 'GV16'],
-        );
-        SupplierProduct::query()->where('supplier_id', $gamevion->id)->update(['external_ref' => 'GV16']);
-
-        $approved = app(PendingReactivationAutoApprover::class)->run($digiflazz, null);
-
-        $this->assertSame(1, $approved);
+        $this->assertSame(1, $this->resell($digiflazz));
         $this->assertTrue($digiflazzPackage->fresh()->is_active);
-        $this->assertFalse($gamevionPackage->fresh()->is_active, 'A different supplier\'s package must not be touched by this run.');
+        $this->assertFalse($gamevionPackage->fresh()->is_active);
+    }
+
+    /** ADR-147 decision 16: `external_ref` is unique only per supplier. */
+    public function test_one_suppliers_product_never_vouches_for_another_suppliers_package(): void
+    {
+        $this->pendingPackage();
+        $gamevion = Supplier::query()->create(['name' => 'Gamevion', 'slug' => 'gamevion', 'api_config' => [], 'currency' => 'MYR']);
+        $lookalike = $this->pendingFor($gamevion, ['external_ref' => 'HOK1', 'status_raw' => 'inactive'], ['supplier_package_ref' => 'HOK1']);
+
+        $this->assertFalse(app(PendingReactivationFinder::class)->find()->contains(fn (Package $p) => $p->is($lookalike)));
+    }
+
+    /** Decision 17: a comeback beyond the breaker's share waits one run unless the previous sync already saw it. */
+    public function test_a_supplier_wide_comeback_waits_one_run(): void
+    {
+        $supplier = Supplier::query()->create(['name' => 'Digiflazz', 'slug' => 'digiflazz', 'api_config' => ['status_breaker_pct' => 10], 'currency' => 'MYR']);
+        $game = Game::query()->create(['name' => 'Sellable', 'slug' => 'sellable']);
+        foreach (range(1, 18) as $i) {
+            Package::query()->create(['game_id' => $game->id, 'name' => "On {$i}", 'cost_price' => 100, 'standard_selling_price' => 115, 'supplier_id' => $supplier->id, 'supplier_package_ref' => "ON{$i}", 'is_active' => true]);
+        }
+        $syncedAt = Carbon::now();
+        $fresh = collect(range(1, 2))->map(fn () => $this->pendingFor($supplier, ['status_since' => $syncedAt]));
+        $earlier = $this->pendingFor($supplier, ['status_since' => $syncedAt->copy()->subMinutes(30)]);
+        $run = PriceSyncRun::query()->create(['status' => 'running']);
+
+        // 18 sellable → limit 2; 3 comebacks trip it, so only the one seen last run goes.
+        $this->assertSame(1, app(PendingReactivationAutoApprover::class)->run($supplier, $run->id, $syncedAt));
+        $this->assertTrue($earlier->fresh()->is_active);
+        $this->assertFalse($fresh->first()->fresh()->is_active);
+        $this->assertSame([['slug' => 'digiflazz', 'direction' => 'on', 'proposed' => 3, 'applied' => 1]], $run->fresh()->stats['status_breaker']);
     }
 }

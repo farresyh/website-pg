@@ -39,7 +39,12 @@ export const catalogCache: { revalidate: number; tags: string[] } = {
   tags: [CATALOG_TAG],
 };
 
-/** A read whose answer moves with the clock (hero slides' `starts_at`/`ends_at`): no save purges it. */
+/**
+ * A read whose answer moves with the clock, which no save purges: hero slides'
+ * `starts_at`/`ends_at`, and the package listing and `price_from_sen`, whose
+ * pick ranks a sibling outside its supplier cutoff first (ADR-147). Inside the
+ * 5-minute cutoff buffer, so a listing is never stale past a cutoff's start.
+ */
 export const scheduledCatalogCache: { revalidate: number; tags: string[] } = {
   revalidate: 60,
   tags: [CATALOG_TAG],

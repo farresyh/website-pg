@@ -2,7 +2,7 @@ import type { FaqEntry } from "@/lib/faq-json-ld";
 import { z } from "zod";
 import { apiFetch, ApiError } from "@/lib/api-client";
 import { parseResponse } from "@/lib/schema-validation";
-import { catalogCache, safeRead } from "@/lib/cache";
+import { catalogCache, safeRead, scheduledCatalogCache } from "@/lib/cache";
 
 /**
  * Real request/response contracts for the public catalog endpoints
@@ -164,7 +164,7 @@ export interface GameDetail extends Game {
   description: string | null;
   importantNotes: string[];
   deliveryMode: "instant" | "manual";
-  /** Never empty — CatalogController's effectiveDeliverySubtext() already applies the "Average delivery: 1–3 minutes" fallback. */
+  /** Never empty: `Game::effectiveDeliverySubtext()` falls back to the platform's delivery estimate (Settings → Platform). */
   deliverySubtext: string;
   /** ADR-125 decision 6: a login game's checkout form; empty for a Player ID game. */
   credentialFields: CredentialField[];
@@ -235,7 +235,8 @@ function toGameDetail(wire: CatalogGameWire): GameDetail {
     description: wire.description ?? null,
     importantNotes: wire.important_notes ?? [],
     deliveryMode: wire.delivery_mode ?? "instant",
-    deliverySubtext: wire.delivery_subtext ?? "Average delivery: 1–3 minutes",
+    // The backend always sends it (`Game::effectiveDeliverySubtext()`, Settings → Platform); no second number here.
+    deliverySubtext: wire.delivery_subtext ?? "Automatic delivery",
     credentialFields: (wire.credential_fields ?? []).map(toCredentialField),
     credentialConsentText: wire.credential_consent_text ?? null,
   };
@@ -258,7 +259,8 @@ export async function listGames(): Promise<Game[]> {
   return safeRead(
     "listGames",
     async () => {
-      const raw = await apiFetch<unknown>(path, { next: catalogCache });
+      // ADR-147: `price_from_sen` follows the cutoff-ranked pick, which moves with the clock.
+      const raw = await apiFetch<unknown>(path, { next: scheduledCatalogCache });
       const wire = parseResponse(z.array(CatalogGameWireSchema), raw, "CatalogGameWire[]", path);
       return wire.map(toGame);
     },
@@ -313,7 +315,8 @@ export async function getGamePackages(slug: string, membershipToken?: string): P
     async () => {
       const raw = membershipToken
         ? await apiFetch<unknown>(path, { token: membershipToken, cache: "no-store" })
-        : await apiFetch<unknown>(path, { next: catalogCache });
+        : // ADR-147: which sibling is listed moves with each supplier's cutoff, with no save to purge it.
+          await apiFetch<unknown>(path, { next: scheduledCatalogCache });
       const wire = parseResponse(z.array(CatalogPackageWireSchema), raw, "CatalogPackageWire[]", path);
       return wire.map(toPackage);
     },

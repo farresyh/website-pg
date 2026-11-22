@@ -5,9 +5,12 @@ import ProductCard from "@/components/home/ProductCard";
 import SectionHeading from "@/components/home/SectionHeading";
 import type { Game } from "@/lib/catalog";
 import { useSearch } from "@/context/SearchContext";
+import { useSiteConfig } from "@/context/SiteConfigContext";
+import { popularPicksNote } from "@/lib/home-highlights";
 
 export default function PopularPicksSection({ games: allGames }: { games: Game[] }) {
   const { query } = useSearch();
+  const { branding } = useSiteConfig();
   const normalized = query.trim().toLowerCase();
   const games = normalized ? allGames.filter((g) => g.name.toLowerCase().includes(normalized)) : allGames;
 
@@ -16,7 +19,7 @@ export default function PopularPicksSection({ games: allGames }: { games: Game[]
       <SectionHeading title="Popular Picks" link={{ label: "View All", href: "#popular-picks" }} className="mb-3" />
       <p className="mb-6 flex items-center gap-1.5 text-[13px] text-on-surface-variant">
         <Lightning size={14} weight="fill" className="text-primary-on-surface" />
-        All items below are delivered automatically within 3 minutes
+        {popularPicksNote(branding)}
       </p>
 
       {games.length === 0 ? (

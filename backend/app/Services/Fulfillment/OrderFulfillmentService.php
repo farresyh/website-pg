@@ -3,6 +3,7 @@
 namespace App\Services\Fulfillment;
 
 use App\Jobs\CheckSupplierDeliveryJob;
+use App\Jobs\FulfillOrderJob;
 use App\Models\LateSupplierResult;
 use App\Models\Order;
 use App\Models\OrderDeliveryLeg;
@@ -23,6 +24,7 @@ use App\Services\Supplier\SupplierAdapterFactory;
 use App\Services\Supplier\SupplierOrderRequest;
 use App\Services\Supplier\SupplierOutcome;
 use App\Services\Voucher\VoucherService;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -64,7 +66,28 @@ final class OrderFulfillmentService
         private readonly CampaignService $campaigns = new CampaignService,
         // Same reason: resolved from the container when a fixture builds this by hand.
         private readonly ?BackupFailureAlerter $alerter = null,
+        // Same reason.
+        private readonly ?OrderFailoverService $failover = null,
     ) {}
+
+    private function failover(): OrderFailoverService
+    {
+        return $this->failover ?? app(OrderFailoverService::class);
+    }
+
+    /**
+     * ADR-147 decisions 10 and 14: the next attempt of a requeued order runs
+     * as a fresh job on the order's own lane, after the lock is released;
+     * a hold's attempt is delayed to the end of the cutoff.
+     */
+    private function dispatchRequeued(Order $order, CarbonImmutable $at): void
+    {
+        $dispatch = FulfillOrderJob::dispatch($order);
+
+        if ($at->isFuture()) {
+            $dispatch->delay($at);
+        }
+    }
 
     /**
      * A webhook sender (Xendit's own docs call this out as expected
@@ -127,7 +150,7 @@ final class OrderFulfillmentService
         // NeedsReview — markNeedsReview() only accepts Processing/Failed/
         // Pending as the FROM state, which a full rollback would have
         // undone had this stayed one transaction.
-        [$referenceNumber, $wasNotStarted, $resubmit] = DB::transaction(function () use ($order) {
+        $started = DB::transaction(function () use ($order) {
             $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
 
             // ADR-102 decision 1: the real, final defense-in-depth
@@ -143,6 +166,13 @@ final class OrderFulfillmentService
                 throw new OrderFulfillmentException(
                     "Order #{$locked->id} has already been compensated (voucher issued or wallet refunded) — refusing to fulfill",
                 );
+            }
+
+            // ADR-147 decision 14: an order held through a supplier's cutoff
+            // is not sent before the cutoff ends, whichever entry point runs
+            // it (the delayed job, the reconcile sweep, an admin retry).
+            if ($locked->fulfil_not_before?->isFuture()) {
+                return null;
             }
 
             // ADR-106 decision 3 — captured BEFORE this call's own
@@ -235,12 +265,21 @@ final class OrderFulfillmentService
             return [$referenceNumber, $wasNotStarted, $resubmit];
         });
 
+        if ($started === null) {
+            Log::info('Fulfillment deferred: the order is held until its supplier cutoff ends');
+
+            return $order->fresh();
+        }
+
+        [$referenceNumber, $wasNotStarted, $resubmit] = $started;
+        $requeueAt = null;
+
         // Phase 2: the actual supplier call and outcome handling, in its
         // own transaction so a thrown exception here rolls back only
         // this phase's own writes, never phase 1's already-committed
         // Processing/reference state.
         try {
-            $delivered = DB::transaction(function () use ($order, $referenceNumber, $wasNotStarted, $resubmit, &$drawdownPrice, &$recoveryPollScheduled, $triggeredBy, $note, $recordAttempt) {
+            $delivered = DB::transaction(function () use ($order, $referenceNumber, $wasNotStarted, $resubmit, &$drawdownPrice, &$recoveryPollScheduled, &$requeueAt, $triggeredBy, $note, $recordAttempt) {
                 $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
 
                 $adapter = $this->supplierAdapters->for($locked->supplier);
@@ -304,19 +343,36 @@ final class OrderFulfillmentService
                     // ADR-102 addendum (2026-09-29): ambiguous on a supplier
                     // whose same-ref re-submit replays the outcome → Pending,
                     // auto-polled with this same reference, not an admin.
+                    $attemptRecorded = false;
+
                     if ($requiresManualReview && $this->resubmitReplaysOutcome($locked)) {
                         $this->parkAmbiguousAsPending($locked, $supplierResponse);
                         $recoveryPollScheduled = true;
-                    } else {
+                    } elseif ($requiresManualReview) {
                         $locked->update([
-                            'delivery_status' => $requiresManualReview
-                                ? $this->orderStatus->markNeedsReview($locked->delivery_status)->value
-                                : $this->orderStatus->markDeliveryFailed($locked->delivery_status)->value,
+                            'delivery_status' => $this->orderStatus->markNeedsReview($locked->delivery_status)->value,
                             'supplier_response' => $supplierResponse,
                         ]);
+                    } else {
+                        // ADR-147 decision 10: a confirmed Gagal decides failover
+                        // or hold before Failed is ever written. The refused
+                        // attempt is recorded first, against the package it was
+                        // sent as. An admin's own package resend ($recordAttempt
+                        // false) is never swapped behind their back.
+                        $locked->update(['supplier_response' => $supplierResponse]);
+
+                        if ($recordAttempt) {
+                            $this->recordFulfillmentAttempt($locked, $wasNotStarted, $triggeredBy, $note);
+                            $attemptRecorded = true;
+                            $requeueAt = $this->failover()->requeue($locked, $result->errorCode, $supplierResponse);
+                        }
+
+                        if ($requeueAt === null) {
+                            $locked->update(['delivery_status' => $this->orderStatus->markDeliveryFailed($locked->delivery_status)->value]);
+                        }
                     }
 
-                    if ($recordAttempt) {
+                    if ($recordAttempt && ! $attemptRecorded) {
                         $this->recordFulfillmentAttempt($locked, $wasNotStarted, $triggeredBy, $note);
                     }
 
@@ -327,6 +383,7 @@ final class OrderFulfillmentService
                     // looks. Grep by reference_number/order_number to find
                     // the matching webhook/job lines for full context.
                     Log::warning(match (true) {
+                        $requeueAt !== null => 'Delivery refused — sent again automatically',
                         $recoveryPollScheduled => 'Delivery ambiguous — Pending, auto-polling with the same reference',
                         $requiresManualReview => 'Delivery ambiguous — needs manual review',
                         default => 'Delivery failed',
@@ -436,6 +493,10 @@ final class OrderFulfillmentService
 
         if ($recoveryPollScheduled) {
             $this->scheduleRecoveryPoll($delivered);
+        }
+
+        if ($requeueAt !== null) {
+            $this->dispatchRequeued($delivered, $requeueAt);
         }
 
         return $delivered;
@@ -1088,8 +1149,9 @@ final class OrderFulfillmentService
         $drawdownPrice = null;
         $contradicted = false;
         $lateResult = null;
+        $requeueAt = null;
 
-        $finalized = DB::transaction(function () use ($order, $outcome, $supplierRef, $supplierResponse, $resendUnsafeWithSameReference, $outcomeConfirmedFailed, $expectedSupplierId, &$drawdownPrice, &$contradicted, &$lateResult) {
+        $finalized = DB::transaction(function () use ($order, $outcome, $supplierRef, $supplierResponse, $resendUnsafeWithSameReference, $outcomeConfirmedFailed, $expectedSupplierId, &$drawdownPrice, &$contradicted, &$lateResult, &$requeueAt) {
             $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
 
             if ($expectedSupplierId !== null && $locked->supplier_id !== $expectedSupplierId) {
@@ -1176,11 +1238,31 @@ final class OrderFulfillmentService
                 ? $this->orderStatus->markNeedsReview($locked->delivery_status)
                 : $this->orderStatus->finalizePendingFailure($locked->delivery_status);
 
+            $evidence = $supplierResponse ?? $locked->supplier_response;
+
+            // ADR-147 decision 10: the async counterpart of fulfill()'s
+            // confirmed-Gagal branch: failover or hold before Failed. The
+            // pending attempt is closed first, so the failover row written
+            // next is the one left pending. An admin's own package resend
+            // that went Pending is never swapped.
+            if (! $requiresManualReview) {
+                $closed = $this->resolvePendingResendAttempt($locked->id, 'failed', $evidence);
+                $errorCode = is_array($evidence) && isset($evidence['error_code']) ? (string) $evidence['error_code'] : null;
+
+                if ($closed?->attempt_type !== 'resend'
+                    && ($requeueAt = $this->failover()->requeue($locked, $errorCode, is_array($evidence) ? $evidence : null)) !== null) {
+                    return $locked->fresh();
+                }
+            }
+
             $locked->update([
-                'supplier_response' => $supplierResponse ?? $locked->supplier_response,
+                'supplier_response' => $evidence,
                 'delivery_status' => $failedStatus->value,
             ]);
-            $this->resolvePendingResendAttempt($locked->id, 'failed', $locked->supplier_response);
+
+            if ($requiresManualReview) {
+                $this->resolvePendingResendAttempt($locked->id, 'failed', $locked->supplier_response);
+            }
 
             // Deliberately no voucher/retail-ledger action here — a
             // Pending order finalized as Failed (or NeedsReview) lands
@@ -1214,6 +1296,10 @@ final class OrderFulfillmentService
 
         if ($drawdownPrice !== null) {
             $this->supplierFunding->recordOrderDrawdown($finalized, $drawdownPrice);
+        }
+
+        if ($requeueAt !== null) {
+            $this->dispatchRequeued($finalized, $requeueAt);
         }
 
         return $finalized;
@@ -1333,15 +1419,18 @@ final class OrderFulfillmentService
      * order whose very first attempt landed on a terminal outcome
      * (nothing pending to resolve).
      */
-    private function resolvePendingResendAttempt(int $orderId, string $outcome, mixed $supplierResponse): void
+    private function resolvePendingResendAttempt(int $orderId, string $outcome, mixed $supplierResponse): ?OrderResendAttempt
     {
-        OrderResendAttempt::query()
+        $attempt = OrderResendAttempt::query()
             ->where('order_id', $orderId)
             ->whereNull('order_delivery_leg_id')
             ->where('outcome', 'pending')
             ->latest('id')
-            ->first()
-            ?->update(['outcome' => $outcome, 'supplier_response' => $supplierResponse]);
+            ->first();
+
+        $attempt?->update(['outcome' => $outcome, 'supplier_response' => $supplierResponse]);
+
+        return $attempt;
     }
 
     /**
@@ -1385,6 +1474,30 @@ final class OrderFulfillmentService
      */
     private function recordFulfillmentAttempt(Order $locked, bool $wasNotStarted, ?string $triggeredBy, ?string $note): void
     {
+        $outcome = match ($locked->delivery_status) {
+            DeliveryStatus::Delivered => 'success',
+            DeliveryStatus::Pending => 'pending',
+            default => 'failed',
+        };
+
+        // ADR-147 decisions 11 and 14: the attempt after a failover or a
+        // hold closes that row (written pending with the package it sends)
+        // instead of adding an `initial` one, so the order's history reads
+        // refused, failover, outcome.
+        $requeued = OrderResendAttempt::query()
+            ->where('order_id', $locked->id)
+            ->whereNull('order_delivery_leg_id')
+            ->whereIn('attempt_type', [OrderFailoverService::FAILOVER, OrderFailoverService::HOLD])
+            ->where('outcome', 'pending')
+            ->latest('id')
+            ->first();
+
+        if ($requeued !== null) {
+            $requeued->update(['outcome' => $outcome, 'supplier_response' => $locked->supplier_response]);
+
+            return;
+        }
+
         OrderResendAttempt::query()->create([
             'order_id' => $locked->id,
             'attempt_type' => $wasNotStarted ? 'initial' : 'retry',

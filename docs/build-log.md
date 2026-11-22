@@ -2013,3 +2013,181 @@ The founder asked for a review of everything in release #820 (#813–#819) befor
 **Fixed: a typed "2%" saved a 0% KOL share.** The admin fee form turned the share with `Math.round(Number(share) * 100)`. `"2%"` and `"1,5"` gave `NaN`, which JSON sends as `null`, and the backend saved `revenue_share_bp` = 0 with no error. A fee row can't be edited once saved, and a new row must start after the latest one, so that month could not be corrected. `admin/src/lib/campaign-input.ts` `toBasisPoints()` accepts `2`, `2%` and `1.5`, and turns anything unreadable into -1, which the server rejects (`campaign-input.test.ts`, 3 tests). It is a separate module because `campaigns.ts` imports `@/` aliases, which the admin's `node --test` runner can't resolve.
 
 **Wording: the patch alert no longer hardcodes `php8.4-fpm` or names Ondrej's PPA.** The branch comes from the running PHP, and the source is about to move (PRD §16 item 199).
+
+## 2026-11-21 — Release #820 (`staging`→`main`)
+
+**What shipped.** #813, #814, #815, #816, #818, #821, and docs #809, #812, #817, #819 (PRD §14). The founder merged #820 after the first patch window and the pre-release review (#821). Main CI was green on every job, including `deploy` and `playwright`. Merge `74385e7d`, box release `83604218`.
+
+**Checked on prod after the deploy (read-only).**
+- Migration `2026_11_24_100000_add_revenue_share_to_campaign_fees` ran in batch 75.
+- `/api/health` 200, Horizon running, `criticalTasksHealthy()` true, 0 failed jobs since the deploy.
+- All 7 `campaign_fees` rows read `revenue_share_bp` = 0, so every KOL fee is unchanged until a share is set. `campaign_month_statements` is empty. November's close (in December) freezes the first ones.
+- `server-patch-check` is scheduled (`0 1 * * *`, 09:00 MYT). `ServerPatchCheck::problems()` run by hand returns `[]`: PHP 8.4.28 is current, and no reboot is waiting. The first scheduled run should send nothing.
+
+## 2026-11-21 — CS assistant: our own sends were kept as staff in `@lid` chats (ADR-136 2026-11-21 addendum)
+
+**Found** while reviewing CS knowledge with the founder, from `cs_bot_drafts` graded "different" against what were plainly our status cards.
+- On prod, 110 of 801 outgoing messages labelled staff are our own customer notifications: 84 status cards and receipts. Zero notifications had ever been classified as system.
+- `CsSenderClassifier` narrowed every rule to the chat (`chat_id`, or `phone` + `@c.us`). WhatsApp echoes a send to a phone in the chat's `@lid` privacy id, so even an exact message-id match was missed. CS message 1851 and notification 321 share `3EB0AABC70C7356E13DBEF`.
+- `CsMessageCaptureTest` only ever used `@c.us`.
+
+**Every reader of the label, checked.**
+- `CsShadowJudge::staffAnswer()`: 46 drafts were graded against a card.
+- `CsShadowDrafter::burst()`: stopped at a card, cutting the question short.
+- Live's staff pause: would have paused after every receipt.
+- `CsKnowledgeSuggester`: skips system, so cards read as staff leaked into suggestions.
+
+The fix is at the one seam they share, the classifier.
+
+**Fixed (`fix/cs-classifier-lid`).**
+- The classifier looks across the whole `customer-support` session for the message id, the exact text within 2 minutes, and a send in flight. `forChat()` is deleted and `classify()` loses its chat argument (two callers).
+- Three red-first tests cover an `@lid` chat: id, text and wait.
+- `cs:reclassify-outgoing` (`--dry-run`, idempotent, tested twice) repairs stored rows through the classifier, and ungrades the Shadow drafts whose 120-minute answer window held one. The nightly judge grades them again. Their old judge cost is overwritten, a few cents in all.
+- The founder runs it after release (PRD §16 item 201).
+
+**Also fixed: no Shadow draft for what the inbound service answers itself.** Prod had 32 such drafts: 24 were only the storefront's prefilled "Notify Me" text ("Salam, saya nak terima update order … di WhatsApp.") and 8 were `STOP`/`START`. `CsShadowDrafter::hasQuestion()` already skipped a burst that was only an order number. It now also skips these, with their exact masked text in one constant that names `OrderStatusTracker.tsx`. The same text followed by a real question still drafts (`CsShadowTest`). Backend 4060/4060 before this last change, CS tests 29/29 after.
+
+## 2026-11-21 — CS knowledge review: 11 new entries, the 237-suggestion backlog cleared (data only, ADR-136)
+
+The founder approved, in Malay, 11 new entries drafted from the 54 "no knowledge" handovers and staff's real answers, and a plan for the backlog. Claude ran it in the founder's logged-in admin tab through the same endpoints the buttons call (`/api/cs-knowledge/...`, recorded as the founder's review). No deploy: entries are data.
+
+**New entries (ids 10–20), all brands unless noted:**
+- 10 admin hours, 11am–12am; website orders run 24 hours.
+- 11 PUBG Mobile takes 5–30 minutes.
+- 12 a refund is a voucher, not cash.
+- 13 vouchers have no expiry (prod: 0 of 36 have one), and the balance is paid as usual.
+- 14 a cancelled unpaid order frees its voucher after about 30 minutes (CHIP's `due`).
+- 15 open TikTok links in Chrome or Safari.
+- 16 payment trouble: try the other method, then send a screenshot and the bank.
+- 17 we don't sell game accounts.
+- 18 PUBG Mobile Global is the normal PUBG.
+- 19 becoming a reseller: the onboarding form, tiers by monthly sales, docs (PekanGame only; no tier markup, per AGENTS.md).
+- 20 reseller application follow-up (PekanGame only).
+
+**Backlog, 237 pending → 0.**
+- 48 merged as distinct phrasings: 24 into existing entries, 24 into the new ones. Only 8 of the 86 near-identical "check my order" phrasings went into entry 8, to keep it readable.
+- 189 rejected. Their answers depended on one order ("kejap ya kita check"), were our status cards mis-kept as staff (the classifier bug above), described a passing incident (PUBG checker, Midas lock, UC closed for the day), were small talk, or were brand-specific or stale.
+- Duplicate questions were removed from 8 entries afterwards. Every entry is at 19 questions or fewer, under the 20 the edit form allows.
+- Knowledge now holds 20 approved entries.
+
+**Deliberately not knowledge:** incidents. Use an entry with `valid_until` while one is live, or let `order_failed` hand over as it does.
+
+## 2026-11-21 — Reseller dormancy WhatsApp never sent: the bot sender treated it as a supplier post (ADR-142, ADR-116)
+
+The first dormancy run (21 Nov, 10:00 MYT) warned the right two resellers (#1 FixFast, #2 Naeem Industries, both idle since the 17 Nov switch-on). Email went out (no Plunk failure logged), but both group messages (outbox #322, #323) ended `skipped` with "The order is no longer waiting for this supplier".
+
+**Cause.** `SendCustomerWhatsAppJob::text()` sent every bot-session row that was not a reply or a rebate event to `SupplierGroupNotifier::prepare()`. That method re-checks the row's order and returns null when there is none, so a dormancy row, which has no order, was always skipped. Rebate (ADR-139) had been special-cased; dormancy (ADR-142) was not. The dormancy tests ran with `Queue::fake()` and checked only that the row was queued.
+
+**Fix.** The routing is inverted, so no new bot event needs a special case:
+- `SupplierGroupNotifier::isOrderEvent()` names the only rows finished at send time (`supplier_order_post`, `supplier_sla_reminder`).
+- Every other bot row (replies, rebate, dormancy, anything later) sends its queued text.
+- `RebateNotifier::isRebateEvent()` lost its only caller and was removed.
+- A red-first test runs the sender on both dormancy rows and asserts `sent`. It reproduces the prod error without the fix.
+
+**Still open after release.** The 21 Nov group warnings stay skipped. Re-sending them is a prod write that needs the founder's go-ahead. Without a transaction, Naeem Industries is deactivated on 24 Nov, so this fix must reach `main` before then for that group notice to arrive. FixFast transacted later on 21 Nov, so its idle spell restarted.
+
+## 2026-11-22 — ADR-147 PR 1: Digiflazz cutoff parsed once, one "sellable now" seam, cutoff as a preference (item 202)
+
+First of ADR-147's four PRs (decisions 1–8).
+
+**What changed.**
+- `SupplierCutoff` is the one parser of Digiflazz's `start_cut_off`/`end_cut_off`. It reads prod's unpadded values (`0:15`, `23:0`, `5:0`), the window is `[start, end)` in WIB and may wrap midnight, and start equal to end (the founder: no cutoff, sells 24 hours), missing or unreadable is null. `WibTime` is the only place that names `Asia/Jakarta`.
+- `supplier_products.cutoff_start_min/end_min` hold the parsed window, backfilled from the raw strings by the migration. The raw strings stay for display.
+- `PackageAvailability::snapshot()` loads every cutoff a listing needs in one query (plus two for combos) and answers per package: in cutoff (with a 5-minute buffer, a constant until PR 2's per-supplier setting), and when it ends (UTC). A combo is in cutoff when any component is.
+- `AvailabilitySnapshot::cheapest()` is the one pick: outside cutoff first, then the caller's price, then id. `Package::cheapestActiveFor()` (reseller API and bot) and `dedupeActivePerGame()` (reseller listing) use it with cost. `CatalogController` uses it with the brand's selling price, and `price_from_sen` now follows the package the listing shows. An invariant test pins that the two picks agree.
+- A package in cutoff still sells when every sibling is in cutoff, and `is_active` is never touched (decision 4).
+- The bot's `.order` passes the price `.list` shows now as `maxPriceSen`, and a pick that moved inside the 60 s listing cache is refused with "Harga baru berubah…", nothing debited (decision 7).
+- `PendingReactivationAutoApprover`'s `cutoff_window` trigger is removed; its two tests are replaced by one proving a cutoff never resells on its own.
+
+**Gotchas.**
+- Every old cutoff test used padded `'23:00'`/`'01:00'`, which is why the string-compare bug never showed. The new tests use prod's formats.
+- `ResellerCatalogServiceTest`'s query bound went 2 → 3 (one cutoff query, still flat in the game count).
+- Local `/api/catalog/games` 500s under `CACHE_STORE=database` (`backend/AGENTS.md` gotcha 5), not this change. Checked with `CACHE_STORE=redis php artisan serve --no-reload`: both catalog endpoints return 200.
+
+`php artisan test`: 4,089 passed.
+
+## 2026-11-22 — ADR-147 PR 2: resell at once, atomic Stage 1, status breaker, validated supplier settings (item 202)
+
+Second of ADR-147's four PRs (decisions 15–21).
+
+**What changed.**
+- **Resale.** `supplier_products.status_since` (written by Stage 1 only when `status_raw` changes) replaces `consecutive_active_syncs`, which the migration drops. `PendingReactivationAutoApprover` is now one rule: a package off for `supplier_sync` goes back on sale at the first successful sync that sees its product active after the deactivation, once the supplier's `resale_min_wait_minutes` (default 0) has passed. Its log trigger is `supplier_confirmed`. The `PENDING_REACTIVATION_AUTO_APPROVE` / `REACTIVATION_*` env keys are gone from config and `.env.example`.
+- **Stage 1.** `ProductSyncService` writes one transaction per supplier with bulk `upsert`s in chunks of 500, instead of about 3,170 queries. A product missing from a successful price list turns inactive with `status_since` now, but its `last_synced_at` stays stale so the vanish check still sees it. An empty list marks nothing, the same guard as the prune.
+- **Status breaker.** `SupplierSyncPolicy::throughStatusBreaker()` is shared by both directions. When more than `status_breaker_pct` (default 10%, at least 1, 0 = off) of a supplier's sellable non-combo packages would switch in one run, only changes the previous sync already saw apply. The run's `stats.status_breaker` records what was held.
+- **Finder.** `PendingReactivationFinder` keys products by (supplier, ref), so one supplier's product can no longer vouch for another supplier's package.
+- **Logs.** `deactivation_logs.code` records why a package went off. `app:prune-sync-logs` (daily, `sync-log-pruning`) drops `deactivation_logs` and `package_reactivation_logs` rows older than 180 days. `price_sync_runs` and `price_change_logs` are kept.
+- **Settings.** `SupplierSyncPolicy` replaces `PriceSwingPolicy` and is the one reader. `SupplierConfigSchema` has a `number` type: blank is the default, 0 is kept, and anything else is refused on save, only for the keys sent so a legacy value never blocks a save. Every numeric supplier setting now uses it. The admin form (`SUPPLIER_FIELD_DEFINITIONS`) mirrors it and adds Cutoff Buffer, Resale Wait and Status Breaker %. `PackageAvailability` reads each supplier's buffer, querying suppliers only when a cutoff is present.
+
+**Gotchas.**
+- The breaker needs a floor of 1: with nothing on sale its limit was 0, so one comeback tripped it.
+- `datetime` columns drop microseconds, so "seen before this run" compares whole-second timestamps, as `PackagePriceSyncService` already does.
+- Dropping a column on `supplier_products`, which `llm_report_catalog` reads, was checked on a copy of the dev sqlite first (`backend/AGENTS.md` gotcha 10). Laravel uses sqlite's native `DROP COLUMN`, so the views survive.
+- Item 173's "waits six syncs" test became "resells on the next sync" (decision 15).
+
+`php artisan test`: 4,094 passed. Admin: `tsc`, `lint` and 25 unit tests pass. The admin form change was not checked in a browser; check it on the PR's Vercel preview.
+
+## 2026-11-22 — ADR-147 PR 3: automatic sibling failover and the rc 58 hold (item 202)
+
+Third of ADR-147's four PRs (decisions 9–14, and the 2026-11-22 build addendum).
+
+**What changed.**
+- **`OrderFailoverService::requeue()`**, called under the order lock from `fulfill()`'s confirmed-Gagal branch and from `finalizePendingDelivery()`, before Failed is written. On rc 53, 55, 58, 62, 66, 68 or 71 from Digiflazz it swaps once to the cheapest sibling (same game and denomination or catalog code, active, not a combo, on an active API supplier, outside cutoff first) whose gate cost leaves the platform at least its channel's floor. The order goes back to NotStarted with no reference, and a fresh `FulfillOrderJob` sends the sibling under a new reference. Failed is never written in between, so the reseller webhook, bot message and wallet auto-refund don't fire.
+- **Hold.** On rc 58 with no sibling, when the stored window ends within `hold_cap_minutes` (default 120), the order waits as NotStarted with `orders.fulfil_not_before` and one delayed job. `fulfill()` phase 1 returns without change before then, the reconcile sweep skips it, and it alerts once if still unsent 15 minutes after. The founder chose to fail at once when the window ends past the cap or isn't stored.
+- **One money formula.** `ResendImpact::of()` / `apply()` hold the resend's formula and swap write, used by the admin resend and the failover. The affiliate share is kept; the platform absorbs the cost difference. The gate cost is the higher of catalog cost and the synced supplier price.
+- **History.** The refused attempt is recorded first, then a `failover` or `hold` row (pending) that the next attempt closes with its outcome.
+- **Settings.** `hold_cap_minutes`, `failover_storefront_floor_sen` (0), `failover_reseller_floor_pct` (0.5) on Digiflazz in `/middleware`.
+
+**Gotchas.**
+- `supplier_id, supplier_package_ref` is unique on `packages`, so a "same seller product under another package" exclusion would be dead code. Dropped.
+- An admin's package resend is never swapped (`recordAttempt: false`, or a Pending `resend` row), and a NeedsReview order is never requeued: `requeueAfterConfirmedFailure()` accepts only Processing or Pending.
+- The storefront labels a paid NotStarted order "Waiting for Payment". PR 4 owns the held display and should ship with this.
+- A stale `llm_report_*` view in docker MySQL broke the first concurrency run (`backend/AGENTS.md` gotcha 8).
+
+**Tests.** `OrderFailoverTest` (17 cases: floors per channel, live price gate, once only, rc 51 never, cutoff ranking, excluded siblings, admin resend, hold, cap, unknown window, webhook path, reconcile). `OrderFailoverConcurrencyTest` covers the four proofs ADR-147 requires: failover against the wallet auto-refund sweep, against an admin settle, a released hold's job against the reconcile re-dispatch, and two webhooks for the refused reference. `php artisan test`: 4,111 passed. Admin: `tsc` and `eslint` clean.
+
+## 2026-11-22 — ADR-147 PR 4: held status, cutoff times and "Off at supplier" on every surface (item 202)
+
+Last of ADR-147's four PRs (decisions 8, 14 and 20; the second 2026-11-22 addendum).
+
+**What changed.**
+- **Held orders.** `Order::heldUntil()` (NotStarted with `fulfil_not_before` in the future) reaches the storefront track page and live push, the portal's order lists, the Reseller API `Order` (`held_until`) and the bot's status reply. The storefront shows "Held until HH:MM", and any paid NotStarted order now reads Processing instead of "Waiting for Payment".
+- **Cutoff times.** The Reseller API catalogue and the bot's `.list` carry `available_at` for a package inside its supplier cutoff. It still orders. Each surface formats UTC in Malaysia time from one helper.
+- **Storefront cache.** The package listing and the games index (`price_from_sen`) moved to the 60-second `scheduledCatalogCache`, since the cutoff-ranked pick changes with the clock.
+- **Off at supplier.** `OffAtSupplierController` replaces `PendingReactivationController`: packages off for `supplier_sync`, `supplier_issue` or `unfunded`, with reason, age, supplier status and cutoff; Dismiss and bulk Dismiss only. The admin section is its own component, which takes the Price Sync page from 760 to about 610 lines. The stat card is `off_at_supplier_count`.
+- **Product Manager** shows each product's cutoff (WIB) under its ID.
+- **Docs-site.** `openapi.json` re-exported; `first-order.md` explains `held_until` and the one-time return to `not_started`.
+
+**Gotchas.**
+- Scramble published `available_at` as plain `string` whatever the docblock said (`?string` or `string|null`), because it infers from the code. An explicit `!== null ? (string) … : null` made it `string|null`. A `//` comment on that line also reached the public spec as the field's description, so it is now a partner-facing docblock.
+- Calling `refreshAll()` from the page's mount effect tripped `react-hooks/set-state-in-effect` once it bumped the section's reload key. The mount effect now loads only what has no effect of its own.
+- `PackageSwitchOffTest`'s allow-list named the old controller file.
+
+**Tests.** `php artisan test`: 4,112 passed (new: `OffAtSupplierControllerTest`, `Adr147HeldOrderDisplayTest`, the catalogue `available_at` case; `OrderWireShapeTest` and the catalogue shape updated). Admin, storefront and portal: `tsc`, `eslint` and unit tests pass (`display-time.test.ts`, portal `deliveryBadge` held case). Checked in a browser on a local stack (this branch's backend on the dev DB, rows set temporarily and restored after): "Off at Supplier" lists reason, age, supplier status and cutoff, the stat card follows, Dismiss moves a row to Manually Dismissed; Product Manager shows the cutoff; the Digiflazz form shows the three failover settings; the storefront status page of a held order reads PAID, PROCESSING and "Held until 20:28" (12:28 UTC). The browser check showed the cutoff unpadded ("23:0–0:30"), so `SupplierCutoff::label()` and the admin's `formatCutoff()` now pad it ("23:00–00:30 WIB"). The Vercel previews call the production API, which runs `main`, so they could not show these screens. Not checked in a browser: the portal's held badge (covered by its unit test).
+
+## 2026-11-22 — Another brand no longer names PekanGame in search (ADR-140 2026-11-22 addendum)
+
+The founder saw Google answers placing OhahaStore "under PekanGame".
+
+**Found (live HTML, read-only).** ohahastore.com and pajostore.com showed "Why Choose PekanGame?" on the home page (hardcoded), and the shared legal text still carried literal "PekanGame"/"Pekan Game" in Terms (4, plus a link to `pekangame.com/refund-policy`), About Us (4) and Refund Policy (2). Privacy was already clean. pekangame.com names no other brand. Robots, sitemaps and `llms.txt` were clean.
+
+**Production content change (founder asked, 2026-11-22).** Through the admin's own editor (Settings → Footer Settings), every remaining "PekanGame"/"Pekan Game" became `{store_name}` and the refund link became `/refund-policy`, then Save. Prod after: Terms 15 `{store_name}` / 0 "pekangame"; Privacy 12 / 0; About Us 6 / 1 (the email); Refund 2 / 2 (the email, text and `mailto`). Before: Terms 12/5, About 2/5, Refund 0/4. The shared email stays (founder).
+
+**Code.** The home heading takes the serving brand's name. Legal pages are `noindex, follow` and out of the sitemap on every brand but the primary (`legalPageRobots`, `buildSitemapEntries({ legalPages })`). Storefront `tsc`, `eslint` and unit tests pass (new: sitemap without legal pages, `legalPageRobots`). Not checked in a browser: a Vercel preview cannot pose as another brand's host; check the live `<meta name="robots">` on ohahastore.com/terms after release.
+
+**Gotcha.** "Cheaper With Membership" in the same home section also shows on an affiliate brand, which has no membership. Not a search issue; left as is.
+
+## 2026-11-22 — A brand promises only what it offers: `BrandCapabilities`, storefront facts in settings, shared text never names the primary (ADR-140 2026-11-22 addendum 2)
+
+The founder asked for a whole-wording audit after PajoStore's home page said "Cheaper With Membership". Their words: "maintainable, reliable, scalable, no patching".
+
+**Found (read-only, live HTML of all four domains + prod `SELECT`s).** The owned/affiliate toggle was not the cause: `membershipEnabledEffective()` already held the rule and the menus, `/membership` and checkout obeyed it. The storefront inferred each feature separately (layout from `listPlans().length`, footer and sitemap from the Game ID Checker families, sitemap from the joki catalog), and the home page's hero, Popular Picks note and "Why Choose" cards asked nothing. They promised Membership, "within 3 minutes" and 24/7 on every brand. Shared admin content had the same gap: the central Meta Templates ("Nikmati harga diskaun ahli, proses automatik saat demi saat") rendered on every brand's game pages, and the delivery time appeared five different ways. **The About Us "Partnership Email" link on every brand, the primary included, was `mailto:business.fixfastapp@gmail.com` behind the text `business@pekangame.com`**, so partnership mail went to an affiliate. It predates the session's earlier edit, which had counted text, not link targets. The founder fixed it in the admin; after: DB and all four live About Us pages carry only `mailto:business@pekangame.com` (checked 12:24 UTC). Robots, sitemaps and `llms.txt` of all four brands name only themselves. Every shared text field in prod (FAQ, central SEO settings, games' SEO/description/notes/delivery text, brandless CS entries) has zero "pekan game" in any form, so the new rule refuses nothing that exists.
+
+**Code.** `App\Support\BrandCapabilities` (each flag calls its feature endpoint's own rule; Joki also needs the calculator set up, which the endpoint 404s without, a gap found while writing the test). It is on `/api/catalog/branding`, read fresh outside the cache. The storefront reads `branding.capabilities` in `SiteConfigProvider`, the footer, sitemap, `llms.txt`, the home page and the metadata of the four feature pages (`CLOSED_PAGE_META`; the 404 title used to name the feature, on `/check-id` and `/price-list` too, not just the two the audit saw). The home copy is `lib/home-highlights.ts`. `platform_settings.delivery_estimate` (default "Average delivery: 1–5 minutes", also `Game::effectiveDeliverySubtext()`'s fallback, read once per request) and `support_hours` are edited in Settings → Platform; a change purges the storefront cache. `App\Rules\SharedBrandText` sits on the FAQ, SEO settings, game SEO, game edit, login-game create, platform settings and brandless CS entry requests; `SharedTextNote` is in the four SEO/FAQ editors.
+
+**Verified.** Backend suite 4120 passed (new: `BrandCapabilitiesTest`, each flag equal to its endpoint on the primary, an owned brand and an affiliate; `SharedBrandTextTest`). Storefront `tsc`, `eslint`, 42 unit tests; admin `tsc`, `eslint`, 25 tests. Local `migrate` ran the new migration. A local dev server rendered the home page per brand: primary and OhahaStore (owned, Membership on) show the Membership card and menu, the local affiliate shows "Wide Game Selection" and no Membership anywhere, none shows "within 3 minutes", "24/7" or "3-Minute".
+
+**Gotcha.** Local `listGames` failed on the affiliate host with "This cache store does not support tagging" (backend gotcha 5, `CACHE_STORE=database`), so the card fell back to its no-count wording. Not a code bug; prod runs Redis.
+
+**Gotcha (CI, playwright).** The joki spec failed twice. First: `/joki` opened from the joki catalog's cache entry while its menu item read the branding's, and the two turn over a TTL apart, so the feature pages now also answer to `branding.capabilities`. Second: the spec waited 90 s for a 300 s cached branding. It used to pass only because the joki catalog's 403 while off is never cached, and the e2e suite had no purge webhook. e2e now runs the production purge path (`NEXT_REVALIDATE_*` in `boot-backend.sh`, the worker takes the `revalidation` lane, the storefront gets the matching `REVALIDATE_SECRET`). Production was never affected: every switch that changes a capability already purges.
+
+**After release (founder).** Set "WhatsApp support hours" to 11am – 2am in Settings → Platform. Replace the Meta Templates with `Top Up {game_name} Murah & Pantas | {store_name}` / `Top up {game_name} di {store_name}. Masukkan ID, pilih pakej dan bayar dengan FPX atau e-wallet. Kebanyakan order siap dalam beberapa minit.` and align FAQ #1 to 1–5 minutes (some games up to 30). Then the four-domain live check.

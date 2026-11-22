@@ -1,6 +1,6 @@
 import type { Metadata, ResolvingMetadata } from "next";
 import { canonicalMetadata } from "@/lib/seo";
-import { pageMeta } from "@/lib/page-meta";
+import { CLOSED_PAGE_META, pageMeta } from "@/lib/page-meta";
 import { notFound } from "next/navigation";
 import SiteFooter from "@/components/layout/SiteFooter";
 import ResellerPriceListBrowser from "@/components/price-list/ResellerPriceListBrowser";
@@ -9,6 +9,7 @@ import { getResellerPriceList } from "@/lib/reseller-price-list";
 
 export async function generateMetadata(_props: unknown, parent: ResolvingMetadata): Promise<Metadata> {
   const branding = await getBranding();
+  if (!branding.capabilities.priceList) return CLOSED_PAGE_META;
   return {
     ...(await canonicalMetadata("/price-list", parent)),
     ...pageMeta("price-list", branding.storeName),
@@ -24,9 +25,11 @@ export async function generateMetadata(_props: unknown, parent: ResolvingMetadat
  * convention `/membership` follows for its own kill switch).
  */
 export default async function ResellerPriceListPage() {
-  const list = await getResellerPriceList();
+  const [list, branding] = await Promise.all([getResellerPriceList(), getBranding()]);
 
-  if (list.tiers.length === 0) {
+  // ADR-140 2026-11-22 addendum (2): the page answers to `branding.capabilities`, the
+  // same answer the menus use, so the page and its menu item never disagree.
+  if (!branding.capabilities.priceList || list.tiers.length === 0) {
     notFound();
   }
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Settings;
 
+use App\Rules\SharedBrandText;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -33,6 +34,9 @@ class UpdatePlatformSettingsRequest extends FormRequest
             'company_legal_name' => ['sometimes', 'nullable', 'string', 'max:191'],
             'company_reg_no' => ['sometimes', 'nullable', 'string', 'max:64'],
             'company_address' => ['sometimes', 'nullable', 'string', 'max:500'],
+            // ADR-140 2026-11-22 addendum (2): stated on every brand's storefront.
+            'delivery_estimate' => ['sometimes', 'required', 'string', 'max:120', new SharedBrandText],
+            'support_hours' => ['sometimes', 'nullable', 'string', 'max:60', new SharedBrandText],
         ];
     }
 }

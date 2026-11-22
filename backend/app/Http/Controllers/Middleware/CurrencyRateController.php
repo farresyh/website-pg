@@ -12,7 +12,7 @@ use Illuminate\Http\Request;
  * History" section — every rate CurrencyRateService has ever fetched,
  * across any currency pair, paginated newest-first. Read-only: there
  * is no admin-editable rate (ADR-033's own decision — auto-fetch
- * only), so unlike PendingReactivationController/PendingPriceChangeController
+ * only), so unlike OffAtSupplierController/PendingPriceChangeController
  * this controller has no approve/dismiss-style write action.
  */
 class CurrencyRateController extends Controller

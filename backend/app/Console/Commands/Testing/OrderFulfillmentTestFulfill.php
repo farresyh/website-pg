@@ -34,8 +34,11 @@ use RuntimeException;
  * ADR-103 decisions 10-11: `readyFile` and `holdSeconds` park the process
  * inside the supplier call, so a test can SIGKILL it there, or race a
  * webhook against it.
+ *
+ * ADR-147: `gagalRc` makes the supplier answer a confirmed Gagal with that
+ * rc instead of a success, so a failover can be raced.
  */
-#[Signature('app:order-fulfillment-test-fulfill {orderId} {resultFile} {readyFile?} {holdSeconds=0}')]
+#[Signature('app:order-fulfillment-test-fulfill {orderId} {resultFile} {readyFile?} {holdSeconds=0} {gagalRc?}')]
 #[Description('Test-only: attempt to fulfill a single order and write the outcome to a result file.')]
 class OrderFulfillmentTestFulfill extends Command
 {
@@ -44,9 +47,9 @@ class OrderFulfillmentTestFulfill extends Command
         $order = Order::query()->findOrFail((int) $this->argument('orderId'));
         $resultFile = $this->argument('resultFile');
 
-        $adapter = new class($this->argument('readyFile'), (int) $this->argument('holdSeconds')) implements SupplierAdapter
+        $adapter = new class($this->argument('readyFile'), (int) $this->argument('holdSeconds'), $this->argument('gagalRc')) implements SupplierAdapter
         {
-            public function __construct(private readonly ?string $readyFile, private readonly int $holdSeconds) {}
+            public function __construct(private readonly ?string $readyFile, private readonly int $holdSeconds, private readonly ?string $gagalRc) {}
 
             public function checkBalance(): SupplierResponse
             {
@@ -66,7 +69,9 @@ class OrderFulfillmentTestFulfill extends Command
 
                 sleep($this->holdSeconds);
 
-                return SupplierResponse::success(['supplier_ref' => 'GV-CONCURRENCY-TEST']);
+                return $this->gagalRc !== null
+                    ? SupplierResponse::failure($this->gagalRc, "Gagal rc {$this->gagalRc}", outcomeConfirmedFailed: true)
+                    : SupplierResponse::success(['supplier_ref' => 'GV-CONCURRENCY-TEST']);
             }
 
             public function checkStatus(SupplierStatusCheckRequest $request): SupplierResponse

@@ -50,7 +50,8 @@ export interface PriceSyncRunPage {
 export interface PriceSyncStats {
   total_games: number;
   active_packages: number;
-  pending_reactivation_count: number;
+  /** ADR-147 decision 20: packages off for a supplier reason. */
+  off_at_supplier_count: number;
   pending_price_change_count: number;
   last_sync_status: PriceSyncRun["status"] | null;
   last_sync_at: string | null;
@@ -81,25 +82,29 @@ export interface SyncDetails {
 }
 
 /**
- * ADR-015 decision #3: a package Deactivation Detection turned off
- * whose supplier item is active again — computed live by the backend,
- * never auto-reactivated.
+ * ADR-147 decision 20: a package off for a supplier reason (the supplier no
+ * longer lists it, is switched off, or is unfunded). It goes back on sale by
+ * itself when its supplier path clears, so the only action is Dismiss.
  */
-export interface PendingReactivation {
+export interface OffAtSupplierPackage {
   id: number;
   name: string;
-  cost_price: number;
-  standard_selling_price: number;
-  deactivated_reason: "supplier_sync";
-  deactivated_at: string;
-  supplier_package_ref: string;
+  supplier_package_ref: string | null;
   game: { id: number; name: string } | null;
   supplier: { id: number; name: string } | null;
+  deactivated_reason: "supplier_sync" | "supplier_issue" | "unfunded";
+  reason_label: string;
+  deactivated_at: string | null;
+  /** The supplier's own status for the product at the last sync that saw it. */
+  supplier_status: string | null;
+  supplier_status_since: string | null;
+  /** As the supplier gives it, e.g. "23:0–0:30 WIB"; null when it has none. */
+  cutoff: string | null;
 }
 
 /**
  * ADR-016 decision #3: "Manually Dismissed Packages" — a package an
- * admin took out of Pending Reactivation monitoring
+ * admin dismissed from "Off at supplier" (ADR-147 decision 20)
  * (`deactivated_reason === 'admin'`), restorable regardless of
  * current live supplier status.
  */
@@ -157,31 +162,18 @@ export function restoreDismissedPackage(packageId: number) {
   });
 }
 
-export function listPendingReactivations() {
-  return apiFetch<PendingReactivation[]>("/api/middleware/price-sync/pending-reactivations");
+export function listOffAtSupplier() {
+  return apiFetch<OffAtSupplierPackage[]>("/api/middleware/price-sync/off-at-supplier");
 }
 
-export function approvePendingReactivation(packageId: number) {
-  return apiFetch<PendingReactivation>(`/api/middleware/price-sync/pending-reactivations/${packageId}/approve`, {
+export function dismissOffAtSupplier(packageId: number) {
+  return apiFetch<{ id: number }>(`/api/middleware/price-sync/off-at-supplier/${packageId}/dismiss`, {
     method: "PATCH",
   });
 }
 
-export function dismissPendingReactivation(packageId: number) {
-  return apiFetch<PendingReactivation>(`/api/middleware/price-sync/pending-reactivations/${packageId}/dismiss`, {
-    method: "PATCH",
-  });
-}
-
-export function bulkApprovePendingReactivations(packageIds: number[]) {
-  return apiFetch<{ processed: number }>("/api/middleware/price-sync/pending-reactivations/bulk-approve", {
-    method: "POST",
-    body: { package_ids: packageIds },
-  });
-}
-
-export function bulkDismissPendingReactivations(packageIds: number[]) {
-  return apiFetch<{ processed: number }>("/api/middleware/price-sync/pending-reactivations/bulk-dismiss", {
+export function bulkDismissOffAtSupplier(packageIds: number[]) {
+  return apiFetch<{ processed: number }>("/api/middleware/price-sync/off-at-supplier/bulk-dismiss", {
     method: "POST",
     body: { package_ids: packageIds },
   });

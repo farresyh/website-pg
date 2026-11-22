@@ -3,6 +3,7 @@
 namespace App\Services\Supplier;
 
 use App\Models\Supplier;
+use App\Services\Supplier\Digiflazz\DigiflazzAdapter;
 use Illuminate\Contracts\Container\Container;
 
 /**
@@ -55,6 +56,24 @@ final class SupplierAdapterFactory
     public static function resubmitReplaysOutcome(?Supplier $supplier): bool
     {
         return $supplier !== null && in_array($supplier->driver, self::RESUBMIT_REPLAYS_OUTCOME, true);
+    }
+
+    /**
+     * ADR-147 decision 9: a confirmed Gagal whose code means "this seller or
+     * product is unavailable", so another package of the same item may still
+     * deliver. Digiflazz only: another supplier's error code is its own
+     * string and could collide with these numbers.
+     */
+    public static function failsOverOn(?Supplier $supplier, ?string $errorCode): bool
+    {
+        return $supplier?->driver === 'digiflazz'
+            && in_array($errorCode, DigiflazzAdapter::SELLER_UNAVAILABLE_RC_CODES, true);
+    }
+
+    /** ADR-147 decision 14: Digiflazz's "Sedang Cut Off", the one code a paid order is held for. */
+    public static function isScheduledCutoff(?Supplier $supplier, ?string $errorCode): bool
+    {
+        return $supplier?->driver === 'digiflazz' && $errorCode === DigiflazzAdapter::CUTOFF_RC;
     }
 
     /**

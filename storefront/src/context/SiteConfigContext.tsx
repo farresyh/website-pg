@@ -11,12 +11,10 @@ import { resolveWhatsappHref } from "@/lib/whatsapp";
  * `BottomNav` each firing their own `listPlans()` / `getBranding()`
  * from a `useEffect` on every navigation.
  *
- *  - `membershipEnabled` — the ADR-055 dual kill switch (`listPlans()`
- *    returned rows).
  *  - `branding` — the admin Store Branding record.
- *  - `priceListEnabled` / `checkIdEnabled` — whether `/price-list`
- *    (ADR-091) and the Game ID Checker (ADR-123) render on this brand,
- *    for the mobile More drawer and the header.
+ *  - `membershipEnabled` / `priceListEnabled` / `checkIdEnabled` /
+ *    `jokiEnabled` — read from `branding.capabilities` (ADR-140 2026-11-22
+ *    addendum 2), the one answer the backend gives; never inferred here.
  *  - `whatsappHref` — the resolved support link (ADR-071 PR0), or null
  *    when no WhatsApp target is configured.
  *  - `orderWhatsappHref` — ADR-116 decision 6: the order status page's
@@ -24,11 +22,6 @@ import { resolveWhatsappHref } from "@/lib/whatsapp";
  *    OpenWA reads), whatever the brand. Falls back to `whatsappHref`.
  */
 interface SiteConfigInput {
-  membershipEnabled: boolean;
-  priceListEnabled: boolean;
-  checkIdEnabled: boolean;
-  /** ADR-126 decision 2: this brand sells joki (`/joki` answers). */
-  jokiEnabled: boolean;
   branding: Branding;
 }
 
@@ -53,8 +46,13 @@ export function SiteConfigProvider({
 }) {
   const whatsappHref = resolveWhatsappHref(value.branding);
   const orderDigits = value.branding.orderSupportPhone?.replace(/\D/g, "") ?? "";
+  const { capabilities } = value.branding;
   const config: SiteConfig = {
-    ...value,
+    branding: value.branding,
+    membershipEnabled: capabilities.membership,
+    priceListEnabled: capabilities.priceList,
+    checkIdEnabled: capabilities.checkId,
+    jokiEnabled: capabilities.joki,
     whatsappHref,
     orderWhatsappHref: orderDigits ? `https://wa.me/${orderDigits}` : whatsappHref,
   };

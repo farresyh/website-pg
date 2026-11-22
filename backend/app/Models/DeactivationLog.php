@@ -17,6 +17,7 @@ class DeactivationLog extends Model
     protected $fillable = [
         'price_sync_run_id',
         'package_id',
+        'code',
         'admin_user_id',
         'reason',
     ];

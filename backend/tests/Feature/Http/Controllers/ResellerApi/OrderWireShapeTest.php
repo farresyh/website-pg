@@ -34,7 +34,7 @@ class OrderWireShapeTest extends TestCase
     private const ORDER_KEYS = [
         'order_number', 'product_code', 'player_id', 'server_id', 'price_sen',
         'payment_status', 'delivery_status', 'wallet_refunded', 'wallet_refund',
-        'created_at', 'delivered_at',
+        'created_at', 'held_until', 'delivered_at',
     ];
 
     /** @return array{0: Reseller, 1: string} */

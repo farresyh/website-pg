@@ -8,6 +8,7 @@ use App\Models\Package;
 use App\Models\Reseller;
 use App\Models\ResellerTier;
 use App\Models\Supplier;
+use App\Models\SupplierProduct;
 use App\Services\Reseller\ResellerAccountStatus;
 use App\Services\Reseller\ResellerApiKeyService;
 use App\Services\Reseller\ResellerDeactivationReason;
@@ -62,8 +63,8 @@ class CatalogControllerTest extends TestCase
             'name' => 'Mobile Legends Malaysia',
             'checkout_input' => ['field' => null, 'options' => null, 'player_id_format' => 'numeric'],
             'packages' => [
-                ['code' => 'MLMY-14', 'name' => '14 Diamond', 'price_sen' => 1100], // 1000 * 1.10
-                ['code' => 'MLMY-86', 'name' => '86 Diamond', 'price_sen' => 5500], // 5000 * 1.10
+                ['code' => 'MLMY-14', 'name' => '14 Diamond', 'price_sen' => 1100, 'available_at' => null], // 1000 * 1.10
+                ['code' => 'MLMY-86', 'name' => '86 Diamond', 'price_sen' => 5500, 'available_at' => null], // 5000 * 1.10
             ],
         ]]]);
     }
@@ -200,5 +201,22 @@ class CatalogControllerTest extends TestCase
         $this->getJson('/api/reseller/v1/catalog', $this->authHeaders($key))
             ->assertUnauthorized()
             ->assertJsonPath('error', 'INVALID_API_KEY');
+    }
+
+    /** ADR-147 decision 8: a package inside its supplier cutoff still lists, with when the cutoff ends (UTC). */
+    public function test_a_package_inside_its_supplier_cutoff_lists_when_it_ends(): void
+    {
+        $this->travelTo('2026-11-22 16:30:00'); // 23:30 WIB
+        [, $key] = $this->makeReseller(markupPercent: 10);
+        $game = Game::query()->create(['name' => 'Mobile Legends Malaysia', 'slug' => 'mlbb-my', 'reseller_code' => 'MLMY', 'is_active' => true]);
+        $this->package($game, '14 Diamond', 14, 1000, 1200);
+        SupplierProduct::query()->create([
+            'supplier_id' => Supplier::query()->where('slug', 'gamevion')->value('id'), 'external_ref' => 'REF-14', 'name' => '14 Diamond',
+            'status_raw' => 'active', 'cutoff_start_min' => 23 * 60, 'cutoff_end_min' => 30, 'last_synced_at' => now(),
+        ]);
+
+        $response = $this->getJson('/api/reseller/v1/catalog', $this->authHeaders($key));
+
+        $response->assertOk()->assertJsonPath('games.0.packages.0.available_at', '2026-11-22T17:30:00Z');
     }
 }

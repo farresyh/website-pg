@@ -1,6 +1,6 @@
 # ADR-067: Digiflazz adapter completion — buyer-area scoping, dual product status, per-supplier Product Manager grouping (built 2026-09-02)
 
-> **Standing (2026-11-07):** In force. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-11-22):** In force; decision 7 (cutoff discarded) revised by [ADR-147](./ADR-147-supplier-cutoff-and-price-sync-revamp.md). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted — 2026-09-02, grilled with the founder this session via `/mattpocock-skills:grilling` (20 questions over three rounds); **built the same session** (`feature/digiflazz-adapter-completion`, backend 1179/1179 fast + admin tsc/lint/build green — see PRD §14). **Modifies `ADR-030` decision 2** (the "games only" filter mechanism), **extends `ADR-031`'s Product Manager** to be supplier-aware, and builds on `ADR-034`'s denomination dedup. The `DigiflazzWebhookController` half of `ADR-032` decision 4 stays deferred to a future ADR.
 
@@ -91,3 +91,7 @@
 
 **Rationale.** Removing the control takes the mistake away, where a warning would only describe it. Checking for active packages first wasn't needed: the tab appears as soon as a group is linked, so a game with no rule yet is set there.
 
+
+### 2026-11-22 addendum — cutoff is no longer discarded (ADR-147)
+
+Decision 7's "`start_cut_off`/`end_cut_off` stay discarded" is revised by [ADR-147](./ADR-147-supplier-cutoff-and-price-sync-revamp.md). The adapter parses them into minutes of the day in WIB; start equal to end, missing or unparseable means no cutoff. A cutoff is a ranking input for the cheapest-pick and never switches a package off. `stock`, `unlimited_stock` and `multi` stay discarded.

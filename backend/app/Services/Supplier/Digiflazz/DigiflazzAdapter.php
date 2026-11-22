@@ -6,6 +6,7 @@ use App\Services\Http\TransientFailureRetryPolicy;
 use App\Services\Supplier\RequestLog\SupplierRequestLogger;
 use App\Services\Supplier\SupplierAdapter;
 use App\Services\Supplier\SupplierCatalogItem;
+use App\Services\Supplier\SupplierCutoff;
 use App\Services\Supplier\SupplierOrderRequest;
 use App\Services\Supplier\SupplierResponse;
 use App\Services\Supplier\SupplierStatusCheckRequest;
@@ -66,6 +67,18 @@ final class DigiflazzAdapter implements SupplierAdapter
         '01', '02', '50', '51', '52', '53', '54', '55', '57', '58', '59',
         '60', '70', '71', '72', '73', '74', '84', '85', '86',
     ];
+
+    /**
+     * ADR-147 decision 9: the Gagal codes that mean the seller or product is
+     * unavailable, not that the customer's input is wrong (51, 54, 57, 59
+     * stay out), from Digiflazz's rc table: 58 "Sedang Cut Off" and 66 "Cut
+     * Off (Perbaikan Sistem Seller)" among them. A protocol fact, like the
+     * table above.
+     */
+    public const SELLER_UNAVAILABLE_RC_CODES = ['53', '55', '58', '62', '66', '68', '71'];
+
+    /** ADR-147 decision 14: "Sedang Cut Off", a scheduled window with a known end. */
+    public const CUTOFF_RC = '58';
 
     /**
      * Public + static so every caller that needs this classification
@@ -477,12 +490,10 @@ final class DigiflazzAdapter implements SupplierAdapter
             // line in the Product Manager.
             rawPrice: isset($item['price']) ? (float) $item['price'] : null,
             rawCurrency: isset($item['price']) ? 'IDR' : null,
-            // ADR-100 — carried raw, "hh:mm" or absent; validated/used
-            // only downstream (PendingReactivationAutoApprover), never
-            // here (Stage 1 stays a pure mirror, per this class's own
-            // docblock).
+            // ADR-147 decision 1: raw for display, parsed once here.
             cutOffStart: $item['start_cut_off'] ?? null,
             cutOffEnd: $item['end_cut_off'] ?? null,
+            cutoff: SupplierCutoff::fromRaw($item['start_cut_off'] ?? null, $item['end_cut_off'] ?? null),
         );
     }
 

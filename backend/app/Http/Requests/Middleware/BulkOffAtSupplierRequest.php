@@ -5,12 +5,11 @@ namespace App\Http\Requests\Middleware;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * SYNC-6: bulk Approve/Dismiss on the Pending Reactivation queue
- * (ADR-015 decision #3). The frontend sends the ids it currently has
- * listed as pending — server re-validates each still exists as a
- * real Package, never assumes "all" server-side.
+ * ADR-147 decision 20: bulk Dismiss on "Off at supplier". The frontend
+ * sends the ids it lists; the controller re-checks each is still off for a
+ * supplier reason, never assuming "all" server-side.
  */
-class BulkPendingReactivationRequest extends FormRequest
+class BulkOffAtSupplierRequest extends FormRequest
 {
     public function authorize(): bool
     {

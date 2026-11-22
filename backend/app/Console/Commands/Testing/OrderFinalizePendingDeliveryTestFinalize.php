@@ -25,8 +25,11 @@ use Illuminate\Console\Command;
  * finalizePendingDelivery() never calls the supplier adapter, so no
  * fake binding is needed here — the thing being proven is the Order
  * row lock, not supplier connectivity.
+ *
+ * ADR-147: `gagalRc` finalizes as a confirmed Gagal with that rc instead
+ * of a success, so a failover can race a second webhook for the same ref.
  */
-#[Signature('app:order-finalize-pending-delivery-test-finalize {orderId} {resultFile}')]
+#[Signature('app:order-finalize-pending-delivery-test-finalize {orderId} {resultFile} {gagalRc?}')]
 #[Description('Test-only: attempt to finalize a single Pending order and write the outcome to a result file.')]
 class OrderFinalizePendingDeliveryTestFinalize extends Command
 {
@@ -46,7 +49,10 @@ class OrderFinalizePendingDeliveryTestFinalize extends Command
         );
 
         try {
-            $service->finalizePendingDelivery($order, SupplierOutcome::Success, 'DGFLZ-CONCURRENCY-TEST');
+            $rc = $this->argument('gagalRc');
+            $rc === null
+                ? $service->finalizePendingDelivery($order, SupplierOutcome::Success, 'DGFLZ-CONCURRENCY-TEST')
+                : $service->finalizePendingDelivery($order, SupplierOutcome::Failure, null, ['rc' => $rc, 'error_code' => $rc, 'error_message' => "Gagal rc {$rc}"], outcomeConfirmedFailed: true);
             file_put_contents($resultFile, 'success');
         } catch (InvalidOrderTransitionException $e) {
             file_put_contents($resultFile, 'failed:'.$e->getMessage());

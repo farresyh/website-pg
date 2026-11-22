@@ -20,6 +20,8 @@ export default function PlatformSettingsSection({
   const [maintenanceMode, setMaintenanceMode] = useState(platform.maintenance_mode);
   const [maintenanceMessage, setMaintenanceMessage] = useState(platform.maintenance_message ?? "");
   const [whatsappEnabled, setWhatsappEnabled] = useState(platform.whatsapp_notifications_enabled);
+  const [deliveryEstimate, setDeliveryEstimate] = useState(platform.delivery_estimate);
+  const [supportHours, setSupportHours] = useState(platform.support_hours ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -28,6 +30,10 @@ export default function PlatformSettingsSection({
   const [markupResult, setMarkupResult] = useState<string | null>(null);
 
   async function handleSave() {
+    if (deliveryEstimate.trim() === "") {
+      setError("Enter the typical delivery time.");
+      return;
+    }
     const vipThresholdSen = Math.round(parseFloat(vipThresholdRm) * 100);
     if (!Number.isFinite(vipThresholdSen) || vipThresholdSen < 0) {
       setError("Enter a valid VIP spend threshold.");
@@ -41,6 +47,8 @@ export default function PlatformSettingsSection({
         maintenance_message: maintenanceMessage || null,
         vip_spend_threshold_sen: vipThresholdSen,
         whatsapp_notifications_enabled: whatsappEnabled,
+        delivery_estimate: deliveryEstimate.trim(),
+        support_hours: supportHours.trim() || null,
       });
       notify.success("Platform settings saved");
       onSaved();
@@ -96,6 +104,39 @@ export default function PlatformSettingsSection({
             <Label htmlFor="vip_spend_threshold">VIP spend threshold (RM)</Label>
             <Input id="vip_spend_threshold" value={vipThresholdRm} onChange={(e) => setVipThresholdRm(e.target.value)} placeholder="5000" />
             <p className="mt-1 text-theme-xs text-gray-500 dark:text-gray-400">Lifetime spend a customer needs to be tagged VIP in Customer Analytics (ADR-049).</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
+        <h3 className="mb-1 text-sm font-semibold text-gray-800 dark:text-white/90">Storefront facts</h3>
+        <p className="mb-3 text-theme-xs text-gray-500 dark:text-gray-400">
+          Every brand&apos;s home page states these, so keep them true. They cannot name PekanGame: other brands show them too.
+        </p>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="delivery_estimate">Typical delivery time</Label>
+            <Input
+              id="delivery_estimate"
+              value={deliveryEstimate}
+              onChange={(e) => setDeliveryEstimate(e.target.value)}
+              maxLength={120}
+              placeholder="Average delivery: 1–5 minutes"
+            />
+            <p className="mt-1 text-theme-xs text-gray-500 dark:text-gray-400">
+              Shown on the home page, and on any game without its own delivery text. A slower game sets its own in Games.
+            </p>
+          </div>
+          <div>
+            <Label htmlFor="support_hours">WhatsApp support hours</Label>
+            <Input
+              id="support_hours"
+              value={supportHours}
+              onChange={(e) => setSupportHours(e.target.value)}
+              maxLength={60}
+              placeholder="11am – 2am daily"
+            />
+            <p className="mt-1 text-theme-xs text-gray-500 dark:text-gray-400">Leave empty to show &quot;WhatsApp Support&quot; with no hours.</p>
           </div>
         </div>
       </div>
