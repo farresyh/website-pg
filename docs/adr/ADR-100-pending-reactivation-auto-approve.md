@@ -1,6 +1,6 @@
 # ADR-100: Pending Reactivation auto-approve — reverses ADR-015 decision #3's manual-only gate
 
-> **Standing (2026-10-09):** In force. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-11-22):** Superseded by [ADR-147](./ADR-147-supplier-cutoff-and-price-sync-revamp.md): both triggers retired; a package resells at the first confirmed-active sync. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted — grilled (`/mattpocock-skills:grilling`) + built 2026-09-16 (`feature/adr-100-pending-reactivation-auto-approve` → `staging`), same session as [ADR-099](./ADR-099-backup-dump.md).
 
@@ -64,3 +64,11 @@
 - ~~Prod `.env`'s `REACTIVATION_STABILITY_SYNCS=1` (looser than this addendum's new default of 3) needs updating to `3`~~ — **DONE 2026-09-24, settled at `6` instead of `3`.** The founder also raised `PRICE_SYNC_INTERVAL_MINUTES` 60→30 in the same sitting (fresher prices) — since `consecutive_active_syncs` increments once per price-sync run, halving the interval would have silently halved the real-world stability window (3 syncs × 60min ≈ 3h → 3 syncs × 30min ≈ 1.5h) had the streak requirement not moved with it. `6` at the new 30-minute cadence keeps the same ~3h window the founder originally intended. `REACTIVATION_FLAP_LIMIT_PER_14_DAYS` / `REACTIVATION_FLAP_WINDOW_DAYS` in prod `.env` are now dead config — harmless to leave, safe to remove whenever `.env` is next touched.
 - `reactivation_stability_syncs=6` is still a first-cut number (founder's own pick from a menu, not months of tuned data) — same "revisit once real cycles produce real data" caveat as the original ADR.
 - The cutoff-ambiguity issue (81% of pending packages hitting the `cutoff_start === cutoff_end` fallback) is unchanged by this addendum — those packages still rely entirely on the streak gate rather than the immediate cutoff trigger. Confirming with Digiflazz what `"0:0"`/`"0:0"` actually means (or comparing against a live Digiflazz API response the way the original ADR's own consequence log wanted) remains open, separate work.
+
+### 2026-11-22 addendum — both triggers retired (ADR-147)
+
+[ADR-147](./ADR-147-supplier-cutoff-and-price-sync-revamp.md) retires this ADR's two triggers:
+- **`cutoff_window`** compared unpadded times as strings (`23:45–0:15` read as 23:45–09:59 WIB; 42 of 55 approvals in 7 days fell 05:00–08:59) and put packages back on sale inside their cutoff.
+- **`stability_confirmed`** (the streak) bought no safety on prod data (8% went off again within 3 hours anyway; 0 failures among orders placed within 3 hours of a reactivation) and missed products that vanished from the price list.
+
+A package off for `supplier_sync` now goes back on sale at the first successful sync that sees it active, after its deactivation, subject to a per-supplier minimum wait (default 0) read from `supplier_products.status_since`. `consecutive_active_syncs` and the `PENDING_REACTIVATION_AUTO_APPROVE` / `REACTIVATION_*` env keys go. `package_reactivation_logs` stays.

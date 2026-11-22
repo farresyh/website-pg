@@ -1,6 +1,6 @@
 # ADR-146: Digiflazz seller optimizer — the backend picks each SKU's seller in the Digiflazz buyer panel, cheapest first, on a schedule
 
-> **Standing (2026-11-21):** In force (Accepted after a grill and a money code trace, both 2026-11-21). Extends [ADR-030](./ADR-030-digiflazz-supplier-integration.md) and [ADR-067](./ADR-067-digiflazz-adapter-completion.md) (the Digiflazz integration) and [ADR-138](./ADR-138-package-sale-lifecycle.md) (price swing holds).
+> **Standing (2026-11-22):** In force (Accepted after a grill and a money code trace, both 2026-11-21); reads cutoff through [ADR-147](./ADR-147-supplier-cutoff-and-price-sync-revamp.md), built first. Extends [ADR-030](./ADR-030-digiflazz-supplier-integration.md) and [ADR-067](./ADR-067-digiflazz-adapter-completion.md) (the Digiflazz integration) and [ADR-138](./ADR-138-package-sale-lifecycle.md) (price swing holds).
 
 **Status:** Accepted, 2026-11-21. PRD §16 item 200. Discussed with the founder in Malay, grilled the same day (three rounds, questions S1–S11), then stress-tested at the founder's request. The founder agreed every decision below. Decisions 15–24 come from the grill. The stress test revised decisions 5, 7 and 19 and added 25. The money code trace is recorded under its own heading.
 
@@ -97,3 +97,7 @@ An optimizer run that moves many SKUs at once would trip the mass limit. A rise 
 - A seller list or save shape change at Digiflazz stops the optimizer (decision 11). The founder falls back to the panel by hand until it is fixed.
 - The snapshot table is the base for a later reliability score. Joined with our orders and `digiflazz_seller_switches`, it gives each seller's real failure rate on our traffic.
 - If Digiflazz ever ships an official seller API or a built-in "cheapest seller" mode, this ADR is superseded by it.
+
+### 2026-11-22 addendum — cutoff through ADR-147's seam
+
+Decision 1's "we are inside its cut-off window" reads [ADR-147](./ADR-147-supplier-cutoff-and-price-sync-revamp.md)'s `PackageAvailability` and its WIB parser, not a copy. On a switch, the optimizer writes the chosen seller's cutoff and price into the same `supplier_products` row through that normaliser, and its cost goes through `PackageCostService::apply` and the combo recompute. ADR-147 is built before this ADR.
