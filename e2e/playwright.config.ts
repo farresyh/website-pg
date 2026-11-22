@@ -77,7 +77,9 @@ export default defineConfig({
       url: STOREFRONT_URL,
       reuseExistingServer: false,
       timeout: 300_000,
-      env: { NEXT_PUBLIC_API_URL: BACKEND_URL },
+      // The backend's admin saves purge this server's Data Cache, as in
+      // production (scripts/boot-backend.sh, NEXT_REVALIDATE_*).
+      env: { NEXT_PUBLIC_API_URL: BACKEND_URL, REVALIDATE_SECRET: "e2e-revalidate-secret" },
     },
   ],
 });

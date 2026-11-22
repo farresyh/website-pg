@@ -32,8 +32,9 @@ test("joki: switch on -> price a climb on /joki -> pay -> waits for a penjoki", 
   const jokiSettings = await (await request.get(`${BACKEND_URL}/api/joki-admin/settings`, { headers: setupHeaders })).json();
   expect(jokiSettings.settings.is_enabled).toBe(true);
 
-  // 2. Storefront: /joki appears once the 30s catalog cache turns over
-  // (no revalidate webhook in e2e).
+  // 2. Storefront: /joki appears once the admin saves' purge reaches the
+  // storefront (the same queued webhook as production, boot-backend.sh).
+  // Its menu item reads the same `branding.capabilities`, so it is there too.
   await expect
     .poll(
       async () => {
