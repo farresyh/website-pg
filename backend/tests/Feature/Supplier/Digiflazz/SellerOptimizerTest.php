@@ -1,0 +1,204 @@
+<?php
+
+namespace Tests\Feature\Supplier\Digiflazz;
+
+use App\Models\DigiflazzSellerDecision;
+use App\Models\DigiflazzSellerPolicy;
+use App\Models\Game;
+use App\Models\Order;
+use App\Models\Package;
+use App\Models\Supplier;
+use App\Models\SupplierProduct;
+use App\Services\Supplier\Digiflazz\Seller\SellerChoice;
+use App\Services\Supplier\Digiflazz\Seller\SellerOptimizer;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
+use Tests\TestCase;
+
+/**
+ * ADR-146 Phase 1: a Dry run reads the panel (faked here with the shapes
+ * read live 2026-11-23), records what it would switch, the price check and
+ * the seller snapshot, and never calls the save endpoint.
+ */
+class SellerOptimizerTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private Supplier $supplier;
+
+    private Game $game;
+
+    /** @var array<string, list<array<string, mixed>>> panel product id => its seller rows */
+    private array $sellers = [];
+
+    private int $sellerCalls = 0;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Sleep::fake();
+
+        $this->supplier = Supplier::query()->create([
+            'name' => 'Digiflazz', 'slug' => 'digiflazz', 'driver' => 'digiflazz', 'currency' => 'MYR',
+            'api_config' => [SellerOptimizer::MODE_KEY => SellerOptimizer::MODE_DRY_RUN, SellerOptimizer::COOKIE_KEY => 'laravel_session=abc'],
+        ]);
+        $this->game = Game::query()->create(['name' => 'Heartopia', 'slug' => 'heartopia']);
+
+        $this->sellers = [
+            'P1' => [$this->seller('JAWA IMO', 8042), $this->seller('AgenH2H com', 8017), $this->seller('Cheap', 7000), $this->seller('Dead', 6000, ['status_sellerSku' => 0])],
+            'P2' => [$this->seller('JAWA IMO', 8042), $this->seller('AgenH2H com', 8017), $this->seller('Cheap', 7000), $this->seller('Dead', 6000, ['status_sellerSku' => 0])],
+        ];
+    }
+
+    private function seller(string $name, int $price, array $over = []): array
+    {
+        return array_merge([
+            'id' => 'x', 'id_int' => 1, 'seller' => $name, 'seller_id' => 'y', 'price' => $price, 'seller_sku_code' => 'Z', 'stock' => 0,
+            'start_cut_off' => '00:00', 'end_cut_off' => '00:00', 'faktur' => false, 'connectionType' => 'api', 'deskripsi' => '',
+            'unlimited_stock' => true, 'multi' => true, 'multi_counter' => 999, 'seller_details' => ['jamCS' => '00:00 - 00:00', 'sla' => 'H+1'],
+            'status_sellerSku' => 1, 'status' => true, 'reviewAvg' => 4.2, 'rating_qty' => '10+', 'full' => false,
+        ], $over);
+    }
+
+    private function fakePanel(int $apiStatus = 200): void
+    {
+        Http::fake(function (Request $request) use ($apiStatus) {
+            $path = parse_url($request->url(), PHP_URL_PATH);
+
+            if ($request->method() !== 'GET') {
+                $this->fail('A Dry run must never save at the panel.');
+            }
+
+            if ($path === '/buyer-area/product') {
+                return Http::response('<html><head><meta content="tok123" name="csrf-token"></head></html>');
+            }
+
+            $this->assertSame('tok123', $request->header('X-CSRF-TOKEN')[0] ?? null);
+            $this->assertSame('laravel_session=abc', $request->header('Cookie')[0] ?? null);
+
+            if ($apiStatus !== 200) {
+                return Http::response(['message' => 'Unauthenticated.'], $apiStatus);
+            }
+
+            return match (true) {
+                $path === '/api/v1/buyer/product/category' => Http::response(['data' => [['id' => 'C0', 'name' => 'Pulsa'], ['id' => 'G1', 'name' => 'Games']]]),
+                $path === '/api/v1/buyer/product/category/G1/page' => Http::response(['data' => [
+                    ['id' => 'P1', 'code' => 'HTP_GB_20_PG1', 'seller' => 'JAWA IMO', 'price' => 8042],
+                    ['id' => 'P2', 'code' => 'HTP_GB_20_PG2', 'seller' => 'AgenH2H com', 'price' => 8017],
+                    ['id' => 'P9', 'code' => 'NOT_OURS_PG1', 'seller' => 'Cheap', 'price' => 1],
+                ], 'meta' => ['current_page' => 1, 'last_page' => 1, 'total' => 3]]),
+                str_starts_with($path, '/api/v1/buyer/product/seller/') => (function () use ($path) {
+                    $this->sellerCalls++;
+
+                    return Http::response(['data' => $this->sellers[basename($path)] ?? $this->fail("unexpected seller read {$path}")]);
+                })(),
+                default => $this->fail("unexpected panel call {$path}"),
+            };
+        });
+    }
+
+    private function package(string $ref, float $pricelistIdr): Package
+    {
+        SupplierProduct::query()->create([
+            'supplier_id' => $this->supplier->id, 'external_ref' => $ref, 'name' => $ref, 'raw_price' => $pricelistIdr, 'raw_currency' => 'IDR', 'last_synced_at' => now(),
+        ]);
+
+        return Package::query()->create([
+            'game_id' => $this->game->id, 'name' => $ref, 'cost_price' => 200, 'standard_selling_price' => 250, 'is_active' => true,
+            'supplier_id' => $this->supplier->id, 'supplier_package_ref' => $ref,
+        ]);
+    }
+
+    private function optimizer(): SellerOptimizer
+    {
+        return app(SellerOptimizer::class);
+    }
+
+    public function test_a_dry_run_records_the_switch_its_saving_the_price_check_and_the_snapshot(): void
+    {
+        $pg1 = $this->package('HTP_GB_20_PG1', 8042);
+        $pg2 = $this->package('HTP_GB_20_PG2', 8000); // the price list disagrees with the panel
+        Order::factory()->count(3)->create(['package_id' => $pg1->id, 'delivered_at' => now()->subDays(2)]);
+        Order::factory()->create(['package_id' => $pg1->id, 'delivered_at' => now()->subDays(40)]);
+        $this->fakePanel();
+
+        $run = $this->optimizer()->run($this->supplier);
+
+        $this->assertSame('completed', $run->status);
+        $this->assertSame([2, 1, 0, 1], [$run->skus_read, $run->switches, $run->skips, $run->price_mismatches]);
+
+        // Cheapest (Cheap 7000) and second (AgenH2H 8017): PG2 already holds AgenH2H, so only PG1 moves.
+        $switch = DigiflazzSellerDecision::query()->where('action', 'switch')->sole();
+        $this->assertSame(['HTP_GB_20_PG1', 'cheaper', 'JAWA IMO', 8042, 'Cheap', 7000, 3, 'dry_run'],
+            [$switch->sku, $switch->reason, $switch->from_seller, $switch->from_price_idr, $switch->to_seller, $switch->to_price_idr, $switch->units_30d, $switch->outcome]);
+        // A MYR supplier at face value: (8042 − 7000) × 3 units × 100 sen.
+        $this->assertSame(312600, $switch->estimated_monthly_saving_sen);
+        $this->assertSame(312600, $run->estimated_monthly_saving_sen);
+
+        $mismatch = DigiflazzSellerDecision::query()->where('action', 'mismatch')->sole();
+        $this->assertSame(['HTP_GB_20_PG2', 8017, 8000], [$mismatch->sku, $mismatch->from_price_idr, $mismatch->pricelist_price_idr]);
+
+        $this->assertSame(8, DB::table('digiflazz_seller_offers')->count());
+
+        // A second run with nothing changed writes no new snapshot rows; one changed price writes one.
+        $this->sellers['P1'][0]['price'] = 8100;
+        $this->optimizer()->run($this->supplier);
+        $this->assertSame(9, DB::table('digiflazz_seller_offers')->count());
+    }
+
+    public function test_off_reads_nothing_and_records_no_run(): void
+    {
+        $this->supplier->update(['api_config' => [SellerOptimizer::MODE_KEY => SellerOptimizer::MODE_OFF]]);
+        Http::fake();
+
+        $this->assertNull($this->optimizer()->run($this->supplier));
+        Http::assertNothingSent();
+    }
+
+    public function test_a_manual_game_is_not_read(): void
+    {
+        $this->package('HTP_GB_20_PG1', 8042);
+        DigiflazzSellerPolicy::query()->create(['game_id' => $this->game->id, 'policy' => SellerChoice::MANUAL]);
+        $this->fakePanel();
+
+        $run = $this->optimizer()->run($this->supplier);
+
+        $this->assertSame(['completed', 0, 0], [$run->status, $run->skus_read, $this->sellerCalls]);
+    }
+
+    public function test_an_expired_session_stops_the_run_and_says_so(): void
+    {
+        $this->package('HTP_GB_20_PG1', 8042);
+        $this->fakePanel(419);
+
+        $run = $this->optimizer()->run($this->supplier);
+
+        $this->assertSame('session_expired', $run->status);
+        $this->assertStringContainsString('paste a new cookie', $run->stop_reason);
+        $this->assertNull($run->estimated_monthly_saving_sen);
+    }
+
+    public function test_no_cookie_is_reported_as_an_expired_session_without_calling_the_panel(): void
+    {
+        $this->supplier->update(['api_config' => [SellerOptimizer::MODE_KEY => SellerOptimizer::MODE_DRY_RUN]]);
+        Http::fake();
+
+        $this->assertSame('session_expired', $this->optimizer()->run($this->supplier)->status);
+        Http::assertNothingSent();
+    }
+
+    public function test_an_unexpected_seller_shape_stops_the_run(): void
+    {
+        $this->package('HTP_GB_20_PG1', 8042);
+        unset($this->sellers['P1'][1]['reviewAvg']);
+        $this->fakePanel();
+
+        $run = $this->optimizer()->run($this->supplier);
+
+        $this->assertSame('stopped', $run->status);
+        $this->assertStringContainsString('missing `reviewAvg`', $run->stop_reason);
+    }
+}
