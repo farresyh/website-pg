@@ -38,6 +38,8 @@ class SellerOptimizerTest extends TestCase
 
     private int $sellerCalls = 0;
 
+    private string $pg2Seller = 'AgenH2H com';
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -89,7 +91,7 @@ class SellerOptimizerTest extends TestCase
                 $path === '/api/v1/buyer/product/category' => Http::response(['data' => [['id' => 'C0', 'name' => 'Pulsa'], ['id' => 'G1', 'name' => 'Games']]]),
                 $path === '/api/v1/buyer/product/category/G1/page' => Http::response(['data' => [
                     ['id' => 'P1', 'code' => 'HTP_GB_20_PG1', 'seller' => 'JAWA IMO', 'price' => 8042],
-                    ['id' => 'P2', 'code' => 'HTP_GB_20_PG2', 'seller' => 'AgenH2H com', 'price' => 8017],
+                    ['id' => 'P2', 'code' => 'HTP_GB_20_PG2', 'seller' => $this->pg2Seller, 'price' => 8017],
                     ['id' => 'P9', 'code' => 'NOT_OURS_PG1', 'seller' => 'Cheap', 'price' => 1],
                     // A product slot with no SKU and no seller (seen live 2026-11-23: 6 of 1,595 rows).
                     ['id' => 'P0', 'code' => '', 'seller' => '-', 'price' => null, 'status' => false],
@@ -249,5 +251,32 @@ class SellerOptimizerTest extends TestCase
 
         $this->assertSame('stopped', $run->status);
         $this->assertStringContainsString('product list', $run->stop_reason);
+    }
+
+    /**
+     * ADR-146 2026-11-23 addendum (scope): a package off because Digiflazz lists
+     * it inactive (supplier_sync) is in scope, so a dead seller is replaced and
+     * ADR-147 resells it. One an admin switched off is not.
+     */
+    public function test_a_package_off_at_the_supplier_is_repaired_and_an_admin_off_one_is_left_alone(): void
+    {
+        $this->pg2Seller = 'Dead';
+        $this->sellers['P2'][3]['price'] = 8000; // within the rise cap of its replacement
+        $this->package('HTP_GB_20_PG1', 8042);
+        $pg2 = $this->package('HTP_GB_20_PG2', 8017);
+        $pg2->update(['is_active' => false, 'deactivated_reason' => 'supplier_sync', 'deactivated_at' => now()]);
+        $this->fakePanel();
+
+        $run = $this->optimizer()->run($this->supplier);
+
+        $this->assertSame(2, $run->skus_read);
+        $fix = DigiflazzSellerDecision::query()->where('sku', 'HTP_GB_20_PG2')->where('action', 'switch')->sole();
+        $this->assertSame(['current_unavailable', 'Dead', 'AgenH2H com'], [$fix->reason, $fix->from_seller, $fix->to_seller]);
+
+        $pg2->update(['deactivated_reason' => 'admin']);
+        $run = $this->optimizer()->run($this->supplier);
+
+        $this->assertSame(1, $run->skus_read, 'an admin-off package is not read');
+        $this->assertFalse(DigiflazzSellerDecision::query()->where('run_id', $run->id)->where('sku', 'HTP_GB_20_PG2')->exists());
     }
 }

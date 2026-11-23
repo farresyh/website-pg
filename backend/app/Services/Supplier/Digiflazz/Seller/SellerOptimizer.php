@@ -9,10 +9,12 @@ use App\Models\DigiflazzSellerRun;
 use App\Models\Package;
 use App\Models\Supplier;
 use App\Models\SupplierProduct;
+use App\Services\Catalog\PackageActivation;
 use App\Services\Currency\LandedCostRate;
 use App\Services\Sync\SupplierSyncPolicy;
 use Carbon\CarbonImmutable;
 use Closure;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -51,6 +53,20 @@ final class SellerOptimizer
     public static function supplier(): ?Supplier
     {
         return Supplier::query()->where('driver', 'digiflazz')->first();
+    }
+
+    /**
+     * The packages the optimizer reads (decision 3, revised 2026-11-23):
+     * every Digiflazz package on sale, plus one switched off because
+     * Digiflazz lists it inactive (`supplier_sync`). A dead seller is the
+     * case most worth fixing, and ADR-147 puts the package back on sale at
+     * the first sync that sees its product active. A package an admin
+     * switched off stays out. Combos have no seller of their own.
+     */
+    public static function packagesInScope(Supplier $supplier): Builder
+    {
+        return Package::query()->where('supplier_id', $supplier->id)->where('is_combo', false)->whereNotNull('supplier_package_ref')
+            ->where(fn (Builder $q) => $q->where('is_active', true)->orWhere('deactivated_reason', PackageActivation::SUPPLIER_SYNC));
     }
 
     public static function mode(Supplier $supplier): string
@@ -145,8 +161,7 @@ final class SellerOptimizer
     private function read(Supplier $supplier, DigiflazzSellerRun $run, PanelClient $client): void
     {
         $at = CarbonImmutable::now();
-        $packages = Package::query()->where('supplier_id', $supplier->id)->where('is_active', true)->where('is_combo', false)
-            ->whereNotNull('supplier_package_ref')->get(['id', 'game_id', 'supplier_package_ref'])->keyBy('supplier_package_ref');
+        $packages = self::packagesInScope($supplier)->get(['id', 'game_id', 'supplier_package_ref'])->keyBy('supplier_package_ref');
         $policies = DigiflazzSellerPolicy::query()->get()->keyBy('game_id');
         $pins = DigiflazzSellerPin::query()->pluck('sku')->all();
         $units = $this->unitsSold($packages->pluck('id'));

@@ -10,7 +10,6 @@ use App\Models\DigiflazzSellerPin;
 use App\Models\DigiflazzSellerPolicy;
 use App\Models\DigiflazzSellerRun;
 use App\Models\Game;
-use App\Models\Package;
 use App\Models\Supplier;
 use App\Services\Supplier\Digiflazz\Seller\SellerChoice;
 use App\Services\Supplier\Digiflazz\Seller\SellerOptimizer;
@@ -142,7 +141,6 @@ class SellerOptimizerController extends Controller
 
     private function ourPackages(Supplier $supplier)
     {
-        return Package::query()->where('supplier_id', $supplier->id)->where('is_active', true)->where('is_combo', false)
-            ->whereNotNull('supplier_package_ref')->get(['id', 'game_id', 'supplier_package_ref']);
+        return SellerOptimizer::packagesInScope($supplier)->get(['id', 'game_id', 'supplier_package_ref']);
     }
 }
