@@ -18,6 +18,7 @@ export interface AssistantSettings {
   daily_cost_cap_sen: number;
   live_min_drafts: number;
   live_min_accuracy_pct: number;
+  live_handover_window_days: number;
   cost_cap_tripped_at?: string | null;
   updated_at?: string | null;
 }
@@ -67,6 +68,8 @@ export interface AccuracyRow {
   right: number;
   accuracy_pct: number | null;
   should_have_handed_over: number;
+  /** Inside the settings' window: only these block Live (ADR-136 2026-11-23 addendum). */
+  should_have_handed_over_recent: number;
   guard_hits: number;
   ready: boolean;
 }

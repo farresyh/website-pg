@@ -21,7 +21,7 @@ class CsShadowControllerTest extends TestCase
         return $overrides + [
             'mode' => 'shadow', 'answer_model' => 'claude-haiku-5-5', 'judge_model' => 'claude-sonnet-5-5',
             'reassure_minutes' => 15, 'handover_minutes' => 30, 'manual_handover_minutes' => 180, 'burst_wait_seconds' => 30,
-            'daily_cost_cap_sen' => 1000, 'live_min_drafts' => 20, 'live_min_accuracy_pct' => 90,
+            'daily_cost_cap_sen' => 1000, 'live_min_drafts' => 20, 'live_min_accuracy_pct' => 90, 'live_handover_window_days' => 7,
         ];
     }
 
@@ -107,5 +107,44 @@ class CsShadowControllerTest extends TestCase
         $this->assertFalse($rows['voucher_promo']['ready'], 'one should-have-handed-over blocks it');
         $this->assertSame(1, $rows['price_package']['graded'], 'unclear is not counted');
         $this->assertFalse($rows['price_package']['ready']);
+    }
+
+    public function test_a_should_have_handed_over_blocks_only_inside_the_window_while_accuracy_stays_all_time(): void
+    {
+        Sanctum::actingAs(AdminUser::factory()->create(['role' => 'super_admin']));
+        CsAssistantSettings::current()->update(['live_min_drafts' => 4, 'live_min_accuracy_pct' => 75, 'live_handover_window_days' => 7]);
+
+        // ADR-136 2026-11-23 addendum: D134's kind of miss, made before its fix, 9 days ago.
+        $this->draft('order_failed', 'should_have_handed_over', ['asked_at' => now()->subDays(9)]);
+        foreach (range(1, 3) as $i) {
+            $this->draft('order_failed', 'same');
+        }
+        // The same miss 6 days ago still blocks.
+        $this->draft('payment', 'should_have_handed_over', ['asked_at' => now()->subDays(6)]);
+        foreach (range(1, 3) as $i) {
+            $this->draft('payment', 'same');
+        }
+
+        $rows = collect($this->getJson(self::BASE.'/shadow-accuracy')->assertOk()->json('data'))->keyBy('category');
+
+        $this->assertSame(
+            ['graded' => 4, 'accuracy_pct' => 75, 'should_have_handed_over' => 1, 'should_have_handed_over_recent' => 0, 'ready' => true],
+            collect($rows['order_failed'])->only(['graded', 'accuracy_pct', 'should_have_handed_over', 'should_have_handed_over_recent', 'ready'])->all(),
+            'the old miss still counts against accuracy and stays in the all-time count, but no longer blocks',
+        );
+        $this->assertSame(1, $rows['payment']['should_have_handed_over_recent']);
+        $this->assertFalse($rows['payment']['ready']);
+
+        // An admin overrule of the grade is what counts, as before.
+        CsBotDraft::query()->where('category', 'payment')->where('grade', 'should_have_handed_over')->update(['admin_grade' => 'partly']);
+        $this->assertTrue(collect($this->getJson(self::BASE.'/shadow-accuracy')->json('data'))->firstWhere('category', 'payment')['ready']);
+    }
+
+    public function test_the_window_is_a_panel_setting_within_bounds(): void
+    {
+        Sanctum::actingAs(AdminUser::factory()->create(['role' => 'super_admin']));
+
+        $this->putJson(self::BASE.'/assistant-settings', $this->settings(['live_handover_window_days' => 0]))->assertUnprocessable();
+        $this->putJson(self::BASE.'/assistant-settings', $this->settings(['live_handover_window_days' => 14]))->assertOk()->assertJsonPath('data.live_handover_window_days', 14);
     }
 }

@@ -21,7 +21,8 @@ type NumberKey =
   | "burst_wait_seconds"
   | "daily_cost_cap_sen"
   | "live_min_drafts"
-  | "live_min_accuracy_pct";
+  | "live_min_accuracy_pct"
+  | "live_handover_window_days";
 
 const NUMBERS: { key: NumberKey; label: string; hint: string }[] = [
   { key: "reassure_minutes", label: "Reassure until (minutes after paid)", hint: "Below this, a paid order that has not arrived is simply reassured." },
@@ -31,6 +32,11 @@ const NUMBERS: { key: NumberKey; label: string; hint: string }[] = [
   { key: "daily_cost_cap_sen", label: "Daily cost cap (sen)", hint: "Reaching it switches the assistant Off for the rest of the day." },
   { key: "live_min_drafts", label: "Ready for Live: at least this many graded drafts", hint: "Per category." },
   { key: "live_min_accuracy_pct", label: "Ready for Live: at least this % right", hint: "Same meaning, partly right or correct handover." },
+  {
+    key: "live_handover_window_days",
+    label: "Ready for Live: no missed handover in the last (days)",
+    hint: "A \"should have handed over\" older than this no longer blocks; it still counts against the %.",
+  },
 ];
 
 const rm = (sen: number) => `RM${(sen / 100).toFixed(2)}`;
