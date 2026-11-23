@@ -90,6 +90,8 @@ export const listDecisions = (runId: number, action: DecisionAction) =>
 /** Plain words for each reason the backend records. */
 export const REASON_LABELS: Record<string, string> = {
   cheaper: "Cheaper seller",
+  pair_order: "PG1 took this seller; next cheapest",
+  swap_needs_third_seller: "Swap needs a third seller (none can serve)",
   current_unavailable: "Current seller can't serve",
   current_untrusted: "Current seller not on the trusted list",
   rise_cap: "Replacement over the rise cap",

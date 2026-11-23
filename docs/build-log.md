@@ -2311,3 +2311,15 @@ The founder asked for a full check before more piecemeal fixes. The panel was un
 4. **Run now:** a `queued` row never picked up blocked it for good; a stale queued or running row is now closed first (item 13).
 
 After the fixes, 551 of 619 pairs match the founder's script exactly, 55 differ only in orientation, and 1 differs by cutoff. Not a bug but open before Live: AgenH2H and others move prices by tens of rupiah within minutes, so decision 7's price check needs a tolerance. Tests: every fix test-first; full suite 4,172 passed.
+
+## 2026-11-23 — Release #846 and Dry run #4; PG1 must hold the cheapest seller (ADR-146 addendum item 14)
+
+**Release #846** (`staging`→`main`): #845 and docs #844. Merge `0209cbd4`, box release `83760743`, migration batch 78 (`digiflazz_seller_offers.seller_sku_id`). Health 200, Horizon running.
+
+**Run #4** (Run now, 13:50:05 → 14:06:38 UTC, `completed`):
+- 137 switches, 34 reported, 39 mismatches.
+- `PUBGG_1800_PG2` DAENG → Juragan Top Up; no fake Free Fire ID switches; `MLBB_ID_4830A/B` no longer given one seller twice; `PUBGG_985` (switched off in the panel) untouched.
+- The snapshot is now kept per seller SKU (29,660 rows).
+- Estimated saving RM77.22 a month (PUBG RM65.28).
+
+**Founder's correction, same day:** PG1 must always hold the cheapest seller and PG2 the second, because every combo is built from one PG family. On prod all 115 combos are either all-PG1 (60) or all-PG2 (55), and combos delivered 218 legs in 30 days. Run #4 kept PG1 on Dips Store and moved PG2 to the cheaper Juragan, so PG1's combos (`10225 UC` = 1800 + 325 + 8100 PG1) would not get the cheapest. Item 4 is revised: PG1 takes the cheapest, PG2 the cheapest of the rest, and a tied seller stays. The founder also pointed out that the panel would refuse a plain swap of an inverted pair. It needs a third seller as a stepping stone (PG2 → third, PG1 → new, PG2 → new). Without one, the Dry run reports `swap_needs_third_seller` and leaves the pair. The per-code saving estimate needs no change once PG1 holds the cheapest. Tests first.
