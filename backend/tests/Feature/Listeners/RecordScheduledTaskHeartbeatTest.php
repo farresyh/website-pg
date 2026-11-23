@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Listeners;
 
+use App\Console\TaskSchedule;
 use App\Models\ScheduledTaskHeartbeat;
+use Illuminate\Console\Events\ScheduledBackgroundTaskFinished;
 use Illuminate\Console\Events\ScheduledTaskFailed;
 use Illuminate\Console\Events\ScheduledTaskFinished;
 use Illuminate\Console\Scheduling\Event;
@@ -93,5 +95,52 @@ class RecordScheduledTaskHeartbeatTest extends TestCase
         event(new ScheduledTaskFailed($event, new RuntimeException('boom')));
 
         $this->addToAssertionCount(1);
+    }
+
+    /**
+     * A background task's ScheduledTaskFinished fires when it is launched,
+     * not when it ends. Only schedule:finish knows the outcome.
+     */
+    public function test_a_background_task_is_not_ok_at_launch(): void
+    {
+        $event = $this->task('digiflazz-seller-optimizer')->runInBackground();
+        $event->exitCode = 0;
+
+        event(new ScheduledTaskFinished($event, 0.1));
+
+        $this->assertNull(ScheduledTaskHeartbeat::query()->where('name', 'digiflazz-seller-optimizer')->value('last_ok_at'));
+    }
+
+    public function test_a_background_task_records_its_real_outcome_when_it_ends(): void
+    {
+        Carbon::setTestNow('2026-11-23 11:00:40');
+        $event = $this->task('digiflazz-seller-optimizer')->runInBackground();
+        $event->exitCode = 0;
+        event(new ScheduledBackgroundTaskFinished($event));
+
+        $row = ScheduledTaskHeartbeat::query()->where('name', 'digiflazz-seller-optimizer')->sole();
+        $this->assertSame('2026-11-23 11:00:40', $row->last_ok_at->toDateTimeString());
+
+        Carbon::setTestNow('2026-11-23 15:00:40');
+        $event->exitCode = 1;
+        event(new ScheduledBackgroundTaskFinished($event));
+
+        $row->refresh();
+        $this->assertSame('2026-11-23 15:00:40', $row->last_failed_at->toDateTimeString());
+        $this->assertSame('Background task exited with code 1.', $row->last_error);
+        $this->assertSame('2026-11-23 11:00:40', $row->last_ok_at->toDateTimeString(), 'the last ok stays');
+    }
+
+    /** End to end: the command Laravel runs after a background task, for the real scheduled event. */
+    public function test_schedule_finish_records_the_optimizer_heartbeat(): void
+    {
+        $schedule = new Schedule;
+        TaskSchedule::define($schedule);
+        $event = collect($schedule->events())->firstWhere('description', 'digiflazz-seller-optimizer-requested');
+        $this->assertTrue($event->runInBackground);
+
+        $this->artisan('schedule:finish', ['id' => $event->mutexName(), 'code' => 0])->assertSuccessful();
+
+        $this->assertNotNull(ScheduledTaskHeartbeat::query()->where('name', 'digiflazz-seller-optimizer-requested')->value('last_ok_at'));
     }
 }

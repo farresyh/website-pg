@@ -3,6 +3,7 @@
 namespace App\Listeners\Scheduling;
 
 use App\Models\ScheduledTaskHeartbeat;
+use Illuminate\Console\Events\ScheduledBackgroundTaskFinished;
 use Illuminate\Console\Events\ScheduledTaskFailed;
 use Illuminate\Console\Events\ScheduledTaskFinished;
 use Illuminate\Support\Facades\Log;
@@ -18,6 +19,11 @@ use Throwable;
  * - ScheduledTaskFailed fires from inside ScheduleRunCommand's catch
  *   block, so a throw here would abort every other task due that minute.
  *   A failed write is logged and dropped.
+ * - A `runInBackground()` task's ScheduledTaskFinished fires when it is
+ *   launched, before it has done anything. Its outcome arrives later from
+ *   `schedule:finish` as ScheduledBackgroundTaskFinished, with the real exit
+ *   code (and no runtime). Found when the seller optimizer's two tasks, the
+ *   first background ones, never recorded a heartbeat (2026-11-23).
  */
 class RecordScheduledTaskHeartbeat
 {
@@ -25,7 +31,7 @@ class RecordScheduledTaskHeartbeat
     {
         $task = $event->task;
 
-        if ($task->skippedBecauseOverlapping || $task->exitCode !== 0) {
+        if ($task->runInBackground || $task->skippedBecauseOverlapping || $task->exitCode !== 0) {
             return;
         }
 
@@ -33,6 +39,15 @@ class RecordScheduledTaskHeartbeat
             'last_ok_at' => now(),
             'last_runtime_seconds' => $event->runtime,
         ]);
+    }
+
+    public function handleBackgroundFinished(ScheduledBackgroundTaskFinished $event): void
+    {
+        $task = $event->task;
+
+        $this->record($task->description, $task->exitCode === 0
+            ? ['last_ok_at' => now(), 'last_runtime_seconds' => null]
+            : ['last_failed_at' => now(), 'last_error' => "Background task exited with code {$task->exitCode}."]);
     }
 
     public function handleFailed(ScheduledTaskFailed $event): void
