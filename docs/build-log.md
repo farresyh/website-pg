@@ -2246,6 +2246,12 @@ The founder then approved the other three findings (same day):
 - **Production write (panel setting, founder's go-ahead, through the admin page's own API):** `cs_assistant_settings.manual_handover_minutes` 180 → 45; no other field changed (read back). PUBG Mobile Global is `delivery_mode = manual`, and customers are told 5–30 minutes, while drafts at 34 and 57 minutes still said "wait 15 more minutes". Joki MLBB uses the same limit; joki is off everywhere, so revisit it when joki is switched on.
 - **Overrules (founder's go-ahead):** D241 and D426 `admin_grade = partly`. The judge never sees the order facts the assistant was given, so a correct "paid 7 minutes ago, processing" read as invented. Not changed: the judge still gets no order facts (a possible follow-up if more such grades appear).
 
+## 2026-11-23 — Release #836: Next.js 16.4.6, Laravel 13.40, CS order-facts fixes
+
+`staging`→`main` on the founder's go-ahead. Merge `4fd79406`; CI green on every job including `backend-concurrency`, then `deploy`. Carries #834, #835 and docs #833 (PRD §14). No migration (batch stays 76), no new env key.
+
+**After release (read-only, prod):** box release `83720339`, `laravel/framework` 13.40.0, `/api/health` 200, Horizon running, critical scheduled tasks healthy, 0 failed jobs since the deploy. `CsChatContext` on the box carries the handover-first order pick (#835).
+
 ## 2026-11-23 — Digiflazz seller optimizer Phase 1: Off and Dry run (ADR-146, §16 item 200)
 
 Built on `feature/digiflazz-seller-optimizer-p1`. Phase 1 reads and reports only: it saves nothing at Digiflazz and writes no money column.

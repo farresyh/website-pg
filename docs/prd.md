@@ -729,9 +729,9 @@ through a Purchase Balance top-up. The history of the switches is in the build-l
 Maybank2u) and DuitNow QR (`PG-L4RCBELJ9RE3`, RM25.70) each completed with
 real money and were delivered.
 
-**Latest release 2026-11-22 (`staging`→`main`, PR #832, founder's go-ahead).** Merge `55dd9cbf`, box release `83684039`. Carries ADR-147's four PRs (#827–#830: cutoff ranking, resell at the first active sync, failover and the rc 58 hold, held status and "Off at supplier"), #825 (dormancy group WhatsApp no longer skipped), #824 (CS: our sends in `@lid` chats no longer count as staff), #831 (ADR-140 addenda: other brands never name PekanGame; `BrandCapabilities`; storefront facts in Settings → Platform) and docs #822, #823, #826. Four additive migrations (batch 76), no new env key; `PENDING_REACTIVATION_AUTO_APPROVE` and `REACTIVATION_STABILITY_SYNCS` are no longer read. Recorded in `build-log.md`.
+**Latest release 2026-11-23 (`staging`→`main`, PR #836, founder's go-ahead).** Merge `4fd79406`, box release `83720339`. Carries #834 (Next.js 16.4.6 in the three Next apps; `laravel/framework` 13.40 for CVE-2026-128083; item 199 closed) and #835 (CS: a failed paid order is no longer hidden by a newer unpaid retry; small talk gets no order check; tiers only as approved knowledge says), plus docs #833. No migration, no new env key. Recorded in `build-log.md`.
 
-**Previous release 2026-11-21 (`staging`→`main`, PR #820).** Merge `74385e7d`, box release `83604218`: #813–#816, #818, #821 and docs.
+**Previous release 2026-11-22 (`staging`→`main`, PR #832).** Merge `55dd9cbf`, box release `83684039`: ADR-147 (#827–#830), #824, #825, #831 and docs.
 
 **Not yet seen on prod:**
 - the first affiliate auto-payout ticket (ADR-132): due 2026-12-01 if PajoStore's payable (balance less the tier-fee reserve) is at least RM10; it is the first affiliate with bank details;
