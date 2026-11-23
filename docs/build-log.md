@@ -2251,3 +2251,17 @@ The founder then approved the other three findings (same day):
 `staging`→`main` on the founder's go-ahead. Merge `4fd79406`; CI green on every job including `backend-concurrency`, then `deploy`. Carries #834, #835 and docs #833 (PRD §14). No migration (batch stays 76), no new env key.
 
 **After release (read-only, prod):** box release `83720339`, `laravel/framework` 13.40.0, `/api/health` 200, Horizon running, critical scheduled tasks healthy, 0 failed jobs since the deploy. `CsChatContext` on the box carries the handover-first order pick (#835).
+
+## 2026-11-23 — Digiflazz seller optimizer Phase 1: Off and Dry run (ADR-146, §16 item 200)
+
+Built on `feature/digiflazz-seller-optimizer-p1`. Phase 1 reads and reports only: it saves nothing at Digiflazz and writes no money column.
+
+**The panel, read live first (founder's session, Claude in Chrome, GET only).** Product list `GET /api/v1/buyer/product/category/{id}/page` (takes `per_page=100`; "Games" holds 1,595 SKUs) and seller list `GET /api/v1/buyer/product/seller/{id}` (price, `reviewAvg`, `rating_qty` as "10+", stock / `unlimited_stock`, `start_cut_off` / `end_cut_off`, `status`, `status_sellerSku`, `seller_details.sla`). Every call needs `X-CSRF-TOKEN` from the page, GET included. `reviewAvg` 0 means no rating yet and stays allowed; 1.0 is skipped as the PC script does. At the founder's request one save was tried (Heartopia `HTP_GB_20_PG2` → JAWA IMO, which PG1 holds): HTTP 422 `errors: ["Produk dan Seller sudah ada sebelumnya"]`, nothing changed (read back: PG2 still AgenH2H com). The "Perubahan belum disimpan" guard that left the founder's script looping on one game is in the page only.
+
+**Prod scale (read-only, 2026-11-23):** 1,237 active Digiflazz SKUs in 37 games, all in "Games"; 36 PG2 without PG1, 65 PG1 without PG2. One run ≈ 13 list pages + 1,237 seller lists at 0.5 s, so 10–20 minutes. That doesn't fit the one-worker `price-sync` lane (300 s timeout), so it runs as a scheduled background command (ADR-146 2026-11-23 addendum, item 1).
+
+**What shipped:** `SellerChoice` (the founder's rules, pure, 20 unit tests), `SellerOffer`, `PanelClient` (paced, bounded 429 back-off, stops on any unexpected shape), `SellerOptimizer` (snapshot on change only, decision 7 price check against `supplier_products.raw_price`, saving = (from − to) × units delivered in 30 days at the landed cost rate), five tables (runs, decisions, offers, policies, pins), the command in `TaskSchedule` (routine tier), `SellerOptimizerController` and `/middleware/seller-optimizer` (PrimeReact kit). `php artisan test`: 4,156 passed.
+
+**After release (founder):** log in to the buyer panel in a separate Chrome profile, copy the `Cookie` header of any `/api` request, paste it on the page and set Dry run. Compare the first reports with the PC script; the orientation of a pair can differ when only one code already holds one of the two cheapest (addendum item 4).
+
+**Run now (founder, same day):** the page's button queues a Dry run that a per-minute background task starts within a minute, even when the mode is Off (addendum item 9). Use it just before the PC script so both see the same panel.
