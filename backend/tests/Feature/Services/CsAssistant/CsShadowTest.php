@@ -15,12 +15,14 @@ use App\Models\CsKnowledgeSuggestion;
 use App\Models\CsMessage;
 use App\Models\CustomerNotification;
 use App\Models\Order;
+use App\Services\CsAssistant\CsChatContext;
 use App\Services\CsAssistant\Shadow\CsShadowDrafter;
 use App\Services\CsAssistant\Shadow\CsShadowJudge;
 use App\Services\CsAssistant\Shadow\CsSuggestionWriter;
 use App\Services\Llm\ChatModels;
 use App\Services\Llm\FakeChatModel;
 use App\Services\Order\DeliveryStatus;
+use App\Services\Order\PaymentStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -154,6 +156,30 @@ class CsShadowTest extends TestCase
         $this->assertSame($brand->id, $draft->affiliate_id);
         $this->assertStringContainsString('OhahaStore', $fake->requests[0]->system);
         $this->assertStringContainsString('delivery: failed', $fake->requests[0]->messages[0]['text']);
+    }
+
+    /** D134 (2026-11-14): a newer unpaid retry hid the older paid order that had failed. */
+    public function test_a_failed_order_still_hands_over_when_the_customer_also_names_a_newer_unpaid_retry(): void
+    {
+        $failed = Order::factory()->create(['delivery_status' => DeliveryStatus::Failed, 'paid_at' => now()->subMinutes(10)]);
+        $retry = Order::factory()->create(['payment_status' => PaymentStatus::Failed]);
+        $m = $this->msg(CsMessage::SENDER_CUSTOMER, '[ORDER] [ORDER] tolong cek', '2026-11-05 03:59:00', ['order_numbers' => [$failed->order_number, $retry->order_number]]);
+        $this->answer();
+
+        $draft = app(CsShadowDrafter::class)->draft($m->id);
+
+        $this->assertSame('handover', $draft->action);
+        $this->assertSame('order_failed', $draft->handover_reason);
+    }
+
+    public function test_a_paid_order_is_described_rather_than_a_newer_unpaid_one(): void
+    {
+        $paid = Order::factory()->create(['paid_at' => now()->subMinutes(2)]);
+        $unpaid = Order::factory()->create(['payment_status' => PaymentStatus::Failed]);
+
+        $facts = CsChatContext::orderFacts([$paid->order_number, $unpaid->order_number]);
+
+        $this->assertSame('paid', $facts['payment_status']);
     }
 
     public function test_reaching_the_daily_cap_switches_the_mode_off_and_drafts_nothing(): void

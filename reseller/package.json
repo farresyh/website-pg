@@ -13,7 +13,7 @@
     "@primeicons/react": "^8.0.2",
     "@primereact/headless": "^11.1.0",
     "class-variance-authority": "^0.7.1",
-    "next": "^16.4.3",
+    "next": "^16.4.6",
     "primereact": "^11.1.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
