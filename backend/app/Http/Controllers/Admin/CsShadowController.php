@@ -8,6 +8,7 @@ use App\Http\Requests\CsKnowledge\UpdateCsAssistantSettingsRequest;
 use App\Models\CsAssistantSettings;
 use App\Models\CsBotDraft;
 use App\Models\CsKnowledgeEntry;
+use App\Services\CsAssistant\CsLiveGate;
 use App\Services\CsAssistant\Shadow\CsSpend;
 use App\Services\Llm\ChatModels;
 use Illuminate\Http\JsonResponse;
@@ -28,7 +29,7 @@ class CsShadowController extends Controller
         return response()->json([
             'data' => $settings->only([
                 'mode', 'answer_model', 'judge_model', 'reassure_minutes', 'handover_minutes', 'manual_handover_minutes',
-                'burst_wait_seconds', 'daily_cost_cap_sen', 'live_min_drafts', 'live_min_accuracy_pct', 'cost_cap_tripped_at', 'updated_at',
+                'burst_wait_seconds', 'daily_cost_cap_sen', 'live_min_drafts', 'live_min_accuracy_pct', 'live_handover_window_days', 'cost_cap_tripped_at', 'updated_at',
             ]),
             'models' => array_keys((array) config('services.cs_assistant.models')),
             'missing_keys' => $models->missingKeys([$settings->answer_model, $settings->judge_model]),
@@ -87,34 +88,8 @@ class CsShadowController extends Controller
     }
 
     /** Decision 27: per category, how many graded drafts and how many right; ready only marks, never switches. */
-    public function accuracy(): JsonResponse
+    public function accuracy(CsLiveGate $gate): JsonResponse
     {
-        $settings = CsAssistantSettings::current();
-        $graded = CsBotDraft::query()
-            ->whereNotNull('category')
-            ->where(fn ($q) => $q->whereNotNull('admin_grade')->orWhere(fn ($q) => $q->whereNotNull('grade')->where('grade', '!=', 'unclear')))
-            ->get(['category', 'grade', 'admin_grade', 'violations'])
-            ->reject(fn (CsBotDraft $d) => $d->finalGrade() === 'unclear');
-
-        $rows = collect(CsKnowledgeEntry::CATEGORIES)->map(function (string $category) use ($graded, $settings) {
-            $drafts = $graded->where('category', $category);
-            $total = $drafts->count();
-            $right = $drafts->filter(fn (CsBotDraft $d) => in_array($d->finalGrade(), CsBotDraft::RIGHT, true))->count();
-            $shouldHave = $drafts->filter(fn (CsBotDraft $d) => $d->finalGrade() === 'should_have_handed_over')->count();
-            $guardHits = $drafts->filter(fn (CsBotDraft $d) => ! empty($d->violations))->count();
-            $pct = $total === 0 ? null : (int) floor($right * 100 / $total);
-
-            return [
-                'category' => $category,
-                'graded' => $total,
-                'right' => $right,
-                'accuracy_pct' => $pct,
-                'should_have_handed_over' => $shouldHave,
-                'guard_hits' => $guardHits,
-                'ready' => $total >= $settings->live_min_drafts && $pct >= $settings->live_min_accuracy_pct && $shouldHave === 0 && $guardHits === 0,
-            ];
-        })->values();
-
-        return response()->json(['data' => $rows]);
+        return response()->json(['data' => $gate->report()]);
     }
 }

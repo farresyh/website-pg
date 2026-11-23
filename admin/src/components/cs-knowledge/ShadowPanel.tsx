@@ -71,7 +71,7 @@ export default function ShadowPanel() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-gray-100 text-theme-xs text-ink-muted dark:border-gray-800">
-              {["Category", "Graded drafts", "Right", "Accuracy", "Should have handed over", "Blocked by guard", "Ready for Live"].map((h) => (
+              {["Category", "Graded drafts", "Right", "Accuracy", "Should have handed over (recent · all-time)", "Blocked by guard", "Ready for Live"].map((h) => (
                 <th key={h} className="px-5 py-3 text-start font-medium">
                   {h}
                 </th>
@@ -85,7 +85,9 @@ export default function ShadowPanel() {
                 <td className="px-5 py-3 text-ink-muted">{r.graded}</td>
                 <td className="px-5 py-3 text-ink-muted">{r.right}</td>
                 <td className="px-5 py-3 text-ink-muted">{r.accuracy_pct === null ? "—" : `${r.accuracy_pct}%`}</td>
-                <td className="px-5 py-3 text-ink-muted">{r.should_have_handed_over}</td>
+                <td className="px-5 py-3 text-ink-muted">
+                  {r.should_have_handed_over_recent} · {r.should_have_handed_over}
+                </td>
                 <td className="px-5 py-3 text-ink-muted">{r.guard_hits}</td>
                 <td className="px-5 py-3">{r.ready ? <StatusText severity="success">Ready</StatusText> : <span className="text-ink-subtle">Not yet</span>}</td>
               </tr>

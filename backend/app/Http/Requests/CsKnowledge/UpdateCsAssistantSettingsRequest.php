@@ -31,6 +31,8 @@ class UpdateCsAssistantSettingsRequest extends FormRequest
             'daily_cost_cap_sen' => ['required', 'integer', 'min:100', 'max:100000'],
             'live_min_drafts' => ['required', 'integer', 'min:1', 'max:1000'],
             'live_min_accuracy_pct' => ['required', 'integer', 'min:50', 'max:100'],
+            // ADR-136 2026-11-23 addendum: how far back a should-have-handed-over still blocks Live.
+            'live_handover_window_days' => ['required', 'integer', 'min:1', 'max:365'],
         ];
     }
 }
