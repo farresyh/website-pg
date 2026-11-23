@@ -2283,3 +2283,14 @@ The founder chose to window decision 27's "no should-have-handed-over" after see
 ## 2026-11-23 — Seller optimizer: first prod run stopped on empty product slots (ADR-146)
 
 The founder pasted the panel cookie, set Dry run and pressed Run now. Run #1 (10:51 UTC) logged in from the server fine (the session works off the box: no IP or browser binding seen), then stopped in 4 s at the product list: "a row without id, code, seller or price". Scanned in the founder's Chrome (GET only): 6 of the 1,595 Games rows are product slots with no SKU (`code` "", seller "-", `price` null, `status` false), e.g. "Mobile Legends Cek Username", "Free Fire 510 Diamond". None can be ours or hold a seller. `PanelClient` now skips a row whose `code` is empty; every other row stays strict (a SKU with a code and no price still stops the run, tested).
+
+## 2026-11-23 — Release #843 and the first complete seller-optimizer Dry run (ADR-146)
+
+**Release #843** (`staging`→`main`): #841 and #842. Merge `062e9888`, box release `83748436`; `/api/health` 200, Horizon running. Before it, a full read of all 1,589 seller lists in the founder's Chrome (GET only, 0.5 s apart, about 18 minutes) found every list HTTP 200, no 429, and no seller row missing a field the optimizer needs.
+
+**Run #3** (Run now, pressed by Claude in the founder's admin tab): 11:58:04 → 12:15:45 UTC, about 18 minutes, `completed`. `digiflazz-seller-optimizer-requested` recorded its first heartbeat (12:16:06), so #841 works; the scheduled task's first will be at 22:00 UTC.
+- 1,259 SKUs read; 29,869 seller snapshot rows.
+- **140 would switch** (138 cheaper, 2 because the current seller can't serve, both rises on SKUs with no sales); only 31 had sales in the last 30 days.
+- **Estimated saving RM173.65 a month**, of which about RM143 is PUBG Mobile Global (`PUBGG_*_PG1`, Dips Store → Juragan Top Up). The founder's PC script never touches PUBG, because cheap PUBG sellers often fail on player IDs (ADR-146 Context), so PUBG should be Trusted list or Manual before any Live. Without PUBG, about RM31 a month.
+- **14 reported, no seller available:** 12 Genshin Malaysia / `KS_GB_*` SKUs (only PT SANCAY DIGITAL GLOBAL, which can't serve now) and 2 MLBB Thailand (MG Store).
+- **70 price mismatches** (panel price of the current seller vs the price list): 51 within Rp100, the largest Rp2,523; 64 of 70 have the panel cheaper. The price sync ran at 12:00:20, during the run. Decision 7 keeps Live off while they differ, so the next runs decide whether this is timing or a steady gap.
