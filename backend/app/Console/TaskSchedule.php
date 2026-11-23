@@ -75,6 +75,8 @@ class TaskSchedule
         'order-loss-digest',
         'reseller-dormancy',
         'server-patch-check',
+        'digiflazz-seller-optimizer',
+        'digiflazz-seller-optimizer-requested',
     ];
 
     public static function isCritical(string $name): bool
@@ -175,6 +177,25 @@ class TaskSchedule
             ->dailyAt('01:00')
             ->name('server-patch-check')
             ->withoutOverlapping($overlap);
+
+        // ADR-146 decision 5: 06:00, 19:00 and 23:00 MYT. A run reads about
+        // 1,200 seller lists at a paced rate (10-20 minutes), so it runs in
+        // the background, off every queue lane: the one-worker price-sync
+        // lane has a 300 s timeout (2026-11-23 addendum).
+        $schedule->command('app:optimize-digiflazz-sellers')
+            ->cron('0 11,15,22 * * *')
+            ->name('digiflazz-seller-optimizer')
+            ->withoutOverlapping($overlap)
+            ->runInBackground();
+
+        // Run now: picks up a run an admin queued, within a minute. Does
+        // nothing when none is queued; a lock keeps it from overlapping the
+        // scheduled run.
+        $schedule->command('app:optimize-digiflazz-sellers --requested')
+            ->everyMinute()
+            ->name('digiflazz-seller-optimizer-requested')
+            ->withoutOverlapping($overlap)
+            ->runInBackground();
 
         // ADR-142 decision 23: 10:00 MYT, so the warning and notice arrive in the day.
         $schedule->command('app:deactivate-dormant-resellers')

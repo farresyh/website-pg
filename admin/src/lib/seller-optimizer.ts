@@ -1,0 +1,107 @@
+import { apiFetch } from "@/lib/api-client";
+
+/** ADR-146: mirrors backend SellerOptimizerController. Phase 1 has Off and Dry run only. */
+export type OptimizerMode = "off" | "dry_run";
+export type SellerPolicy = "auto" | "trusted" | "manual";
+
+export interface OptimizerGame {
+  id: number;
+  name: string;
+  skus: number;
+  policy: SellerPolicy;
+  trusted_sellers: string[];
+}
+
+export interface OptimizerPin {
+  id: number;
+  sku: string;
+  note: string;
+  created_at: string;
+}
+
+export interface OptimizerRun {
+  id: number;
+  mode: string;
+  /** schedule, or admin for Run now. */
+  trigger: "schedule" | "admin";
+  status: "queued" | "running" | "completed" | "stopped" | "session_expired";
+  stop_reason: string | null;
+  skus_read: number;
+  switches: number;
+  skips: number;
+  price_mismatches: number;
+  estimated_monthly_saving_sen: number | null;
+  started_at: string;
+  finished_at: string | null;
+}
+
+export interface OptimizerState {
+  mode: OptimizerMode;
+  rise_cap_pct: number;
+  /** The cookie itself is write-only. */
+  has_cookie: boolean;
+  schedule: string;
+  last_run: Pick<OptimizerRun, "id" | "status" | "stop_reason" | "started_at" | "finished_at"> | null;
+  games: OptimizerGame[];
+  pins: OptimizerPin[];
+}
+
+export type DecisionAction = "switch" | "skip" | "mismatch";
+
+export interface OptimizerDecision {
+  id: number;
+  sku: string;
+  action: DecisionAction;
+  reason: string;
+  from_seller: string | null;
+  from_price_idr: number | null;
+  to_seller: string | null;
+  to_price_idr: number | null;
+  pricelist_price_idr: number | null;
+  units_30d: number;
+  estimated_monthly_saving_sen: number | null;
+  game: { id: number; name: string } | null;
+}
+
+const BASE = "/api/middleware/seller-optimizer";
+
+export const getOptimizer = () => apiFetch<OptimizerState>(BASE);
+
+export const saveOptimizerSettings = (body: { mode: OptimizerMode; rise_cap_pct: number; cookie: string }) =>
+  apiFetch<OptimizerState>(`${BASE}/settings`, { method: "PUT", body });
+
+export const saveGamePolicy = (gameId: number, policy: SellerPolicy, trustedSellers: string[]) =>
+  apiFetch<OptimizerState>(`${BASE}/games/${gameId}/policy`, { method: "PUT", body: { policy, trusted_sellers: trustedSellers } });
+
+export const listGameSellers = (gameId: number) => apiFetch<string[]>(`${BASE}/games/${gameId}/sellers`);
+
+export const addPin = (sku: string, note: string) => apiFetch<OptimizerState>(`${BASE}/pins`, { method: "POST", body: { sku, note } });
+
+export const removePin = (pinId: number) => apiFetch<OptimizerState>(`${BASE}/pins/${pinId}`, { method: "DELETE" });
+
+export const listRuns = () => apiFetch<OptimizerRun[]>(`${BASE}/runs`);
+
+/** Queues a Dry run; the backend starts it within a minute. */
+export const runNow = () => apiFetch<OptimizerRun>(`${BASE}/runs`, { method: "POST" });
+
+export const listDecisions = (runId: number, action: DecisionAction) =>
+  apiFetch<OptimizerDecision[]>(`${BASE}/runs/${runId}/decisions?action=${action}`);
+
+/** Plain words for each reason the backend records. */
+export const REASON_LABELS: Record<string, string> = {
+  cheaper: "Cheaper seller",
+  current_unavailable: "Current seller can't serve",
+  current_untrusted: "Current seller not on the trusted list",
+  rise_cap: "Replacement over the rise cap",
+  no_seller_available: "No seller available",
+  no_trusted_available: "No trusted seller available",
+  pinned_unavailable: "Pinned, and its seller can't serve",
+  not_offered: "Seller not offered for this code",
+  price_differs: "Panel price differs from the price list",
+  not_in_pricelist: "Not in the last price sync",
+};
+
+export const formatIdr = (value: number | null) => (value === null ? "—" : `Rp ${value.toLocaleString("id-ID")}`);
+
+export const formatRm = (sen: number | null) =>
+  sen === null ? "—" : `${sen < 0 ? "−" : ""}RM ${(Math.abs(sen) / 100).toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
