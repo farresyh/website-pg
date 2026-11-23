@@ -10,7 +10,6 @@ use App\Models\DigiflazzSellerPin;
 use App\Models\DigiflazzSellerPolicy;
 use App\Models\DigiflazzSellerRun;
 use App\Models\Game;
-use App\Models\Package;
 use App\Models\Supplier;
 use App\Services\Supplier\Digiflazz\Seller\SellerChoice;
 use App\Services\Supplier\Digiflazz\Seller\SellerOptimizer;
@@ -114,11 +113,12 @@ class SellerOptimizerController extends Controller
     {
         $supplier = $this->supplier();
         abort_if(trim((string) ($supplier->api_config[SellerOptimizer::COOKIE_KEY] ?? '')) === '', 422, 'Paste a panel session cookie first.');
-        abort_if(SellerOptimizer::busy(), 409, 'A run is already queued or running.');
 
-        $run = DigiflazzSellerRun::query()->create(['mode' => SellerOptimizer::MODE_DRY_RUN, 'trigger' => 'admin', 'status' => 'queued', 'started_at' => now()]);
-
-        return response()->json($run, 201);
+        try {
+            return response()->json(SellerOptimizer::queueRun(), 201);
+        } catch (\RuntimeException $e) {
+            abort(409, $e->getMessage());
+        }
     }
 
     public function runs(): JsonResponse
@@ -142,7 +142,6 @@ class SellerOptimizerController extends Controller
 
     private function ourPackages(Supplier $supplier)
     {
-        return Package::query()->where('supplier_id', $supplier->id)->where('is_active', true)->where('is_combo', false)
-            ->whereNotNull('supplier_package_ref')->get(['id', 'game_id', 'supplier_package_ref']);
+        return SellerOptimizer::packagesInScope($supplier)->get(['id', 'game_id', 'supplier_package_ref']);
     }
 }

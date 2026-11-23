@@ -6,7 +6,7 @@ use Carbon\CarbonInterface;
 
 /**
  * ADR-146: which seller each SKU of one denomination should hold. A group is
- * a `_PG1`/`_PG2` pair or a single SKU. Pure, so the founder's rules are
+ * the codes of one panel product (a PG1/PG2 pair) or a single SKU. Pure, so the founder's rules are
  * pinned by unit tests rather than by a live panel.
  *
  * The two cheapest available sellers with distinct names are the targets
@@ -47,7 +47,8 @@ final class SellerChoice
             return [];
         }
 
-        usort($group, fn (SkuState $a, SkuState $b) => strcmp($a->sku, $b->sku));
+        // PG1 first by its suffix; the rest of the code can differ within a pair.
+        usort($group, fn (SkuState $a, SkuState $b) => [self::pgNumber($a->sku), $a->sku] <=> [self::pgNumber($b->sku), $b->sku]);
 
         $decisions = [];
         $movable = [];
@@ -78,7 +79,8 @@ final class SellerChoice
 
         $rest = [];
         foreach ($movable as $state) {
-            if (in_array($state->currentSeller, $targets, true) && $this->serves($state) && $this->trusts($state->currentSeller)) {
+            if (in_array($state->currentSeller, $targets, true) && $this->serves($state) && $this->trusts($state->currentSeller)
+                && $this->currentPrice($state) <= $this->bestPrice($movable[0], $held, $state->currentSeller)) {
                 $targets = array_values(array_diff($targets, [$state->currentSeller]));
             } else {
                 $rest[] = $state;
@@ -94,6 +96,11 @@ final class SellerChoice
         }
 
         return $decisions;
+    }
+
+    private static function pgNumber(string $sku): int
+    {
+        return preg_match('/_PG(\d+)$/', $sku, $m) ? (int) $m[1] : 0;
     }
 
     private function move(SkuState $state, ?string $target, array $held): ?SellerDecision
@@ -131,21 +138,40 @@ final class SellerChoice
         return new SellerDecision($state->sku, SellerDecision::SWITCH, $serves ? 'current_untrusted' : 'current_unavailable', $state->currentSeller, $from, $to->seller, $to->priceIdr);
     }
 
-    /** @return list<SellerOffer> available, allowed and not held by the pair, cheapest first */
+    /**
+     * @return list<SellerOffer> one per seller, its cheapest seller SKU that can serve; allowed
+     *                           and not held by the pair; cheapest first
+     */
     private function candidates(SkuState $state, array $held): array
     {
         $offers = array_values(array_filter($state->offers, fn (SellerOffer $o) => $o->unavailableReason($this->at, $this->cutoffBufferMinutes) === null
             && ! in_array($o->seller, $held, true)
             && $this->trusts($o->seller)));
 
-        usort($offers, fn (SellerOffer $a, SellerOffer $b) => [$a->priceIdr, $a->seller] <=> [$b->priceIdr, $b->seller]);
+        usort($offers, fn (SellerOffer $a, SellerOffer $b) => [$a->priceIdr, $a->seller, $a->skuId] <=> [$b->priceIdr, $b->seller, $b->skuId]);
 
-        return $offers;
+        $bySeller = [];
+        foreach ($offers as $offer) {
+            $bySeller[$offer->seller] ??= $offer;
+        }
+
+        return array_values($bySeller);
+    }
+
+    private function bestPrice(SkuState $state, array $held, string $seller): ?int
+    {
+        foreach ($this->candidates($state, $held) as $offer) {
+            if ($offer->seller === $seller) {
+                return $offer->priceIdr;
+            }
+        }
+
+        return null;
     }
 
     private function serves(SkuState $state): bool
     {
-        $offer = $state->offer($state->currentSeller);
+        $offer = $state->currentOffer();
 
         return $offer !== null && $offer->unavailableReason($this->at, $this->cutoffBufferMinutes) === null;
     }
@@ -157,6 +183,6 @@ final class SellerChoice
 
     private function currentPrice(SkuState $state): int
     {
-        return $state->offer($state->currentSeller)?->priceIdr ?? $state->currentPriceIdr;
+        return $state->currentOffer()?->priceIdr ?? $state->currentPriceIdr;
     }
 }

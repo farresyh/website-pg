@@ -6,14 +6,17 @@ use App\Services\Supplier\SupplierCutoff;
 use Carbon\CarbonInterface;
 
 /**
- * One seller offered for one SKU in the panel's "Pilih Seller" list
- * (`GET /api/v1/buyer/product/seller/{id}`), read 2026-11-23.
+ * One seller SKU offered for one of our SKUs in the panel's "Pilih Seller"
+ * list (`GET /api/v1/buyer/product/seller/{id}`), read 2026-11-23. A seller
+ * can appear more than once, one row per seller SKU; `skuId` is the row.
  */
 final class SellerOffer
 {
-    private const REQUIRED = ['seller', 'price', 'stock', 'unlimited_stock', 'start_cut_off', 'end_cut_off', 'status', 'status_sellerSku', 'reviewAvg', 'rating_qty'];
+    private const REQUIRED = ['id', 'seller', 'price', 'stock', 'unlimited_stock', 'start_cut_off', 'end_cut_off', 'status', 'status_sellerSku', 'reviewAvg', 'rating_qty'];
 
     public function __construct(
+        /** The seller SKU: a seller can list several for one product, at different prices. */
+        public readonly string $skuId,
         public readonly string $seller,
         public readonly int $priceIdr,
         public readonly float $reviewAvg,
@@ -37,11 +40,12 @@ final class SellerOffer
             }
         }
 
-        if (! is_string($row['seller']) || $row['seller'] === '' || ! is_numeric($row['price']) || (int) $row['price'] <= 0) {
-            throw PanelException::shape('seller list', 'a seller without a name or a positive price');
+        if (! is_string($row['id']) || $row['id'] === '' || ! is_string($row['seller']) || $row['seller'] === '' || ! is_numeric($row['price']) || (int) $row['price'] <= 0) {
+            throw PanelException::shape('seller list', 'a seller without an id, a name or a positive price');
         }
 
         return new self(
+            skuId: $row['id'],
             seller: $row['seller'],
             priceIdr: (int) $row['price'],
             reviewAvg: (float) ($row['reviewAvg'] ?? 0),
