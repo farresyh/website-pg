@@ -40,6 +40,7 @@ import {
   getOptimizer,
   listDecisions,
   listRuns,
+  runNow,
   saveOptimizerSettings,
 } from "@/lib/seller-optimizer";
 
@@ -47,6 +48,7 @@ const HEAD = "px-5 py-3 text-start text-theme-xs font-medium text-ink-muted";
 const CELL = "px-5 py-3 text-theme-sm";
 
 const STATUS: Record<OptimizerRun["status"], { label: string; severity: "success" | "warn" | "danger" | "info" }> = {
+  queued: { label: "Starting…", severity: "info" },
   completed: { label: "Completed", severity: "success" },
   running: { label: "Running", severity: "info" },
   stopped: { label: "Stopped", severity: "danger" },
@@ -100,6 +102,32 @@ export default function SellerOptimizerPage() {
       .catch((err: unknown) => notify.error(errorText(err, "Could not load the seller optimizer.")));
   }, []);
 
+  const busy = runs.some((r) => r.status === "queued" || r.status === "running");
+
+  // While a run is queued or running, refresh every 15 s so its result appears by itself.
+  useEffect(() => {
+    if (!busy) return;
+    const timer = setInterval(() => {
+      Promise.all([getOptimizer(), listRuns()])
+        .then(([s, r]) => {
+          setState(s);
+          setRuns(r);
+        })
+        .catch(() => {});
+    }, 15_000);
+    return () => clearInterval(timer);
+  }, [busy]);
+
+  async function startRun() {
+    try {
+      await runNow();
+      notify.success("Dry run queued", "It starts within a minute and takes 10–20 minutes.");
+      await load();
+    } catch (err) {
+      notify.error(errorText(err, "Could not start a run."));
+    }
+  }
+
   function showDecisions(run: OptimizerRun | null, action: DecisionAction) {
     setOpenRun(run);
     setTab(action);
@@ -132,12 +160,17 @@ export default function SellerOptimizerPage() {
           <h1 className="text-page-title font-semibold text-ink">Seller Optimizer</h1>
           <p className="mt-1 text-sm text-ink-muted">
             Picks each Digiflazz SKU&apos;s seller in the buyer panel: the cheapest available, PG1 and PG2 on two different sellers (ADR-146). Dry run only: it reads the panel and
-            reports what it would change, saves nothing at Digiflazz and changes no price.
+            reports what it would change, saves nothing at Digiflazz and changes no price. Run now is a Dry run whatever the mode; Off only stops the scheduled runs.
           </p>
         </div>
-        <Button variant="outlined" onClick={load}>
-          Refresh
-        </Button>
+        <div className="flex shrink-0 gap-2">
+          <Button variant="outlined" onClick={load}>
+            Refresh
+          </Button>
+          <Button disabled={busy || !state.has_cookie} onClick={startRun}>
+            {busy ? "Run in progress" : "Run now"}
+          </Button>
+        </div>
       </div>
 
       <div className="mb-8 grid gap-6 rounded-2xl border border-border bg-surface p-5 lg:grid-cols-2">
@@ -149,8 +182,8 @@ export default function SellerOptimizerPage() {
               className="w-full"
               value={mode}
               options={[
-                { label: "Off", value: "off" },
-                { label: "Dry run (read and report only)", value: "dry_run" },
+                { label: "Off (no scheduled runs)", value: "off" },
+                { label: "Dry run on schedule (read and report only)", value: "dry_run" },
               ]}
               onChange={(v) => setMode(v as OptimizerMode)}
             />
@@ -234,7 +267,10 @@ export default function SellerOptimizerPage() {
                     const r = item as unknown as OptimizerRun;
                     return (
                       <DataTableRow key={r.id}>
-                        <DataTableCell className={`${CELL} text-ink`}>{when(r.started_at)}</DataTableCell>
+                        <DataTableCell className={`${CELL} text-ink`}>
+                          {when(r.started_at)}
+                          {r.trigger === "admin" && <span className="block text-theme-xs text-ink-subtle">Run now</span>}
+                        </DataTableCell>
                         <DataTableCell className={CELL}>
                           <Tag severity={STATUS[r.status].severity}>{STATUS[r.status].label}</Tag>
                         </DataTableCell>

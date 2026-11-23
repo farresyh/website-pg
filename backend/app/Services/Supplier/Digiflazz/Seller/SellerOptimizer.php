@@ -14,6 +14,7 @@ use App\Services\Sync\SupplierSyncPolicy;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -57,16 +58,67 @@ final class SellerOptimizer
         return ($supplier->api_config[self::MODE_KEY] ?? null) === self::MODE_DRY_RUN ? self::MODE_DRY_RUN : self::MODE_OFF;
     }
 
-    /** Null when the mode is Off: nothing is read or recorded. */
+    /** A run older than this still marked running died without finishing (the lock has expired too). */
+    public const STALE_RUN_MINUTES = 60;
+
+    private const LOCK = 'digiflazz-seller-optimizer';
+
+    /** A scheduled run. Null when the mode is Off, or another run holds the lock. */
     public function run(Supplier $supplier): ?DigiflazzSellerRun
     {
         if (self::mode($supplier) === self::MODE_OFF) {
             return null;
         }
 
+        return $this->locked(fn () => $this->execute($supplier, DigiflazzSellerRun::query()->create(['mode' => self::MODE_DRY_RUN, 'trigger' => 'schedule', 'status' => 'running', 'started_at' => now()])));
+    }
+
+    /** Run now: an admin queued a run; it is a Dry run whatever the mode. */
+    public function runRequested(Supplier $supplier): ?DigiflazzSellerRun
+    {
+        if (! DigiflazzSellerRun::query()->where('status', 'queued')->exists()) {
+            return null;
+        }
+
+        return $this->locked(function () use ($supplier) {
+            $run = DigiflazzSellerRun::query()->where('status', 'queued')->oldest('id')->first();
+
+            if ($run === null) {
+                return null;
+            }
+
+            $run->update(['status' => 'running', 'started_at' => now()]);
+
+            return $this->execute($supplier, $run);
+        });
+    }
+
+    /** True while a run is queued or running (and not stale). */
+    public static function busy(): bool
+    {
+        return DigiflazzSellerRun::query()->where(fn ($q) => $q->where('status', 'queued')
+            ->orWhere(fn ($q) => $q->where('status', 'running')->where('started_at', '>=', now()->subMinutes(self::STALE_RUN_MINUTES))))->exists();
+    }
+
+    private function locked(Closure $work): ?DigiflazzSellerRun
+    {
+        $lock = Cache::lock(self::LOCK, self::STALE_RUN_MINUTES * 60);
+
+        if (! $lock->get()) {
+            return null;
+        }
+
+        try {
+            return $work();
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private function execute(Supplier $supplier, DigiflazzSellerRun $run): DigiflazzSellerRun
+    {
         DB::table('digiflazz_seller_offers')->where('seen_at', '<', now()->subDays(self::SNAPSHOT_DAYS))->delete();
 
-        $run = DigiflazzSellerRun::query()->create(['mode' => self::MODE_DRY_RUN, 'status' => 'running', 'started_at' => now()]);
         $cookie = trim((string) ($supplier->api_config[self::COOKIE_KEY] ?? ''));
 
         try {

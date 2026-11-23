@@ -97,4 +97,17 @@ class SellerOptimizerControllerTest extends TestCase
 
         $this->getJson('/api/middleware/seller-optimizer')->assertForbidden();
     }
+
+    public function test_run_now_queues_one_run_and_needs_a_cookie(): void
+    {
+        $this->postJson('/api/middleware/seller-optimizer/runs')->assertUnprocessable();
+
+        $this->supplier->update(['api_config' => ['api_key' => 'k', SellerOptimizer::COOKIE_KEY => 'laravel_session=abc']]);
+        $this->postJson('/api/middleware/seller-optimizer/runs')->assertCreated()->assertJsonPath('status', 'queued')->assertJsonPath('trigger', 'admin');
+        $this->postJson('/api/middleware/seller-optimizer/runs')->assertStatus(409);
+
+        // A run marked running for over an hour died; it no longer blocks Run now.
+        DigiflazzSellerRun::query()->update(['status' => 'running', 'started_at' => now()->subMinutes(61)]);
+        $this->postJson('/api/middleware/seller-optimizer/runs')->assertCreated();
+    }
 }

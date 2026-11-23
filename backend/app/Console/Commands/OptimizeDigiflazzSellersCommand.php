@@ -8,17 +8,18 @@ use Illuminate\Console\Command;
 /** ADR-146: one optimizer run (Phase 1: Dry run). Off reads nothing. */
 class OptimizeDigiflazzSellersCommand extends Command
 {
-    protected $signature = 'app:optimize-digiflazz-sellers';
+    protected $signature = 'app:optimize-digiflazz-sellers {--requested : Run only a run an admin queued with Run now}';
 
     protected $description = 'Read every Digiflazz seller for our SKUs and record what the optimizer would switch (ADR-146, Dry run).';
 
     public function handle(SellerOptimizer $optimizer): int
     {
         $supplier = SellerOptimizer::supplier();
-        $run = $supplier === null ? null : $optimizer->run($supplier);
+        $requested = (bool) $this->option('requested');
+        $run = $supplier === null ? null : ($requested ? $optimizer->runRequested($supplier) : $optimizer->run($supplier));
 
         if ($run === null) {
-            $this->info('Seller optimizer is Off.');
+            $this->info($requested ? 'No run queued.' : 'Seller optimizer is Off, or a run is already going.');
 
             return self::SUCCESS;
         }

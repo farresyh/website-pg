@@ -22,7 +22,9 @@ export interface OptimizerPin {
 export interface OptimizerRun {
   id: number;
   mode: string;
-  status: "running" | "completed" | "stopped" | "session_expired";
+  /** schedule, or admin for Run now. */
+  trigger: "schedule" | "admin";
+  status: "queued" | "running" | "completed" | "stopped" | "session_expired";
   stop_reason: string | null;
   skus_read: number;
   switches: number;
@@ -78,6 +80,9 @@ export const addPin = (sku: string, note: string) => apiFetch<OptimizerState>(`$
 export const removePin = (pinId: number) => apiFetch<OptimizerState>(`${BASE}/pins/${pinId}`, { method: "DELETE" });
 
 export const listRuns = () => apiFetch<OptimizerRun[]>(`${BASE}/runs`);
+
+/** Queues a Dry run; the backend starts it within a minute. */
+export const runNow = () => apiFetch<OptimizerRun>(`${BASE}/runs`, { method: "POST" });
 
 export const listDecisions = (runId: number, action: DecisionAction) =>
   apiFetch<OptimizerDecision[]>(`${BASE}/runs/${runId}/decisions?action=${action}`);

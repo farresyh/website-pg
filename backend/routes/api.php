@@ -822,6 +822,7 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::get('/games/{game}/sellers', [SellerOptimizerController::class, 'gameSellers']);
         Route::post('/pins', [SellerOptimizerController::class, 'storePin']);
         Route::delete('/pins/{pin}', [SellerOptimizerController::class, 'destroyPin']);
+        Route::post('/runs', [SellerOptimizerController::class, 'runNow']);
         Route::get('/runs', [SellerOptimizerController::class, 'runs']);
         Route::get('/runs/{run}/decisions', [SellerOptimizerController::class, 'decisions']);
     });

@@ -76,6 +76,7 @@ class TaskSchedule
         'reseller-dormancy',
         'server-patch-check',
         'digiflazz-seller-optimizer',
+        'digiflazz-seller-optimizer-requested',
     ];
 
     public static function isCritical(string $name): bool
@@ -184,6 +185,15 @@ class TaskSchedule
         $schedule->command('app:optimize-digiflazz-sellers')
             ->cron('0 11,15,22 * * *')
             ->name('digiflazz-seller-optimizer')
+            ->withoutOverlapping($overlap)
+            ->runInBackground();
+
+        // Run now: picks up a run an admin queued, within a minute. Does
+        // nothing when none is queued; a lock keeps it from overlapping the
+        // scheduled run.
+        $schedule->command('app:optimize-digiflazz-sellers --requested')
+            ->everyMinute()
+            ->name('digiflazz-seller-optimizer-requested')
             ->withoutOverlapping($overlap)
             ->runInBackground();
 

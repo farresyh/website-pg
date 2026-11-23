@@ -4,6 +4,7 @@ namespace Tests\Feature\Supplier\Digiflazz;
 
 use App\Models\DigiflazzSellerDecision;
 use App\Models\DigiflazzSellerPolicy;
+use App\Models\DigiflazzSellerRun;
 use App\Models\Game;
 use App\Models\Order;
 use App\Models\Package;
@@ -13,6 +14,7 @@ use App\Services\Supplier\Digiflazz\Seller\SellerChoice;
 use App\Services\Supplier\Digiflazz\Seller\SellerOptimizer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
@@ -200,5 +202,35 @@ class SellerOptimizerTest extends TestCase
 
         $this->assertSame('stopped', $run->status);
         $this->assertStringContainsString('missing `reviewAvg`', $run->stop_reason);
+    }
+
+    public function test_run_now_runs_the_queued_run_even_when_the_mode_is_off_and_only_once(): void
+    {
+        $this->supplier->update(['api_config' => [SellerOptimizer::MODE_KEY => SellerOptimizer::MODE_OFF, SellerOptimizer::COOKIE_KEY => 'laravel_session=abc']]);
+        $this->package('HTP_GB_20_PG1', 8042);
+        $queued = DigiflazzSellerRun::query()->create(['mode' => 'dry_run', 'trigger' => 'admin', 'status' => 'queued', 'started_at' => now()]);
+        $this->fakePanel();
+
+        $this->assertNull($this->optimizer()->run($this->supplier), 'Off: no scheduled run');
+        $run = $this->optimizer()->runRequested($this->supplier);
+
+        $this->assertSame([$queued->id, 'completed', 'admin', 1], [$run->id, $run->status, $run->trigger, $run->skus_read]);
+        $this->assertNull($this->optimizer()->runRequested($this->supplier), 'nothing left queued');
+    }
+
+    public function test_a_run_holding_the_lock_keeps_another_from_starting(): void
+    {
+        $this->package('HTP_GB_20_PG1', 8042);
+        DigiflazzSellerRun::query()->create(['mode' => 'dry_run', 'trigger' => 'admin', 'status' => 'queued', 'started_at' => now()]);
+        $this->fakePanel();
+        $lock = Cache::lock('digiflazz-seller-optimizer', 60);
+        $lock->get();
+
+        $this->assertNull($this->optimizer()->run($this->supplier));
+        $this->assertNull($this->optimizer()->runRequested($this->supplier));
+        $this->assertSame(1, DigiflazzSellerRun::query()->count(), 'the queued run waits; the scheduled one is not recorded');
+
+        $lock->release();
+        $this->assertSame('completed', $this->optimizer()->runRequested($this->supplier)->status);
     }
 }

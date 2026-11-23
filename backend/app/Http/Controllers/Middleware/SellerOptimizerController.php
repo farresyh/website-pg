@@ -109,6 +109,18 @@ class SellerOptimizerController extends Controller
         return $this->show();
     }
 
+    /** Run now: queue a Dry run; the per-minute task starts it. */
+    public function runNow(): JsonResponse
+    {
+        $supplier = $this->supplier();
+        abort_if(trim((string) ($supplier->api_config[SellerOptimizer::COOKIE_KEY] ?? '')) === '', 422, 'Paste a panel session cookie first.');
+        abort_if(SellerOptimizer::busy(), 409, 'A run is already queued or running.');
+
+        $run = DigiflazzSellerRun::query()->create(['mode' => SellerOptimizer::MODE_DRY_RUN, 'trigger' => 'admin', 'status' => 'queued', 'started_at' => now()]);
+
+        return response()->json($run, 201);
+    }
+
     public function runs(): JsonResponse
     {
         return response()->json(DigiflazzSellerRun::query()->latest('id')->limit(30)->get());

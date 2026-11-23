@@ -17,7 +17,9 @@ return new class extends Migration
         Schema::create('digiflazz_seller_runs', function (Blueprint $table) {
             $table->id();
             $table->string('mode', 16);
-            // running | completed | stopped | session_expired
+            // schedule | admin (Run now)
+            $table->string('trigger', 16)->default('schedule');
+            // queued (Run now, not picked up yet) | running | completed | stopped | session_expired
             $table->string('status', 16);
             $table->text('stop_reason')->nullable();
             $table->unsignedInteger('skus_read')->default(0);
