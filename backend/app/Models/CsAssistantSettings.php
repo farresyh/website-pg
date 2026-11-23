@@ -17,7 +17,7 @@ class CsAssistantSettings extends Model
 
     protected $fillable = [
         'mode', 'answer_model', 'judge_model', 'reassure_minutes', 'handover_minutes', 'manual_handover_minutes',
-        'burst_wait_seconds', 'daily_cost_cap_sen', 'live_min_drafts', 'live_min_accuracy_pct', 'cost_cap_tripped_at', 'updated_by',
+        'burst_wait_seconds', 'daily_cost_cap_sen', 'live_min_drafts', 'live_min_accuracy_pct', 'live_handover_window_days', 'cost_cap_tripped_at', 'updated_by',
     ];
 
     protected $casts = [
@@ -28,6 +28,7 @@ class CsAssistantSettings extends Model
         'daily_cost_cap_sen' => 'integer',
         'live_min_drafts' => 'integer',
         'live_min_accuracy_pct' => 'integer',
+        'live_handover_window_days' => 'integer',
         'cost_cap_tripped_at' => 'datetime',
     ];
 

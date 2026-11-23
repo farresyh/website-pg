@@ -2265,3 +2265,11 @@ Built on `feature/digiflazz-seller-optimizer-p1`. Phase 1 reads and reports only
 **After release (founder):** log in to the buyer panel in a separate Chrome profile, copy the `Cookie` header of any `/api` request, paste it on the page and set Dry run. Compare the first reports with the PC script; the orientation of a pair can differ when only one code already holds one of the two cheapest (addendum item 4).
 
 **Run now (founder, same day):** the page's button queues a Dry run that a per-minute background task starts within a minute, even when the mode is Off (addendum item 9). Use it just before the PC script so both see the same panel.
+
+## 2026-11-23 — CS Live gate: a missed handover blocks for 7 days, not forever (ADR-136 2026-11-23 addendum, §16 item 158)
+
+The founder chose to window decision 27's "no should-have-handed-over" after seeing that D134 (asked 2026-11-14, cause fixed in #835, live via #836) would keep `order_failed` from Live for good (33/34 right, 97%). Prod volume, read-only: `order_failed` had 4, 10 and 20 graded drafts in its three weeks, 18 in the last 7 days; other categories get 3–9 a week (`other` 48, `order_status` 27).
+
+**Built:** `CsLiveGate` (the rule's one home; `CsShadowController::accuracy()` now only returns its report), setting `cs_assistant_settings.live_handover_window_days` (default 7, 1–365, Settings tab), and the accuracy table's "Should have handed over (recent · all-time)". Count and accuracy stay all-time; guard hits stay all-time. Tests: two new in `CsShadowControllerTest` (red first); full suite 4,125 passed.
+
+**Expect after release:** `order_failed` shows Ready at once, since D134 is older than 7 days, but that week's drafts all came from the old code. The founder waits until about 2026-11-30 before trusting it.
