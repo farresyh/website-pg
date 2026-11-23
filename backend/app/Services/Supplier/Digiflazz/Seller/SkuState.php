@@ -9,16 +9,19 @@ final class SkuState
     public function __construct(
         public readonly string $sku,
         public readonly string $currentSeller,
+        /** The seller SKU the panel row has chosen; null when the row names none. */
+        public readonly ?string $currentSkuId,
         public readonly int $currentPriceIdr,
         public readonly array $offers,
         /** Decision 3: a panel SKU we don't sell is never touched, but its seller still blocks its pair. */
         public readonly bool $ours,
     ) {}
 
-    public function offer(string $seller): ?SellerOffer
+    /** The offer actually chosen: matched by seller SKU, since one seller can list several. */
+    public function currentOffer(): ?SellerOffer
     {
         foreach ($this->offers as $offer) {
-            if ($offer->seller === $seller) {
+            if ($this->currentSkuId !== null && $offer->skuId === $this->currentSkuId) {
                 return $offer;
             }
         }
