@@ -45,8 +45,11 @@ final class CsChatContext
     }
 
     /**
-     * The facts CsOrderSituation reads, for the newest real order the
-     * customer named, or null when none of the numbers is an order.
+     * The facts CsOrderSituation reads, or null when none of the numbers is
+     * an order. Of the orders the customer named, the newest one that forces
+     * a handover wins (decision 6: a failed or late order always reaches a
+     * person), else the newest paid one, else the newest. D134: a newer
+     * unpaid retry once hid an older paid order that had failed.
      *
      * @param  list<string>  $orderNumbers
      * @return array{payment_status: string, delivery_status: string, minutes_since_paid: ?int, expected_minutes: ?int, package: ?string, game: ?string}|null
@@ -57,17 +60,22 @@ final class CsChatContext
             return null;
         }
 
-        $order = Order::query()
+        $facts = Order::query()
             ->where('is_test', false)
             ->whereIn('order_number', $orderNumbers)
             ->with(['game:id,name,delivery_mode', 'package:id,name'])
             ->latest('id')
-            ->first();
+            ->get()
+            ->map(fn (Order $order) => self::factsOf($order));
 
-        if ($order === null) {
-            return null;
-        }
+        return $facts->first(fn (array $f) => CsOrderSituation::of($f)->forcedHandover !== null)
+            ?? $facts->firstWhere('payment_status', PaymentStatus::Paid->value)
+            ?? $facts->first();
+    }
 
+    /** @return array{payment_status: string, delivery_status: string, minutes_since_paid: ?int, expected_minutes: ?int, package: ?string, game: ?string} */
+    private static function factsOf(Order $order): array
+    {
         $paid = $order->payment_status === PaymentStatus::Paid;
 
         return [
