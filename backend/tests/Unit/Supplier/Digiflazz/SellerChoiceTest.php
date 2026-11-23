@@ -27,16 +27,16 @@ class SellerChoiceTest extends TestCase
     private function offer(string $seller, int $price, array $over = []): SellerOffer
     {
         return SellerOffer::fromPanel(array_merge([
-            'seller' => $seller, 'price' => $price, 'stock' => 0, 'unlimited_stock' => true,
+            'id' => $seller, 'seller' => $seller, 'price' => $price, 'stock' => 0, 'unlimited_stock' => true,
             'start_cut_off' => '00:00', 'end_cut_off' => '00:00', 'status' => true, 'status_sellerSku' => 1,
             'reviewAvg' => 4.5, 'rating_qty' => '10+', 'multi' => true, 'seller_details' => ['sla' => 'H+0'],
         ], $over));
     }
 
     /** @param  list<SellerOffer>  $offers */
-    private function sku(string $sku, string $current, int $currentPrice, array $offers, bool $ours = true): SkuState
+    private function sku(string $sku, string $current, int $currentPrice, array $offers, bool $ours = true, ?string $currentSkuId = null): SkuState
     {
-        return new SkuState($sku, $current, $currentPrice, $offers, $ours);
+        return new SkuState($sku, $current, $currentSkuId ?? $current, $currentPrice, $offers, $ours);
     }
 
     private function choice(string $policy = SellerChoice::AUTO, array $trusted = [], array $pins = [], float $riseCapPct = 30): SellerChoice
@@ -228,6 +228,55 @@ class SellerChoiceTest extends TestCase
     {
         $this->expectExceptionMessage('missing `reviewAvg`');
 
-        SellerOffer::fromPanel(['seller' => 'A', 'price' => 1, 'stock' => 0, 'unlimited_stock' => true, 'start_cut_off' => '0:0', 'end_cut_off' => '0:0', 'status' => true, 'status_sellerSku' => 1, 'rating_qty' => '']);
+        SellerOffer::fromPanel(['id' => 'a1', 'seller' => 'A', 'price' => 1, 'stock' => 0, 'unlimited_stock' => true, 'start_cut_off' => '0:0', 'end_cut_off' => '0:0', 'status' => true, 'status_sellerSku' => 1, 'rating_qty' => '']);
+    }
+
+    /** A pair is the panel's product, whatever its codes look like (seen live: MLBB_GB_14820_PG1 with MLBB_GB_1420_PG2). */
+    public function test_pg1_comes_first_by_its_suffix_not_by_the_rest_of_the_code(): void
+    {
+        $d = $this->bySku($this->choice()->decide([
+            $this->sku('MLBB_GB_1420_PG2', 'D', 130, $this->market()),
+            $this->sku('MLBB_GB_14820_PG1', 'C', 120, $this->market()),
+        ]));
+
+        $this->assertSame('A', $d['MLBB_GB_14820_PG1']->toSeller);
+        $this->assertSame('B', $d['MLBB_GB_1420_PG2']->toSeller);
+    }
+
+    /**
+     * One seller can list several seller SKUs for one product (seen live: KATYUSA PAYMENT at
+     * Rp7,990, Rp7,980 and Rp7,000 for FF_ID_70). The current one is the SKU the row names.
+     */
+    public function test_the_current_price_is_the_chosen_seller_sku_not_the_first_with_that_name(): void
+    {
+        $offers = [
+            $this->offer('KATYUSA', 7990, ['id' => 'k-pricey']),
+            $this->offer('KATYUSA', 7000, ['id' => 'k-cheap']),
+            $this->offer('Other', 7000),
+        ];
+
+        $this->assertSame([], $this->choice()->decide([$this->sku('S', 'KATYUSA', 7000, $offers, currentSkuId: 'k-cheap')]));
+    }
+
+    public function test_holding_a_dearer_sku_of_the_cheapest_seller_moves_to_its_cheaper_sku(): void
+    {
+        $offers = [$this->offer('KATYUSA', 7990, ['id' => 'k-pricey']), $this->offer('KATYUSA', 7000, ['id' => 'k-cheap']), $this->offer('Other', 7500)];
+
+        $d = $this->choice()->decide([$this->sku('S', 'KATYUSA', 7990, $offers, currentSkuId: 'k-pricey')]);
+
+        $this->assertSame(['switch', 'cheaper', 'KATYUSA', 7990, 7000], [$d[0]->action, $d[0]->reason, $d[0]->toSeller, $d[0]->fromPriceIdr, $d[0]->toPriceIdr]);
+    }
+
+    public function test_two_skus_of_one_seller_never_go_to_both_codes_of_a_pair(): void
+    {
+        $offers = [$this->offer('KATYUSA', 7000, ['id' => 'k1']), $this->offer('KATYUSA', 7100, ['id' => 'k2']), $this->offer('B', 7200), $this->offer('C', 9000)];
+
+        $d = $this->bySku($this->choice()->decide([
+            $this->sku('X_PG1', 'C', 9000, $offers),
+            $this->sku('X_PG2', 'D', 9500, $offers),
+        ]));
+
+        $this->assertSame(['KATYUSA', 7000], [$d['X_PG1']->toSeller, $d['X_PG1']->toPriceIdr]);
+        $this->assertSame('B', $d['X_PG2']->toSeller);
     }
 }

@@ -106,8 +106,14 @@ class SellerOptimizerControllerTest extends TestCase
         $this->postJson('/api/middleware/seller-optimizer/runs')->assertCreated()->assertJsonPath('status', 'queued')->assertJsonPath('trigger', 'admin');
         $this->postJson('/api/middleware/seller-optimizer/runs')->assertStatus(409);
 
-        // A run marked running for over an hour died; it no longer blocks Run now.
-        DigiflazzSellerRun::query()->update(['status' => 'running', 'started_at' => now()->subMinutes(61)]);
+        // A run left running or queued for over an hour died; it is closed with a reason and no longer blocks Run now.
+        $dead = DigiflazzSellerRun::query()->sole();
+        $dead->update(['status' => 'running', 'started_at' => now()->subMinutes(61)]);
         $this->postJson('/api/middleware/seller-optimizer/runs')->assertCreated();
+        $this->assertSame(['stopped', 'Did not finish within 60 minutes.'], [$dead->fresh()->status, $dead->fresh()->stop_reason]);
+
+        DigiflazzSellerRun::query()->where('status', 'queued')->update(['started_at' => now()->subMinutes(61)]);
+        $this->postJson('/api/middleware/seller-optimizer/runs')->assertCreated();
+        $this->assertSame(1, DigiflazzSellerRun::query()->where('status', 'queued')->count());
     }
 }
