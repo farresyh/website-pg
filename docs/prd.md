@@ -729,9 +729,9 @@ through a Purchase Balance top-up. The history of the switches is in the build-l
 Maybank2u) and DuitNow QR (`PG-L4RCBELJ9RE3`, RM25.70) each completed with
 real money and were delivered.
 
-**Latest release 2026-11-23 (`staging`→`main`, PR #843, founder's go-ahead).** Merge `062e9888`, box release `83748436`. Carries #841 (a background task's heartbeat comes from `schedule:finish`, ADR-122) and #842 (the seller optimizer skips the panel's empty product slots). No migration, no env key. Recorded in `build-log.md`.
+**Latest release 2026-11-23 (`staging`→`main`, PR #846, founder's delegation this session).** Merge `0209cbd4`, box release `83760743`. Carries #845 (seller optimizer audit against the live panel, ADR-146 addendum items 10–13) and docs #844. One additive migration (batch 78). Recorded in `build-log.md`.
 
-**Previous release 2026-11-23 (PR #840).** Merge `0ef7e333`, box release `83736891`: #837 (ADR-146 seller optimizer Phase 1), #839 (ADR-136 7-day missed-handover window) and docs #838.
+**Previous release 2026-11-23 (PR #843).** Merge `062e9888`, box release `83748436`: #841 (background-task heartbeat) and #842 (empty product slots).
 
 **Not yet seen on prod:**
 - the first affiliate auto-payout ticket (ADR-132): due 2026-12-01 if PajoStore's payable (balance less the tier-fee reserve) is at least RM10; it is the first affiliate with bank details;

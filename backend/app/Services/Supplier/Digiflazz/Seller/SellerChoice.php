@@ -9,12 +9,10 @@ use Carbon\CarbonInterface;
  * the codes of one panel product (a PG1/PG2 pair) or a single SKU. Pure, so the founder's rules are
  * pinned by unit tests rather than by a live panel.
  *
- * The two cheapest available sellers with distinct names are the targets
- * (decision 6). A code already holding a target keeps it; the others take
- * what is left, PG1 first. That gives the founder's script's result when
- * neither or both codes already hold a target, and moves only the one code
- * that needs it otherwise (2026-11-23 addendum), so no code rises while its
- * own seller still serves (decision 4).
+ * PG1 takes the cheapest available seller and PG2 the cheapest of the rest,
+ * by name (decision 6, item 14 of the 2026-11-23 addendum): every combo is
+ * built from one PG family, so PG1's combos are the cheapest only when every
+ * PG1 code is. A seller tied on price with the best stays put.
  */
 final class SellerChoice
 {
@@ -75,20 +73,87 @@ final class SellerChoice
             return $decisions;
         }
 
-        $targets = array_slice(array_map(fn (SellerOffer $o) => $o->seller, $this->candidates($movable[0], $held)), 0, count($movable));
+        $assigned = $this->assign($movable, $held);
 
-        $rest = [];
-        foreach ($movable as $state) {
-            if (in_array($state->currentSeller, $targets, true) && $this->serves($state) && $this->trusts($state->currentSeller)
-                && $this->currentPrice($state) <= $this->bestPrice($movable[0], $held, $state->currentSeller)) {
-                $targets = array_values(array_diff($targets, [$state->currentSeller]));
-            } else {
-                $rest[] = $state;
-            }
+        // A later code with nowhere to go still holds the seller an earlier code would take, and
+        // the panel refuses one seller on two codes: that later code keeps its seller (it is held).
+        if (is_string($assigned)) {
+            $stuck = collect($movable)->firstWhere('sku', $assigned);
+            $movable = array_values(array_filter($movable, fn (SkuState $s) => $s !== $stuck));
+            $assigned = $this->assign($movable, [...$held, $stuck->currentSeller]);
         }
 
-        foreach ($rest as $i => $state) {
-            $decision = $this->move($state, $targets[$i] ?? null, $held);
+        return [...$decisions, ...$this->guardSwap($movable, $held, $assigned)];
+    }
+
+    /**
+     * An inverted pair is a cycle: PG1 wants PG2's seller and PG2 wants PG1's. The panel refuses
+     * one seller on both codes, so a swap is saved as PG2 → a third seller, PG1 → its new seller,
+     * PG2 → its new seller (Phase 2). With no third seller PG2 can stand on, it can't be done:
+     * the pair stays as it is and PG1 is reported.
+     *
+     * @param  list<SkuState>  $movable
+     * @param  list<SellerDecision>  $decisions
+     * @return list<SellerDecision>
+     */
+    private function guardSwap(array $movable, array $held, array $decisions): array
+    {
+        $switches = collect($decisions)->where('action', SellerDecision::SWITCH)->keyBy('sku');
+
+        foreach ($switches as $first) {
+            $second = $switches->first(fn (SellerDecision $d) => $d !== $first && $d->fromSeller === $first->toSeller && $d->toSeller === $first->fromSeller);
+            $secondState = $second === null ? null : collect($movable)->firstWhere('sku', $second->sku);
+
+            if ($secondState === null || $this->candidates($secondState, [...$held, $first->fromSeller, $first->toSeller]) !== []) {
+                continue;
+            }
+
+            $kept = array_values(array_filter($decisions, fn (SellerDecision $d) => $d !== $first && $d !== $second));
+            $kept[] = new SellerDecision($first->sku, SellerDecision::SKIP, 'swap_needs_third_seller', $first->fromSeller, $first->fromPriceIdr, $first->toSeller, $first->toPriceIdr);
+
+            return $kept;
+        }
+
+        return $decisions;
+    }
+
+    /**
+     * ADR-146 2026-11-23 addendum item 14 (founder): PG1 takes the cheapest seller, PG2 the
+     * cheapest left, because every combo is built from one PG family; a seller tied on price
+     * with the best stays. Returns the SKU of a code left with no seller while an earlier code
+     * would take the one it holds.
+     *
+     * @param  list<SkuState>  $movable  in PG order
+     * @return list<SellerDecision>|string
+     */
+    private function assign(array $movable, array $held): array|string
+    {
+        $decisions = [];
+        $taken = $held;
+        $takenFrom = [];
+
+        foreach ($movable as $state) {
+            $best = $this->candidates($state, $taken)[0] ?? null;
+            $serves = $this->serves($state) && $this->trusts($state->currentSeller);
+            $free = ! in_array($state->currentSeller, $taken, true);
+
+            if ($serves && $free && ($best === null || $this->currentPrice($state) <= $best->priceIdr)) {
+                $taken[] = $state->currentSeller;
+
+                continue;
+            }
+
+            if ($best === null) {
+                if ($serves && isset($takenFrom[$state->currentSeller])) {
+                    return $state->sku;
+                }
+
+                $decision = $this->move($state, null, $free);
+            } else {
+                $taken[] = $best->seller;
+                $takenFrom[$best->seller] = true;
+                $decision = $this->move($state, $best, $free);
+            }
 
             if ($decision !== null) {
                 $decisions[] = $decision;
@@ -103,39 +168,30 @@ final class SellerChoice
         return preg_match('/_PG(\d+)$/', $sku, $m) ? (int) $m[1] : 0;
     }
 
-    private function move(SkuState $state, ?string $target, array $held): ?SellerDecision
+    /** @param  bool  $free  false when an earlier code of the pair takes this code's seller */
+    private function move(SkuState $state, ?SellerOffer $to, bool $free): ?SellerDecision
     {
         $from = $this->currentPrice($state);
         $serves = $this->serves($state);
         $trusted = $this->trusts($state->currentSeller);
         $skip = fn (string $reason, ?SellerOffer $to = null) => new SellerDecision($state->sku, SellerDecision::SKIP, $reason, $state->currentSeller, $from, $to?->seller, $to?->priceIdr);
-
-        if ($target === null) {
-            return match (true) {
-                $serves && $trusted => null,
-                $this->policy === self::TRUSTED => $skip('no_trusted_available'),
-                default => $skip('no_seller_available'),
-            };
-        }
-
-        $to = collect($this->candidates($state, $held))->first(fn (SellerOffer $o) => $o->seller === $target);
+        $switch = fn (string $reason) => new SellerDecision($state->sku, SellerDecision::SWITCH, $reason, $state->currentSeller, $from, $to->seller, $to->priceIdr);
 
         if ($to === null) {
-            return $skip('not_offered');
+            return $this->policy === self::TRUSTED ? $skip('no_trusted_available') : $skip('no_seller_available');
         }
 
         if ($serves && $trusted) {
-            return $to->priceIdr < $from
-                ? new SellerDecision($state->sku, SellerDecision::SWITCH, 'cheaper', $state->currentSeller, $from, $to->seller, $to->priceIdr)
-                : null;
+            // PG1 took this code's seller: it takes the next cheapest, even dearer (item 14).
+            return $free ? $switch('cheaper') : $switch('pair_order');
         }
 
-        // Decisions 4 and 22: a rise only to replace a seller that can't serve, and never past the cap.
+        // Decisions 4 and 22: a rise to replace a seller that can't serve, never past the cap.
         if ($to->priceIdr * 100 > $from * (100 + $this->riseCapPct)) {
             return $skip('rise_cap', $to);
         }
 
-        return new SellerDecision($state->sku, SellerDecision::SWITCH, $serves ? 'current_untrusted' : 'current_unavailable', $state->currentSeller, $from, $to->seller, $to->priceIdr);
+        return $switch($serves ? 'current_untrusted' : 'current_unavailable');
     }
 
     /**
@@ -156,17 +212,6 @@ final class SellerChoice
         }
 
         return array_values($bySeller);
-    }
-
-    private function bestPrice(SkuState $state, array $held, string $seller): ?int
-    {
-        foreach ($this->candidates($state, $held) as $offer) {
-            if ($offer->seller === $seller) {
-                return $offer->priceIdr;
-            }
-        }
-
-        return null;
     }
 
     private function serves(SkuState $state): bool
