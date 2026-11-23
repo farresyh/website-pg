@@ -89,6 +89,7 @@ use App\Http\Controllers\Middleware\PlayerValidatorProfileController;
 use App\Http\Controllers\Middleware\PriceSyncController;
 use App\Http\Controllers\Middleware\RequestLogController;
 use App\Http\Controllers\Middleware\SandboxOrderController;
+use App\Http\Controllers\Middleware\SellerOptimizerController;
 use App\Http\Controllers\Middleware\SupplierController;
 use App\Http\Controllers\Middleware\SupplierProductController;
 use App\Http\Controllers\Middleware\WhatsAppOutboxController;
@@ -811,6 +812,18 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::post('/{supplier_product}/promote', [SupplierProductController::class, 'promote']);
         // ADR-137 decision 21: point an existing package at this product.
         Route::post('/{supplier_product}/repoint', [SupplierProductController::class, 'repoint']);
+    });
+
+    // ADR-146: Digiflazz seller optimizer (Phase 1: Off / Dry run). Super Admin only.
+    Route::middleware('admin.role:super_admin')->prefix('middleware/seller-optimizer')->group(function () {
+        Route::get('/', [SellerOptimizerController::class, 'show']);
+        Route::put('/settings', [SellerOptimizerController::class, 'updateSettings']);
+        Route::put('/games/{game}/policy', [SellerOptimizerController::class, 'updatePolicy']);
+        Route::get('/games/{game}/sellers', [SellerOptimizerController::class, 'gameSellers']);
+        Route::post('/pins', [SellerOptimizerController::class, 'storePin']);
+        Route::delete('/pins/{pin}', [SellerOptimizerController::class, 'destroyPin']);
+        Route::get('/runs', [SellerOptimizerController::class, 'runs']);
+        Route::get('/runs/{run}/decisions', [SellerOptimizerController::class, 'decisions']);
     });
 
     // ADR-015/ADR-016 — Price Sync: manual trigger + status polling,
