@@ -91,6 +91,8 @@ class SellerOptimizerTest extends TestCase
                     ['id' => 'P1', 'code' => 'HTP_GB_20_PG1', 'seller' => 'JAWA IMO', 'price' => 8042],
                     ['id' => 'P2', 'code' => 'HTP_GB_20_PG2', 'seller' => 'AgenH2H com', 'price' => 8017],
                     ['id' => 'P9', 'code' => 'NOT_OURS_PG1', 'seller' => 'Cheap', 'price' => 1],
+                    // A product slot with no SKU and no seller (seen live 2026-11-23: 6 of 1,595 rows).
+                    ['id' => 'P0', 'code' => '', 'seller' => '-', 'price' => null, 'status' => false],
                 ], 'meta' => ['current_page' => 1, 'last_page' => 1, 'total' => 3]]),
                 str_starts_with($path, '/api/v1/buyer/product/seller/') => (function () use ($path) {
                     $this->sellerCalls++;
@@ -232,5 +234,20 @@ class SellerOptimizerTest extends TestCase
 
         $lock->release();
         $this->assertSame('completed', $this->optimizer()->runRequested($this->supplier)->status);
+    }
+
+    public function test_a_sku_we_could_sell_without_a_price_still_stops_the_run(): void
+    {
+        $this->package('HTP_GB_20_PG1', 8042);
+        Http::fake(fn (Request $request) => match (parse_url($request->url(), PHP_URL_PATH)) {
+            '/buyer-area/product' => Http::response('<meta name="csrf-token" content="tok123">'),
+            '/api/v1/buyer/product/category' => Http::response(['data' => [['id' => 'G1', 'name' => 'Games']]]),
+            default => Http::response(['data' => [['id' => 'P1', 'code' => 'HTP_GB_20_PG1', 'seller' => '-', 'price' => null]], 'meta' => ['last_page' => 1]]),
+        });
+
+        $run = $this->optimizer()->run($this->supplier);
+
+        $this->assertSame('stopped', $run->status);
+        $this->assertStringContainsString('product list', $run->stop_reason);
     }
 }
