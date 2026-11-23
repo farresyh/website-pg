@@ -57,6 +57,12 @@ final class PanelClient
             }
 
             foreach ($body['data'] as $row) {
+                // A product slot with no SKU: empty code, seller "-", null price (6 of 1,595 rows on
+                // 2026-11-23). Nothing can be ours or held, so it is not a SKU. Every other row stays strict.
+                if (is_array($row) && ($row['code'] ?? null) === '') {
+                    continue;
+                }
+
                 if (! is_string($row['id'] ?? null) || ! is_string($row['code'] ?? null) || ! is_string($row['seller'] ?? null) || ! is_numeric($row['price'] ?? null)) {
                     throw PanelException::shape('product list', 'a row without id, code, seller or price');
                 }
