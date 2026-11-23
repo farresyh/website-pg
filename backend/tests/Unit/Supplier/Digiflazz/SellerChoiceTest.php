@@ -66,24 +66,58 @@ class SellerChoiceTest extends TestCase
         $this->assertSame(['switch', 'B', 110], [$d['X_PG2']->action, $d['X_PG2']->toSeller, $d['X_PG2']->toPriceIdr]);
     }
 
-    public function test_a_pair_already_on_the_two_cheapest_in_either_order_is_left_alone(): void
+    public function test_a_pair_on_the_two_cheapest_in_the_right_order_is_left_alone(): void
     {
         $this->assertSame([], $this->choice()->decide([
-            $this->sku('X_PG1', 'B', 110, $this->market()),
-            $this->sku('X_PG2', 'A', 100, $this->market()),
+            $this->sku('X_PG1', 'A', 100, $this->market()),
+            $this->sku('X_PG2', 'B', 110, $this->market()),
         ]));
     }
 
-    public function test_a_code_already_on_one_of_the_two_cheapest_keeps_it_and_its_pair_takes_the_other(): void
+    /** Founder, 2026-11-23: combos are built per PG family, so PG1 must hold the cheapest even when the pair is merely inverted. */
+    public function test_an_inverted_pair_is_swapped_so_pg1_holds_the_cheapest(): void
     {
-        // PG2 holds the cheapest: keeping it means no rise on PG2 (decision 4).
+        $d = $this->bySku($this->choice()->decide([
+            $this->sku('X_PG1', 'B', 110, $this->market()),
+            $this->sku('X_PG2', 'A', 100, $this->market()),
+        ]));
+
+        $this->assertSame(['switch', 'cheaper', 'A'], [$d['X_PG1']->action, $d['X_PG1']->reason, $d['X_PG1']->toSeller]);
+        $this->assertSame(['switch', 'pair_order', 'B', 110], [$d['X_PG2']->action, $d['X_PG2']->reason, $d['X_PG2']->toSeller, $d['X_PG2']->toPriceIdr]);
+    }
+
+    public function test_when_pg2_holds_the_cheapest_pg1_takes_it_and_pg2_the_second(): void
+    {
         $d = $this->bySku($this->choice()->decide([
             $this->sku('X_PG1', 'D', 130, $this->market()),
             $this->sku('X_PG2', 'A', 100, $this->market()),
         ]));
 
+        $this->assertSame(['A', 'B'], [$d['X_PG1']->toSeller, $d['X_PG2']->toSeller]);
+    }
+
+    public function test_a_seller_tied_on_price_with_the_cheapest_stays(): void
+    {
+        $offers = [$this->offer('A', 100), $this->offer('Tie', 100), $this->offer('B', 110)];
+
+        $this->assertSame([], $this->choice()->decide([
+            $this->sku('X_PG1', 'Tie', 100, $offers),
+            $this->sku('X_PG2', 'A', 100, $offers),
+        ]));
+    }
+
+    /** The panel refuses one seller on two codes: PG1 can't take the only seller while PG2 has nowhere else to go. */
+    public function test_pg1_does_not_take_the_only_seller_from_a_pg2_with_nowhere_to_go(): void
+    {
+        $offers = [$this->offer('A', 100), $this->offer('C', 120, ['status' => false])];
+
+        $d = $this->bySku($this->choice()->decide([
+            $this->sku('X_PG1', 'C', 120, $offers),
+            $this->sku('X_PG2', 'A', 100, $offers),
+        ]));
+
         $this->assertSame(['X_PG1'], array_keys($d));
-        $this->assertSame('B', $d['X_PG1']->toSeller);
+        $this->assertSame(['skip', 'no_seller_available'], [$d['X_PG1']->action, $d['X_PG1']->reason]);
     }
 
     public function test_a_single_sku_takes_the_cheapest_and_never_moves_to_a_dearer_seller_while_its_own_serves(): void
@@ -278,5 +312,22 @@ class SellerChoiceTest extends TestCase
 
         $this->assertSame(['KATYUSA', 7000], [$d['X_PG1']->toSeller, $d['X_PG1']->toPriceIdr]);
         $this->assertSame('B', $d['X_PG2']->toSeller);
+    }
+
+    /**
+     * Swapping an inverted pair needs a third seller for PG2 to stand on while PG1 takes its
+     * seller (the panel refuses one seller on both codes). With none, the pair stays as it is.
+     */
+    public function test_an_inverted_pair_with_no_third_seller_is_reported_not_swapped(): void
+    {
+        $offers = [$this->offer('A', 100), $this->offer('B', 110)];
+
+        $d = $this->choice()->decide([
+            $this->sku('X_PG1', 'B', 110, $offers),
+            $this->sku('X_PG2', 'A', 100, $offers),
+        ]);
+
+        $this->assertCount(1, $d);
+        $this->assertSame(['X_PG1', 'skip', 'swap_needs_third_seller', 'A'], [$d[0]->sku, $d[0]->action, $d[0]->reason, $d[0]->toSeller]);
     }
 }
