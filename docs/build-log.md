@@ -2289,3 +2289,14 @@ The founder pasted the panel cookie, set Dry run and pressed Run now. Run #1 (10
 The founder checked run #3's PUBG Mobile Global 1800 UC: PG1 was moved Dips Store → Juragan Top Up, but PG2 (DAENG DIAMOND STORE, "!" in the panel) got no suggestion. On prod, `PUBGG_1800_PG2` was off since 06:00 UTC (`supplier_sync`: Digiflazz lists it inactive). Decision 3 read only packages on sale, so PG2 counted as not ours. Its seller was kept away from PG1, but PG2 itself was never repaired. Scale that day: 116 Digiflazz packages off for `supplier_sync` in 11 games (MLBB Indonesia 64, Honor of Kings 14, PUBG Mobile Global 10, HSR Malaysia 7, ZZZ 6, Free Fire Malaysia 6, others 9), 53 of them the pair of a code on sale; 124 more off by an admin, which stay out.
 
 Fix: `SellerOptimizer::packagesInScope()` (on sale, or off for `supplier_sync`), used by the run and the page, so the two can't drift. Test first (`SellerOptimizerTest`: a supplier-off PG2 is repaired, an admin-off one isn't read). The founder expected PG1 → Juragan and PG2 → Dips Store; the optimizer gives PG1 keeps Dips Store and PG2 → Juragan (addendum item 4). Same two sellers and pair cost, one save instead of two.
+
+## 2026-11-23 — Seller optimizer audit against the live panel: four rule fixes (ADR-146 addendum items 10–13)
+
+The founder asked for a full check before more piecemeal fixes. The panel was unchanged since run #3, because the founder runs no PC script. Claude read all 1,589 seller lists in the founder's Chrome (GET only, about 30 minutes; a few 429s backed off) and re-implemented the rules in the browser. The old rules reproduced 151 of run #3's 153 decisions (2 explained by panel changes since), so the code did what its rules said. The rules were what was wrong:
+
+1. **Scope:** a package off for `supplier_sync` must be read, but only when the panel's own switch for it is on. 87 of the 116 were switched off by the founder in the panel (item 10).
+2. **Pairs are the panel's product (`product_id`)**, not a code prefix. 3 of our pairs have different prefixes; run #3 put TMDIGI on both `MLBB_ID_4830A_PG1` and `MLBB_ID_4830B_PG2` (item 11).
+3. **One seller can list several seller SKUs.** The current one is the row's `seller_sku_id`. Matching by name read a wrong price for 80 of our SKUs and made 12 of run #3's 140 switches fake, all Free Fire ID/GB (item 12). The snapshot is now keyed by seller SKU (new column `seller_sku_id`, migration `2026_11_26_120000`).
+4. **Run now:** a `queued` row never picked up blocked it for good; a stale queued or running row is now closed first (item 13).
+
+After the fixes, 551 of 619 pairs match the founder's script exactly, 55 differ only in orientation, and 1 differs by cutoff. Not a bug but open before Live: AgenH2H and others move prices by tens of rupiah within minutes, so decision 7's price check needs a tolerance. Tests: every fix test-first; full suite 4,172 passed.
