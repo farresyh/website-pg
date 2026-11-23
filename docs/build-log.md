@@ -2323,3 +2323,9 @@ After the fixes, 551 of 619 pairs match the founder's script exactly, 55 differ 
 - Estimated saving RM77.22 a month (PUBG RM65.28).
 
 **Founder's correction, same day:** PG1 must always hold the cheapest seller and PG2 the second, because every combo is built from one PG family. On prod all 115 combos are either all-PG1 (60) or all-PG2 (55), and combos delivered 218 legs in 30 days. Run #4 kept PG1 on Dips Store and moved PG2 to the cheaper Juragan, so PG1's combos (`10225 UC` = 1800 + 325 + 8100 PG1) would not get the cheapest. Item 4 is revised: PG1 takes the cheapest, PG2 the cheapest of the rest, and a tied seller stays. The founder also pointed out that the panel would refuse a plain swap of an inverted pair. It needs a third seller as a stepping stone (PG2 → third, PG1 → new, PG2 → new). Without one, the Dry run reports `swap_needs_third_seller` and leaves the pair. The per-code saving estimate needs no change once PG1 holds the cheapest. Tests first.
+
+## 2026-11-23 — Release #848 (PG1 holds the cheapest seller) and Dry run #5 (ADR-146 addendum item 14)
+
+**Release #848** (`staging`→`main`, founder's delegation that session): #847 (`SellerChoice` assigns in PG order, `swap_needs_third_seller`, plus the #846 release record). Merge `ec116188`, box release `83772167`, deployed 15:32 UTC. No migration (batch stays 78). Mode on prod still `dry_run`, cookie stored.
+
+**Run #5** (scheduled 23:00 MYT, 15:00:08 → 15:16:44 UTC, `completed`) ran 16 minutes **before** the deploy, so it still used item 4's orientation (`PUBGG_1800_PG2` → Juragan Top Up): 1,287 SKUs read, 166 switches (134 cheaper, 32 current seller can't serve), 34 reported no seller, 66 mismatches, estimated saving RM76.37 a month. The first run on #848's rules is the 06:00 MYT one on 2026-11-24; it should show `PUBGG_1800_PG1` → Juragan Top Up and PG2 on Dips Store. The founder chose to review the week of Dry runs around 2026-11-30 rather than press Run now.
