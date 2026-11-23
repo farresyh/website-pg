@@ -40,6 +40,8 @@ class SellerOptimizerTest extends TestCase
 
     private string $pg2Seller = 'AgenH2H com';
 
+    private bool $pg2Enabled = true;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -60,7 +62,7 @@ class SellerOptimizerTest extends TestCase
     private function seller(string $name, int $price, array $over = []): array
     {
         return array_merge([
-            'id' => 'x', 'id_int' => 1, 'seller' => $name, 'seller_id' => 'y', 'price' => $price, 'seller_sku_code' => 'Z', 'stock' => 0,
+            'id' => 'sku-'.$name, 'id_int' => 1, 'seller' => $name, 'seller_id' => 'y', 'price' => $price, 'seller_sku_code' => 'Z', 'stock' => 0,
             'start_cut_off' => '00:00', 'end_cut_off' => '00:00', 'faktur' => false, 'connectionType' => 'api', 'deskripsi' => '',
             'unlimited_stock' => true, 'multi' => true, 'multi_counter' => 999, 'seller_details' => ['jamCS' => '00:00 - 00:00', 'sla' => 'H+1'],
             'status_sellerSku' => 1, 'status' => true, 'reviewAvg' => 4.2, 'rating_qty' => '10+', 'full' => false,
@@ -90,11 +92,11 @@ class SellerOptimizerTest extends TestCase
             return match (true) {
                 $path === '/api/v1/buyer/product/category' => Http::response(['data' => [['id' => 'C0', 'name' => 'Pulsa'], ['id' => 'G1', 'name' => 'Games']]]),
                 $path === '/api/v1/buyer/product/category/G1/page' => Http::response(['data' => [
-                    ['id' => 'P1', 'code' => 'HTP_GB_20_PG1', 'seller' => 'JAWA IMO', 'price' => 8042],
-                    ['id' => 'P2', 'code' => 'HTP_GB_20_PG2', 'seller' => $this->pg2Seller, 'price' => 8017],
-                    ['id' => 'P9', 'code' => 'NOT_OURS_PG1', 'seller' => 'Cheap', 'price' => 1],
+                    ['id' => 'P1', 'code' => 'HTP_GB_20_PG1', 'product_id' => 'PRD1', 'seller' => 'JAWA IMO', 'seller_sku_id' => 'sku-JAWA IMO', 'price' => 8042, 'status' => true],
+                    ['id' => 'P2', 'code' => 'HTP_GB_20_PG2', 'product_id' => 'PRD1', 'seller' => $this->pg2Seller, 'seller_sku_id' => 'sku-'.$this->pg2Seller, 'price' => 8017, 'status' => $this->pg2Enabled],
+                    ['id' => 'P9', 'code' => 'NOT_OURS_PG1', 'product_id' => 'PRD9', 'seller' => 'Cheap', 'price' => 1, 'status' => true],
                     // A product slot with no SKU and no seller (seen live 2026-11-23: 6 of 1,595 rows).
-                    ['id' => 'P0', 'code' => '', 'seller' => '-', 'price' => null, 'status' => false],
+                    ['id' => 'P0', 'code' => '', 'product_id' => 'PRD0', 'seller' => '-', 'price' => null, 'status' => false],
                 ], 'meta' => ['current_page' => 1, 'last_page' => 1, 'total' => 3]]),
                 str_starts_with($path, '/api/v1/buyer/product/seller/') => (function () use ($path) {
                     $this->sellerCalls++;
@@ -273,10 +275,58 @@ class SellerOptimizerTest extends TestCase
         $fix = DigiflazzSellerDecision::query()->where('sku', 'HTP_GB_20_PG2')->where('action', 'switch')->sole();
         $this->assertSame(['current_unavailable', 'Dead', 'AgenH2H com'], [$fix->reason, $fix->from_seller, $fix->to_seller]);
 
+        // The founder switched the product off in the panel: Digiflazz lists it inactive for that, not for its seller.
+        $this->pg2Enabled = false;
+        $run = $this->optimizer()->run($this->supplier);
+
+        $this->assertSame(1, $run->skus_read, 'a product switched off in the panel is not read');
+        $this->assertFalse(DigiflazzSellerDecision::query()->where('run_id', $run->id)->where('sku', 'HTP_GB_20_PG2')->exists());
+        $this->pg2Enabled = true;
+
         $pg2->update(['deactivated_reason' => 'admin']);
         $run = $this->optimizer()->run($this->supplier);
 
         $this->assertSame(1, $run->skus_read, 'an admin-off package is not read');
         $this->assertFalse(DigiflazzSellerDecision::query()->where('run_id', $run->id)->where('sku', 'HTP_GB_20_PG2')->exists());
+    }
+
+    /** The panel's pair is its product: codes with different prefixes on one product are one pair. */
+    public function test_a_pair_is_grouped_by_the_panel_product_not_by_the_code_prefix(): void
+    {
+        $this->package('HTP_GB_20_PG1', 8042);
+        $this->package('HTP_GB_20_PG2', 8017);
+        Http::fake(function (Request $request) {
+            $path = parse_url($request->url(), PHP_URL_PATH);
+
+            return match (true) {
+                $path === '/buyer-area/product' => Http::response('<meta name="csrf-token" content="tok123">'),
+                $path === '/api/v1/buyer/product/category' => Http::response(['data' => [['id' => 'G1', 'name' => 'Games']]]),
+                str_starts_with($path, '/api/v1/buyer/product/seller/') => Http::response(['data' => $this->sellers['P1']]),
+                default => Http::response(['data' => [
+                    // Two products whose codes share a prefix; each is a single SKU.
+                    ['id' => 'P1', 'code' => 'HTP_GB_20_PG1', 'product_id' => 'PA', 'seller' => 'JAWA IMO', 'seller_sku_id' => 'sku-JAWA IMO', 'price' => 8042, 'status' => true],
+                    ['id' => 'P2', 'code' => 'HTP_GB_20_PG2', 'product_id' => 'PB', 'seller' => 'AgenH2H com', 'seller_sku_id' => 'sku-AgenH2H com', 'price' => 8017, 'status' => true],
+                ], 'meta' => ['last_page' => 1]]),
+            };
+        });
+
+        $this->optimizer()->run($this->supplier);
+
+        // As two singles, both take the cheapest seller; as one pair, PG2 would have kept AgenH2H.
+        $this->assertSame(['Cheap', 'Cheap'], DigiflazzSellerDecision::query()->where('action', 'switch')->orderBy('sku')->pluck('to_seller')->all());
+    }
+
+    /** A seller with two seller SKUs keeps two snapshot rows, and an unchanged run adds none. */
+    public function test_the_snapshot_is_kept_per_seller_sku(): void
+    {
+        $this->package('HTP_GB_20_PG1', 8042);
+        $this->sellers['P1'][] = $this->seller('JAWA IMO', 9000, ['id' => 'sku-JAWA IMO-2']);
+        $this->fakePanel();
+
+        $this->optimizer()->run($this->supplier);
+        $this->assertSame(2, DB::table('digiflazz_seller_offers')->where('sku', 'HTP_GB_20_PG1')->where('seller', 'JAWA IMO')->count());
+
+        $this->optimizer()->run($this->supplier);
+        $this->assertSame(5, DB::table('digiflazz_seller_offers')->where('sku', 'HTP_GB_20_PG1')->count());
     }
 }

@@ -35,7 +35,7 @@ final class PanelClient
      * Every SKU in the panel's Games category (all our Digiflazz packages
      * sit there, checked on prod 2026-11-23).
      *
-     * @return list<array{id: string, code: string, seller: string, price: int}>
+     * @return list<array{id: string, code: string, product: string, seller: string, sellerSkuId: ?string, price: int, enabled: bool}>
      */
     public function gameProducts(): array
     {
@@ -63,11 +63,18 @@ final class PanelClient
                     continue;
                 }
 
-                if (! is_string($row['id'] ?? null) || ! is_string($row['code'] ?? null) || ! is_string($row['seller'] ?? null) || ! is_numeric($row['price'] ?? null)) {
-                    throw PanelException::shape('product list', 'a row without id, code, seller or price');
+                if (! is_string($row['id'] ?? null) || ! is_string($row['code'] ?? null) || ! is_string($row['seller'] ?? null) || ! is_numeric($row['price'] ?? null) || ! is_bool($row['status'] ?? null) || ! is_string($row['product_id'] ?? null)) {
+                    throw PanelException::shape('product list', 'a row without id, code, product_id, seller, price or status');
                 }
 
-                $products[] = ['id' => $row['id'], 'code' => $row['code'], 'seller' => $row['seller'], 'price' => (int) $row['price']];
+                // `product_id` is the denomination both codes of a pair belong to; `seller_sku_id` is the
+                // seller SKU chosen (one seller can list several); `status` is the buyer's own
+                // on/off switch for the code in the panel.
+                $products[] = [
+                    'id' => $row['id'], 'code' => $row['code'], 'product' => $row['product_id'], 'seller' => $row['seller'],
+                    'sellerSkuId' => is_string($row['seller_sku_id'] ?? null) && $row['seller_sku_id'] !== '' ? $row['seller_sku_id'] : null,
+                    'price' => (int) $row['price'], 'enabled' => $row['status'],
+                ];
             }
         } while ($page++ < $last);
 

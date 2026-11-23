@@ -109,11 +109,24 @@ final class SellerOptimizer
         });
     }
 
-    /** True while a run is queued or running (and not stale). */
-    public static function busy(): bool
+    /**
+     * Run now: queue a Dry run for the per-minute task. A run left queued or
+     * running past STALE_RUN_MINUTES never finished (the scheduler or the
+     * process died; the lock has expired too), so it is closed first with
+     * that reason instead of blocking the button for good.
+     *
+     * @throws \RuntimeException when a run is already queued or running
+     */
+    public static function queueRun(): DigiflazzSellerRun
     {
-        return DigiflazzSellerRun::query()->where(fn ($q) => $q->where('status', 'queued')
-            ->orWhere(fn ($q) => $q->where('status', 'running')->where('started_at', '>=', now()->subMinutes(self::STALE_RUN_MINUTES))))->exists();
+        DigiflazzSellerRun::query()->whereIn('status', ['queued', 'running'])->where('started_at', '<', now()->subMinutes(self::STALE_RUN_MINUTES))
+            ->update(['status' => 'stopped', 'stop_reason' => 'Did not finish within '.self::STALE_RUN_MINUTES.' minutes.', 'finished_at' => now()]);
+
+        if (DigiflazzSellerRun::query()->whereIn('status', ['queued', 'running'])->exists()) {
+            throw new \RuntimeException('A run is already queued or running.');
+        }
+
+        return DigiflazzSellerRun::query()->create(['mode' => self::MODE_DRY_RUN, 'trigger' => 'admin', 'status' => 'queued', 'started_at' => now()]);
     }
 
     private function locked(Closure $work): ?DigiflazzSellerRun
@@ -170,10 +183,17 @@ final class SellerOptimizer
         $riseCap = (float) ($supplier->api_config[self::RISE_CAP_KEY] ?? self::DEFAULT_RISE_CAP_PCT);
         $buffer = SupplierSyncPolicy::for($supplier)->cutoffBufferMinutes;
 
-        $groups = collect($client->gameProducts())->groupBy(fn (array $p) => preg_replace('/_PG[12]$/', '', $p['code']));
+        // A SKU is ours when its package is in scope and the founder's switch for it in the panel is on.
+        // Switched off there, Digiflazz lists it inactive and price sync takes it off sale; a new seller
+        // would change nothing, so it is left alone like a SKU we don't sell (its seller still blocks its pair).
+        $isOurs = fn (array $p): bool => $p['enabled'] && $packages->has($p['code']);
+
+        // A pair is the panel's product: the panel refuses one seller on two codes of the same
+        // product, and a few pairs' codes don't share a prefix (MLBB_GB_14820_PG1 / MLBB_GB_1420_PG2).
+        $groups = collect($client->gameProducts())->groupBy('product');
 
         foreach ($groups as $rows) {
-            $ours = $rows->filter(fn (array $p) => $packages->has($p['code']));
+            $ours = $rows->filter($isOurs);
 
             if ($ours->isEmpty()) {
                 continue;
@@ -186,9 +206,9 @@ final class SellerOptimizer
                 continue;
             }
 
-            $states = $rows->map(function (array $p) use ($client, $packages, $run, $pricelist) {
-                if (! $packages->has($p['code'])) {
-                    return new SkuState($p['code'], $p['seller'], $p['price'], [], false);
+            $states = $rows->map(function (array $p) use ($client, $packages, $run, $pricelist, $isOurs) {
+                if (! $isOurs($p)) {
+                    return new SkuState($p['code'], $p['seller'], $p['sellerSkuId'], $p['price'], [], false);
                 }
 
                 $offers = $client->sellers($p['id']);
@@ -196,7 +216,7 @@ final class SellerOptimizer
                 $this->snapshot($p['code'], $offers);
                 $this->checkPrice($run, $packages[$p['code']], $p, $pricelist->get($p['code']));
 
-                return new SkuState($p['code'], $p['seller'], $p['price'], $offers, true);
+                return new SkuState($p['code'], $p['seller'], $p['sellerSkuId'], $p['price'], $offers, true);
             })->values()->all();
 
             $choice = new SellerChoice($policy->policy ?? SellerChoice::AUTO, $policy?->trusted_sellers ?? [], $pins, $riseCap, $at, $buffer);
@@ -207,21 +227,21 @@ final class SellerOptimizer
         }
     }
 
-    /** @param  list<SellerOffer>  $offers  decision 16: a row only when a seller's offer changed */
+    /** @param  list<SellerOffer>  $offers  decision 16: a row only when a seller SKU's offer changed */
     private function snapshot(string $sku, array $offers): void
     {
         $last = DB::table('digiflazz_seller_offers')->where('sku', $sku)
-            ->whereIn('id', DB::table('digiflazz_seller_offers')->where('sku', $sku)->selectRaw('MAX(id)')->groupBy('seller'))
-            ->pluck('fingerprint', 'seller');
+            ->whereIn('id', DB::table('digiflazz_seller_offers')->where('sku', $sku)->whereNotNull('seller_sku_id')->selectRaw('MAX(id)')->groupBy('seller_sku_id'))
+            ->pluck('fingerprint', 'seller_sku_id');
 
         $rows = [];
         foreach ($offers as $o) {
-            if (($last[$o->seller] ?? null) === $o->fingerprint()) {
+            if (($last[$o->skuId] ?? null) === $o->fingerprint()) {
                 continue;
             }
 
             $rows[] = [
-                'sku' => $sku, 'seller' => $o->seller, 'price_idr' => $o->priceIdr, 'review_avg' => $o->reviewAvg, 'rating_qty' => $o->ratingQty,
+                'sku' => $sku, 'seller' => $o->seller, 'seller_sku_id' => $o->skuId, 'price_idr' => $o->priceIdr, 'review_avg' => $o->reviewAvg, 'rating_qty' => $o->ratingQty,
                 'stock' => $o->stock, 'unlimited_stock' => $o->unlimitedStock, 'multi' => $o->multi, 'start_cut_off' => $o->startCutOff,
                 'end_cut_off' => $o->endCutOff, 'sla' => $o->sla === null ? null : mb_substr($o->sla, 0, 255), 'status' => $o->status,
                 'seller_sku_status' => $o->sellerSkuStatus, 'fingerprint' => $o->fingerprint(), 'seen_at' => now(),
