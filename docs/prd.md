@@ -729,9 +729,9 @@ through a Purchase Balance top-up. The history of the switches is in the build-l
 Maybank2u) and DuitNow QR (`PG-L4RCBELJ9RE3`, RM25.70) each completed with
 real money and were delivered.
 
-**Latest release 2026-11-23 (`staging`→`main`, PR #836, founder's go-ahead).** Merge `4fd79406`, box release `83720339`. Carries #834 (Next.js 16.4.6 in the three Next apps; `laravel/framework` 13.40 for CVE-2026-128083; item 199 closed) and #835 (CS: a failed paid order is no longer hidden by a newer unpaid retry; small talk gets no order check; tiers only as approved knowledge says), plus docs #833. No migration, no new env key. Recorded in `build-log.md`.
+**Latest release 2026-11-23 (`staging`→`main`, PR #840, founder's go-ahead).** Merge `0ef7e333`, box release `83736891`. Carries #837 (ADR-146 seller optimizer Phase 1: Off / Dry run / Run now, shipped **Off**), #839 (ADR-136: a missed handover blocks Live for 7 days, `CsLiveGate`) and docs #838. Two additive migrations (batch 77), no new env key. Recorded in `build-log.md`.
 
-**Previous release 2026-11-22 (`staging`→`main`, PR #832).** Merge `55dd9cbf`, box release `83684039`: ADR-147 (#827–#830), #824, #825, #831 and docs.
+**Previous release 2026-11-23 (PR #836).** Merge `4fd79406`, box release `83720339`: #834 (Next.js 16.4.6, Laravel 13.40) and #835 (CS order facts).
 
 **Not yet seen on prod:**
 - the first affiliate auto-payout ticket (ADR-132): due 2026-12-01 if PajoStore's payable (balance less the tier-fee reserve) is at least RM10; it is the first affiliate with bank details;

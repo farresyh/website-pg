@@ -57,6 +57,7 @@ use App\Support\ResellerApiOpenApi;
 use App\Support\StorefrontBrand;
 use Dedoc\Scramble\Scramble;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Events\ScheduledBackgroundTaskFinished;
 use Illuminate\Console\Events\ScheduledTaskFailed;
 use Illuminate\Console\Events\ScheduledTaskFinished;
 use Illuminate\Http\Request;
@@ -497,6 +498,7 @@ class AppServiceProvider extends ServiceProvider
 
         // ADR-122 — per-task scheduler heartbeat, read by /api/health.
         Event::listen(ScheduledTaskFinished::class, [RecordScheduledTaskHeartbeat::class, 'handleFinished']);
+        Event::listen(ScheduledBackgroundTaskFinished::class, [RecordScheduledTaskHeartbeat::class, 'handleBackgroundFinished']);
         Event::listen(ScheduledTaskFailed::class, [RecordScheduledTaskHeartbeat::class, 'handleFailed']);
 
         // ADR-047 2026-09-28 addendum — see LogFailedBroadcastJob's own

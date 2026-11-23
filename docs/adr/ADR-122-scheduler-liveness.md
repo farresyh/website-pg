@@ -1,6 +1,6 @@
 # ADR-122: Scheduler liveness — every scheduled task records a heartbeat, and a stale critical task fails `/api/health`
 
-> **Standing (2026-10-15):** In force. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-11-23):** In force; a background task's heartbeat comes from `schedule:finish` (2026-11-23 addendum). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted, 2026-10-15. Grilled with the founder in three rounds (`/mattpocock-skills:grilling`), then stress-tested against Laravel v13.21.1's own scheduler code and production (PRD §16 item 98).
 
@@ -41,3 +41,9 @@ An alert sent from inside the app (the `BackupFailureAlerter`/Plunk path) can't 
 **Consequence to track:**
 - After release: `scheduled_task_heartbeats` fills within 15 minutes, `/api/health` stays 200, and after the first 00:00 run every daily task has a row. Read the recorded runtimes after a week and revisit the 60-minute daily grace.
 - Adding a scheduled task now means adding its name to `CRITICAL` or `ROUTINE` in `TaskSchedule` (CI enforces it).
+
+### 2026-11-23 addendum — a background task's heartbeat comes from `schedule:finish`
+
+**Context.** The seller optimizer (ADR-146) added the first `runInBackground()` tasks. For those, Laravel dispatches `ScheduledTaskFinished` when the process is **launched**, before it has done anything, so its exit code says nothing. The outcome arrives later, when the background shell runs `schedule:finish`, as `ScheduledBackgroundTaskFinished` with the real exit code. Decision 2's listener only knew the first event, so on prod (release #840) both optimizer tasks had no heartbeat and would have gone stale on the Dashboard while running fine.
+
+**Decision.** `RecordScheduledTaskHeartbeat` ignores `ScheduledTaskFinished` for a background task and records it from `ScheduledBackgroundTaskFinished`: exit code 0 sets `last_ok_at` (runtime unknown, so null), anything else sets `last_failed_at` with "Background task exited with code N.". A foreground task is unchanged. A test runs the real `schedule:finish` for the optimizer's task.
