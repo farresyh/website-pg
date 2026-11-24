@@ -2386,5 +2386,5 @@ Merge `a387cd41`, box release `83898144`, deployed 17:19 UTC, migration batch 79
 
 **Docs audit, same session.**
 - PRD §14 now has the release line.
-- Item 193 (reseller dormancy) is closed as seen working. The first deactivation ran 2026-11-24 02:00 UTC for Naeem Industries, and its WhatsApp was sent (`customer_notifications` 477). FixFast ordered on 2026-11-21 after its warning, so it stays active.
+- Item 193 (reseller dormancy) is closed as seen working. The first deactivation ran 2026-11-24 02:00 UTC for Naeem Industries, and its WhatsApp was sent (`customer_notifications` 477). FixFast ordered on 2026-11-21 after its warning, so its clock restarted (warning 2026-11-25, deactivation 2026-11-28 unless it transacts).
 - Gamevion's API key is rejected (`unauthorized`, connection test 2026-11-24 16:36 UTC). This was found while checking whether Gamevion's `POST /api/validate` could serve as an MLBB checker. Its docs are behind the dashboard login, and whether it returns a country is unknown.
