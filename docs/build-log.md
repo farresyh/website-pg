@@ -2340,3 +2340,29 @@ After the fixes, 551 of 619 pairs match the founder's script exactly, 55 differ 
 **Backlog regrouped (founder):** 128 → group A; 190, 81 and 105 → group B, in that order; 122 and 185 closed (PRD §16).
 
 **Item 190 design.** The trigger is unobservable: an unknown `ref_id` answers 404 and logs at `info`, below prod's `LOG_LEVEL=warning`. 84 of 797 paid orders have a superseded reference. The code trace found that `order_resend_attempts` is not one row per reference, so the registry is its own table, written where the reference is set (ADR-102 2026-11-24 addendum). Grill next.
+
+## 2026-11-24 — Item 190 built: supplier reference registry (ADR-102 2026-11-24 addendum, Accepted)
+
+**What.** New table `supplier_references`, with one writer, `SupplierReference::register()`. It is called where `fulfill()` phase 1 and `claimLeg()` set a reference, so the row commits before the supplier call. The Digiflazz and Gamevion webhooks look up order, then leg, then the registry. A hit on a superseded reference goes to `OrderFulfillmentService::recordSupersededResult()`, under the order and leg locks:
+- a Success becomes a late result under the old reference (existing alert, banner, refund holds);
+- a Failure or Pending is acknowledged with nothing kept.
+A failover or hold follow-up on an order with a late Success is closed Failed in phase 1 instead of being sent. The late-result alert is worded by the current status: delivered twice, in flight, or failed. A reference found nowhere logs at `warning`. The migration backfills the current order and leg references.
+
+**Why.** The deferral's trigger was unobservable. 84 of 797 paid orders have a superseded reference, and a result for one was answered 404 with an `info` log below prod's level.
+
+**Stress test changed three answers.**
+- **F1:** refusing the follow-up would leave a `NotStarted` order that the reconcile sweep re-dispatches forever, so the follow-up is closed Failed instead. `triggeredBy` can't tell system from admin (an admin resend calls `fulfill()` without it), so the pending `failover`/`hold` row is the test.
+- **F2:** with no backfill at all, a reference sent just before the release and superseded after it would be lost, so current references are backfilled.
+- **F3:** the alert's two old wordings were wrong for a delivered or in-flight order.
+
+**Tests.**
+- `SupplierReferenceRegistryTest` (6): registered before the call, combo legs, resubmit idempotent, failover and hold follow-ups closed.
+- Webhook tests: 6 Digiflazz, 2 Gamevion.
+- `CreateSupplierReferencesMigrationTest`.
+- `SupplierOrderCallSitesTest`: CI fails on a new `createOrder()` caller.
+- `SupersededReferenceConcurrencyTest` (2, real MySQL subprocesses) with `OrderFailoverConcurrencyTest`: 6/6.
+- MySQL `SHOW INDEX`: the unique `(supplier_id, reference)`, plus `order_id` and `order_delivery_leg_id` indexes.
+- The local dev DB was migrated.
+
+**Gotcha.** The old Digiflazz comment said the reference and the supplier call share one transaction. They haven't since the M-1 split (2026-09-28), so that 404 "race" reason was stale.
+The full suite caught one more: Sandbox's delete of an `is_test` order hit the registry's foreign key. The registry now cascades on delete, as `order_resend_attempts` does (only sandbox orders are ever deleted). Full suite: 4,192 green.
