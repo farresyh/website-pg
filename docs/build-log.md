@@ -2366,3 +2366,12 @@ A failover or hold follow-up on an order with a late Success is closed Failed in
 
 **Gotcha.** The old Digiflazz comment said the reference and the supplier call share one transaction. They haven't since the M-1 split (2026-09-28), so that 404 "race" reason was stale.
 The full suite caught one more: Sandbox's delete of an `is_test` order hit the registry's foreign key. The registry now cascades on delete, as `order_resend_attempts` does (only sandbox orders are ever deleted). Full suite: 4,192 green.
+
+## 2026-11-25 — MLBB player check: isan "Not found" for every ID blocked checkout; the chain now asks UniPlay (ADR-005 2026-11-25 addendum)
+
+**What happened.** From about 2026-11-24 15:24 UTC, isan answered 404 "Not found" for every MLBB ID (checked from the prod box and from outside it). The chain took isan's invalid answer as final, so UniPlay, still working, was never asked. Every MLBB check (checkout, reseller bot, public Game ID Checker) came back `invalid`, and checkout, which needs a recent `valid` row, refused every MLBB order. Last MLBB order before it: 2026-11-24 12:45 UTC. The founder asked whether the Game ID Checker was broken.
+
+**Fix.** `MlbbPlayerValidator` confirms an invalid answer with the next provider; it stands only when no later provider can answer. Providers unchanged. `MlbbPlayerValidatorTest`: 4 new tests (confirmed valid, confirmed invalid, next provider down, deadline passed), replacing the one that pinned the old rule. Full suite green. Released with staging (item 190, #851) the same day.
+
+**Gotcha.** The 2026-11-16 addendum had already named this failure as a consequence to track ("a sudden run of `invalid` rows with `provider = isan`"), but nothing watched for it.
+
