@@ -8,7 +8,10 @@ use Illuminate\Support\Facades\Log;
  * MLBB's fallback chain — isan -> UniPlay, in that priority order
  * (ADR-005 2026-11-16 addendum). Each provider's
  * ProviderUnavailableException is caught and logged, then
- * the next is tried; only when every provider is unavailable does
+ * the next is tried. An invalid answer from any provider but the last is
+ * confirmed by the next one, and stands only when no later provider can
+ * answer (ADR-005 2026-11-25 addendum: isan once answered "Not found"
+ * for every ID). Only when every provider is unavailable does
  * this itself throw. Callers treat that identically to
  * "region_unknown" (per the founder's decision): block checkout,
  * direct the customer to contact support.
@@ -34,15 +37,16 @@ final class MlbbPlayerValidator implements PlayerValidator
     public function validate(string $playerId, ?string $serverId): PlayerValidationResult
     {
         $lastException = null;
+        $invalid = null;
         $deadline = now()->addSeconds($this->deadlineSeconds);
 
         foreach ($this->providers as $provider) {
-            if ($lastException !== null && now()->gte($deadline)) {
+            if (($lastException !== null || $invalid !== null) && now()->gte($deadline)) {
                 break;
             }
 
             try {
-                return $provider->validate($playerId, $serverId);
+                $result = $provider->validate($playerId, $serverId);
             } catch (ProviderUnavailableException $e) {
                 $lastException = $e;
 
@@ -50,7 +54,19 @@ final class MlbbPlayerValidator implements PlayerValidator
                     'provider' => $provider::class,
                     'message' => $e->getMessage(),
                 ]);
+
+                continue;
             }
+
+            if ($result->valid) {
+                return $result;
+            }
+
+            $invalid = $result;
+        }
+
+        if ($invalid !== null) {
+            return $invalid;
         }
 
         throw new ProviderUnavailableException(

@@ -1,6 +1,6 @@
 # ADR-102: Order delivery-failure guard unification + Digiflazz `rc`-classification correction + admin refund-clarity UI
 
-> **Standing (2026-11-15):** In force; late supplier results kept in `late_supplier_results` for orders and combo legs, alerted both ways, only a late Success blocks compensation (2026-11-15 addendum); decision 12 reversed by ADR-108; the same-reference age limit holds on every re-submit path (2026-11-05 addendum); for combos, stale `Processing` and the age limit are revised by ADR-103's 2026-11-07 addendum; the limit stays counted from the order's age (2026-11-07 addendum). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-11-24):** In force; late supplier results kept in `late_supplier_results` for orders and combo legs, alerted both ways, only a late Success blocks compensation (2026-11-15 addendum); every reference sent is registered, a late Success on a superseded one is kept and stops automatic follow-ups (2026-11-24 addendum); decision 12 reversed by ADR-108; the same-reference age limit holds on every re-submit path (2026-11-05 addendum); for combos, stale `Processing` and the age limit are revised by ADR-103's 2026-11-07 addendum; the limit stays counted from the order's age (2026-11-07 addendum). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted — grilled (`/mattpocock-skills:grilling`) 2026-09-16. **Phase 1 (decisions 1-2) built + merged to `staging` same day** (PR #225). **Phase 2 (decisions 3-9) built + merged to `staging`** (PR #226). **Phase 3 (decisions 10-13, player/server-ID resend correction + admin refund-info UI) built** — see the 2026-09-16 addenda below. This ADR's own decisions are now fully built; only sibling ADR-103 (combo per-leg reference independence) remains.
 
@@ -139,3 +139,47 @@ Decided in full in [ADR-103](./ADR-103-combo-order-per-leg-independence.md)'s 20
 5. **Superseded references are not registered now.** The drift email catches their money effect; finding the order is a search of the supplier's history. Build a reference registry (every reference sent, matched by the webhooks) when the drift email first fires and the cause is a superseded reference (PRD §16 item 190).
 
 **Consequence to track.** No evidence existed on production, so nothing was copied from `supplier_response`. A voucher whose source order has a late Success still cannot be cash-refunded (unchanged; the voucher can be spent).
+
+### 2026-11-24 addendum — a supplier reference registry, built now (PRD §16 item 190; reverses the 2026-11-15 addendum's decision 5)
+
+**Status:** Accepted (founder, 2026-11-24). Grilled in two rounds (Q1–Q8), then stress-tested (F1–F6) and code-traced against the fulfillment and webhook code.
+
+**Context.** The 2026-11-15 addendum, decision 5, deferred the registry until a drift email showed a superseded reference as its cause. That trigger can't be observed:
+- **The webhook drops the evidence.** When no order or combo leg holds the `ref_id`, `DigiflazzWebhookController` and `GamevionWebhookController` answered 404 and logged at `info`. Production logs at `warning` (`LOG_LEVEL`), so nothing was written, and the drift email would show the money gap with no order.
+- **Superseded references are common.** On prod (2026-11-24), 84 of 797 paid orders (10.5%) were sent again under a fresh reference, so their first reference is superseded. Nearly all of those first references were a confirmed Gagal, so a late result on them changes nothing. The dangerous path is different: an admin's Confirm Failed on an order whose outcome is unknown, then a resend under a new reference. That happened once (`attempt_type = manual_confirm`, 1 row). A late Success on the old reference would then mean the player was delivered twice and we paid the supplier twice, with no record of which order.
+- **Code trace (2026-11-24).**
+  - A reference is set in exactly two places, each under a lock and committed before the supplier call: `fulfill()` phase 1 (`OrderFulfillmentService`; a fresh `generate()` after Failed, else `resolve()`) and `claimLeg()` (a fresh `-L{n}-{ulid}` after Failed).
+  - `createOrder()` is called only from `fulfill()` phase 2 and `attemptLeg()` (plus `CircuitBreakingSupplierAdapter`, the Developer Tool's `DEVTEST-` orders and the two smoke commands).
+  - `fulfillCombo()` stores an order-level reference that is never sent: each leg sends its own.
+  - `OrderFailoverService::requeueOrder()` only clears the reference to `null`. After a failover or a hold the order is `NotStarted` with a pending `failover`/`hold` attempt row, and the next send is a fresh reference.
+  - `order_resend_attempts` is not one row per reference. A plain order's row is written after the call (phase 2 or its catch), `OrderResendService` calls `fulfill(recordAttempt: false)` and writes its own row, and a failover or hold row is updated in place by the next attempt. 283 of the last 300 rows carry `ref_id` only inside `supplier_response` JSON.
+  - `late_supplier_results` already holds `supplier_reference` and the `(supplier_reference, outcome)` unique key. `recordLateResult()` already alerts and shows the Order Detail banner. `RefundFailedWalletOrdersCommand` (`withoutLateSupplierResult`) and `VoucherService::refundInCash()` already hold refunds on a late Success. No automatic send path read it.
+
+**Decision.**
+1. **Build the registry now.** This reverses decision 5 of the 2026-11-15 addendum.
+2. **A new append-only table, `supplier_references`.** Columns: `supplier_id`, `reference` (unique per supplier), `order_id`, nullable `order_delivery_leg_id`, `supplier_product_ref` (the SKU sent with it) and `created_at`. It is not a column on `order_resend_attempts`, because those rows are not one per reference. It is not written in the adapter wrapper either: that runs inside phase 2's transaction, which a thrown supplier call rolls back (the M-1 case the registry most needs).
+3. **One writer, `SupplierReference::register()`, in the transaction that sets the reference** (`fulfill()` phase 1, `claimLeg()`). It is idempotent, because a NeedsReview or Pending resubmit sends the same reference again. `SupplierOrderCallSitesTest` fails CI if a new `createOrder()` caller appears, so a future send path can't skip the registry unnoticed (F6). Developer Tool `DEVTEST-` references have no order and are not registered.
+4. **The webhooks look up order, then leg, then the registry.** A registry hit whose order or leg now holds a different reference is a superseded result. `OrderFulfillmentService::recordSupersededResult()` decides it under the order lock, then the leg's (F4), so it serializes with `fulfill()`, finalize and a failover. It never changes the order or leg state.
+   - A **Success** is kept through `recordLateResult()` under the old reference, whatever the current status, even while a newer attempt is in flight (Q7). The alert, banner and refund holds of the 2026-11-15 addendum then apply as they are (Q1).
+   - A **Failure or Pending** agrees with the reference having been replaced. It is acknowledged and logged, with no row and no alert (Q2).
+   - Digiflazz's SKU check runs against the registry row (a resend may have changed the package), not the order's current package. Gamevion's webhook checks no SKU, as before.
+5. **A reference found nowhere** still answers 404, now logged at `warning`. Phase 1 commits the reference before the supplier call, so the old "a create event raced fulfillment" reason no longer applies.
+6. **Superseded references are never polled.** Reconciliation keeps polling only the current reference. Webhooks are the only source for an old one.
+7. **The ledger is unchanged.** The alert names the manual adjustment, as in decision 3 of the 2026-11-15 addendum.
+8. **Backfill the current references only (F2, revising Q3).** The migration copies every current order and leg reference from their columns (a combo order's own reference is skipped: it has no supplier). A reference sent just before the release and superseded after it is still found. Older superseded references, kept only in the attempts' JSON, are not backfilled. Late results arrive within hours or days, so that history is accepted. It ships through `staging`→`main`, not as a hand patch.
+9. **No automatic follow-up after a late Success (Q6, F1).** In `fulfill()` phase 1, under the lock: an order waiting on a failover or hold follow-up (its pending `failover`/`hold` row) that has a late Success is **closed as Failed instead of being sent**. The row closes `failed` with a note. It is not just refused, because a refused `NotStarted` order would be re-dispatched by the reconcile sweep every few minutes forever. `triggeredBy` cannot tell system from admin here (an admin resend calls `fulfill()` without it), so the pending follow-up row is the test. An admin can still resend, with the 2026-11-15 warning.
+10. **The alert is worded by where the order stands now (Q4, F3).** For a Success:
+    - **Delivered**: "delivered twice", with the −price adjustment.
+    - **In flight** (NotStarted, Processing, Pending, NeedsReview): "no further automatic attempt will be sent; the one in flight may still deliver".
+    - **Failed, partly delivered or compensated**: the 2026-11-15 wording.
+    Delivered and in flight occur only on a superseded reference. A leg's own status is used for a leg.
+11. **Kept forever, no new screen (Q5, Q8).** One row per send (about 1,100 in three months). The Order Detail banner already names the reference.
+
+**Rationale.** The registry is written where the reference is born, so no path can send one unregistered, and CI guards the call sites. Everything after the lookup reuses the 2026-11-15 machinery: no new alert channel, screen or money writer. The one new guard sits where every automatic send passes, and it ends in a final status, not a retry loop.
+
+**Rejected alternatives.**
+- A column on `order_resend_attempts`: not one row per reference.
+- A write in the adapter wrapper: rolled back with phase 2.
+- References readable back to the order (e.g. `{order}-R2`): couples the lookup to a string format, and still doesn't know the SKU sent.
+
+**Consequence to track.** The first superseded late result on prod, and whether its alert named the right order. The `warning` lines for references found nowhere: they should be only `DEVTEST-` ones.

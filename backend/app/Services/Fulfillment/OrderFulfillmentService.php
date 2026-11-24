@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\OrderDeliveryLeg;
 use App\Models\OrderResendAttempt;
 use App\Models\Supplier;
+use App\Models\SupplierReference;
 use App\Services\Accounting\SupplierFundingService;
 use App\Services\Backup\BackupFailureAlerter;
 use App\Services\Campaign\CampaignService;
@@ -175,6 +176,16 @@ final class OrderFulfillmentService
                 return null;
             }
 
+            // ADR-102 2026-11-24 addendum, decision 9: the supplier reported a
+            // late Success on an earlier reference, so the player may already
+            // have the item. The automatic follow-up of a failover or hold is
+            // not sent; it closes as Failed (never left NotStarted, which the
+            // reconcile sweep would re-dispatch forever). An admin can still
+            // resend, with the warning the 2026-11-15 addendum shows.
+            if ($this->closesFollowUpAfterLateSuccess($locked)) {
+                return null;
+            }
+
             // ADR-106 decision 3 — captured BEFORE this call's own
             // update() advances delivery_status past NotStarted, so it
             // genuinely reflects "was this order's very first
@@ -262,11 +273,15 @@ final class OrderFulfillmentService
                 ...($restartSupplierId !== null ? ['supplier_id' => $restartSupplierId] : []),
             ]);
 
+            // ADR-102 2026-11-24 addendum, decision 3: committed with the
+            // reference, before the supplier sees it.
+            SupplierReference::register($locked->supplier_id, $referenceNumber, $locked->id, null, $locked->supplier_product_ref);
+
             return [$referenceNumber, $wasNotStarted, $resubmit];
         });
 
         if ($started === null) {
-            Log::info('Fulfillment deferred: the order is held until its supplier cutoff ends');
+            Log::info('Fulfillment not sent now: held until its supplier cutoff ends, or its follow-up closed after a late success');
 
             return $order->fresh();
         }
@@ -500,6 +515,40 @@ final class OrderFulfillmentService
         }
 
         return $delivered;
+    }
+
+    /**
+     * ADR-102 2026-11-24 addendum, decision 9: true when $locked is waiting on
+     * the automatic follow-up of a failover or hold (its pending row, ADR-147)
+     * and the supplier reported a late Success for this order. The follow-up
+     * is then closed as Failed instead of sent. Under the caller's order lock.
+     */
+    private function closesFollowUpAfterLateSuccess(Order $locked): bool
+    {
+        $followUp = OrderResendAttempt::query()
+            ->where('order_id', $locked->id)
+            ->whereNull('order_delivery_leg_id')
+            ->whereIn('attempt_type', [OrderFailoverService::FAILOVER, OrderFailoverService::HOLD])
+            ->where('outcome', 'pending')
+            ->latest('id')
+            ->first();
+
+        if ($followUp === null || ! $locked->lateSupplierResults()->where('outcome', SupplierOutcome::Success->value)->exists()) {
+            return false;
+        }
+
+        $processing = $this->orderStatus->startDelivery($locked->payment_status, $locked->delivery_status);
+        $locked->update(['delivery_status' => $this->orderStatus->markDeliveryFailed($processing)->value]);
+        $followUp->update([
+            'outcome' => 'failed',
+            'note' => trim(($followUp->note ?? '').' Not sent: the supplier reported a late success on an earlier reference.'),
+        ]);
+
+        Log::warning('Automatic follow-up not sent: the supplier reported a late success on an earlier reference; the order is Failed', [
+            'attempt_type' => $followUp->attempt_type,
+        ]);
+
+        return true;
     }
 
     /**
@@ -786,6 +835,10 @@ final class OrderFulfillmentService
             Log::withContext(['reference_number' => $legReferenceNumber]);
 
             $lockedLeg->update(['reference_number' => $legReferenceNumber, 'status' => DeliveryStatus::Processing->value]);
+
+            // ADR-102 2026-11-24 addendum, decision 3: the supplier and SKU attemptLeg() sends with.
+            $component = $lockedLeg->componentPackage;
+            SupplierReference::register($component->supplier_id, $legReferenceNumber, $order->id, $lockedLeg->id, $component->supplier_package_ref);
 
             $this->recordLegAttempt($lockedLeg, $wasLegNotStarted, $triggeredBy, $note);
 
@@ -1306,14 +1359,55 @@ final class OrderFulfillmentService
     }
 
     /**
+     * ADR-102 2026-11-24 addendum, decisions 4 and 7 (Q1, Q2, Q7): a supplier
+     * result for a reference this order or leg has since replaced. It never
+     * changes the order or leg. A Success may mean the player has the item:
+     * it is kept as a late result (alert, Order Detail banner, refunds held)
+     * whatever the current status. A Failure or Pending agrees with the
+     * reference having been replaced, so nothing is kept.
+     *
+     * Decided under the order lock, then the leg's (F4), so it serializes
+     * with fulfill(), finalize and a failover. False when the reference is
+     * the current one after all: the caller retries the normal path.
+     */
+    public function recordSupersededResult(SupplierReference $sent, SupplierOutcome $outcome, mixed $supplierResponse): bool
+    {
+        $lateResult = null;
+
+        $superseded = DB::transaction(function () use ($sent, $outcome, $supplierResponse, &$lateResult) {
+            $order = Order::query()->lockForUpdate()->findOrFail($sent->order_id);
+            $leg = $sent->order_delivery_leg_id === null
+                ? null
+                : OrderDeliveryLeg::query()->lockForUpdate()->findOrFail($sent->order_delivery_leg_id);
+
+            if (($leg?->reference_number ?? $order->reference_number) === $sent->reference) {
+                return false;
+            }
+
+            if ($outcome === SupplierOutcome::Success) {
+                $lateResult = $this->recordLateResult($order, $leg, $outcome, $supplierResponse, $sent->reference);
+            } else {
+                Log::info('Supplier result on a superseded reference agrees with it; nothing kept', ['outcome' => $outcome->value]);
+            }
+
+            return true;
+        });
+
+        $this->alertLateResult($lateResult);
+
+        return $superseded;
+    }
+
+    /**
      * ADR-102 2026-11-15 addendum: the one writer of a contradicting supplier
      * result, for an order or a combo leg, under the caller's lock. Returns
      * the new row, or null when the same result (same reference and outcome)
      * was already recorded: a redelivered webhook or a repeated poll alerts once.
      */
-    private function recordLateResult(Order $order, ?OrderDeliveryLeg $leg, SupplierOutcome $outcome, mixed $supplierResponse): ?LateSupplierResult
+    private function recordLateResult(Order $order, ?OrderDeliveryLeg $leg, SupplierOutcome $outcome, mixed $supplierResponse, ?string $reference = null): ?LateSupplierResult
     {
-        $reference = (string) ($leg?->reference_number ?? $order->reference_number);
+        // A superseded reference (ADR-102 2026-11-24 addendum) is passed in; otherwise the current one.
+        $reference ??= (string) ($leg?->reference_number ?? $order->reference_number);
 
         Log::error('Supplier result contradicts the final status — kept as evidence, status unchanged', [
             'order_id' => $order->id,
@@ -1357,16 +1451,31 @@ final class OrderFulfillmentService
             $priceText = is_numeric($price) ? number_format((float) $price).' '.($leg?->supplier ?? $order->supplier)?->currency : 'an unreported amount';
             $where = "Order {$order->order_number}".($leg !== null ? " (combo leg {$leg->leg_number})" : '');
 
-            [$context, $message] = $result->outcome === SupplierOutcome::Success
-                ? ['Supplier reported success after the order failed',
-                    "{$where} is {$order->delivery_status->value}".($order->isAlreadyCompensated() ? ' and already compensated' : '')
-                    .", but the supplier later reported success for reference {$result->supplier_reference}, charging {$priceText}. "
-                    .'The credit may have been delivered: check with the supplier and the customer before any refund, resend or settlement. '
-                    ."The supplier ledger has no row for this charge: once confirmed, record a manual adjustment of -{$priceText}."]
-                : ['Supplier reported failure after the order was delivered',
+            $status = $leg?->status ?? $order->delivery_status;
+            $current = $leg?->reference_number ?? $order->reference_number;
+            $which = $result->supplier_reference === $current ? 'reference' : 'an earlier reference';
+            $adjustment = "The supplier ledger has no row for this charge: once confirmed, record a manual adjustment of -{$priceText}.";
+
+            // ADR-102 2026-11-24 addendum, decision 10 (F3): a Success is worded by
+            // where the order stands now; Delivered and in flight only happen on a
+            // superseded reference.
+            [$context, $message] = match (true) {
+                $result->outcome !== SupplierOutcome::Success => ['Supplier reported failure after the order was delivered',
                     "{$where} is delivered, but the supplier later reported failure for reference {$result->supplier_reference}. "
                     .'The customer may not have the credit: check with the supplier and the customer. '
-                    ."If the supplier returned {$priceText}, record a manual adjustment of +{$priceText} in the supplier ledger."];
+                    ."If the supplier returned {$priceText}, record a manual adjustment of +{$priceText} in the supplier ledger."],
+                $status === DeliveryStatus::Delivered => ['Supplier reported success on an earlier reference of a delivered order',
+                    "{$where} was delivered under reference {$current}, but the supplier also reported success for {$which} {$result->supplier_reference}, charging {$priceText}. "
+                    .'The credit may have been delivered twice: check with the supplier. '.$adjustment],
+                in_array($status, [DeliveryStatus::NotStarted, DeliveryStatus::Processing, DeliveryStatus::Pending, DeliveryStatus::NeedsReview], true) => ['Supplier reported success while the order is being sent again',
+                    "{$where} is {$status->value} on a newer attempt, but the supplier reported success for {$which} {$result->supplier_reference}, charging {$priceText}. "
+                    .'No further automatic attempt will be sent; the one in flight may still deliver, so the credit may arrive twice. '
+                    .'Check with the supplier and the customer before any refund, resend or settlement. '.$adjustment],
+                default => ['Supplier reported success after the order failed',
+                    "{$where} is {$status->value}".($order->isAlreadyCompensated() ? ' and already compensated' : '')
+                    .", but the supplier later reported success for {$which} {$result->supplier_reference}, charging {$priceText}. "
+                    .'The credit may have been delivered: check with the supplier and the customer before any refund, resend or settlement. '.$adjustment],
+            };
 
             ($this->alerter ?? app(BackupFailureAlerter::class))->alert($context, $message, 'Late supplier result');
         } catch (Throwable $e) {

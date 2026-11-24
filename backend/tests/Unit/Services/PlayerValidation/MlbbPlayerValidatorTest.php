@@ -50,13 +50,59 @@ class MlbbPlayerValidatorTest extends TestCase
         $this->assertSame('uniplay', $result->provider);
     }
 
-    public function test_does_not_fall_back_on_a_confirmed_invalid_result(): void
+    /**
+     * ADR-005 2026-11-25 addendum: on 2026-11-24 isan answered "Not found"
+     * for every ID, and the chain took it as final, so every MLBB checkout
+     * was blocked while UniPlay still worked. An invalid answer from any
+     * provider but the last is confirmed by the next one.
+     */
+    public function test_an_invalid_answer_is_confirmed_by_the_next_provider(): void
     {
         $first = $this->fakeProvider(PlayerValidationResult::invalid('isan'));
         $second = $this->fakeProvider(PlayerValidationResult::valid('uniplay', 'Prime.', 'MY'));
 
-        $chain = new MlbbPlayerValidator([$first, $second]);
-        $result = $chain->validate('99999999', '9999');
+        $result = (new MlbbPlayerValidator([$first, $second]))->validate('51049607', '2005');
+
+        $this->assertTrue($result->valid);
+        $this->assertSame('uniplay', $result->provider);
+    }
+
+    public function test_an_invalid_answer_confirmed_by_the_next_provider_is_its_answer(): void
+    {
+        $first = $this->fakeProvider(PlayerValidationResult::invalid('isan'));
+        $second = $this->fakeProvider(PlayerValidationResult::invalid('uniplay'));
+
+        $result = (new MlbbPlayerValidator([$first, $second]))->validate('99999999', '9999');
+
+        $this->assertFalse($result->valid);
+        $this->assertSame('uniplay', $result->provider);
+    }
+
+    public function test_an_invalid_answer_stands_when_no_later_provider_can_answer(): void
+    {
+        $first = $this->fakeProvider(PlayerValidationResult::invalid('isan'));
+        $second = $this->fakeProvider(null, new ProviderUnavailableException('down'));
+
+        $result = (new MlbbPlayerValidator([$first, $second]))->validate('99999999', '9999');
+
+        $this->assertFalse($result->valid);
+        $this->assertSame('isan', $result->provider);
+    }
+
+    public function test_an_invalid_answer_stands_once_the_deadline_has_passed(): void
+    {
+        $slowInvalid = new class implements PlayerValidator
+        {
+            public function validate(string $playerId, ?string $serverId): PlayerValidationResult
+            {
+                Carbon::setTestNow(now()->addSeconds(9));
+
+                return PlayerValidationResult::invalid('isan');
+            }
+        };
+        $second = $this->fakeProvider(null, new \LogicException('must not be called'));
+
+        $result = (new MlbbPlayerValidator([$slowInvalid, $second], deadlineSeconds: 8))->validate('99999999', '9999');
 
         $this->assertFalse($result->valid);
         $this->assertSame('isan', $result->provider);

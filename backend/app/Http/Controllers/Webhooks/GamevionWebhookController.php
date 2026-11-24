@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\OrderDeliveryLeg;
 use App\Models\Supplier;
+use App\Models\SupplierReference;
 use App\Services\Backup\BackupFailureAlerter;
 use App\Services\Fulfillment\OrderFulfillmentService;
 use App\Services\Order\DeliveryStatus;
@@ -81,9 +82,26 @@ class GamevionWebhookController extends Controller
             : null;
 
         if ($plain === null && $leg === null) {
-            Log::info('Gamevion webhook: no order or combo leg yet for client_ref; a retry or the poll will finalize it');
+            // ADR-102 2026-11-24 addendum, decision 4: a reference its order or leg has since replaced.
+            $sent = SupplierReference::lookup($supplier->id, (string) $reference);
 
-            return response()->json(['message' => 'order not found'], 404);
+            if ($sent === null) {
+                // Decision 5: references are committed before Gamevion is called, so this one was never ours.
+                Log::warning('Gamevion webhook: no order, combo leg or registered reference for client_ref');
+
+                return response()->json(['message' => 'order not found'], 404);
+            }
+
+            if ($result->outcome === SupplierOutcome::Pending
+                || ($result->outcome === SupplierOutcome::Failure && ! $result->outcomeConfirmedFailed)) {
+                return response()->json(['message' => 'acknowledged']);
+            }
+
+            $evidence = $result->data ?? ['error_code' => $result->errorCode, 'error_message' => $result->errorMessage];
+
+            return $this->fulfillment->recordSupersededResult($sent, $result->outcome, $evidence)
+                ? response()->json(['message' => 'superseded reference'])
+                : response()->json(['message' => 'order not found'], 404);
         }
 
         $ownerSupplier = $plain?->supplier ?? $leg->componentPackage?->supplier;
