@@ -46,6 +46,8 @@ class WithdrawalController extends Controller
                 'admin_note' => $w->admin_note,
                 'created_at' => $w->created_at?->toIso8601String(),
                 'processed_at' => $w->processed_at?->toIso8601String(),
+                'transferred_on' => $w->transferred_on?->toDateString(),
+                'bank_reference' => $w->bank_reference,
             ]);
 
         $plan = $this->payouts->plan($affiliate);

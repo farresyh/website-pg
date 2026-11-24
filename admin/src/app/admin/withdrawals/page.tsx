@@ -38,8 +38,9 @@ import {
   listWithdrawals,
   approveWithdrawal,
   rejectWithdrawal,
-  completeWithdrawal,
+  downloadWithdrawalProof,
 } from "@/lib/withdrawals";
+import CompleteWithdrawalModal from "@/components/withdrawals/CompleteWithdrawalModal";
 
 const STAT_CARDS: { key: keyof WithdrawalIndexResponse["stats"]; label: string }[] = [
   { key: "pending", label: "Pending" },
@@ -68,6 +69,7 @@ export default function WithdrawalsPage() {
   const [actingOnId, setActingOnId] = useState<number | null>(null);
   const [run, setRun] = useState<PayoutRunResponse | null>(null);
   const [thisMonthOnly, setThisMonthOnly] = useState(false);
+  const [completing, setCompleting] = useState<Withdrawal | null>(null);
 
   async function refresh() {
     try {
@@ -246,11 +248,23 @@ export default function WithdrawalsPage() {
                               </>
                             )}
                             {w.status === "approved" && (
-                              <Button size="small" variant="outlined" disabled={actingOnId === w.id} onClick={() => handleAction(completeWithdrawal, w, { success: "Withdrawal marked complete", error: "Failed to complete withdrawal" })}>
-                                Mark Complete
+                              <Button size="small" variant="outlined" disabled={actingOnId === w.id} onClick={() => setCompleting(w)}>
+                                Record payout
                               </Button>
                             )}
-                            {(w.status === "completed" || w.status === "rejected") && (
+                            {w.status === "completed" && (
+                              <div className="text-theme-xs text-gray-500 dark:text-gray-400">
+                                {w.transferred_on ? <>Paid {w.transferred_on}, ref {w.bank_reference}</> : "Paid"}
+                                {w.proof_path && (
+                                  <div>
+                                    <Button size="small" variant="text" onClick={() => downloadWithdrawalProof(w).catch(() => notify.stickyError("Could not download the proof", "Try again."))}>
+                                      Proof
+                                    </Button>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                            {w.status === "rejected" && (
                               <span className="text-ink-subtle">—</span>
                             )}
                           </div>
@@ -271,6 +285,15 @@ export default function WithdrawalsPage() {
           )}
         </div>
       </div>
+
+      <CompleteWithdrawalModal
+        withdrawal={completing}
+        onClose={() => setCompleting(null)}
+        onCompleted={() => {
+          setCompleting(null);
+          void refresh();
+        }}
+      />
     </div>
   );
 }

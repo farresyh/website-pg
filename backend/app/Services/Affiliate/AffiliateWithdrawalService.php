@@ -6,13 +6,17 @@ use App\Models\Affiliate;
 use App\Models\AffiliateSubscription;
 use App\Models\LedgerAccount;
 use App\Models\Withdrawal;
+use App\Services\Accounting\AccountingFileStore;
+use App\Services\Accounting\AccountingPeriod;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
 use App\Services\Withdrawal\WithdrawalStatus;
 use App\Support\MalaysiaTime;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 /**
  * ADR-132: the monthly auto-payout. The platform, not the affiliate, opens
@@ -185,5 +189,44 @@ final class AffiliateWithdrawalService
             ->all();
 
         return ['period' => $period, 'skipped' => $skipped, 'stale_tickets' => $stale];
+    }
+
+    /**
+     * ADR-083 2026-11-25 addendum, decision 7: the one writer of a completed
+     * payout. The transfer goes out first; this records it with its proof,
+     * the day it was sent and the bank's reference, the way
+     * `VoucherService::refundInCash()` records a cash refund. The transfer
+     * day must be in this open month, so `processed_at` (which the Register
+     * and the month-end claims read) falls in the same month. The row lock
+     * serializes two admins completing the same ticket at once; the loser's
+     * file is deleted by `AccountingFileStore::storeThen()`.
+     */
+    public function recordPayout(Withdrawal $withdrawal, string $transferredOn, string $bankReference, UploadedFile $proof): Withdrawal
+    {
+        AccountingPeriod::assertTransferDate($transferredOn, 'transferred_on', 'The transfer date must be a day this month, not in the future. Record the payout on the day you send it.');
+
+        $paid = AccountingFileStore::storeThen($proof, config('filesystems.accounting_disk'), 'accounting/withdrawal-payouts', $transferredOn, fn (?string $path) => DB::transaction(function () use ($withdrawal, $transferredOn, $bankReference, $path) {
+            $locked = Withdrawal::query()->lockForUpdate()->findOrFail($withdrawal->id);
+
+            if ($locked->status !== WithdrawalStatus::Approved) {
+                throw ValidationException::withMessages([
+                    'status' => ['Only an approved withdrawal can be marked completed.'],
+                ]);
+            }
+
+            $locked->update([
+                'status' => WithdrawalStatus::Completed,
+                'processed_at' => now(),
+                'transferred_on' => $transferredOn,
+                'bank_reference' => $bankReference,
+                'proof_path' => $path,
+            ]);
+
+            return $locked;
+        }));
+
+        Log::info('Withdrawal payout recorded', ['withdrawal_id' => $paid->id, 'amount_sen' => $paid->amount, 'transferred_on' => $transferredOn]);
+
+        return $paid;
     }
 }

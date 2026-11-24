@@ -772,7 +772,10 @@ final class TransactionRegisterService
      * Dated at `processed_at` (when the payout actually happened), not
      * `created_at` (when it was merely requested) — same "date it by the
      * real cash event" convention `orderRows()` uses (`paid_at`, not
-     * `created_at`). Affiliate names are batch-fetched to avoid an N+1,
+     * `created_at`). The transfer day and bank reference are in the
+     * description, like a voucher cash refund's (ADR-083 2026-11-25
+     * addendum, decision 7); `assertTransferDate` keeps both in one month.
+     * Affiliate names are batch-fetched to avoid an N+1,
      * matching `orderRows()`'s own realized-profit batching.
      *
      * @return list<array<string, mixed>>
@@ -797,7 +800,8 @@ final class TransactionRegisterService
                 'reference' => "Withdrawal #{$withdrawal->id}",
                 'description' => 'Withdrawal payout — '.($withdrawal->owner_type === LedgerOwnerType::Affiliate->value
                     ? ($affiliateNamesById[$withdrawal->owner_id] ?? 'unknown affiliate')
-                    : $withdrawal->owner_type),
+                    : $withdrawal->owner_type)
+                    .($withdrawal->transferred_on !== null ? ", bank transfer on {$withdrawal->transferred_on->toDateString()}, bank ref {$withdrawal->bank_reference}" : ''),
                 'supplier' => null,
                 'currency' => 'MYR',
                 'gross_sen' => null,
