@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\OrderDeliveryLeg;
 use App\Models\Supplier;
+use App\Models\SupplierReference;
 use App\Services\Fulfillment\OrderFulfillmentService;
 use App\Services\Order\InvalidOrderTransitionException;
 use App\Services\Supplier\Digiflazz\DigiflazzAdapter;
@@ -64,7 +65,8 @@ class DigiflazzWebhookController extends Controller
         // --- The HMAC signature is THE auth. Everything else is a soft
         // signal. Check it first: it needs the webhook_secret, so an
         // absent secret is a 503 (config gap), not a 401. ---
-        $secret = Supplier::query()->where('slug', 'digiflazz')->first()?->api_config['webhook_secret'] ?? null;
+        $digiflazz = Supplier::query()->where('slug', 'digiflazz')->first();
+        $secret = $digiflazz?->api_config['webhook_secret'] ?? null;
 
         if ($secret === null || $secret === '') {
             Log::warning('Rejected Digiflazz webhook: no webhook_secret configured on the digiflazz supplier');
@@ -139,14 +141,19 @@ class DigiflazzWebhookController extends Controller
                 return $this->handleComboLeg($leg, $data);
             }
 
-            // ADR-069 stress-test Q2 — a 404 here is BENIGN and
-            // expected in normal operation: `fulfill()`/`attemptLeg()`
-            // write their reference_number and call Digiflazz inside
-            // one DB::transaction(), so a `create` event that races our
-            // own uncommitted transaction sees no row. The later
-            // `update` event (after the txn commits) or the reconcile
-            // poll finalizes it — nothing is lost, only delayed.
-            Log::info('Digiflazz webhook: no order or combo leg yet for ref_id — a create event likely raced fulfillment; the update event or poll will finalize', [
+            // ADR-102 2026-11-24 addendum, decision 4: a reference this order
+            // or leg has since replaced is still in the registry.
+            $sent = SupplierReference::lookup($digiflazz->id, (string) $rawRefId);
+
+            if ($sent !== null) {
+                return $this->handleSupersededReference($sent, $digiflazz, $data);
+            }
+
+            // Decision 5: the reference is committed before Digiflazz is
+            // called (fulfill() phase 1, claimLeg()), so this is a reference
+            // we never sent (e.g. a Developer Tool DEVTEST- order): kept
+            // visible at prod's log level.
+            Log::warning('Digiflazz webhook: no order, combo leg or registered reference for ref_id', [
                 'ref_id' => $rawRefId,
             ]);
 
@@ -227,6 +234,41 @@ class DigiflazzWebhookController extends Controller
         }
 
         return response()->json(['message' => 'ok']);
+    }
+
+    /**
+     * ADR-102 2026-11-24 addendum, decision 4: a result for a reference its
+     * order or leg has since replaced. The SKU is checked against what was
+     * sent with that reference; the order and leg are never changed.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function handleSupersededReference(SupplierReference $sent, Supplier $digiflazz, array $data): JsonResponse
+    {
+        Log::withContext(['order_id' => $sent->order_id, 'ref_id' => $sent->reference, 'superseded_reference' => true]);
+
+        if (! self::skuMatches($data['buyer_sku_code'] ?? null, $sent->supplier_product_ref)) {
+            Log::error('Rejected Digiflazz webhook: buyer_sku_code does not match what was sent with this reference', [
+                'expected' => $sent->supplier_product_ref,
+                'received' => $data['buyer_sku_code'] ?? null,
+            ]);
+
+            return response()->json(['message' => 'sku mismatch'], 409);
+        }
+
+        $outcome = $this->outcomeFrom($data);
+
+        if ($outcome === SupplierOutcome::Success && isset($data['buyer_last_saldo'])) {
+            $digiflazz->recordPolledBalance((float) $data['buyer_last_saldo']);
+        }
+
+        if ($outcome === null) {
+            return response()->json(['message' => 'acknowledged']);
+        }
+
+        return $this->fulfillment->recordSupersededResult($sent, $outcome, self::evidenceFrom($outcome, $data))
+            ? response()->json(['message' => 'superseded reference'])
+            : response()->json(['message' => 'order not found'], 404);
     }
 
     /**

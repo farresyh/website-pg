@@ -2329,3 +2329,40 @@ After the fixes, 551 of 619 pairs match the founder's script exactly, 55 differ 
 **Release #848** (`staging`→`main`, founder's delegation that session): #847 (`SellerChoice` assigns in PG order, `swap_needs_third_seller`, plus the #846 release record). Merge `ec116188`, box release `83772167`, deployed 15:32 UTC. No migration (batch stays 78). Mode on prod still `dry_run`, cookie stored.
 
 **Run #5** (scheduled 23:00 MYT, 15:00:08 → 15:16:44 UTC, `completed`) ran 16 minutes **before** the deploy, so it still used item 4's orientation (`PUBGG_1800_PG2` → Juragan Top Up): 1,287 SKUs read, 166 switches (134 cheaper, 32 current seller can't serve), 34 reported no seller, 66 mismatches, estimated saving RM76.37 a month. The first run on #848's rules is the 06:00 MYT one on 2026-11-24; it should show `PUBGG_1800_PG1` → Juragan Top Up and PG2 on Dips Store. The founder chose to review the week of Dry runs around 2026-11-30 rather than press Run now.
+
+## 2026-11-24 — Trigger check on prod; backlog regrouped; item 190 designed (ADR-102 2026-11-24 addendum, Proposed)
+
+**Trigger check (read-only, 19:45 MYT):**
+- **Dormancy (item 193).** The first deactivation ran at 10:00 MYT: Naeem Industries, with its group WhatsApp sent (`customer_notifications` 477). Its 11-21 warning had also been sent, on 2026-11-22 16:10 UTC. FixFast was not deactivated, which is correct: a wallet debit at 2026-11-21 05:50 UTC, after its warning, moved its anchor (next warning 11-25, deactivation 11-28). Its 11-21 warning WhatsApp stays skipped (the pre-#825 bug).
+- **Optimizer (item 200).** Runs #5–#7 completed. Under the PG order, `PUBGG_1800_PG1` would go to SATSETSATSET (Rp71 cheaper) and `PUBGG_1800_PG2` to Juragan Top Up. Switches rose 166 → 331 → 470 (run #7: 101 `pair_order`, 74 `current_unavailable`, 5 `swap_needs_third_seller`). Many switches save very little, which bears on the 11-30 review (tolerance or minimum saving).
+- **No trigger open elsewhere.** 0 failovers, 0 holds, 6 active members, 0 admin-issued vouchers, 3 affiliate domains (5 rows including `www.`), 0 late supplier results, 0 failed jobs in 3 days. CS: 2 of 546 drafts graded.
+
+**Backlog regrouped (founder):** 128 → group A; 190, 81 and 105 → group B, in that order; 122 and 185 closed (PRD §16).
+
+**Item 190 design.** The trigger is unobservable: an unknown `ref_id` answers 404 and logs at `info`, below prod's `LOG_LEVEL=warning`. 84 of 797 paid orders have a superseded reference. The code trace found that `order_resend_attempts` is not one row per reference, so the registry is its own table, written where the reference is set (ADR-102 2026-11-24 addendum). Grill next.
+
+## 2026-11-24 — Item 190 built: supplier reference registry (ADR-102 2026-11-24 addendum, Accepted)
+
+**What.** New table `supplier_references`, with one writer, `SupplierReference::register()`. It is called where `fulfill()` phase 1 and `claimLeg()` set a reference, so the row commits before the supplier call. The Digiflazz and Gamevion webhooks look up order, then leg, then the registry. A hit on a superseded reference goes to `OrderFulfillmentService::recordSupersededResult()`, under the order and leg locks:
+- a Success becomes a late result under the old reference (existing alert, banner, refund holds);
+- a Failure or Pending is acknowledged with nothing kept.
+A failover or hold follow-up on an order with a late Success is closed Failed in phase 1 instead of being sent. The late-result alert is worded by the current status: delivered twice, in flight, or failed. A reference found nowhere logs at `warning`. The migration backfills the current order and leg references.
+
+**Why.** The deferral's trigger was unobservable. 84 of 797 paid orders have a superseded reference, and a result for one was answered 404 with an `info` log below prod's level.
+
+**Stress test changed three answers.**
+- **F1:** refusing the follow-up would leave a `NotStarted` order that the reconcile sweep re-dispatches forever, so the follow-up is closed Failed instead. `triggeredBy` can't tell system from admin (an admin resend calls `fulfill()` without it), so the pending `failover`/`hold` row is the test.
+- **F2:** with no backfill at all, a reference sent just before the release and superseded after it would be lost, so current references are backfilled.
+- **F3:** the alert's two old wordings were wrong for a delivered or in-flight order.
+
+**Tests.**
+- `SupplierReferenceRegistryTest` (6): registered before the call, combo legs, resubmit idempotent, failover and hold follow-ups closed.
+- Webhook tests: 6 Digiflazz, 2 Gamevion.
+- `CreateSupplierReferencesMigrationTest`.
+- `SupplierOrderCallSitesTest`: CI fails on a new `createOrder()` caller.
+- `SupersededReferenceConcurrencyTest` (2, real MySQL subprocesses) with `OrderFailoverConcurrencyTest`: 6/6.
+- MySQL `SHOW INDEX`: the unique `(supplier_id, reference)`, plus `order_id` and `order_delivery_leg_id` indexes.
+- The local dev DB was migrated.
+
+**Gotcha.** The old Digiflazz comment said the reference and the supplier call share one transaction. They haven't since the M-1 split (2026-09-28), so that 404 "race" reason was stale.
+The full suite caught one more: Sandbox's delete of an `is_test` order hit the registry's foreign key. The registry now cascades on delete, as `order_resend_attempts` does (only sandbox orders are ever deleted). Full suite: 4,192 green.
