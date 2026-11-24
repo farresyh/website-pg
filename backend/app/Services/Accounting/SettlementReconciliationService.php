@@ -72,6 +72,8 @@ final class SettlementReconciliationService
             fn (ParsedSettlementTransaction $t) => ! in_array($t->transactionId, $alreadyReconciled, true),
         );
 
+        $this->refuseClosedMonths($newTransactions);
+
         try {
             $outcome = AccountingFileStore::storeThen(
                 $file,
@@ -93,6 +95,31 @@ final class SettlementReconciliationService
             unmatchedTransactionIds: $outcome['unmatched_transaction_ids'],
             paidButNotSettled: $this->paidButNotSettled($parsed->dateFrom, $parsed->dateTo),
         );
+    }
+
+    /**
+     * ADR-083 2026-11-25 addendum, decision 8: a transaction settled in a
+     * closed month would change that month's CHIP-in-transit figure after
+     * its close, so the whole file is refused until the month is reopened.
+     * A closed month's transaction already reconciled is skipped, not new,
+     * so an overlapping export still goes in.
+     *
+     * @param  array<int, ParsedSettlementTransaction>  $newTransactions
+     */
+    private function refuseClosedMonths(array $newTransactions): void
+    {
+        $closedDays = collect($newTransactions)
+            ->map(fn (ParsedSettlementTransaction $t) => $t->settledOn->toDateString())
+            ->unique()
+            ->filter(fn (string $day) => AccountingPeriod::isClosed($day))
+            ->sort()
+            ->values();
+
+        if ($closedDays->isNotEmpty()) {
+            throw ValidationException::withMessages(['file' => [
+                'This file has transactions settled on '.$closedDays->implode(', ').', in a month that is already closed. Reopen that month first, then upload the file again.',
+            ]]);
+        }
     }
 
     /**
