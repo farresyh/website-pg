@@ -171,7 +171,10 @@ function statusBadge(w: WithdrawalRow): StatusBadge {
 function statusNote(w: WithdrawalRow): string {
   if (w.status === "pending") return "Waiting for PekanGame to approve";
   if (w.status === "approved") return "Approved, being transferred";
-  if (w.status === "completed") return w.processed_at ? `Paid ${dateAndTime(w.processed_at).date}` : "Paid";
+  if (w.status === "completed") {
+    if (w.transferred_on) return `Paid ${dateAndTime(`${w.transferred_on}T12:00:00+08:00`).date}, bank ref ${w.bank_reference}`;
+    return w.processed_at ? `Paid ${dateAndTime(w.processed_at).date}` : "Paid";
+  }
   return w.admin_note ?? "Rejected";
 }
 

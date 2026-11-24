@@ -1,4 +1,4 @@
-import { apiFetch } from "@/lib/api-client";
+import { apiDownload, apiFetch, apiUpload } from "@/lib/api-client";
 
 export type WithdrawalStatus = "pending" | "approved" | "rejected" | "completed";
 
@@ -18,6 +18,10 @@ export interface Withdrawal {
   requested_by: number | null;
   approved_by: number | null;
   processed_at: string | null;
+  /** ADR-083 2026-11-25 addendum: the day the bank transfer was sent (KL date), set on completion. */
+  transferred_on: string | null;
+  bank_reference: string | null;
+  proof_path: string | null;
   created_at: string;
   /**
    * ADR-059 addendum, 2026-09-26: true when this withdrawal's bank details
@@ -63,6 +67,19 @@ export function rejectWithdrawal(id: number) {
   return apiFetch<Withdrawal>(`/api/withdrawals/${id}/reject`, { method: "PATCH" });
 }
 
-export function completeWithdrawal(id: number) {
-  return apiFetch<Withdrawal>(`/api/withdrawals/${id}/complete`, { method: "PATCH" });
+export interface CompleteWithdrawalValues {
+  transferred_on: string;
+  bank_reference: string;
+  proof: File;
+}
+
+/** Record a payout transfer already sent, with its proof (ADR-083 2026-11-25 addendum, decision 7). */
+export function completeWithdrawal(id: number, values: CompleteWithdrawalValues) {
+  const formData = new FormData();
+  Object.entries(values).forEach(([key, value]) => formData.append(key, value));
+  return apiUpload<Withdrawal>(`/api/withdrawals/${id}/complete`, formData);
+}
+
+export function downloadWithdrawalProof(withdrawal: Pick<Withdrawal, "id">) {
+  return apiDownload(`/api/withdrawals/${withdrawal.id}/proof`, `withdrawal-${withdrawal.id}-payout-proof`);
 }
