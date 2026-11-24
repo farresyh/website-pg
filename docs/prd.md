@@ -850,10 +850,12 @@ feature.** Every open item, sorted by what it needs to finish. Re-verify
 before building.
 
 **A. Buildable now: code, no new design**
-- None open.
+- **128** Shared admin loading skeleton: one skeleton in the admin `DataTable`, so every list gets it (founder, 2026-11-24: build it). A visual change: the founder signs off on the look. Details below.
 
-**B. Needs a short grill / ADR addendum first**
-- None open.
+**B. Needs a short grill / ADR addendum first** (in this order, founder, 2026-11-24)
+- **190** A supplier reference registry ([ADR-102](./adr/ADR-102-order-delivery-failure-guard-unification.md) 2026-11-24 addendum, Proposed): every reference sent is recorded where it is set, so a late result on a superseded reference is tied to its order through the existing late-result machinery. Built now instead of on a trigger, because the trigger can't be observed (an unknown reference answers 404 and its log line is below prod's log level). Grill and code trace next.
+- **81** Month-end pack: one download per closed month for an outside accountant (founder, 2026-11-24: build it without waiting for an accountant; the accountant can adjust it later). Needs an ADR-083 addendum and a grill. Details below.
+- **105** Batch `Order::cashCompensationSen()`'s wallet-refund lookup in Customer Analytics' Profit Analysis (founder, 2026-11-24: fix now, not at the Pulse trigger; the biggest customer has 50 paid orders). Needs the money code trace. Details below.
 
 **C. Founder actions (no code)**
 - **158** Grade the CS assistant's drafts; PR 4 (Live) is built once a category meets the Live gate (ADR-136). Details below.
@@ -864,16 +866,11 @@ before building.
 - **193** Reseller dormancy ([ADR-142](./adr/ADR-142-reseller-dormancy-auto-deactivation.md), founder, 2026-11-16, design accepted): a reseller with no transaction for 7 days (panel setting) is warned, then deactivated until an admin reactivates it; one status seam with a reason and history; closes the bot `.topupbaki`-while-deactivated bug. Released via #806 (2026-11-17). The founder switched it on at 2026-11-17 09:14 UTC with the WhatsApp number set (checked on prod: 7 days, 3-day lead). All three resellers' clocks start 2026-11-17: warning 2026-11-21, deactivation 2026-11-24 unless they transact. FixFast (the login CHIP reviewed) is left to deactivate; an admin reactivates it if CHIP asks (founder, 2026-11-17). The first warnings ran 2026-11-21 10:00 MYT for FixFast and Naeem Industries (`reseller_dormancy_notices`), but their group WhatsApp was skipped (routed as a supplier post; fixed by #825, live via #832 on 2026-11-22). Open (trigger 2026-11-24): check the first deactivations and that their WhatsApp is sent.
 - **178** SEO meta strategy and per-game "About this game" content (ADR-140, founder, 2026-11-11). Built and released in #783. Open (triggers 2026-11-25, 2026-12-09, 2027-01-06): the founder's backlinks and the +2/+4/+8-week Search Console checks. Details below.
 - **186** Player-ID check for Free Fire, Genshin, HSR and ZZZ is down: RedxGame's Cloudflare answers 403 to our server since about 2026-11-06, and RedxGame gives official access only to its resellers (buying at its prices). MLBB is restored via isan (release #802). isan's Free Fire lookup gives a nickname but no region; its Genshin/HSR/ZZZ lookups answer "Not found" even for the founder's real UIDs (2026-11-16). Founder's decision (2026-11-17): the check is switched off for all nine (`player_validator_enabled` = 0 on every Free Fire game, Genshin, HSR and ZZZ; checked on prod) and stays off. Trigger: official access from RedxGame or another official checker. Details below.
-- **190** A supplier reference registry (every reference sent, matched by the Digiflazz and Gamevion webhooks), so a late result on a superseded reference (a Failed order or leg retried under a new one) is tied to its order ([ADR-102](./adr/ADR-102-order-delivery-failure-guard-unification.md) 2026-11-15 addendum, decision 5). Trigger: the first drift email whose cause is a superseded reference.
 - **189** Second payment gateway prerequisites ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-11-14 addendum), when the founder picks a second gateway (e.g. HitPay or Fiuu for e-wallets and cards): `method_key` as the real method, `channel_code` unique per gateway, a gateway-neutral `payment_ref` on wallet top-ups, and the settlement import and re-check for that gateway.
-- **185** Ask OpenWA upstream for a per-message "skip typing" option, so bot replies skip the pause and customer messages keep it. A public issue: only with the founder's go-ahead.
 - **162** Gamevion v2 API, when the founder decides to use Gamevion (ADR-137). The ordered steps and the "don't press Reactivate" warning are in Details.
 - **177** Gamevion's price sync no longer fits its 300 s job (slow pricelists since 2026-11-12; Gamevion switched off 2026-11-16). Fix before Gamevion is switched back on (ADR-137).
 - **160** An admin editor for an affiliate storefront's default OG image (ADR-060 2026-11-03 addendum): today only the primary's row is editable, so an affiliate's homepage has no share image. When an affiliate asks for one.
 - **139** FPX bank-down status on the bank grid (ADR-130 decision 9), only if real payments show customers failing at a down bank. Advisory and fail-open from `fpxstatus.chip-in.asia`'s JSON feed; never a hard dependency of checkout.
-- **128** Shared admin loading skeleton, if "Loading…" still bothers the founder.
-- **122** Store each combo leg's cost at delivery, at the first Monthly Summary fallback on a combo leg.
-- **81** Month-end pack and the open accounting policies, when an accountant is engaged.
 - **4** Bot-host resize, when capacity calls for it.
 - **195** Upgrade the managed MySQL cluster from 1 GiB to 2 GiB ([ADR-144](./adr/ADR-144-prod-db-capacity-and-telemetry-hygiene.md)), when the 95% memory alert fires, the database restarts or runs out of memory, or the small-table slow-query check on 2026-12-03 fails. Details below.
 - **59** OpenWA engine switch, with item 4.
@@ -882,7 +879,6 @@ before building.
 - **150** Membership pitch to a non-member after a delivery, at around ten active members.
 - **108** Add affiliate custom domains to the Turnstile widget automatically (ADR-123), at about 5 active affiliate domains or when the manual step is tiresome.
 - **111** Turnstile on the admin and portal logins (ADR-019 2026-10-17 addendum), at the first "Account locked" alert that isn't the founder.
-- **105** Batch `Order::cashCompensationSen()`'s wallet-refund lookup, when the Customer Detail page is slow for a big reseller (Pulse > 500 ms).
 - **169** Send `max_price` to suppliers, for **reseller-wallet orders only** ([ADR-137](./adr/ADR-137-gamevion-v2-api.md) 2026-11-07 addendum holds the design, the 2026-11-15 addendum its scope and three code-trace findings). The first trigger fired on 2026-11-13 (order 437, −RM1.17); decided 2026-11-15 to watch instead: RM1.30 lost in all, only on the ~1% wallet margin. Trigger: losses over RM20 in a Malaysia month, or over RM5 on one order; the daily loss email (ADR-111 2026-11-15 addendum) says when.
 - **192** Reactivating an affiliate gives the storefront primary flag to its first domain to go active, not the one it had chosen ([ADR-058](./adr/ADR-058-reseller-authentication-admin-reseller.md) 2026-11-16 addendum): `suspendAll()` clears `is_primary`. Trigger: an affiliate with more than one custom domain is reactivated.
 - **171** Campaign promos beyond new PekanGame customers (needs an [ADR-118](./adr/ADR-118-marketing-campaigns.md) addendum, not yet written; money-critical). A Campaign today is percent only, new customers only, primary brand only, so a promo on OhahaStore or a sale for existing customers isn't possible. When the founder wants one.
@@ -1147,18 +1143,6 @@ before building.
       down (fail-closed can lock the founder out of admin), E2E test keys,
       and whether checkout needs it too.
 
-122. **Store each combo leg's cost at delivery (`order_delivery_legs.cost_sen`)** —
-    `FundedCostOfSales`'s leg-level fallback (a combo leg with no drawdown)
-    still uses today's catalog cost, because no per-leg cost is stored at
-    delivery. Prod has none as of 2026-10-17. Store `cost_sen` on each leg
-    at delivery or settlement when `FundedCostOfSales` first falls back on a
-    combo leg in the Monthly Summary (ADR-083 2026-10-17 addendum).
-    **Checked 2026-11-01 on prod:** October's `cogs_fallback_order_count` is 0; the
-    8 delivered legs hold `real_cost_price_sen` on 3 and null on 5, and the
-    fallback reads that column before today's catalog cost.
-    The same column would let Delivery Logs show "Cost vs checkout" for a leg
-    with no real cost (ADR-106 2026-11-02 addendum, decision 4).
-
 128. **Shared admin loading skeleton (2026-10-19; item 124 closed 2026-10-22, now the founder's call).**
     The admin has no skeletons: 53 plain "Loading…" texts across 44 files,
     and the `DataTableLoading` primitive in `components/ui/datatable.tsx` is
@@ -1275,6 +1259,9 @@ before building.
      quiet hour, then record it here and in `docs/build-log.md`.
 
 ## Recently closed (full detail in `docs/build-log.md` or, before 2026-11-05, `docs/build-log-archive.md`; why in `docs/adr.md`)
+
+- **122** 2026-11-24: closed with no code. Every combo leg delivered since 2026-10-31 stores its real cost (`order_delivery_legs.real_cost_price_sen`, 224 of 229 on prod), and the Monthly Summary fallback reads it before the catalog cost. The 5 without one are September legs, from before real cost existed, in a closed month; they stay as history.
+- **185** 2026-11-24: closed with no code (founder). The bot's typing pause was already shortened and is acceptable, so no upstream OpenWA issue is opened.
 
 - **199** 2026-11-23: the box's PHP source moved from Ondrej's PPA mirror (`ppa.setup-php.com`) to `packages.sury.org/php` ([ADR-145](./adr/ADR-145-server-patching-policy-and-alert.md) 2026-11-21 addendum). The founder ran the swap; `apt-cache policy php8.4-fpm` shows sury.org as the only origin (candidate 8.4.28-3, installed 8.4.28-2, upgraded in the next patch window). Detail in `build-log.md`.
 - **201** 2026-11-22: `cs:reclassify-outgoing` ran on prod after release #832 (ADR-136 2026-11-21 addendum): the dry run and the real run each found 129 of our own sends kept as staff and 188 Shadow drafts to grade again; a second run found 0. Item 158's Live gate can now be read.
