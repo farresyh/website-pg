@@ -685,7 +685,7 @@ Unscheduled ideas, not on the backlog:
 
 # 14. Build Status
 
-**Where things stand (checked read-only on prod 2026-11-22, after release #832).** The platform
+**Where things stand (checked read-only on prod 2026-11-22, after release #832; release and dormancy facts re-checked 2026-11-25, after release #853).** The platform
 is feature-complete and live in production: storefront (plus every Affiliate
 whitelabel brand), admin panel, Affiliate/Reseller portal, and the
 developer-docs site. CHIP FPX and DuitNow QR payments and the CHIP + Digiflazz
@@ -694,7 +694,9 @@ supplier** (funded 2026-09-15). **Gamevion** (MYR-billed, the backup supplier)
 runs on its new API at `gamevion.cloud` (ADR-137) but is switched off since
 2026-11-16, when its slow pricelists made the sync time out (fix first: §16
 item 177). It is unfunded (RM 0) with none of its old packages on, and the
-founder is not using it yet (§16 item 162). No customer order has ever been
+founder is not using it yet (§16 item 162). Its API key is currently rejected
+(`unauthorized`, connection test 2026-11-24 16:36 UTC), so it needs a new key
+before any use. No customer order has ever been
 routed to it.
 
 **Customers** (who they are; the counts are in the snapshot line below).
@@ -711,7 +713,7 @@ routed to it.
 - **Storefront facts** (ADR-140, Settings → Platform): delivery "Average delivery: 1–5 minutes", WhatsApp support "11 am - 2 am daily" (set 2026-11-22).
 - **The reseller rebate** (ADR-139): the first ladder is saved and takes effect 2026-12-01.
 - **Digiflazz seller optimizer** (ADR-146) runs in **Dry run** since 2026-11-23 (panel cookie pasted by the founder): it reads the buyer panel at 06:00, 19:00 and 23:00 MYT and reports what it would switch, saving nothing at Digiflazz. The founder lets it run about a week and reviews it around 2026-11-30 before any Live (§16 item 200).
-- **Reseller dormancy** (ADR-142) is on since 2026-11-17: a reseller with no transaction is warned on day 4 and deactivated on day 7 (first warnings ran 2026-11-21 for FixFast and Naeem Industries, but their WhatsApp was skipped until #825 went live with #832; first deactivations 2026-11-24).
+- **Reseller dormancy** (ADR-142) is on since 2026-11-17: a reseller with no transaction is warned on day 4 and deactivated on day 7 (first warnings ran 2026-11-21 for FixFast and Naeem Industries, but their WhatsApp was skipped until #825 went live with #832). The first deactivation ran 2026-11-24 10:00 MYT: Naeem Industries, its WhatsApp sent. FixFast ordered on 2026-11-21 after its warning, so its clock restarted: warning 2026-11-25, deactivation 2026-11-28 unless it transacts.
 
 **KOL campaigns** (ADR-118) are live since release #694. Seven running (checked on prod 2026-11-22), all 5% off with no per-order cap: "2ez4Jepv" (RM500 a month, code `2EZ4JEP`), "Mik4ca" (RM100, `4ARMY`), "KLuq" (RM300, `KLUQ`), "KuruKuru" (RM100, `KURU`), "Achai" (RM500, `ACHAI`, from 2026-11-15), "AIM" (RM100, `AIMM`) and "iNaoki" (RM0, `INAOKI`, created 2026-11-21); a first "AIM" campaign (code `AIM`, RM0) was created and ended on 2026-11-17. November accrues RM1,600 in KOL fees. The scorecard settings are a target CAC of RM15 and a 2-month trial. A KOL can also be paid a share of recognised sales, with a Sales Statement PDF per closed month (§16 item 165, closed 2026-11-20; live since release #820, 2026-11-21).
 
@@ -730,9 +732,9 @@ through a Purchase Balance top-up. The history of the switches is in the build-l
 Maybank2u) and DuitNow QR (`PG-L4RCBELJ9RE3`, RM25.70) each completed with
 real money and were delivered.
 
-**Latest release 2026-11-23 (`staging`→`main`, PR #848, founder's delegation that session).** Merge `ec116188`, box release `83772167` (deployed 15:32 UTC). Carries #847 (seller optimizer: PG1 holds the cheapest seller, PG2 the next, ADR-146 addendum item 14, with the #846 release record). No migration (batch stays 78). Recorded in `build-log.md`.
+**Latest release 2026-11-24 (`staging`→`main`, PR #853, founder).** Merge `a387cd41`, box release `83898144` (deployed 17:19 UTC), batch 79 (`supplier_references`, 939 current references backfilled). Carries #852 (an invalid MLBB player-check answer is confirmed by the next provider, ADR-005 2026-11-25 addendum: isan answered "Not found" for every ID for about two hours and blocked MLBB checkout) and #851 (supplier reference registry, item 190), with docs #849 and #850. Recorded in `build-log.md`.
 
-**Previous release 2026-11-23 (PR #846).** Merge `0209cbd4`, box release `83760743`, batch 78: #845 (seller optimizer audit against the live panel, ADR-146 addendum items 10–13) and docs #844.
+**Previous release 2026-11-23 (PR #848).** Merge `ec116188`, box release `83772167`, batch 78: #847 (seller optimizer: PG1 holds the cheapest seller, PG2 the next, ADR-146 addendum item 14).
 
 **Not yet seen on prod:**
 - the first affiliate auto-payout ticket (ADR-132): due 2026-12-01 if PajoStore's payable (balance less the tier-fee reserve) is at least RM10; it is the first affiliate with bank details;
@@ -741,7 +743,6 @@ real money and were delivered.
 - Google crawling the new game pages (ADR-140; checks on 25 Nov, 9 Dec and 6 Jan 2027, §16 item 178);
 - a KOL link in a real TikTok or Instagram browser (auto-apply, the saved note, the bank logos), and the membership page on a real phone;
 - Approve all's cache forget on Redis (ADR-138): a held row was approved one at a time on 2026-11-07, not yet through Approve all;
-- the first reseller dormancy deactivation (ADR-142), due 2026-11-24, and its WhatsApp now being sent (#825);
 - the first automatic failover and the first rc 58 hold (ADR-147); a held order's "Held until" status on the storefront has only been seen in tests;
 - the Price Sync card showing "running" during a sync, and the Horizon long-wait email no longer arriving (#774).
 
@@ -862,7 +863,6 @@ before building.
 
 **D. Waiting on a trigger: don't build early**
 - **202** Supplier cutoff and Price Sync revamp ([ADR-147](./adr/ADR-147-supplier-cutoff-and-price-sync-revamp.md), founder, 2026-11-22): all four PRs released via #832 on 2026-11-22. Open (triggers): review flap churn on `status_since` data on 2026-12-06 (two weeks); check the first real failover and the first hold on prod when they happen (none yet). Details below.
-- **193** Reseller dormancy ([ADR-142](./adr/ADR-142-reseller-dormancy-auto-deactivation.md), founder, 2026-11-16, design accepted): a reseller with no transaction for 7 days (panel setting) is warned, then deactivated until an admin reactivates it; one status seam with a reason and history; closes the bot `.topupbaki`-while-deactivated bug. Released via #806 (2026-11-17). The founder switched it on at 2026-11-17 09:14 UTC with the WhatsApp number set (checked on prod: 7 days, 3-day lead). All three resellers' clocks start 2026-11-17: warning 2026-11-21, deactivation 2026-11-24 unless they transact. FixFast (the login CHIP reviewed) is left to deactivate; an admin reactivates it if CHIP asks (founder, 2026-11-17). The first warnings ran 2026-11-21 10:00 MYT for FixFast and Naeem Industries (`reseller_dormancy_notices`), but their group WhatsApp was skipped (routed as a supplier post; fixed by #825, live via #832 on 2026-11-22). Open (trigger 2026-11-24): check the first deactivations and that their WhatsApp is sent.
 - **178** SEO meta strategy and per-game "About this game" content (ADR-140, founder, 2026-11-11). Built and released in #783. Open (triggers 2026-11-25, 2026-12-09, 2027-01-06): the founder's backlinks and the +2/+4/+8-week Search Console checks. Details below.
 - **186** Player-ID check for Free Fire, Genshin, HSR and ZZZ is down: RedxGame's Cloudflare answers 403 to our server since about 2026-11-06, and RedxGame gives official access only to its resellers (buying at its prices). MLBB is restored via isan (release #802). isan's Free Fire lookup gives a nickname but no region; its Genshin/HSR/ZZZ lookups answer "Not found" even for the founder's real UIDs (2026-11-16). Founder's decision (2026-11-17): the check is switched off for all nine (`player_validator_enabled` = 0 on every Free Fire game, Genshin, HSR and ZZZ; checked on prod) and stays off. Trigger: official access from RedxGame or another official checker. Details below.
 - **189** Second payment gateway prerequisites ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-11-14 addendum), when the founder picks a second gateway (e.g. HitPay or Fiuu for e-wallets and cards): `method_key` as the real method, `channel_code` unique per gateway, a gateway-neutral `payment_ref` on wallet top-ups, and the settlement import and re-check for that gateway.
@@ -1259,7 +1259,8 @@ before building.
 
 ## Recently closed (full detail in `docs/build-log.md` or, before 2026-11-05, `docs/build-log-archive.md`; why in `docs/adr.md`)
 
-- **190** 2026-11-24: supplier reference registry ([ADR-102](./adr/ADR-102-order-delivery-failure-guard-unification.md) 2026-11-24 addendum). Every reference sent is kept in `supplier_references`, written where `fulfill()` and `claimLeg()` set it. A webhook for a superseded reference finds its order: a late Success is kept as a late result (alert worded by the current status, refunds held), and an automatic failover or hold follow-up is then closed Failed instead of sent. The current references are backfilled by the migration. Merged to `staging`, not yet released.
+- **193** 2026-11-25: reseller dormancy (ADR-142) seen working on prod. The first deactivation ran 2026-11-24 10:00 MYT (Naeem Industries) and its group WhatsApp was sent; FixFast ordered after its 2026-11-21 warning, so its clock restarted (deactivation 2026-11-28 unless it transacts).
+- **190** 2026-11-24: supplier reference registry ([ADR-102](./adr/ADR-102-order-delivery-failure-guard-unification.md) 2026-11-24 addendum). Every reference sent is kept in `supplier_references`, written where `fulfill()` and `claimLeg()` set it. A webhook for a superseded reference finds its order: a late Success is kept as a late result (alert worded by the current status, refunds held), and an automatic failover or hold follow-up is then closed Failed instead of sent. The current references are backfilled by the migration (939 on prod). Released via #853 (2026-11-24).
 - **122** 2026-11-24: closed with no code. Every combo leg delivered since 2026-10-31 stores its real cost (`order_delivery_legs.real_cost_price_sen`, 224 of 229 on prod), and the Monthly Summary fallback reads it before the catalog cost. The 5 without one are September legs, from before real cost existed, in a closed month; they stay as history.
 - **185** 2026-11-24: closed with no code (founder). The bot's typing pause was already shortened and is acceptable, so no upstream OpenWA issue is opened.
 

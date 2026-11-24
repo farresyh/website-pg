@@ -2369,9 +2369,22 @@ The full suite caught one more: Sandbox's delete of an `is_test` order hit the r
 
 ## 2026-11-25 — MLBB player check: isan "Not found" for every ID blocked checkout; the chain now asks UniPlay (ADR-005 2026-11-25 addendum)
 
-**What happened.** From about 2026-11-24 15:24 UTC, isan answered 404 "Not found" for every MLBB ID (checked from the prod box and from outside it). The chain took isan's invalid answer as final, so UniPlay, still working, was never asked. Every MLBB check (checkout, reseller bot, public Game ID Checker) came back `invalid`, and checkout, which needs a recent `valid` row, refused every MLBB order. Last MLBB order before it: 2026-11-24 12:45 UTC. The founder asked whether the Game ID Checker was broken.
+**What happened.** From 2026-11-24 15:24 UTC (the first wrong `invalid`) to about 16:30 UTC, isan answered 404 "Not found" for every MLBB ID (checked from the prod box and from outside it). The chain took isan's invalid answer as final, so UniPlay, still working, was never asked. Every MLBB check (checkout, reseller bot, public Game ID Checker) came back `invalid`, and checkout, which needs a recent `valid` row, refused every MLBB order. Last MLBB order before it: 2026-11-24 12:45 UTC. The founder asked whether the Game ID Checker was broken.
 
-**Fix.** `MlbbPlayerValidator` confirms an invalid answer with the next provider; it stands only when no later provider can answer. Providers unchanged. `MlbbPlayerValidatorTest`: 4 new tests (confirmed valid, confirmed invalid, next provider down, deadline passed), replacing the one that pinned the old rule. Full suite green. Released with staging (item 190, #851) the same day.
+**Fix.** `MlbbPlayerValidator` confirms an invalid answer with the next provider; it stands only when no later provider can answer. Providers unchanged. `MlbbPlayerValidatorTest`: 4 new tests (confirmed valid, confirmed invalid, next provider down, deadline passed), replacing the one that pinned the old rule. Full suite green. Released with staging (item 190, #851) via #853, deployed 17:19 UTC. isan recovered by itself: its last wrong "invalid" was 16:30 UTC, its first valid answer 17:25 UTC.
 
 **Gotcha.** The 2026-11-16 addendum had already named this failure as a consequence to track ("a sudden run of `invalid` rows with `provider = isan`"), but nothing watched for it.
 
+
+## 2026-11-24 — Release #853 (`staging`→`main`, founder)
+
+Merge `a387cd41`, box release `83898144`, deployed 17:19 UTC, migration batch 79. Carries #852 (MLBB player check: an invalid answer is confirmed by the next provider, entry above) and #851 (supplier reference registry, item 190), with docs #849 and #850.
+
+**Checked on prod after the deploy (read-only):**
+- `2026_11_27_100000_create_supplier_references_table` ran; 939 current references backfilled.
+- An MLBB ID that isan had wrongly called "Not found" was valid again through the chain. The first real MLBB check after the deploy was `valid` (isan, 17:25 UTC).
+
+**Docs audit, same session.**
+- PRD §14 now has the release line.
+- Item 193 (reseller dormancy) is closed as seen working. The first deactivation ran 2026-11-24 02:00 UTC for Naeem Industries, and its WhatsApp was sent (`customer_notifications` 477). FixFast ordered on 2026-11-21 after its warning, so its clock restarted (warning 2026-11-25, deactivation 2026-11-28 unless it transacts).
+- Gamevion's API key is rejected (`unauthorized`, connection test 2026-11-24 16:36 UTC). This was found while checking whether Gamevion's `POST /api/validate` could serve as an MLBB checker. Its docs are behind the dashboard login, and whether it returns a country is unknown.
