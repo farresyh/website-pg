@@ -2388,3 +2388,34 @@ Merge `a387cd41`, box release `83898144`, deployed 17:19 UTC, migration batch 79
 - PRD §14 now has the release line.
 - Item 193 (reseller dormancy) is closed as seen working. The first deactivation ran 2026-11-24 02:00 UTC for Naeem Industries, and its WhatsApp was sent (`customer_notifications` 477). FixFast ordered on 2026-11-21 after its warning, so its clock restarted (warning 2026-11-25, deactivation 2026-11-28 unless it transacts).
 - Gamevion's API key is rejected (`unauthorized`, connection test 2026-11-24 16:36 UTC). This was found while checking whether Gamevion's `POST /api/validate` could serve as an MLBB checker. Its docs are behind the dashboard login, and whether it returns a country is unknown.
+
+## 2026-11-25 — Item 81 designed (ADR-083 2026-11-25 addendum, Accepted) and PR 1 built: withdrawal payout proof, CHIP upload refused in a closed month
+
+**Design.** The founder wants one download per closed month that gives an outside accountant everything about the money. Grilled Q1–Q19, then stress-tested by three read-only forks against prod (liability listings; Register, CHIP, supplier, director; receipts, withdrawals, pack lifecycle). The findings were verified before reporting.
+
+**What the stress test changed.**
+- The October "expense without a receipt" was a void reversal (#38): every live real-money record on prod has its proof.
+- Lokman's loans are RM30,500, not RM29,500 as first said.
+- A balance read at close isn't the month-end balance (closes run 4–17 days later), so the Digiflazz snapshot runs at 00:00 KL on the 1st.
+- Position listings must be frozen in the close transaction so each total is the sum of its rows.
+- Close 3 (Sep) carries two wallet figures (22,599 in `profit_lines`, 34,796 in `equation`), because it was taken before `71ad6807`. It is left as history and explained on the pack's differences page.
+- Postings are append-only, so late receipts and written reasons need their own evidence table (PR 2).
+- The Register needs KL dates, the amount charged and the CHIP id; its "TOTAL Net" is dropped from the pack (PR 3).
+
+**PR 1 (this branch).**
+- `withdrawals` gains `transferred_on`, `bank_reference` and `proof_path`. No backfill: no withdrawal has been paid.
+- `POST /api/withdrawals/{id}/complete` (was `PATCH`) needs a `CompleteWithdrawalRequest` with proof, transfer day and reference, plus the MFA step-up. `GET …/proof` downloads the proof.
+- One writer, `AffiliateWithdrawalService::recordPayout()`, with the row lock and `assertTransferDate`. The admin Record payout dialog mirrors the voucher cash refund.
+- The Register description carries the transfer day and reference. The portal shows "Paid <day>, bank ref <ref>".
+- `SettlementReconciliationService::ingest()` refuses a file with a new transaction settled in a closed month. It was the one accounting writer without `assertOpen`. An already-reconciled boundary line still passes.
+
+**Tests.**
+- Withdrawal: proof stored under `accounting/withdrawal-payouts/YYYY/MM`; required fields; transfer day this month and open; pending refused with no file kept; step-up; proof download.
+- Portal and Register readers.
+- Two CHIP closed-month tests.
+- Step-up and route-access lists.
+- Full suite 4,202 green. Withdrawal concurrency 6/6 on MySQL.
+- Dev DB migrated.
+
+**Gotcha.** The scenario builder (`MoneyFlows`) and the concurrency command called the controller's `complete()` directly. The full suite caught it (31 errors), which is why the logic moved to one service seam instead of patching both callers. The concurrency command fakes the accounting disk, so a test subprocess never writes to a real bucket. The docker MySQL still had leftover `llm_report_*` views (backend gotcha 8).
+
