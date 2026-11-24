@@ -1251,13 +1251,15 @@ before building.
      money code trace, mark Accepted.
 
 203. **Campaign clippers** ([ADR-148](./adr/ADR-148-campaign-clippers.md), Proposed,
-     founder, 2026-11-24). A clip budget (default RM200 a month) and rate
+     founder, 2026-11-24). A clip budget for the whole campaign (default RM200) and rate
      (default RM2 per 1,000 verified views) on each KOL campaign; clippers
-     connect TikTok (Login Kit) or YouTube, submit public clips, an admin
-     QAs them (disclosure toggle required), views are tracked every 12 hours
-     and credited to a `clipper` ledger balance, paid monthly (TT for foreign
-     clippers). **Next:** TikTok support's written answer (asked 2026-11-24),
-     grill decisions 17–40, money code-trace pass, then Accepted. Accountant
+     connect TikTok (Login Kit) or YouTube, submit public clips; the system
+     checks each one and an admin reviews only new clippers' first clips, big
+     earners, flags and a sample (disclosure toggle required); views are
+     tracked every 12 hours for 30 days and credited to a `clipper` ledger
+     balance, paid monthly (TT in RM for foreign clippers). Grilled
+     2026-11-24. **Next:** TikTok support's written answer (asked
+     2026-11-24), the money code-trace pass, then Accepted. Accountant
      questions before the first payout.
 
 195. **Managed MySQL 1 GiB → 2 GiB, on a trigger** ([ADR-144](./adr/ADR-144-prod-db-capacity-and-telemetry-hygiene.md), founder,
