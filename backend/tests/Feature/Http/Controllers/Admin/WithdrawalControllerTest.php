@@ -249,6 +249,8 @@ class WithdrawalControllerTest extends TestCase
 
         $response->assertOk();
         $response->assertJsonPath('status', 'completed');
+        // The admin prints this as is: a plain Malaysia day, not a UTC instant.
+        $response->assertJsonPath('transferred_on', $sentOn);
         $fresh = $withdrawal->fresh();
         $this->assertNotNull($fresh->processed_at);
         $this->assertSame($sentOn, $fresh->transferred_on->toDateString());

@@ -2419,3 +2419,11 @@ Merge `a387cd41`, box release `83898144`, deployed 17:19 UTC, migration batch 79
 
 **Gotcha.** The scenario builder (`MoneyFlows`) and the concurrency command called the controller's `complete()` directly. The full suite caught it (31 errors), which is why the logic moved to one service seam instead of patching both callers. The concurrency command fakes the accounting disk, so a test subprocess never writes to a real bucket. The docker MySQL still had leftover `llm_report_*` views (backend gotcha 8).
 
+**Browser check (real Chromium, throwaway sqlite backend, accounting disk forced to `local`).** The run:
+- an admin with MFA logs in;
+- opens Withdrawals and clicks Record payout;
+- the first submit gets 403 step-up; the code is accepted; the submit returns 200;
+- the row shows "Paid 2026-11-25, ref MBB-778812" with a Proof button, and the proof downloads.
+
+It caught one bug that the suite missed. The model cast `transferred_on` as `date`, so the admin JSON carried `2026-11-25T00:00:00.000000Z` and the list would have printed that. It is now `date:Y-m-d`, as on `VoucherCashRefund` and `SupplierTransfer`, and the controller test asserts the plain day.
+

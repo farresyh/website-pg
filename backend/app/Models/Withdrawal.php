@@ -30,6 +30,6 @@ class Withdrawal extends Model
         'amount' => 'integer',
         'status' => WithdrawalStatus::class,
         'processed_at' => 'datetime',
-        'transferred_on' => 'date',
+        'transferred_on' => 'date:Y-m-d',
     ];
 }
