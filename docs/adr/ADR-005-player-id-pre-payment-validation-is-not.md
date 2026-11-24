@@ -1,6 +1,6 @@
 # ADR-005 (D5): Player-ID pre-payment validation is not universal
 
-> **Standing (2026-11-16):** In force. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-11-25):** In force. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted — 2026-07-23
 
@@ -114,3 +114,17 @@ Checked from the prod box, 2026-11-16: a known ID (the API's own README sample) 
 - isan is unofficial and run by one developer, on Vercel behind a WAF its own code warns about ("many requests in a short time can trigger the WAF"); no key, no SLA. While UniPlay is down it is MLBB's only working provider; the kill switch is the per-game "Requires Player Validation" toggle on `/admin/games`.
 - A Malaysian ID was not tested live (only the README's Indonesian sample); the first post-deploy MLBB checks are the real test: `player_validations.provider = isan` with `country_code = MY`.
 - If isan's upstream ever answers its "Not found" for every ID, valid customers would be told their ID is wrong rather than sent to support. A sudden run of `invalid` rows with `provider = isan` is the sign.
+
+### 2026-11-25 addendum — an invalid answer is confirmed by the next provider
+
+**Context:** The 2026-11-16 addendum's last consequence happened. From about 2026-11-24 15:24 UTC isan answered 404 `{success: false, message: "Not found"}` for every MLBB ID, from the prod box and from outside it (4 IDs found earlier that day, all "Not found" on 2026-11-25). The chain took that as final, so UniPlay was never asked: every MLBB check was `invalid` and checkout, which needs a recent `valid` row, was blocked. The last MLBB order was 2026-11-24 12:45 UTC. UniPlay, tested from the prod box the same morning, answered all 5 recent valid MY IDs correctly (MY, nickname, ~0.25 s) and rejected a made-up ID (~1.2 s).
+
+**Decision:**
+1. In `MlbbPlayerValidator`, an invalid answer from any provider but the last is no longer final: the next provider is asked, and its answer wins. The invalid answer stands only when no later provider can answer (every one unavailable, or the chain's 8 s deadline passed).
+2. Providers are unchanged: isan still reports its explicit "Not found" as invalid, and UniPlay stays last. The rule lives in the chain so a future provider gets it too. Checkout, the reseller bot and the public Game ID Checker share the chain, so all three are covered.
+
+**Rationale:** isan and UniPlay are both unofficial, with no SLA. A provider failing as a plausible "Not found" can't be told apart from a real typo by its response alone, and the cost of trusting it is a blocked sale with a misleading "your ID is wrong". A second opinion costs one UniPlay call (~1.2 s) only on an ID isan rejects.
+
+**Consequence to track:**
+- While isan stays broken, every MLBB check takes isan's ~0.1 s plus UniPlay's answer. If isan never recovers, it can be dropped from the chain.
+- A genuinely wrong ID now waits for UniPlay too, so a UniPlay outage makes a real typo show isan's invalid answer, as before.
