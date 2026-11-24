@@ -1257,9 +1257,9 @@ before building.
      checks each one and an admin reviews only new clippers' first clips, big
      earners, flags and a sample (disclosure toggle required); views are
      tracked every 12 hours for 30 days and credited to a `clipper` ledger
-     balance, paid monthly (TT in RM for foreign clippers). Grilled
-     2026-11-24. **Next:** TikTok support's written answer (asked
-     2026-11-24), the money code-trace pass, then Accepted. Accountant
+     balance, paid monthly (TT in RM for foreign clippers). Grilled and
+     code-traced 2026-11-24. **Next:** TikTok support's written answer
+     (asked 2026-11-24), then Accepted and build. Accountant
      questions before the first payout.
 
 195. **Managed MySQL 1 GiB → 2 GiB, on a trigger** ([ADR-144](./adr/ADR-144-prod-db-capacity-and-telemetry-hygiene.md), founder,

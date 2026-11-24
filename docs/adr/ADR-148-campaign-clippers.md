@@ -1,8 +1,8 @@
 # ADR-148: Campaign clippers — clippers clip a KOL campaign's content and are paid per 1,000 verified views, from a clip budget on the campaign
 
-> **Standing (2026-11-24):** In force as a proposal only (Status: Proposed); nothing here is decided for build. Would extend [ADR-118](./ADR-118-marketing-campaigns.md) (a clip budget as the campaign's third component), [ADR-002](./ADR-002-ledger-based-balance-not-a-mutable-column.md) (a `clipper` ledger owner), [ADR-132](./ADR-132-affiliate-monthly-auto-payout.md) (the monthly payout ticket), [ADR-072](./ADR-072-reseller-system-split.md) and [ADR-133](./ADR-133-partner-onboarding.md) (a third account type and a third host of the partner portal), and [ADR-083](./ADR-083-internal-accounting-financial-reconciliation.md) (its own expense lines). Grilled 2026-11-24; needs the money code-trace pass and TikTok's written answer before Accepted.
+> **Standing (2026-11-24):** In force as a proposal only (Status: Proposed); nothing here is decided for build. Would extend [ADR-118](./ADR-118-marketing-campaigns.md) (a clip budget as the campaign's third component), [ADR-002](./ADR-002-ledger-based-balance-not-a-mutable-column.md) (a `clipper` ledger owner), [ADR-132](./ADR-132-affiliate-monthly-auto-payout.md) (the monthly payout ticket), [ADR-072](./ADR-072-reseller-system-split.md) and [ADR-133](./ADR-133-partner-onboarding.md) (a third account type and a third host of the partner portal), and [ADR-083](./ADR-083-internal-accounting-financial-reconciliation.md) (its own expense lines). Grilled and code-traced 2026-11-24; needs TikTok's written answer before Accepted.
 
-**Status:** Proposed, 2026-11-24. PRD §16 item 203 (group E). Researched with the founder in Malay on 2026-11-24 (R1–R6, below). Decisions 1–16 are the founder's, from the research. Decisions 17–44 were Claude's draft, grilled with the founder in five rounds the same day and settled. Still open before Accepted: TikTok's written answer and the money code-trace pass (gates below).
+**Status:** Proposed, 2026-11-24. PRD §16 item 203 (group E). Researched with the founder in Malay on 2026-11-24 (R1–R6, below). Decisions 1–16 are the founder's, from the research. Decisions 17–44 were Claude's draft, grilled with the founder in five rounds the same day and settled. The money code-trace pass ran the same day (T1–T19 below). Still open before Accepted: TikTok's written answer.
 
 ## Context
 
@@ -26,7 +26,7 @@
 - **Three readers treat every campaign-tagged Envelope expense as KOL fee cash:** `CampaignFeeSchedule::paidThroughSen()` (the KOL's prepaid/accrued balance), `MonthlyAccountingSummaryService::kolFeeLines()` (`kol_fees_paid_sen`) and `envelopeExpensesByCategory()` (which leaves them out of the category lines). A clipper payout tagged with the campaign would show as a KOL fee paid. See decision 41.
 - `LedgerService` (ADR-002): append-only `ledger_entries`; `LedgerOwnerType` is platform | affiliate | reseller_wallet (36 files use it); `credit()` takes an `idempotency_key`, `dedupe_key` is the DB backstop; `withdraw()` debits under a `ledger_accounts` row lock.
 - `withdrawals`: polymorphic `owner_type`/`owner_id`, `payout_period` unique per owner (ADR-132), Malaysian bank snapshot (`bank_name`, `bank_account_no`, `bank_account_holder`), Pending → Approved (debit) → Completed / Rejected, maker-checker. `AffiliateBankDetailsService` + `affiliate_bank_changes` audit bank changes.
-- Partner portal (`reseller/`): `affiliate_users` with polymorphic owner (`AccountOwnerType`: affiliate | reseller, 14 files), Sanctum bearer, MFA (ADR-131), `EnsureAccountType` on every endpoint; `proxy.ts` splits hosts (portal vs `onboarding.`, ADR-133).
+- Partner portal (`reseller/`): `affiliate_users` with polymorphic owner (`AccountOwnerType`: affiliate | reseller, 14 files), Sanctum bearer, no MFA (descoped for the portal, `reseller/src/app/login/page.tsx`), `EnsureAccountType` on every endpoint; `proxy.ts` splits hosts (portal vs `onboarding.`, ADR-133).
 
 ## Decision
 
@@ -45,7 +45,7 @@
 11. **The API cannot see the toggle**, so it is enforced by: a required self-declaration at submit; the admin checking the public "Promotional content" / "Paid partnership" label at QA and rejecting until it is on; the Terms (turning it off later can reverse earnings) and spot checks after approval.
 12. **QA evidence per approved clip:** the reviewing admin, the time, a "disclosure label seen" flag, an optional screenshot, and the clipper's timestamped self-declaration.
 13. **The KOL's written OK** (WhatsApp or email, kept) before a campaign opens for clips.
-14. **Minimum compliance, simple procedures** as long as nothing crucial is breached: clipper Terms and Privacy pages; bank details encrypted and admin-only (the affiliate pattern); no DPO now.
+14. **Minimum compliance, simple procedures** as long as nothing crucial is breached: clipper Terms and Privacy pages; bank details admin-only with one writer and an audit (the affiliate pattern), and encrypted on the clipper (beyond the affiliate pattern: decision T10); no DPO now.
 15. **Before the first clipper payout, not before the build:** the founder asks the accountant (question list drafted when the build starts) about the e-Invoice exemption and related companies, s.107D, s.109B on payments to non-residents, and the DPO.
 16. **Languages: Malay, Indonesian and English**, for the clipper site and its Terms. The clipper's profile has a country, and the payout details follow the country.
 
@@ -105,10 +105,46 @@
 
 **Build order (founder, 2026-11-24).** The core first (accounts, campaign clip terms, review, ledger, payout) with YouTube, and TikTok in Sandbox so its demo can be recorded for app review. If TikTok's review is slow, launch YouTube Shorts first.
 
+### Code-trace pass (2026-11-24): three read-only forks, findings verified
+
+One fork per layer (ledger and payout; accounting readers; auth, portal and admin), each reading real code. Claude re-checked the key findings in code. **These override decisions 17–44 where they conflict.**
+
+**Ledger and budget**
+
+- **T1. A reversal is its own `LedgerService` method** that takes the clipper's `ledger_accounts` lock like `debit()` but has no "insufficient" check, so it can go negative (decision 37). Plain `credit()` takes no lock (`LedgerService.php:68`) and allows a negative amount (`VoucherService.php:94` does it on purpose); an unlocked reversal landing between the opener's plan and its insert would leave a ticket bigger than the balance and a 422 at approve.
+- **T2. One lock order everywhere: the campaign's clip budget row, then the clipper's `ledger_accounts` row**, in credit, reversal and restore. Inside the transaction the budget row's `lockForUpdate` comes before any plain SELECT of budget used (the REPEATABLE READ snapshot gotcha of 2026-11-16), or two snapshot jobs overspend.
+- **T3. Budget used is computed**: the sum of the campaign's clip credits net of reversals, never a counter (the `PromoCode` rule). Each credit carries `reference_type = 'clip_snapshot'` and its snapshot ID. So a reversal gives its budget back. "Never below what has been credited" (decision 25) means never below that net sum.
+- **T4. Ledger types:** `clip_credit` (idempotency key `clip:{clip}:snap:{snapshot}`, well under `varchar(64)`, and added to the `dedupe_key` type list like `wallet_rebate`) and `clip_reversal` (kept out of that list: a clip restored and reversed again needs a second row).
+
+**Payout**
+
+- **T5. A separate `ClipperPayoutService`** with `AffiliateWithdrawalService`'s shape (`min(cut-off, current) − reserve`, skip reasons, the period unique index), not a generalised affiliate service: the affiliate one takes an `Affiliate`, its subscription and RM10. The review reserve fills the fee-reserve slot and counts held-clip credits created **before the cut-off**. `no_bank` includes SWIFT and country for a foreign clipper.
+- **T6. `withdrawals` gets `transfer_fee_sen`** (copied at open, editable while Pending with an audit) **and `transfer_reference`**; SWIFT and bank country as nullable columns (the three bank fields are NOT NULL; `requested_by` is already nullable since 2026-09-02). `amount` stays the gross, which is what `approve()` debits.
+- **T7. `complete()` of a clipper ticket writes its Envelope posting itself**, through `BudgetEnvelopeService::post()` with a new `withdrawalId` argument: one Advertising expense of the **gross** (amount sent + TT fee, the fee named in the description), from an envelope set in the panel. The ledger debit, the clip "paid" line and the Envelope always agree, and the posting can't be forgotten. A completion dated in a closed month fails at `AccountingPeriod::assertOpen` (loud, correct).
+
+**Accounting readers**
+
+- **T8. `envelopeExpensesByCategory()` also filters `whereNull('withdrawal_id')`** (today it filters only `campaign_id`, `MonthlyAccountingSummaryService.php:178`), or clip payouts count twice: in the Advertising category line and in the clip paid line. `paidThroughSen()` and `kolFeeLines()` already ignore an untagged posting. `CashPositionService::envelopes()` counts it, correctly: the cash left the envelope.
+- **T9. The clipper balance is not a cash-position claim**, like an accrued KOL fee: the envelope holds the cash until it is paid, so adding it to `CashPositionService::asOf()` claims would open a gap on every credit. The clip lines in the Monthly Accounting Summary are info lines: accrued = credits net of reversals by `created_at` inside `monthBounds()` (the KL month in UTC, never a UTC day: the snapshot job runs near 00:00 MYT); paid = the T7 postings; **payable = clipper ledger balance + approved-not-completed clipper tickets** (a ticket approved on the 30th and paid on the 2nd is still owed at month end); a negative total shows as "receivable from clippers". They freeze with the close automatically (`MonthCloseService` stores `forPeriod()` in `profit_lines`).
+- **T10. Encryption:** the affiliate bank fields are not encrypted (no cast, `Affiliate.php`); the affiliate pattern is "not fillable, one writer, audited". Clipper bank and SWIFT fields get an `encrypted` cast on the clipper (the `Supplier`/`ResellerWebhook` pattern) and stay in `$hidden`; the withdrawal snapshot stays as for affiliates.
+- **T11. Scenario builder:** a clipper flow in `MoneyFlows` (credit → reversal → ticket → approve → complete with its posting) proves the cash gap stays 0 and T8's filter. Transaction register: clipper withdrawals get a name (today "Withdrawal payout — clipper" with none).
+
+**Auth, portal, admin**
+
+- **T12. `AffiliateUser::ownerBusinessName()` is a two-arm `match`**: a clipper throws `UnhandledMatchError` in invite and password reset, and `forgotPassword` runs inside `defer()`, so the reset email silently never arrives. Add a Clipper arm and a test. The reset link picks its base URL by owner type (today always the portal's).
+- **T13. Routes:** a `/clipper` prefix with `account.type:clipper`, a clipper status denial in `EnsureAccountType` (its status check is reseller-only), the login response gets a `clipper` key, and the ADR-072 route-table test (`RouteAccessTest`) covers the third type. `affiliate_users.email` is unique across types, so one email cannot be both a partner and a clipper (fine with decision 20).
+- **T14. The portal frontend is typed for two owner types** (`lib/auth.ts`, `portal-nav.ts` and two-way ternaries in several pages): a clipper would silently get the Affiliate views. The clipper host serves its own route group and `proxy.ts` keeps clippers out of portal routes and partners out of clipper routes. `CLIPPERS_URL` in CORS and services config; no Sanctum stateful entry (bearer).
+- **T15. No MFA** for clippers, as the portal (decision 17's "MFA optional" was based on a wrong reading).
+- **T16. Google and TikTok sign-in are new code** (no Socialite or OAuth login today; Socialite would be a new dependency: decide at build, a thin HTTP client is enough for two providers). Tokens use the `encrypted` cast and `$hidden`.
+- **T17. The KOL OK file uses `AccountingFileStore`** on the accounting disk (`r2_accounting` on prod) and is downloaded through a streamed admin endpoint, like Envelope receipts (decision 27's "temporary link" corrected).
+- **T18. Admin withdrawals payload gets a generic `owner{type,id,name}`**, clipper bank-change detection (today `null` for non-affiliates, so the warning would silently vanish), and SWIFT and TT-fee columns. Clip screens get their own controller, service and page components: `CampaignController` (343 lines) and the campaign page (395) would pass ~500.
+- **T19. The clipper campaign view shows only the rate, budget left and the brief**, never the KOL fee, sales, profit or anything from `CampaignMonthStatement`.
+
+**Concurrency proofs to build** (`tests/Concurrency`, real subprocesses): credit vs credit on one budget (overspend); reversal vs the monthly opener; reversal vs approve; restore vs reversal of one clip.
+
 ### Gates before Accepted and before build
 
 - **TikTok support's written answer** on III.3(c) commercial consent and on Malaysian and Indonesian users. A "no" stops the TikTok half; YouTube alone may not be worth it.
-- The money code-trace pass (AGENTS.md), one fork per layer: ledger and payout; accounting readers (the three campaign-tag readers, month close, Monthly Accounting Summary, scenario builder); portal and admin readers of `LedgerOwnerType` and `AccountOwnerType`.
 - Before the first payout (not the build): decision 15's accountant answers.
 
 ## Rationale
@@ -122,7 +158,7 @@
 
 ## Consequence to track
 
-- A new `LedgerOwnerType` and `AccountOwnerType` case touches every `match` over them (36 and 14 files): the code trace lists each.
+- A new `LedgerOwnerType` and `AccountOwnerType` case: T3, T9, T12–T14 and T18 list every reader that needs it.
 - TikTok's app review is on the critical path: build the connect and submit flow in Sandbox first, record the demo, then submit (days to 2 weeks, not guaranteed).
 - `view_count` freshness is undocumented; a 12-hour job may lag. Tracking cost: about 2 TikTok calls per clipper per run.
 - The budget lock serialises credits per campaign; fine at today's scale (one row per campaign; revisit if a campaign ever has thousands of active clips).
