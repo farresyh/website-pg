@@ -3,11 +3,13 @@
 namespace Tests\Feature\Http\Controllers\Webhooks;
 
 use App\Models\Game;
+use App\Models\LateSupplierResult;
 use App\Models\Order;
 use App\Models\OrderDeliveryLeg;
 use App\Models\Package;
 use App\Models\Supplier;
 use App\Models\SupplierLedgerEntry;
+use App\Models\SupplierReference;
 use App\Services\Backup\BackupFailureAlerter;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
@@ -180,5 +182,28 @@ class GamevionWebhookControllerTest extends TestCase
 
         $this->send($this->gvOrder('successful', 'REF-NOPE'))->assertNotFound();
         $this->send($this->gvOrder('successful'), ['event' => 'schedule.updated'])->assertOk()->assertJson(['message' => 'ignored']);
+    }
+
+    /** ADR-102 2026-11-24 addendum: a result for a reference the order has since replaced. */
+    public function test_a_success_on_a_superseded_reference_is_kept_and_alerted_without_touching_the_order(): void
+    {
+        $alerter = Mockery::mock(BackupFailureAlerter::class);
+        $alerter->shouldReceive('alert')->once()->withArgs(fn ($context, $message) => str_contains($message, 'delivered twice'));
+        $this->app->instance(BackupFailureAlerter::class, $alerter);
+        $order = $this->pendingOrder(['delivery_status' => DeliveryStatus::Delivered->value]);
+        SupplierReference::register($order->supplier_id, 'REF-GV-OLD', $order->id, null, 'mlbb_sgmy:86');
+
+        $this->send($this->gvOrder('successful', 'REF-GV-OLD'))->assertOk()->assertJson(['message' => 'superseded reference']);
+        $this->send($this->gvOrder('failed', 'REF-GV-OLD'))->assertOk();
+
+        $this->assertSame(DeliveryStatus::Delivered, $order->fresh()->delivery_status);
+        $this->assertSame('REF-GV-OLD', LateSupplierResult::query()->sole()->supplier_reference);
+    }
+
+    public function test_a_reference_never_sent_is_still_404(): void
+    {
+        $this->pendingOrder();
+
+        $this->send($this->gvOrder('successful', 'REF-NEVER-SENT'))->assertStatus(404);
     }
 }
