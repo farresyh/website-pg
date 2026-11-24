@@ -547,7 +547,8 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::get('/payout-run', [WithdrawalController::class, 'payoutRun']);
         Route::patch('/{withdrawal}/approve', [WithdrawalController::class, 'approve'])->middleware('mfa.stepup');
         Route::patch('/{withdrawal}/reject', [WithdrawalController::class, 'reject']);
-        Route::patch('/{withdrawal}/complete', [WithdrawalController::class, 'complete']);
+        Route::post('/{withdrawal}/complete', [WithdrawalController::class, 'complete'])->middleware('mfa.stepup');
+        Route::get('/{withdrawal}/proof', [WithdrawalController::class, 'downloadProof']);
     });
 
     // REV-1..5 (ADR-053) — PRD §3: "Admin ... manages orders, reports,

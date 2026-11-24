@@ -51,6 +51,7 @@ class AdminMfaStepUpTest extends TestCase
             'POST api/resellers/{reseller}/close mfa.stepup',
             'POST api/resellers/{reseller}/wallet/credit mfa.stepup',
             'POST api/vouchers/{voucher}/cash-refund mfa.stepup',
+            'POST api/withdrawals/{withdrawal}/complete mfa.stepup',
             'PUT api/admin-users/{admin_user} mfa.stepup',
             'PUT api/affiliates/{affiliate}/domains/{affiliateDomain}/payments-approval mfa.stepup',
             'PUT api/middleware/payment-gateways/{gatewayKey} mfa.stepup',

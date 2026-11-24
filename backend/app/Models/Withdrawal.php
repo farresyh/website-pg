@@ -21,11 +21,15 @@ class Withdrawal extends Model
         'affiliate_user_id',
         'approved_by',
         'processed_at',
+        'transferred_on',
+        'bank_reference',
+        'proof_path',
     ];
 
     protected $casts = [
         'amount' => 'integer',
         'status' => WithdrawalStatus::class,
         'processed_at' => 'datetime',
+        'transferred_on' => 'date',
     ];
 }
