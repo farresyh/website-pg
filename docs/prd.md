@@ -895,6 +895,7 @@ before building.
 - **151** A partner sandbox (test-type reseller API key), its own money-critical ADR. Its trigger (item 146) has fallen.
 - **152** Refresh the admin sandbox (`/middleware/sandbox`) for wallet and combo orders; do it with item 151, which shares `FakeSupplierAdapter` (its 21 tests pass as of 2026-10-31).
 - **194** Leader and agents on a Telegram bot ([ADR-143](./adr/ADR-143-leader-agent-telegram-bot.md), Proposed, founder, 2026-11-18): a reseller becomes a leader with their own agents (agent balances, leader markup, top-ups paid to the leader). Gated on the founder confirming demand with resellers. Details below.
+- **203** Campaign clippers ([ADR-148](./adr/ADR-148-campaign-clippers.md), Proposed, founder, 2026-11-24): clippers clip a KOL campaign's content and are paid per 1,000 verified views from a clip budget on the campaign; TikTok + YouTube Shorts through official APIs; clippers from Indonesia welcome. Details below.
 
 ## Details
 
@@ -1248,6 +1249,18 @@ before building.
      founder confirms with resellers that they want it and that agents will
      use Telegram. Then: grill decisions 10–18 and the open questions, run the
      money code trace, mark Accepted.
+
+203. **Campaign clippers** ([ADR-148](./adr/ADR-148-campaign-clippers.md), Proposed,
+     founder, 2026-11-24). A clip budget for the whole campaign (default RM200) and rate
+     (default RM2 per 1,000 verified views) on each KOL campaign; clippers
+     connect TikTok (Login Kit) or YouTube, submit public clips; the system
+     checks each one and an admin reviews only new clippers' first clips, big
+     earners, flags and a sample (disclosure toggle required); views are
+     tracked every 12 hours for 30 days and credited to a `clipper` ledger
+     balance, paid monthly (TT in RM for foreign clippers). Grilled and
+     code-traced 2026-11-24. **Next:** TikTok support's written answer
+     (asked 2026-11-24), then Accepted and build. Accountant
+     questions before the first payout.
 
 195. **Managed MySQL 1 GiB → 2 GiB, on a trigger** ([ADR-144](./adr/ADR-144-prod-db-capacity-and-telemetry-hygiene.md), founder,
      2026-11-18). The cluster is 1 GiB on purpose; memory sits flat at about
