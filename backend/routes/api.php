@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AccountingEvidenceController;
 use App\Http\Controllers\Admin\AccountingSummaryController;
 use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\Admin\AffiliateController;
@@ -970,6 +971,9 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         // ADR-083 decision 8 — read-only Monthly Accounting Summary.
         Route::get('/summary', [AccountingSummaryController::class, 'show']);
         // ADR-083 2026-10-10 addendum, decisions 9–14 — the month close (the only profit allocation) and its cash accounts.
+        // ADR-083 2026-11-25 addendum, decision 6: late proof or a written reason, allowed on a closed month.
+        Route::post('/evidence', [AccountingEvidenceController::class, 'store']);
+        Route::get('/evidence/{evidence}/file', [AccountingEvidenceController::class, 'download']);
         Route::get('/month-close', [MonthCloseController::class, 'show']);
         Route::post('/month-close', [MonthCloseController::class, 'store']);
         Route::post('/month-close/{close}/reopen', [MonthCloseController::class, 'reopen']);

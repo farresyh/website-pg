@@ -2427,3 +2427,38 @@ Merge `a387cd41`, box release `83898144`, deployed 17:19 UTC, migration batch 79
 
 It caught one bug that the suite missed. The model cast `transferred_on` as `date`, so the admin JSON carried `2026-11-25T00:00:00.000000Z` and the list would have printed that. It is now `date:Y-m-d`, as on `VoucherCashRefund` and `SupplierTransfer`, and the controller test asserts the plain day.
 
+## 2026-11-25 — Item 81 PR 2: the evidence store and the proof gate on month close (ADR-083 2026-11-25 addendum, decisions 5 and 6)
+
+**What.**
+- `accounting_evidence` is a new append-only table. Each row is a file or a written reason (at least 10 characters) for one record that moved real money. It is written only by `AccountingEvidenceService::add()`, under `accounting/evidence/YYYY/MM`. It is allowed on a closed month, since it moves no money.
+- `EvidenceSubject` names the six kinds of record: envelope expense, director-paid expense, funding, repayment and distribution (one subject, `envelope_posting`), plus supplier transfer, wallet manual credit, closed-account refund, voucher cash refund and affiliate payout.
+- `gapsFor()` lists the month's records with no proof file that exists and no evidence. It checks that the file is really there; two September receipts point at nothing.
+- `MonthCloseService::blockedReason()` refuses the close while the list is not empty. The preview returns `proof_gaps`, and Month Close shows them with Add proof (file or reason), on a closed month too.
+- Exempt: internal transfers, profit allocations, reversal rows, voided originals, voided supplier transfers, and CHIP money (proved by the settlement file).
+
+**Found while building.** Closed-account refunds (`wallet_closure_refund`) are real money out with only a bank reference, missed by the stress-test list. They are now a subject; their proof goes in the evidence store. There are none on prod yet.
+
+**Tests.**
+- `AccountingEvidenceTest`, 13 tests: listing, every posting type, voids, a missing file, a reason or a late file clearing it, a short reason refused, a no-proof record refused, a closed month, append-only, supplier transfers, wallet credits and closure refunds, a payout with a missing file, month scoping, and API plus download.
+- The financial scenario now records receipts like a real admin, and its closure refund goes through the evidence store. Its test and the cash-equation test fake the disks. Without this, 32 tests were refused by the new gate, which is the intended effect.
+- Full suite 4,215 green.
+- Admin tsc, lint and token tests pass. `--color-warning-200` does not exist, so it was replaced before Tailwind could drop it.
+- Dev DB migrated.
+
+**Browser check.** Throwaway sqlite backend, local disks. Two October expenses without receipts:
+- both are listed on Month Close;
+- a 5-character reason is refused;
+- a written reason clears one and a file clears the other;
+- the list goes.
+
+## 2026-11-25 — Release #856 (`staging`→`main`, founder: "release terus")
+
+Merge `f257007c`, box release `83939603`, deployed 05:17 UTC, migration batch 80. Carries #855 (item 81 PR 1: withdrawal payout proof; CHIP upload refused in a closed month) and docs #854. It had to be live before PajoStore's first auto-payout ticket on 2026-12-01.
+
+**Checked on prod after the deploy (read-only):**
+- `current` → `83939603` (`f257007`);
+- `withdrawals` has `transferred_on`, `bank_reference` and `proof_path`;
+- `recordPayout()` is in the live code;
+- `/api/health` 200;
+- 0 withdrawals so far, so nothing to backfill.
+

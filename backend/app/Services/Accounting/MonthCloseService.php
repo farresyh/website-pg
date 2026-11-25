@@ -37,6 +37,7 @@ final class MonthCloseService
         private readonly BudgetEnvelopeService $envelopes,
         private readonly RebateMonthService $rebates,
         private readonly CampaignFeeSchedule $campaignFees,
+        private readonly AccountingEvidenceService $evidence,
     ) {}
 
     /** @return array<string, mixed> */
@@ -47,11 +48,14 @@ final class MonthCloseService
         $prior = $close?->prior_adjustment_sen ?? $this->priorAdjustment($year, $month);
         $allocate = $close?->allocated_sen ?? $lines['operating_profit_sen'] + $prior;
         $expenses = $this->summary->envelopeExpensesByCategory($year, $month);
+        // ADR-083 2026-11-25 addendum, decision 5: listed for a closed month too, where late proof is still welcome.
+        $proofGaps = $this->evidence->gapsFor($year, $month);
 
         return [
             'period' => sprintf('%04d-%02d', $year, $month),
             'label' => self::label($year, $month),
-            'blocked_reason' => $close === null ? $this->blockedReason($year, $month) : null,
+            'blocked_reason' => $close === null ? $this->blockedReason($year, $month, $proofGaps) : null,
+            'proof_gaps' => $proofGaps,
             'operating_profit_sen' => $lines['operating_profit_sen'],
             'prior_adjustment_sen' => $prior,
             'allocate_sen' => $allocate,
@@ -166,7 +170,8 @@ final class MonthCloseService
     }
 
     /** Why this month can't be closed now, or null when it can. */
-    private function blockedReason(int $year, int $month): ?string
+    /** @param  ?list<array<string, mixed>>  $proofGaps  already computed by the caller, or null to compute here */
+    private function blockedReason(int $year, int $month, ?array $proofGaps = null): ?string
     {
         $start = Carbon::create($year, $month, 1)->toDateString();
 
@@ -186,7 +191,14 @@ final class MonthCloseService
         }
 
         // ADR-139 decision 23: the month's rebate figures must be final before it closes.
-        return $this->rebates->closeBlocker($year, $month);
+        if (($rebates = $this->rebates->closeBlocker($year, $month)) !== null) {
+            return $rebates;
+        }
+
+        // ADR-083 2026-11-25 addendum, decision 5: every record that moved real money has its proof or a written reason.
+        $gaps = count($proofGaps ?? $this->evidence->gapsFor($year, $month));
+
+        return $gaps === 0 ? null : sprintf('%d money record%s in %s %s no proof. Attach the receipt, or write why there is none, in the list below.', $gaps, $gaps === 1 ? '' : 's', self::label($year, $month), $gaps === 1 ? 'has' : 'have');
     }
 
     /**

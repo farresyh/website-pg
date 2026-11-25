@@ -1,0 +1,194 @@
+<?php
+
+namespace App\Services\Accounting;
+
+use App\Models\AccountingEvidence;
+use App\Models\BudgetEnvelopePosting;
+use App\Models\LedgerEntry;
+use App\Models\SupplierTransfer;
+use App\Models\VoucherCashRefund;
+use App\Models\WalletTopupReceipt;
+use App\Models\Withdrawal;
+use App\Services\Ledger\LedgerOwnerType;
+use App\Services\Withdrawal\WithdrawalStatus;
+use App\Support\MalaysiaTime;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * ADR-083 2026-11-25 addendum, decisions 5 and 6. The one place that knows
+ * which records moved real money, what proof each carries, and how late
+ * proof or a written reason is added.
+ *
+ * A record has proof when its own file exists on its disk, or an evidence
+ * row holds a file that exists, or an evidence row holds a written reason.
+ * Existence is checked, not just the column: two September receipts point
+ * at files that are not in the bucket.
+ */
+final class AccountingEvidenceService
+{
+    /** A written reason must say something; "n/a" is not a reason. */
+    public const MIN_NOTE_LENGTH = 10;
+
+    /** Postings that move money in or out of the company; transfers and allocations stay inside it. */
+    private const POSTING_TYPES = [
+        EnvelopePostingType::Expense,
+        EnvelopePostingType::DirectorPaidExpense,
+        EnvelopePostingType::Funding,
+        EnvelopePostingType::Repayment,
+        EnvelopePostingType::Distribution,
+    ];
+
+    /**
+     * The month's real-money records with no usable proof.
+     *
+     * @return list<array{subject_type: string, subject_label: string, subject_id: int, date: string, amount_sen: int, description: string, problem: 'no_proof'|'file_missing'}>
+     */
+    public function gapsFor(int $year, int $month): array
+    {
+        $records = collect(EvidenceSubject::cases())->flatMap(fn (EvidenceSubject $subject) => $this->records($subject, $year, $month));
+        $evidence = AccountingEvidence::query()
+            ->whereIn('subject_type', $records->pluck('subject_type')->unique()->map->value->all())
+            ->get()
+            ->groupBy(fn (AccountingEvidence $e) => $e->subject_type->value.':'.$e->subject_id);
+
+        return $records
+            ->map(fn (array $r) => [...$r, 'problem' => $this->problem($r, $evidence->get($r['subject_type']->value.':'.$r['id'], collect()))])
+            ->filter(fn (array $r) => $r['problem'] !== null)
+            ->sortBy([['date', 'asc'], ['id', 'asc']])
+            ->map(fn (array $r) => [
+                'subject_type' => $r['subject_type']->value,
+                'subject_label' => $r['subject_type']->label(),
+                'subject_id' => $r['id'],
+                'date' => $r['date'],
+                'amount_sen' => $r['amount_sen'],
+                'description' => $r['description'],
+                'problem' => $r['problem'],
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Adds a proof file or a written reason. Allowed on a closed month: it
+     * moves no money and changes no figure, only what the month can show.
+     */
+    public function add(EvidenceSubject $subject, int $subjectId, ?UploadedFile $file, ?string $note, int $adminUserId): AccountingEvidence
+    {
+        $note = $note === null ? null : trim($note);
+        if ($file === null && mb_strlen((string) $note) < self::MIN_NOTE_LENGTH) {
+            throw ValidationException::withMessages(['note' => ['Attach the proof, or write why there is none (at least '.self::MIN_NOTE_LENGTH.' characters).']]);
+        }
+
+        $record = $this->records($subject, null, null, $subjectId)->first()
+            ?? throw ValidationException::withMessages(['subject_id' => ['This record did not move real money, so it needs no proof.']]);
+
+        return AccountingFileStore::storeThen($file, config('filesystems.accounting_disk'), 'accounting/evidence', $record['date'],
+            fn (?string $path) => AccountingEvidence::query()->create([
+                'subject_type' => $subject,
+                'subject_id' => $subjectId,
+                'path' => $path,
+                'original_name' => $file?->getClientOriginalName(),
+                'note' => $note === '' ? null : $note,
+                'created_by' => $adminUserId,
+            ]));
+    }
+
+    /** @param  Collection<int, AccountingEvidence>  $evidence */
+    private function problem(array $record, Collection $evidence): ?string
+    {
+        $accounting = Storage::disk(config('filesystems.accounting_disk'));
+
+        if ($evidence->contains(fn (AccountingEvidence $e) => $e->note !== null || ($e->path !== null && $accounting->exists($e->path)))) {
+            return null;
+        }
+        if ($record['file'] !== null && Storage::disk($record['file']['disk'])->exists($record['file']['path'])) {
+            return null;
+        }
+
+        return $record['file'] !== null || $evidence->isNotEmpty() ? 'file_missing' : 'no_proof';
+    }
+
+    /**
+     * The records of one kind that need proof, for one Malaysia month, or one record by id.
+     *
+     * @return Collection<int, array{subject_type: EvidenceSubject, id: int, date: string, amount_sen: int, description: string, file: ?array{disk: string, path: string}}>
+     */
+    private function records(EvidenceSubject $subject, ?int $year, ?int $month, ?int $id = null): Collection
+    {
+        [$from, $to] = $year === null ? [null, null] : MonthlyAccountingSummaryService::monthBounds($year, $month);
+        $firstDay = $from?->copy()->setTimezone(MalaysiaTime::TIMEZONE)->toDateString();
+        $nextFirstDay = $to?->copy()->setTimezone(MalaysiaTime::TIMEZONE)->toDateString();
+        $disk = config('filesystems.accounting_disk');
+        $own = fn (?string $path, ?string $onDisk = null) => $path === null ? null : ['disk' => $onDisk ?? $disk, 'path' => $path];
+        $klDay = fn ($instant) => Carbon::parse($instant)->setTimezone(MalaysiaTime::TIMEZONE)->toDateString();
+        $row = fn (int $rowId, string $date, int $amount, string $description, ?array $file) => [
+            'subject_type' => $subject, 'id' => $rowId, 'date' => $date, 'amount_sen' => $amount, 'description' => $description, 'file' => $file,
+        ];
+
+        return match ($subject) {
+            EvidenceSubject::EnvelopePosting => BudgetEnvelopePosting::query()
+                ->whereIn('type', array_map(fn (EnvelopePostingType $t) => $t->value, self::POSTING_TYPES))
+                ->whereNull('reverses_posting_id')
+                ->whereNotExists(fn ($q) => $q->from('budget_envelope_postings as reversal')->whereColumn('reversal.reverses_posting_id', 'budget_envelope_postings.id'))
+                ->when($id, fn ($q) => $q->whereKey($id))
+                ->when($firstDay, fn ($q) => $q->where('transaction_date', '>=', $firstDay)->where('transaction_date', '<', $nextFirstDay))
+                ->get()
+                ->map(fn (BudgetEnvelopePosting $p) => $row($p->id, $p->transaction_date->toDateString(), (int) $p->amount_sen, $p->type->label().': '.$p->description, $own($p->receipt_path))),
+
+            EvidenceSubject::SupplierTransfer => SupplierTransfer::query()
+                ->with('supplier:id,name')
+                ->whereNull('voided_at')
+                ->when($id, fn ($q) => $q->whereKey($id))
+                ->when($firstDay, fn ($q) => $q->where('transferred_on', '>=', $firstDay)->where('transferred_on', '<', $nextFirstDay))
+                ->get()
+                ->map(fn (SupplierTransfer $t) => $row($t->id, $t->transferred_on->toDateString(), (int) $t->amount_myr_sent, 'Transfer to '.($t->supplier?->name ?? 'supplier')." via {$t->source_channel}", $own($t->receipt_path))),
+
+            EvidenceSubject::WalletManualCredit, EvidenceSubject::WalletClosureRefund => $this->walletEntries($subject, $from, $to, $id)
+                ->map(fn (LedgerEntry $e) => $row($e->id, $klDay($e->created_at), abs((int) $e->amount), $subject->label()." for reseller #{$e->owner_id}".($e->reason ? " — {$e->reason}" : ''), $this->walletReceipt($e))),
+
+            EvidenceSubject::VoucherCashRefund => VoucherCashRefund::query()
+                ->with('voucher:id,code')
+                ->when($id, fn ($q) => $q->whereKey($id))
+                ->when($from, fn ($q) => $q->where('created_at', '>=', $from)->where('created_at', '<', $to))
+                ->get()
+                ->map(fn (VoucherCashRefund $r) => $row($r->id, $r->transferred_on->toDateString(), (int) $r->amount_sen, "Voucher {$r->voucher?->code} refunded, bank ref {$r->bank_reference}", $own($r->proof_path))),
+
+            EvidenceSubject::Withdrawal => Withdrawal::query()
+                ->where('status', WithdrawalStatus::Completed->value)
+                ->whereNotNull('processed_at')
+                ->when($id, fn ($q) => $q->whereKey($id))
+                ->when($from, fn ($q) => $q->where('processed_at', '>=', $from)->where('processed_at', '<', $to))
+                ->get()
+                ->map(fn (Withdrawal $w) => $row($w->id, $w->transferred_on?->toDateString() ?? $klDay($w->processed_at), (int) $w->amount, "Payout #{$w->id} to {$w->bank_account_holder}", $own($w->proof_path))),
+        };
+    }
+
+    /** @return Collection<int, LedgerEntry> */
+    private function walletEntries(EvidenceSubject $subject, ?Carbon $from, ?Carbon $to, ?int $id): Collection
+    {
+        return LedgerEntry::query()
+            ->where('owner_type', LedgerOwnerType::ResellerWallet->value)
+            ->when($subject === EvidenceSubject::WalletManualCredit,
+                // The same selection as the Register's manual-credit rows: a top-up with no CHIP attempt behind it.
+                fn ($q) => $q->where('type', 'wallet_topup')->where(fn ($q) => $q->whereNull('reference_type')->orWhere('reference_type', '!=', 'wallet_topup_attempt')),
+                fn ($q) => $q->where('type', 'wallet_closure_refund'))
+            ->when($id, fn ($q) => $q->whereKey($id))
+            ->when($from, fn ($q) => $q->where('created_at', '>=', $from)->where('created_at', '<', $to))
+            ->get();
+    }
+
+    /** @return ?array{disk: string, path: string} */
+    private function walletReceipt(LedgerEntry $entry): ?array
+    {
+        if ($entry->reference_type !== 'wallet_topup_receipt') {
+            return null;
+        }
+        $receipt = WalletTopupReceipt::query()->find($entry->reference_id);
+
+        return $receipt === null ? null : ['disk' => $receipt->disk, 'path' => $receipt->path];
+    }
+}

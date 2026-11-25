@@ -17,6 +17,7 @@ import { notify } from "@/components/ui/toast";
 import { formatRm } from "@/lib/budget-envelopes";
 import { closeMonth, createCashAccount, reopenMonthClose, updateCashAccount, type MonthClose } from "@/lib/accounting-summary";
 import { CashEquationTable, cashGapSen } from "@/components/accounting/CashEquationTable";
+import { ProofGapsList } from "@/components/accounting/ProofGapsList";
 
 /** "12.34" or "-12.34" → sen; NaN otherwise. A loss month allocates negatively. */
 function signedRmToSen(rm: string): number {
@@ -113,6 +114,8 @@ export function MonthClosePanel({ year, month, data, onChanged }: Props) {
           This month&apos;s live figure has moved by {formatRm(close.drift_sen)} since it was closed. The next close carries it as a prior-month adjustment.
         </p>
       )}
+
+      <ProofGapsList gaps={data.proof_gaps} onAdded={onChanged} />
 
       {close ? (
         <>

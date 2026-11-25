@@ -88,6 +88,7 @@ trait MoneyFlows
             $this->admin->id,
             PaidFrom::Farres,
             FundType::ShareCapital,
+            receipt: UploadedFile::fake()->create('receipt.pdf', 10, 'application/pdf'),
         );
         $this->bank($sen);
     }
@@ -200,7 +201,7 @@ trait MoneyFlows
     {
         app(SupplierFundingService::class)->recordTransfer(
             $this->idrSupplier, now('Asia/Kuala_Lumpur')->toDateString(), 'wise', $myrSen, $feeSen, 'IDR',
-            number_format($myrSen / 100 * $idrPerMyr, 4, '.', ''), null, 'SCN-IDR-'.(++$this->sequence), null, $this->admin->id, PaidFrom::CompanyAccount,
+            number_format($myrSen / 100 * $idrPerMyr, 4, '.', ''), null, 'SCN-IDR-'.(++$this->sequence), UploadedFile::fake()->create('receipt.pdf', 10, 'application/pdf'), $this->admin->id, PaidFrom::CompanyAccount,
         );
         $this->bank(-$myrSen - $feeSen);
     }
