@@ -9,6 +9,7 @@ use App\Support\OutboundUrlGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 
 abstract class TestCase extends BaseTestCase
@@ -23,6 +24,12 @@ abstract class TestCase extends BaseTestCase
         parent::setUp();
 
         Http::preventStrayRequests();
+
+        // The same for files: a test that closes a month builds a real month-end pack
+        // (ADR-083 2026-11-25 addendum), and receipts are stored on these disks. On a
+        // developer's machine they could point at the real bucket; never write there.
+        Storage::fake(config('filesystems.accounting_disk'));
+        Storage::fake(config('filesystems.wallet_receipts_disk'));
     }
 
     /**
