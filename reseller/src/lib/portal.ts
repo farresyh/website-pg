@@ -210,6 +210,9 @@ export interface WithdrawalRow {
   admin_note: string | null;
   created_at: string | null;
   processed_at: string | null;
+  /** The KL day the payout transfer was sent, and the bank's reference (ADR-083 2026-11-25 addendum). */
+  transferred_on: string | null;
+  bank_reference: string | null;
 }
 
 export interface WithdrawalsResponse {

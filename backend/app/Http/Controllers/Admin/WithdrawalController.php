@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Withdrawal\CompleteWithdrawalRequest;
 use App\Http\Requests\Withdrawal\RejectWithdrawalRequest;
 use App\Models\Affiliate;
 use App\Models\Withdrawal;
@@ -15,7 +16,9 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * WTH-1..5 — reviews withdrawal requests (the platform opens one per affiliate
@@ -220,30 +223,18 @@ class WithdrawalController extends Controller
         return response()->json($withdrawal->fresh());
     }
 
-    /**
-     * Same lock rationale as approve()/reject(): two admins marking the
-     * same withdrawal completed at nearly the same time could otherwise
-     * both pass the Approved check before either commits.
-     */
-    public function complete(Request $request, Withdrawal $withdrawal): JsonResponse
+    /** ADR-083 2026-11-25 addendum, decision 7: `AffiliateWithdrawalService::recordPayout()` is the one writer. */
+    public function complete(CompleteWithdrawalRequest $request, Withdrawal $withdrawal, AffiliateWithdrawalService $payouts): JsonResponse
     {
-        $withdrawal = DB::transaction(function () use ($withdrawal) {
-            $locked = Withdrawal::query()->lockForUpdate()->findOrFail($withdrawal->id);
+        $paid = $payouts->recordPayout($withdrawal, $request->validated('transferred_on'), $request->validated('bank_reference'), $request->file('proof'));
 
-            if ($locked->status !== WithdrawalStatus::Approved) {
-                throw ValidationException::withMessages([
-                    'status' => ['Only an approved withdrawal can be marked completed.'],
-                ]);
-            }
+        return response()->json($paid->fresh());
+    }
 
-            $locked->update([
-                'status' => WithdrawalStatus::Completed,
-                'processed_at' => now(),
-            ]);
+    public function downloadProof(Withdrawal $withdrawal): StreamedResponse
+    {
+        $path = $withdrawal->proof_path ?? abort(404);
 
-            return $locked;
-        });
-
-        return response()->json($withdrawal->fresh());
+        return Storage::disk(config('filesystems.accounting_disk'))->download($path, "withdrawal-{$withdrawal->id}-payout-proof.".pathinfo($path, PATHINFO_EXTENSION));
     }
 }

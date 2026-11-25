@@ -81,6 +81,24 @@ class AffiliateWithdrawalTest extends TestCase
             ->assertJsonCount(1, 'withdrawals');
     }
 
+    /** ADR-083 2026-11-25 addendum, decision 7: the affiliate sees when and with what reference it was paid, never the proof file. */
+    public function test_a_paid_ticket_shows_the_transfer_date_and_bank_reference_but_not_the_proof(): void
+    {
+        $mine = $this->affiliate('Mine');
+        Withdrawal::query()->create([
+            'owner_type' => 'affiliate', 'owner_id' => $mine->id, 'amount' => 10000,
+            'bank_name' => 'Maybank', 'bank_account_no' => '1', 'bank_account_holder' => 'Mine',
+            'status' => 'completed', 'requested_by' => null, 'processed_at' => now(),
+            'transferred_on' => '2026-12-02', 'bank_reference' => 'MBB-778812', 'proof_path' => 'accounting/withdrawal-payouts/2026/12/x.png',
+        ]);
+
+        $row = $this->withToken($this->tokenFor($mine))->getJson('/api/affiliate/withdrawals')->assertOk()->json('withdrawals.0');
+
+        $this->assertSame('2026-12-02', $row['transferred_on']);
+        $this->assertSame('MBB-778812', $row['bank_reference']);
+        $this->assertArrayNotHasKey('proof_path', $row);
+    }
+
     public function test_index_returns_the_payout_block_with_the_fee_reserve_and_bank_flag(): void
     {
         $affiliate = $this->affiliate();

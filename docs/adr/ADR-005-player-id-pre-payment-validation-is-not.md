@@ -117,7 +117,7 @@ Checked from the prod box, 2026-11-16: a known ID (the API's own README sample) 
 
 ### 2026-11-25 addendum — an invalid answer is confirmed by the next provider
 
-**Context:** The 2026-11-16 addendum's last consequence happened. From about 2026-11-24 15:24 UTC isan answered 404 `{success: false, message: "Not found"}` for every MLBB ID, from the prod box and from outside it (4 IDs found earlier that day, all "Not found" on 2026-11-25). The chain took that as final, so UniPlay was never asked: every MLBB check was `invalid` and checkout, which needs a recent `valid` row, was blocked. The last MLBB order was 2026-11-24 12:45 UTC. UniPlay, tested from the prod box the same morning, answered all 5 recent valid MY IDs correctly (MY, nickname, ~0.25 s) and rejected a made-up ID (~1.2 s).
+**Context:** The 2026-11-16 addendum's last consequence happened. From about 2026-11-24 15:24 UTC isan answered 404 `{success: false, message: "Not found"}` for every MLBB ID, from the prod box and from outside it (4 IDs found earlier that day were all "Not found" at about 16:40 UTC). The chain took that as final, so UniPlay was never asked: every MLBB check was `invalid` and checkout, which needs a recent `valid` row, was blocked. The last MLBB order was 2026-11-24 12:45 UTC. UniPlay, tested from the prod box in the same hour, answered all 5 recent valid MY IDs correctly (MY, nickname, ~0.25 s) and rejected a made-up ID (~1.2 s).
 
 **Decision:**
 1. In `MlbbPlayerValidator`, an invalid answer from any provider but the last is no longer final: the next provider is asked, and its answer wins. The invalid answer stands only when no later provider can answer (every one unavailable, or the chain's 8 s deadline passed).
@@ -126,5 +126,5 @@ Checked from the prod box, 2026-11-16: a known ID (the API's own README sample) 
 **Rationale:** isan and UniPlay are both unofficial, with no SLA. A provider failing as a plausible "Not found" can't be told apart from a real typo by its response alone, and the cost of trusting it is a blocked sale with a misleading "your ID is wrong". A second opinion costs one UniPlay call (~1.2 s) only on an ID isan rejects.
 
 **Consequence to track:**
-- While isan stays broken, every MLBB check takes isan's ~0.1 s plus UniPlay's answer. If isan never recovers, it can be dropped from the chain.
+- isan recovered by itself: the last wrong "invalid" was 16:30 UTC and its first valid answer after the release came at 17:25 UTC, so the outage lasted about one to two hours. Released via #853 (17:19 UTC). If isan breaks this way again, every MLBB check takes isan's ~0.1 s plus UniPlay's answer; if it never recovers, it can be dropped from the chain.
 - A genuinely wrong ID now waits for UniPlay too, so a UniPlay outage makes a real typo show isan's invalid answer, as before.

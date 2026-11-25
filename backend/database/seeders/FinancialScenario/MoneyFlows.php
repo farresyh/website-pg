@@ -20,6 +20,7 @@ use App\Services\Accounting\FundType;
 use App\Services\Accounting\PaidFrom;
 use App\Services\Accounting\SettlementReconciliationService;
 use App\Services\Accounting\SupplierFundingService;
+use App\Services\Affiliate\AffiliateWithdrawalService;
 use App\Services\Fulfillment\OrderResendService;
 use App\Services\Ledger\LedgerService;
 use App\Services\Membership\MembershipSessionTokenService;
@@ -29,6 +30,7 @@ use App\Services\Withdrawal\WithdrawalStatus;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 
 /**
  * ADR-127 decision 12, the money that moves around the orders: the
@@ -133,7 +135,7 @@ trait MoneyFlows
         $response = $this->call('POST', '/api/membership/subscribe', [
             'membership_plan_id' => MembershipPlan::query()->where('name', $plan)->value('id'),
             'payment_method' => 'FPX_SCN',
-            'idempotency_key' => (string) \Illuminate\Support\Str::uuid(),
+            'idempotency_key' => (string) Str::uuid(),
         ], ['Authorization' => 'Bearer '.$this->memberToken($customer)]);
 
         $attempt = MembershipCheckoutAttempt::query()->where('subscription_number', $response['subscription_number'])->firstOrFail();
@@ -172,7 +174,7 @@ trait MoneyFlows
         $request->setUserResolver(fn () => $this->admin);
         $controller = app(WithdrawalController::class);
         $controller->approve($request, $withdrawal);
-        $controller->complete($request, $withdrawal);
+        app(AffiliateWithdrawalService::class)->recordPayout($withdrawal, now('Asia/Kuala_Lumpur')->toDateString(), 'SCENARIO-PAYOUT', UploadedFile::fake()->create('payout.pdf', 10, 'application/pdf'));
         $this->bank(-$amountSen);
 
         return $withdrawal->fresh();
@@ -208,7 +210,6 @@ trait MoneyFlows
         return (float) CurrencyRate::query()->where('from', 'IDR')->where('to', 'MYR')->latest('fetched_at')->latest('id')->value('rate');
     }
 
-    /** @param  Supplier  $supplier */
     private function adapterFor(?Supplier $supplier): ScriptedSupplierAdapter
     {
         return $supplier?->id === $this->idrSupplier->id ? $this->idrAdapter : $this->supplierAdapter;

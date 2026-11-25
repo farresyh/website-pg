@@ -757,6 +757,7 @@ class TransactionRegisterControllerTest extends TestCase
             'owner_type' => 'affiliate', 'owner_id' => $affiliate->id, 'amount' => 5000,
             'bank_name' => 'Maybank', 'bank_account_no' => '111', 'bank_account_holder' => 'Acme',
             'status' => WithdrawalStatus::Completed, 'processed_at' => now(),
+            'transferred_on' => now('Asia/Kuala_Lumpur')->toDateString(), 'bank_reference' => 'MBB-778812',
         ]);
         Withdrawal::query()->create([
             'owner_type' => 'affiliate', 'owner_id' => $affiliate->id, 'amount' => 2000,
@@ -770,6 +771,7 @@ class TransactionRegisterControllerTest extends TestCase
         $this->assertSame('withdrawal_payout', $row['type']);
         $this->assertSame(-5000, $row['net_sen']);
         $this->assertStringContainsString('Acme', $row['description']);
+        $this->assertStringContainsString('bank transfer on '.now('Asia/Kuala_Lumpur')->toDateString().', bank ref MBB-778812', $row['description']);
         $this->assertSame(1, $rows->where('type', 'withdrawal_payout')->count());
     }
 }

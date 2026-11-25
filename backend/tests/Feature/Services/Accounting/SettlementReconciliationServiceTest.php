@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Services\Accounting;
 
+use App\Models\AccountingPeriodClose;
+use App\Models\AdminUser;
 use App\Models\ChipSettledTransaction;
 use App\Models\MembershipCheckoutAttempt;
 use App\Models\MembershipPlan;
@@ -285,6 +287,57 @@ class SettlementReconciliationServiceTest extends TestCase
      * the overlapping transaction — the dedup key is the transaction's
      * own identity, never the upload's date range.
      */
+    private function closeMonth(string $periodMonth): void
+    {
+        AccountingPeriodClose::query()->create([
+            'period_month' => $periodMonth,
+            'operating_profit_sen' => 0, 'prior_adjustment_sen' => 0, 'allocated_sen' => 0,
+            'profit_lines' => [], 'cash_balances' => [], 'equation' => [], 'gap_sen' => 0,
+            'closed_by' => AdminUser::factory()->create()->id,
+        ]);
+    }
+
+    /** ADR-083 2026-11-25 addendum, decision 8: a closed month can't take a new settled transaction. */
+    public function test_a_file_with_a_new_transaction_settled_in_a_closed_month_is_refused_and_records_nothing(): void
+    {
+        $this->closeMonth('2026-09-01');
+        $path = SettlementFixture::build('2026-09-30 to 2026-10-01', '22.00', '2.00', '20.00', [
+            ['transaction_id' => 'tx-sep-30', 'reference' => 'PG-A', 'amount' => '11.00', 'fee' => '1.00', 'net' => '10.00', 'settled_on' => '2026-09-30 12:00'],
+            ['transaction_id' => 'tx-oct-1', 'reference' => 'PG-B', 'amount' => '11.00', 'fee' => '1.00', 'net' => '10.00', 'settled_on' => '2026-10-01 09:00'],
+        ]);
+
+        $message = $this->refusal(fn () => $this->ingest($path));
+
+        $this->assertStringContainsString('2026-09-30', $message);
+        $this->assertStringContainsString('reopen', strtolower($message));
+        $this->assertSame(0, PaymentSettlement::query()->count());
+        $this->assertSame(0, ChipSettledTransaction::query()->count());
+        $this->assertSame([], Storage::disk(config('filesystems.accounting_disk'))->allFiles());
+
+        unlink($path);
+    }
+
+    public function test_a_closed_months_transaction_already_reconciled_does_not_block_the_next_file(): void
+    {
+        $week1 = SettlementFixture::build('2026-09-24 to 2026-09-30', '11.00', '1.00', '10.00', [
+            ['transaction_id' => 'tx-sep-30', 'reference' => 'PG-A', 'amount' => '11.00', 'fee' => '1.00', 'net' => '10.00', 'settled_on' => '2026-09-30 12:00'],
+        ]);
+        $week2 = SettlementFixture::build('2026-09-30 to 2026-10-01', '22.00', '2.00', '20.00', [
+            ['transaction_id' => 'tx-sep-30', 'reference' => 'PG-A', 'amount' => '11.00', 'fee' => '1.00', 'net' => '10.00', 'settled_on' => '2026-09-30 12:00'],
+            ['transaction_id' => 'tx-oct-1', 'reference' => 'PG-B', 'amount' => '11.00', 'fee' => '1.00', 'net' => '10.00', 'settled_on' => '2026-10-01 09:00'],
+        ]);
+        $this->ingest($week1, 'week1.xlsx');
+        $this->closeMonth('2026-09-01');
+
+        $result = $this->ingest($week2, 'week2.xlsx');
+
+        $this->assertSame(1, $result->alreadyReconciledSkippedCount);
+        $this->assertSame(2, ChipSettledTransaction::query()->count());
+
+        unlink($week1);
+        unlink($week2);
+    }
+
     public function test_an_overlapping_date_range_file_also_skips_the_shared_transaction(): void
     {
         Order::factory()->create(['payment_gateway' => 'chip', 'payment_ref' => 'tx-week1-day7', 'payment_status' => PaymentStatus::Paid, 'paid_at' => '2026-09-07 12:00:00']);
