@@ -8,6 +8,7 @@ use App\Models\BudgetEnvelopePosting;
 use App\Models\Campaign;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
@@ -137,6 +138,46 @@ final class BudgetEnvelopeService
             ->where('counterparty', $director->value)
             ->get(['type', 'fund_type', 'amount_sen'])
             ->sum(fn (BudgetEnvelopePosting $p) => $this->loanEffect($p->type, $p->fund_type, $p->amount_sen));
+    }
+
+    /**
+     * ADR-083 2026-11-25 addendum, decision 12: each director's account for
+     * one KL month, from the same `loanEffect()` the balance uses, dated by
+     * `transaction_date` (a void is dated with its original, so it nets).
+     * closing = opening + loans_in + paid_on_behalf − repaid. Share capital
+     * and distributions are equity, shown beside it, never in the balance.
+     *
+     * @return list<array{director: string, opening_sen: int, loans_in_sen: int, paid_on_behalf_sen: int, repaid_sen: int, closing_sen: int, share_capital_sen: int, distributions_sen: int}>
+     */
+    public function directorAccounts(int $year, int $month): array
+    {
+        $first = Carbon::create($year, $month, 1)->toDateString();
+        $next = Carbon::create($year, $month, 1)->addMonthNoOverflow()->toDateString();
+
+        return array_map(function (PaidFrom $director) use ($first, $next) {
+            $postings = BudgetEnvelopePosting::query()->where('counterparty', $director->value)
+                ->where('transaction_date', '<', $next)->get(['type', 'fund_type', 'amount_sen', 'transaction_date']);
+            $inMonth = $postings->filter(fn (BudgetEnvelopePosting $p) => $p->transaction_date->toDateString() >= $first);
+            $effect = fn (BudgetEnvelopePosting $p) => $this->loanEffect($p->type, $p->fund_type, $p->amount_sen);
+            $ofType = fn (EnvelopePostingType $type, ?FundType $fund = null) => (int) $inMonth
+                ->filter(fn (BudgetEnvelopePosting $p) => $p->type === $type && ($fund === null || $p->fund_type === $fund))->sum('amount_sen');
+
+            $opening = (int) $postings->filter(fn (BudgetEnvelopePosting $p) => $p->transaction_date->toDateString() < $first)->sum($effect);
+            $loansIn = $ofType(EnvelopePostingType::Funding, FundType::Loan);
+            $paidOnBehalf = $ofType(EnvelopePostingType::DirectorPaidExpense);
+            $repaid = $ofType(EnvelopePostingType::Repayment);
+
+            return [
+                'director' => $director->label(),
+                'opening_sen' => $opening,
+                'loans_in_sen' => $loansIn,
+                'paid_on_behalf_sen' => $paidOnBehalf,
+                'repaid_sen' => $repaid,
+                'closing_sen' => $opening + $loansIn + $paidOnBehalf - $repaid,
+                'share_capital_sen' => $ofType(EnvelopePostingType::Funding, FundType::ShareCapital),
+                'distributions_sen' => $ofType(EnvelopePostingType::Distribution),
+            ];
+        }, PaidFrom::directors());
     }
 
     /** @return array<string, int> keyed by director value, every director present */
