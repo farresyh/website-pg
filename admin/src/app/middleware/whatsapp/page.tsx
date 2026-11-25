@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/datatable";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
-import { ApiError } from "@/lib/api-client";
+import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
 import {
   type WhatsAppOutboxPage,
   type WhatsAppOutboxRow,
@@ -74,27 +74,20 @@ export default function WhatsAppOutboxPage() {
   const [status, setStatus] = useState("");
   const [waSession, setWaSession] = useState("");
   const [pageNumber, setPageNumber] = useState(1);
-  const [page, setPage] = useState<WhatsAppOutboxPage | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!getClientSession()) router.replace("/login");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    if (!session) return;
-    listWhatsAppOutbox({
-      status: (status || undefined) as WhatsAppOutboxStatus | undefined,
-      session: (waSession || undefined) as WhatsAppOutboxSession | undefined,
-      page: pageNumber,
-    })
-      .then((result) => {
-        setError(null);
-        setPage(result);
-      })
-      .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Could not load the WhatsApp outbox."));
-  }, [session, status, waSession, pageNumber]);
+  const filters = {
+    status: (status || undefined) as WhatsAppOutboxStatus | undefined,
+    session: (waSession || undefined) as WhatsAppOutboxSession | undefined,
+    page: pageNumber,
+  };
+  const outbox = useListQuery(session ? JSON.stringify(filters) : null, () => listWhatsAppOutbox(filters));
+  const page = outbox.data;
+  const error = listErrorMessage(outbox.error, "Could not load the WhatsApp outbox.");
 
   return (
     <div>
@@ -137,7 +130,7 @@ export default function WhatsAppOutboxPage() {
 
       <div className="overflow-hidden rounded-2xl border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={page?.data ?? []} dataKey="id" loading={page === null && !error}>
+          <DataTable data={page?.data ?? []} dataKey="id" loading={outbox.loading}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead>

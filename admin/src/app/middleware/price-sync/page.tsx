@@ -28,17 +28,14 @@ import { Tag } from "@/components/ui/tag";
 import { Button } from "@/components/ui/button";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
+import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
 import { getEcho } from "@/lib/echo";
 import { useReconcileOnResume } from "@/lib/useReconcileOnResume";
 import { ApiError } from "@/lib/api-client";
 import {
   type PriceSyncRun,
-  type PriceSyncRunPage,
   type PriceSyncStats,
   type DismissedPackage,
-  type DismissedPackagePage,
-  type PendingPriceChange,
-  type CurrencyRatePage,
   triggerPriceSync,
   getPriceSyncRun,
   getPriceSyncStats,
@@ -86,19 +83,25 @@ export default function PriceSyncPage() {
   const [offAtSupplierKey, setOffAtSupplierKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  const [dismissedPage, setDismissedPage] = useState<DismissedPackagePage | null>(null);
   const [dismissedPageNumber, setDismissedPageNumber] = useState(1);
   const [restoringId, setRestoringId] = useState<number | null>(null);
-
-  const [pendingPriceChanges, setPendingPriceChanges] = useState<PendingPriceChange[] | null>(null);
   const [priceChangeBusyId, setPriceChangeBusyId] = useState<number | null>(null);
-
-  const [historyPage, setHistoryPage] = useState<PriceSyncRunPage | null>(null);
   const [historyPageNumber, setHistoryPageNumber] = useState(1);
   const [detailsRunId, setDetailsRunId] = useState<number | null>(null);
-
-  const [fxRatesPage, setFxRatesPage] = useState<CurrencyRatePage | null>(null);
   const [fxRatesPageNumber, setFxRatesPageNumber] = useState(1);
+
+  // ADR-104 2026-11-26 addendum: each list loads through useListQuery.
+  const dismissed = useListQuery(session ? `dismissed:${dismissedPageNumber}` : null, () => listDismissedPackages(dismissedPageNumber));
+  const history = useListQuery(session ? `history:${historyPageNumber}` : null, () => listPriceSyncRuns(historyPageNumber));
+  const pending = useListQuery(session ? "pending" : null, listPendingPriceChanges);
+  const fxRates = useListQuery(session ? `fx:${fxRatesPageNumber}` : null, () => listCurrencyRates(fxRatesPageNumber));
+  const dismissedPage = dismissed.data;
+  const historyPage = history.data;
+  const listError =
+    listErrorMessage(dismissed.error, "Could not load dismissed packages.") ??
+    listErrorMessage(history.error, "Could not load sync history.") ??
+    listErrorMessage(pending.error, "Could not load pending price changes.") ??
+    listErrorMessage(fxRates.error, "Could not load FX rate history.");
 
   useEffect(() => {
     const s = getClientSession();
@@ -117,86 +120,24 @@ export default function PriceSyncPage() {
       });
   }, []);
 
-  const refreshDismissed = useCallback((page: number) => {
-    listDismissedPackages(page)
-      .then(setDismissedPage)
-      .catch((err: unknown) => {
-        setError(err instanceof ApiError ? err.message : "Could not load dismissed packages.");
-      });
-  }, []);
-
-  const refreshHistory = useCallback((page: number) => {
-    listPriceSyncRuns(page)
-      .then(setHistoryPage)
-      .catch((err: unknown) => {
-        setError(err instanceof ApiError ? err.message : "Could not load sync history.");
-      });
-  }, []);
-
-  const refreshPendingPriceChanges = useCallback(() => {
-    listPendingPriceChanges()
-      .then(setPendingPriceChanges)
-      .catch((err: unknown) => {
-        setError(err instanceof ApiError ? err.message : "Could not load pending price changes.");
-      });
-  }, []);
-
-  const refreshFxRates = useCallback((page: number) => {
-    listCurrencyRates(page)
-      .then(setFxRatesPage)
-      .catch((err: unknown) => {
-        setError(err instanceof ApiError ? err.message : "Could not load FX rate history.");
-      });
-  }, []);
-
-  const refreshAll = useCallback(
-    () => {
-      refreshStats();
-      // The Off at Supplier section loads itself on mount; this reloads it.
-      setOffAtSupplierKey((k) => k + 1);
-      refreshDismissed(dismissedPageNumber);
-      refreshHistory(historyPageNumber);
-      refreshPendingPriceChanges();
-      refreshFxRates(fxRatesPageNumber);
-    },
-    [
-      refreshStats,
-      refreshDismissed,
-      refreshHistory,
-      refreshPendingPriceChanges,
-      refreshFxRates,
-      dismissedPageNumber,
-      historyPageNumber,
-      fxRatesPageNumber,
-    ],
-  );
-
-  useEffect(() => {
-    if (!session) return;
-    // Not refreshAll(): it bumps the Off at Supplier key, a setState the
-    // section's own first load already covers.
+  // A finished run or a tab resume refreshes quietly; Refresh shows it.
+  const { refresh: refreshDismissed, reload: reloadDismissed } = dismissed;
+  const { refresh: refreshHistory, reload: reloadHistory } = history;
+  const { refresh: refreshPending, reload: reloadPending } = pending;
+  const { refresh: refreshFx, reload: reloadFx } = fxRates;
+  const refreshAll = useCallback(() => {
     refreshStats();
-    refreshPendingPriceChanges();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session]);
+    // The Off at Supplier section loads itself on mount; this reloads it.
+    setOffAtSupplierKey((k) => k + 1);
+    refreshDismissed();
+    refreshHistory();
+    refreshPending();
+    refreshFx();
+  }, [refreshStats, refreshDismissed, refreshHistory, refreshPending, refreshFx]);
 
   useEffect(() => {
-    if (!session) return;
-    refreshDismissed(dismissedPageNumber);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, dismissedPageNumber]);
-
-  useEffect(() => {
-    if (!session) return;
-    refreshHistory(historyPageNumber);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, historyPageNumber]);
-
-  useEffect(() => {
-    if (!session) return;
-    refreshFxRates(fxRatesPageNumber);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, fxRatesPageNumber]);
+    if (session) refreshStats();
+  }, [session, refreshStats]);
 
   // ADR-047 decisions 1/3/4 — replaces the 2s poll above with a push
   // subscription on this run's own private channel. Admin-side screens
@@ -241,7 +182,7 @@ export default function PriceSyncPage() {
   useReconcileOnResume(
     useCallback(() => {
       if (!session || !run) return;
-      refreshHistory(historyPageNumber);
+      refreshHistory();
       if (RUN_IN_FLIGHT.has(run.status)) {
         getPriceSyncRun(run.id).then(setRun).catch(() => {});
       } else {
@@ -265,7 +206,12 @@ export default function PriceSyncPage() {
   function handleRefresh() {
     if (!session) return;
     setError(null);
-    refreshAll();
+    refreshStats();
+    setOffAtSupplierKey((k) => k + 1);
+    reloadDismissed();
+    reloadHistory();
+    reloadPending();
+    reloadFx();
   }
 
   async function handleRestore(pkg: DismissedPackage) {
@@ -274,9 +220,7 @@ export default function PriceSyncPage() {
     setRestoringId(pkg.id);
     try {
       await restoreDismissedPackage(pkg.id);
-      setDismissedPage((prev) =>
-        prev ? { ...prev, data: prev.data.filter((p) => p.id !== pkg.id) } : prev,
-      );
+      dismissed.mutate((prev) => ({ ...prev, data: prev.data.filter((p) => p.id !== pkg.id) }));
       refreshStats();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not restore this package.");
@@ -291,7 +235,7 @@ export default function PriceSyncPage() {
     setPriceChangeBusyId(id);
     try {
       await approvePendingPriceChange(id);
-      setPendingPriceChanges((prev) => prev?.filter((p) => p.id !== id) ?? null);
+      pending.mutate((prev) => prev.filter((p) => p.id !== id));
       refreshStats();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not approve this price change.");
@@ -309,7 +253,7 @@ export default function PriceSyncPage() {
       setError(err instanceof ApiError ? err.message : "Could not approve these price changes.");
     } finally {
       // Rows apply one by one, so a failure can leave some done.
-      refreshPendingPriceChanges();
+      reloadPending();
       refreshStats();
     }
   }
@@ -338,9 +282,9 @@ export default function PriceSyncPage() {
         </div>
       </div>
 
-      {error && (
+      {(error ?? listError) && (
         <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">
-          {error}
+          {error ?? listError}
         </p>
       )}
 
@@ -434,14 +378,15 @@ export default function PriceSyncPage() {
         refreshKey={offAtSupplierKey}
         onChanged={() => {
           refreshStats();
-          refreshDismissed(dismissedPageNumber);
+          reloadDismissed();
         }}
         onError={setError}
       />
 
       {/* Held Price Changes (ADR-138) */}
       <PendingPriceChangeSection
-        items={pendingPriceChanges}
+        items={pending.data}
+        loading={pending.loading}
         busyId={priceChangeBusyId}
         onApprove={handleApprovePriceChange}
         onApproveAll={handleApproveAllPriceChanges}
@@ -451,7 +396,7 @@ export default function PriceSyncPage() {
       <h2 className="mb-3 text-section-title font-semibold text-ink">Manually Dismissed Packages</h2>
       <div className="mb-8 overflow-hidden rounded-2xl border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={dismissedPage?.data ?? []} dataKey="id" loading={dismissedPage === null && !error}>
+          <DataTable data={dismissedPage?.data ?? []} dataKey="id" loading={dismissed.loading}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-border">
@@ -516,7 +461,7 @@ export default function PriceSyncPage() {
       <h2 className="mb-3 text-section-title font-semibold text-ink">Sync History</h2>
       <div className="overflow-hidden rounded-2xl border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={historyPage?.data ?? []} dataKey="id" loading={historyPage === null && !error}>
+          <DataTable data={historyPage?.data ?? []} dataKey="id" loading={history.loading}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-border">
@@ -578,7 +523,8 @@ export default function PriceSyncPage() {
       {/* FX Rate History (ADR-033 addendum decision 1/2/4) */}
       <div className="mt-8">
         <FxRateHistorySection
-          page={fxRatesPage}
+          page={fxRates.data}
+          loading={fxRates.loading}
           onPrevious={() => setFxRatesPageNumber((p) => p - 1)}
           onNext={() => setFxRatesPageNumber((p) => p + 1)}
         />

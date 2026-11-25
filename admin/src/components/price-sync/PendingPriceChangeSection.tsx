@@ -57,12 +57,13 @@ function bySupplier(items: PendingPriceChange[]) {
 
 interface Props {
   items: PendingPriceChange[] | null;
+  loading: boolean;
   busyId: number | null;
   onApprove: (id: number) => void;
   onApproveAll: (supplierId: number) => Promise<void>;
 }
 
-export default function PendingPriceChangeSection({ items, busyId, onApprove, onApproveAll }: Props) {
+export default function PendingPriceChangeSection({ items, loading, busyId, onApprove, onApproveAll }: Props) {
   const [confirming, setConfirming] = useState<{ id: number; name: string; count: number } | null>(null);
   const [approvingAll, setApprovingAll] = useState(false);
 
@@ -91,7 +92,7 @@ export default function PendingPriceChangeSection({ items, busyId, onApprove, on
       </div>
       <div className="mb-8 overflow-hidden rounded-2xl border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={items ?? []} dataKey="id" loading={items === null}>
+          <DataTable data={items ?? []} dataKey="id" loading={loading}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-border">

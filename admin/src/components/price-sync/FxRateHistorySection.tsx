@@ -29,17 +29,18 @@ function formatDateTime(value: string): string {
 
 interface Props {
   page: CurrencyRatePage | null;
+  loading: boolean;
   onPrevious: () => void;
   onNext: () => void;
 }
 
-export default function FxRateHistorySection({ page, onPrevious, onNext }: Props) {
+export default function FxRateHistorySection({ page, loading, onPrevious, onNext }: Props) {
   return (
     <>
       <h2 className="mb-3 text-section-title font-semibold text-ink">FX Rate History</h2>
       <div className="overflow-hidden rounded-2xl border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={page?.data ?? []} dataKey="id" loading={page === null}>
+          <DataTable data={page?.data ?? []} dataKey="id" loading={loading}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-border">

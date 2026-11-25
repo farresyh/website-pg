@@ -10,7 +10,7 @@
  * as the Backups screen.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Tag } from "@/components/ui/tag";
@@ -39,10 +39,10 @@ import {
 } from "@/components/ui/dialog";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
+import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
 import { ApiError } from "@/lib/api-client";
 import {
   type SupplierRequestLog,
-  type SupplierRequestLogPage,
   type SupplierRequestCallType,
   type SupplierRequestOutcome,
   listRequestLogs,
@@ -108,7 +108,6 @@ export default function RequestLogsPage() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
 
-  const [page, setPage] = useState<SupplierRequestLogPage | null>(null);
   const [pageNumber, setPageNumber] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [detailLog, setDetailLog] = useState<SupplierRequestLog | null>(null);
@@ -127,29 +126,17 @@ export default function RequestLogsPage() {
     listSuppliers().then(setSuppliers).catch(() => undefined);
   }, [session]);
 
-  const refresh = useCallback(
-    () => {
-      listRequestLogs({
-        supplier_id: supplierId ? Number(supplierId) : undefined,
-        call_type: (callType || undefined) as SupplierRequestCallType | undefined,
-        outcome: (outcome || undefined) as SupplierRequestOutcome | undefined,
-        from: from || undefined,
-        to: to || undefined,
-        page: pageNumber,
-      })
-        .then(setPage)
-        .catch((err: unknown) => {
-          setError(err instanceof ApiError ? err.message : "Could not load request logs.");
-        });
-    },
-    [supplierId, callType, outcome, from, to, pageNumber],
-  );
-
-  useEffect(() => {
-    if (!session) return;
-    refresh();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, supplierId, callType, outcome, from, to, pageNumber]);
+  const filters = {
+    supplier_id: supplierId ? Number(supplierId) : undefined,
+    call_type: (callType || undefined) as SupplierRequestCallType | undefined,
+    outcome: (outcome || undefined) as SupplierRequestOutcome | undefined,
+    from: from || undefined,
+    to: to || undefined,
+    page: pageNumber,
+  };
+  const logs = useListQuery(session ? JSON.stringify(filters) : null, () => listRequestLogs(filters));
+  const page = logs.data;
+  const listError = listErrorMessage(logs.error, "Could not load request logs.");
 
   const supplierOptions = [
     { label: "All suppliers", value: "" },
@@ -182,9 +169,9 @@ export default function RequestLogsPage() {
         </p>
       </div>
 
-      {error && (
+      {(error ?? listError) && (
         <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">
-          {error}
+          {error ?? listError}
         </p>
       )}
 
@@ -244,7 +231,7 @@ export default function RequestLogsPage() {
 
       <div className="overflow-hidden rounded-2xl border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={page?.data ?? []} dataKey="id" loading={page === null && !error}>
+          <DataTable data={page?.data ?? []} dataKey="id" loading={logs.loading}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead>

@@ -10,6 +10,7 @@
  */
 
 import { useEffect, useState } from "react";
+import { useListQuery } from "@/hooks/useListQuery";
 import {
   DataTable,
   DataTableTableContainer,
@@ -46,19 +47,17 @@ export default function OffAtSupplierSection({
   onChanged: () => void;
   onError: (message: string) => void;
 }) {
-  const [items, setItems] = useState<OffAtSupplierPackage[] | null>(null);
-  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const list = useListQuery(String(refreshKey), listOffAtSupplier);
+  const items = list.data;
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  // Only rows still listed can be acted on after a reload.
+  const selected = new Set((items ?? []).filter((p) => picked.has(p.id)).map((p) => p.id));
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    listOffAtSupplier()
-      .then((rows) => {
-        setItems(rows);
-        setSelected(new Set());
-      })
-      .catch((err: unknown) => onError(err instanceof ApiError ? err.message : "Could not load packages off at supplier."));
+    if (list.error) onError(list.error instanceof ApiError ? list.error.message : "Could not load packages off at supplier.");
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [refreshKey]);
+  }, [list.error]);
 
   async function dismiss(ids: number[]) {
     if (busy || ids.length === 0) return;
@@ -69,8 +68,8 @@ export default function OffAtSupplierSection({
       } else {
         await bulkDismissOffAtSupplier(ids);
       }
-      setItems((prev) => prev?.filter((p) => !ids.includes(p.id)) ?? null);
-      setSelected(new Set());
+      list.mutate((prev) => prev.filter((p) => !ids.includes(p.id)));
+      setPicked(new Set());
       onChanged();
     } catch (err) {
       onError(err instanceof ApiError ? err.message : "Could not dismiss.");
@@ -80,7 +79,7 @@ export default function OffAtSupplierSection({
   }
 
   function toggle(id: number) {
-    setSelected((prev) => {
+    setPicked((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -104,7 +103,7 @@ export default function OffAtSupplierSection({
 
       <div className="mb-8 overflow-hidden rounded-2xl border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={items ?? []} dataKey="id" loading={items === null}>
+          <DataTable data={items ?? []} dataKey="id" loading={list.loading}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-border">

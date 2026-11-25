@@ -38,12 +38,12 @@ import {
 } from "@/components/ui/dialog";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
+import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
 import { getEcho } from "@/lib/echo";
 import { useReconcileOnResume } from "@/lib/useReconcileOnResume";
 import { ApiError } from "@/lib/api-client";
 import {
   type BackupRun,
-  type BackupRunPage,
   type BackupSource,
   type BackupStats,
   listBackupRuns,
@@ -88,7 +88,6 @@ export default function BackupsPage() {
   const session = useClientSession();
 
   const [stats, setStats] = useState<BackupStats | null>(null);
-  const [historyPage, setHistoryPage] = useState<BackupRunPage | null>(null);
   const [historyPageNumber, setHistoryPageNumber] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [triggering, setTriggering] = useState<BackupSource | null>(null);
@@ -113,33 +112,24 @@ export default function BackupsPage() {
       });
   }, []);
 
-  const refreshHistory = useCallback((page: number) => {
-    listBackupRuns(page, sourceFilter)
-      .then(setHistoryPage)
-      .catch((err: unknown) => {
-        setError(err instanceof ApiError ? err.message : "Could not load backup history.");
-      });
-  }, [sourceFilter]);
+  const history = useListQuery(session ? JSON.stringify({ historyPageNumber, sourceFilter }) : null, () => listBackupRuns(historyPageNumber, sourceFilter));
+  const historyPage = history.data;
+  const historyError = listErrorMessage(history.error, "Could not load backup history.");
+  const { refresh: refreshHistory, reload: reloadHistory } = history;
 
-  const refreshAll = useCallback(
-    () => {
-      refreshStats();
-      refreshHistory(historyPageNumber);
-    },
-    [refreshStats, refreshHistory, historyPageNumber],
-  );
-
-  useEffect(() => {
-    if (!session) return;
-    refreshAll();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session]);
+  // A push or a tab resume refreshes quietly; an admin's own action shows the reload.
+  const refreshAll = useCallback(() => {
+    refreshStats();
+    refreshHistory();
+  }, [refreshStats, refreshHistory]);
+  const reloadAll = useCallback(() => {
+    refreshStats();
+    reloadHistory();
+  }, [refreshStats, reloadHistory]);
 
   useEffect(() => {
-    if (!session) return;
-    refreshHistory(historyPageNumber);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, historyPageNumber, sourceFilter]);
+    if (session) refreshStats();
+  }, [session, refreshStats]);
 
   // ADR-047 decisions 1/3/4 — replaces the 3s "any run in flight" poll
   // with a push subscription on the shared admin-wide `backups` channel.
@@ -179,7 +169,7 @@ export default function BackupsPage() {
     setTriggering(source);
     try {
       await triggerBackup(source);
-      refreshAll();
+      reloadAll();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not start a backup.");
     } finally {
@@ -212,7 +202,7 @@ export default function BackupsPage() {
     try {
       await deleteBackupRun(confirmDeleteRun.id);
       setConfirmDeleteRun(null);
-      refreshAll();
+      reloadAll();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not delete this backup.");
     } finally {
@@ -242,9 +232,9 @@ export default function BackupsPage() {
         </div>
       </div>
 
-      {error && (
+      {(error ?? historyError) && (
         <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">
-          {error}
+          {error ?? historyError}
         </p>
       )}
 
@@ -292,7 +282,7 @@ export default function BackupsPage() {
       {/* BAK-2: unified run history */}
       <div className="overflow-hidden rounded-2xl border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={historyPage?.data ?? []} dataKey="id" loading={historyPage === null && !error}>
+          <DataTable data={historyPage?.data ?? []} dataKey="id" loading={history.loading}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead>
