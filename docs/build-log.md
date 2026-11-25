@@ -2451,3 +2451,14 @@ It caught one bug that the suite missed. The model cast `transferred_on` as `dat
 - a written reason clears one and a file clears the other;
 - the list goes.
 
+## 2026-11-25 — Release #856 (`staging`→`main`, founder: "release terus")
+
+Merge `f257007c`, box release `83939603`, deployed 05:17 UTC, migration batch 80. Carries #855 (item 81 PR 1: withdrawal payout proof; CHIP upload refused in a closed month) and docs #854. It had to be live before PajoStore's first auto-payout ticket on 2026-12-01.
+
+**Checked on prod after the deploy (read-only):**
+- `current` → `83939603` (`f257007`);
+- `withdrawals` has `transferred_on`, `bank_reference` and `proof_path`;
+- `recordPayout()` is in the live code;
+- `/api/health` 200;
+- 0 withdrawals so far, so nothing to backfill.
+
