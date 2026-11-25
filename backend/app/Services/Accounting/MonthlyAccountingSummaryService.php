@@ -72,6 +72,29 @@ final class MonthlyAccountingSummaryService
     }
 
     /**
+     * ADR-083 2026-11-25 addendum, decision 2: the rows behind the month's
+     * profit lines that no other export lists (orders, membership, CHIP and
+     * supplier transfers are in the Register and the CHIP report). Each set
+     * sums to its line in `forPeriod()` exactly.
+     *
+     * @return array<string, list<array{label: string, reference: ?string, amount_sen: int, detail: array<string, mixed>}>>
+     */
+    public function detailLines(int $year, int $month): array
+    {
+        [$from, $toExclusive] = self::monthBounds($year, $month);
+        $rebates = app(RebateLiability::class);
+
+        return [
+            'affiliate_commission_expense_sen' => $this->affiliateCommissionLines($from, $toExclusive),
+            'affiliate_tier_fees_sen' => $this->affiliateTierFeeLines($from, $toExclusive),
+            'voucher_breakage_sen' => $this->voucherBreakageLines($from, $toExclusive),
+            'admin_issued_vouchers_sen' => $this->adminIssuedVoucherLines($from, $toExclusive),
+            'reseller_rebates_sen' => $rebates->reductionLines($from, $toExclusive),
+            'reseller_rebate_breakage_sen' => $rebates->breakageLines($from, $toExclusive),
+        ];
+    }
+
+    /**
      * The profit-and-loss lines for any range (the Reports profit Bridge,
      * ADR-127 decision 9), with the operating profit they make. Same lines,
      * same order, as a month's summary, minus its two non-P&L lines.
@@ -227,6 +250,12 @@ final class MonthlyAccountingSummaryService
      */
     private function voucherBreakage(Carbon $from, Carbon $toExclusive): int
     {
+        return AccountingLine::sum($this->voucherBreakageLines($from, $toExclusive));
+    }
+
+    /** One row per voucher that expired or was revoked with a balance, and per restore after expiry. */
+    private function voucherBreakageLines(Carbon $from, Carbon $toExclusive): array
+    {
         $notSandbox = fn ($q) => $q->whereNull('order_id')->orWhereHas('sourceOrder', fn ($o) => $o->where('is_test', false));
 
         $atExpiry = Voucher::query()
@@ -235,14 +264,16 @@ final class MonthlyAccountingSummaryService
             ->where($notSandbox)
             ->with(['redemptions', 'mergeAsSource', 'cashRefund'])
             ->get()
-            ->sum(fn (Voucher $v) => $v->balanceAsOf($v->expires_at));
+            ->map(fn (Voucher $v) => AccountingLine::make("Voucher {$v->code} expired", "voucher:{$v->id}", $v->balanceAsOf($v->expires_at)));
 
         $restoredAfterExpiry = VoucherRedemption::query()
             ->where('status', 'restored')
             ->where('restored_at', '>=', $from)
             ->where('restored_at', '<', $toExclusive)
             ->whereHas('voucher', fn ($v) => $v->whereColumn('vouchers.expires_at', '<', 'voucher_redemptions.restored_at')->where($notSandbox))
-            ->sum('restored_amount');
+            ->with('voucher:id,code')
+            ->get()
+            ->map(fn (VoucherRedemption $r) => AccountingLine::make("Voucher {$r->voucher->code}: restored after it expired", "voucher_redemption:{$r->id}", (int) $r->restored_amount));
 
         // A revoked voucher's unspent balance, in the month it was revoked.
         $revoked = Voucher::query()
@@ -251,9 +282,9 @@ final class MonthlyAccountingSummaryService
             ->where($notSandbox)
             ->with(['redemptions', 'mergeAsSource', 'cashRefund'])
             ->get()
-            ->sum(fn (Voucher $v) => $v->balanceAsOf($v->revoked_at));
+            ->map(fn (Voucher $v) => AccountingLine::make("Voucher {$v->code} revoked", "voucher:{$v->id}", $v->balanceAsOf($v->revoked_at)));
 
-        return (int) $atExpiry + (int) $restoredAfterExpiry + (int) $revoked;
+        return $atExpiry->concat($restoredAfterExpiry)->concat($revoked)->filter(fn (array $l) => $l['amount_sen'] !== 0)->values()->all();
     }
 
     /**
@@ -263,12 +294,20 @@ final class MonthlyAccountingSummaryService
      */
     private function adminIssuedVouchers(Carbon $from, Carbon $toExclusive): int
     {
-        return (int) Voucher::query()
+        return AccountingLine::sum($this->adminIssuedVoucherLines($from, $toExclusive));
+    }
+
+    /** One row per voucher an admin issued in the range (not for an order, not a merge). */
+    private function adminIssuedVoucherLines(Carbon $from, Carbon $toExclusive): array
+    {
+        return Voucher::query()
             ->whereNull('order_id')
             ->whereDoesntHave('mergesAsTarget')
             ->where('created_at', '>=', $from)
             ->where('created_at', '<', $toExclusive)
-            ->sum('amount');
+            ->orderBy('id')->get(['id', 'code', 'amount', 'reason'])
+            ->map(fn (Voucher $v) => AccountingLine::make("Voucher {$v->code}".($v->reason ? " — {$v->reason}" : ''), "voucher:{$v->id}", (int) $v->amount))
+            ->all();
     }
 
     /**
@@ -431,7 +470,13 @@ final class MonthlyAccountingSummaryService
      */
     private function affiliateCommissionExpense(Carbon $from, Carbon $toExclusive): int
     {
-        return (int) LedgerEntry::query()
+        return AccountingLine::sum($this->affiliateCommissionLines($from, $toExclusive));
+    }
+
+    /** One row per affiliate earnings credit recognised in the range. */
+    private function affiliateCommissionLines(Carbon $from, Carbon $toExclusive): array
+    {
+        return LedgerEntry::query()
             ->join('orders', function ($join) {
                 $join->on('orders.id', '=', 'ledger_entries.reference_id')
                     ->where('ledger_entries.reference_type', '=', 'order');
@@ -441,7 +486,10 @@ final class MonthlyAccountingSummaryService
             ->where('orders.is_test', false)
             ->whereRaw(LedgerEntry::orderProfitDateSql().' >= ?', [$from])
             ->whereRaw(LedgerEntry::orderProfitDateSql().' < ?', [$toExclusive])
-            ->sum('ledger_entries.amount');
+            ->orderBy('ledger_entries.id')
+            ->get(['ledger_entries.id', 'ledger_entries.owner_id', 'ledger_entries.amount', 'orders.order_number'])
+            ->map(fn ($e) => AccountingLine::make("Order {$e->order_number}, affiliate #{$e->owner_id}", "ledger_entry:{$e->id}", (int) $e->amount))
+            ->all();
     }
 
     /**
@@ -452,12 +500,20 @@ final class MonthlyAccountingSummaryService
      */
     private function affiliateTierFees(Carbon $from, Carbon $toExclusive): int
     {
-        return -(int) LedgerEntry::query()
+        return AccountingLine::sum($this->affiliateTierFeeLines($from, $toExclusive));
+    }
+
+    /** One row per tier fee charged in the range, as income (the ledger debit, negated). */
+    private function affiliateTierFeeLines(Carbon $from, Carbon $toExclusive): array
+    {
+        return LedgerEntry::query()
             ->where('owner_type', LedgerOwnerType::Affiliate->value)
             ->where('type', 'affiliate_tier_fee')
             ->where('created_at', '>=', $from)
             ->where('created_at', '<', $toExclusive)
-            ->sum('amount');
+            ->orderBy('id')->get(['id', 'owner_id', 'amount'])
+            ->map(fn (LedgerEntry $e) => AccountingLine::make("Tier fee, affiliate #{$e->owner_id}", "ledger_entry:{$e->id}", -(int) $e->amount))
+            ->all();
     }
 
     /**
