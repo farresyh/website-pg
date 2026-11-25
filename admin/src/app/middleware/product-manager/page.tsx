@@ -33,8 +33,7 @@ import { Button } from "@/components/ui/button";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import { useLatestRequest } from "@/hooks/useLatestRequest";
-import { ApiError } from "@/lib/api-client";
+import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
 import { notify } from "@/components/ui/toast";
 import {
   type SupplierProduct,
@@ -217,59 +216,43 @@ export default function ProductManagerPage() {
   // Read in an effect, not render body — see UserDropdown.tsx for why.
   const session = useClientSession();
 
-  const [categories, setCategories] = useState<SupplierProductCategory[] | null>(null);
   const [games, setGames] = useState<Game[]>([]);
   const [categorySearch, setCategorySearch] = useState("");
   const debouncedCategorySearch = useDebouncedValue(categorySearch);
-  const beginCategoriesLoad = useLatestRequest();
   const [supplierFilter, setSupplierFilter] = useState("");
-  const [error, setError] = useState<string | null>(null);
 
   const [selected, setSelected] = useState<SupplierProductCategory | null>(null);
-  const [items, setItems] = useState<SupplierProduct[] | null>(null);
-  const [catalogPackages, setCatalogPackages] = useState<GamePackage[] | null>(null);
   const [tab, setTab] = useState<"available" | "catalog" | "checkout_input">("available");
 
   const [linkingCategory, setLinkingCategory] = useState<SupplierProductCategory | null>(null);
   const [promoting, setPromoting] = useState<SupplierProduct | null>(null);
   const [repointing, setRepointing] = useState<SupplierProduct | null>(null);
 
+  // ADR-104 2026-11-26 addendum: the group list and the open group's two lists load through useListQuery.
+  const categoryList = useListQuery(session ? `categories:${debouncedCategorySearch}` : null, () =>
+    listSupplierProductCategories({ search: debouncedCategorySearch || undefined }),
+  );
+  const categories = categoryList.data;
   /** Reloads the group list; resolves to it, or null when it failed or a newer load superseded this one. */
-  function refreshCategories(): Promise<SupplierProductCategory[] | null> {
-    const isLatest = beginCategoriesLoad();
-    return listSupplierProductCategories({ search: debouncedCategorySearch || undefined })
-      .then((list) => {
-        if (!isLatest()) return null;
-        setCategories(list);
-        return list;
-      })
-      .catch((err: unknown) => {
-        if (isLatest()) setError(err instanceof ApiError ? err.message : "Could not load categories.");
-        return null;
-      });
-  }
+  const refreshCategories = () => categoryList.refresh({ quiet: false });
 
-  async function openCategory(category: SupplierProductCategory) {
+  const detail = useListQuery(
+    selected ? JSON.stringify({ supplier: selected.supplier?.id, group: selected.group_label, game: selected.game_id }) : null,
+    async () => {
+      if (!selected) return { items: [], packages: [] };
+      const items = await listAllSupplierProducts({ supplier_id: selected.supplier?.id, group_label: selected.group_label });
+      return { items, packages: selected.game_id ? await listGamePackages(selected.game_id) : [] };
+    },
+  );
+  // Another group's rows never show under this one: until its own load lands, the tables wait.
+  const items: SupplierProduct[] | null = detail.isCurrent ? (detail.data?.items ?? null) : null;
+  const catalogPackages: GamePackage[] | null = detail.isCurrent ? (detail.data?.packages ?? null) : null;
+  const listError =
+    listErrorMessage(categoryList.error, "Could not load categories.") ?? listErrorMessage(detail.error, "Could not load this category.");
+
+  function openCategory(category: SupplierProductCategory) {
     setSelected(category);
     setTab("available");
-    setItems(null);
-    setCatalogPackages(null);
-
-    try {
-      setItems(
-        await listAllSupplierProducts({
-          supplier_id: category.supplier?.id,
-          group_label: category.group_label,
-        }),
-      );
-      if (category.game_id) {
-        setCatalogPackages(await listGamePackages(category.game_id));
-      } else {
-        setCatalogPackages([]);
-      }
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not load this category.");
-    }
   }
 
   useEffect(() => {
@@ -285,12 +268,6 @@ export default function ProductManagerPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    if (!session) return;
-
-    refreshCategories();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, debouncedCategorySearch]);
 
   async function handleLinkSubmit(values: LinkCategoryValues) {
     if (!session || !linkingCategory) return;
@@ -302,7 +279,7 @@ export default function ProductManagerPage() {
     // of the admin having to click it again.
     const refreshed = await refreshCategories();
     const reopened = refreshed?.find((c) => sameGroup(c, linkingCategory));
-    if (reopened) await openCategory(reopened);
+    if (reopened) openCategory(reopened);
   }
 
   async function handleUpdateCheckoutInput(rules: GameValidationRules) {
@@ -326,7 +303,7 @@ export default function ProductManagerPage() {
     await repointSupplierProduct(repointing.id, packageId);
     notify.success("Package linked to the new item");
     setRepointing(null);
-    await openCategory(selected);
+    detail.reload();
     await refreshCategories();
   }
 
@@ -336,7 +313,7 @@ export default function ProductManagerPage() {
     if (notice) notify.warn("Added, but not on sale", notice);
     else notify.success("Product promoted");
     setPromoting(null);
-    await openCategory(selected);
+    detail.reload();
     await refreshCategories();
   }
 
@@ -374,9 +351,9 @@ export default function ProductManagerPage() {
           )}
         </div>
 
-        {error && (
+        {listError && (
           <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">
-            {error}
+            {listError}
           </p>
         )}
 
@@ -412,7 +389,7 @@ export default function ProductManagerPage() {
             {tab === "available" && (
               <div className="overflow-hidden rounded-2xl border border-border bg-surface">
                 <div className="max-w-full overflow-x-auto">
-                  <DataTable data={items ?? []} dataKey="id" loading={items === null}>
+                  <DataTable data={items ?? []} dataKey="id" loading={detail.loading}>
                     <DataTableTableContainer>
                       <DataTableTable>
                         <DataTableTHead className="border-b border-border">
@@ -494,7 +471,7 @@ export default function ProductManagerPage() {
             {tab === "catalog" && (
               <div className="overflow-hidden rounded-2xl border border-border bg-surface">
                 <div className="max-w-full overflow-x-auto">
-                  <DataTable data={catalogPackages ?? []} dataKey="id">
+                  <DataTable data={catalogPackages ?? []} dataKey="id" loading={detail.loading}>
                     <DataTableTableContainer>
                       <DataTableTable>
                         <DataTableTHead className="border-b border-border">
@@ -605,9 +582,9 @@ export default function ProductManagerPage() {
         </div>
       </div>
 
-      {error && (
+      {listError && (
         <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">
-          {error}
+          {listError}
         </p>
       )}
 
@@ -624,7 +601,7 @@ export default function ProductManagerPage() {
 
       <div className="overflow-hidden rounded-2xl border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={visibleCategories} dataKey="_key" loading={categories === null && !error}>
+          <DataTable data={visibleCategories} dataKey="_key" loading={categoryList.loading}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-border">

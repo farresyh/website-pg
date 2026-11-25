@@ -32,6 +32,8 @@ import ModelTestPanel from "@/components/cs-knowledge/ModelTestPanel";
 import ShadowPanel from "@/components/cs-knowledge/ShadowPanel";
 import AssistantSettingsPanel from "@/components/cs-knowledge/AssistantSettingsPanel";
 import { getClientSession } from "@/lib/session";
+import { useClientSession } from "@/hooks/useClientSession";
+import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
 import { ApiError } from "@/lib/api-client";
 import { listAffiliates } from "@/lib/affiliates";
 import { listGames } from "@/lib/games";
@@ -49,7 +51,6 @@ import {
   type Entry,
   type EntryStatus,
   type EntryValues,
-  type Page,
   type Suggestion,
   type SuggestionStatus,
 } from "@/lib/cs-knowledge";
@@ -98,40 +99,30 @@ export default function CsKnowledgePage() {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>(TABS[0].tab);
   const [pageNumber, setPageNumber] = useState(1);
-  const [suggestions, setSuggestions] = useState<Page<Suggestion, SuggestionStatus> | null>(null);
-  const [entries, setEntries] = useState<Page<Entry, EntryStatus> | null>(null);
   const [allEntries, setAllEntries] = useState<Entry[]>([]);
   const [brands, setBrands] = useState<Option[]>([]);
   const [games, setGames] = useState<Option[]>([]);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [merging, setMerging] = useState<Suggestion | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(() => {
-    if (tab.kind !== "suggestions" && tab.kind !== "entries") return Promise.resolve();
-    const request =
+  const session = useClientSession();
+  // One list per tab kind; a result of the other kind is never shown under this tab.
+  const listed = useListQuery(
+    session && (tab.kind === "suggestions" || tab.kind === "entries") ? JSON.stringify({ tab, pageNumber }) : null,
+    async () =>
       tab.kind === "suggestions"
-        ? listSuggestions(tab.status, pageNumber).then((p) => {
-            setSuggestions(p);
-            setEntries(null);
-          })
-        : listEntries(tab.status, pageNumber).then((p) => {
-            setEntries(p);
-            setSuggestions(null);
-          });
-    return request.then(() => setError(null), (err: unknown) => setError(message(err, "Could not load CS knowledge.")));
-  }, [tab, pageNumber]);
+        ? { kind: "suggestions" as const, suggestions: await listSuggestions(tab.status, pageNumber) }
+        : { kind: "entries" as const, entries: await listEntries(tab.status as EntryStatus, pageNumber) },
+  );
+  const suggestions = listed.data?.kind === "suggestions" ? listed.data.suggestions : null;
+  const entries = listed.data?.kind === "entries" ? listed.data.entries : null;
+  const error = listErrorMessage(listed.error, "Could not load CS knowledge.");
 
   const loadAllEntries = useCallback(() => listEntries("approved", 1, 500).then((p) => setAllEntries(p.data), () => setAllEntries([])), []);
 
   useEffect(() => {
-    if (!getClientSession()) {
-      router.replace("/login");
-      return;
-    }
-    load();
-  }, [load, router]);
+    if (!getClientSession()) router.replace("/login");
+  }, [router]);
 
   useEffect(() => {
     loadAllEntries();
@@ -144,7 +135,8 @@ export default function CsKnowledgePage() {
     try {
       await run();
       notify.success(done);
-      await Promise.all([load(), loadAllEntries()]);
+      listed.reload();
+      await loadAllEntries();
     } catch (err) {
       notify.error(message(err, "Action failed."));
     } finally {
@@ -159,13 +151,13 @@ export default function CsKnowledgePage() {
     else await updateEntry(editing.entry.id, values);
     notify.success(editing.mode === "edit" ? "Entry saved" : "Entry approved");
     setEditing(null);
-    await Promise.all([load(), loadAllEntries()]);
+    listed.reload();
+    await loadAllEntries();
   }
 
   const counts = suggestions?.counts ?? {};
   const meta = (suggestions ?? entries)?.meta;
   const rows = tab.kind === "suggestions" ? (suggestions?.data ?? []) : (entries?.data ?? []);
-  const loaded = tab.kind === "suggestions" ? suggestions !== null : entries !== null;
 
   return (
     <div>
@@ -179,7 +171,7 @@ export default function CsKnowledgePage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <Button size="small" variant="outlined" onClick={load}>
+          <Button size="small" variant="outlined" onClick={listed.reload}>
             Refresh
           </Button>
           <Button size="small" onClick={() => setEditing({ mode: "create" })}>
@@ -200,8 +192,6 @@ export default function CsKnowledgePage() {
               onClick={() => {
                 setTab(t);
                 setPageNumber(1);
-                setSuggestions(null);
-                setEntries(null);
               }}
               className={`border-b-2 px-3 py-1.5 text-sm font-medium ${sameTab(tab, t) ? "border-cyan-600 text-cyan-ink" : "border-transparent text-ink-muted hover:text-ink"}`}
             >
@@ -221,7 +211,7 @@ export default function CsKnowledgePage() {
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-surface dark:border-gray-800">
         <div className="max-w-full overflow-x-auto">
           {tab.kind === "suggestions" ? (
-            <DataTable data={rows} dataKey="id" loading={!loaded && !error}>
+            <DataTable data={rows} dataKey="id" loading={listed.loading}>
               <DataTableTableContainer>
                 <DataTableTable>
                   <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
@@ -301,7 +291,7 @@ export default function CsKnowledgePage() {
               </DataTableTableContainer>
             </DataTable>
           ) : (
-            <DataTable data={rows} dataKey="id" loading={!loaded && !error}>
+            <DataTable data={rows} dataKey="id" loading={listed.loading}>
               <DataTableTableContainer>
                 <DataTableTable>
                   <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
@@ -368,7 +358,7 @@ export default function CsKnowledgePage() {
               </DataTableTableContainer>
             </DataTable>
           )}
-          {loaded && rows.length === 0 && (
+          {!listed.loading && rows.length === 0 && (
             <p className="p-6 text-center text-sm text-ink-muted">
               {tab.kind === "suggestions" ? "No suggestions here. New ones arrive each night at 03:00." : "No entries here yet."}
             </p>
@@ -425,7 +415,8 @@ export default function CsKnowledgePage() {
           await mergeSuggestion(merging.id, values);
           notify.success("Merged into the entry");
           setMerging(null);
-          await Promise.all([load(), loadAllEntries()]);
+          listed.reload();
+          await loadAllEntries();
         }}
       />
     </div>

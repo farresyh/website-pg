@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Times as CloseIcon } from "@primeicons/react/times";
 import {
   Dialog,
@@ -18,9 +18,8 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useClientSession } from "@/hooks/useClientSession";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import { useLatestRequest } from "@/hooks/useLatestRequest";
-import { ApiError } from "@/lib/api-client";
-import { listGalleryImages, type GalleryImagePage } from "@/lib/gallery";
+import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
+import { listGalleryImages } from "@/lib/gallery";
 
 /**
  * A plain URL text field plus a "Choose from gallery" button. The gallery
@@ -95,17 +94,11 @@ function GalleryGrid({ selectedUrl, onPick }: { selectedUrl: string; onPick: (ur
     setPaginationSearchKey(debouncedSearch);
     setPageNumber(1);
   }
-  const [page, setPage] = useState<GalleryImagePage | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const beginLoad = useLatestRequest();
-
-  useEffect(() => {
-    if (!session) return;
-    const isLatest = beginLoad();
-    listGalleryImages({ search: debouncedSearch || undefined, page: pageNumber })
-      .then((p) => isLatest() && setPage(p))
-      .catch((err: unknown) => isLatest() && setError(err instanceof ApiError ? err.message : "Could not load the gallery."));
-  }, [session, debouncedSearch, pageNumber, beginLoad]);
+  const list = useListQuery(session ? JSON.stringify({ debouncedSearch, pageNumber }) : null, () =>
+    listGalleryImages({ search: debouncedSearch || undefined, page: pageNumber }),
+  );
+  const page = list.data;
+  const error = listErrorMessage(list.error, "Could not load the gallery.");
 
   return (
     <div>
@@ -138,7 +131,7 @@ function GalleryGrid({ selectedUrl, onPick }: { selectedUrl: string; onPick: (ur
           {debouncedSearch ? "No images match your search." : "No images uploaded yet — upload one in Image Gallery first."}
         </p>
       )}
-      {page === null && !error && <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">Loading…</p>}
+      {page === null && list.loading && <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">Loading…</p>}
 
       {page && page.last_page > 1 && (
         <div className="mt-4 flex items-center justify-between text-theme-sm text-gray-500 dark:text-gray-400">

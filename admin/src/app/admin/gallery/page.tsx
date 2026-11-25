@@ -8,18 +8,17 @@
  * doc comment for why).
  */
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import { useLatestRequest } from "@/hooks/useLatestRequest";
+import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
 import {
   type GalleryImage,
-  type GalleryImagePage,
   listGalleryImages,
   uploadGalleryImage,
   deleteGalleryImage,
@@ -39,11 +38,9 @@ export default function GalleryPage() {
   const router = useRouter();
   const session = useClientSession();
 
-  const [page, setPage] = useState<GalleryImagePage | null>(null);
   const [pageNumber, setPageNumber] = useState(1);
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search);
-  const beginListLoad = useLatestRequest();
   // Adjusted during render (see orders/page.tsx) — back to page 1 once the
   // debounced term changes, not on every keystroke.
   const [paginationSearchKey, setPaginationSearchKey] = useState(debouncedSearch);
@@ -70,20 +67,12 @@ export default function GalleryPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const refresh = useCallback(
-    () => {
-      const isLatest = beginListLoad();
-      listGalleryImages({ search: debouncedSearch || undefined, page: pageNumber })
-        .then((p) => isLatest() && setPage(p))
-        .catch((err) => isLatest() && setError(err instanceof ApiError ? err.message : "Could not load the gallery."));
-    },
-    [debouncedSearch, pageNumber, beginListLoad],
+  const list = useListQuery(session ? JSON.stringify({ debouncedSearch, pageNumber }) : null, () =>
+    listGalleryImages({ search: debouncedSearch || undefined, page: pageNumber }),
   );
-
-  useEffect(() => {
-    if (!session) return;
-    refresh();
-  }, [session, refresh]);
+  const page = list.data;
+  const listError = listErrorMessage(list.error, "Could not load the gallery.");
+  const refresh = list.reload;
 
   async function handleFiles(files: FileList | null) {
     if (!session || !files || files.length === 0) return;
@@ -170,9 +159,9 @@ export default function GalleryPage() {
         />
       </div>
 
-      {error && (
+      {(error ?? listError) && (
         <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">
-          {error}
+          {error ?? listError}
         </p>
       )}
 
@@ -238,7 +227,7 @@ export default function GalleryPage() {
           {search ? "No images match your search." : "No images uploaded yet."}
         </p>
       )}
-      {page === null && !error && <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">Loading…</p>}
+      {page === null && list.loading && <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">Loading…</p>}
 
       {page && page.last_page > 1 && (
         <div className="mt-6 flex items-center justify-between text-theme-sm text-gray-500 dark:text-gray-400">

@@ -27,6 +27,7 @@ import { Plus as PlusIcon } from "@primeicons/react/plus";
 import { Pencil as PencilIcon } from "@primeicons/react/pencil";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
+import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
 import {
@@ -56,19 +57,14 @@ export default function AdminUsersPage() {
   // here as part of standardizing on this pattern, 2026-07-25 audit.
   const session = useClientSession();
 
-  const [users, setUsers] = useState<AdminUser[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<AdminUser | null>(null);
   const [statusUpdatingId, setStatusUpdatingId] = useState<number | null>(null);
 
-  async function refreshUsers() {
-    try {
-      setUsers(await listAdminUsers());
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not load admin users.");
-    }
-  }
+  const list = useListQuery(session ? "admin-users" : null, listAdminUsers);
+  const users = list.data;
+  const error = listErrorMessage(list.error, "Could not load admin users.");
+  const refreshUsers = list.reload;
 
   useEffect(() => {
     const s = getClientSession();
@@ -76,12 +72,6 @@ export default function AdminUsersPage() {
       router.replace("/login");
       return;
     }
-
-    listAdminUsers()
-      .then(setUsers)
-      .catch((err: unknown) => {
-        setError(err instanceof ApiError ? err.message : "Could not load admin users.");
-      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -107,7 +97,7 @@ export default function AdminUsersPage() {
     }
 
     setIsModalOpen(false);
-    await refreshUsers();
+    refreshUsers();
   }
 
   async function handleRequireMfa(user: AdminUser) {
@@ -115,7 +105,7 @@ export default function AdminUsersPage() {
     try {
       await requireAdminUserMfa(user.id);
       notify.success("MFA required", `${user.email} must set up MFA on next login.`);
-      await refreshUsers();
+      refreshUsers();
     } catch (err) {
       notify.error("Could not require MFA", err instanceof ApiError ? err.message : "Action failed.");
     } finally {
@@ -130,7 +120,7 @@ export default function AdminUsersPage() {
     try {
       await updateAdminUserStatus(user.id, !user.is_active);
       notify.success(user.is_active ? "Admin user deactivated" : "Admin user activated");
-      await refreshUsers();
+      refreshUsers();
     } catch (err) {
       notify.error("Could not update status", err instanceof ApiError ? err.message : "Action failed.");
     } finally {
@@ -162,7 +152,7 @@ export default function AdminUsersPage() {
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={users ?? []} dataKey="id" loading={users === null && !error}>
+          <DataTable data={users ?? []} dataKey="id" loading={list.loading}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">

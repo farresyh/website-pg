@@ -35,12 +35,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { OptionSelect } from "@/components/ui/option-select";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
 import { DATE_RANGE_PRESETS, type DateRangePreset, resolveDateRange } from "@/lib/date-range";
 import { Tag } from "@/components/ui/tag";
 import { StatusText, deliveryStatusSeverity } from "@/components/orders/StatusText";
-import { ApiError } from "@/lib/api-client";
 import type { OrderListItem } from "@/lib/orders";
-import { JOKI_FILTER_LABELS, getJokiCounts, listJokiOrders, listPenjoki, rm, type Penjoki, type JokiBoardPage, type JokiBoardRow, type JokiCounts, type JokiFilter } from "@/lib/joki";
+import { JOKI_FILTER_LABELS, getJokiCounts, listJokiOrders, listPenjoki, rm, type Penjoki, type JokiBoardRow, type JokiCounts, type JokiFilter } from "@/lib/joki";
 import { JokiAssignControl } from "@/components/joki/JokiAssignControl";
 
 const FILTERS: (JokiFilter | "all")[] = ["all", "waiting", "in_progress", "stale", "needs_voucher", "done", "failed"];
@@ -76,13 +76,7 @@ export function JokiOrdersTab({ initialFilter, reloadKey }: { initialFilter: Jok
   const router = useRouter();
   const [filter, setFilter] = useState<JokiFilter | "all">(initialFilter);
   const [pageNumber, setPageNumber] = useState(1);
-  const [page, setPage] = useState<JokiBoardPage | null>(null);
-  const [counts, setCounts] = useState<(JokiCounts & { all: number }) | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [assigning, setAssigning] = useState<JokiBoardRow | null>(null);
-  const [localReload, setLocalReload] = useState(0);
-  // Waiting/SLA are read against the moment the page loaded, not each render.
-  const [now, setNow] = useState(0);
   // The /orders filter row: search, plus a penjoki and the same date presets.
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search);
@@ -107,22 +101,15 @@ export function JokiOrdersTab({ initialFilter, reloadKey }: { initialFilter: Jok
     listPenjoki().then(setPenjoki).catch(() => undefined);
   }, []);
 
-  useEffect(() => {
-    let current = true;
-    Promise.all([listJokiOrders({ filter, page: pageNumber, ...filters }), getJokiCounts()])
-      .then(([orders, summary]) => {
-        if (!current) return;
-        setPage(orders);
-        setCounts(summary);
-        setNow(Date.now());
-        setError(null);
-      })
-      .catch((err: unknown) => current && setError(err instanceof ApiError ? err.message : "Could not load joki orders."));
-
-    return () => {
-      current = false;
-    };
-  }, [filter, pageNumber, filters, reloadKey, localReload]);
+  const board = useListQuery(JSON.stringify({ filter, pageNumber, filters, reloadKey }), async () => {
+    const [orders, summary] = await Promise.all([listJokiOrders({ filter, page: pageNumber, ...filters }), getJokiCounts()]);
+    // Waiting/SLA are read against the moment the page loaded, not each render.
+    return { orders, summary, now: Date.now() };
+  });
+  const page = board.data?.orders ?? null;
+  const counts = board.data?.summary ?? null;
+  const now = board.data?.now ?? 0;
+  const error = listErrorMessage(board.error, "Could not load joki orders.");
 
   function select(next: JokiFilter | "all") {
     setFilter(next);
@@ -208,7 +195,7 @@ export function JokiOrdersTab({ initialFilter, reloadKey }: { initialFilter: Jok
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-surface dark:border-gray-800">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={page?.data ?? []} dataKey="id" loading={page === null && !error}>
+          <DataTable data={page?.data ?? []} dataKey="id" loading={board.loading}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
@@ -317,7 +304,7 @@ export function JokiOrdersTab({ initialFilter, reloadKey }: { initialFilter: Jok
                       currentSupplierId={null}
                       onDone={() => {
                         setAssigning(null);
-                        setLocalReload((k) => k + 1);
+                        board.reload();
                       }}
                     />
                   </>

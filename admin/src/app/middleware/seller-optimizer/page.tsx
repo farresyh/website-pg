@@ -19,6 +19,7 @@ import {
   DataTableRow,
   DataTableCell,
 } from "@/components/ui/datatable";
+import { useListQuery } from "@/hooks/useListQuery";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -76,7 +77,12 @@ export default function SellerOptimizerPage() {
   const [saving, setSaving] = useState(false);
   const [openRun, setOpenRun] = useState<OptimizerRun | null>(null);
   const [tab, setTab] = useState<DecisionAction>("switch");
-  const [decisions, setDecisions] = useState<OptimizerDecision[] | null>(null);
+  const decisionList = useListQuery(openRun ? `${openRun.id}:${tab}` : null, () => listDecisions(openRun?.id ?? 0, tab));
+  // Another run's or tab's rows never show under this one.
+  const decisions = decisionList.isCurrent ? decisionList.data : null;
+  useEffect(() => {
+    if (decisionList.error) notify.error(errorText(decisionList.error, "Could not load the run's decisions."));
+  }, [decisionList.error]);
 
   function applyState(s: OptimizerState) {
     setState(s);
@@ -131,11 +137,6 @@ export default function SellerOptimizerPage() {
   function showDecisions(run: OptimizerRun | null, action: DecisionAction) {
     setOpenRun(run);
     setTab(action);
-    setDecisions(null);
-    if (!run) return;
-    listDecisions(run.id, action)
-      .then(setDecisions)
-      .catch((err: unknown) => notify.error(errorText(err, "Could not load the run's decisions.")));
   }
 
   async function saveSettings() {
@@ -308,7 +309,7 @@ export default function SellerOptimizerPage() {
           {openRun.stop_reason && <p className="mb-3 text-theme-sm text-danger-ink">{openRun.stop_reason}</p>}
           <div className="overflow-hidden rounded-2xl border border-border bg-surface">
             <div className="max-w-full overflow-x-auto">
-              <DataTable data={decisions ?? []} dataKey="id" loading={decisions === null}>
+              <DataTable data={decisions ?? []} dataKey="id" loading={decisionList.loading}>
                 <DataTableTableContainer>
                   <DataTableTable>
                     <DataTableTHead className="border-b border-border">

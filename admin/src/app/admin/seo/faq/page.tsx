@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Plus as PlusIcon } from "@primeicons/react/plus";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
+import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
 import { listFaqs, createFaq, updateFaq, deleteFaq, type Faq } from "@/lib/seo";
@@ -27,19 +28,14 @@ import SaveFaqModal from "@/components/seo/SaveFaqModal";
 export default function FaqPage() {
   const router = useRouter();
   const session = useClientSession();
-  const [faqs, setFaqs] = useState<Faq[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Faq | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
-  function refresh() {
-    return listFaqs()
-      .then(setFaqs)
-      .catch((err: unknown) => {
-        setError(err instanceof ApiError ? err.message : "Could not load the FAQ.");
-      });
-  }
+  const list = useListQuery(session ? "faqs" : null, listFaqs);
+  const faqs = list.data;
+  const listError = listErrorMessage(list.error, "Could not load the FAQ.");
+  const refresh = list.reload;
 
   useEffect(() => {
     const s = getClientSession();
@@ -47,7 +43,6 @@ export default function FaqPage() {
       router.replace("/login");
       return;
     }
-    refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -62,7 +57,7 @@ export default function FaqPage() {
     }
     setModalOpen(false);
     setEditing(null);
-    await refresh();
+    refresh();
   }
 
   async function handleDelete(faq: Faq) {
@@ -71,7 +66,7 @@ export default function FaqPage() {
     try {
       await deleteFaq(faq.id);
       notify.success("FAQ deleted");
-      await refresh();
+      refresh();
     } catch (err) {
       notify.error("Could not delete the question", err instanceof ApiError ? err.message : "Action failed.");
     } finally {
@@ -94,13 +89,13 @@ export default function FaqPage() {
         </Button>
       </div>
 
-      {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
+      {listError && (
+        <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{listError}</p>
       )}
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={faqs ?? []} dataKey="id" loading={faqs === null && !error}>
+          <DataTable data={faqs ?? []} dataKey="id" loading={list.loading}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
