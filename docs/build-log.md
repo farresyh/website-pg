@@ -2621,3 +2621,18 @@ Once the fix is live, September and October are rebuilt as version 2; version 1 
 **Verified.** Admin and portal `tsc`, lint and production build; admin tests 27 passed. Live browser check against a throwaway sqlite backend with the list API held 6 s: Orders, Vouchers and Suppliers in light and dark show 9/8/6 bars matching their headers, no "Loading…" text, and the skeleton leaves when data arrives. The founder signed off on the look.
 
 **Found while building** (founder, 2026-11-26, PRD §16): item 204, the Orders Processing card and pill count different things and unpaid orders fill Today/All Orders; item 205, a refetch keeps old rows with no sign.
+
+
+## 2026-11-26 — Item 204: Orders filters (one in-progress set, Payment filter, paid cards)
+
+**Why.** The founder asked why the Processing pill was always empty. `processing` lasts seconds (set before the supplier call; Digiflazz answers with `pending`, Delivered or Failed). The Processing card counted processing + pending but its click opened the processing-only pill, so a non-zero card could open an empty list, and the Dashboard "Stuck" link opened that pill too. The partner portal's Processing tab had the same gap. Counts and lists were two definitions (`summary()`'s grouped CASE vs `applyFilters()`). On prod (2026-11-26, read-only) 219 of 1,085 real orders were never paid and filled the Today and All Orders counts.
+
+**Built** (branch `feature/orders-filters`, ADR-092 2026-11-26 addendum, stress-tested with the founder before code):
+- `DeliveryStatus::inProgress()` = Processing + Pending. Admin `applyStatus()` (one definition per pill), `Order::scopeDeliveryTab()` for both portals' `delivery_status=processing`.
+- `payment` filter (paid/pending/failed) in `applyFilters()`, applied only when sent; Export's scope line names it.
+- `summary()` counts each card through `applyStatus()` over paid orders. `OrderFiltersTest::test_every_card_equals_the_list_it_opens` builds every delivery × payment combination and asserts card = list for each card.
+- Admin page: Pending (Supplier) and Awaiting Payment pills gone; Payment Select (Paid default, "Waiting for payment", "Payment failed", All) with `?payment=`; a card click sets Paid; "Showing paid orders only · Show all payments" while searching; `?search=` pre-fills (Membership's "View orders" link never did). Dashboard "Pending payments" links to Waiting.
+
+**Checked before building.** Paid orders whose KL creation day differs from their paid day: 0 of 865, so Today stays on `created_at`. `?order=` deep links open by id. Old `?status=pending_delivery`/`awaiting_payment` links fall back to All. Reseller API spec unchanged (`scramble:export`, no diff).
+
+**Verified.** Backend: the new tests went red first (8), then green; admin/portal order controller suites 46 passed; full suite 4,246 passed. Admin `tsc`, lint, tests 27, build; portal `tsc`. Live browser against a throwaway sqlite backend with six orders (3 paid: delivered, pending, processing; 1 waiting; 2 payment failed): default list = 3 paid, cards Processing 2 / Completed 1 / Today 3 / All 3, pills without the two removed; `?payment=failed` = 2; clicking Processing from Failed → the 2 in-progress orders and Payment back to Paid; searching `PG-PAYFAIL` under Paid shows the hint and nothing, "Show all payments" shows both; Dashboard → System details → Pending payments (1) opens Waiting with the one waiting order. The portal's Processing tab is covered by API tests only (its page is unchanged).

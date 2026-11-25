@@ -57,16 +57,13 @@ class OrderController extends Controller
      * customer's money is in, credits never arrived), needs_review
      * (ADR-026/ORD-10 — an ambiguous delivery outcome, distinct from
      * need_action: "Issue Voucher" is deliberately not available here,
-     * only "Mark as Delivered" or "Resend Delivery"), pending_delivery
-     * (ADR-032 — an async supplier accepted the order but hasn't
-     * confirmed the final outcome yet; resolves itself via webhook or
-     * ReconcilePendingDeliveriesCommand's own poll, no admin action
-     * available here), processing (delivery attempt in flight),
-     * completed (delivered), awaiting_payment (still pending 30+
-     * minutes after checkout — ADR-021/PAY-3's own visibility gap for
-     * a webhook that never arrived; ReconcilePendingPaymentsCommand
-     * acts on the same window), failed (every failed delivery,
-     * compensated or not), today, or omitted for all.
+     * only "Mark as Delivered" or "Resend Delivery"), processing (in
+     * progress: an attempt in flight or an async supplier's `pending`,
+     * DeliveryStatus::inProgress()), completed (delivered), failed (every
+     * failed delivery, compensated or not), today, or omitted for all.
+     * `payment` (ADR-092 2026-11-26 addendum): paid, pending or failed;
+     * omitted for every order. Pending is ADR-021's "may have paid, CHIP
+     * hasn't said", never auto-failed.
      */
     public function index(Request $request): JsonResponse
     {
@@ -144,25 +141,12 @@ class OrderController extends Controller
      */
     private function applyFilters(Builder $query, Request $request): void
     {
-        match ($request->query('status')) {
-            // ADR-108 decision 1 — shares Order::scopeNeedsAction() with
-            // summary() below, so an already-compensated order (voucher/
-            // wallet-refund/restore) never shows up asking for one.
-            // ADR-126 F4: a joki is on the Joki board's "needs voucher".
-            'need_action' => $query->needsAction()->notJoki(),
-            // ADR-108 addendum 2026-10-09 — every failed delivery, compensated
-            // or not; Reports' "View failed orders" opens this.
-            'failed' => $query->where('delivery_status', DeliveryStatus::Failed->value),
-            'needs_review' => $query->where('delivery_status', DeliveryStatus::NeedsReview->value),
-            'pending_delivery' => $query->where('delivery_status', DeliveryStatus::Pending->value),
-            'processing' => $query->where('delivery_status', DeliveryStatus::Processing->value),
-            'completed' => $query->where('delivery_status', DeliveryStatus::Delivered->value),
-            'awaiting_payment' => $query
-                ->where('payment_status', PaymentStatus::Pending->value)
-                ->where('created_at', '<=', now()->subMinutes(30)),
-            'today' => $query->where('created_at', '>=', $this->todayKl()[0])->where('created_at', '<', $this->todayKl()[1]),
-            default => null,
-        };
+        $this->applyStatus($query, $request->query('status'));
+
+        // ADR-092 2026-11-26 addendum: applied only when sent, so a caller
+        // that doesn't send it (an old link, Reports) sees every order.
+        $payment = PaymentStatus::tryFrom((string) $request->query('payment'));
+        $query->when($payment, fn ($q) => $q->where('payment_status', $payment->value));
 
         if ($search = $request->query('search')) {
             $query->where(function ($q) use ($search) {
@@ -211,6 +195,30 @@ class OrderController extends Controller
             ->when($toExclusive, fn ($q) => $q->where('created_at', '<', $toExclusive));
     }
 
+    /**
+     * The status pills, and through summary() the KPI cards: one definition
+     * per bucket, so a card's count is the list its click opens (ADR-092
+     * 2026-11-26 addendum).
+     */
+    private function applyStatus(Builder $query, mixed $status): void
+    {
+        match ($status) {
+            // ADR-108 decision 1 — shares Order::scopeNeedsAction() with
+            // summary(), so an already-compensated order (voucher/
+            // wallet-refund/restore) never shows up asking for one.
+            // ADR-126 F4: a joki is on the Joki board's "needs voucher".
+            'need_action' => $query->needsAction()->notJoki(),
+            // ADR-108 addendum 2026-10-09 — every failed delivery, compensated
+            // or not; Reports' "View failed orders" opens this.
+            'failed' => $query->where('delivery_status', DeliveryStatus::Failed->value),
+            'needs_review' => $query->where('delivery_status', DeliveryStatus::NeedsReview->value),
+            'processing' => $query->whereIn('delivery_status', DeliveryStatus::inProgress()),
+            'completed' => $query->where('delivery_status', DeliveryStatus::Delivered->value),
+            'today' => $query->where('created_at', '>=', $this->todayKl()[0])->where('created_at', '<', $this->todayKl()[1]),
+            default => null,
+        };
+    }
+
     private function validDate(mixed $value): ?string
     {
         return is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1 ? $value : null;
@@ -255,6 +263,7 @@ class OrderController extends Controller
     {
         $parts = array_filter([
             $request->query('status') ? 'tab: '.$request->query('status') : null,
+            PaymentStatus::tryFrom((string) $request->query('payment')) ? 'payment: '.$request->query('payment') : null,
             $request->query('source') ? 'source: '.$request->query('source') : null,
             in_array($request->query('type'), ['joki', 'login', 'topup'], true) ? 'type: '.$request->query('type') : null,
             $request->query('game_id') ? 'game #'.$request->query('game_id') : null,
@@ -267,51 +276,29 @@ class OrderController extends Controller
     }
 
     /**
-     * ADR-092: the six Orders KPI-card counts in one grouped query,
-     * deliberately not piggybacked onto index()'s paginated response —
-     * that query already varies per search/filter/page on every
-     * keystroke, and a card's count shouldn't be recomputed by typing.
-     * "processing" combines delivery_status processing + pending_delivery
-     * (decision 2 — both read as "being worked on" from an admin's-eye
-     * view; the two underlying filter pills stay separately clickable).
-     * "today" is orthogonal to delivery status, cutting across every
-     * bucket by created_at. Same is_test=false scope as index().
-     *
-     * ADR-108 decision 1 — need_action is deliberately its own separate
-     * `scopeNeedsAction()` count, not folded into the grouped CASE WHEN
-     * above: the compensated-order exclusion needs whereDoesntHave/
-     * whereNotExists subqueries a single CASE expression can't express,
-     * and this way index()'s filter and this count share the exact same
-     * scope, so they can never drift apart again.
+     * ADR-092: the six Orders KPI-card counts, kept off index()'s paginated
+     * response (a card's count shouldn't be recomputed by typing). Since
+     * the 2026-11-26 addendum each card is counted through applyStatus(),
+     * the same code as its pill, over paid orders only, the list a card
+     * click opens (status + payment=paid). Six small indexed counts on a
+     * 60 s poll; OrderFiltersTest asserts card = list for every card.
      */
     public function summary(): JsonResponse
     {
-        $needAction = Order::query()->where('is_test', false)->needsAction()->notJoki()->count();
+        $count = function (?string $status): int {
+            $query = Order::query()->where('is_test', false)->where('payment_status', PaymentStatus::Paid->value);
+            $this->applyStatus($query, $status);
 
-        $row = Order::query()
-            ->where('is_test', false)
-            ->selectRaw(
-                'SUM(CASE WHEN delivery_status = ? THEN 1 ELSE 0 END) as needs_review,
-                 SUM(CASE WHEN delivery_status IN (?, ?) THEN 1 ELSE 0 END) as processing,
-                 SUM(CASE WHEN delivery_status = ? THEN 1 ELSE 0 END) as completed,
-                 SUM(CASE WHEN created_at >= ? AND created_at < ? THEN 1 ELSE 0 END) as today,
-                 COUNT(*) as all_orders',
-                [
-                    DeliveryStatus::NeedsReview->value,
-                    DeliveryStatus::Processing->value, DeliveryStatus::Pending->value,
-                    DeliveryStatus::Delivered->value,
-                    ...$this->todayKl(),
-                ],
-            )
-            ->first();
+            return $query->count();
+        };
 
         return response()->json([
-            'need_action' => $needAction,
-            'needs_review' => (int) $row->needs_review,
-            'processing' => (int) $row->processing,
-            'completed' => (int) $row->completed,
-            'today' => (int) $row->today,
-            'all' => (int) $row->all_orders,
+            'need_action' => $count('need_action'),
+            'needs_review' => $count('needs_review'),
+            'processing' => $count('processing'),
+            'completed' => $count('completed'),
+            'today' => $count('today'),
+            'all' => $count(null),
         ]);
     }
 

@@ -278,11 +278,12 @@ export type OrderStatusFilter =
   | "need_action"
   | "failed"
   | "needs_review"
-  | "pending_delivery"
   | "processing"
   | "completed"
-  | "awaiting_payment"
   | "today";
+
+/** ADR-092 2026-11-26 addendum: the page defaults to paid; "all" sends nothing. */
+export type OrderPaymentFilter = "paid" | "pending" | "failed";
 
 /** ADR-108 decision 5 — single-select, mirrors the Source column's own 3 states. */
 export type OrderSourceFilter = "reseller" | "affiliate" | "direct";
@@ -292,6 +293,7 @@ export type OrderTypeFilter = "topup" | "login" | "joki";
 
 export interface OrderListFilters {
   status?: OrderStatusFilter;
+  payment?: OrderPaymentFilter;
   search?: string;
   page?: number;
   source?: OrderSourceFilter;
@@ -304,6 +306,7 @@ export interface OrderListFilters {
 function buildOrderFilterQuery(params: OrderListFilters): URLSearchParams {
   const query = new URLSearchParams();
   if (params.status && params.status !== "all") query.set("status", params.status);
+  if (params.payment) query.set("payment", params.payment);
   if (params.search) query.set("search", params.search);
   if (params.page) query.set("page", String(params.page));
   if (params.source) query.set("source", params.source);
