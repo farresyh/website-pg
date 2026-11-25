@@ -122,6 +122,14 @@ final class MonthCloseService
                 $adminUserId,
             );
 
+            // ADR-083 2026-11-25 addendum, decision 3: the rows behind each figure, read now that the
+            // allocation is posted. They must add up to the figures just checked; if they ever don't,
+            // nothing is saved rather than a close whose listing disagrees with its own totals.
+            $frozen = $this->position->lines($year, $month);
+            if ($frozen['position']['assets'] !== $position['assets'] || $frozen['position']['claims'] !== $position['claims']) {
+                throw new \LogicException("Month close {$year}-{$month}: the frozen position rows don't add up to the position. Nothing was saved.");
+            }
+
             $close = AccountingPeriodClose::query()->create([
                 'period_month' => Carbon::create($year, $month, 1)->toDateString(),
                 'operating_profit_sen' => $lines['operating_profit_sen'],
@@ -131,6 +139,7 @@ final class MonthCloseService
                 'profit_lines' => $lines,
                 'cash_balances' => $balances,
                 'equation' => [...$position, 'cash_accounts_sen' => $cashTotal, 'gap_sen' => $gap],
+                'position_lines' => $frozen['lines'],
                 'gap_sen' => $gap,
                 'gap_note' => $gapNote,
                 'closed_by' => $adminUserId,
@@ -169,8 +178,11 @@ final class MonthCloseService
         });
     }
 
-    /** Why this month can't be closed now, or null when it can. */
-    /** @param  ?list<array<string, mixed>>  $proofGaps  already computed by the caller, or null to compute here */
+    /**
+     * Why this month can't be closed now, or null when it can.
+     *
+     * @param  ?list<array<string, mixed>>  $proofGaps  already computed by the caller, or null to compute here
+     */
     private function blockedReason(int $year, int $month, ?array $proofGaps = null): ?string
     {
         $start = Carbon::create($year, $month, 1)->toDateString();
