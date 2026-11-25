@@ -80,14 +80,19 @@ final class MonthEndPackBuilder
             'label' => $label, 'close' => $close, 'version' => $version, 'retro' => $retro,
             'closedAt' => $close->created_at->copy()->setTimezone(MalaysiaTime::TIMEZONE),
             'builtAt' => now(MalaysiaTime::TIMEZONE),
-            'profit' => $close->profit_lines, 'equation' => $close->equation, 'directors' => $directors,
+            'profit' => MonthEndPackLabels::ordered($close->profit_lines, MonthEndPackLabels::PROFIT),
+            'equation' => [
+                'assets' => MonthEndPackLabels::ordered($close->equation['assets'] ?? [], MonthEndPackLabels::POSITION),
+                'claims' => MonthEndPackLabels::ordered($close->equation['claims'] ?? [], MonthEndPackLabels::POSITION),
+            ],
+            'directors' => $directors,
             'suppliers' => $suppliers, 'differences' => $differences, 'lineTotals' => $this->lineTotals($lines),
             'proofCount' => count($proofs), 'proofGaps' => count(array_filter($proofs, fn ($p) => $p['problem'] !== null)),
         ])->output(), 'Monthly Summary, close snapshot, cash equation, director accounts, supplier balances, differences');
         $add("02-transaction-register-{$prefix}.csv", TransactionRegisterCsv::make($this->register->rows($from, $toExclusive)), 'Every money movement of the month (Kuala Lumpur dates), with a subtotal per type');
         $add("03-envelope-ledger-{$prefix}.csv", EnvelopeLedgerCsv::make($close->period_month->toDateString(), $close->period_month->copy()->endOfMonth()->toDateString()), 'Envelope postings dated in the month, one row per envelope line');
 
-        foreach ($lines as $key => $rows) {
+        foreach (MonthEndPackLabels::ordered($lines, MonthEndPackLabels::POSITION) as $key => $rows) {
             $add("04-month-end-balances/{$key}.csv", $this->lineCsv($rows), 'Rows behind: '.MonthEndPackLabels::position($key).($retro ? ' (rebuilt when the pack was made)' : ' (frozen at the close)'));
         }
         foreach ($this->summary->detailLines($year, $month) as $key => $rows) {
