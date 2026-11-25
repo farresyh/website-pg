@@ -488,10 +488,22 @@ class Order extends Model
         return $this->cashCompensationSen() + (int) ($this->voucherRedemption?->restored_amount ?? 0);
     }
 
-    /** The part of compensationAmountSen() given back for cash paid (not for a voucher it paid with). */
+    /**
+     * The part of compensationAmountSen() given back for cash paid (not for
+     * a voucher it paid with). A read model (ADR-102 2026-11-25 addendum):
+     * it reads the `voucher` and `walletRefunds` relations, so a caller that
+     * eager-loads them pays no query per order. Guards use
+     * isAlreadyCompensated(), which always reads fresh.
+     */
     public function cashCompensationSen(): int
     {
-        return (int) ($this->voucher?->amount ?? 0) + (int) $this->walletRefundQuery()->sum('amount');
+        return (int) ($this->voucher?->amount ?? 0) + $this->walletRefundSen();
+    }
+
+    /** What was credited back to the reseller's wallet for this order: the sum of its refund entries, as walletRefundSql(). A read model, like cashCompensationSen(). */
+    public function walletRefundSen(): int
+    {
+        return (int) $this->walletRefundEntries()->sum('amount');
     }
 
     /**
@@ -500,8 +512,12 @@ class Order extends Model
      */
     public function isRealised(): bool
     {
+        // A read model (ADR-102 2026-11-25 addendum, decision 4): no guard
+        // calls it, so it reads relations, not isAlreadyCompensated()'s
+        // fresh queries. scopeRealised() is its query mirror.
         return $this->delivery_status === DeliveryStatus::Delivered
-            || ($this->delivery_status === DeliveryStatus::PartiallyDelivered && $this->isAlreadyCompensated());
+            || ($this->delivery_status === DeliveryStatus::PartiallyDelivered
+                && ($this->voucher !== null || $this->voucherRedemption?->status === 'restored' || $this->walletRefundLedgerEntry() !== null));
     }
 
     /**
@@ -713,6 +729,20 @@ class Order extends Model
     }
 
     /**
+     * ADR-102 2026-11-25 addendum, decision 3: the query mirror of
+     * isRealised() — delivered, or partially delivered and compensated
+     * (settled). OrderCompensationScopeTest holds the two equal.
+     */
+    public function scopeRealised(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $q) => $q
+            ->where('delivery_status', DeliveryStatus::Delivered->value)
+            ->orWhere(fn (Builder $p) => $p
+                ->where('delivery_status', DeliveryStatus::PartiallyDelivered->value)
+                ->compensated()));
+    }
+
+    /**
      * ADR-124 2026-10-18 addendum, decision 3: an order nothing will
      * deliver again — Delivered (no exit in OrderStatusService), or
      * compensated (refused by fulfill() and every resend/retry/settle
@@ -743,13 +773,13 @@ class Order extends Model
      * ADR-102 decision 11 (b) — the underlying `LedgerEntry` itself,
      * not just the boolean above: the admin Order Detail "Wallet
      * Refund" card needs the actual `amount`/`created_at`, not just a
-     * yes/no. Same query `isAlreadyRefundedToWallet()` already runs,
-     * shared so the two can never drift on what counts as "the" refund
-     * entry for this order.
+     * yes/no. A read model, from the `walletRefunds` relation (eager-load
+     * it for a page of orders); the same entries `walletRefundQuery()`
+     * matches, so the two can't drift on what counts as a refund.
      */
     public function walletRefundLedgerEntry(): ?LedgerEntry
     {
-        return $this->walletRefundQuery()->first();
+        return $this->walletRefundEntries()->first();
     }
 
     /**
@@ -784,38 +814,6 @@ class Order extends Model
     }
 
     /**
-     * Read the same wallet-refund facts for an already-paginated set of
-     * orders in one query. Include null entries so serializers can tell
-     * "looked up, no refund" from "not looked up yet" without N+1 reads.
-     *
-     * @param  Collection<int, Order>  $orders
-     * @return array<int, LedgerEntry|null>
-     */
-    public static function walletRefundEntriesFor(Collection $orders): array
-    {
-        $walletOrders = $orders->filter(fn (Order $order) => $order->wallet_reseller_id !== null)->keyBy('id');
-        if ($walletOrders->isEmpty()) {
-            return [];
-        }
-
-        $entries = array_fill_keys($walletOrders->keys()->all(), null);
-        LedgerEntry::query()
-            ->where('owner_type', LedgerOwnerType::ResellerWallet->value)
-            ->where('type', 'wallet_refund')
-            ->where('reference_type', 'order')
-            ->whereIn('reference_id', $walletOrders->keys())
-            ->get(['reference_id', 'owner_id', 'amount', 'created_at'])
-            ->each(function (LedgerEntry $entry) use ($walletOrders, &$entries): void {
-                $order = $walletOrders->get((int) $entry->reference_id);
-                if ($order !== null && (int) $entry->owner_id === (int) $order->wallet_reseller_id) {
-                    $entries[$order->id] ??= $entry;
-                }
-            });
-
-        return $entries;
-    }
-
-    /**
      * ADR-108 2026-10-04 addendum — the profit this order actually earned:
      * its `order_profit` ledger entries, a reasoned correction included.
      * Null when nothing was credited (not delivered, failed, refunded,
@@ -831,8 +829,8 @@ class Order extends Model
     }
 
     /**
-     * earnedProfit() for a page or chunk of orders in one query, the same
-     * shape as walletRefundEntriesFor(): every order id is a key.
+     * earnedProfit() for a page or chunk of orders in one query: every
+     * order id is a key.
      *
      * @param  Collection<int, Order>  $orders
      * @return array<int, array{platform: int, affiliate: int}|null>
@@ -860,6 +858,33 @@ class Order extends Model
         return $earned;
     }
 
+    /**
+     * ADR-102 2026-11-25 addendum, decision 1: this order's reseller-wallet
+     * refunds as a relation, so a page of orders loads them in one query
+     * (`with('walletRefunds')`). The owner must also be the order's own
+     * wallet, which a relation can't compare to a parent column: read it
+     * through walletRefundEntries(), never directly.
+     */
+    public function walletRefunds(): HasMany
+    {
+        return $this->hasMany(LedgerEntry::class, 'reference_id')
+            ->where('reference_type', 'order')
+            ->where('type', 'wallet_refund')
+            ->where('owner_type', LedgerOwnerType::ResellerWallet->value)
+            ->orderBy('id');
+    }
+
+    /** @return Collection<int, LedgerEntry> the refunds booked to this order's own wallet; none, and no query, for a non-wallet order */
+    private function walletRefundEntries(): Collection
+    {
+        if ($this->wallet_reseller_id === null) {
+            return new Collection;
+        }
+
+        return $this->walletRefunds->filter(fn (LedgerEntry $e) => (int) $e->owner_id === (int) $this->wallet_reseller_id)->values();
+    }
+
+    /** The fresh-read twin of walletRefundEntries(), for guards. */
     private function walletRefundQuery(): Builder
     {
         if ($this->wallet_reseller_id === null) {

@@ -108,10 +108,9 @@ final class RecognisedRevenue
     {
         return $this->inRange(Order::query(), $from, $toExclusive)
             ->where('delivery_status', DeliveryStatus::PartiallyDelivered->value)
-            ->with(['voucher', 'voucherRedemption', 'deliveryLegs.componentPackage:id,cost_price'])
-            ->get()
-            ->filter(fn (Order $o) => $o->isAlreadyCompensated())
-            ->values();
+            ->compensated()
+            ->with(['voucher', 'voucherRedemption', 'walletRefunds', 'deliveryLegs.componentPackage:id,cost_price'])
+            ->get();
     }
 
     /**

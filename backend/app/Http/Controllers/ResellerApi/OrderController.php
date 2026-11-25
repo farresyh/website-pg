@@ -84,7 +84,7 @@ class OrderController extends Controller
 
         $query = Order::query()
             ->where('wallet_reseller_id', $reseller->id)
-            ->with(['game:id,reseller_code', 'package:id,denomination,catalog_code'])
+            ->with(['game:id,reseller_code', 'package:id,denomination,catalog_code', 'walletRefunds'])
             ->orderByDesc('id');
 
         if (isset($data['status'])) {
@@ -96,10 +96,9 @@ class OrderController extends Controller
         }
 
         $page = $query->cursorPaginate($data['limit'] ?? self::DEFAULT_LIMIT);
-        $refunds = Order::walletRefundEntriesFor($page->getCollection());
 
         return response()->json([
-            'items' => $page->getCollection()->map(fn (Order $order) => new OrderResource($order, $refunds))->all(),
+            'items' => $page->getCollection()->map(fn (Order $order) => new OrderResource($order))->all(),
             'next_cursor' => $page->nextCursor()?->encode(),
         ]);
     }

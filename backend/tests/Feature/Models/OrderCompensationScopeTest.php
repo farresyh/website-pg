@@ -10,6 +10,7 @@ use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\Support\AdminOrderControllerFixtures;
 use Tests\TestCase;
 
@@ -64,6 +65,79 @@ class OrderCompensationScopeTest extends TestCase
 
         $this->assertEqualsCanonicalizing([$delivered->id, $compensated->id], Order::query()->closed()->pluck('id')->all());
         $this->assertNotContains($open->id, Order::query()->closed()->pluck('id')->all());
+    }
+
+    /**
+     * ADR-102 2026-11-25 addendum, decision 3: `scopeRealised()` is the
+     * query mirror of `isRealised()`.
+     */
+    public function test_the_realised_scope_agrees_with_is_realised(): void
+    {
+        $partial = ['payment_status' => PaymentStatus::Paid->value, 'delivery_status' => DeliveryStatus::PartiallyDelivered->value];
+
+        $delivered = $this->order(['payment_status' => PaymentStatus::Paid->value, 'delivery_status' => DeliveryStatus::Delivered->value]);
+        $openPartial = $this->order($partial);
+        $voucherPartial = $this->order($partial);
+        Voucher::query()->create(['order_id' => $voucherPartial->id, 'affiliate_id' => $voucherPartial->affiliate_id, 'code' => 'VC-PARTIAL', 'customer_email' => 'a@example.com', 'amount' => 400, 'remaining' => 400, 'status' => 'active', 'reason' => 'failed']);
+        $reseller = $this->walletReseller();
+        $refundedPartial = $this->order($partial + ['wallet_reseller_id' => $reseller->id]);
+        $this->walletRefund($reseller->id, $refundedPartial->id);
+        $wrongWalletPartial = $this->order($partial + ['wallet_reseller_id' => $reseller->id]);
+        $this->walletRefund($this->walletReseller()->id, $wrongWalletPartial->id);
+        $compensatedFailed = $this->order(['payment_status' => PaymentStatus::Paid->value, 'delivery_status' => DeliveryStatus::Failed->value]);
+        Voucher::query()->create(['order_id' => $compensatedFailed->id, 'affiliate_id' => $compensatedFailed->affiliate_id, 'code' => 'VC-FAILED', 'customer_email' => 'a@example.com', 'amount' => 1000, 'remaining' => 1000, 'status' => 'active', 'reason' => 'failed']);
+
+        $all = collect([$delivered, $openPartial, $voucherPartial, $refundedPartial, $wrongWalletPartial, $compensatedFailed]);
+        $byMethod = $all->filter(fn (Order $o) => $o->fresh()->isRealised())->pluck('id')->sort()->values()->all();
+        $byScope = Order::query()->realised()->pluck('id')->sort()->values()->all();
+
+        $this->assertSame([$delivered->id, $voucherPartial->id, $refundedPartial->id], $byMethod);
+        $this->assertSame($byMethod, $byScope);
+    }
+
+    /**
+     * ADR-102 2026-11-25 addendum, decision 2: compensation amounts read
+     * what the caller eager-loaded, the sum of every refund entry, only
+     * the order's own wallet, and a non-wallet order costs no query.
+     */
+    public function test_compensation_amounts_read_eager_loaded_relations(): void
+    {
+        $failed = ['payment_status' => PaymentStatus::Paid->value, 'delivery_status' => DeliveryStatus::Failed->value];
+        $reseller = $this->walletReseller();
+
+        $refunded = $this->order($failed + ['wallet_reseller_id' => $reseller->id]);
+        $this->walletRefund($reseller->id, $refunded->id);
+        // A reasoned correction is a second entry outside the dedupe key: the amount is their sum.
+        LedgerEntry::query()->create(['owner_type' => LedgerOwnerType::ResellerWallet->value, 'owner_id' => $reseller->id, 'type' => 'wallet_refund', 'amount' => 200, 'reference_type' => 'order', 'reference_id' => $refunded->id, 'reason' => 'correction']);
+        $wrongWallet = $this->order($failed + ['wallet_reseller_id' => $reseller->id]);
+        $this->walletRefund($this->walletReseller()->id, $wrongWallet->id);
+        $voucherIssued = $this->order($failed);
+        Voucher::query()->create(['order_id' => $voucherIssued->id, 'affiliate_id' => $voucherIssued->affiliate_id, 'code' => 'VC-AMOUNT', 'customer_email' => 'a@example.com', 'amount' => 700, 'remaining' => 700, 'status' => 'active', 'reason' => 'failed']);
+        $plain = $this->order($failed);
+
+        $expected = [$refunded->id => 1300, $wrongWallet->id => 0, $voucherIssued->id => 700, $plain->id => 0];
+
+        $lazy = Order::query()->whereKey(array_keys($expected))->get();
+        $this->assertSame($expected, $lazy->mapWithKeys(fn (Order $o) => [$o->id => $o->cashCompensationSen()])->all());
+        $this->assertSame(1100, $lazy->find($refunded->id)->walletRefundLedgerEntry()->amount); // the display entry: the first
+
+        $loaded = Order::query()->whereKey(array_keys($expected))->with(['voucher', 'voucherRedemption', 'walletRefunds'])->get();
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $amounts = $loaded->mapWithKeys(fn (Order $o) => [$o->id => $o->cashCompensationSen()])->all();
+        $queries = count(DB::getQueryLog());
+        DB::disableQueryLog();
+
+        $this->assertSame($expected, $amounts);
+        $this->assertSame(0, $queries);
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        Order::query()->find($plain->id)->cashCompensationSen();
+        $plainQueries = count(DB::getQueryLog());
+        DB::disableQueryLog();
+        // The find itself and the voucher lookup; no wallet-refund query for a non-wallet order.
+        $this->assertSame(2, $plainQueries);
     }
 
     private function walletRefund(int $resellerId, int $orderId): void
