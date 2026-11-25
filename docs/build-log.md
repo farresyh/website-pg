@@ -2574,3 +2574,14 @@ Merge `e189e628`, box release `83944834`, deployed 07:11 UTC, migration batch 81
 
 Once the fix is live, September and October are rebuilt as version 2; version 1 stays on file.
 
+## 2026-11-25 — Release #863 and September/October packs rebuilt as version 2; item 81 closed
+
+**Release.** Release #863: merge `db2fc8fe`, box release `83955125`, deployed 09:14 UTC, no migration. It carries #862: the pack prints figures in the summary's order.
+
+**Rebuild.** With the founder's go-ahead ("okay boleh a"), September and October were rebuilt through `MonthEndPackService::request()`, the call Month Close's Rebuild makes:
+- September v2: 3,453,105 bytes. October v2: 1,987,392 bytes. Both ready.
+- Version 1 of each is kept.
+- September v2's summary was read page by page: revenue first, operating profit last, the cash equation in the admin's order, and the same figures as v1.
+
+**Item 81 closed** (PRD §16 → Recently closed). The local copies of the prod packs used for checking were deleted.
+
