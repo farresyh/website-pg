@@ -1,4 +1,4 @@
-import { apiFetch, apiUpload } from "@/lib/api-client";
+import { apiDownload, apiFetch, apiUpload } from "@/lib/api-client";
 
 /** ADR-083 decision 8, fills ADR-110 PR-B — Monthly Accounting Summary journal lines, one period at a time. */
 export interface MonthlyAccountingSummary {
@@ -102,6 +102,8 @@ export interface MonthClose {
     closed_by: string | null;
     closed_at: string;
     can_reopen: boolean;
+    /** ADR-083 2026-11-25 addendum: the latest version of the accountant's pack, or null before the first build is queued. */
+    pack: MonthEndPack | null;
   } | null;
   envelopes: { id: number; name: string }[];
   cash_accounts: { id: number; name: string }[];
@@ -160,3 +162,23 @@ export function createCashAccount(name: string) {
 export function updateCashAccount(id: number, values: { name?: string; is_active?: boolean }) {
   return apiFetch<{ cash_account: { id: number } }>(`/api/accounting/cash-accounts/${id}`, { method: "PATCH", body: values });
 }
+
+export interface MonthEndPack {
+  id: number;
+  version: number;
+  status: "pending" | "ready" | "failed";
+  /** Why this version was made: the close, late proof, or a rebuild. */
+  reason: string;
+  error: string | null;
+  built_at: string | null;
+  size_bytes: number | null;
+}
+
+export function downloadMonthEndPack(pack: Pick<MonthEndPack, "id" | "version">, period: string) {
+  return apiDownload(`/api/accounting/month-end-packs/${pack.id}/download`, `month-end-pack-${period}-v${pack.version}.zip`);
+}
+
+export function rebuildMonthEndPack(closeId: number) {
+  return apiFetch<{ pack: MonthEndPack }>(`/api/accounting/month-close/${closeId}/pack`, { method: "POST" });
+}
+
