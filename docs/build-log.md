@@ -2603,3 +2603,5 @@ Once the fix is live, September and October are rebuilt as version 2; version 1 
 - The batch helper kept the first refund and the one-order method summed them. Prod: 15 refunds, none doubled, none reasoned, none on another wallet, so no figure changes.
 
 **Verified.** `php artisan test` 4,240 passed; concurrency suite on MySQL; reseller API spec regenerated with no change; admin `tsc` and lint clean.
+
+**Follow-up PR (Monthly Summary restyle, ADR-038/ADR-104).** The page's raw `<input>`/`<select>` and TailAdmin colour classes are replaced: kit `OptionSelect` month and year (from 2026, the first closable year) with previous/next month buttons in the page header, ADR-104 tokens throughout (`text-page-title`, `text-ink`/`ink-muted`, `bg-info-surface`, `border-border`, `bg-danger-surface`). Checked in a real browser (local build against the dev DB): light, dark and 390 px; Previous month loads October; banner contrast 6.11 light / 8.27 dark. The Month close panel below is unchanged.
