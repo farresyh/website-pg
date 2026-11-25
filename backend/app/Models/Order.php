@@ -662,6 +662,18 @@ class Order extends Model
     }
 
     /**
+     * A partner portal's delivery tab (ADR-092 2026-11-26 addendum):
+     * "processing" is in progress (DeliveryStatus::inProgress()), so an
+     * order pending at the supplier shows there; any other value is exact.
+     */
+    public function scopeDeliveryTab(Builder $query, string $status): Builder
+    {
+        return $status === DeliveryStatus::Processing->value
+            ? $query->whereIn('delivery_status', DeliveryStatus::inProgress())
+            : $query->where('delivery_status', $status);
+    }
+
+    /**
      * ADR-108 decision 1 — the query-level mirror of isAlreadyCompensated()
      * above: every order genuinely still needing admin action (paid,
      * delivery failed, and not already settled). `OrderController::index()`'s

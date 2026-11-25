@@ -40,7 +40,7 @@ class OrderController extends Controller
             ->where('wallet_reseller_id', $reseller->id)
             ->with(['game:id,name,slug', 'package:id,name', 'walletRefunds'])
             ->when($validated['payment_status'] ?? null, fn ($q, $v) => $q->where('payment_status', $v))
-            ->when($validated['delivery_status'] ?? null, fn ($q, $v) => $q->where('delivery_status', $v))
+            ->when($validated['delivery_status'] ?? null, fn ($q, $v) => $q->deliveryTab($v))
             ->orderByDesc('created_at')
             ->paginate($validated['per_page'] ?? 20);
         $orders->through(fn (Order $order): array => self::shape($order));

@@ -303,7 +303,7 @@ class ReconcilePendingPaymentsCommandTest extends TestCase
         $order->forceFill(['created_at' => now()->subHours(25)])->save();
 
         // Flagging for review is a log-only signal (visible via the
-        // /admin/orders awaiting_payment filter instead) — never an
+        // /admin/orders Payment filter, Waiting, instead) — never an
         // auto-decided state change, per ADR-021's explicit rejection of
         // "24h elapsed => auto-fail".
         $this->artisan('app:reconcile-pending-payments')->assertExitCode(0);

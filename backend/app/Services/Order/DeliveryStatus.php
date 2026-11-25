@@ -75,6 +75,18 @@ enum DeliveryStatus: string
         };
     }
 
+    /**
+     * ADR-092 2026-11-26 addendum — "in progress" on every order list
+     * (admin Processing pill and card, both partner portals' Processing
+     * tab): paid, sent or about to be, outcome not known yet.
+     *
+     * @return list<string>
+     */
+    public static function inProgress(): array
+    {
+        return [self::Processing->value, self::Pending->value];
+    }
+
     /** ADR-094 decision 30 — the one rule for "can be compensated". */
     public function isCompensable(): bool
     {

@@ -71,6 +71,26 @@ class OrderControllerTest extends TestCase
      * actually credited, never the expected column: a failed order earned
      * nothing, a delivered one its ledger credit.
      */
+    /** ADR-092 2026-11-26 addendum: the Processing tab is Processing + Pending (DeliveryStatus::inProgress()). */
+    public function test_processing_filter_includes_pending_at_supplier(): void
+    {
+        $affiliate = $this->primaryAffiliate();
+        $user = AffiliateUser::query()->create([
+            'owner_type' => 'affiliate', 'owner_id' => $affiliate->id,
+            'name' => 'Owner', 'email' => 'owner@affiliate.test',
+            'password' => 'password', 'is_active' => true,
+        ]);
+        $token = $user->createToken('affiliate')->plainTextToken;
+        $processing = Order::factory()->forAffiliate($affiliate)->create(['delivery_status' => DeliveryStatus::Processing]);
+        $pending = Order::factory()->forAffiliate($affiliate)->create(['delivery_status' => DeliveryStatus::Pending]);
+        Order::factory()->forAffiliate($affiliate)->delivered()->create();
+
+        $numbers = collect($this->withToken($token)->getJson('/api/affiliate/orders?delivery_status=processing')->assertOk()->json('data'))
+            ->pluck('order_number')->sort()->values()->all();
+
+        $this->assertSame(collect([$processing->order_number, $pending->order_number])->sort()->values()->all(), $numbers);
+    }
+
     public function test_your_margin_is_the_earned_affiliate_profit(): void
     {
         $affiliate = $this->primaryAffiliate();
