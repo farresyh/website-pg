@@ -5,6 +5,7 @@ namespace App\Services\Accounting;
 use App\Models\AccountingPeriodClose;
 use App\Models\BudgetEnvelope;
 use App\Models\CashAccount;
+use App\Services\Backup\BackupFailureAlerter;
 use App\Services\Campaign\CampaignFeeSchedule;
 use App\Services\Rebate\RebateMonthService;
 use App\Support\MalaysiaTime;
@@ -46,7 +47,8 @@ final class MonthCloseService
     {
         $close = $this->activeClose($year, $month);
         $lines = $this->summary->forPeriod($year, $month);
-        $prior = $close?->prior_adjustment_sen ?? $this->priorAdjustment($year, $month);
+        // Decision 3 of the 2026-11-25 Monthly Summary speed addendum: stored figures, not a recompute per earlier month.
+        [$prior, $priorCheckedAt] = $close === null ? $this->priorAdjustment($year, $month, live: false) : [$close->prior_adjustment_sen, null];
         $allocate = $close?->allocated_sen ?? $lines['operating_profit_sen'] + $prior;
         $expenses = $this->summary->envelopeExpensesByCategory($year, $month);
         // ADR-083 2026-11-25 addendum, decision 5: listed for a closed month too, where late proof is still welcome.
@@ -55,10 +57,14 @@ final class MonthCloseService
         return [
             'period' => sprintf('%04d-%02d', $year, $month),
             'label' => self::label($year, $month),
+            // One forPeriod() per page: the journal lines travel with the close.
+            'lines' => $lines,
             'blocked_reason' => $close === null ? $this->blockedReason($year, $month, $proofGaps) : null,
             'proof_gaps' => $proofGaps,
             'operating_profit_sen' => $lines['operating_profit_sen'],
             'prior_adjustment_sen' => $prior,
+            // When the earlier months' figures were last checked; null when any was computed now.
+            'prior_checked_at' => $priorCheckedAt?->toIso8601String(),
             'allocate_sen' => $allocate,
             'envelope_expenses' => collect($expenses)->map(fn (int $sen, string $category) => ['category' => $category, 'label' => ExpenseCategory::from($category)->label(), 'amount_sen' => $sen])->values(),
             // ADR-118 V13: KOL fees count in their month of service, from the schedule, not by payment date.
@@ -98,7 +104,8 @@ final class MonthCloseService
             }
 
             $lines = $this->summary->forPeriod($year, $month);
-            $prior = $this->priorAdjustment($year, $month);
+            // Always recomputed: the allocation must total the live figure to the sen.
+            [$prior] = $this->priorAdjustment($year, $month, live: true);
             $allocate = $lines['operating_profit_sen'] + $prior;
 
             $allocated = array_sum(array_map(fn (array $l) => (int) $l['amount_sen'], $allocationLines));
@@ -135,6 +142,8 @@ final class MonthCloseService
             $close = AccountingPeriodClose::query()->create([
                 'period_month' => Carbon::create($year, $month, 1)->toDateString(),
                 'operating_profit_sen' => $lines['operating_profit_sen'],
+                'live_operating_profit_sen' => $lines['operating_profit_sen'],
+                'live_checked_at' => now(),
                 'prior_adjustment_sen' => $prior,
                 'allocated_sen' => $allocate,
                 'budget_envelope_posting_id' => $posting?->id,
@@ -214,26 +223,77 @@ final class MonthCloseService
         }
 
         // ADR-083 2026-11-25 addendum, decision 5: every record that moved real money has its proof or a written reason.
-        $gaps = count($proofGaps ?? $this->evidence->gapsFor($year, $month));
+        // No list given (the close itself): ask R2 for every file, not what the page remembered.
+        $gaps = $proofGaps ?? $this->evidence->gapsFor($year, $month, fresh: true);
+        if ($gaps === []) {
+            return null;
+        }
+        $names = implode(', ', array_map(fn (array $g) => sprintf('%s #%d (%s)', $g['subject_label'], $g['subject_id'], $g['problem'] === 'file_missing' ? 'file missing' : 'no proof'), $gaps));
 
-        return $gaps === 0 ? null : sprintf('%d money record%s in %s %s no proof. Attach the receipt, or write why there is none, in the list below.', $gaps, $gaps === 1 ? '' : 's', self::label($year, $month), $gaps === 1 ? 'has' : 'have');
+        return sprintf('%d money record%s in %s %s no proof: %s. Attach the receipt, or write why there is none, in the list below.', count($gaps), count($gaps) === 1 ? '' : 's', self::label($year, $month), count($gaps) === 1 ? 'has' : 'have', $names);
     }
 
     /**
      * Decision 12: every earlier closed month's live operating profit, minus
      * what was allocated for it (its own figure plus the adjustment it
      * carried), so the allocations always add up to the live total.
+     * `live` recomputes each month (the close); otherwise each month's
+     * figure stored by checkClosedMonths() is read, live only where none is
+     * stored yet. Returns the oldest check time, null if any was computed.
      *
-     * ponytail: recomputes each earlier month's summary — fine for a few
-     * years of months; store a per-close live figure if this gets slow.
+     * @return array{0: int, 1: ?Carbon}
      */
-    private function priorAdjustment(int $year, int $month): int
+    private function priorAdjustment(int $year, int $month, bool $live): array
     {
-        return (int) AccountingPeriodClose::query()
+        $closes = AccountingPeriodClose::query()
             ->active()
             ->where('period_month', '<', Carbon::create($year, $month, 1)->toDateString())
-            ->get()
-            ->sum(fn (AccountingPeriodClose $c) => $this->summary->forPeriod($c->period_month->year, $c->period_month->month)['operating_profit_sen'] - $c->allocated_sen);
+            ->get();
+        $computed = $live || $closes->contains(fn (AccountingPeriodClose $c) => $c->live_operating_profit_sen === null);
+        $sum = (int) $closes->sum(fn (AccountingPeriodClose $c) => (! $live && $c->live_operating_profit_sen !== null
+            ? $c->live_operating_profit_sen
+            : $this->liveOperatingProfit($c)) - $c->allocated_sen);
+
+        return [$sum, $computed ? null : $closes->min('live_checked_at')];
+    }
+
+    /**
+     * ADR-127 decision 3's alert, and the figures the preview reads (decision
+     * 3 of the 2026-11-25 Monthly Summary speed addendum). Nightly: recompute
+     * every active close's operating profit, store it, and email when it
+     * moved since the last check (the close itself on the first check).
+     * A closed month should never move, so any alert is a bug to find.
+     */
+    public function checkClosedMonths(): int
+    {
+        $moved = [];
+        $closes = AccountingPeriodClose::query()->active()->orderBy('period_month')->get();
+
+        foreach ($closes as $close) {
+            $live = $this->liveOperatingProfit($close);
+            $before = $close->live_operating_profit_sen ?? $close->operating_profit_sen;
+            AccountingPeriodClose::query()->whereKey($close->id)->whereNull('voided_at')
+                ->update(['live_operating_profit_sen' => $live, 'live_checked_at' => now()]);
+
+            if ($live !== $before) {
+                $moved[] = sprintf('%s: operating profit moved from RM%s to RM%s (now RM%s from its close).', self::label($close->period_month->year, $close->period_month->month), self::rm($before), self::rm($live), self::rm($live - $close->operating_profit_sen));
+            }
+        }
+
+        if ($moved !== []) {
+            app(BackupFailureAlerter::class)->alert(
+                'Closed month moved',
+                implode("\n", $moved).' A closed month should not change (ADR-127 decision 3): find the write that landed in it. The next close carries the difference.',
+                'Accounting',
+            );
+        }
+
+        return $closes->count();
+    }
+
+    private function liveOperatingProfit(AccountingPeriodClose $close): int
+    {
+        return $this->summary->forPeriod($close->period_month->year, $close->period_month->month)['operating_profit_sen'];
     }
 
     /**

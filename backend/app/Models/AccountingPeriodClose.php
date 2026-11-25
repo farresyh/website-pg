@@ -16,6 +16,8 @@ class AccountingPeriodClose extends Model
     protected $fillable = [
         'period_month',
         'operating_profit_sen',
+        'live_operating_profit_sen',
+        'live_checked_at',
         'prior_adjustment_sen',
         'allocated_sen',
         'budget_envelope_posting_id',
@@ -34,6 +36,8 @@ class AccountingPeriodClose extends Model
     protected $casts = [
         'period_month' => 'date:Y-m-d',
         'operating_profit_sen' => 'integer',
+        'live_operating_profit_sen' => 'integer',
+        'live_checked_at' => 'datetime',
         'prior_adjustment_sen' => 'integer',
         'allocated_sen' => 'integer',
         'profit_lines' => 'array',

@@ -273,15 +273,13 @@ final class CashPositionService
             ->where('payment_status', PaymentStatus::Paid->value)
             ->where('paid_at', '<', $toExclusive)
             ->where(fn ($q) => $q->whereNull('recognised_at')->orWhere('recognised_at', '>=', $toExclusive))
-            ->with(['voucher', 'voucherRedemption'])
+            ->with(['voucher', 'voucherRedemption', 'walletRefunds'])
             ->get();
-
-        $walletRefunds = Order::walletRefundEntriesFor($orders);
 
         return $orders
             ->reject(fn (Order $o) => ($o->voucher !== null && $o->voucher->created_at < $toExclusive)
                 || ($o->voucherRedemption?->status === 'restored' && $o->voucherRedemption->restored_at < $toExclusive)
-                || (($walletRefunds[$o->id] ?? null) !== null && $walletRefunds[$o->id]->created_at < $toExclusive))
+                || (($refund = $o->walletRefundLedgerEntry()) !== null && $refund->created_at < $toExclusive))
             ->map(fn (Order $o) => AccountingLine::make($o->order_number, "order:{$o->id}", (int) $o->selling_price, ['delivery_status' => $o->delivery_status?->value ?? $o->delivery_status]))
             ->values()->all();
     }

@@ -111,14 +111,13 @@ final class OrdersWorkbook
         $rowNumber = 1;
         $query->with([
             'game:id,name', 'package:id,name', 'affiliate:id,business_name,is_primary', 'walletReseller:id,business_name',
-            'deliveryLegs.componentPackage:id,cost_price', 'voucher:id,order_id,amount', 'voucherRedemption',
+            'deliveryLegs.componentPackage:id,cost_price', 'voucher:id,order_id,amount', 'voucherRedemption', 'walletRefunds',
         ])->chunk(500, function ($orders) use ($writer, $columns, $letters, $money, &$rowNumber) {
             $earned = Order::earnedProfitsFor($orders);
-            $refunds = Order::walletRefundEntriesFor($orders);
 
             foreach ($orders as $order) {
                 $rowNumber++;
-                $extra = ['earned' => $earned[$order->id] ?? null, 'wallet_refund' => ($refunds[$order->id] ?? null)?->amount];
+                $extra = ['earned' => $earned[$order->id] ?? null, 'wallet_refund' => $order->walletRefundLedgerEntry() === null ? null : $order->walletRefundSen()];
                 $cells = array_map(fn (array $c) => $this->cell($c['value']($order, $extra), $c['money'] ?? false ? $money : null), $columns);
                 $l = fn (string $header): string => $letters[$header].$rowNumber;
                 // Selling − Voucher + Fee − Final: 0 on every consistent row.

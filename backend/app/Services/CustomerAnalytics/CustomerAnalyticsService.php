@@ -9,7 +9,6 @@ use App\Models\Package;
 use App\Models\PlatformSettings;
 use App\Models\Reseller;
 use App\Services\Ledger\LedgerOwnerType;
-use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
 use App\Support\MalaysiaTime;
 use Carbon\CarbonImmutable;
@@ -327,27 +326,20 @@ final class CustomerAnalyticsService
     {
         $totals = ['total_revenue' => 0, 'supplier_cost' => 0, 'affiliate_commission' => 0, 'transaction_fees' => 0, 'system_profit' => 0];
 
-        // ponytail: cashCompensationSen() runs one wallet-refund query per
-        // order, so this panel costs one query per realised order. Batch it
-        // in the Order model (shared with OrderController and Accounting)
-        // if a big reseller's page gets slow.
-
         $this->paidOrders()
             ->where('customer_email', $customerEmail)
-            ->whereIn('delivery_status', [DeliveryStatus::Delivered->value, DeliveryStatus::PartiallyDelivered->value])
-            ->with(['deliveryLegs.componentPackage', 'voucher', 'voucherRedemption'])
+            // ADR-094 decision 41: a settled partial delivery is realised too.
+            ->realised()
+            ->with(['deliveryLegs.componentPackage', 'voucher', 'voucherRedemption', 'walletRefunds'])
             ->chunkById(self::EXPORT_BATCH, function (Collection $orders) use (&$totals) {
-                // ADR-094 decision 41: a settled partial delivery is realised too.
-                $realised = $orders->filter(fn (Order $o) => $o->isRealised());
-
-                foreach ($realised as $order) {
+                foreach ($orders as $order) {
                     $totals['total_revenue'] += $order->final_amount - $order->cashCompensationSen();
                     // §16 item 115: the cost its profit used (ADR-111), never the checkout estimate.
                     $totals['supplier_cost'] += $order->effectiveCostPriceSen();
                     $totals['transaction_fees'] += $order->transaction_fee;
                 }
 
-                $profit = $this->profitByOwner($realised->pluck('id')->all());
+                $profit = $this->profitByOwner($orders->pluck('id')->all());
                 $totals['affiliate_commission'] += (int) $profit->where('owner_type', LedgerOwnerType::Affiliate->value)->sum('amount');
                 $totals['system_profit'] += (int) $profit->where('owner_type', LedgerOwnerType::Platform->value)->sum('amount');
             });

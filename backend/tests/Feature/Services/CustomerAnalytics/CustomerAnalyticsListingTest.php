@@ -203,9 +203,9 @@ class CustomerAnalyticsListingTest extends TestCase
 
     /**
      * The scale guard: the list and stat cards run a fixed number of
-     * queries however many customers or orders exist. The detail page adds
-     * exactly one per realised order, from Order::cashCompensationSen()
-     * (see profitAnalysis()); batching that is a separate change.
+     * queries however many customers or orders exist, the detail page
+     * included, for wallet and storefront orders alike (ADR-102
+     * 2026-11-25 addendum, decision 5).
      */
     public function test_query_count_does_not_grow_with_customers(): void
     {
@@ -226,18 +226,21 @@ class CustomerAnalyticsListingTest extends TestCase
         $detail = fn () => $this->analytics->customerDetail('c1@example.com');
 
         PlatformSettings::current();
+        $reseller = Reseller::query()->create(['business_name' => 'Count Reseller', 'is_active' => true]);
         foreach (range(1, 3) as $i) {
             $this->order("c{$i}@example.com");
         }
+        // Both sizes hold a wallet order, so the reseller-name lookups are in both counts.
+        $this->order('c1@example.com', overrides: ['wallet_reseller_id' => $reseller->id]);
         $smallList = $count($list);
         $smallDetail = $count($detail);
 
         foreach (range(4, 40) as $i) {
             $this->order("c{$i}@example.com");
-            $this->order('c1@example.com');
+            $this->order('c1@example.com', overrides: $i % 2 === 0 ? ['wallet_reseller_id' => $reseller->id] : []);
         }
 
         $this->assertSame($smallList, $count($list));
-        $this->assertSame($smallDetail + 37, $count($detail));
+        $this->assertSame($smallDetail, $count($detail));
     }
 }

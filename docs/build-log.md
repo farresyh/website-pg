@@ -2585,3 +2585,21 @@ Once the fix is live, September and October are rebuilt as version 2; version 1 
 
 **Item 81 closed** (PRD §16 → Recently closed). The local copies of the prod packs used for checking were deleted.
 
+
+## 2026-11-25 — Item 105: compensation reads batched, Monthly Summary in one request
+
+**Why.** Measured read-only on prod first: Customer Detail for the biggest customer (51 paid orders) took 70 queries, 49 of them one wallet-refund lookup per order. The Monthly Summary page waited 3.6 s (November) and 2.5 s (October) on `/month-close`, of which 0.2–0.8 s was the database. The rest was one R2 `exists()` per proof file, in sequence. The page also computed `forPeriod()` twice, and the preview recomputed every earlier closed month.
+
+**Built** (branch `fix/item-105-compensation-reads`, ADR-102 and ADR-083 2026-11-25 addenda, grilled and stress-tested with the founder):
+- `Order::walletRefunds()` replaces `walletRefundEntriesFor()`. Read models (`cashCompensationSen()`, `compensationAmountSen()`, new `walletRefundSen()`, `walletRefundLedgerEntry()`, `isRealised()`) read eager-loadable relations; a non-wallet order no longer sends `WHERE 1 = 0`. Guards (`isAlreadyCompensated()`, `isAlreadyRefundedToWallet()`, `isVoucherRestored()`) keep fresh queries. New `scopeRealised()`; `settledPartialOrders()` filters `compensated()` in SQL. Customer Detail and `forPeriod()` query counts are pinned flat.
+- A proof file found once is remembered (cache, forever); a missing one is asked for on every read. `close()` and the month-end pack always ask R2 and forget a file they miss; Close names each record it refuses for.
+- The `/month-close` preview carries the journal lines; `/api/accounting/summary` and `AccountingSummaryController` are removed (the page was the only reader).
+- `app:check-closed-months` (03:30 KL, ROUTINE) stores each active close's live operating profit (`live_operating_profit_sen`, `live_checked_at`) and emails through `BackupFailureAlerter` when one moved since the last check: ADR-127 decision 3's promised alert, never built before. The preview reads it and shows when it was checked; `close()` recomputes.
+
+**Found while stress-testing.**
+- ADR-127 decision 3 promised an alert for closed-month drift; only a page figure existed. Prod today: September and October live = frozen, drift 0.
+- `isRealised()` has no guard caller, so it moved to the read side; its fresh `exists` was the last per-order query in `forPeriod()`.
+- The evidence service's docblock recorded two September receipts that once pointed at no file. All 47 September–November records are found today; that history is why a missing file is still checked on every read instead of only at Close.
+- The batch helper kept the first refund and the one-order method summed them. Prod: 15 refunds, none doubled, none reasoned, none on another wallet, so no figure changes.
+
+**Verified.** `php artisan test` 4,240 passed; concurrency suite on MySQL; reseller API spec regenerated with no change; admin `tsc` and lint clean.
