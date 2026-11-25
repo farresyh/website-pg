@@ -81,13 +81,13 @@ final class CashPositionService
         $envelopes = $this->envelopeLines($lastDay);
 
         if ($pendingAllocationSen !== 0) {
-            $envelopes[] = self::line('Profit allocation of this close (not posted yet)', null, $pendingAllocationSen);
+            $envelopes[] = AccountingLine::make('Profit allocation of this close (not posted yet)', null, $pendingAllocationSen);
         }
 
         $lines = [
             'supplier_prepaid_sen' => $suppliers['prepaid'],
             // Each payment less the processing fee its customer paid: what the books assume CHIP takes until its settlement file lands (was a flat RM1 estimate).
-            'chip_unsettled_net_sen' => array_map(fn (array $p) => self::line($p['reference'], $p['reference'], $p['amount_sen'] - $p['fee_sen'], ['gross_sen' => $p['amount_sen'], 'fee_sen' => $p['fee_sen']]), $unsettled),
+            'chip_unsettled_net_sen' => array_map(fn (array $p) => AccountingLine::make($p['reference'], $p['reference'], $p['amount_sen'] - $p['fee_sen'], ['gross_sen' => $p['amount_sen'], 'fee_sen' => $p['fee_sen']]), $unsettled),
             'envelopes_sen' => $envelopes,
             'reseller_wallets_sen' => $this->ledgerLines(LedgerOwnerType::ResellerWallet, $toExclusive),
             'affiliate_earnings_sen' => $this->ledgerLines(LedgerOwnerType::Affiliate, $toExclusive),
@@ -98,10 +98,10 @@ final class CashPositionService
             // month closed before this key existed reads it as 0.
             'supplier_payable_sen' => $suppliers['payable'],
             // ADR-139 decision 21: rebate earned but neither claimed nor expired. A month closed before this key existed reads it as 0.
-            'reseller_rebates_payable_sen' => array_map(fn (array $r) => self::line($r['label'], $r['reference'], $r['amount_sen']), $this->rebates->payableLines($toExclusive)),
+            'reseller_rebates_payable_sen' => $this->rebates->payableLines($toExclusive),
         ];
 
-        $sum = fn (string $key) => (int) array_sum(array_column($lines[$key], 'amount_sen'));
+        $sum = fn (string $key) => AccountingLine::sum($lines[$key]);
 
         return [
             'position' => [
@@ -123,12 +123,6 @@ final class CashPositionService
         return $cashAccountsSen + array_sum($position['assets']) - array_sum($position['claims']);
     }
 
-    /** @return array{label: string, reference: ?string, amount_sen: int, detail: array<string, mixed>} */
-    private static function line(string $label, ?string $reference, int $amountSen, array $detail = []): array
-    {
-        return ['label' => $label, 'reference' => $reference, 'amount_sen' => $amountSen, 'detail' => $detail];
-    }
-
     /** One row per envelope with a balance. */
     private function envelopeLines(string $lastDay): array
     {
@@ -140,7 +134,7 @@ final class CashPositionService
         $names = BudgetEnvelope::query()->whereIn('id', $balances->keys())->pluck('name', 'id');
 
         return $balances->filter(fn ($b) => (int) $b !== 0)
-            ->map(fn ($b, $id) => self::line((string) ($names[$id] ?? "Envelope #{$id}"), "envelope:{$id}", (int) $b))
+            ->map(fn ($b, $id) => AccountingLine::make((string) ($names[$id] ?? "Envelope #{$id}"), "envelope:{$id}", (int) $b))
             ->values()->all();
     }
 
@@ -208,7 +202,7 @@ final class CashPositionService
                 'detail' => ['currency' => $suppliers[$id]->currency ?? null, 'balance_in_currency' => (string) $row->balance, 'valued_at' => in_array($id, $pooled, true) ? 'moving_average_pool' : 'weighted_average_rate']];
         });
 
-        $as = fn (Collection $rows, int $sign) => $rows->map(fn (array $r) => self::line($r['label'], $r['reference'], $sign * $r['sen'], $r['detail']))->values()->all();
+        $as = fn (Collection $rows, int $sign) => $rows->map(fn (array $r) => AccountingLine::make($r['label'], $r['reference'], $sign * $r['sen'], $r['detail']))->values()->all();
 
         return [
             'prepaid' => $as($rows->filter(fn (array $r) => $r['sen'] > 0), 1),
@@ -229,7 +223,7 @@ final class CashPositionService
             ->whereIn('id', $balances->keys()->filter())->pluck('business_name', 'id');
 
         return $balances->filter(fn ($b) => (int) $b !== 0)
-            ->map(fn ($b, $id) => self::line((string) ($names[$id] ?? "{$owner->value} #{$id}"), "{$owner->value}:{$id}", (int) $b))
+            ->map(fn ($b, $id) => AccountingLine::make((string) ($names[$id] ?? "{$owner->value} #{$id}"), "{$owner->value}:{$id}", (int) $b))
             ->values()->all();
     }
 
@@ -246,7 +240,7 @@ final class CashPositionService
                 ->where('created_at', '<', $toExclusive)
                 ->select('reference_id'))
             ->get()
-            ->map(fn (Withdrawal $w) => self::line("Payout #{$w->id} to {$w->bank_account_holder}", "withdrawal:{$w->id}", (int) $w->amount))
+            ->map(fn (Withdrawal $w) => AccountingLine::make("Payout #{$w->id} to {$w->bank_account_holder}", "withdrawal:{$w->id}", (int) $w->amount))
             ->values()->all();
     }
 
@@ -261,7 +255,7 @@ final class CashPositionService
         return Voucher::query()
             ->outstandingAt($toExclusive)
             ->get()
-            ->map(fn (Voucher $voucher) => self::line($voucher->code, "voucher:{$voucher->id}", $voucher->balanceAsOf($toExclusive), ['customer_email' => $voucher->customer_email]))
+            ->map(fn (Voucher $voucher) => AccountingLine::make($voucher->code, "voucher:{$voucher->id}", $voucher->balanceAsOf($toExclusive), ['customer_email' => $voucher->customer_email]))
             ->filter(fn (array $l) => $l['amount_sen'] !== 0)
             ->values()->all();
     }
@@ -288,7 +282,7 @@ final class CashPositionService
             ->reject(fn (Order $o) => ($o->voucher !== null && $o->voucher->created_at < $toExclusive)
                 || ($o->voucherRedemption?->status === 'restored' && $o->voucherRedemption->restored_at < $toExclusive)
                 || (($walletRefunds[$o->id] ?? null) !== null && $walletRefunds[$o->id]->created_at < $toExclusive))
-            ->map(fn (Order $o) => self::line($o->order_number, "order:{$o->id}", (int) $o->selling_price, ['delivery_status' => $o->delivery_status?->value ?? $o->delivery_status]))
+            ->map(fn (Order $o) => AccountingLine::make($o->order_number, "order:{$o->id}", (int) $o->selling_price, ['delivery_status' => $o->delivery_status?->value ?? $o->delivery_status]))
             ->values()->all();
     }
 }

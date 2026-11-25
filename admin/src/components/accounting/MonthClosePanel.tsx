@@ -18,6 +18,7 @@ import { formatRm } from "@/lib/budget-envelopes";
 import { closeMonth, createCashAccount, reopenMonthClose, updateCashAccount, type MonthClose } from "@/lib/accounting-summary";
 import { CashEquationTable, cashGapSen } from "@/components/accounting/CashEquationTable";
 import { ProofGapsList } from "@/components/accounting/ProofGapsList";
+import { MonthEndPackPanel } from "@/components/accounting/MonthEndPackPanel";
 
 /** "12.34" or "-12.34" → sen; NaN otherwise. A loss month allocates negatively. */
 function signedRmToSen(rm: string): number {
@@ -125,6 +126,7 @@ export function MonthClosePanel({ year, month, data, onChanged }: Props) {
           </p>
           <CashEquationTable position={data.position} cashAccountsSen={cashSen} />
           {close.gap_note && <p className="mt-3 text-theme-sm text-gray-600 dark:text-gray-300">Gap note: {close.gap_note}</p>}
+          <MonthEndPackPanel closeId={close.id} period={data.period} pack={close.pack} onChanged={onChanged} />
           {close.can_reopen && (
             <form
               onSubmit={(e) => { e.preventDefault(); void run(() => reopenMonthClose(close.id, reopenReason.trim()), "Month reopened"); }}

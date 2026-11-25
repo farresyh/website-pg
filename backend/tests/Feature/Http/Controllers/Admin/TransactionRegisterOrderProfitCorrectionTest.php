@@ -109,7 +109,7 @@ class TransactionRegisterOrderProfitCorrectionTest extends TestCase
         $this->assertSame(0, $this->rows()->where('type', 'order_profit_correction')->count());
     }
 
-    public function test_export_carries_the_correction_and_the_footer_matches_the_ledger(): void
+    public function test_export_carries_the_correction_and_the_subtotals_match_the_ledger(): void
     {
         $this->orderWithCorrection();
         Sanctum::actingAs(AdminUser::factory()->superAdmin()->create());
@@ -117,8 +117,9 @@ class TransactionRegisterOrderProfitCorrectionTest extends TestCase
         $csv = array_map('str_getcsv', array_filter(explode("\n", $this->get('/api/accounting/transactions/export')->streamedContent())));
 
         $correction = collect($csv)->first(fn ($r) => ($r[1] ?? null) === 'order_profit_correction');
-        $this->assertSame('-0.10', $correction[9]);
-        $footer = collect($csv)->first(fn ($r) => ($r[3] ?? null) === 'TOTAL Net (excluding voided rows)');
-        $this->assertSame('0.27', $footer[9]);
+        $this->assertSame('-0.10', $correction[12]);
+        // ADR-083 2026-11-25 addendum, decision 10: the order and its correction each subtotal; together they match the ledger.
+        $subtotal = fn (string $type) => (float) collect($csv)->first(fn ($r) => ($r[2] ?? null) === 'SUBTOTAL' && ($r[1] ?? null) === $type)[12];
+        $this->assertSame(0.27, round($subtotal('order') + $subtotal('order_profit_correction'), 2));
     }
 }

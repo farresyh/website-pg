@@ -23,8 +23,8 @@ use Throwable;
  *
  * The balance call is read-only, like `app:refresh-supplier-balances`. When
  * it fails, the balance the supplier reported on the month's last delivered
- * order stands in, compared with our ledger right after that order's
- * drawdown; the same reading rebuilds months taken before this existed.
+ * order stands in, compared with our ledger at the month end; the same
+ * reading rebuilds months taken before this existed.
  */
 final class SupplierBalanceSnapshotService
 {
@@ -65,7 +65,11 @@ final class SupplierBalanceSnapshotService
 
     /**
      * The balance the supplier reported on its last delivered order before
-     * `$before`, and our ledger right after that order's drawdown.
+     * `$before`, beside our ledger as at `$before` (the month end). Checked
+     * on prod for September and October 2026: both agree to the rupiah.
+     * Our ledger "right after that order" would not: a top-up is recorded
+     * after its money is already being spent, so mid-month the two orderings
+     * disagree even when nothing is wrong.
      *
      * @return ?array{reported: string, ledger: string, order_number: string}
      */
@@ -78,19 +82,14 @@ final class SupplierBalanceSnapshotService
             ->whereNotNull('supplier_response->buyer_last_saldo')
             ->orderByDesc('delivered_at')->orderByDesc('id')
             ->first();
-        $drawdown = $order === null ? null : SupplierLedgerEntry::query()
-            ->where('supplier_id', $supplier->id)
-            ->where('type', SupplierLedgerEntryType::OrderDrawdown->value)
-            ->where('reference_type', 'order')->where('reference_id', $order->id)
-            ->latest('id')->first();
 
-        if ($drawdown === null) {
+        if ($order === null) {
             return null;
         }
 
         return [
             'reported' => self::decimal($order->supplier_response['buyer_last_saldo']),
-            'ledger' => self::decimal(SupplierLedgerEntry::query()->where('supplier_id', $supplier->id)->where('id', '<=', $drawdown->id)->sum('amount')),
+            'ledger' => self::decimal(SupplierLedgerEntry::query()->where('supplier_id', $supplier->id)->where('created_at', '<', $before)->sum('amount')),
             'order_number' => $order->order_number,
         ];
     }
@@ -121,7 +120,7 @@ final class SupplierBalanceSnapshotService
         return $fallback === null
             ? ['source' => SupplierBalanceSnapshot::SOURCE_API, 'reported_balance' => null, 'ledger_balance' => $ledger, 'in_flight' => $inFlight, 'note' => "No balance: {$failure}"]
             : ['source' => SupplierBalanceSnapshot::SOURCE_LAST_ORDER, 'reported_balance' => $fallback['reported'], 'ledger_balance' => $fallback['ledger'], 'in_flight' => $inFlight,
-                'note' => "Balance call failed ({$failure}); using the balance the supplier reported on {$fallback['order_number']}, the month's last delivered order, against our ledger right after it."];
+                'note' => "Balance call failed ({$failure}); using the balance the supplier reported on {$fallback['order_number']}, the month's last delivered order, against our ledger at the month end."];
     }
 
     /** A supplier-currency amount as the decimal(20,4) string it is stored as. */

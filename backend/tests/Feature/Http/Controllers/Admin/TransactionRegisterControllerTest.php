@@ -426,6 +426,24 @@ class TransactionRegisterControllerTest extends TestCase
         $this->assertNull($rows->firstWhere('reference', 'VC-REGSTANDALONE'));
     }
 
+    /** ADR-083 2026-11-25 addendum, decision 10: an order row joins to CHIP by what was charged and its transaction id, on its KL day. */
+    public function test_an_order_row_shows_what_was_charged_its_chip_id_and_its_kl_day(): void
+    {
+        $this->actAsSuperAdmin();
+        Order::factory()->create([
+            'order_number' => 'PG-CSV-ORDER', 'payment_gateway' => 'chip', 'payment_ref' => 'chip-tx-77', 'payment_status' => PaymentStatus::Paid,
+            'selling_price' => 2000, 'voucher_discount' => 500, 'promo_discount_sen' => 0, 'transaction_fee' => 100, 'final_amount' => 1600,
+            'paid_at' => '2026-09-30 17:30:00', // 1 October, 01:30 in Kuala Lumpur
+        ]);
+
+        $csv = array_map('str_getcsv', array_filter(explode("\n", $this->get('/api/accounting/transactions/export')->streamedContent())));
+        $row = collect($csv)->first(fn ($r) => ($r[2] ?? null) === 'PG-CSV-ORDER');
+
+        $this->assertSame('2026-10-01 01:30', $row[0]);
+        $this->assertSame(['20.00', '5.00', '0.00', '16.00', '1.00'], array_slice($row, 6, 5));
+        $this->assertSame('chip-tx-77', $row[16]);
+    }
+
     public function test_export_streams_a_csv(): void
     {
         $this->actAsSuperAdmin();
@@ -442,7 +460,9 @@ class TransactionRegisterControllerTest extends TestCase
         $this->assertStringContainsString('text/csv', $response->headers->get('Content-Type'));
         $content = $response->streamedContent();
         $this->assertStringContainsString('WISE-CSV-1', $content);
-        $this->assertStringContainsString('Date,Type,Reference', $content);
+        $this->assertStringContainsString('"Date (Kuala Lumpur)",Type,Reference', $content);
+        // The transfer is dated as the bank prints it: its KL day.
+        $this->assertStringContainsString('2026-09-05 00:00', $content);
         $this->assertStringContainsString('Status', $content);
     }
 
@@ -455,7 +475,7 @@ class TransactionRegisterControllerTest extends TestCase
      * does: the real, non-voided transfer stays in, the voided one is
      * excluded.
      */
-    public function test_export_footer_totals_net_excluding_voided_rows(): void
+    public function test_export_subtotals_net_per_type_excluding_voided_rows(): void
     {
         $this->actAsSuperAdmin();
         $supplier = $this->supplier();
@@ -473,11 +493,13 @@ class TransactionRegisterControllerTest extends TestCase
 
         $content = $this->get('/api/accounting/transactions/export')->streamedContent();
         $rows = array_map('str_getcsv', array_filter(explode("\n", $content)));
-        $footer = collect($rows)->first(fn ($r) => ($r[3] ?? null) === 'TOTAL Net (excluding voided rows)');
+        // ADR-083 2026-11-25 addendum, decision 10: one subtotal per type, voided rows left out.
+        $footer = collect($rows)->first(fn ($r) => ($r[2] ?? null) === 'SUBTOTAL' && ($r[1] ?? null) === 'supplier_transfer');
 
-        $this->assertNotNull($footer, 'export must end with a computed reconciling total');
+        $this->assertNotNull($footer, 'export must end with a computed reconciling subtotal per type');
         // Only the non-voided transfer's net_sen counts: -(10000 + 500) = -10500 sen = -105.00.
-        $this->assertSame('-105.00', $footer[9]);
+        $this->assertSame('-105.00', $footer[12]);
+        $this->assertNull(collect($rows)->first(fn ($r) => str_starts_with($r[3] ?? '', 'TOTAL Net')), 'the cross-type total is gone');
     }
 
     // ── ADR-083 2026-09-28 addendum: pagination ──────────────────────────

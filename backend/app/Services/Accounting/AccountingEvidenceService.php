@@ -43,31 +43,60 @@ final class AccountingEvidenceService
     ];
 
     /**
-     * The month's real-money records with no usable proof.
+     * The month's real-money records with no usable proof: `proofsFor()`
+     * with a problem. The close gate and the month-end pack read the same rows.
      *
      * @return list<array{subject_type: string, subject_label: string, subject_id: int, date: string, amount_sen: int, description: string, problem: 'no_proof'|'file_missing'}>
      */
     public function gapsFor(int $year, int $month): array
     {
+        return array_values(array_map(
+            fn (array $p) => array_intersect_key($p, array_flip(['subject_type', 'subject_label', 'subject_id', 'date', 'amount_sen', 'description', 'problem'])),
+            array_filter($this->proofsFor($year, $month), fn (array $p) => $p['problem'] !== null),
+        ));
+    }
+
+    /**
+     * Every real-money record of the month with all of its proof: its own
+     * file and any evidence (files and written reasons), each file marked
+     * as found or not. `problem` is null when the record is proved.
+     *
+     * @return list<array{subject_type: string, subject_label: string, subject_id: int, date: string, amount_sen: int, description: string, problem: ?string, files: list<array{disk: string, path: string, name: string, exists: bool}>, notes: list<string>}>
+     */
+    public function proofsFor(int $year, int $month): array
+    {
         $records = collect(EvidenceSubject::cases())->flatMap(fn (EvidenceSubject $subject) => $this->records($subject, $year, $month));
         $evidence = AccountingEvidence::query()
             ->whereIn('subject_type', $records->pluck('subject_type')->unique()->map->value->all())
+            ->orderBy('id')
             ->get()
             ->groupBy(fn (AccountingEvidence $e) => $e->subject_type->value.':'.$e->subject_id);
+        $disk = config('filesystems.accounting_disk');
 
         return $records
-            ->map(fn (array $r) => [...$r, 'problem' => $this->problem($r, $evidence->get($r['subject_type']->value.':'.$r['id'], collect()))])
-            ->filter(fn (array $r) => $r['problem'] !== null)
-            ->sortBy([['date', 'asc'], ['id', 'asc']])
-            ->map(fn (array $r) => [
-                'subject_type' => $r['subject_type']->value,
-                'subject_label' => $r['subject_type']->label(),
-                'subject_id' => $r['id'],
-                'date' => $r['date'],
-                'amount_sen' => $r['amount_sen'],
-                'description' => $r['description'],
-                'problem' => $r['problem'],
-            ])
+            ->map(function (array $r) use ($evidence, $disk) {
+                $rows = $evidence->get($r['subject_type']->value.':'.$r['id'], collect());
+                // Stored files have random names; the pack names a record's own file by what it is.
+                $files = collect($r['file'] === null ? [] : [['disk' => $r['file']['disk'], 'path' => $r['file']['path'], 'name' => 'receipt.'.pathinfo($r['file']['path'], PATHINFO_EXTENSION)]])
+                    ->concat($rows->whereNotNull('path')->map(fn (AccountingEvidence $e) => ['disk' => $disk, 'path' => $e->path, 'name' => "added-{$e->id}-".($e->original_name ?? basename($e->path))]))
+                    ->map(fn (array $f) => [...$f, 'exists' => Storage::disk($f['disk'])->exists($f['path'])])
+                    ->values()->all();
+                $notes = $rows->whereNotNull('note')->pluck('note')->values()->all();
+                $proved = $notes !== [] || collect($files)->contains('exists', true);
+
+                return [
+                    'subject_type' => $r['subject_type']->value,
+                    'subject_label' => $r['subject_type']->label(),
+                    'subject_id' => $r['id'],
+                    'date' => $r['date'],
+                    'amount_sen' => $r['amount_sen'],
+                    'description' => $r['description'],
+                    'problem' => $proved ? null : ($files === [] ? 'no_proof' : 'file_missing'),
+                    'files' => $files,
+                    'notes' => $notes,
+                ];
+            })
+            ->sortBy([['date', 'asc'], ['subject_type', 'asc'], ['subject_id', 'asc']])
             ->values()
             ->all();
     }
@@ -86,7 +115,7 @@ final class AccountingEvidenceService
         $record = $this->records($subject, null, null, $subjectId)->first()
             ?? throw ValidationException::withMessages(['subject_id' => ['This record did not move real money, so it needs no proof.']]);
 
-        return AccountingFileStore::storeThen($file, config('filesystems.accounting_disk'), 'accounting/evidence', $record['date'],
+        $evidence = AccountingFileStore::storeThen($file, config('filesystems.accounting_disk'), 'accounting/evidence', $record['date'],
             fn (?string $path) => AccountingEvidence::query()->create([
                 'subject_type' => $subject,
                 'subject_id' => $subjectId,
@@ -95,21 +124,12 @@ final class AccountingEvidenceService
                 'note' => $note === '' ? null : $note,
                 'created_by' => $adminUserId,
             ]));
-    }
 
-    /** @param  Collection<int, AccountingEvidence>  $evidence */
-    private function problem(array $record, Collection $evidence): ?string
-    {
-        $accounting = Storage::disk(config('filesystems.accounting_disk'));
+        // Decision 6: proof added to a closed month makes its pack the next version. Resolved here,
+        // not injected: the pack builder reads this service, so injecting would be a cycle.
+        app(MonthEndPackService::class)->requestForDate($record['date'], "Proof added for {$subject->label()} #{$subjectId}");
 
-        if ($evidence->contains(fn (AccountingEvidence $e) => $e->note !== null || ($e->path !== null && $accounting->exists($e->path)))) {
-            return null;
-        }
-        if ($record['file'] !== null && Storage::disk($record['file']['disk'])->exists($record['file']['path'])) {
-            return null;
-        }
-
-        return $record['file'] !== null || $evidence->isNotEmpty() ? 'file_missing' : 'no_proof';
+        return $evidence;
     }
 
     /**

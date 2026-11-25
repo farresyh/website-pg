@@ -1,0 +1,233 @@
+<?php
+
+namespace App\Services\Accounting;
+
+use App\Models\AccountingPeriodClose;
+use App\Models\CampaignMonthStatement;
+use App\Models\PaymentSettlement;
+use App\Models\Supplier;
+use App\Models\SupplierBalanceSnapshot;
+use App\Models\SupplierLedgerEntry;
+use App\Services\Campaign\CampaignStatementPdf;
+use App\Support\Csv;
+use App\Support\MalaysiaTime;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
+use RuntimeException;
+use ZipArchive;
+
+/**
+ * ADR-083 2026-11-25 addendum, decisions 2–4 and 10–12: everything about one
+ * closed month's money in one ZIP for the outside accountant. Figures come
+ * from the close itself (its frozen profit lines, equation and position
+ * rows); everything else is read from dated rows that a closed month can't
+ * move (ADR-127 invariant 2).
+ *
+ * Decision 4: the frozen figures are recomputed and compared. On the first
+ * version of a close taken with frozen rows, any difference is a bug, so the
+ * build fails and alerts. On a later version (proof added after the close)
+ * or a close taken before rows were frozen (September, October 2026), the
+ * differences are printed with the reason instead.
+ */
+final class MonthEndPackBuilder
+{
+    public function __construct(
+        private readonly MonthlyAccountingSummaryService $summary,
+        private readonly CashPositionService $position,
+        private readonly AccountingEvidenceService $evidence,
+        private readonly BudgetEnvelopeService $envelopes,
+        private readonly ChipReconciliationReport $chip,
+        private readonly TransactionRegisterService $register,
+        private readonly SupplierBalanceSnapshotService $supplierBalances,
+    ) {}
+
+    /** @return string the path of a temporary ZIP the caller stores and deletes */
+    public function build(AccountingPeriodClose $close, int $version): string
+    {
+        $year = (int) $close->period_month->format('Y');
+        $month = (int) $close->period_month->format('n');
+        $label = $close->period_month->format('F Y');
+        $prefix = $close->period_month->format('Y-m');
+        $retro = $close->position_lines === null;
+
+        $live = $this->position->lines($year, $month);
+        $lines = $close->position_lines ?? $live['lines'];
+        $differences = $this->differences($close, $this->summary->forPeriod($year, $month), $live['position']);
+        if ($differences !== [] && $version === 1 && ! $retro) {
+            throw new RuntimeException("{$label}: the recomputed figures differ from the close just taken (".implode('; ', array_column($differences, 'what')).'). Nothing was built.');
+        }
+
+        $proofs = $this->evidence->proofsFor($year, $month);
+        $directors = $this->envelopes->directorAccounts($year, $month);
+        $chip = $this->chip->forMonth($year, $month);
+        $suppliers = $this->supplierRows($year, $month);
+        [$from, $toExclusive] = MonthlyAccountingSummaryService::monthBounds($year, $month);
+
+        $zipPath = tempnam(sys_get_temp_dir(), 'month-end-pack-');
+        $zip = new ZipArchive;
+        if ($zip->open($zipPath, ZipArchive::OVERWRITE) !== true) {
+            throw new RuntimeException('Could not open a temporary ZIP file.');
+        }
+
+        $index = [];
+        $add = function (string $name, string $bytes, string $what) use ($zip, &$index) {
+            $zip->addFromString($name, $bytes);
+            $index[] = [$name, $what];
+        };
+
+        $add("01-summary-{$prefix}.pdf", Pdf::loadView('accounting.month-end-pack', [
+            'label' => $label, 'close' => $close, 'version' => $version, 'retro' => $retro,
+            'closedAt' => $close->created_at->copy()->setTimezone(MalaysiaTime::TIMEZONE),
+            'builtAt' => now(MalaysiaTime::TIMEZONE),
+            'profit' => $close->profit_lines, 'equation' => $close->equation, 'directors' => $directors,
+            'suppliers' => $suppliers, 'differences' => $differences, 'lineTotals' => $this->lineTotals($lines),
+            'proofCount' => count($proofs), 'proofGaps' => count(array_filter($proofs, fn ($p) => $p['problem'] !== null)),
+        ])->output(), 'Monthly Summary, close snapshot, cash equation, director accounts, supplier balances, differences');
+        $add("02-transaction-register-{$prefix}.csv", TransactionRegisterCsv::make($this->register->rows($from, $toExclusive)), 'Every money movement of the month (Kuala Lumpur dates), with a subtotal per type');
+        $add("03-envelope-ledger-{$prefix}.csv", EnvelopeLedgerCsv::make($close->period_month->toDateString(), $close->period_month->copy()->endOfMonth()->toDateString()), 'Envelope postings dated in the month, one row per envelope line');
+
+        foreach ($lines as $key => $rows) {
+            $add("04-month-end-balances/{$key}.csv", $this->lineCsv($rows), 'Rows behind: '.MonthEndPackLabels::position($key).($retro ? ' (rebuilt when the pack was made)' : ' (frozen at the close)'));
+        }
+        foreach ($this->summary->detailLines($year, $month) as $key => $rows) {
+            $add("05-profit-line-details/{$key}.csv", $this->lineCsv($rows), 'Rows behind: '.MonthEndPackLabels::profit($key));
+        }
+
+        $add("06-chip/transactions-settled-{$prefix}.csv", Csv::toString(
+            ['Transaction', 'Settled on', 'Settlement', 'Matched to', 'Reference', 'Gross (RM)', 'CHIP fee (RM)', 'Our fee (RM)', 'Net (RM)', 'Gross mismatch'],
+            array_map(fn (array $t) => [$t['transaction_id'], $t['settled_on'], $t['settlement_id'], $t['matched_type'], $t['matched_reference'] ?? '', Csv::rm($t['gross_sen']), Csv::rm($t['chip_fee_sen']), Csv::rm($t['our_fee_sen']), Csv::rm($t['net_sen']), $t['gross_mismatch'] ? 'YES' : ''], $chip['transactions']),
+        ), 'CHIP transactions settled in the month, from the reconciled rows');
+        $add("06-chip/payouts-{$prefix}.csv", Csv::toString(
+            ['Settlement', 'Period', 'Transactions', 'Gross (RM)', 'Fee (RM)', 'Net paid out (RM)', 'Bank amount recorded (RM)'],
+            array_map(fn (array $p) => [$p['settlement_id'], $p['period'] ?? '', $p['transactions'], Csv::rm($p['gross_sen']), Csv::rm($p['fee_sen']), Csv::rm($p['net_sen']), Csv::rm($p['bank_amount_recorded_sen'])], $chip['payouts']),
+        ), 'One line per CHIP payout: tick each against the bank statement');
+        foreach (PaymentSettlement::query()->whereIn('id', array_column($chip['payouts'], 'settlement_id'))->whereNotNull('file_path')->get() as $settlement) {
+            $this->addStoredFile($zip, $index, config('filesystems.accounting_disk'), $settlement->file_path, "06-chip/original-files/settlement-{$settlement->id}-".($settlement->original_filename ?? basename($settlement->file_path)), 'CHIP settlement file as uploaded');
+        }
+
+        $add("07-supplier-balances-{$prefix}.csv", Csv::toString(
+            ['Supplier', 'Currency', 'Supplier says', 'Our ledger', 'Difference', 'Taken at (Kuala Lumpur)', 'Source', 'Orders in flight', 'Note'],
+            array_map(fn (array $s) => [$s['supplier'], $s['currency'], $s['reported'] ?? 'not recorded', $s['ledger'], $s['difference'] ?? '', $s['taken_at'] ?? '', $s['source'], implode(' ', $s['in_flight']), $s['note'] ?? ''], $suppliers),
+        ), "Each API supplier's own balance at the month end beside our ledger, in the supplier's currency");
+        $add("08-director-accounts-{$prefix}.csv", Csv::toString(
+            ['Director', 'Opening (RM)', 'Loans in (RM)', 'Paid on behalf of the company (RM)', 'Repaid (RM)', 'Closing: company owes (RM)', 'Share capital (RM)', 'Distributions (RM)'],
+            array_map(fn (array $d) => [$d['director'], Csv::rm($d['opening_sen']), Csv::rm($d['loans_in_sen']), Csv::rm($d['paid_on_behalf_sen']), Csv::rm($d['repaid_sen']), Csv::rm($d['closing_sen']), Csv::rm($d['share_capital_sen']), Csv::rm($d['distributions_sen'])], $directors),
+        ), "Each director's account with the company");
+
+        foreach (CampaignMonthStatement::query()->where('accounting_period_close_id', $close->id)->whereNull('voided_at')->orderBy('id')->get() as $statement) {
+            $pdf = CampaignStatementPdf::render($statement);
+            $add("09-kol-sales-statements/{$pdf['filename']}", $pdf['bytes'], 'KOL Sales Statement, frozen at the close');
+        }
+
+        $proofIndex = [];
+        foreach ($proofs as $proof) {
+            $folder = "10-proofs/{$proof['date']}_{$proof['subject_type']}-{$proof['subject_id']}";
+            foreach ($proof['files'] as $file) {
+                $name = "{$folder}/".preg_replace('/[^A-Za-z0-9._-]+/', '_', $file['name']);
+                if ($file['exists']) {
+                    $this->addStoredFile($zip, $index, $file['disk'], $file['path'], $name, "Proof for {$proof['subject_label']} #{$proof['subject_id']}");
+                }
+                $proofIndex[] = [$proof['date'], $proof['subject_label'], $proof['subject_id'], Csv::rm($proof['amount_sen']), $proof['description'], $file['exists'] ? $name : 'FILE MISSING: '.$file['path'], ''];
+            }
+            foreach ($proof['notes'] as $note) {
+                $proofIndex[] = [$proof['date'], $proof['subject_label'], $proof['subject_id'], Csv::rm($proof['amount_sen']), $proof['description'], '', $note];
+            }
+            if ($proof['files'] === [] && $proof['notes'] === []) {
+                $proofIndex[] = [$proof['date'], $proof['subject_label'], $proof['subject_id'], Csv::rm($proof['amount_sen']), $proof['description'], 'NO PROOF', ''];
+            }
+        }
+        $add('10-proofs/index.csv', Csv::toString(['Date', 'Record', 'Id', 'Amount (RM)', 'Description', 'File in this pack', 'Written reason'], $proofIndex), 'Every money movement that needs proof, and where its proof is');
+
+        $add('CHECKLIST.txt', view('accounting.month-end-pack-checklist', ['label' => $label])->render(), 'Documents from outside the system to attach');
+        $zip->addFromString('INDEX.csv', Csv::toString(['File', 'What it is'], $index));
+
+        if (! $zip->close()) {
+            throw new RuntimeException('Could not finish the ZIP file.');
+        }
+
+        return $zipPath;
+    }
+
+    /**
+     * Decision 4: each frozen figure against its recomputed value. A key a
+     * close predates (added to the summary later) is not a difference.
+     *
+     * @return list<array{what: string, frozen: int, recomputed: int}>
+     */
+    private function differences(AccountingPeriodClose $close, array $profitLines, array $position): array
+    {
+        $out = [];
+        foreach ($close->profit_lines as $key => $frozen) {
+            if (array_key_exists($key, $profitLines) && (int) $profitLines[$key] !== (int) $frozen) {
+                $out[] = ['what' => MonthEndPackLabels::profit($key), 'frozen' => (int) $frozen, 'recomputed' => (int) $profitLines[$key]];
+            }
+        }
+        foreach (['assets', 'claims'] as $side) {
+            foreach ($close->equation[$side] ?? [] as $key => $frozen) {
+                if ((int) ($position[$side][$key] ?? 0) !== (int) $frozen) {
+                    $out[] = ['what' => MonthEndPackLabels::position($key), 'frozen' => (int) $frozen, 'recomputed' => (int) ($position[$side][$key] ?? 0)];
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /** @return array<string, int> each listing's total, printed beside the equation so the two can be ticked */
+    private function lineTotals(array $lines): array
+    {
+        return array_map(fn (array $rows) => AccountingLine::sum($rows), $lines);
+    }
+
+    private function lineCsv(array $rows): string
+    {
+        return Csv::toString(['Item', 'Reference', 'Amount (RM)', 'Detail'], array_map(
+            fn (array $r) => [$r['label'], $r['reference'] ?? '', Csv::rm($r['amount_sen']), $r['detail'] === [] ? '' : json_encode($r['detail'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)],
+            $rows,
+        ));
+    }
+
+    /**
+     * Decision 9: the month-end snapshot of each API supplier with a ledger;
+     * for a month before snapshots existed, the balance the supplier reported
+     * on the month's last delivered order.
+     *
+     * @return list<array{supplier: string, currency: ?string, reported: ?string, ledger: string, difference: ?string, taken_at: ?string, source: string, in_flight: list<string>, note: ?string}>
+     */
+    private function supplierRows(int $year, int $month): array
+    {
+        $period = Carbon::create($year, $month, 1)->toDateString();
+        [, $toExclusive] = MonthlyAccountingSummaryService::monthBounds($year, $month);
+        $suppliers = Supplier::query()->apiBacked()->whereIn('id', SupplierLedgerEntry::query()->select('supplier_id'))->orderBy('id')->get();
+
+        return $suppliers->map(function (Supplier $supplier) use ($period, $toExclusive) {
+            $snapshot = SupplierBalanceSnapshot::query()->where('supplier_id', $supplier->id)->whereDate('period_month', $period)->first();
+            if ($snapshot !== null) {
+                return self::supplierRow($supplier, $snapshot->reported_balance, $snapshot->ledger_balance, $snapshot->taken_at->copy()->setTimezone(MalaysiaTime::TIMEZONE)->format('Y-m-d H:i'),
+                    $snapshot->source === SupplierBalanceSnapshot::SOURCE_API ? 'balance call at the month end' : "supplier's balance on the month's last order", $snapshot->in_flight, $snapshot->note);
+            }
+
+            $last = $this->supplierBalances->lastOrderBalance($supplier, $toExclusive);
+
+            return $last === null
+                ? self::supplierRow($supplier, null, null, null, 'not recorded', [], 'No snapshot for this month and no delivered order with a reported balance.')
+                : self::supplierRow($supplier, $last['reported'], $last['ledger'], null, "supplier's balance on the month's last order", [], "Rebuilt from {$last['order_number']}: the month predates the month-end snapshot.");
+        })->values()->all();
+    }
+
+    private static function supplierRow(Supplier $supplier, ?string $reported, ?string $ledger, ?string $takenAt, string $source, array $inFlight, ?string $note): array
+    {
+        return [
+            'supplier' => $supplier->name, 'currency' => $supplier->currency, 'reported' => $reported, 'ledger' => $ledger ?? '',
+            'difference' => $reported === null || $ledger === null ? null : bcsub($reported, $ledger, 4),
+            'taken_at' => $takenAt, 'source' => $source, 'in_flight' => $inFlight, 'note' => $note,
+        ];
+    }
+
+    private function addStoredFile(ZipArchive $zip, array &$index, string $disk, string $path, string $name, string $what): void
+    {
+        $zip->addFromString($name, Storage::disk($disk)->get($path));
+        $index[] = [$name, $what];
+    }
+}

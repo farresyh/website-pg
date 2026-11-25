@@ -12,6 +12,7 @@ use App\Models\BudgetEnvelopeEntry;
 use App\Models\BudgetEnvelopePosting;
 use App\Models\Campaign;
 use App\Services\Accounting\BudgetEnvelopeService;
+use App\Services\Accounting\EnvelopeLedgerCsv;
 use App\Services\Accounting\EnvelopePostingType;
 use App\Services\Accounting\ExpenseCategory;
 use App\Services\Accounting\FundType;
@@ -169,46 +170,9 @@ class BudgetEnvelopeController extends Controller
 
     public function export(Request $request): StreamedResponse
     {
-        $from = self::klDate($request->query('from'));
-        $to = self::klDate($request->query('to'));
+        $csv = EnvelopeLedgerCsv::make(self::klDate($request->query('from')), self::klDate($request->query('to')));
 
-        $entries = BudgetEnvelopeEntry::query()
-            ->whereHas('posting', fn ($q) => $q
-                ->when($from, fn ($q) => $q->whereDate('transaction_date', '>=', $from))
-                ->when($to, fn ($q) => $q->whereDate('transaction_date', '<=', $to)))
-            // The reversal is loaded without a date scope, so "Voided" stays
-            // right even when the void falls outside the exported range.
-            ->with(['budgetEnvelope', 'posting.createdBy', 'posting.reversal:id,reverses_posting_id'])
-            ->orderBy('budget_envelope_posting_id')
-            ->orderBy('id')
-            ->get();
-
-        return response()->streamDownload(function () use ($entries) {
-            $out = fopen('php://output', 'w');
-            fputcsv($out, ['Posting', 'Transaction Date', 'Recorded At', 'Type', 'Envelope', 'Amount (RM)', 'Description', 'Counterparty', 'Fund Type', 'Expense Category', 'Reference', 'Recorded By', 'Has Receipt', 'Status']);
-
-            foreach ($entries as $entry) {
-                $posting = $entry->posting;
-                fputcsv($out, [
-                    $posting->id,
-                    $posting->transaction_date->toDateString(),
-                    $posting->created_at->toIso8601String(),
-                    $posting->type->label(),
-                    $entry->budgetEnvelope->name,
-                    number_format($entry->amount_sen / 100, 2, '.', ''),
-                    $posting->description,
-                    $posting->counterparty?->label() ?? '',
-                    $posting->fund_type?->label() ?? '',
-                    $posting->expense_category?->label() ?? '',
-                    $posting->reference_no ?? '',
-                    $posting->createdBy?->name ?? '',
-                    $posting->receipt_path !== null ? 'Yes' : 'No',
-                    self::status($posting),
-                ]);
-            }
-
-            fclose($out);
-        }, 'envelope-ledger.csv', ['Content-Type' => 'text/csv']);
+        return response()->streamDownload(fn () => print ($csv), 'envelope-ledger.csv', ['Content-Type' => 'text/csv']);
     }
 
     /** @return array<string, mixed> */
@@ -237,15 +201,6 @@ class BudgetEnvelopeController extends Controller
             'created_by' => $posting->createdBy?->name,
             'created_at' => $posting->created_at->toIso8601String(),
         ];
-    }
-
-    private static function status(BudgetEnvelopePosting $posting): string
-    {
-        return match (true) {
-            $posting->reverses_posting_id !== null => 'Void reversal',
-            $posting->reversal !== null => 'Voided',
-            default => 'Active',
-        };
     }
 
     private static function klDate(mixed $value): ?string

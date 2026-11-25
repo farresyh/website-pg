@@ -2483,7 +2483,7 @@ Merge `f257007c`, box release `83939603`, deployed 05:17 UTC, migration batch 80
 - `app:snapshot-supplier-balances`, monthly at 00:00 KL on the 1st, is a CRITICAL task (a missed one can't be retaken).
 - It writes `supplier_balance_snapshots`: the supplier's own balance from the read-only balance call, our ledger, and the orders in flight, all in the supplier's currency.
 - It acts only on the 1st and keeps the first snapshot of the month.
-- If the call fails, it falls back to `buyer_last_saldo` on the month's last delivered order, against our ledger right after that order's drawdown. This replaces Q12's manual entry with a screenshot; it needs nobody.
+- If the call fails, it falls back to `buyer_last_saldo` on the month's last delivered order, against our ledger at the month end (corrected in PR 3b: the ledger read right after that order disagreed mid-month because top-ups are recorded late, while the month-end reading ties to the rupiah for September and October). This replaces Q12's manual entry with a screenshot; it needs nobody.
 
 **Tests.**
 - 263 accounting, scenario, rebate and campaign tests unchanged and green, so no figure moved.
@@ -2495,4 +2495,54 @@ Merge `f257007c`, box release `83939603`, deployed 05:17 UTC, migration batch 80
 - A "now minus 30 minutes" period calculation snapshotted the wrong month on a rerun at 00:30. Replaced by "the previous month, only on the 1st".
 - sqlite returns a decimal as a number. The `decimal:4` cast keeps the stored balance a string on both databases, so comparisons are exact.
 - Work for this branch was started on `staging` before branching. It was moved to `feature/month-end-position-lines` before any commit (AGENTS.md step 3).
+
+## 2026-11-25 — Item 81 PR 3b: the month-end pack (ADR-083 2026-11-25 addendum, decisions 1, 2, 4, 10–13)
+
+**What.** Closing a month queues the accountant's ZIP (`month_end_packs`, `BuildMonthEndPackJob` on the `backups` lane) under `accounting/month-end-packs/YYYY/MM/`. Month Close shows Download, Building, Failed (with the error) and Rebuild.
+
+The ZIP holds:
+- 01: summary PDF. Frozen Monthly Summary, cash equation with each listing's total beside its figure, director accounts, supplier balances, differences page.
+- 02: Transaction Register.
+- 03: Envelope Ledger.
+- 04: one listing per balance (frozen rows).
+- 05: rows behind the profit lines no other file lists.
+- 06: CHIP transactions settled in the month, one payout line per settlement, and the original files.
+- 07: supplier balances.
+- 08: director accounts.
+- 09: KOL Sales Statements.
+- 10: every proof file, plus an index flagging FILE MISSING and NO PROOF.
+- CHECKLIST of outside documents.
+- INDEX.
+
+**Rules.**
+- The first version of a close recomputes every figure. Any difference fails the build and alerts, because it would be a bug.
+- A later version, or a close taken before rows were frozen (September, October), prints its differences instead.
+- Late proof on a closed month makes the next version; the earlier one is kept.
+- A reopen voids the month's packs.
+- `app:build-missing-month-end-packs` (with `--dry-run`) queues September and October.
+
+**One format per file.**
+- `TransactionRegisterCsv`, `EnvelopeLedgerCsv` and `CampaignStatementPdf` came out of their controllers and are shared by the download and the pack.
+- The Register prints KL dates and times, adds voucher applied, promo, amount charged and CHIP transaction id, and replaces "TOTAL Net" with one subtotal per type.
+
+**Found and fixed while building.**
+- **Proof file names.** Proof files carried random storage names; they are now `receipt.<ext>`, or the uploaded name for late evidence.
+- **Empty supplier table.** It was blank when no API supplier had a balance; it now says so.
+- **Late-order fallback (PR 3a).** It compared with our ledger "right after the order". Read on prod, that disagrees mid-month, because a top-up is recorded after its money is being spent: the stress test's +28,539 IDR rows. The month-end reading agrees to the rupiah for September (2,451,297) and October (18,081,822), and is what the pack now uses.
+- **Tests wrote real packs.** The suite was writing real pack ZIPs into local storage. `Tests\TestCase` now fakes the accounting and receipt disks for every test, as it already blocks stray HTTP.
+- **PHP 8.4 `fputcsv`.** It deprecates the implicit escape; `Csv` passes `escape: ''`. `CustomerAnalyticsController`, `RebateController` and `ReportController` still call it the old way.
+
+**Tests.**
+- `MonthEndPackTest` (7): a close builds v1 with every listing adding up to its figure; a missing proof is flagged; v1 fails and alerts on a mismatch; a close with no frozen rows builds with rebuilt listings; late proof makes v2 and a reopen voids; download and rebuild; the backfill command.
+- `ChipReconciliationReportTest`.
+- Director accounts test.
+- Register columns and KL date test; footer tests moved to subtotals.
+- 905 accounting, rebate and report tests unchanged, so no figure moved.
+- Full suite 4,231 green. Admin tsc, lint and tests clean.
+
+**Browser check** on a throwaway backend:
+- the closed September shows the pack;
+- Download ZIP gives the 27-file ZIP;
+- Rebuild makes version 2;
+- the summary PDF reads correctly on 3 pages.
 
