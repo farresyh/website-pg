@@ -451,7 +451,7 @@ export default function PriceSyncPage() {
       <h2 className="mb-3 text-section-title font-semibold text-ink">Manually Dismissed Packages</h2>
       <div className="mb-8 overflow-hidden rounded-2xl border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={dismissedPage?.data ?? []} dataKey="id">
+          <DataTable data={dismissedPage?.data ?? []} dataKey="id" loading={dismissedPage === null && !error}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-border">
@@ -496,9 +496,6 @@ export default function PriceSyncPage() {
               No packages have been manually dismissed.
             </p>
           )}
-          {dismissedPage === null && !error && (
-            <p className="p-6 text-center text-sm text-ink-muted">Loading…</p>
-          )}
         </div>
       </div>
       {dismissedPage && dismissedPage.last_page > 1 && (
@@ -519,7 +516,7 @@ export default function PriceSyncPage() {
       <h2 className="mb-3 text-section-title font-semibold text-ink">Sync History</h2>
       <div className="overflow-hidden rounded-2xl border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={historyPage?.data ?? []} dataKey="id">
+          <DataTable data={historyPage?.data ?? []} dataKey="id" loading={historyPage === null && !error}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-border">
@@ -561,9 +558,6 @@ export default function PriceSyncPage() {
           </DataTable>
           {historyPage?.data.length === 0 && (
             <p className="p-6 text-center text-sm text-ink-muted">No sync runs yet.</p>
-          )}
-          {historyPage === null && !error && (
-            <p className="p-6 text-center text-sm text-ink-muted">Loading…</p>
           )}
         </div>
       </div>

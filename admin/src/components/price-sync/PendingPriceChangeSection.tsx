@@ -91,7 +91,7 @@ export default function PendingPriceChangeSection({ items, busyId, onApprove, on
       </div>
       <div className="mb-8 overflow-hidden rounded-2xl border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={items ?? []} dataKey="id">
+          <DataTable data={items ?? []} dataKey="id" loading={items === null}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-border">
@@ -137,9 +137,6 @@ export default function PendingPriceChangeSection({ items, busyId, onApprove, on
             <p className="p-6 text-center text-sm text-ink-muted">
               Nothing held. No supplier price is waiting to apply.
             </p>
-          )}
-          {items === null && (
-            <p className="p-6 text-center text-sm text-ink-muted">Loading…</p>
           )}
         </div>
       </div>

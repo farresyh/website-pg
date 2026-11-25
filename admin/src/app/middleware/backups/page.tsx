@@ -292,7 +292,7 @@ export default function BackupsPage() {
       {/* BAK-2: unified run history */}
       <div className="overflow-hidden rounded-2xl border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={historyPage?.data ?? []} dataKey="id">
+          <DataTable data={historyPage?.data ?? []} dataKey="id" loading={historyPage === null && !error}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead>
@@ -374,9 +374,6 @@ export default function BackupsPage() {
           </DataTable>
           {historyPage?.data.length === 0 && (
             <p className="p-6 text-center text-sm text-ink-muted">No backups yet.</p>
-          )}
-          {historyPage === null && !error && (
-            <p className="p-6 text-center text-sm text-ink-muted">Loading…</p>
           )}
         </div>
       </div>

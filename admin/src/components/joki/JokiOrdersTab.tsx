@@ -208,7 +208,7 @@ export function JokiOrdersTab({ initialFilter, reloadKey }: { initialFilter: Jok
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-surface dark:border-gray-800">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={page?.data ?? []} dataKey="id">
+          <DataTable data={page?.data ?? []} dataKey="id" loading={page === null && !error}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
@@ -279,7 +279,6 @@ export function JokiOrdersTab({ initialFilter, reloadKey }: { initialFilter: Jok
           </DataTable>
 
           {page?.data.length === 0 && <p className="p-6 text-center text-sm text-ink-muted">No joki orders here.</p>}
-          {page === null && !error && <p className="p-6 text-center text-sm text-ink-muted">Loading…</p>}
         </div>
       </div>
 

@@ -106,12 +106,10 @@ export default function PartnerSuppliersPage() {
       {error && (
         <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
       )}
-      {suppliers === null && !error && <p className="text-sm text-gray-500 dark:text-gray-400">Loading…</p>}
-
-      {suppliers !== null && (
+      {(suppliers !== null || !error) && (
         <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
           <div className="max-w-full overflow-x-auto">
-            <DataTable data={suppliers} dataKey="id">
+            <DataTable data={suppliers ?? []} dataKey="id" loading={suppliers === null && !error}>
               <DataTableTableContainer>
                 <DataTableTable>
                   <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
@@ -190,7 +188,7 @@ export default function PartnerSuppliersPage() {
               </DataTableTableContainer>
             </DataTable>
           </div>
-          {suppliers.length === 0 && (
+          {suppliers?.length === 0 && (
             <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">
               No manual suppliers yet. Add one in Middleware → Suppliers.
             </p>

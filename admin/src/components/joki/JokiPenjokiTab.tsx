@@ -60,7 +60,7 @@ export function JokiPenjokiTab({ canRecordPayment, reloadKey }: { canRecordPayme
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-surface dark:border-gray-800">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={rows ?? []} dataKey="id">
+          <DataTable data={rows ?? []} dataKey="id" loading={rows === null && !error}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
@@ -102,7 +102,6 @@ export function JokiPenjokiTab({ canRecordPayment, reloadKey }: { canRecordPayme
           </DataTable>
 
           {rows?.length === 0 && <p className="p-6 text-center text-sm text-ink-muted">No penjoki yet.</p>}
-          {rows === null && !error && <p className="p-6 text-center text-sm text-ink-muted">Loading…</p>}
         </div>
       </div>
 

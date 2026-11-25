@@ -308,7 +308,7 @@ export default function SellerOptimizerPage() {
           {openRun.stop_reason && <p className="mb-3 text-theme-sm text-danger-ink">{openRun.stop_reason}</p>}
           <div className="overflow-hidden rounded-2xl border border-border bg-surface">
             <div className="max-w-full overflow-x-auto">
-              <DataTable data={decisions ?? []} dataKey="id">
+              <DataTable data={decisions ?? []} dataKey="id" loading={decisions === null}>
                 <DataTableTableContainer>
                   <DataTableTable>
                     <DataTableTHead className="border-b border-border">
@@ -358,7 +358,6 @@ export default function SellerOptimizerPage() {
                 </DataTableTableContainer>
               </DataTable>
               {decisions?.length === 0 && <p className="px-5 py-4 text-theme-sm text-ink-subtle">Nothing here for this run.</p>}
-              {decisions === null && <p className="px-5 py-4 text-theme-sm text-ink-subtle">Loading…</p>}
             </div>
           </div>
         </div>

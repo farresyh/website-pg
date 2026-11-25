@@ -221,7 +221,7 @@ export default function CsKnowledgePage() {
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-surface dark:border-gray-800">
         <div className="max-w-full overflow-x-auto">
           {tab.kind === "suggestions" ? (
-            <DataTable data={rows} dataKey="id">
+            <DataTable data={rows} dataKey="id" loading={!loaded && !error}>
               <DataTableTableContainer>
                 <DataTableTable>
                   <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
@@ -301,7 +301,7 @@ export default function CsKnowledgePage() {
               </DataTableTableContainer>
             </DataTable>
           ) : (
-            <DataTable data={rows} dataKey="id">
+            <DataTable data={rows} dataKey="id" loading={!loaded && !error}>
               <DataTableTableContainer>
                 <DataTableTable>
                   <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
@@ -373,7 +373,6 @@ export default function CsKnowledgePage() {
               {tab.kind === "suggestions" ? "No suggestions here. New ones arrive each night at 03:00." : "No entries here yet."}
             </p>
           )}
-          {!loaded && !error && <p className="p-6 text-center text-sm text-ink-muted">Loading…</p>}
         </div>
       </div>
       )}

@@ -616,7 +616,7 @@ export default function GamesPage() {
 
         <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
           <div className="max-w-full overflow-x-auto">
-            <DataTable data={packages ?? []} dataKey="id">
+            <DataTable data={packages ?? []} dataKey="id" loading={packages === null}>
               <DataTableTableContainer>
                 <DataTableTable>
                   <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
@@ -723,7 +723,6 @@ export default function GamesPage() {
                   : "No packages yet — add some via Product Manager (/middleware/product-manager)."}
               </p>
             )}
-            {packages === null && <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">Loading…</p>}
           </div>
         </div>
 
@@ -818,7 +817,7 @@ export default function GamesPage() {
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={games ?? []} dataKey="id">
+          <DataTable data={games ?? []} dataKey="id" loading={games === null && !error}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
@@ -860,9 +859,6 @@ export default function GamesPage() {
           </DataTable>
           {games?.length === 0 && (
             <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">No games found.</p>
-          )}
-          {games === null && !error && (
-            <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">Loading…</p>
           )}
         </div>
       </div>

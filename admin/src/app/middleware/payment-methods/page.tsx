@@ -200,7 +200,7 @@ export default function PaymentMethodsPage() {
 
       <div className="overflow-hidden rounded-2xl border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={methods ?? []} dataKey="id">
+          <DataTable data={methods ?? []} dataKey="id" loading={methods === null && !error}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-border">
@@ -256,9 +256,6 @@ export default function PaymentMethodsPage() {
           </DataTable>
           {methods?.length === 0 && (
             <p className="p-6 text-center text-sm text-ink-muted">No channels in this category.</p>
-          )}
-          {methods === null && !error && (
-            <p className="p-6 text-center text-sm text-ink-muted">Loading…</p>
           )}
         </div>
       </div>
