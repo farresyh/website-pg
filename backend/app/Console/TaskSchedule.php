@@ -48,6 +48,7 @@ class TaskSchedule
         'affiliate-tier-fee-charge',
         'affiliate-payout-open',
         'supplier-balance-refresh',
+        'supplier-balance-month-end-snapshot',
         'order-credential-wipe',
         'whatsapp-outbox-alert',
     ];
@@ -416,6 +417,16 @@ class TaskSchedule
         $schedule->command('app:refresh-supplier-balances')
             ->daily()
             ->name('supplier-balance-refresh')
+            ->withoutOverlapping($overlap);
+
+        // ADR-083 2026-11-25 addendum, decision 9 — each API supplier's own
+        // balance at the instant the month ends, for the month-end pack. Monthly
+        // and exactly at 00:00 KL, not daily: a later run would be a different
+        // instant, and a missed one can't be retaken (CRITICAL).
+        $schedule->command('app:snapshot-supplier-balances')
+            ->monthlyOn(1, '00:00')
+            ->timezone(MalaysiaTime::TIMEZONE)
+            ->name('supplier-balance-month-end-snapshot')
             ->withoutOverlapping($overlap);
 
         // ADR-060 (2026-09-06 "domain lifecycle" addendum, section H) — polls
