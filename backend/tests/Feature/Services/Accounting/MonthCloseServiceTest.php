@@ -149,6 +149,19 @@ class MonthCloseServiceTest extends TestCase
         $this->assertSame(3000 + 200, $equation['claims']['vouchers_outstanding_sen']);
         $this->assertSame(0, $close->gap_sen);
         $this->assertSame($equation['claims']['envelopes_sen'], $equation['envelope_identity_sen']);
+
+        // ADR-083 2026-11-25 addendum, decision 3: the rows behind every figure are frozen with it and add up to it.
+        $lines = $close->position_lines;
+        foreach (['assets', 'claims'] as $side) {
+            foreach ($equation[$side] as $key => $total) {
+                $this->assertSame($total, array_sum(array_column($lines[$key] ?? [], 'amount_sen')), "{$key} rows must add up to its figure");
+            }
+        }
+        $this->assertSame(['Digiflazz'], array_column($lines['supplier_prepaid_sen'], 'label'));
+        $this->assertCount(3, $lines['chip_unsettled_net_sen']);
+        $this->assertSame([2000], array_column($lines['orders_undelivered_sen'], 'amount_sen'));
+        $this->assertEqualsCanonicalizing([3000, 200], array_column($lines['vouchers_outstanding_sen'], 'amount_sen'));
+        $this->assertEqualsCanonicalizing([100000 + 800, -500], array_column($lines['envelopes_sen'], 'amount_sen')); // Capital Rolling, Marketing
     }
 
     public function test_close_allocates_exactly_the_operating_profit_dated_on_the_last_day(): void

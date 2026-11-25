@@ -2,10 +2,13 @@
 
 namespace App\Services\Accounting;
 
+use App\Models\Affiliate;
+use App\Models\BudgetEnvelope;
 use App\Models\BudgetEnvelopeEntry;
 use App\Models\BudgetEnvelopePosting;
 use App\Models\LedgerEntry;
 use App\Models\Order;
+use App\Models\Reseller;
 use App\Models\Supplier;
 use App\Models\SupplierLedgerEntry;
 use App\Models\SupplierTransfer;
@@ -17,6 +20,7 @@ use App\Services\Rebate\RebateLiability;
 use App\Services\Withdrawal\WithdrawalStatus;
 use App\Support\MalaysiaTime;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * ADR-083 2026-10-10 addendum, decision 13 — "where is the money", as of
@@ -28,9 +32,25 @@ use Illuminate\Support\Carbon;
  * Gap = cash accounts + Σ assets − Σ claims. A healthy month is near zero;
  * a remaining gap is timing (an order paid but drawn from the supplier only
  * next month, a transfer in transit) and gets a written note at the close.
+ *
+ * ADR-083 2026-11-25 addendum, decision 3: each figure is built from its
+ * rows and is their sum, so the month-end pack's listing can never disagree
+ * with the total it explains. `lines()` returns both; `asOf()` the totals.
  */
 final class CashPositionService
 {
+    /** The claims, in the order the snapshot has always stored them. */
+    private const CLAIM_KEYS = [
+        'envelopes_sen',
+        'reseller_wallets_sen',
+        'affiliate_earnings_sen',
+        'affiliate_withdrawals_unpaid_sen',
+        'vouchers_outstanding_sen',
+        'orders_undelivered_sen',
+        'supplier_payable_sen',
+        'reseller_rebates_payable_sen',
+    ];
+
     public function __construct(
         private readonly FundedCostOfSales $costOfSales,
         private readonly SettlementReconciliationService $settlements,
@@ -43,33 +63,57 @@ final class CashPositionService
      */
     public function asOf(int $year, int $month, int $pendingAllocationSen = 0): array
     {
+        return $this->lines($year, $month, $pendingAllocationSen)['position'];
+    }
+
+    /**
+     * The position and the rows behind every figure in it: `lines[$key]` sums
+     * to `position[assets|claims][$key]` exactly.
+     *
+     * @return array{position: array{assets: array<string, int>, claims: array<string, int>, envelope_identity_sen: int, chip_unsettled_count: int}, lines: array<string, list<array{label: string, reference: ?string, amount_sen: int, detail: array<string, mixed>}>>}
+     */
+    public function lines(int $year, int $month, int $pendingAllocationSen = 0): array
+    {
         [, $toExclusive] = MonthlyAccountingSummaryService::monthBounds($year, $month);
         $lastDay = $toExclusive->copy()->setTimezone(MalaysiaTime::TIMEZONE)->subDay()->toDateString();
         $unsettled = $this->settlements->paidButNotSettledBefore($toExclusive);
+        $suppliers = $this->supplierLines($toExclusive, $lastDay);
+        $envelopes = $this->envelopeLines($lastDay);
 
-        $suppliers = $this->supplierBalances($toExclusive, $lastDay);
+        if ($pendingAllocationSen !== 0) {
+            $envelopes[] = self::line('Profit allocation of this close (not posted yet)', null, $pendingAllocationSen);
+        }
+
+        $lines = [
+            'supplier_prepaid_sen' => $suppliers['prepaid'],
+            // Each payment less the processing fee its customer paid: what the books assume CHIP takes until its settlement file lands (was a flat RM1 estimate).
+            'chip_unsettled_net_sen' => array_map(fn (array $p) => self::line($p['reference'], $p['reference'], $p['amount_sen'] - $p['fee_sen'], ['gross_sen' => $p['amount_sen'], 'fee_sen' => $p['fee_sen']]), $unsettled),
+            'envelopes_sen' => $envelopes,
+            'reseller_wallets_sen' => $this->ledgerLines(LedgerOwnerType::ResellerWallet, $toExclusive),
+            'affiliate_earnings_sen' => $this->ledgerLines(LedgerOwnerType::Affiliate, $toExclusive),
+            'affiliate_withdrawals_unpaid_sen' => $this->withdrawalsApprovedNotPaid($toExclusive),
+            'vouchers_outstanding_sen' => $this->vouchersOutstanding($toExclusive),
+            'orders_undelivered_sen' => $this->ordersUndelivered($toExclusive),
+            // ADR-125 decision 20: what a pay-after supplier is owed. A
+            // month closed before this key existed reads it as 0.
+            'supplier_payable_sen' => $suppliers['payable'],
+            // ADR-139 decision 21: rebate earned but neither claimed nor expired. A month closed before this key existed reads it as 0.
+            'reseller_rebates_payable_sen' => array_map(fn (array $r) => self::line($r['label'], $r['reference'], $r['amount_sen']), $this->rebates->payableLines($toExclusive)),
+        ];
+
+        $sum = fn (string $key) => (int) array_sum(array_column($lines[$key], 'amount_sen'));
 
         return [
-            'assets' => [
-                'supplier_prepaid_sen' => $suppliers['prepaid'],
-                // Each payment less the processing fee its customer paid: what the books assume CHIP takes until its settlement file lands (was a flat RM1 estimate).
-                'chip_unsettled_net_sen' => (int) collect($unsettled)->sum(fn (array $p) => $p['amount_sen'] - $p['fee_sen']),
+            'position' => [
+                'assets' => [
+                    'supplier_prepaid_sen' => $sum('supplier_prepaid_sen'),
+                    'chip_unsettled_net_sen' => $sum('chip_unsettled_net_sen'),
+                ],
+                'claims' => array_combine(self::CLAIM_KEYS, array_map($sum, self::CLAIM_KEYS)),
+                'envelope_identity_sen' => $this->envelopeIdentity($lastDay) + $pendingAllocationSen,
+                'chip_unsettled_count' => count($unsettled),
             ],
-            'claims' => [
-                'envelopes_sen' => $this->envelopes($lastDay) + $pendingAllocationSen,
-                'reseller_wallets_sen' => $this->ledgerBalance(LedgerOwnerType::ResellerWallet, $toExclusive),
-                'affiliate_earnings_sen' => $this->ledgerBalance(LedgerOwnerType::Affiliate, $toExclusive),
-                'affiliate_withdrawals_unpaid_sen' => $this->withdrawalsApprovedNotPaid($toExclusive),
-                'vouchers_outstanding_sen' => $this->vouchersOutstanding($toExclusive),
-                'orders_undelivered_sen' => $this->ordersUndelivered($toExclusive),
-                // ADR-125 decision 20: what a pay-after supplier is owed. A
-                // month closed before this key existed reads it as 0.
-                'supplier_payable_sen' => $suppliers['payable'],
-                // ADR-139 decision 21: rebate earned but neither claimed nor expired. A month closed before this key existed reads it as 0.
-                'reseller_rebates_payable_sen' => $this->rebates->payableSen($toExclusive),
-            ],
-            'envelope_identity_sen' => $this->envelopeIdentity($lastDay) + $pendingAllocationSen,
-            'chip_unsettled_count' => count($unsettled),
+            'lines' => $lines,
         ];
     }
 
@@ -79,11 +123,25 @@ final class CashPositionService
         return $cashAccountsSen + array_sum($position['assets']) - array_sum($position['claims']);
     }
 
-    private function envelopes(string $lastDay): int
+    /** @return array{label: string, reference: ?string, amount_sen: int, detail: array<string, mixed>} */
+    private static function line(string $label, ?string $reference, int $amountSen, array $detail = []): array
     {
-        return (int) BudgetEnvelopeEntry::query()
+        return ['label' => $label, 'reference' => $reference, 'amount_sen' => $amountSen, 'detail' => $detail];
+    }
+
+    /** One row per envelope with a balance. */
+    private function envelopeLines(string $lastDay): array
+    {
+        $balances = BudgetEnvelopeEntry::query()
             ->whereHas('posting', fn ($q) => $q->whereDate('transaction_date', '<=', $lastDay))
-            ->sum('amount_sen');
+            ->selectRaw('budget_envelope_id, SUM(amount_sen) as balance')
+            ->groupBy('budget_envelope_id')
+            ->pluck('balance', 'budget_envelope_id');
+        $names = BudgetEnvelope::query()->whereIn('id', $balances->keys())->pluck('name', 'id');
+
+        return $balances->filter(fn ($b) => (int) $b !== 0)
+            ->map(fn ($b, $id) => self::line((string) ($names[$id] ?? "Envelope #{$id}"), "envelope:{$id}", (int) $b))
+            ->values()->all();
     }
 
     /**
@@ -117,9 +175,13 @@ final class CashPositionService
      * and never nets against another supplier's prepaid asset; the gap is
      * the same either way.
      *
-     * @return array{prepaid: int, payable: int}
+     * One row per supplier, valued per supplier and then summed, so the rows
+     * add up to the totals exactly; the pooled value can't be split into
+     * entries (`MovingAveragePool::replay`).
+     *
+     * @return array{prepaid: list<array<string, mixed>>, payable: list<array<string, mixed>>}
      */
-    private function supplierBalances(Carbon $toExclusive, string $lastDay): array
+    private function supplierLines(Carbon $toExclusive, string $lastDay): array
     {
         $balances = SupplierLedgerEntry::query()
             ->where(fn ($q) => $q
@@ -133,30 +195,48 @@ final class CashPositionService
         $pooled = $toExclusive > MovingAveragePool::opensAt()
             ? Supplier::query()->whereIn('id', $balances->pluck('supplier_id'))->pooled()->pluck('id')->all()
             : [];
+        $suppliers = Supplier::query()->whereIn('id', $balances->pluck('supplier_id'))->get(['id', 'name', 'currency'])->keyBy('id');
 
         // ponytail: a foreign-currency supplier with no transfer by the month end has no rate; its balance is then only drawdowns, valued at 0.
-        $sen = $balances->map(fn ($row) => in_array((int) $row->supplier_id, $pooled, true)
-            ? MovingAveragePool::replay((int) $row->supplier_id, $this->costOfSales, $toExclusive)->sen
-            : (int) round(((float) $row->balance) * ($this->costOfSales->weightedAverageRate((int) $row->supplier_id, $lastDay) ?? 0.0) * 100));
+        $rows = $balances->map(function ($row) use ($pooled, $suppliers, $toExclusive, $lastDay) {
+            $id = (int) $row->supplier_id;
+            $sen = in_array($id, $pooled, true)
+                ? MovingAveragePool::replay($id, $this->costOfSales, $toExclusive)->sen
+                : (int) round(((float) $row->balance) * ($this->costOfSales->weightedAverageRate($id, $lastDay) ?? 0.0) * 100);
+
+            return ['sen' => $sen, 'label' => (string) ($suppliers[$id]->name ?? "Supplier #{$id}"), 'reference' => "supplier:{$id}",
+                'detail' => ['currency' => $suppliers[$id]->currency ?? null, 'balance_in_currency' => (string) $row->balance, 'valued_at' => in_array($id, $pooled, true) ? 'moving_average_pool' : 'weighted_average_rate']];
+        });
+
+        $as = fn (Collection $rows, int $sign) => $rows->map(fn (array $r) => self::line($r['label'], $r['reference'], $sign * $r['sen'], $r['detail']))->values()->all();
 
         return [
-            'prepaid' => (int) $sen->filter(fn (int $v) => $v > 0)->sum(),
-            'payable' => (int) -$sen->filter(fn (int $v) => $v < 0)->sum(),
+            'prepaid' => $as($rows->filter(fn (array $r) => $r['sen'] > 0), 1),
+            'payable' => $as($rows->filter(fn (array $r) => $r['sen'] < 0), -1),
         ];
     }
 
-    private function ledgerBalance(LedgerOwnerType $owner, Carbon $toExclusive): int
+    /** One row per account (reseller wallet or affiliate earnings) with a balance. */
+    private function ledgerLines(LedgerOwnerType $owner, Carbon $toExclusive): array
     {
-        return (int) LedgerEntry::query()
+        $balances = LedgerEntry::query()
             ->where('owner_type', $owner->value)
             ->where('created_at', '<', $toExclusive)
-            ->sum('amount');
+            ->selectRaw('owner_id, SUM(amount) as balance')
+            ->groupBy('owner_id')
+            ->pluck('balance', 'owner_id');
+        $names = ($owner === LedgerOwnerType::ResellerWallet ? Reseller::withTrashed() : Affiliate::withTrashed())
+            ->whereIn('id', $balances->keys()->filter())->pluck('business_name', 'id');
+
+        return $balances->filter(fn ($b) => (int) $b !== 0)
+            ->map(fn ($b, $id) => self::line((string) ($names[$id] ?? "{$owner->value} #{$id}"), "{$owner->value}:{$id}", (int) $b))
+            ->values()->all();
     }
 
     /** Debited from the affiliate's ledger at approval; the cash leaves only when the payout is marked completed. */
-    private function withdrawalsApprovedNotPaid(Carbon $toExclusive): int
+    private function withdrawalsApprovedNotPaid(Carbon $toExclusive): array
     {
-        return (int) Withdrawal::query()
+        return Withdrawal::query()
             ->where('owner_type', LedgerOwnerType::Affiliate->value)
             ->whereIn('status', [WithdrawalStatus::Approved->value, WithdrawalStatus::Completed->value])
             ->where(fn ($q) => $q->whereNull('processed_at')->orWhere('processed_at', '>=', $toExclusive))
@@ -165,7 +245,9 @@ final class CashPositionService
                 ->where('reference_type', 'withdrawal')
                 ->where('created_at', '<', $toExclusive)
                 ->select('reference_id'))
-            ->sum('amount');
+            ->get()
+            ->map(fn (Withdrawal $w) => self::line("Payout #{$w->id} to {$w->bank_account_holder}", "withdrawal:{$w->id}", (int) $w->amount))
+            ->values()->all();
     }
 
     /**
@@ -174,12 +256,14 @@ final class CashPositionService
      * expired voucher is breakage, no longer a claim; a merged-away source
      * lives on in its merge target.
      */
-    private function vouchersOutstanding(Carbon $toExclusive): int
+    private function vouchersOutstanding(Carbon $toExclusive): array
     {
-        return (int) Voucher::query()
+        return Voucher::query()
             ->outstandingAt($toExclusive)
             ->get()
-            ->sum(fn (Voucher $voucher) => $voucher->balanceAsOf($toExclusive));
+            ->map(fn (Voucher $voucher) => self::line($voucher->code, "voucher:{$voucher->id}", $voucher->balanceAsOf($toExclusive), ['customer_email' => $voucher->customer_email]))
+            ->filter(fn (array $l) => $l['amount_sen'] !== 0)
+            ->values()->all();
     }
 
     /**
@@ -188,7 +272,7 @@ final class CashPositionService
      * or wallet balance spent on it moved into this claim when it was
      * spent). A partial delivery stays here until it is compensated.
      */
-    private function ordersUndelivered(Carbon $toExclusive): int
+    private function ordersUndelivered(Carbon $toExclusive): array
     {
         $orders = Order::query()
             ->where('is_test', false)
@@ -200,10 +284,11 @@ final class CashPositionService
 
         $walletRefunds = Order::walletRefundEntriesFor($orders);
 
-        return (int) $orders
+        return $orders
             ->reject(fn (Order $o) => ($o->voucher !== null && $o->voucher->created_at < $toExclusive)
                 || ($o->voucherRedemption?->status === 'restored' && $o->voucherRedemption->restored_at < $toExclusive)
                 || (($walletRefunds[$o->id] ?? null) !== null && $walletRefunds[$o->id]->created_at < $toExclusive))
-            ->sum('selling_price');
+            ->map(fn (Order $o) => self::line($o->order_number, "order:{$o->id}", (int) $o->selling_price, ['delivery_status' => $o->delivery_status?->value ?? $o->delivery_status]))
+            ->values()->all();
     }
 }

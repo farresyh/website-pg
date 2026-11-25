@@ -2462,3 +2462,37 @@ Merge `f257007c`, box release `83939603`, deployed 05:17 UTC, migration batch 80
 - `/api/health` 200;
 - 0 withdrawals so far, so nothing to backfill.
 
+## 2026-11-25 — Item 81 PR 3a: frozen position rows and the month-end supplier balance snapshot (ADR-083 2026-11-25 addendum, decisions 3 and 9)
+
+**Why split.** PR 3 is the pack and the data it reads. The supplier snapshot has to run at 00:00 KL on 1 December or November has none, so the data half ships first.
+
+**Decision 3: frozen rows.**
+- Every `CashPositionService` figure is built from rows and is their sum. `lines()` returns both; `asOf()` returns the totals.
+- Rows per figure:
+  - suppliers: one per supplier, valued per supplier, because the pooled value can't be split into entries;
+  - CHIP in transit: per payment;
+  - envelopes and ledger balances: per account;
+  - payouts unpaid: per payout;
+  - vouchers: per voucher;
+  - undelivered orders: per order;
+  - rebates payable: per milestone (`RebateLiability::payableLines()`; `payableSen()` sums them).
+- `close()` reads the rows after posting the allocation and stores them in `accounting_period_closes.position_lines`. If they don't add up to the figures it just checked, it refuses to save.
+- Closes taken before this column (September, October) have none; PR 3b rebuilds those and shows any difference.
+
+**Decision 9: supplier balance snapshot.**
+- `app:snapshot-supplier-balances`, monthly at 00:00 KL on the 1st, is a CRITICAL task (a missed one can't be retaken).
+- It writes `supplier_balance_snapshots`: the supplier's own balance from the read-only balance call, our ledger, and the orders in flight, all in the supplier's currency.
+- It acts only on the 1st and keeps the first snapshot of the month.
+- If the call fails, it falls back to `buyer_last_saldo` on the month's last delivered order, against our ledger right after that order's drawdown. This replaces Q12's manual entry with a screenshot; it needs nobody.
+
+**Tests.**
+- 263 accounting, scenario, rebate and campaign tests unchanged and green, so no figure moved.
+- The cash-equation test asserts that every figure's frozen rows add up to it.
+- `SupplierBalanceSnapshotTest` (6): API snapshot with in-flight orders, the first snapshot kept, the last-order fallback, no answer and no order, nothing taken off the 1st, the schedule at 00:00 KL.
+- Full suite 4,221 green. Dev DB migrated.
+
+**Gotchas.**
+- A "now minus 30 minutes" period calculation snapshotted the wrong month on a rerun at 00:30. Replaced by "the previous month, only on the 1st".
+- sqlite returns a decimal as a number. The `decimal:4` cast keeps the stored balance a string on both databases, so comparisons are exact.
+- Work for this branch was started on `staging` before branching. It was moved to `feature/month-end-position-lines` before any commit (AGENTS.md step 3).
+

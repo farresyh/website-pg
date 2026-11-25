@@ -75,22 +75,44 @@ final class RebateLiability
     // intra-month as-of view would need entitlement at $asOf (2026-11-09 review).
     public function payableSen(CarbonInterface $asOf): int
     {
-        $total = 0;
+        return (int) array_sum(array_column($this->payableLines($asOf), 'amount_sen'));
+    }
+
+    /**
+     * The rows behind `payableSen()` (ADR-083 2026-11-25 addendum, decision
+     * 3): one per milestone of a finalised month, one per open month.
+     *
+     * @return list<array{label: string, reference: string, amount_sen: int}>
+     */
+    public function payableLines(CarbonInterface $asOf): array
+    {
+        $lines = [];
         foreach ($this->months() as [$start, $finalised]) {
             if ($start->greaterThanOrEqualTo($asOf)) {
                 continue;
             }
-            $rows = ResellerRebateMilestone::query()->whereDate('period', self::period($start));
-            $total += $finalised
-                ? (int) $rows
+            $period = self::period($start);
+            $rows = ResellerRebateMilestone::query()->whereDate('period', $period);
+
+            if ($finalised) {
+                foreach ($rows
                     ->where(fn ($q) => $q->whereNull('claimed_at')->orWhere('claimed_at', '>=', $asOf))
                     ->where(fn ($q) => $q->whereNull('expired_at')->orWhere('expired_at', '>=', $asOf))
-                    ->sum('amount_sen')
-                : $this->months->liveTotalSen((int) $start->format('Y'), (int) $start->format('n'))
-                    - (int) $rows->where('state', ResellerRebateMilestone::CLAIMED)->where('claimed_at', '<', $asOf)->sum('amount_sen');
+                    ->orderBy('id')->get(['id', 'reseller_id', 'amount_sen']) as $milestone) {
+                    $lines[] = ['label' => "Rebate {$start->format('Y-m')}, reseller #{$milestone->reseller_id}", 'reference' => "rebate_milestone:{$milestone->id}", 'amount_sen' => (int) $milestone->amount_sen];
+                }
+
+                continue;
+            }
+
+            $open = $this->months->liveTotalSen((int) $start->format('Y'), (int) $start->format('n'))
+                - (int) $rows->where('state', ResellerRebateMilestone::CLAIMED)->where('claimed_at', '<', $asOf)->sum('amount_sen');
+            if ($open !== 0) {
+                $lines[] = ['label' => "Rebate {$start->format('Y-m')} (month not finalised)", 'reference' => "rebate_month:{$period}", 'amount_sen' => $open];
+            }
         }
 
-        return $total;
+        return $lines;
     }
 
     /**
