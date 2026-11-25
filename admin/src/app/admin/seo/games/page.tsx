@@ -22,8 +22,7 @@ import { SimpleSelect } from "@/components/ui/select";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import { useLatestRequest } from "@/hooks/useLatestRequest";
-import { ApiError } from "@/lib/api-client";
+import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
 import { listGameSeo, type GameSeoListItem, type GameContentStatus } from "@/lib/seo";
 
 const FILTER_OPTIONS: { value: string; label: string }[] = [
@@ -51,36 +50,19 @@ function GameSeoListPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const session = useClientSession();
-  const [games, setGames] = useState<GameSeoListItem[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search);
-  const beginListLoad = useLatestRequest();
   const [filter, setFilter] = useState(searchParams.get("filter") ?? "");
 
-  function refresh() {
-    const isLatest = beginListLoad();
-    return listGameSeo({ search: debouncedSearch || undefined, filter: (filter || undefined) as GameContentStatus | undefined })
-      .then((list) => isLatest() && setGames(list))
-      .catch((err: unknown) => {
-        if (isLatest()) setError(err instanceof ApiError ? err.message : "Could not load games.");
-      });
-  }
+  const list = useListQuery(session ? JSON.stringify({ debouncedSearch, filter }) : null, () =>
+    listGameSeo({ search: debouncedSearch || undefined, filter: (filter || undefined) as GameContentStatus | undefined }),
+  );
+  const games = list.data;
+  const error = listErrorMessage(list.error, "Could not load games.");
 
   useEffect(() => {
-    const s = getClientSession();
-    if (!s) {
-      router.replace("/login");
-      return;
-    }
-    refresh();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    if (session) refresh();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debouncedSearch, filter]);
+    if (!getClientSession()) router.replace("/login");
+  }, [router]);
 
   return (
     <div>
@@ -106,7 +88,7 @@ function GameSeoListPageInner() {
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={games ?? []} dataKey="id">
+          <DataTable data={games ?? []} dataKey="id" loading={list.loading}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
@@ -146,7 +128,6 @@ function GameSeoListPageInner() {
           </DataTable>
 
           {games?.length === 0 && <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">No games match.</p>}
-          {games === null && !error && <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">Loading…</p>}
         </div>
       </div>
     </div>

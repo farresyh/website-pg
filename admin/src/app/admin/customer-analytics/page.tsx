@@ -48,6 +48,7 @@ import {
 } from "@/components/ui/datatable";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
+import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { DATE_RANGE_PRESETS, type DateRangePreset, KL_TIMEZONE, resolveDateRange } from "@/lib/date-range";
 import { ApiError } from "@/lib/api-client";
@@ -55,11 +56,9 @@ import { type ReportAffiliate, listReportAffiliates } from "@/lib/reports";
 import { type ResellerRow, listResellers } from "@/lib/resellers";
 import {
   type CustomerAnalyticsRow,
-  type CustomerAnalyticsSummary,
   type CustomerListQuery,
   type CustomerSegment,
   type CustomerSort,
-  type Paged,
   getCustomerAnalyticsSummary,
   getCustomerAnalyticsCustomers,
   exportCustomerAnalytics,
@@ -101,10 +100,6 @@ function formatDate(value: string): string {
   return new Date(value).toLocaleDateString("en-MY", { timeZone: KL_TIMEZONE });
 }
 
-function isAbort(err: unknown): boolean {
-  return err instanceof DOMException && err.name === "AbortError";
-}
-
 export default function CustomerAnalyticsPage() {
   const router = useRouter();
   const session = useClientSession();
@@ -121,10 +116,6 @@ export default function CustomerAnalyticsPage() {
   const [sort, setSort] = useState<CustomerSort>("total_spent");
   const [perPage, setPerPage] = useState(25);
   const [pageNumber, setPageNumber] = useState(1);
-  // Each answer remembers the request it belongs to; anything else on screen is "loading".
-  const [summaryResult, setSummaryResult] = useState<{ key: string; data: CustomerAnalyticsSummary } | null>(null);
-  const [pageResult, setPageResult] = useState<{ key: string; data: Paged<CustomerAnalyticsRow> } | null>(null);
-  const [loadError, setLoadError] = useState<{ key: string; message: string } | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
 
@@ -154,9 +145,13 @@ export default function CustomerAnalyticsPage() {
   };
   const statKey = JSON.stringify(statFilters);
   const requestKey = JSON.stringify({ ...listFilters, pageNumber, perPage });
-  const summary = summaryResult?.key === statKey ? summaryResult.data : null;
-  const page = pageResult?.key === requestKey ? pageResult.data : null;
-  const error = exportError ?? (loadError && [statKey, requestKey].includes(loadError.key) ? loadError.message : null);
+  const stats = useListQuery(session ? statKey : null, () => getCustomerAnalyticsSummary(statFilters));
+  const customers = useListQuery(session ? requestKey : null, () => getCustomerAnalyticsCustomers({ ...listFilters, page: pageNumber, perPage }));
+  // The stat cards have no overlay, so they show "—" rather than an older filter's numbers.
+  const summary = stats.loading ? null : stats.data;
+  const page = customers.data;
+  const error =
+    exportError ?? listErrorMessage(stats.error, "Could not load stats.") ?? listErrorMessage(customers.error, "Could not load customers.");
 
   /** A filter change always goes back to page 1. */
   function onFilter<T>(set: (value: T) => void) {
@@ -172,29 +167,6 @@ export default function CustomerAnalyticsPage() {
     listResellers().then((res) => setResellers(res.resellers)).catch(() => undefined);
   }, [session]);
 
-  useEffect(() => {
-    if (!session) return;
-    const controller = new AbortController();
-    getCustomerAnalyticsSummary(statFilters, controller.signal)
-      .then((data) => setSummaryResult({ key: statKey, data }))
-      .catch((err: unknown) => {
-        if (!isAbort(err)) setLoadError({ key: statKey, message: err instanceof ApiError ? err.message : "Could not load stats." });
-      });
-    return () => controller.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, statKey]);
-
-  useEffect(() => {
-    if (!session) return;
-    const controller = new AbortController();
-    getCustomerAnalyticsCustomers({ ...listFilters, page: pageNumber, perPage }, controller.signal)
-      .then((data) => setPageResult({ key: requestKey, data }))
-      .catch((err: unknown) => {
-        if (!isAbort(err)) setLoadError({ key: requestKey, message: err instanceof ApiError ? err.message : "Could not load customers." });
-      });
-    return () => controller.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, requestKey]);
 
   async function handleExport() {
     if (!session) return;
@@ -301,7 +273,7 @@ export default function CustomerAnalyticsPage() {
       {/* ANL-3: customer table */}
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={page?.data ?? []} dataKey="customer_email">
+          <DataTable data={page?.data ?? []} dataKey="customer_email" loading={customers.loading}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead>
@@ -359,9 +331,6 @@ export default function CustomerAnalyticsPage() {
           </DataTable>
           {page?.data.length === 0 && (
             <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">No customers found.</p>
-          )}
-          {page === null && !error && (
-            <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">Loading…</p>
           )}
         </div>
       </div>

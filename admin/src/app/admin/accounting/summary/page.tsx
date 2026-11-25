@@ -10,12 +10,13 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { OptionSelect } from "@/components/ui/option-select";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
 import { ApiError } from "@/lib/api-client";
 import { InfoTooltip } from "@/components/dashboard/InfoTooltip";
-import { type MonthClose, type MonthlyAccountingSummary, getMonthClose, getMonthlyAccountingSummary } from "@/lib/accounting-summary";
+import { type MonthClose, type MonthlyAccountingSummary, getMonthClose } from "@/lib/accounting-summary";
 import { MonthClosePanel } from "@/components/accounting/MonthClosePanel";
 
 function rm(sen: number): string {
@@ -61,21 +62,29 @@ const LINES: { key: keyof MonthlyAccountingSummary; label: string; definition: s
   { key: "kol_prepaid_balance_sen", label: "KOL fees — prepaid / (owed) at month end", definition: "All KOL payments to date less all fees accrued to date. Positive is a prepayment (paid ahead, an asset). In brackets is an accrued expense: fees the KOLs earned that we have not paid yet." },
 ];
 
+/** ADR-083 2026-10-10 addendum, decision 9: closes (and so this page's useful months) start September 2026. */
+const FIRST_YEAR = 2026;
+
+const MONTH_OPTIONS = Array.from({ length: 12 }, (_, i) => ({
+  label: new Date(2000, i, 1).toLocaleString("en-US", { month: "long" }),
+  value: String(i + 1),
+}));
+
 export default function MonthlyAccountingSummaryPage() {
   const router = useRouter();
   const session = useClientSession();
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth() + 1);
-  const [summary, setSummary] = useState<MonthlyAccountingSummary | null>(null);
   const [monthClose, setMonthClose] = useState<MonthClose | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const summary: MonthlyAccountingSummary | null = monthClose?.lines ?? null;
 
   function load(y: number, m: number) {
-    return Promise.all([getMonthlyAccountingSummary(y, m), getMonthClose(y, m)])
-      .then(([s, c]) => {
+    // One request: the close preview carries the journal lines (ADR-083 2026-11-25 Monthly Summary speed addendum).
+    return getMonthClose(y, m)
+      .then((c) => {
         setError(null);
-        setSummary(s);
         setMonthClose(c);
       })
       .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Could not load the summary."));
@@ -92,91 +101,90 @@ export default function MonthlyAccountingSummaryPage() {
   }, [year, month]);
 
   if (!session) {
-    return <p className="text-sm text-gray-500 dark:text-gray-400">Loading…</p>;
+    return <p className="text-sm text-ink-muted">Loading…</p>;
+  }
+
+  const thisYear = now.getFullYear();
+  const yearOptions = Array.from({ length: Math.max(thisYear, year) - FIRST_YEAR + 1 }, (_, i) => ({ label: String(FIRST_YEAR + i), value: String(FIRST_YEAR + i) }));
+  const atFirst = year === FIRST_YEAR && month === 1;
+  const atCurrent = year === thisYear && month === now.getMonth() + 1;
+  function step(by: number) {
+    const d = new Date(year, month - 1 + by, 1);
+    setYear(d.getFullYear());
+    setMonth(d.getMonth() + 1);
   }
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-xl font-semibold text-gray-800 dark:text-white/90">Monthly Accounting Summary</h1>
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          Journal lines for one month — copy these into the external accounting SaaS — then close the month below.
-        </p>
-        <p className="mt-2 rounded-lg bg-brand-50 px-3 py-2 text-theme-sm text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">
-          The lines mix profit and loss with capital movements (supplier top-ups, wallet balances). Operating profit,
-          at the bottom, adds up only the profit-and-loss lines; it is what the month close puts into the envelopes.
-          For sales and profit by game or channel, see{" "}
-          <Link href="/admin/reports" className="underline">
-            Reports
-          </Link>
-          .
-        </p>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-page-title font-semibold text-ink">Monthly Accounting Summary</h1>
+          <p className="mt-1 text-sm text-ink-muted">
+            Journal lines for one month — copy these into the external accounting SaaS — then close the month below.
+          </p>
+        </div>
+        <div className="flex items-center gap-2" role="group" aria-label="Period">
+          <Button variant="outlined" iconOnly onClick={() => step(-1)} disabled={atFirst} aria-label="Previous month" className="size-10 shrink-0">
+            <svg width="14" height="14" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+              <path d="M7.5 2.5L4 6L7.5 9.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </Button>
+          <OptionSelect id="summary_month" ariaLabel="Month" value={String(month)} options={MONTH_OPTIONS} onChange={(v) => setMonth(Number(v))} className="min-w-[9rem]" />
+          <OptionSelect id="summary_year" ariaLabel="Year" value={String(year)} options={yearOptions} onChange={(v) => setYear(Number(v))} className="min-w-[6rem]" />
+          <Button variant="outlined" iconOnly onClick={() => step(1)} disabled={atCurrent} aria-label="Next month" className="size-10 shrink-0">
+            <svg width="14" height="14" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+              <path d="M4.5 2.5L8 6L4.5 9.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </Button>
+        </div>
       </div>
 
-      <div className="mb-6 flex items-end gap-3">
-        <div>
-          <Label htmlFor="summary_year">Year</Label>
-          <input
-            id="summary_year"
-            type="number"
-            value={year}
-            onChange={(e) => setYear(Number(e.target.value))}
-            className="h-10 w-24 rounded-lg border border-gray-200 px-3 text-theme-sm dark:border-gray-800 dark:bg-white/[0.03] dark:text-white/90"
-          />
-        </div>
-        <div>
-          <Label htmlFor="summary_month">Month</Label>
-          <select
-            id="summary_month"
-            value={month}
-            onChange={(e) => setMonth(Number(e.target.value))}
-            className="h-10 rounded-lg border border-gray-200 px-3 text-theme-sm dark:border-gray-800 dark:bg-white/[0.03] dark:text-white/90"
-          >
-            {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-              <option key={m} value={m}>
-                {new Date(2000, m - 1, 1).toLocaleString("en-US", { month: "long" })}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+      <p className="mb-6 rounded-lg bg-info-surface px-3 py-2 text-theme-sm text-info-ink">
+        The lines mix profit and loss with capital movements (supplier top-ups, wallet balances). Operating profit,
+        at the bottom, adds up only the profit-and-loss lines; it is what the month close puts into the envelopes.
+        For sales and profit by game or channel, see{" "}
+        <Link href="/admin/reports" className="underline">
+          Reports
+        </Link>
+        .
+      </p>
 
       {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
+        <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{error}</p>
       )}
 
       {summary && (
-        <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
+        <div className="overflow-hidden rounded-2xl border border-border bg-surface">
           <table className="w-full">
-            <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+            <tbody className="divide-y divide-border">
               {LINES.map((line) => (
                 <tr key={line.key}>
-                  <td className="px-5 py-4 text-theme-sm text-gray-600 dark:text-gray-300">
+                  <td className="px-5 py-3 text-theme-sm text-ink-muted">
                     <span className="inline-flex items-center gap-1">
                       {line.label}
                       <InfoTooltip definition={line.definition} />
                       {line.key === "cogs_sen" && summary.cogs_fallback_order_count > 0 && (
-                        <span className="text-theme-xs text-warning-600 dark:text-warning-400">
+                        <span className="text-theme-xs text-warning-ink">
                           ({summary.cogs_fallback_order_count} order{summary.cogs_fallback_order_count === 1 ? "" : "s"} at their own cost: no deposit drawdown or rate recorded)
                         </span>
                       )}
                     </span>
                   </td>
-                  <td className="px-5 py-4 text-right font-mono text-theme-sm text-gray-800 dark:text-white/90">
+                  <td className="px-5 py-3 text-right font-mono text-theme-sm tabular-nums text-ink">
                     {rm(summary[line.key])}
                   </td>
                 </tr>
               ))}
             </tbody>
             <tfoot>
-              <tr className="border-t-2 border-gray-200 dark:border-gray-700">
-                <td className="px-5 py-4 text-theme-sm font-semibold text-gray-800 dark:text-white/90">
+              <tr className="border-t-2 border-border-strong">
+                <td className="px-5 py-4 text-theme-sm font-semibold text-ink">
                   <span className="inline-flex items-center gap-1">
                     Operating profit
                     <InfoTooltip definition="Sales and membership revenue, less COGS at funded cost, payment processing, bank fees and affiliate commission, plus tier fees and voucher breakage, less admin-issued vouchers, plus supplier corrections. Failed-order store credit and envelope expenses are deliberately left out." />
                   </span>
                 </td>
-                <td className="px-5 py-4 text-right font-mono text-theme-sm font-semibold text-gray-800 dark:text-white/90">
+                <td className="px-5 py-4 text-right font-mono text-theme-sm font-semibold tabular-nums text-ink">
                   {rm(summary.operating_profit_sen)}
                 </td>
               </tr>

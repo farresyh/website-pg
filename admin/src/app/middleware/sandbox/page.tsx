@@ -30,10 +30,10 @@ import { Button } from "@/components/ui/button";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import { useLatestRequest } from "@/hooks/useLatestRequest";
+import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
-import { type OrderListItem, type OrderPage, type OrderDetail } from "@/lib/orders";
+import { type OrderListItem, type OrderDetail } from "@/lib/orders";
 import {
   type SandboxOrderDetail,
   type CreateSandboxOrderValues,
@@ -83,7 +83,6 @@ export default function SandboxOrdersPage() {
 
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search);
-  const beginListLoad = useLatestRequest();
   const [pageNumber, setPageNumber] = useState(1);
   // Adjusted during render, not in an effect — see orders/page.tsx for
   // why (resets pagination to 1 whenever the search term changes).
@@ -92,8 +91,12 @@ export default function SandboxOrdersPage() {
     setPaginationSearchKey(debouncedSearch);
     setPageNumber(1);
   }
-  const [page, setPage] = useState<OrderPage | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const list = useListQuery(session ? JSON.stringify({ debouncedSearch, pageNumber }) : null, () =>
+    listSandboxOrders({ search: debouncedSearch || undefined, page: pageNumber }),
+  );
+  const page = list.data;
+  const listError = listErrorMessage(list.error, "Could not load test orders.");
 
   const [selected, setSelected] = useState<SandboxOrderDetail | null>(null);
   const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -102,13 +105,7 @@ export default function SandboxOrdersPage() {
   const [markDeliveredModalOpen, setMarkDeliveredModalOpen] = useState(false);
   const [markDeliveredMessage, setMarkDeliveredMessage] = useState<string | null>(null);
 
-  async function refreshList() {
-    if (!session) return;
-    const isLatest = beginListLoad();
-    listSandboxOrders({ search: debouncedSearch || undefined, page: pageNumber })
-      .then((p) => isLatest() && setPage(p))
-      .catch((err: unknown) => isLatest() && setError(err instanceof ApiError ? err.message : "Could not load test orders."));
-  }
+  const refreshList = list.reload;
 
   async function openOrder(id: number) {
     setSelected(null);
@@ -173,10 +170,6 @@ export default function SandboxOrdersPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    refreshList();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, debouncedSearch, pageNumber]);
 
   if (selected) {
     return (
@@ -278,9 +271,9 @@ export default function SandboxOrdersPage() {
         </div>
       </div>
 
-      {error && (
+      {(error ?? listError) && (
         <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">
-          {error}
+          {error ?? listError}
         </p>
       )}
 
@@ -296,7 +289,7 @@ export default function SandboxOrdersPage() {
 
       <div className="overflow-hidden rounded-2xl border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={page?.data ?? []} dataKey="id">
+          <DataTable data={page?.data ?? []} dataKey="id" loading={list.loading}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-border">
@@ -342,9 +335,6 @@ export default function SandboxOrdersPage() {
 
           {page?.data.length === 0 && (
             <p className="p-6 text-center text-sm text-ink-muted">No test orders yet.</p>
-          )}
-          {page === null && !error && (
-            <p className="p-6 text-center text-sm text-ink-muted">Loading…</p>
           )}
         </div>
       </div>

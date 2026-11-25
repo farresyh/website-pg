@@ -202,7 +202,15 @@ export function StatusStrip({ health }: { health: DashboardHealth }) {
 
           <Group title="Orders & queue">
             <Row label={<>Stuck or needs review <InfoTooltip definition={health.stuck_orders.definition} /></>} value={health.stuck_orders.value} />
-            <Row label={<>Pending payments <InfoTooltip definition={health.pending_payments.definition} /></>} value={health.pending_payments.value} />
+            {/* ADR-092 2026-11-26 addendum: opens Orders on Payment = Waiting. */}
+            <Row
+              label={<>Pending payments <InfoTooltip definition={health.pending_payments.definition} /></>}
+              value={
+                <Link href="/admin/orders?payment=pending" className="text-cyan-ink hover:underline">
+                  {health.pending_payments.value}
+                </Link>
+              }
+            />
             {health.php_code_cache.active && (
               <Row
                 label={

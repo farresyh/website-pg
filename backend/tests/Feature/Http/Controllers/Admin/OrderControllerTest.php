@@ -203,20 +203,6 @@ class OrderControllerTest extends TestCase
         $this->assertSame('KRS-NEEDS-REVIEW', $response->json('data.0.order_number'));
     }
 
-    /** ADR-032: an async supplier accepted the order but hasn't confirmed the final outcome yet. */
-    public function test_index_can_filter_by_pending_delivery(): void
-    {
-        $this->order(['order_number' => 'KRS-DELIVERY-PENDING', 'payment_status' => PaymentStatus::Paid->value, 'delivery_status' => DeliveryStatus::Pending->value]);
-        $this->order(['order_number' => 'KRS-PROCESSING-NOT-PENDING', 'payment_status' => PaymentStatus::Paid->value, 'delivery_status' => DeliveryStatus::Processing->value]);
-        $this->actingAsAdmin();
-
-        $response = $this->getJson('/api/orders?status=pending_delivery');
-
-        $response->assertOk();
-        $this->assertCount(1, $response->json('data'));
-        $this->assertSame('KRS-DELIVERY-PENDING', $response->json('data.0.order_number'));
-    }
-
     public function test_index_can_filter_by_processing(): void
     {
         $this->order(['order_number' => 'KRS-PROCESSING', 'payment_status' => PaymentStatus::Paid->value, 'delivery_status' => DeliveryStatus::Processing->value]);
@@ -243,28 +229,6 @@ class OrderControllerTest extends TestCase
         $this->assertSame('KRS-DONE', $response->json('data.0.order_number'));
     }
 
-    /**
-     * ADR-021 (PAY-3) — surfaces an order whose payment webhook never
-     * arrived. Matches the same 30-minute window
-     * ReconcilePendingPaymentsCommand itself acts on.
-     */
-    public function test_index_can_filter_by_awaiting_payment(): void
-    {
-        $stuck = $this->order(['order_number' => 'KRS-STUCK-PENDING']);
-        $stuck->forceFill(['created_at' => now()->subMinutes(45)])->save();
-        $this->order(['order_number' => 'KRS-FRESH-PENDING']); // just checked out, webhook hasn't had time to arrive yet
-        $this->order(['order_number' => 'KRS-ALREADY-PAID', 'payment_status' => PaymentStatus::Paid->value])
-            ->forceFill(['created_at' => now()->subMinutes(45)])->save();
-
-        $this->actingAsAdmin();
-
-        $response = $this->getJson('/api/orders?status=awaiting_payment');
-
-        $response->assertOk();
-        $this->assertCount(1, $response->json('data'));
-        $this->assertSame('KRS-STUCK-PENDING', $response->json('data.0.order_number'));
-    }
-
     public function test_index_can_filter_by_today(): void
     {
         $today = $this->order(['order_number' => 'KRS-TODAY']);
@@ -286,7 +250,7 @@ class OrderControllerTest extends TestCase
         // needs_review
         $this->order(['payment_status' => PaymentStatus::Paid->value, 'delivery_status' => DeliveryStatus::NeedsReview->value]);
         $this->order(['payment_status' => PaymentStatus::Paid->value, 'delivery_status' => DeliveryStatus::NeedsReview->value]);
-        // processing bucket = processing + pending_delivery combined (ADR-092 decision 2)
+        // processing = in progress: processing + pending (ADR-092 2026-11-26 addendum)
         $this->order(['payment_status' => PaymentStatus::Paid->value, 'delivery_status' => DeliveryStatus::Processing->value]);
         $this->order(['payment_status' => PaymentStatus::Paid->value, 'delivery_status' => DeliveryStatus::Pending->value]);
         // completed
@@ -308,8 +272,8 @@ class OrderControllerTest extends TestCase
 
     public function test_summary_today_excludes_orders_created_on_a_previous_day(): void
     {
-        $this->order(['order_number' => 'KRS-TODAY']);
-        $yesterday = $this->order(['order_number' => 'KRS-YESTERDAY']);
+        $this->order(['order_number' => 'KRS-TODAY', 'payment_status' => PaymentStatus::Paid->value]);
+        $yesterday = $this->order(['order_number' => 'KRS-YESTERDAY', 'payment_status' => PaymentStatus::Paid->value]);
         $yesterday->forceFill(['created_at' => now()->subDay()])->save();
         $this->actingAsAdmin();
 
@@ -516,7 +480,7 @@ class OrderControllerTest extends TestCase
     {
         $this->actingAsAdmin();
         $this->travelTo(Carbon::parse('2026-10-04 03:00:00', 'UTC')); // 11:00 KL, 4 Oct
-        $this->order(['order_number' => 'KRS-TODAY-KL'])->forceFill(['created_at' => '2026-10-03 16:30:00'])->save();  // 00:30 KL 4 Oct
+        $this->order(['order_number' => 'KRS-TODAY-KL', 'payment_status' => PaymentStatus::Paid->value])->forceFill(['created_at' => '2026-10-03 16:30:00'])->save();  // 00:30 KL 4 Oct
         $this->order(['order_number' => 'KRS-YESTERDAY-KL'])->forceFill(['created_at' => '2026-10-03 15:30:00'])->save(); // 23:30 KL 3 Oct
 
         $numbers = collect($this->getJson('/api/orders?status=today')->assertOk()->json('data'))->pluck('order_number');

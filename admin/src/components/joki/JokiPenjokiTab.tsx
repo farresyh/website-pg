@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import {
   DataTable,
@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/datatable";
 import { Button } from "@/components/ui/button";
 import { StatusText } from "@/components/orders/StatusText";
-import { ApiError } from "@/lib/api-client";
+import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
 import { listPenjoki, rm, type Penjoki } from "@/lib/joki";
 import SupplierTransferModal from "@/components/accounting/SupplierTransferModal";
 
@@ -30,25 +30,10 @@ const TD = "px-5 py-4 text-theme-sm text-ink-muted";
  * Middleware → Suppliers, like any manual supplier.
  */
 export function JokiPenjokiTab({ canRecordPayment, reloadKey }: { canRecordPayment: boolean; reloadKey: number }) {
-  const [rows, setRows] = useState<Penjoki[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [paying, setPaying] = useState<Penjoki | null>(null);
-  const [localReload, setLocalReload] = useState(0);
-
-  useEffect(() => {
-    let current = true;
-    listPenjoki()
-      .then((list) => {
-        if (!current) return;
-        setRows(list);
-        setError(null);
-      })
-      .catch((err: unknown) => current && setError(err instanceof ApiError ? err.message : "Could not load penjoki."));
-
-    return () => {
-      current = false;
-    };
-  }, [reloadKey, localReload]);
+  const list = useListQuery(String(reloadKey), listPenjoki);
+  const rows = list.data;
+  const error = listErrorMessage(list.error, "Could not load penjoki.");
 
   return (
     <div>
@@ -60,7 +45,7 @@ export function JokiPenjokiTab({ canRecordPayment, reloadKey }: { canRecordPayme
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-surface dark:border-gray-800">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={rows ?? []} dataKey="id">
+          <DataTable data={rows ?? []} dataKey="id" loading={list.loading}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
@@ -102,7 +87,6 @@ export function JokiPenjokiTab({ canRecordPayment, reloadKey }: { canRecordPayme
           </DataTable>
 
           {rows?.length === 0 && <p className="p-6 text-center text-sm text-ink-muted">No penjoki yet.</p>}
-          {rows === null && !error && <p className="p-6 text-center text-sm text-ink-muted">Loading…</p>}
         </div>
       </div>
 
@@ -111,7 +95,7 @@ export function JokiPenjokiTab({ canRecordPayment, reloadKey }: { canRecordPayme
           isOpen
           onClose={() => {
             setPaying(null);
-            setLocalReload((k) => k + 1);
+            list.reload();
           }}
           supplier={{ id: paying.id, name: paying.name, currency: "MYR", funding_mode: "pay_after", is_api_backed: false, balance: null }}
         />

@@ -27,12 +27,12 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
+import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
 import {
   type Withdrawal,
   type WithdrawalIndexResponse,
-  type PayoutRunResponse,
   type PayoutSkip,
   getPayoutRun,
   listWithdrawals,
@@ -64,22 +64,19 @@ export default function WithdrawalsPage() {
   // Read in an effect, not render body — see UserDropdown.tsx for why.
   const session = useClientSession();
 
-  const [data, setData] = useState<WithdrawalIndexResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [actingOnId, setActingOnId] = useState<number | null>(null);
-  const [run, setRun] = useState<PayoutRunResponse | null>(null);
   const [thisMonthOnly, setThisMonthOnly] = useState(false);
   const [completing, setCompleting] = useState<Withdrawal | null>(null);
 
-  async function refresh() {
-    try {
-      const [list, worklist] = await Promise.all([listWithdrawals(), getPayoutRun()]);
-      setData(list);
-      setRun(worklist);
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not load withdrawals.");
-    }
-  }
+  // The list and the payout worklist load together, so they always describe the same moment.
+  const list = useListQuery(session ? "withdrawals" : null, async () => {
+    const [withdrawals, worklist] = await Promise.all([listWithdrawals(), getPayoutRun()]);
+    return { withdrawals, worklist };
+  });
+  const data = list.data?.withdrawals ?? null;
+  const run = list.data?.worklist ?? null;
+  const error = listErrorMessage(list.error, "Could not load withdrawals.");
+  const refresh = list.reload;
 
   useEffect(() => {
     const s = getClientSession();
@@ -87,15 +84,6 @@ export default function WithdrawalsPage() {
       router.replace("/login");
       return;
     }
-
-    Promise.all([listWithdrawals(), getPayoutRun()])
-      .then(([list, worklist]) => {
-        setData(list);
-        setRun(worklist);
-      })
-      .catch((err: unknown) => {
-        setError(err instanceof ApiError ? err.message : "Could not load withdrawals.");
-      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -118,7 +106,7 @@ export default function WithdrawalsPage() {
     // Refresh after a failed action too — the list must always reflect the
     // server's true state, not a stale row the admin just tried (and failed)
     // to change.
-    await refresh();
+    refresh();
   }
 
   const rows = (data?.withdrawals ?? []).filter((w) => !thisMonthOnly || w.payout_period === run?.period);
@@ -191,7 +179,7 @@ export default function WithdrawalsPage() {
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={rows} dataKey="id">
+          <DataTable data={rows} dataKey="id" loading={list.loading}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
@@ -280,9 +268,6 @@ export default function WithdrawalsPage() {
           {rows.length === 0 && data !== null && (
             <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">No payout tickets yet.</p>
           )}
-          {data === null && !error && (
-            <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">Loading…</p>
-          )}
         </div>
       </div>
 
@@ -291,7 +276,7 @@ export default function WithdrawalsPage() {
         onClose={() => setCompleting(null)}
         onCompleted={() => {
           setCompleting(null);
-          void refresh();
+          refresh();
         }}
       />
     </div>

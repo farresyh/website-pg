@@ -25,6 +25,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
+import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
 import {
@@ -105,9 +106,7 @@ export default function PaymentMethodsPage() {
   const router = useRouter();
   const session = useClientSession();
 
-  const [methods, setMethods] = useState<PaymentMethod[] | null>(null);
   const [category, setCategory] = useState<string>("all");
-  const [error, setError] = useState<string | null>(null);
   const [testingId, setTestingId] = useState<number | null>(null);
 
   useEffect(() => {
@@ -119,23 +118,18 @@ export default function PaymentMethodsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    if (!session) return;
-
-    listPaymentMethods({ category: category === "all" ? undefined : category })
-      .then(setMethods)
-      .catch((err: unknown) => {
-        setError(err instanceof ApiError ? err.message : "Could not load payment methods.");
-      });
-     
-  }, [session, category]);
+  const list = useListQuery(session ? `methods:${category}` : null, () =>
+    listPaymentMethods({ category: category === "all" ? undefined : category }),
+  );
+  const methods = list.data;
+  const error = listErrorMessage(list.error, "Could not load payment methods.");
 
   async function handleToggleStatus(method: PaymentMethod) {
     if (!session) return;
     try {
       const updated = await updatePaymentMethodStatus(method.id, !method.is_active);
       notify.success(method.is_active ? "Payment method deactivated" : "Payment method activated");
-      setMethods((prev) => prev?.map((m) => (m.id === method.id ? { ...m, ...updated } : m)) ?? null);
+      list.mutate((prev) => prev.map((m) => (m.id === method.id ? { ...m, ...updated } : m)));
     } catch (err) {
       notify.error("Could not update status", err instanceof ApiError ? err.message : "Action failed.");
     }
@@ -146,7 +140,7 @@ export default function PaymentMethodsPage() {
     try {
       const updated = await updatePaymentMethodFee(method.id, percentageRate, flatFeeSen);
       notify.success("Fee updated");
-      setMethods((prev) => prev?.map((m) => (m.id === method.id ? { ...m, ...updated } : m)) ?? null);
+      list.mutate((prev) => prev.map((m) => (m.id === method.id ? { ...m, ...updated } : m)));
     } catch (err) {
       notify.error("Could not update fee", err instanceof ApiError ? err.message : "Action failed.");
     }
@@ -160,7 +154,7 @@ export default function PaymentMethodsPage() {
       // A failed channel test still answers 200; the outcome is in last_test_result.
       if (updated.last_test_result === "success") notify.success("Test passed", method.label);
       else notify.warn("Test failed", updated.last_test_result ?? method.label);
-      setMethods((prev) => prev?.map((m) => (m.id === method.id ? { ...m, ...updated } : m)) ?? null);
+      list.mutate((prev) => prev.map((m) => (m.id === method.id ? { ...m, ...updated } : m)));
     } catch (err) {
       notify.error("Could not test channel", err instanceof ApiError ? err.message : "Action failed.");
     } finally {
@@ -200,7 +194,7 @@ export default function PaymentMethodsPage() {
 
       <div className="overflow-hidden rounded-2xl border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={methods ?? []} dataKey="id">
+          <DataTable data={methods ?? []} dataKey="id" loading={list.loading}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-border">
@@ -256,9 +250,6 @@ export default function PaymentMethodsPage() {
           </DataTable>
           {methods?.length === 0 && (
             <p className="p-6 text-center text-sm text-ink-muted">No channels in this category.</p>
-          )}
-          {methods === null && !error && (
-            <p className="p-6 text-center text-sm text-ink-muted">Loading…</p>
           )}
         </div>
       </div>

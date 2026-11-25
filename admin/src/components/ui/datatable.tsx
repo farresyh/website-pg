@@ -29,11 +29,23 @@ import type {
     DataTableTableContainerProps,
     DataTableTableProps
 } from '@primereact/types/primitive/datatable';
-import { DataTable as PRDataTable } from 'primereact/datatable';
+import { DataTable as PRDataTable, useDataTableContext } from 'primereact/datatable';
+import { Skeleton } from 'primereact/skeleton';
 import * as React from 'react';
 
-function DataTable({ className, ...props }: DataTableRootProps) {
-    return <PRDataTable.Root className={cn('group/datatable relative', className)} {...props} />;
+function hasRows(data: DataTableRootProps['data']): boolean {
+    return Array.isArray(data) && data.length > 0;
+}
+
+// ADR-104 2026-11-26 addendum: `loading` with rows on screen (a refetch)
+// dims them under the spinner; with none yet, DataTableTBody shows skeletons.
+function DataTable({ className, children, ...props }: DataTableRootProps) {
+    return (
+        <PRDataTable.Root className={cn('group/datatable relative', className)} {...props}>
+            {children}
+            {props.loading && hasRows(props.data) && <DataTableLoading />}
+        </PRDataTable.Root>
+    );
 }
 
 function DataTableHeader({ className, ...props }: DataTableHeaderProps) {
@@ -97,7 +109,40 @@ function DataTableTHeadCell({ className, frozen, ...props }: DataTableTHeadCellP
     );
 }
 
+// ADR-104 / PRD §16 item 128: `<DataTable loading>` with no rows yet swaps
+// the body for skeleton rows, one bar per header column, so every list gets
+// the same first-load state without its own "Loading…" text.
+const SKELETON_ROWS = 5;
+
+function DataTableSkeletonTBody({ className }: { className?: string }) {
+    const ref = React.useRef<HTMLTableSectionElement>(null);
+    const [columns, setColumns] = React.useState(1);
+
+    // Read the live header so hidden/optional columns are matched; runs before paint.
+    React.useLayoutEffect(() => {
+        setColumns(ref.current?.closest('table')?.tHead?.rows[0]?.cells.length ?? 1);
+    }, []);
+
+    return (
+        <tbody ref={ref} className={className} aria-busy="true" data-part="skeleton">
+            {Array.from({ length: SKELETON_ROWS }, (_, row) => (
+                <tr key={row} className="bg-surface">
+                    {Array.from({ length: columns }, (_, col) => (
+                        <td key={col} className="py-4 px-5 border-b border-border">
+                            <Skeleton className="h-4 w-full max-w-40 animate-pulse rounded-md bg-border-strong" />
+                        </td>
+                    ))}
+                </tr>
+            ))}
+        </tbody>
+    );
+}
+
 function DataTableTBody({ className, ...props }: DataTableTBodyProps) {
+    const datatable = useDataTableContext();
+
+    if (datatable?.state?.loading && !hasRows(datatable.props?.data)) return <DataTableSkeletonTBody className={typeof className === 'string' ? className : undefined} />;
+
     return <PRDataTable.TBody className={cn('', className)} {...props} />;
 }
 

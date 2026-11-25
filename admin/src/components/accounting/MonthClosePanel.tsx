@@ -110,6 +110,13 @@ export function MonthClosePanel({ year, month, data, onChanged }: Props) {
           Prior-month adjustment: <span className="font-mono">{formatRm(data.prior_adjustment_sen)}</span> — an earlier closed month&apos;s figure has moved since its close.
         </p>
       )}
+      {!close && data.prior_checked_at && (
+        <p className="mb-3 text-theme-xs text-gray-500 dark:text-gray-400">
+          Earlier closed months as checked{" "}
+          {new Date(data.prior_checked_at).toLocaleString("en-MY", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kuala_Lumpur" })}{" "}
+          (nightly). Closing the month recomputes them.
+        </p>
+      )}
       {close && close.drift_sen !== 0 && (
         <p className="mb-3 rounded-lg bg-warning-surface px-3 py-2 text-theme-sm text-warning-ink">
           This month&apos;s live figure has moved by {formatRm(close.drift_sen)} since it was closed. The next close carries it as a prior-month adjustment.

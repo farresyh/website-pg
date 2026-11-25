@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\ResellerPortal;
 
-use App\Models\LedgerEntry;
 use App\Models\Order;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
@@ -39,13 +38,12 @@ class OrderController extends Controller
 
         $orders = Order::query()
             ->where('wallet_reseller_id', $reseller->id)
-            ->with(['game:id,name,slug', 'package:id,name'])
+            ->with(['game:id,name,slug', 'package:id,name', 'walletRefunds'])
             ->when($validated['payment_status'] ?? null, fn ($q, $v) => $q->where('payment_status', $v))
-            ->when($validated['delivery_status'] ?? null, fn ($q, $v) => $q->where('delivery_status', $v))
+            ->when($validated['delivery_status'] ?? null, fn ($q, $v) => $q->deliveryTab($v))
             ->orderByDesc('created_at')
             ->paginate($validated['per_page'] ?? 20);
-        $refunds = Order::walletRefundEntriesFor($orders->getCollection());
-        $orders->through(fn (Order $order): array => self::shape($order, refundsByOrderId: $refunds));
+        $orders->through(fn (Order $order): array => self::shape($order));
 
         return response()->json($orders);
     }
@@ -68,14 +66,11 @@ class OrderController extends Controller
     }
 
     /**
-     * @param  array<int, LedgerEntry|null>|null  $refundsByOrderId
      * @return array<string, mixed>
      */
-    private static function shape(Order $order, bool $detail = false, ?array $refundsByOrderId = null): array
+    private static function shape(Order $order, bool $detail = false): array
     {
-        $walletRefund = $refundsByOrderId !== null
-            ? ($refundsByOrderId[$order->id] ?? null)
-            : $order->walletRefundLedgerEntry();
+        $walletRefund = $order->walletRefundLedgerEntry();
         $base = [
             'order_number' => $order->order_number,
             'reference_number' => $order->reference_number,

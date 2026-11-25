@@ -45,10 +45,6 @@ export interface MonthlyAccountingSummary {
   operating_profit_sen: number;
 }
 
-export function getMonthlyAccountingSummary(year: number, month: number) {
-  return apiFetch<MonthlyAccountingSummary>(`/api/accounting/summary?year=${year}&month=${month}`);
-}
-
 /** ADR-083 2026-10-10 addendum, decision 13 — every figure except the cash accounts the founder types in. */
 export interface CashPosition {
   assets: { supplier_prepaid_sen: number; chip_unsettled_net_sen: number };
@@ -84,8 +80,12 @@ export interface MonthClose {
   label: string;
   /** Why this month can't be closed now; null when it can, or when it is closed. */
   blocked_reason: string | null;
+  /** The month's journal lines (ADR-083 2026-11-25 Monthly Summary speed addendum, decision 2). */
+  lines: MonthlyAccountingSummary;
   operating_profit_sen: number;
   prior_adjustment_sen: number;
+  /** When the earlier closed months' figures were last checked (nightly); null when computed for this view. The close recomputes them. */
+  prior_checked_at: string | null;
   allocate_sen: number;
   envelope_expenses: { category: string; label: string; amount_sen: number }[];
   /** ADR-118 V13: KOL fees in their month of service (KOL payments are not in envelope_expenses). */

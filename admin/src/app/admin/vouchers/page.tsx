@@ -28,6 +28,7 @@ import { Button } from "@/components/ui/button";
 import { Plus as PlusIcon } from "@primeicons/react/plus";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
+import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
 import {
@@ -94,9 +95,7 @@ export default function VouchersPage() {
   // Read in an effect, not render body — see UserDropdown.tsx for why.
   const session = useClientSession();
 
-  const [data, setData] = useState<VoucherIndexResponse | null>(null);
   const [brands, setBrands] = useState<VoucherBrandOption[]>([]);
-  const [error, setError] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   // ADR-004 2026-11-12 addendum: revoke (gift credit only) and the cash refund are Super Admin actions.
   const isSuperAdmin = session?.role === "super_admin";
@@ -112,13 +111,10 @@ export default function VouchersPage() {
   const [selected, setSelected] = useState<VoucherShowResponse | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
 
-  async function refresh() {
-    try {
-      setData(await listVouchers());
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not load vouchers.");
-    }
-  }
+  const list = useListQuery(session ? "vouchers" : null, listVouchers);
+  const data = list.data;
+  const error = listErrorMessage(list.error, "Could not load vouchers.");
+  const refresh = list.reload;
 
   useEffect(() => {
     const s = getClientSession();
@@ -126,12 +122,6 @@ export default function VouchersPage() {
       router.replace("/login");
       return;
     }
-
-    listVouchers()
-      .then(setData)
-      .catch((err: unknown) => {
-        setError(err instanceof ApiError ? err.message : "Could not load vouchers.");
-      });
 
     // ADR-060 PR-4d: brand list for the Create-Voucher picker. Only
     // active, non-deleted brands are scopable targets.
@@ -154,7 +144,7 @@ export default function VouchersPage() {
     await createVoucher(values);
     notify.success("Voucher created");
     setIsModalOpen(false);
-    await refresh();
+    refresh();
   }
 
   function toggleSelected(voucherId: number) {
@@ -169,14 +159,14 @@ export default function VouchersPage() {
     notify.success("Vouchers merged");
     setIsMergeModalOpen(false);
     setSelectedIds([]);
-    await refresh();
+    refresh();
   }
 
   async function handleRevoked() {
     const revokedId = revoking?.id;
     setRevoking(null);
     if (selected && selected.voucher.id === revokedId) await openDetail(revokedId);
-    await refresh();
+    refresh();
   }
 
   async function handleRefunded() {
@@ -201,7 +191,7 @@ export default function VouchersPage() {
 
   async function closeDetail() {
     setSelected(null);
-    if (session) await refresh();
+    if (session) refresh();
   }
 
   const revokeModal = <VoucherRevokeModal voucher={revoking} onClose={() => setRevoking(null)} onRevoked={handleRevoked} />;
@@ -498,7 +488,7 @@ export default function VouchersPage() {
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={data?.vouchers ?? []} dataKey="id">
+          <DataTable data={data?.vouchers ?? []} dataKey="id" loading={list.loading}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
@@ -574,9 +564,6 @@ export default function VouchersPage() {
 
           {data?.vouchers.length === 0 && (
             <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">No vouchers yet.</p>
-          )}
-          {data === null && !error && (
-            <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">Loading…</p>
           )}
         </div>
       </div>

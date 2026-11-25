@@ -2,7 +2,6 @@
 
 namespace App\Http\Resources\ResellerApi;
 
-use App\Models\LedgerEntry;
 use App\Models\Order;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
@@ -32,23 +31,14 @@ class OrderResource extends JsonResource
     public static $wrap = null;
 
     /**
-     * @param  array<int, LedgerEntry|null>|null  $walletRefundsByOrderId  preloaded refunds for a page of orders (`Order::walletRefundEntriesFor`), else looked up per order
-     */
-    public function __construct(Order $order, private readonly ?array $walletRefundsByOrderId = null)
-    {
-        parent::__construct($order);
-    }
-
-    /**
      * @return array<string, mixed>
      */
     public function toArray(Request $request): array
     {
         $order = $this->resource;
         $order->loadMissing(['game', 'package']);
-        $walletRefund = $this->walletRefundsByOrderId !== null
-            ? ($this->walletRefundsByOrderId[$order->id] ?? null)
-            : $order->walletRefundLedgerEntry();
+        // A page eager-loads `walletRefunds`; a single order loads it here.
+        $walletRefund = $order->walletRefundLedgerEntry();
 
         $productCode = $order->game?->reseller_code !== null
             ? $order->game->reseller_code.'-'.($order->package?->denomination ?? $order->package?->catalog_code)

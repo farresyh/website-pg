@@ -58,7 +58,7 @@ final class MonthEndPackBuilder
             throw new RuntimeException("{$label}: the recomputed figures differ from the close just taken (".implode('; ', array_column($differences, 'what')).'). Nothing was built.');
         }
 
-        $proofs = $this->evidence->proofsFor($year, $month);
+        $proofs = $this->evidence->proofsFor($year, $month, fresh: true);
         $directors = $this->envelopes->directorAccounts($year, $month);
         $chip = $this->chip->forMonth($year, $month);
         $suppliers = $this->supplierRows($year, $month);

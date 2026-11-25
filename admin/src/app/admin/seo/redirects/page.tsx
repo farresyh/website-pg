@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Plus as PlusIcon } from "@primeicons/react/plus";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
+import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
 import { listRedirects, createRedirect, updateRedirect, deleteRedirect, type Redirect } from "@/lib/seo";
@@ -27,19 +28,14 @@ import SaveRedirectModal from "@/components/seo/SaveRedirectModal";
 export default function RedirectsPage() {
   const router = useRouter();
   const session = useClientSession();
-  const [redirects, setRedirects] = useState<Redirect[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Redirect | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
-  function refresh() {
-    return listRedirects()
-      .then(setRedirects)
-      .catch((err: unknown) => {
-        setError(err instanceof ApiError ? err.message : "Could not load redirects.");
-      });
-  }
+  const list = useListQuery(session ? "redirects" : null, listRedirects);
+  const redirects = list.data;
+  const listError = listErrorMessage(list.error, "Could not load redirects.");
+  const refresh = list.reload;
 
   useEffect(() => {
     const s = getClientSession();
@@ -47,7 +43,6 @@ export default function RedirectsPage() {
       router.replace("/login");
       return;
     }
-    refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -62,7 +57,7 @@ export default function RedirectsPage() {
     }
     setModalOpen(false);
     setEditing(null);
-    await refresh();
+    refresh();
   }
 
   async function handleDelete(redirect: Redirect) {
@@ -71,7 +66,7 @@ export default function RedirectsPage() {
     try {
       await deleteRedirect(redirect.id);
       notify.success("Redirect deleted");
-      await refresh();
+      refresh();
     } catch (err) {
       notify.error("Could not delete redirect", err instanceof ApiError ? err.message : "Action failed.");
     } finally {
@@ -92,13 +87,13 @@ export default function RedirectsPage() {
         </Button>
       </div>
 
-      {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
+      {listError && (
+        <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{listError}</p>
       )}
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={redirects ?? []} dataKey="id">
+          <DataTable data={redirects ?? []} dataKey="id" loading={list.loading}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
@@ -135,7 +130,6 @@ export default function RedirectsPage() {
           </DataTable>
 
           {redirects?.length === 0 && <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">No redirects yet.</p>}
-          {redirects === null && !error && <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">Loading…</p>}
         </div>
       </div>
 

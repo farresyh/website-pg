@@ -17,14 +17,17 @@ use App\Services\Accounting\EnvelopePostingType;
 use App\Services\Accounting\ExpenseCategory;
 use App\Services\Accounting\FundType;
 use App\Services\Accounting\MonthCloseService;
+use App\Services\Accounting\MonthlyAccountingSummaryService;
 use App\Services\Accounting\PaidFrom;
 use App\Services\Accounting\SupplierLedgerEntryType;
+use App\Services\Backup\BackupFailureAlerter;
 use App\Services\Order\DeliveryStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Mockery;
 use Tests\TestCase;
 
 /**
@@ -216,8 +219,16 @@ class MonthCloseServiceTest extends TestCase
     }
 
     /** Decision 12: a closed month is never rewritten; its drift is carried into the next close. */
+    /**
+     * ADR-083 2026-11-25 (Monthly Summary speed) addendum, decision 3: the
+     * preview reads each earlier close's stored live figure; the nightly
+     * check refreshes it and alerts on movement; close() always recomputes.
+     */
     public function test_drift_in_a_closed_month_is_carried_into_the_next_close(): void
     {
+        $alerter = Mockery::spy(BackupFailureAlerter::class);
+        $this->app->instance(BackupFailureAlerter::class, $alerter);
+
         $this->deliveredOrder(1000, '2026-09-10 02:00:00');
         $this->close(2026, 9, 1000);
 
@@ -225,10 +236,22 @@ class MonthCloseServiceTest extends TestCase
         $this->deliveredOrder(300, '2026-09-29 02:00:00');
         $this->deliveredOrder(2000, '2026-10-10 02:00:00');
 
+        // Until the nightly check, the preview reads September's figure as stored at its close...
         $preview = $this->closes()->preview(2026, 10);
         $this->assertSame(2000, $preview['operating_profit_sen']);
-        $this->assertSame(300, $preview['prior_adjustment_sen']);
+        $this->assertSame(0, $preview['prior_adjustment_sen']);
+        $this->assertSame('2026-11-05T10:00:00+00:00', $preview['prior_checked_at']);
+        // ...but the close recomputes, so it can't allocate a stale figure.
+        $this->assertRejected('lines', fn () => $this->close(2026, 10, 2000));
+
+        $this->closes()->checkClosedMonths();
+        $alerter->shouldHaveReceived('alert')->once()->withArgs(fn (string $context, string $message, string $area) => str_contains($message, 'September 2026') && str_contains($message, 'RM3.00') && $area === 'Accounting');
+        $this->assertSame(300, $this->closes()->preview(2026, 10)['prior_adjustment_sen']);
         $this->assertSame(300, $this->closes()->preview(2026, 9)['close']['drift_sen']);
+
+        // A second check with nothing new moved stays quiet.
+        $this->closes()->checkClosedMonths();
+        $alerter->shouldHaveReceived('alert')->once();
 
         $october = $this->close(2026, 10, 2300);
         $this->assertSame(2000, $october->operating_profit_sen);
@@ -237,6 +260,27 @@ class MonthCloseServiceTest extends TestCase
 
         // Already carried: the next close owes nothing more for September.
         $this->assertSame(0, $this->closes()->preview(2026, 11)['prior_adjustment_sen']);
+    }
+
+    /** Decision 2 of the 2026-11-25 Monthly Summary speed addendum: the page's journal lines come with the close preview. */
+    public function test_the_preview_carries_the_months_journal_lines(): void
+    {
+        $this->deliveredOrder(1000, '2026-10-10 02:00:00');
+
+        $this->assertSame(app(MonthlyAccountingSummaryService::class)->forPeriod(2026, 10), $this->closes()->preview(2026, 10)['lines']);
+    }
+
+    /** A close written before the stored figure existed is computed live until the first check. */
+    public function test_a_close_never_checked_is_read_live(): void
+    {
+        $this->deliveredOrder(1000, '2026-09-10 02:00:00');
+        $this->close(2026, 9, 1000);
+        AccountingPeriodClose::query()->update(['live_operating_profit_sen' => null, 'live_checked_at' => null]);
+        $this->deliveredOrder(300, '2026-09-29 02:00:00');
+
+        $preview = $this->closes()->preview(2026, 10);
+        $this->assertSame(300, $preview['prior_adjustment_sen']);
+        $this->assertNull($preview['prior_checked_at']);
     }
 
     public function test_only_the_latest_close_reopens_and_it_voids_the_allocation(): void

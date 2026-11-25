@@ -29,6 +29,7 @@ use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
 use App\Services\Voucher\VoucherService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Tests\Support\PartialComboOrders;
 use Tests\TestCase;
@@ -508,5 +509,36 @@ class MonthlyAccountingSummaryServiceTest extends TestCase
         $this->assertSame(['advertising' => 1200, 'software' => 300], $this->service()->envelopeExpensesByCategory(2026, 9));
         $this->assertSame(1500, $summary['envelope_manual_expenses_sen']);
         $this->assertSame(0, $summary['operating_profit_sen']);
+    }
+
+    /**
+     * ADR-102 2026-11-25 addendum, decision 5: the summary runs the same
+     * number of queries however many orders, settled partial ones
+     * included, the month holds.
+     */
+    public function test_query_count_does_not_grow_with_orders(): void
+    {
+        $count = function (): int {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->service()->forPeriod(2026, 10);
+            $queries = count(DB::getQueryLog());
+            DB::disableQueryLog();
+
+            return $queries;
+        };
+        $delivered = fn () => Order::factory()->delivered()->create(['paid_at' => '2026-10-15 04:00:00', 'recognised_at' => '2026-10-15 04:05:00', 'selling_price' => 1000, 'cost_price' => 900]);
+
+        $this->settledPartialComboOrder();
+        $delivered();
+        $count(); // warm one-off lookups (settings, suppliers)
+        $small = $count();
+
+        foreach (range(1, 4) as $i) {
+            $this->settledPartialComboOrder();
+            $delivered();
+        }
+
+        $this->assertSame($small, $count());
     }
 }

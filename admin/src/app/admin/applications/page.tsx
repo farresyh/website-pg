@@ -6,7 +6,7 @@
  * underline status tabs, DataTable, View), with the detail at `?application=<id>`.
  */
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   DataTable,
@@ -28,6 +28,8 @@ import { StatusText } from "@/components/orders/StatusText";
 import InviteApplicantModal from "@/components/partner-applications/InviteApplicantModal";
 import ApplicationDetailView from "@/components/partner-applications/ApplicationDetailView";
 import { getClientSession } from "@/lib/session";
+import { useClientSession } from "@/hooks/useClientSession";
+import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
 import { ApiError } from "@/lib/api-client";
 import { listResellerTiers, type ResellerTier } from "@/lib/resellers";
 import {
@@ -39,7 +41,6 @@ import {
   STATUS_SEVERITY,
   updateApplicationSettings,
   type ApplicationDetail,
-  type ApplicationPage,
   type ApplicationStatus,
 } from "@/lib/partner-applications";
 
@@ -62,31 +63,21 @@ function ApplicationsPageInner() {
 
   const [status, setStatus] = useState<ApplicationStatus | "all">("documents_submitted");
   const [pageNumber, setPageNumber] = useState(1);
-  const [page, setPage] = useState<ApplicationPage | null>(null);
   const [selected, setSelected] = useState<ApplicationDetail | null>(null);
   const [tiers, setTiers] = useState<ResellerTier[]>([]);
   const [open, setOpen] = useState<boolean | null>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
 
-  const load = useCallback(() => {
-    return listApplications(status, pageNumber)
-      .then((p) => {
-        setPage(p);
-        setUpdatedAt(new Date());
-        setError(null);
-      })
-      .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Could not load applications."));
-  }, [status, pageNumber]);
+  const session = useClientSession();
+  const applications = useListQuery(session ? JSON.stringify({ status, pageNumber }) : null, () => listApplications(status, pageNumber));
+  const page = applications.data;
+  const updatedAt = applications.updatedAt;
+  const listError = listErrorMessage(applications.error, "Could not load applications.");
 
   useEffect(() => {
-    if (!getClientSession()) {
-      router.replace("/login");
-      return;
-    }
-    load();
-  }, [load, router]);
+    if (!getClientSession()) router.replace("/login");
+  }, [router]);
 
   useEffect(() => {
     getApplicationSettings().then((s) => setOpen(s.partner_applications_open), () => setOpen(null));
@@ -104,7 +95,7 @@ function ApplicationsPageInner() {
   const back = () => {
     setSelected(null);
     router.replace("/admin/applications");
-    load();
+    applications.reload();
   };
 
   async function toggleOpen(next: boolean) {
@@ -145,7 +136,7 @@ function ApplicationsPageInner() {
               Updated {updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
             </span>
           )}
-          <Button size="small" variant="outlined" onClick={load}>
+          <Button size="small" variant="outlined" onClick={applications.reload}>
             Refresh
           </Button>
           <Button size="small" onClick={() => setInviteOpen(true)}>
@@ -169,7 +160,7 @@ function ApplicationsPageInner() {
         </div>
       )}
 
-      {error && <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>}
+      {(error ?? listError) && <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error ?? listError}</p>}
 
       <div className="mb-4 flex flex-wrap gap-1 border-b border-gray-200 dark:border-gray-800">
         {TABS.map((tab) => {
@@ -192,7 +183,7 @@ function ApplicationsPageInner() {
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-surface dark:border-gray-800">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={page?.data ?? []} dataKey="id">
+          <DataTable data={page?.data ?? []} dataKey="id" loading={applications.loading}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
@@ -246,7 +237,6 @@ function ApplicationsPageInner() {
             </DataTableTableContainer>
           </DataTable>
           {page?.data.length === 0 && <p className="p-6 text-center text-sm text-ink-muted">No applications here.</p>}
-          {page === null && !error && <p className="p-6 text-center text-sm text-ink-muted">Loading…</p>}
         </div>
       </div>
 

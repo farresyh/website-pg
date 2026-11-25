@@ -36,12 +36,12 @@ import { Times as CloseIcon } from "@primeicons/react/times";
 import { Tag } from "@/components/ui/tag";
 import { Button } from "@/components/ui/button";
 import { useClientSession } from "@/hooks/useClientSession";
+import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
 import { getClientSession } from "@/lib/session";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
 import {
   type Review,
-  type ReviewIndexResponse,
   type ReviewStatus,
   listReviews,
   approveReview,
@@ -73,8 +73,6 @@ function ReviewsPageInner() {
   const session = useClientSession();
 
   const [games, setGames] = useState<Game[]>([]);
-  const [data, setData] = useState<ReviewIndexResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [actingId, setActingId] = useState<number | null>(null);
   const [bulkApproving, setBulkApproving] = useState(false);
   const [confirmingBulkApprove, setConfirmingBulkApprove] = useState(false);
@@ -86,19 +84,16 @@ function ReviewsPageInner() {
   const [withCommentOnly, setWithCommentOnly] = useState(false);
   const [page, setPage] = useState(1);
 
-  function refresh() {
-    return listReviews({
-      status: (status || undefined) as ReviewStatus | undefined,
-      rating: rating ? Number(rating) : undefined,
-      game_id: gameId ? Number(gameId) : undefined,
-      with_comment_only: withCommentOnly || undefined,
-      page,
-    })
-      .then(setData)
-      .catch((err: unknown) => {
-        setError(err instanceof ApiError ? err.message : "Could not load reviews.");
-      });
-  }
+  const filters = {
+    status: (status || undefined) as ReviewStatus | undefined,
+    rating: rating ? Number(rating) : undefined,
+    game_id: gameId ? Number(gameId) : undefined,
+    with_comment_only: withCommentOnly || undefined,
+    page,
+  };
+  const reviews = useListQuery(session ? JSON.stringify(filters) : null, () => listReviews(filters));
+  const data = reviews.data;
+  const error = listErrorMessage(reviews.error, "Could not load reviews.");
 
   useEffect(() => {
     const s = getClientSession();
@@ -110,11 +105,6 @@ function ReviewsPageInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    if (!session) return;
-    refresh();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, status, rating, gameId, withCommentOnly, page]);
 
   async function handleApprove(review: Review) {
     if (!session) return;
@@ -122,7 +112,7 @@ function ReviewsPageInner() {
     try {
       await approveReview(review.id);
       notify.success("Review approved");
-      await refresh();
+      reviews.reload();
     } catch (err) {
       notify.error("Could not approve this review", err instanceof ApiError ? err.message : "Action failed.");
     } finally {
@@ -136,7 +126,7 @@ function ReviewsPageInner() {
     try {
       await rejectReview(review.id);
       notify.success("Review rejected");
-      await refresh();
+      reviews.reload();
     } catch (err) {
       notify.error("Could not reject this review", err instanceof ApiError ? err.message : "Action failed.");
     } finally {
@@ -151,7 +141,7 @@ function ReviewsPageInner() {
     try {
       await bulkApproveReviews();
       notify.success("Reviews approved");
-      await refresh();
+      reviews.reload();
     } catch (err) {
       notify.error("Could not bulk-approve reviews", err instanceof ApiError ? err.message : "Action failed.");
     } finally {
@@ -246,7 +236,7 @@ function ReviewsPageInner() {
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={data?.reviews.data ?? []} dataKey="id">
+          <DataTable data={data?.reviews.data ?? []} dataKey="id" loading={reviews.loading}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
@@ -310,7 +300,6 @@ function ReviewsPageInner() {
           {data?.reviews.data.length === 0 && (
             <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">No reviews yet.</p>
           )}
-          {data === null && !error && <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">Loading…</p>}
         </div>
       </div>
 

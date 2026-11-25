@@ -33,7 +33,7 @@ import { Button } from "@/components/ui/button";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import { useLatestRequest } from "@/hooks/useLatestRequest";
+import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
 import {
@@ -284,15 +284,12 @@ export default function GamesPage() {
   // Read in an effect, not render body — see UserDropdown.tsx for why.
   const session = useClientSession();
 
-  const [games, setGames] = useState<Game[] | null>(null);
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search);
-  const beginListLoad = useLatestRequest();
   const [status, setStatus] = useState<"all" | "active" | "inactive">("all");
   const [error, setError] = useState<string | null>(null);
 
   const [selected, setSelected] = useState<Game | null>(null);
-  const [packages, setPackages] = useState<GamePackage[] | null>(null);
 
   const [editingGame, setEditingGame] = useState<Game | null>(null);
   const [editingPackage, setEditingPackage] = useState<GamePackage | null>(null);
@@ -312,23 +309,22 @@ export default function GamesPage() {
   // unfiltered regardless of the list view's own search/status filter.
   const [reorderGamesList, setReorderGamesList] = useState<Game[] | null>(null);
 
-  function refreshGames() {
-    const isLatest = beginListLoad();
-    return listGames({ search: debouncedSearch || undefined, status: status === "all" ? undefined : status })
-      .then((list) => isLatest() && setGames(list))
-      .catch((err: unknown) => {
-        if (isLatest()) setError(err instanceof ApiError ? err.message : "Could not load games.");
-      });
-  }
+  // ADR-104 2026-11-26 addendum: both lists load through useListQuery.
+  const gameList = useListQuery(session ? JSON.stringify({ debouncedSearch, status }) : null, () =>
+    listGames({ search: debouncedSearch || undefined, status: status === "all" ? undefined : status }),
+  );
+  const games = gameList.data;
+  const selectedId = selected?.id ?? null;
+  const packageList = useListQuery(selectedId === null ? null : `packages:${selectedId}`, () => listGamePackages(selectedId ?? 0));
+  // Another game's packages never show under this one.
+  const packages = packageList.isCurrent ? packageList.data : null;
+  const listError =
+    listErrorMessage(gameList.error, "Could not load games.") ?? listErrorMessage(packageList.error, "Could not load packages.");
+  const refreshGames = () => gameList.refresh({ quiet: false });
+  const reloadPackages = () => packageList.refresh({ quiet: false });
 
-  async function openGame(game: Game) {
+  function openGame(game: Game) {
     setSelected(game);
-    setPackages(null);
-    try {
-      setPackages(await listGamePackages(game.id));
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not load packages.");
-    }
   }
 
   useEffect(() => {
@@ -340,12 +336,6 @@ export default function GamesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    if (!session) return;
-
-    refreshGames();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session, debouncedSearch, status]);
 
   useEffect(() => {
     if (!session) return;
@@ -382,7 +372,7 @@ export default function GamesPage() {
     await updatePackage(editingPackage.id, values);
     notify.success("Package updated");
     setEditingPackage(null);
-    await openGame(selected);
+    await reloadPackages();
   }
 
   async function handleDeletePackage() {
@@ -390,7 +380,7 @@ export default function GamesPage() {
     await deletePackage(editingPackage.id);
     notify.success("Package deleted");
     setEditingPackage(null);
-    await openGame(selected);
+    await reloadPackages();
     await refreshGames();
   }
 
@@ -447,7 +437,7 @@ export default function GamesPage() {
     try {
       await updatePackageStatus(pkg.id, activating);
       notify.success(activating ? "Package activated" : "Package deactivated");
-      setPackages((prev) => prev?.map((p) => (p.id === pkg.id ? { ...p, is_active: activating } : p)) ?? null);
+      packageList.mutate((prev) => prev.map((p) => (p.id === pkg.id ? { ...p, is_active: activating } : p)));
     } catch (err) {
       notify.error("Could not update status", err instanceof ApiError ? err.message : "Action failed.");
     }
@@ -460,7 +450,7 @@ export default function GamesPage() {
       await updatePackageStatus(deactivateCascadeTarget.id, false, true);
       notify.success("Package deactivated");
       setDeactivateCascadeTarget(null);
-      await openGame(selected);
+      await reloadPackages();
     } catch (err) {
       notify.error("Could not deactivate", err instanceof ApiError ? err.message : "Action failed.");
       setDeactivateCascadeTarget(null);
@@ -473,7 +463,7 @@ export default function GamesPage() {
     if (notice) notify.warn("Combo created, but not on sale", notice);
     else notify.success("Combo created");
     setCreatingCombo(false);
-    await openGame(selected);
+    await reloadPackages();
     await refreshGames();
   }
 
@@ -482,7 +472,7 @@ export default function GamesPage() {
     await updateComboOverride(editingCombo.id, values);
     notify.success("Combo updated");
     setEditingCombo(null);
-    await openGame(selected);
+    await reloadPackages();
   }
 
   async function handleDeleteCombo() {
@@ -490,7 +480,7 @@ export default function GamesPage() {
     await deletePackage(editingCombo.id);
     notify.success("Combo deleted");
     setEditingCombo(null);
-    await openGame(selected);
+    await reloadPackages();
     await refreshGames();
   }
 
@@ -501,7 +491,7 @@ export default function GamesPage() {
       notify.success("Markup updated");
       // Refetch, not merge: the combos using this package are repriced
       // server-side too, and only the list endpoint returns them.
-      setPackages(await listGamePackages(selected.id));
+      await reloadPackages();
     } catch (err) {
       notify.error("Could not update markup", err instanceof ApiError ? err.message : "Action failed.");
     }
@@ -513,7 +503,7 @@ export default function GamesPage() {
       // Merge, don't replace — same reasoning as handleUpdateMarkup.
       const updated = await updatePackageDenomination(pkg.id, denomination);
       notify.success("Denomination updated");
-      setPackages((prev) => prev?.map((p) => (p.id === pkg.id ? { ...p, ...updated } : p)) ?? null);
+      packageList.mutate((prev) => prev.map((p) => (p.id === pkg.id ? { ...p, ...updated } : p)));
     } catch (err) {
       notify.error("Could not update denomination", err instanceof ApiError ? err.message : "Action failed.");
     }
@@ -525,7 +515,7 @@ export default function GamesPage() {
       // Merge, don't replace — same reasoning as handleUpdateMarkup.
       const updated = await updatePackageCatalogCode(pkg.id, catalogCode);
       notify.success("Catalog code updated");
-      setPackages((prev) => prev?.map((p) => (p.id === pkg.id ? { ...p, ...updated } : p)) ?? null);
+      packageList.mutate((prev) => prev.map((p) => (p.id === pkg.id ? { ...p, ...updated } : p)));
     } catch (err) {
       notify.error("Could not update catalog code", err instanceof ApiError ? err.message : "Action failed.");
     }
@@ -536,7 +526,7 @@ export default function GamesPage() {
     notify.success("Login game created");
     setLoginGameMode(null);
     await refreshGames();
-    await openGame(game);
+    openGame(game);
   }
 
   async function handleSaveSchema(fields: CredentialField[]) {
@@ -553,7 +543,7 @@ export default function GamesPage() {
     if (notice) notify.warn("Manual package created, but not on sale", notice);
     else notify.success("Manual package created");
     setAddingManualPackage(false);
-    await openGame(selected);
+    await reloadPackages();
     await refreshGames();
   }
 
@@ -562,7 +552,7 @@ export default function GamesPage() {
     await updatePackageCost(editingCost.id, costSen);
     notify.success("Cost updated");
     setEditingCost(null);
-    setPackages(await listGamePackages(selected.id));
+    await reloadPackages();
   }
 
   if (reorderGamesList) {
@@ -608,15 +598,15 @@ export default function GamesPage() {
           </div>
         </div>
 
-        {error && (
+        {(error ?? listError) && (
           <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">
-            {error}
+            {error ?? listError}
           </p>
         )}
 
         <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
           <div className="max-w-full overflow-x-auto">
-            <DataTable data={packages ?? []} dataKey="id">
+            <DataTable data={packages ?? []} dataKey="id" loading={packageList.loading}>
               <DataTableTableContainer>
                 <DataTableTable>
                   <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
@@ -723,7 +713,6 @@ export default function GamesPage() {
                   : "No packages yet — add some via Product Manager (/middleware/product-manager)."}
               </p>
             )}
-            {packages === null && <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">Loading…</p>}
           </div>
         </div>
 
@@ -787,9 +776,9 @@ export default function GamesPage() {
         </div>
       </div>
 
-      {error && (
+      {(error ?? listError) && (
         <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">
-          {error}
+          {error ?? listError}
         </p>
       )}
 
@@ -818,7 +807,7 @@ export default function GamesPage() {
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={games ?? []} dataKey="id">
+          <DataTable data={games ?? []} dataKey="id" loading={gameList.loading}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
@@ -860,9 +849,6 @@ export default function GamesPage() {
           </DataTable>
           {games?.length === 0 && (
             <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">No games found.</p>
-          )}
-          {games === null && !error && (
-            <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">Loading…</p>
           )}
         </div>
       </div>

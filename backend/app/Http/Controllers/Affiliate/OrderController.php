@@ -43,7 +43,7 @@ class OrderController extends Controller
                 'voucherRedemption as has_voucher_restored' => fn ($query) => $query->where('status', 'restored'),
             ])
             ->when($validated['payment_status'] ?? null, fn ($q, $v) => $q->where('payment_status', $v))
-            ->when($validated['delivery_status'] ?? null, fn ($q, $v) => $q->where('delivery_status', $v))
+            ->when($validated['delivery_status'] ?? null, fn ($q, $v) => $q->deliveryTab($v))
             ->when($validated['search'] ?? null, fn ($q, $v) => $q->where(function ($q) use ($v) {
                 $q->where('order_number', 'like', "%{$v}%")
                     ->orWhere('reference_number', 'like', "%{$v}%")

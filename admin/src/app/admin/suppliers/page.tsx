@@ -9,7 +9,7 @@
  * in Middleware → Suppliers; API suppliers never appear here.
  */
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import {
   DataTable,
@@ -42,6 +42,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ApiError } from "@/lib/api-client";
 import { useClientSession } from "@/hooks/useClientSession";
+import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
 import WhatsAppGroupLinker from "@/components/whatsapp/WhatsAppGroupLinker";
 import {
   listPartnerSuppliers,
@@ -57,7 +58,6 @@ const TD = "px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400";
 
 export default function PartnerSuppliersPage() {
   const session = useClientSession();
-  const [suppliers, setSuppliers] = useState<PartnerSupplier[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<number | null>(null);
   const [groupTarget, setGroupTarget] = useState<PartnerSupplier | null>(null);
@@ -65,25 +65,17 @@ export default function PartnerSuppliersPage() {
   const [slaValue, setSlaValue] = useState("");
   const [offTarget, setOffTarget] = useState<PartnerSupplier | null>(null);
 
-  function refresh() {
-    return listPartnerSuppliers()
-      .then((list) => {
-        setSuppliers(list);
-        setError(null);
-      })
-      .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Could not load suppliers."));
-  }
-
-  useEffect(() => {
-    if (session) void refresh();
-  }, [session]);
+  const list = useListQuery(session ? "partner-suppliers" : null, listPartnerSuppliers);
+  const suppliers = list.data;
+  const listError = listErrorMessage(list.error, "Could not load suppliers.");
+  const refresh = list.reload;
 
   async function guard(id: number, fn: () => Promise<unknown>) {
     setBusy(id);
     setError(null);
     try {
       await fn();
-      await refresh();
+      refresh();
       return true;
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Something went wrong.");
@@ -103,15 +95,13 @@ export default function PartnerSuppliersPage() {
         </p>
       </div>
 
-      {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
+      {(error ?? listError) && (
+        <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error ?? listError}</p>
       )}
-      {suppliers === null && !error && <p className="text-sm text-gray-500 dark:text-gray-400">Loading…</p>}
-
-      {suppliers !== null && (
+      {(suppliers !== null || !listError) && (
         <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
           <div className="max-w-full overflow-x-auto">
-            <DataTable data={suppliers} dataKey="id">
+            <DataTable data={suppliers ?? []} dataKey="id" loading={list.loading}>
               <DataTableTableContainer>
                 <DataTableTable>
                   <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
@@ -190,7 +180,7 @@ export default function PartnerSuppliersPage() {
               </DataTableTableContainer>
             </DataTable>
           </div>
-          {suppliers.length === 0 && (
+          {suppliers?.length === 0 && (
             <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">
               No manual suppliers yet. Add one in Middleware → Suppliers.
             </p>
@@ -224,7 +214,7 @@ export default function PartnerSuppliersPage() {
                     loadGroups={() => listPartnerSuppliers().then((list) => list.find((x) => x.id === groupTarget.id)?.whatsapp_groups ?? [])}
                     link={(groupId) => linkSupplierWhatsAppGroup(groupTarget.id, groupId)}
                     setActive={(groupId, isActive) => updateSupplierWhatsAppGroupStatus(groupTarget.id, groupId, isActive)}
-                    onChanged={() => void refresh()}
+                    onChanged={refresh}
                   />
                 )}
               </DialogContent>

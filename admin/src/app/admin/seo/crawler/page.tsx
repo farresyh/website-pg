@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Plus as PlusIcon } from "@primeicons/react/plus";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
+import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
 import { listCrawlerRules, createCrawlerRule, updateCrawlerRule, deleteCrawlerRule, getSeoSettings, updateSeoSettings, type CrawlerRule } from "@/lib/seo";
@@ -28,7 +29,6 @@ import SaveCrawlerRuleModal from "@/components/seo/SaveCrawlerRuleModal";
 export default function CrawlerRulesPage() {
   const router = useRouter();
   const session = useClientSession();
-  const [rules, setRules] = useState<CrawlerRule[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<CrawlerRule | null>(null);
@@ -37,13 +37,10 @@ export default function CrawlerRulesPage() {
   const [defaultDisallow, setDefaultDisallow] = useState("");
   const [savingDefaults, setSavingDefaults] = useState(false);
 
-  function refresh() {
-    return listCrawlerRules()
-      .then(setRules)
-      .catch((err: unknown) => {
-        setError(err instanceof ApiError ? err.message : "Could not load crawler rules.");
-      });
-  }
+  const list = useListQuery(session ? "rules" : null, listCrawlerRules);
+  const rules = list.data;
+  const listError = listErrorMessage(list.error, "Could not load crawler rules.");
+  const refresh = list.reload;
 
   useEffect(() => {
     const s = getClientSession();
@@ -51,7 +48,6 @@ export default function CrawlerRulesPage() {
       router.replace("/login");
       return;
     }
-    refresh();
     getSeoSettings()
       .then((settings) => setDefaultDisallow((settings.crawler_default_disallow_paths ?? []).join("\n")))
       .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Could not load default disallow paths."));
@@ -83,7 +79,7 @@ export default function CrawlerRulesPage() {
     }
     setModalOpen(false);
     setEditing(null);
-    await refresh();
+    refresh();
   }
 
   async function handleDelete(rule: CrawlerRule) {
@@ -92,7 +88,7 @@ export default function CrawlerRulesPage() {
     try {
       await deleteCrawlerRule(rule.id);
       notify.success("Crawler rule deleted");
-      await refresh();
+      refresh();
     } catch (err) {
       notify.error("Could not delete rule", err instanceof ApiError ? err.message : "Action failed.");
     } finally {
@@ -113,8 +109,8 @@ export default function CrawlerRulesPage() {
         </Button>
       </div>
 
-      {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
+      {(error ?? listError) && (
+        <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error ?? listError}</p>
       )}
 
       <div className="mb-6 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
@@ -139,7 +135,7 @@ export default function CrawlerRulesPage() {
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={rules ?? []} dataKey="id">
+          <DataTable data={rules ?? []} dataKey="id" loading={list.loading}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
@@ -178,7 +174,6 @@ export default function CrawlerRulesPage() {
           </DataTable>
 
           {rules?.length === 0 && <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">No crawler rules yet.</p>}
-          {rules === null && !error && <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">Loading…</p>}
         </div>
       </div>
 

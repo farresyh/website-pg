@@ -23,6 +23,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
+import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
 import {
@@ -42,19 +43,14 @@ export default function HeroSlidesPage() {
   const router = useRouter();
   const session = useClientSession();
 
-  const [slides, setSlides] = useState<HeroSlide[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   const [creating, setCreating] = useState(false);
   const [editingSlide, setEditingSlide] = useState<HeroSlide | null>(null);
 
-  function refresh() {
-    return listHeroSlides()
-      .then(setSlides)
-      .catch((err: unknown) => {
-        setError(err instanceof ApiError ? err.message : "Could not load hero slides.");
-      });
-  }
+  const list = useListQuery(session ? "hero-slides" : null, listHeroSlides);
+  const slides = list.data;
+  const listError = listErrorMessage(list.error, "Could not load hero slides.");
+  const refresh = list.reload;
 
   useEffect(() => {
     const s = getClientSession();
@@ -65,18 +61,12 @@ export default function HeroSlidesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    if (!session) return;
-    refresh();
-     
-  }, [session]);
-
   async function handleCreateSubmit(values: SaveHeroSlideValues) {
     if (!session) return;
     await createHeroSlide(values);
     notify.success("Hero slide created");
     setCreating(false);
-    await refresh();
+    refresh();
   }
 
   async function handleEditSubmit(values: SaveHeroSlideValues) {
@@ -84,7 +74,7 @@ export default function HeroSlidesPage() {
     await updateHeroSlide(editingSlide.id, values);
     notify.success("Hero slide updated");
     setEditingSlide(null);
-    await refresh();
+    refresh();
   }
 
   async function handleDelete() {
@@ -92,7 +82,7 @@ export default function HeroSlidesPage() {
     await deleteHeroSlide(editingSlide.id);
     notify.success("Hero slide deleted");
     setEditingSlide(null);
-    await refresh();
+    refresh();
   }
 
   async function handleToggleStatus(slide: HeroSlide) {
@@ -100,7 +90,7 @@ export default function HeroSlidesPage() {
     try {
       await updateHeroSlideStatus(slide.id, !slide.is_active);
       notify.success(slide.is_active ? "Hero slide hidden" : "Hero slide shown");
-      setSlides((prev) => prev?.map((s) => (s.id === slide.id ? { ...s, is_active: !s.is_active } : s)) ?? null);
+      list.mutate((prev) => prev.map((s) => (s.id === slide.id ? { ...s, is_active: !s.is_active } : s)));
     } catch (err) {
       notify.error("Could not update status", err instanceof ApiError ? err.message : "Action failed.");
     }
@@ -120,15 +110,15 @@ export default function HeroSlidesPage() {
         <Button onClick={() => setCreating(true)}>Add Slide</Button>
       </div>
 
-      {error && (
+      {listError && (
         <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">
-          {error}
+          {listError}
         </p>
       )}
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={slides ?? []} dataKey="id">
+          <DataTable data={slides ?? []} dataKey="id" loading={list.loading}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
@@ -182,7 +172,6 @@ export default function HeroSlidesPage() {
               No hero slides yet — add one to populate the homepage banner.
             </p>
           )}
-          {slides === null && !error && <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">Loading…</p>}
         </div>
       </div>
 

@@ -2574,3 +2574,80 @@ Merge `e189e628`, box release `83944834`, deployed 07:11 UTC, migration batch 81
 
 Once the fix is live, September and October are rebuilt as version 2; version 1 stays on file.
 
+## 2026-11-25 — Release #863 and September/October packs rebuilt as version 2; item 81 closed
+
+**Release.** Release #863: merge `db2fc8fe`, box release `83955125`, deployed 09:14 UTC, no migration. It carries #862: the pack prints figures in the summary's order.
+
+**Rebuild.** With the founder's go-ahead ("okay boleh a"), September and October were rebuilt through `MonthEndPackService::request()`, the call Month Close's Rebuild makes:
+- September v2: 3,453,105 bytes. October v2: 1,987,392 bytes. Both ready.
+- Version 1 of each is kept.
+- September v2's summary was read page by page: revenue first, operating profit last, the cash equation in the admin's order, and the same figures as v1.
+
+**Item 81 closed** (PRD §16 → Recently closed). The local copies of the prod packs used for checking were deleted.
+
+
+## 2026-11-25 — Item 105: compensation reads batched, Monthly Summary in one request
+
+**Why.** Measured read-only on prod first: Customer Detail for the biggest customer (51 paid orders) took 70 queries, 49 of them one wallet-refund lookup per order. The Monthly Summary page waited 3.6 s (November) and 2.5 s (October) on `/month-close`, of which 0.2–0.8 s was the database. The rest was one R2 `exists()` per proof file, in sequence. The page also computed `forPeriod()` twice, and the preview recomputed every earlier closed month.
+
+**Built** (branch `fix/item-105-compensation-reads`, ADR-102 and ADR-083 2026-11-25 addenda, grilled and stress-tested with the founder):
+- `Order::walletRefunds()` replaces `walletRefundEntriesFor()`. Read models (`cashCompensationSen()`, `compensationAmountSen()`, new `walletRefundSen()`, `walletRefundLedgerEntry()`, `isRealised()`) read eager-loadable relations; a non-wallet order no longer sends `WHERE 1 = 0`. Guards (`isAlreadyCompensated()`, `isAlreadyRefundedToWallet()`, `isVoucherRestored()`) keep fresh queries. New `scopeRealised()`; `settledPartialOrders()` filters `compensated()` in SQL. Customer Detail and `forPeriod()` query counts are pinned flat.
+- A proof file found once is remembered (cache, forever); a missing one is asked for on every read. `close()` and the month-end pack always ask R2 and forget a file they miss; Close names each record it refuses for.
+- The `/month-close` preview carries the journal lines; `/api/accounting/summary` and `AccountingSummaryController` are removed (the page was the only reader).
+- `app:check-closed-months` (03:30 KL, ROUTINE) stores each active close's live operating profit (`live_operating_profit_sen`, `live_checked_at`) and emails through `BackupFailureAlerter` when one moved since the last check: ADR-127 decision 3's promised alert, never built before. The preview reads it and shows when it was checked; `close()` recomputes.
+
+**Found while stress-testing.**
+- ADR-127 decision 3 promised an alert for closed-month drift; only a page figure existed. Prod today: September and October live = frozen, drift 0.
+- `isRealised()` has no guard caller, so it moved to the read side; its fresh `exists` was the last per-order query in `forPeriod()`.
+- The evidence service's docblock recorded two September receipts that once pointed at no file. All 47 September–November records are found today; that history is why a missing file is still checked on every read instead of only at Close.
+- The batch helper kept the first refund and the one-order method summed them. Prod: 15 refunds, none doubled, none reasoned, none on another wallet, so no figure changes.
+
+**Verified.** `php artisan test` 4,240 passed; concurrency suite on MySQL; reseller API spec regenerated with no change; admin `tsc` and lint clean.
+
+**Follow-up PR (Monthly Summary restyle, ADR-038/ADR-104).** The page's raw `<input>`/`<select>` and TailAdmin colour classes are replaced: kit `OptionSelect` month and year (from 2026, the first closable year) with previous/next month buttons in the page header, ADR-104 tokens throughout (`text-page-title`, `text-ink`/`ink-muted`, `bg-info-surface`, `border-border`, `bg-danger-surface`). Checked in a real browser (local build against the dev DB): light, dark and 390 px; Previous month loads October; banner contrast 6.11 light / 8.27 dark. The Month close panel below is unchanged.
+
+
+## 2026-11-26 — Item 128: shared admin loading skeleton
+
+**Why.** Every admin list showed an empty table with a "Loading…" line under it, written page by page; the kit's `DataTableLoading` was unused.
+
+**Built** (branch `feature/admin-table-skeleton`):
+- `components/ui/datatable.tsx`: `DataTableTBody` reads PrimeReact's own `loading` state (`useDataTableContext()`) and renders five skeleton rows, one PrimeReact `Skeleton` bar per header cell. The column count is read from the live `<thead>` before paint, so hidden columns (Orders' Columns menu) match. The portal copy is regenerated by `sync-shared-files.mjs`; no portal page uses `DataTable` (the portal already has its own skeletons on Orders and the ledger).
+- 31 tables in 29 files pass their existing first-load condition as `loading` and drop the paragraph; each keeps its own condition (`x === null && !error` or `x === null`), so error behaviour is unchanged. Suppliers now renders its table shell while loading.
+- `admin/src/lib/table-loading.test.ts` fails when a "Loading…" paragraph follows a `</DataTable>` again. Run against `staging`'s tree it flagged all 31 sites.
+
+**Gotcha.** The first bar colour (`bg-subtle`, `#22211e` on `#1a1917`) was nearly invisible in dark mode; it is `bg-border-strong` now (`#d9d3c9` light, `#3a3833` dark), checked with `getComputedStyle` in both themes.
+
+**Verified.** Admin and portal `tsc`, lint and production build; admin tests 27 passed. Live browser check against a throwaway sqlite backend with the list API held 6 s: Orders, Vouchers and Suppliers in light and dark show 9/8/6 bars matching their headers, no "Loading…" text, and the skeleton leaves when data arrives. The founder signed off on the look.
+
+**Found while building** (founder, 2026-11-26, PRD §16): item 204, the Orders Processing card and pill count different things and unpaid orders fill Today/All Orders; item 205, a refetch keeps old rows with no sign.
+
+
+## 2026-11-26 — Item 204: Orders filters (one in-progress set, Payment filter, paid cards)
+
+**Why.** The founder asked why the Processing pill was always empty. `processing` lasts seconds (set before the supplier call; Digiflazz answers with `pending`, Delivered or Failed). The Processing card counted processing + pending but its click opened the processing-only pill, so a non-zero card could open an empty list, and the Dashboard "Stuck" link opened that pill too. The partner portal's Processing tab had the same gap. Counts and lists were two definitions (`summary()`'s grouped CASE vs `applyFilters()`). On prod (2026-11-26, read-only) 219 of 1,085 real orders were never paid and filled the Today and All Orders counts.
+
+**Built** (branch `feature/orders-filters`, ADR-092 2026-11-26 addendum, stress-tested with the founder before code):
+- `DeliveryStatus::inProgress()` = Processing + Pending. Admin `applyStatus()` (one definition per pill), `Order::scopeDeliveryTab()` for both portals' `delivery_status=processing`.
+- `payment` filter (paid/pending/failed) in `applyFilters()`, applied only when sent; Export's scope line names it.
+- `summary()` counts each card through `applyStatus()` over paid orders. `OrderFiltersTest::test_every_card_equals_the_list_it_opens` builds every delivery × payment combination and asserts card = list for each card.
+- Admin page: Pending (Supplier) and Awaiting Payment pills gone; Payment Select (Paid default, "Waiting for payment", "Payment failed", All) with `?payment=`; a card click sets Paid; "Showing paid orders only · Show all payments" while searching; `?search=` pre-fills (Membership's "View orders" link never did). Dashboard "Pending payments" links to Waiting.
+
+**Checked before building.** Paid orders whose KL creation day differs from their paid day: 0 of 865, so Today stays on `created_at`. `?order=` deep links open by id. Old `?status=pending_delivery`/`awaiting_payment` links fall back to All. Reseller API spec unchanged (`scramble:export`, no diff).
+
+**Verified.** Backend: the new tests went red first (8), then green; admin/portal order controller suites 46 passed; full suite 4,246 passed. Admin `tsc`, lint, tests 27, build; portal `tsc`. Live browser against a throwaway sqlite backend with six orders (3 paid: delivered, pending, processing; 1 waiting; 2 payment failed): default list = 3 paid, cards Processing 2 / Completed 1 / Today 3 / All 3, pills without the two removed; `?payment=failed` = 2; clicking Processing from Failed → the 2 in-progress orders and Payment back to Paid; searching `PG-PAYFAIL` under Paid shows the hint and nothing, "Show all payments" shows both; Dashboard → System details → Pending payments (1) opens Waiting with the one waiting order. The portal's Processing tab is covered by API tests only (its page is unchanged).
+
+
+## 2026-11-26 — Item 205: every admin list loads through one hook
+
+**Why.** After item 128, a filter change, page change or Refresh kept the old rows on screen with no sign. Tracing all 29 admin `DataTable` lists found four loading patterns (`useLatestRequest`, key + `AbortController`, a `current` flag, nothing) and seven filtered or paginated lists with no stale-response guard (Request Logs, WhatsApp Outbox, Reviews, Applications, CS Knowledge, Backups, Price Sync). Reproduced on `staging`'s Request Logs with the Failure response held 4 s: pick Failure, then Success; the page settled on the failure rows under the Success filter, and stayed there.
+
+**Built** (branch `feature/admin-list-query`, ADR-104 2026-11-26 addendum):
+- `admin/src/hooks/useListQuery.ts`: `data`, `loading`, `error`, `updatedAt`, `isCurrent`, `reload()` (shows the dim), `refresh()` (quiet; uses the latest key even when a push listener holds an old closure; resolves to the rows) and `mutate()`. A result lands only if it is the latest request's. `loading` is derived from the key (React 19 lint: no setState in an effect). No cache and no abort; superseded responses are ignored.
+- Kit: `<DataTable loading>` shows skeleton rows with no rows yet and the kit's `DataTableLoading` spinner over rows that are there.
+- All 29 lists plus Gallery and the image picker moved onto it; `useLatestRequest` deleted (only `build-log-archive.md` still names it, as history). Withdrawals loads its list and the payout worklist in one request. Product Manager and Games use `isCurrent`, so another group's or game's rows never show while the next one loads.
+- `table-loading.test.ts`: a `DataTable`'s `loading` must come from `useListQuery` or the component's own `loading` prop (a probe file without it failed the test).
+
+**Found while building.** A push listener holding `refresh()` from its first render would have refetched under an old key and left `loading` stuck: `refresh()` now reads the latest key from a ref. Backups' push listener already had the stale-closure shape (it reloaded the first page and filter it saw).
+
+**Verified.** Admin `tsc`, lint, tests 28, portal `tsc`/lint (kit copy synced). Live browser against a throwaway sqlite backend: Request Logs race fixed (new code settles on Success); all 26 pages load with no page error, no stuck skeleton and no leftover "Loading…" (Seller Optimizer answered 404 without a Digiflazz supplier in that DB: its page-level load, unchanged); Orders filter change dims 2 rows then shows 3; a tab resume refetches without the dim; a Payment Methods toggle patches the row with no list refetch; CS Knowledge tab switching throws nothing; opening Beta after Alpha in Games shows skeletons, never Alpha's packages, then Beta's one package.

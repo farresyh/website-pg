@@ -52,7 +52,7 @@ import { Popover, PopoverPortal, PopoverPositioner, PopoverPopup } from "@/compo
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import { useLatestRequest } from "@/hooks/useLatestRequest";
+import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
 import { getEcho } from "@/lib/echo";
 import { useReconcileOnResume } from "@/lib/useReconcileOnResume";
 import { ApiError } from "@/lib/api-client";
@@ -60,10 +60,10 @@ import { notify } from "@/components/ui/toast";
 import {
   type OrderListItem,
   type OrderDetail,
-  type OrderPage,
   type OrderStatusFilter,
   type OrderSummary,
   type IssueVoucherResult,
+  type OrderPaymentFilter,
   type OrderSourceFilter,
   type OrderTypeFilter,
   listOrders,
@@ -107,11 +107,22 @@ const STATUS_FILTERS: { value: OrderStatusFilter; label: string }[] = [
   // card; Reports' "View failed orders" opens it via ?status=failed.
   { value: "failed", label: "Failed" },
   { value: "needs_review", label: "Needs Review" },
-  { value: "pending_delivery", label: "Pending (Supplier)" },
+  // ADR-092 2026-11-26 addendum: in progress, processing + pending at the supplier.
   { value: "processing", label: "Processing" },
   { value: "completed", label: "Completed" },
-  { value: "awaiting_payment", label: "Awaiting Payment" },
   { value: "today", label: "Today" },
+];
+
+/**
+ * ADR-092 2026-11-26 addendum: Paid by default, so unpaid checkouts stay
+ * out of the list and the cards. Waiting is ADR-021's "may have paid,
+ * CHIP hasn't said"; a `?payment=` deep link opens on it.
+ */
+const PAYMENT_FILTERS: { value: OrderPaymentFilter | "all"; label: string }[] = [
+  { value: "paid", label: "Paid" },
+  { value: "pending", label: "Waiting for payment" },
+  { value: "failed", label: "Payment failed" },
+  { value: "all", label: "All payments" },
 ];
 
 /**
@@ -202,7 +213,9 @@ function OrdersPageInner() {
     const fromUrl = searchParams.get("status");
     return STATUS_FILTERS.find((f) => f.value === fromUrl)?.value ?? "all";
   });
-  const [search, setSearch] = useState("");
+  const [payment, setPayment] = useState<OrderPaymentFilter | "all">(() => PAYMENT_FILTERS.find((f) => f.value === searchParams.get("payment"))?.value ?? "paid");
+  // Membership's "View orders" links here with ?search=.
+  const [search, setSearch] = useState(() => searchParams.get("search") ?? "");
   const debouncedSearch = useDebouncedValue(search);
   const [pageNumber, setPageNumber] = useState(1);
   // ADR-108 decisions 5-7 — Source/Game/date-range, each orthogonal to
@@ -237,13 +250,13 @@ function OrdersPageInner() {
     });
   }
   const [exporting, setExporting] = useState(false);
-  const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
   // Memoized so the fetch effect below can list this one value in its
   // deps instead of every individual field — a fresh object literal on
   // every render would otherwise refire the effect every render too.
   const orderFilters = useMemo(
     () => ({
       status,
+      payment: payment === "all" ? undefined : payment,
       search: debouncedSearch || undefined,
       page: pageNumber,
       source: source === "all" ? undefined : source,
@@ -252,15 +265,16 @@ function OrdersPageInner() {
       dateFrom,
       dateTo,
     }),
-    [status, debouncedSearch, pageNumber, source, orderType, gameId, dateFrom, dateTo],
+    [status, payment, debouncedSearch, pageNumber, source, orderType, gameId, dateFrom, dateTo],
   );
   // Adjusted during render (React's own pattern for "reset state when
   // other state changes"), not in an effect — resets pagination to 1
   // whenever the filter/search changes, without a synchronous setState
   // call inside an effect.
-  const [paginationFilterKey, setPaginationFilterKey] = useState({ status, search: debouncedSearch, source, orderType, gameId, dateFrom, dateTo });
+  const [paginationFilterKey, setPaginationFilterKey] = useState({ status, payment, search: debouncedSearch, source, orderType, gameId, dateFrom, dateTo });
   if (
     paginationFilterKey.status !== status ||
+    paginationFilterKey.payment !== payment ||
     paginationFilterKey.search !== debouncedSearch ||
     paginationFilterKey.source !== source ||
     paginationFilterKey.orderType !== orderType ||
@@ -268,10 +282,9 @@ function OrdersPageInner() {
     paginationFilterKey.dateFrom !== dateFrom ||
     paginationFilterKey.dateTo !== dateTo
   ) {
-    setPaginationFilterKey({ status, search: debouncedSearch, source, orderType, gameId, dateFrom, dateTo });
+    setPaginationFilterKey({ status, payment, search: debouncedSearch, source, orderType, gameId, dateFrom, dateTo });
     setPageNumber(1);
   }
-  const [page, setPage] = useState<OrderPage | null>(null);
   const [summary, setSummary] = useState<OrderSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -442,36 +455,14 @@ function OrdersPageInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // The one place the list is (re)loaded from: the filter effect, the manual
-  // Refresh, the push listener and the resume hook all route through it, so
-  // the newest request wins whichever path fired it (useLatestRequest).
-  const beginListLoad = useLatestRequest();
-  const loadOrderList = useCallback(
-    (filters: Parameters<typeof listOrders>[0], silent = false) => {
-      const isLatest = beginListLoad();
-      listOrders(filters)
-        .then((p) => {
-          if (!isLatest()) return;
-          setPage(p);
-          setLastUpdatedAt(new Date());
-        })
-        .catch((err: unknown) => {
-          if (!silent && isLatest()) setError(err instanceof ApiError ? err.message : "Could not load orders.");
-        });
-    },
-    [beginListLoad],
-  );
-
-  useEffect(() => {
-    if (!session) return;
-    loadOrderList(orderFilters);
-  }, [session, orderFilters, loadOrderList]);
-
-  /** Manual "Refresh" button — re-runs the same fetch the effect above already does, on demand. */
-  function handleManualRefresh() {
-    if (!session) return;
-    loadOrderList(orderFilters);
-  }
+  // The one list loader (ADR-104 2026-11-26 addendum): a filter change and
+  // Refresh show the reload; the push listener and the resume hook refresh
+  // quietly. The newest request wins whichever path fired it.
+  const orders = useListQuery(session ? JSON.stringify(orderFilters) : null, () => listOrders(orderFilters));
+  const page = orders.data;
+  const lastUpdatedAt = orders.updatedAt;
+  const listError = listErrorMessage(orders.error, "Could not load orders.");
+  const { refresh: refreshOrderList } = orders;
 
   // Read inside the push listener below without re-subscribing every time
   // an admin opens a different order — the effect's own deps intentionally
@@ -480,15 +471,6 @@ function OrdersPageInner() {
   useEffect(() => {
     selectedRef.current = selected;
   }, [selected]);
-
-  // Same reasoning, same shape — read inside the listener without
-  // resubscribing every time a filter changes (2026-09-28 addendum, see
-  // the effect's own comment below for why that resubscribe was a bug,
-  // not just noise).
-  const orderFiltersRef = useRef(orderFilters);
-  useEffect(() => {
-    orderFiltersRef.current = orderFilters;
-  }, [orderFilters]);
 
   /**
    * ADR-047 addendum (2026-09-19) — replaces Resend Delivery's own bounded
@@ -509,14 +491,14 @@ function OrdersPageInner() {
    * filter change used to leave()+resubscribe() this channel same as
    * every other filter tweak, a needless private-channel re-auth for a
    * subscription that has nothing to do with which filters are active.
-   * Subscribes once per session, reads the current filters via a ref.
+   * Subscribes once per session; refreshOrderList() always reads the current filters.
    */
   useEffect(() => {
     if (!session || !process.env.NEXT_PUBLIC_REVERB_APP_KEY) return;
 
     const channel = getEcho().private("admin-orders");
     channel.listen(".order.status.updated", (payload: { order_number: string }) => {
-      loadOrderList(orderFiltersRef.current, true);
+      refreshOrderList();
 
       const current = selectedRef.current;
       if (!current || current.order_number !== payload.order_number) return;
@@ -545,17 +527,17 @@ function OrdersPageInner() {
     return () => {
       getEcho().leave("admin-orders");
     };
-  }, [session, loadOrderList]);
+  }, [session, refreshOrderList]);
 
   useReconcileOnResume(
     useCallback(() => {
       if (!session) return;
-      loadOrderList(orderFiltersRef.current, true);
+      refreshOrderList();
 
       const current = selectedRef.current;
       if (!current) return;
       getOrder(current.id).then(setSelected).catch(() => {});
-    }, [session, loadOrderList]),
+    }, [session, refreshOrderList]),
   );
 
   // ADR-108 decision 6 — the Game filter's own dropdown options, loaded
@@ -854,7 +836,7 @@ function OrdersPageInner() {
               Updated {lastUpdatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
             </span>
           )}
-          <Button size="small" variant="outlined" onClick={handleManualRefresh}>
+          <Button size="small" variant="outlined" onClick={orders.reload}>
             Refresh
           </Button>
           <Button size="small" variant="outlined" onClick={handleExport} disabled={exporting}>
@@ -863,13 +845,21 @@ function OrdersPageInner() {
         </div>
       </div>
 
-      {error && (
+      {(error ?? listError) && (
         <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">
-          {error}
+          {error ?? listError}
         </p>
       )}
 
-      <OrderSummaryCards summary={summary} activeStatus={status} onSelect={setStatus} />
+      {/* ADR-092 2026-11-26 addendum: cards count paid orders, so a click shows paid orders. */}
+      <OrderSummaryCards
+        summary={summary}
+        activeStatus={status}
+        onSelect={(next) => {
+          setStatus(next);
+          setPayment("paid");
+        }}
+      />
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <input
@@ -900,6 +890,17 @@ function OrdersPageInner() {
         </div>
       </div>
 
+      {/* ADR-092 2026-11-26 addendum: a customer who says they paid may sit under
+          Payment failed or Waiting; always shown while searching paid orders. */}
+      {debouncedSearch && payment === "paid" && (
+        <p className="-mt-2 mb-4 text-theme-sm text-ink-muted">
+          Showing paid orders only ·{" "}
+          <button type="button" onClick={() => setPayment("all")} className="font-medium text-cyan-ink hover:underline">
+            Show all payments
+          </button>
+        </p>
+      )}
+
       {/* ADR-108 decisions 5-8 — Source/Game/date-range filters + Columns toggle, orthogonal to the status tabs above. */}
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Select value={orderType} options={TYPE_FILTERS} optionLabel="label" optionValue="value" onValueChange={(e) => setOrderType(e.value as OrderTypeFilter | "all")}>
@@ -912,6 +913,26 @@ function OrdersPageInner() {
               <SelectPopup>
                 <SelectList>
                   {TYPE_FILTERS.map((opt, index) => (
+                    <SelectOption key={opt.value} index={index}>
+                      {opt.label}
+                    </SelectOption>
+                  ))}
+                </SelectList>
+              </SelectPopup>
+            </SelectPositioner>
+          </SelectPortal>
+        </Select>
+
+        <Select value={payment} options={PAYMENT_FILTERS} optionLabel="label" optionValue="value" onValueChange={(e) => setPayment(e.value as OrderPaymentFilter | "all")}>
+          <SelectTrigger className="min-w-[11rem]" aria-label="Payment">
+            <SelectValue />
+            <SelectIndicator />
+          </SelectTrigger>
+          <SelectPortal>
+            <SelectPositioner>
+              <SelectPopup>
+                <SelectList>
+                  {PAYMENT_FILTERS.map((opt, index) => (
                     <SelectOption key={opt.value} index={index}>
                       {opt.label}
                     </SelectOption>
@@ -1032,7 +1053,7 @@ function OrdersPageInner() {
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-surface dark:border-gray-800">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={page?.data ?? []} dataKey="id">
+          <DataTable data={page?.data ?? []} dataKey="id" loading={orders.loading}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
@@ -1134,9 +1155,6 @@ function OrdersPageInner() {
 
           {page?.data.length === 0 && (
             <p className="p-6 text-center text-sm text-ink-muted">No orders found.</p>
-          )}
-          {page === null && !error && (
-            <p className="p-6 text-center text-sm text-ink-muted">Loading…</p>
           )}
         </div>
       </div>

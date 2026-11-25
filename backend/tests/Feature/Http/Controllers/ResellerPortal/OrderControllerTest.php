@@ -65,6 +65,20 @@ class OrderControllerTest extends TestCase
         ], $overrides));
     }
 
+    /** ADR-092 2026-11-26 addendum: the Processing tab is Processing + Pending (DeliveryStatus::inProgress()). */
+    public function test_processing_filter_includes_pending_at_supplier(): void
+    {
+        $reseller = $this->reseller();
+        $processing = $this->orderFor($reseller, ['delivery_status' => DeliveryStatus::Processing->value]);
+        $pending = $this->orderFor($reseller, ['delivery_status' => DeliveryStatus::Pending->value]);
+        $this->orderFor($reseller);
+
+        $numbers = collect($this->withToken($this->tokenFor($reseller))->getJson('/api/reseller-portal/orders?delivery_status=processing')->assertOk()->json('data'))
+            ->pluck('order_number')->sort()->values()->all();
+
+        $this->assertSame(collect([$processing->order_number, $pending->order_number])->sort()->values()->all(), $numbers);
+    }
+
     public function test_index_lists_only_this_resellers_orders(): void
     {
         $mine = $this->reseller('Mine');
