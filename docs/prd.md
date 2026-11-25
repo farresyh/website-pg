@@ -685,7 +685,7 @@ Unscheduled ideas, not on the backlog:
 
 # 14. Build Status
 
-**Where things stand (checked read-only on prod 2026-11-22, after release #832; release and dormancy facts re-checked 2026-11-25, after release #860).** The platform
+**Where things stand (checked read-only on prod 2026-11-22, after release #832; release and dormancy facts re-checked 2026-11-25, after release #863).** The platform
 is feature-complete and live in production: storefront (plus every Affiliate
 whitelabel brand), admin panel, Affiliate/Reseller portal, and the
 developer-docs site. CHIP FPX and DuitNow QR payments and the CHIP + Digiflazz
@@ -732,9 +732,9 @@ through a Purchase Balance top-up. The history of the switches is in the build-l
 Maybank2u) and DuitNow QR (`PG-L4RCBELJ9RE3`, RM25.70) each completed with
 real money and were delivered.
 
-**Latest release 2026-11-25 (`staging`→`main`, PR #860, founder).** Merge `e189e628`, box release `83944834` (deployed 07:11 UTC), batch 81 (`accounting_evidence`, `position_lines`, `supplier_balance_snapshots`, `month_end_packs`). Carries item 81 PR 2 (#857), PR 3a (#858) and PR 3b (#859): the month-end pack, the proof gate on month close, frozen balance listings and the month-end supplier balance snapshot (ADR-083 2026-11-25 addendum). The snapshot task first runs at 00:00 KL on 2026-12-01. Recorded in `build-log.md`.
+**Latest release 2026-11-25 (`staging`→`main`, PR #863, founder).** Merge `db2fc8fe`, box release `83955125` (deployed 09:14 UTC), no migration (batch stays 81). Carries #862 (the month-end pack prints figures in the summary order) and docs #861. Recorded in `build-log.md`.
 
-**Previous release 2026-11-25 (PR #856).** Merge `f257007c`, box release `83939603`, batch 80: #855 (item 81 PR 1: withdrawal payout proof, CHIP upload refused in a closed month).
+**Previous release 2026-11-25 (PR #860).** Merge `e189e628`, box release `83944834`, batch 81: item 81 PR 2 (#857), PR 3a (#858) and PR 3b (#859).
 
 **Not yet seen on prod:**
 - the first affiliate auto-payout ticket (ADR-132): due 2026-12-01 if PajoStore's payable (balance less the tier-fee reserve) is at least RM10; it is the first affiliate with bank details;
@@ -853,8 +853,7 @@ before building.
 **A. Buildable now: code, no new design**
 - **128** Shared admin loading skeleton: one skeleton in the admin `DataTable`, so every list gets it (founder, 2026-11-24: build it). A visual change: the founder signs off on the look. Details below.
 
-**B. Needs a short grill / ADR addendum first** (in this order, founder, 2026-11-24; 190 done first, see Recently closed)
-- **81** Month-end pack: one download per closed month for an outside accountant, everything about the money with nothing missing ([ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-11-25 addendum, Accepted after grill Q1–Q19, a three-fork stress test and a code trace). Three PRs: PR 1 (withdrawal payout proof, CHIP upload refused in a closed month; must be live before 2026-12-01) released via #856 (2026-11-25); PR 2 (#857), PR 3a (#858) and PR 3b (#859) released together via #860 (2026-11-25). After release: `app:build-missing-month-end-packs` for September and October, on the founder's go-ahead (it writes to the accounting bucket). Details below.
+**B. Needs a short grill / ADR addendum first** (in this order, founder, 2026-11-24; 190 and 81 done, see Recently closed)
 - **105** Batch `Order::cashCompensationSen()`'s wallet-refund lookup in Customer Analytics' Profit Analysis (founder, 2026-11-24: fix now, not at the Pulse trigger; the biggest customer has 50 paid orders). Needs the money code trace. Details below.
 
 **C. Founder actions (no code)**
@@ -996,66 +995,6 @@ before building.
     resize. Before any switch, check whether OpenWA can set the engine per session
     (`ENGINE_TYPE` is global, so a switch would also move `customer-support`), and
     plan the QR re-pairing of both numbers.
-
-81. **Month-end pack for the external accountant — waiting on an
-    accountant (founder, 2026-10-17).** The founder has no accountant yet.
-    ChatGPT's answers to the questions below (2026-10-17) were used only to
-    decide item 115 (COGS at real, funded cost). The rest waits for a real
-    accountant: the pack's contents and format (it suggested one ZIP a month
-    with six folders), revenue and COGS by **delivery** date instead of
-    `paid_at` (paid-but-undelivered at month end shown as a liability; now
-    done by item 131 / ADR-127 on 2026-10-25, ahead of the accountant because Joki needed it),
-    vouchers treated by reason (compensation = liability, promotion =
-    revenue reduction), and whether transfer fees belong in inventory cost
-    (decided ahead of the accountant by ADR-134 on 2026-11-01: a prepaid
-    supplier's fee is unit cost from 2026-10-01; the accountant may confirm or
-    revert it).
-    Storing the CHIP file and dated folders went to item 120.
-    - The founder's goal (2026-10-10): the accounting pages are a record
-      kept so that each month one download hands the outside accountant
-      everything, and nothing is reported missing.
-    - Today each piece downloads separately, and four gaps remain:
-      - The Monthly Summary and the month-close snapshot have no export.
-      - Receipts download one at a time.
-      - The original CHIP settlement `.xlsx` is not kept (only its
-        filename and the matched rows).
-      - A receipt is optional on an envelope expense, so one can be
-        missing without notice.
-    - Proposed: one "Month-end pack" zip per closed KL month, holding:
-      - the Transaction Register and Envelope Ledger CSVs;
-      - the Monthly Summary and close snapshot;
-      - every receipt from that month;
-      - the stored CHIP settlement files;
-      - a warning list (e.g. expenses without a receipt);
-      - a checklist of documents kept outside the system (bank
-        statements, Digiflazz deposit statement, original invoices,
-        company and payroll/tax documents) for the founder to tick.
-    - Storage on `r2_accounting` (founder, 2026-10-10):
-      - Today every upload is `->store('<category>')`, a random name with
-        no date (`accounting/supplier-transfers/`,
-        `accounting/budget-envelopes/`, `wallet-topup-receipts/`), and the
-        CHIP `.xlsx` is parsed but never stored
-        (`PaymentSettlementController::store`).
-      - Proposed: new uploads go under `<category>/YYYY/MM/`, by the
-        accounting date (`transferred_on`, posting date, settlement
-        period), not the upload date, so a late-uploaded September
-        receipt sits in September. Year/month only; no day folder (the
-        date is in the DB).
-      - The CHIP settlement `.xlsx` is stored the same way.
-      - Existing files stay where they are: the app finds files by the
-        stored path, so moving them means a prod data patch for no gain.
-    - Before the grill: get the accountant's own monthly document list, so
-      the pack follows what they actually ask for.
-    - Also ask the accountant (added 2026-10-17, from ADR-125's addendum and
-      ADR-126):
-      - how to present supplier balances that are payables (pay-after
-        suppliers and penjoki) next to prepaid deposits;
-      - whether an order paid in one month and delivered in the next
-        should take its supplier cost in the month it was paid (FX
-        true-up scoped by the order's `paid_at`);
-      - what the COGS line should mean once it uses the real cost
-        (`effectiveCostPriceSen()`, item 115) rather than the checkout
-        estimate.
 
 83. **An admin-issued voucher's ledger debit is never given back — waiting on
     the first admin-issued voucher** (ADR-024 2026-10-12 addendum, founder's
@@ -1259,6 +1198,7 @@ before building.
 
 ## Recently closed (full detail in `docs/build-log.md` or, before 2026-11-05, `docs/build-log-archive.md`; why in `docs/adr.md`)
 
+- **81** 2026-11-25: month-end pack for the outside accountant ([ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-11-25 addendum; grill Q1–Q19, three-fork stress test, code trace). Released in four steps: #856 (withdrawal payout proof, CHIP upload refused in a closed month), #860 (proof gate and evidence store, frozen balance listings, month-end supplier balance snapshot, the pack), #863 (summary order). Every close now builds one ZIP (summary PDF, Register, ledgers, balance listings, CHIP, supplier balances, director accounts, KOL statements, every proof, outside-documents checklist). September and October packs built on prod (v2 current): 0 proofs missing, Digiflazz against our ledger 0 difference in both months.
 - **193** 2026-11-25: reseller dormancy (ADR-142) seen working on prod. The first deactivation ran 2026-11-24 10:00 MYT (Naeem Industries) and its group WhatsApp was sent; FixFast ordered after its 2026-11-21 warning, so its clock restarted (deactivation 2026-11-28 unless it transacts).
 - **190** 2026-11-24: supplier reference registry ([ADR-102](./adr/ADR-102-order-delivery-failure-guard-unification.md) 2026-11-24 addendum). Every reference sent is kept in `supplier_references`, written where `fulfill()` and `claimLeg()` set it. A webhook for a superseded reference finds its order: a late Success is kept as a late result (alert worded by the current status, refunds held), and an automatic failover or hold follow-up is then closed Failed instead of sent. The current references are backfilled by the migration (939 on prod). Released via #853 (2026-11-24).
 - **122** 2026-11-24: closed with no code. Every combo leg delivered since 2026-10-31 stores its real cost (`order_delivery_legs.real_cost_price_sen`, 224 of 229 on prod), and the Monthly Summary fallback reads it before the catalog cost. The 5 without one are September legs, from before real cost existed, in a closed month; they stay as history.
