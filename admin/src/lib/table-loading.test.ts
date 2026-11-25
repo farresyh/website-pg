@@ -9,6 +9,10 @@ import { join, relative } from "node:path";
  * paragraph under the table. This fails when one comes back right after
  * a `</DataTable>`. Page-level loading (an early return, a Suspense
  * fallback, a modal waiting for its whole payload) is out of scope.
+ *
+ * ADR-104 2026-11-26 addendum: a list's `loading` comes from
+ * `useListQuery` (stale-proof, dims rows on a refetch), either in the same
+ * file or handed down as a component's own `loading` prop.
  */
 const SRC = join(import.meta.dirname, "..");
 // How far past `</DataTable>` the old sibling paragraph sat (its empty-state <p> came first).
@@ -37,4 +41,16 @@ test("no list renders its own Loading… text after a DataTable", () => {
     }
   }
   assert.deepEqual(offenders, [], "use <DataTable loading={…}> instead of a Loading… paragraph");
+});
+
+test("every DataTable loading state comes from useListQuery", () => {
+  const offenders: string[] = [];
+  for (const file of sourceFiles(SRC)) {
+    const text = readFileSync(file, "utf8");
+    if (!/<DataTable\b[^>]*\bloading=\{/.test(text)) continue;
+    const viaHook = text.includes("useListQuery(");
+    const viaProp = /\bloading: boolean;/.test(text) && /<DataTable\b[^>]*\bloading=\{loading\}/.test(text);
+    if (!viaHook && !viaProp) offenders.push(relative(SRC, file));
+  }
+  assert.deepEqual(offenders, [], "load the list through useListQuery and pass its `loading`");
 });

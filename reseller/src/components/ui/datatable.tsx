@@ -33,8 +33,19 @@ import { DataTable as PRDataTable, useDataTableContext } from 'primereact/datata
 import { Skeleton } from 'primereact/skeleton';
 import * as React from 'react';
 
-function DataTable({ className, ...props }: DataTableRootProps) {
-    return <PRDataTable.Root className={cn('group/datatable relative', className)} {...props} />;
+function hasRows(data: DataTableRootProps['data']): boolean {
+    return Array.isArray(data) && data.length > 0;
+}
+
+// ADR-104 2026-11-26 addendum: `loading` with rows on screen (a refetch)
+// dims them under the spinner; with none yet, DataTableTBody shows skeletons.
+function DataTable({ className, children, ...props }: DataTableRootProps) {
+    return (
+        <PRDataTable.Root className={cn('group/datatable relative', className)} {...props}>
+            {children}
+            {props.loading && hasRows(props.data) && <DataTableLoading />}
+        </PRDataTable.Root>
+    );
 }
 
 function DataTableHeader({ className, ...props }: DataTableHeaderProps) {
@@ -98,9 +109,9 @@ function DataTableTHeadCell({ className, frozen, ...props }: DataTableTHeadCellP
     );
 }
 
-// ADR-104 / PRD §16 item 128: `<DataTable loading>` swaps the body for
-// skeleton rows, one bar per header column, so every list gets the same
-// first-load state without its own "Loading…" text.
+// ADR-104 / PRD §16 item 128: `<DataTable loading>` with no rows yet swaps
+// the body for skeleton rows, one bar per header column, so every list gets
+// the same first-load state without its own "Loading…" text.
 const SKELETON_ROWS = 5;
 
 function DataTableSkeletonTBody({ className }: { className?: string }) {
@@ -128,9 +139,9 @@ function DataTableSkeletonTBody({ className }: { className?: string }) {
 }
 
 function DataTableTBody({ className, ...props }: DataTableTBodyProps) {
-    const loading = useDataTableContext()?.state?.loading ?? false;
+    const datatable = useDataTableContext();
 
-    if (loading) return <DataTableSkeletonTBody className={typeof className === 'string' ? className : undefined} />;
+    if (datatable?.state?.loading && !hasRows(datatable.props?.data)) return <DataTableSkeletonTBody className={typeof className === 'string' ? className : undefined} />;
 
     return <PRDataTable.TBody className={cn('', className)} {...props} />;
 }
