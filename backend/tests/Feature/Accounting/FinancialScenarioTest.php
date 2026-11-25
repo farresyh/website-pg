@@ -82,6 +82,8 @@ class FinancialScenarioTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Storage::fake(config('filesystems.accounting_disk'));
+        Storage::fake(config('filesystems.wallet_receipts_disk'));
         $this->scenario = FinancialScenario::boot('2026-09-01 09:00');
         $this->buildMonth();
     }
