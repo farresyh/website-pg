@@ -2427,3 +2427,122 @@ Merge `a387cd41`, box release `83898144`, deployed 17:19 UTC, migration batch 79
 
 It caught one bug that the suite missed. The model cast `transferred_on` as `date`, so the admin JSON carried `2026-11-25T00:00:00.000000Z` and the list would have printed that. It is now `date:Y-m-d`, as on `VoucherCashRefund` and `SupplierTransfer`, and the controller test asserts the plain day.
 
+## 2026-11-25 — Item 81 PR 2: the evidence store and the proof gate on month close (ADR-083 2026-11-25 addendum, decisions 5 and 6)
+
+**What.**
+- `accounting_evidence` is a new append-only table. Each row is a file or a written reason (at least 10 characters) for one record that moved real money. It is written only by `AccountingEvidenceService::add()`, under `accounting/evidence/YYYY/MM`. It is allowed on a closed month, since it moves no money.
+- `EvidenceSubject` names the six kinds of record: envelope expense, director-paid expense, funding, repayment and distribution (one subject, `envelope_posting`), plus supplier transfer, wallet manual credit, closed-account refund, voucher cash refund and affiliate payout.
+- `gapsFor()` lists the month's records with no proof file that exists and no evidence. It checks that the file is really there; two September receipts point at nothing.
+- `MonthCloseService::blockedReason()` refuses the close while the list is not empty. The preview returns `proof_gaps`, and Month Close shows them with Add proof (file or reason), on a closed month too.
+- Exempt: internal transfers, profit allocations, reversal rows, voided originals, voided supplier transfers, and CHIP money (proved by the settlement file).
+
+**Found while building.** Closed-account refunds (`wallet_closure_refund`) are real money out with only a bank reference, missed by the stress-test list. They are now a subject; their proof goes in the evidence store. There are none on prod yet.
+
+**Tests.**
+- `AccountingEvidenceTest`, 13 tests: listing, every posting type, voids, a missing file, a reason or a late file clearing it, a short reason refused, a no-proof record refused, a closed month, append-only, supplier transfers, wallet credits and closure refunds, a payout with a missing file, month scoping, and API plus download.
+- The financial scenario now records receipts like a real admin, and its closure refund goes through the evidence store. Its test and the cash-equation test fake the disks. Without this, 32 tests were refused by the new gate, which is the intended effect.
+- Full suite 4,215 green.
+- Admin tsc, lint and token tests pass. `--color-warning-200` does not exist, so it was replaced before Tailwind could drop it.
+- Dev DB migrated.
+
+**Browser check.** Throwaway sqlite backend, local disks. Two October expenses without receipts:
+- both are listed on Month Close;
+- a 5-character reason is refused;
+- a written reason clears one and a file clears the other;
+- the list goes.
+
+## 2026-11-25 — Release #856 (`staging`→`main`, founder: "release terus")
+
+Merge `f257007c`, box release `83939603`, deployed 05:17 UTC, migration batch 80. Carries #855 (item 81 PR 1: withdrawal payout proof; CHIP upload refused in a closed month) and docs #854. It had to be live before PajoStore's first auto-payout ticket on 2026-12-01.
+
+**Checked on prod after the deploy (read-only):**
+- `current` → `83939603` (`f257007`);
+- `withdrawals` has `transferred_on`, `bank_reference` and `proof_path`;
+- `recordPayout()` is in the live code;
+- `/api/health` 200;
+- 0 withdrawals so far, so nothing to backfill.
+
+## 2026-11-25 — Item 81 PR 3a: frozen position rows and the month-end supplier balance snapshot (ADR-083 2026-11-25 addendum, decisions 3 and 9)
+
+**Why split.** PR 3 is the pack and the data it reads. The supplier snapshot has to run at 00:00 KL on 1 December or November has none, so the data half ships first.
+
+**Decision 3: frozen rows.**
+- Every `CashPositionService` figure is built from rows and is their sum. `lines()` returns both; `asOf()` returns the totals.
+- Rows per figure:
+  - suppliers: one per supplier, valued per supplier, because the pooled value can't be split into entries;
+  - CHIP in transit: per payment;
+  - envelopes and ledger balances: per account;
+  - payouts unpaid: per payout;
+  - vouchers: per voucher;
+  - undelivered orders: per order;
+  - rebates payable: per milestone (`RebateLiability::payableLines()`; `payableSen()` sums them).
+- `close()` reads the rows after posting the allocation and stores them in `accounting_period_closes.position_lines`. If they don't add up to the figures it just checked, it refuses to save.
+- Closes taken before this column (September, October) have none; PR 3b rebuilds those and shows any difference.
+
+**Decision 9: supplier balance snapshot.**
+- `app:snapshot-supplier-balances`, monthly at 00:00 KL on the 1st, is a CRITICAL task (a missed one can't be retaken).
+- It writes `supplier_balance_snapshots`: the supplier's own balance from the read-only balance call, our ledger, and the orders in flight, all in the supplier's currency.
+- It acts only on the 1st and keeps the first snapshot of the month.
+- If the call fails, it falls back to `buyer_last_saldo` on the month's last delivered order, against our ledger at the month end (corrected in PR 3b: the ledger read right after that order disagreed mid-month because top-ups are recorded late, while the month-end reading ties to the rupiah for September and October). This replaces Q12's manual entry with a screenshot; it needs nobody.
+
+**Tests.**
+- 263 accounting, scenario, rebate and campaign tests unchanged and green, so no figure moved.
+- The cash-equation test asserts that every figure's frozen rows add up to it.
+- `SupplierBalanceSnapshotTest` (6): API snapshot with in-flight orders, the first snapshot kept, the last-order fallback, no answer and no order, nothing taken off the 1st, the schedule at 00:00 KL.
+- Full suite 4,221 green. Dev DB migrated.
+
+**Gotchas.**
+- A "now minus 30 minutes" period calculation snapshotted the wrong month on a rerun at 00:30. Replaced by "the previous month, only on the 1st".
+- sqlite returns a decimal as a number. The `decimal:4` cast keeps the stored balance a string on both databases, so comparisons are exact.
+- Work for this branch was started on `staging` before branching. It was moved to `feature/month-end-position-lines` before any commit (AGENTS.md step 3).
+
+## 2026-11-25 — Item 81 PR 3b: the month-end pack (ADR-083 2026-11-25 addendum, decisions 1, 2, 4, 10–13)
+
+**What.** Closing a month queues the accountant's ZIP (`month_end_packs`, `BuildMonthEndPackJob` on the `backups` lane) under `accounting/month-end-packs/YYYY/MM/`. Month Close shows Download, Building, Failed (with the error) and Rebuild.
+
+The ZIP holds:
+- 01: summary PDF. Frozen Monthly Summary, cash equation with each listing's total beside its figure, director accounts, supplier balances, differences page.
+- 02: Transaction Register.
+- 03: Envelope Ledger.
+- 04: one listing per balance (frozen rows).
+- 05: rows behind the profit lines no other file lists.
+- 06: CHIP transactions settled in the month, one payout line per settlement, and the original files.
+- 07: supplier balances.
+- 08: director accounts.
+- 09: KOL Sales Statements.
+- 10: every proof file, plus an index flagging FILE MISSING and NO PROOF.
+- CHECKLIST of outside documents.
+- INDEX.
+
+**Rules.**
+- The first version of a close recomputes every figure. Any difference fails the build and alerts, because it would be a bug.
+- A later version, or a close taken before rows were frozen (September, October), prints its differences instead.
+- Late proof on a closed month makes the next version; the earlier one is kept.
+- A reopen voids the month's packs.
+- `app:build-missing-month-end-packs` (with `--dry-run`) queues September and October.
+
+**One format per file.**
+- `TransactionRegisterCsv`, `EnvelopeLedgerCsv` and `CampaignStatementPdf` came out of their controllers and are shared by the download and the pack.
+- The Register prints KL dates and times, adds voucher applied, promo, amount charged and CHIP transaction id, and replaces "TOTAL Net" with one subtotal per type.
+
+**Found and fixed while building.**
+- **Proof file names.** Proof files carried random storage names; they are now `receipt.<ext>`, or the uploaded name for late evidence.
+- **Empty supplier table.** It was blank when no API supplier had a balance; it now says so.
+- **Late-order fallback (PR 3a).** It compared with our ledger "right after the order". Read on prod, that disagrees mid-month, because a top-up is recorded after its money is being spent: the stress test's +28,539 IDR rows. The month-end reading agrees to the rupiah for September (2,451,297) and October (18,081,822), and is what the pack now uses.
+- **Tests wrote real packs.** The suite was writing real pack ZIPs into local storage. `Tests\TestCase` now fakes the accounting and receipt disks for every test, as it already blocks stray HTTP.
+- **PHP 8.4 `fputcsv`.** It deprecates the implicit escape; `Csv` passes `escape: ''`. `CustomerAnalyticsController`, `RebateController` and `ReportController` still call it the old way.
+
+**Tests.**
+- `MonthEndPackTest` (7): a close builds v1 with every listing adding up to its figure; a missing proof is flagged; v1 fails and alerts on a mismatch; a close with no frozen rows builds with rebuilt listings; late proof makes v2 and a reopen voids; download and rebuild; the backfill command.
+- `ChipReconciliationReportTest`.
+- Director accounts test.
+- Register columns and KL date test; footer tests moved to subtotals.
+- 905 accounting, rebate and report tests unchanged, so no figure moved.
+- Full suite 4,231 green. Admin tsc, lint and tests clean.
+
+**Browser check** on a throwaway backend:
+- the closed September shows the pack;
+- Download ZIP gives the 27-file ZIP;
+- Rebuild makes version 2;
+- the summary PDF reads correctly on 3 pages.
+

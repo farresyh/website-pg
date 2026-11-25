@@ -1,4 +1,4 @@
-import { apiFetch } from "@/lib/api-client";
+import { apiDownload, apiFetch, apiUpload } from "@/lib/api-client";
 
 /** ADR-083 decision 8, fills ADR-110 PR-B — Monthly Accounting Summary journal lines, one period at a time. */
 export interface MonthlyAccountingSummary {
@@ -102,9 +102,37 @@ export interface MonthClose {
     closed_by: string | null;
     closed_at: string;
     can_reopen: boolean;
+    /** ADR-083 2026-11-25 addendum: the latest version of the accountant's pack, or null before the first build is queued. */
+    pack: MonthEndPack | null;
   } | null;
   envelopes: { id: number; name: string }[];
   cash_accounts: { id: number; name: string }[];
+  /** ADR-083 2026-11-25 addendum, decision 5: records that moved real money with no proof; the month can't close while any is listed. */
+  proof_gaps: ProofGap[];
+}
+
+export type EvidenceSubjectType = "envelope_posting" | "supplier_transfer" | "wallet_manual_credit" | "wallet_closure_refund" | "voucher_cash_refund" | "withdrawal";
+
+export interface ProofGap {
+  subject_type: EvidenceSubjectType;
+  subject_label: string;
+  subject_id: number;
+  /** Malaysia day of the money movement. */
+  date: string;
+  amount_sen: number;
+  description: string;
+  /** `file_missing`: a proof is recorded but its file is not in storage. */
+  problem: "no_proof" | "file_missing";
+}
+
+/** ADR-083 2026-11-25 addendum, decision 6: a proof file or a written reason, allowed on a closed month too. */
+export function addAccountingEvidence(subjectType: EvidenceSubjectType, subjectId: number, proof: { file: File } | { note: string }) {
+  const formData = new FormData();
+  formData.append("subject_type", subjectType);
+  formData.append("subject_id", String(subjectId));
+  if ("file" in proof) formData.append("file", proof.file);
+  else formData.append("note", proof.note);
+  return apiUpload<{ evidence: { id: number } }>("/api/accounting/evidence", formData);
 }
 
 export interface CloseMonthValues {
@@ -134,3 +162,23 @@ export function createCashAccount(name: string) {
 export function updateCashAccount(id: number, values: { name?: string; is_active?: boolean }) {
   return apiFetch<{ cash_account: { id: number } }>(`/api/accounting/cash-accounts/${id}`, { method: "PATCH", body: values });
 }
+
+export interface MonthEndPack {
+  id: number;
+  version: number;
+  status: "pending" | "ready" | "failed";
+  /** Why this version was made: the close, late proof, or a rebuild. */
+  reason: string;
+  error: string | null;
+  built_at: string | null;
+  size_bytes: number | null;
+}
+
+export function downloadMonthEndPack(pack: Pick<MonthEndPack, "id" | "version">, period: string) {
+  return apiDownload(`/api/accounting/month-end-packs/${pack.id}/download`, `month-end-pack-${period}-v${pack.version}.zip`);
+}
+
+export function rebuildMonthEndPack(closeId: number) {
+  return apiFetch<{ pack: MonthEndPack }>(`/api/accounting/month-close/${closeId}/pack`, { method: "POST" });
+}
+

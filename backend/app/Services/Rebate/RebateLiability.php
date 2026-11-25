@@ -6,6 +6,7 @@ use App\Models\LedgerEntry;
 use App\Models\ResellerRebateLadder;
 use App\Models\ResellerRebateMilestone;
 use App\Models\ResellerRebateMonth;
+use App\Services\Accounting\AccountingLine;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Reseller\WalletEntryType;
 use App\Support\MalaysiaTime;
@@ -39,30 +40,58 @@ final class RebateLiability
      */
     public function reductionSen(CarbonInterface $from, CarbonInterface $toExclusive): int
     {
-        $total = 0;
+        return AccountingLine::sum($this->reductionLines($from, $toExclusive));
+    }
+
+    /**
+     * The rows behind `reductionSen()`: each milestone of a finalised month
+     * in the range (one row for an open month's live total), and each
+     * expiry in the range as a negative row.
+     *
+     * @return list<array{label: string, reference: ?string, amount_sen: int, detail: array<string, mixed>}>
+     */
+    public function reductionLines(CarbonInterface $from, CarbonInterface $toExclusive): array
+    {
+        $lines = [];
         foreach ($this->months() as [$start, $finalised]) {
             if ($start->lessThan($from) || $start->greaterThanOrEqualTo($toExclusive)) {
                 continue;
             }
-            $total += $finalised
-                ? (int) ResellerRebateMilestone::query()->whereDate('period', self::period($start))->sum('amount_sen')
-                : $this->months->liveTotalSen((int) $start->format('Y'), (int) $start->format('n'));
+            if (! $finalised) {
+                $lines[] = AccountingLine::make("Rebate {$start->format('Y-m')} (month not finalised)", 'rebate_month:'.self::period($start),
+                    $this->months->liveTotalSen((int) $start->format('Y'), (int) $start->format('n')));
+
+                continue;
+            }
+            foreach (ResellerRebateMilestone::query()->whereDate('period', self::period($start))->orderBy('id')->get(['id', 'reseller_id', 'amount_sen']) as $m) {
+                $lines[] = AccountingLine::make("Rebate {$start->format('Y-m')}, reseller #{$m->reseller_id}", "rebate_milestone:{$m->id}", (int) $m->amount_sen);
+            }
         }
 
-        return $total - (int) ResellerRebateMilestone::query()
-            ->where('state', ResellerRebateMilestone::EXPIRED)
-            ->where('expired_at', '>=', $from)->where('expired_at', '<', $toExclusive)
-            ->sum('amount_sen');
+        foreach (ResellerRebateMilestone::query()->where('state', ResellerRebateMilestone::EXPIRED)
+            ->where('expired_at', '>=', $from)->where('expired_at', '<', $toExclusive)->orderBy('id')->get(['id', 'reseller_id', 'amount_sen']) as $m) {
+            $lines[] = AccountingLine::make("Rebate expired, reseller #{$m->reseller_id}", "rebate_milestone:{$m->id}", -(int) $m->amount_sen);
+        }
+
+        return $lines;
     }
 
     /** `reseller_rebate_breakage_sen`: rebate credit already in Purchase Balance, forfeited at closure (the only breakage). */
     public function breakageSen(CarbonInterface $from, CarbonInterface $toExclusive): int
     {
-        return -(int) LedgerEntry::query()
+        return AccountingLine::sum($this->breakageLines($from, $toExclusive));
+    }
+
+    /** @return list<array{label: string, reference: ?string, amount_sen: int, detail: array<string, mixed>}> */
+    public function breakageLines(CarbonInterface $from, CarbonInterface $toExclusive): array
+    {
+        return LedgerEntry::query()
             ->where('owner_type', LedgerOwnerType::ResellerWallet->value)
             ->where('type', WalletEntryType::RebateForfeit->value)
             ->where('created_at', '>=', $from)->where('created_at', '<', $toExclusive)
-            ->sum('amount');
+            ->orderBy('id')->get(['id', 'owner_id', 'amount'])
+            ->map(fn (LedgerEntry $e) => AccountingLine::make("Rebate forfeited at closure, reseller #{$e->owner_id}", "ledger_entry:{$e->id}", -(int) $e->amount))
+            ->all();
     }
 
     /**
@@ -75,22 +104,44 @@ final class RebateLiability
     // intra-month as-of view would need entitlement at $asOf (2026-11-09 review).
     public function payableSen(CarbonInterface $asOf): int
     {
-        $total = 0;
+        return AccountingLine::sum($this->payableLines($asOf));
+    }
+
+    /**
+     * The rows behind `payableSen()` (ADR-083 2026-11-25 addendum, decision
+     * 3): one per milestone of a finalised month, one per open month.
+     *
+     * @return list<array{label: string, reference: ?string, amount_sen: int, detail: array<string, mixed>}>
+     */
+    public function payableLines(CarbonInterface $asOf): array
+    {
+        $lines = [];
         foreach ($this->months() as [$start, $finalised]) {
             if ($start->greaterThanOrEqualTo($asOf)) {
                 continue;
             }
-            $rows = ResellerRebateMilestone::query()->whereDate('period', self::period($start));
-            $total += $finalised
-                ? (int) $rows
+            $period = self::period($start);
+            $rows = ResellerRebateMilestone::query()->whereDate('period', $period);
+
+            if ($finalised) {
+                foreach ($rows
                     ->where(fn ($q) => $q->whereNull('claimed_at')->orWhere('claimed_at', '>=', $asOf))
                     ->where(fn ($q) => $q->whereNull('expired_at')->orWhere('expired_at', '>=', $asOf))
-                    ->sum('amount_sen')
-                : $this->months->liveTotalSen((int) $start->format('Y'), (int) $start->format('n'))
-                    - (int) $rows->where('state', ResellerRebateMilestone::CLAIMED)->where('claimed_at', '<', $asOf)->sum('amount_sen');
+                    ->orderBy('id')->get(['id', 'reseller_id', 'amount_sen']) as $milestone) {
+                    $lines[] = AccountingLine::make("Rebate {$start->format('Y-m')}, reseller #{$milestone->reseller_id}", "rebate_milestone:{$milestone->id}", (int) $milestone->amount_sen);
+                }
+
+                continue;
+            }
+
+            $open = $this->months->liveTotalSen((int) $start->format('Y'), (int) $start->format('n'))
+                - (int) $rows->where('state', ResellerRebateMilestone::CLAIMED)->where('claimed_at', '<', $asOf)->sum('amount_sen');
+            if ($open !== 0) {
+                $lines[] = AccountingLine::make("Rebate {$start->format('Y-m')} (month not finalised)", "rebate_month:{$period}", $open);
+            }
         }
 
-        return $total;
+        return $lines;
     }
 
     /**

@@ -160,6 +160,11 @@ final class TransactionRegisterService
                 'supplier' => $order->supplier?->name,
                 'currency' => 'MYR',
                 'gross_sen' => $order->selling_price,
+                // ADR-083 2026-11-25 addendum, decision 10: what the customer was charged, and how it got there.
+                'voucher_applied_sen' => (int) $order->voucher_discount,
+                'promo_sen' => (int) $order->promo_discount_sen,
+                'charged_sen' => (int) $order->final_amount,
+                'chip_transaction_id' => $order->payment_gateway === 'chip' ? $order->payment_ref : null,
                 'fee_sen' => $order->transaction_fee,
                 // 2026-09-30 audit fix: `cost_price` is a checkout-time
                 // catalog snapshot, not proof the supplier was actually

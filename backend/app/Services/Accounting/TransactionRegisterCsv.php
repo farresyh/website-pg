@@ -1,0 +1,49 @@
+<?php
+
+namespace App\Services\Accounting;
+
+use App\Support\Csv;
+use App\Support\MalaysiaTime;
+use Illuminate\Support\Carbon;
+
+/**
+ * The Transaction Register as CSV: the admin download and the month-end
+ * pack write it here, so there is one format (ADR-083 2026-11-25 addendum,
+ * decision 10). Dates are Kuala Lumpur time, as the bank and CHIP print
+ * them. An order row shows what was charged after voucher and promo, and
+ * its CHIP transaction id, so the accountant can join it to the CHIP
+ * report. The footer is one subtotal per row type, excluding voided rows;
+ * a single total across types added profit, cash and liabilities together.
+ */
+final class TransactionRegisterCsv
+{
+    private const MONEY_COLUMNS = ['gross_sen', 'voucher_applied_sen', 'promo_sen', 'charged_sen', 'fee_sen', 'cost_sen', 'net_sen'];
+
+    /** @param  list<array<string, mixed>>  $rows  TransactionRegisterService::rows() */
+    public static function make(array $rows): string
+    {
+        $lines = array_map(fn (array $row) => [
+            Carbon::parse($row['date'])->setTimezone(MalaysiaTime::TIMEZONE)->format('Y-m-d H:i'),
+            $row['type'],
+            // 2026-09-30 audit fix: a CSV can't strike a row through, so a voided reference says so itself.
+            $row['status'] === 'voided' ? '[VOIDED] '.$row['reference'] : $row['reference'],
+            $row['description'],
+            $row['supplier'] ?? '',
+            $row['currency'],
+            ...array_map(fn (string $key) => Csv::rm($row[$key] ?? null), self::MONEY_COLUMNS),
+            $row['amount_foreign'] ?? '',
+            $row['status'],
+            $row['funding_source'] ?? '',
+            $row['chip_transaction_id'] ?? '',
+        ], $rows);
+
+        $active = collect($rows)->where('status', '!=', 'voided');
+        foreach ($active->groupBy('type')->sortKeys() as $type => $group) {
+            $lines[] = ['', $type, 'SUBTOTAL', "Subtotal {$type} (excluding voided rows)", '', '',
+                ...array_map(fn (string $key) => $group->contains(fn (array $r) => ($r[$key] ?? null) !== null) ? Csv::rm((int) $group->sum($key)) : '', self::MONEY_COLUMNS),
+                '', '', '', ''];
+        }
+
+        return Csv::toString(['Date (Kuala Lumpur)', 'Type', 'Reference', 'Description', 'Supplier', 'Currency', 'Gross (RM)', 'Voucher applied (RM)', 'Promo (RM)', 'Charged (RM)', 'Fee (RM)', 'Cost at delivery rate (RM)', 'Net (RM)', 'Amount (foreign)', 'Status', 'Funding source', 'CHIP transaction'], $lines);
+    }
+}

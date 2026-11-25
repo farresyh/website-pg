@@ -21,7 +21,9 @@ use App\Services\Accounting\PaidFrom;
 use App\Services\Accounting\SupplierLedgerEntryType;
 use App\Services\Order\DeliveryStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -97,13 +99,17 @@ class MonthCloseServiceTest extends TestCase
      */
     public function test_cash_equation_balances_to_zero_across_every_module(): void
     {
+        // Every money record carries its proof, or the close is refused (ADR-083 2026-11-25 addendum).
+        Storage::fake(config('filesystems.accounting_disk'));
+        $receipt = fn () => UploadedFile::fake()->create('receipt.pdf', 10, 'application/pdf');
         $envelopes = new BudgetEnvelopeService;
-        $envelopes->post(EnvelopePostingType::Funding, [['budget_envelope_id' => $this->capital->id, 'amount_sen' => 100000]], '2026-09-15', 'loan', $this->admin->id, counterparty: PaidFrom::directors()[0], fundType: FundType::Loan);
+        $envelopes->post(EnvelopePostingType::Funding, [['budget_envelope_id' => $this->capital->id, 'amount_sen' => 100000]], '2026-09-15', 'loan', $this->admin->id, counterparty: PaidFrom::directors()[0], fundType: FundType::Loan, receipt: $receipt());
 
         $supplier = Supplier::query()->create(['name' => 'Digiflazz', 'slug' => 'digiflazz', 'api_config' => [], 'currency' => 'IDR']);
         $transfer = SupplierTransfer::query()->create([
             'transferred_on' => '2026-09-16', 'supplier_id' => $supplier->id, 'source_channel' => 'wise',
             'amount_myr_sent' => 50000, 'fee_myr' => 0, 'currency' => 'IDR', 'amount_foreign_received' => '50000.0000',
+            'receipt_path' => $receipt()->store('accounting/supplier-transfers/2026/09', config('filesystems.accounting_disk')),
         ]);
         $supplierEntry = fn (string $type, string $amount, string $refType, int $refId, string $at) => SupplierLedgerEntry::query()->forceCreate([
             'supplier_id' => $supplier->id, 'type' => $type, 'amount' => $amount, 'currency' => 'IDR',
@@ -125,7 +131,7 @@ class MonthCloseServiceTest extends TestCase
         $voucher(['order_id' => $failed->id, 'amount' => 3000, 'remaining' => 3000]);
         $voucher(['amount' => 200, 'remaining' => 200]); // admin-issued
 
-        $envelopes->post(EnvelopePostingType::Expense, [['budget_envelope_id' => $this->marketing->id, 'amount_sen' => -500]], '2026-09-28', 'ads', $this->admin->id, expenseCategory: ExpenseCategory::Advertising);
+        $envelopes->post(EnvelopePostingType::Expense, [['budget_envelope_id' => $this->marketing->id, 'amount_sen' => -500]], '2026-09-28', 'ads', $this->admin->id, expenseCategory: ExpenseCategory::Advertising, receipt: $receipt());
 
         $preview = $this->closes()->preview(2026, 9);
         // 10000 revenue − 9000 cost (the drawdown at the blended RM0.01 rate) − 200 admin-issued voucher.
@@ -143,6 +149,19 @@ class MonthCloseServiceTest extends TestCase
         $this->assertSame(3000 + 200, $equation['claims']['vouchers_outstanding_sen']);
         $this->assertSame(0, $close->gap_sen);
         $this->assertSame($equation['claims']['envelopes_sen'], $equation['envelope_identity_sen']);
+
+        // ADR-083 2026-11-25 addendum, decision 3: the rows behind every figure are frozen with it and add up to it.
+        $lines = $close->position_lines;
+        foreach (['assets', 'claims'] as $side) {
+            foreach ($equation[$side] as $key => $total) {
+                $this->assertSame($total, array_sum(array_column($lines[$key] ?? [], 'amount_sen')), "{$key} rows must add up to its figure");
+            }
+        }
+        $this->assertSame(['Digiflazz'], array_column($lines['supplier_prepaid_sen'], 'label'));
+        $this->assertCount(3, $lines['chip_unsettled_net_sen']);
+        $this->assertSame([2000], array_column($lines['orders_undelivered_sen'], 'amount_sen'));
+        $this->assertEqualsCanonicalizing([3000, 200], array_column($lines['vouchers_outstanding_sen'], 'amount_sen'));
+        $this->assertEqualsCanonicalizing([100000 + 800, -500], array_column($lines['envelopes_sen'], 'amount_sen')); // Capital Rolling, Marketing
     }
 
     public function test_close_allocates_exactly_the_operating_profit_dated_on_the_last_day(): void

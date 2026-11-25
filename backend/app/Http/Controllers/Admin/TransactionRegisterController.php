@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Services\Accounting\TransactionRegisterCsv;
 use App\Services\Accounting\TransactionRegisterService;
 use App\Services\Report\ReportService;
 use Carbon\CarbonImmutable;
@@ -37,51 +38,9 @@ class TransactionRegisterController extends Controller
         $type = $request->filled('type') ? $request->query('type') : null;
         $rows = $this->register->rows($from, $toExclusive, $type);
 
-        return response()->streamDownload(function () use ($rows) {
-            $out = fopen('php://output', 'w');
-            fputcsv($out, ['Date', 'Type', 'Reference', 'Description', 'Supplier', 'Currency', 'Gross (RM)', 'Fee (RM)', 'Cost at delivery rate (RM)', 'Net (RM)', 'Amount (foreign)', 'Status', 'Funding source']);
+        $csv = TransactionRegisterCsv::make($rows);
 
-            foreach ($rows as $row) {
-                // 2026-09-30 audit fix: a voided row already carries a
-                // `Status` column, but a spreadsheet reader scanning by
-                // eye (not filtering columns) can still miss it — the
-                // admin UI itself already strikes voided rows through in
-                // red (see `admin/.../transactions/page.tsx`), CSV has no
-                // equivalent, so the reference itself gets the same
-                // signal a plain-text export can actually carry.
-                $reference = $row['status'] === 'voided' ? '[VOIDED] '.$row['reference'] : $row['reference'];
-
-                fputcsv($out, [
-                    $row['date'],
-                    $row['type'],
-                    $reference,
-                    $row['description'],
-                    $row['supplier'] ?? '',
-                    $row['currency'],
-                    $row['gross_sen'] !== null ? number_format($row['gross_sen'] / 100, 2, '.', '') : '',
-                    $row['fee_sen'] !== null ? number_format($row['fee_sen'] / 100, 2, '.', '') : '',
-                    $row['cost_sen'] !== null ? number_format($row['cost_sen'] / 100, 2, '.', '') : '',
-                    $row['net_sen'] !== null ? number_format($row['net_sen'] / 100, 2, '.', '') : '',
-                    $row['amount_foreign'] ?? '',
-                    $row['status'],
-                    $row['funding_source'] ?? '',
-                ]);
-            }
-
-            // 2026-09-30 audit addendum (Bucket C, decision 4): a voided
-            // row keeps its real original Net figure (deliberate —
-            // "never rewrite history in place"), but its correction is
-            // FX-only, never carrying an MYR figure — so a naive sum of
-            // the Net column across a period spanning a void won't
-            // reconcile to a real bank statement. Rather than a prose
-            // note only the in-app UI would show (a CSV reader in Excel
-            // would never see it), this computed footer row gives the
-            // one number that actually does reconcile.
-            $totalExcludingVoided = collect($rows)->where('status', '!=', 'voided')->sum('net_sen');
-            fputcsv($out, ['', '', '', 'TOTAL Net (excluding voided rows)', '', '', '', '', '', number_format($totalExcludingVoided / 100, 2, '.', ''), '', '', '']);
-
-            fclose($out);
-        }, 'transaction-register.csv', ['Content-Type' => 'text/csv']);
+        return response()->streamDownload(fn () => print ($csv), 'transaction-register.csv', ['Content-Type' => 'text/csv']);
     }
 
     /**

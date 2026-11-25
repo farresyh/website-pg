@@ -37,6 +37,8 @@ final class MonthCloseService
         private readonly BudgetEnvelopeService $envelopes,
         private readonly RebateMonthService $rebates,
         private readonly CampaignFeeSchedule $campaignFees,
+        private readonly AccountingEvidenceService $evidence,
+        private readonly MonthEndPackService $packs,
     ) {}
 
     /** @return array<string, mixed> */
@@ -47,11 +49,14 @@ final class MonthCloseService
         $prior = $close?->prior_adjustment_sen ?? $this->priorAdjustment($year, $month);
         $allocate = $close?->allocated_sen ?? $lines['operating_profit_sen'] + $prior;
         $expenses = $this->summary->envelopeExpensesByCategory($year, $month);
+        // ADR-083 2026-11-25 addendum, decision 5: listed for a closed month too, where late proof is still welcome.
+        $proofGaps = $this->evidence->gapsFor($year, $month);
 
         return [
             'period' => sprintf('%04d-%02d', $year, $month),
             'label' => self::label($year, $month),
-            'blocked_reason' => $close === null ? $this->blockedReason($year, $month) : null,
+            'blocked_reason' => $close === null ? $this->blockedReason($year, $month, $proofGaps) : null,
+            'proof_gaps' => $proofGaps,
             'operating_profit_sen' => $lines['operating_profit_sen'],
             'prior_adjustment_sen' => $prior,
             'allocate_sen' => $allocate,
@@ -71,6 +76,7 @@ final class MonthCloseService
                 'closed_by' => $close->closedBy?->name,
                 'closed_at' => $close->created_at->toIso8601String(),
                 'can_reopen' => ! AccountingPeriodClose::query()->active()->where('period_month', '>', $close->period_month)->exists(),
+                'pack' => $this->packs->latestFor($close),
             ],
             'envelopes' => BudgetEnvelope::query()->where('is_active', true)->orderBy('id')->get(['id', 'name']),
             'cash_accounts' => CashAccount::query()->where('is_active', true)->orderBy('id')->get(['id', 'name']),
@@ -118,6 +124,14 @@ final class MonthCloseService
                 $adminUserId,
             );
 
+            // ADR-083 2026-11-25 addendum, decision 3: the rows behind each figure, read now that the
+            // allocation is posted. They must add up to the figures just checked; if they ever don't,
+            // nothing is saved rather than a close whose listing disagrees with its own totals.
+            $frozen = $this->position->lines($year, $month);
+            if ($frozen['position']['assets'] !== $position['assets'] || $frozen['position']['claims'] !== $position['claims']) {
+                throw new \LogicException("Month close {$year}-{$month}: the frozen position rows don't add up to the position. Nothing was saved.");
+            }
+
             $close = AccountingPeriodClose::query()->create([
                 'period_month' => Carbon::create($year, $month, 1)->toDateString(),
                 'operating_profit_sen' => $lines['operating_profit_sen'],
@@ -127,6 +141,7 @@ final class MonthCloseService
                 'profit_lines' => $lines,
                 'cash_balances' => $balances,
                 'equation' => [...$position, 'cash_accounts_sen' => $cashTotal, 'gap_sen' => $gap],
+                'position_lines' => $frozen['lines'],
                 'gap_sen' => $gap,
                 'gap_note' => $gapNote,
                 'closed_by' => $adminUserId,
@@ -134,6 +149,9 @@ final class MonthCloseService
 
             // ADR-118 V30: the KOL statements are frozen with the close, from the same figures `profit_lines` just read.
             $this->campaignFees->freezeMonth($close);
+
+            // ADR-083 2026-11-25 addendum, decision 1: the accountant's pack, built once this commits.
+            $this->packs->request($close, 'Month closed');
 
             return $close;
         });
@@ -159,14 +177,19 @@ final class MonthCloseService
 
             // ADR-118 V30 (Q17): its KOL statements go with it; the re-close freezes new ones.
             $this->campaignFees->voidMonth($locked);
+            $this->packs->voidFor($locked);
             $locked->update(['voided_at' => now(), 'voided_by' => $adminUserId, 'void_reason' => $reason]);
 
             return $locked;
         });
     }
 
-    /** Why this month can't be closed now, or null when it can. */
-    private function blockedReason(int $year, int $month): ?string
+    /**
+     * Why this month can't be closed now, or null when it can.
+     *
+     * @param  ?list<array<string, mixed>>  $proofGaps  already computed by the caller, or null to compute here
+     */
+    private function blockedReason(int $year, int $month, ?array $proofGaps = null): ?string
     {
         $start = Carbon::create($year, $month, 1)->toDateString();
 
@@ -186,7 +209,14 @@ final class MonthCloseService
         }
 
         // ADR-139 decision 23: the month's rebate figures must be final before it closes.
-        return $this->rebates->closeBlocker($year, $month);
+        if (($rebates = $this->rebates->closeBlocker($year, $month)) !== null) {
+            return $rebates;
+        }
+
+        // ADR-083 2026-11-25 addendum, decision 5: every record that moved real money has its proof or a written reason.
+        $gaps = count($proofGaps ?? $this->evidence->gapsFor($year, $month));
+
+        return $gaps === 0 ? null : sprintf('%d money record%s in %s %s no proof. Attach the receipt, or write why there is none, in the list below.', $gaps, $gaps === 1 ? '' : 's', self::label($year, $month), $gaps === 1 ? 'has' : 'have');
     }
 
     /**

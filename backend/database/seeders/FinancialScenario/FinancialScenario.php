@@ -12,6 +12,7 @@ use App\Models\CurrencyRate;
 use App\Models\Game;
 use App\Models\JokiSetting;
 use App\Models\JokiTier;
+use App\Models\LedgerEntry;
 use App\Models\Order;
 use App\Models\Package;
 use App\Models\PaymentMethod;
@@ -20,6 +21,8 @@ use App\Models\ResellerTier;
 use App\Models\Supplier;
 use App\Models\Voucher;
 use App\Models\WhatsAppGroup;
+use App\Services\Accounting\AccountingEvidenceService;
+use App\Services\Accounting\EvidenceSubject;
 use App\Services\Accounting\MonthCloseService;
 use App\Services\Accounting\PaidFrom;
 use App\Services\Accounting\SupplierFundingService;
@@ -166,6 +169,11 @@ final class FinancialScenario
     public function closeResellerAccount(string $bankReference = 'SCENARIO-REFUND'): int
     {
         $refunded = app(ResellerClosureService::class)->close($this->reseller, $this->admin->id, now('Asia/Kuala_Lumpur')->toDateString(), $bankReference);
+        // ADR-083 2026-11-25 addendum: a closure refund has no file field; its proof goes into the evidence store.
+        $refund = LedgerEntry::query()->where('owner_id', $this->reseller->id)->where('type', 'wallet_closure_refund')->latest('id')->first();
+        if ($refund !== null) {
+            app(AccountingEvidenceService::class)->add(EvidenceSubject::WalletClosureRefund, $refund->id, UploadedFile::fake()->create('receipt.pdf', 10, 'application/pdf'), null, $this->admin->id);
+        }
         $this->bank(-$refunded);
 
         return $refunded;
@@ -351,7 +359,7 @@ final class FinancialScenario
     {
         app(SupplierFundingService::class)->recordTransfer(
             $supplier, now('Asia/Kuala_Lumpur')->toDateString(), 'bank', $amountSen, 0, 'MYR',
-            number_format($amountSen / 100, 2, '.', ''), null, 'SCN-TRF-'.(++$this->sequence), null, $this->admin->id, PaidFrom::CompanyAccount,
+            number_format($amountSen / 100, 2, '.', ''), null, 'SCN-TRF-'.(++$this->sequence), UploadedFile::fake()->create('receipt.pdf', 10, 'application/pdf'), $this->admin->id, PaidFrom::CompanyAccount,
         );
         $this->bank(-$amountSen);
     }
@@ -359,7 +367,7 @@ final class FinancialScenario
     /** The admin credits the reseller's wallet after a bank transfer. */
     public function topUpWallet(int $amountSen): void
     {
-        app(ResellerWalletService::class)->manualCredit($this->reseller, $amountSen, 'Scenario top-up', null, $this->admin->id, 'scenario-topup-'.Str::uuid());
+        app(ResellerWalletService::class)->manualCredit($this->reseller, $amountSen, 'Scenario top-up', UploadedFile::fake()->create('receipt.pdf', 10, 'application/pdf'), $this->admin->id, 'scenario-topup-'.Str::uuid());
         $this->bank($amountSen);
     }
 
@@ -484,7 +492,7 @@ final class FinancialScenario
         app(LedgerService::class)->openAccount(LedgerOwnerType::ResellerWallet, $reseller->id);
 
         if (app(ResellerWalletService::class)->balance($reseller) === 0) {
-            app(ResellerWalletService::class)->manualCredit($reseller, 500_000, 'Scenario opening top-up', null, $this->admin->id, 'scenario-opening-topup-'.$reseller->id);
+            app(ResellerWalletService::class)->manualCredit($reseller, 500_000, 'Scenario opening top-up', UploadedFile::fake()->create('receipt.pdf', 10, 'application/pdf'), $this->admin->id, 'scenario-opening-topup-'.$reseller->id);
             $this->bank(500_000);
         }
 

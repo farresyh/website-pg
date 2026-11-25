@@ -307,4 +307,25 @@ class BudgetEnvelopeServiceTest extends TestCase
 
         $this->assertSame(['farres' => 200, 'lokman' => 4000000, 'wheng' => 0], $this->service->loanBalances());
     }
+
+    /** ADR-083 2026-11-25 addendum, decision 12: the month-end pack's director schedule. */
+    public function test_a_directors_account_for_a_month_rolls_from_the_previous_month_and_ties_to_the_balance(): void
+    {
+        $this->loan(50000); // 15 Sep: opening for October
+        $voided = $this->record(EnvelopePostingType::Funding, [[$this->rolling, 7000]], ['date' => '2026-10-02', 'counterparty' => PaidFrom::Lokman, 'fund_type' => FundType::Loan]);
+        $this->service->void($voided, 'typo', $this->adminId);
+        $this->record(EnvelopePostingType::Funding, [[$this->rolling, 100000]], ['date' => '2026-10-19', 'counterparty' => PaidFrom::Lokman, 'fund_type' => FundType::Loan]);
+        $this->record(EnvelopePostingType::DirectorPaidExpense, [[$this->ops, 1600], [$this->ops, -1600]], ['date' => '2026-10-03', 'counterparty' => PaidFrom::Farres, 'expense_category' => ExpenseCategory::Software]);
+        $this->record(EnvelopePostingType::Repayment, [[$this->rolling, -20000]], ['date' => '2026-10-25', 'counterparty' => PaidFrom::Lokman]);
+        $this->record(EnvelopePostingType::Funding, [[$this->rolling, 900]], ['date' => '2026-10-26', 'counterparty' => PaidFrom::Wheng, 'fund_type' => FundType::ShareCapital]);
+        $this->loan(5000); // another September loan is not October's
+
+        $accounts = collect($this->service->directorAccounts(2026, 10))->keyBy('director');
+
+        $lokman = $accounts[PaidFrom::Lokman->label()];
+        $this->assertSame([55000, 100000, 0, 20000, 135000], [$lokman['opening_sen'], $lokman['loans_in_sen'], $lokman['paid_on_behalf_sen'], $lokman['repaid_sen'], $lokman['closing_sen']]);
+        $this->assertSame($this->service->loanBalanceSen(PaidFrom::Lokman), $lokman['closing_sen']);
+        $this->assertSame([0, 1600, 1600], [$accounts[PaidFrom::Farres->label()]['opening_sen'], $accounts[PaidFrom::Farres->label()]['paid_on_behalf_sen'], $accounts[PaidFrom::Farres->label()]['closing_sen']]);
+        $this->assertSame([900, 0], [$accounts[PaidFrom::Wheng->label()]['share_capital_sen'], $accounts[PaidFrom::Wheng->label()]['closing_sen']]);
+    }
 }
