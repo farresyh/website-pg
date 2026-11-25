@@ -38,6 +38,7 @@ final class MonthCloseService
         private readonly RebateMonthService $rebates,
         private readonly CampaignFeeSchedule $campaignFees,
         private readonly AccountingEvidenceService $evidence,
+        private readonly MonthEndPackService $packs,
     ) {}
 
     /** @return array<string, mixed> */
@@ -75,6 +76,7 @@ final class MonthCloseService
                 'closed_by' => $close->closedBy?->name,
                 'closed_at' => $close->created_at->toIso8601String(),
                 'can_reopen' => ! AccountingPeriodClose::query()->active()->where('period_month', '>', $close->period_month)->exists(),
+                'pack' => $this->packs->latestFor($close),
             ],
             'envelopes' => BudgetEnvelope::query()->where('is_active', true)->orderBy('id')->get(['id', 'name']),
             'cash_accounts' => CashAccount::query()->where('is_active', true)->orderBy('id')->get(['id', 'name']),
@@ -148,6 +150,9 @@ final class MonthCloseService
             // ADR-118 V30: the KOL statements are frozen with the close, from the same figures `profit_lines` just read.
             $this->campaignFees->freezeMonth($close);
 
+            // ADR-083 2026-11-25 addendum, decision 1: the accountant's pack, built once this commits.
+            $this->packs->request($close, 'Month closed');
+
             return $close;
         });
     }
@@ -172,6 +177,7 @@ final class MonthCloseService
 
             // ADR-118 V30 (Q17): its KOL statements go with it; the re-close freezes new ones.
             $this->campaignFees->voidMonth($locked);
+            $this->packs->voidFor($locked);
             $locked->update(['voided_at' => now(), 'voided_by' => $adminUserId, 'void_reason' => $reason]);
 
             return $locked;

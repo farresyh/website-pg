@@ -20,6 +20,7 @@ use App\Models\PlatformSettings;
 use App\Models\PromoCode;
 use App\Services\Campaign\CampaignFeeSchedule;
 use App\Services\Campaign\CampaignService;
+use App\Services\Campaign\CampaignStatementPdf;
 use App\Services\Pricing\OrderPricingResolver;
 use App\Services\Report\ReportService;
 use App\Support\MalaysiaTime;
@@ -28,7 +29,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -173,22 +173,12 @@ class CampaignController extends Controller
     /** ADR-118 V30 (Q13–Q15): the Sales Statement PDF of a closed month, rendered from the frozen row. */
     public function statementPdf(CampaignMonthStatement $statement): Response
     {
-        $statement->load('campaign');
-        $settings = PlatformSettings::current();
-        $replaced = CampaignMonthStatement::query()
-            ->where('campaign_id', $statement->campaign_id)->whereDate('period_month', $statement->period_month)
-            ->where('id', '<', $statement->id)->latest('id')->first();
+        $pdf = CampaignStatementPdf::render($statement);
 
-        return Pdf::loadView('statements.campaign-month', [
-            's' => $statement,
-            'campaign' => $statement->campaign->name,
-            'month' => $statement->period_month,
-            'lines' => $statement->lines,
-            'closed_at' => $statement->created_at->setTimezone(MalaysiaTime::TIMEZONE),
-            'replaces' => $replaced?->created_at->setTimezone(MalaysiaTime::TIMEZONE),
-            'voided' => $statement->voided_at !== null,
-            'seller' => ['name' => $settings->company_legal_name, 'reg_no' => $settings->company_reg_no],
-        ])->download(sprintf('statement-%s-%s.pdf', Str::slug($statement->campaign->name), $statement->period_month->format('Y-m')));
+        return response($pdf['bytes'], 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$pdf['filename'].'"',
+        ]);
     }
 
     public function storeFee(StoreCampaignFeeRequest $request, Campaign $campaign): JsonResponse

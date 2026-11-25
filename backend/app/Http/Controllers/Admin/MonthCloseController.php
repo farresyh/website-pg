@@ -8,11 +8,16 @@ use App\Http\Requests\Admin\SaveCashAccountRequest;
 use App\Http\Requests\Admin\VoidBudgetEnvelopePostingRequest;
 use App\Models\AccountingPeriodClose;
 use App\Models\CashAccount;
+use App\Models\MonthEndPack;
 use App\Services\Accounting\MonthCloseService;
+use App\Services\Accounting\MonthEndPackService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /** ADR-083 2026-10-10 addendum, decisions 9–14 — the month close on the Monthly Summary page. */
 class MonthCloseController extends Controller
@@ -77,5 +82,24 @@ class MonthCloseController extends Controller
         $cashAccount->update($request->validated());
 
         return response()->json(['cash_account' => $cashAccount->fresh()]);
+    }
+
+    /** ADR-083 2026-11-25 addendum, decision 1: build the closed month's pack again, as the next version. */
+    public function rebuildPack(AccountingPeriodClose $close, MonthEndPackService $packs): JsonResponse
+    {
+        if ($close->voided_at !== null) {
+            throw ValidationException::withMessages(['close' => ['This month close was reopened; close the month again to get a new pack.']]);
+        }
+
+        return response()->json(['pack' => $packs->request($close, 'Rebuilt from Month Close')], 201);
+    }
+
+    public function downloadPack(MonthEndPack $pack): StreamedResponse
+    {
+        if ($pack->status !== MonthEndPack::READY) {
+            abort(404);
+        }
+
+        return Storage::disk(config('filesystems.accounting_disk'))->download($pack->path, basename($pack->path));
     }
 }

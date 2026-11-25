@@ -1,0 +1,211 @@
+<?php
+
+namespace Tests\Feature\Services\Accounting;
+
+use App\Jobs\BuildMonthEndPackJob;
+use App\Models\AccountingPeriodClose;
+use App\Models\AdminUser;
+use App\Models\BudgetEnvelope;
+use App\Models\BudgetEnvelopePosting;
+use App\Models\CashAccount;
+use App\Models\MonthEndPack;
+use App\Models\Order;
+use App\Services\Accounting\AccountingEvidenceService;
+use App\Services\Accounting\BudgetEnvelopeService;
+use App\Services\Accounting\EnvelopePostingType;
+use App\Services\Accounting\EvidenceSubject;
+use App\Services\Accounting\ExpenseCategory;
+use App\Services\Accounting\FundType;
+use App\Services\Accounting\MonthCloseService;
+use App\Services\Accounting\MonthEndPackService;
+use App\Services\Accounting\PaidFrom;
+use App\Services\Backup\BackupFailureAlerter;
+use App\Services\Order\PaymentStatus;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Storage;
+use Mockery;
+use Tests\TestCase;
+use ZipArchive;
+
+/**
+ * ADR-083 2026-11-25 addendum, decisions 1–4: the closed month's pack for
+ * the outside accountant, built after the close commits, every listing
+ * adding up to the figure it explains, every proof file in it or flagged.
+ */
+class MonthEndPackTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private AdminUser $admin;
+
+    private BudgetEnvelope $capital;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Storage::fake(config('filesystems.accounting_disk'));
+        Storage::fake(config('filesystems.wallet_receipts_disk'));
+        Carbon::setTestNow('2026-10-05 10:00:00');
+        $this->admin = AdminUser::factory()->create();
+        $this->capital = BudgetEnvelope::query()->firstOrCreate(['name' => 'Capital Rolling']);
+    }
+
+    protected function tearDown(): void
+    {
+        Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    private function receipt(): UploadedFile
+    {
+        return UploadedFile::fake()->create('receipt.pdf', 10, 'application/pdf');
+    }
+
+    /** A September with a loan, an expense, a delivered order and one still owed to its customer. */
+    private function september(): void
+    {
+        $envelopes = new BudgetEnvelopeService;
+        $envelopes->post(EnvelopePostingType::Funding, [['budget_envelope_id' => $this->capital->id, 'amount_sen' => 100000]], '2026-09-15', 'loan', $this->admin->id, counterparty: PaidFrom::Lokman, fundType: FundType::Loan, receipt: $this->receipt());
+        $envelopes->post(EnvelopePostingType::Expense, [['budget_envelope_id' => $this->capital->id, 'amount_sen' => -500]], '2026-09-20', 'hosting', $this->admin->id, expenseCategory: ExpenseCategory::Software, receipt: $this->receipt());
+        Order::factory()->delivered()->create(['selling_price' => 1500, 'cost_price' => 0, 'transaction_fee' => 0, 'final_amount' => 1500, 'paid_at' => '2026-09-10 02:00:00', 'delivered_at' => '2026-09-10 02:00:00']);
+        Order::factory()->create(['order_number' => 'PG-OWED', 'selling_price' => 2000, 'cost_price' => 0, 'transaction_fee' => 0, 'final_amount' => 2000, 'payment_status' => PaymentStatus::Paid, 'paid_at' => '2026-09-25 02:00:00']);
+    }
+
+    private function closeSeptember(): AccountingPeriodClose
+    {
+        return app(MonthCloseService::class)->close(2026, 9, [['budget_envelope_id' => $this->capital->id, 'amount_sen' => 1500]],
+            [['cash_account_id' => CashAccount::query()->value('id'), 'balance_sen' => 99500]], 'test', $this->admin->id);
+    }
+
+    /** @return array<string, string> file name => contents */
+    private function unzip(MonthEndPack $pack): array
+    {
+        $local = tempnam(sys_get_temp_dir(), 'pack-test-');
+        file_put_contents($local, Storage::disk(config('filesystems.accounting_disk'))->get($pack->path));
+        $zip = new ZipArchive;
+        $zip->open($local);
+        $files = [];
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $files[$zip->getNameIndex($i)] = $zip->getFromIndex($i);
+        }
+        $zip->close();
+        unlink($local);
+
+        return $files;
+    }
+
+    private static function csvTotal(string $csv): int
+    {
+        $rows = array_slice(array_map('str_getcsv', array_filter(explode("\n", $csv))), 1);
+
+        return (int) round(array_sum(array_map(fn ($r) => (float) $r[2], $rows)) * 100);
+    }
+
+    public function test_a_close_builds_version_one_and_every_listing_adds_up_to_its_figure(): void
+    {
+        $this->september();
+        $close = $this->closeSeptember();
+
+        $pack = MonthEndPack::query()->sole();
+        $this->assertSame([1, MonthEndPack::READY], [$pack->version, $pack->status]);
+        $this->assertSame('accounting/month-end-packs/2026/09/month-end-pack-2026-09-v1.zip', $pack->path);
+
+        $files = $this->unzip($pack);
+        foreach (['01-summary-2026-09.pdf', '02-transaction-register-2026-09.csv', '03-envelope-ledger-2026-09.csv', '06-chip/payouts-2026-09.csv', '07-supplier-balances-2026-09.csv', '08-director-accounts-2026-09.csv', '10-proofs/index.csv', 'CHECKLIST.txt', 'INDEX.csv'] as $name) {
+            $this->assertArrayHasKey($name, $files, "{$name} is in the pack");
+        }
+        foreach (['assets', 'claims'] as $side) {
+            foreach ($close->equation[$side] as $key => $total) {
+                $this->assertSame($total, self::csvTotal($files["04-month-end-balances/{$key}.csv"]), "{$key} listing adds up to its figure");
+            }
+        }
+        $this->assertStringContainsString('PG-OWED', $files['04-month-end-balances/orders_undelivered_sen.csv']);
+        $this->assertCount(2, array_filter(array_keys($files), fn ($n) => str_starts_with($n, '10-proofs/') && str_ends_with($n, '.pdf')));
+        $this->assertStringNotContainsString('FILE MISSING', $files['10-proofs/index.csv']);
+        $this->assertStringContainsString('Lokman', $files['08-director-accounts-2026-09.csv']);
+    }
+
+    public function test_a_proof_file_gone_from_storage_is_flagged_not_hidden(): void
+    {
+        $this->september();
+        Bus::fake([BuildMonthEndPackJob::class]);
+        $this->closeSeptember();
+        $expense = BudgetEnvelopePosting::query()->where('type', 'expense')->sole();
+        Storage::disk(config('filesystems.accounting_disk'))->delete($expense->receipt_path);
+
+        $pack = MonthEndPack::query()->sole();
+        app(MonthEndPackService::class)->build($pack);
+
+        $this->assertStringContainsString('FILE MISSING: '.$expense->receipt_path, $this->unzip($pack->fresh())['10-proofs/index.csv']);
+    }
+
+    /** Decision 4: right after a close, a recomputed figure that differs is a bug: no pack, an alert. */
+    public function test_version_one_fails_and_alerts_when_a_figure_does_not_recompute(): void
+    {
+        $this->september();
+        Bus::fake([BuildMonthEndPackJob::class]);
+        $close = $this->closeSeptember();
+        $equation = $close->equation;
+        $equation['claims']['orders_undelivered_sen'] += 1;
+        AccountingPeriodClose::query()->whereKey($close->id)->update(['equation' => json_encode($equation)]);
+        $alerter = Mockery::mock(BackupFailureAlerter::class);
+        $alerter->shouldReceive('alert')->once()->withArgs(fn ($context, $message, $area) => $area === 'Month-end pack' && str_contains($message, 'Orders paid, not delivered'));
+        $this->app->instance(BackupFailureAlerter::class, $alerter);
+
+        $pack = MonthEndPack::query()->sole();
+        app(MonthEndPackService::class)->build($pack);
+
+        $this->assertSame(MonthEndPack::FAILED, $pack->fresh()->status);
+        $this->assertNull($pack->fresh()->path);
+    }
+
+    /** Decision 4: a close taken before rows were frozen (September, October 2026) prints its differences instead. */
+    public function test_a_close_without_frozen_rows_is_built_and_rebuilds_its_listings(): void
+    {
+        $this->september();
+        Bus::fake([BuildMonthEndPackJob::class]);
+        $close = $this->closeSeptember();
+        AccountingPeriodClose::query()->whereKey($close->id)->update(['position_lines' => null]);
+
+        $pack = app(MonthEndPackService::class)->request($close->fresh(), 'Backfill');
+        app(MonthEndPackService::class)->build($pack);
+
+        $this->assertSame(MonthEndPack::READY, $pack->fresh()->status);
+        $this->assertStringContainsString('rebuilt when the pack was made', $this->unzip($pack->fresh())['INDEX.csv']);
+    }
+
+    public function test_late_proof_on_a_closed_month_makes_the_next_version_and_a_reopen_voids_them(): void
+    {
+        $this->september();
+        Bus::fake([BuildMonthEndPackJob::class]);
+        $close = $this->closeSeptember();
+        $repayment = (new BudgetEnvelopeService)->post(EnvelopePostingType::Repayment, [['budget_envelope_id' => $this->capital->id, 'amount_sen' => -100]], '2026-10-02', 'repay', $this->admin->id, counterparty: PaidFrom::Lokman);
+        $expense = BudgetEnvelopePosting::query()->where('type', 'expense')->sole();
+
+        app(AccountingEvidenceService::class)->add(EvidenceSubject::EnvelopePosting, $expense->id, null, 'Second copy of the hosting invoice, sent late.', $this->admin->id);
+        app(AccountingEvidenceService::class)->add(EvidenceSubject::EnvelopePosting, $repayment->id, null, 'October is open, so no new September pack.', $this->admin->id);
+
+        $this->assertSame([1, 2], MonthEndPack::query()->orderBy('version')->pluck('version')->all());
+        Bus::assertDispatchedTimes(BuildMonthEndPackJob::class, 2);
+
+        app(MonthCloseService::class)->reopen($close, 'test', $this->admin->id);
+        $this->assertSame(0, MonthEndPack::query()->whereNull('voided_at')->count());
+    }
+
+    public function test_the_admin_downloads_a_ready_pack_and_rebuilds_one(): void
+    {
+        $this->september();
+        $close = $this->closeSeptember();
+        $this->actingAsSteppedUp(AdminUser::factory()->superAdmin()->create());
+
+        $preview = $this->getJson('/api/accounting/month-close?year=2026&month=9')->assertOk()->json('close.pack');
+        $this->assertSame([1, 'ready'], [$preview['version'], $preview['status']]);
+        $this->get("/api/accounting/month-end-packs/{$preview['id']}/download")->assertOk()->assertDownload('month-end-pack-2026-09-v1.zip');
+
+        $this->postJson("/api/accounting/month-close/{$close->id}/pack")->assertCreated();
+        $this->assertSame(2, MonthEndPack::query()->max('version'));
+    }
+}

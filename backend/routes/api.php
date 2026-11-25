@@ -977,6 +977,9 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::get('/month-close', [MonthCloseController::class, 'show']);
         Route::post('/month-close', [MonthCloseController::class, 'store']);
         Route::post('/month-close/{close}/reopen', [MonthCloseController::class, 'reopen']);
+        // ADR-083 2026-11-25 addendum, decision 1: the accountant's pack (Super Admin, like the rest of accounting).
+        Route::post('/month-close/{close}/pack', [MonthCloseController::class, 'rebuildPack']);
+        Route::get('/month-end-packs/{pack}/download', [MonthCloseController::class, 'downloadPack']);
         Route::post('/cash-accounts', [MonthCloseController::class, 'storeCashAccount']);
         Route::patch('/cash-accounts/{cashAccount}', [MonthCloseController::class, 'updateCashAccount']);
 
