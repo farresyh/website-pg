@@ -1,4 +1,4 @@
-import { apiFetch } from "@/lib/api-client";
+import { apiFetch, apiUpload } from "@/lib/api-client";
 
 /** ADR-083 decision 8, fills ADR-110 PR-B — Monthly Accounting Summary journal lines, one period at a time. */
 export interface MonthlyAccountingSummary {
@@ -105,6 +105,32 @@ export interface MonthClose {
   } | null;
   envelopes: { id: number; name: string }[];
   cash_accounts: { id: number; name: string }[];
+  /** ADR-083 2026-11-25 addendum, decision 5: records that moved real money with no proof; the month can't close while any is listed. */
+  proof_gaps: ProofGap[];
+}
+
+export type EvidenceSubjectType = "envelope_posting" | "supplier_transfer" | "wallet_manual_credit" | "wallet_closure_refund" | "voucher_cash_refund" | "withdrawal";
+
+export interface ProofGap {
+  subject_type: EvidenceSubjectType;
+  subject_label: string;
+  subject_id: number;
+  /** Malaysia day of the money movement. */
+  date: string;
+  amount_sen: number;
+  description: string;
+  /** `file_missing`: a proof is recorded but its file is not in storage. */
+  problem: "no_proof" | "file_missing";
+}
+
+/** ADR-083 2026-11-25 addendum, decision 6: a proof file or a written reason, allowed on a closed month too. */
+export function addAccountingEvidence(subjectType: EvidenceSubjectType, subjectId: number, proof: { file: File } | { note: string }) {
+  const formData = new FormData();
+  formData.append("subject_type", subjectType);
+  formData.append("subject_id", String(subjectId));
+  if ("file" in proof) formData.append("file", proof.file);
+  else formData.append("note", proof.note);
+  return apiUpload<{ evidence: { id: number } }>("/api/accounting/evidence", formData);
 }
 
 export interface CloseMonthValues {

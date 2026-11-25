@@ -1,0 +1,110 @@
+"use client";
+
+/**
+ * ADR-083 2026-11-25 addendum, decisions 5 and 6: the month's records that
+ * moved real money with no proof. Each takes a proof file or a written
+ * reason; the month can't close until the list is empty. Shown on a closed
+ * month too, where late proof is still accepted.
+ */
+
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Tag } from "@/components/ui/tag";
+import { ApiError } from "@/lib/api-client";
+import { notify } from "@/components/ui/toast";
+import { formatRm } from "@/lib/budget-envelopes";
+import { addAccountingEvidence, type ProofGap } from "@/lib/accounting-summary";
+
+const MIN_NOTE = 10;
+
+function messageOf(err: unknown): string {
+  if (!(err instanceof ApiError)) return "Something went wrong.";
+  const errors = err.payload?.errors as Record<string, string[]> | undefined;
+  return (errors ? Object.values(errors).flat()[0] : undefined) ?? err.message;
+}
+
+function GapRow({ gap, onAdded }: { gap: ProofGap; onAdded: () => Promise<void> | void }) {
+  const [open, setOpen] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const id = `${gap.subject_type}_${gap.subject_id}`;
+  const ready = file !== null || note.trim().length >= MIN_NOTE;
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await addAccountingEvidence(gap.subject_type, gap.subject_id, file ? { file } : { note: note.trim() });
+      notify.success("Proof added", `${gap.subject_label} · ${formatRm(gap.amount_sen)}`);
+      await onAdded();
+    } catch (err) {
+      notify.stickyError("Could not add the proof", messageOf(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <li className="py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-theme-sm text-gray-800 dark:text-white/90">
+            <span className="font-mono">{gap.date}</span> · {gap.subject_label} · <span className="font-mono">{formatRm(gap.amount_sen)}</span>
+            {gap.problem === "file_missing" && <Tag severity="danger" className="ml-2">File missing</Tag>}
+          </p>
+          <p className="truncate text-theme-xs text-gray-500 dark:text-gray-400">{gap.description}</p>
+        </div>
+        {!open && (
+          <Button size="small" variant="outlined" onClick={() => setOpen(true)}>
+            Add proof
+          </Button>
+        )}
+      </div>
+      {open && (
+        <form onSubmit={submit} className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <Label htmlFor={`${id}_file`}>Receipt or bank proof</Label>
+            <input
+              id={`${id}_file`}
+              type="file"
+              accept=".jpg,.jpeg,.png,.pdf"
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              className="block w-full text-theme-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-gray-100 file:px-3 file:py-2 file:text-theme-xs dark:text-gray-400 dark:file:bg-gray-800"
+            />
+          </div>
+          <div>
+            <Label htmlFor={`${id}_note`}>Or: why there is none</Label>
+            <Textarea id={`${id}_note`} value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={1000} disabled={file !== null} placeholder="e.g. Paid by card; the vendor issues no receipt. See the bank statement." />
+          </div>
+          <div className="flex gap-2 sm:col-span-2">
+            <Button type="submit" size="small" disabled={!ready || busy}>{busy ? "Saving…" : "Save proof"}</Button>
+            <Button type="button" size="small" variant="text" onClick={() => setOpen(false)} disabled={busy}>Cancel</Button>
+          </div>
+        </form>
+      )}
+    </li>
+  );
+}
+
+export function ProofGapsList({ gaps, onAdded }: { gaps: ProofGap[]; onAdded: () => Promise<void> | void }) {
+  if (gaps.length === 0) return null;
+
+  return (
+    <div className="mb-5 rounded-xl border border-warning-400 bg-warning-50 p-4 dark:border-warning-500/30 dark:bg-warning-500/10">
+      <p className="font-medium text-gray-800 dark:text-white/90">
+        {gaps.length} money record{gaps.length === 1 ? "" : "s"} without proof
+      </p>
+      <p className="text-theme-xs text-gray-600 dark:text-gray-300">
+        Attach the receipt or bank proof, or write why there is none. The accountant gets each one in the month-end pack.
+      </p>
+      <ul className="mt-2 divide-y divide-warning-400/30 dark:divide-warning-500/20">
+        {gaps.map((g) => (
+          <GapRow key={`${g.subject_type}:${g.subject_id}`} gap={g} onAdded={onAdded} />
+        ))}
+      </ul>
+    </div>
+  );
+}
