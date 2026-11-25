@@ -123,7 +123,9 @@ class MonthEndPackTest extends TestCase
             }
         }
         $this->assertStringContainsString('PG-OWED', $files['04-month-end-balances/orders_undelivered_sen.csv']);
-        $this->assertCount(2, array_filter(array_keys($files), fn ($n) => str_starts_with($n, '10-proofs/') && str_ends_with($n, '.pdf')));
+        $proofFiles = array_values(array_filter(array_keys($files), fn ($n) => str_starts_with($n, '10-proofs/') && str_ends_with($n, '.pdf')));
+        $this->assertCount(2, $proofFiles);
+        $this->assertStringEndsWith('/receipt.pdf', $proofFiles[0], 'a proof is named by what it is, not its random storage name');
         $this->assertStringNotContainsString('FILE MISSING', $files['10-proofs/index.csv']);
         $this->assertStringContainsString('Lokman', $files['08-director-accounts-2026-09.csv']);
     }

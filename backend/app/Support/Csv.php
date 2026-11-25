@@ -9,9 +9,9 @@ final class Csv
     public static function toString(array $header, iterable $rows): string
     {
         $out = fopen('php://temp', 'r+');
-        fputcsv($out, $header);
+        fputcsv($out, $header, escape: '');
         foreach ($rows as $row) {
-            fputcsv($out, $row);
+            fputcsv($out, $row, escape: '');
         }
         rewind($out);
         $csv = stream_get_contents($out);

@@ -83,6 +83,9 @@
 <h2>Supplier balances at the month end</h2>
 <table class="rows">
     <tr><th>Supplier</th><th class="num">Supplier says</th><th class="num">Our ledger</th><th class="num">Difference</th><th>Source</th></tr>
+    @if($suppliers === [])
+        <tr><td colspan="5" class="muted">No API supplier had a balance with us this month.</td></tr>
+    @endif
     @foreach($suppliers as $s)
         <tr><td>{{ $s['supplier'] }} ({{ $s['currency'] }})</td><td class="num">{{ $s['reported'] ?? 'not recorded' }}</td><td class="num">{{ $s['ledger'] }}</td><td class="num">{{ $s['difference'] ?? '' }}</td><td>{{ $s['source'] }}@if($s['note'])<br><span class="muted">{{ $s['note'] }}</span>@endif</td></tr>
     @endforeach

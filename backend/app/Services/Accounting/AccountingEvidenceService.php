@@ -76,8 +76,9 @@ final class AccountingEvidenceService
         return $records
             ->map(function (array $r) use ($evidence, $disk) {
                 $rows = $evidence->get($r['subject_type']->value.':'.$r['id'], collect());
-                $files = collect($r['file'] === null ? [] : [['disk' => $r['file']['disk'], 'path' => $r['file']['path'], 'name' => basename($r['file']['path'])]])
-                    ->concat($rows->whereNotNull('path')->map(fn (AccountingEvidence $e) => ['disk' => $disk, 'path' => $e->path, 'name' => $e->original_name ?? basename($e->path)]))
+                // Stored files have random names; the pack names a record's own file by what it is.
+                $files = collect($r['file'] === null ? [] : [['disk' => $r['file']['disk'], 'path' => $r['file']['path'], 'name' => 'receipt.'.pathinfo($r['file']['path'], PATHINFO_EXTENSION)]])
+                    ->concat($rows->whereNotNull('path')->map(fn (AccountingEvidence $e) => ['disk' => $disk, 'path' => $e->path, 'name' => "added-{$e->id}-".($e->original_name ?? basename($e->path))]))
                     ->map(fn (array $f) => [...$f, 'exists' => Storage::disk($f['disk'])->exists($f['path'])])
                     ->values()->all();
                 $notes = $rows->whereNotNull('note')->pluck('note')->values()->all();
