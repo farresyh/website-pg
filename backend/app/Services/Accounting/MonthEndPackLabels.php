@@ -62,4 +62,19 @@ final class MonthEndPackLabels
     {
         return self::POSITION[$key] ?? $key;
     }
+
+    /**
+     * A stored figure set in the order these labels list it. MySQL keeps a
+     * JSON column's keys in its own order, not the order they were written,
+     * so a close read back from it would print jumbled. Keys with no label
+     * (none today) follow in their stored order.
+     *
+     * @param  array<string, mixed>  $figures
+     * @param  array<string, string>  $labels  self::PROFIT or self::POSITION
+     * @return array<string, mixed>
+     */
+    public static function ordered(array $figures, array $labels): array
+    {
+        return [...array_intersect_key(array_merge($labels, $figures), $figures), ...array_diff_key($figures, $labels)];
+    }
 }
