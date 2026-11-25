@@ -216,7 +216,7 @@ class BudgetEnvelopeControllerTest extends TestCase
         $this->assertStringContainsString('text/csv', $response->headers->get('Content-Type'));
 
         $rows = array_map(fn (string $line) => str_getcsv($line), array_values(array_filter(explode("\n", $response->streamedContent()))));
-        $this->assertSame(['Posting', 'Transaction Date', 'Recorded At', 'Type', 'Envelope', 'Amount (RM)', 'Description', 'Counterparty', 'Fund Type', 'Expense Category', 'Reference', 'Recorded By', 'Has Receipt', 'Status'], $rows[0]);
+        $this->assertSame(['Posting', 'Transaction Date', 'Recorded At (Kuala Lumpur)', 'Type', 'Envelope', 'Amount (RM)', 'Description', 'Counterparty', 'Fund Type', 'Expense Category', 'Reference', 'Recorded By', 'Has Receipt', 'Status'], $rows[0]);
 
         $original = collect($rows)->first(fn ($r) => $r[0] === (string) $postingId);
         $reversal = collect($rows)->first(fn ($r) => str_contains($r[6] ?? '', "reversing posting #{$postingId}"));
