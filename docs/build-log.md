@@ -2546,3 +2546,31 @@ The ZIP holds:
 - Rebuild makes version 2;
 - the summary PDF reads correctly on 3 pages.
 
+## 2026-11-25 — Release #860 (`staging`→`main`, founder: release PR 2, 3a and 3b together)
+
+Merge `e189e628`, box release `83944834`, deployed 07:11 UTC, migration batch 81. Carries #857, #858 and #859: item 81 PR 2, PR 3a and PR 3b.
+
+**Checked on prod after the deploy (read-only):**
+- `current` → `83944834` (`e189e62`); `/api/health` 200.
+- All four migrations ran.
+- `app:snapshot-supplier-balances` is scheduled `0 0 1 * *` in KL; next run 00:00 KL on 1 December.
+- Proof gaps: 0 for September, October and November.
+- `app:build-missing-month-end-packs --dry-run` lists September 2026 and October 2026. It has not been run for real yet: that needs the founder's go-ahead, since it writes to the accounting bucket.
+
+## 2026-11-25 — September and October month-end packs built on prod; summary line order fixed
+
+**Ran** (founder's go-ahead): `php artisan app:build-missing-month-end-packs` on the prod box. It queued and built September v1 (3,453,130 bytes, 54 files, 25 proofs) and October v1 (1,987,413 bytes, 44 files, 14 proofs) under `accounting/month-end-packs/2026/09|10/`.
+
+**Checked** by downloading both (read-only):
+- 0 FILE MISSING and 0 NO PROOF.
+- Every listing equals its figure.
+- Digiflazz supplier balance against our ledger: difference 0 in both months.
+- Director accounts: Lokman RM30,500.00 and Farres RM120.67 at the end of October.
+- September's differences page shows exactly the known close-3 wallet line (RM225.99 frozen against RM347.96 recomputed). October has no differences.
+
+**Bug found in the real packs.** The summary and cash-equation lines printed jumbled, with COGS before revenue. MySQL returns a JSON column's keys in its own order (shortest first), while the local sqlite tests kept insertion order. No figure was wrong.
+- Fix: `MonthEndPackLabels::ordered()` prints figures in the admin's order.
+- Test: `MonthEndPackLabelsTest` uses MySQL's key order.
+
+Once the fix is live, September and October are rebuilt as version 2; version 1 stays on file.
+
