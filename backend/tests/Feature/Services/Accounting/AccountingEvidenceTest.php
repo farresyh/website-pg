@@ -120,14 +120,55 @@ class AccountingEvidenceTest extends TestCase
         $this->assertSame([], $this->gaps());
     }
 
-    public function test_a_receipt_column_whose_file_is_gone_is_a_gap(): void
+    /**
+     * ADR-083 2026-11-25 (Monthly Summary speed) addendum, decision 1: a file
+     * found once is remembered (stored files are never replaced or deleted
+     * by the app), so the page doesn't ask R2 again. Close and the pack
+     * always ask; a file they don't find is forgotten and shows as a gap.
+     */
+    public function test_a_file_found_once_is_remembered_until_a_fresh_check_misses_it(): void
     {
         $posting = $this->expense(receipt: $this->receipt());
         $this->assertSame([], $this->gaps());
 
         Storage::disk(config('filesystems.accounting_disk'))->delete($posting->receipt_path);
+        $this->assertSame([], $this->gaps(), 'the page trusts a file it already found');
+
+        $gap = [['subject_type' => 'envelope_posting', 'subject_id' => $posting->id, 'problem' => 'file_missing']];
+        $fresh = array_map(fn (array $g) => ['subject_type' => $g['subject_type'], 'subject_id' => $g['subject_id'], 'problem' => $g['problem']], $this->evidence()->gapsFor(2026, 10, fresh: true));
+        $this->assertSame($gap, $fresh);
+        $this->assertSame($gap, $this->gaps(), 'a fresh miss is forgotten, so the page shows it');
+    }
+
+    public function test_a_missing_file_is_asked_for_again_on_every_read(): void
+    {
+        $posting = $this->expense(receipt: $this->receipt());
+        $disk = Storage::disk(config('filesystems.accounting_disk'));
+        $bytes = $disk->get($posting->receipt_path);
+        $disk->delete($posting->receipt_path);
 
         $this->assertSame([['subject_type' => 'envelope_posting', 'subject_id' => $posting->id, 'problem' => 'file_missing']], $this->gaps());
+
+        $disk->put($posting->receipt_path, $bytes);
+        $this->assertSame([], $this->gaps());
+    }
+
+    public function test_close_refuses_naming_each_record_whose_file_it_cannot_find(): void
+    {
+        AccountingPeriodClose::query()->create([
+            'period_month' => '2026-09-01', 'operating_profit_sen' => 0, 'prior_adjustment_sen' => 0, 'allocated_sen' => 0,
+            'profit_lines' => [], 'cash_balances' => [], 'equation' => [], 'gap_sen' => 0, 'closed_by' => $this->admin->id,
+        ]);
+        $posting = $this->expense(receipt: $this->receipt());
+        $this->assertSame([], $this->gaps());
+        Storage::disk(config('filesystems.accounting_disk'))->delete($posting->receipt_path);
+
+        try {
+            app(MonthCloseService::class)->close(2026, 10, [], [], null, $this->admin->id);
+            $this->fail('the close should refuse');
+        } catch (ValidationException $e) {
+            $this->assertStringContainsString("#{$posting->id} (file missing)", $e->getMessage());
+        }
     }
 
     public function test_a_written_reason_or_a_late_file_clears_the_gap(): void

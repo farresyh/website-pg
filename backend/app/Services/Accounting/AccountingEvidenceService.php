@@ -15,6 +15,7 @@ use App\Support\MalaysiaTime;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
@@ -25,8 +26,12 @@ use Illuminate\Validation\ValidationException;
  *
  * A record has proof when its own file exists on its disk, or an evidence
  * row holds a file that exists, or an evidence row holds a written reason.
- * Existence is checked, not just the column: two September receipts point
- * at files that are not in the bucket.
+ * Existence is checked, not just the column: two September receipts once
+ * pointed at files that were not in the bucket. A file found once is
+ * remembered, because the app never replaces or deletes a stored file;
+ * a missing one is asked for on every read. The close and the pack ask
+ * R2 every time (`fresh`), and forget a file they can't find (ADR-083
+ * 2026-11-25 Monthly Summary speed addendum, decision 1).
  */
 final class AccountingEvidenceService
 {
@@ -48,11 +53,11 @@ final class AccountingEvidenceService
      *
      * @return list<array{subject_type: string, subject_label: string, subject_id: int, date: string, amount_sen: int, description: string, problem: 'no_proof'|'file_missing'}>
      */
-    public function gapsFor(int $year, int $month): array
+    public function gapsFor(int $year, int $month, bool $fresh = false): array
     {
         return array_values(array_map(
             fn (array $p) => array_intersect_key($p, array_flip(['subject_type', 'subject_label', 'subject_id', 'date', 'amount_sen', 'description', 'problem'])),
-            array_filter($this->proofsFor($year, $month), fn (array $p) => $p['problem'] !== null),
+            array_filter($this->proofsFor($year, $month, $fresh), fn (array $p) => $p['problem'] !== null),
         ));
     }
 
@@ -63,7 +68,7 @@ final class AccountingEvidenceService
      *
      * @return list<array{subject_type: string, subject_label: string, subject_id: int, date: string, amount_sen: int, description: string, problem: ?string, files: list<array{disk: string, path: string, name: string, exists: bool}>, notes: list<string>}>
      */
-    public function proofsFor(int $year, int $month): array
+    public function proofsFor(int $year, int $month, bool $fresh = false): array
     {
         $records = collect(EvidenceSubject::cases())->flatMap(fn (EvidenceSubject $subject) => $this->records($subject, $year, $month));
         $evidence = AccountingEvidence::query()
@@ -74,12 +79,12 @@ final class AccountingEvidenceService
         $disk = config('filesystems.accounting_disk');
 
         return $records
-            ->map(function (array $r) use ($evidence, $disk) {
+            ->map(function (array $r) use ($evidence, $disk, $fresh) {
                 $rows = $evidence->get($r['subject_type']->value.':'.$r['id'], collect());
                 // Stored files have random names; the pack names a record's own file by what it is.
                 $files = collect($r['file'] === null ? [] : [['disk' => $r['file']['disk'], 'path' => $r['file']['path'], 'name' => 'receipt.'.pathinfo($r['file']['path'], PATHINFO_EXTENSION)]])
                     ->concat($rows->whereNotNull('path')->map(fn (AccountingEvidence $e) => ['disk' => $disk, 'path' => $e->path, 'name' => "added-{$e->id}-".($e->original_name ?? basename($e->path))]))
-                    ->map(fn (array $f) => [...$f, 'exists' => Storage::disk($f['disk'])->exists($f['path'])])
+                    ->map(fn (array $f) => [...$f, 'exists' => $this->fileExists($f['disk'], $f['path'], $fresh)])
                     ->values()->all();
                 $notes = $rows->whereNotNull('note')->pluck('note')->values()->all();
                 $proved = $notes !== [] || collect($files)->contains('exists', true);
@@ -99,6 +104,19 @@ final class AccountingEvidenceService
             ->sortBy([['date', 'asc'], ['subject_type', 'asc'], ['subject_id', 'asc']])
             ->values()
             ->all();
+    }
+
+    private function fileExists(string $disk, string $path, bool $fresh): bool
+    {
+        $key = "accounting-file-found:{$disk}:{$path}";
+        if (! $fresh && Cache::get($key) === true) {
+            return true;
+        }
+
+        $exists = Storage::disk($disk)->exists($path);
+        $exists ? Cache::forever($key, true) : Cache::forget($key);
+
+        return $exists;
     }
 
     /**

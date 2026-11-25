@@ -15,7 +15,7 @@ import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
 import { ApiError } from "@/lib/api-client";
 import { InfoTooltip } from "@/components/dashboard/InfoTooltip";
-import { type MonthClose, type MonthlyAccountingSummary, getMonthClose, getMonthlyAccountingSummary } from "@/lib/accounting-summary";
+import { type MonthClose, type MonthlyAccountingSummary, getMonthClose } from "@/lib/accounting-summary";
 import { MonthClosePanel } from "@/components/accounting/MonthClosePanel";
 
 function rm(sen: number): string {
@@ -67,15 +67,15 @@ export default function MonthlyAccountingSummaryPage() {
   const now = new Date();
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth() + 1);
-  const [summary, setSummary] = useState<MonthlyAccountingSummary | null>(null);
   const [monthClose, setMonthClose] = useState<MonthClose | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const summary: MonthlyAccountingSummary | null = monthClose?.lines ?? null;
 
   function load(y: number, m: number) {
-    return Promise.all([getMonthlyAccountingSummary(y, m), getMonthClose(y, m)])
-      .then(([s, c]) => {
+    // One request: the close preview carries the journal lines (ADR-083 2026-11-25 Monthly Summary speed addendum).
+    return getMonthClose(y, m)
+      .then((c) => {
         setError(null);
-        setSummary(s);
         setMonthClose(c);
       })
       .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Could not load the summary."));

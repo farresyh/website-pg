@@ -55,6 +55,7 @@ class TaskSchedule
 
     /** Stale → admin Dashboard only. */
     public const ROUTINE = [
+        'closed-month-check',
         'player-validation-pruning',
         'supplier-request-log-pruning',
         'job-batch-pruning',
@@ -423,6 +424,15 @@ class TaskSchedule
         // balance at the instant the month ends, for the month-end pack. Monthly
         // and exactly at 00:00 KL, not daily: a later run would be a different
         // instant, and a missed one can't be retaken (CRITICAL).
+        // ADR-083 2026-11-25 (Monthly Summary speed) addendum, decision 3 —
+        // ADR-127 decision 3's alert: a closed month must not move. Stores
+        // each close's live figure for the Monthly Summary preview.
+        $schedule->command('app:check-closed-months')
+            ->dailyAt('03:30')
+            ->timezone(MalaysiaTime::TIMEZONE)
+            ->name('closed-month-check')
+            ->withoutOverlapping($overlap);
+
         $schedule->command('app:snapshot-supplier-balances')
             ->monthlyOn(1, '00:00')
             ->timezone(MalaysiaTime::TIMEZONE)
