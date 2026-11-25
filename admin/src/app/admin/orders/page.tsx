@@ -64,6 +64,7 @@ import {
   type OrderStatusFilter,
   type OrderSummary,
   type IssueVoucherResult,
+  type OrderPaymentFilter,
   type OrderSourceFilter,
   type OrderTypeFilter,
   listOrders,
@@ -107,11 +108,22 @@ const STATUS_FILTERS: { value: OrderStatusFilter; label: string }[] = [
   // card; Reports' "View failed orders" opens it via ?status=failed.
   { value: "failed", label: "Failed" },
   { value: "needs_review", label: "Needs Review" },
-  { value: "pending_delivery", label: "Pending (Supplier)" },
+  // ADR-092 2026-11-26 addendum: in progress, processing + pending at the supplier.
   { value: "processing", label: "Processing" },
   { value: "completed", label: "Completed" },
-  { value: "awaiting_payment", label: "Awaiting Payment" },
   { value: "today", label: "Today" },
+];
+
+/**
+ * ADR-092 2026-11-26 addendum: Paid by default, so unpaid checkouts stay
+ * out of the list and the cards. Waiting is ADR-021's "may have paid,
+ * CHIP hasn't said"; a `?payment=` deep link opens on it.
+ */
+const PAYMENT_FILTERS: { value: OrderPaymentFilter | "all"; label: string }[] = [
+  { value: "paid", label: "Paid" },
+  { value: "pending", label: "Waiting for payment" },
+  { value: "failed", label: "Payment failed" },
+  { value: "all", label: "All payments" },
 ];
 
 /**
@@ -202,7 +214,9 @@ function OrdersPageInner() {
     const fromUrl = searchParams.get("status");
     return STATUS_FILTERS.find((f) => f.value === fromUrl)?.value ?? "all";
   });
-  const [search, setSearch] = useState("");
+  const [payment, setPayment] = useState<OrderPaymentFilter | "all">(() => PAYMENT_FILTERS.find((f) => f.value === searchParams.get("payment"))?.value ?? "paid");
+  // Membership's "View orders" links here with ?search=.
+  const [search, setSearch] = useState(() => searchParams.get("search") ?? "");
   const debouncedSearch = useDebouncedValue(search);
   const [pageNumber, setPageNumber] = useState(1);
   // ADR-108 decisions 5-7 — Source/Game/date-range, each orthogonal to
@@ -244,6 +258,7 @@ function OrdersPageInner() {
   const orderFilters = useMemo(
     () => ({
       status,
+      payment: payment === "all" ? undefined : payment,
       search: debouncedSearch || undefined,
       page: pageNumber,
       source: source === "all" ? undefined : source,
@@ -252,15 +267,16 @@ function OrdersPageInner() {
       dateFrom,
       dateTo,
     }),
-    [status, debouncedSearch, pageNumber, source, orderType, gameId, dateFrom, dateTo],
+    [status, payment, debouncedSearch, pageNumber, source, orderType, gameId, dateFrom, dateTo],
   );
   // Adjusted during render (React's own pattern for "reset state when
   // other state changes"), not in an effect — resets pagination to 1
   // whenever the filter/search changes, without a synchronous setState
   // call inside an effect.
-  const [paginationFilterKey, setPaginationFilterKey] = useState({ status, search: debouncedSearch, source, orderType, gameId, dateFrom, dateTo });
+  const [paginationFilterKey, setPaginationFilterKey] = useState({ status, payment, search: debouncedSearch, source, orderType, gameId, dateFrom, dateTo });
   if (
     paginationFilterKey.status !== status ||
+    paginationFilterKey.payment !== payment ||
     paginationFilterKey.search !== debouncedSearch ||
     paginationFilterKey.source !== source ||
     paginationFilterKey.orderType !== orderType ||
@@ -268,7 +284,7 @@ function OrdersPageInner() {
     paginationFilterKey.dateFrom !== dateFrom ||
     paginationFilterKey.dateTo !== dateTo
   ) {
-    setPaginationFilterKey({ status, search: debouncedSearch, source, orderType, gameId, dateFrom, dateTo });
+    setPaginationFilterKey({ status, payment, search: debouncedSearch, source, orderType, gameId, dateFrom, dateTo });
     setPageNumber(1);
   }
   const [page, setPage] = useState<OrderPage | null>(null);
@@ -869,7 +885,15 @@ function OrdersPageInner() {
         </p>
       )}
 
-      <OrderSummaryCards summary={summary} activeStatus={status} onSelect={setStatus} />
+      {/* ADR-092 2026-11-26 addendum: cards count paid orders, so a click shows paid orders. */}
+      <OrderSummaryCards
+        summary={summary}
+        activeStatus={status}
+        onSelect={(next) => {
+          setStatus(next);
+          setPayment("paid");
+        }}
+      />
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <input
@@ -900,6 +924,17 @@ function OrdersPageInner() {
         </div>
       </div>
 
+      {/* ADR-092 2026-11-26 addendum: a customer who says they paid may sit under
+          Payment failed or Waiting; always shown while searching paid orders. */}
+      {debouncedSearch && payment === "paid" && (
+        <p className="-mt-2 mb-4 text-theme-sm text-ink-muted">
+          Showing paid orders only ·{" "}
+          <button type="button" onClick={() => setPayment("all")} className="font-medium text-cyan-ink hover:underline">
+            Show all payments
+          </button>
+        </p>
+      )}
+
       {/* ADR-108 decisions 5-8 — Source/Game/date-range filters + Columns toggle, orthogonal to the status tabs above. */}
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Select value={orderType} options={TYPE_FILTERS} optionLabel="label" optionValue="value" onValueChange={(e) => setOrderType(e.value as OrderTypeFilter | "all")}>
@@ -912,6 +947,26 @@ function OrdersPageInner() {
               <SelectPopup>
                 <SelectList>
                   {TYPE_FILTERS.map((opt, index) => (
+                    <SelectOption key={opt.value} index={index}>
+                      {opt.label}
+                    </SelectOption>
+                  ))}
+                </SelectList>
+              </SelectPopup>
+            </SelectPositioner>
+          </SelectPortal>
+        </Select>
+
+        <Select value={payment} options={PAYMENT_FILTERS} optionLabel="label" optionValue="value" onValueChange={(e) => setPayment(e.value as OrderPaymentFilter | "all")}>
+          <SelectTrigger className="min-w-[11rem]" aria-label="Payment">
+            <SelectValue />
+            <SelectIndicator />
+          </SelectTrigger>
+          <SelectPortal>
+            <SelectPositioner>
+              <SelectPopup>
+                <SelectList>
+                  {PAYMENT_FILTERS.map((opt, index) => (
                     <SelectOption key={opt.value} index={index}>
                       {opt.label}
                     </SelectOption>
