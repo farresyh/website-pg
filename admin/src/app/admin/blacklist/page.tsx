@@ -23,12 +23,12 @@ import { Tag } from "@/components/ui/tag";
 import { Button } from "@/components/ui/button";
 import { Plus as PlusIcon } from "@primeicons/react/plus";
 import { useClientSession } from "@/hooks/useClientSession";
+import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
 import { getClientSession } from "@/lib/session";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
 import {
   type BlacklistEntry,
-  type BlacklistIndexResponse,
   listBlacklistEntries,
   createBlacklistEntry,
   deactivateBlacklistEntry,
@@ -46,19 +46,14 @@ export default function BlacklistPage() {
   const router = useRouter();
   const session = useClientSession();
 
-  const [data, setData] = useState<BlacklistIndexResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [deactivatingId, setDeactivatingId] = useState<number | null>(null);
   const [historyEntryId, setHistoryEntryId] = useState<number | null>(null);
 
-  async function refresh() {
-    try {
-      setData(await listBlacklistEntries());
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not load blacklist entries.");
-    }
-  }
+  const list = useListQuery(session ? "blacklist" : null, listBlacklistEntries);
+  const data = list.data;
+  const error = listErrorMessage(list.error, "Could not load blacklist entries.");
+  const refresh = list.reload;
 
   useEffect(() => {
     // A plain function call, not the useClientSession() hook above: this
@@ -72,12 +67,6 @@ export default function BlacklistPage() {
       router.replace("/login");
       return;
     }
-
-    listBlacklistEntries()
-      .then(setData)
-      .catch((err: unknown) => {
-        setError(err instanceof ApiError ? err.message : "Could not load blacklist entries.");
-      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -86,7 +75,7 @@ export default function BlacklistPage() {
     await createBlacklistEntry(values);
     notify.success("Blacklist entry added");
     setIsModalOpen(false);
-    await refresh();
+    refresh();
   }
 
   async function handleDeactivate(entry: BlacklistEntry) {
@@ -96,7 +85,7 @@ export default function BlacklistPage() {
     try {
       await deactivateBlacklistEntry(entry.id);
       notify.success("Entry deactivated");
-      await refresh();
+      refresh();
     } catch (err) {
       notify.error("Could not deactivate entry", err instanceof ApiError ? err.message : "Action failed.");
     } finally {
@@ -138,7 +127,7 @@ export default function BlacklistPage() {
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={data?.entries ?? []} dataKey="id" loading={data === null && !error}>
+          <DataTable data={data?.entries ?? []} dataKey="id" loading={list.loading}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
