@@ -412,7 +412,7 @@ export default function ProductManagerPage() {
             {tab === "available" && (
               <div className="overflow-hidden rounded-2xl border border-border bg-surface">
                 <div className="max-w-full overflow-x-auto">
-                  <DataTable data={items ?? []} dataKey="id">
+                  <DataTable data={items ?? []} dataKey="id" loading={items === null}>
                     <DataTableTableContainer>
                       <DataTableTable>
                         <DataTableTHead className="border-b border-border">
@@ -487,7 +487,6 @@ export default function ProductManagerPage() {
                       </DataTableTable>
                     </DataTableTableContainer>
                   </DataTable>
-                  {items === null && <p className="p-6 text-center text-sm text-ink-muted">Loading…</p>}
                 </div>
               </div>
             )}
@@ -625,7 +624,7 @@ export default function ProductManagerPage() {
 
       <div className="overflow-hidden rounded-2xl border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={visibleCategories} dataKey="_key">
+          <DataTable data={visibleCategories} dataKey="_key" loading={categories === null && !error}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-border">
@@ -681,9 +680,6 @@ export default function ProductManagerPage() {
 
           {categories !== null && visibleCategories.length === 0 && (
             <p className="p-6 text-center text-sm text-ink-muted">No groups found.</p>
-          )}
-          {categories === null && !error && (
-            <p className="p-6 text-center text-sm text-ink-muted">Loading…</p>
           )}
         </div>
       </div>

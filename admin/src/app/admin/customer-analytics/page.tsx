@@ -301,7 +301,7 @@ export default function CustomerAnalyticsPage() {
       {/* ANL-3: customer table */}
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={page?.data ?? []} dataKey="customer_email">
+          <DataTable data={page?.data ?? []} dataKey="customer_email" loading={page === null && !error}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead>
@@ -359,9 +359,6 @@ export default function CustomerAnalyticsPage() {
           </DataTable>
           {page?.data.length === 0 && (
             <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">No customers found.</p>
-          )}
-          {page === null && !error && (
-            <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">Loading…</p>
           )}
         </div>
       </div>

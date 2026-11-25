@@ -139,7 +139,7 @@ export default function CrawlerRulesPage() {
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={rules ?? []} dataKey="id">
+          <DataTable data={rules ?? []} dataKey="id" loading={rules === null && !error}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
@@ -178,7 +178,6 @@ export default function CrawlerRulesPage() {
           </DataTable>
 
           {rules?.length === 0 && <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">No crawler rules yet.</p>}
-          {rules === null && !error && <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">Loading…</p>}
         </div>
       </div>
 

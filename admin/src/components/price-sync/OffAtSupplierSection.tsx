@@ -104,7 +104,7 @@ export default function OffAtSupplierSection({
 
       <div className="mb-8 overflow-hidden rounded-2xl border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={items ?? []} dataKey="id">
+          <DataTable data={items ?? []} dataKey="id" loading={items === null}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-border">
@@ -156,7 +156,6 @@ export default function OffAtSupplierSection({
             </DataTableTableContainer>
           </DataTable>
           {items?.length === 0 && <p className="p-6 text-center text-sm text-ink-muted">No package is off at its supplier.</p>}
-          {items === null && <p className="p-6 text-center text-sm text-ink-muted">Loading…</p>}
         </div>
       </div>
     </>

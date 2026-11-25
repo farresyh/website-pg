@@ -191,7 +191,7 @@ export default function WithdrawalsPage() {
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={rows} dataKey="id">
+          <DataTable data={rows} dataKey="id" loading={data === null && !error}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
@@ -279,9 +279,6 @@ export default function WithdrawalsPage() {
 
           {rows.length === 0 && data !== null && (
             <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">No payout tickets yet.</p>
-          )}
-          {data === null && !error && (
-            <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">Loading…</p>
           )}
         </div>
       </div>

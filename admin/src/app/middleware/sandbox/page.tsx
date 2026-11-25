@@ -296,7 +296,7 @@ export default function SandboxOrdersPage() {
 
       <div className="overflow-hidden rounded-2xl border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={page?.data ?? []} dataKey="id">
+          <DataTable data={page?.data ?? []} dataKey="id" loading={page === null && !error}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-border">
@@ -342,9 +342,6 @@ export default function SandboxOrdersPage() {
 
           {page?.data.length === 0 && (
             <p className="p-6 text-center text-sm text-ink-muted">No test orders yet.</p>
-          )}
-          {page === null && !error && (
-            <p className="p-6 text-center text-sm text-ink-muted">Loading…</p>
           )}
         </div>
       </div>
