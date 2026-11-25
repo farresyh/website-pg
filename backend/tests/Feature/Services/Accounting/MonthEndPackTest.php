@@ -208,4 +208,20 @@ class MonthEndPackTest extends TestCase
         $this->postJson("/api/accounting/month-close/{$close->id}/pack")->assertCreated();
         $this->assertSame(2, MonthEndPack::query()->max('version'));
     }
+
+    /** Decision 13: September and October 2026 get theirs once, by hand; a rerun does nothing. */
+    public function test_the_backfill_command_queues_a_pack_only_for_closes_without_one(): void
+    {
+        $this->september();
+        Bus::fake([BuildMonthEndPackJob::class]);
+        $close = $this->closeSeptember();
+        MonthEndPack::query()->delete();
+
+        $this->artisan('app:build-missing-month-end-packs --dry-run')->expectsOutput('Would queue: September 2026')->assertSuccessful();
+        $this->assertSame(0, MonthEndPack::query()->count());
+
+        $this->artisan('app:build-missing-month-end-packs')->assertSuccessful();
+        $this->artisan('app:build-missing-month-end-packs')->expectsOutput('Every closed month already has a pack.')->assertSuccessful();
+        $this->assertSame([$close->id], MonthEndPack::query()->pluck('accounting_period_close_id')->all());
+    }
 }
