@@ -2546,3 +2546,14 @@ The ZIP holds:
 - Rebuild makes version 2;
 - the summary PDF reads correctly on 3 pages.
 
+## 2026-11-25 — Release #860 (`staging`→`main`, founder: release PR 2, 3a and 3b together)
+
+Merge `e189e628`, box release `83944834`, deployed 07:11 UTC, migration batch 81. Carries #857, #858 and #859: item 81 PR 2, PR 3a and PR 3b.
+
+**Checked on prod after the deploy (read-only):**
+- `current` → `83944834` (`e189e62`); `/api/health` 200.
+- All four migrations ran.
+- `app:snapshot-supplier-balances` is scheduled `0 0 1 * *` in KL; next run 00:00 KL on 1 December.
+- Proof gaps: 0 for September, October and November.
+- `app:build-missing-month-end-packs --dry-run` lists September 2026 and October 2026. It has not been run for real yet: that needs the founder's go-ahead, since it writes to the accounting bucket.
+

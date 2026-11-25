@@ -685,7 +685,7 @@ Unscheduled ideas, not on the backlog:
 
 # 14. Build Status
 
-**Where things stand (checked read-only on prod 2026-11-22, after release #832; release and dormancy facts re-checked 2026-11-25, after release #856).** The platform
+**Where things stand (checked read-only on prod 2026-11-22, after release #832; release and dormancy facts re-checked 2026-11-25, after release #860).** The platform
 is feature-complete and live in production: storefront (plus every Affiliate
 whitelabel brand), admin panel, Affiliate/Reseller portal, and the
 developer-docs site. CHIP FPX and DuitNow QR payments and the CHIP + Digiflazz
@@ -732,9 +732,9 @@ through a Purchase Balance top-up. The history of the switches is in the build-l
 Maybank2u) and DuitNow QR (`PG-L4RCBELJ9RE3`, RM25.70) each completed with
 real money and were delivered.
 
-**Latest release 2026-11-25 (`staging`→`main`, PR #856, founder).** Merge `f257007c`, box release `83939603` (deployed 05:17 UTC), batch 80 (`withdrawals` + `transferred_on`, `bank_reference`, `proof_path`). Carries #855 (item 81 PR 1: an affiliate payout is recorded with its bank proof, transfer day and reference behind the step-up; a CHIP settlement can't add a transaction to a closed month, ADR-083 2026-11-25 addendum) and docs #854. Recorded in `build-log.md`.
+**Latest release 2026-11-25 (`staging`→`main`, PR #860, founder).** Merge `e189e628`, box release `83944834` (deployed 07:11 UTC), batch 81 (`accounting_evidence`, `position_lines`, `supplier_balance_snapshots`, `month_end_packs`). Carries item 81 PR 2 (#857), PR 3a (#858) and PR 3b (#859): the month-end pack, the proof gate on month close, frozen balance listings and the month-end supplier balance snapshot (ADR-083 2026-11-25 addendum). The snapshot task first runs at 00:00 KL on 2026-12-01. Recorded in `build-log.md`.
 
-**Previous release 2026-11-24 (PR #853).** Merge `a387cd41`, box release `83898144`, batch 79: #852 (MLBB player-check fallback) and #851 (supplier reference registry, item 190).
+**Previous release 2026-11-25 (PR #856).** Merge `f257007c`, box release `83939603`, batch 80: #855 (item 81 PR 1: withdrawal payout proof, CHIP upload refused in a closed month).
 
 **Not yet seen on prod:**
 - the first affiliate auto-payout ticket (ADR-132): due 2026-12-01 if PajoStore's payable (balance less the tier-fee reserve) is at least RM10; it is the first affiliate with bank details;
@@ -854,7 +854,7 @@ before building.
 - **128** Shared admin loading skeleton: one skeleton in the admin `DataTable`, so every list gets it (founder, 2026-11-24: build it). A visual change: the founder signs off on the look. Details below.
 
 **B. Needs a short grill / ADR addendum first** (in this order, founder, 2026-11-24; 190 done first, see Recently closed)
-- **81** Month-end pack: one download per closed month for an outside accountant, everything about the money with nothing missing ([ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-11-25 addendum, Accepted after grill Q1–Q19, a three-fork stress test and a code trace). Three PRs: PR 1 (withdrawal payout proof, CHIP upload refused in a closed month; must be live before 2026-12-01) released via #856 (2026-11-25); PR 2 (evidence store + close gate) on `staging` via #857; PR 3a (frozen position rows, month-end supplier balance snapshot; must be live before 00:00 KL on 2026-12-01) on `staging` via #858; PR 3b (the pack) built 2026-11-25. Released together (founder). After release: `app:build-missing-month-end-packs` for September and October, on the founder's go-ahead (it writes to the accounting bucket). Details below.
+- **81** Month-end pack: one download per closed month for an outside accountant, everything about the money with nothing missing ([ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-11-25 addendum, Accepted after grill Q1–Q19, a three-fork stress test and a code trace). Three PRs: PR 1 (withdrawal payout proof, CHIP upload refused in a closed month; must be live before 2026-12-01) released via #856 (2026-11-25); PR 2 (#857), PR 3a (#858) and PR 3b (#859) released together via #860 (2026-11-25). After release: `app:build-missing-month-end-packs` for September and October, on the founder's go-ahead (it writes to the accounting bucket). Details below.
 - **105** Batch `Order::cashCompensationSen()`'s wallet-refund lookup in Customer Analytics' Profit Analysis (founder, 2026-11-24: fix now, not at the Pulse trigger; the biggest customer has 50 paid orders). Needs the money code trace. Details below.
 
 **C. Founder actions (no code)**
