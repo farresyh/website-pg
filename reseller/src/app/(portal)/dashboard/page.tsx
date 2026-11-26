@@ -102,7 +102,7 @@ function ResellerDashboard({ hello }: { hello: string }) {
                   <PortalIcon name="plus" className="h-4 w-4" />
                   Add Balance
                 </Link>
-                <Link href="/balance#history" className={buttonClass("secondary")}>
+                <Link href="/balance/activity" className={buttonClass("secondary")}>
                   Balance history
                 </Link>
               </>

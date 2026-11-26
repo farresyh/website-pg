@@ -1,6 +1,7 @@
 import { apiBlob, apiFetch } from "@/lib/api-client";
 import type { LedgerEntry, Paginated } from "@/lib/portal";
 import type { RebateClaimResult, RebatePage } from "@/lib/rebate";
+import type { BillingPayment } from "@/lib/billing";
 
 /**
  * ADR-072 decision 5 / PR-G: the Reseller portal's own
@@ -40,6 +41,11 @@ export interface WalletResponse {
 
 export function getWallet(token: string, page = 1) {
   return apiFetch<WalletResponse>(`/api/reseller-portal/wallet?page=${page}`, { token });
+}
+
+/** ADR-131 2026-11-26 addendum: the Billing tab, every payment newest first, 20 to a page. */
+export function getBilling(token: string, page = 1) {
+  return apiFetch<Paginated<BillingPayment>>(`/api/reseller-portal/wallet/billing?page=${page}`, { token });
 }
 
 /** Fetches the Payment Receipt PDF (ADR-131 decision 9) and hands it to the browser as a download. */
