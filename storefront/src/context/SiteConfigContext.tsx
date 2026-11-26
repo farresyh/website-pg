@@ -2,7 +2,7 @@
 
 import { createContext, useContext, type ReactNode } from "react";
 import type { Branding } from "@/lib/branding";
-import { resolveWhatsappHref } from "@/lib/whatsapp";
+import { supportChatHref } from "@/lib/whatsapp";
 
 /**
  * ADR-071 PR1 decision 5 — storefront-wide config the chrome needs
@@ -15,11 +15,9 @@ import { resolveWhatsappHref } from "@/lib/whatsapp";
  *  - `membershipEnabled` / `priceListEnabled` / `checkIdEnabled` /
  *    `jokiEnabled` — read from `branding.capabilities` (ADR-140 2026-11-22
  *    addendum 2), the one answer the backend gives; never inferred here.
- *  - `whatsappHref` — the resolved support link (ADR-071 PR0), or null
- *    when no WhatsApp target is configured.
- *  - `orderWhatsappHref` — ADR-116 decision 6: the order status page's
- *    WhatsApp link, always the platform customer-support number (the one
- *    OpenWA reads), whatever the brand. Falls back to `whatsappHref`.
+ *  - `supportHref` — the support chat link every "contact support" entry
+ *    point uses, on every brand (ADR-116 decision 6, 2026-11-26 addendum),
+ *    or null when no number is configured. Never the WhatsApp social link.
  */
 interface SiteConfigInput {
   branding: Branding;
@@ -31,8 +29,7 @@ interface SiteConfig {
   checkIdEnabled: boolean;
   jokiEnabled: boolean;
   branding: Branding;
-  whatsappHref: string | null;
-  orderWhatsappHref: string | null;
+  supportHref: string | null;
 }
 
 const SiteConfigContext = createContext<SiteConfig | null>(null);
@@ -44,8 +41,6 @@ export function SiteConfigProvider({
   value: SiteConfigInput;
   children: ReactNode;
 }) {
-  const whatsappHref = resolveWhatsappHref(value.branding);
-  const orderDigits = value.branding.orderSupportPhone?.replace(/\D/g, "") ?? "";
   const { capabilities } = value.branding;
   const config: SiteConfig = {
     branding: value.branding,
@@ -53,8 +48,7 @@ export function SiteConfigProvider({
     priceListEnabled: capabilities.priceList,
     checkIdEnabled: capabilities.checkId,
     jokiEnabled: capabilities.joki,
-    whatsappHref,
-    orderWhatsappHref: orderDigits ? `https://wa.me/${orderDigits}` : whatsappHref,
+    supportHref: supportChatHref(value.branding),
   };
   return <SiteConfigContext.Provider value={config}>{children}</SiteConfigContext.Provider>;
 }

@@ -10,7 +10,6 @@ import { listPaymentChannels } from "@/lib/payment-methods";
 import { getBranding } from "@/lib/branding";
 import { canonicalMetadata } from "@/lib/seo";
 import { CLOSED_PAGE_META } from "@/lib/page-meta";
-import { resolveWhatsappHref } from "@/lib/whatsapp";
 
 export async function generateMetadata(_props: unknown, parent: ResolvingMetadata): Promise<Metadata> {
   const branding = await getBranding();
@@ -72,7 +71,7 @@ export default async function JokiPage() {
             </div>
           </div>
 
-          <JokiOrderForm catalog={catalog} paymentChannels={paymentChannels} whatsappHref={resolveWhatsappHref(branding)} paymentsEnabled={branding.paymentsEnabled} />
+          <JokiOrderForm catalog={catalog} paymentChannels={paymentChannels} paymentsEnabled={branding.paymentsEnabled} />
 
           {settings.terms_html && (
             <section className="mt-8 rounded-lg border-2 border-ink bg-surface-container-lowest p-6 neo">

@@ -24,6 +24,8 @@ import ReviewModal from "@/components/order/ReviewModal";
 import { idInputClass, idLabelClass } from "@/components/order/idFields";
 import JokiRankStepper, { jokiStops, rankAt } from "@/components/joki/JokiRankStepper";
 import { CaretDoubleRight } from "@phosphor-icons/react/dist/ssr";
+import { useSiteConfig } from "@/context/SiteConfigContext";
+import { jokiQuoteMessage, withPrefill } from "@/lib/whatsapp";
 
 type Mode = "calculator" | "route";
 
@@ -35,14 +37,14 @@ type Mode = "calculator" | "route";
  * (`/api/joki/quote`, then `/api/checkout/preview-totals` with the fee),
  * the same JokiPricingService checkout charges with — never here (ORD-9).
  */
-export default function JokiOrderForm({ catalog, paymentChannels, whatsappHref, paymentsEnabled = true }: {
+export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnabled = true }: {
   catalog: JokiCatalog;
   paymentChannels: PaymentChannel[];
-  whatsappHref: string | null;
   /** ADR-131 decision 20: false on a branded domain not yet approved for payments. */
   paymentsEnabled?: boolean;
 }) {
   const router = useRouter();
+  const { branding, supportHref } = useSiteConfig();
   const { tiers, routes, settings, credentialFields } = catalog;
   const sellableRoutes = routes.filter((r) => !r.is_quotation);
   const quotationRoutes = routes.filter((r) => r.is_quotation);
@@ -389,10 +391,10 @@ export default function JokiOrderForm({ catalog, paymentChannels, whatsappHref, 
             </div>
           )}
 
-          {quotationRoutes.length > 0 && whatsappHref && (
+          {quotationRoutes.length > 0 && supportHref && (
             <p className="mt-4 text-xs text-on-surface-variant">
               Need {quotationRoutes.map((r) => r.name).join(", ")}?{" "}
-              <a href={whatsappHref} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary-on-surface underline">
+              <a href={withPrefill(supportHref, jokiQuoteMessage(branding.storeName))} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary-on-surface underline">
                 Ask us on WhatsApp for a quote
               </a>
               .

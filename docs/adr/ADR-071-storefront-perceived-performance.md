@@ -1,6 +1,6 @@
 # ADR-071: Storefront perceived-performance — loading states, prefetchable routes, tag-based revalidation, and mobile buy-flow layout fixes
 
-> **Standing (2026-11-03):** In force; SWR `'max'` dropped by [ADR-077](./ADR-077-storefront-read-path.md), and its backstop TTL is 300s since ADR-077's 2026-11-03 addendum. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-11-26):** In force; SWR `'max'` dropped by [ADR-077](./ADR-077-storefront-read-path.md), and its backstop TTL is 300s since ADR-077's 2026-11-03 addendum; decision 13's support link revised by [ADR-116](./ADR-116-customer-order-notifications-over-whatsapp.md) (2026-11-26 addendum). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted — 2026-09-03 (grilled with the founder over four rounds via `/mattpocock-skills:grilling` before any code was written; this entry is that shared understanding). Built across PR0–PR3 off `staging`.
 
@@ -105,3 +105,7 @@ Fix: Project Settings → Functions → Function Region on all 3 projects, unche
 **Rationale.** The premise behind "no skeleton needed" was a fact about rendering mode, and ADR-060 silently changed it. A CI check pins the outcome (no frozen navigation) regardless of each route's rendering mode, so a future change to the brand resolution or a new route can't reintroduce the freeze unnoticed. No grill: no money path, no new behaviour beyond decision 1's own intent.
 
 **Consequence to track.** If the per-Host `headers()` read ever moves behind Cache Components / PPR so routes become static again, the skeletons stay harmless. A new route needs a skeleton or a reasoned `EXEMPT` entry; a generic skeleton is acceptable for a low-traffic route, but the default is matched layout.
+
+### 2026-11-26 addendum — decision 13's support link revised by ADR-116
+
+Decision 13 wired the bottom nav's Support link to `social_links.whatsapp`, falling back to `support_phone`. Revised by [ADR-116](./ADR-116-customer-order-notifications-over-whatsapp.md)'s 2026-11-26 addendum: every support link goes to the platform CS number with a prefilled brand message, and `social_links.whatsapp` is only the footer's WhatsApp social icon, with no fallback. Nothing else in this ADR changes.
