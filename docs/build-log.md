@@ -2651,3 +2651,12 @@ Once the fix is live, September and October are rebuilt as version 2; version 1 
 **Found while building.** A push listener holding `refresh()` from its first render would have refetched under an old key and left `loading` stuck: `refresh()` now reads the latest key from a ref. Backups' push listener already had the stale-closure shape (it reloaded the first page and filter it saw).
 
 **Verified.** Admin `tsc`, lint, tests 28, portal `tsc`/lint (kit copy synced). Live browser against a throwaway sqlite backend: Request Logs race fixed (new code settles on Success); all 26 pages load with no page error, no stuck skeleton and no leftover "Loading…" (Seller Optimizer answered 404 without a Digiflazz supplier in that DB: its page-level load, unchanged); Orders filter change dims 2 rows then shows 3; a tab resume refetches without the dim; a Payment Methods toggle patches the row with no list refetch; CS Knowledge tab switching throws nothing; opening Beta after Alpha in Games shows skeletons, never Alpha's packages, then Beta's one package.
+
+
+## 2026-11-26 — Release #870 (#864–#869)
+
+**Release.** Merge `29f5052e` (founder merged), box release `84020929`, CI `deploy` green, migration batch 82 (`2026_11_28_150000_add_live_figure_to_accounting_period_closes`). Carries #865 (item 105 + nightly closed-month check), #866 (Monthly Summary picker), #867 (item 128), #868 (item 204), #869 (item 205), docs #864.
+
+**Checked on prod (read-only).** Health 200, Horizon running, `app:check-closed-months` scheduled `30 19 * * *` UTC (03:30 KL). Failed jobs: 0 in the last 24 h (the 219 on the table date from 2026-09-30 to 2026-11-20: price-sync during Gamevion's slow pricelists, cs-assistant, whatsapp, backups). Orders cards against their lists (payment=paid): need_action 0/0, needs_review 0/0, processing 0/0, completed 810/810, today 3/3, all 867/867.
+
+**First closed-month check (19:30:12 UTC).** September live 464 = frozen 464, October live 12922 = frozen 12922, so no alert (the service emails only when live ≠ the previous figure). `/month-close` preview for November: 3,220 ms on the first call (proof-file lookups not yet cached), then 1,335 and 1,289 ms (was 3.6 s).
