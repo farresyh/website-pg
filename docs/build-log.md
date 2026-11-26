@@ -2745,3 +2745,21 @@ Reviewed with the founder in Malay (suggestions from chats of 2026-11-12 → 11-
 **Release.** Founder asked. Merge `872d0911`, box release `84096732`, CI `deploy` green, migration batch 83 (`2026_11_26_130000_add_asked_order_opt_in_to_whatsapp_contacts`: two nullable columns and an FK on `whatsapp_contacts`, `platform_settings.opt_in_checkout_on_order_message` default true; `2026_11_26_140000_add_end_cause_to_wallet_topup_attempts`: one nullable column). Carries #874 (support links, ADR-116 addendum), #875 (checkout-number opt-in, ADR-116 second addendum; the Settings → Platform switch is on), #876 (Purchase Balance Billing tab, ADR-131/135 addenda), #878 (affiliate portal Reports, ADR-149, item 207) and docs #871, #872, #873, #877. The founder's cosmetic fixes were not ready and go in a later release.
 
 **Checked on prod (read-only).** Health 200, Horizon running, both migrations ran in batch 83. `AffiliateReportService::report()` for This month, run in tinker for all four affiliates: Sales and Orders equal the dashboard's this-month figures (PekanGame RM7,278.83 / 186, OhahaStore RM6,359.74 / 181, PajoStore RM22,046.73 / 421, FixFast Demo 0); earnings null for the two owned brands, PajoStore RM1,195.96; no forbidden key in any JSON. Every customer reads as segment New: each store's first paid order is under 30 days old and New wins over the other segments by rule (ADR-049), so the split only becomes informative after a month. Time per report in tinker: 257–836 ms, PekanGame the slowest; at the ADR-149 ceiling (cache per affiliate past 500 ms on Pulse), to watch rather than act on yet.
+
+## 2026-11-26 — Item 178: first Search Console check (+2 weeks, due 25 Nov)
+
+Read-only, in the founder's Chrome (Search Console for `pekangame.com`). Against the 2026-11-11 baseline:
+
+| Metric | 2026-11-11 | 2026-11-26 |
+| --- | --- | --- |
+| Indexed (report last updated 23 Nov) | 10 | 10 |
+| Discovered – currently not indexed | 41 | 39 |
+| Crawled – currently not indexed | — | 2 (`/icon?…` and a font file, not pages) |
+| A game page crawled | none | Mobile Legends Malaysia: crawled 25 Nov 2026, **indexed** ("URL is on Google", canonical accepted, Product snippets + Breadcrumbs valid) |
+| Crawl Stats: Discovery / HTML | 2% / 9% | 7% / 11% |
+| External links | 0 | 5 (fixfastapp.com, ohahastore.com, pajostore.com, threads.com, tiktok.com; to `/` and `/refund-policy`, none to a game page) |
+| Web search clicks (3-month view) | 177 | 1,479 |
+
+The other four pages requested for indexing on 11 Nov: Free Fire Malaysia is "Discovered – currently not indexed" (referring page `http://pekangame.com/`, never crawled); PUBG Mobile Global and Genshin Impact Malaysia first showed "URL is unknown to Google" and, after a live test, "Discovered – currently not indexed" (the sitemap, 45 URLs, all discovered, was last read on 26 Nov). Honor of Kings was not inspected. **Request Indexing** sent again for Free Fire Malaysia, PUBG Mobile Global and Genshin Impact Malaysia the same day (each "added to a priority crawl queue").
+
+**Read.** All four signals moved the right way, but only one game page is in. External links still point at no game page, so the founder's backlinks from the brand's social profiles to game pages (item 178 (1)) stay the main lever. Next checks: 9 Dec (+4 weeks) and 6 Jan 2027 (+8 weeks).

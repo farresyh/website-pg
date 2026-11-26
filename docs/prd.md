@@ -867,7 +867,7 @@ before building.
 **D. Waiting on a trigger: don't build early**
 - **203** Campaign clippers ([ADR-148](./adr/ADR-148-campaign-clippers.md), Proposed, founder, 2026-11-24): clippers clip a KOL campaign's content and are paid per 1,000 verified views. Trigger: TikTok's express written consent for commercial use (requested 2026-11-26); build only after it. Details below.
 - **202** Supplier cutoff and Price Sync revamp ([ADR-147](./adr/ADR-147-supplier-cutoff-and-price-sync-revamp.md), founder, 2026-11-22): all four PRs released via #832 on 2026-11-22. Open (triggers): review flap churn on `status_since` data on 2026-12-06 (two weeks); check the first real failover and the first hold on prod when they happen (none yet). Details below.
-- **178** SEO meta strategy and per-game "About this game" content (ADR-140, founder, 2026-11-11). Built and released in #783. Open (triggers 2026-11-25, 2026-12-09, 2027-01-06): the founder's backlinks and the +2/+4/+8-week Search Console checks; the 2026-11-25 (+2-week) check is due and not yet recorded. Details below.
+- **178** SEO meta strategy and per-game "About this game" content (ADR-140, founder, 2026-11-11). Built and released in #783. Open (triggers 2026-12-09, 2027-01-06): the founder's backlinks and the +4/+8-week Search Console checks; the +2-week check ran 2026-11-26 (MLBB Malaysia indexed, Discovery 2%→7%, 5 external links, none to a game page; build-log 2026-11-26). Details below.
 - **186** Player-ID check for Free Fire, Genshin, HSR and ZZZ is down: RedxGame's Cloudflare answers 403 to our server since about 2026-11-06, and RedxGame gives official access only to its resellers (buying at its prices). MLBB is restored via isan (release #802). isan's Free Fire lookup gives a nickname but no region; its Genshin/HSR/ZZZ lookups answer "Not found" even for the founder's real UIDs (2026-11-16). Founder's decision (2026-11-17): the check is switched off for all nine (`player_validator_enabled` = 0 on every Free Fire game, Genshin, HSR and ZZZ; checked on prod) and stays off. Trigger: official access from RedxGame or another official checker. Details below.
 - **189** Second payment gateway prerequisites ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-11-14 addendum). The founder has applied to Fiuu, Xendit and HitPay (stated 2026-11-26): Fiuu would add Malaysian e-wallets and cards only; Xendit or HitPay would also bring other regions' methods, and if either is approved the founder goes on to multi-region (parked item 117 reopens with it; choosing Xendit again reverses ADR-022's 2026-09-01 removal, so it needs an ADR-022 addendum and a grill first). Trigger: the first approval. Then: `method_key` as the real method, `channel_code` unique per gateway, a gateway-neutral `payment_ref` on wallet top-ups, and the settlement import and re-check for that gateway.
 - **162** Gamevion v2 API, when the founder decides to use Gamevion (ADR-137). The ordered steps and the "don't press Reactivate" warning are in Details.
@@ -1163,7 +1163,9 @@ before building.
      game page crawled, Discovery 2%, 0 external links) on 25 Nov, 9 Dec and
      6 Jan 2027: a game's "Last crawled" no longer N/A, Discovered falling,
      Discovery % rising, external links above 0. Closes after the +8-week check
-     is in `docs/build-log.md`.
+     is in `docs/build-log.md`. The +2-week check ran 2026-11-26 (build-log):
+     one game page indexed (MLBB Malaysia), Discovered 41→39, Discovery 7%,
+     5 external links but none to a game page.
 
 194. **Leader and agents on a Telegram bot** ([ADR-143](./adr/ADR-143-leader-agent-telegram-bot.md), Proposed,
      founder, 2026-11-18). A reseller with the Leader feature recruits agents
