@@ -865,6 +865,7 @@ before building.
 - **206** Ask the outside accountant whether a reseller's Purchase Balance top-up, or the orders paid from it, need an invoice or e-Invoice (MyInvois), and in what form (founder, 2026-11-26). Details below.
 
 **D. Waiting on a trigger: don't build early**
+- **203** Campaign clippers ([ADR-148](./adr/ADR-148-campaign-clippers.md), Proposed, founder, 2026-11-24): clippers clip a KOL campaign's content and are paid per 1,000 verified views. Trigger: TikTok's express written consent for commercial use (requested 2026-11-26); build only after it. Details below.
 - **202** Supplier cutoff and Price Sync revamp ([ADR-147](./adr/ADR-147-supplier-cutoff-and-price-sync-revamp.md), founder, 2026-11-22): all four PRs released via #832 on 2026-11-22. Open (triggers): review flap churn on `status_since` data on 2026-12-06 (two weeks); check the first real failover and the first hold on prod when they happen (none yet). Details below.
 - **178** SEO meta strategy and per-game "About this game" content (ADR-140, founder, 2026-11-11). Built and released in #783. Open (triggers 2026-11-25, 2026-12-09, 2027-01-06): the founder's backlinks and the +2/+4/+8-week Search Console checks; the 2026-11-25 (+2-week) check is due and not yet recorded. Details below.
 - **186** Player-ID check for Free Fire, Genshin, HSR and ZZZ is down: RedxGame's Cloudflare answers 403 to our server since about 2026-11-06, and RedxGame gives official access only to its resellers (buying at its prices). MLBB is restored via isan (release #802). isan's Free Fire lookup gives a nickname but no region; its Genshin/HSR/ZZZ lookups answer "Not found" even for the founder's real UIDs (2026-11-16). Founder's decision (2026-11-17): the check is switched off for all nine (`player_validator_enabled` = 0 on every Free Fire game, Genshin, HSR and ZZZ; checked on prod) and stays off. Trigger: official access from RedxGame or another official checker. Details below.
@@ -893,7 +894,6 @@ before building.
 - **151** A partner sandbox (test-type reseller API key), its own money-critical ADR. Its trigger (item 146) has fallen.
 - **152** Refresh the admin sandbox (`/middleware/sandbox`) for wallet and combo orders; do it with item 151, which shares `FakeSupplierAdapter` (its 21 tests pass as of 2026-10-31).
 - **194** Leader and agents on a Telegram bot ([ADR-143](./adr/ADR-143-leader-agent-telegram-bot.md), Proposed, founder, 2026-11-18): a reseller becomes a leader with their own agents (agent balances, leader markup, top-ups paid to the leader). Gated on the founder confirming demand with resellers. Details below.
-- **203** Campaign clippers ([ADR-148](./adr/ADR-148-campaign-clippers.md), Proposed, founder, 2026-11-24): clippers clip a KOL campaign's content and are paid per 1,000 verified views from a clip budget on the campaign; TikTok + YouTube Shorts through official APIs; clippers from Indonesia welcome. Details below.
 
 ## Details
 
@@ -1185,9 +1185,11 @@ before building.
      earners, flags and a sample (disclosure toggle required); views are
      tracked every 12 hours for 30 days and credited to a `clipper` ledger
      balance, paid monthly (TT in RM for foreign clippers). Grilled and
-     code-traced 2026-11-24. **Next:** TikTok support's written answer
-     (asked 2026-11-24), then Accepted and build. Accountant
-     questions before the first payout.
+     code-traced 2026-11-24. TikTok answered 2026-11-26 (ADR-148 addendum):
+     commercial use needs TikTok's express written consent, separate from App
+     Review. **Founder (2026-11-26): build only after that consent.** Next:
+     the founder sends the consent request; on a yes, build, then App Review
+     with a Sandbox demo. Accountant questions before the first payout.
 
 195. **Managed MySQL 1 GiB → 2 GiB, on a trigger** ([ADR-144](./adr/ADR-144-prod-db-capacity-and-telemetry-hygiene.md), founder,
      2026-11-18). The cluster is 1 GiB on purpose; memory sits flat at about
