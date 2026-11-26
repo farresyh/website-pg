@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Services\Notification;
 
-use App\Jobs\VerifyWhatsAppLidJob;
+use App\Jobs\ResolveCheckoutContactJob;
 use App\Models\AdminUser;
 use App\Models\AffiliateBranding;
 use App\Models\CustomerNotification;
@@ -98,7 +98,7 @@ class CustomerWhatsAppLidTieTest extends TestCase
 
     private function runJob(Order $order, string $lid = self::LID): void
     {
-        app()->call([new VerifyWhatsAppLidJob($order->id, $lid), 'handle']);
+        app()->call([new ResolveCheckoutContactJob($order->id, $lid), 'handle']);
     }
 
     private function markDelivered(Order $order): void
@@ -114,7 +114,7 @@ class CustomerWhatsAppLidTieTest extends TestCase
 
         $this->inbound("order {$order->order_number}", ['from' => self::LID]);
 
-        Queue::assertPushedOn('whatsapp-lookup', VerifyWhatsAppLidJob::class, fn ($job) => $job->orderId === $order->id && $job->lidChat === self::LID);
+        Queue::assertPushedOn('whatsapp-lookup', ResolveCheckoutContactJob::class, fn ($job) => $job->orderId === $order->id && $job->senderChat === self::LID);
     }
 
     public function test_no_check_for_a_phone_sender_a_resolved_phone_a_test_order_or_an_already_tied_chat(): void
@@ -129,7 +129,7 @@ class CustomerWhatsAppLidTieTest extends TestCase
         WhatsappContact::query()->create(['phone' => self::PHONE, 'chat_id' => self::LID, 'opted_in_at' => now(), 'opt_in_source' => 'lid_match']);
         $this->inbound("order {$order->order_number}", ['from' => self::LID]);
 
-        Queue::assertNotPushed(VerifyWhatsAppLidJob::class);
+        Queue::assertNotPushed(ResolveCheckoutContactJob::class);
     }
 
     public function test_a_match_ties_the_chat_and_a_later_order_gets_its_receipt_without_asking(): void
@@ -151,18 +151,24 @@ class CustomerWhatsAppLidTieTest extends TestCase
         $this->assertSame(self::PHONE, $receipt->phone);
     }
 
-    public function test_a_different_or_missing_lid_ties_nothing(): void
+    public function test_a_different_or_missing_lid_never_ties_the_sender(): void
     {
         $order = $this->order();
         $this->inbound("order {$order->order_number}", ['from' => self::LID]);
 
-        foreach (['111@lid', null] as $answer) {
-            $this->lookupAnswers($answer);
-            $this->runJob($order);
+        Http::fake([self::LOOKUP => Http::sequence()
+            ->push(['number' => self::PHONE, 'lid' => null])
+            ->push(['number' => self::PHONE, 'lid' => '111@lid'])]);
 
-            $contact = WhatsappContact::query()->sole();
-            $this->assertSame([null, self::LID], [$contact->phone, $contact->chat_id]);
-        }
+        // No @lid: nothing at all (second 2026-11-26 addendum, decision 9).
+        $this->runJob($order);
+        $this->assertSame([null, self::LID], [WhatsappContact::query()->sole()->phone, WhatsappContact::query()->sole()->chat_id]);
+
+        // Another @lid: the sender stays untied; the checkout number gets its own
+        // `asked_order` row (decision 1, CustomerWhatsAppCheckoutOptInTest).
+        $this->runJob($order);
+        $this->assertNull(WhatsappContact::query()->where('chat_id', self::LID)->sole()->phone);
+        $this->assertSame('111@lid', WhatsappContact::query()->where('phone', self::PHONE)->sole()->chat_id);
     }
 
     public function test_an_unanswered_lookup_throws_so_the_job_retries(): void
@@ -231,7 +237,7 @@ class CustomerWhatsAppLidTieTest extends TestCase
     /** A burst at an event must not hold up reseller bot replies, which share the one `default` worker. */
     public function test_the_check_runs_on_its_own_lane_behind_default(): void
     {
-        $this->assertSame('whatsapp-lookup', (new VerifyWhatsAppLidJob(1, self::LID))->queue);
+        $this->assertSame('whatsapp-lookup', (new ResolveCheckoutContactJob(1, self::LID))->queue);
         $this->assertSame(['default', 'whatsapp-lookup'], config('horizon.defaults.supervisor-default.queue'));
     }
 
@@ -242,15 +248,15 @@ class CustomerWhatsAppLidTieTest extends TestCase
         $this->inbound("order {$order->order_number}", ['from' => self::LID]);
         $this->inbound("tolong check {$order->order_number}", ['from' => self::LID]);
 
-        Queue::assertPushed(VerifyWhatsAppLidJob::class, 1);
+        Queue::assertPushed(ResolveCheckoutContactJob::class, 1);
     }
 
     public function test_lookups_are_rate_limited_so_a_burst_waits_instead_of_flooding_whatsapp(): void
     {
-        $middleware = collect((new VerifyWhatsAppLidJob(1, self::LID))->middleware());
+        $middleware = collect((new ResolveCheckoutContactJob(1, self::LID))->middleware());
 
         $this->assertTrue($middleware->contains(fn ($m) => $m instanceof RateLimited));
-        $limit = RateLimiter::limiter('whatsapp-lookup')(new VerifyWhatsAppLidJob(1, self::LID));
+        $limit = RateLimiter::limiter('whatsapp-lookup')(new ResolveCheckoutContactJob(1, self::LID));
         $this->assertSame(20, $limit->maxAttempts);
         $this->assertSame(60, $limit->decaySeconds);
     }
