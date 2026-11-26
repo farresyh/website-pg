@@ -2760,6 +2760,6 @@ Read-only, in the founder's Chrome (Search Console for `pekangame.com`). Against
 | External links | 0 | 5 (fixfastapp.com, ohahastore.com, pajostore.com, threads.com, tiktok.com; to `/` and `/refund-policy`, none to a game page) |
 | Web search clicks (3-month view) | 177 | 1,479 |
 
-The other four pages requested for indexing on 11 Nov: Free Fire Malaysia is "Discovered – currently not indexed" (referring page `http://pekangame.com/`, never crawled); PUBG Mobile Global and Genshin Impact Malaysia show "URL is unknown to Google", although the sitemap (45 URLs, all of them discovered) was last read on 26 Nov. Honor of Kings was not inspected.
+The other four pages requested for indexing on 11 Nov: Free Fire Malaysia is "Discovered – currently not indexed" (referring page `http://pekangame.com/`, never crawled); PUBG Mobile Global and Genshin Impact Malaysia first showed "URL is unknown to Google" and, after a live test, "Discovered – currently not indexed" (the sitemap, 45 URLs, all discovered, was last read on 26 Nov). Honor of Kings was not inspected. **Request Indexing** sent again for Free Fire Malaysia, PUBG Mobile Global and Genshin Impact Malaysia the same day (each "added to a priority crawl queue").
 
 **Read.** All four signals moved the right way, but only one game page is in. External links still point at no game page, so the founder's backlinks from the brand's social profiles to game pages (item 178 (1)) stay the main lever. Next checks: 9 Dec (+4 weeks) and 6 Jan 2027 (+8 weeks).
