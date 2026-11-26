@@ -7,6 +7,7 @@ import { getEcho } from "@/lib/echo";
 import { useReconcileOnResume } from "@/lib/useReconcileOnResume";
 import { checkOrderPayment, trackOrder, TrackedOrderSchema, type TrackedOrder } from "@/lib/track-order";
 import { useSiteConfig } from "@/context/SiteConfigContext";
+import { withPrefill } from "@/lib/whatsapp";
 import Button from "@/components/ui/Button";
 import StatusBadge from "@/components/order/StatusBadge";
 import { formatDisplayTime } from "@/lib/display-time";
@@ -119,7 +120,7 @@ function isTerminal(order: TrackedOrder): boolean {
 }
 
 export default function OrderStatusTracker({ orderNumber }: { orderNumber: string }) {
-  const { orderWhatsappHref: whatsappHref, branding } = useSiteConfig();
+  const { supportHref, branding } = useSiteConfig();
   const storeName = branding.storeName;
   const [order, setOrder] = useState<TrackedOrder | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -450,9 +451,8 @@ export default function OrderStatusTracker({ orderNumber }: { orderNumber: strin
       <div className="flex flex-col gap-3.5 rounded-lg border-2 border-ink bg-primary-fixed p-6 neo lg:sticky lg:top-24">
         <h3 className="font-display text-[15px] font-bold">{helpCopy.heading}</h3>
         <p className="text-[13px] leading-relaxed text-on-surface-variant">{helpCopy.body}</p>
-        {whatsappHref && (() => {
-          const withText = (text: string) =>
-            `${whatsappHref}${whatsappHref.includes("?") ? "&" : "?"}text=${encodeURIComponent(text)}`;
+        {supportHref && (() => {
+          const withText = (text: string) => withPrefill(supportHref, text);
           return (
             <>
               <Button

@@ -3,7 +3,6 @@ import Image from "next/image";
 import { FacebookIcon, InstagramIcon, TikTokIcon, YouTubeIcon, WhatsAppIcon } from "@/components/icons/SocialIcons";
 import Logo from "@/components/ui/Logo";
 import { getBranding } from "@/lib/branding";
-import { resolveWhatsappHref } from "@/lib/whatsapp";
 
 const SOCIAL_ICONS = [
   { key: "facebook", label: "Facebook", Icon: FacebookIcon },
@@ -26,9 +25,10 @@ const SOCIAL_ICONS = [
 export default async function SiteFooter() {
   const branding = await getBranding();
   const currentYear = new Date().getFullYear();
-  // WhatsApp falls back to a wa.me link built from `support_phone` when
-  // no explicit `social_links.whatsapp` URL is set (ADR-071 PR0).
-  const socialLinks = { ...branding.socialLinks, whatsapp: resolveWhatsappHref(branding) ?? undefined };
+  // The WhatsApp icon is the brand's own link as configured (a Channel or a
+  // wa.me link), shown only when set; support chats go through `supportHref`
+  // (ADR-116 2026-11-26 addendum).
+  const socialLinks = branding.socialLinks;
 
   return (
     <footer className="pb-nav border-t-2 border-ink bg-surface-container-highest pt-9 lg:pt-12 lg:pb-6">
