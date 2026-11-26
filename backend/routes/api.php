@@ -486,6 +486,8 @@ Route::prefix('reseller-portal')->middleware(['auth:affiliate', 'account.type:re
     Route::post('/wallet/topup/{reference}/resume', [ResellerPortalWalletController::class, 'resume'])->middleware('throttle:10,1,reseller-topup-resume');
     Route::post('/wallet/topup/{reference}/cancel', [ResellerPortalWalletController::class, 'cancel'])->middleware('throttle:5,1,reseller-topup-cancel');
     Route::get('/wallet/receipts/{number}', [ResellerPortalWalletReceiptController::class, 'show']);
+    // ADR-131 2026-11-26 addendum: the Billing tab.
+    Route::get('/wallet/billing', [ResellerPortalWalletController::class, 'billing']);
 
     // ADR-139 decisions 16, 41: the Rebate page and its claim (portal only).
     Route::get('/rebate', [ResellerPortalRebateController::class, 'show']);
