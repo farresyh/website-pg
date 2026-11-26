@@ -1,8 +1,10 @@
 "use client";
 
 /**
- * The Reseller Purchase Balance (ADR-073, named by ADR-131): the balance, a
- * self-serve CHIP "Add Balance" (decision 3(a)) and every movement. ADR-128
+ * Purchase Balance → Overview (ADR-073, named by ADR-131): the balance and a
+ * self-serve CHIP "Add Balance" (decision 3(a)). Billing and Activity are
+ * their own tabs (ADR-131 2026-11-26 addendum; the header and tabs are in
+ * the layout). ADR-128
  * makes it the portal's trust benchmark: it says who processes the payment
  * and what happens after the click, and never estimates the fee — CHIP shows
  * it before payment. The limits come from the server (ADR-131 decision 7);
@@ -10,17 +12,17 @@
  */
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { getClientSession } from "@/lib/session";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
-import { downloadReceipt, getWallet, listPaymentChannels, topupWallet, type PaymentChannel, type WalletResponse } from "@/lib/reseller-portal";
+import { getWallet, listPaymentChannels, topupWallet, type PaymentChannel, type WalletResponse } from "@/lib/reseller-portal";
 import { dateAndTime, formatRm, toSen } from "@/lib/format";
-import { BalanceHero, CardHead, ErrorNote, Facts, PageHeader, Panel, Skeleton } from "@/components/composites";
+import { BalanceHero, CardHead, ErrorNote, Facts, Panel, Skeleton, buttonClass } from "@/components/composites";
 import { Button } from "@/components/ui/button";
 import { PortalIcon } from "@/components/shell/PortalIcon";
 import { PaymentMark, PoweredByChip } from "@/components/shell/PaymentMark";
 import { AmountField, StepsCard } from "@/components/money/MoneyForm";
-import LedgerTable from "@/components/money/LedgerTable";
 import FpxBankGrid, { HAS_FPX_BANKS } from "@/components/money/FpxBankGrid";
 import PendingTopupCard from "@/components/money/PendingTopupCard";
 
@@ -37,7 +39,6 @@ export default function BalancePage() {
   // ADR-130: the FPX bank picked on our page; null for "Other bank" or another channel.
   const [bankCode, setBankCode] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [page, setPage] = useState(1);
   // ADR-135: bumped to re-read the wallet after a cancel, or after the server says a top-up is pending.
   const [reload, setReload] = useState(0);
 
@@ -45,7 +46,7 @@ export default function BalancePage() {
     const session = getClientSession();
     if (!session) return;
     let cancelled = false;
-    getWallet(session.token, page)
+    getWallet(session.token)
       .then((result) => {
         if (cancelled) return;
         setWallet(result);
@@ -55,7 +56,7 @@ export default function BalancePage() {
     return () => {
       cancelled = true;
     };
-  }, [page, reload]);
+  }, [reload]);
 
   useEffect(() => {
     listPaymentChannels()
@@ -66,16 +67,6 @@ export default function BalancePage() {
       })
       .catch(() => setChannels([]));
   }, []);
-
-  async function handleReceipt(receiptNumber: string) {
-    const session = getClientSession();
-    if (!session) return;
-    try {
-      await downloadReceipt(session.token, receiptNumber);
-    } catch (err) {
-      notify.stickyError("Could not download the receipt", err instanceof ApiError ? err.message : "Please try again.");
-    }
-  }
 
   async function handleTopup(event: React.FormEvent) {
     event.preventDefault();
@@ -111,7 +102,7 @@ export default function BalancePage() {
   }
 
   // The latest top-up and order are read from the newest page of history only.
-  const newest = page === 1 ? (wallet?.entries.data ?? []) : [];
+  const newest = wallet?.entries.data ?? [];
   const lastTopup = newest.find((e) => e.type === "wallet_topup");
   const lastOrder = newest.find((e) => e.type === "wallet_debit");
   const amountSen = toSen(amount);
@@ -134,7 +125,6 @@ export default function BalancePage() {
 
   return (
     <div>
-      <PageHeader title="Purchase Balance" subtitle="Your prepaid balance for PekanGame orders. Every API and bot order is paid from it, and a refund for a failed order comes back to it." />
       {error && <ErrorNote message={error} />}
 
       {/* Phone order: balance, top-up, then how it works. From xl the top-up sits beside both. */}
@@ -155,6 +145,9 @@ export default function BalancePage() {
           ) : (
             <Skeleton className="h-[220px]" />
           )}
+          <Link href="/balance/billing" className={`${buttonClass("secondary")} mt-3 w-full sm:w-auto`}>
+            View billing history and receipts
+          </Link>
         </div>
         <Panel className="xl:col-start-2 xl:row-span-2 xl:row-start-1">
           {wallet?.pending_topup ? (
@@ -258,7 +251,7 @@ export default function BalancePage() {
             title="How adding balance works"
             steps={[
               { title: "Pay on a secure payment page", body: "You leave PekanGame to pay with your bank. PekanGame never sees your banking login." },
-              { title: "Your balance updates by itself", body: "As soon as CHIP confirms the payment. A Payment Receipt then appears in your balance history." },
+              { title: "Your balance updates by itself", body: "As soon as CHIP confirms the payment. A Payment Receipt then appears under Billing." },
               { title: "One payment at a time", body: "An unpaid payment closes after 30 minutes. To start another sooner, cancel it here or send .batalbaki in your WhatsApp group." },
             ]}
           />
@@ -278,13 +271,6 @@ export default function BalancePage() {
           />
         </div>
       </div>
-
-      <section id="history">
-        <Panel>
-          <CardHead title="Balance history" description="Every movement in and out of your balance, newest first." divided />
-          <LedgerTable entries={wallet?.entries ?? null} onPage={setPage} empty="No Purchase Balance activity yet." onReceipt={handleReceipt} />
-        </Panel>
-      </section>
     </div>
   );
 }

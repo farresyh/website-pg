@@ -60,6 +60,18 @@ class PaymentMethod extends Model
         return $query->where('channel_code', $channelCode);
     }
 
+    /**
+     * The labels of several channels at once, active or not (a listed
+     * payment's method, ADR-131 2026-11-26 addendum): one query for a page.
+     *
+     * @param  list<string>  $channelCodes
+     * @return array<string, string> channel code => label
+     */
+    public static function labelsForChannels(array $channelCodes): array
+    {
+        return $channelCodes === [] ? [] : static::query()->whereIn('channel_code', array_values(array_unique($channelCodes)))->pluck('label', 'channel_code')->all();
+    }
+
     /** The same lookup for a new charge: only an active method may take one. */
     public function scopeChargeableForChannel(Builder $query, string $channelCode): Builder
     {

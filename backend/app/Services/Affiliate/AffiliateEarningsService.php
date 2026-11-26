@@ -4,9 +4,9 @@ namespace App\Services\Affiliate;
 
 use App\Models\Affiliate;
 use App\Models\LedgerEntry;
-use App\Models\Order;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
+use App\Services\Report\ReportService;
 use App\Support\MalaysiaTime;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -28,7 +28,10 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
  */
 final class AffiliateEarningsService
 {
-    public function __construct(private readonly LedgerService $ledger) {}
+    public function __construct(
+        private readonly LedgerService $ledger,
+        private readonly ReportService $reports,
+    ) {}
 
     /**
      * Current earnings balance in sen. Also the withdrawable amount —
@@ -92,25 +95,24 @@ final class AffiliateEarningsService
 
     /**
      * Dashboard tiles: earnings balance, today's and this-month's paid
-     * sales (count + gross value, KL day boundaries, same `paid_at` /
-     * `payment_status=Paid` / `is_test=false` rules as ReportService),
-     * and the current wholesale-tier subscription snapshot.
+     * sales (KL days, from ReportService::summary(), the same count as the
+     * portal Reports page, ADR-149 decision 19), and the current
+     * wholesale-tier subscription snapshot.
      *
      * @return array<string, mixed>
      */
     public function dashboardStats(Affiliate $affiliate): array
     {
         $nowKl = CarbonImmutable::now(MalaysiaTime::TIMEZONE);
-        $todayStartUtc = $nowKl->startOfDay()->setTimezone('UTC');
-        $monthStartUtc = $nowKl->startOfMonth()->setTimezone('UTC');
+        $tomorrowUtc = $nowKl->startOfDay()->addDay()->setTimezone('UTC');
 
         $subscription = $affiliate->tierSubscription();
 
         return [
             'is_owned' => (bool) $affiliate->is_owned,
             'earnings_balance' => $this->balance($affiliate),
-            'today' => $this->salesAggregate($affiliate, $todayStartUtc),
-            'this_month' => $this->salesAggregate($affiliate, $monthStartUtc),
+            'today' => $this->sales($affiliate, $nowKl->startOfDay()->setTimezone('UTC'), $tomorrowUtc),
+            'this_month' => $this->sales($affiliate, $nowKl->startOfMonth()->setTimezone('UTC'), $tomorrowUtc),
             'subscription' => $subscription === null ? null : [
                 'tier_name' => $subscription->tier->name,
                 'status' => $subscription->status->value,
@@ -121,22 +123,11 @@ final class AffiliateEarningsService
         ];
     }
 
-    /**
-     * @return array{orders: int, sales: int}
-     */
-    private function salesAggregate(Affiliate $affiliate, CarbonImmutable $fromUtc): array
+    /** @return array{orders: int, sales: int} */
+    private function sales(Affiliate $affiliate, CarbonImmutable $fromUtc, CarbonImmutable $toExclusiveUtc): array
     {
-        $row = Order::query()
-            ->soldByAffiliate($affiliate->id)
-            ->paidAndReal()
-            ->whereNotNull('paid_at')
-            ->where('paid_at', '>=', $fromUtc)
-            ->selectRaw('COUNT(*) as order_count, COALESCE(SUM(final_amount), 0) as sales_total')
-            ->first();
+        $summary = $this->reports->summary($fromUtc, $toExclusiveUtc, $affiliate->id);
 
-        return [
-            'orders' => (int) ($row->order_count ?? 0),
-            'sales' => (int) ($row->sales_total ?? 0),
-        ];
+        return ['orders' => $summary['orders_count'], 'sales' => $summary['total_sales']];
     }
 }

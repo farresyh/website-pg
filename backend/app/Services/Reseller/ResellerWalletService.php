@@ -327,7 +327,7 @@ final class ResellerWalletService
      */
     public function markEnded(WalletTopupAttempt $attempt, WalletTopupEndCause $cause): bool
     {
-        if (! $attempt->leavePending($cause->status())) {
+        if (! $attempt->leavePending($cause->status(), ['end_cause' => $cause->value])) {
             return false;
         }
 

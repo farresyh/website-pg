@@ -13,6 +13,8 @@ import type { ReactNode } from "react";
 
 export interface HorizontalBarItem {
   label: string;
+  /** Row identity when labels can repeat (the same product name in two games); defaults to the label. */
+  key?: string;
   value: number;
   /** Under the bar, left (e.g. "40.5% of sales"). */
   sublabel?: string;
@@ -49,7 +51,7 @@ export function HorizontalBarList({
     <div>
       <ul className="space-y-4">
         {items.map((item, index) => (
-          <li key={item.label}>
+          <li key={item.key ?? item.label}>
             <div className="mb-1.5 flex items-baseline justify-between gap-3 text-theme-sm">
               <span className={`flex min-w-0 items-baseline gap-2 font-medium ${item.muted ? "text-ink-muted" : "text-ink"}`}>
                 {ranked && <span className="text-theme-xs font-normal tabular-nums text-ink-muted">{index + 1}</span>}

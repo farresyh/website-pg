@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { House, Crown, Receipt, WhatsappLogo, SquaresFour, X } from "@phosphor-icons/react/dist/ssr";
 import { useSiteConfig } from "@/context/SiteConfigContext";
+import { supportGreeting, withPrefill } from "@/lib/whatsapp";
 
 interface NavItem {
   href: string;
@@ -29,11 +30,12 @@ interface DrawerLink {
  * Support. "Account" was dropped (ADR-011), "Search" too (SiteHeader's
  * search row is always visible on mobile).
  *
- * `membershipEnabled` (the ADR-055 dual kill switch), the Support
- * WhatsApp href (admin Store Branding, ADR-071 PR0) and the drawer's
- * `priceListEnabled` / `checkIdEnabled` all come from `SiteConfigProvider`,
- * resolved once server-side (ADR-071 PR1 decision 5). "Support" only
- * appears once a WhatsApp target is configured, mirroring SiteFooter.
+ * `membershipEnabled` (the ADR-055 dual kill switch), the support chat
+ * link (ADR-116 2026-11-26 addendum: the CS number with a prefilled
+ * greeting naming the brand, never the WhatsApp social link) and the
+ * drawer's `priceListEnabled` / `checkIdEnabled` all come from
+ * `SiteConfigProvider`, resolved once server-side (ADR-071 PR1 decision 5).
+ * "Support" only appears once a support number is configured.
  */
 const HOME_ITEM: NavItem = { href: "/", label: "Home", icon: House };
 const TRACK_ORDER_ITEM: NavItem = { href: "/track-order", label: "Track Order", icon: Receipt };
@@ -47,7 +49,7 @@ const INFO_LINKS: DrawerLink[] = [
 
 export default function BottomNav() {
   const pathname = usePathname();
-  const { membershipEnabled, whatsappHref, priceListEnabled, checkIdEnabled, jokiEnabled } = useSiteConfig();
+  const { branding, membershipEnabled, supportHref, priceListEnabled, checkIdEnabled, jokiEnabled } = useSiteConfig();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
 
@@ -66,8 +68,8 @@ export default function BottomNav() {
   const leftItems: NavItem[] = membershipEnabled
     ? [HOME_ITEM, { href: "/membership", label: "Membership", icon: Crown }]
     : [HOME_ITEM];
-  const rightItems: NavItem[] = whatsappHref
-    ? [TRACK_ORDER_ITEM, { href: whatsappHref, label: "Support", icon: WhatsappLogo, external: true }]
+  const rightItems: NavItem[] = supportHref
+    ? [TRACK_ORDER_ITEM, { href: withPrefill(supportHref, supportGreeting(branding.storeName)), label: "Support", icon: WhatsappLogo, external: true }]
     : [TRACK_ORDER_ITEM];
 
   const menuLinks: DrawerLink[] = [

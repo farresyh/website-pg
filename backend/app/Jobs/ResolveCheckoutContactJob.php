@@ -12,21 +12,24 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\Middleware\RateLimited;
 
 /**
- * ADR-116 2026-11-03 addendum decision 7: asks OpenWA whether a privacy-id
- * chat is the order's checkout phone, off the webhook thread.
+ * ADR-116 2026-11-03 addendum decision 7 and second 2026-11-26 addendum
+ * decision 8: someone named an order; ask OpenWA once for its checkout
+ * number's `@lid`, off the webhook thread. If that is the sender's hidden
+ * chat, the two are tied; otherwise the checkout number is opted in
+ * (CustomerWhatsAppInboundService::resolveCheckout()). Replaces
+ * VerifyWhatsAppLidJob, which did the tie half.
  *
  * Built for a burst (an event, many customers sending order numbers):
  * - its own `whatsapp-lookup` queue, which `supervisor-default` serves only
  *   after `default`, so reseller bot replies never wait behind lookups;
- * - one job per chat for 10 minutes, however many messages it sends;
+ * - one job per order and sender for 10 minutes, however many messages;
  * - at most 20 lookups a minute (`whatsapp-lookup` limiter): the rest wait
  *   their turn, so WhatsApp never sees a flood of contact queries.
  * An unanswered lookup throws and is retried; after the last try, or an
- * hour of waiting, nothing is tied and the chat's next order-number
- * message tries again. The order's receipt still reaches the chat as a
- * follower meanwhile.
+ * hour of waiting, nothing changes and the next order-number message tries
+ * again. The order's receipt still reaches the asking chat as a follower.
  */
-final class VerifyWhatsAppLidJob implements ShouldBeUnique, ShouldQueue
+final class ResolveCheckoutContactJob implements ShouldBeUnique, ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable;
 
@@ -38,14 +41,15 @@ final class VerifyWhatsAppLidJob implements ShouldBeUnique, ShouldQueue
 
     public int $uniqueFor = 600;
 
-    public function __construct(public readonly int $orderId, public readonly string $lidChat)
+    /** @param  string|null  $senderChat  the sender's `@lid` chat when WhatsApp hid its number */
+    public function __construct(public readonly int $orderId, public readonly ?string $senderChat)
     {
         $this->onQueue('whatsapp-lookup');
     }
 
     public function uniqueId(): string
     {
-        return $this->lidChat;
+        return $this->orderId.'|'.($this->senderChat ?? '');
     }
 
     public function retryUntil(): DateTimeInterface
@@ -61,6 +65,6 @@ final class VerifyWhatsAppLidJob implements ShouldBeUnique, ShouldQueue
 
     public function handle(CustomerWhatsAppInboundService $inbound): void
     {
-        $inbound->verifyLid($this->orderId, $this->lidChat);
+        $inbound->resolveCheckout($this->orderId, $this->senderChat);
     }
 }

@@ -8,6 +8,7 @@ use App\Models\PlatformSettings;
 use App\Models\Reseller;
 use App\Models\WalletTopupAttempt;
 use App\Services\Ledger\LedgerOwnerType;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * ADR-131 decisions 8-11: the data of one Payment Receipt, rendered on
@@ -20,9 +21,42 @@ use App\Services\Ledger\LedgerOwnerType;
  * The fee is what the reseller bore (`total_charged_sen - amount_sen`),
  * never CHIP's reported `gateway_fee_sen`: that is the platform's cost
  * and platform cost structure stays private.
+ *
+ * These definitions (what a payment is, its number, its method) are also
+ * what the Billing list is built from (ResellerWalletBillingService,
+ * ADR-131 2026-11-26 addendum), so a listed receipt always downloads.
  */
 final class ResellerWalletReceiptService
 {
+    public const BANK_TRANSFER = 'Bank transfer';
+
+    public const ONLINE_PAYMENT = 'Online payment';
+
+    public static function attemptNumber(string $reference): string
+    {
+        return 'PB-'.$reference;
+    }
+
+    public static function manualNumber(int $entryId): string
+    {
+        return 'PB-M-'.$entryId;
+    }
+
+    /**
+     * A manual admin credit: a `wallet_topup` credit that references no
+     * attempt (a CHIP credit is reachable only through its attempt).
+     *
+     * @return Builder<LedgerEntry>
+     */
+    public static function manualCredits(Reseller $reseller): Builder
+    {
+        return LedgerEntry::query()
+            ->where('owner_type', LedgerOwnerType::ResellerWallet->value)
+            ->where('owner_id', $reseller->id)
+            ->where('type', 'wallet_topup')
+            ->where(fn ($q) => $q->whereNull('reference_type')->orWhere('reference_type', '!=', 'wallet_topup_attempt'));
+    }
+
     /** The receipt number a ledger row is listed under, or null when the row has none. */
     public static function numberFor(LedgerEntry $entry, ?string $attemptReference): ?string
     {
@@ -31,10 +65,10 @@ final class ResellerWalletReceiptService
         }
 
         if ($entry->reference_type === 'wallet_topup_attempt') {
-            return $attemptReference === null ? null : 'PB-'.$attemptReference;
+            return $attemptReference === null ? null : self::attemptNumber($attemptReference);
         }
 
-        return 'PB-M-'.$entry->id;
+        return self::manualNumber($entry->id);
     }
 
     /** @return array<string, mixed>|null */
@@ -85,20 +119,14 @@ final class ResellerWalletReceiptService
             'amount_sen' => $attempt->amount_sen,
             'fee_sen' => $attempt->total_charged_sen - $attempt->amount_sen,
             'total_sen' => $attempt->total_charged_sen,
-            'paid_via' => PaymentMethod::forChannel($attempt->channel_code)->value('label') ?? 'Online payment',
+            'paid_via' => PaymentMethod::forChannel($attempt->channel_code)->value('label') ?? self::ONLINE_PAYMENT,
         ];
     }
 
     /** @return array<string, mixed>|null */
     private function manualCredit(Reseller $reseller, int $entryId): ?array
     {
-        $entry = LedgerEntry::query()
-            ->where('id', $entryId)
-            ->where('owner_type', LedgerOwnerType::ResellerWallet->value)
-            ->where('owner_id', $reseller->id)
-            ->where('type', 'wallet_topup')
-            ->where(fn ($q) => $q->whereNull('reference_type')->orWhere('reference_type', '!=', 'wallet_topup_attempt'))
-            ->first();
+        $entry = self::manualCredits($reseller)->where('id', $entryId)->first();
 
         if ($entry === null) {
             return null;
@@ -109,7 +137,7 @@ final class ResellerWalletReceiptService
             'amount_sen' => $entry->amount,
             'fee_sen' => 0,
             'total_sen' => $entry->amount,
-            'paid_via' => 'Bank transfer',
+            'paid_via' => self::BANK_TRANSFER,
         ];
     }
 }

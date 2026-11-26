@@ -14,7 +14,7 @@ The third Next.js app, alongside `admin/` and `storefront/`, on `:3002`
 (the fourth frontend, `docs-site/`, is Astro). **One app, two account types** since ADR-072:
 
 - **Affiliate** — a whitelabel storefront owner. Nav: Dashboard / Orders /
-  Earnings / Withdrawal / Storefront / Domains / Subscription / Profile
+  Reports (ADR-149) / Earnings / Withdrawal / Storefront / Domains / Subscription / Profile
   (`src/lib/portal-nav.ts`). Earns a margin per order into an earnings ledger,
   is paid out monthly by a ticket the platform opens on the 1st (ADR-132;
   there is no request form), runs a branded `Host`-resolved storefront

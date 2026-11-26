@@ -7,12 +7,13 @@
  * ReportService::dateRangeFromDates()'s own doc comment on the backend
  * side for how it's turned into a UTC instant range.
  */
-export type DateRangePreset = "all" | "today" | "this_month" | "7d" | "14d" | "30d" | "90d" | "custom";
+export type DateRangePreset = "all" | "today" | "this_month" | "last_month" | "7d" | "14d" | "30d" | "90d" | "custom";
 
 export const DATE_RANGE_PRESETS: { value: DateRangePreset; label: string }[] = [
   { value: "all", label: "All time" },
   { value: "today", label: "Today" },
   { value: "this_month", label: "This month" },
+  { value: "last_month", label: "Last month" },
   { value: "7d", label: "Last 7 days" },
   { value: "14d", label: "Last 14 days" },
   { value: "30d", label: "Last 30 days" },
@@ -71,6 +72,11 @@ export function resolveDateRange(preset: DateRangePreset, customFrom?: string, c
       return { from: today, to: today };
     case "this_month":
       return { from: `${today.slice(0, 7)}-01`, to: today };
+    case "last_month": {
+      // ADR-149: the whole calendar month before this one.
+      const lastDay = addDaysToDateString(`${today.slice(0, 7)}-01`, -1);
+      return { from: `${lastDay.slice(0, 7)}-01`, to: lastDay };
+    }
     case "7d":
       return { from: addDaysToDateString(today, -6), to: today };
     case "14d":
@@ -86,11 +92,12 @@ export function resolveDateRange(preset: DateRangePreset, customFrom?: string, c
 
 /**
  * ADR-104 R12 — which previous period a preset compares with. "This
- * month" is month-to-date vs the same days of last month; every other
- * bounded range vs the same-length range just before it. "All time"
+ * month" is month-to-date vs the same days of last month; "Last month"
+ * uses the same rule, which gives the whole month before it (ADR-149);
+ * every other bounded range vs the same-length range just before it. "All time"
  * has no previous period (null), so Compare is disabled for it.
  */
 export function compareModeFor(preset: DateRangePreset): "previous" | "month_to_date" | null {
   if (preset === "all") return null;
-  return preset === "this_month" ? "month_to_date" : "previous";
+  return preset === "this_month" || preset === "last_month" ? "month_to_date" : "previous";
 }

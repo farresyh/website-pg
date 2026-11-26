@@ -9,6 +9,7 @@ use App\Services\Reseller\InvalidWalletTopupAmountException;
 use App\Services\Reseller\NoResellerTierAssignedException;
 use App\Services\Reseller\PendingWalletTopupAlreadyExistsException;
 use App\Services\Reseller\ResellerInactiveException;
+use App\Services\Reseller\ResellerWalletBillingService;
 use App\Services\Reseller\ResellerWalletService;
 use App\Services\Reseller\ResellerWalletTopupService;
 use App\Services\Reseller\WalletTopupAttemptStatus;
@@ -44,6 +45,12 @@ class WalletController extends Controller
             // ADR-135 decision 1: a database read; the link comes only from resume.
             'pending_topup' => $this->pendingTopup($reseller),
         ]);
+    }
+
+    /** ADR-131 2026-11-26 addendum: the Billing tab, every payment with its receipt number. */
+    public function billing(Request $request, ResellerWalletBillingService $billing): JsonResponse
+    {
+        return response()->json($billing->payments($this->reseller($request)));
     }
 
     /** ADR-135 decision 2: the stored link, verified with CHIP first. */

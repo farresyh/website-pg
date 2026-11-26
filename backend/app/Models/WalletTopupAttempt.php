@@ -25,6 +25,7 @@ class WalletTopupAttempt extends Model
         'channel_code',
         'gateway',
         'status',
+        'end_cause',
         'gateway_fee_sen',
         'chip_payment_ref',
         'checkout_url',

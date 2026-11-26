@@ -56,6 +56,7 @@ use App\Http\Controllers\Affiliate\ImpersonationController as AffiliateImpersona
 use App\Http\Controllers\Affiliate\OnboardingController as AffiliateOnboardingController;
 use App\Http\Controllers\Affiliate\OrderController as AffiliateOrderController;
 use App\Http\Controllers\Affiliate\ProfileController as AffiliateProfileController;
+use App\Http\Controllers\Affiliate\ReportController as AffiliateReportController;
 use App\Http\Controllers\Affiliate\Storefront\BrandingController as AffiliateStorefrontBrandingController;
 use App\Http\Controllers\Affiliate\Storefront\HeroSlideController as AffiliateStorefrontHeroSlideController;
 use App\Http\Controllers\Affiliate\Storefront\PricingController as AffiliateStorefrontPricingController;
@@ -422,6 +423,8 @@ Route::prefix('affiliate')->group(function () {
             Route::get('/orders', [AffiliateOrderController::class, 'index']);
             Route::get('/orders/{orderNumber}', [AffiliateOrderController::class, 'show']);
             Route::get('/earnings', [AffiliateEarningsController::class, 'index']);
+            // ADR-149: the portal Reports page.
+            Route::get('/reports', [AffiliateReportController::class, 'show']);
             Route::get('/subscription', [AffiliateSubscriptionController::class, 'show']);
 
             // ADR-059 (59c) — write surface: profile bank details + WTH-1..5
@@ -486,6 +489,8 @@ Route::prefix('reseller-portal')->middleware(['auth:affiliate', 'account.type:re
     Route::post('/wallet/topup/{reference}/resume', [ResellerPortalWalletController::class, 'resume'])->middleware('throttle:10,1,reseller-topup-resume');
     Route::post('/wallet/topup/{reference}/cancel', [ResellerPortalWalletController::class, 'cancel'])->middleware('throttle:5,1,reseller-topup-cancel');
     Route::get('/wallet/receipts/{number}', [ResellerPortalWalletReceiptController::class, 'show']);
+    // ADR-131 2026-11-26 addendum: the Billing tab.
+    Route::get('/wallet/billing', [ResellerPortalWalletController::class, 'billing']);
 
     // ADR-139 decisions 16, 41: the Rebate page and its claim (portal only).
     Route::get('/rebate', [ResellerPortalRebateController::class, 'show']);

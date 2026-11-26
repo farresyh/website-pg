@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { use, useEffect, useState } from "react";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
 import { ApiError } from "@/lib/api-client";
@@ -36,14 +36,16 @@ const PAYMENTS: { value: PaymentStatus | ""; label: string }[] = [
   { value: "failed", label: "Failed" },
 ];
 
-export default function OrdersPage() {
+export default function OrdersPage({ searchParams }: { searchParams: Promise<{ search?: string | string[] }> }) {
+  // ADR-149: Reports links a top customer here as `?search=<email>`.
+  const initialSearch = use(searchParams).search;
   const session = useClientSession();
   const ownerType = session?.owner_type ?? "affiliate";
   const [page, setPage] = useState(1);
   const [delivery, setDelivery] = useState<DeliveryStatus | null>(null);
   const [payment, setPayment] = useState<PaymentStatus | "">("");
-  const [search, setSearch] = useState("");
-  const [appliedSearch, setAppliedSearch] = useState("");
+  const [search, setSearch] = useState(typeof initialSearch === "string" ? initialSearch : "");
+  const [appliedSearch, setAppliedSearch] = useState(search);
   const [data, setData] = useState<Paginated<OrderListItem> | null>(null);
   const [counts, setCounts] = useState<Record<string, number> | null>(null);
   const [error, setError] = useState<string | null>(null);
