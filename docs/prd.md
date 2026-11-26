@@ -894,6 +894,7 @@ before building.
 - **152** Refresh the admin sandbox (`/middleware/sandbox`) for wallet and combo orders; do it with item 151, which shares `FakeSupplierAdapter` (its 21 tests pass as of 2026-10-31).
 - **194** Leader and agents on a Telegram bot ([ADR-143](./adr/ADR-143-leader-agent-telegram-bot.md), Proposed, founder, 2026-11-18): a reseller becomes a leader with their own agents (agent balances, leader markup, top-ups paid to the leader). Gated on the founder confirming demand with resellers. Details below.
 - **203** Campaign clippers ([ADR-148](./adr/ADR-148-campaign-clippers.md), Proposed, founder, 2026-11-24): clippers clip a KOL campaign's content and are paid per 1,000 verified views from a clip budget on the campaign; TikTok + YouTube Shorts through official APIs; clippers from Indonesia welcome. Details below.
+- **207** Affiliate portal Reports ([ADR-149](./adr/ADR-149-affiliate-portal-reports.md), Accepted, founder, 2026-11-26): a simple, brand-scoped Reports page for every Affiliate (summary with compare, trend, best sellers, customers and segments on the brand's own orders, order outcome), one whitelisting seam over `ReportService`. Build next (founder, 2026-11-26).
 
 ## Details
 
