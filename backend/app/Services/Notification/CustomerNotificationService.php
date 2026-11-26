@@ -14,6 +14,7 @@ use App\Support\BrandIdentity;
 use App\Support\MalaysiaTime;
 use App\Support\PhoneNumber;
 use DateTimeInterface;
+use Illuminate\Support\Facades\DB;
 
 /**
  * ADR-116: the one place a customer WhatsApp notification is decided,
@@ -69,30 +70,47 @@ final class CustomerNotificationService
     }
 
     /**
-     * ADR-116 2026-11-01 addendum decision 3: who gets an order's receipt and
-     * joki progress. If the checkout phone has ever written to us, it alone
-     * decides (opted in: it; said STOP: nobody), so a STOP can't be bypassed
-     * through another chat. Otherwise every chat that asked about this order
-     * (its status-card rows) and hasn't said STOP.
+     * Who gets an order's receipt and joki progress.
+     * - A known checkout phone that said STOP: nobody, so a STOP can't be
+     *   bypassed through another chat (2026-11-01 addendum decision 3).
+     * - Otherwise the checkout phone if it receives receipts, plus every chat
+     *   that asked about this order (its status-card rows) and hasn't said STOP
+     *   (second 2026-11-26 addendum, decision 5: "Notify Me" keeps working for
+     *   the person who pressed it).
+     * One message per person: recipients are grouped by contact, so a phone
+     * and the hidden chat tied to it count once, the phone first. A hidden
+     * chat is told apart from the checkout phone only once the phone's own
+     * chat is known (the lookup); until then it may be the same person, so
+     * it is left out.
      *
      * @return list<WhatsAppRecipient>
      */
     private function receiptRecipients(Order $order): array
     {
         $checkout = PhoneNumber::normalize($order->customer_phone);
+        $candidates = [];
 
+        $checkoutReceives = false;
         if ($checkout !== null && WhatsappContact::knows($checkout, null)) {
-            return WhatsappContact::receivesReceipts($checkout, null) ? [WhatsAppRecipient::phone($checkout)] : [];
+            if (! WhatsappContact::receivesReceipts($checkout, null)) {
+                return [];
+            }
+            $candidates[] = WhatsAppRecipient::phone($checkout);
+            $checkoutReceives = true;
         }
+        $checkoutChatUnknown = $checkoutReceives && WhatsappContact::matching($checkout, null)->value('chat_id') === null;
 
-        return CustomerNotification::query()
+        $followers = CustomerNotification::query()
             ->where('order_id', $order->id)
             ->where('session', CustomerNotification::SESSION_CUSTOMER_SUPPORT)
             ->where('event', self::EVENT_STATUS_CARD)
             ->get(['phone', 'chat_id'])
             ->map(fn (CustomerNotification $row) => new WhatsAppRecipient($row->phone, $row->chat_id))
-            ->unique(fn (WhatsAppRecipient $to) => $to->key())
             ->filter(fn (WhatsAppRecipient $to) => $to->key() !== null && WhatsappContact::receivesReceipts($to->phone, $to->chatId))
+            ->reject(fn (WhatsAppRecipient $to) => $checkoutChatUnknown && $to->phone === null);
+
+        return collect([...$candidates, ...$followers])
+            ->unique(fn (WhatsAppRecipient $to) => WhatsappContact::matching($to->phone, $to->chatId)->value('id') ?? $to->key())
             ->values()
             ->all();
     }
@@ -257,16 +275,38 @@ final class CustomerNotificationService
         ]);
     }
 
+    /**
+     * Second 2026-11-26 addendum, decision 4: the first receipt to a checkout
+     * number opted in because someone asked about its order says why, once.
+     */
     private function queueReceipt(Order $order, WhatsAppRecipient $to): void
     {
-        $this->queue(
-            event: self::EVENT_DELIVERED_RECEIPT,
-            dedupeKey: self::EVENT_DELIVERED_RECEIPT.':order:'.$order->id.$this->recipientSuffix($order, $to),
-            to: $to,
-            message: OrderStatusCard::render($order, $this->brand($order->affiliate_id))."\n\nReply STOP to stop receipts.",
-            orderId: $order->id,
-            voucherId: null,
-        );
+        DB::transaction(function () use ($order, $to) {
+            $unexplained = $to->phone === null ? null : WhatsappContact::query()
+                ->with('askedOrder:id,order_number')
+                ->where('phone', $to->phone)
+                ->where('opt_in_source', WhatsappContact::SOURCE_ASKED_ORDER)
+                ->whereNull('explained_at')
+                ->lockForUpdate()
+                ->first();
+
+            $footer = match (true) {
+                $unexplained === null => 'Reply STOP to stop receipts.',
+                $unexplained->askedOrder !== null => "You're getting this receipt because order {$unexplained->askedOrder->order_number} was sent to our support chat. Reply STOP to stop.",
+                default => "You're getting this receipt because an order placed with this number was sent to our support chat. Reply STOP to stop.",
+            };
+
+            $this->queue(
+                event: self::EVENT_DELIVERED_RECEIPT,
+                dedupeKey: self::EVENT_DELIVERED_RECEIPT.':order:'.$order->id.$this->recipientSuffix($order, $to),
+                to: $to,
+                message: OrderStatusCard::render($order, $this->brand($order->affiliate_id))."\n\n".$footer,
+                orderId: $order->id,
+                voucherId: null,
+            );
+
+            $unexplained?->update(['explained_at' => now()]);
+        });
     }
 
     /** A new voucher: from a failed order (Path B) or standalone with a phone (Path A). */

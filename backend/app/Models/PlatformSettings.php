@@ -53,6 +53,7 @@ class PlatformSettings extends Model
         'reseller_support_whatsapp',
         'delivery_estimate',
         'support_hours',
+        'opt_in_checkout_on_order_message',
     ];
 
     protected $casts = [
@@ -74,6 +75,7 @@ class PlatformSettings extends Model
         'campaign_target_cac_sen' => 'integer',
         'campaign_trial_months' => 'integer',
         'reseller_dormancy_enabled' => 'boolean',
+        'opt_in_checkout_on_order_message' => 'boolean',
         'reseller_dormancy_enabled_at' => 'datetime',
         'reseller_dormancy_days' => 'integer',
         'reseller_dormancy_warning_days' => 'integer',
@@ -110,6 +112,8 @@ class PlatformSettings extends Model
             'reseller_dormancy_days' => 7,
             'reseller_dormancy_warning_days' => 3,
             'delivery_estimate' => self::DEFAULT_DELIVERY_ESTIMATE,
+            // ADR-116 second 2026-11-26 addendum, decision 6: on by default.
+            'opt_in_checkout_on_order_message' => true,
         ]);
     }
 }

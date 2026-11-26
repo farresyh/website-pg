@@ -36,6 +36,8 @@ export interface PlatformSettings {
   maintenance_message: string | null;
   membership_enabled: boolean;
   whatsapp_notifications_enabled: boolean;
+  // ADR-116 second 2026-11-26 addendum, decision 6.
+  opt_in_checkout_on_order_message: boolean;
   // ADR-124 decision 10 — Customer Login Policy.
   credential_close_grace_hours: number;
   credential_unpaid_hours: number;
@@ -95,7 +97,7 @@ export type UpdatePlatformValues = Pick<
   | "vip_spend_threshold_sen"
   | "whatsapp_notifications_enabled"
 > &
-  Partial<Pick<PlatformSettings, "company_legal_name" | "company_reg_no" | "company_address" | "delivery_estimate" | "support_hours">>;
+  Partial<Pick<PlatformSettings, "company_legal_name" | "company_reg_no" | "company_address" | "delivery_estimate" | "support_hours" | "opt_in_checkout_on_order_message">>;
 
 export type UpdatePurchaseBalancePolicyValues = Pick<
   PlatformSettings,

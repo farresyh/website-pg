@@ -20,6 +20,7 @@ export default function PlatformSettingsSection({
   const [maintenanceMode, setMaintenanceMode] = useState(platform.maintenance_mode);
   const [maintenanceMessage, setMaintenanceMessage] = useState(platform.maintenance_message ?? "");
   const [whatsappEnabled, setWhatsappEnabled] = useState(platform.whatsapp_notifications_enabled);
+  const [optInCheckout, setOptInCheckout] = useState(platform.opt_in_checkout_on_order_message);
   const [deliveryEstimate, setDeliveryEstimate] = useState(platform.delivery_estimate);
   const [supportHours, setSupportHours] = useState(platform.support_hours ?? "");
   const [saving, setSaving] = useState(false);
@@ -47,6 +48,7 @@ export default function PlatformSettingsSection({
         maintenance_message: maintenanceMessage || null,
         vip_spend_threshold_sen: vipThresholdSen,
         whatsapp_notifications_enabled: whatsappEnabled,
+        opt_in_checkout_on_order_message: optInCheckout,
         delivery_estimate: deliveryEstimate.trim(),
         support_hours: supportHours.trim() || null,
       });
@@ -192,6 +194,16 @@ export default function PlatformSettingsSection({
             </p>
           </div>
           <Switch checked={whatsappEnabled} onChange={setWhatsappEnabled} />
+        </div>
+        <div className="mt-4 flex items-center justify-between border-t border-gray-100 pt-4 dark:border-gray-800">
+          <div>
+            <h4 className="text-sm font-medium text-gray-800 dark:text-white/90">Opt in the checkout number when someone asks about its order</h4>
+            <p className="text-theme-xs text-gray-500 dark:text-gray-400">
+              When anyone sends an order number, the number typed at checkout also gets that customer&apos;s next receipts, with a one-time
+              note saying why. Turn off to stop it at once, including receipts to numbers that never wrote to us.
+            </p>
+          </div>
+          <Switch checked={optInCheckout} onChange={setOptInCheckout} />
         </div>
       </div>
 
