@@ -9,6 +9,8 @@
 //    wrappers and its `lib/utils` `cn` helper (admin → reseller), ADR-128
 //    2026-10-26 addendum. `RichTextEditor` (the one hand-rolled primitive)
 //    is deliberately NOT shared;
+//  - the Reports date presets and ranked bar list (admin → reseller), for
+//    the affiliate portal's Reports page, ADR-149 decision 18;
 //  - the official payment marks and the CHIP badge (storefront → reseller),
 //    so the portal's top-up shows the same artwork as checkout;
 //  - the FPX bank list (backend → storefront and reseller), ADR-130: the backend
@@ -44,6 +46,8 @@ const copies = [
     banner: "/* GENERATED from admin/src/app/tokens.css by scripts/sync-shared-files.mjs. Do not edit. */\n",
   },
   { source: "admin/src/lib/utils.ts", target: "reseller/src/lib/utils.ts", banner: "" },
+  { source: "admin/src/lib/date-range.ts", target: "reseller/src/lib/date-range.ts", banner: "" },
+  { source: "admin/src/components/reports/HorizontalBarList.tsx", target: "reseller/src/components/reports/HorizontalBarList.tsx", banner: "" },
   ...KIT,
   ...["jetbrains-mono-400.woff2", "jetbrains-mono-500.woff2"].map((font) => ({
     source: `admin/src/app/fonts/${font}`,
