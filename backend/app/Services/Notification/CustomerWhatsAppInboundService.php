@@ -2,8 +2,9 @@
 
 namespace App\Services\Notification;
 
-use App\Jobs\VerifyWhatsAppLidJob;
+use App\Jobs\ResolveCheckoutContactJob;
 use App\Models\Order;
+use App\Models\PlatformSettings;
 use App\Models\WhatsappContact;
 use App\Services\OpenWa\OpenWaClient;
 use App\Support\PhoneNumber;
@@ -26,9 +27,13 @@ use Illuminate\Support\Facades\Log;
  *
  * The sender is its phone when WhatsApp gives one, else its privacy-id chat
  * (`…@lid`): a hidden number is answered in its own chat, never ignored.
- * Such a chat that sends an order number is checked against the order's
- * checkout phone and tied to it on a match (2026-11-03 addendum).
- * Anything else is a normal support chat and is left alone.
+ *
+ * The order's checkout number is then resolved through one OpenWA lookup
+ * (ResolveCheckoutContactJob): a hidden chat proven to be it is tied to it
+ * (2026-11-03 addendum); otherwise the checkout number itself is opted in as
+ * `asked_order`, if WhatsApp knows it and the platform switch is on (second
+ * 2026-11-26 addendum). A contact's own message makes an `asked_order` row an
+ * ordinary opt-in. Anything else is a normal support chat and is left alone.
  */
 final class CustomerWhatsAppInboundService
 {
@@ -58,6 +63,12 @@ final class CustomerWhatsAppInboundService
 
         $to = $phone !== null ? WhatsAppRecipient::phone($phone) : new WhatsAppRecipient(null, $lidChat);
 
+        // Second 2026-11-26 addendum, decision 2: a checkout number opted in
+        // because someone asked about its order has now written itself.
+        WhatsappContact::matching($phone, $lidChat)
+            ->where('opt_in_source', WhatsappContact::SOURCE_ASKED_ORDER)
+            ->update(['opt_in_source' => WhatsappContact::SOURCE_MESSAGE]);
+
         if (strcasecmp($text, 'STOP') === 0 || strcasecmp($text, 'START') === 0) {
             $stop = strcasecmp($text, 'STOP') === 0;
             $this->rememberSender($phone, $lidChat);
@@ -84,63 +95,108 @@ final class CustomerWhatsAppInboundService
         }
 
         $this->notifications->orderStatusCard($order, $to, $messageId);
-
-        if ($phone === null && $lidChat !== null) {
-            $this->queueLidCheck($order, $lidChat);
-        }
+        $this->queueCheckoutResolution($order, $phone, $lidChat);
     }
 
     /**
-     * ADR-116 2026-11-03 addendum decision 1: called by VerifyWhatsAppLidJob.
-     * The checkout phone is the truth: only OpenWA saying that phone's `@lid`
-     * is this chat ties them. Throws when OpenWA does not answer (the job retries).
+     * Called by ResolveCheckoutContactJob. The checkout phone is the truth:
+     * one OpenWA lookup gives its `@lid`. Throws when OpenWA does not answer
+     * (the job retries).
+     * - No `@lid` (unknown to WhatsApp): nothing changes (second 2026-11-26
+     *   addendum, decision 9).
+     * - The sender's own hidden chat: tied to the phone (2026-11-03 addendum).
+     * - Anyone else: the checkout number is opted in as `asked_order`, with its
+     *   chat, unless the platform switch is off (decisions 1, 2 and 6).
      */
-    public function verifyLid(int $orderId, string $lidChat): void
+    public function resolveCheckout(int $orderId, ?string $senderChat): void
     {
         $order = Order::query()->find($orderId);
         $checkout = $order !== null && $this->notifications->inScope($order) ? PhoneNumber::normalize($order->customer_phone) : null;
 
-        if ($checkout === null || OpenWaClient::customerSupport()->lidForPhone($checkout) !== $lidChat) {
+        if ($checkout === null) {
             return;
         }
 
-        $this->tie($checkout, $lidChat);
-    }
+        $lid = OpenWaClient::customerSupport()->lidForPhone($checkout);
 
-    private function queueLidCheck(Order $order, string $lidChat): void
-    {
-        $checkout = PhoneNumber::normalize($order->customer_phone);
-
-        if ($checkout === null || ! $this->notifications->inScope($order)
-            || WhatsappContact::query()->where('phone', $checkout)->where('chat_id', $lidChat)->exists()) {
+        if ($lid === null) {
             return;
         }
 
-        VerifyWhatsAppLidJob::dispatch($order->id, $lidChat);
+        if ($senderChat !== null && $lid === $senderChat) {
+            $this->tie($checkout, $lid, WhatsappContact::SOURCE_LID_MATCH, null);
+
+            return;
+        }
+
+        if (PlatformSettings::current()->opt_in_checkout_on_order_message) {
+            $this->tie($checkout, $lid, WhatsappContact::SOURCE_ASKED_ORDER, $order->id);
+        }
     }
 
     /**
-     * Decisions 2–4: one row holds both. The phone's row is kept; any other
-     * row for this phone or chat is folded into it and deleted first (both
-     * columns are unique). STOP on either wins; the earlier opt-in is kept.
-     * A phone tied to an older chat takes this one.
+     * Queues the one lookup only when it can change something. A visible
+     * sender that is the checkout number is already its row; otherwise the
+     * lookup is only for the opt-in, so it waits for the switch and skips a
+     * checkout number we already know. A hidden sender may prove to be the
+     * checkout number, unless the checkout number's chat is already known.
      */
-    private function tie(string $phone, string $lidChat): void
+    private function queueCheckoutResolution(Order $order, ?string $phone, ?string $lidChat): void
     {
-        DB::transaction(function () use ($phone, $lidChat) {
+        $checkout = $this->notifications->inScope($order) ? PhoneNumber::normalize($order->customer_phone) : null;
+
+        if ($checkout === null || $checkout === $phone) {
+            return;
+        }
+
+        $known = WhatsappContact::matching($checkout, null)->first();
+
+        if ($phone !== null && ($known !== null || ! PlatformSettings::current()->opt_in_checkout_on_order_message)) {
+            return;
+        }
+
+        if ($phone === null && $known?->chat_id !== null) {
+            return;
+        }
+
+        ResolveCheckoutContactJob::dispatch($order->id, $phone === null ? $lidChat : null);
+    }
+
+    /**
+     * One row holds the phone and its chat. The phone's row is kept; any
+     * other row for this phone or chat is folded into it and deleted first
+     * (both columns are unique). STOP on any wins; the earlier opt-in is
+     * kept; a phone tied to an older chat takes this one (2026-11-03
+     * decisions 2–4). The source is a writer's when any row (or this tie)
+     * comes from one; `asked_order` only when none does (second 2026-11-26
+     * addendum, decision 2).
+     */
+    private function tie(string $phone, string $lidChat, string $source, ?int $askedOrderId): void
+    {
+        DB::transaction(function () use ($phone, $lidChat, $source, $askedOrderId) {
             $rows = WhatsappContact::matching($phone, $lidChat)->lockForUpdate()->get();
 
             if ($rows->isEmpty()) {
-                WhatsappContact::query()->create(['phone' => $phone, 'chat_id' => $lidChat, 'opted_in_at' => now(), 'opt_in_source' => 'lid_match']);
+                WhatsappContact::query()->create([
+                    'phone' => $phone,
+                    'chat_id' => $lidChat,
+                    'opted_in_at' => now(),
+                    'opt_in_source' => $source,
+                    'opt_in_order_id' => $source === WhatsappContact::SOURCE_ASKED_ORDER ? $askedOrderId : null,
+                ]);
 
                 return;
             }
 
             $keep = $rows->firstWhere('phone', $phone) ?? $rows->first();
             $others = $rows->reject(fn (WhatsappContact $row) => $row->is($keep));
+            $writer = $rows->pluck('opt_in_source')->first(fn (string $s) => $s !== WhatsappContact::SOURCE_ASKED_ORDER)
+                ?? ($source !== WhatsappContact::SOURCE_ASKED_ORDER ? $source : null);
 
             $keep->opted_out_at ??= $others->pluck('opted_out_at')->filter()->min();
             $keep->opted_in_at = $rows->pluck('opted_in_at')->min();
+            $keep->opt_in_source = $writer ?? WhatsappContact::SOURCE_ASKED_ORDER;
+            $keep->opt_in_order_id = $writer !== null ? null : ($rows->pluck('opt_in_order_id')->filter()->first() ?? $askedOrderId);
             $others->each->delete();
 
             $keep->phone = $phone;
@@ -148,7 +204,7 @@ final class CustomerWhatsAppInboundService
             $keep->save();
         });
 
-        Log::info('Customer WhatsApp: privacy-id chat tied to the checkout phone', ['chat_id' => $lidChat]);
+        Log::info('Customer WhatsApp: checkout phone resolved', ['chat_id' => $lidChat, 'source' => $source]);
     }
 
     /**
@@ -163,7 +219,7 @@ final class CustomerWhatsAppInboundService
 
         if ($rows->isEmpty()) {
             try {
-                WhatsappContact::query()->create(['phone' => $phone, 'chat_id' => $lidChat, 'opted_in_at' => now(), 'opt_in_source' => 'message']);
+                WhatsappContact::query()->create(['phone' => $phone, 'chat_id' => $lidChat, 'opted_in_at' => now(), 'opt_in_source' => WhatsappContact::SOURCE_MESSAGE]);
             } catch (UniqueConstraintViolationException) {
                 // A concurrent webhook for the same sender created it first.
             }
