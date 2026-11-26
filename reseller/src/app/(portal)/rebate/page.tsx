@@ -119,7 +119,7 @@ export default function RebatePage() {
             amount={formatRm(data.unspent_rebate_sen)}
             note="Rewards you claimed and have not spent yet. It is part of your Purchase Balance, and orders spend it first."
             actions={
-              <Link href="/balance#history" className={buttonClass("secondary")}>
+              <Link href="/balance/activity" className={buttonClass("secondary")}>
                 Balance history
               </Link>
             }

@@ -18,7 +18,7 @@ function Tabs({ ...props }: TabsRootProps) {
 function TabsList({ className, ...props }: TabsListProps) {
     return (
         <PRTabs.List
-            className={cn('flex items-center gap-1 overflow-x-auto border-b border-border', className)}
+            className={cn('relative flex items-center gap-1 overflow-x-auto border-b border-border', className)}
             {...props}
         />
     );
@@ -41,7 +41,9 @@ function TabsIndicator({ className }: { className?: string }) {
     return (
         <PRTabs.Indicator
             className={cn(
-                '-mb-px h-0.5 rounded-full bg-cyan-600 transition-[width,transform] duration-200',
+                // PrimeReact measures the active tab into these variables; nothing drew the bar from them,
+                // so it rendered 0 px wide on every Tabs (found on the portal's Billing tab, 2026-11-26).
+                'absolute bottom-0 left-[var(--px-active-bar-left)] h-0.5 w-[var(--px-active-bar-width)] rounded-full bg-cyan-600 transition-[left,width] duration-200',
                 className
             )}
         />

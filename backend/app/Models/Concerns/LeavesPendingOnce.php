@@ -15,19 +15,20 @@ use BackedEnum;
  */
 trait LeavesPendingOnce
 {
-    public function leavePending(BackedEnum $status): bool
+    /** @param  array<string, mixed>  $also  columns written in the same conditional update (ADR-135 2026-11-26: the end cause) */
+    public function leavePending(BackedEnum $status, array $also = []): bool
     {
         $updated = static::query()
             ->whereKey($this->getKey())
             ->where('status', 'pending')
-            ->update(['status' => $status->value]);
+            ->update(['status' => $status->value, ...$also]);
 
         if ($updated === 0) {
             return false;
         }
 
-        $this->status = $status;
-        $this->syncOriginalAttribute('status');
+        $this->forceFill(['status' => $status, ...$also]);
+        $this->syncOriginalAttributes(['status', ...array_keys($also)]);
 
         return true;
     }
