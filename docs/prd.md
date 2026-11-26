@@ -854,7 +854,7 @@ feature.** Every open item, sorted by what it needs to finish. Re-verify
 before building.
 
 **A. Buildable now: code, no new design**
-- None open.
+- **187** Night Market and the storefront engagement changes ([ADR-141](./adr/ADR-141-night-market.md) 2026-11-27 addendum, Accepted; [ADR-123](./adr/ADR-123-public-game-id-checker.md) 2026-11-27 addendum): grilled, stress-tested and simulated 2026-11-27. Details below.
 
 **B. Needs a short grill / ADR addendum first** (in this order, founder, 2026-11-24; 190, 81, 105 and 204 done, see Recently closed)
 - None open.
@@ -888,7 +888,6 @@ before building.
 
 **E. New features: after the backlog** (each needs its own ADR + grill; the founder decides when)
 - **200** Digiflazz seller optimizer ([ADR-146](./adr/ADR-146-digiflazz-seller-optimizer.md), Accepted, founder, 2026-11-21): the backend picks each SKU's seller in the Digiflazz buyer panel (cheapest available, per-game Auto / Trusted list / Manual, 06:00, 19:00 and 23:00 MYT), replacing the founder's PC script. Grilled, stress-tested and code-traced 2026-11-21. Phase 1 (Off / Dry run, `/middleware/seller-optimizer`, monthly-saving estimate) built 2026-11-23 (ADR-146 2026-11-23 addendum, items 1–14) and live via #840, #846 and #848; the founder pasted the panel cookie and set Dry run the same day (runs #3–#5 completed). Open: the first scheduled run after #848 should show PG1 on the cheapest seller (e.g. `PUBGG_1800_PG1` → Juragan Top Up); review about 2026-11-30 (runs all completed, cookie alive, a price-mismatch tolerance for decision 7, PUBG policy Trusted list or Manual, Digiflazz's terms answer S4, the saving estimate), then the founder decides Phase 2 (Live, game by game).
-- **187** Night Market (ADR-141, Proposed, founder, 2026-11-14): a weekly, per-customer set of discounted package cards to bring customers back. Recorded now; build after groups A and B. Details below.
 - **184** Send every Delivered receipt without opt-in (founder, 2026-11-14). Reopens ADR-116 decision 5 and its cold-reachout rationale; needs an addendum with opt-in and volume data first. The narrower 2026-11-26 ask (opt in the checkout number on an order-number message) is built: ADR-116 second 2026-11-26 addendum, PR #875. Details below.
 - **104** Reseller wallet top-up KPIs (how often, how much). Its trigger (item 28) has fallen.
 - **151** A partner sandbox (test-type reseller API key), its own money-critical ADR. Its trigger (item 146) has fallen.
@@ -943,16 +942,24 @@ before building.
     Consequences; the founder can raise the minimum wait in `/middleware`),
     and check the first real failover and hold.
 
-187. **Night Market (ADR-141, Proposed, 2026-11-14).** The founder's idea,
-    from Panera's coffee subscription (a cheap product that brings customers
-    back) and VALORANT's Night Market (rare, predictable, unique cards per
-    player). Draft: Friday 20:00 to Sunday 23:59 MYT, weekly; cards picked
-    from each customer's own purchase history with at least one big pack;
-    the discount is a cut of the markup; no stacking with member price or a
-    promo code; third-party affiliates opt in and the cut is shared in
-    proportion. Decisions 5–20 are open. Before build: grill, money code
-    trace and simulation (ADR-141 Consequences). The founder will start it
-    only after groups A and B are cleared.
+187. **Night Market + storefront engagement (ADR-141 2026-11-27 addendum,
+    Accepted; ADR-123 2026-11-27 addendum).** Grilled with the founder
+    (Q1–Q32), stress-tested in three code passes and simulated through
+    `OrderPricingResolver` on 302 prod orders (302 matched). Settled: owned
+    brands only; email-OTP identity via a neutral verified-email seam; four
+    stored cards a week, one free reroll; a new `PricingBasis::NightMarket`;
+    cut 60–90% of markup (combo 80%) with a 1.5%-of-cost floor and an RM0.50
+    minimum saving; the card is a fourth checkout instrument (reserve,
+    release, commit at the existing seams); no weekly budget, a kill switch
+    and a weekly alert; separate WhatsApp marketing consent; an admin price
+    breakdown and tag. Storefront, buildable before Night Market itself: a
+    labelled centre Menu and a grid drawer with Track Order in it, a Membership
+    tab that stands out, Quick Top-Up removed on mobile, a real-data
+    recent-purchases ticker. Suggested PR order: (1) storefront nav, drawer,
+    Membership tab, Quick Top-Up; (2) the ticker; (3) Night Market backend
+    (basis, formula, cards, instrument, gate, settings, admin view); (4) the
+    Night Market page, notifications and centre button. Success check six
+    weeks after launch (ADR-141 decision 29).
 
 184. **Delivered receipts without opt-in (founder, 2026-11-14).** Today a
     receipt goes only to a customer who wrote to the CS number first
