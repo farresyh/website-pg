@@ -2676,3 +2676,18 @@ Once the fix is live, September and October are rebuilt as version 2; version 1 
 **Left as is.** 86 banners word their Standing differently from the index with the same meaning. The four `2026_11_28_*` migrations carry a future date; they have run on prod (batch 82), so renaming them would only add risk. The 2026-11-25 UniPlay entry above sits before the 2026-11-24 #853 entry; this file is append-only, so it stays.
 
 **Business context.** The founder confirmed the Kedairuncitsoloz partnership is cancelled; PekanGame is the main brand. ADR-027's "re-run against kedairuncitsoloz's real data" note is a dated record and is moot (membership runs on real tier numbers).
+
+## 2026-11-26 — CS knowledge review: 84 suggestions cleared, 4 new entries (data only, ADR-136, §16 item 158)
+
+Reviewed with the founder in Malay (suggestions from chats of 2026-11-12 → 11-25). Claude in Chrome was not available in this session, so the founder's go-ahead covered a production write through `php artisan tinker` that mirrors `CsKnowledgeController` (`review()` under `lockForUpdate`, only a pending row moves; merge appends the suggestion's `ai_question`; a shared entry may not name the primary, as `SharedBrandText`), recorded as admin 1 (the founder), the reviewer of every earlier review. A dry run in a rolled-back transaction first (prod unchanged after it: 84 pending, 23 entries), then the real run in one transaction.
+
+**Facts checked before writing an answer:** the storefront's anonymous member price is the best-value tier (`CatalogController::publicPackage()`), Tier 2 (RM19.90 a month, 70%) against Tier 1 (RM6.90, 50%); a combo is delivered leg by leg (44 combo orders since 2026-11-20); an MLBB account from another server is stopped before payment with "Wrong Region Detected" and a "Go to … Store" link (`Step1AccountInfo`), so no order fails and no voucher is involved.
+
+**New entries:** #32 top-up is done on the website only, this number is for help after buying (how_to_buy, all brands); #33 an amount arrives short or in parts (order_status, all brands); #34 pick the store that matches the account's server, MLBB example (game_id_server, all brands; the founder asked for MLBB, not Free Fire); #35 a PekanGame copy of membership entry #9 (it was OhahaStore only).
+**Edited:** #8 says where the order number is (the page after payment, the email receipt, Spam); #9 and #35 explain Tier 1 against Tier 2 with their prices (re-edit both if the plan prices change in the panel).
+**Merged phrasings:** into #1, 2, 4, 6, 8, 9, 11, 12, 19 and 23; #1 and #8 are now at the 20-question limit.
+**Rejected (49):** one-order threads, small talk, staff's marketing questions ("dari mana tahu pasal kita?"), incidents (a PUBG ID the game could not verify), a confusing in-game time-zone thread, a brand-specific link, and S396, the owner's background (founder: not knowledge).
+
+**Before → after (read back on prod):** suggestions pending 84 → 0, approved 5 → 8, merged 79 → 111, rejected 238 → 287, all reviewed by admin 1; approved entries 23 → 27 (ids 32–35: the dry run's rolled-back inserts used 24–31).
+
+**Gotcha.** The script's review steps skip a non-pending row, but its create steps do not, so a second run would have added duplicate entries. A re-run was attempted as the idempotency check and refused by the session's permission guard; the read-back above is the check instead. A hand-run data script needs every step guarded before it is called idempotent.
