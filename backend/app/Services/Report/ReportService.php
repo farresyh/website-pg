@@ -313,17 +313,9 @@ final class ReportService
 
         [$prevFrom, $prevTo] = PeriodComparison::previousRange($from, $toExclusive, $monthToDate);
         $previous = $fetch($prevFrom, $prevTo);
-        $prevToKl = $prevTo->setTimezone(MalaysiaTime::TIMEZONE);
-        // ADR-104 2026-10-15 (S2): a range still running ends mid-day, and
-        // the label must say "to 10:30" rather than claim whole days.
-        $clipped = ! $prevToKl->eq($prevToKl->startOfDay());
 
         return [
-            'previous_range' => [
-                'from' => $prevFrom->setTimezone(MalaysiaTime::TIMEZONE)->toDateString(),
-                'to' => ($clipped ? $prevToKl : $prevToKl->subDay())->toDateString(),
-                'until' => $clipped ? $prevToKl->format('H:i') : null,
-            ],
+            'previous_range' => PeriodComparison::rangeLabel($prevFrom, $prevTo),
             'previous' => $previous,
             'changes' => $changes($previous),
         ];

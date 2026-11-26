@@ -242,7 +242,7 @@ export default function ReportsPage() {
           {/* ADR-104 R12 — All time has no previous period, so Compare is off and says why. */}
           {compare ? (
             <ToolbarButton active onClick={refetched(() => setCompareOn(false))} aria-pressed="true">
-              {compareMode === "month_to_date" ? "Comparing with same days last month" : "Comparing with previous period"}
+              {rangePreset === "last_month" ? "Comparing with the month before" : compareMode === "month_to_date" ? "Comparing with same days last month" : "Comparing with previous period"}
               <Times width={12} height={12} aria-hidden />
             </ToolbarButton>
           ) : (

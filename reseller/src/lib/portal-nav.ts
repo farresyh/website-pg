@@ -16,6 +16,8 @@ const AFFILIATE_NAV: PortalNavGroup[] = [
     label: "Sales",
     items: [
       { name: "Orders", href: "/orders", icon: "orders" },
+      // ADR-149: the brand-scoped Reports page.
+      { name: "Reports", href: "/reports", icon: "chart" },
       { name: "Earnings", href: "/earnings", icon: "trend" },
       { name: "Withdrawal", href: "/withdrawal", icon: "bank" },
     ],

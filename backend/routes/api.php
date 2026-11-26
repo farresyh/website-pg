@@ -56,6 +56,7 @@ use App\Http\Controllers\Affiliate\ImpersonationController as AffiliateImpersona
 use App\Http\Controllers\Affiliate\OnboardingController as AffiliateOnboardingController;
 use App\Http\Controllers\Affiliate\OrderController as AffiliateOrderController;
 use App\Http\Controllers\Affiliate\ProfileController as AffiliateProfileController;
+use App\Http\Controllers\Affiliate\ReportController as AffiliateReportController;
 use App\Http\Controllers\Affiliate\Storefront\BrandingController as AffiliateStorefrontBrandingController;
 use App\Http\Controllers\Affiliate\Storefront\HeroSlideController as AffiliateStorefrontHeroSlideController;
 use App\Http\Controllers\Affiliate\Storefront\PricingController as AffiliateStorefrontPricingController;
@@ -422,6 +423,8 @@ Route::prefix('affiliate')->group(function () {
             Route::get('/orders', [AffiliateOrderController::class, 'index']);
             Route::get('/orders/{orderNumber}', [AffiliateOrderController::class, 'show']);
             Route::get('/earnings', [AffiliateEarningsController::class, 'index']);
+            // ADR-149: the portal Reports page.
+            Route::get('/reports', [AffiliateReportController::class, 'show']);
             Route::get('/subscription', [AffiliateSubscriptionController::class, 'show']);
 
             // ADR-059 (59c) — write surface: profile bank details + WTH-1..5

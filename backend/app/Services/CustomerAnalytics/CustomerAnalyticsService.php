@@ -83,10 +83,37 @@ final class CustomerAnalyticsService
             'repeat_rate_pct' => $totalCustomers > 0 ? round((int) $totals->repeat_customers / $totalCustomers * 100, 2) : 0.0,
             'top_spender' => $top !== null ? [
                 'customer_email' => $top->customer_email,
-                'customer_name' => $this->latestValues('customer_name', [$top->customer_email])[Str::lower($top->customer_email)] ?? null,
+                'customer_name' => $this->latestValues('customer_name', [$top->customer_email], $filters)[Str::lower($top->customer_email)] ?? null,
                 'total_spent' => (int) $top->total_spent,
             ] : null,
         ];
+    }
+
+    /**
+     * ADR-149: how many of the period's customers fall in each segment
+     * (`none` = no segment), and how many bought for the first time in the
+     * period. Same aggregate and segment rule as stats(); ignores segment
+     * and search.
+     *
+     * @return array{segments: array<string, int>, new_customers: int, returning_customers: int}
+     */
+    public function segmentSplit(CustomerFilters $filters): array
+    {
+        $customers = $this->segmentedCustomers($filters->withoutListFilters());
+        $counts = DB::query()->fromSub($customers, 's')
+            ->selectRaw("COALESCE(segment, 'none') as segment_key, COUNT(*) as customers")
+            ->groupBy('segment_key')
+            ->pluck('customers', 'segment_key');
+        $new = $filters->from === null
+            ? (int) $counts->sum()
+            : DB::query()->fromSub($customers, 's')->where('first_order_at', '>=', $this->sqlTime($filters->from))->count();
+
+        $segments = [];
+        foreach ([...array_column(CustomerSegment::cases(), 'value'), 'none'] as $key) {
+            $segments[$key] = (int) ($counts[$key] ?? 0);
+        }
+
+        return ['segments' => $segments, 'new_customers' => $new, 'returning_customers' => (int) $counts->sum() - $new];
     }
 
     /** ANL-3/4 — one page of customers, sorted on the server (addendum decision 4). */
@@ -94,7 +121,7 @@ final class CustomerAnalyticsService
     {
         $paginator = $this->listQuery($filters, $sort)->paginate($perPage, ['*'], 'page', $page);
 
-        return $paginator->setCollection(collect($this->present(collect($paginator->items()))));
+        return $paginator->setCollection(collect($this->present(collect($paginator->items()), $filters)));
     }
 
     /**
@@ -112,13 +139,13 @@ final class CustomerAnalyticsService
             $batch[] = $row;
 
             if (count($batch) === self::EXPORT_BATCH) {
-                yield from $this->present(collect($batch));
+                yield from $this->present(collect($batch), $filters);
                 $batch = [];
             }
         }
 
         if ($batch !== []) {
-            yield from $this->present(collect($batch));
+            yield from $this->present(collect($batch), $filters);
         }
     }
 
@@ -175,7 +202,7 @@ final class CustomerAnalyticsService
         [$inScope, $scopeBindings] = $this->filterCondition($filters);
         $net = Order::netSalesSql();
 
-        $aggregates = $this->paidOrders()->toBase()
+        $aggregates = $this->paidOrders($filters)->toBase()
             ->selectRaw(
                 'customer_email, COUNT(*) as lifetime_orders, SUM('.$net.') as lifetime_spent,'
                 .' MIN(paid_at) as first_order_at, MAX(paid_at) as lifetime_last_order_at,'
@@ -251,16 +278,16 @@ final class CustomerAnalyticsService
      * @param  Collection<int, object>  $rows
      * @return list<array<string, mixed>>
      */
-    private function present(Collection $rows): array
+    private function present(Collection $rows, CustomerFilters $filters): array
     {
         if ($rows->isEmpty()) {
             return [];
         }
 
         $emails = $rows->pluck('customer_email')->all();
-        $names = $this->latestValues('customer_name', $emails);
+        $names = $this->latestValues('customer_name', $emails, $filters);
 
-        $walletPairs = $this->paidOrders()->toBase()
+        $walletPairs = $this->paidOrders($filters)->toBase()
             ->whereIn('customer_email', $emails)
             ->whereNotNull('wallet_reseller_id')
             ->distinct()
@@ -308,9 +335,9 @@ final class CustomerAnalyticsService
      * @param  list<string>  $emails
      * @return Collection<string, string>
      */
-    private function latestValues(string $column, array $emails): Collection
+    private function latestValues(string $column, array $emails, ?CustomerFilters $filters = null): Collection
     {
-        $ranked = $this->paidOrders()->toBase()
+        $ranked = $this->paidOrders($filters)->toBase()
             ->whereIn('customer_email', $emails)
             ->whereNotNull($column)
             ->selectRaw("customer_email, {$column} as value, ROW_NUMBER() OVER (PARTITION BY customer_email ORDER BY paid_at DESC, id DESC) as rn");
@@ -497,12 +524,14 @@ final class CustomerAnalyticsService
     }
 
     /** Same scope ReportService::scopedOrders() applies (ADR-049 decision 2). */
-    private function paidOrders(): Builder
+    /** Every paid, non-test order; only the brand's own when the filters are brand-scoped (ADR-149). */
+    private function paidOrders(?CustomerFilters $filters = null): Builder
     {
         return Order::query()
             ->where('is_test', false)
             ->where('payment_status', PaymentStatus::Paid->value)
-            ->whereNotNull('paid_at');
+            ->whereNotNull('paid_at')
+            ->when($filters !== null && $filters->brandScoped, fn (Builder $q) => $q->soldByAffiliate((int) $filters->affiliateId));
     }
 
     private function segmentLabel(?string $segment): string

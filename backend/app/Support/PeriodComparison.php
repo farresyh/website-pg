@@ -83,4 +83,23 @@ final class PeriodComparison
 
         return [$start->setTimezone('UTC'), $end->setTimezone('UTC')];
     }
+
+    /**
+     * How a previous range reads on the page, in KL dates. ADR-104
+     * 2026-10-15 (S2): a range still running ends mid-day, and the label
+     * must say "to 10:30" rather than claim whole days.
+     *
+     * @return array{from: string, to: string, until: string|null}
+     */
+    public static function rangeLabel(CarbonImmutable $from, CarbonImmutable $toExclusive): array
+    {
+        $toKl = $toExclusive->setTimezone(MalaysiaTime::TIMEZONE);
+        $clipped = ! $toKl->eq($toKl->startOfDay());
+
+        return [
+            'from' => $from->setTimezone(MalaysiaTime::TIMEZONE)->toDateString(),
+            'to' => ($clipped ? $toKl : $toKl->subDay())->toDateString(),
+            'until' => $clipped ? $toKl->format('H:i') : null,
+        ];
+    }
 }
