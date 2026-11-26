@@ -685,7 +685,7 @@ Unscheduled ideas, not on the backlog:
 
 # 14. Build Status
 
-**Where things stand (checked read-only on prod 2026-11-22, after release #832; release and dormancy facts re-checked 2026-11-25, after release #863; release #870 verified 2026-11-26).** The platform
+**Where things stand (checked read-only on prod 2026-11-22, after release #832; release, supplier, switch, KOL and dormancy facts re-checked 2026-11-26 in the docs audit after release #870).** The platform
 is feature-complete and live in production: storefront (plus every Affiliate
 whitelabel brand), admin panel, Affiliate/Reseller portal, and the
 developer-docs site. CHIP FPX and DuitNow QR payments and the CHIP + Digiflazz
@@ -697,7 +697,9 @@ item 177). It is unfunded (RM 0) with none of its old packages on, and the
 founder is not using it yet (§16 item 162). Its API key is currently rejected
 (`unauthorized`, connection test 2026-11-24 16:36 UTC), so it needs a new key
 before any use. No customer order has ever been
-routed to it.
+routed to it. Two manual (`pay_after`) suppliers are also on: **Gamevion Manual**,
+which delivers Login Top-ups (Roblox) from its WhatsApp group (ADR-125), and the
+joki assignment pool (ADR-126).
 
 **Customers** (who they are; the counts are in the snapshot line below).
 - **Storefront brands:** PekanGame (the primary brand); **OhahaStore** (`ohahastore.com`, one of our own brands, `is_owned`, payments approved 2026-10-30); **PajoStore** (`pajostore.com`, a third-party affiliate, `is_owned = false`, created and payments approved 2026-11-09; the founder confirmed with CHIP that it may collect payments, 2026-11-11).
@@ -713,9 +715,9 @@ routed to it.
 - **Storefront facts** (ADR-140, Settings → Platform): delivery "Average delivery: 1–5 minutes", WhatsApp support "11 am - 2 am daily" (set 2026-11-22).
 - **The reseller rebate** (ADR-139): the first ladder is saved and takes effect 2026-12-01.
 - **Digiflazz seller optimizer** (ADR-146) runs in **Dry run** since 2026-11-23 (panel cookie pasted by the founder): it reads the buyer panel at 06:00, 19:00 and 23:00 MYT and reports what it would switch, saving nothing at Digiflazz. The founder lets it run about a week and reviews it around 2026-11-30 before any Live (§16 item 200).
-- **Reseller dormancy** (ADR-142) is on since 2026-11-17: a reseller with no transaction is warned on day 4 and deactivated on day 7 (first warnings ran 2026-11-21 for FixFast and Naeem Industries, but their WhatsApp was skipped until #825 went live with #832). The first deactivation ran 2026-11-24 10:00 MYT: Naeem Industries, its WhatsApp sent. FixFast ordered on 2026-11-21 after its warning, so its clock restarted: warning 2026-11-25, deactivation 2026-11-28 unless it transacts.
+- **Reseller dormancy** (ADR-142) is on since 2026-11-17: a reseller with no transaction is warned on day 4 and deactivated on day 7 (first warnings ran 2026-11-21 for FixFast and Naeem Industries, but their WhatsApp was skipped until #825 went live with #832). The first deactivation ran 2026-11-24 10:00 MYT: Naeem Industries, its WhatsApp sent. FixFast ordered on 2026-11-21 after its warning, so its clock restarted: warned again 2026-11-25. KZMartMY was warned 2026-11-25 and JA Gaming 2026-11-26 (checked on prod 2026-11-26). Each is deactivated 3 days after its warning (FixFast and KZMartMY 2026-11-28, JA Gaming 2026-11-29) unless it transacts.
 
-**KOL campaigns** (ADR-118) are live since release #694. Seven running (checked on prod 2026-11-22), all 5% off with no per-order cap: "2ez4Jepv" (RM500 a month, code `2EZ4JEP`), "Mik4ca" (RM100, `4ARMY`), "KLuq" (RM300, `KLUQ`), "KuruKuru" (RM100, `KURU`), "Achai" (RM500, `ACHAI`, from 2026-11-15), "AIM" (RM100, `AIMM`) and "iNaoki" (RM0, `INAOKI`, created 2026-11-21); a first "AIM" campaign (code `AIM`, RM0) was created and ended on 2026-11-17. November accrues RM1,600 in KOL fees. The scorecard settings are a target CAC of RM15 and a 2-month trial. A KOL can also be paid a share of recognised sales, with a Sales Statement PDF per closed month (§16 item 165, closed 2026-11-20; live since release #820, 2026-11-21).
+**KOL campaigns** (ADR-118) are live since release #694. Nine running (checked on prod 2026-11-26), all 5% off with no per-order cap: "2ez4Jepv" (RM500 a month, code `2EZ4JEP`), "Mik4ca" (RM100, `4ARMY`), "KLuq" (RM300, `KLUQ`), "KuruKuru" (RM100, `KURU`), "Achai" (RM500, `ACHAI`, from 2026-11-15), "AIM" (RM100, `AIMM`), "iNaoki" (RM0, `INAOKI`, created 2026-11-21), "Smooth" (RM200 from December, `SMOOTH`, created 2026-11-25) and "CACEIS" (RM0, `CACEIS`, created 2026-11-25); a first "AIM" campaign (code `AIM`, RM0) was created and ended on 2026-11-17. November accrues RM1,600 in KOL fees, December RM1,800 on the current schedules. The scorecard settings are a target CAC of RM15 and a 2-month trial. A KOL can also be paid a share of recognised sales, with a Sales Statement PDF per closed month (§16 item 165, closed 2026-11-20; live since release #820, 2026-11-21).
 
 **Accounting:** September and October 2026 are closed (October on 2026-11-04 by the founder: operating profit RM129.22 allocated to Company Savings, gap −RM10.95 with its note).
 
@@ -732,9 +734,9 @@ through a Purchase Balance top-up. The history of the switches is in the build-l
 Maybank2u) and DuitNow QR (`PG-L4RCBELJ9RE3`, RM25.70) each completed with
 real money and were delivered.
 
-**Latest release 2026-11-25 (`staging`→`main`, PR #863, founder).** Merge `db2fc8fe`, box release `83955125` (deployed 09:14 UTC), no migration (batch stays 81). Carries #862 (the month-end pack prints figures in the summary order) and docs #861. Recorded in `build-log.md`.
+**Latest release 2026-11-26 (`staging`→`main`, PR #870, founder).** Merge `29f5052e`, box release `84020929`, migration batch 82. Carries #865 (item 105 and the nightly closed-month check), #866 (Monthly Summary picker), #867 (item 128), #868 (item 204), #869 (item 205) and docs #864. Recorded in `build-log.md`.
 
-**Previous release 2026-11-25 (PR #860).** Merge `e189e628`, box release `83944834`, batch 81: item 81 PR 2 (#857), PR 3a (#858) and PR 3b (#859).
+**Previous release 2026-11-25 (PR #863).** Merge `db2fc8fe`, box release `83955125`, no migration (batch stayed 81): #862 (the month-end pack prints figures in the summary order).
 
 **Not yet seen on prod:**
 - the first affiliate auto-payout ticket (ADR-132): due 2026-12-01 if PajoStore's payable (balance less the tier-fee reserve) is at least RM10; it is the first affiliate with bank details;
