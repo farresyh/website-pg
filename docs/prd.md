@@ -945,8 +945,8 @@ before building.
 187. **Night Market + storefront engagement (ADR-141 2026-11-27 addendum,
     Accepted; ADR-123 2026-11-27 addendum).** Grilled with the founder
     (Q1–Q32), stress-tested in three code passes and simulated through
-    `OrderPricingResolver` on 302 prod orders (302 matched). Settled: owned
-    brands only; email-OTP identity via a neutral verified-email seam; four
+    `OrderPricingResolver` on 302 prod orders (302 matched). Settled: every
+    owned brand (`is_owned`, current and future); email-OTP identity via a neutral verified-email seam; four
     stored cards a week, one free reroll; a new `PricingBasis::NightMarket`;
     cut 60–90% of markup (combo 80%) with a 1.5%-of-cost floor and an RM0.50
     minimum saving; the card is a fourth checkout instrument (reserve,
