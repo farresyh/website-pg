@@ -9,6 +9,10 @@ use Carbon\CarbonImmutable;
  * Affiliate and Reseller filters narrow which orders count toward a
  * customer's displayed figures; segment and search only pick which
  * customers the list shows, so the stat cards drop them (decision 5).
+ *
+ * `brandScoped` (ADR-149 decision 5): the customer's lifetime figures
+ * (segment, repeat, first order, name) come from that Affiliate's own
+ * orders only, so a brand never sees what a customer does elsewhere.
  */
 final readonly class CustomerFilters
 {
@@ -19,10 +23,17 @@ final readonly class CustomerFilters
         public ?int $resellerId = null,
         public ?CustomerSegment $segment = null,
         public ?string $search = null,
+        public bool $brandScoped = false,
     ) {}
+
+    /** ADR-149: one Affiliate's own customers, lifetime figures included. */
+    public static function forBrand(int $affiliateId, ?CarbonImmutable $from, ?CarbonImmutable $toExclusive): self
+    {
+        return new self($from, $toExclusive, $affiliateId, brandScoped: true);
+    }
 
     public function withoutListFilters(): self
     {
-        return new self($this->from, $this->toExclusive, $this->affiliateId, $this->resellerId);
+        return new self($this->from, $this->toExclusive, $this->affiliateId, $this->resellerId, brandScoped: $this->brandScoped);
     }
 }
