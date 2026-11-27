@@ -154,7 +154,17 @@ export default function OrderForm({
     };
   }, [membershipToken, game.slug, ssrMembershipToken]);
 
-  const [selectedPackageId, setSelectedPackageId] = useState<number | null>(null);
+  // ADR-141 (item 187 PR 4a): a Night Market card's Buy opens this page with
+  // the card and its package. The card rides along to the preview and the
+  // checkout; the server judges it (owner, week, package) and prices it.
+  const searchParams = useSearchParams();
+  const nightMarketCardId = Number(searchParams.get("nm_card")) || null;
+  const nightMarketPackageId = nightMarketCardId ? Number(searchParams.get("package")) || null : null;
+  const [selectedPackageId, setSelectedPackageId] = useState<number | null>(
+    nightMarketPackageId !== null && initialPackages.some((p) => p.id === nightMarketPackageId) ? nightMarketPackageId : null,
+  );
+  // The card is for one package: picking another drops it (a normal order).
+  const nightMarketCard = nightMarketCardId !== null && selectedPackageId === nightMarketPackageId ? nightMarketCardId : null;
   const step1Ref = useRef<HTMLDivElement>(null);
   const step3Ref = useRef<HTMLDivElement>(null);
   // Brings a step into view without a manual scroll — mobile/tablet only
@@ -177,7 +187,6 @@ export default function OrderForm({
   // ADR-123 decision 5: the Game ID Checker's "Top up now" prefills the
   // ID (and server or zone). Only prefilled: the customer still presses
   // Verify, so opening a link never costs a provider call.
-  const searchParams = useSearchParams();
   // ADR-125: a login game never reads a Player ID from the URL.
   const loginGame = isLoginGame(game);
   const [playerId, setPlayerIdRaw] = useState(() => (loginGame ? "" : (searchParams.get("player_id") ?? "").slice(0, 64)));
@@ -310,7 +319,9 @@ export default function OrderForm({
   const topTier =
     membershipPlans.length > 0 ? membershipPlans.reduce((a, b) => (b.discountPercent > a.discountPercent ? b : a)) : null;
   const showMembershipUpsell =
-    selectedPackage !== null && topTier !== null && selectedTier2MemberPriceRm !== null && activeTierName !== topTier.name;
+    selectedPackage !== null && topTier !== null && selectedTier2MemberPriceRm !== null && activeTierName !== topTier.name
+    // A Night Market card is already this order's discount; no upsell beside it.
+    && nightMarketCard === null;
 
   // Bug fix, 2026-08-30: Order Summary/Review Modal used to compute
   // "Total" as just `package price - voucher discount`, silently
@@ -331,7 +342,7 @@ export default function OrderForm({
 
   const totalPreviewKey =
     selectedPackage && channelCode
-      ? JSON.stringify([selectedPackage.id, channelCode, voucherCode, promoCode, accountValue, promoServerId, membershipToken, contactEmail, customerPhone, checkoutAttempt])
+      ? JSON.stringify([selectedPackage.id, channelCode, voucherCode, promoCode, accountValue, promoServerId, membershipToken, contactEmail, customerPhone, checkoutAttempt, nightMarketCard])
       : null;
   const [totalPreview, setTotalPreview] = useState<{ key: string; result: CheckoutTotalPreview } | null>(null);
   const preview = totalPreview && totalPreview.key === totalPreviewKey ? totalPreview.result : null;
@@ -359,6 +370,7 @@ export default function OrderForm({
           customer_email: withContact ? contactEmail : undefined,
           customer_phone: withContact ? customerPhone : undefined,
           promo_code: promoCode ?? undefined,
+          night_market_card_id: nightMarketCard ?? undefined,
           player_id: promoCode ? accountValue : undefined,
           server_id: promoCode && promoServerId ? promoServerId : undefined,
         },
@@ -390,7 +402,7 @@ export default function OrderForm({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [totalPreviewKey, game.id, selectedPackage, channelCode, voucherCode, promoCode, accountValue, promoServerId, membershipToken, contactEmail, customerPhone]);
+  }, [totalPreviewKey, game.id, selectedPackage, channelCode, voucherCode, promoCode, nightMarketCard, accountValue, promoServerId, membershipToken, contactEmail, customerPhone]);
 
   // Editing the ID after Step 1 was completed invalidates that
   // completion — re-lock downstream steps rather than trust stale state.
@@ -493,6 +505,7 @@ export default function OrderForm({
         idempotency_key: idempotencyKeyRef.current ?? crypto.randomUUID(),
         voucher_code: voucherCode ?? undefined,
         promo_code: promoCode ?? undefined,
+        night_market_card_id: nightMarketCard ?? undefined,
         // CHIP needs these for its hosted checkout page (FPX, DuitNow QR)
         // — where it sends the customer back to after they pay. We do not
         // have the order_number yet at this point (only the backend does,
@@ -562,6 +575,16 @@ export default function OrderForm({
         </div>
 
         <StepCard number={2} title="Choose Package" locked={!step1Continued} browsable lockHint="Browse the prices now. Tap a package to pick it, then enter your ID in Step 1.">
+          {nightMarketCard !== null && selectedPackage && (
+            <p className="mb-3 rounded-md border-2 border-ink bg-primary-fixed px-3 py-2 text-[13px] text-on-primary-fixed">
+              Your Night Market card is on {selectedPackage.name}. Its price shows in Order Review.
+            </p>
+          )}
+          {nightMarketCardId !== null && nightMarketPackageId !== null && !packages.some((p) => p.id === nightMarketPackageId) && (
+            <p className="mb-3 rounded-md border-2 border-ink bg-surface-container px-3 py-2 text-[13px] text-on-surface-variant">
+              This Night Market card&apos;s package isn&apos;t available right now.
+            </p>
+          )}
           <PackageGrid
             packages={packages}
             selectedId={selectedPackageId}
@@ -660,7 +683,9 @@ export default function OrderForm({
           promoCode={promoCode}
           previewFailed={failedPreviewKey !== null && failedPreviewKey === totalPreviewKey}
           promoError={promoError}
-          onPromoChange={changePromo}
+          // ADR-141 decision 17: no promo code with a card, so no promo field.
+          onPromoChange={nightMarketCard === null ? changePromo : undefined}
+          nightMarket={nightMarketCard !== null}
           promoPlayerId={accountValue}
           promoServerId={promoServerId}
           showMembershipUpsell={showMembershipUpsell}

@@ -10,6 +10,7 @@ import {
   House,
   IdentificationCard,
   Info,
+  Moon,
   Receipt,
   ShieldCheck,
   Sparkle,
@@ -21,6 +22,7 @@ import {
 } from "@phosphor-icons/react/dist/ssr";
 import { useSiteConfig } from "@/context/SiteConfigContext";
 import { supportGreeting, withPrefill } from "@/lib/whatsapp";
+import { isOpen } from "@/lib/night-market-display";
 import {
   bottomNavModel,
   isCheckoutPath,
@@ -36,8 +38,9 @@ import {
  * that carries its own label and opens a three-column grid drawer
  * (ADR-123 2026-11-27 addendum; ADR-141 decisions 30–32). Which entries
  * show, and which is active, is `lib/bottom-nav.ts`; this file only draws.
- * The centre slot is where Night Market goes for an owned brand (item 187
- * PR 4); Menu then moves into the right pill.
+ * Where the brand has Night Market the centre is a Night Market link, with
+ * a dot while it is open, and Menu moves into the right pill (ADR-141
+ * decisions 30 and 35, item 187 PR 4a).
  *
  * Every switch (`membershipEnabled`, `jokiEnabled`, `checkIdEnabled`,
  * `priceListEnabled`) and the support link (ADR-116 2026-11-26 addendum:
@@ -47,6 +50,8 @@ import {
 const ICONS: Record<NavEntryId, typeof House> = {
   home: House,
   membership: Crown,
+  "night-market": Moon,
+  menu: SquaresFour,
   support: WhatsappLogo,
   "track-order": Receipt,
   joki: Sword,
@@ -60,9 +65,19 @@ const ICONS: Record<NavEntryId, typeof House> = {
 
 export default function BottomNav() {
   const pathname = usePathname();
-  const { branding, membershipEnabled, supportHref, priceListEnabled, checkIdEnabled, jokiEnabled } = useSiteConfig();
+  const { branding, membershipEnabled, nightMarketEnabled, supportHref, priceListEnabled, checkIdEnabled, jokiEnabled } = useSiteConfig();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
+  // Decided after mount from the visitor's clock, so the server render never disagrees.
+  const [nightMarketOpen, setNightMarketOpen] = useState(false);
+
+  useEffect(() => {
+    if (!nightMarketEnabled) return;
+    const tick = () => setNightMarketOpen(isOpen(new Date()));
+    tick();
+    const timer = setInterval(tick, 60_000);
+    return () => clearInterval(timer);
+  }, [nightMarketEnabled]);
 
   // A navigation from inside the drawer closes it.
   useEffect(() => {
@@ -73,35 +88,57 @@ export default function BottomNav() {
 
   const model = bottomNavModel({
     membershipEnabled,
+    nightMarketEnabled,
     supportHref: supportHref ? withPrefill(supportHref, supportGreeting(branding.storeName)) : null,
     jokiEnabled,
     checkIdEnabled,
     priceListEnabled,
   });
   const menuActive = drawerOpen || isDrawerActive(pathname, model);
+  function openDrawer() {
+    dialogRef.current?.showModal();
+    setDrawerOpen(true);
+  }
 
   return (
     <>
       <div className="fixed inset-x-0 bottom-0 z-50 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden">
         <div className="relative mx-4 flex items-stretch justify-center gap-3">
-          <Pill entries={model.left} pathname={pathname} />
-          <Pill entries={model.right} pathname={pathname} />
+          <Pill entries={model.left} pathname={pathname} onMenu={openDrawer} menuActive={menuActive} />
+          <Pill entries={model.right} pathname={pathname} onMenu={openDrawer} menuActive={menuActive} />
 
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            aria-expanded={drawerOpen}
-            onClick={() => {
-              dialogRef.current?.showModal();
-              setDrawerOpen(true);
-            }}
-            className={`absolute left-1/2 top-0 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center gap-0.5 rounded-full border-2 border-ink text-on-primary neo transition-transform active:scale-95 ${
-              menuActive ? "bg-primary-container" : "bg-primary"
-            }`}
-          >
-            <SquaresFour size={22} weight="fill" />
-            <span className="font-display text-[9.5px] font-bold uppercase leading-none tracking-wide">Menu</span>
-          </button>
+          {model.center ? (
+            <Link
+              href={model.center.href}
+              aria-current={isEntryActive(pathname, model.center) ? "page" : undefined}
+              className={`absolute left-1/2 top-0 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center gap-0.5 rounded-full border-2 border-ink text-on-primary neo transition-transform active:scale-95 ${
+                isEntryActive(pathname, model.center) ? "bg-primary-container" : "bg-primary"
+              }`}
+            >
+              <Moon size={20} weight="fill" />
+              <span className="text-center font-display text-[8px] font-bold uppercase leading-[1.05] tracking-wide">
+                Night
+                <br />
+                Market
+              </span>
+              {nightMarketOpen && (
+                <span aria-label="Open now" className="absolute right-0.5 top-0.5 h-3 w-3 rounded-full border-2 border-ink bg-success" />
+              )}
+            </Link>
+          ) : (
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              aria-expanded={drawerOpen}
+              onClick={openDrawer}
+              className={`absolute left-1/2 top-0 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center gap-0.5 rounded-full border-2 border-ink text-on-primary neo transition-transform active:scale-95 ${
+                menuActive ? "bg-primary-container" : "bg-primary"
+              }`}
+            >
+              <SquaresFour size={22} weight="fill" />
+              <span className="font-display text-[9.5px] font-bold uppercase leading-none tracking-wide">Menu</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -144,11 +181,23 @@ export default function BottomNav() {
 
 // The pills are `nav` and their labels `on-nav` (ADR-113 2026-11-10 addendum);
 // by default those are ink and `surface`.
-function Pill({ entries, pathname }: { entries: NavEntry[]; pathname: string }) {
+function Pill({ entries, pathname, onMenu, menuActive }: { entries: NavEntry[]; pathname: string; onMenu: () => void; menuActive: boolean }) {
   return (
     <div className="flex flex-1 items-center justify-around rounded-full border-2 border-ink bg-nav px-1 neo-sm">
       {entries.map((entry) =>
-        entry.id === "membership" ? (
+        entry.id === "menu" ? (
+          <button
+            key={entry.id}
+            type="button"
+            aria-haspopup="dialog"
+            aria-expanded={menuActive}
+            onClick={onMenu}
+            className={`${ITEM_CLASS} ${menuActive ? "text-on-nav" : "text-on-nav-muted"}`}
+          >
+            <SquaresFour size={19} weight={menuActive ? "fill" : "regular"} />
+            {entry.label}
+          </button>
+        ) : entry.id === "membership" ? (
           <MembershipItem key={entry.id} entry={entry} active={isEntryActive(pathname, entry)} />
         ) : (
           <BarItem key={entry.id} entry={entry} active={isEntryActive(pathname, entry)} />

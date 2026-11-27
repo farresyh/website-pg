@@ -57,6 +57,8 @@ interface ReviewModalProps {
   /** The player account the promo's new-customer rule checks, also sent with a voucher preview. */
   promoPlayerId?: string;
   promoServerId?: string;
+  /** ADR-141: paying with a Night Market card (the price row shows the card's saving; no promo field). */
+  nightMarket?: boolean;
 }
 
 const inputClass =
@@ -111,6 +113,7 @@ export default function ReviewModal({
   onPromoChange,
   promoPlayerId = "",
   promoServerId = "",
+  nightMarket = false,
 }: ReviewModalProps) {
   const [tcChecked, setTcChecked] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
@@ -345,6 +348,7 @@ export default function ReviewModal({
   const voucherDiscountRm = preview ? preview.voucher_discount_sen / 100 : fallbackDiscountRm;
   // ADR-118 V4: the customer sees the RM saved, never the percentage.
   const promoSavedRm = preview && promoCode ? preview.promo_discount_sen / 100 : 0;
+  const nightMarketSavedRm = preview && nightMarket ? preview.night_market_saving_sen / 100 : 0;
   const promoChecking = promoCode !== null && preview === null && !previewFailed;
   // Decision 4 + the founder's option (a): a promo prices at the standard
   // price, never on top of member pricing. When this member's own price is
@@ -411,7 +415,9 @@ export default function ReviewModal({
             />
             {emailLocked && (
               <p className="mt-1.5 text-xs text-outline">
-                Your member email. Sign out on the Membership page to use a different address.
+                {nightMarket
+                  ? "Your verified email. Your Night Market card belongs to it."
+                  : "Your member email. Sign out on the Membership page to use a different address."}
               </p>
             )}
           </div>
@@ -488,6 +494,10 @@ export default function ReviewModal({
           {voucherError && <p className="mt-1.5 text-[12.5px] text-danger">{voucherError}</p>}
         </div>
 
+        {nightMarket && (
+          <p className="mb-5 text-[12.5px] text-on-surface-variant">Promo codes can&apos;t be used with a Night Market card.</p>
+        )}
+
         {onPromoChange && (
           <div className="mb-5">
             {promoCode || promoOpen ? (
@@ -556,7 +566,17 @@ export default function ReviewModal({
               <span className="line-through">RM{pkg.priceRm.toFixed(2)}</span>
             </div>
           )}
-          <Row k={chargedAsMember ? "Member Price" : "Package Price"} v={`RM${packagePriceRm.toFixed(2)}`} />
+          {nightMarketSavedRm > 0 ? (
+            <>
+              <Row k="Package Price" v={`RM${(packagePriceRm + nightMarketSavedRm).toFixed(2)}`} />
+              <div className="flex items-center justify-between text-sm text-primary-on-surface">
+                <span>Night Market card</span>
+                <span>-RM{nightMarketSavedRm.toFixed(2)}</span>
+              </div>
+            </>
+          ) : (
+            <Row k={chargedAsMember ? "Member Price" : "Package Price"} v={`RM${packagePriceRm.toFixed(2)}`} />
+          )}
           {promoSavedRm > 0 && (
             <div className="flex items-center justify-between text-sm text-primary-on-surface">
               <span>Promo ({promoCode})</span>

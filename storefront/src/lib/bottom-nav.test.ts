@@ -7,6 +7,7 @@ import { bottomNavModel, isCheckoutPath, isDrawerActive, isEntryActive, type Bot
 
 const owned: BottomNavInput = {
   membershipEnabled: true,
+  nightMarketEnabled: false,
   supportHref: "https://wa.me/601112345150?text=Salam",
   jokiEnabled: true,
   checkIdEnabled: true,
@@ -72,4 +73,20 @@ test("the bar hides on checkouts but not on an order's status page", () => {
   assert.ok(isCheckoutPath("/joki"));
   assert.ok(!isCheckoutPath("/order/status/PG123"));
   assert.ok(!isCheckoutPath("/"));
+});
+
+// ADR-141 decision 30: Home · Membership · [Night Market] · Menu · Support.
+test("with Night Market the centre is Night Market and Menu joins the right pill", () => {
+  const model = bottomNavModel({ ...owned, nightMarketEnabled: true });
+  assert.equal(model.center?.id, "night-market");
+  assert.equal(model.center?.href, "/night-market");
+  assert.deepEqual(ids(model.left), ["home", "membership"]);
+  assert.deepEqual(ids(model.right), ["menu", "support"]);
+  assert.equal(isEntryActive("/night-market", model.center!), true);
+  assert.equal(isEntryActive("/", model.right[0]), false);
+});
+
+test("without Night Market the centre stays the Menu button", () => {
+  assert.equal(bottomNavModel(owned).center, null);
+  assert.deepEqual(ids(bottomNavModel({ ...owned, nightMarketEnabled: true, supportHref: null }).right), ["menu"]);
 });

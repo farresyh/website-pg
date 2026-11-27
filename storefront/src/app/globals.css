@@ -409,3 +409,31 @@
     text-overflow: ellipsis;
   }
 }
+
+/* ADR-141 decision 24: a Night Market card flips face up once, on the
+ * week's first open (NightMarketCardTile). Off under reduced motion. */
+.nm-card {
+  perspective: 900px;
+}
+.nm-card-inner {
+  position: relative;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.nm-card[data-face="up"] .nm-card-inner {
+  transform: rotateY(180deg);
+}
+.nm-card-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+.nm-card-front {
+  transform: rotateY(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .nm-card-inner {
+    transition: none;
+  }
+}

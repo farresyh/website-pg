@@ -8,12 +8,18 @@
  * bar for the drawer (it is also the header's primary button). Membership
  * shows only where the brand has it (ADR-055's dual switch; an affiliate
  * never has it), which is what separates an owned brand's bar from a
- * third-party one until Night Market takes the centre (item 187 PR 4).
+ * third-party one.
+ *
+ * ADR-141 decision 30 (item 187 PR 4a): where the brand has Night Market,
+ * the centre is Night Market and Menu moves into the right pill, before
+ * Support: Home · Membership · [Night Market] · Menu · Support.
  */
 
 export type NavEntryId =
   | "home"
   | "membership"
+  | "night-market"
+  | "menu"
   | "support"
   | "track-order"
   | "joki"
@@ -38,6 +44,7 @@ export interface DrawerGroup {
 
 export interface BottomNavInput {
   membershipEnabled: boolean;
+  nightMarketEnabled: boolean;
   /** The prefilled support chat link, or null when no support number is set. */
   supportHref: string | null;
   jokiEnabled: boolean;
@@ -46,6 +53,8 @@ export interface BottomNavInput {
 }
 
 export interface BottomNavModel {
+  /** The raised centre button: Night Market, or null for the Menu button. */
+  center: NavEntry | null;
   left: NavEntry[];
   right: NavEntry[];
   drawer: DrawerGroup[];
@@ -54,6 +63,9 @@ export interface BottomNavModel {
 const HOME: NavEntry = { id: "home", href: "/", label: "Home" };
 const MEMBERSHIP: NavEntry = { id: "membership", href: "/membership", label: "Membership" };
 const TRACK_ORDER: NavEntry = { id: "track-order", href: "/track-order", label: "Track Order" };
+const NIGHT_MARKET: NavEntry = { id: "night-market", href: "/night-market", label: "Night Market" };
+/** Opens the drawer; drawn as a button, never followed as a link. */
+export const MENU: NavEntry = { id: "menu", href: "#menu", label: "Menu" };
 
 const INFO: NavEntry[] = [
   { id: "about-us", href: "/about-us", label: "About Us" },
@@ -70,13 +82,16 @@ export function bottomNavModel(input: BottomNavInput): BottomNavModel {
     ...(input.priceListEnabled ? [{ id: "price-list", href: "/price-list", label: "Price List" } as const] : []),
   ];
 
+  const support: NavEntry[] = input.supportHref
+    ? [{ id: "support", href: input.supportHref, label: "Support", external: true }]
+    : [];
+
   return {
+    center: input.nightMarketEnabled ? NIGHT_MARKET : null,
     left: input.membershipEnabled ? [HOME, MEMBERSHIP] : [HOME],
     // Without a support number the right pill would be empty; Track Order
     // keeps it balanced (it stays in the drawer too).
-    right: input.supportHref
-      ? [{ id: "support", href: input.supportHref, label: "Support", external: true }]
-      : [TRACK_ORDER],
+    right: input.nightMarketEnabled ? [MENU, ...support] : support.length > 0 ? support : [TRACK_ORDER],
     drawer: [
       { title: "Menu", entries: menu },
       { title: "Info", entries: INFO },
@@ -86,7 +101,7 @@ export function bottomNavModel(input: BottomNavInput): BottomNavModel {
 
 /** Whether `entry` is the page being shown. An order's status page counts as Track Order. */
 export function isEntryActive(pathname: string, entry: NavEntry): boolean {
-  if (entry.external) return false;
+  if (entry.external || entry.id === "menu") return false;
   if (entry.href === "/") return pathname === "/";
   if (entry.id === "track-order") return pathname.startsWith("/track-order") || pathname.startsWith("/order/status");
   return pathname.startsWith(entry.href);
