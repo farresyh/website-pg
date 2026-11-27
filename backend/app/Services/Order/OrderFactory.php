@@ -111,6 +111,7 @@ final class OrderFactory
                 'member_discount_percent' => $draft->pricing->memberDiscountPercent,
                 'markup_percent' => $draft->pricing->markupPercent,
                 'normal_selling_price' => $draft->pricing->normalSellingPriceSen,
+                'night_market_card_id' => $draft->pricing->nightMarketCardId,
                 'cost_price' => $draft->pricing->costPriceSen,
                 'cost_rate' => Order::COST_RATE_LANDED,
                 'standard_selling_price' => $draft->pricing->standardSellingPriceSen,

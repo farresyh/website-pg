@@ -145,7 +145,7 @@ export interface OrderDetail extends OrderListItem {
   /** ADR-118 V6: the KOL this order counts for, redeemed here or earlier. */
   attributed_promo_code: { id: number; code: string; campaign: { id: number; name: string } | null } | null;
   affiliate_profit: number;
-  pricing_basis: "standard" | "member" | "reseller-wallet" | "affiliate" | "fixed";
+  pricing_basis: "standard" | "member" | "reseller-wallet" | "affiliate" | "fixed" | "night-market";
   member_discount_percent: string | null;
   // ADR-105 decision 3 — the package's own markup_percent at checkout
   // time, frozen for a Member-basis order only (null for every other

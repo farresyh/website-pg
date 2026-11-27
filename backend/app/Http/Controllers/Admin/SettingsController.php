@@ -11,6 +11,7 @@ use App\Http\Requests\Settings\BulkMarkupRequest;
 use App\Http\Requests\Settings\UpdateBrandingRequest;
 use App\Http\Requests\Settings\UpdateCustomerLoginPolicyRequest;
 use App\Http\Requests\Settings\UpdateFooterSettingsRequest;
+use App\Http\Requests\Settings\UpdateNightMarketPolicyRequest;
 use App\Http\Requests\Settings\UpdatePlatformSettingsRequest;
 use App\Http\Requests\Settings\UpdatePurchaseBalancePolicyRequest;
 use App\Http\Requests\Settings\UpdateResellerDormancyPolicyRequest;
@@ -164,6 +165,24 @@ class SettingsController extends Controller
         // shows these; the backend reads them fresh, so only the storefront's Data
         // Cache holds them.
         if ($settings->wasChanged(['delivery_estimate', 'support_hours', 'recent_purchases_ticker_enabled'])) {
+            NextRevalidation::purge();
+        }
+
+        return response()->json($settings);
+    }
+
+    /**
+     * ADR-141 decisions 13 and 18, behind step-up: the kill switch and the
+     * numbers every card price is computed from. A change reaches checkout at
+     * once (each order reads them fresh); the storefront's cached pages may
+     * show the switch for up to their cache window, so a change purges them.
+     */
+    public function updateNightMarketPolicy(UpdateNightMarketPolicyRequest $request): JsonResponse
+    {
+        $settings = PlatformSettings::current();
+        $settings->update($request->validated());
+
+        if ($settings->wasChanged()) {
             NextRevalidation::purge();
         }
 

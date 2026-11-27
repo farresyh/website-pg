@@ -24,6 +24,11 @@ namespace App\Services\Pricing;
  * (price × payout share). No tier markup, member price or affiliate
  * margin. Its cost is locked: every path that could move it (resend,
  * retry, Manual Delivered, Bulk Markup) asks Order::isJoki().
+ *
+ * ADR-141 decision 14: a Night Market card order stamps `NightMarket` — the
+ * card's cut of the package markup, floored at a profit of a share of cost,
+ * on an owned brand only. A basis of its own, not "Standard plus a flag",
+ * because a promo code is refused on any basis but Standard.
  */
 enum PricingBasis: string
 {
@@ -32,6 +37,7 @@ enum PricingBasis: string
     case ResellerWallet = 'reseller-wallet';
     case Affiliate = 'affiliate';
     case Fixed = 'fixed';
+    case NightMarket = 'night-market';
 
     /** The one human label per basis (item 63: exports hand-mapped two of four). */
     public function label(): string
@@ -42,6 +48,7 @@ enum PricingBasis: string
             self::ResellerWallet => 'Reseller wallet',
             self::Affiliate => 'Affiliate',
             self::Fixed => 'Fixed (joki)',
+            self::NightMarket => 'Night Market',
         };
     }
 }

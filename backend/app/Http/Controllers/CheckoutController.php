@@ -31,6 +31,9 @@ use App\Services\Joki\JokiCheckoutService;
 use App\Services\Joki\JokiPurchase;
 use App\Services\Membership\MembershipSessionTokenService;
 use App\Services\Membership\MembershipStatus;
+use App\Services\NightMarket\NightMarketCardUnavailableException;
+use App\Services\NightMarket\NightMarketCheckout;
+use App\Services\NightMarket\NightMarketOffer;
 use App\Services\Order\PaymentStatus;
 use App\Services\Payment\Chip\FpxBankRedirect;
 use App\Services\Payment\PaymentGateway;
@@ -78,6 +81,7 @@ class CheckoutController extends Controller
         private readonly JokiCheckoutService $jokiCheckout,
         private readonly PaymentReconciliationService $reconciliation,
         private readonly CampaignService $campaigns,
+        private readonly NightMarketCheckout $nightMarketCheckout,
     ) {}
 
     public function store(CreateCheckoutRequest $request): JsonResponse
@@ -170,6 +174,7 @@ class CheckoutController extends Controller
         // for counting a KOL's returning customer.
         $promoCode = filled($data['promo_code'] ?? null) ? $data['promo_code'] : null;
         $promoCustomer = PromoCustomer::at($game, $data['customer_email'], $data['customer_phone'] ?? null, $data['player_id'], $data['server_id'] ?? null);
+        $nightMarket = $this->nightMarketOffer($request, $data, $affiliate, $game, $package, $joki !== null, $promoCode, $platformSettings);
 
         if ($promoCode !== null) {
             $this->releaseAbandonedPromoCheckout($affiliate->id, $promoCustomer);
@@ -207,6 +212,7 @@ class CheckoutController extends Controller
                 joki: $joki,
                 promoCode: $promoCode,
                 promoCustomer: $promoCustomer,
+                nightMarket: $nightMarket,
             ), $gateway);
         } catch (DuplicateCheckoutAttemptException) {
             // Lost a genuine race — a concurrent request with the same
@@ -272,6 +278,7 @@ class CheckoutController extends Controller
         $membershipId = $promoCode === null ? $this->membershipIdFor($request, $game, $affiliate, $platformSettings) : null;
 
         $terms = $affiliate->storefrontPriceTerms();
+        $nightMarket = $this->nightMarketOffer($request, $data, $affiliate, $game, $package, $joki !== null, $promoCode, $platformSettings);
 
         try {
             $preview = $this->checkout->previewTotal(
@@ -289,6 +296,7 @@ class CheckoutController extends Controller
                 pricing: $joki?->pricing,
                 promoCode: $promoCode,
                 promoCustomer: $promoCode === null ? null : PromoCustomer::at($game, $data['customer_email'], $data['customer_phone'], $data['player_id'], $data['server_id'] ?? null),
+                nightMarket: $nightMarket,
             );
         } catch (InvalidVoucherException) {
             // Same generic message as store()'s own catch — a voucher
@@ -309,6 +317,8 @@ class CheckoutController extends Controller
             'voucher_discount_sen' => $preview->voucherDiscountSen,
             'transaction_fee_sen' => $preview->transactionFeeSen,
             'final_amount_sen' => $preview->finalAmountSen,
+            // ADR-141 decision 22: the card's saving against the normal price, in RM (0 without a card).
+            'night_market_saving_sen' => $preview->nightMarketSavingSen,
         ]);
     }
 
@@ -410,6 +420,12 @@ class CheckoutController extends Controller
             $payload['promo_code'] = PromoCode::normalise($data['promo_code']);
         }
 
+        // ADR-141 decision 15: the card changes the price, so a replay must carry
+        // the same one. Added only when present, as the promo code is.
+        if (filled($data['night_market_card_id'] ?? null)) {
+            $payload['night_market_card_id'] = (int) $data['night_market_card_id'];
+        }
+
         return hash('sha256', json_encode($payload, JSON_THROW_ON_ERROR));
     }
 
@@ -445,6 +461,30 @@ class CheckoutController extends Controller
      * passes the same switch as `memberPricingApplies`, so the review total
      * and the charge always agree.
      */
+    /**
+     * ADR-141 decisions 15 and 17: the card sent with this checkout, checked, or
+     * null without one. A card and a promo code never go together: the promo
+     * is refused by the basis anyway, but the customer gets a plain answer.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function nightMarketOffer(Request $request, array $data, Affiliate $affiliate, Game $game, Package $package, bool $isJoki, ?string $promoCode, PlatformSettings $settings): ?NightMarketOffer
+    {
+        if (! filled($data['night_market_card_id'] ?? null)) {
+            return null;
+        }
+
+        if ($promoCode !== null) {
+            throw ValidationException::withMessages(['promo_code' => ['A promo code cannot be used with a Night Market card.']]);
+        }
+
+        try {
+            return $this->nightMarketCheckout->offer((int) $data['night_market_card_id'], $request->bearerToken(), $affiliate, $game, $package, $isJoki, $settings);
+        } catch (NightMarketCardUnavailableException $e) {
+            throw ValidationException::withMessages(['night_market_card_id' => [$e->getMessage()]]);
+        }
+    }
+
     private function membershipIdFor(Request $request, Game $game, Affiliate $affiliate, PlatformSettings $settings): ?int
     {
         return $game->memberPricingApplies() && $affiliate->membershipEnabledEffective($settings)

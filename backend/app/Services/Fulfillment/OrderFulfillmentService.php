@@ -15,6 +15,7 @@ use App\Services\Backup\BackupFailureAlerter;
 use App\Services\Campaign\CampaignService;
 use App\Services\Currency\LandedCostRate;
 use App\Services\Ledger\LedgerService;
+use App\Services\NightMarket\NightMarketCardService;
 use App\Services\Notification\CustomerNotificationService;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\InvalidOrderTransitionException;
@@ -69,6 +70,8 @@ final class OrderFulfillmentService
         private readonly ?BackupFailureAlerter $alerter = null,
         // Same reason.
         private readonly ?OrderFailoverService $failover = null,
+        // Same reason: no dependencies of its own (ADR-141 decision 15).
+        private readonly NightMarketCardService $nightMarketCards = new NightMarketCardService,
     ) {}
 
     private function failover(): OrderFailoverService
@@ -2026,14 +2029,16 @@ final class OrderFulfillmentService
     }
 
     /**
-     * ADR-024 decision 6 + ADR-118 V9: both payment and delivery succeeded,
-     * so any reserved voucher or promo redemption on the order is now
-     * permanent. No-op for an order that used neither.
+     * ADR-024 decision 6 + ADR-118 V9 + ADR-141 decision 15: both payment and
+     * delivery succeeded, so any reserved voucher, promo redemption or Night
+     * Market card on the order is now
+     * permanent. No-op for an order that used none of them.
      */
     private function commitInstruments(int $orderId): void
     {
         $this->vouchers->commit($orderId);
         $this->campaigns->commit($orderId);
+        $this->nightMarketCards->commit($orderId);
     }
 
     private function creditProfit(Order $order): void

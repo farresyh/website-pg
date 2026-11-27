@@ -18,5 +18,7 @@ final readonly class CheckoutTotalPreview
         public int $finalAmountSen,
         // ADR-118 V4: `sellingPriceSen` is before the promo; this is the RM saved.
         public int $promoDiscountSen = 0,
+        // ADR-141 decision 22: normal price − card price; 0 when no card priced the order.
+        public int $nightMarketSavingSen = 0,
     ) {}
 }

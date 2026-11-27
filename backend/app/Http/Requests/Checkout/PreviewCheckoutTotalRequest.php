@@ -47,6 +47,8 @@ class PreviewCheckoutTotalRequest extends FormRequest
             // too, so the RM saved shown here is the one checkout gives.
             'promo_code' => ['nullable', 'string', 'max:32'],
             'player_id' => ['nullable', 'required_with:promo_code', 'string', 'max:255'],
+            // ADR-141 decision 15: only the card's id; its price is computed server-side.
+            'night_market_card_id' => ['nullable', 'integer', 'min:1'],
             'server_id' => ['nullable', 'string', 'max:255'],
             ...JokiSelectionRules::rules(),
         ];

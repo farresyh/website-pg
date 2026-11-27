@@ -12,6 +12,7 @@ use App\Services\Campaign\CampaignService;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
 use App\Services\Membership\MembershipQuotaService;
+use App\Services\NightMarket\NightMarketCardService;
 use App\Services\Notification\CustomerNotificationService;
 use App\Services\Notification\WhatsAppOutbox;
 use App\Services\Order\DeliveryStatus;
@@ -54,6 +55,7 @@ final class OrderSettlementService
         private readonly WhatsAppOutbox $outbox,
         private readonly ResellerWebhookDispatcher $webhooks,
         private readonly CampaignService $campaigns,
+        private readonly NightMarketCardService $nightMarketCards = new NightMarketCardService,
     ) {}
 
     /**
@@ -110,6 +112,12 @@ final class OrderSettlementService
             $this->restoreQuota($locked, $amounts['num'], $amounts['den']);
             // ADR-118 V9: the promo's undelivered share goes back to its code's budget.
             $this->campaigns->restore($locked->id, (int) round($locked->promo_discount_sen * $amounts['num'] / $amounts['den']));
+            // ADR-141 decision 16: the card comes back only on a full failure; a partial delivery spends it.
+            if ($amounts['num'] === $amounts['den']) {
+                $this->nightMarketCards->restore($locked->id);
+            } else {
+                $this->nightMarketCards->commit($locked->id);
+            }
 
             if ($locked->delivery_status === DeliveryStatus::PartiallyDelivered) {
                 $this->creditDeliveredProfit($locked, $amounts);
