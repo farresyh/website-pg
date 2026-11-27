@@ -97,6 +97,8 @@ const CheckoutPayloadSchema = z.object({
   voucher_code: z.string().optional(),
   /** ADR-118: a KOL promo code; the server computes the discount, never the client. */
   promo_code: z.string().optional(),
+  /** ADR-141: a Night Market card; the server prices it and refuses it with a promo code. */
+  night_market_card_id: z.number().optional(),
   /** ADR-126: a joki order's climb and requests; the price is never sent (ORD-9). */
   joki: JokiSelectionSchema.optional(),
 });
@@ -162,6 +164,8 @@ const CheckoutTotalPreviewSchema = z.object({
   voucher_discount_sen: z.number(),
   transaction_fee_sen: z.number(),
   final_amount_sen: z.number(),
+  /** ADR-141: the card's saving against the Standard price; 0 without a card. */
+  night_market_saving_sen: z.number().optional().default(0),
 });
 
 export type CheckoutTotalPreview = z.infer<typeof CheckoutTotalPreviewSchema>;
@@ -175,6 +179,7 @@ export interface CheckoutTotalPreviewParams {
   customer_phone?: string;
   /** ADR-118 V7: with a promo the server also needs who is buying (new-customer rule). */
   promo_code?: string;
+  night_market_card_id?: number;
   player_id?: string;
   server_id?: string;
   joki?: JokiSelection;

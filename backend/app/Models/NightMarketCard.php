@@ -31,6 +31,7 @@ class NightMarketCard extends Model
         'package_id',
         'cut_permille',
         'is_upsize',
+        'kind',
         'status',
         'order_id',
         'revealed_at',

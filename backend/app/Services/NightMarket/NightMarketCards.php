@@ -149,6 +149,8 @@ final class NightMarketCards
             'game' => ['id' => $card->game->id, 'name' => $card->game->name, 'slug' => $card->game->slug, 'image_url' => $card->game->image_url],
             'package' => ['id' => $package->id, 'name' => $package->name],
             'is_upsize' => $card->is_upsize,
+            // Decision 22: why it was dealt — upsize, try, usual or popular.
+            'kind' => $card->kind ?? ($card->is_upsize ? 'upsize' : 'popular'),
             'status' => $card->status,
             'buyable' => $buyable,
             'normal_price_sen' => $package->standard_selling_price,
@@ -183,7 +185,7 @@ final class NightMarketCards
             ->whereDate('week_key', $week);
     }
 
-    /** @param  list<array{package: Package, cut_permille: int, is_upsize: bool}>  $dealt */
+    /** @param  list<array{package: Package, cut_permille: int, is_upsize: bool, kind: string}>  $dealt */
     private function store(Affiliate $brand, string $email, string $week, array $dealt): void
     {
         foreach ($dealt as $deal) {
@@ -195,6 +197,7 @@ final class NightMarketCards
                 'package_id' => $deal['package']->id,
                 'cut_permille' => $deal['cut_permille'],
                 'is_upsize' => $deal['is_upsize'],
+                'kind' => $deal['kind'],
             ]);
         }
     }

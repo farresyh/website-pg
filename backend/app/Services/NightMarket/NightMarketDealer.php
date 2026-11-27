@@ -55,7 +55,7 @@ final class NightMarketDealer
     /**
      * @param  list<string>  $exclude  product keys never to deal (cards kept through a reroll)
      * @param  list<string>  $avoid  product keys to deal only when nothing else is left (cards a reroll replaced)
-     * @return list<array{package: Package, cut_permille: int, is_upsize: bool}>|null null: no history, a game must be picked
+     * @return list<array{package: Package, cut_permille: int, is_upsize: bool, kind: string}>|null null: no history, a game must be picked
      */
     public function deal(Affiliate $brand, string $email, NightMarketTerms $terms, int $count = self::CARDS, ?int $pickedGameId = null, array $exclude = [], array $avoid = [], bool $allowUpsize = true): ?array
     {
@@ -111,7 +111,7 @@ final class NightMarketDealer
         $topGame = (int) $games->keys()->first();
         $upsize = $allowUpsize ? $this->upsize($listed->get($topGame, collect()), $pools->get($topGame, collect()), $mine, [...$exclude, ...$avoid]) : null;
         if ($upsize !== null && ($seats[$topGame] ?? 0) > 0) {
-            $dealt[] = ['package' => $upsize, 'cut_permille' => $this->drawCut($upsize, $terms, $deep), 'is_upsize' => true];
+            $dealt[] = ['package' => $upsize, 'cut_permille' => $this->drawCut($upsize, $terms, $deep), 'is_upsize' => true, 'kind' => 'upsize'];
             $seats[$topGame]--;
         }
 
@@ -128,7 +128,7 @@ final class NightMarketDealer
                 ->first();
 
             if ($try !== null) {
-                $dealt[] = ['package' => $try, 'cut_permille' => $this->drawCut($try, $terms, $deep), 'is_upsize' => false];
+                $dealt[] = ['package' => $try, 'cut_permille' => $this->drawCut($try, $terms, $deep), 'is_upsize' => false, 'kind' => 'try'];
                 $taken[] = $try->id;
                 $seats[$topGame]--;
             }
@@ -137,7 +137,7 @@ final class NightMarketDealer
         foreach ($seats as $gameId => $n) {
             $pool = $pools[$gameId]->reject(fn (Package $p) => in_array($p->id, $taken, true));
             foreach ($pool->take($n) as $package) {
-                $dealt[] = ['package' => $package, 'cut_permille' => $this->drawCut($package, $terms, $deep), 'is_upsize' => false];
+                $dealt[] = ['package' => $package, 'cut_permille' => $this->drawCut($package, $terms, $deep), 'is_upsize' => false, 'kind' => ($mine[$package->productKey()] ?? 0) > 0 ? 'usual' : 'popular'];
             }
         }
 

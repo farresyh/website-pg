@@ -99,3 +99,23 @@ export function MembershipSkeleton() {
     </SkeletonShell>
   );
 }
+
+/** ADR-141 (item 187 PR 4a): the Night Market page's dark hero and its 2×2 card grid. */
+export function NightMarketSkeleton() {
+  return (
+    <SkeletonShell>
+      <div className="mx-auto max-w-[560px]">
+        <div className="border-b-2 border-ink bg-nav px-4 pb-5 pt-4">
+          <Skeleton className="h-3 w-28" />
+          <Skeleton className="mt-3 h-7 w-56" />
+          <Skeleton className="mt-3 h-12 w-40" />
+        </div>
+        <div className="grid grid-cols-2 gap-3 px-4 py-4">
+          {[0, 1, 2, 3].map((i) => (
+            <SkeletonCard key={i} className="h-[248px]" />
+          ))}
+        </div>
+      </div>
+    </SkeletonShell>
+  );
+}
