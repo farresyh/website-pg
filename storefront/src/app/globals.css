@@ -388,3 +388,24 @@
     animation: none;
   }
 }
+
+/* The recent-purchases ticker (ADR-141 decision 34) reuses `.animate-marquee`.
+ * A finger held on it pauses it, as a hover does. Under reduced motion it
+ * stands still on the latest order, cut to one line, instead of wrapping the
+ * whole list the way the testimonial strip does. */
+[data-ticker]:active .animate-marquee {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-ticker] .animate-marquee {
+    flex-wrap: nowrap;
+  }
+  [data-ticker] .animate-marquee > li:not(:first-child) {
+    display: none;
+  }
+  [data-ticker] .animate-marquee > li:first-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

@@ -12,6 +12,7 @@ import { listGames } from "@/lib/catalog";
 import { listHeroSlides } from "@/lib/hero-slides";
 import { listPaymentChannels } from "@/lib/payment-methods";
 import { listApprovedReviews } from "@/lib/review";
+import { listRecentPurchases } from "@/lib/recent-purchases";
 import { canonicalMetadata, jsonLdHtml } from "@/lib/seo";
 import { faqPageJsonLd } from "@/lib/faq-json-ld";
 import { listFaqs } from "@/lib/faq";
@@ -31,13 +32,14 @@ export async function generateMetadata(_props: unknown, parent: ResolvingMetadat
 }
 
 export default async function HomePage() {
-  const [games, slides, paymentChannels, reviews, faqs, branding] = await Promise.all([
+  const [games, slides, paymentChannels, reviews, faqs, branding, recentPurchases] = await Promise.all([
     listGames(),
     listHeroSlides(),
     listPaymentChannels(),
     listApprovedReviews(),
     listFaqs(),
     getBranding(),
+    listRecentPurchases(),
   ]);
 
   // ADR-120 decision 13: the same items FaqSection renders, so the
@@ -56,7 +58,7 @@ export default async function HomePage() {
     <>
       {faqJsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(faqJsonLd) }} />}
       <main className="pb-nav lg:pb-0">
-        <HeroSection games={games} slides={slides} facts={facts} />
+        <HeroSection games={games} slides={slides} facts={facts} recentPurchases={recentPurchases} />
         <PopularPicksSection games={games} />
         <NewArrivalsSection games={games} />
         <WhyChooseUsSection storeName={branding.storeName} facts={facts} />
