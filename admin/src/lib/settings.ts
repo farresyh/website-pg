@@ -64,6 +64,8 @@ export interface PlatformSettings {
   // ADR-140 2026-11-22 addendum (2) — stated on every brand's storefront.
   delivery_estimate: string;
   support_hours: string | null;
+  // ADR-141 decision 34 (2026-11-27 addendum) — the home page's recent-purchases ticker.
+  recent_purchases_ticker_enabled: boolean;
 }
 
 export interface PaymentMethodChoice {
@@ -97,7 +99,7 @@ export type UpdatePlatformValues = Pick<
   | "vip_spend_threshold_sen"
   | "whatsapp_notifications_enabled"
 > &
-  Partial<Pick<PlatformSettings, "company_legal_name" | "company_reg_no" | "company_address" | "delivery_estimate" | "support_hours" | "opt_in_checkout_on_order_message">>;
+  Partial<Pick<PlatformSettings, "company_legal_name" | "company_reg_no" | "company_address" | "delivery_estimate" | "support_hours" | "opt_in_checkout_on_order_message" | "recent_purchases_ticker_enabled">>;
 
 export type UpdatePurchaseBalancePolicyValues = Pick<
   PlatformSettings,

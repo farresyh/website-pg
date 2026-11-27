@@ -101,6 +101,7 @@ use App\Http\Controllers\PlayerCheckController;
 use App\Http\Controllers\PlayerValidationController;
 use App\Http\Controllers\PromoCodeClickController;
 use App\Http\Controllers\PublicResellerPriceListController;
+use App\Http\Controllers\RecentPurchasesController;
 use App\Http\Controllers\ResellerApi\BalanceController as ResellerApiBalanceController;
 use App\Http\Controllers\ResellerApi\CatalogController as ResellerApiCatalogController;
 use App\Http\Controllers\ResellerApi\OrderController as ResellerApiOrderController;
@@ -361,6 +362,9 @@ Route::prefix('catalog')->middleware('storefront.brand')->group(function () {
 
     // Public approved reviews for storefront homepage
     Route::get('/reviews', [ReviewCatalogController::class, 'index']);
+
+    // ADR-141 decision 34: the home page's recent-purchases ticker (game, package, time only).
+    Route::get('/recent-purchases', [RecentPurchasesController::class, 'index']);
 
     // ADR-028 + its 2026-08-22 addendum — branding/footer/legal
     // content, replacing SiteFooter.tsx's hardcoded FOOTER_COLUMNS/

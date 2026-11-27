@@ -67,6 +67,7 @@ class RouteAccessTest extends TestCase
             'GET api/catalog/payment-methods',
             'GET api/catalog/player-check/families',
             'GET api/catalog/player-check/families/{slug}',
+            'GET api/catalog/recent-purchases',
             'GET api/catalog/reseller-price-list',
             'GET api/catalog/reviews',
             'GET api/catalog/seo/faqs',

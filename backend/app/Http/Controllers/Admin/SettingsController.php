@@ -160,9 +160,10 @@ class SettingsController extends Controller
         $settings = PlatformSettings::current();
         $settings->update($request->validated());
 
-        // ADR-140 2026-11-22 addendum (2): every storefront states these; the
-        // backend reads them fresh, so only the storefront's Data Cache holds them.
-        if ($settings->wasChanged(['delivery_estimate', 'support_hours'])) {
+        // ADR-140 2026-11-22 addendum (2) and ADR-141 decision 34: every storefront
+        // shows these; the backend reads them fresh, so only the storefront's Data
+        // Cache holds them.
+        if ($settings->wasChanged(['delivery_estimate', 'support_hours', 'recent_purchases_ticker_enabled'])) {
             NextRevalidation::purge();
         }
 
