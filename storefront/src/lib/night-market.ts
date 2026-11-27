@@ -51,3 +51,16 @@ export async function swapNightMarketCards(token: string): Promise<NightMarketSt
   const raw = await apiFetch<unknown>(`${PATH}/reroll`, { method: "POST", token });
   return parseResponse(StateWireSchema, raw, "NightMarketState", `${PATH}/reroll`);
 }
+
+const AlertsWireSchema = z.object({ email: z.boolean() });
+
+/** Decision 26: whether this verified email gets the Friday "it's open" email. */
+export async function getNightMarketEmailAlert(token: string): Promise<boolean> {
+  const raw = await apiFetch<unknown>("/api/night-market/alerts", { token, cache: "no-store" });
+  return parseResponse(AlertsWireSchema, raw, "NightMarketAlerts", "/api/night-market/alerts").email;
+}
+
+export async function setNightMarketEmailAlert(token: string, email: boolean): Promise<boolean> {
+  const raw = await apiFetch<unknown>("/api/night-market/alerts", { method: "PUT", body: { email }, token });
+  return parseResponse(AlertsWireSchema, raw, "NightMarketAlerts", "/api/night-market/alerts").email;
+}

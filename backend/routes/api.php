@@ -326,6 +326,9 @@ Route::middleware('storefront.brand')->group(function () {
     Route::get('/night-market/cards', [NightMarketController::class, 'show'])->middleware('throttle:60,1,night-market');
     Route::post('/night-market/cards', [NightMarketController::class, 'deal'])->middleware('throttle:10,1,night-market-deal');
     Route::post('/night-market/cards/reroll', [NightMarketController::class, 'reroll'])->middleware('throttle:10,1,night-market-deal');
+    // Decision 26: "Email me when Night Market opens" (the WhatsApp opt-in is a message to the CS number).
+    Route::get('/night-market/alerts', [NightMarketController::class, 'alerts'])->middleware('throttle:30,1,night-market-alerts');
+    Route::put('/night-market/alerts', [NightMarketController::class, 'updateAlerts'])->middleware('throttle:10,1,night-market-alerts-update');
 });
 
 // Public game/package catalog (ADR-011) — the storefront's real data

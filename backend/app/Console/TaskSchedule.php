@@ -76,6 +76,7 @@ class TaskSchedule
         'price-sync-staleness-check',
         'order-loss-digest',
         'night-market-weekly-alert',
+        'night-market-open-notify',
         'reseller-dormancy',
         'server-patch-check',
         'digiflazz-seller-optimizer',
@@ -173,6 +174,12 @@ class TaskSchedule
         $schedule->command('app:alert-order-losses')
             ->daily()
             ->name('order-loss-digest')
+            ->withoutOverlapping($overlap);
+
+        // ADR-141 decision 26: Friday 20:00 KL (12:00 UTC), the moment Night Market opens.
+        $schedule->command('app:night-market-open-notify')
+            ->weeklyOn(5, '12:00')
+            ->name('night-market-open-notify')
             ->withoutOverlapping($overlap);
 
         // ADR-141 decision 18: Monday 08:00 KL (00:00 UTC), after the weekend window closes.
