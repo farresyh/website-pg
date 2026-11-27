@@ -361,3 +361,30 @@
   }
 }
 
+/* The Membership tab's one shine on load (ADR-141 decision 32): a soft
+ * highlight crosses its chip once, then stops. Never a continuous pulse. */
+@keyframes nav-shine-sweep {
+  from {
+    transform: translateX(-120%);
+  }
+  to {
+    transform: translateX(120%);
+  }
+}
+.nav-shine {
+  position: relative;
+  overflow: hidden;
+}
+.nav-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.7) 50%, transparent 70%);
+  transform: translateX(-120%);
+  animation: nav-shine-sweep 900ms ease-out 700ms 1 both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-shine::after {
+    animation: none;
+  }
+}

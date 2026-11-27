@@ -19,6 +19,10 @@ const MAX_TILES = 6;
  * /admin/games' "Reorder Games", one control surface instead of two.
  * A game's real thumbnail when it has one, a Phosphor icon otherwise.
  * Tap a tile to select, then "Start Top Up".
+ *
+ * Desktop only (ADR-141 decision 33): on mobile it sat directly above
+ * Popular Picks, repeating its first six games. Night Market's card takes
+ * this slot on desktop later (item 187 PR 4).
  */
 export default function QuickCounterCard({ games }: { games: Game[] }) {
   const router = useRouter();
@@ -26,7 +30,7 @@ export default function QuickCounterCard({ games }: { games: Game[] }) {
   const tiles = games.slice(0, MAX_TILES);
 
   return (
-    <div className="flex h-full flex-col rounded-lg border-2 border-ink bg-surface-container-lowest p-6 neo">
+    <div className="hidden h-full flex-col rounded-lg lg:flex border-2 border-ink bg-surface-container-lowest p-6 neo">
       <h3 className="font-display text-headline-sm">Quick Top-Up</h3>
       <p className="mb-5 mt-0.5 text-[12px] text-on-surface-variant">Select your game to start.</p>
 
