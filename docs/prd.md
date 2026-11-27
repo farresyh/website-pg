@@ -734,9 +734,9 @@ through a Purchase Balance top-up. The history of the switches is in the build-l
 Maybank2u) and DuitNow QR (`PG-L4RCBELJ9RE3`, RM25.70) each completed with
 real money and were delivered.
 
-**Latest release 2026-11-26 (`staging`→`main`, PR #879, founder asked).** Merge `872d0911`, box release `84096732`, migration batch 83 (`2026_11_26_130000_add_asked_order_opt_in_to_whatsapp_contacts`, `2026_11_26_140000_add_end_cause_to_wallet_topup_attempts`). Carries #874 (support links), #875 (checkout-number opt-in, switch on by default), #876 (Purchase Balance Billing tab), #878 (affiliate portal Reports, item 207) and docs #871–#873, #877. Recorded in `build-log.md`.
+**Latest release 2026-11-28 (`staging`→`main`, PR #891, founder asked).** Merge `b1c234d1`, box release `84238069`, migration batch 84 (`…_add_recent_purchases_ticker_enabled_to_platform_settings`, `2026_11_28_160000_create_night_market_tables`, `2026_11_29_100000_add_kind_to_night_market_cards`, `2026_11_29_120000_create_night_market_alerts_table`). Carries item 187: #884 (bottom bar, Menu drawer, Membership tab), #885 (recent-purchases ticker, on by default, seen live), #886–#890 (Night Market: pricing core, cards, admin view, page, Friday notifications) and docs #880–#883. Night Market ships **off** (global and brand switches); checked on prod after deploy: `night_market: false`, `/night-market` not found, cards API 403, both schedules registered. Recorded in `build-log.md`.
 
-**Previous release 2026-11-26 (PR #870).** Merge `29f5052e`, box release `84020929`, migration batch 82: #865, #866, #867, #868, #869 and docs #864.
+**Previous release 2026-11-26 (PR #879).** Merge `872d0911`, box release `84096732`, migration batch 83: #874, #875, #876, #878 and docs #871–#873, #877.
 
 **Not yet seen on prod:**
 - the first affiliate auto-payout ticket (ADR-132): due 2026-12-01 if PajoStore's payable (balance less the tier-fee reserve) is at least RM10; it is the first affiliate with bank details;
