@@ -853,6 +853,8 @@ class OrderController extends Controller
             // order's own customer_email (identity comes from the
             // session token, not the checkout contact form).
             'membership.membershipPlan',
+            // ADR-141 decision 27: the card's week, dealt cut and upsize flag for the Night Market block.
+            'nightMarketCard:id,week_key,cut_permille,is_upsize',
             // ADR-017 decision #4: "Delivery Logs" — every resend
             // attempt, most recent first, alongside the package it
             // actually used (may differ from the order's own).

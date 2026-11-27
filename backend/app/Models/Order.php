@@ -935,6 +935,12 @@ class Order extends Model
         return $this->belongsTo(Membership::class);
     }
 
+    /** ADR-141 decision 27: the Night Market card this order used, null for every other basis. */
+    public function nightMarketCard(): BelongsTo
+    {
+        return $this->belongsTo(NightMarketCard::class);
+    }
+
     /**
      * ADR-017 decision #4: "Delivery Logs" history — every admin
      * resend attempt, most recent first is left to the caller

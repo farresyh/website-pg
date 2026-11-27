@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\NightMarket;
 
+use App\Models\AdminUser;
 use App\Models\Affiliate;
 use App\Models\AffiliateGame;
 use App\Models\Game;
@@ -16,6 +17,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Cache;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /**
@@ -311,5 +313,20 @@ class NightMarketCardsTest extends TestCase
             $bought = [$this->p['m86']->id, $this->p['m172']->id, $this->p['m257']->id];
             $this->assertCount(1, $ids->diff($bought)->filter(fn ($id) => in_array($id, [$this->p['m344']->id, $this->p['m429']->id, $this->p['m514']->id], true)));
         }
+    }
+
+    /** Decision 27: the admin order detail carries the card (week, dealt cut, upsize). */
+    public function test_the_admin_order_detail_shows_the_card(): void
+    {
+        $card = NightMarketCard::query()->create(['affiliate_id' => $this->primaryAffiliate()->id, 'email' => self::EMAIL, 'week_key' => '2026-11-27', 'game_id' => $this->mlbb->id, 'package_id' => $this->p['m172']->id, 'cut_permille' => 750, 'is_upsize' => true]);
+        $order = Order::factory()->create(['pricing_basis' => 'night-market', 'game_id' => $this->mlbb->id, 'package_id' => $this->p['m172']->id, 'night_market_card_id' => $card->id]);
+        Sanctum::actingAs(AdminUser::factory()->create(['role' => 'admin']));
+
+        $this->getJson("/api/orders/{$order->id}")
+            ->assertOk()
+            ->assertJsonPath('night_market_card.id', $card->id)
+            ->assertJsonPath('night_market_card.week_key', '2026-11-27')
+            ->assertJsonPath('night_market_card.cut_permille', 750)
+            ->assertJsonPath('night_market_card.is_upsize', true);
     }
 }

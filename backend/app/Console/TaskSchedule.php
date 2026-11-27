@@ -75,6 +75,7 @@ class TaskSchedule
         'rebate-progress-notify',
         'price-sync-staleness-check',
         'order-loss-digest',
+        'night-market-weekly-alert',
         'reseller-dormancy',
         'server-patch-check',
         'digiflazz-seller-optimizer',
@@ -172,6 +173,12 @@ class TaskSchedule
         $schedule->command('app:alert-order-losses')
             ->daily()
             ->name('order-loss-digest')
+            ->withoutOverlapping($overlap);
+
+        // ADR-141 decision 18: Monday 08:00 KL (00:00 UTC), after the weekend window closes.
+        $schedule->command('app:night-market-weekly-alert')
+            ->weeklyOn(1, '00:00')
+            ->name('night-market-weekly-alert')
             ->withoutOverlapping($overlap);
 
         // ADR-145 decision 3: 09:00 MYT, a working-hours email.

@@ -264,6 +264,10 @@ export interface ReportMembershipBreakdown {
   standard_orders_count: number;
   margin_forgone: number;
   membership_fee_revenue: number;
+  /** ADR-141 decision 21: Night Market orders, and their saving against the Standard price. */
+  night_market_sales: number;
+  night_market_orders_count: number;
+  night_market_saving: number;
   /** R13 — present only when `compare` was requested, null for "All time". */
   compare?: Comparison<unknown, Record<Exclude<keyof ReportMembershipBreakdown, "compare">, PercentChange>> | null;
 }

@@ -184,3 +184,13 @@ Settled at build, none of which changes a decision above:
 - **Gate:** `NightMarketController` answers 403 unless `nightMarketEnabledEffective()`; closed, `{state: closed, opens_at}` for anyone; open, the membership OTP token for this brand, else 401. `BrandCapabilities` gains `night_market` (the storefront's `nightMarketEnabled`). The OTP send and verify routes move from `membership.enabled` to a new `verified-email.enabled` gate (Membership OR Night Market, decision 2), pinned after the brand resolver and before the throttle; the rest of `/membership` keeps its own gate. The OTP email's wording was already neutral.
 - **Brand switch:** `affiliates.night_market_enabled` joins the owned-brand switches in the admin's brand form (forced off on a third-party brand); a change purges the storefront's Data Cache.
 
+### 2026-11-27 addendum — admin view, reports and alerts at build (item 187 PR 3c)
+
+Settled at build, none of which changes a decision above:
+- **Labels (decision 27):** the admin order screen takes its basis tag from one `PRICING_BASIS_TAGS` Record over the admin's `PricingBasis` type, so tsc fails on a basis with no label, and `PricingBasisLabelsTest` (backend) fails when a `PricingBasis` case is missing from that type. Joki (`fixed`), which also fell through to "Standard", now shows "Joki".
+- **The Night Market block** shows the normal price, the saving, the cut of markup actually given (saving ÷ the order's frozen `standard_selling_price − cost_price`) beside the card's dealt cut, "Price set by the profit floor" when the given cut is clearly below the dealt one, and the card's id, week and upsize flag (`Order::nightMarketCard()`). The floor is inferred, not stored: no new column.
+- **No Night Market filter on the order list:** the list does not filter by basis at all, so decision 27's "if the order list filters by basis" does not apply.
+- **Reports (decision 21):** `membershipBreakdown()` adds `night_market_sales`, `night_market_orders_count` and `night_market_saving`; the Membership tab shows a Night Market bar and a saving row, and its shares are taken over member + standard + Night Market.
+- **Weekly alert (decision 18):** `app:night-market-weekly-alert`, Monday 00:00 UTC (08:00 Malaysia), sums the closed window's paid, non-test Night Market orders by `created_at`; above `night_market_alert_saving_sen` it emails every admin (orders, customers, saving, expected profit, cards dealt and bought) through the shared admin alerter, and says Night Market keeps selling. Routine tier.
+- **Loss digest (decision 19):** `app:alert-order-losses` still lists a Night Market loss, but totals Night Market losses on their own line and leaves them out of item 169's `max_price` trigger.
+
