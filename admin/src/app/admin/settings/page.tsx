@@ -21,8 +21,9 @@ import PlatformSettingsSection from "@/components/settings/PlatformSettingsSecti
 import CustomerLoginPolicySection from "@/components/settings/CustomerLoginPolicySection";
 import PurchaseBalanceSection from "@/components/settings/PurchaseBalanceSection";
 import ResellerInactivitySection from "@/components/settings/ResellerInactivitySection";
+import NightMarketSection from "@/components/settings/NightMarketSection";
 
-type Tab = "branding" | "footer" | "platform" | "customer-login" | "purchase-balance" | "reseller-inactivity";
+type Tab = "branding" | "footer" | "platform" | "customer-login" | "purchase-balance" | "reseller-inactivity" | "night-market";
 
 const TABS: { key: Tab; label: string }[] = [
   { key: "branding", label: "Store Branding" },
@@ -31,6 +32,7 @@ const TABS: { key: Tab; label: string }[] = [
   { key: "customer-login", label: "Customer Login Policy" },
   { key: "purchase-balance", label: "Purchase Balance" },
   { key: "reseller-inactivity", label: "Reseller Inactivity" },
+  { key: "night-market", label: "Night Market" },
 ];
 
 export default function SettingsPage() {
@@ -114,6 +116,7 @@ export default function SettingsPage() {
       {tab === "reseller-inactivity" && (
         <ResellerInactivitySection platform={data.platform} onSaved={() => refresh()} />
       )}
+      {tab === "night-market" && <NightMarketSection platform={data.platform} onSaved={() => refresh()} />}
     </div>
   );
 }
