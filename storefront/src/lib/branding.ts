@@ -59,7 +59,14 @@ const BrandingWireSchema = z.object({
   // BrandCapabilities (the same rule each feature's endpoint uses). Optional so
   // an older backend parses; absent means every feature is off.
   capabilities: z
-    .object({ membership: z.boolean(), joki: z.boolean(), price_list: z.boolean(), check_id: z.boolean() })
+    .object({
+      membership: z.boolean(),
+      joki: z.boolean(),
+      // ADR-141 decision 3. Optional so a backend from before item 187 PR 3b parses.
+      night_market: z.boolean().optional(),
+      price_list: z.boolean(),
+      check_id: z.boolean(),
+    })
     .optional(),
   // Settings → Platform: the delivery promise and the WhatsApp team's hours, the same on every brand.
   delivery_estimate: z.string().optional(),
@@ -69,11 +76,12 @@ const BrandingWireSchema = z.object({
 export interface BrandCapabilities {
   membership: boolean;
   joki: boolean;
+  nightMarket: boolean;
   priceList: boolean;
   checkId: boolean;
 }
 
-const NO_CAPABILITIES: BrandCapabilities = { membership: false, joki: false, priceList: false, checkId: false };
+const NO_CAPABILITIES: BrandCapabilities = { membership: false, joki: false, nightMarket: false, priceList: false, checkId: false };
 
 export interface Branding {
   storeName: string;
@@ -160,6 +168,7 @@ export async function getBranding(): Promise<Branding> {
           ? {
               membership: wire.capabilities.membership,
               joki: wire.capabilities.joki,
+              nightMarket: wire.capabilities.night_market ?? false,
               priceList: wire.capabilities.price_list,
               checkId: wire.capabilities.check_id,
             }

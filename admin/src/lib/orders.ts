@@ -145,7 +145,7 @@ export interface OrderDetail extends OrderListItem {
   /** ADR-118 V6: the KOL this order counts for, redeemed here or earlier. */
   attributed_promo_code: { id: number; code: string; campaign: { id: number; name: string } | null } | null;
   affiliate_profit: number;
-  pricing_basis: "standard" | "member" | "reseller-wallet" | "affiliate" | "fixed";
+  pricing_basis: PricingBasis;
   member_discount_percent: string | null;
   // ADR-105 decision 3 — the package's own markup_percent at checkout
   // time, frozen for a Member-basis order only (null for every other
@@ -154,6 +154,8 @@ export interface OrderDetail extends OrderListItem {
   markup_percent: string | null;
   normal_selling_price: number | null;
   membership: { id: number; email: string; membership_plan: { name: string } } | null;
+  /** ADR-141 decision 27: the Night Market card the order used; null for every other basis. */
+  night_market_card: { id: number; week_key: string; cut_permille: number; is_upsize: boolean } | null;
   payment_ref: string | null;
   supplier_ref: string | null;
   supplier_response: Record<string, unknown> | null;
@@ -624,4 +626,21 @@ export interface LateSupplierResult {
 export function hasLateSupplierSuccess(order: Pick<OrderDetail, "late_supplier_results">): boolean {
   return (order.late_supplier_results ?? []).some((r) => r.outcome === "success");
 }
+
+/**
+ * Every `App\Services\Pricing\PricingBasis` value. The backend's
+ * PricingBasisLabelsTest fails when a case is missing here, and the
+ * Record below fails tsc when one has no label (ADR-141 decision 27:
+ * an unknown basis used to fall through to "Standard").
+ */
+export type PricingBasis = "standard" | "member" | "reseller-wallet" | "affiliate" | "fixed" | "night-market";
+
+export const PRICING_BASIS_TAGS: Record<PricingBasis, { label: string; severity: "secondary" | "info" | "warn" | "success" | "danger" | "contrast" }> = {
+  standard: { label: "Standard", severity: "secondary" },
+  member: { label: "Member", severity: "info" },
+  "reseller-wallet": { label: "Reseller Wallet", severity: "warn" },
+  affiliate: { label: "Wholesale Tier", severity: "warn" },
+  fixed: { label: "Joki", severity: "contrast" },
+  "night-market": { label: "Night Market", severity: "success" },
+};
 

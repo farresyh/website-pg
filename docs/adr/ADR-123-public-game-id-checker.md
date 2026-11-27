@@ -1,6 +1,6 @@
 # ADR-123: Public Game ID Checker — a storefront page that checks a player ID per game family, on its own endpoint, budget and table so it can never cost checkout its provider
 
-> **Standing (2026-11-16):** In force. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-11-27):** In force; decision 11's bottom bar revised by the 2026-11-27 addendum (centre slot for Night Market, labelled Menu, grid drawer). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted, 2026-10-16. Grilled with the founder in seven rounds (`/mattpocock-skills:grilling`), then stress-tested against the code and production (read-only) before the build (PRD §16 item 107).
 
@@ -52,3 +52,12 @@ Decision 6 ("RedxGame only") changes for MLBB: `player-validator.public.mlbb` is
 ### 2026-11-16 addendum — MLBB's public check follows the new chain
 
 `player-validator.public.mlbb` is still the same chain as checkout, now isan → UniPlay ([ADR-005](./ADR-005-player-id-pre-payment-validation-is-not.md) 2026-11-16 addendum); Redx is out of it. isan is not our supplier, so the 2026-10-28 reasoning holds. The other four families stay Redx-only. The cooldown and budget are unchanged.
+
+### 2026-11-27 addendum — the bottom bar makes room for Night Market
+
+Revises decision 11 ([ADR-141](./ADR-141-night-market.md) 2026-11-27 addendum, decisions 30–31). Founder, 2026-11-27, after customers missed the unlabelled centre button and a mobile comparison with two competitors whose centre "Menu" is labelled and opens a grid.
+- **Owned brand** (Night Market available): [Home, Membership] · raised centre **Night Market** · [Menu, Support]. Track Order leaves the bar: it is the header's primary button on mobile, and it joins the Menu drawer. Until Night Market ships, the centre is **Menu** with a visible label and the right pill is [Support].
+- **Third-party brand:** [Home] · centre **Menu** · [Support] (Membership only where the brand has it).
+- **No support number set:** the right pill holds Track Order instead of Support, so it is never empty (Track Order stays in the drawer too). Added at build time, 2026-11-27 (item 187 PR 1).
+- The drawer becomes a **three-column grid of boxes** (icon above label) in the storefront's own style, grouped Menu (Track Order, Joki Rank, Game ID Checker, Price List) and Info (About Us, Terms, Refund Policy, Privacy). The active-state logic that treats `/order/status` as Track Order moves with it.
+- The Membership tab keeps its name but is always coloured, carries a small badge and shines once on load (off under `prefers-reduced-motion`).

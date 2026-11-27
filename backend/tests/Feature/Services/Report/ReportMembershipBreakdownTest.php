@@ -95,6 +95,24 @@ class ReportMembershipBreakdownTest extends TestCase
         $this->assertSame(120, $row['margin_forgone']);
     }
 
+    /** ADR-141 decision 21: Night Market orders are their own bucket, apart from member and standard. */
+    public function test_night_market_orders_are_their_own_bucket(): void
+    {
+        $this->order(['pricing_basis' => 'standard', 'normal_selling_price' => null, 'final_amount' => 1250]);
+        // Card price 1050 against the Standard 1150: a 100 saving.
+        $this->order(['pricing_basis' => 'night-market', 'selling_price' => 1050, 'normal_selling_price' => 1150, 'final_amount' => 1150]);
+        $this->order(['pricing_basis' => 'night-market', 'selling_price' => 1030, 'normal_selling_price' => 1150, 'final_amount' => 1130]);
+
+        $row = (new ReportService)->membershipBreakdown(null, null, null);
+
+        $this->assertSame(1, $row['standard_orders_count']);
+        $this->assertSame(0, $row['member_orders_count']);
+        $this->assertSame(0, $row['margin_forgone']);
+        $this->assertSame(2, $row['night_market_orders_count']);
+        $this->assertSame(2280, $row['night_market_sales']);
+        $this->assertSame(220, $row['night_market_saving']);
+    }
+
     /**
      * 2026-09-21 fix (ADR-086 addendum) — `pricing_basis` has 4 values,
      * not 2. The old `!= 'member'` "standard" bucket silently absorbed

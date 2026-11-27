@@ -21,7 +21,8 @@ use App\Services\Reseller\PublicResellerPriceListService;
  * (`EnsureBrandJokiEnabled`) plus a calculator set up (`JokiCatalogController`
  * answers 404 without one), the price list is an owned brand with a tier on
  * it (`PublicResellerPriceListController`), and the Game ID Checker is a
- * family this brand sells (`PlayerCheckController::families()`).
+ * family this brand sells (`PlayerCheckController::families()`). Night
+ * Market is `nightMarketEnabledEffective()` (`NightMarketController`).
  * `BrandCapabilitiesTest` holds every flag equal to its endpoint.
  */
 final readonly class BrandCapabilities
@@ -32,12 +33,14 @@ final readonly class BrandCapabilities
         private JokiCatalog $joki,
     ) {}
 
-    /** @return array{membership: bool, joki: bool, price_list: bool, check_id: bool} */
+    /** @return array{membership: bool, joki: bool, night_market: bool, price_list: bool, check_id: bool} */
     public function of(Affiliate $brand): array
     {
         return [
             'membership' => $brand->membershipEnabledEffective() && MembershipPlan::query()->exists(),
             'joki' => $brand->jokiEnabledEffective() && $this->joki->calculator() !== null,
+            // ADR-141 decision 3: the same gate as NightMarketController.
+            'night_market' => $brand->nightMarketEnabledEffective(),
             'price_list' => $brand->is_owned && $this->priceList->summary()['tiers'] !== [],
             'check_id' => $this->playerChecks->families($brand) !== [],
         ];

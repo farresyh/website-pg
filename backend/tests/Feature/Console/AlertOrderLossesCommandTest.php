@@ -104,6 +104,22 @@ class AlertOrderLossesCommandTest extends TestCase
         $this->assertStringContainsString('max_price', $this->sentBody());
     }
 
+    /** ADR-141 decision 19: a Night Market loss is listed, totalled apart, and never names item 169. */
+    public function test_a_night_market_loss_is_reported_apart_and_never_triggers_item_169(): void
+    {
+        $this->loss(600, '2026-11-15 10:00:00', ['order_number' => 'PG-NIGHT', 'pricing_basis' => 'night-market']);
+        $this->loss(2100, '2026-11-02 10:00:00', ['pricing_basis' => 'night-market']);
+        $this->loss(40, '2026-11-15 10:00:00', ['order_number' => 'PG-STD', 'pricing_basis' => 'standard']);
+
+        $this->artisan('app:alert-order-losses')->assertSuccessful();
+
+        $body = $this->sentBody();
+        $this->assertStringContainsString('PG-NIGHT (night-market', $body);
+        $this->assertStringContainsString('Night Market orders left out: RM0.40', $body);
+        $this->assertStringContainsString('Night Market loss this month: RM27.00', $body);
+        $this->assertStringNotContainsString('max_price', $body);
+    }
+
     public function test_a_resent_order_is_labelled(): void
     {
         $order = $this->loss(40, '2026-11-15 10:00:00');

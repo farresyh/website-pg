@@ -37,6 +37,7 @@ class Affiliate extends Model
         'is_primary',
         'membership_enabled',
         'joki_enabled',
+        'night_market_enabled',
         'notes',
         // The bank fields are deliberately not fillable: their one writer is
         // AffiliateBankDetailsService, which records every change and tells
@@ -61,6 +62,7 @@ class Affiliate extends Model
         'is_primary' => 'boolean',
         'membership_enabled' => 'boolean',
         'joki_enabled' => 'boolean',
+        'night_market_enabled' => 'boolean',
     ];
 
     public function orders(): HasMany
@@ -264,6 +266,16 @@ class Affiliate extends Model
      * checked again here so no stale row sells membership). Callers that
      * already hold the settings row pass it in to avoid a second lookup.
      */
+    /**
+     * ADR-141 decisions 1 and 3: Night Market copies Joki's gate — the global
+     * switch AND this brand's own `night_market_enabled`, on an owned brand
+     * only, read from the flag so a future owned brand needs no code change.
+     */
+    public function nightMarketEnabledEffective(?PlatformSettings $settings = null): bool
+    {
+        return $this->is_owned && $this->night_market_enabled && ($settings ?? PlatformSettings::current())->night_market_enabled;
+    }
+
     public function membershipEnabledEffective(?PlatformSettings $settings = null): bool
     {
         $global = ($settings ?? PlatformSettings::current())->membership_enabled;

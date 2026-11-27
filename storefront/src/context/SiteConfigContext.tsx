@@ -13,7 +13,7 @@ import { supportChatHref } from "@/lib/whatsapp";
  *
  *  - `branding` — the admin Store Branding record.
  *  - `membershipEnabled` / `priceListEnabled` / `checkIdEnabled` /
- *    `jokiEnabled` — read from `branding.capabilities` (ADR-140 2026-11-22
+ *    `jokiEnabled` / `nightMarketEnabled` — read from `branding.capabilities` (ADR-140 2026-11-22
  *    addendum 2), the one answer the backend gives; never inferred here.
  *  - `supportHref` — the support chat link every "contact support" entry
  *    point uses, on every brand (ADR-116 decision 6, 2026-11-26 addendum),
@@ -28,6 +28,7 @@ interface SiteConfig {
   priceListEnabled: boolean;
   checkIdEnabled: boolean;
   jokiEnabled: boolean;
+  nightMarketEnabled: boolean;
   branding: Branding;
   supportHref: string | null;
 }
@@ -48,6 +49,7 @@ export function SiteConfigProvider({
     priceListEnabled: capabilities.priceList,
     checkIdEnabled: capabilities.checkId,
     jokiEnabled: capabilities.joki,
+    nightMarketEnabled: capabilities.nightMarket,
     supportHref: supportChatHref(value.branding),
   };
   return <SiteConfigContext.Provider value={config}>{children}</SiteConfigContext.Provider>;

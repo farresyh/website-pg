@@ -10,7 +10,7 @@ import { Box } from "@primeicons/react/box";
 import { Tag as TagIcon } from "@primeicons/react/tag";
 import { CreditCard } from "@primeicons/react/credit-card";
 import { InfoCircle } from "@primeicons/react/info-circle";
-import type { OrderDetail } from "@/lib/orders";
+import { PRICING_BASIS_TAGS, type OrderDetail } from "@/lib/orders";
 import { paymentMethodLabel } from "@/lib/payment-methods";
 
 function formatRm(sen: number): string {
@@ -52,6 +52,13 @@ export default function OrderDetailCards({ order }: { order: OrderDetail }) {
   // as "something's missing," not "not applicable here."
   const isWalletOrder = order.pricing_basis === "reseller-wallet";
   const isAffiliateWholesale = order.pricing_basis === "affiliate";
+  const isNightMarket = order.pricing_basis === "night-market";
+  const basisTag = PRICING_BASIS_TAGS[order.pricing_basis] ?? { label: order.pricing_basis, severity: "secondary" as const };
+  // ADR-141 decision 27: the saving as a share of the order's own frozen markup.
+  const nightMarketSaving = isNightMarket && order.normal_selling_price !== null ? order.normal_selling_price - order.selling_price : null;
+  const markupSen = order.standard_selling_price - order.cost_price;
+  const cutOfMarkupPct = nightMarketSaving !== null && markupSen > 0 ? (nightMarketSaving / markupSen) * 100 : null;
+  const dealtCutPct = order.night_market_card ? order.night_market_card.cut_permille / 10 : null;
   // ADR-108 2026-10-04 addendum: profit shown is what the ledger earned;
   // the order's own columns are the expected plan. A sandbox order never
   // reaches the ledger (ADR-018), so it shows the expected figures.
@@ -119,14 +126,10 @@ export default function OrderDetailCards({ order }: { order: OrderDetail }) {
         <div className="mb-4 flex items-center justify-between">
           <h2 className="flex items-center gap-2 text-section-title font-semibold text-ink"><TagIcon className="h-4 w-4 text-ink-muted" />Pricing Details</h2>
           <div className="flex items-center gap-1.5">
-            {isMemberOrder && (
-              <Tag severity="info">
-                Member{order.membership ? `: ${order.membership.membership_plan.name}` : ""}
-              </Tag>
-            )}
-            {isWalletOrder && <Tag severity="warn">Reseller Wallet</Tag>}
-            {isAffiliateWholesale && <Tag severity="warn">Wholesale Tier</Tag>}
-            {!isMemberOrder && !isWalletOrder && !isAffiliateWholesale && <Tag severity="secondary">Standard</Tag>}
+            <Tag severity={basisTag.severity}>
+              {basisTag.label}
+              {isMemberOrder && order.membership ? `: ${order.membership.membership_plan.name}` : ""}
+            </Tag>
           </div>
         </div>
         <dl className="space-y-2.5 text-sm">
@@ -205,6 +208,42 @@ export default function OrderDetailCards({ order }: { order: OrderDetail }) {
                 <div className="pt-1 text-theme-xs text-info-ink/80 border-t border-cyan-600/20 flex justify-between">
                   <span>Account</span>
                   <span className="truncate max-w-[200px]">{order.membership.email}</span>
+                </div>
+              )}
+            </div>
+          )}
+          {isNightMarket && nightMarketSaving !== null && (
+            <div className="rounded-lg bg-success-surface p-3 space-y-1.5 text-xs">
+              <div className="flex justify-between text-ink-muted">
+                <span>Normal Price</span>
+                <span className="line-through text-ink-muted">{formatRm(order.normal_selling_price ?? 0)}</span>
+              </div>
+              <div className="flex justify-between text-success-ink font-medium">
+                <span>Night Market Saving</span>
+                <span>-{formatRm(nightMarketSaving)}</span>
+              </div>
+              {cutOfMarkupPct !== null && (
+                <div className="flex justify-between text-success-ink font-medium">
+                  <span>Cut of Markup</span>
+                  <span>
+                    {cutOfMarkupPct.toFixed(1)}%{dealtCutPct !== null ? ` (card ${dealtCutPct}%)` : ""}
+                  </span>
+                </div>
+              )}
+              {/* The card's cut gives way to the profit floor (1.5% of cost) when the margin is thin. */}
+              {cutOfMarkupPct !== null && dealtCutPct !== null && cutOfMarkupPct < dealtCutPct - 0.5 && (
+                <div className="flex justify-between text-ink-muted">
+                  <span>Price set by</span>
+                  <span>the profit floor</span>
+                </div>
+              )}
+              {order.night_market_card && (
+                <div className="pt-1 text-theme-xs text-success-ink/80 border-t border-border flex justify-between">
+                  <span>Card</span>
+                  <span>
+                    #{order.night_market_card.id} · week of {order.night_market_card.week_key}
+                    {order.night_market_card.is_upsize ? " · upsize" : ""}
+                  </span>
                 </div>
               )}
             </div>

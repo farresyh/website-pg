@@ -3,6 +3,8 @@
 namespace App\Services\Pricing;
 
 use App\Models\Membership;
+use App\Services\NightMarket\NightMarketOffer;
+use App\Services\NightMarket\NightMarketPrice;
 use InvalidArgumentException;
 
 /**
@@ -29,6 +31,11 @@ use InvalidArgumentException;
  *                         resolves to the exact same Standard path a guest
  *                         order uses (ADR-060 2026-09-05 addendum §3) — not
  *                         its own basis.
+ *       · NightMarket      a card was offered (ADR-141 decision 14) and its
+ *                         price is lower than the member price, or than
+ *                         Standard for a non-member. Owned brands only: a
+ *                         card is refused when a tier or a brand markup
+ *                         applies.
  *
  *  - resolveResellerWallet()  the prepaid-wallet channel (Reseller API +
  *       Bot, ADR-073) — wholesale base `cost × (1 + tier%)`, no affiliate
@@ -63,7 +70,12 @@ final class OrderPricingResolver
         float $affiliateMarkupPct,
         ?float $tierMarkupPct,
         ?int $membershipId,
+        ?NightMarketOffer $nightMarket = null,
     ): PricingResolution {
+        if ($nightMarket !== null && ($tierMarkupPct !== null || $affiliateMarkupPct != 0.0)) {
+            throw new InvalidArgumentException("A Night Market card is for an owned brand's Standard price only; this brand prices with a tier or its own markup (card {$nightMarket->cardId}).");
+        }
+
         $breakdown = $this->pricing->calculateForAffiliate(
             $costPriceSen,
             $standardSellingPriceSen,
@@ -72,6 +84,23 @@ final class OrderPricingResolver
         );
 
         $member = $this->resolveMember($membershipId, $costPriceSen, $packageMarkupPercent);
+
+        // ADR-141 decision 14: the lower of the member price (or Standard) and the card wins.
+        // A tie keeps the member/Standard price, so the card stays unused.
+        $card = $nightMarket === null ? null : NightMarketPrice::quote($costPriceSen, $standardSellingPriceSen, $nightMarket->cutPermille, $nightMarket->isCombo, $nightMarket->terms);
+
+        if ($card !== null && $card->priceSen < ($member['memberPriceSen'] ?? $breakdown->sellingPrice)) {
+            return new PricingResolution(
+                costPriceSen: $costPriceSen,
+                standardSellingPriceSen: $standardSellingPriceSen,
+                sellingPriceSen: $card->priceSen,
+                platformProfitSen: $card->priceSen - $costPriceSen,
+                affiliateProfitSen: 0,
+                basis: PricingBasis::NightMarket,
+                normalSellingPriceSen: $breakdown->sellingPrice,
+                nightMarketCardId: $nightMarket->cardId,
+            );
+        }
 
         if ($member !== null) {
             return new PricingResolution(

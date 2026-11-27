@@ -54,6 +54,14 @@ class PlatformSettings extends Model
         'delivery_estimate',
         'support_hours',
         'opt_in_checkout_on_order_message',
+        'recent_purchases_ticker_enabled',
+        'night_market_enabled',
+        'night_market_min_cut_permille',
+        'night_market_max_cut_permille',
+        'night_market_combo_max_cut_permille',
+        'night_market_min_profit_bps',
+        'night_market_min_saving_sen',
+        'night_market_alert_saving_sen',
     ];
 
     protected $casts = [
@@ -76,6 +84,14 @@ class PlatformSettings extends Model
         'campaign_trial_months' => 'integer',
         'reseller_dormancy_enabled' => 'boolean',
         'opt_in_checkout_on_order_message' => 'boolean',
+        'recent_purchases_ticker_enabled' => 'boolean',
+        'night_market_enabled' => 'boolean',
+        'night_market_min_cut_permille' => 'integer',
+        'night_market_max_cut_permille' => 'integer',
+        'night_market_combo_max_cut_permille' => 'integer',
+        'night_market_min_profit_bps' => 'integer',
+        'night_market_min_saving_sen' => 'integer',
+        'night_market_alert_saving_sen' => 'integer',
         'reseller_dormancy_enabled_at' => 'datetime',
         'reseller_dormancy_days' => 'integer',
         'reseller_dormancy_warning_days' => 'integer',
@@ -114,6 +130,16 @@ class PlatformSettings extends Model
             'delivery_estimate' => self::DEFAULT_DELIVERY_ESTIMATE,
             // ADR-116 second 2026-11-26 addendum, decision 6: on by default.
             'opt_in_checkout_on_order_message' => true,
+            // ADR-141 decision 34 (2026-11-27 addendum): the ticker is on until the founder turns it off.
+            'recent_purchases_ticker_enabled' => true,
+            // ADR-141 decisions 13 and 18: off until the founder opens it; the grilled defaults.
+            'night_market_enabled' => false,
+            'night_market_min_cut_permille' => 600,
+            'night_market_max_cut_permille' => 900,
+            'night_market_combo_max_cut_permille' => 800,
+            'night_market_min_profit_bps' => 150,
+            'night_market_min_saving_sen' => 50,
+            'night_market_alert_saving_sen' => 10_000,
         ]);
     }
 }

@@ -61,6 +61,7 @@ class Order extends Model
         'promo_code_id',
         'attributed_promo_code_id',
         'pricing_basis',
+        'night_market_card_id',
         'membership_id',
         'member_discount_percent',
         'markup_percent',
@@ -932,6 +933,12 @@ class Order extends Model
     public function membership(): BelongsTo
     {
         return $this->belongsTo(Membership::class);
+    }
+
+    /** ADR-141 decision 27: the Night Market card this order used, null for every other basis. */
+    public function nightMarketCard(): BelongsTo
+    {
+        return $this->belongsTo(NightMarketCard::class);
     }
 
     /**

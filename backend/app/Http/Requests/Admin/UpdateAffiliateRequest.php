@@ -41,6 +41,7 @@ class UpdateAffiliateRequest extends FormRequest
             'is_owned' => ['sometimes', 'boolean'],
             'membership_enabled' => ['sometimes', 'boolean'],
             'joki_enabled' => ['sometimes', 'boolean'],
+            'night_market_enabled' => ['sometimes', 'boolean'],
         ];
     }
 }

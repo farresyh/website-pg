@@ -67,6 +67,7 @@ class RouteAccessTest extends TestCase
             'GET api/catalog/payment-methods',
             'GET api/catalog/player-check/families',
             'GET api/catalog/player-check/families/{slug}',
+            'GET api/catalog/recent-purchases',
             'GET api/catalog/reseller-price-list',
             'GET api/catalog/reviews',
             'GET api/catalog/seo/faqs',
@@ -82,6 +83,8 @@ class RouteAccessTest extends TestCase
             'GET api/membership/offer',
             'GET api/membership/plans',
             'GET api/membership/subscribe-options',
+            'GET api/night-market/alerts',
+            'GET api/night-market/cards',
             'GET api/onboarding/stage-two/{token}',
             'GET api/onboarding/status',
             'GET api/partner-documents/{document}/file',
@@ -100,6 +103,8 @@ class RouteAccessTest extends TestCase
             'POST api/membership/otp/send',
             'POST api/membership/otp/verify',
             'POST api/membership/subscribe',
+            'POST api/night-market/cards',
+            'POST api/night-market/cards/reroll',
             'POST api/onboarding/applications',
             'POST api/onboarding/stage-two/{token}/documents',
             'POST api/onboarding/stage-two/{token}/submit',
@@ -113,6 +118,7 @@ class RouteAccessTest extends TestCase
             'POST api/webhooks/digiflazz',
             'POST api/webhooks/gamevion',
             'POST api/webhooks/openwa',
+            'PUT api/night-market/alerts',
             'PUT api/onboarding/stage-two/{token}',
         ], $public);
     }

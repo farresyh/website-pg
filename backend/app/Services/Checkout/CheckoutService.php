@@ -8,6 +8,8 @@ use App\Models\Order;
 use App\Services\Campaign\CampaignService;
 use App\Services\Campaign\PromoCustomer;
 use App\Services\Membership\MembershipQuotaService;
+use App\Services\NightMarket\NightMarketCardService;
+use App\Services\NightMarket\NightMarketOffer;
 use App\Services\Order\DuplicateOrderException;
 use App\Services\Order\OrderDraft;
 use App\Services\Order\OrderFactory;
@@ -20,6 +22,7 @@ use App\Services\Pricing\CheckoutTotal;
 use App\Services\Pricing\CheckoutTotalService;
 use App\Services\Pricing\OrderPricingResolver;
 use App\Services\Pricing\PaymentMethodFeeConfig;
+use App\Services\Pricing\PricingBasis;
 use App\Services\Pricing\PricingResolution;
 use App\Services\Voucher\InvalidVoucherException;
 use App\Services\Voucher\VoucherPreview;
@@ -46,6 +49,8 @@ final class CheckoutService
         private readonly MembershipQuotaService $membershipQuota,
         private readonly StorefrontBrand $storefrontBrand,
         private readonly CampaignService $campaigns,
+        // A default for the hand-built test fixtures; it has no dependencies (ADR-141 decision 15).
+        private readonly NightMarketCardService $nightMarketCards = new NightMarketCardService,
     ) {}
 
     /**
@@ -77,6 +82,7 @@ final class CheckoutService
             $request->affiliateMarkupPct,
             $request->tierMarkupPct,
             $request->memberPricingApplies ? $request->membershipId : null,
+            $request->nightMarket,
         );
 
         // ADR-118 V7: the promo lowers the price and the platform profit before
@@ -94,7 +100,10 @@ final class CheckoutService
         // $pricing->membershipId === null) still gets their email bound.
         // Name and phone stay as typed — a member legitimately tops up for
         // other people.
-        $customerEmail = $this->resolveMemberEmail($request->membershipId) ?? $request->customerEmail;
+        // ADR-141 decision 2: a Night Market order is the verified card holder's, the same way.
+        $customerEmail = $this->resolveMemberEmail($request->membershipId)
+            ?? ($pricing->basis === PricingBasis::NightMarket ? $request->nightMarket?->email : null)
+            ?? $request->customerEmail;
 
         [$voucherPreview, $total, $fullyCoveredByVoucher] = $this->computeTotal(
             $pricing->sellingPriceSen,
@@ -431,8 +440,8 @@ final class CheckoutService
     }
 
     /**
-     * Reserves every instrument the order was priced with — voucher
-     * first, then member quota — or reserves nothing (decision 3: a
+     * Reserves every instrument the order was priced with — voucher,
+     * member quota, promo code, Night Market card — or reserves nothing (decision 3: a
      * voucher that won is given back when the quota loses). Callers
      * hold the Order row lock. Idempotent per order: both services
      * no-op on an order that already has its row.
@@ -469,6 +478,15 @@ final class CheckoutService
             return false;
         }
 
+        // ADR-141 decision 15: the Night Market card is the fourth; losing it gives back the rest.
+        if (! $this->nightMarketCards->reserve($order)) {
+            $this->campaigns->restore($order->id);
+            $this->membershipQuota->restore($order->id);
+            $this->vouchers->restore($order->id);
+
+            return false;
+        }
+
         return true;
     }
 
@@ -492,6 +510,7 @@ final class CheckoutService
             'voucher_id' => $order->voucher_id,
             'membership_id' => $order->membership_id,
             'promo_code_id' => $order->promo_code_id,
+            'night_market_card_id' => $order->night_market_card_id,
         ]);
     }
 
@@ -585,6 +604,8 @@ final class CheckoutService
         // ADR-118 V7: the same quote checkout applies.
         ?string $promoCode = null,
         ?PromoCustomer $promoCustomer = null,
+        // ADR-141: the card checkout will price with, so the preview matches it.
+        ?NightMarketOffer $nightMarket = null,
     ): CheckoutTotalPreview {
         $pricing ??= $this->pricingResolver->resolveStorefront(
             $costPriceSen,
@@ -593,6 +614,7 @@ final class CheckoutService
             $affiliateMarkupPct,
             $tierMarkupPct,
             $membershipId,
+            $nightMarket,
         );
         $listedSellingPriceSen = $pricing->sellingPriceSen;
 
@@ -615,6 +637,7 @@ final class CheckoutService
             sellingPriceSen: $listedSellingPriceSen,
             promoDiscountSen: $promo?->discountSen ?? 0,
             memberDiscountPercent: $pricing->memberDiscountPercent,
+            nightMarketSavingSen: $pricing->basis === PricingBasis::NightMarket ? $pricing->normalSellingPriceSen - $pricing->sellingPriceSen : 0,
             voucherDiscountSen: $total->voucherDiscount,
             transactionFeeSen: $fullyCoveredByVoucher ? 0 : $total->transactionFee,
             finalAmountSen: $fullyCoveredByVoucher ? 0 : $total->finalAmount,

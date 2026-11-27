@@ -23,6 +23,7 @@ export default function PlatformSettingsSection({
   const [optInCheckout, setOptInCheckout] = useState(platform.opt_in_checkout_on_order_message);
   const [deliveryEstimate, setDeliveryEstimate] = useState(platform.delivery_estimate);
   const [supportHours, setSupportHours] = useState(platform.support_hours ?? "");
+  const [tickerEnabled, setTickerEnabled] = useState(platform.recent_purchases_ticker_enabled);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,6 +52,7 @@ export default function PlatformSettingsSection({
         opt_in_checkout_on_order_message: optInCheckout,
         delivery_estimate: deliveryEstimate.trim(),
         support_hours: supportHours.trim() || null,
+        recent_purchases_ticker_enabled: tickerEnabled,
       });
       notify.success("Platform settings saved");
       onSaved();
@@ -140,6 +142,16 @@ export default function PlatformSettingsSection({
             />
             <p className="mt-1 text-theme-xs text-gray-500 dark:text-gray-400">Leave empty to show &quot;WhatsApp Support&quot; with no hours.</p>
           </div>
+        </div>
+        <div className="mt-4 flex items-center justify-between gap-4 border-t border-gray-100 pt-4 dark:border-gray-800">
+          <div>
+            <h4 className="text-sm font-medium text-gray-800 dark:text-white/90">Recent purchases ticker</h4>
+            <p className="text-theme-xs text-gray-500 dark:text-gray-400">
+              Scrolls each brand&apos;s 10 latest delivered orders under the mobile banner: game, package and how long ago. No customer
+              details, reseller or test orders. Hidden on a brand with no delivered order yet.
+            </p>
+          </div>
+          <Switch checked={tickerEnabled} onChange={setTickerEnabled} />
         </div>
       </div>
 

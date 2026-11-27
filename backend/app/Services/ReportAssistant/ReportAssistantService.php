@@ -63,7 +63,8 @@ final class ReportAssistantService
           - pricing_basis, one of: {pricing_basis_values} ('standard' = retail storefront,
             'member' = member price, 'affiliate' = an affiliate's whitelabel storefront,
             'reseller-wallet' = a prepaid-wallet Reseller order, 'fixed' = a joki
-            (rank-boosting) order, whose cost is the penjoki's agreed payout)
+            (rank-boosting) order, whose cost is the penjoki's agreed payout,
+            'night-market' = a weekend Night Market card price on an owned brand)
           - delivery_status, one of: {delivery_status_values}
           - affiliate_id, affiliate_name (the storefront brand the order was sold on, the primary brand
             included; null for a reseller-wallet order, which belongs to its reseller only, so
@@ -88,7 +89,7 @@ final class ReportAssistantService
           - final_amount (what the customer paid, sen, before any wallet refund)
           - wallet_refund (sen credited back to a reseller's wallet for this order; 0 if none)
           - net_sales (final_amount - wallet_refund, sen)
-          - normal_selling_price (member order's counterfactual standard price, sen; null for standard orders)
+          - normal_selling_price (the standard price a discounted order would have paid, sen: set for 'member' and 'night-market' orders; null for standard orders)
           - selling_price (sen)
           - platform_profit, affiliate_profit (earned, from the ledger, sen; 0 if not yet delivered
             or failed — already net of affiliate share, vouchers and combo legs, and of the real

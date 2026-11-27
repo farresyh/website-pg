@@ -855,6 +855,7 @@ final class ReportService
     {
         $member = PricingBasis::Member->value;
         $standard = PricingBasis::Standard->value;
+        $nightMarket = PricingBasis::NightMarket->value;
 
         // A single aggregate pass, `pricing_basis` as the CASE-WHEN
         // discriminant instead of a GROUP BY — only 2 buckets, and this
@@ -879,8 +880,14 @@ final class ReportService
                 .' COALESCE(SUM(CASE WHEN pricing_basis = ? THEN final_amount ELSE 0 END), 0) as standard_sales,'
                 .' SUM(CASE WHEN pricing_basis = ? THEN 1 ELSE 0 END) as standard_orders_count,'
                 .' COALESCE(SUM(CASE WHEN pricing_basis = ? AND (COALESCE(normal_selling_price, 0) - COALESCE(selling_price, 0)) > 0'
-                .' THEN (COALESCE(normal_selling_price, 0) - COALESCE(selling_price, 0)) ELSE 0 END), 0) as margin_forgone',
-                [$member, $member, $standard, $standard, $member],
+                .' THEN (COALESCE(normal_selling_price, 0) - COALESCE(selling_price, 0)) ELSE 0 END), 0) as margin_forgone,'
+                // ADR-141 decision 21: Night Market is its own bucket, its saving
+                // (Standard counterfactual − card price) apart from the members'.
+                .' COALESCE(SUM(CASE WHEN pricing_basis = ? THEN final_amount ELSE 0 END), 0) as night_market_sales,'
+                .' SUM(CASE WHEN pricing_basis = ? THEN 1 ELSE 0 END) as night_market_orders_count,'
+                .' COALESCE(SUM(CASE WHEN pricing_basis = ? AND (COALESCE(normal_selling_price, 0) - COALESCE(selling_price, 0)) > 0'
+                .' THEN (COALESCE(normal_selling_price, 0) - COALESCE(selling_price, 0)) ELSE 0 END), 0) as night_market_saving',
+                [$member, $member, $standard, $standard, $member, $nightMarket, $nightMarket, $nightMarket],
             )
             ->first();
 
@@ -919,6 +926,9 @@ final class ReportService
             'standard_orders_count' => (int) $totals->standard_orders_count,
             'margin_forgone' => (int) $totals->margin_forgone,
             'membership_fee_revenue' => (int) $feeRevenueQuery->sum('amount'),
+            'night_market_sales' => (int) $totals->night_market_sales,
+            'night_market_orders_count' => (int) $totals->night_market_orders_count,
+            'night_market_saving' => (int) $totals->night_market_saving,
         ];
     }
 

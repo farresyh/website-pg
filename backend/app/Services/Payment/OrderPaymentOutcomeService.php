@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Services\Accounting\AccountingPeriod;
 use App\Services\Campaign\CampaignService;
 use App\Services\Membership\MembershipQuotaService;
+use App\Services\NightMarket\NightMarketCardService;
 use App\Services\Order\InvalidOrderTransitionException;
 use App\Services\Order\OrderStatusService;
 use App\Services\Order\PaymentStatus;
@@ -40,6 +41,7 @@ final class OrderPaymentOutcomeService
         private readonly MembershipQuotaService $membershipQuota,
         private readonly OrderStatusService $orderStatus,
         private readonly CampaignService $campaigns,
+        private readonly NightMarketCardService $nightMarketCards = new NightMarketCardService,
     ) {}
 
     /**
@@ -102,7 +104,8 @@ final class OrderPaymentOutcomeService
 
     /**
      * The gateway confirmed a terminal failure. Pending → Failed and the
-     * reserved voucher and quota go back (ADR-024 decision 6a, M-9). A
+     * reserved voucher, quota, promo and Night Market card go back (ADR-024
+     * decision 6a, M-9; ADR-141 decision 16). A
      * Paid order is never touched.
      */
     public function applyFailed(Order $order): OrderPaymentOutcome
@@ -118,6 +121,7 @@ final class OrderPaymentOutcomeService
             $this->vouchers->restore($locked->id);
             $this->membershipQuota->restore($locked->id);
             $this->campaigns->restore($locked->id);
+            $this->nightMarketCards->restore($locked->id);
 
             return OrderPaymentOutcome::Failed;
         });

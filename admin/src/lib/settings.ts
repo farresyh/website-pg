@@ -64,6 +64,16 @@ export interface PlatformSettings {
   // ADR-140 2026-11-22 addendum (2) — stated on every brand's storefront.
   delivery_estimate: string;
   support_hours: string | null;
+  // ADR-141 decision 34 (2026-11-27 addendum) — the home page's recent-purchases ticker.
+  recent_purchases_ticker_enabled: boolean;
+  // ADR-141 decisions 13 and 18 — Night Market: cut as permille of markup, floor as basis points of cost.
+  night_market_enabled: boolean;
+  night_market_min_cut_permille: number;
+  night_market_max_cut_permille: number;
+  night_market_combo_max_cut_permille: number;
+  night_market_min_profit_bps: number;
+  night_market_min_saving_sen: number;
+  night_market_alert_saving_sen: number;
 }
 
 export interface PaymentMethodChoice {
@@ -97,7 +107,7 @@ export type UpdatePlatformValues = Pick<
   | "vip_spend_threshold_sen"
   | "whatsapp_notifications_enabled"
 > &
-  Partial<Pick<PlatformSettings, "company_legal_name" | "company_reg_no" | "company_address" | "delivery_estimate" | "support_hours" | "opt_in_checkout_on_order_message">>;
+  Partial<Pick<PlatformSettings, "company_legal_name" | "company_reg_no" | "company_address" | "delivery_estimate" | "support_hours" | "opt_in_checkout_on_order_message" | "recent_purchases_ticker_enabled">>;
 
 export type UpdatePurchaseBalancePolicyValues = Pick<
   PlatformSettings,
@@ -107,6 +117,17 @@ export type UpdatePurchaseBalancePolicyValues = Pick<
 export type UpdateResellerDormancyPolicyValues = Pick<
   PlatformSettings,
   "reseller_dormancy_enabled" | "reseller_dormancy_days" | "reseller_dormancy_warning_days" | "reseller_support_whatsapp"
+>;
+
+export type UpdateNightMarketPolicyValues = Pick<
+  PlatformSettings,
+  | "night_market_enabled"
+  | "night_market_min_cut_permille"
+  | "night_market_max_cut_permille"
+  | "night_market_combo_max_cut_permille"
+  | "night_market_min_profit_bps"
+  | "night_market_min_saving_sen"
+  | "night_market_alert_saving_sen"
 >;
 
 export type UpdateCustomerLoginPolicyValues = Pick<
@@ -161,6 +182,11 @@ export function updateCustomerLoginPolicy(values: UpdateCustomerLoginPolicyValue
 /** ADR-142 decision 25 — behind MFA step-up; api-client shows the prompt. */
 export function updateResellerDormancyPolicy(values: UpdateResellerDormancyPolicyValues) {
   return apiFetch<PlatformSettings>("/api/settings/reseller-dormancy-policy", { method: "PUT", body: values });
+}
+
+/** ADR-141 decisions 13 and 18 — behind MFA step-up; api-client shows the prompt. */
+export function updateNightMarketPolicy(values: UpdateNightMarketPolicyValues) {
+  return apiFetch<PlatformSettings>("/api/settings/night-market-policy", { method: "PUT", body: values });
 }
 
 /** ADR-131 decision 4 — behind MFA step-up; api-client shows the prompt. */

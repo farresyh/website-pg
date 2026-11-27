@@ -2,7 +2,7 @@ import Skeleton, { SkeletonCard } from "@/components/ui/Skeleton";
 import SkeletonShell from "@/components/skeletons/SkeletonShell";
 
 /**
- * Matches `/`'s above-the-fold composition: hero slider + Quick Top-Up
+ * Matches `/`'s above-the-fold composition: hero slider + Quick Top-Up (desktop only)
  * card, the trust line, then the Popular Picks product grid. Below the
  * fold is left out on purpose — it is off-screen when the fallback shows.
  */
@@ -12,7 +12,7 @@ export default function HomeSkeleton() {
       <section className="mx-auto max-w-[1200px] px-4 py-8 lg:py-10">
         <div className="grid gap-5 lg:grid-cols-[2fr_1fr] lg:items-stretch">
           <SkeletonCard className="aspect-[2/1]" />
-          <SkeletonCard className="min-h-[220px]" />
+          <SkeletonCard className="hidden min-h-[220px] lg:block" />
         </div>
         <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2">
           <Skeleton className="h-4 w-36" />
