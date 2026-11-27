@@ -39,6 +39,8 @@ class UpdatePlatformSettingsRequest extends FormRequest
             // ADR-140 2026-11-22 addendum (2): stated on every brand's storefront.
             'delivery_estimate' => ['sometimes', 'required', 'string', 'max:120', new SharedBrandText],
             'support_hours' => ['sometimes', 'nullable', 'string', 'max:60', new SharedBrandText],
+            // ADR-141 decision 34 (2026-11-27 addendum): the storefront's recent-purchases ticker.
+            'recent_purchases_ticker_enabled' => ['sometimes', 'boolean'],
         ];
     }
 }

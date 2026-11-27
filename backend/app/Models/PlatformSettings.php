@@ -54,6 +54,7 @@ class PlatformSettings extends Model
         'delivery_estimate',
         'support_hours',
         'opt_in_checkout_on_order_message',
+        'recent_purchases_ticker_enabled',
     ];
 
     protected $casts = [
@@ -76,6 +77,7 @@ class PlatformSettings extends Model
         'campaign_trial_months' => 'integer',
         'reseller_dormancy_enabled' => 'boolean',
         'opt_in_checkout_on_order_message' => 'boolean',
+        'recent_purchases_ticker_enabled' => 'boolean',
         'reseller_dormancy_enabled_at' => 'datetime',
         'reseller_dormancy_days' => 'integer',
         'reseller_dormancy_warning_days' => 'integer',
@@ -114,6 +116,8 @@ class PlatformSettings extends Model
             'delivery_estimate' => self::DEFAULT_DELIVERY_ESTIMATE,
             // ADR-116 second 2026-11-26 addendum, decision 6: on by default.
             'opt_in_checkout_on_order_message' => true,
+            // ADR-141 decision 34 (2026-11-27 addendum): the ticker is on until the founder turns it off.
+            'recent_purchases_ticker_enabled' => true,
         ]);
     }
 }
