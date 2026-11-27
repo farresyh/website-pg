@@ -153,3 +153,11 @@ So the worst case gives away most of the weekend's margin and never goes below t
 33. **Quick Top-Up is removed on mobile** (it duplicated the first six Popular Picks directly below it); desktop keeps it until the Night Market card takes that slot beside the hero. The admin also reorders games so Popular Picks doesn't open with four MLBB tiles.
 34. **A recent-purchases ticker** under the mobile banner: real Delivered orders only, showing game, package and minutes ago — no name, phone or email. Scoped to the brand with `forStorefrontBrand` plus `wallet_reseller_id IS NULL` and `is_test = false` (wallet orders carry the primary's `affiliate_id`, so reseller bulk buys would otherwise show), cached per brand with a short TTL, hidden when there has been no order for some hours. Never invented entries.
 35. **Desktop:** a "Night Market" link in the header (a dot while open) and the Night Market card in Quick Top-Up's place beside the hero.
+
+### 2026-11-27 addendum — the recent-purchases ticker at build (item 187 PR 2)
+
+Revises decision 34. Founder, 2026-11-27, after a side-by-side prototype of three versions on a phone frame.
+- **No age cut-off.** The ticker always shows the brand's latest Delivered orders, each with its real age ("6 hours ago", "2 days ago"), until newer ones arrive. It is hidden only when the brand has no Delivered order at all. Decision 34's "hidden when there has been no order for some hours" is dropped. Production, 7 days to 2026-11-27, for scale: PekanGame 109 Delivered orders, PajoStore 130, OhahaStore 33.
+- **A one-line marquee of the 10 latest**, scrolling like the testimonial strip, so a long package name is never cut. A one-at-a-time rotation truncated long names, and a two-line version took too much height. Holding a finger on it pauses it. Under `prefers-reduced-motion` it stands still on the latest order.
+- **A switch in Settings → Platform** (`platform_settings.recent_purchases_ticker_enabled`, on by default), read before the backend's 60 s cache so turning it off takes effect at once, and purging the storefront's Data Cache on change.
+- Unchanged from decision 34: real orders only, game, package and time, no name, phone, email, player ID or order number; scoped with `forStorefrontBrand` plus `wallet_reseller_id IS NULL` and `is_test = false`; mobile only, under the banner.
