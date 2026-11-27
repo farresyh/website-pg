@@ -887,6 +887,8 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::put('/purchase-balance-policy', [SettingsController::class, 'updatePurchaseBalancePolicy'])->middleware('mfa.stepup');
         // ADR-142 decision 25: the reseller dormancy switch and its numbers.
         Route::put('/reseller-dormancy-policy', [SettingsController::class, 'updateResellerDormancyPolicy'])->middleware('mfa.stepup');
+        // ADR-141 decisions 13 and 18: the Night Market switch and its price settings.
+        Route::put('/night-market-policy', [SettingsController::class, 'updateNightMarketPolicy'])->middleware('mfa.stepup');
         Route::post('/platform/bulk-markup', [SettingsController::class, 'bulkMarkup']);
     });
 

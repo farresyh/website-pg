@@ -42,6 +42,7 @@ class CheckoutControllerPreviewTotalsTest extends TestCase
             'voucher_discount_sen' => 0,
             'transaction_fee_sen' => 210,
             'final_amount_sen' => 710,
+            'night_market_saving_sen' => 0,
         ]);
 
         // Parity check against the real charge for the identical inputs.
@@ -74,6 +75,7 @@ class CheckoutControllerPreviewTotalsTest extends TestCase
             'voucher_discount_sen' => 200,
             'transaction_fee_sen' => 210,
             'final_amount_sen' => 510,
+            'night_market_saving_sen' => 0,
         ]);
     }
 
@@ -100,6 +102,7 @@ class CheckoutControllerPreviewTotalsTest extends TestCase
             'voucher_discount_sen' => 500,
             'transaction_fee_sen' => 0,
             'final_amount_sen' => 0,
+            'night_market_saving_sen' => 0,
         ]);
     }
 
@@ -134,6 +137,7 @@ class CheckoutControllerPreviewTotalsTest extends TestCase
             'voucher_discount_sen' => 0,
             'transaction_fee_sen' => 210,
             'final_amount_sen' => 1250,
+            'night_market_saving_sen' => 0,
         ]);
     }
 

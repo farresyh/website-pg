@@ -4,6 +4,7 @@ namespace App\Services\Checkout;
 
 use App\Services\Campaign\PromoCustomer;
 use App\Services\Joki\JokiPurchase;
+use App\Services\NightMarket\NightMarketOffer;
 use App\Services\Pricing\PaymentMethodFeeConfig;
 
 /**
@@ -58,5 +59,8 @@ final class CheckoutRequest
         // for the new-customer rule and the order's campaign attribution.
         public readonly ?string $promoCode = null,
         public readonly ?PromoCustomer $promoCustomer = null,
+        // ADR-141 decision 15: a Night Market card, already checked by NightMarketCheckout.
+        // Never alongside a promo code (decision 17, refused before this is built).
+        public readonly ?NightMarketOffer $nightMarket = null,
     ) {}
 }

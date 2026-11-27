@@ -16,9 +16,12 @@ namespace App\Services\Pricing;
  *                          margin, or wholesale-tier markup).
  *  - `affiliateProfitSen`  a third-party affiliate's own margin — 0 for
  *                          every non-affiliate basis.
- *  - `normalSellingPriceSen`  the counterfactual non-member price, set
- *                          only for the Member basis (the `orders.
- *                          normal_selling_price` column); null otherwise.
+ *  - `normalSellingPriceSen`  the Standard counterfactual for a
+ *                          discounted basis — Member and NightMarket (the
+ *                          `orders.normal_selling_price` column); null
+ *                          otherwise. Its readers tell the two apart by
+ *                          `membership_id` / `pricing_basis` (ADR-141
+ *                          decision 14).
  *  - `membershipId` / `memberDiscountPercent`  set only for the Member
  *                          basis — the values stamped onto the Order and
  *                          used by the locked quota decrement.
@@ -35,6 +38,9 @@ namespace App\Services\Pricing;
  *                          OrderResendService instead of re-fetching the
  *                          package's current, possibly-since-changed
  *                          markup_percent); null for every other basis.
+ *  - `nightMarketCardId`  the card a NightMarket order was priced with
+ *                          (ADR-141 decision 15, `orders.night_market_card_id`,
+ *                          reserved as a checkout instrument); null otherwise.
  */
 final readonly class PricingResolution
 {
@@ -50,5 +56,6 @@ final readonly class PricingResolution
         public ?float $memberDiscountPercent = null,
         public ?float $wholesaleMarkupPct = null,
         public ?float $markupPercent = null,
+        public ?int $nightMarketCardId = null,
     ) {}
 }

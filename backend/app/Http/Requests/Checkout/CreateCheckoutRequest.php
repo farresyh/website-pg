@@ -112,6 +112,8 @@ class CreateCheckoutRequest extends FormRequest
             'voucher_code' => ['nullable', 'string', 'max:32'],
             // ADR-118 V17: only the code string; the discount is computed server-side.
             'promo_code' => ['nullable', 'string', 'max:32'],
+            // ADR-141 decision 15: only the card's id; its price is computed server-side.
+            'night_market_card_id' => ['nullable', 'integer', 'min:1'],
             // ADR-126: a joki order's ranks and requests; CheckoutController
             // requires it on the joki game and refuses it on any other.
             ...JokiSelectionRules::rules(),

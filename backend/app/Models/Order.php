@@ -61,6 +61,7 @@ class Order extends Model
         'promo_code_id',
         'attributed_promo_code_id',
         'pricing_basis',
+        'night_market_card_id',
         'membership_id',
         'member_discount_percent',
         'markup_percent',
