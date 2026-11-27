@@ -31,6 +31,7 @@ export interface AffiliateFormSubmitValues {
   is_owned: boolean;
   membership_enabled: boolean;
   joki_enabled: boolean;
+  night_market_enabled: boolean;
   tier_id: number | null;
   user_name: string;
   user_email: string;
@@ -57,6 +58,7 @@ function Fields({ onClose, onSubmit, editing, tiers }: Omit<Props, "isOpen">) {
   const [isOwned, setIsOwned] = useState(editing?.is_owned ?? false);
   const [membershipEnabled, setMembershipEnabled] = useState(editing?.membership_enabled ?? false);
   const [jokiEnabled, setJokiEnabled] = useState(editing?.joki_enabled ?? false);
+  const [nightMarketEnabled, setNightMarketEnabled] = useState(editing?.night_market_enabled ?? false);
   const [tierId, setTierId] = useState<string>("");
   const [userName, setUserName] = useState("");
   const [userEmail, setUserEmail] = useState("");
@@ -117,6 +119,7 @@ function Fields({ onClose, onSubmit, editing, tiers }: Omit<Props, "isOpen">) {
         // the payload honest.
         membership_enabled: isOwned && membershipEnabled,
         joki_enabled: isOwned && jokiEnabled,
+        night_market_enabled: isOwned && nightMarketEnabled,
         tier_id: isOwned || tierId === "" ? null : Number(tierId),
         user_name: userName,
         user_email: userEmail,
@@ -204,6 +207,7 @@ function Fields({ onClose, onSubmit, editing, tiers }: Omit<Props, "isOpen">) {
                 if (!next) {
                   setMembershipEnabled(false);
                   setJokiEnabled(false);
+                  setNightMarketEnabled(false);
                 }
               }}
             />
@@ -224,6 +228,13 @@ function Fields({ onClose, onSubmit, editing, tiers }: Omit<Props, "isOpen">) {
               <input type="checkbox" checked={jokiEnabled} onChange={(e) => setJokiEnabled(e.target.checked)} />
               Sell Joki on this storefront
               <span className="text-theme-xs text-ink-subtle">(also needs the Joki switch on, Admin → Joki → Settings)</span>
+            </label>
+          )}
+          {isOwned && (
+            <label className="mt-3 flex items-center gap-2 text-theme-sm text-gray-700 dark:text-gray-300">
+              <input type="checkbox" checked={nightMarketEnabled} onChange={(e) => setNightMarketEnabled(e.target.checked)} />
+              Run Night Market on this storefront
+              <span className="text-theme-xs text-ink-subtle">(also needs the Night Market switch on, Settings → Night Market)</span>
             </label>
           )}
           {isOwned && !membershipEnabled && (

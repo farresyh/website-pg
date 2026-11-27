@@ -36,4 +36,16 @@ class NightMarketWeekTest extends TestCase
     {
         $this->assertSame('2026-11-29 16:00:00', NightMarketWeek::closesAt('2026-11-27')->utc()->format('Y-m-d H:i:s'));
     }
+
+    public function test_opens_at_is_the_next_friday_8pm_malaysia(): void
+    {
+        $opens = fn (string $at) => NightMarketWeek::opensAt(CarbonImmutable::parse($at, 'Asia/Kuala_Lumpur'))->utc()->format('Y-m-d H:i:s');
+
+        // Monday: that week's Friday.
+        $this->assertSame('2026-12-04 12:00:00', $opens('2026-11-30 10:00:00'));
+        // Friday before 20:00: today.
+        $this->assertSame('2026-12-04 12:00:00', $opens('2026-12-04 19:59:00'));
+        // Monday 00:00 just after a window: the coming Friday.
+        $this->assertSame('2026-12-04 12:00:00', $opens('2026-11-30 00:00:00'));
+    }
 }
