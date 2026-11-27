@@ -6,6 +6,7 @@ import { ArrowsClockwise, Moon, ShareNetwork } from "@phosphor-icons/react/dist/
 import Button from "@/components/ui/Button";
 import OtpInput from "@/components/order/OtpInput";
 import NightMarketCardTile from "@/components/night-market/NightMarketCardTile";
+import NightMarketAlertsOptIn from "@/components/night-market/NightMarketAlertsOptIn";
 import { useMembershipToken } from "@/hooks/useMembershipToken";
 import { ApiError } from "@/lib/api-client";
 import { sendOtp, verifyOtp } from "@/lib/membership";
@@ -126,6 +127,7 @@ export default function NightMarketClient() {
         <p className="text-xs text-on-surface-variant">They open Friday at 8 pm. Verify your email early.</p>
         {!token && <VerifyEmail onVerified={(t) => setMembershipToken(t)} />}
         <CardGrid cards={FACE_DOWN} faceUp={false} />
+        <NightMarketAlertsOptIn token={token} />
       </Shell>
     );
   }
@@ -147,6 +149,7 @@ export default function NightMarketClient() {
   return (
     <Shell hero={openHero("Your picks this week", "Each card can be used once, until Sunday 11:59 pm.")}>
       <OpenCards key={state.cards.map((c) => c.id).join("-")} state={state} token={token} onChange={(next) => setView({ kind: "ready", state: next })} />
+      <NightMarketAlertsOptIn token={token} />
     </Shell>
   );
 }
