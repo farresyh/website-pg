@@ -14,6 +14,7 @@ use App\Services\Membership\MembershipSessionTokenService;
 use App\Services\NightMarket\NightMarketCardService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
@@ -106,12 +107,14 @@ class NightMarketCardsTest extends TestCase
         $upsize = $cards->where('is_upsize', true);
         $this->assertCount(1, $upsize);
         $this->assertSame($this->p['m257']->id, $upsize->first()['package']['id']);
-        // The customer's own packages come first among the rest.
-        $this->assertEqualsCanonicalizing(
-            [$this->p['m172']->id, $this->p['m86']->id, $this->p['m257']->id, $this->p['u60']->id],
-            $cards->pluck('package.id')->all(),
-        );
-        $this->assertSame(4, $cards->pluck('package.id')->unique()->count());
+        // Beside the upsize: the usual pack, one "try this" MLBB pack never bought, and the PUBG pack.
+        $ids = $cards->pluck('package.id');
+        $this->assertContains($this->p['m172']->id, $ids);
+        $this->assertContains($this->p['u60']->id, $ids);
+        $try = $ids->diff([$this->p['m172']->id, $this->p['m257']->id, $this->p['u60']->id])->values();
+        $this->assertCount(1, $try);
+        $this->assertContains($try[0], [$this->p['m344']->id, $this->p['m429']->id, $this->p['m514']->id]);
+        $this->assertSame(4, $ids->unique()->count());
 
         foreach (NightMarketCard::all() as $card) {
             // A buyer with a Delivered order: the whole 60–90% range, in 5% steps.
@@ -161,8 +164,7 @@ class NightMarketCardsTest extends TestCase
         $cards = collect($dealt->json('cards'));
         $this->assertCount(4, $cards);
         $this->assertTrue($cards->every(fn ($c) => $c['game']['id'] === $this->mlbb->id));
-        $this->assertContains($this->p['m344']->id, $cards->pluck('package.id'));
-        $this->assertContains($this->p['m429']->id, $cards->pluck('package.id'));
+        $this->assertSame(4, $cards->pluck('package.id')->unique()->count());
         // No upsize without a usual pack.
         $this->assertFalse($cards->contains('is_upsize', true));
         // No Delivered order behind this email: only 60–75%.
@@ -265,5 +267,49 @@ class NightMarketCardsTest extends TestCase
         $this->primaryAffiliate()->update(['is_owned' => false]);
         $this->getJson('/api/night-market/cards', $this->headers())->assertForbidden();
         $this->assertSame(0, NightMarketCard::query()->count());
+    }
+
+    public function test_a_newcomer_gets_four_of_the_top_eight_best_sellers_at_random(): void
+    {
+        // Ten MLBB products; four more beyond the six from setUp, with sales on eight of them.
+        foreach ([600, 700, 800, 900] as $d) {
+            $this->p["m{$d}"] = $this->package($this->mlbb, $d, 1000 + $d);
+        }
+        $unsold = [$this->p['m800']->id, $this->p['m900']->id];
+        $this->withoutMiddleware(ThrottleRequests::class);
+        foreach (['m86', 'm172', 'm257', 'm344', 'm429', 'm514', 'm600', 'm700'] as $key) {
+            $this->bought($this->p[$key], 1, 'other@example.com');
+        }
+
+        $sets = [];
+        foreach (range(1, 12) as $i) {
+            $email = "new{$i}@example.com";
+            $ids = $this->postJson('/api/night-market/cards', ['game_id' => $this->mlbb->id], $this->headers($email))->assertOk()->json('cards.*.package.id');
+            $this->assertCount(4, $ids);
+            $this->assertEmpty(array_intersect($unsold, $ids));
+            sort($ids);
+            $sets[implode(',', $ids)] = true;
+        }
+
+        // 70 possible sets of 4 from 8: twelve newcomers almost surely don't all share one.
+        $this->assertGreaterThan(1, count($sets));
+    }
+
+    public function test_the_try_this_card_is_never_a_pack_the_customer_bought(): void
+    {
+        foreach (['m86', 'm172', 'm257'] as $key) {
+            $this->bought($this->p[$key], 2);
+        }
+
+        foreach (range(1, 6) as $i) {
+            NightMarketCard::query()->delete();
+            Cache::flush();
+            $ids = collect($this->getJson('/api/night-market/cards', $this->headers())->assertOk()->json('cards'))->pluck('package.id');
+
+            // Every card but one is a pack bought before (the usual packs and the upsize);
+            // the one left is a pack never bought.
+            $bought = [$this->p['m86']->id, $this->p['m172']->id, $this->p['m257']->id];
+            $this->assertCount(1, $ids->diff($bought)->filter(fn ($id) => in_array($id, [$this->p['m344']->id, $this->p['m429']->id, $this->p['m514']->id], true)));
+        }
     }
 }

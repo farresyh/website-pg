@@ -24,7 +24,10 @@ use Illuminate\Support\Collection;
  *  - Inside a game: the customer's own most-bought products first, then the
  *    owned brands' best sellers, then the cheapest.
  *  - One upsize card: the next package by price above the customer's
- *    most-bought one, in their top game.
+ *    most-bought one, in their top game, and, when that game has room, one
+ *    "try this" card: a best seller there they never bought.
+ *  - A newcomer gets four of the picked game's top eight best sellers, at
+ *    random, so two newcomers rarely share a set.
  *  - Only the package the storefront lists for a product (the same pick as
  *    CatalogController::dedupByDenomination), never joki, a login top-up, a
  *    game hidden on the brand, or a package saving under the minimum.
@@ -40,6 +43,12 @@ final class NightMarketDealer
     private const HISTORY_DAYS = 90;
 
     private const CUT_STEP = 50;
+
+    /** A newcomer's four cards are drawn from the game's top eight best sellers. */
+    private const NEWCOMER_POOL = 8;
+
+    /** The "try this" card is drawn from the top game's four best sellers the customer never bought. */
+    private const TRY_POOL = 4;
 
     public function __construct(private readonly PackageAvailability $availability) {}
 
@@ -65,7 +74,8 @@ final class NightMarketDealer
             ->sortDesc()
             ->take(self::MAX_GAMES);
 
-        if ($games->isEmpty()) {
+        $fromHistory = $games->isNotEmpty();
+        if (! $fromHistory) {
             if ($pickedGameId === null || $eligible->get($pickedGameId, collect())->isEmpty()) {
                 return null;
             }
@@ -85,6 +95,16 @@ final class NightMarketDealer
                 ->sortBy([fn ($a, $b) => $rank($a) <=> $rank($b)])
                 ->values());
 
+        // No history: any four of the game's top best sellers, so two newcomers
+        // picking the same game don't get the same set.
+        if (! $fromHistory) {
+            $pools = $pools->map(function (Collection $pool) use ($avoid) {
+                [$avoided, $fresh] = $pool->partition(fn (Package $p) => in_array($p->productKey(), $avoid, true));
+
+                return $fresh->take(self::NEWCOMER_POOL)->shuffle()->concat($fresh->slice(self::NEWCOMER_POOL))->concat($avoided)->values();
+            });
+        }
+
         $seats = $this->seats($games, $pools->map->count(), $count);
         $dealt = [];
 
@@ -95,8 +115,27 @@ final class NightMarketDealer
             $seats[$topGame]--;
         }
 
+        // One "try this" card in the top game: a package the customer never
+        // bought, drawn from that game's best sellers, when the game has room
+        // for it beside the upsize and the usual pack.
+        $taken = $upsize === null ? [] : [$upsize->id];
+        if ($fromHistory && ($seats[$topGame] ?? 0) >= 2) {
+            $try = $pools[$topGame]
+                ->reject(fn (Package $p) => in_array($p->id, $taken, true) || ($mine[$p->productKey()] ?? 0) > 0 || in_array($p->productKey(), $avoid, true))
+                ->sortBy([fn ($a, $b) => [-($popular[$a->productKey()] ?? 0), $a->standard_selling_price] <=> [-($popular[$b->productKey()] ?? 0), $b->standard_selling_price]])
+                ->take(self::TRY_POOL)
+                ->shuffle()
+                ->first();
+
+            if ($try !== null) {
+                $dealt[] = ['package' => $try, 'cut_permille' => $this->drawCut($try, $terms, $deep), 'is_upsize' => false];
+                $taken[] = $try->id;
+                $seats[$topGame]--;
+            }
+        }
+
         foreach ($seats as $gameId => $n) {
-            $pool = $pools[$gameId]->reject(fn (Package $p) => $upsize !== null && $p->id === $upsize->id);
+            $pool = $pools[$gameId]->reject(fn (Package $p) => in_array($p->id, $taken, true));
             foreach ($pool->take($n) as $package) {
                 $dealt[] = ['package' => $package, 'cut_permille' => $this->drawCut($package, $terms, $deep), 'is_upsize' => false];
             }
