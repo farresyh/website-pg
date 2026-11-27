@@ -3,49 +3,60 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { House, Crown, Receipt, WhatsappLogo, SquaresFour, X } from "@phosphor-icons/react/dist/ssr";
+import {
+  ArrowCounterClockwise,
+  Crown,
+  FileText,
+  House,
+  IdentificationCard,
+  Info,
+  Receipt,
+  ShieldCheck,
+  Sparkle,
+  SquaresFour,
+  Sword,
+  Tag,
+  WhatsappLogo,
+  X,
+} from "@phosphor-icons/react/dist/ssr";
 import { useSiteConfig } from "@/context/SiteConfigContext";
 import { supportGreeting, withPrefill } from "@/lib/whatsapp";
-
-interface NavItem {
-  href: string;
-  label: string;
-  icon: typeof House;
-  external?: boolean;
-}
-
-interface DrawerLink {
-  href: string;
-  label: string;
-}
+import {
+  bottomNavModel,
+  isCheckoutPath,
+  isDrawerActive,
+  isEntryActive,
+  type DrawerGroup,
+  type NavEntry,
+  type NavEntryId,
+} from "@/lib/bottom-nav";
 
 /**
- * Floating pill bar (2026-09-18 redesign, founder-supplied reference).
- * The raised centre button was kept as "a fixed, obvious slot to
- * re-target at a future feature/page without another nav reshuffle";
- * ADR-123 decision 11 re-targets it to **More**, which opens a bottom
- * drawer (Menu: Game ID Checker, Price List; Info: About Us, Terms,
- * Privacy). Track Order moves into the right pill and stays a button in
- * the header. Left pill: Home, Membership; right pill: Track Order,
- * Support. "Account" was dropped (ADR-011), "Search" too (SiteHeader's
- * search row is always visible on mobile).
+ * Floating pill bar (2026-09-18 redesign) with a raised centre **Menu**
+ * that carries its own label and opens a three-column grid drawer
+ * (ADR-123 2026-11-27 addendum; ADR-141 decisions 30–32). Which entries
+ * show, and which is active, is `lib/bottom-nav.ts`; this file only draws.
+ * The centre slot is where Night Market goes for an owned brand (item 187
+ * PR 4); Menu then moves into the right pill.
  *
- * `membershipEnabled` (the ADR-055 dual kill switch), the support chat
- * link (ADR-116 2026-11-26 addendum: the CS number with a prefilled
- * greeting naming the brand, never the WhatsApp social link) and the
- * drawer's `priceListEnabled` / `checkIdEnabled` all come from
+ * Every switch (`membershipEnabled`, `jokiEnabled`, `checkIdEnabled`,
+ * `priceListEnabled`) and the support link (ADR-116 2026-11-26 addendum:
+ * the CS number with a greeting naming the brand) come from
  * `SiteConfigProvider`, resolved once server-side (ADR-071 PR1 decision 5).
- * "Support" only appears once a support number is configured.
  */
-const HOME_ITEM: NavItem = { href: "/", label: "Home", icon: House };
-const TRACK_ORDER_ITEM: NavItem = { href: "/track-order", label: "Track Order", icon: Receipt };
-
-const INFO_LINKS: DrawerLink[] = [
-  { href: "/about-us", label: "About Us" },
-  { href: "/terms", label: "Terms & Conditions" },
-  { href: "/refund-policy", label: "Refund Policy" },
-  { href: "/privacy", label: "Privacy Policy" },
-];
+const ICONS: Record<NavEntryId, typeof House> = {
+  home: House,
+  membership: Crown,
+  support: WhatsappLogo,
+  "track-order": Receipt,
+  joki: Sword,
+  "check-id": IdentificationCard,
+  "price-list": Tag,
+  "about-us": Info,
+  terms: FileText,
+  "refund-policy": ArrowCounterClockwise,
+  privacy: ShieldCheck,
+};
 
 export default function BottomNav() {
   const pathname = usePathname();
@@ -58,88 +69,45 @@ export default function BottomNav() {
     dialogRef.current?.close();
   }, [pathname]);
 
-  // ADR-071 PR3 — a game order page (`/order/<slug>`, not the status
-  // page) is a focused checkout task; its own sticky "Review & Pay" bar
-  // takes this slot instead.
-  // `/joki` is a checkout too (ADR-126 PR 5), with the same sticky bar.
-  const onCheckout = (pathname.startsWith("/order/") && !pathname.startsWith("/order/status")) || pathname === "/joki";
-  if (onCheckout) return null;
+  if (isCheckoutPath(pathname)) return null;
 
-  const leftItems: NavItem[] = membershipEnabled
-    ? [HOME_ITEM, { href: "/membership", label: "Membership", icon: Crown }]
-    : [HOME_ITEM];
-  const rightItems: NavItem[] = supportHref
-    ? [TRACK_ORDER_ITEM, { href: withPrefill(supportHref, supportGreeting(branding.storeName)), label: "Support", icon: WhatsappLogo, external: true }]
-    : [TRACK_ORDER_ITEM];
-
-  const menuLinks: DrawerLink[] = [
-    ...(jokiEnabled ? [{ href: "/joki", label: "Joki Rank" }] : []),
-    ...(checkIdEnabled ? [{ href: "/check-id", label: "Game ID Checker" }] : []),
-    ...(priceListEnabled ? [{ href: "/price-list", label: "Price List" }] : []),
-  ];
-  const drawerLinks = [...menuLinks, ...INFO_LINKS];
-  const moreActive = drawerOpen || drawerLinks.some((link) => pathname.startsWith(link.href));
-
-  function isActive(href: string): boolean {
-    if (href === "/") return pathname === "/";
-    if (href === "/track-order") return pathname.startsWith("/track-order") || pathname.startsWith("/order/status");
-    return pathname.startsWith(href);
-  }
-
-  // The pills are `nav` and their labels `on-nav` (ADR-113 2026-11-10 addendum);
-  // by default those are ink and `surface`. They were `on-primary`, which is ink
-  // on Cyber Bumblebee: ink on ink, an unreadable black pill (founder, 2026-10-30).
-  function renderItem({ href, label, icon: Icon, external }: NavItem) {
-    const active = !external && isActive(href);
-    const className = `flex min-h-11 flex-1 flex-col items-center gap-0.5 py-2 font-display text-[9.5px] font-bold uppercase tracking-wide ${
-      active ? "text-on-nav" : "text-on-nav-muted"
-    }`;
-
-    return external ? (
-      <a key={label} href={href} target="_blank" rel="noopener noreferrer" className={className}>
-        <Icon size={19} weight={active ? "fill" : "regular"} />
-        {label}
-      </a>
-    ) : (
-      <Link key={label} href={href} className={className}>
-        <Icon size={19} weight={active ? "fill" : "regular"} />
-        {label}
-      </Link>
-    );
-  }
+  const model = bottomNavModel({
+    membershipEnabled,
+    supportHref: supportHref ? withPrefill(supportHref, supportGreeting(branding.storeName)) : null,
+    jokiEnabled,
+    checkIdEnabled,
+    priceListEnabled,
+  });
+  const menuActive = drawerOpen || isDrawerActive(pathname, model);
 
   return (
     <>
       <div className="fixed inset-x-0 bottom-0 z-50 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden">
         <div className="relative mx-4 flex items-stretch justify-center gap-3">
-          <div className="flex flex-1 items-center justify-around rounded-full border-2 border-ink bg-nav px-1 neo-sm">
-            {leftItems.map(renderItem)}
-          </div>
-          <div className="flex flex-1 items-center justify-around rounded-full border-2 border-ink bg-nav px-1 neo-sm">
-            {rightItems.map(renderItem)}
-          </div>
+          <Pill entries={model.left} pathname={pathname} />
+          <Pill entries={model.right} pathname={pathname} />
 
           <button
             type="button"
-            aria-label="More"
             aria-haspopup="dialog"
             aria-expanded={drawerOpen}
             onClick={() => {
               dialogRef.current?.showModal();
               setDrawerOpen(true);
             }}
-            className={`absolute left-1/2 top-0 flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-2 border-ink neo transition-transform active:scale-95 ${
-              moreActive ? "bg-primary-container" : "bg-primary"
+            className={`absolute left-1/2 top-0 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center gap-0.5 rounded-full border-2 border-ink text-on-primary neo transition-transform active:scale-95 ${
+              menuActive ? "bg-primary-container" : "bg-primary"
             }`}
           >
-            <SquaresFour size={24} weight="fill" className="text-on-primary" />
+            <SquaresFour size={22} weight="fill" />
+            <span className="font-display text-[9.5px] font-bold uppercase leading-none tracking-wide">Menu</span>
           </button>
         </div>
       </div>
 
       <dialog
         ref={dialogRef}
-        aria-labelledby="more-drawer-title"
+        aria-labelledby="menu-drawer-title"
         onClose={() => setDrawerOpen(false)}
         onClick={(e) => {
           // A click on the backdrop (the dialog element itself) or on a
@@ -149,9 +117,9 @@ export default function BottomNav() {
         className="m-0 mt-auto backdrop:bg-scrim/60 w-full max-w-none rounded-t-2xl border-2 border-b-0 border-ink bg-surface p-0 text-on-surface lg:hidden"
       >
         <div className="px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-4">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 id="more-drawer-title" className="font-display text-base font-bold uppercase tracking-wide">
-              More
+          <div className="mb-1 flex items-center justify-between">
+            <h2 id="menu-drawer-title" className="font-display text-base font-bold uppercase tracking-wide">
+              {model.drawer[0].title}
             </h2>
             <button
               type="button"
@@ -163,32 +131,108 @@ export default function BottomNav() {
             </button>
           </div>
 
-          {menuLinks.length > 0 && <DrawerGroup title="Menu" links={menuLinks} isActive={isActive} />}
-          <DrawerGroup title="Info" links={INFO_LINKS} isActive={isActive} />
+          {/* The drawer's own title heads the first group (Menu), so only
+              the groups after it carry a heading of their own. */}
+          {model.drawer.map((group, i) => (
+            <DrawerGrid key={group.title} group={group} pathname={pathname} showTitle={i > 0} />
+          ))}
         </div>
       </dialog>
     </>
   );
 }
 
-function DrawerGroup({ title, links, isActive }: { title: string; links: DrawerLink[]; isActive: (href: string) => boolean }) {
+// The pills are `nav` and their labels `on-nav` (ADR-113 2026-11-10 addendum);
+// by default those are ink and `surface`.
+function Pill({ entries, pathname }: { entries: NavEntry[]; pathname: string }) {
+  return (
+    <div className="flex flex-1 items-center justify-around rounded-full border-2 border-ink bg-nav px-1 neo-sm">
+      {entries.map((entry) =>
+        entry.id === "membership" ? (
+          <MembershipItem key={entry.id} entry={entry} active={isEntryActive(pathname, entry)} />
+        ) : (
+          <BarItem key={entry.id} entry={entry} active={isEntryActive(pathname, entry)} />
+        ),
+      )}
+    </div>
+  );
+}
+
+const ITEM_CLASS = "flex min-h-11 flex-1 flex-col items-center gap-0.5 py-2 font-display text-[9.5px] font-bold uppercase tracking-wide";
+
+function BarItem({ entry, active }: { entry: NavEntry; active: boolean }) {
+  const Icon = ICONS[entry.id];
+  const className = `${ITEM_CLASS} ${active ? "text-on-nav" : "text-on-nav-muted"}`;
+  const content = (
+    <>
+      <Icon size={19} weight={active ? "fill" : "regular"} />
+      {entry.label}
+    </>
+  );
+
+  return entry.external ? (
+    <a href={entry.href} target="_blank" rel="noopener noreferrer" className={className}>
+      {content}
+    </a>
+  ) : (
+    <Link href={entry.href} aria-current={active ? "page" : undefined} className={className}>
+      {content}
+    </Link>
+  );
+}
+
+/**
+ * ADR-141 decision 32: the Membership tab stands out without a new name —
+ * always coloured (a `primary` chip), a small sparkle badge, and one shine on load
+ * (`.nav-shine`, off under `prefers-reduced-motion`). No continuous pulse.
+ * `primary` alone can sit close to the pill's `nav` (2.6:1 on the default
+ * preset, 1.3:1 on Cobalt dark), so the chip is ringed in `on-nav`, which
+ * every preset already keeps legible on `nav` (the labels' own pair).
+ */
+function MembershipItem({ entry, active }: { entry: NavEntry; active: boolean }) {
+  return (
+    <Link href={entry.href} aria-current={active ? "page" : undefined} className={`${ITEM_CLASS} text-on-nav`}>
+      <span className="relative">
+        <span className="nav-shine flex h-[19px] items-center rounded-full bg-primary px-2 text-on-primary ring-[1.5px] ring-on-nav">
+          <Crown size={13} weight="fill" />
+        </span>
+        <span
+          aria-hidden
+          className="absolute -right-1.5 -top-1.5 flex h-3 w-3 items-center justify-center rounded-full border border-ink bg-surface text-primary-on-surface"
+        >
+          <Sparkle size={7} weight="fill" />
+        </span>
+      </span>
+      {entry.label}
+    </Link>
+  );
+}
+
+function DrawerGrid({ group, pathname, showTitle }: { group: DrawerGroup; pathname: string; showTitle: boolean }) {
   return (
     <section className="mt-3">
-      <h3 className="mb-2 font-display text-[11px] font-bold uppercase tracking-wide text-on-surface-variant">{title}</h3>
-      <ul className="overflow-hidden rounded-md border-2 border-ink bg-surface-container-lowest">
-        {links.map((link) => (
-          <li key={link.href} className="border-b-2 border-ink last:border-b-0">
-            <Link
-              href={link.href}
-              aria-current={isActive(link.href) ? "page" : undefined}
-              className={`flex min-h-12 items-center px-4 font-display text-sm font-bold ${
-                isActive(link.href) ? "bg-primary-fixed text-primary-on-surface" : "text-on-surface hover:bg-surface-container-low"
-              }`}
-            >
-              {link.label}
-            </Link>
-          </li>
-        ))}
+      {showTitle && (
+        <h3 className="mb-2 font-display text-[11px] font-bold uppercase tracking-wide text-on-surface-variant">{group.title}</h3>
+      )}
+      <ul className="grid grid-cols-3 gap-2.5">
+        {group.entries.map((entry) => {
+          const Icon = ICONS[entry.id];
+          const active = isEntryActive(pathname, entry);
+          return (
+            <li key={entry.id}>
+              <Link
+                href={entry.href}
+                aria-current={active ? "page" : undefined}
+                className={`flex h-full min-h-[84px] flex-col items-center justify-center gap-1.5 rounded-md border-2 border-ink p-2 text-center font-display text-[11px] font-bold leading-tight neo-sm transition-transform active:translate-x-px active:translate-y-px ${
+                  active ? "bg-primary-fixed text-on-primary-fixed" : "bg-surface-container-lowest text-on-surface"
+                }`}
+              >
+                <Icon size={24} weight="fill" className={active ? undefined : "text-primary-on-surface"} />
+                {entry.label}
+              </Link>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
