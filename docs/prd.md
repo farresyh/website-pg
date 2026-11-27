@@ -855,7 +855,7 @@ feature.** Every open item, sorted by what it needs to finish. Re-verify
 before building.
 
 **A. Buildable now: code, no new design**
-- **187** Night Market and the storefront engagement changes ([ADR-141](./adr/ADR-141-night-market.md) 2026-11-27 addendum, Accepted; [ADR-123](./adr/ADR-123-public-game-id-checker.md) 2026-11-27 addendum): grilled, stress-tested and simulated 2026-11-27. PR 1 (bottom bar, Menu grid drawer, Membership tab, Quick Top-Up off on mobile) built 2026-11-27, PR #884; PR 2 (recent-purchases ticker, ADR-141 2026-11-27 build addendum) built 2026-11-27, PR #885; PR 3 split into 3a (pricing core and checkout, built 2026-11-27, PR #886), 3b (card dealing, gate, endpoints, built 2026-11-27) and 3c (admin view, reports, alerts) (ADR-141 2026-11-27 build addenda); 3c and PR 4 open. Details below.
+- **187** Night Market and the storefront engagement changes ([ADR-141](./adr/ADR-141-night-market.md) 2026-11-27 addendum, Accepted; [ADR-123](./adr/ADR-123-public-game-id-checker.md) 2026-11-27 addendum): grilled, stress-tested and simulated 2026-11-27. PR 1 (bottom bar, Menu grid drawer, Membership tab, Quick Top-Up off on mobile) built 2026-11-27, PR #884; PR 2 (recent-purchases ticker, ADR-141 2026-11-27 build addendum) built 2026-11-27, PR #885; PR 3 split into 3a (pricing core and checkout, built 2026-11-27, PR #886), 3b (card dealing, gate, endpoints, built 2026-11-27, PR #887) and 3c (admin view, reports, alerts) (ADR-141 2026-11-27 build addenda); 3c and PR 4 open. Details below.
 
 **B. Needs a short grill / ADR addendum first** (in this order, founder, 2026-11-24; 190, 81, 105 and 204 done, see Recently closed)
 - None open.
