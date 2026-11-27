@@ -52,7 +52,7 @@ class AffiliateController extends Controller
      * ADR-061 decision 8 / ADR-126 addendum decision 1: capabilities only
      * an internal brand (`is_owned`) may switch on; forced off otherwise.
      */
-    private const OWNED_BRAND_SWITCHES = ['membership_enabled', 'joki_enabled'];
+    private const OWNED_BRAND_SWITCHES = ['membership_enabled', 'joki_enabled', 'night_market_enabled'];
 
     public function __construct(
         private readonly LedgerService $ledger,
@@ -226,7 +226,8 @@ class AffiliateController extends Controller
         }
 
         // ADR-126 decision 1: the storefront's "Joki Rank" menu and /joki read this brand's switch.
-        if ($affiliate->wasChanged('joki_enabled')) {
+        // ADR-141 decision 3: so does Night Market, through the branding capabilities.
+        if ($affiliate->wasChanged(['joki_enabled', 'night_market_enabled'])) {
             NextRevalidation::purge();
         }
 
@@ -608,6 +609,7 @@ class AffiliateController extends Controller
             'is_primary' => (bool) $affiliate->is_primary,
             'membership_enabled' => (bool) $affiliate->membership_enabled,
             'joki_enabled' => (bool) $affiliate->joki_enabled,
+            'night_market_enabled' => (bool) $affiliate->night_market_enabled,
             // ADR-080 decision 4: the admin form warns before Membership
             // is turned off on a brand that still has active members.
             'active_membership_count' => (int) ($affiliate->active_membership_count ?? 0),

@@ -10,6 +10,7 @@ use App\Http\Middleware\EnsureAdminSessionFresh;
 use App\Http\Middleware\EnsureAffiliateWritable;
 use App\Http\Middleware\EnsureBrandJokiEnabled;
 use App\Http\Middleware\EnsureBrandMembershipEnabled;
+use App\Http\Middleware\EnsureBrandVerifiedEmailEnabled;
 use App\Http\Middleware\EnsureNotJokiCatalog;
 use App\Http\Middleware\EnsureResellerApiKey;
 use App\Http\Middleware\RequireMfaStepUp;
@@ -162,6 +163,8 @@ return Application::configure(basePath: dirname(__DIR__))
             // subscribe-options, subscribe). `plans` and `me` are
             // deliberately outside it.
             'membership.enabled' => EnsureBrandMembershipEnabled::class,
+            // ADR-141 decision 2: OTP send/verify — Membership OR Night Market.
+            'verified-email.enabled' => EnsureBrandVerifiedEmailEnabled::class,
         ]);
 
         // ADR-080: `ThrottleRequests` sits in the framework's default
@@ -177,8 +180,15 @@ return Application::configure(basePath: dirname(__DIR__))
         // resolver must run first. Pinning the gate above put it ahead of
         // ResolveStorefrontBrand, which judged an affiliate's domain by the
         // platform brand (found by ADR-127 PR E's scenario).
+        // ADR-141: the OTP routes' gate sits ahead of the membership gate (so
+        // ahead of the throttle too), and the brand resolver ahead of both.
+        // Re-pinning a class moves it, so the resolver is pinned last, once.
         $middleware->prependToPriorityList(
             before: EnsureBrandMembershipEnabled::class,
+            prepend: EnsureBrandVerifiedEmailEnabled::class,
+        );
+        $middleware->prependToPriorityList(
+            before: EnsureBrandVerifiedEmailEnabled::class,
             prepend: ResolveStorefrontBrand::class,
         );
         // Same trap for the Reseller API (ADR-074 2026-10-13 addendum): its

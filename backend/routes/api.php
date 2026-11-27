@@ -94,6 +94,7 @@ use App\Http\Controllers\Middleware\SellerOptimizerController;
 use App\Http\Controllers\Middleware\SupplierController;
 use App\Http\Controllers\Middleware\SupplierProductController;
 use App\Http\Controllers\Middleware\WhatsAppOutboxController;
+use App\Http\Controllers\NightMarketController;
 use App\Http\Controllers\Onboarding\PartnerApplicationController as OnboardingApplicationController;
 use App\Http\Controllers\PackageController;
 use App\Http\Controllers\PaymentMethodCatalogController;
@@ -287,10 +288,12 @@ Route::post('/orders/{orderNumber}/review', [ReviewController::class, 'store'])-
 // consuming a rate-limit bucket. `plans` (returns []) and `me` (a
 // member's read-only self-view) are deliberately left un-gated.
 Route::middleware('storefront.brand')->group(function () {
+    // ADR-141 decision 2: OTP is the neutral verified-email seam — open
+    // on a brand with Membership OR Night Market.
     Route::post('/membership/otp/send', [MembershipOtpController::class, 'send'])
-        ->middleware(['membership.enabled', 'throttle:otp-request']);
+        ->middleware(['verified-email.enabled', 'throttle:otp-request']);
     Route::post('/membership/otp/verify', [MembershipOtpController::class, 'verify'])
-        ->middleware(['membership.enabled', 'throttle:10,1,membership-verify']);
+        ->middleware(['verified-email.enabled', 'throttle:10,1,membership-verify']);
     // ADR-055 decision 3: the upsell card's tier data — public (no session
     // token), returns [] when the kill switch is off. Deliberately separate
     // from the admin-only membership-plans prefix (same controller family,
@@ -317,6 +320,12 @@ Route::middleware('storefront.brand')->group(function () {
         ->middleware('membership.enabled');
     Route::post('/membership/subscribe', [MembershipController::class, 'subscribe'])
         ->middleware(['membership.enabled', 'throttle:membership-subscribe']);
+
+    // ADR-141 decisions 25 and 28: the Night Market cards (session-token
+    // auth and the brand gate inside the controller).
+    Route::get('/night-market/cards', [NightMarketController::class, 'show'])->middleware('throttle:60,1,night-market');
+    Route::post('/night-market/cards', [NightMarketController::class, 'deal'])->middleware('throttle:10,1,night-market-deal');
+    Route::post('/night-market/cards/reroll', [NightMarketController::class, 'reroll'])->middleware('throttle:10,1,night-market-deal');
 });
 
 // Public game/package catalog (ADR-011) — the storefront's real data

@@ -27,6 +27,17 @@ final class NightMarketWeek
         return $friday?->toDateString();
     }
 
+    /** When Night Market next opens: Friday 20:00 Malaysia time (today's, if it is Friday before 20:00). */
+    public static function opensAt(CarbonInterface $at): CarbonImmutable
+    {
+        $local = CarbonImmutable::instance($at)->setTimezone(MalaysiaTime::TIMEZONE);
+        $friday = $local->dayOfWeek === CarbonInterface::FRIDAY ? $local : $local->next(CarbonInterface::FRIDAY);
+
+        $opens = $friday->setTime(20, 0);
+
+        return $opens->greaterThan($local) ? $opens : $local->next(CarbonInterface::FRIDAY)->setTime(20, 0);
+    }
+
     /** When the week's window closes: the first instant after Sunday 23:59:59, Malaysia time. */
     public static function closesAt(string $weekKey): CarbonImmutable
     {

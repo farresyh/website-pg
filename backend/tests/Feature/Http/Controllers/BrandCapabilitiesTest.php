@@ -36,21 +36,21 @@ class BrandCapabilitiesTest extends TestCase
         parent::setUp();
         Cache::flush();
 
-        PlatformSettings::current()->update(['membership_enabled' => true]);
+        PlatformSettings::current()->update(['membership_enabled' => true, 'night_market_enabled' => true]);
         JokiSetting::current()->update(['is_enabled' => true]);
         app(JokiCatalog::class)->ensure();
         MembershipPlan::query()->create(['name' => 'Tier 1', 'fee_sen' => 890, 'quota_sen' => 10000, 'discount_percent' => 5]);
         ResellerTier::query()->create(['name' => 'Gold', 'markup_percent' => 3, 'is_active' => true, 'show_on_price_list' => true, 'sort_order' => 1]);
 
         $primary = $this->primaryAffiliate();
-        $primary->forceFill(['joki_enabled' => true])->save();
+        $primary->forceFill(['joki_enabled' => true, 'night_market_enabled' => true])->save();
         AffiliateBranding::query()->create(['affiliate_id' => $primary->id, 'store_name' => 'PekanGame']);
 
         // An owned brand with Membership and Joki switched off.
         $this->brand(self::OWNED, ['is_owned' => true, 'membership_enabled' => false, 'joki_enabled' => false]);
         // An affiliate whose switches are on: an affiliate never gets either.
         // It also hides the one checkable game, so it has no Game ID Checker.
-        $affiliate = $this->brand(self::AFFILIATE, ['is_owned' => false, 'membership_enabled' => true, 'joki_enabled' => true]);
+        $affiliate = $this->brand(self::AFFILIATE, ['is_owned' => false, 'membership_enabled' => true, 'joki_enabled' => true, 'night_market_enabled' => true]);
 
         $game = $this->checkableGame();
         AffiliateGame::withoutAffiliateScope()->create(['affiliate_id' => $affiliate->id, 'game_id' => $game->id, 'is_visible' => false]);
@@ -59,15 +59,15 @@ class BrandCapabilitiesTest extends TestCase
     public function test_each_kind_of_brand_gets_its_own_capabilities(): void
     {
         $this->assertSame(
-            ['membership' => true, 'joki' => true, 'price_list' => true, 'check_id' => true],
+            ['membership' => true, 'joki' => true, 'night_market' => true, 'price_list' => true, 'check_id' => true],
             $this->capabilities(),
         );
         $this->assertSame(
-            ['membership' => false, 'joki' => false, 'price_list' => true, 'check_id' => true],
+            ['membership' => false, 'joki' => false, 'night_market' => false, 'price_list' => true, 'check_id' => true],
             $this->capabilities(self::OWNED),
         );
         $this->assertSame(
-            ['membership' => false, 'joki' => false, 'price_list' => false, 'check_id' => false],
+            ['membership' => false, 'joki' => false, 'night_market' => false, 'price_list' => false, 'check_id' => false],
             $this->capabilities(self::AFFILIATE),
         );
     }
@@ -82,6 +82,7 @@ class BrandCapabilitiesTest extends TestCase
             // getResellerPriceListEnabled, listPlayerCheckFamilies).
             $this->assertSame($capabilities['membership'], $this->getJson('/api/membership/plans', $headers)->assertOk()->json() !== [], "membership on {$host}");
             $this->assertSame($capabilities['joki'], $this->getJson('/api/joki/catalog', $headers)->isOk(), "joki on {$host}");
+            $this->assertSame($capabilities['night_market'], $this->getJson('/api/night-market/cards', $headers)->status() !== 403, "night market on {$host}");
             $this->assertSame($capabilities['price_list'], $this->getJson('/api/catalog/reseller-price-list?summary=1', $headers)->assertOk()->json('tiers') !== [], "price list on {$host}");
             $this->assertSame($capabilities['check_id'], $this->getJson('/api/catalog/player-check/families', $headers)->assertOk()->json('families') !== [], "check id on {$host}");
         }

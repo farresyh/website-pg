@@ -2,7 +2,10 @@
 
 namespace Tests\Feature\Http\Controllers;
 
+use App\Models\Affiliate;
+use App\Models\AffiliateDomain;
 use App\Models\PlatformSettings;
+use App\Services\Affiliate\AffiliateDomainStatus;
 use App\Services\Membership\MembershipSessionTokenService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -127,7 +130,7 @@ class MembershipOtpControllerTest extends TestCase
 
         $this->postJson('/api/membership/otp/send', ['email' => 'member@example.com'])
             ->assertForbidden()
-            ->assertJson(['message' => 'Membership is not available.']);
+            ->assertJson(['message' => 'Email verification is not available.']);
 
         $this->assertDatabaseMissing('membership_otp_codes', ['email' => 'member@example.com']);
         Http::assertNothingSent();
@@ -159,5 +162,36 @@ class MembershipOtpControllerTest extends TestCase
         for ($i = 0; $i < 5; $i++) {
             $this->postJson('/api/membership/otp/send', ['email' => 'member@example.com'])->assertForbidden();
         }
+    }
+
+    // --- ADR-141 decision 2: OTP is the neutral verified-email seam,
+    //     open on a brand with Membership OR Night Market. ---
+
+    public function test_otp_works_for_night_market_alone_with_membership_off(): void
+    {
+        PlatformSettings::current()->update(['membership_enabled' => false, 'night_market_enabled' => true]);
+        $this->primaryAffiliate()->update(['night_market_enabled' => true]);
+
+        $this->postJson('/api/membership/otp/send', ['email' => 'shopper@example.com'])->assertOk();
+        $this->assertDatabaseHas('membership_otp_codes', ['email' => 'shopper@example.com']);
+    }
+
+    public function test_otp_stays_403_when_night_market_is_on_only_for_the_brand(): void
+    {
+        PlatformSettings::current()->update(['membership_enabled' => false, 'night_market_enabled' => false]);
+        $this->primaryAffiliate()->update(['night_market_enabled' => true]);
+
+        $this->postJson('/api/membership/otp/send', ['email' => 'shopper@example.com'])->assertForbidden();
+    }
+
+    /** The gate judges the brand of the domain the request came from, not the primary (the resolver runs first). */
+    public function test_the_otp_gate_judges_the_owned_brand_domain_the_request_came_from(): void
+    {
+        PlatformSettings::current()->update(['membership_enabled' => false, 'night_market_enabled' => true]);
+        $owned = Affiliate::query()->create(['business_name' => 'Ohaha', 'markup_pct' => 0, 'status' => 'active', 'is_owned' => true, 'night_market_enabled' => true]);
+        AffiliateDomain::query()->create(['affiliate_id' => $owned->id, 'hostname' => 'shop.owned.test', 'status' => AffiliateDomainStatus::Active, 'is_primary' => true]);
+
+        $this->postJson('/api/membership/otp/send', ['email' => 'shopper@example.com'])->assertForbidden();
+        $this->postJson('/api/membership/otp/send', ['email' => 'shopper@example.com'], ['X-Storefront-Host' => 'shop.owned.test'])->assertOk();
     }
 }

@@ -79,6 +79,7 @@ final class NightMarketCardService
                 'order_id' => $order->id,
                 'reserved_at' => now(),
             ]);
+            $this->forgetShownCards($card);
 
             return true;
         });
@@ -106,6 +107,7 @@ final class NightMarketCardService
         }
 
         $card->update(['status' => NightMarketCard::STATUS_BOUGHT, 'bought_at' => now()]);
+        $this->forgetShownCards($card);
     }
 
     /**
@@ -121,10 +123,21 @@ final class NightMarketCardService
             ->lockForUpdate()
             ->first();
 
-        $card?->update([
+        if ($card === null) {
+            return;
+        }
+
+        $card->update([
             'status' => NightMarketCard::STATUS_AVAILABLE,
             'order_id' => null,
             'reserved_at' => null,
         ]);
+        $this->forgetShownCards($card);
+    }
+
+    /** Decision 28: the cards page's cached answer is dropped once the change is committed. */
+    private function forgetShownCards(NightMarketCard $card): void
+    {
+        DB::afterCommit(fn () => NightMarketCards::forget($card));
     }
 }
