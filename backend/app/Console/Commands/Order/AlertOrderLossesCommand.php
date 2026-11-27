@@ -5,6 +5,7 @@ namespace App\Console\Commands\Order;
 use App\Models\Order;
 use App\Services\Backup\BackupFailureAlerter;
 use App\Services\Order\DeliveryStatus;
+use App\Services\Pricing\PricingBasis;
 use App\Support\MalaysiaTime;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
@@ -23,7 +24,8 @@ use Illuminate\Support\Carbon;
  *
  * The two thresholds are PRD §16 item 169's trigger (ADR-137 2026-11-15
  * addendum): when one is crossed, the email says it is time to build
- * `max_price` for reseller-wallet orders.
+ * `max_price` for reseller-wallet orders. Night Market orders are listed
+ * but left out of the trigger and totalled apart (ADR-141 decision 19).
  */
 final class AlertOrderLossesCommand extends Command
 {
@@ -50,8 +52,13 @@ final class AlertOrderLossesCommand extends Command
             return self::SUCCESS;
         }
 
-        $monthLossSen = -(int) $this->losses($monthStart, $dayEnd)->sum('platform_profit');
-        $worstSen = -(int) $losses->min('platform_profit');
+        // ADR-141 decision 19: a Night Market order loses when its cost rises
+        // past the 1.5% floor — accepted, reported on its own line, and kept
+        // out of item 169's trigger (max_price is for reseller-wallet orders).
+        $nightMarket = PricingBasis::NightMarket->value;
+        $monthLossSen = -(int) $this->losses($monthStart, $dayEnd)->where(fn (Builder $q) => $q->whereNull('pricing_basis')->orWhere('pricing_basis', '!=', $nightMarket))->sum('platform_profit');
+        $nightMarketMonthLossSen = -(int) $this->losses($monthStart, $dayEnd)->where('pricing_basis', $nightMarket)->sum('platform_profit');
+        $worstSen = -(int) ($losses->reject(fn (Order $o) => $o->pricing_basis === PricingBasis::NightMarket)->min('platform_profit') ?? 0);
 
         $lines = $losses->map(fn (Order $o) => sprintf(
             '- %s (%s%s): expected cost %s, real cost %s, loss %s',
@@ -63,10 +70,14 @@ final class AlertOrderLossesCommand extends Command
             self::rm(-$o->platform_profit),
         ))->implode("\n");
 
-        $summary = sprintf('Loss this month (%s): %s. ', $monthStart->format('F Y'), self::rm($monthLossSen));
+        $summary = sprintf('Loss this month (%s), Night Market orders left out: %s. ', $monthStart->format('F Y'), self::rm($monthLossSen));
         $summary .= $monthLossSen > self::MONTH_TRIGGER_SEN || $worstSen > self::ORDER_TRIGGER_SEN
             ? 'PRD §16 item 169 trigger crossed (over '.self::rm(self::MONTH_TRIGGER_SEN).' a month or '.self::rm(self::ORDER_TRIGGER_SEN).' on one order): time to build max_price for reseller-wallet orders.'
             : 'Item 169 trigger: over '.self::rm(self::MONTH_TRIGGER_SEN).' a month or '.self::rm(self::ORDER_TRIGGER_SEN).' on one order.';
+
+        if ($nightMarketMonthLossSen > 0) {
+            $summary .= sprintf("\n\nNight Market loss this month: %s. A card is priced at cost + 1.5%%, so a supplier cost rise beyond that loses the difference; this is accepted (ADR-141 decision 19) and does not count for item 169.", self::rm($nightMarketMonthLossSen));
+        }
 
         $alerter->alert(
             sprintf('%d order(s) delivered at a loss on %s', $losses->count(), $dayStart->format('j M Y')),
