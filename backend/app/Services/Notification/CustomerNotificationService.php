@@ -49,6 +49,10 @@ final class CustomerNotificationService
 
     public const EVENT_JOKI_PROGRESS = 'joki_progress';
 
+    public const EVENT_NIGHT_MARKET_OPT_IN = 'nm_opt_in';
+
+    public const EVENT_NIGHT_MARKET_OPEN = 'nm_open';
+
     public function __construct(private readonly WhatsAppOutbox $outbox) {}
 
     /**
@@ -169,6 +173,44 @@ final class CustomerNotificationService
             message: "We couldn't find order {$orderNumber}. Please check the order number for typos.\n\n"
                 ."You can find it on your order page right after payment, or in the payment receipt sent to your email.\n\n"
                 .'Still stuck? Just reply here and our team will help.',
+            orderId: null,
+            voucherId: null,
+        );
+    }
+
+    /**
+     * ADR-141 decision 26: confirms "NIGHT MARKET ON". The customer wrote
+     * first, so this is a reply, not a cold message.
+     */
+    public function nightMarketOptInReply(int $affiliateId, WhatsAppRecipient $to, string $inboundMessageId): void
+    {
+        $brand = $this->brand($affiliateId);
+
+        $this->queue(
+            event: self::EVENT_NIGHT_MARKET_OPT_IN,
+            dedupeKey: self::EVENT_NIGHT_MARKET_OPT_IN.':message:'.$inboundMessageId,
+            to: $to,
+            message: "*{$brand['name']}*: You're on the list. We'll message you here when Night Market opens, Fridays at 8 pm. Reply STOP to stop these messages.",
+            orderId: null,
+            voucherId: null,
+        );
+    }
+
+    /**
+     * ADR-141 decision 26: Friday 20:00, to a number that asked for it.
+     * One per brand, recipient and week (the dedupe key); the outbox paces
+     * them through the session's slots, never a burst.
+     */
+    public function nightMarketOpen(int $affiliateId, WhatsAppRecipient $to, string $week): void
+    {
+        $brand = $this->brand($affiliateId);
+        $address = PhoneNumber::normalize($to->phone) ?? $to->chatId;
+
+        $this->queue(
+            event: self::EVENT_NIGHT_MARKET_OPEN,
+            dedupeKey: self::EVENT_NIGHT_MARKET_OPEN.":{$affiliateId}:{$week}:{$address}",
+            to: $to,
+            message: "*{$brand['name']}* Night Market is open. Your four cards are ready until Sunday 11:59 pm: https://{$brand['host']}/night-market\n\nReply STOP to stop these messages.",
             orderId: null,
             voucherId: null,
         );

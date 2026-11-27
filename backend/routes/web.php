@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ApiRootController;
 use App\Http\Controllers\Middleware\OpsAccessController;
+use App\Http\Controllers\NightMarketUnsubscribeController;
 use App\Http\Controllers\Supplier\SupplierLoginLinkController;
 use Illuminate\Support\Facades\Route;
 
@@ -26,3 +27,8 @@ Route::middleware(['web', 'throttle:30,1'])->group(function () {
     Route::get('/s/{token}', [SupplierLoginLinkController::class, 'show'])->name('supplier-login.show');
     Route::post('/s/{token}', [SupplierLoginLinkController::class, 'reveal'])->name('supplier-login.reveal');
 });
+
+// ADR-141 decision 26: the Night Market email's unsubscribe link (signed).
+Route::get('/night-market/unsubscribe/{alert}', NightMarketUnsubscribeController::class)
+    ->middleware(['signed', 'throttle:30,1'])
+    ->name('night-market.unsubscribe');

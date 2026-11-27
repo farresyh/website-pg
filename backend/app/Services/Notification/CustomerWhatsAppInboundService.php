@@ -6,6 +6,7 @@ use App\Jobs\ResolveCheckoutContactJob;
 use App\Models\Order;
 use App\Models\PlatformSettings;
 use App\Models\WhatsappContact;
+use App\Services\NightMarket\NightMarketAlerts;
 use App\Services\OpenWa\OpenWaClient;
 use App\Support\PhoneNumber;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -37,7 +38,10 @@ use Illuminate\Support\Facades\Log;
  */
 final class CustomerWhatsAppInboundService
 {
-    public function __construct(private readonly CustomerNotificationService $notifications) {}
+    public function __construct(
+        private readonly CustomerNotificationService $notifications,
+        private readonly NightMarketAlerts $nightMarketAlerts,
+    ) {}
 
     /** @param  array<string, mixed>  $data  OpenWA `message.received` data */
     public function handle(array $data): void
@@ -73,7 +77,18 @@ final class CustomerWhatsAppInboundService
             $stop = strcasecmp($text, 'STOP') === 0;
             $this->rememberSender($phone, $lidChat);
             WhatsappContact::matching($phone, $lidChat)->update(['opted_out_at' => $stop ? now() : null]);
+            // ADR-141 decision 26: STOP also ends Night Market messages (START does not restart them).
+            if ($stop) {
+                $this->nightMarketAlerts->stopWhatsApp($phone, $lidChat);
+            }
             $stop ? $this->notifications->stopReply($to, $messageId) : $this->notifications->startReply($to, $messageId);
+
+            return;
+        }
+
+        // ADR-141 decision 26: "NIGHT MARKET ON <host>", sent from the Night Market page's button.
+        if ($this->nightMarketAlerts->handleWhatsApp($text, $phone, $lidChat, $messageId)) {
+            $this->rememberSender($phone, $lidChat);
 
             return;
         }

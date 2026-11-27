@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\NightMarket\DealNightMarketCardsRequest;
+use App\Http\Requests\NightMarket\UpdateNightMarketAlertsRequest;
 use App\Models\PlatformSettings;
 use App\Services\Membership\MembershipSessionTokenService;
+use App\Services\NightMarket\NightMarketAlerts;
 use App\Services\NightMarket\NightMarketCards;
 use App\Services\NightMarket\NightMarketWeek;
 use App\Support\StorefrontBrand;
@@ -24,6 +26,7 @@ class NightMarketController extends Controller
 {
     public function __construct(
         private readonly NightMarketCards $cards,
+        private readonly NightMarketAlerts $alerts,
         private readonly MembershipSessionTokenService $sessionTokens,
         private readonly StorefrontBrand $brand,
     ) {}
@@ -51,6 +54,39 @@ class NightMarketController extends Controller
                 ? response()->json(['message' => 'Your free reroll for this week is used.'], 422)
                 : response()->json($answer);
         });
+    }
+
+    /** Decision 26: whether this verified email gets the Friday email. Works while closed too. */
+    public function alerts(Request $request): JsonResponse
+    {
+        return $this->forVerifiedEmailAnyTime($request, fn ($brand, $email) => response()->json([
+            'email' => $this->alerts->emailEnabled($brand, $email),
+        ]));
+    }
+
+    public function updateAlerts(UpdateNightMarketAlertsRequest $request): JsonResponse
+    {
+        return $this->forVerifiedEmailAnyTime($request, function ($brand, $email) use ($request) {
+            $this->alerts->setEmail($brand, $email, (bool) $request->validated('email'));
+
+            return response()->json(['email' => $this->alerts->emailEnabled($brand, $email)]);
+        });
+    }
+
+    private function forVerifiedEmailAnyTime(Request $request, Closure $then): JsonResponse
+    {
+        $brand = $this->brand->get();
+
+        if (! $brand->nightMarketEnabledEffective()) {
+            return response()->json(['message' => 'Night Market is not available.'], 403);
+        }
+
+        $session = $request->bearerToken() === null ? null : $this->sessionTokens->resolve($request->bearerToken());
+        if ($session === null || $session['affiliate_id'] !== $brand->id) {
+            return response()->json(['message' => 'Verify your email first.'], 401);
+        }
+
+        return $then($brand, Str::lower($session['email']));
     }
 
     private function forVerifiedEmail(Request $request, Closure $then): JsonResponse
