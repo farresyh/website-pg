@@ -183,15 +183,17 @@ function BarItem({ entry, active }: { entry: NavEntry; active: boolean }) {
 
 /**
  * ADR-141 decision 32: the Membership tab stands out without a new name —
- * always coloured (a `primary` chip, whose `on-primary` icon reads on
- * every preset), a small sparkle badge, and one shine on load
+ * always coloured (a `primary` chip), a small sparkle badge, and one shine on load
  * (`.nav-shine`, off under `prefers-reduced-motion`). No continuous pulse.
+ * `primary` alone can sit close to the pill's `nav` (2.6:1 on the default
+ * preset, 1.3:1 on Cobalt dark), so the chip is ringed in `on-nav`, which
+ * every preset already keeps legible on `nav` (the labels' own pair).
  */
 function MembershipItem({ entry, active }: { entry: NavEntry; active: boolean }) {
   return (
     <Link href={entry.href} aria-current={active ? "page" : undefined} className={`${ITEM_CLASS} text-on-nav`}>
       <span className="relative">
-        <span className="nav-shine flex h-[19px] items-center rounded-full bg-primary px-2 text-on-primary">
+        <span className="nav-shine flex h-[19px] items-center rounded-full bg-primary px-2 text-on-primary ring-[1.5px] ring-on-nav">
           <Crown size={13} weight="fill" />
         </span>
         <span
