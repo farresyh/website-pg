@@ -2782,7 +2782,7 @@ The other four pages requested for indexing on 11 Nov: Free Fire Malaysia is "Di
 
 **Verified.** `RecentPurchasesControllerTest` (6, red first: fields only and newest first with no age cut-off, no customer data in the body, undelivered/partial/test/wallet left out, brand scoping, at most 10, the switch off at once even when cached, the switch saved from Settings); full backend suite (4,287 passed); Pint. Storefront `time-ago.test.ts`, `npm test`, `tsc`, `eslint`, `build`; admin `tsc`, `eslint`. In a real browser through the e2e harness (temporary spec, deleted; orders seeded into the throwaway e2e DB): the API returns 4 items with no customer string; the ticker scrolls at 390 px with full names and ages, no horizontal page scroll; reduced motion shows one item; desktop shows none; in the admin, turning the switch off and saving makes the endpoint return `[]`.
 
-## 2026-11-27 — Item 187 PR 3a: Night Market pricing core and checkout (ADR-141 2026-11-27 build addendum)
+## 2026-11-27 — Item 187 PR 3a: Night Market pricing core and checkout (ADR-141 2026-11-27 build addendum) — PR #886
 
 **Why.** ADR-141 (Accepted 2026-11-27) is money-critical, so its build is split: 3a is the price and the checkout instrument; 3b deals the cards and opens the gate; 3c is the admin view, reports and alerts (founder, 2026-11-27). Nothing is customer-visible: the global switch is off by default and no card can be dealt until 3b.
 
