@@ -117,6 +117,12 @@ class NightMarketCardsTest extends TestCase
         $this->assertCount(1, $try);
         $this->assertContains($try[0], [$this->p['m344']->id, $this->p['m429']->id, $this->p['m514']->id]);
         $this->assertSame(4, $ids->unique()->count());
+        // Decision 22: each card says why it was dealt.
+        $kinds = $cards->pluck('kind', 'package.id');
+        $this->assertSame('upsize', $kinds[$this->p['m257']->id]);
+        $this->assertSame('usual', $kinds[$this->p['m172']->id]);
+        $this->assertSame('usual', $kinds[$this->p['u60']->id]);
+        $this->assertSame('try', $kinds[$try[0]]);
 
         foreach (NightMarketCard::all() as $card) {
             // A buyer with a Delivered order: the whole 60–90% range, in 5% steps.
@@ -127,7 +133,7 @@ class NightMarketCardsTest extends TestCase
 
         // Customer-facing prices only: never a cost or profit field.
         $first = $cards->first();
-        $this->assertSame(['id', 'game', 'package', 'is_upsize', 'status', 'buyable', 'normal_price_sen', 'price_sen', 'saving_sen', 'revealed'], array_keys($first));
+        $this->assertSame(['id', 'game', 'package', 'is_upsize', 'kind', 'status', 'buyable', 'normal_price_sen', 'price_sen', 'saving_sen', 'revealed'], array_keys($first));
         $this->assertLessThan($first['normal_price_sen'], $first['price_sen']);
         $this->assertSame($first['normal_price_sen'] - $first['price_sen'], $first['saving_sen']);
     }
