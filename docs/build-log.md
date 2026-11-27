@@ -2764,7 +2764,7 @@ The other four pages requested for indexing on 11 Nov: Free Fire Malaysia is "Di
 
 **Read.** All four signals moved the right way, but only one game page is in. External links still point at no game page, so the founder's backlinks from the brand's social profiles to game pages (item 178 (1)) stay the main lever. Next checks: 9 Dec (+4 weeks) and 6 Jan 2027 (+8 weeks).
 
-## 2026-11-27 — Item 187 PR 1: bottom bar, Menu grid drawer, Membership tab, Quick Top-Up (ADR-123 and ADR-141 2026-11-27 addenda)
+## 2026-11-27 — Item 187 PR 1: bottom bar, Menu grid drawer, Membership tab, Quick Top-Up (ADR-123 and ADR-141 2026-11-27 addenda) — PR #884
 
 **Why.** Customers missed the unlabelled centre button, and Quick Top-Up on mobile repeated the first six Popular Picks directly below it (ADR-141 decisions 30–33). This is the storefront part of item 187 that does not need Night Market.
 
