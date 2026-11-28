@@ -243,6 +243,34 @@ class NightMarketCardsTest extends TestCase
         $this->assertFalse($this->getJson('/api/night-market/cards', $this->headers())->json('reroll_available'));
     }
 
+    public function test_a_newcomer_swap_deals_four_new_cards_from_the_picked_game(): void
+    {
+        // Prod 2026-11-28: a newcomer's swap dealt nothing (no history, no game), so the
+        // four cards were replaced by none and the next open asked for a game again.
+        $before = $this->postJson('/api/night-market/cards', ['game_id' => $this->mlbb->id], $this->headers())->assertOk()->json('cards.*.id');
+
+        $after = collect($this->postJson('/api/night-market/cards/reroll', [], $this->headers())->assertOk()->json('cards'));
+
+        $this->assertCount(4, $after);
+        $this->assertTrue($after->every(fn ($c) => $c['game']['id'] === $this->mlbb->id));
+        $this->assertEmpty(array_intersect($before, $after->pluck('id')->all()));
+        $this->assertSame('cards', $this->getJson('/api/night-market/cards', $this->headers())->json('state'));
+    }
+
+    public function test_a_swap_that_can_deal_nothing_keeps_the_cards_and_the_swap(): void
+    {
+        $this->bought($this->p['m172'], 3);
+        $before = $this->getJson('/api/night-market/cards', $this->headers())->json('cards.*.id');
+        // Every package now saves too little to deal.
+        NightMarketCard::query()->update(['status' => NightMarketCard::STATUS_AVAILABLE]);
+        Package::query()->update(['is_active' => false]);
+
+        $this->postJson('/api/night-market/cards/reroll', [], $this->headers())->assertStatus(422);
+
+        $this->assertSame(0, NightMarketCard::query()->where('status', NightMarketCard::STATUS_REPLACED)->count());
+        $this->assertSame($before, NightMarketCard::query()->orderBy('id')->pluck('id')->all());
+    }
+
     public function test_a_checkout_change_to_a_card_drops_the_cached_answer(): void
     {
         $this->bought($this->p['m172'], 2);

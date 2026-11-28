@@ -2839,3 +2839,15 @@ The other four pages requested for indexing on 11 Nov: Free Fire Malaysia is "Di
 **Gotcha.** A `horizon:status` over SSH without a remote `timeout` hung the check for 50 minutes; rerun with `timeout` on each artisan call. A watch loop that counted Vercel status rows as "pending" never ended; the checks themselves had all passed.
 
 **Next.** The founder turns Night Market on (Settings → Night Market, step-up; then "Run Night Market on this storefront" on PekanGame and OhahaStore); Claude verifies the page, the centre button and the closed countdown on both brands before the first window, Friday 2026-12-04 20:00 MYT.
+
+## 2026-11-28 — Night Market switched on; newcomer swap fix, step scroll, iOS field zoom
+
+**Switched on.** The founder turned Night Market on (global switch, then PekanGame and OhahaStore) on Saturday 28 Nov, inside the open window (Friday 20:00 to Sunday 23:59), so the first live weekend is this one, not 4 Dec. The founder's click-through matched the test list: the centre button, OTP, cards, a real card purchase on PekanGame (card bought, Delivered), swap, the email and WhatsApp opt-in, the admin order block and the Membership report.
+
+**Bug (prod, read-only evidence).** On OhahaStore, a new email with no history picked a game and got four cards (ids 5–8), then swapped: all four were marked `replaced` and none dealt. The next open asked for a game again; the re-pick dealt ids 13–16 at 12:13 MYT with the swap already spent. Cause: `NightMarketCards::reroll()` called the dealer without the picked game, so a newcomer's deal returned nothing, and the reroll replaced the cards anyway. A customer with history (PekanGame, ids 1–4 → 9–12) was unaffected. No money effect.
+
+**Fix.** The reroll passes the game of the cards it replaces (ignored when there is history), and refuses (422 "No swap available for your cards right now.", cards and swap kept) when it cannot deal a full set. The founder's test email keeps "swap used" this week (test data, no patch).
+
+**UX.** The page kept Safari's scroll offset when a step swapped its content (verify → pick → cards → swap), landing on the footer: `NightMarketClient` scrolls to the top on each step change. iOS zoomed in on every storefront field under 16px (most are `text-sm`): one unlayered rule in `globals.css` sets text fields to at least 16px on touch screens (not `maximum-scale=1`, which blocks pinch-zoom).
+
+**Verified.** Two new `NightMarketCardsTest` cases, red first (0 cards after a newcomer swap; a 200 where nothing could be dealt), then green; full backend suite 4,349 passed; Pint. Storefront `tsc`, `eslint`, `npm test`, `build`. In a browser at iPhone 13 size against a throwaway backend (scratch sqlite, E2ESeeder, deleted afterwards): email field 16px under `pointer: coarse`; a newcomer picks a game, swaps, gets a new set (the seed has two packages, so two cards) that survives a reload with no game picker, and the page sits at the top after each step.

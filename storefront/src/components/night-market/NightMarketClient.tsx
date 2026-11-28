@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowsClockwise, Moon, ShareNetwork } from "@phosphor-icons/react/dist/ssr";
 import Button from "@/components/ui/Button";
 import OtpInput from "@/components/order/OtpInput";
@@ -92,6 +92,18 @@ export default function NightMarketClient() {
       cancelled = true;
     };
   }, [edgePassed, token]);
+
+  // Each step (verify → pick a game → cards → swap) swaps the content for a
+  // shorter or taller one; Safari keeps the old scroll offset and lands the
+  // visitor on the footer. Bring the new step into view instead.
+  const stage = view.kind === "ready" ? `${view.state.state}:${view.state.state === "cards" ? view.state.cards.map((c) => c.id).join("-") : ""}` : view.kind;
+  const lastStage = useRef<string | null>(null);
+  useEffect(() => {
+    if (lastStage.current !== null && lastStage.current !== "loading" && lastStage.current !== stage) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    lastStage.current = stage;
+  }, [stage]);
 
   if (view.kind === "loading") return <Shell hero={<Hero eyebrow="Night Market" title="Loading…" />} />;
   if (view.kind === "error") {
