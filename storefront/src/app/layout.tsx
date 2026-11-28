@@ -15,7 +15,7 @@ import { getBranding } from "@/lib/branding";
 import { getSeoSettings, jsonLdHtml } from "@/lib/seo";
 import { spacedBrandName } from "@/lib/brand-name";
 import { resolveSiteMeta } from "@/lib/seo-meta";
-import { getThemePreset, generateThemeCss } from "@/lib/theme-presets";
+import { getTheme, themeCss as buildThemeCss } from "@/lib/theme-presets";
 
 // ADR-071 PR1: `force-dynamic` removed. Branding/SEO reads now go
 // through Next's Data Cache (`lib/cache.ts` `catalogCache` — 60s
@@ -75,8 +75,7 @@ export default async function RootLayout({
   // comes with the branding, `branding.capabilities`; nothing is inferred here.
   const [branding, settings] = await Promise.all([getBranding(), getSeoSettings()]);
 
-  const themePreset = getThemePreset(branding.themePreset);
-  const themeCss = generateThemeCss(themePreset, branding.themeMode);
+  const themeCss = buildThemeCss(getTheme(branding.theme));
 
   // ADR-029 addendum decision 12: Organization JSON-LD, toggled per
   // reseller_seo_settings.schema_organization_enabled.
@@ -103,9 +102,7 @@ export default async function RootLayout({
   return (
     <html lang="en" className={`${spaceGrotesk.variable} ${inter.variable} ${jetbrainsMono.variable}`}>
       <head>
-        {themeCss && (
-          <style id="pg-theme-preset" dangerouslySetInnerHTML={{ __html: themeCss }} />
-        )}
+        <style id="pg-theme-preset" dangerouslySetInnerHTML={{ __html: themeCss }} />
         {organizationJsonLd && (
           <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(organizationJsonLd) }} />
         )}

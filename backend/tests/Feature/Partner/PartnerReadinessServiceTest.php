@@ -162,10 +162,10 @@ class PartnerReadinessServiceTest extends TestCase
         $affiliate = $this->affiliate();
         $this->assertFalse($this->readiness->forAffiliate($affiliate)->step('branding')->required);
 
-        AffiliateBranding::query()->create(['affiliate_id' => $affiliate->id, 'store_name' => 'X', 'theme_preset' => 'default', 'logo_path' => 'logo.png']);
+        AffiliateBranding::query()->create(['affiliate_id' => $affiliate->id, 'store_name' => 'X', 'theme' => 'default', 'logo_path' => 'logo.png']);
         $this->assertSame(StepState::Todo, $this->state($this->readiness->forAffiliate($affiliate), 'branding'));
 
-        AffiliateBranding::query()->where('affiliate_id', $affiliate->id)->update(['theme_preset' => 'ocean', 'logo_path' => null]);
+        AffiliateBranding::query()->where('affiliate_id', $affiliate->id)->update(['theme' => 'bumblebee', 'logo_path' => null]);
         $this->assertSame(StepState::Todo, $this->state($this->readiness->forAffiliate($affiliate), 'branding'));
 
         AffiliateBranding::query()->where('affiliate_id', $affiliate->id)->update(['logo_path' => 'logo.png']);

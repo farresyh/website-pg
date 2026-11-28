@@ -15,6 +15,7 @@ use App\Models\WhatsAppGroup;
 use App\Services\Affiliate\AffiliateDomainStatus;
 use App\Services\Auth\AccountOwnerType;
 use App\Services\Ledger\LedgerOwnerType;
+use App\Support\StorefrontThemes;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
@@ -26,9 +27,6 @@ use Illuminate\Support\Collection;
  */
 final class PartnerReadinessService
 {
-    /** The platform's default theme: an unbranded store looks like PekanGame's own. */
-    private const DEFAULT_THEME = 'default';
-
     public function forAffiliate(Affiliate $affiliate): PartnerReadiness
     {
         return $this->forAffiliates([$affiliate])[$affiliate->id];
@@ -78,7 +76,8 @@ final class PartnerReadinessService
                 default => StepState::Todo,
             }, required: true);
             $steps[] = new ReadinessStep('branding', $this->done(
-                $theme !== null && $theme->logo_path !== null && $theme->theme_preset !== null && $theme->theme_preset !== self::DEFAULT_THEME,
+                // The platform's default theme: an unbranded store looks like PekanGame's own.
+                $theme !== null && $theme->logo_path !== null && $theme->theme !== StorefrontThemes::DEFAULT,
             ));
             if (! $a->is_owned) {
                 $steps[] = new ReadinessStep('markup', StepState::Optional);

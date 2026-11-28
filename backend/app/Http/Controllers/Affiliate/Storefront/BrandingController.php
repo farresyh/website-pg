@@ -12,6 +12,7 @@ use App\Http\Requests\Affiliate\Storefront\UploadImageRequest;
 use App\Models\AffiliateBranding;
 use App\Models\AffiliateSeoSettings;
 use App\Services\Media\ImageIngestService;
+use App\Support\StorefrontThemes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -53,8 +54,7 @@ class BrandingController extends Controller
                 'description' => $branding?->description,
                 'logo_url' => $branding?->logo_url,
                 'favicon_url' => $branding?->favicon_url,
-                'theme_preset' => $branding?->theme_preset ?? 'default',
-                'theme_mode' => $branding?->theme_mode ?? 'light',
+                ...StorefrontThemes::payload($branding?->theme),
                 'support_email' => $branding?->support_email,
                 'support_phone' => $branding?->support_phone,
                 'telegram_contact_link' => $branding?->telegram_contact_link,
@@ -83,6 +83,18 @@ class BrandingController extends Controller
         );
 
         $branding = AffiliateBranding::withoutAffiliateScope()->firstOrNew(['affiliate_id' => $affiliate->id]);
+        $theme = $data['theme'] ?? null;
+        if ($theme === null && (isset($data['theme_preset']) || isset($data['theme_mode']))) {
+            // An older portal's preset + mode pair; a field it left out keeps its current value.
+            [$preset, $mode] = StorefrontThemes::toLegacy($branding->theme ?? StorefrontThemes::DEFAULT);
+            $theme = StorefrontThemes::fromLegacy($data['theme_preset'] ?? $preset, $data['theme_mode'] ?? $mode);
+        }
+        unset($data['theme'], $data['theme_preset'], $data['theme_mode']);
+        if ($theme !== null) {
+            // The old columns are kept in step until the contract release drops them.
+            [$data['theme_preset'], $data['theme_mode']] = StorefrontThemes::toLegacy($theme);
+            $data['theme'] = $theme;
+        }
         $branding->fill($data);
         $branding->save();
 

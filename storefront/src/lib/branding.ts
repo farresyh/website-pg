@@ -3,6 +3,7 @@ import { apiFetch } from "@/lib/api-client";
 import { parseResponse } from "@/lib/schema-validation";
 import { catalogCache, safeRead } from "@/lib/cache";
 import { SITE_URL } from "@/lib/site";
+import { DEFAULT_THEME_ID, themeFromLegacy } from "@/lib/theme-presets";
 
 /**
  * ADR-028 + its 2026-08-22 addendum — real store branding/footer/legal
@@ -31,6 +32,9 @@ const BrandingWireSchema = z.object({
   // null to fall back to the placeholder mark.
   logo_url: z.string().nullable(),
   favicon_url: z.string().nullable().optional(),
+  // ADR-150: the brand's theme id. `theme_preset` + `theme_mode` are the
+  // old pair, read only while a payload lacks `theme` (expand, then contract).
+  theme: z.string().nullable().optional(),
   theme_preset: z.string().nullable().optional(),
   theme_mode: z.enum(["light", "dark"]).nullable().optional(),
   support_email: z.string().nullable(),
@@ -90,8 +94,7 @@ export interface Branding {
   description: string | null;
   logoUrl: string | null;
   faviconUrl: string | null;
-  themePreset: string;
-  themeMode: "light" | "dark";
+  theme: string;
   supportEmail: string | null;
   supportPhone: string | null;
   orderSupportPhone: string | null;
@@ -120,8 +123,7 @@ const BRANDING_FALLBACK: Branding = {
   description: null,
   logoUrl: null,
   faviconUrl: null,
-  themePreset: "default",
-  themeMode: "light",
+  theme: DEFAULT_THEME_ID,
   supportEmail: null,
   supportPhone: null,
   orderSupportPhone: null,
@@ -154,8 +156,7 @@ export async function getBranding(): Promise<Branding> {
         description: wire.description,
         logoUrl: wire.logo_url,
         faviconUrl: wire.favicon_url ?? null,
-        themePreset: wire.theme_preset ?? "default",
-        themeMode: wire.theme_mode ?? "light",
+        theme: wire.theme ?? themeFromLegacy(wire.theme_preset, wire.theme_mode),
         supportEmail: wire.support_email,
         supportPhone: wire.support_phone,
         orderSupportPhone: wire.order_support_phone ?? null,

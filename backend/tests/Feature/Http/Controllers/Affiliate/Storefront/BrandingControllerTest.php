@@ -47,18 +47,20 @@ class BrandingControllerTest extends TestCase
 
         $this->withToken($this->tokenFor($affiliate))->putJson('/api/affiliate/storefront/branding', [
             'store_name' => 'Acme Games',
-            'theme_preset' => 'bumblebee',
+            'theme' => 'bumblebee',
             'description' => 'Fast top-ups',
             'support_email' => 'help@acme.test',
             'social_links' => ['facebook' => 'https://fb.com/acme', 'instagram' => ''],
         ])->assertOk()
             ->assertJsonPath('branding.store_name', 'Acme Games')
-            ->assertJsonPath('branding.theme_preset', 'bumblebee');
+            ->assertJsonPath('branding.theme', 'bumblebee');
 
         $this->assertDatabaseHas('affiliate_branding', [
             'affiliate_id' => $affiliate->id,
             'store_name' => 'Acme Games',
+            'theme' => 'bumblebee',
             'theme_preset' => 'bumblebee',
+            'theme_mode' => 'light',
         ]);
         // Empty social entries are dropped, not stored blank.
         $this->assertSame(
@@ -191,23 +193,47 @@ class BrandingControllerTest extends TestCase
         Storage::disk(config('filesystems.gallery_disk'))->assertMissing("affiliate-favicons/{$affiliate->id}.webp");
     }
 
-    public function test_theme_mode_defaults_to_light_and_is_rejected_outside_the_enum(): void
+    public function test_theme_defaults_to_the_platform_theme_and_only_a_listed_affiliate_theme_is_accepted(): void
     {
         $affiliate = $this->affiliate();
         $token = $this->tokenFor($affiliate);
 
         $this->withToken($token)->getJson('/api/affiliate/storefront/branding')
-            ->assertOk()->assertJsonPath('branding.theme_mode', 'light');
+            ->assertOk()
+            ->assertJsonPath('branding.theme', 'default')
+            ->assertJsonPath('branding.theme_mode', 'light');
 
-        $this->withToken($token)->putJson('/api/affiliate/storefront/branding', [
-            'store_name' => 'Acme Games',
-            'theme_mode' => 'midnight',
-        ])->assertStatus(422)->assertJsonValidationErrors('theme_mode');
+        foreach (['midnight', 'default', 'bumblebee-dark'] as $refused) {
+            // Digital Architect is owned brands only (ADR-150 decision 12).
+            $this->withToken($token)->putJson('/api/affiliate/storefront/branding', ['store_name' => 'Acme Games', 'theme' => $refused])
+                ->assertStatus(422)->assertJsonValidationErrors('theme');
+        }
 
-        $this->withToken($token)->putJson('/api/affiliate/storefront/branding', [
-            'store_name' => 'Acme Games',
-            'theme_mode' => 'dark',
-        ])->assertOk()->assertJsonPath('branding.theme_mode', 'dark');
+        $this->withToken($token)->putJson('/api/affiliate/storefront/branding', ['store_name' => 'Acme Games', 'theme' => 'black-gold'])
+            ->assertOk()
+            ->assertJsonPath('branding.theme', 'black-gold')
+            ->assertJsonPath('branding.theme_preset', 'bumblebee')
+            ->assertJsonPath('branding.theme_mode', 'dark');
+    }
+
+    public function test_an_older_portal_saving_the_preset_and_mode_pair_sets_the_theme(): void
+    {
+        $affiliate = $this->affiliate();
+        $token = $this->tokenFor($affiliate);
+
+        $this->withToken($token)->putJson('/api/affiliate/storefront/branding', ['store_name' => 'Acme Games', 'theme_preset' => 'bumblebee', 'theme_mode' => 'dark'])
+            ->assertOk()->assertJsonPath('branding.theme', 'black-gold');
+
+        // A field left out keeps its current value.
+        $this->withToken($token)->putJson('/api/affiliate/storefront/branding', ['store_name' => 'Acme Games', 'theme_mode' => 'light'])
+            ->assertOk()->assertJsonPath('branding.theme', 'bumblebee');
+
+        $this->withToken($token)->putJson('/api/affiliate/storefront/branding', ['store_name' => 'Acme Games', 'theme_mode' => 'midnight'])
+            ->assertStatus(422)->assertJsonValidationErrors('theme_mode');
+
+        // A save that touches no theme field leaves the theme alone.
+        $this->withToken($token)->putJson('/api/affiliate/storefront/branding', ['store_name' => 'Renamed'])
+            ->assertOk()->assertJsonPath('branding.theme', 'bumblebee');
     }
 
     public function test_a_deactivated_affiliate_is_read_only(): void

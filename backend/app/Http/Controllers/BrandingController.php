@@ -10,6 +10,7 @@ use App\Models\PlatformSettings;
 use App\Services\Cache\NextRevalidation;
 use App\Support\BrandCapabilities;
 use App\Support\StorefrontBrand;
+use App\Support\StorefrontThemes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
 use Mews\Purifier\Facades\Purifier;
@@ -84,8 +85,8 @@ class BrandingController extends Controller
                     // cache (no object-corruption concern).
                     'logo_url' => $branding?->logo_url,
                     'favicon_url' => $branding?->favicon_url,
-                    'theme_preset' => $branding?->theme_preset ?? 'default',
-                    'theme_mode' => $branding?->theme_mode ?? 'light',
+                    // ADR-150: `theme`, plus the old pair for a storefront that predates it.
+                    ...StorefrontThemes::payload($branding?->theme),
                     'support_email' => $branding?->support_email,
                     'support_phone' => $branding?->support_phone,
                     // ADR-116 decision 6: the order status page's WhatsApp
