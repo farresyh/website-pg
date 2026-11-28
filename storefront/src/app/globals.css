@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./theme-roles.generated.css";
 
 /*
  * PekanGame storefront — visual system (ADR-063).
@@ -8,9 +9,9 @@
  * offset shadows. Adapted from the founder's Stitch design set (a
  * deliberately softened take on the neo-brutalist reference poster).
  *
- * Tokens are semantic *roles*, defined light now with the structure
- * ready for a dark palette to be added by the future per-tenant theme
- * ADR (PRD §6.15) — a root token-set swap, not per-element `dark:`.
+ * Colours are semantic *roles* (ADR-150): each theme in
+ * lib/theme-presets.ts sets all of them on :root — a root token-set swap,
+ * never a per-element `dark:`.
  *
  * Fonts: Space Grotesk (display/headings/CTA) + Inter (body) +
  * JetBrains Mono (prices/IDs), loaded via next/font/local in
@@ -21,73 +22,9 @@
   --font-sans: var(--font-inter), "Inter", system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, monospace;
 
-  /* ---- Semantic palette (the going-forward vocabulary) ---- */
-  --color-ink: #19192f;
-
-  --color-primary: #6b38d4;
-  --color-on-primary: #ffffff;
-  --color-primary-container: #8455ef;
-  --color-on-primary-container: #fffbff;
-  --color-primary-fixed: #e9ddff;
-  --color-on-primary-fixed: #23005c;
-  /* WCAG-safe variant of --color-primary for running text/icons on a
-     light surface (price, order totals, nav links, footer headings).
-     Equal to --color-primary on every preset whose primary hex already
-     clears 4.5:1 on white; only a preset whose primary is too light for
-     text (e.g. Cyber Bumblebee's #FFC700, ~1.6:1) overrides it. */
-  --color-primary-on-surface: #6b38d4;
-
-  --color-secondary: #00687a;
-  --color-on-secondary: #ffffff;
-  --color-secondary-container: #57dffe;
-  --color-on-secondary-container: #00363f;
-  --color-secondary-fixed-dim: #4cd7f6;
-  /* Icon/text color for anything sitting on --color-secondary-fixed-dim.
-     Ink on every preset whose fixed-dim is a bright tint; only a preset
-     whose fixed-dim is solid ink itself (Cyber Bumblebee — audit finding,
-     2026-09-24) overrides it, so the icon still pops off the block. */
-  --color-on-secondary-fixed-dim: #19192f;
-
-  --color-tertiary: #b10e6b;
-  --color-on-tertiary: #ffffff;
-  --color-tertiary-container: #d23284;
-
-  --color-warning: #ffd700;
-  --color-on-warning: #19192f;
-  --color-warning-text: #7a5200;
-
-  --color-success: #2e7d32;
-  --color-on-success: #ffffff;
-  --color-success-text: #1b5e20;
-
-  --color-danger: #ba1a1a;
-  --color-on-danger: #ffffff;
-  --color-danger-container: #ffdad6;
-  --color-on-danger-container: #410002;
-
-  --color-surface: #f7f4ec;
-  --color-on-surface: #19192f;
-  --color-on-surface-variant: #4b4550;
-  --color-surface-container-lowest: #ffffff;
-  --color-surface-container-low: #fbf7ee;
-  --color-surface-container: #f2ede1;
-  --color-surface-container-high: #ece5d7;
-  --color-surface-container-highest: #e5ded0;
-  --color-surface-variant: #e7e2d6;
-
-  --color-outline: #7b7486;
-  --color-outline-variant: #cbc3b7;
-
-  /* ADR-113 2026-11-10 addendum: the mobile bottom nav's pills and the More
-     drawer's backdrop have their own roles. The defaults reproduce the old
-     look (ink pills, `surface` labels, an ink scrim), so a preset changes
-     them only by setting these. A dark preset needs them because its `ink`
-     is a light stroke (the Light-Ink Rule): a light pill and a scrim that
-     lightens the page instead of dimming it. */
-  --color-nav: var(--color-ink);
-  --color-on-nav: var(--color-surface);
-  --color-on-nav-muted: color-mix(in srgb, var(--color-surface) 60%, transparent);
-  --color-scrim: var(--color-ink);
+  /* Colour roles: generated from the `default` theme into
+     ./theme-roles.generated.css (ADR-150); every page also carries its
+     theme's full set on :root. Edit storefront/src/lib/theme-presets.ts. */
 
   /* ---- Radius: limited, squared-leaning ---- */
   --radius-sm: 0.25rem;
@@ -167,13 +104,13 @@
  * neo-lg → sticky summary, modal
  */
 @utility neo {
-  box-shadow: 4px 4px 0 0 rgb(25 25 47 / 0.9);
+  box-shadow: 4px 4px 0 0 color-mix(in srgb, var(--color-shadow) 90%, transparent);
 }
 @utility neo-sm {
-  box-shadow: 2px 2px 0 0 rgb(25 25 47 / 0.9);
+  box-shadow: 2px 2px 0 0 color-mix(in srgb, var(--color-shadow) 90%, transparent);
 }
 @utility neo-lg {
-  box-shadow: 8px 8px 0 0 rgb(25 25 47 / 0.9);
+  box-shadow: 8px 8px 0 0 color-mix(in srgb, var(--color-shadow) 90%, transparent);
 }
 /* Hover lift — pair with `transition-all` on the element. Gated on a
  * real hover-capable pointer so it never sticks after a tap on touch. */

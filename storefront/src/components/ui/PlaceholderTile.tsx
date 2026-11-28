@@ -10,7 +10,7 @@ export default function PlaceholderTile({ label }: { label: string }) {
       className="flex h-full w-full items-center justify-center border-b-2 border-ink bg-surface-variant"
       style={{
         backgroundImage:
-          "repeating-linear-gradient(45deg, transparent, transparent 9px, rgb(25 25 47 / 0.05) 9px, rgb(25 25 47 / 0.05) 10px)",
+          "repeating-linear-gradient(45deg, transparent, transparent 9px, color-mix(in srgb, var(--color-shadow) 5%, transparent) 9px, color-mix(in srgb, var(--color-shadow) 5%, transparent) 10px)",
       }}
       aria-hidden="true"
     >

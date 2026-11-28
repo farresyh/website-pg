@@ -81,3 +81,17 @@
 - `storefront/DESIGN.md` (Dark Mode Rules, the Light-Ink Rule) is rewritten for complete themes.
 - Release B (dropping the old columns and fallbacks) is a separate PR after PR 1 is live; until then both shapes exist on purpose.
 - PR 2: the three dark candidates must pass decision 7 before the founder sees them.
+
+### 2026-11-28 addendum — PR 1 build (structure, no visual change on the live themes)
+
+Built as decided, with these settlements found while building (the founder approved the contrast changes):
+
+1. **Six contrast fixes on unused themes.** Decision 3 and decision 7 met on Red Giants, Emerald and Cobalt light, which failed text pairs. Only text colours change, never a fill: Red Giants `primary-on-surface` `#E51B24` → `#E01A22` (4.35 → 4.52:1); Emerald `primary-on-surface` `#00875A` → `#008357` (4.31 → 4.54:1), `on-secondary` and `on-tertiary` white → `#19192F` (3.17 and 2.66 → 5.42 and 6.47:1); Cobalt `on-secondary` and `on-tertiary` white → `#19192F` (2.61 and 2.37 → 6.58 and 7.25:1). No brand uses these themes. Digital Architect, Cyber Bumblebee and `bumblebee-dark` are unchanged.
+2. **The contrast pairs follow real use, features included** (founder: owned-brand features like Membership, Night Market and Joki use colours of their own). Decision 7's list grows to 23 text pairs: adds `on-primary-container`, `on-primary-fixed` (Membership chips), `on-secondary-container`, `on-secondary-fixed-dim`, `on-tertiary` ("New" and package badges, the Joki button), `warning` on `nav` (the Night Market hero), `success` on page and card. `tertiary` as rating stars and the hero's fire icon is decorative and left out. The list lives in `storefront/src/lib/theme-contrast.test.ts`; a feature that puts a new colour on another adds a line.
+3. **`on-nav-muted` is a role, not a formula.** Cyber Bumblebee dark sets its own (`#A6A39B`), so a formula would change it. Light themes keep their look with the literal `surface` + `99` alpha (exactly the old `color-mix(… 60%, transparent)`). Only the stripe tint and the shadow alpha stay formulas, over `shadow`.
+4. **`shadow` is `#19192F` in every current theme**, applied at 90% by `neo`/`neo-sm`/`neo-lg` and 5% by the placeholder stripes, so nothing moves until a dark theme sets its own.
+5. **The source stays TypeScript.** `scripts/sync-shared-files.mjs` imports `theme-presets.ts` (Node 22.18 or later) and writes `storefront/src/app/theme-roles.generated.css` and `backend/config/storefront-themes.json`; `theme-preset-drift` checks both.
+6. **Payment badges keep their raw `emerald`/`amber` colours in PR 1** (moving them to roles changes how they look); only their `dark:` variants are removed, which followed the visitor's phone setting instead of the brand's theme. PR 2 moves them to roles, and the colour-class test then bans palette colours.
+7. **PR 2 waits for release B.** Until the old columns go, `toLegacy` sends a dark theme without a light base (Black Gold) to an older storefront as an unknown preset.
+
+Verified: every element's computed colours on 9 pages (home, order, Membership, Night Market with dealt cards, Joki, Track Order, Check ID, the Menu drawer at 390 px, home at 1280 px) for the six themes, before and after, through the canvas so colour syntax doesn't matter: Digital Architect, Cyber Bumblebee and `bumblebee-dark` 0 changes; the only changes anywhere are the six fixes above.

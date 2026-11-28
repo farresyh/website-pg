@@ -10,7 +10,7 @@ export default function ProductHeaderCard({ game }: { game: GameDetail }) {
         className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border-2 border-ink bg-surface-variant neo-sm"
         style={{
           backgroundImage:
-            "repeating-linear-gradient(45deg, transparent, transparent 9px, rgb(25 25 47 / 0.05) 9px, rgb(25 25 47 / 0.05) 10px)",
+            "repeating-linear-gradient(45deg, transparent, transparent 9px, color-mix(in srgb, var(--color-shadow) 5%, transparent) 9px, color-mix(in srgb, var(--color-shadow) 5%, transparent) 10px)",
         }}
       >
         {game.imageUrl ? (

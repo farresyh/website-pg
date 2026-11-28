@@ -1,424 +1,404 @@
-// Theme presets shared between the storefront and the reseller portal's
-// preset picker (ADR-081/090) — MUST render identically in both, or an
-// affiliate's preview in reseller/ won't match what customers see live.
-// Canonical source: THIS file (storefront/src/lib/theme-presets.ts).
-// `reseller/src/lib/theme-presets.ts` is a byte-for-byte generated copy —
-// edit only here, then run `node scripts/sync-shared-files.mjs`. CI's
-// `theme-preset-drift` job fails the build if the two ever diverge.
-// The backend's own copy of the preset-ID list
-// (`backend/app/Http/Requests/Affiliate/Storefront/UpdateBrandingRequest.php`)
-// must still be hand-kept in sync — PHP can't import this TS file.
-export interface ThemePreset {
+// ADR-150: the storefront's themes. Each theme is complete (every role in
+// THEME_ROLES, a literal hex colour) and stands alone, light or dark; a brand
+// picks one (`affiliate_branding.theme`). Values live only here:
+// `scripts/sync-shared-files.mjs` generates the storefront's `@theme` role
+// names (from `default`), the backend's id list and the portal's copy of this
+// file, and CI's `theme-preset-drift` job fails on a stale one.
+// `theme-contrast.test.ts` checks every theme; add a pair there when a
+// feature puts a new colour on another.
+// Edit only storefront/src/lib/theme-presets.ts, then run
+// `node scripts/sync-shared-files.mjs`.
+
+/** The colour roles (Material 3 names plus our own), each a `--color-*` variable. */
+export const THEME_ROLES = [
+  "primary", // main action fill (buttons, the centre nav button)
+  "on-primary", // text/icons on primary
+  "primary-container", // pressed/active primary fill
+  "on-primary-container", // text on primary-container
+  "primary-fixed", // soft highlight fill (Membership chips, selected rows)
+  "on-primary-fixed", // text on primary-fixed
+  "primary-on-surface", // the brand colour as readable text on a page or card (prices, links)
+  "secondary", // second accent fill
+  "on-secondary", // text on secondary
+  "secondary-container", // soft accent fill; also the focus outline and text selection
+  "on-secondary-container", // text on secondary-container
+  "secondary-fixed-dim", // accent block
+  "on-secondary-fixed-dim", // icon/text on secondary-fixed-dim
+  "tertiary", // third accent: "New" badges, rating stars, decorative icons
+  "on-tertiary", // text on tertiary
+  "warning", // warning fill; the Night Market hero accent on nav
+  "on-warning", // text on warning
+  "warning-text", // warning as text on a page
+  "success", // success fill and icons
+  "on-success", // text on success
+  "danger", // error fill
+  "on-danger", // text on danger
+  "danger-container", // soft error fill
+  "on-danger-container", // text on danger-container
+  "surface", // page background
+  "on-surface", // main text
+  "on-surface-variant", // secondary text
+  "surface-container-lowest", // cards
+  "surface-container-low", // subtle panels
+  "surface-container", // panels, inputs, tiles
+  "surface-container-high", // raised panels
+  "surface-container-highest", // footer
+  "surface-variant", // muted blocks
+  "outline", // muted strokes and fine text
+  "outline-variant", // hairlines and soft borders
+  "ink", // the 2px structural stroke
+  "shadow", // the hard offset shadow (neo, neo-sm, neo-lg) and placeholder stripes
+  "nav", // mobile bottom-nav pills
+  "on-nav", // active nav labels
+  "on-nav-muted", // inactive nav labels
+  "scrim", // popup and drawer backdrop
+] as const;
+
+export type ThemeRole = (typeof THEME_ROLES)[number];
+
+export interface Theme {
   id: string;
   name: string;
   tagline: string;
   description: string;
-  primaryHex: string;
-  secondaryHex: string;
-  accentHex: string;
-  tokens: Record<string, string>;
-  /**
-   * ADR-090: dark-mode token set, hand-authored (same "no automated
-   * invert/contrast tool" principle as `tokens` — ADR-081). Only
-   * `default` has one today — the ThemeTab's "Dark" mode option is
-   * hidden for any preset without a `tokensDark`, rather than silently
-   * falling back to its light palette on a dark-flagged brand.
-   */
-  tokensDark?: Record<string, string>;
+  mode: "light" | "dark";
+  /** Only an owned brand may pick it (Digital Architect is PekanGame's own identity, ADR-113). */
+  ownedOnly: boolean;
+  colors: Record<ThemeRole, string>;
 }
 
-export const THEME_PRESETS: Record<string, ThemePreset> = {
-  default: {
+export const DEFAULT_THEME_ID = "default";
+
+export const THEMES: Record<string, Theme> = {
+  "default": {
     id: "default",
     name: "Digital Architect",
     tagline: "PekanGame Original Neo-Brutalism",
     description: "Electric purple paired with cyan, magenta accents, and ink-navy strokes.",
-    primaryHex: "#6b38d4",
-    secondaryHex: "#00687a",
-    accentHex: "#ffd700",
-    tokens: {
-      "--color-primary": "#6b38d4",
-      "--color-on-primary": "#ffffff",
-      "--color-primary-container": "#8455ef",
-      "--color-on-primary-container": "#fffbff",
-      "--color-primary-fixed": "#e9ddff",
-      "--color-on-primary-fixed": "#23005c",
-      "--color-secondary": "#00687a",
-      "--color-on-secondary": "#ffffff",
-      "--color-secondary-container": "#57dffe",
-      "--color-on-secondary-container": "#00363f",
-      "--color-secondary-fixed-dim": "#4cd7f6",
-      "--color-on-secondary-fixed-dim": "#19192f",
-      "--color-tertiary": "#b10e6b",
-      "--color-on-tertiary": "#ffffff",
-      "--color-tertiary-container": "#d23284",
-      "--color-warning": "#ffd700",
-      "--color-primary-on-surface": "#6b38d4",
+    mode: "light",
+    ownedOnly: true,
+    colors: {
+      "primary": "#6b38d4",
+      "on-primary": "#ffffff",
+      "primary-container": "#8455ef",
+      "on-primary-container": "#fffbff",
+      "primary-fixed": "#e9ddff",
+      "on-primary-fixed": "#23005c",
+      "primary-on-surface": "#6b38d4",
+      "secondary": "#00687a",
+      "on-secondary": "#ffffff",
+      "secondary-container": "#57dffe",
+      "on-secondary-container": "#00363f",
+      "secondary-fixed-dim": "#4cd7f6",
+      "on-secondary-fixed-dim": "#19192f",
+      "tertiary": "#b10e6b",
+      "on-tertiary": "#ffffff",
+      "warning": "#ffd700",
+      "on-warning": "#19192f",
+      "warning-text": "#7a5200",
+      "success": "#2e7d32",
+      "on-success": "#ffffff",
+      "danger": "#ba1a1a",
+      "on-danger": "#ffffff",
+      "danger-container": "#ffdad6",
+      "on-danger-container": "#410002",
+      "surface": "#f7f4ec",
+      "on-surface": "#19192f",
+      "on-surface-variant": "#4b4550",
+      "surface-container-lowest": "#ffffff",
+      "surface-container-low": "#fbf7ee",
+      "surface-container": "#f2ede1",
+      "surface-container-high": "#ece5d7",
+      "surface-container-highest": "#e5ded0",
+      "surface-variant": "#e7e2d6",
+      "outline": "#7b7486",
+      "outline-variant": "#cbc3b7",
+      "ink": "#19192f",
+      "shadow": "#19192f",
+      "nav": "#19192f",
+      "on-nav": "#f7f4ec",
+      "on-nav-muted": "#f7f4ec99",
+      "scrim": "#19192f",
     },
-    // No `tokensDark` — Digital Architect is PekanGame's own primary-brand
-    // identity, never an affiliate's option (founder decision, 2026-09-24;
-    // see storefront/DESIGN.md "Dark Mode Rules"), and the primary brand
-    // stays on light permanently (ADR-090 decision 5). A hand-authored
-    // dark palette was built and live-tested this same session but is
-    // deliberately not kept here — it would be unreachable dead code with
-    // no affiliate ever able to select this preset, let alone its dark
-    // mode. If Digital Architect ever becomes affiliate-selectable again,
-    // re-derive its dark palette from the other 4 presets' pattern in this
-    // file rather than resurrecting old values.
   },
-  bumblebee: {
+  "bumblebee": {
     id: "bumblebee",
     name: "Cyber Bumblebee",
     tagline: "Ohaha Style — Bold Yellow & Ink Black",
     description: "Pop-art golden yellow with heavy solid black structural strokes and white highlights.",
-    primaryHex: "#FFC700",
-    secondaryHex: "#19192f",
-    accentHex: "#FF9500",
-    tokens: {
-      "--color-primary": "#FFC700",
-      "--color-on-primary": "#19192f",
-      "--color-primary-container": "#E0AF00",
-      "--color-on-primary-container": "#19192f",
-      "--color-primary-fixed": "#FFF1B8",
-      "--color-on-primary-fixed": "#332500",
-      "--color-secondary": "#19192f",
-      "--color-on-secondary": "#ffffff",
-      // Was a washed navy-slate/lavender-grey (#3A3A50 / #8E8EA8) — read
-      // as faded, not "ink black" (founder audit finding, 2026-09-24).
-      // Solid ink block + a yellow icon/text pop instead of grey-on-grey.
-      "--color-secondary-container": "#19192f",
-      "--color-on-secondary-container": "#ffffff",
-      "--color-secondary-fixed-dim": "#19192f",
-      "--color-on-secondary-fixed-dim": "#FFC700",
-      "--color-tertiary": "#FF9500",
-      "--color-on-tertiary": "#19192f",
-      "--color-tertiary-container": "#FFAE33",
-      "--color-warning": "#FFC700",
-      // #FFC700 is ~1.6:1 on white — unusable as text (audit finding,
-      // 2026-09-24). Deep amber reads as the same brand hue at ~5.5:1.
-      "--color-primary-on-surface": "#8a6500",
-      // ADR-090: preset background/surface tokens — the fix for the
-      // "preset barely changes the page" complaint (grilled 2026-09-11).
-      // Previously every preset left these untouched, so only buttons/
-      // badges/borders ever recolored and the page background stayed
-      // the base neutral cream regardless of preset.
-      "--color-surface": "#fff8e1",
-      "--color-on-surface": "#19192f",
-      "--color-on-surface-variant": "#4b4630",
-      "--color-surface-container-lowest": "#ffffff",
-      "--color-surface-container-low": "#fff3d6",
-      "--color-surface-container": "#ffecb8",
-      "--color-surface-container-high": "#ffe49a",
-      "--color-surface-container-highest": "#ffdb7a",
-      "--color-surface-variant": "#ffe9ad",
-      "--color-outline": "#7b7050",
-      "--color-outline-variant": "#e0c98a",
-    },
-    // ADR-113 2026-11-10 addendum: the founder's "Bumblebee Dark v3"
-    // palette (Figma page 12583), colours only; layout, the 2px border and
-    // the hard shadows stay. Charcoal layers instead of amber-brown, text
-    // never pure white, yellow kept for action and product. Deviations
-    // from the v3 hexes, each for contrast:
-    // - `ink` (the 2px border, and the bottom-nav pill under `surface`
-    //   labels) is #8C8983, not v3's 8% white line: labels need 4.5:1
-    //   on the pill (5.4:1 here; the border reads 5.1:1 on a card).
-    // - `outline` is used as text, so #8C8983 (5.1:1), not v3's dim
-    //   #77746E (3.8:1).
-    // - `primary-fixed` / `secondary-fixed-dim` are v3's 14% yellow tint
-    //   flattened onto a card (#383017), so they render the same anywhere.
-    // `surface-container-highest` is the footer (v3 "deep", darker than
-    // the page); the slider track that also reads it has its own border.
-    // `nav`/`on-nav`/`scrim` (bottom nav and More backdrop) are set below.
-    tokensDark: {
-      "--color-primary": "#FFC700",
-      "--color-on-primary": "#111113",
-      "--color-primary-container": "#B38B00",
-      "--color-on-primary-container": "#111113",
-      "--color-primary-fixed": "#383017",
-      "--color-on-primary-fixed": "#FFC700",
-      "--color-primary-on-surface": "#FFC700",
-      "--color-secondary": "#F2F0EA",
-      "--color-on-secondary": "#111113",
-      "--color-secondary-container": "#202024",
-      "--color-on-secondary-container": "#F2F0EA",
-      "--color-secondary-fixed-dim": "#383017",
-      "--color-on-secondary-fixed-dim": "#FFC700",
-      "--color-tertiary": "#FFC700",
-      "--color-on-tertiary": "#111113",
-      "--color-tertiary-container": "#B38B00",
-      "--color-warning": "#FFC700",
-      "--color-on-warning": "#111113",
-      "--color-warning-text": "#FFC700",
-      "--color-success": "#5BD08A",
-      "--color-on-success": "#111113",
-      "--color-success-text": "#5BD08A",
-      "--color-ink": "#8C8983",
-      "--color-on-surface": "#F2F0EA",
-      "--color-on-surface-variant": "#A6A39B",
-      "--color-surface": "#111113",
-      "--color-surface-container-lowest": "#18181B",
-      "--color-surface-container-low": "#16161A",
-      "--color-surface-container": "#202024",
-      "--color-surface-container-high": "#2A2A2F",
-      "--color-surface-container-highest": "#0B0B0D",
-      "--color-surface-variant": "#202024",
-      "--color-outline": "#8C8983",
-      "--color-outline-variant": "#2A2A2F",
-      // The bottom nav as a charcoal pill, the active item in yellow (v3's
-      // "yellow = active nav"), the rest muted (7.0:1); the More drawer's
-      // backdrop dims the page instead of lightening it.
-      "--color-nav": "#18181B",
-      "--color-on-nav": "#FFC700",
-      "--color-on-nav-muted": "#A6A39B",
-      "--color-scrim": "#000000",
+    mode: "light",
+    ownedOnly: false,
+    colors: {
+      "primary": "#ffc700",
+      "on-primary": "#19192f",
+      "primary-container": "#e0af00",
+      "on-primary-container": "#19192f",
+      "primary-fixed": "#fff1b8",
+      "on-primary-fixed": "#332500",
+      "primary-on-surface": "#8a6500",
+      "secondary": "#19192f",
+      "on-secondary": "#ffffff",
+      "secondary-container": "#19192f",
+      "on-secondary-container": "#ffffff",
+      "secondary-fixed-dim": "#19192f",
+      "on-secondary-fixed-dim": "#ffc700",
+      "tertiary": "#ff9500",
+      "on-tertiary": "#19192f",
+      "warning": "#ffc700",
+      "on-warning": "#19192f",
+      "warning-text": "#7a5200",
+      "success": "#2e7d32",
+      "on-success": "#ffffff",
+      "danger": "#ba1a1a",
+      "on-danger": "#ffffff",
+      "danger-container": "#ffdad6",
+      "on-danger-container": "#410002",
+      "surface": "#fff8e1",
+      "on-surface": "#19192f",
+      "on-surface-variant": "#4b4630",
+      "surface-container-lowest": "#ffffff",
+      "surface-container-low": "#fff3d6",
+      "surface-container": "#ffecb8",
+      "surface-container-high": "#ffe49a",
+      "surface-container-highest": "#ffdb7a",
+      "surface-variant": "#ffe9ad",
+      "outline": "#7b7050",
+      "outline-variant": "#e0c98a",
+      "ink": "#19192f",
+      "shadow": "#19192f",
+      "nav": "#19192f",
+      "on-nav": "#fff8e1",
+      "on-nav-muted": "#fff8e199",
+      "scrim": "#19192f",
     },
   },
-  redgiants: {
+  "bumblebee-dark": {
+    id: "bumblebee-dark",
+    name: "Cyber Bumblebee Dark",
+    tagline: "Charcoal & Yellow",
+    description: "Charcoal layers and warm off-white text, with yellow kept for action and price.",
+    mode: "dark",
+    ownedOnly: false,
+    colors: {
+      "primary": "#ffc700",
+      "on-primary": "#111113",
+      "primary-container": "#b38b00",
+      "on-primary-container": "#111113",
+      "primary-fixed": "#383017",
+      "on-primary-fixed": "#ffc700",
+      "primary-on-surface": "#ffc700",
+      "secondary": "#f2f0ea",
+      "on-secondary": "#111113",
+      "secondary-container": "#202024",
+      "on-secondary-container": "#f2f0ea",
+      "secondary-fixed-dim": "#383017",
+      "on-secondary-fixed-dim": "#ffc700",
+      "tertiary": "#ffc700",
+      "on-tertiary": "#111113",
+      "warning": "#ffc700",
+      "on-warning": "#111113",
+      "warning-text": "#ffc700",
+      "success": "#5bd08a",
+      "on-success": "#111113",
+      "danger": "#ba1a1a",
+      "on-danger": "#ffffff",
+      "danger-container": "#ffdad6",
+      "on-danger-container": "#410002",
+      "surface": "#111113",
+      "on-surface": "#f2f0ea",
+      "on-surface-variant": "#a6a39b",
+      "surface-container-lowest": "#18181b",
+      "surface-container-low": "#16161a",
+      "surface-container": "#202024",
+      "surface-container-high": "#2a2a2f",
+      "surface-container-highest": "#0b0b0d",
+      "surface-variant": "#202024",
+      "outline": "#8c8983",
+      "outline-variant": "#2a2a2f",
+      "ink": "#8c8983",
+      "shadow": "#19192f",
+      "nav": "#18181b",
+      "on-nav": "#ffc700",
+      "on-nav-muted": "#a6a39b",
+      "scrim": "#000000",
+    },
+  },
+  "redgiants": {
     id: "redgiants",
     name: "Red Giants Edition",
     tagline: "Selangor Glory — Crimson Red & Golden Yellow",
     description: "Champion esports crimson red with vibrant golden yellow contrast and ink borders.",
-    primaryHex: "#E51B24",
-    secondaryHex: "#FFD200",
-    accentHex: "#FFA000",
-    tokens: {
-      "--color-primary": "#E51B24",
-      "--color-on-primary": "#ffffff",
-      "--color-primary-container": "#BA1119",
-      "--color-on-primary-container": "#ffffff",
-      "--color-primary-fixed": "#FFD6D8",
-      "--color-on-primary-fixed": "#4D0005",
-      "--color-secondary": "#FFD200",
-      "--color-on-secondary": "#19192f",
-      "--color-secondary-container": "#FFE666",
-      "--color-on-secondary-container": "#423400",
-      "--color-secondary-fixed-dim": "#FFDE4D",
-      "--color-on-secondary-fixed-dim": "#19192f",
-      "--color-tertiary": "#FFA000",
-      "--color-on-tertiary": "#19192f",
-      "--color-tertiary-container": "#FFB833",
-      "--color-warning": "#FFD200",
-      "--color-primary-on-surface": "#E51B24",
-      "--color-surface": "#fff5f5",
-      "--color-on-surface": "#19192f",
-      "--color-on-surface-variant": "#5a4040",
-      "--color-surface-container-lowest": "#ffffff",
-      "--color-surface-container-low": "#ffecec",
-      "--color-surface-container": "#ffdede",
-      "--color-surface-container-high": "#ffcfcf",
-      "--color-surface-container-highest": "#ffbdbd",
-      "--color-surface-variant": "#ffd9d9",
-      "--color-outline": "#8a6060",
-      "--color-outline-variant": "#e0b8b8",
-    },
-    // Same rules as Cyber Bumblebee's dark build: warm maroon-black
-    // surface (not neutral), muted warm-grey ink, gold reserved for
-    // small accents/text (not a huge saturated fill), deep muted
-    // gold-brown for the big-fill Membership card so it stays in the
-    // red/gold family instead of reading as an inserted block.
-    tokensDark: {
-      "--color-primary": "#FF4550",
-      "--color-on-primary": "#ffffff",
-      "--color-primary-container": "#E51B24",
-      "--color-on-primary-container": "#ffffff",
-      "--color-primary-fixed": "#4D0005",
-      "--color-on-primary-fixed": "#FFD6D8",
-      "--color-primary-on-surface": "#FF4550",
-      "--color-secondary": "#FFD200",
-      "--color-on-secondary": "#19192f",
-      "--color-secondary-container": "#4d3800",
-      "--color-on-secondary-container": "#FFE666",
-      "--color-secondary-fixed-dim": "#4d3800",
-      "--color-on-secondary-fixed-dim": "#FFD200",
-      "--color-tertiary": "#FFB833",
-      "--color-on-tertiary": "#19192f",
-      "--color-tertiary-container": "#4d3300",
-      "--color-warning": "#FFD200",
-      "--color-ink": "#9c7070",
-      "--color-on-surface": "#f5e8e8",
-      "--color-on-surface-variant": "#c9a0a0",
-      "--color-surface": "#1a0a0a",
-      "--color-surface-container-lowest": "#100505",
-      "--color-surface-container-low": "#221010",
-      "--color-surface-container": "#2b1414",
-      "--color-surface-container-high": "#351818",
-      "--color-surface-container-highest": "#401c1c",
-      "--color-surface-variant": "#2b1414",
-      "--color-outline": "#9c7070",
-      "--color-outline-variant": "#401c1c",
-      // ADR-113: a dark `ink` is a light stroke, so the popup backdrop needs its own dark scrim.
-      "--color-scrim": "#000000",
+    mode: "light",
+    ownedOnly: false,
+    colors: {
+      "primary": "#e51b24",
+      "on-primary": "#ffffff",
+      "primary-container": "#ba1119",
+      "on-primary-container": "#ffffff",
+      "primary-fixed": "#ffd6d8",
+      "on-primary-fixed": "#4d0005",
+      "primary-on-surface": "#e01a22",
+      "secondary": "#ffd200",
+      "on-secondary": "#19192f",
+      "secondary-container": "#ffe666",
+      "on-secondary-container": "#423400",
+      "secondary-fixed-dim": "#ffde4d",
+      "on-secondary-fixed-dim": "#19192f",
+      "tertiary": "#ffa000",
+      "on-tertiary": "#19192f",
+      "warning": "#ffd200",
+      "on-warning": "#19192f",
+      "warning-text": "#7a5200",
+      "success": "#2e7d32",
+      "on-success": "#ffffff",
+      "danger": "#ba1a1a",
+      "on-danger": "#ffffff",
+      "danger-container": "#ffdad6",
+      "on-danger-container": "#410002",
+      "surface": "#fff5f5",
+      "on-surface": "#19192f",
+      "on-surface-variant": "#5a4040",
+      "surface-container-lowest": "#ffffff",
+      "surface-container-low": "#ffecec",
+      "surface-container": "#ffdede",
+      "surface-container-high": "#ffcfcf",
+      "surface-container-highest": "#ffbdbd",
+      "surface-variant": "#ffd9d9",
+      "outline": "#8a6060",
+      "outline-variant": "#e0b8b8",
+      "ink": "#19192f",
+      "shadow": "#19192f",
+      "nav": "#19192f",
+      "on-nav": "#fff5f5",
+      "on-nav-muted": "#fff5f599",
+      "scrim": "#19192f",
     },
   },
-  emerald: {
+  "emerald": {
     id: "emerald",
     name: "Cyber Emerald",
     tagline: "Soloz Classic — Gamer Green & Neon Coral",
     description: "High-contrast arcade gamer green with neon coral punch and clean dark outlines.",
-    primaryHex: "#00875a",
-    secondaryHex: "#FF5630",
-    accentHex: "#36B37E",
-    tokens: {
-      "--color-primary": "#00875a",
-      "--color-on-primary": "#ffffff",
-      "--color-primary-container": "#006644",
-      "--color-on-primary-container": "#ffffff",
-      "--color-primary-fixed": "#B8F5D8",
-      "--color-on-primary-fixed": "#003822",
-      "--color-secondary": "#FF5630",
-      "--color-on-secondary": "#ffffff",
-      "--color-secondary-container": "#FF8F73",
-      "--color-on-secondary-container": "#4D1000",
-      "--color-secondary-fixed-dim": "#FFA38B",
-      "--color-on-secondary-fixed-dim": "#19192f",
-      "--color-tertiary": "#36B37E",
-      "--color-on-tertiary": "#ffffff",
-      "--color-tertiary-container": "#57D9A3",
-      "--color-warning": "#FFD23F",
-      "--color-primary-on-surface": "#00875a",
-      "--color-surface": "#f2fbf6",
-      "--color-on-surface": "#19192f",
-      "--color-on-surface-variant": "#3d5548",
-      "--color-surface-container-lowest": "#ffffff",
-      "--color-surface-container-low": "#e6f7ee",
-      "--color-surface-container": "#d3f0e0",
-      "--color-surface-container-high": "#bfe8d1",
-      "--color-surface-container-highest": "#a9dfc1",
-      "--color-surface-variant": "#cdeedb",
-      "--color-outline": "#5f8070",
-      "--color-outline-variant": "#b7d9c5",
-    },
-    // Same rules as Bumblebee/Red Giants: deep green-black surface,
-    // muted green-grey ink, coral reserved for small accents/text —
-    // the big-fill Membership card gets a deep muted rust instead of
-    // raw neon coral so it stays in-family against a green base.
-    tokensDark: {
-      "--color-primary": "#2ED495",
-      "--color-on-primary": "#ffffff",
-      "--color-primary-container": "#00875a",
-      "--color-on-primary-container": "#ffffff",
-      "--color-primary-fixed": "#003822",
-      "--color-on-primary-fixed": "#B8F5D8",
-      "--color-primary-on-surface": "#2ED495",
-      "--color-secondary": "#FF5630",
-      "--color-on-secondary": "#3f0f05",
-      "--color-secondary-container": "#4d1f10",
-      "--color-on-secondary-container": "#FFCDBF",
-      "--color-secondary-fixed-dim": "#4d1f10",
-      "--color-on-secondary-fixed-dim": "#FF5630",
-      "--color-tertiary": "#57D9A3",
-      "--color-on-tertiary": "#003822",
-      "--color-tertiary-container": "#1f3d2e",
-      "--color-warning": "#FFD23F",
-      "--color-ink": "#6a8577",
-      "--color-on-surface": "#e8f5ee",
-      "--color-on-surface-variant": "#a0c2ae",
-      "--color-surface": "#0d1a13",
-      "--color-surface-container-lowest": "#070f0a",
-      "--color-surface-container-low": "#142219",
-      "--color-surface-container": "#1a2b1f",
-      "--color-surface-container-high": "#203525",
-      "--color-surface-container-highest": "#263f2b",
-      "--color-surface-variant": "#1a2b1f",
-      "--color-outline": "#6a8577",
-      "--color-outline-variant": "#263f2b",
-      // ADR-113: a dark `ink` is a light stroke, so the popup backdrop needs its own dark scrim.
-      "--color-scrim": "#000000",
+    mode: "light",
+    ownedOnly: false,
+    colors: {
+      "primary": "#00875a",
+      "on-primary": "#ffffff",
+      "primary-container": "#006644",
+      "on-primary-container": "#ffffff",
+      "primary-fixed": "#b8f5d8",
+      "on-primary-fixed": "#003822",
+      "primary-on-surface": "#008357",
+      "secondary": "#ff5630",
+      "on-secondary": "#19192f",
+      "secondary-container": "#ff8f73",
+      "on-secondary-container": "#4d1000",
+      "secondary-fixed-dim": "#ffa38b",
+      "on-secondary-fixed-dim": "#19192f",
+      "tertiary": "#36b37e",
+      "on-tertiary": "#19192f",
+      "warning": "#ffd23f",
+      "on-warning": "#19192f",
+      "warning-text": "#7a5200",
+      "success": "#2e7d32",
+      "on-success": "#ffffff",
+      "danger": "#ba1a1a",
+      "on-danger": "#ffffff",
+      "danger-container": "#ffdad6",
+      "on-danger-container": "#410002",
+      "surface": "#f2fbf6",
+      "on-surface": "#19192f",
+      "on-surface-variant": "#3d5548",
+      "surface-container-lowest": "#ffffff",
+      "surface-container-low": "#e6f7ee",
+      "surface-container": "#d3f0e0",
+      "surface-container-high": "#bfe8d1",
+      "surface-container-highest": "#a9dfc1",
+      "surface-variant": "#cdeedb",
+      "outline": "#5f8070",
+      "outline-variant": "#b7d9c5",
+      "ink": "#19192f",
+      "shadow": "#19192f",
+      "nav": "#19192f",
+      "on-nav": "#f2fbf6",
+      "on-nav-muted": "#f2fbf699",
+      "scrim": "#19192f",
     },
   },
-  cobalt: {
+  "cobalt": {
     id: "cobalt",
     name: "Hyper Cobalt",
     tagline: "Esports Cyber — Electric Blue & Arcade Orange",
     description: "High-voltage electric blue with saturated arcade orange accents and crisp typography.",
-    primaryHex: "#0052cc",
-    secondaryHex: "#FF7A00",
-    accentHex: "#00B8D9",
-    tokens: {
-      "--color-primary": "#0052cc",
-      "--color-on-primary": "#ffffff",
-      "--color-primary-container": "#0747a6",
-      "--color-on-primary-container": "#ffffff",
-      "--color-primary-fixed": "#D0E2FF",
-      "--color-on-primary-fixed": "#001D66",
-      "--color-secondary": "#FF7A00",
-      "--color-on-secondary": "#ffffff",
-      "--color-secondary-container": "#FFA347",
-      "--color-on-secondary-container": "#522200",
-      "--color-secondary-fixed-dim": "#FFB870",
-      "--color-on-secondary-fixed-dim": "#19192f",
-      "--color-tertiary": "#00B8D9",
-      "--color-on-tertiary": "#ffffff",
-      "--color-tertiary-container": "#79E2F2",
-      "--color-warning": "#FFC700",
-      "--color-primary-on-surface": "#0052cc",
-      "--color-surface": "#f2f7fd",
-      "--color-on-surface": "#19192f",
-      "--color-on-surface-variant": "#3d4a5c",
-      "--color-surface-container-lowest": "#ffffff",
-      "--color-surface-container-low": "#e6effb",
-      "--color-surface-container": "#d3e3f7",
-      "--color-surface-container-high": "#bfd6f2",
-      "--color-surface-container-highest": "#a9c8ed",
-      "--color-surface-variant": "#cddff5",
-      "--color-outline": "#5f7185",
-      "--color-outline-variant": "#b7cbe0",
-    },
-    // Same rules as the other 3 dark builds: deep blue-black surface,
-    // muted blue-grey ink, orange reserved for small accents/text — the
-    // big-fill Membership card gets a deep muted orange-brown instead of
-    // raw saturated orange so it stays in-family against a blue base.
-    tokensDark: {
-      "--color-primary": "#4C8DFF",
-      "--color-on-primary": "#ffffff",
-      "--color-primary-container": "#0052cc",
-      "--color-on-primary-container": "#ffffff",
-      "--color-primary-fixed": "#001D66",
-      "--color-on-primary-fixed": "#D0E2FF",
-      "--color-primary-on-surface": "#4C8DFF",
-      "--color-secondary": "#FF7A00",
-      "--color-on-secondary": "#19192f",
-      "--color-secondary-container": "#522200",
-      "--color-on-secondary-container": "#FFD9B3",
-      "--color-secondary-fixed-dim": "#522200",
-      "--color-on-secondary-fixed-dim": "#FF7A00",
-      "--color-tertiary": "#00B8D9",
-      "--color-on-tertiary": "#001D66",
-      "--color-tertiary-container": "#0d3a45",
-      "--color-warning": "#FFC700",
-      "--color-ink": "#6b7d99",
-      "--color-on-surface": "#e8f0fc",
-      "--color-on-surface-variant": "#a0b2c9",
-      "--color-surface": "#0d1626",
-      "--color-surface-container-lowest": "#070c16",
-      "--color-surface-container-low": "#141f33",
-      "--color-surface-container": "#1a2740",
-      "--color-surface-container-high": "#20304d",
-      "--color-surface-container-highest": "#26395a",
-      "--color-surface-variant": "#1a2740",
-      "--color-outline": "#6b7d99",
-      "--color-outline-variant": "#26395a",
-      // ADR-113: a dark `ink` is a light stroke, so the popup backdrop needs its own dark scrim.
-      "--color-scrim": "#000000",
+    mode: "light",
+    ownedOnly: false,
+    colors: {
+      "primary": "#0052cc",
+      "on-primary": "#ffffff",
+      "primary-container": "#0747a6",
+      "on-primary-container": "#ffffff",
+      "primary-fixed": "#d0e2ff",
+      "on-primary-fixed": "#001d66",
+      "primary-on-surface": "#0052cc",
+      "secondary": "#ff7a00",
+      "on-secondary": "#19192f",
+      "secondary-container": "#ffa347",
+      "on-secondary-container": "#522200",
+      "secondary-fixed-dim": "#ffb870",
+      "on-secondary-fixed-dim": "#19192f",
+      "tertiary": "#00b8d9",
+      "on-tertiary": "#19192f",
+      "warning": "#ffc700",
+      "on-warning": "#19192f",
+      "warning-text": "#7a5200",
+      "success": "#2e7d32",
+      "on-success": "#ffffff",
+      "danger": "#ba1a1a",
+      "on-danger": "#ffffff",
+      "danger-container": "#ffdad6",
+      "on-danger-container": "#410002",
+      "surface": "#f2f7fd",
+      "on-surface": "#19192f",
+      "on-surface-variant": "#3d4a5c",
+      "surface-container-lowest": "#ffffff",
+      "surface-container-low": "#e6effb",
+      "surface-container": "#d3e3f7",
+      "surface-container-high": "#bfd6f2",
+      "surface-container-highest": "#a9c8ed",
+      "surface-variant": "#cddff5",
+      "outline": "#5f7185",
+      "outline-variant": "#b7cbe0",
+      "ink": "#19192f",
+      "shadow": "#19192f",
+      "nav": "#19192f",
+      "on-nav": "#f2f7fd",
+      "on-nav-muted": "#f2f7fd99",
+      "scrim": "#19192f",
     },
   },
 };
 
-export function getThemePreset(id?: string | null): ThemePreset {
-  if (!id || !(id in THEME_PRESETS)) {
-    return THEME_PRESETS.default;
-  }
-  return THEME_PRESETS[id];
+export function getTheme(id?: string | null): Theme {
+  return (id && THEMES[id]) || THEMES[DEFAULT_THEME_ID];
 }
 
-/** ADR-090: `mode` defaults to "light" — every existing caller (pre-dark-mode) keeps its current behaviour unchanged. */
-export function generateThemeCss(preset: ThemePreset, mode: "light" | "dark" = "light"): string {
-  const useDark = mode === "dark" && preset.tokensDark;
-  if (!useDark && preset.id === "default") return "";
+/** The `:root` block a page carries for its theme. */
+export function themeCss(theme: Theme): string {
+  return `:root { ${THEME_ROLES.map((role) => `--color-${role}: ${theme.colors[role]};`).join(" ")} }`;
+}
 
-  const tokens = useDark ? preset.tokensDark! : preset.tokens;
-  const vars = Object.entries(tokens)
-    .map(([key, val]) => `${key}: ${val};`)
-    .join(" ");
-  return `:root { ${vars} }`;
+/** The themes an Affiliate may pick, in list order. */
+export function affiliateThemes(): Theme[] {
+  return Object.values(THEMES).filter((theme) => !theme.ownedOnly);
+}
+
+/**
+ * ADR-150 decision 10 (expand, then contract): the theme for the old
+ * `theme_preset` + `theme_mode` pair, while a cached or older payload still
+ * carries only that pair. Removed with the old fields.
+ */
+export function themeFromLegacy(preset?: string | null, mode?: string | null): string {
+  const dark = `${preset}-dark`;
+  if (mode === "dark" && THEMES[dark]) return dark;
+  return preset && THEMES[preset] ? preset : DEFAULT_THEME_ID;
 }

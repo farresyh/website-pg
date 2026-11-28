@@ -424,8 +424,8 @@ export interface StorefrontBrandingResponse {
     description: string | null;
     logo_url: string | null;
     favicon_url: string | null;
-    theme_preset?: string | null;
-    theme_mode?: "light" | "dark" | null;
+    /** ADR-150: the theme id; the old preset + mode pair is no longer read. */
+    theme?: string | null;
     support_email: string | null;
     support_phone: string | null;
     telegram_contact_link: string | null;
@@ -447,8 +447,7 @@ export function updateStorefrontBranding(
   token: string,
   body: {
     store_name: string;
-    theme_preset?: string | null;
-    theme_mode?: "light" | "dark" | null;
+    theme?: string | null;
     description?: string | null;
     support_email?: string | null;
     support_phone?: string | null;

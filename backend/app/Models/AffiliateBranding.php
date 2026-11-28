@@ -23,6 +23,7 @@ class AffiliateBranding extends Model
     protected $fillable = [
         'affiliate_id',
         'store_name',
+        'theme',
         'theme_preset',
         'theme_mode',
         'description',

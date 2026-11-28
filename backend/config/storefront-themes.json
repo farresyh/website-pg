@@ -1,0 +1,32 @@
+[
+  {
+    "id": "default",
+    "mode": "light",
+    "owned_only": true
+  },
+  {
+    "id": "bumblebee",
+    "mode": "light",
+    "owned_only": false
+  },
+  {
+    "id": "bumblebee-dark",
+    "mode": "dark",
+    "owned_only": false
+  },
+  {
+    "id": "redgiants",
+    "mode": "light",
+    "owned_only": false
+  },
+  {
+    "id": "emerald",
+    "mode": "light",
+    "owned_only": false
+  },
+  {
+    "id": "cobalt",
+    "mode": "light",
+    "owned_only": false
+  }
+]

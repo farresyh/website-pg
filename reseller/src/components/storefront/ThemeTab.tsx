@@ -8,22 +8,18 @@ import {
   updateStorefrontBranding,
   type StorefrontBrandingResponse,
 } from "@/lib/portal";
-import { THEME_PRESETS, getThemePreset } from "@/lib/theme-presets";
+import { affiliateThemes, getTheme } from "@/lib/theme-presets";
 import { Panel, ErrorNote } from "@/components/composites";
 import { SaveButton, InactiveNotice, TabLoading } from "./shared";
 
-// `default` (Digital Architect) is PekanGame's own primary-brand identity,
-// never an affiliate's option (founder decision, 2026-09-24) — filtered
-// out of every list an affiliate can pick from. It stays in THEME_PRESETS
-// itself (storefront/src/lib/theme-presets.ts) as the primary brand's own
-// definition and the internal fallback `getThemePreset()` uses.
-const SELECTABLE_PRESETS = Object.values(THEME_PRESETS).filter((p) => p.id !== "default");
-const FALLBACK_PRESET_ID = SELECTABLE_PRESETS[0].id;
+// ADR-150: one list of complete themes, each light or dark. Digital Architect
+// (owned brands only) is never offered here.
+const SELECTABLE_THEMES = affiliateThemes();
+const FALLBACK_THEME_ID = SELECTABLE_THEMES[0].id;
 
 export default function ThemeTab() {
   const [data, setData] = useState<StorefrontBrandingResponse | null>(null);
-  const [selectedPreset, setSelectedPreset] = useState<string>(FALLBACK_PRESET_ID);
-  const [selectedMode, setSelectedMode] = useState<"light" | "dark">("light");
+  const [selectedTheme, setSelectedTheme] = useState<string>(FALLBACK_THEME_ID);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -36,12 +32,8 @@ export default function ThemeTab() {
       .then((result) => {
         if (cancelled) return;
         setData(result);
-        setSelectedPreset(
-          result.branding.theme_preset && result.branding.theme_preset !== "default"
-            ? result.branding.theme_preset
-            : FALLBACK_PRESET_ID,
-        );
-        setSelectedMode(result.branding.theme_mode || "light");
+        const current = result.branding.theme;
+        setSelectedTheme(current && SELECTABLE_THEMES.some((theme) => theme.id === current) ? current : FALLBACK_THEME_ID);
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(err instanceof ApiError ? err.message : "Could not load theme settings.");
@@ -52,19 +44,9 @@ export default function ThemeTab() {
   }, []);
 
   const writable = data?.writable ?? false;
-  const currentActivePreset = data?.branding.theme_preset || "default";
-  const currentActiveMode = data?.branding.theme_mode || "light";
-  const activePresetConfig = getThemePreset(selectedPreset);
-  // ADR-090: only `default` ships a dark palette today — selecting Dark
-  // on a preset without one isn't offered, rather than silently no-op-ing.
-  const darkAvailable = Boolean(activePresetConfig.tokensDark);
-  const previewTokens = selectedMode === "dark" && activePresetConfig.tokensDark ? activePresetConfig.tokensDark : activePresetConfig.tokens;
-  const previewSurface = previewTokens["--color-surface"] ?? "#f7f4ec";
-  const previewOnSurface = previewTokens["--color-on-surface"] ?? "#19192f";
-  const previewInk = previewTokens["--color-ink"] ?? "#19192f";
-  const previewCardBg = previewTokens["--color-surface-container-lowest"] ?? "#ffffff";
-  const previewMuted = previewTokens["--color-on-surface-variant"] ?? previewOnSurface;
-  const previewToken = (key: string) => previewTokens[key] ?? activePresetConfig.tokens[key];
+  const currentTheme = data?.branding.theme ?? null;
+  const active = getTheme(selectedTheme);
+  const c = active.colors;
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
@@ -77,8 +59,7 @@ export default function ThemeTab() {
     try {
       const result = await updateStorefrontBranding(session.token, {
         store_name: data.branding.store_name,
-        theme_preset: selectedPreset,
-        theme_mode: darkAvailable ? selectedMode : "light",
+        theme: selectedTheme,
       });
       setData(result);
       setSaved(true);
@@ -97,60 +78,24 @@ export default function ThemeTab() {
       {error && <ErrorNote message={error} />}
 
       <form onSubmit={handleSave} className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-        {/* Left Column: Preset Selection */}
+        {/* Left Column: theme list */}
         <div className="lg:col-span-7 space-y-4">
-          <Panel title="Site Mode">
+          <Panel title="Theme">
             <div className="p-5">
               <p className="text-xs text-ink-subtle mb-4">
-                Light or dark background for your whole storefront — a fixed choice for every visitor, not a toggle they switch themselves.
-              </p>
-              <div className="flex gap-3">
-                {(["light", "dark"] as const).map((mode) => {
-                  const disabled = mode === "dark" && !darkAvailable;
-                  return (
-                    <button
-                      key={mode}
-                      type="button"
-                      disabled={!writable || disabled}
-                      onClick={() => {
-                        setSelectedMode(mode);
-                        setSaved(false);
-                      }}
-                      title={disabled ? "This preset doesn't have a dark palette yet" : undefined}
-                      className={`rounded-md border-2 px-4 py-2 text-sm font-semibold capitalize transition-all disabled:cursor-not-allowed disabled:opacity-40 ${
-                        selectedMode === mode
-                          ? "border-cyan-600 bg-cyan-50 text-cyan-ink"
-                          : "border-border text-ink-muted hover:border-border-control"
-                      }`}
-                    >
-                      {mode}
-                    </button>
-                  );
-                })}
-              </div>
-              {!darkAvailable && (
-                <p className="mt-3 text-xs text-ink-subtle">This preset doesn&apos;t have a dark palette yet — more presets are getting one over time.</p>
-              )}
-            </div>
-          </Panel>
-
-          <Panel title="Theme Presets">
-            <div className="p-5">
-              <p className="text-xs text-ink-subtle mb-4">
-                Choose a curated Neubrutalist color palette for your customer storefront. Click a preset to preview.
+                Choose a theme for your storefront. Light and dark themes are fixed for every visitor. Click one to preview.
               </p>
               <div className="space-y-3">
-              {SELECTABLE_PRESETS.map((preset) => {
-                const isSelected = selectedPreset === preset.id;
-                const isSavedActive = currentActivePreset === preset.id;
+              {SELECTABLE_THEMES.map((preset) => {
+                const isSelected = selectedTheme === preset.id;
+                const isSavedActive = currentTheme === preset.id;
 
                 return (
                   <div
                     key={preset.id}
                     onClick={() => {
                       if (!writable) return;
-                      setSelectedPreset(preset.id);
-                      if (!preset.tokensDark) setSelectedMode("light");
+                      setSelectedTheme(preset.id);
                       setSaved(false);
                     }}
                     className={`cursor-pointer rounded-xl border-2 p-4 transition-all ${
@@ -165,6 +110,9 @@ export default function ThemeTab() {
                           <h4 className="font-semibold text-ink">
                             {preset.name}
                           </h4>
+                          <span className="rounded-sm bg-subtle px-2 py-0.5 text-[10.5px] font-bold capitalize text-ink-muted">
+                            {preset.mode}
+                          </span>
                           {isSavedActive && (
                             <span className="rounded-sm bg-success-surface px-2 py-0.5 text-[10.5px] font-bold text-success-ink">
                               Active in Storefront
@@ -187,19 +135,19 @@ export default function ThemeTab() {
                       {/* Swatch chips */}
                       <div className="flex items-center gap-1.5 shrink-0">
                         <span
-                          title={`Primary: ${preset.primaryHex}`}
+                          title={`Primary: ${preset.colors.primary}`}
                           className="h-6 w-6 rounded-full border border-black/20 shadow-xs"
-                          style={{ backgroundColor: preset.primaryHex }}
+                          style={{ backgroundColor: preset.colors.primary }}
                         />
                         <span
-                          title={`Secondary: ${preset.secondaryHex}`}
+                          title={`Secondary: ${preset.colors.secondary}`}
                           className="h-6 w-6 rounded-full border border-black/20 shadow-xs"
-                          style={{ backgroundColor: preset.secondaryHex }}
+                          style={{ backgroundColor: preset.colors.secondary }}
                         />
                         <span
-                          title={`Accent: ${preset.accentHex}`}
+                          title={`Accent: ${preset.colors.tertiary}`}
                           className="h-6 w-6 rounded-full border border-black/20 shadow-xs"
-                          style={{ backgroundColor: preset.accentHex }}
+                          style={{ backgroundColor: preset.colors.tertiary }}
                         />
                       </div>
                     </div>
@@ -212,7 +160,7 @@ export default function ThemeTab() {
                 <SaveButton
                   saving={saving}
                   saved={saved}
-                  disabled={!writable || (selectedPreset === currentActivePreset && selectedMode === currentActiveMode)}
+                  disabled={!writable || selectedTheme === currentTheme}
                   label="Apply &amp; Save Theme"
                 />
               </div>
@@ -228,43 +176,43 @@ export default function ThemeTab() {
                 <p className="text-xs text-ink-subtle mb-3">
                   See how your theme colors look on actual storefront components.
                 </p>
-                {/* Mockup Frame — inline-styled from the preset's live tokens (light or dark), not the portal's own static `bg-surface`/`border-ink`, so the preview actually shows the background swap the preset now makes. */}
+                {/* Mockup Frame — inline-styled from the chosen theme's colours, not the portal's own tokens, so it shows what customers see. */}
                 <div
                   className="overflow-hidden rounded-xl border-2 p-4 shadow-[4px_4px_0_var(--pv-ink)]"
                   style={
                     {
-                      backgroundColor: previewSurface,
-                      borderColor: previewInk,
-                      "--pv-ink": previewInk,
-                      "--pv-on": previewOnSurface,
-                      "--pv-muted": previewMuted,
-                      "--pv-card": previewCardBg,
+                      backgroundColor: c.surface,
+                      borderColor: c.ink,
+                      "--pv-ink": c.ink,
+                      "--pv-on": c["on-surface"],
+                      "--pv-muted": c["on-surface-variant"],
+                      "--pv-card": c["surface-container-lowest"],
                     } as React.CSSProperties
                   }
                 >
                 {/* Mockup Header */}
-                <div className="flex items-center justify-between border-b-2 pb-3 mb-4" style={{ borderColor: previewInk }}>
+                <div className="flex items-center justify-between border-b-2 pb-3 mb-4" style={{ borderColor: c.ink }}>
                   <div className="flex items-center gap-2">
                     <div
                       className="h-7 w-7 rounded-md border-2 flex items-center justify-center font-bold text-xs shadow-[1.5px_1.5px_0_var(--pv-ink)]"
                       style={{
-                        backgroundColor: activePresetConfig.primaryHex,
-                        color: previewToken("--color-on-primary"),
-                        borderColor: previewInk,
+                        backgroundColor: c.primary,
+                        color: c["on-primary"],
+                        borderColor: c.ink,
                       }}
                     >
                       PG
                     </div>
-                    <span className="font-bold text-sm tracking-tight" style={{ color: previewOnSurface }}>
+                    <span className="font-bold text-sm tracking-tight" style={{ color: c["on-surface"] }}>
                       {data.branding.store_name || "Your Store"}
                     </span>
                   </div>
                   <span
                     className="rounded-md border-2 px-2.5 py-1 text-[11px] font-bold shadow-[1.5px_1.5px_0_var(--pv-ink)]"
                     style={{
-                      backgroundColor: activePresetConfig.primaryHex,
-                      color: previewToken("--color-on-primary"),
-                      borderColor: previewInk,
+                      backgroundColor: c.primary,
+                      color: c["on-primary"],
+                      borderColor: c.ink,
                     }}
                   >
                     Track Order
@@ -272,13 +220,13 @@ export default function ThemeTab() {
                 </div>
 
                 {/* Mockup Product Card */}
-                <div className="rounded-lg border-2 p-3.5 shadow-[3px_3px_0_var(--pv-ink)]" style={{ backgroundColor: previewCardBg, borderColor: previewInk }}>
+                <div className="rounded-lg border-2 p-3.5 shadow-[3px_3px_0_var(--pv-ink)]" style={{ backgroundColor: c["surface-container-lowest"], borderColor: c.ink }}>
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <span className="inline-block rounded border border-(--pv-ink)/20 bg-(--pv-ink)/5 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-(--pv-muted)">
                         Popular Pick
                       </span>
-                      <h5 className="mt-1 font-bold text-sm" style={{ color: previewOnSurface }}>
+                      <h5 className="mt-1 font-bold text-sm" style={{ color: c["on-surface"] }}>
                         Mobile Legends: Bang Bang
                       </h5>
                       <p className="text-xs text-(--pv-muted)">Moonton • Instant Delivery</p>
@@ -286,8 +234,8 @@ export default function ThemeTab() {
                     <span
                       className="rounded border-2 border-(--pv-ink) px-1.5 py-0.5 text-[10px] font-bold shadow-[1px_1px_0_var(--pv-ink)]"
                       style={{
-                        backgroundColor: previewToken("--color-primary-fixed"),
-                        color: previewToken("--color-on-primary-fixed"),
+                        backgroundColor: c["primary-fixed"],
+                        color: c["on-primary-fixed"],
                       }}
                     >
                       Active
@@ -299,7 +247,7 @@ export default function ThemeTab() {
                       <span className="text-[10px] uppercase font-bold text-(--pv-muted)">From</span>
                       <p
                         className="font-bold text-base"
-                        style={{ color: previewToken("--color-primary-on-surface") }}
+                        style={{ color: c["primary-on-surface"] }}
                       >
                         RM 5.00
                       </p>
@@ -308,8 +256,8 @@ export default function ThemeTab() {
                       type="button"
                       className="rounded-md border-2 border-(--pv-ink) px-3 py-1.5 text-xs font-bold shadow-[2px_2px_0_var(--pv-ink)] transition-transform active:translate-x-0.5 active:translate-y-0.5"
                       style={{
-                        backgroundColor: activePresetConfig.primaryHex,
-                        color: previewToken("--color-on-primary"),
+                        backgroundColor: c.primary,
+                        color: c["on-primary"],
                       }}
                     >
                       Top Up Now
@@ -330,8 +278,8 @@ export default function ThemeTab() {
                     <span
                       className="rounded px-1.5 py-0.5 font-bold text-[9.5px] border border-(--pv-ink)/20"
                       style={{
-                        backgroundColor: previewToken("--color-primary-fixed"),
-                        color: previewToken("--color-on-primary-fixed"),
+                        backgroundColor: c["primary-fixed"],
+                        color: c["on-primary-fixed"],
                       }}
                     >
                       CHIP Secured
@@ -342,7 +290,7 @@ export default function ThemeTab() {
 
               <div className="mt-3 flex items-center justify-center gap-1.5 text-center text-xs text-ink-subtle">
                 <span>Theme:</span>
-                <strong className="text-ink">{activePresetConfig.name}</strong>
+                <strong className="text-ink">{active.name}</strong>
               </div>
             </div>
           </Panel>
