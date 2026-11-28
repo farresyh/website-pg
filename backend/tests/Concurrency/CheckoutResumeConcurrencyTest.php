@@ -5,8 +5,8 @@ namespace Tests\Concurrency;
 use App\Models\Order;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Process;
+use Tests\Concerns\FreshMigratedDatabase;
 use Tests\TestCase;
 
 /**
@@ -23,7 +23,7 @@ use Tests\TestCase;
  */
 class CheckoutResumeConcurrencyTest extends TestCase
 {
-    use DatabaseMigrations;
+    use FreshMigratedDatabase;
 
     public function test_two_simultaneous_resumes_call_the_gateway_only_once(): void
     {

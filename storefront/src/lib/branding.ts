@@ -3,7 +3,7 @@ import { apiFetch } from "@/lib/api-client";
 import { parseResponse } from "@/lib/schema-validation";
 import { catalogCache, safeRead } from "@/lib/cache";
 import { SITE_URL } from "@/lib/site";
-import { DEFAULT_THEME_ID, themeFromLegacy } from "@/lib/theme-presets";
+import { DEFAULT_THEME_ID } from "@/lib/theme-presets";
 
 /**
  * ADR-028 + its 2026-08-22 addendum — real store branding/footer/legal
@@ -32,11 +32,8 @@ const BrandingWireSchema = z.object({
   // null to fall back to the placeholder mark.
   logo_url: z.string().nullable(),
   favicon_url: z.string().nullable().optional(),
-  // ADR-150: the brand's theme id. `theme_preset` + `theme_mode` are the
-  // old pair, read only while a payload lacks `theme` (expand, then contract).
+  // ADR-150: the brand's theme id. Optional so an older backend still parses.
   theme: z.string().nullable().optional(),
-  theme_preset: z.string().nullable().optional(),
-  theme_mode: z.enum(["light", "dark"]).nullable().optional(),
   support_email: z.string().nullable(),
   support_phone: z.string().nullable(),
   // ADR-116 decision 6 — the platform customer-support number for the
@@ -156,7 +153,7 @@ export async function getBranding(): Promise<Branding> {
         description: wire.description,
         logoUrl: wire.logo_url,
         faviconUrl: wire.favicon_url ?? null,
-        theme: wire.theme ?? themeFromLegacy(wire.theme_preset, wire.theme_mode),
+        theme: wire.theme ?? DEFAULT_THEME_ID,
         supportEmail: wire.support_email,
         supportPhone: wire.support_phone,
         orderSupportPhone: wire.order_support_phone ?? null,

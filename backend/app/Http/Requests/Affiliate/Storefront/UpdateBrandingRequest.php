@@ -28,10 +28,6 @@ class UpdateBrandingRequest extends FormRequest
             // ADR-150: a theme the brand may pick (Digital Architect is owned
             // brands only), from the list generated from the storefront's themes.
             'theme' => ['nullable', 'string', Rule::in(StorefrontThemes::affiliateSelectable())],
-            // Decision 10 (expand, then contract): an older portal still sends
-            // the preset + mode pair. Removed with the old columns.
-            'theme_preset' => ['nullable', 'string', Rule::in(StorefrontThemes::legacyAffiliatePresets())],
-            'theme_mode' => ['nullable', 'string', 'in:light,dark'],
             'description' => ['nullable', 'string', 'max:2000'],
             'support_email' => ['nullable', 'email', 'max:255'],
             'support_phone' => ['nullable', 'string', 'max:32'],

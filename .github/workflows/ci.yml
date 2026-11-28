@@ -60,13 +60,21 @@ jobs:
   # bespoke static-analysis test for the same thing.
   backend-concurrency:
     runs-on: ubuntu-latest
-    # Normally 14–26 min. Without a limit a stuck run holds `deploy` for up to
-    # GitHub's 6 h default; release #769's run sat 50 min before its runner was
-    # lost (2026-11-10). Fail at 40 and re-run instead.
-    timeout-minutes: 40
+    # Normally about 4 min since the snapshot below (it was 14–26 min when
+    # every test ran every migration, then every down()). Without a limit a
+    # stuck run holds `deploy` for up to GitHub's 6 h default; release #769's
+    # run sat 50 min before its runner was lost (2026-11-10).
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: backend
+    env:
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: kerox
+      DB_USERNAME: kerox
+      DB_PASSWORD: kerox
     services:
       mysql:
         image: mysql:8.4
@@ -88,6 +96,16 @@ jobs:
       - run: composer install --no-progress --prefer-dist
       - run: cp .env.example .env
       - run: php artisan key:generate
+      # Every migration, every down(), then every migration again: the tests no
+      # longer roll back after each test (tests/Concerns/FreshMigratedDatabase),
+      # so the down() methods are proven here, once.
+      - name: Migrate, roll back and migrate again
+        run: php artisan migrate --force && php artisan migrate:rollback --force && php artisan migrate --force
+      # The migrated database, data included (rows that migrations insert),
+      # so each test's migrate:fresh loads one file instead of running every
+      # migration. Generated here on every run, never committed (.gitignore).
+      - name: Snapshot the migrated database
+        run: mkdir -p database/schema && mysqldump --host=127.0.0.1 --user=kerox --password=kerox --no-tablespaces --skip-comments --set-gtid-purged=OFF --column-statistics=0 kerox > database/schema/mysql-schema.sql
       - run: php artisan test -c phpunit.concurrency.xml
 
   admin:

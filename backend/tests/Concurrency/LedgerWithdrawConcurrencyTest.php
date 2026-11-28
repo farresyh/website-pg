@@ -3,8 +3,8 @@
 namespace Tests\Concurrency;
 
 use App\Services\Ledger\LedgerService;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Process;
+use Tests\Concerns\FreshMigratedDatabase;
 use Tests\TestCase;
 
 /**
@@ -22,8 +22,8 @@ class LedgerWithdrawConcurrencyTest extends TestCase
     // NOT RefreshDatabase: it wraps each test in one uncommitted transaction
     // that's rolled back at the end, so data seeded here would never be
     // visible to the separate subprocess connections spawned below.
-    // DatabaseMigrations runs migrate:fresh per test with real commits.
-    use DatabaseMigrations;
+    // FreshMigratedDatabase runs migrate:fresh per test with real commits.
+    use FreshMigratedDatabase;
 
     public function test_only_one_of_two_simultaneous_withdrawals_succeeds_when_combined_amount_exceeds_balance(): void
     {

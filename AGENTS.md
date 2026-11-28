@@ -113,7 +113,7 @@ banner). This file covers the whole repo.
    When `build-log.md` grows long, move its oldest entries verbatim to
    `build-log-archive.md` and update both headers and every pointer to them.
    `node scripts/check-docs.mjs` checks the mechanical rules (ADR index rows,
-   Standing words, Last addendum dates, links, PRD §16 Details); CI runs it as
+   Standing words, Last addendum dates, links, PRD §16 Details, an "on staging" label on a PR older than the latest release); CI runs it as
    `docs-check`.
 8. **Commit** (granular), **push**, **open a PR into `staging`**. CI green is
    the only merge gate. When CI fails, read the actual PR page

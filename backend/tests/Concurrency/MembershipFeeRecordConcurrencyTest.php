@@ -6,8 +6,8 @@ use App\Models\AdminUser;
 use App\Models\LedgerEntry;
 use App\Models\MembershipFeeRecord;
 use App\Models\MembershipPlan;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Process;
+use Tests\Concerns\FreshMigratedDatabase;
 use Tests\TestCase;
 
 /**
@@ -23,7 +23,7 @@ use Tests\TestCase;
 class MembershipFeeRecordConcurrencyTest extends TestCase
 {
     // Not RefreshDatabase — see LedgerWithdrawConcurrencyTest for why.
-    use DatabaseMigrations;
+    use FreshMigratedDatabase;
 
     public function test_two_concurrent_records_with_the_same_idempotency_key_book_exactly_one_fee(): void
     {

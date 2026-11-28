@@ -105,6 +105,21 @@ function checkBacklog(problems) {
   for (const n of next) if (closed.includes(n)) problems.push(`prd.md §16: item ${n} is in Next up and Recently closed`);
 }
 
+// PRD: "on staging" is only for code not yet on `main`. A PR numbered below the
+// latest release (§14) went out with it, so it reads "released via #N". (A PR
+// opened before a release but merged after it would be a false alarm: reword it.)
+export function staleStagingLabels(prd) {
+  const release = Number((prd.match(/\*\*Latest release [^*]*?PR #(\d+)/) || [])[1]);
+  if (!release) return [];
+  return [...prd.matchAll(/PR #(\d+)[^|]{0,80}?\bon staging\b/g)].map((m) => Number(m[1])).filter((n) => n < release);
+}
+
+function checkStagingLabels(problems) {
+  for (const n of staleStagingLabels(readFileSync(join(ROOT, 'docs/prd.md'), 'utf8'))) {
+    problems.push(`prd.md: PR #${n} still says "on staging", but it is older than the latest release; say "released via #N"`);
+  }
+}
+
 function selfTest() {
   assert.equal(lastAddendum('### 2026-10-01 addendum — a\n**Build addendum, 2026-11-02 — b**\n### 2026-09-01 note'), '2026-11-02');
   assert.equal(lastAddendum('no addenda here, 2026-01-01'), '');
@@ -114,6 +129,9 @@ function selfTest() {
   assert.deepEqual(s, { next: [4, 9], details: [4], closed: [7] });
   assert.deepEqual(privateTerms('Check the new price against your own margin.'), []);
   assert.deepEqual(privateTerms('ADR-084: Digiflazz cost_price and platform_profit'), ['ADR-084', 'Digiflazz', 'cost_price', 'platform_profit']);
+  const prd = '**Latest release 2026-11-28 (`staging`→`main`, PR #897, founder asked).**\n| X | **2026-11-27 (PR #884), on staging:** a. **2026-11-28 (PR #899), on staging:** b |';
+  assert.deepEqual(staleStagingLabels(prd), [884]);
+  assert.deepEqual(staleStagingLabels('no release line, PR #1, on staging'), []);
   console.log('check-docs self-test passed');
 }
 
@@ -123,6 +141,7 @@ else {
   checkAdrs(problems);
   checkLinks(problems);
   checkBacklog(problems);
+  checkStagingLabels(problems);
   checkPublicDocs(problems);
   for (const p of problems) console.error(`::error::${p}`);
   console.log(problems.length ? `${problems.length} docs problem(s)` : 'docs check passed');
