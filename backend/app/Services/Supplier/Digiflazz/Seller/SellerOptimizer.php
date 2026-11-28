@@ -2,11 +2,13 @@
 
 namespace App\Services\Supplier\Digiflazz\Seller;
 
+use App\Jobs\SyncSupplierPricesJob;
 use App\Models\DigiflazzSellerDecision;
 use App\Models\DigiflazzSellerPin;
 use App\Models\DigiflazzSellerPolicy;
 use App\Models\DigiflazzSellerRun;
 use App\Models\Package;
+use App\Models\PriceSyncRun;
 use App\Models\Supplier;
 use App\Models\SupplierProduct;
 use App\Services\Catalog\PackageActivation;
@@ -21,18 +23,32 @@ use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
- * ADR-146 Phase 1: reads every seller offered for every Digiflazz SKU we
- * sell, decides what it would switch (SellerChoice), stores the seller
- * snapshot and the decisions, and estimates the monthly saving
- * (decision 19). Dry run only: it saves nothing at Digiflazz and writes no
- * money column. Its settings sit in the Digiflazz supplier's encrypted
- * `api_config` (decision 8), set only from the optimizer's own page.
+ * ADR-146: reads every seller offered for every Digiflazz SKU we sell,
+ * decides what it would switch (SellerChoice), stores the seller snapshot
+ * and the decisions, and estimates the monthly saving (decision 19).
+ *
+ * Live (Phase 2, 2026-11-29 addendum) saves the switches of every Auto or
+ * Trusted-list game through SellerSaver, then reads the panel back. Every
+ * other game, and every game in Dry run, is reported and never saved. The
+ * optimizer writes no money column: after a Live run that saved anything it
+ * queues the ordinary full price sync, the one writer of package cost (Q2).
+ * Its settings sit in the Digiflazz supplier's encrypted `api_config`
+ * (decision 8), set only from the optimizer's own page.
  */
 final class SellerOptimizer
 {
     public const MODE_OFF = 'off';
 
     public const MODE_DRY_RUN = 'dry_run';
+
+    public const MODE_LIVE = 'live';
+
+    /**
+     * S2: a run stops saving this long after it started, well inside the
+     * 60-minute lock, so two runs never save at once. The next run decides
+     * again from the panel as it then stands.
+     */
+    public const SAVE_BUDGET_MINUTES = 45;
 
     public const COOKIE_KEY = 'panel_session_cookie';
 
@@ -47,6 +63,7 @@ final class SellerOptimizer
     /** @param  Closure(string): PanelClient|null  $clientFactory  tests swap the panel */
     public function __construct(
         private readonly LandedCostRate $landedCost,
+        private readonly SellerOptimizerAlerts $alerts,
         private readonly ?Closure $clientFactory = null,
     ) {}
 
@@ -71,7 +88,9 @@ final class SellerOptimizer
 
     public static function mode(Supplier $supplier): string
     {
-        return ($supplier->api_config[self::MODE_KEY] ?? null) === self::MODE_DRY_RUN ? self::MODE_DRY_RUN : self::MODE_OFF;
+        $mode = $supplier->api_config[self::MODE_KEY] ?? null;
+
+        return in_array($mode, [self::MODE_DRY_RUN, self::MODE_LIVE], true) ? $mode : self::MODE_OFF;
     }
 
     /** A run older than this still marked running died without finishing (the lock has expired too). */
@@ -86,10 +105,10 @@ final class SellerOptimizer
             return null;
         }
 
-        return $this->locked(fn () => $this->execute($supplier, DigiflazzSellerRun::query()->create(['mode' => self::MODE_DRY_RUN, 'trigger' => 'schedule', 'status' => 'running', 'started_at' => now()])));
+        return $this->locked(fn () => $this->execute($supplier, DigiflazzSellerRun::query()->create(['mode' => self::mode($supplier), 'trigger' => 'schedule', 'status' => 'running', 'started_at' => now()])));
     }
 
-    /** Run now: an admin queued a run; it is a Dry run whatever the mode. */
+    /** Run now: an admin queued a run; it saves only when it was queued in Live and the mode is still Live (Q9). */
     public function runRequested(Supplier $supplier): ?DigiflazzSellerRun
     {
         if (! DigiflazzSellerRun::query()->where('status', 'queued')->exists()) {
@@ -110,7 +129,8 @@ final class SellerOptimizer
     }
 
     /**
-     * Run now: queue a Dry run for the per-minute task. A run left queued or
+     * Run now: queue a run in the current mode (a Dry run when Off) for the
+     * per-minute task. A run left queued or
      * running past STALE_RUN_MINUTES never finished (the scheduler or the
      * process died; the lock has expired too), so it is closed first with
      * that reason instead of blocking the button for good.
@@ -126,7 +146,9 @@ final class SellerOptimizer
             throw new \RuntimeException('A run is already queued or running.');
         }
 
-        return DigiflazzSellerRun::query()->create(['mode' => self::MODE_DRY_RUN, 'trigger' => 'admin', 'status' => 'queued', 'started_at' => now()]);
+        $mode = ($supplier = self::supplier()) !== null && self::mode($supplier) === self::MODE_LIVE ? self::MODE_LIVE : self::MODE_DRY_RUN;
+
+        return DigiflazzSellerRun::query()->create(['mode' => $mode, 'trigger' => 'admin', 'status' => 'queued', 'started_at' => now()]);
     }
 
     private function locked(Closure $work): ?DigiflazzSellerRun
@@ -166,7 +188,7 @@ final class SellerOptimizer
         } catch (Throwable $e) {
             $run->status = 'stopped';
             $run->stop_reason = $e->getMessage();
-            $this->finish($run);
+            $this->alerts->afterRun($this->finish($run));
 
             throw $e;
         } finally {
@@ -176,7 +198,10 @@ final class SellerOptimizer
             }
         }
 
-        return $this->finish($run);
+        $run = $this->finish($run);
+        $this->alerts->afterRun($run);
+
+        return $run;
     }
 
     /**
@@ -211,6 +236,11 @@ final class SellerOptimizer
         $averageSen = $this->landedCost->averageSen($supplier);
         $riseCap = (float) ($supplier->api_config[self::RISE_CAP_KEY] ?? self::DEFAULT_RISE_CAP_PCT);
         $buffer = SupplierSyncPolicy::for($supplier)->cutoffBufferMinutes;
+        // Saves only in a Live run while the mode is still Live, re-read now: a switch to Off or Dry run
+        // between a Run now and its start must not save.
+        $live = $run->mode === self::MODE_LIVE && self::mode($supplier->fresh()) === self::MODE_LIVE;
+        $saver = $live ? new SellerSaver($client, CarbonImmutable::parse($run->started_at)->addMinutes(self::SAVE_BUDGET_MINUTES), $buffer) : null;
+        $saved = [];
 
         // A SKU is ours when its package is in scope and the founder's switch for it in the panel is on.
         // Switched off there, Digiflazz lists it inactive and price sync takes it off sale; a new seller
@@ -229,11 +259,11 @@ final class SellerOptimizer
             }
 
             $gameId = $packages[$ours->first()['code']]->game_id;
-            $policy = $policies->get($gameId);
-
-            if ($policy?->policy === SellerChoice::MANUAL) {
-                continue;
-            }
+            $policy = SellerChoice::policyFor($policies->get($gameId)?->policy);
+            $trusted = $policies->get($gameId)?->trusted_sellers ?? [];
+            // A game Live doesn't save (Manual, or a Trusted list with no seller) is still read and
+            // reported as Auto would decide it, so the page shows what switching it on would do (Q10).
+            $saves = SellerChoice::saves($policy, $trusted);
 
             $states = $rows->map(function (array $p) use ($client, $packages, $run, $pricelist, $isOurs) {
                 if (! $isOurs($p)) {
@@ -248,12 +278,38 @@ final class SellerOptimizer
                 return new SkuState($p['code'], $p['seller'], $p['sellerSkuId'], $p['price'], $offers, true);
             })->values()->all();
 
-            $choice = new SellerChoice($policy->policy ?? SellerChoice::AUTO, $policy?->trusted_sellers ?? [], $pins, $riseCap, $at, $buffer);
+            $choice = new SellerChoice($saves ? $policy : SellerChoice::AUTO, $trusted, $pins, $riseCap, $at, $buffer);
+            $switches = [];
 
             foreach ($choice->decide($states) as $decision) {
-                $this->record($run, $packages[$decision->sku], $decision, $units[$packages[$decision->sku]->id] ?? 0, $averageSen);
+                $row = $this->record($run, $packages[$decision->sku], $decision, $units[$packages[$decision->sku]->id] ?? 0, $averageSen);
+
+                if ($decision->action === SellerDecision::SWITCH) {
+                    $switches[] = $row;
+                }
+            }
+
+            if ($saver !== null && $saves && $switches !== []) {
+                $saver = $saver->saveProduct($rows->values()->all(), $switches) ? $saver : null;
+                $saved = [...$saved, ...array_filter($switches, fn (DigiflazzSellerDecision $d) => $d->outcome === DigiflazzSellerDecision::SAVED)];
+
+                if ($saver === null) {
+                    $run->stop_reason = 'Stopped saving after '.self::SAVE_BUDGET_MINUTES.' minutes; the next run carries on.';
+                }
             }
         }
+
+        // Q5: a save counts once the panel lists it; then the ordinary price sync brings package cost to the new seller (Q2).
+        if ($saved !== []) {
+            (new SellerSaver($client, CarbonImmutable::now(), $buffer))->verify($saved);
+            $this->queuePriceSync();
+        }
+    }
+
+    /** Q2: the same full sync the hourly schedule and the Sync now button queue; its lane has one worker, so it never overlaps one. */
+    private function queuePriceSync(): void
+    {
+        SyncSupplierPricesJob::dispatch(PriceSyncRun::query()->create(['status' => 'queued', 'triggered_by' => 'seller-optimizer']));
     }
 
     /** @param  list<SellerOffer>  $offers  decision 16: a row only when a seller SKU's offer changed */
@@ -282,7 +338,11 @@ final class SellerOptimizer
         }
     }
 
-    /** Decision 7: the panel's price for the current seller against the last price sync's. */
+    /**
+     * Decision 7: the panel's price for the current seller against the last
+     * price sync's. A report only since the 2026-11-29 addendum (Q1): the
+     * panel price is what Digiflazz charges, and it no longer gates Live.
+     */
     private function checkPrice(DigiflazzSellerRun $run, Package $package, array $product, mixed $pricelistIdr): void
     {
         if ($pricelistIdr !== null && (int) round((float) $pricelistIdr) === $product['price']) {
@@ -294,11 +354,11 @@ final class SellerOptimizer
             'run_id' => $run->id, 'package_id' => $package->id, 'game_id' => $package->game_id, 'sku' => $product['code'],
             'action' => 'mismatch', 'reason' => $pricelistIdr === null ? 'not_in_pricelist' : 'price_differs',
             'from_seller' => $product['seller'], 'from_price_idr' => $product['price'],
-            'pricelist_price_idr' => $pricelistIdr === null ? null : (int) round((float) $pricelistIdr), 'outcome' => 'dry_run',
+            'pricelist_price_idr' => $pricelistIdr === null ? null : (int) round((float) $pricelistIdr), 'outcome' => DigiflazzSellerDecision::DRY_RUN,
         ]);
     }
 
-    private function record(DigiflazzSellerRun $run, Package $package, SellerDecision $d, int $units, ?float $averageSen): void
+    private function record(DigiflazzSellerRun $run, Package $package, SellerDecision $d, int $units, ?float $averageSen): DigiflazzSellerDecision
     {
         // Decision 19: (current price − chosen price) × units sold in the last 30 days, at the landed cost rate.
         $saving = $d->action === SellerDecision::SWITCH && $averageSen !== null
@@ -307,11 +367,11 @@ final class SellerOptimizer
 
         $d->action === SellerDecision::SWITCH ? $run->switches++ : $run->skips++;
 
-        DigiflazzSellerDecision::query()->create([
+        return DigiflazzSellerDecision::query()->create([
             'run_id' => $run->id, 'package_id' => $package->id, 'game_id' => $package->game_id, 'sku' => $d->sku,
             'action' => $d->action, 'reason' => $d->reason, 'from_seller' => $d->fromSeller, 'from_price_idr' => $d->fromPriceIdr,
-            'to_seller' => $d->toSeller, 'to_price_idr' => $d->toPriceIdr, 'units_30d' => $units,
-            'estimated_monthly_saving_sen' => $saving, 'outcome' => 'dry_run',
+            'to_seller' => $d->toSeller, 'to_price_idr' => $d->toPriceIdr, 'to_seller_sku_id' => $d->toSkuId, 'units_30d' => $units,
+            'estimated_monthly_saving_sen' => $saving, 'outcome' => DigiflazzSellerDecision::DRY_RUN,
         ]);
     }
 
@@ -337,8 +397,12 @@ final class SellerOptimizer
     private function finish(DigiflazzSellerRun $run): DigiflazzSellerRun
     {
         $run->finished_at = now();
+        // S7: what every suggestion would save, and what the saves the panel accepted do save.
         $run->estimated_monthly_saving_sen = $run->status === 'completed'
             ? (int) $run->decisions()->where('action', SellerDecision::SWITCH)->sum('estimated_monthly_saving_sen')
+            : null;
+        $run->saved_monthly_saving_sen = $run->mode === self::MODE_LIVE
+            ? (int) $run->decisions()->where('action', SellerDecision::SWITCH)->where('outcome', DigiflazzSellerDecision::ACCEPTED)->sum('estimated_monthly_saving_sen')
             : null;
         $run->save();
 

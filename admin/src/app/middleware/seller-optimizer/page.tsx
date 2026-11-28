@@ -35,6 +35,7 @@ import {
   type OptimizerMode,
   type OptimizerRun,
   type OptimizerState,
+  OUTCOME_LABELS,
   REASON_LABELS,
   formatIdr,
   formatRm,
@@ -57,7 +58,7 @@ const STATUS: Record<OptimizerRun["status"], { label: string; severity: "success
 };
 
 const TABS: { action: DecisionAction; label: string; count: (r: OptimizerRun) => number }[] = [
-  { action: "switch", label: "Would switch", count: (r) => r.switches },
+  { action: "switch", label: "Switches", count: (r) => r.switches },
   { action: "skip", label: "Reported", count: (r) => r.skips },
   { action: "mismatch", label: "Price mismatches", count: (r) => r.price_mismatches },
 ];
@@ -127,7 +128,7 @@ export default function SellerOptimizerPage() {
   async function startRun() {
     try {
       await runNow();
-      notify.success("Dry run queued", "It starts within a minute and takes 10–20 minutes.");
+      notify.success(state?.mode === "live" ? "Live run queued" : "Dry run queued", "It starts within a minute and takes 10–20 minutes.");
       await load();
     } catch (err) {
       notify.error(errorText(err, "Could not start a run."));
@@ -160,8 +161,9 @@ export default function SellerOptimizerPage() {
         <div className="min-w-0 flex-1 basis-80">
           <h1 className="text-page-title font-semibold text-ink">Seller Optimizer</h1>
           <p className="mt-1 text-sm text-ink-muted">
-            Picks each Digiflazz SKU&apos;s seller in the buyer panel: the cheapest available, PG1 and PG2 on two different sellers (ADR-146). Dry run only: it reads the panel and
-            reports what it would change, saves nothing at Digiflazz and changes no price. Run now is a Dry run whatever the mode; Off only stops the scheduled runs.
+            Picks each Digiflazz SKU&apos;s seller in the buyer panel: the cheapest available, PG1 and PG2 on two different sellers (ADR-146). Dry run reads the panel and reports
+            what it would change. Live also saves the switches of Auto and Trusted-list games, checks the panel afterwards and starts a price sync; Manual games are only reported.
+            Run now runs in the current mode (a Dry run when Off).
           </p>
         </div>
         <div className="flex shrink-0 gap-2">
@@ -185,9 +187,15 @@ export default function SellerOptimizerPage() {
               options={[
                 { label: "Off (no scheduled runs)", value: "off" },
                 { label: "Dry run on schedule (read and report only)", value: "dry_run" },
+                { label: "Live (save Auto and Trusted-list games)", value: "live" },
               ]}
               onChange={(v) => setMode(v as OptimizerMode)}
             />
+            {mode === "live" && (
+              <p className="mt-1.5 text-xs text-warning-ink">
+                Live changes sellers at Digiflazz for every game on Auto or a Trusted list. Stop the PC script for those games; pin a SKU to keep a hand-picked seller.
+              </p>
+            )}
           </div>
           <div>
             <Label htmlFor="optimizer-cap">Rise cap %</Label>
@@ -244,7 +252,9 @@ export default function SellerOptimizerPage() {
 
       <div className="mb-3">
         <h2 className="text-section-title font-semibold text-ink">Recent Runs</h2>
-        <p className="text-theme-xs text-ink-subtle">Estimated saving = (current price − chosen price) × units sold in the last 30 days, at the landed cost rate.</p>
+        <p className="text-theme-xs text-ink-subtle">
+          Saving = (current price − chosen price) × units sold in the last 30 days, at the landed cost rate. Saved counts the switches the panel accepted in a Live run; All suggestions counts every switch, saved or not.
+        </p>
       </div>
       <div className="mb-8 overflow-hidden rounded-2xl border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
@@ -256,10 +266,11 @@ export default function SellerOptimizerPage() {
                     <DataTableTHeadCell className={HEAD}>Started</DataTableTHeadCell>
                     <DataTableTHeadCell className={HEAD}>Status</DataTableTHeadCell>
                     <DataTableTHeadCell className={HEAD}>SKUs read</DataTableTHeadCell>
-                    <DataTableTHeadCell className={HEAD}>Would switch</DataTableTHeadCell>
+                    <DataTableTHeadCell className={HEAD}>Switches</DataTableTHeadCell>
                     <DataTableTHeadCell className={HEAD}>Reported</DataTableTHeadCell>
                     <DataTableTHeadCell className={HEAD}>Price mismatches</DataTableTHeadCell>
-                    <DataTableTHeadCell className={HEAD}>Est. saving / month</DataTableTHeadCell>
+                    <DataTableTHeadCell className={HEAD}>Saved / month</DataTableTHeadCell>
+                    <DataTableTHeadCell className={HEAD}>All suggestions / month</DataTableTHeadCell>
                     <DataTableTHeadCell className={HEAD}>{null}</DataTableTHeadCell>
                   </DataTableTHeadRow>
                 </DataTableTHead>
@@ -274,12 +285,14 @@ export default function SellerOptimizerPage() {
                         </DataTableCell>
                         <DataTableCell className={CELL}>
                           <Tag severity={STATUS[r.status].severity}>{STATUS[r.status].label}</Tag>
+                          <span className="block text-theme-xs text-ink-subtle">{r.mode === "live" ? "Live" : "Dry run"}</span>
                         </DataTableCell>
                         <DataTableCell className={`${CELL} text-ink-muted`}>{r.skus_read}</DataTableCell>
                         <DataTableCell className={`${CELL} text-ink-muted`}>{r.switches}</DataTableCell>
                         <DataTableCell className={`${CELL} text-ink-muted`}>{r.skips}</DataTableCell>
                         <DataTableCell className={`${CELL} text-ink-muted`}>{r.price_mismatches}</DataTableCell>
-                        <DataTableCell className={`${CELL} font-medium text-ink`}>{formatRm(r.estimated_monthly_saving_sen)}</DataTableCell>
+                        <DataTableCell className={`${CELL} font-medium text-ink`}>{r.mode === "live" ? formatRm(r.saved_monthly_saving_sen) : "—"}</DataTableCell>
+                        <DataTableCell className={`${CELL} text-ink-muted`}>{formatRm(r.estimated_monthly_saving_sen)}</DataTableCell>
                         <DataTableCell className={CELL}>
                           <Button size="small" variant="outlined" onClick={() => showDecisions(openRun?.id === r.id ? null : r, "switch")}>
                             {openRun?.id === r.id ? "Hide" : "Details"}
@@ -292,7 +305,7 @@ export default function SellerOptimizerPage() {
               </DataTableTable>
             </DataTableTableContainer>
           </DataTable>
-          {runs.length === 0 && <p className="px-5 py-4 text-theme-sm text-ink-subtle">No runs yet. Set the mode to Dry run and paste a cookie; the next scheduled run fills this in.</p>}
+          {runs.length === 0 && <p className="px-5 py-4 text-theme-sm text-ink-subtle">No runs yet. Set the mode to Dry run or Live and paste a cookie; the next scheduled run fills this in.</p>}
         </div>
       </div>
 
@@ -320,6 +333,7 @@ export default function SellerOptimizerPage() {
                         <DataTableTHeadCell className={HEAD}>Reason</DataTableTHeadCell>
                         <DataTableTHeadCell className={HEAD}>Units (30 d)</DataTableTHeadCell>
                         <DataTableTHeadCell className={HEAD}>Est. saving / month</DataTableTHeadCell>
+                        {tab === "switch" && <DataTableTHeadCell className={HEAD}>Outcome</DataTableTHeadCell>}
                       </DataTableTHeadRow>
                     </DataTableTHead>
                     <DataTableTBody className="divide-y divide-border">
@@ -351,6 +365,11 @@ export default function SellerOptimizerPage() {
                             <DataTableCell className={`${CELL} text-ink`}>{REASON_LABELS[d.reason] ?? d.reason}</DataTableCell>
                             <DataTableCell className={`${CELL} text-ink-muted`}>{d.action === "mismatch" ? "—" : d.units_30d}</DataTableCell>
                             <DataTableCell className={`${CELL} text-ink`}>{formatRm(d.estimated_monthly_saving_sen)}</DataTableCell>
+                            {tab === "switch" && (
+                              <DataTableCell className={CELL}>
+                                <Tag severity={(OUTCOME_LABELS[d.outcome] ?? OUTCOME_LABELS.dry_run).severity}>{(OUTCOME_LABELS[d.outcome] ?? OUTCOME_LABELS.dry_run).label}</Tag>
+                              </DataTableCell>
+                            )}
                           </DataTableRow>
                         );
                       }}

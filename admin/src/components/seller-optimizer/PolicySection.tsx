@@ -48,7 +48,7 @@ const HEAD = "px-5 py-3 text-start text-theme-xs font-medium text-ink-muted";
 const POLICY_OPTIONS = [
   { label: "Auto (cheapest available)", value: "auto" },
   { label: "Trusted list", value: "trusted" },
-  { label: "Manual (never touched)", value: "manual" },
+  { label: "Manual (report only, never saved)", value: "manual" },
 ];
 
 export default function PolicySection({
@@ -122,7 +122,7 @@ export default function PolicySection({
       <div className="mb-3">
         <h2 className="text-section-title font-semibold text-ink">Per-game Policy</h2>
         <p className="text-theme-xs text-ink-subtle">
-          Auto takes the cheapest available seller. Trusted list takes the cheapest among the sellers you trust; an empty list is Manual. Manual is never read or touched.
+          Auto takes the cheapest available seller. Trusted list takes the cheapest among the sellers you trust; an empty list is Manual. Manual is the default: Live never saves it, and each run reports what Auto would do.
         </p>
       </div>
       <div className="mb-8 overflow-hidden rounded-2xl border border-border bg-surface">

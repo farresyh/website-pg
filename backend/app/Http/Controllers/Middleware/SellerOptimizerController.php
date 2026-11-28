@@ -45,7 +45,7 @@ class SellerOptimizerController extends Controller
                     'id' => $game->id,
                     'name' => $game->name,
                     'skus' => $packages->where('game_id', $game->id)->count(),
-                    'policy' => $policies->get($game->id)->policy ?? SellerChoice::AUTO,
+                    'policy' => SellerChoice::policyFor($policies->get($game->id)?->policy),
                     'trusted_sellers' => $policies->get($game->id)->trusted_sellers ?? [],
                 ])->values(),
             'pins' => DigiflazzSellerPin::query()->orderBy('sku')->get(['id', 'sku', 'note', 'created_at']),
@@ -74,7 +74,8 @@ class SellerOptimizerController extends Controller
     {
         $policy = $request->validated('policy');
 
-        if ($policy === SellerChoice::AUTO) {
+        // The default is stored as no row, so a change of default never leaves stale rows behind.
+        if ($policy === SellerChoice::DEFAULT_POLICY) {
             DigiflazzSellerPolicy::query()->where('game_id', $game->id)->delete();
         } else {
             DigiflazzSellerPolicy::query()->updateOrCreate(['game_id' => $game->id], [
@@ -108,7 +109,7 @@ class SellerOptimizerController extends Controller
         return $this->show();
     }
 
-    /** Run now: queue a Dry run; the per-minute task starts it. */
+    /** Run now: queue a run in the current mode (Live saves, Q9); the per-minute task starts it. */
     public function runNow(): JsonResponse
     {
         $supplier = $this->supplier();

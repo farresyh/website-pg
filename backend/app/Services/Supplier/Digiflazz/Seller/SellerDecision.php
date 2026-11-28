@@ -17,5 +17,7 @@ final class SellerDecision
         public readonly int $fromPriceIdr,
         public readonly ?string $toSeller = null,
         public readonly ?int $toPriceIdr = null,
+        /** The seller SKU a switch takes: one seller can list several (2026-11-23 addendum item 12). */
+        public readonly ?string $toSkuId = null,
     ) {}
 }

@@ -5,12 +5,12 @@ namespace App\Console\Commands;
 use App\Services\Supplier\Digiflazz\Seller\SellerOptimizer;
 use Illuminate\Console\Command;
 
-/** ADR-146: one optimizer run (Phase 1: Dry run). Off reads nothing. */
+/** ADR-146: one optimizer run, Dry run or Live. Off reads nothing. */
 class OptimizeDigiflazzSellersCommand extends Command
 {
     protected $signature = 'app:optimize-digiflazz-sellers {--requested : Run only a run an admin queued with Run now}';
 
-    protected $description = 'Read every Digiflazz seller for our SKUs and record what the optimizer would switch (ADR-146, Dry run).';
+    protected $description = 'Read every Digiflazz seller for our SKUs, record what to switch, and in Live save it for Auto and Trusted-list games (ADR-146).';
 
     public function handle(SellerOptimizer $optimizer): int
     {

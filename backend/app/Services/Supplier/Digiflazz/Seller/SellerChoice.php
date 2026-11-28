@@ -23,6 +23,24 @@ final class SellerChoice
     public const MANUAL = 'manual';
 
     /**
+     * A game with no policy row (2026-11-29 addendum, Q13): never saved
+     * until the founder picks Auto or a Trusted list. Every reader of a
+     * game's policy goes through `policyFor()`.
+     */
+    public const DEFAULT_POLICY = self::MANUAL;
+
+    public static function policyFor(?string $stored): string
+    {
+        return $stored ?? self::DEFAULT_POLICY;
+    }
+
+    /** Whether a Live run saves this game's switches: Manual, and a Trusted list with no seller, never do. */
+    public static function saves(string $policy, array $trusted): bool
+    {
+        return $policy === self::AUTO || ($policy === self::TRUSTED && $trusted !== []);
+    }
+
+    /**
      * @param  list<string>  $trusted  seller names, for a TRUSTED game
      * @param  list<string>  $pinnedSkus  decision 15
      */
@@ -175,7 +193,7 @@ final class SellerChoice
         $serves = $this->serves($state);
         $trusted = $this->trusts($state->currentSeller);
         $skip = fn (string $reason, ?SellerOffer $to = null) => new SellerDecision($state->sku, SellerDecision::SKIP, $reason, $state->currentSeller, $from, $to?->seller, $to?->priceIdr);
-        $switch = fn (string $reason) => new SellerDecision($state->sku, SellerDecision::SWITCH, $reason, $state->currentSeller, $from, $to->seller, $to->priceIdr);
+        $switch = fn (string $reason) => new SellerDecision($state->sku, SellerDecision::SWITCH, $reason, $state->currentSeller, $from, $to->seller, $to->priceIdr, $to->skuId);
 
         if ($to === null) {
             return $this->policy === self::TRUSTED ? $skip('no_trusted_available') : $skip('no_seller_available');
