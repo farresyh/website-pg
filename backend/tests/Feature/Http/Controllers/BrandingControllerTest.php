@@ -51,6 +51,7 @@ class BrandingControllerTest extends TestCase
         $response->assertOk();
         $this->assertNull($response->json('favicon_url'));
         $this->assertSame('light', $response->json('theme_mode'));
+        $this->assertSame('default', $response->json('theme'));
     }
 
     public function test_show_resolves_footer_games_in_the_stored_order(): void
