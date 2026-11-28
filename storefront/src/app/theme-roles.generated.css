@@ -1,0 +1,44 @@
+/* GENERATED from storefront/src/lib/theme-presets.ts by scripts/sync-shared-files.mjs. Do not edit. */
+@theme {
+  --color-primary: #6b38d4;
+  --color-on-primary: #ffffff;
+  --color-primary-container: #8455ef;
+  --color-on-primary-container: #fffbff;
+  --color-primary-fixed: #e9ddff;
+  --color-on-primary-fixed: #23005c;
+  --color-primary-on-surface: #6b38d4;
+  --color-secondary: #00687a;
+  --color-on-secondary: #ffffff;
+  --color-secondary-container: #57dffe;
+  --color-on-secondary-container: #00363f;
+  --color-secondary-fixed-dim: #4cd7f6;
+  --color-on-secondary-fixed-dim: #19192f;
+  --color-tertiary: #b10e6b;
+  --color-on-tertiary: #ffffff;
+  --color-warning: #ffd700;
+  --color-on-warning: #19192f;
+  --color-warning-text: #7a5200;
+  --color-success: #2e7d32;
+  --color-on-success: #ffffff;
+  --color-danger: #ba1a1a;
+  --color-on-danger: #ffffff;
+  --color-danger-container: #ffdad6;
+  --color-on-danger-container: #410002;
+  --color-surface: #f7f4ec;
+  --color-on-surface: #19192f;
+  --color-on-surface-variant: #4b4550;
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-container-low: #fbf7ee;
+  --color-surface-container: #f2ede1;
+  --color-surface-container-high: #ece5d7;
+  --color-surface-container-highest: #e5ded0;
+  --color-surface-variant: #e7e2d6;
+  --color-outline: #7b7486;
+  --color-outline-variant: #cbc3b7;
+  --color-ink: #19192f;
+  --color-shadow: #19192f;
+  --color-nav: #19192f;
+  --color-on-nav: #f7f4ec;
+  --color-on-nav-muted: #f7f4ec99;
+  --color-scrim: #19192f;
+}

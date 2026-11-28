@@ -2,16 +2,16 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { THEME_PRESETS } from "./theme-presets.ts";
+import { THEMES } from "./theme-presets.ts";
 
-// ADR-113 (2026-11-10): a dark preset's `ink` is a light stroke, so a
-// backdrop drawn in `ink` lightens the page and the popup blends into it.
-// Popups dim the page with `scrim`, and every dark preset sets its own.
+// ADR-113 (2026-11-10), kept by ADR-150: a dark theme's `ink` is a light
+// stroke, so a backdrop drawn in `ink` lightens the page and the popup
+// blends into it. Popups dim the page with `scrim`.
 
-test("every dark preset sets its own scrim", () => {
-  for (const preset of Object.values(THEME_PRESETS)) {
-    if (!preset.tokensDark) continue;
-    assert.ok(preset.tokensDark["--color-scrim"], `${preset.id}: tokensDark has no --color-scrim`);
+test("every dark theme's scrim is not its light ink", () => {
+  for (const theme of Object.values(THEMES)) {
+    if (theme.mode !== "dark") continue;
+    assert.notEqual(theme.colors.scrim, theme.colors.ink, `${theme.id}: scrim is its ink`);
   }
 });
 
