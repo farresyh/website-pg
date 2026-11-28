@@ -51,7 +51,7 @@ class NightMarketController extends Controller
             $answer = $this->cards->reroll($brand, $email, $week, $settings);
 
             return $answer === null
-                ? response()->json(['message' => 'Your free reroll for this week is used.'], 422)
+                ? response()->json(['message' => 'No swap available for your cards right now.'], 422)
                 : response()->json($answer);
         });
     }
