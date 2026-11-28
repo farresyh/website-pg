@@ -10,11 +10,6 @@
     "owned_only": false
   },
   {
-    "id": "bumblebee-dark",
-    "mode": "dark",
-    "owned_only": false
-  },
-  {
     "id": "redgiants",
     "mode": "light",
     "owned_only": false
@@ -27,6 +22,21 @@
   {
     "id": "cobalt",
     "mode": "light",
+    "owned_only": false
+  },
+  {
+    "id": "black-gold",
+    "mode": "dark",
+    "owned_only": false
+  },
+  {
+    "id": "midnight-cobalt",
+    "mode": "dark",
+    "owned_only": false
+  },
+  {
+    "id": "crimson-night",
+    "mode": "dark",
     "owned_only": false
   }
 ]

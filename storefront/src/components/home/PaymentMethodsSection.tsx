@@ -83,11 +83,11 @@ export default function PaymentMethodsSection({ channels = [] }: { channels?: Pa
                       {category.name}
                     </h3>
                     {isActive ? (
-                      <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-600">
+                      <span className="inline-flex items-center rounded-full bg-success/10 px-2 py-0.5 text-[10px] font-semibold text-success">
                         Active
                       </span>
                     ) : (
-                      <span className="inline-flex items-center rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-600">
+                      <span className="inline-flex items-center rounded-full bg-warning/10 px-2 py-0.5 text-[10px] font-semibold text-warning-text">
                         Activating
                       </span>
                     )}

@@ -95,3 +95,14 @@ Built as decided, with these settlements found while building (the founder appro
 7. **PR 2 waits for release B.** Until the old columns go, `toLegacy` sends a dark theme without a light base (Black Gold) to an older storefront as an unknown preset.
 
 Verified: every element's computed colours on 9 pages (home, order, Membership, Night Market with dealt cards, Joki, Track Order, Check ID, the Menu drawer at 390 px, home at 1280 px) for the six themes, before and after, through the canvas so colour syntax doesn't matter: Digital Architect, Cyber Bumblebee and `bumblebee-dark` 0 changes; the only changes anywhere are the six fixes above.
+
+### 2026-11-28 addendum — PR 2: the dark themes, released together with PR 1
+
+Revises decision 16 (two releases) and the PR 1 addendum's item 7 (PR 2 after release B).
+
+1. **The dark themes (founder).** From seven candidates shown on real pages with PajoStore's logo (Membership, Night Market, Joki included): **Black Gold** (from PajoStore's logo), **Midnight Cobalt** (deep navy, electric blue, orange) and **Crimson Night** (red-black, crimson, gold). Cosmic Night, Darkmatter, Neon Arcade and Vintage Paper were not taken; more are added when an Affiliate asks (decision 15). Every dark theme's shadow is black.
+2. **`bumblebee-dark` is removed.** A migration moves every brand on it to Black Gold (production, read-only 2026-11-28: PajoStore and FixFast Demo). The founder saw PajoStore before and after and tells PajoStore on WhatsApp.
+3. **One release for PR 1 and PR 2 (founder).** So that a storefront that predates `theme` never shows a dark brand in PekanGame's colours during the deploy, every dark theme reads as the old `bumblebee` + `dark` pair (`toLegacy`), and an old dark pair maps to Black Gold (`fromLegacy`, `themeFromLegacy`, `LEGACY_DARK`). PajoStore keeps the Bumblebee dark look until its storefront updates, then shows Black Gold. Release B still drops the old pair and these mappings.
+4. **Payment badges read roles.** "Active" is `success` on `success`/10 and "Activating" is `warning-text` on `warning`/10, so they follow the theme (on Digital Architect and Cyber Bumblebee: a slightly darker green and a brown-gold instead of Tailwind's emerald and amber). `color-tokens.test.ts` now refuses Tailwind palette colours; `theme-contrast.test.ts` adds `warning-text` on a card.
+
+Verified: the five light themes' values are identical to PR 1 and the only component change is the two badges; Black Gold rendered by the server from the database matches the candidate the founder chose element by element, apart from the badges.

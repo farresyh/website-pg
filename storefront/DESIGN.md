@@ -131,22 +131,24 @@ ADR-150. One flat list in `storefront/src/lib/theme-presets.ts` (canonical; the 
 
 - **Digital Architect** (`default`) — PekanGame's own brand, documented above. Owned brands only (ADR-113).
 - **Cyber Bumblebee** — "Ohaha Style", bold golden yellow (`#FFC700`) + solid ink black, white highlights, pop-art energy. The raw yellow is ~1.6:1 on white, so `primary-on-surface` (deep amber `#8a6500`) carries price/link text; `secondary-container`/`secondary-fixed-dim` are solid ink black with `on-secondary-fixed-dim` in yellow, so icon badges read yellow-on-black.
-- **Cyber Bumblebee Dark** (`bumblebee-dark`) — the founder's "Bumblebee Dark v3" charcoal (ADR-113 2026-11-10 addendum). Kept unchanged until the ADR-150 PR 2 dark themes replace it.
 - **Red Giants Edition** — "Selangor Glory", crimson red (`#E51B24`) + golden yellow secondary, ink borders.
 - **Cyber Emerald** — "Soloz Classic", gamer green (`#00875a`) + neon coral secondary, clean dark outlines.
 - **Hyper Cobalt** — "Esports Cyber", electric blue (`#0052cc`) + arcade orange secondary, crisp typography.
+- **Black Gold** (dark) — built from PajoStore's logo: warm charcoal, metallic gold buttons, light-gold prices, warm white text, silver strokes.
+- **Midnight Cobalt** (dark) — deep navy layers, electric-blue buttons, arcade-orange accents.
+- **Crimson Night** (dark) — red-black layers, crimson buttons, golden accents.
 
 **The Complete-Theme Rule.** A theme sets every role; nothing falls back to Digital Architect. A missing role fails `tsc`, a non-hex value or a stray role fails `theme-presets.test.ts`.
 
 **The Readable-Pair Rule.** Every theme passes `theme-contrast.test.ts`: 4.5:1 for each text pair a component really uses (text on page, card, button, chip, nav, badge), 3:1 for the stroke. A feature that puts a new colour on another adds its pair there. Decorative icons beside text (rating stars, the hero's fire) are not text.
 
-**The Token-Not-Component Rule.** A theme is *only* a token swap — never a component-level `if (theme === 'bumblebee')` branch in JSX and never a `dark:` class. Every component reads through the semantic classes (`text-primary-on-surface`, `bg-secondary-fixed-dim`, …), never a raw hex; `color-tokens.test.ts` fails on a colour class whose role doesn't exist. The one raw colour kept is the white plate behind payment logos.
+**The Token-Not-Component Rule.** A theme is *only* a token swap — never a component-level `if (theme === 'bumblebee')` branch in JSX and never a `dark:` class. Every component reads through the semantic classes (`text-primary-on-surface`, `bg-secondary-fixed-dim`, …), never a raw hex; `color-tokens.test.ts` fails on a colour class whose role doesn't exist. The one raw colour kept is the white plate behind payment logos; Tailwind palette colours (`emerald-600`) fail the test.
 
 ### Dark Mode Rules
 
 A dark theme is a theme of its own (ADR-150), fixed for every visitor — not a viewer toggle, not `prefers-color-scheme`, and not tied to a light theme. The rules below apply to every dark theme; they exist because Digital Architect's first dark build (2026-09-11) read as generic rather than as a brand gone dark.
 
-**The Tinted-Surface Rule.** Dark `--color-surface` and its `-container-*` ramp must carry the theme's own hue family (a purple-black for Digital Architect), never a neutral `#0a0a0a`-style near-black. A neutral dark base plus one saturated accent is the "purple-and-black AI default palette" antislop names explicitly — the exact failure mode to avoid. **Exception: Cyber Bumblebee Dark** (ADR-113 2026-11-10 addendum) uses the founder's "Bumblebee Dark v3" charcoal (`#111113` page, `#18181B` card). Its identity *is* yellow on ink black, and the guard is a yellow budget: yellow only for action, the active nav, prices and product.
+**The Tinted-Surface Rule.** Dark `--color-surface` and its `-container-*` ramp must carry the theme's own hue family (a purple-black for Digital Architect), never a neutral `#0a0a0a`-style near-black. A neutral dark base plus one saturated accent is the "purple-and-black AI default palette" antislop names explicitly — the exact failure mode to avoid. **Black Gold** is the gold-tinted case: its charcoal (`#0f0e0c` page, `#1a1814` card) leans warm, and gold is kept for action, the active nav and prices (the guard Cyber Bumblebee Dark used before it, ADR-113 2026-11-10 addendum).
 
 **The Every-Surface-Retints Rule.** Every component that reads a semantic surface/secondary/tertiary token retints automatically in dark mode — no component may keep an un-retinted neutral fallback. (Digital Architect's first dark build had exactly this bug: the "Official Partners" strip rendered as a flat mid-grey slab because it fell back to an untouched default instead of a dark-mode token — audited and named 2026-09-24.)
 

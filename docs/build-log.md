@@ -2875,3 +2875,15 @@ The founder likes every light preset but not the dark modes, and asked for a the
 **Gotchas.** zsh's `GID` is read-only, so a shell variable of that name fails with "failed to change group ID". The first theme captured after a server start can render a skeleton (element count differs); a 1.2 s settle and comparing a second run settled it.
 
 **Next.** Release; then release B (drop `theme_preset`/`theme_mode` and the fallbacks); then PR 2 (dark themes, Black Gold for PajoStore).
+
+## 2026-11-28 — Item 208 PR 2: the dark themes (ADR-150 PR 2 addendum)
+
+**Why.** The founder didn't like the dark modes; PR 1 made themes complete and standalone, PR 2 replaces Cyber Bumblebee dark with dark themes of their own.
+
+**Chosen.** Seven candidates, each passing every contrast pair, were shown to the founder on local comparison pages (home, order, Membership, Night Market with cards, Joki, Menu drawer, Track Order, desktop) with PajoStore's logo: Black Gold (built from the logo), Cosmic Night and Darkmatter (adapted from tweakcn, Apache-2.0), then Midnight Cobalt, Crimson Night, Neon Arcade and Vintage Paper. The founder took Black Gold for PajoStore plus Midnight Cobalt and Crimson Night; more when an Affiliate asks.
+
+**Built.** The three themes in `theme-presets.ts` (light themes listed first, then dark); `bumblebee-dark` removed; `2026_11_30_110000_move_bumblebee_dark_to_black_gold` moves its brands (production: PajoStore, FixFast Demo). One release with PR 1 (founder): every dark theme reads as the old `bumblebee` + `dark` pair and an old dark pair maps to Black Gold, so a storefront that predates `theme` keeps PajoStore on Bumblebee dark until it updates. Payment badges on `success`/`warning-text`; the colour-class test now refuses Tailwind palette colours; contrast adds `warning-text` on a card.
+
+**Verified.** Light themes' values identical to PR 1 (compared programmatically) and the only component change is the two badge lines. Black Gold server-rendered from the database (no injected CSS) matches the chosen candidate on all 9 pages element by element, apart from the badges. The palette ban seen red (`text-emerald-600`) and green. `StorefrontThemesTest` runs the backfill and the move in order on five old pairs. Full backend suite 4,353 passed; Pint. Storefront `npm test` (73), `tsc`, `eslint`, `build`; portal `tsc`, `npm test`. Local dev DB migrated.
+
+**Next.** One release for PR 1 + PR 2 when the founder asks (two migrations); the founder tells PajoStore. Then release B.
