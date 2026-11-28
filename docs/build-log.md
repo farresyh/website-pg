@@ -2887,3 +2887,11 @@ The founder likes every light preset but not the dark modes, and asked for a the
 **Verified.** Light themes' values identical to PR 1 (compared programmatically) and the only component change is the two badge lines. Black Gold server-rendered from the database (no injected CSS) matches the chosen candidate on all 9 pages element by element, apart from the badges. The palette ban seen red (`text-emerald-600`) and green. `StorefrontThemesTest` runs the backfill and the move in order on five old pairs. Full backend suite 4,353 passed; Pint. Storefront `npm test` (73), `tsc`, `eslint`, `build`; portal `tsc`, `npm test`. Local dev DB migrated.
 
 **Next.** One release for PR 1 + PR 2 when the founder asks (two migrations); the founder tells PajoStore. Then release B.
+
+## 2026-11-28 — Release #897: storefront theme token system and dark themes (item 208)
+
+The founder asked (and had told PajoStore). `staging` → `main`, merge `eb1b22f4`, CI green including `deploy`; box release `84262470`, migration batch 85 (the `theme` column with backfill, then `bumblebee-dark` → Black Gold). Carries #894, #895, #896.
+
+**Checked on prod after deploy (read-only).** `/api/health` 200; Horizon running; both migrations ran. `affiliate_branding`: PekanGame `default`, FixFast Demo `cobalt` (changed by hand earlier the same day, 12:37 MYT, from Bumblebee dark), OhahaStore `bumblebee`, PajoStore `black-gold` with the old pair `bumblebee` + `dark` kept in step. The branding payload carries `theme` plus the old pair for all four hosts. The live HTML of pajostore.com, fixfastapp.com, pekangame.com and ohahastore.com carries each brand's full theme (PajoStore primary `#d4a82a`, black shadow; FixFast navy `on-secondary`). pajostore.com at phone size shows Black Gold.
+
+**Next.** Release B: drop `theme_preset`/`theme_mode`, the old-pair mappings (`themeFromLegacy`, `fromLegacy`/`toLegacy`, `LEGACY_DARK`) and the payload's old fields.
