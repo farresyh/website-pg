@@ -2895,3 +2895,11 @@ The founder asked (and had told PajoStore). `staging` → `main`, merge `eb1b22f
 **Checked on prod after deploy (read-only).** `/api/health` 200; Horizon running; both migrations ran. `affiliate_branding`: PekanGame `default`, FixFast Demo `cobalt` (changed by hand earlier the same day, 12:37 MYT, from Bumblebee dark), OhahaStore `bumblebee`, PajoStore `black-gold` with the old pair `bumblebee` + `dark` kept in step. The branding payload carries `theme` plus the old pair for all four hosts. The live HTML of pajostore.com, fixfastapp.com, pekangame.com and ohahastore.com carries each brand's full theme (PajoStore primary `#d4a82a`, black shadow; FixFast navy `on-secondary`). pajostore.com at phone size shows Black Gold.
 
 **Next.** Release B: drop `theme_preset`/`theme_mode`, the old-pair mappings (`themeFromLegacy`, `fromLegacy`/`toLegacy`, `LEGACY_DARK`) and the payload's old fields.
+
+## 2026-11-28 — Item 208 release B: the old theme pair dropped (ADR-150 decision 10, contract)
+
+**Why.** Release #897 moved every reader and writer to `affiliate_branding.theme` and kept `theme_preset` + `theme_mode` in step only for the deploy window. That window is over (the storefront and portal on `main` read `theme`; the 300 s caches have turned over), so the old pair goes.
+
+**Built.** Migration `2026_11_30_120000_drop_theme_preset_and_mode_from_affiliate_branding` (its `down()` re-adds the pair from `theme`, a dark theme as `bumblebee` + `dark`). `StorefrontThemes` loses `fromLegacy`, `toLegacy`, `LEGACY_DARK`, `legacyAffiliatePresets` and `mode`; the payload carries `theme` only. `UpdateBrandingRequest` drops the old rules; the portal controller keeps the current theme when a save names none. Storefront: `themeFromLegacy` and `LEGACY_DARK_THEME_ID` removed; `branding.ts` reads `theme`, defaulting to Digital Architect.
+
+**Verified.** Full backend suite 4,351 passed; Pint. Migration up, rollback and up again on a scratch sqlite: rollback restores `black-gold` as `bumblebee` + `dark`. Storefront `npm test` (72), `tsc`, `eslint`, `build`; portal `tsc`. No remaining reader of `theme_preset`/`theme_mode` outside history and the two tests that assert their absence. Local dev DB migrated.
