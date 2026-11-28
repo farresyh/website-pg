@@ -7,8 +7,8 @@ use App\Models\LedgerEntry;
 use App\Models\Voucher;
 use App\Models\VoucherRedemption;
 use App\Services\Voucher\VoucherService;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Process;
+use Tests\Concerns\FreshMigratedDatabase;
 use Tests\Support\PartialComboOrders;
 use Tests\TestCase;
 
@@ -25,8 +25,7 @@ use Tests\TestCase;
 class OrderSettlementConcurrencyTest extends TestCase
 {
     // Not RefreshDatabase — see LedgerWithdrawConcurrencyTest for why.
-    use DatabaseMigrations;
-
+    use FreshMigratedDatabase;
     use PartialComboOrders;
 
     public function test_only_one_of_two_simultaneous_voucher_settlements_succeeds(): void

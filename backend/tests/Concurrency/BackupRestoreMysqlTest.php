@@ -5,10 +5,10 @@ namespace Tests\Concurrency;
 use App\Models\Game;
 use App\Services\Backup\BackupRestorer;
 use App\Services\Backup\BackupRestoreTester;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
 use PDO;
 use Spatie\Backup\Tasks\Backup\DbDumperFactory;
+use Tests\Concerns\FreshMigratedDatabase;
 use Tests\TestCase;
 
 /**
@@ -27,7 +27,7 @@ use Tests\TestCase;
  */
 class BackupRestoreMysqlTest extends TestCase
 {
-    use DatabaseMigrations;
+    use FreshMigratedDatabase;
 
     private function root(): PDO
     {

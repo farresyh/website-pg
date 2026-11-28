@@ -10,8 +10,8 @@ use App\Models\SupplierLedgerEntry;
 use App\Models\Voucher;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Process;
+use Tests\Concerns\FreshMigratedDatabase;
 use Tests\TestCase;
 
 /**
@@ -26,7 +26,7 @@ use Tests\TestCase;
 class ManualCorrectionConcurrencyTest extends TestCase
 {
     // Not RefreshDatabase — see LedgerWithdrawConcurrencyTest for why.
-    use DatabaseMigrations;
+    use FreshMigratedDatabase;
 
     private function failedManualOrder(): Order
     {

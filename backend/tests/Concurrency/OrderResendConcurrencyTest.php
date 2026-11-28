@@ -10,8 +10,8 @@ use App\Models\Package;
 use App\Models\Supplier;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Process;
+use Tests\Concerns\FreshMigratedDatabase;
 use Tests\TestCase;
 
 /**
@@ -27,7 +27,7 @@ use Tests\TestCase;
 class OrderResendConcurrencyTest extends TestCase
 {
     // Not RefreshDatabase — see LedgerWithdrawConcurrencyTest for why.
-    use DatabaseMigrations;
+    use FreshMigratedDatabase;
 
     public function test_two_simultaneous_resends_deliver_once_and_agree_on_what_was_sent(): void
     {

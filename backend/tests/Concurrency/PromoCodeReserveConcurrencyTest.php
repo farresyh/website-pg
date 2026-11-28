@@ -9,8 +9,8 @@ use App\Models\Package;
 use App\Models\PromoCode;
 use App\Models\PromoCodeRedemption;
 use App\Models\Supplier;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Process;
+use Tests\Concerns\FreshMigratedDatabase;
 use Tests\TestCase;
 
 /**
@@ -24,7 +24,7 @@ use Tests\TestCase;
  */
 class PromoCodeReserveConcurrencyTest extends TestCase
 {
-    use DatabaseMigrations;
+    use FreshMigratedDatabase;
 
     public function test_one_customer_racing_two_kols_codes_gets_one_discount(): void
     {

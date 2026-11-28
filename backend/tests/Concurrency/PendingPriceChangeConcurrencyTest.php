@@ -7,9 +7,9 @@ use App\Models\Package;
 use App\Models\PendingPriceChange;
 use App\Models\Supplier;
 use App\Models\SupplierProduct;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Process;
+use Tests\Concerns\FreshMigratedDatabase;
 use Tests\TestCase;
 
 /**
@@ -28,7 +28,7 @@ use Tests\TestCase;
 class PendingPriceChangeConcurrencyTest extends TestCase
 {
     // Not RefreshDatabase — see LedgerWithdrawConcurrencyTest for why.
-    use DatabaseMigrations;
+    use FreshMigratedDatabase;
 
     public function test_only_one_of_two_simultaneous_sync_runs_flags_the_same_package_swing(): void
     {

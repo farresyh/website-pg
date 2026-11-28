@@ -10,8 +10,8 @@ use App\Models\ResellerTier;
 use App\Models\Supplier;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Process;
+use Tests\Concerns\FreshMigratedDatabase;
 use Tests\TestCase;
 
 /**
@@ -25,7 +25,7 @@ use Tests\TestCase;
 class ResellerClosureConcurrencyTest extends TestCase
 {
     // Not RefreshDatabase: the spawned processes must see the committed rows.
-    use DatabaseMigrations;
+    use FreshMigratedDatabase;
 
     /** @return array<string, string> */
     private function env(): array
