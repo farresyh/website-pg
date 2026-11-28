@@ -203,15 +203,15 @@ class BrandingControllerTest extends TestCase
             ->assertJsonPath('branding.theme', 'default')
             ->assertJsonPath('branding.theme_mode', 'light');
 
-        foreach (['midnight', 'default'] as $refused) {
+        foreach (['midnight', 'default', 'bumblebee-dark'] as $refused) {
             // Digital Architect is owned brands only (ADR-150 decision 12).
             $this->withToken($token)->putJson('/api/affiliate/storefront/branding', ['store_name' => 'Acme Games', 'theme' => $refused])
                 ->assertStatus(422)->assertJsonValidationErrors('theme');
         }
 
-        $this->withToken($token)->putJson('/api/affiliate/storefront/branding', ['store_name' => 'Acme Games', 'theme' => 'bumblebee-dark'])
+        $this->withToken($token)->putJson('/api/affiliate/storefront/branding', ['store_name' => 'Acme Games', 'theme' => 'black-gold'])
             ->assertOk()
-            ->assertJsonPath('branding.theme', 'bumblebee-dark')
+            ->assertJsonPath('branding.theme', 'black-gold')
             ->assertJsonPath('branding.theme_preset', 'bumblebee')
             ->assertJsonPath('branding.theme_mode', 'dark');
     }
@@ -222,7 +222,7 @@ class BrandingControllerTest extends TestCase
         $token = $this->tokenFor($affiliate);
 
         $this->withToken($token)->putJson('/api/affiliate/storefront/branding', ['store_name' => 'Acme Games', 'theme_preset' => 'bumblebee', 'theme_mode' => 'dark'])
-            ->assertOk()->assertJsonPath('branding.theme', 'bumblebee-dark');
+            ->assertOk()->assertJsonPath('branding.theme', 'black-gold');
 
         // A field left out keeps its current value.
         $this->withToken($token)->putJson('/api/affiliate/storefront/branding', ['store_name' => 'Acme Games', 'theme_mode' => 'light'])

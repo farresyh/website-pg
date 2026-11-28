@@ -17,38 +17,40 @@ class StorefrontThemesTest extends TestCase
     {
         $this->assertTrue(StorefrontThemes::exists('default'));
         $this->assertNotContains('default', StorefrontThemes::affiliateSelectable());
-        $this->assertContains('bumblebee-dark', StorefrontThemes::affiliateSelectable());
+        $this->assertContains('black-gold', StorefrontThemes::affiliateSelectable());
+        $this->assertNotContains('bumblebee-dark', StorefrontThemes::affiliateSelectable());
         $this->assertSame(['bumblebee', 'redgiants', 'emerald', 'cobalt'], StorefrontThemes::legacyAffiliatePresets());
     }
 
     public function test_the_old_pair_and_the_theme_map_both_ways(): void
     {
-        $this->assertSame('bumblebee-dark', StorefrontThemes::fromLegacy('bumblebee', 'dark'));
-        $this->assertSame('emerald', StorefrontThemes::fromLegacy('emerald', 'dark'));
+        $this->assertSame('black-gold', StorefrontThemes::fromLegacy('bumblebee', 'dark'));
+        $this->assertSame('emerald', StorefrontThemes::fromLegacy('emerald', 'light'));
         $this->assertSame('default', StorefrontThemes::fromLegacy(null, null));
         $this->assertSame('default', StorefrontThemes::fromLegacy('ocean', 'light'));
-        $this->assertSame(['bumblebee', 'dark'], StorefrontThemes::toLegacy('bumblebee-dark'));
+        // Every dark theme reads as Cyber Bumblebee dark to a storefront that predates `theme`.
+        $this->assertSame(['bumblebee', 'dark'], StorefrontThemes::toLegacy('black-gold'));
+        $this->assertSame(['bumblebee', 'dark'], StorefrontThemes::toLegacy('crimson-night'));
         $this->assertSame(['cobalt', 'light'], StorefrontThemes::toLegacy('cobalt'));
     }
 
-    public function test_the_backfill_gives_each_old_pair_its_theme(): void
+    public function test_the_backfill_then_the_move_give_each_old_pair_its_theme(): void
     {
-        $pairs = [['bumblebee', 'dark'], ['bumblebee', 'light'], ['emerald', 'dark'], ['default', 'light'], ['cobalt', 'light']];
-        foreach ($pairs as [$preset, $mode]) {
+        $expected = [['bumblebee', 'dark', 'black-gold'], ['bumblebee', 'light', 'bumblebee'], ['emerald', 'dark', 'emerald'], ['default', 'light', 'default'], ['cobalt', 'light', 'cobalt']];
+        foreach ($expected as [$preset, $mode]) {
             $affiliate = Affiliate::query()->create(['business_name' => "{$preset} {$mode}", 'email' => "{$preset}-{$mode}@x.test", 'markup_pct' => 0, 'status' => 'active']);
             AffiliateBranding::withoutAffiliateScope()->create(['affiliate_id' => $affiliate->id, 'store_name' => 'S', 'theme_preset' => $preset, 'theme_mode' => $mode]);
         }
 
-        $migration = require database_path('migrations/2026_11_30_100000_add_theme_to_affiliate_branding_table.php');
-        $migration->down();
-        $migration->up();
+        $backfill = require database_path('migrations/2026_11_30_100000_add_theme_to_affiliate_branding_table.php');
+        $move = require database_path('migrations/2026_11_30_110000_move_bumblebee_dark_to_black_gold.php');
+        $backfill->down();
+        $backfill->up();
+        $move->up();
 
-        foreach ($pairs as [$preset, $mode]) {
-            $this->assertSame(
-                StorefrontThemes::fromLegacy($preset, $mode),
-                AffiliateBranding::withoutAffiliateScope()->where('theme_preset', $preset)->where('theme_mode', $mode)->value('theme'),
-                "{$preset} + {$mode}",
-            );
+        foreach ($expected as [$preset, $mode, $theme]) {
+            $this->assertSame($theme, AffiliateBranding::withoutAffiliateScope()->where('theme_preset', $preset)->where('theme_mode', $mode)->value('theme'), "{$preset} + {$mode}");
+            $this->assertTrue(StorefrontThemes::exists($theme), $theme);
         }
     }
 }
