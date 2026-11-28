@@ -11,11 +11,11 @@ use App\Models\Supplier;
 use App\Services\Fulfillment\OrderFulfillmentService;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Process\InvokedProcess;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Queue;
 use RuntimeException;
+use Tests\Concerns\FreshMigratedDatabase;
 use Tests\TestCase;
 
 /**
@@ -30,7 +30,7 @@ use Tests\TestCase;
 class ComboLegKilledWorkerConcurrencyTest extends TestCase
 {
     // Not RefreshDatabase — see LedgerWithdrawConcurrencyTest for why.
-    use DatabaseMigrations;
+    use FreshMigratedDatabase;
 
     private const ENV = [
         'APP_ENV' => 'testing',

@@ -5,9 +5,9 @@ namespace Tests\Concurrency;
 use App\Models\Order;
 use App\Models\Voucher;
 use App\Models\VoucherRedemption;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Process;
+use Tests\Concerns\FreshMigratedDatabase;
 use Tests\TestCase;
 
 /**
@@ -22,7 +22,7 @@ use Tests\TestCase;
  */
 class OrderPaymentOutcomeConcurrencyTest extends TestCase
 {
-    use DatabaseMigrations;
+    use FreshMigratedDatabase;
 
     public function test_a_racing_paid_and_failed_never_fulfil_an_order_whose_voucher_went_back(): void
     {

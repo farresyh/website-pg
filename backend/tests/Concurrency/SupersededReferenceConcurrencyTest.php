@@ -11,8 +11,8 @@ use App\Models\Supplier;
 use App\Models\SupplierReference;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Process;
+use Tests\Concerns\FreshMigratedDatabase;
 use Tests\TestCase;
 
 /**
@@ -27,7 +27,7 @@ use Tests\TestCase;
  */
 class SupersededReferenceConcurrencyTest extends TestCase
 {
-    use DatabaseMigrations;
+    use FreshMigratedDatabase;
 
     private const ENV = [
         'APP_ENV' => 'testing',

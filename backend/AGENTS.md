@@ -43,8 +43,11 @@ Laravel-specific, loaded only when working inside `backend/`.
   `VoucherService::redeem()`, `OrderFulfillmentService::fulfill()`, all
   `DB::transaction()` + `lockForUpdate()`, each backed by a
   `tests/Concurrency/*ConcurrencyTest.php` that spawns a second real process
-  (`DatabaseMigrations`, not `RefreshDatabase`: the latter wraps a test in one
-  uncommitted transaction, so the spawned process would never see seeded data).
+  (`use FreshMigratedDatabase` from `tests/Concerns`, never `RefreshDatabase`,
+  which wraps a test in one uncommitted transaction the spawned process can't
+  see, and not `DatabaseMigrations`, whose rollback after every test doubled
+  the suite's time; CI loads a snapshot of the migrated database instead of
+  running every migration per test).
   Follow this pattern for any new code that touches balance or delivery
   state under possible concurrent access (e.g. duplicate webhook delivery).
 - **Fulfillment is queued, never inline on the request/webhook thread**

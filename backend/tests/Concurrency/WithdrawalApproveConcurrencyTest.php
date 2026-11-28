@@ -7,8 +7,8 @@ use App\Models\LedgerEntry;
 use App\Models\Withdrawal;
 use App\Services\Ledger\LedgerService;
 use App\Services\Withdrawal\WithdrawalStatus;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Process;
+use Tests\Concerns\FreshMigratedDatabase;
 use Tests\TestCase;
 
 /**
@@ -26,7 +26,7 @@ use Tests\TestCase;
 class WithdrawalApproveConcurrencyTest extends TestCase
 {
     // Not RefreshDatabase — see LedgerWithdrawConcurrencyTest for why.
-    use DatabaseMigrations;
+    use FreshMigratedDatabase;
 
     public function test_only_one_of_two_simultaneous_approvals_succeeds(): void
     {

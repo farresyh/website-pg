@@ -7,8 +7,8 @@ use App\Models\NightMarketCard;
 use App\Models\Order;
 use App\Models\Package;
 use App\Models\Supplier;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Process;
+use Tests\Concerns\FreshMigratedDatabase;
 use Tests\TestCase;
 
 /**
@@ -24,7 +24,7 @@ use Tests\TestCase;
  */
 class NightMarketCardReserveConcurrencyTest extends TestCase
 {
-    use DatabaseMigrations;
+    use FreshMigratedDatabase;
 
     public function test_two_checkouts_of_one_card_reserve_it_once(): void
     {

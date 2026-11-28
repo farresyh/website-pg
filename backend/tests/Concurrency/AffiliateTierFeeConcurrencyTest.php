@@ -8,8 +8,8 @@ use App\Models\AffiliateSubscription;
 use App\Models\LedgerEntry;
 use App\Services\Affiliate\AffiliateSubscriptionStatus;
 use App\Services\Ledger\LedgerService;
-use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\Process;
+use Tests\Concerns\FreshMigratedDatabase;
 use Tests\TestCase;
 
 /**
@@ -33,7 +33,7 @@ use Tests\TestCase;
  */
 class AffiliateTierFeeConcurrencyTest extends TestCase
 {
-    use DatabaseMigrations;
+    use FreshMigratedDatabase;
 
     public function test_two_simultaneous_tier_fee_charges_debit_the_fee_only_once(): void
     {
