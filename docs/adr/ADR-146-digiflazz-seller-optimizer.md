@@ -1,6 +1,6 @@
 # ADR-146: Digiflazz seller optimizer — the backend picks each SKU's seller in the Digiflazz buyer panel, cheapest first, on a schedule
 
-> **Standing (2026-11-28):** In force (Accepted after a grill and a money code trace, both 2026-11-21); reads cutoff through [ADR-147](./ADR-147-supplier-cutoff-and-price-sync-revamp.md), built first. The 2026-11-23 addendum records Phase 1 as built (a background command, not the price-sync lane). The 2026-11-28 addendum keeps the session cookie the panel renews (revises decision 8) and records that Digiflazz allows automated use (S4). Extends [ADR-030](./ADR-030-digiflazz-supplier-integration.md) and [ADR-067](./ADR-067-digiflazz-adapter-completion.md) (the Digiflazz integration) and [ADR-138](./ADR-138-package-sale-lifecycle.md) (price swing holds).
+> **Standing (2026-11-29):** In force (Accepted after a grill and a money code trace, both 2026-11-21); reads cutoff through [ADR-147](./ADR-147-supplier-cutoff-and-price-sync-revamp.md), built first. The 2026-11-23 addendum records Phase 1 as built (a background command, not the price-sync lane). The 2026-11-28 addendum keeps the session cookie the panel renews (revises decision 8) and records that Digiflazz allows automated use (S4). The 2026-11-29 addendum accepts Phase 2 (Live): it revises decisions 2, 7, 11, 14 and 17, and withdraws the ADR-138 exemption (cost follows through the ordinary price sync).
 
 **Status:** Accepted, 2026-11-21. PRD §16 item 200. Discussed with the founder in Malay, grilled the same day (three rounds, questions S1–S11), then stress-tested at the founder's request. The founder agreed every decision below. Decisions 15–24 come from the grill. The stress test revised decisions 5, 7 and 19 and added 25. The money code trace is recorded under its own heading.
 
@@ -145,3 +145,46 @@ Built on `feature/digiflazz-seller-optimizer-p1` (PRD §16 item 200). The panel 
 **Founder, 2026-11-28, for Phase 2.** The optimizer's purpose is a routine that keeps every SKU on an available seller, cheapest first, and takes the PC script off the founder's hands. PUBG Mobile starts on Auto; the founder sets a Trusted list on `/middleware/seller-optimizer` (built in Phase 1) if cheap PUBG sellers fail. Before Live, decision 7's tolerance still has to be set. Run #21's 54 mismatches: 37 within Rp100 (sellers moving prices between the hourly sync and the read), and 9 over Rp2,000 that are not price moves: every `MCGG_MY_*_PG1` on AgenH2H com shows a round panel price (Rp40,000 … Rp2,000,000) about 10% over the price list, in all 15 runs, with no sales. The Phase 2 grill explains that one before it trusts panel prices.
 
 **Consequence to track.** After release, the stored cookie should change after every run and no run should end `session_expired` past 48 hours from the last paste. If one does, the session is not renewed the way it was read on 2026-11-28.
+
+### 2026-11-29 addendum — Phase 2 (Live): grilled, stress-tested, code-traced, built
+
+**Status:** Accepted, 2026-11-29. The founder asked to go on to Live (2026-11-28 addendum). Grilled with the founder in Malay (Q1–Q14), then stress-tested against the code (S1–S7) and code-traced (money path). Built on `feature/seller-optimizer-live`.
+
+**Facts found first (prod, read-only, 2026-11-29).**
+- The panel price is what Digiflazz charges. Both orders placed near a recorded mismatch (`MLBB_MY_345_PG1`, panel Rp100,735, price list Rp100,706) were charged Rp100,735.
+- The 9 large mismatches of 2026-11-28 (`MCGG_MY_*_PG1`, AgenH2H com) were a real price rise: the snapshot shows Rp36,4xx until 04:33 UTC, Rp40,000 from 11:05, and the price list followed at the 16:00 sync.
+- The save payload, from the panel's public bundle (`selectSeller` in chunk 41): the product row as listed, its seller fields replaced by the chosen seller SKU's row (`seller`, `seller_sku_id` = `id`, `seller_sku_id_int` = `id_int`, `seller_connection_type` = `connectionType`, `seller_sku_code`, `seller_sku_desc` = `deskripsi`, `price`, `stock`, `unlimited_stock`, `seller_details`, `status_sellerSku`, `faktur`, `start_cut_off`, `end_cut_off`, `multi` (false for a jabber seller), `multi_counter`), `change: true`, POSTed as `{products: [row]}` to `update/multiple`.
+- `max_price` ("Harga Max") is empty on all 1,589 rows, so it limits nothing; the payload passes it through untouched.
+- Volume: MLBB Malaysia, PUBG Mobile Global and MLBB Indonesia carried 683 of 810 Digiflazz orders in 30 days (84%), with 51 switches in run #22.
+
+**Decisions (founder).**
+1. **Q1, revises decision 7's gate.** "Live is not turned on while the prices differ" is dropped: it could never pass, and the panel price is the true one. Mismatches stay a report on the page.
+2. **Q2, revises decision 7's cost path.** The optimizer writes no cost. After a Live run that saved anything, it queues the ordinary full price sync (`SyncSupplierPricesJob`, the same dispatch as the hourly schedule and the Sync now button). Package cost keeps one writer and ADR-138 applies unchanged: a rise at once, a drop of 30% or more held 24 hours (selling at the old, higher cost), the mass breaker as is. ADR-138's exemption for the optimizer is withdrawn. Gap: the minutes until the sync runs, for rises only (run #21's rises: −RM2.21 a month); every order's profit is recomputed from its real cost anyway (ADR-111).
+3. **Q3.** Live starts with MLBB Malaysia, MLBB Indonesia and PUBG Mobile Global on Auto.
+4. **Q4, revises decision 11.** One code per save call. A 422 marks that code `rejected` and the run goes on; any other unexpected answer still stops the run.
+5. **Q5.** After its saves, the run reads the product list again; a save counts (`accepted`) only when the code is on the chosen seller SKU, otherwise `not_applied`.
+6. **Q6, revises decision 14.** Email only when the founder has something to do: session expired, run stopped, a cost rise, a save refused or not applied, the time budget hit. Normal runs are on the page.
+7. **Q7.** No seller failure report yet; the founder moves a game to a Trusted list if its cheap sellers fail. The reliability score stays a later step.
+8. **Q8, Q14.** The first Live run is a Run now in daytime with the founder watching, after the cookie renewal has proven itself on prod.
+9. **Q9.** Run now runs in the current mode (a Dry run when Off). It saves only when queued in Live and the mode is still Live when it starts.
+10. **Q10, revises decision 2's "Manual: never touched".** A Manual game, and a Trusted list with no seller, is still read and reported as Auto would decide it (outcome `dry_run`), never saved. The read count is what Dry run reads today.
+11. **Q11.** For an Auto game the founder stops the PC script and hand changes (decision 23) and pins a SKU to keep a hand-picked seller.
+12. **Q12.** No undo; the run's drill-down shows each code's old seller.
+13. **Q13, revises decision 17 and addendum item 6.** A game with no policy row is Manual (`SellerChoice::DEFAULT_POLICY`, read through `policyFor()` by the optimizer and the page; choosing the default deletes the row).
+
+**Stress test (S1–S7), each built.**
+- S1: each save reads that code's seller list again and sends that fresh row; a seller SKU that is gone, can't serve or now costs more than decided is `stale`, not saved.
+- S2: a run stops saving 45 minutes after it started (`SAVE_BUDGET_MINUTES`), inside the 60-minute lock, so two runs never save at once; the rest is `deferred`.
+- S3: the default policy has one source (decision 13 above).
+- S4: each alert kind goes out at most once per Malaysia day (an atomic cache claim).
+- S5: a failed step in a swap leaves the pair for the next run to finish; the codes are reported.
+- S6: GET and POST share one paced, backed-off request path.
+- S7: a run records `estimated_monthly_saving_sen` (every suggestion) and `saved_monthly_saving_sen` (accepted saves, Live only); the page shows both.
+
+**How a product is saved (`SellerSaver`).** A code is saved once no other code of the product holds its target. A target held by a code that won't move (failed, pinned, not ours) can't be freed: `stale`. When every pending target is held by another pending code (an inverted pair), the last code stands on a third seller (cheapest that can serve and that no code holds or wants), then the others move. Outcomes: `dry_run`, `saved` (taken, not yet read back), `accepted`, `rejected`, `stale`, `not_applied`, `deferred`. Two new nullable columns: `digiflazz_seller_decisions.to_seller_sku_id`, `digiflazz_seller_runs.saved_monthly_saving_sen`.
+
+**Money code trace.** Package cost: one writer, `PackageCostService` through the price sync; the optimizer only queues the sync, on the one-worker `price-sync` lane, so syncs never overlap. Every pricing basis (Standard, Member, Affiliate tier, Reseller wallet) reads the stored cost at order time and follows after the sync. An order in flight across a switch is reconciled by `real_cost_price_sen` (ADR-111), and a Pending order re-sent with the same reference replays Digiflazz's stored result. No combo, voucher, ledger or wallet path is touched.
+
+**Consequence to track.**
+- The first Live run: the read-back marks the saves `accepted`, and the sync after it brings the price list (and so package cost) to the new seller's price. If the price list lags the seller change, Q2 is revisited.
+- Whether a refused save leaves any trace in the panel's "Perubahan belum disimpan" state for the founder's own browser (the script's old problem).

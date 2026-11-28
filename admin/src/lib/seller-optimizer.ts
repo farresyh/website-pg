@@ -1,7 +1,7 @@
 import { apiFetch } from "@/lib/api-client";
 
-/** ADR-146: mirrors backend SellerOptimizerController. Phase 1 has Off and Dry run only. */
-export type OptimizerMode = "off" | "dry_run";
+/** ADR-146: mirrors backend SellerOptimizerController. Live saves Auto and Trusted-list games (Phase 2). */
+export type OptimizerMode = "off" | "dry_run" | "live";
 export type SellerPolicy = "auto" | "trusted" | "manual";
 
 export interface OptimizerGame {
@@ -21,7 +21,7 @@ export interface OptimizerPin {
 
 export interface OptimizerRun {
   id: number;
-  mode: string;
+  mode: "dry_run" | "live";
   /** schedule, or admin for Run now. */
   trigger: "schedule" | "admin";
   status: "queued" | "running" | "completed" | "stopped" | "session_expired";
@@ -30,7 +30,10 @@ export interface OptimizerRun {
   switches: number;
   skips: number;
   price_mismatches: number;
+  /** Every suggestion of the run, saved or not. */
   estimated_monthly_saving_sen: number | null;
+  /** Live only: the saves the panel accepted. */
+  saved_monthly_saving_sen: number | null;
   started_at: string;
   finished_at: string | null;
 }
@@ -60,8 +63,22 @@ export interface OptimizerDecision {
   pricelist_price_idr: number | null;
   units_30d: number;
   estimated_monthly_saving_sen: number | null;
+  outcome: DecisionOutcome;
   game: { id: number; name: string } | null;
 }
+
+export type DecisionOutcome = "dry_run" | "saved" | "accepted" | "rejected" | "stale" | "not_applied" | "deferred";
+
+/** What happened to a switch in a Live run; `dry_run` is a suggestion that was not saved. */
+export const OUTCOME_LABELS: Record<DecisionOutcome, { label: string; severity: "success" | "info" | "warn" | "danger" | "secondary" }> = {
+  dry_run: { label: "Not saved", severity: "secondary" },
+  saved: { label: "Saved, not checked", severity: "info" },
+  accepted: { label: "Saved", severity: "success" },
+  rejected: { label: "Refused by panel", severity: "danger" },
+  stale: { label: "Price moved, skipped", severity: "warn" },
+  not_applied: { label: "Panel did not apply", severity: "danger" },
+  deferred: { label: "Out of time, next run", severity: "warn" },
+};
 
 const BASE = "/api/middleware/seller-optimizer";
 
@@ -81,7 +98,7 @@ export const removePin = (pinId: number) => apiFetch<OptimizerState>(`${BASE}/pi
 
 export const listRuns = () => apiFetch<OptimizerRun[]>(`${BASE}/runs`);
 
-/** Queues a Dry run; the backend starts it within a minute. */
+/** Queues a run in the current mode (a Dry run when Off); the backend starts it within a minute. */
 export const runNow = () => apiFetch<OptimizerRun>(`${BASE}/runs`, { method: "POST" });
 
 export const listDecisions = (runId: number, action: DecisionAction) =>

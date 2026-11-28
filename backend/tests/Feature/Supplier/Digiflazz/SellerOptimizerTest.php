@@ -176,7 +176,8 @@ class SellerOptimizerTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_a_manual_game_is_not_read(): void
+    /** 2026-11-29 addendum Q10: a Manual game is read and reported as Auto would decide it, never saved. */
+    public function test_a_manual_game_is_read_and_reported_as_auto_would_decide(): void
     {
         $this->package('HTP_GB_20_PG1', 8042);
         DigiflazzSellerPolicy::query()->create(['game_id' => $this->game->id, 'policy' => SellerChoice::MANUAL]);
@@ -184,7 +185,8 @@ class SellerOptimizerTest extends TestCase
 
         $run = $this->optimizer()->run($this->supplier);
 
-        $this->assertSame(['completed', 0, 0], [$run->status, $run->skus_read, $this->sellerCalls]);
+        $this->assertSame(['completed', 1, 1, 1], [$run->status, $run->skus_read, $this->sellerCalls, $run->switches]);
+        $this->assertSame(['Cheap', 'dry_run'], [$run->decisions()->sole()->to_seller, $run->decisions()->sole()->outcome]);
     }
 
     public function test_an_expired_session_stops_the_run_and_says_so(): void

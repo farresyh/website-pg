@@ -31,14 +31,15 @@ class SellerOptimizerControllerTest extends TestCase
         Sanctum::actingAs(AdminUser::factory()->create(['role' => 'super_admin']));
     }
 
-    public function test_it_starts_off_with_every_game_on_auto_and_no_cookie(): void
+    /** 2026-11-29 addendum Q13: a game with no policy is Manual, so Live saves nothing the founder hasn't chosen. */
+    public function test_it_starts_off_with_every_game_on_manual_and_no_cookie(): void
     {
         $this->getJson('/api/middleware/seller-optimizer')->assertOk()
             ->assertJsonPath('mode', 'off')
             ->assertJsonPath('has_cookie', false)
             ->assertJsonPath('rise_cap_pct', 30)
             ->assertJsonPath('games.0.name', 'Heartopia')
-            ->assertJsonPath('games.0.policy', 'auto')
+            ->assertJsonPath('games.0.policy', 'manual')
             ->assertJsonPath('games.0.skus', 1);
     }
 
@@ -55,18 +56,33 @@ class SellerOptimizerControllerTest extends TestCase
         $this->assertEquals(25, $config[SellerOptimizer::RISE_CAP_KEY]);
     }
 
-    public function test_live_is_not_a_phase_1_mode(): void
+    public function test_live_is_a_mode_and_an_unknown_one_is_refused(): void
     {
-        $this->putJson('/api/middleware/seller-optimizer/settings', ['mode' => 'live', 'rise_cap_pct' => 30])->assertUnprocessable();
+        $this->putJson('/api/middleware/seller-optimizer/settings', ['mode' => 'live', 'rise_cap_pct' => 30])->assertOk()->assertJsonPath('mode', 'live');
+        $this->putJson('/api/middleware/seller-optimizer/settings', ['mode' => 'turbo', 'rise_cap_pct' => 30])->assertUnprocessable();
     }
 
-    public function test_a_game_policy_round_trips_and_auto_removes_it(): void
+    public function test_run_now_in_live_queues_a_live_run_and_off_a_dry_run(): void
+    {
+        $this->supplier->update(['api_config' => ['api_key' => 'k', SellerOptimizer::COOKIE_KEY => 'c', SellerOptimizer::MODE_KEY => SellerOptimizer::MODE_LIVE]]);
+        $this->postJson('/api/middleware/seller-optimizer/runs')->assertCreated()->assertJsonPath('mode', 'live');
+
+        DigiflazzSellerRun::query()->delete();
+        $this->supplier->update(['api_config' => ['api_key' => 'k', SellerOptimizer::COOKIE_KEY => 'c']]);
+        $this->postJson('/api/middleware/seller-optimizer/runs')->assertCreated()->assertJsonPath('mode', 'dry_run');
+    }
+
+    public function test_a_game_policy_round_trips_and_the_default_removes_it(): void
     {
         $this->putJson("/api/middleware/seller-optimizer/games/{$this->game->id}/policy", ['policy' => 'trusted', 'trusted_sellers' => ['JAWA IMO']])
             ->assertOk()->assertJsonPath('games.0.policy', 'trusted')->assertJsonPath('games.0.trusted_sellers', ['JAWA IMO']);
 
         $this->putJson("/api/middleware/seller-optimizer/games/{$this->game->id}/policy", ['policy' => 'auto'])
             ->assertOk()->assertJsonPath('games.0.policy', 'auto');
+        $this->assertDatabaseCount('digiflazz_seller_policies', 1);
+
+        $this->putJson("/api/middleware/seller-optimizer/games/{$this->game->id}/policy", ['policy' => 'manual'])
+            ->assertOk()->assertJsonPath('games.0.policy', 'manual');
         $this->assertDatabaseCount('digiflazz_seller_policies', 0);
     }
 
