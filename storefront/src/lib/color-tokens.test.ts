@@ -8,12 +8,12 @@ import { THEME_ROLES } from "./theme-presets.ts";
  * ADR-150 decision 8 (as the admin's and the portal's color-tokens tests):
  * Tailwind v4 silently drops a colour class whose `--color-*` role doesn't
  * exist, so a mistyped or removed role shows no colour and no error. This
- * fails on any colour-prefixed class that is neither a theme role, a
- * Tailwind palette colour, nor a non-colour utility of the same prefix.
+ * fails on any colour-prefixed class that is neither a theme role nor a
+ * non-colour utility of the same prefix. A Tailwind palette colour
+ * (`emerald-600`) is refused too: it ignores the brand's theme (ADR-150).
  */
 const SRC = join(import.meta.dirname, "..");
 const ROLES = new Set<string>(THEME_ROLES);
-const PALETTES = /^(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}$/;
 const globals = readFileSync(join(SRC, "app/globals.css"), "utf8");
 const TEXT_SIZES = [...globals.matchAll(/--text-([a-z-]+?):/g)].map(([, name]) => name);
 const NON_COLOUR = new Set([
@@ -44,7 +44,7 @@ test("every colour class names a theme role", () => {
     const code = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "");
     for (const [match, name] of code.matchAll(UTILITY)) {
       const full = match.replace(/^.*:/, "").replace(/\/\d+$/, "").replace(/^[a-z]+(?:-[trblxyse])?-/, "");
-      if (ROLES.has(name) || ROLES.has(full) || NON_COLOUR.has(name) || NON_COLOUR.has(full) || PALETTES.test(full) || /^offset(-\d+)?$/.test(full)) continue;
+      if (ROLES.has(name) || ROLES.has(full) || NON_COLOUR.has(name) || NON_COLOUR.has(full) || /^offset(-\d+)?$/.test(full)) continue;
       unknown.set(match, file.slice(SRC.length + 1));
     }
   }

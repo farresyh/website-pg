@@ -37,9 +37,9 @@ test("the generated @theme is the default theme's roles", () => {
 });
 
 test("the old preset + mode pair maps to its theme (expand, then contract)", () => {
-  assert.equal(themeFromLegacy("bumblebee", "dark"), "bumblebee-dark");
+  assert.equal(themeFromLegacy("bumblebee", "dark"), "black-gold");
   assert.equal(themeFromLegacy("bumblebee", "light"), "bumblebee");
-  assert.equal(themeFromLegacy("emerald", "dark"), "emerald");
+  assert.equal(themeFromLegacy("emerald", "light"), "emerald");
   assert.equal(themeFromLegacy("default", null), DEFAULT_THEME_ID);
   assert.equal(themeFromLegacy(null, null), DEFAULT_THEME_ID);
   assert.equal(themeFromLegacy("ocean", "light"), DEFAULT_THEME_ID);

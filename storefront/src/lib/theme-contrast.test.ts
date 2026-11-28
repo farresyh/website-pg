@@ -28,6 +28,7 @@ const TEXT: [ThemeRole, ThemeRole][] = [
   ["warning", "nav"], // the Night Market hero eyebrow
   ["on-warning", "warning"],
   ["warning-text", "surface"],
+  ["warning-text", "surface-container-lowest"], // the payment method "Activating" badge
   ["success", "surface"],
   ["success", "surface-container-lowest"],
   ["on-success", "success"],
