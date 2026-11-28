@@ -2916,3 +2916,13 @@ The founder asked (and had told PajoStore). `staging` → `main`, merge `eb1b22f
 ## 2026-11-28 — Docs: stale "on staging" labels, and a check for them
 
 The founder asked whether the docs needed a full update. A scan of the living docs (AGENTS, PRD, ADR index, DESIGN.md) for terms today's work made stale found only history (dated sentences followed by their revision) plus three wrong lines: PRD §15 still said "on staging" for item 187 PRs #884, #885 and #886, released via #891 (the #891 release record missed them), and §6.15 THM-3 still said four affiliate-selectable presets (seven themes since ADR-150). All three fixed. `scripts/check-docs.mjs` now fails on a PRD "on staging" label whose PR number is below the latest release in §14 (self-tested; run against the old PRD it names #884, #885, #886). No full docs rewrite: the last full audit was #872 two days earlier and every change since updated its docs.
+
+## 2026-11-28 — Seller optimizer: the panel session no longer runs out every 48 hours (ADR-146 2026-11-28 addendum)
+
+**Symptom (founder).** The Digiflazz panel cookie had to be pasted again about every two days, although decision 8 said three runs a day keep the sliding session alive. Prod runs: #10, #11 (2026-11-25) and #19 (2026-11-27) ended `session_expired` with HTTP 401, each about 48 hours after a paste, with runs every 4 to 13 hours between.
+
+**Cause.** The panel renews `laravel_token`, the session and `XSRF-TOKEN` on every page (`Max-Age=172800`; one GET of the product page from prod, names and attributes only, 2026-11-28). `PanelClient` sent the pasted cookie unchanged and dropped the renewals, so its `laravel_token` expired 48 hours after login. Dry run had nothing to do with it: Live reads the same way.
+
+**Fix.** `PanelClient` keeps renewed cookies for later calls and drops expired ones; `SellerOptimizer` stores the renewed cookie after a run (not after `session_expired`), compare-and-set under a row lock so a cookie pasted during a run wins. Three new tests (renewal used and stored, paste during a run kept, expired run stores nothing); backend suite 4,355 green.
+
+**Also settled with the founder.** S4: Digiflazz allows automated panel use if it is not called too fast (pace unchanged). PUBG starts on Auto. Data from runs #3–#21: estimate RM−16 to RM271 a month, about RM30 outside PUBG; run #21 had 118 SKUs on an unavailable seller. The 9 large price mismatches are all `MCGG_MY_*_PG1` on AgenH2H com (round panel prices about 10% over the price list, every run, no sales), left for the Phase 2 grill. Omegatronik as a player-ID checker was tried and parked the same day (Free Fire Indonesia only; MLBB answers carry no region), so §16 item 186 keeps its trigger.
