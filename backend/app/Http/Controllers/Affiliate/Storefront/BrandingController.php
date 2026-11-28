@@ -83,17 +83,9 @@ class BrandingController extends Controller
         );
 
         $branding = AffiliateBranding::withoutAffiliateScope()->firstOrNew(['affiliate_id' => $affiliate->id]);
-        $theme = $data['theme'] ?? null;
-        if ($theme === null && (isset($data['theme_preset']) || isset($data['theme_mode']))) {
-            // An older portal's preset + mode pair; a field it left out keeps its current value.
-            [$preset, $mode] = StorefrontThemes::toLegacy($branding->theme ?? StorefrontThemes::DEFAULT);
-            $theme = StorefrontThemes::fromLegacy($data['theme_preset'] ?? $preset, $data['theme_mode'] ?? $mode);
-        }
-        unset($data['theme'], $data['theme_preset'], $data['theme_mode']);
-        if ($theme !== null) {
-            // The old columns are kept in step until the contract release drops them.
-            [$data['theme_preset'], $data['theme_mode']] = StorefrontThemes::toLegacy($theme);
-            $data['theme'] = $theme;
+        if (($data['theme'] ?? null) === null) {
+            // A save that names no theme keeps the current one (the column is NOT NULL).
+            unset($data['theme']);
         }
         $branding->fill($data);
         $branding->save();

@@ -2896,6 +2896,13 @@ The founder asked (and had told PajoStore). `staging` → `main`, merge `eb1b22f
 
 **Next.** Release B: drop `theme_preset`/`theme_mode`, the old-pair mappings (`themeFromLegacy`, `fromLegacy`/`toLegacy`, `LEGACY_DARK`) and the payload's old fields.
 
+## 2026-11-28 — Item 208 release B: the old theme pair dropped (ADR-150 decision 10, contract)
+
+**Why.** Release #897 moved every reader and writer to `affiliate_branding.theme` and kept `theme_preset` + `theme_mode` in step only for the deploy window. That window is over (the storefront and portal on `main` read `theme`; the 300 s caches have turned over), so the old pair goes.
+
+**Built.** Migration `2026_11_30_120000_drop_theme_preset_and_mode_from_affiliate_branding` (its `down()` re-adds the pair from `theme`, a dark theme as `bumblebee` + `dark`). `StorefrontThemes` loses `fromLegacy`, `toLegacy`, `LEGACY_DARK`, `legacyAffiliatePresets` and `mode`; the payload carries `theme` only. `UpdateBrandingRequest` drops the old rules; the portal controller keeps the current theme when a save names none. Storefront: `themeFromLegacy` and `LEGACY_DARK_THEME_ID` removed; `branding.ts` reads `theme`, defaulting to Digital Architect.
+
+**Verified.** Full backend suite 4,351 passed; Pint. Migration up, rollback and up again on a scratch sqlite: rollback restores `black-gold` as `bumblebee` + `dark`. Storefront `npm test` (72), `tsc`, `eslint`, `build`; portal `tsc`. No remaining reader of `theme_preset`/`theme_mode` outside history and the two tests that assert their absence. Local dev DB migrated.
 ## 2026-11-28 — CI: the concurrency suite from 24 minutes to a few (founder asked)
 
 **Why it was slow.** CI's `backend-concurrency` (60 tests, 39 files) took 1,439 s on release #897: about 23 s per test, while each test's own work is under a second. Every test used `DatabaseMigrations`, which runs all 281 migrations on MySQL before the test (`migrate:fresh`) and all 281 `down()` after it (`migrate:rollback`). Local timing agreed: 3 tests in 57.5 s.

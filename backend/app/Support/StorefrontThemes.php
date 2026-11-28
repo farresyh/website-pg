@@ -13,9 +13,6 @@ final class StorefrontThemes
 {
     public const DEFAULT = 'default';
 
-    /** Decision 10: the theme an old dark pair maps to (Cyber Bumblebee dark became Black Gold, PR 2). Removed with the old columns. */
-    public const LEGACY_DARK = 'black-gold';
-
     /** @var list<array{id: string, mode: string, owned_only: bool}>|null */
     private static ?array $themes = null;
 
@@ -43,59 +40,9 @@ final class StorefrontThemes
         return in_array($id, array_column(self::all(), 'id'), true);
     }
 
-    /**
-     * Decision 10 (expand, then contract): the theme for the old
-     * `theme_preset` + `theme_mode` pair. Removed with the old columns.
-     */
-    public static function fromLegacy(?string $preset, ?string $mode): string
-    {
-        if ($mode === 'dark') {
-            return self::LEGACY_DARK;
-        }
-
-        return $preset !== null && self::exists($preset) ? $preset : self::DEFAULT;
-    }
-
-    /**
-     * The old pair for a theme, written beside `theme` and sent to a reader
-     * that predates it: every dark theme reads as Cyber Bumblebee dark, the
-     * only dark look an older storefront has. Removed with the old columns.
-     *
-     * @return array{0: string, 1: string} [theme_preset, theme_mode]
-     */
-    public static function toLegacy(string $theme): array
-    {
-        return self::mode($theme) === 'dark' ? ['bumblebee', 'dark'] : [$theme, 'light'];
-    }
-
-    public static function mode(string $id): ?string
-    {
-        foreach (self::all() as $theme) {
-            if ($theme['id'] === $id) {
-                return $theme['mode'];
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * The theme fields a branding payload carries: `theme`, and the old pair
-     * for a reader that predates it (decision 10).
-     *
-     * @return array{theme: string, theme_preset: string, theme_mode: string}
-     */
+    /** The theme field a branding payload carries. @return array{theme: string} */
     public static function payload(?string $theme): array
     {
-        $theme ??= self::DEFAULT;
-        [$preset, $mode] = self::toLegacy($theme);
-
-        return ['theme' => $theme, 'theme_preset' => $preset, 'theme_mode' => $mode];
-    }
-
-    /** @return list<string> the old affiliate preset ids (light themes an Affiliate may pick) */
-    public static function legacyAffiliatePresets(): array
-    {
-        return array_values(array_filter(self::affiliateSelectable(), fn (string $id) => self::mode($id) === 'light'));
+        return ['theme' => $theme ?? self::DEFAULT];
     }
 }
