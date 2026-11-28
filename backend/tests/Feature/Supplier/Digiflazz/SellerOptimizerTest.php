@@ -69,6 +69,14 @@ class SellerOptimizerTest extends TestCase
         ], $over);
     }
 
+    /** @var list<string> Set-Cookie headers the product page answers with */
+    private array $pageSetCookies = [];
+
+    private string $apiCookie = 'laravel_session=abc';
+
+    /** Runs when the product page is read: a paste landing while a run is going. */
+    private ?\Closure $onPageRead = null;
+
     private function fakePanel(int $apiStatus = 200): void
     {
         Http::fake(function (Request $request) use ($apiStatus) {
@@ -79,11 +87,13 @@ class SellerOptimizerTest extends TestCase
             }
 
             if ($path === '/buyer-area/product') {
-                return Http::response('<html><head><meta content="tok123" name="csrf-token"></head></html>');
+                $this->onPageRead && ($this->onPageRead)();
+
+                return Http::response('<html><head><meta content="tok123" name="csrf-token"></head></html>', 200, ['Set-Cookie' => $this->pageSetCookies]);
             }
 
             $this->assertSame('tok123', $request->header('X-CSRF-TOKEN')[0] ?? null);
-            $this->assertSame('laravel_session=abc', $request->header('Cookie')[0] ?? null);
+            $this->assertSame($this->apiCookie, $request->header('Cookie')[0] ?? null);
 
             if ($apiStatus !== 200) {
                 return Http::response(['message' => 'Unauthenticated.'], $apiStatus);
@@ -187,6 +197,54 @@ class SellerOptimizerTest extends TestCase
         $this->assertSame('session_expired', $run->status);
         $this->assertStringContainsString('paste a new cookie', $run->stop_reason);
         $this->assertNull($run->estimated_monthly_saving_sen);
+    }
+
+    /**
+     * The panel renews its 48-hour session on every page (fresh laravel_token,
+     * session and XSRF cookies, checked live 2026-11-28). The run carries the
+     * renewed cookies on and stores them, so the session never runs out while
+     * the runs keep going.
+     */
+    public function test_a_run_uses_and_stores_the_cookies_the_panel_renews(): void
+    {
+        $this->supplier->update(['api_config' => [...$this->supplier->api_config, SellerOptimizer::COOKIE_KEY => 'remember_web_x=r1; laravel_token=old; XSRF-TOKEN=x1; laravel_session=abc']]);
+        $this->package('HTP_GB_20_PG1', 8042);
+        $this->pageSetCookies = [
+            'laravel_token=new; expires=Mon, 30 Nov 2026 15:16:18 GMT; Max-Age=172800; path=/; domain=.digiflazz.com; secure; httponly',
+            'XSRF-TOKEN=x2; Max-Age=172800; path=/; domain=.digiflazz.com; secure',
+            'laravel_session=def; Max-Age=172800; path=/; httponly',
+            'gone=1; Max-Age=0; path=/',
+        ];
+        $this->apiCookie = 'remember_web_x=r1; laravel_token=new; XSRF-TOKEN=x2; laravel_session=def';
+        $this->fakePanel();
+
+        $this->assertSame('completed', $this->optimizer()->run($this->supplier)->status);
+        $this->assertSame($this->apiCookie, $this->supplier->fresh()->api_config[SellerOptimizer::COOKIE_KEY]);
+        $this->assertSame(SellerOptimizer::MODE_DRY_RUN, $this->supplier->fresh()->api_config[SellerOptimizer::MODE_KEY]);
+    }
+
+    public function test_a_cookie_pasted_while_a_run_is_going_is_not_overwritten(): void
+    {
+        $this->package('HTP_GB_20_PG1', 8042);
+        $this->pageSetCookies = ['laravel_session=def; path=/'];
+        $this->apiCookie = 'laravel_session=def';
+        $this->onPageRead = fn () => $this->supplier->fresh()->update(['api_config' => [...$this->supplier->api_config, SellerOptimizer::COOKIE_KEY => 'laravel_session=pasted']]);
+        $this->fakePanel();
+
+        $this->optimizer()->run($this->supplier);
+
+        $this->assertSame('laravel_session=pasted', $this->supplier->fresh()->api_config[SellerOptimizer::COOKIE_KEY]);
+    }
+
+    public function test_an_expired_session_keeps_the_stored_cookie(): void
+    {
+        $this->package('HTP_GB_20_PG1', 8042);
+        $this->pageSetCookies = ['laravel_session=def; path=/'];
+        $this->apiCookie = 'laravel_session=def';
+        $this->fakePanel(401);
+
+        $this->assertSame('session_expired', $this->optimizer()->run($this->supplier)->status);
+        $this->assertSame('laravel_session=abc', $this->supplier->fresh()->api_config[SellerOptimizer::COOKIE_KEY]);
     }
 
     public function test_no_cookie_is_reported_as_an_expired_session_without_calling_the_panel(): void

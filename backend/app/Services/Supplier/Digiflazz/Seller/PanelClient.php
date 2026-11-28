@@ -14,6 +14,11 @@ use Illuminate\Support\Sleep;
  * client reads it from the product page first. Calls are paced; a 429 backs
  * off a bounded number of times; anything else unexpected throws
  * (decision 11). Read-only in Phase 1.
+ *
+ * The panel renews its 48-hour session on every page with fresh cookies
+ * (laravel_token, session, XSRF; checked live 2026-11-28). The client keeps
+ * them like a browser does, and `cookie()` hands them back for the
+ * optimizer to store, so the session lasts as long as the runs keep going.
  */
 final class PanelClient
 {
@@ -29,7 +34,25 @@ final class PanelClient
 
     private ?string $csrf = null;
 
-    public function __construct(private readonly string $cookie) {}
+    /** @var array<string, string> cookie name => value, in the order first seen */
+    private array $cookies = [];
+
+    public function __construct(string $cookie)
+    {
+        foreach (explode(';', $cookie) as $pair) {
+            [$name, $value] = array_pad(explode('=', trim($pair), 2), 2, '');
+
+            if ($name !== '') {
+                $this->cookies[$name] = $value;
+            }
+        }
+    }
+
+    /** The cookies as they stand now, renewals included, as a Cookie header. */
+    public function cookie(): string
+    {
+        return implode('; ', array_map(fn ($name, $value) => "{$name}={$value}", array_keys($this->cookies), $this->cookies));
+    }
 
     /**
      * Every SKU in the panel's Games category (all our Digiflazz packages
@@ -143,6 +166,7 @@ final class PanelClient
 
     private function guard(Response $response, string $step): void
     {
+        $this->keepCookies($response);
         $status = $response->status();
 
         // Laravel answers an expired session with 401/419 on the API and a redirect to login on a page.
@@ -155,8 +179,47 @@ final class PanelClient
         }
     }
 
+    /**
+     * ponytail: one host, every cookie on path `/`, so a name => value map is
+     * the whole jar. A cookie set to expire (Max-Age <= 0, or an Expires in
+     * the past) is dropped, as a browser would.
+     */
+    private function keepCookies(Response $response): void
+    {
+        foreach ($response->toPsrResponse()->getHeader('Set-Cookie') as $header) {
+            $parts = explode(';', $header);
+            [$name, $value] = array_pad(explode('=', trim(array_shift($parts)), 2), 2, '');
+
+            if ($name === '') {
+                continue;
+            }
+
+            $expired = false;
+
+            foreach ($parts as $attribute) {
+                [$key, $arg] = array_pad(explode('=', trim($attribute), 2), 2, '');
+                $key = strtolower($key);
+
+                if ($key === 'max-age') {
+                    $expired = (int) $arg <= 0;
+                    break; // Max-Age wins over Expires.
+                }
+
+                if ($key === 'expires' && ($at = strtotime($arg)) !== false) {
+                    $expired = $at <= time();
+                }
+            }
+
+            if ($expired) {
+                unset($this->cookies[$name]);
+            } else {
+                $this->cookies[$name] = $value;
+            }
+        }
+    }
+
     private function request(): PendingRequest
     {
-        return Http::withHeaders(['Cookie' => $this->cookie])->withoutRedirecting()->timeout(30);
+        return Http::withHeaders(['Cookie' => $this->cookie()])->withoutRedirecting()->timeout(30);
     }
 }

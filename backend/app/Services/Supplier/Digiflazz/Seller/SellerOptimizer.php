@@ -150,12 +150,15 @@ final class SellerOptimizer
 
         $cookie = trim((string) ($supplier->api_config[self::COOKIE_KEY] ?? ''));
 
+        $client = null;
+
         try {
             if ($cookie === '') {
                 throw PanelException::sessionExpired(0);
             }
 
-            $this->read($supplier, $run, ($this->clientFactory ?? fn (string $c) => new PanelClient($c))($cookie));
+            $client = ($this->clientFactory ?? fn (string $c) => new PanelClient($c))($cookie);
+            $this->read($supplier, $run, $client);
             $run->status = 'completed';
         } catch (PanelException $e) {
             $run->status = $e->sessionExpired ? 'session_expired' : 'stopped';
@@ -166,9 +169,35 @@ final class SellerOptimizer
             $this->finish($run);
 
             throw $e;
+        } finally {
+            // A stopped run still read pages that renewed the session; an expired one has nothing worth keeping.
+            if ($client !== null && $run->status !== 'session_expired') {
+                self::keepRenewedCookie($supplier, $cookie, $client->cookie());
+            }
         }
 
         return $this->finish($run);
+    }
+
+    /**
+     * Stores the cookies the panel renewed during a run, so the next run
+     * starts from a live session. Only while the stored cookie is still the
+     * one this run started with: a cookie the founder pasted meanwhile wins.
+     */
+    private static function keepRenewedCookie(Supplier $supplier, string $started, string $renewed): void
+    {
+        if ($renewed === $started) {
+            return;
+        }
+
+        DB::transaction(function () use ($supplier, $started, $renewed) {
+            $locked = Supplier::query()->lockForUpdate()->find($supplier->id);
+            $config = $locked?->api_config ?? [];
+
+            if (trim((string) ($config[self::COOKIE_KEY] ?? '')) === $started) {
+                $locked->update(['api_config' => [...$config, self::COOKIE_KEY => $renewed]]);
+            }
+        });
     }
 
     private function read(Supplier $supplier, DigiflazzSellerRun $run, PanelClient $client): void
