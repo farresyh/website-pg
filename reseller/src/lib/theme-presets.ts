@@ -69,9 +69,6 @@ export interface Theme {
 
 export const DEFAULT_THEME_ID = "default";
 
-/** Decision 10 (expand, then contract): the theme an old dark pair maps to. Removed with the old fields. */
-export const LEGACY_DARK_THEME_ID = "black-gold";
-
 export const THEMES: Record<string, Theme> = {
   "default": {
     id: "default",
@@ -495,15 +492,4 @@ export function themeCss(theme: Theme): string {
 /** The themes an Affiliate may pick, in list order. */
 export function affiliateThemes(): Theme[] {
   return Object.values(THEMES).filter((theme) => !theme.ownedOnly);
-}
-
-/**
- * ADR-150 decision 10 (expand, then contract): the theme for the old
- * `theme_preset` + `theme_mode` pair, while a cached or older payload still
- * carries only that pair. Removed with the old fields.
- */
-export function themeFromLegacy(preset?: string | null, mode?: string | null): string {
-  // Cyber Bumblebee dark, the only dark pair a brand ever used, became Black Gold (ADR-150 PR 2).
-  if (mode === "dark") return LEGACY_DARK_THEME_ID;
-  return preset && THEMES[preset] ? preset : DEFAULT_THEME_ID;
 }

@@ -24,8 +24,6 @@ class AffiliateBranding extends Model
         'affiliate_id',
         'store_name',
         'theme',
-        'theme_preset',
-        'theme_mode',
         'description',
         'logo_path',
         'favicon_path',

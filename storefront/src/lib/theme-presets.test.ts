@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_THEME_ID, THEMES, THEME_ROLES, affiliateThemes, getTheme, themeCss, themeFromLegacy } from "./theme-presets.ts";
+import { DEFAULT_THEME_ID, THEMES, THEME_ROLES, affiliateThemes, getTheme, themeCss } from "./theme-presets.ts";
 
 // ADR-150 decision 5: every theme is complete, literal colours only.
 
@@ -34,13 +34,4 @@ test("the generated @theme is the default theme's roles", () => {
   assert.deepEqual(declared, THEME_ROLES.map((role) => [role, THEMES[DEFAULT_THEME_ID].colors[role]]));
   const globals = readFileSync(join(import.meta.dirname, "../app/globals.css"), "utf8");
   assert.doesNotMatch(globals, /--color-[a-z-]+\s*:/, "colour values live only in theme-presets.ts");
-});
-
-test("the old preset + mode pair maps to its theme (expand, then contract)", () => {
-  assert.equal(themeFromLegacy("bumblebee", "dark"), "black-gold");
-  assert.equal(themeFromLegacy("bumblebee", "light"), "bumblebee");
-  assert.equal(themeFromLegacy("emerald", "light"), "emerald");
-  assert.equal(themeFromLegacy("default", null), DEFAULT_THEME_ID);
-  assert.equal(themeFromLegacy(null, null), DEFAULT_THEME_ID);
-  assert.equal(themeFromLegacy("ocean", "light"), DEFAULT_THEME_ID);
 });
