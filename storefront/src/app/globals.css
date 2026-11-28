@@ -437,3 +437,17 @@
     transition: none;
   }
 }
+
+/*
+ * iOS Safari zooms the page in when a field under 16px is focused, and
+ * leaves it zoomed. On touch screens every text field is at least 16px.
+ * Unlayered on purpose: it beats Tailwind's text-sm/text-xs utilities.
+ * (maximum-scale=1 would also stop it, but blocks pinch-zoom for everyone.)
+ */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+}

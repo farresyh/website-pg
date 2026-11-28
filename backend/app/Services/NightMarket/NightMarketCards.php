@@ -52,7 +52,8 @@ final class NightMarketCards
     /**
      * Decision 6: one free reroll a week. Replaces every card still
      * available; a bought or reserved card stays. Null when the week's
-     * reroll is spent or nothing is left to replace.
+     * reroll is spent, nothing is left to replace, or no full new set can be
+     * dealt (the cards and the reroll are then kept).
      */
     public function reroll(Affiliate $brand, string $email, string $week, PlatformSettings $settings): ?array
     {
@@ -75,7 +76,13 @@ final class NightMarketCards
                 exclude: $kept->map($key)->values()->all(),
                 avoid: $replaced->map($key)->values()->all(),
                 allowUpsize: ! $kept->contains('is_upsize', true),
+                // A newcomer's cards are all the game they picked; with history this is ignored.
+                pickedGameId: $cards->first()?->game_id,
             ) ?? [];
+
+            if (count($dealt) < $replaced->count()) {
+                return null;
+            }
 
             DB::transaction(function () use ($replaced, $dealt, $brand, $email, $week) {
                 NightMarketCard::query()->whereKey($replaced->modelKeys())->update(['status' => NightMarketCard::STATUS_REPLACED]);
