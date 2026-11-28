@@ -4,6 +4,7 @@ namespace App\Services\Supplier\Digiflazz\Seller;
 
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
 
@@ -13,7 +14,12 @@ use Illuminate\Support\Sleep;
  * 2026-11-23. Every call, GET included, needs the page's CSRF token, so the
  * client reads it from the product page first. Calls are paced; a 429 backs
  * off a bounded number of times; anything else unexpected throws
- * (decision 11). Read-only in Phase 1.
+ * (decision 11). Phase 2 saves a seller the way the panel's own "Pilih
+ * Seller" does (its `selectSeller`, read from the public bundle
+ * 2026-11-29): the product row as listed, its seller fields replaced by the
+ * chosen seller SKU's row, POSTed to `update/multiple`. GET and POST share
+ * one paced request path (S6), since Digiflazz allows automated use only
+ * when it is not called too fast (S4).
  *
  * The panel renews its 48-hour session on every page with fresh cookies
  * (laravel_token, session, XSRF; checked live 2026-11-28). The client keeps
@@ -58,7 +64,7 @@ final class PanelClient
      * Every SKU in the panel's Games category (all our Digiflazz packages
      * sit there, checked on prod 2026-11-23).
      *
-     * @return list<array{id: string, code: string, product: string, seller: string, sellerSkuId: ?string, price: int, enabled: bool}>
+     * @return list<array{id: string, code: string, product: string, seller: string, sellerSkuId: ?string, price: int, enabled: bool, raw: array<string, mixed>}>
      */
     public function gameProducts(): array
     {
@@ -96,7 +102,7 @@ final class PanelClient
                 $products[] = [
                     'id' => $row['id'], 'code' => $row['code'], 'product' => $row['product_id'], 'seller' => $row['seller'],
                     'sellerSkuId' => is_string($row['seller_sku_id'] ?? null) && $row['seller_sku_id'] !== '' ? $row['seller_sku_id'] : null,
-                    'price' => (int) $row['price'], 'enabled' => $row['status'],
+                    'price' => (int) $row['price'], 'enabled' => $row['status'], 'raw' => $row,
                 ];
             }
         } while ($page++ < $last);
@@ -108,6 +114,57 @@ final class PanelClient
     public function sellers(string $productId): array
     {
         return array_map(fn ($row) => SellerOffer::fromPanel(is_array($row) ? $row : []), $this->data("/api/v1/buyer/product/seller/{$productId}"));
+    }
+
+    /**
+     * One product row's seller list as the panel sends it, for a save: its
+     * fields go into the payload untouched (S1, read just before the save).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function sellerRows(string $productId): array
+    {
+        return array_values(array_filter($this->data("/api/v1/buyer/product/seller/{$productId}"), 'is_array'));
+    }
+
+    /**
+     * Saves one product row onto one seller SKU. Returns null when the panel
+     * took it, or the panel's errors on a 422 (a seller the pair holds:
+     * "Produk dan Seller sudah ada sebelumnya"). Anything else throws.
+     *
+     * @param  array<string, mixed>  $product  the row as `gameProducts()` listed it (`raw`)
+     * @param  array<string, mixed>  $seller  the chosen row from `sellerRows()`
+     * @return list<string>|null
+     */
+    public function save(array $product, array $seller): ?array
+    {
+        foreach (['id', 'id_int', 'seller', 'seller_sku_code', 'connectionType', 'price'] as $key) {
+            if (! array_key_exists($key, $seller)) {
+                throw PanelException::shape('seller list', "missing `{$key}` for a save");
+            }
+        }
+
+        $item = [...$product,
+            'seller' => $seller['seller'], 'seller_sku_id' => $seller['id'], 'seller_sku_id_int' => $seller['id_int'],
+            'seller_connection_type' => $seller['connectionType'], 'seller_sku_code' => $seller['seller_sku_code'],
+            'seller_sku_desc' => $seller['deskripsi'] ?? null, 'price' => $seller['price'], 'stock' => $seller['stock'] ?? 0,
+            'unlimited_stock' => $seller['unlimited_stock'] ?? false, 'seller_details' => $seller['seller_details'] ?? null,
+            'status_sellerSku' => $seller['status_sellerSku'] ?? null, 'faktur' => $seller['faktur'] ?? false,
+            'start_cut_off' => $seller['start_cut_off'] ?? null, 'end_cut_off' => $seller['end_cut_off'] ?? null,
+            // As the panel does: a jabber seller is never multi.
+            'multi' => $seller['connectionType'] !== 'jabber' && (bool) ($seller['multi'] ?? false),
+            'multi_counter' => $seller['multi_counter'] ?? null, 'change' => true,
+        ];
+
+        $response = $this->send('post', '/api/v1/buyer/product/update/multiple', ['products' => [$item]], refuse: 422);
+
+        if ($response->status() === 422) {
+            $errors = $response->json('errors');
+
+            return is_array($errors) ? array_values(array_map(fn ($e) => is_string($e) ? $e : json_encode($e), Arr::flatten($errors))) : ['HTTP 422'];
+        }
+
+        return null;
     }
 
     /** @return list<mixed> */
@@ -125,13 +182,28 @@ final class PanelClient
     /** @return array<string, mixed> */
     private function get(string $path, array $query = []): array
     {
+        $body = $this->send('get', $path, $query)->json();
+
+        if (! is_array($body)) {
+            throw PanelException::shape($path, 'not JSON');
+        }
+
+        return $body;
+    }
+
+    /**
+     * The one paced, backed-off API call, GET or POST. `$refuse` is a status
+     * the caller handles itself (422 on a save); any other failure throws.
+     */
+    private function send(string $method, string $path, array $data = [], ?int $refuse = null): Response
+    {
         $this->csrf ??= $this->readCsrf();
 
         foreach ([...self::BACKOFF_SECONDS, null] as $backoff) {
             Sleep::for(self::PACE_MS)->milliseconds();
 
-            $response = $this->request()->withHeaders(['X-CSRF-TOKEN' => $this->csrf, 'Accept' => 'application/json', 'X-Requested-With' => 'XMLHttpRequest'])
-                ->get(self::BASE_URL.$path, $query);
+            $request = $this->request()->withHeaders(['X-CSRF-TOKEN' => $this->csrf, 'Accept' => 'application/json', 'X-Requested-With' => 'XMLHttpRequest']);
+            $response = $method === 'post' ? $request->post(self::BASE_URL.$path, $data) : $request->get(self::BASE_URL.$path, $data);
 
             if ($response->status() !== 429 || $backoff === null) {
                 break;
@@ -140,15 +212,15 @@ final class PanelClient
             Sleep::for($backoff)->seconds();
         }
 
-        $this->guard($response, $path);
+        if ($refuse !== null && $response->status() === $refuse) {
+            $this->keepCookies($response);
 
-        $body = $response->json();
-
-        if (! is_array($body)) {
-            throw PanelException::shape($path, 'not JSON');
+            return $response;
         }
 
-        return $body;
+        $this->guard($response, $path);
+
+        return $response;
     }
 
     private function readCsrf(): string

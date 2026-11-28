@@ -18,8 +18,7 @@ class UpdateSellerOptimizerSettingsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            // Phase 1 has no Live.
-            'mode' => ['required', Rule::in([SellerOptimizer::MODE_OFF, SellerOptimizer::MODE_DRY_RUN])],
+            'mode' => ['required', Rule::in([SellerOptimizer::MODE_OFF, SellerOptimizer::MODE_DRY_RUN, SellerOptimizer::MODE_LIVE])],
             'rise_cap_pct' => ['required', 'numeric', 'min:0', 'max:100'],
             'cookie' => ['nullable', 'string', 'max:8000'],
         ];
