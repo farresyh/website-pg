@@ -2926,3 +2926,9 @@ The founder asked whether the docs needed a full update. A scan of the living do
 **Fix.** `PanelClient` keeps renewed cookies for later calls and drops expired ones; `SellerOptimizer` stores the renewed cookie after a run (not after `session_expired`), compare-and-set under a row lock so a cookie pasted during a run wins. Three new tests (renewal used and stored, paste during a run kept, expired run stores nothing); backend suite 4,355 green.
 
 **Also settled with the founder.** S4: Digiflazz allows automated panel use if it is not called too fast (pace unchanged). PUBG starts on Auto. Data from runs #3–#21: estimate RM−16 to RM271 a month, about RM30 outside PUBG; run #21 had 118 SKUs on an unavailable seller. The 9 large price mismatches are all `MCGG_MY_*_PG1` on AgenH2H com (round panel prices about 10% over the price list, every run, no sales), left for the Phase 2 grill. Omegatronik as a player-ID checker was tried and parked the same day (Free Fire Indonesia only; MLBB answers carry no region), so §16 item 186 keeps its trigger.
+
+## 2026-11-28 — Release #903: theme release B, CI speed, seller-optimizer cookie fix
+
+**What.** `staging`→`main` (founder asked): #899 (item 208 release B, ADR-150 contract), #900 (CI concurrency suite), #902 (seller optimizer keeps the panel's renewed cookie) and docs #898, #901. Merge `a0d94943`; CI green, deploy job success; box release `84276361`; migration batch 86 (`2026_11_30_120000_drop_theme_preset_and_mode_from_affiliate_branding`).
+
+**Checked on prod.** `affiliate_branding` keeps only `theme`; `SellerOptimizer::keepRenewedCookie` is in the running code; `/api/health` 200; pekangame.space and pajostore.com 200. Item 208 closed. Still to see: the stored panel cookie changing after the next scheduled optimizer run (06:00 MYT, 2026-11-29).
