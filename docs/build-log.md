@@ -2972,3 +2972,21 @@ The founder asked whether the docs needed a full update. A scan of the living do
 **Release.** `staging`→`main` (founder asked): item 85 PRs #909 and #910, docs #908. Merge `475f607b`; CI green, deploy success; box release `84308539`; migration batch 88 (both item 85 migrations). Checked read-only on prod after deploy: `/api/health` every check true; `message_subscriptions` 5 rows, `night_market_alerts` 5 rows (copied, old table kept); all 14 memberships have a `whatsapp_opt_in_code`; `platform_settings.membership_whatsapp_reminders_enabled` false, so no reminder goes out until the founder switches it on. The `gh run watch` used to follow the run died on a network error; the run itself (`46253693146`) finished success with `deploy` success.
 
 **GA4 on PekanGame (production config write, founder asked).** Before this, every brand's GA, Facebook and TikTok IDs were empty (checked read-only on prod), so no tracking had ever run. A new Google Analytics account **LWF Group** with property **PekanGame** (Malaysia time, MYR) and web stream `https://pekangame.com` was created under the founder's Google login (the founder accepted Google's terms). Measurement ID `G-90CM7L6VQB` was saved in Admin → Global SEO Settings: before, `affiliate_seo_settings` row for affiliate 1 had `ga_measurement_id` null; after, `G-90CM7L6VQB` (FB and TikTok still null). Verified: the ID is in pekangame.com's HTML, `gtag/js` loads, `page_view` goes to `www.google-analytics.com` with no CSP error in the console, and GA Realtime showed the visit. Facebook Pixel, TikTok Pixel and Microsoft Clarity are not set up yet; the founder asked for a review of the whole pixel feature first (next entry when it is written up).
+## 2026-11-29 — Storefront tracking redesign designed (ADR-151, PRD §16 item 209)
+
+**Review first (read-only).** No brand had tracking IDs before today. Meta and TikTok send one page view per load (the storefront navigates client-side); the admin and the portal validate pixel IDs differently, and `@next/third-parties` puts the GA ID straight into an inline script; no funnel events and no tests; CSP has no `www.facebook.com` image/connect host and no Clarity; `seo_scripts` is dead since ADR-101.
+
+**Grill.** Q1–Q25 with the founder (Malay): four vendors, a seven-step funnel in the real checkout order, server purchase for owned brands, browser only for Affiliates, Clarity on owned brands, no banner.
+
+**Stress test (three forks: browser, server, vendor facts and privacy), verified before reporting.** Changes the founder accepted (S1–S9):
+- **S1:** CHIP returns to `/order/status/{order}`, not `/track-order`, and that page is also opened from receipts, so the browser purchase is tied to a marker set at Confirm Pay.
+- **S2:** GA4 browser-to-Measurement-Protocol de-duplication is undocumented, so owned brands send GA4 purchase from the server only.
+- **S3:** no refund event, because a voucher compensation stays in Reports sales.
+- **S4:** checkout is a cross-site fetch, so the browser sends its cookie IDs (including `ga_session_id`) as body fields.
+- **S5:** Clarity Balanced, not Strict (Strict blanks all text).
+- **S6:** never send voucher codes.
+- **S7:** secrets under `/middleware`.
+- **S8:** `player_check` to GA4 only.
+- **S9:** the privacy text needs vendor and transfer-abroad wording (PDPA Act A1727, Guideline 3/2025); lawyer questions go with item 150.
+
+The founder also asked about a Codashop-style region popup; it is recorded under item 117 (multi-region), not here.
