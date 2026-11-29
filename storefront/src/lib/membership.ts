@@ -149,6 +149,11 @@ const MembershipWireSchema = z.object({
   expires_at: z.string(),
   cycle_started_at: z.string(),
   quota_remaining_sen: z.number(),
+  // Optional so a storefront deployed before the backend still parses /me (deploy skew).
+  whatsapp_reminder: z
+    .object({ available: z.boolean(), on: z.boolean(), opt_in_code: z.string().nullable() })
+    .optional()
+    .default({ available: false, on: false, opt_in_code: null }),
 });
 
 const OrderHistoryRowWireSchema = z.object({
@@ -173,6 +178,14 @@ export interface MembershipDashboard {
   expiresAt: string;
   cycleStartedAt: string;
   quotaRemainingRm: number;
+  whatsappReminder: MembershipWhatsAppReminderState;
+}
+
+/** ADR-068 2026-11-29 addendum: the code is present only while an opt-in is possible and not on. */
+export interface MembershipWhatsAppReminderState {
+  available: boolean;
+  on: boolean;
+  optInCode: string | null;
 }
 
 export interface MembershipOrderHistoryRow {
@@ -206,6 +219,11 @@ export async function getMe(token: string): Promise<MembershipMe> {
             expiresAt: wire.membership.expires_at,
             cycleStartedAt: wire.membership.cycle_started_at,
             quotaRemainingRm: wire.membership.quota_remaining_sen / 100,
+            whatsappReminder: {
+              available: wire.membership.whatsapp_reminder.available,
+              on: wire.membership.whatsapp_reminder.on,
+              optInCode: wire.membership.whatsapp_reminder.opt_in_code,
+            },
           }
         : null,
     orderHistory: wire.order_history.map((row) => ({

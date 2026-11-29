@@ -20,6 +20,24 @@ export function supportChatHref(branding: Pick<Branding, "orderSupportPhone" | "
   return null;
 }
 
+/**
+ * ADR-068 2026-11-29 addendum, decisions 3 and 13: a WhatsApp opt-in link
+ * (Night Market, membership reminders). Only the OpenWA customer-support
+ * number reads the keyword, so there is no fallback to the brand's own
+ * number: without it, null, and the button is hidden. The text names the
+ * store by its canonical host, which the backend resolves back to the brand.
+ */
+export function optInHref(
+  branding: Pick<Branding, "orderSupportPhone" | "canonicalOrigin">,
+  keyword: string,
+  ...extra: string[]
+): string | null {
+  const digits = branding.orderSupportPhone?.replace(/\D/g, "") ?? "";
+  if (digits.length === 0) return null;
+  const host = new URL(branding.canonicalOrigin).host;
+  return withPrefill(`https://wa.me/${digits}`, [keyword, host, ...extra].join(" "));
+}
+
 /** The chat link with a message typed in for the customer. */
 export function withPrefill(href: string, text: string): string {
   return `${href}${href.includes("?") ? "&" : "?"}text=${encodeURIComponent(text)}`;

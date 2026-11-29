@@ -2,7 +2,7 @@
 
 namespace App\Jobs;
 
-use App\Models\NightMarketAlert;
+use App\Models\MessageSubscription;
 use App\Services\Membership\PlunkMailer;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -14,7 +14,7 @@ use Throwable;
 
 /**
  * ADR-141 decision 26: one "Night Market is open" email. Claims the week
- * on the alert row first (an atomic update), so a rerun of the Friday
+ * on the subscription row first (an atomic update), so a rerun of the Friday
  * command, or a duplicate job, never sends a second copy; a failed send
  * releases the claim and the queue retries. Known ceiling, as the
  * membership reminder: a send Plunk took but whose response timed out is
@@ -29,13 +29,14 @@ final class SendNightMarketOpenEmailJob implements ShouldQueue
     /** @var list<int> */
     public array $backoff = [60, 600];
 
-    public function __construct(public readonly int $alertId, public readonly string $week) {}
+    public function __construct(public readonly int $subscriptionId, public readonly string $week) {}
 
     public function handle(PlunkMailer $mailer): void
     {
-        $claimed = NightMarketAlert::query()
-            ->whereKey($this->alertId)
-            ->where('channel', NightMarketAlert::CHANNEL_EMAIL)
+        $claimed = MessageSubscription::query()
+            ->whereKey($this->subscriptionId)
+            ->where('purpose', MessageSubscription::PURPOSE_NIGHT_MARKET)
+            ->where('channel', MessageSubscription::CHANNEL_EMAIL)
             ->whereNull('opted_out_at')
             ->where(fn ($q) => $q->whereNull('last_sent_week')->orWhereDate('last_sent_week', '!=', $this->week))
             ->update(['last_sent_week' => $this->week]);
@@ -44,22 +45,22 @@ final class SendNightMarketOpenEmailJob implements ShouldQueue
             return;
         }
 
-        $alert = NightMarketAlert::query()->with('affiliate')->findOrFail($this->alertId);
-        $branding = $mailer->brandingFor($alert->affiliate);
+        $subscription = MessageSubscription::query()->with('affiliate')->findOrFail($this->subscriptionId);
+        $branding = $mailer->brandingFor($subscription->affiliate);
 
         try {
             $mailer->sendView(
-                $alert->address,
+                $subscription->address,
                 "Night Market is open on {$branding['storeName']}",
                 'emails.night-market-open',
                 [
                     'openUrl' => $branding['storeUrl'].'/night-market',
-                    'unsubscribeUrl' => URL::signedRoute('night-market.unsubscribe', ['alert' => $alert->id]),
+                    'unsubscribeUrl' => URL::signedRoute('night-market.unsubscribe', ['alert' => $subscription->id]),
                     ...$branding,
                 ],
             );
         } catch (Throwable $e) {
-            $alert->update(['last_sent_week' => null]);
+            $subscription->update(['last_sent_week' => null]);
 
             throw $e;
         }

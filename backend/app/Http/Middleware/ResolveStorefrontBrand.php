@@ -2,10 +2,8 @@
 
 namespace App\Http\Middleware;
 
-use App\Models\Affiliate;
-use App\Models\AffiliateDomain;
-use App\Services\Affiliate\AffiliateDomainStatus;
 use App\Support\StorefrontBrand;
+use App\Support\StorefrontHost;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -31,7 +29,7 @@ use Symfony\Component\HttpFoundation\Response;
  *  - no header                    → nothing set; `StorefrontBrand::get()`
  *                                   lazily falls back to `Affiliate::primary()`
  *                                   (non-storefront callers, console, tests).
- *  - header in `primary_hosts`     → `Affiliate::primary()`, no DB lookup.
+ *  - header in `primary_hosts` (or the host of `STOREFRONT_URL`) → `Affiliate::primary()`, no DB lookup.
  *                                   Our own apex/`www` (and `localhost` in
  *                                   dev / E2E) are deploy config
  *                                   (`STOREFRONT_PRIMARY_HOSTS`), never rows
@@ -58,36 +56,16 @@ class ResolveStorefrontBrand
         // brand (Octane, sequential test requests).
         $this->brand->clear();
 
-        $host = $this->normalise($request->header('X-Storefront-Host'));
+        $header = $request->header('X-Storefront-Host');
 
-        if ($host === null) {
+        if (StorefrontHost::normalise($header) === null) {
             return $next($request);
         }
 
-        // The primary brand's own hostnames are deploy config, not rows —
-        // no hostname passed to `set()` here, so `StorefrontBrand::url()`
-        // falls back to `STOREFRONT_URL`, exactly as before this fix. That
-        // config value IS the primary brand's own canonical origin
-        // (scheme included, e.g. `http://localhost:3001` in dev/e2e), so
-        // there's nothing to correct on this branch — only a resolved
-        // AffiliateDomain (below) ever needs its own literal host.
-        if (in_array($host, config('services.storefront.primary_hosts'), true)) {
-            $this->brand->set(Affiliate::primary());
+        // One host → brand rule, shared with every WhatsApp opt-in (ADR-068 2026-11-29 addendum, decision 12).
+        $resolved = StorefrontHost::resolve($header);
 
-            return $next($request);
-        }
-
-        // A redirect twin (`www.` → the typed domain) never serves a storefront (ADR-060 second 2026-10-30 addendum).
-        $domain = AffiliateDomain::query()
-            ->servable()
-            ->where('hostname', $host)
-            ->where('status', AffiliateDomainStatus::Active)
-            ->with(['affiliate' => fn ($q) => $q->with('subscription.tier')])
-            ->first();
-
-        // A soft-deleted affiliate makes `->affiliate` null (SoftDeletes);
-        // a deactivated one (RES-5) is filtered by status here.
-        if ($domain?->affiliate === null || ! $domain->affiliate->isActive()) {
+        if ($resolved === null) {
             // A coded body so the storefront `proxy.ts` (ADR-060 PR-5)
             // can tell "unknown storefront host" apart from any other
             // 404 and show its hard "store unavailable" page.
@@ -97,25 +75,18 @@ class ResolveStorefrontBrand
             ], 404));
         }
 
-        // ADR-131: whether CHIP has approved this domain for payments rides with the brand.
-        $this->brand->set($domain->affiliate, $host, $domain->paymentsApproved());
+        // The primary brand's own hostnames are deploy config, not rows: no
+        // hostname passed, so `StorefrontBrand::url()` falls back to
+        // `STOREFRONT_URL`, the primary brand's own canonical origin.
+        if ($resolved->domain === null) {
+            $this->brand->set($resolved->brand);
 
-        return $next($request);
-    }
-
-    /**
-     * Lower-case, strip any `:port`, trim. `www.` is NOT stripped —
-     * `www.acme.com` and `acme.com` are distinct `affiliate_domains` rows
-     * by design (multi-domain, addendum section E).
-     */
-    private function normalise(?string $header): ?string
-    {
-        $host = strtolower(trim((string) $header));
-
-        if ($host === '') {
-            return null;
+            return $next($request);
         }
 
-        return explode(':', $host, 2)[0];
+        // ADR-131: whether CHIP has approved this domain for payments rides with the brand.
+        $this->brand->set($resolved->brand, $resolved->host, $resolved->domain->paymentsApproved());
+
+        return $next($request);
     }
 }

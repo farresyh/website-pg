@@ -92,6 +92,8 @@ export interface MembershipListItem {
   quota_used_sen: number;
   quota_total_sen: number;
   orders_count: number;
+  /** ADR-068 2026-11-29 addendum: the WhatsApp reminder opt-in (`stopped` = STOP or replaced by a newer number). */
+  whatsapp_reminder: "on" | "stopped" | "none" | null;
 }
 
 export interface MembershipPage {
@@ -168,13 +170,18 @@ export interface MemberCheckoutAttempt {
   channel_code: string;
 }
 
-export type MemberReminderStatus = "queued" | "sent" | "failed" | "skipped";
+/** Email rows use the first four; a WhatsApp row can also be `expired`, `unknown` or `superseded` (the outbox's states). */
+export type MemberReminderStatus = "queued" | "sent" | "failed" | "skipped" | "expired" | "unknown" | "superseded";
 
-/** ADR-068 2026-10-13 addendum: one renewal-reminder email (H-3 `before`, H+1 `after`). */
+/**
+ * One renewal reminder: an email (ADR-068 2026-10-13 addendum: H-3 `before`,
+ * H+1 `after`) or the WhatsApp one (2026-11-29 addendum: `final`, the day before).
+ */
 export interface MemberReminder {
-  id: number;
-  kind: "before" | "after";
-  period_ends_at: string;
+  id: string;
+  channel: "email" | "whatsapp";
+  kind: "before" | "after" | "final";
+  period_ends_at: string | null;
   status: MemberReminderStatus;
   attempts: number;
   error: string | null;

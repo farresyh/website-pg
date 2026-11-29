@@ -4,15 +4,19 @@ namespace App\Services\Notification;
 
 use App\Models\CustomerNotification;
 use App\Models\JokiSetting;
+use App\Models\Membership;
+use App\Models\MessageSubscription;
 use App\Models\Order;
 use App\Models\PlatformSettings;
 use App\Models\Voucher;
 use App\Models\VoucherRedemption;
 use App\Models\WhatsappContact;
+use App\Services\Membership\MembershipReminderService;
 use App\Services\Order\DeliveryStatus;
 use App\Support\BrandIdentity;
 use App\Support\MalaysiaTime;
 use App\Support\PhoneNumber;
+use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Support\Facades\DB;
 
@@ -52,6 +56,20 @@ final class CustomerNotificationService
     public const EVENT_NIGHT_MARKET_OPT_IN = 'nm_opt_in';
 
     public const EVENT_NIGHT_MARKET_OPEN = 'nm_open';
+
+    public const EVENT_OPT_IN_INVALID = 'opt_in_invalid';
+
+    public const EVENT_MEMBERSHIP_OPT_IN = 'membership_opt_in';
+
+    public const EVENT_MEMBERSHIP_FINAL = 'membership_final';
+
+    /**
+     * ADR-068 2026-11-29 addendum, decision 18: the one STOP line, true for
+     * every message that carries it, since one STOP ends every purpose. Not
+     * on voucher messages (they still go after a STOP), "order not found",
+     * or the STOP/START replies.
+     */
+    public const STOP_FOOTER = 'Reply STOP to stop all messages from us.';
 
     public function __construct(private readonly WhatsAppOutbox $outbox) {}
 
@@ -190,7 +208,7 @@ final class CustomerNotificationService
             event: self::EVENT_NIGHT_MARKET_OPT_IN,
             dedupeKey: self::EVENT_NIGHT_MARKET_OPT_IN.':message:'.$inboundMessageId,
             to: $to,
-            message: "*{$brand['name']}*: You're on the list. We'll message you here when Night Market opens, Fridays at 8 pm. Reply STOP to stop these messages.",
+            message: "*{$brand['name']}*: You're on the list. We'll message you here when Night Market opens, Fridays at 8 pm.\n\n".self::STOP_FOOTER,
             orderId: null,
             voucherId: null,
         );
@@ -201,16 +219,91 @@ final class CustomerNotificationService
      * One per brand, recipient and week (the dedupe key); the outbox paces
      * them through the session's slots, never a burst.
      */
-    public function nightMarketOpen(int $affiliateId, WhatsAppRecipient $to, string $week): void
+    public function nightMarketOpen(MessageSubscription $subscription, WhatsAppRecipient $to, string $week): void
     {
-        $brand = $this->brand($affiliateId);
+        $brand = $this->brand($subscription->affiliate_id);
         $address = PhoneNumber::normalize($to->phone) ?? $to->chatId;
 
         $this->queue(
             event: self::EVENT_NIGHT_MARKET_OPEN,
-            dedupeKey: self::EVENT_NIGHT_MARKET_OPEN.":{$affiliateId}:{$week}:{$address}",
+            dedupeKey: self::EVENT_NIGHT_MARKET_OPEN.":{$subscription->affiliate_id}:{$week}:{$address}",
             to: $to,
-            message: "*{$brand['name']}* Night Market is open. Your four cards are ready until Sunday 11:59 pm: https://{$brand['host']}/night-market\n\nReply STOP to stop these messages.",
+            message: "*{$brand['name']}* Night Market is open. Your four cards are ready until Sunday 11:59 pm: https://{$brand['host']}/night-market\n\n".self::STOP_FOOTER,
+            orderId: null,
+            voucherId: null,
+            subscriptionId: $subscription->id,
+        );
+    }
+
+    /**
+     * ADR-068 2026-11-29 addendum, decisions 1 and 19: confirms "MEMBER
+     * REMIND ON". Says when the first reminder comes: an opt-in on the last
+     * day is too late for this period (the H+1 email still goes).
+     */
+    public function membershipOptInReply(Membership $membership, WhatsAppRecipient $to, string $inboundMessageId): void
+    {
+        $brand = $this->brand($membership->affiliate_id);
+        $tier = $membership->membershipPlan->name;
+        $remindOn = $membership->expiresOn()->subDay();
+
+        $when = app(MembershipReminderService::class)->whatsAppReachesThisPeriod($membership)
+            ? "on {$remindOn->toFormattedDayDateString()}, the day before your {$tier} membership ends"
+            : "the day before your {$tier} membership ends, from your next renewal on. This one ends on {$membership->expiresOn()->toFormattedDayDateString()}";
+
+        $this->queue(
+            event: self::EVENT_MEMBERSHIP_OPT_IN,
+            dedupeKey: self::EVENT_MEMBERSHIP_OPT_IN.':message:'.$inboundMessageId,
+            to: $to,
+            message: "*{$brand['name']}*: Done. We'll remind you here {$when}.\n\n".self::STOP_FOOTER,
+            orderId: null,
+            voucherId: null,
+        );
+    }
+
+    /**
+     * ADR-068 2026-11-29 addendum, decisions 15–16 and 19: the one WhatsApp
+     * renewal reminder of a period. One per membership and end date, to
+     * whichever number holds the opt-in; re-checked at send time.
+     */
+    public function membershipFinal(MessageSubscription $subscription, Membership $membership): void
+    {
+        $to = $subscription->recipient();
+
+        if ($to === null) {
+            return;
+        }
+
+        $brand = $this->brand($membership->affiliate_id);
+        $plan = $membership->membershipPlan;
+
+        $this->queue(
+            event: self::EVENT_MEMBERSHIP_FINAL,
+            dedupeKey: $this->membershipFinalKey($membership),
+            to: $to,
+            message: "*{$brand['name']}*: Your {$plan->name} membership ends on {$membership->expiresOn()->toFormattedDayDateString()}. "
+                ."Renew for RM{$this->rm($plan->fee_sen)} to keep your member prices: https://{$brand['host']}/membership\n\n".self::STOP_FOOTER,
+            orderId: null,
+            voucherId: null,
+            subscriptionId: $subscription->id,
+        );
+    }
+
+    /**
+     * ADR-068 2026-11-29 addendum, decision 5: an opt-in keyword that could
+     * not be honoured (unknown store, feature off, wrong or stale code). At
+     * most one reply per sender per Malaysia day, so a flood of bad opt-ins
+     * cannot make the shared session send a flood back. Branded when the
+     * store is known.
+     */
+    public function optInInvalid(?int $affiliateId, int $contactId, WhatsAppRecipient $to, string $where): void
+    {
+        $prefix = $affiliateId !== null ? '*'.$this->brand($affiliateId)['name'].'*: ' : '';
+
+        $this->queue(
+            event: self::EVENT_OPT_IN_INVALID,
+            dedupeKey: self::EVENT_OPT_IN_INVALID.":{$contactId}:".now()->setTimezone(MalaysiaTime::TIMEZONE)->toDateString(),
+            to: $to,
+            message: "{$prefix}We couldn't turn this on. Please tap the WhatsApp button on {$where} again.",
             orderId: null,
             voucherId: null,
         );
@@ -236,7 +329,7 @@ final class CustomerNotificationService
             event: self::EVENT_STOP_REPLY,
             dedupeKey: self::EVENT_STOP_REPLY.':message:'.$inboundMessageId,
             to: $to,
-            message: "Done. You won't receive order receipts here anymore. If an order ever needs a refund voucher, we'll still send you its code. Reply START to turn receipts back on.",
+            message: "Done. You won't receive any more messages from us here: no order receipts, alerts or reminders. If an order ever needs a refund voucher, we'll still send you its code. Reply START to turn receipts back on.",
             orderId: null,
             voucherId: null,
         );
@@ -292,6 +385,10 @@ final class CustomerNotificationService
      */
     public function prepare(CustomerNotification $notification): ?string
     {
+        if ($notification->message_subscription_id !== null) {
+            return $this->subscriptionStillWants($notification) ? $notification->message : null;
+        }
+
         if ($notification->event !== self::EVENT_JOKI_PROGRESS) {
             return $notification->message;
         }
@@ -313,8 +410,54 @@ final class CustomerNotificationService
             "🎯 Target: {$order->jokiOrder->to_rank['label']}",
             '',
             "Track it: https://{$brand['host']}/order/status/{$order->order_number}",
-            'Reply STOP to stop these updates.',
+            self::STOP_FOOTER,
         ]);
+    }
+
+    /**
+     * ADR-068 2026-11-29 addendum, decision 17: a message sent because of an
+     * opt-in goes only while that opt-in stands (a STOP or unsubscribe after
+     * it was queued wins) and its feature is still on for the brand.
+     */
+    private function subscriptionStillWants(CustomerNotification $notification): bool
+    {
+        $subscription = MessageSubscription::query()->with('affiliate')->find($notification->message_subscription_id);
+
+        if ($subscription === null || ! $subscription->isActive() || $subscription->affiliate === null) {
+            return false;
+        }
+
+        return match ($subscription->purpose) {
+            MessageSubscription::PURPOSE_NIGHT_MARKET => $subscription->affiliate->nightMarketEnabledEffective(),
+            // Still the same period and still due: a renewal or the switch going off drops it.
+            MessageSubscription::PURPOSE_MEMBERSHIP_REMINDER => $this->membershipStillDue($subscription, $notification),
+            default => false,
+        };
+    }
+
+    private function membershipStillDue(MessageSubscription $subscription, CustomerNotification $notification): bool
+    {
+        $membership = Membership::query()->with(['membershipPlan', 'affiliate'])->find($subscription->subject_id);
+
+        return $membership !== null
+            && $notification->dedupe_key === $this->membershipFinalKey($membership)
+            && app(MembershipReminderService::class)->finalDueOnWhatsApp($membership);
+    }
+
+    /** One per membership and paid-through end: a renewal moves the end, so the next period gets its own. */
+    private function membershipFinalKey(Membership $membership): string
+    {
+        return self::EVENT_MEMBERSHIP_FINAL.":{$membership->id}:{$membership->expires_at->getTimestamp()}";
+    }
+
+    /** The paid-through end a `membership_final` row was for, read back from its key (admin history). */
+    public static function membershipFinalPeriodEnd(CustomerNotification $notification): ?CarbonImmutable
+    {
+        $timestamp = explode(':', (string) $notification->dedupe_key)[2] ?? null;
+
+        return $notification->event === self::EVENT_MEMBERSHIP_FINAL && ctype_digit((string) $timestamp)
+            ? CarbonImmutable::createFromTimestampUTC((int) $timestamp)
+            : null;
     }
 
     /**
@@ -333,9 +476,9 @@ final class CustomerNotificationService
                 ->first();
 
             $footer = match (true) {
-                $unexplained === null => 'Reply STOP to stop receipts.',
-                $unexplained->askedOrder !== null => "You're getting this receipt because order {$unexplained->askedOrder->order_number} was sent to our support chat. Reply STOP to stop.",
-                default => "You're getting this receipt because an order placed with this number was sent to our support chat. Reply STOP to stop.",
+                $unexplained === null => self::STOP_FOOTER,
+                $unexplained->askedOrder !== null => "You're getting this receipt because order {$unexplained->askedOrder->order_number} was sent to our support chat. ".self::STOP_FOOTER,
+                default => "You're getting this receipt because an order placed with this number was sent to our support chat. ".self::STOP_FOOTER,
             };
 
             $this->queue(
@@ -434,7 +577,7 @@ final class CustomerNotificationService
     }
 
     /** `$to->phone` may be raw customer input; it is normalised here. A chat id is used only when there is no phone. */
-    private function queue(string $event, string $dedupeKey, WhatsAppRecipient $to, string $message, ?int $orderId, ?int $voucherId, ?DateTimeInterface $notBefore = null): void
+    private function queue(string $event, string $dedupeKey, WhatsAppRecipient $to, string $message, ?int $orderId, ?int $voucherId, ?DateTimeInterface $notBefore = null, ?int $subscriptionId = null): void
     {
         $phone = PhoneNumber::normalize($to->phone);
         $chatId = $phone === null ? $to->chatId : null;
@@ -449,6 +592,7 @@ final class CustomerNotificationService
             orderId: $orderId,
             voucherId: $voucherId,
             notBefore: $notBefore,
+            subscriptionId: $subscriptionId,
             skipReason: match (true) {
                 ! PlatformSettings::current()->whatsapp_notifications_enabled => 'WhatsApp notifications are switched off',
                 config('services.openwa.cs_session_id') === null => 'Customer-support WhatsApp session is not configured',

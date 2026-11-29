@@ -7,12 +7,13 @@ use App\Models\Affiliate;
 use App\Models\AffiliateBranding;
 use App\Models\AffiliateDomain;
 use App\Models\CustomerNotification;
-use App\Models\NightMarketAlert;
+use App\Models\MessageSubscription;
 use App\Models\PlatformSettings;
 use App\Models\WhatsappContact;
 use App\Services\Affiliate\AffiliateDomainStatus;
 use App\Services\Membership\MembershipSessionTokenService;
 use App\Services\Membership\PlunkMailer;
+use App\Services\Notification\CustomerNotificationService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -60,13 +61,14 @@ class NightMarketAlertsTest extends TestCase
         return ['Authorization' => 'Bearer '.app(MembershipSessionTokenService::class)->issue($this->primaryAffiliate()->id, $email)];
     }
 
-    private function inbound(string $body, string $from = self::PHONE): void
+    /** `$from` is a phone, or a privacy-id chat (`…@lid`) with `$senderPhone` when WhatsApp gives it. */
+    private function inbound(string $body, string $from = self::PHONE, ?string $senderPhone = null): void
     {
-        $payload = json_encode([
-            'event' => 'message.received',
-            'sessionId' => 'cs-session',
-            'data' => ['kind' => 'individual', 'from' => $from.'@c.us', 'body' => $body, 'id' => (string) Str::uuid(), 'fromMe' => false],
-        ]);
+        $data = ['kind' => 'individual', 'from' => str_contains($from, '@') ? $from : $from.'@c.us', 'body' => $body, 'id' => (string) Str::uuid(), 'fromMe' => false];
+        if ($senderPhone !== null) {
+            $data['senderPhone'] = $senderPhone;
+        }
+        $payload = json_encode(['event' => 'message.received', 'sessionId' => 'cs-session', 'data' => $data]);
 
         $this->call('POST', '/api/webhooks/openwa', [], [], [], [
             'CONTENT_TYPE' => 'application/json',
@@ -79,9 +81,9 @@ class NightMarketAlertsTest extends TestCase
         $this->getJson('/api/night-market/alerts', $this->token())->assertOk()->assertJson(['email' => false]);
         $this->putJson('/api/night-market/alerts', ['email' => true], $this->token('Buyer@Example.com'))->assertOk()->assertJson(['email' => true]);
 
-        $alert = NightMarketAlert::query()->sole();
+        $alert = MessageSubscription::query()->sole();
         $this->assertSame('buyer@example.com', $alert->address);
-        $this->assertSame(NightMarketAlert::SOURCE_PAGE, $alert->source);
+        $this->assertSame(MessageSubscription::SOURCE_PAGE, $alert->source);
         $this->assertNotNull($alert->opted_in_at);
 
         $this->putJson('/api/night-market/alerts', ['email' => false], $this->token())->assertOk()->assertJson(['email' => false]);
@@ -95,18 +97,19 @@ class NightMarketAlertsTest extends TestCase
 
         PlatformSettings::current()->update(['night_market_enabled' => false]);
         $this->putJson('/api/night-market/alerts', ['email' => true], $this->token())->assertForbidden();
-        $this->assertSame(0, NightMarketAlert::query()->count());
+        $this->assertSame(0, MessageSubscription::query()->count());
     }
 
     public function test_the_whatsapp_keyword_opts_the_sender_in_for_the_brand_it_names_and_replies(): void
     {
         $this->inbound('NIGHT MARKET ON pekangame.space');
 
-        $alert = NightMarketAlert::query()->sole();
-        $this->assertSame(NightMarketAlert::CHANNEL_WHATSAPP, $alert->channel);
-        $this->assertSame(self::PHONE, $alert->address);
+        $alert = MessageSubscription::query()->sole();
+        $this->assertSame(MessageSubscription::CHANNEL_WHATSAPP, $alert->channel);
+        $this->assertNull($alert->address);
+        $this->assertSame(self::PHONE, $alert->whatsappContact->phone);
         $this->assertSame($this->primaryAffiliate()->id, $alert->affiliate_id);
-        $this->assertSame(NightMarketAlert::SOURCE_MESSAGE, $alert->source);
+        $this->assertSame(MessageSubscription::SOURCE_MESSAGE, $alert->source);
         // The customer wrote first: a known contact, and a reply (not a cold message).
         $this->assertTrue(WhatsappContact::knows(self::PHONE, null));
         $reply = CustomerNotification::query()->where('event', 'nm_opt_in')->sole();
@@ -122,10 +125,10 @@ class NightMarketAlertsTest extends TestCase
         // A scheme, port or path in the typed text still names the brand.
         $this->inbound('NIGHT MARKET ON https://ohahastore.com:443/night-market', '60198765432');
 
-        $this->assertSame([$ohaha->id, $ohaha->id], NightMarketAlert::query()->pluck('affiliate_id')->all());
+        $this->assertSame([$ohaha->id, $ohaha->id], MessageSubscription::query()->pluck('affiliate_id')->all());
     }
 
-    public function test_an_unknown_host_or_a_brand_without_night_market_records_nothing(): void
+    public function test_an_unknown_host_or_a_brand_without_night_market_records_nothing_and_says_so_once_a_day(): void
     {
         $this->inbound('NIGHT MARKET ON example.com');
         $this->inbound('NIGHT MARKET ON');
@@ -133,18 +136,84 @@ class NightMarketAlertsTest extends TestCase
         $this->primaryAffiliate()->update(['night_market_enabled' => false]);
         $this->inbound('NIGHT MARKET ON pekangame.space');
 
-        $this->assertSame(0, NightMarketAlert::query()->count());
+        $this->assertSame(0, MessageSubscription::query()->count());
         $this->assertSame(0, CustomerNotification::query()->where('event', 'nm_opt_in')->count());
+        // ADR-068 2026-11-29 addendum, decision 5: one short reply per sender per day, not one per message.
+        $this->assertSame("We couldn't turn this on. Please tap the WhatsApp button on the Night Market page again.", CustomerNotification::query()->where('event', 'opt_in_invalid')->sole()->message);
+
+        $this->travelTo(CarbonImmutable::parse('2026-12-02 10:00:00', 'Asia/Kuala_Lumpur'));
+        $this->inbound('NIGHT MARKET ON pekangame.space');
+        $this->assertStringStartsWith('*PekanGame*: ', CustomerNotification::query()->where('event', 'opt_in_invalid')->latest('id')->first()->message);
+        $this->assertSame(2, CustomerNotification::query()->where('event', 'opt_in_invalid')->count());
+    }
+
+    public function test_a_host_with_pg_in_it_is_an_opt_in_not_an_order_lookup(): void
+    {
+        $this->inbound('NIGHT MARKET ON pg-abcdef12.com');
+
+        $this->assertSame(0, CustomerNotification::query()->where('event', 'order_not_found')->count());
+        $this->assertSame(1, CustomerNotification::query()->where('event', 'opt_in_invalid')->count());
+    }
+
+    public function test_a_plain_support_chat_is_still_not_an_opt_in(): void
+    {
+        $this->inbound('hi, when does night market open?');
+
+        $this->assertFalse(WhatsappContact::knows(self::PHONE, null));
+        $this->assertSame(0, CustomerNotification::query()->count());
+    }
+
+    public function test_stop_reaches_an_opt_in_made_from_a_hidden_chat_once_the_phone_is_known(): void
+    {
+        // Opted in while WhatsApp hid the number; a later message carried both.
+        $this->inbound('NIGHT MARKET ON pekangame.space', '123456789012345@lid');
+        $this->inbound('PG-NOSUCH01', '123456789012345@lid', self::PHONE);
+
+        $this->inbound('STOP');
+
+        $this->assertNotNull(MessageSubscription::query()->sole()->opted_out_at);
+    }
+
+    public function test_a_friday_message_queued_before_a_stop_is_not_sent(): void
+    {
+        $this->inbound('NIGHT MARKET ON pekangame.space');
+        $this->travelTo(CarbonImmutable::parse('2026-12-04 20:00:00', 'Asia/Kuala_Lumpur'));
+        $this->artisan('app:night-market-open-notify')->assertSuccessful();
+        $open = CustomerNotification::query()->where('event', 'nm_open')->sole();
+        $service = app(CustomerNotificationService::class);
+        $this->assertSame($open->message, $service->prepare($open));
+
+        $this->inbound('STOP');
+
+        $this->assertNull($service->prepare($open->fresh()));
+    }
+
+    public function test_a_contact_merge_carries_its_opt_ins_and_a_stop_on_either_wins(): void
+    {
+        $phoneRow = WhatsappContact::query()->create(['phone' => self::PHONE, 'opted_in_at' => now(), 'opt_in_source' => 'message']);
+        $chatRow = WhatsappContact::query()->create(['chat_id' => '99@lid', 'opted_in_at' => now(), 'opt_in_source' => 'message']);
+        $make = fn (WhatsappContact $c, ?string $out) => MessageSubscription::query()->create([
+            'purpose' => MessageSubscription::PURPOSE_NIGHT_MARKET, 'affiliate_id' => $this->primaryAffiliate()->id, 'channel' => 'whatsapp',
+            'whatsapp_contact_id' => $c->id, 'subject_id' => 0, 'source' => 'message', 'opted_in_at' => now(), 'opted_out_at' => $out,
+        ]);
+        $make($phoneRow, null);
+        $make($chatRow, now()->toDateTimeString());
+
+        MessageSubscription::moveToContact([$chatRow->id], $phoneRow->id);
+
+        $kept = MessageSubscription::query()->sole();
+        $this->assertSame($phoneRow->id, $kept->whatsapp_contact_id);
+        $this->assertNotNull($kept->opted_out_at);
     }
 
     public function test_stop_ends_night_market_messages_and_start_does_not_restart_them(): void
     {
         $this->inbound('NIGHT MARKET ON pekangame.space');
         $this->inbound('STOP');
-        $this->assertNotNull(NightMarketAlert::query()->sole()->opted_out_at);
+        $this->assertNotNull(MessageSubscription::query()->sole()->opted_out_at);
 
         $this->inbound('START');
-        $this->assertNotNull(NightMarketAlert::query()->sole()->opted_out_at);
+        $this->assertNotNull(MessageSubscription::query()->sole()->opted_out_at);
     }
 
     public function test_friday_8pm_tells_every_opted_in_customer_once(): void
@@ -168,7 +237,7 @@ class NightMarketAlertsTest extends TestCase
     public function test_the_email_goes_once_a_week_with_an_unsubscribe_link_that_works(): void
     {
         $this->putJson('/api/night-market/alerts', ['email' => true], $this->token())->assertOk();
-        $alert = NightMarketAlert::query()->sole();
+        $alert = MessageSubscription::query()->sole();
 
         (new SendNightMarketOpenEmailJob($alert->id, '2026-12-04'))->handle(app(PlunkMailer::class));
         (new SendNightMarketOpenEmailJob($alert->id, '2026-12-04'))->handle(app(PlunkMailer::class));

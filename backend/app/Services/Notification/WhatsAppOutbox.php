@@ -150,6 +150,8 @@ final class WhatsAppOutbox
         // ADR-126 decision 10: the earliest a message may go (a paced joki
         // progress update); null = the session's next pacing slot.
         ?DateTimeInterface $notBefore = null,
+        // ADR-068 2026-11-29 addendum, decision 17: the opt-in this message is sent for, re-checked at send time.
+        ?int $subscriptionId = null,
     ): void {
         try {
             $notification = CustomerNotification::query()->create([
@@ -158,6 +160,7 @@ final class WhatsAppOutbox
                 'dedupe_key' => $dedupeKey,
                 'order_id' => $orderId,
                 'voucher_id' => $voucherId,
+                'message_subscription_id' => $subscriptionId,
                 'phone' => $phone,
                 'chat_id' => $chatId,
                 'message' => $message,
@@ -172,7 +175,7 @@ final class WhatsAppOutbox
             $revived = CustomerNotification::query()
                 ->where('dedupe_key', $dedupeKey)
                 ->where('status', CustomerNotification::STATUS_SKIPPED)
-                ->update(['status' => CustomerNotification::STATUS_QUEUED, 'phone' => $phone, 'chat_id' => $chatId, 'message' => $message, 'error' => null, 'attempts' => 0]);
+                ->update(['status' => CustomerNotification::STATUS_QUEUED, 'phone' => $phone, 'chat_id' => $chatId, 'message' => $message, 'message_subscription_id' => $subscriptionId, 'error' => null, 'attempts' => 0]);
 
             if ($revived === 0) {
                 return;

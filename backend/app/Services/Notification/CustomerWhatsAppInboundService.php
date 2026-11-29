@@ -3,9 +3,11 @@
 namespace App\Services\Notification;
 
 use App\Jobs\ResolveCheckoutContactJob;
+use App\Models\MessageSubscription;
 use App\Models\Order;
 use App\Models\PlatformSettings;
 use App\Models\WhatsappContact;
+use App\Services\Membership\MembershipWhatsAppReminders;
 use App\Services\NightMarket\NightMarketAlerts;
 use App\Services\OpenWa\OpenWaClient;
 use App\Support\PhoneNumber;
@@ -38,10 +40,16 @@ use Illuminate\Support\Facades\Log;
  */
 final class CustomerWhatsAppInboundService
 {
+    /** @var list<WhatsAppOptIn> */
+    private readonly array $optIns;
+
     public function __construct(
         private readonly CustomerNotificationService $notifications,
-        private readonly NightMarketAlerts $nightMarketAlerts,
-    ) {}
+        NightMarketAlerts $nightMarketAlerts,
+        MembershipWhatsAppReminders $membershipReminders,
+    ) {
+        $this->optIns = [$nightMarketAlerts, $membershipReminders];
+    }
 
     /** @param  array<string, mixed>  $data  OpenWA `message.received` data */
     public function handle(array $data): void
@@ -77,20 +85,25 @@ final class CustomerWhatsAppInboundService
             $stop = strcasecmp($text, 'STOP') === 0;
             $this->rememberSender($phone, $lidChat);
             WhatsappContact::matching($phone, $lidChat)->update(['opted_out_at' => $stop ? now() : null]);
-            // ADR-141 decision 26: STOP also ends Night Market messages (START does not restart them).
+            // One STOP ends every purpose; START brings back receipts only (ADR-068 2026-11-29 addendum, decision 4).
             if ($stop) {
-                $this->nightMarketAlerts->stopWhatsApp($phone, $lidChat);
+                MessageSubscription::stopWhatsApp($phone, $lidChat);
             }
             $stop ? $this->notifications->stopReply($to, $messageId) : $this->notifications->startReply($to, $messageId);
 
             return;
         }
 
-        // ADR-141 decision 26: "NIGHT MARKET ON <host>", sent from the Night Market page's button.
-        if ($this->nightMarketAlerts->handleWhatsApp($text, $phone, $lidChat, $messageId)) {
-            $this->rememberSender($phone, $lidChat);
+        // Opt-in keywords come before the order-number match: a store host may
+        // contain "pg-" (ADR-068 2026-11-29 addendum, decision 14). The sender
+        // is remembered first, which opts a new sender in for receipts too;
+        // it never undoes a STOP (decision 2).
+        foreach ($this->optIns as $optIn) {
+            if ($optIn->matches($text)) {
+                $optIn->handleWhatsApp($text, $this->rememberSender($phone, $lidChat), $to, $messageId);
 
-            return;
+                return;
+            }
         }
 
         if (preg_match('/\bPG-[A-Z0-9]{6,}\b/i', $text, $match) !== 1) {
@@ -212,6 +225,7 @@ final class CustomerWhatsAppInboundService
             $keep->opted_in_at = $rows->pluck('opted_in_at')->min();
             $keep->opt_in_source = $writer ?? WhatsappContact::SOURCE_ASKED_ORDER;
             $keep->opt_in_order_id = $writer !== null ? null : ($rows->pluck('opt_in_order_id')->filter()->first() ?? $askedOrderId);
+            MessageSubscription::moveToContact($others->modelKeys(), $keep->id);
             $others->each->delete();
 
             $keep->phone = $phone;
@@ -226,20 +240,20 @@ final class CustomerWhatsAppInboundService
      * One row per sender. When a message carries both a phone and a privacy
      * id, both are stored on the one row that matches. Two rows that already
      * exist (the same person seen first one way, then the other) are left
-     * apart: WhatsappContact reads STOP on either as STOP.
+     * apart: WhatsappContact reads STOP on either as STOP. Returns the row an
+     * opt-in attaches to.
      */
-    private function rememberSender(?string $phone, ?string $lidChat): void
+    private function rememberSender(?string $phone, ?string $lidChat): WhatsappContact
     {
         $rows = WhatsappContact::matching($phone, $lidChat)->get();
 
         if ($rows->isEmpty()) {
             try {
-                WhatsappContact::query()->create(['phone' => $phone, 'chat_id' => $lidChat, 'opted_in_at' => now(), 'opt_in_source' => WhatsappContact::SOURCE_MESSAGE]);
+                return WhatsappContact::query()->create(['phone' => $phone, 'chat_id' => $lidChat, 'opted_in_at' => now(), 'opt_in_source' => WhatsappContact::SOURCE_MESSAGE]);
             } catch (UniqueConstraintViolationException) {
                 // A concurrent webhook for the same sender created it first.
+                return WhatsappContact::matching($phone, $lidChat)->firstOrFail();
             }
-
-            return;
         }
 
         if ($rows->count() === 1) {
@@ -247,7 +261,14 @@ final class CustomerWhatsAppInboundService
             $row->phone ??= $phone;
             $row->chat_id ??= $lidChat;
             $row->save();
+
+            return $row;
         }
+
+        // ponytail: two rows apart (seen by phone, then by chat) stay apart; the
+        // phone's row is the one a subscription points at. Ceiling: a later STOP
+        // that carries only the chat misses it. Merge such rows if that is seen.
+        return $rows->firstWhere('phone', $phone) ?? $rows->first();
     }
 
     /** @param  array<string, mixed>  $data */

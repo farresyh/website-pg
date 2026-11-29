@@ -5,14 +5,15 @@ namespace App\Http\Controllers;
 use App\Http\Requests\Membership\SubscribeRequest;
 use App\Models\Membership;
 use App\Models\MembershipPlan;
-use App\Models\Package;
 use App\Models\Order;
+use App\Models\Package;
 use App\Services\Membership\MembershipAttemptClosedException;
 use App\Services\Membership\MembershipCheckoutAttemptStatus;
 use App\Services\Membership\MembershipSessionTokenService;
 use App\Services\Membership\MembershipStatus;
 use App\Services\Membership\MembershipSubscriptionException;
 use App\Services\Membership\MembershipSubscriptionService;
+use App\Services\Membership\MembershipWhatsAppReminders;
 use App\Services\Payment\Chip\FpxBankRedirect;
 use App\Services\Pricing\MembershipPricingService;
 use App\Support\StorefrontBrand;
@@ -40,6 +41,7 @@ class MembershipController extends Controller
         private readonly MembershipSubscriptionService $subscriptions,
         private readonly StorefrontBrand $brand,
         private readonly MembershipPricingService $membershipPricing,
+        private readonly MembershipWhatsAppReminders $whatsAppReminders,
     ) {}
 
     /**
@@ -140,7 +142,7 @@ class MembershipController extends Controller
         [$affiliateId, $email] = [$session['affiliate_id'], $session['email']];
 
         $membership = Membership::query()
-            ->with('membershipPlan')
+            ->with(['membershipPlan', 'affiliate'])
             ->where('affiliate_id', $affiliateId)
             ->where('email', $email)
             ->where('status', MembershipStatus::Active)
@@ -313,6 +315,26 @@ class MembershipController extends Controller
             'expires_at' => $membership->expires_at->toISOString(),
             'cycle_started_at' => $membership->cycle_started_at->toISOString(),
             'quota_remaining_sen' => $membership->quota_remaining_sen,
+            'whatsapp_reminder' => $this->whatsAppReminder($membership),
+        ];
+    }
+
+    /**
+     * ADR-068 2026-11-29 addendum, decisions 6, 20–21: the dashboard's
+     * "Remind me on WhatsApp". The code goes only to this verified member,
+     * and only while an opt-in is possible and not already on.
+     *
+     * @return array{available: bool, on: bool, opt_in_code: string|null}
+     */
+    private function whatsAppReminder(Membership $membership): array
+    {
+        $available = $this->whatsAppReminders->canOptIn($membership);
+        $on = $available && $this->whatsAppReminders->activeSubscription($membership) !== null;
+
+        return [
+            'available' => $available,
+            'on' => $on,
+            'opt_in_code' => $available && ! $on ? $membership->whatsapp_opt_in_code : null,
         ];
     }
 

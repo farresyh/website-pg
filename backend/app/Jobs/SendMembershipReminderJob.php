@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\MembershipReminder;
 use App\Services\Membership\MembershipReminderService;
+use App\Services\Membership\MembershipWhatsAppReminders;
 use App\Services\Membership\PlunkMailer;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -80,6 +81,8 @@ final class SendMembershipReminderJob implements ShouldBeUnique, ShouldQueue
                     'endsOn' => $endsOn,
                     'fee' => 'RM'.number_format($membership->membershipPlan->fee_sen / 100, 2),
                     'renewUrl' => $branding['storeUrl'].'/membership',
+                    // ADR-068 2026-11-29 addendum, decision 21: the H-3 email only; an ended membership cannot opt in.
+                    'whatsappUrl' => $before ? app(MembershipWhatsAppReminders::class)->optInLink($membership) : null,
                     ...$branding,
                 ]
             );

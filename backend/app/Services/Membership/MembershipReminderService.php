@@ -5,6 +5,8 @@ namespace App\Services\Membership;
 use App\Models\Affiliate;
 use App\Models\Membership;
 use App\Models\MembershipReminder;
+use App\Models\MessageSubscription;
+use App\Models\PlatformSettings;
 use App\Support\MalaysiaTime;
 
 /**
@@ -87,12 +89,72 @@ final class MembershipReminderService
     }
 
     /**
+     * ADR-068 2026-11-29 addendum, decision 15: the one WhatsApp reminder of a
+     * period, from the Malaysia day before the end until the end itself.
+     * Past the end it is never sent (the H+1 email covers it). Read again
+     * at send time, so a renewal moves the end and the queued message drops.
+     */
+    public function finalDueOnWhatsApp(Membership $membership): bool
+    {
+        if (! PlatformSettings::current()->membership_whatsapp_reminders_enabled
+            || $membership->expires_at === null || ! $membership->expires_at->isFuture()
+            || $membership->membershipPlan === null || ! $this->takesRenewals($membership->affiliate)) {
+            return false;
+        }
+
+        $today = now()->setTimezone(MalaysiaTime::TIMEZONE)->startOfDay();
+
+        return $today->gte($membership->expiresOn()->subDay());
+    }
+
+    /** Can an opt-in made now still get this period's reminder (the day before the end is still ahead)? */
+    public function whatsAppReachesThisPeriod(Membership $membership): bool
+    {
+        return now()->setTimezone(MalaysiaTime::TIMEZONE)->startOfDay()->lt($membership->expiresOn()->subDay());
+    }
+
+    /**
+     * Active WhatsApp opt-ins whose membership is due its final reminder.
+     * Sending twice is the outbox's to stop (one dedupe key per period).
+     *
+     * @return list<array{subscription: MessageSubscription, membership: Membership}>
+     */
+    public function dueOnWhatsApp(): array
+    {
+        if (! PlatformSettings::current()->membership_whatsapp_reminders_enabled) {
+            return [];
+        }
+
+        // A coarse UTC prefilter; finalDueOnWhatsApp() applies the exact Malaysia-day rule.
+        $memberships = Membership::query()
+            ->with(['membershipPlan', 'affiliate'])
+            ->whereBetween('expires_at', [now(), now()->addDays(2)])
+            ->get()
+            ->filter(fn (Membership $membership) => $this->finalDueOnWhatsApp($membership))
+            ->keyBy('id');
+
+        if ($memberships->isEmpty()) {
+            return [];
+        }
+
+        return MessageSubscription::query()->active()
+            ->with('whatsappContact')
+            ->where('purpose', MessageSubscription::PURPOSE_MEMBERSHIP_REMINDER)
+            ->where('channel', MessageSubscription::CHANNEL_WHATSAPP)
+            ->whereIn('subject_id', $memberships->keys())
+            ->get()
+            ->map(fn (MessageSubscription $subscription) => ['subscription' => $subscription, 'membership' => $memberships[$subscription->subject_id]])
+            ->values()
+            ->all();
+    }
+
+    /**
      * A suspended, deactivated or deleted brand's storefront answers 404
      * (`ResolveStorefrontBrand`), and a brand with membership off cannot
      * take a renewal — either way the email's link would be dead.
      * `Membership::affiliate()` does not load soft-deleted rows.
      */
-    private function takesRenewals(?Affiliate $affiliate): bool
+    public function takesRenewals(?Affiliate $affiliate): bool
     {
         return $affiliate !== null
             && $affiliate->isActive()

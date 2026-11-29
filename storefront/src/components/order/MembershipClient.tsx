@@ -13,6 +13,7 @@ import StatusBadge from "@/components/order/StatusBadge";
 import OtpInput from "@/components/order/OtpInput";
 import MembershipLanding from "@/components/order/MembershipLanding";
 import MembershipSubscribe from "@/components/order/MembershipSubscribe";
+import MembershipWhatsAppReminder from "@/components/order/MembershipWhatsAppReminder";
 
 const POST_PAYMENT_POLL_MS = 3_000;
 const POST_PAYMENT_POLL_MAX = 10; // ~30s before we tell them to check their email
@@ -282,6 +283,7 @@ export default function MembershipClient({ paymentsEnabled = true, offer }: { pa
           </div>
         </section>
       )}
+      {dashboard.membership && <MembershipWhatsAppReminder state={dashboard.membership.whatsappReminder} />}
 
       {/* Post-payment activation (ADR-068 decision 12) */}
       {awaitingActivation && !confirmTimedOut && (

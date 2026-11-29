@@ -196,12 +196,12 @@ class CustomerWhatsAppCheckoutOptInTest extends TestCase
 
         $firstReceipt = $this->receipts($first)->sole();
         $this->assertSame(self::CHECKOUT, $firstReceipt->phone);
-        $this->assertStringContainsString("You're getting this receipt because order {$asked->order_number} was sent to our support chat. Reply STOP to stop.", $firstReceipt->message);
-        $this->assertStringNotContainsString('Reply STOP to stop receipts.', $firstReceipt->message);
+        $this->assertStringContainsString("You're getting this receipt because order {$asked->order_number} was sent to our support chat. Reply STOP to stop all messages from us.", $firstReceipt->message);
+        $this->assertSame(1, substr_count($firstReceipt->message, 'Reply STOP'));
 
         $secondReceipt = $this->receipts($second)->sole();
         $this->assertStringNotContainsString("You're getting this receipt", $secondReceipt->message);
-        $this->assertStringContainsString('Reply STOP to stop receipts.', $secondReceipt->message);
+        $this->assertStringEndsWith("\n\nReply STOP to stop all messages from us.", $secondReceipt->message);
         $this->assertNotNull($this->checkoutContact()->explained_at);
     }
 

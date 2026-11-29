@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { jokiQuoteMessage, supportChatHref, supportGreeting, withPrefill } from "./whatsapp.ts";
+import { jokiQuoteMessage, optInHref, supportChatHref, supportGreeting, withPrefill } from "./whatsapp.ts";
 
 // ADR-116 2026-11-26 addendum: every support link on every brand goes to the
 // platform CS number (the one OpenWA reads); the brand's own number only when
@@ -36,4 +36,17 @@ test("the general messages name the brand and never carry an order number", () =
     assert.match(message, /^Salam support OhahaStore, /);
     assert.doesNotMatch(message, /PG-/i);
   }
+});
+
+// ADR-068 2026-11-29 addendum, decision 13: an opt-in goes to the OpenWA number only.
+
+const store = { orderSupportPhone: "+60 11-1234 5150", canonicalOrigin: "https://ohahastore.com" };
+
+test("an opt-in link names the store's host after the keyword", () => {
+  assert.equal(optInHref(store, "NIGHT MARKET ON"), "https://wa.me/601112345150?text=NIGHT%20MARKET%20ON%20ohahastore.com");
+  assert.equal(optInHref(store, "MEMBER REMIND ON", "M-7K2Q9X"), "https://wa.me/601112345150?text=MEMBER%20REMIND%20ON%20ohahastore.com%20M-7K2Q9X");
+});
+
+test("without the OpenWA number there is no opt-in link, never the brand's own number", () => {
+  assert.equal(optInHref({ ...store, orderSupportPhone: null }, "NIGHT MARKET ON"), null);
 });

@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\NightMarketAlert;
+use App\Models\MessageSubscription;
 use App\Support\BrandIdentity;
 use Illuminate\Contracts\View\View;
 
@@ -12,8 +12,11 @@ use Illuminate\Contracts\View\View;
  */
 class NightMarketUnsubscribeController extends Controller
 {
-    public function __invoke(NightMarketAlert $alert): View
+    public function __invoke(MessageSubscription $alert): View
     {
+        // The route parameter keeps its name: links already in inboxes carry this id (ADR-068 2026-11-29 addendum, decision 11).
+        abort_unless($alert->purpose === MessageSubscription::PURPOSE_NIGHT_MARKET && $alert->channel === MessageSubscription::CHANNEL_EMAIL, 404);
+
         if ($alert->opted_out_at === null) {
             $alert->update(['opted_out_at' => now()]);
         }
