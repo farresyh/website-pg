@@ -22,6 +22,9 @@ class MessageSubscription extends Model
 {
     public const PURPOSE_NIGHT_MARKET = 'night_market';
 
+    /** `subject_id` is the membership. */
+    public const PURPOSE_MEMBERSHIP_REMINDER = 'membership_reminder';
+
     public const CHANNEL_EMAIL = 'email';
 
     public const CHANNEL_WHATSAPP = 'whatsapp';

@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\Membership;
+use App\Services\Membership\MembershipWhatsAppReminders;
 use App\Services\Membership\PlunkMailer;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -74,6 +75,8 @@ final class SendMembershipReceiptJob implements ShouldQueue
                     'opening' => $opening,
                     'amountLine' => $amountLine,
                     'expires' => $expires,
+                    // ADR-068 2026-11-29 addendum, decision 21: null hides the button.
+                    'whatsappUrl' => app(MembershipWhatsAppReminders::class)->optInLink($membership),
                     ...$mailer->brandingFor($membership->affiliate),
                 ]
             );

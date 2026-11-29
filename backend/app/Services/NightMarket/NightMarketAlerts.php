@@ -8,6 +8,7 @@ use App\Models\MessageSubscription;
 use App\Models\PlatformSettings;
 use App\Models\WhatsappContact;
 use App\Services\Notification\CustomerNotificationService;
+use App\Services\Notification\WhatsAppOptIn;
 use App\Services\Notification\WhatsAppRecipient;
 use App\Support\StorefrontHost;
 use Illuminate\Database\Eloquent\Builder;
@@ -31,7 +32,7 @@ use Illuminate\Support\Str;
  * per email) and CustomerNotificationService → the paced WhatsAppOutbox,
  * never a burst.
  */
-final class NightMarketAlerts
+final class NightMarketAlerts implements WhatsAppOptIn
 {
     public const KEYWORD = 'NIGHT MARKET ON';
 
@@ -51,7 +52,7 @@ final class NightMarketAlerts
     }
 
     /** Is this inbound text the opt-in keyword? Checked before the order-number lookup. */
-    public static function matches(string $text): bool
+    public function matches(string $text): bool
     {
         return preg_match('/^\s*NIGHT\s+MARKET\s+ON\b/i', $text) === 1;
     }

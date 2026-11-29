@@ -5,6 +5,7 @@ namespace App\Console\Commands\Membership;
 use App\Jobs\SendMembershipReminderJob;
 use App\Models\MembershipReminder;
 use App\Services\Membership\MembershipReminderService;
+use App\Services\Notification\CustomerNotificationService;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -20,10 +21,10 @@ use Illuminate\Support\Facades\Log;
  * still due.
  */
 #[Signature('app:send-membership-reminders {--dry-run : List who would be emailed; record and send nothing}')]
-#[Description('Queue the membership renewal-reminder emails that are due today (H-3 and H+1, Malaysia days).')]
+#[Description('Queue the membership renewal reminders due today: email at H-3 and H+1, WhatsApp at H-1 to members who opted in (Malaysia days).')]
 class SendMembershipRemindersCommand extends Command
 {
-    public function handle(MembershipReminderService $reminders): int
+    public function handle(MembershipReminderService $reminders, CustomerNotificationService $notifications): int
     {
         $dryRun = (bool) $this->option('dry-run');
         $queued = 0;
@@ -50,6 +51,19 @@ class SendMembershipRemindersCommand extends Command
             $queued++;
         }
 
+        // ADR-068 2026-11-29 addendum, decision 15: the WhatsApp reminder, to members who opted in.
+        $whatsapp = 0;
+        foreach ($reminders->dueOnWhatsApp() as ['subscription' => $subscription, 'membership' => $membership]) {
+            if ($dryRun) {
+                $this->line("whatsapp\t{$membership->email}\tbrand {$membership->affiliate_id}\tends {$membership->expiresOn()->toDateString()}");
+
+                continue;
+            }
+
+            $notifications->membershipFinal($subscription, $membership);
+            $whatsapp++;
+        }
+
         if ($dryRun) {
             return self::SUCCESS;
         }
@@ -61,8 +75,8 @@ class SendMembershipRemindersCommand extends Command
             ->each(fn (int $id) => SendMembershipReminderJob::dispatch($id))
             ->count();
 
-        $this->info("Queued {$queued} membership reminder(s); re-queued {$requeued} stale one(s).");
-        Log::info('Membership reminders', ['queued' => $queued, 'requeued' => $requeued]);
+        $this->info("Queued {$queued} membership reminder email(s) and {$whatsapp} WhatsApp; re-queued {$requeued} stale email(s).");
+        Log::info('Membership reminders', ['queued' => $queued, 'whatsapp' => $whatsapp, 'requeued' => $requeued]);
 
         return self::SUCCESS;
     }
