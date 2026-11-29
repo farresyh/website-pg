@@ -890,6 +890,7 @@ before building.
 - **171** Campaign promos beyond new PekanGame customers (needs an [ADR-118](./adr/ADR-118-marketing-campaigns.md) addendum, not yet written; money-critical). A Campaign today is percent only, new customers only, primary brand only, so a promo on OhahaStore or a sale for existing customers isn't possible. When the founder wants one.
 
 **E. New features: after the backlog** (each needs its own ADR + grill; the founder decides when)
+- **209** Storefront tracking redesign ([ADR-151](./adr/ADR-151-storefront-tracking-redesign.md), Accepted, founder, 2026-11-29): one tracking module and vendor registry, a checkout funnel, server-side purchase for owned brands, Clarity on owned brands. Grilled and stress-tested 2026-11-29; the founder wants it built next. Details below.
 - **200** Digiflazz seller optimizer ([ADR-146](./adr/ADR-146-digiflazz-seller-optimizer.md), Accepted, founder, 2026-11-21): the backend picks each SKU's seller in the Digiflazz buyer panel (cheapest available, per-game Auto / Trusted list / Manual, 06:00, 19:00 and 23:00 MYT), replacing the founder's PC script. Grilled, stress-tested and code-traced 2026-11-21. Phase 1 (Off / Dry run, `/middleware/seller-optimizer`, monthly-saving estimate) built 2026-11-23 (ADR-146 2026-11-23 addendum, items 1–14) and live via #840, #846 and #848; the founder pasted the panel cookie and set Dry run the same day (runs #3–#5 completed). Reviewed 2026-11-28 (ADR-146 2026-11-28 addendum): runs #3–#21 put PG1 on the cheapest seller (run #21: `PUBGG_1800_PG1` → SATSETSATSET); S4 answered yes (keep the pace); PUBG starts on Auto, Trusted list set by the founder if needed; estimate RM−16 to RM271 a month, about RM30 of it outside PUBG. The cookie ran out every ~48 hours because renewals were dropped; fixed in #902, released via #903 (2026-11-28). Phase 2 (Live) grilled, stress-tested and code-traced 2026-11-29 (ADR-146 2026-11-29 addendum: one code per save, read-back, the ordinary price sync after a Live run, default Manual, alerts once a day); PR #905, released via #906 (2026-11-29). Live since 2026-11-29 for MLBB Malaysia, MLBB Indonesia and PUBG Mobile Global (founder); first Live run #23: 51 of 51 saves accepted, the cookie renewed and stored, the price sync after it put all 51 on the new sellers' prices. Open: watch PUBG failures on the cheaper sellers (Trusted list if they fail) and the next scheduled runs; then the other games one by one; retire the PC script when every game is Auto.
 - **184** Send every Delivered receipt without opt-in (founder, 2026-11-14). Reopens ADR-116 decision 5 and its cold-reachout rationale; needs an addendum with opt-in and volume data first. The narrower 2026-11-26 ask (opt in the checkout number on an order-number message) is built: ADR-116 second 2026-11-26 addendum, PR #875. Details below.
 - **104** Reseller wallet top-up KPIs (how often, how much). Its trigger (item 28) has fallen.
@@ -1225,6 +1226,22 @@ before building.
      use Telegram. Then: grill decisions 10–18 and the open questions, run the
      money code trace, mark Accepted.
 
+209. **Storefront tracking redesign** ([ADR-151](./adr/ADR-151-storefront-tracking-redesign.md), Accepted,
+     founder, 2026-11-29). GA4 runs on PekanGame since 2026-11-29
+     (`G-90CM7L6VQB`, build-log); no other brand has IDs, and Meta, TikTok
+     and Clarity are not registered yet. Build in three PRs, one release:
+     PR 1 the storefront module (one `track()`, adapters, CSP from the same
+     registry, page views for Meta/TikTok on route change, the browser
+     funnel and the checkout-browser purchase), the shared pixel-ID rule and
+     the `seo_scripts` drop; PR 2 server purchase for owned brands on
+     `OrderStatusUpdated` and membership, secrets under `/middleware`,
+     attribution context with a 30-day prune, idempotent deliveries and the
+     daily alert; PR 3 Clarity (owned brands, Balanced masking). Before the
+     server sends are switched on, the privacy text names every vendor and
+     the transfer abroad (lawyer questions with item 150). After release:
+     the founder registers Meta, TikTok and Clarity; each is verified in its
+     vendor test tool.
+
 203. **Campaign clippers** ([ADR-148](./adr/ADR-148-campaign-clippers.md), Proposed,
      founder, 2026-11-24). A clip budget for the whole campaign (default RM200) and rate
      (default RM2 per 1,000 verified views) on each KOL campaign; clippers
@@ -1337,6 +1354,11 @@ before building.
   regional one). Wanted when the business expands abroad, not soon. Needs its
   own ADR and grill: display vs charge currency, FX source, gateway per
   region, per-brand language, and how ledger and reports stay in MYR.
+  **2026-11-29 (founder):** include a region suggestion like Codashop's: read
+  the visitor's country from Vercel's `x-vercel-ip-country` header (never
+  stored) and offer a popup to switch region, not a forced redirect (a
+  forced IP redirect hides the other regions from Googlebot). ADR-151's
+  `currency` follows the region then.
 
 - **66 Combo edit-composition.** A combo is never edited: to change one,
   create a new combo and deactivate the old one (the founder's workflow
