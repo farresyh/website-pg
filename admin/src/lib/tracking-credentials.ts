@@ -12,6 +12,8 @@ export interface TrackingBrand {
   affiliate_id: number;
   brand_name: string;
   pixel_ids: { ga4: boolean; meta: boolean; tiktok: boolean };
+  /** Not a secret (decision 15): shown in full. */
+  clarity_project_id: string | null;
   secrets: Record<TrackingSecretKey, TrackingSecretState>;
   last_24h: { sent: number; failed: number };
   updated_at: string | null;
@@ -28,6 +30,6 @@ export function listTrackingBrands() {
 }
 
 /** A key left out keeps its stored value; a key sent as "" clears it. */
-export function updateTrackingSecrets(affiliateId: number, secrets: Partial<Record<TrackingSecretKey, string>>) {
+export function updateTrackingSecrets(affiliateId: number, secrets: Partial<Record<TrackingSecretKey | "clarity_project_id", string>>) {
   return apiFetch<TrackingBrand>(`/api/middleware/tracking/${affiliateId}`, { method: "PUT", body: secrets });
 }

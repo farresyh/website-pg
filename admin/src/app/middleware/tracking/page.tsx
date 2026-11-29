@@ -6,7 +6,8 @@
  * API, TikTok Events API). The public pixel IDs stay in Admin → SEO; a
  * vendor sends only when both its ID and its secret are set. Secrets are
  * write-only: the screen shows whether one is set and its last four
- * characters. Saving asks for an MFA step-up.
+ * characters. The Clarity project ID (owned brands only, decision 15) is set
+ * here too. Saving asks for an MFA step-up.
  */
 
 import React, { useCallback, useEffect, useState } from "react";
@@ -51,6 +52,7 @@ export default function TrackingPage() {
   const [editing, setEditing] = useState<TrackingBrand | null>(null);
   const [values, setValues] = useState<Partial<Record<TrackingSecretKey, string>>>({});
   const [clearing, setClearing] = useState<Set<TrackingSecretKey>>(new Set());
+  const [clarityId, setClarityId] = useState("");
   const [saving, setSaving] = useState(false);
 
   const refresh = useCallback(() => {
@@ -66,12 +68,14 @@ export default function TrackingPage() {
   function open(brand: TrackingBrand) {
     setValues({});
     setClearing(new Set());
+    setClarityId(brand.clarity_project_id ?? "");
     setEditing(brand);
   }
 
   async function save() {
     if (!editing) return;
-    const body: Partial<Record<TrackingSecretKey, string>> = {};
+    const body: Partial<Record<TrackingSecretKey | "clarity_project_id", string>> = {};
+    if (clarityId.trim() !== (editing.clarity_project_id ?? "")) body.clarity_project_id = clarityId.trim();
     for (const field of TRACKING_SECRET_FIELDS) {
       if (clearing.has(field.key)) body[field.key] = "";
       else if (values[field.key]?.trim()) body[field.key] = values[field.key]!.trim();
@@ -124,6 +128,14 @@ export default function TrackingPage() {
                   </div>
                 );
               })}
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-ink-muted">Microsoft Clarity (session recordings)</dt>
+                <dd>
+                  <Tag severity={brand.clarity_project_id ? "success" : "secondary"}>
+                    {brand.clarity_project_id ? `Recording (${brand.clarity_project_id})` : "Off"}
+                  </Tag>
+                </dd>
+              </div>
             </dl>
             <Button size="small" variant="outlined" onClick={() => open(brand)}>
               Edit secrets
@@ -178,6 +190,17 @@ export default function TrackingPage() {
                         </div>
                       );
                     })}
+                  <div>
+                    <Label htmlFor="clarity_project_id">Microsoft Clarity project ID</Label>
+                    <Input
+                      id="clarity_project_id"
+                      autoComplete="off"
+                      placeholder="Off"
+                      value={clarityId}
+                      onChange={(e) => setClarityId(e.target.value)}
+                      hint="clarity.microsoft.com → the project → Settings → Overview → Project ID. Empty turns recordings off."
+                    />
+                  </div>
                 </div>
               </DialogContent>
               <DialogFooter>

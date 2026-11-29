@@ -8,7 +8,7 @@ import { join, relative } from "node:path";
 // the once-per-visit guards and the purchase marker.
 
 const SRC = join(import.meta.dirname, "..", "..");
-const VENDOR_CALL = /\b(gtag|fbq)\s*\(|\bttq\s*\.|\bdataLayer\b/;
+const VENDOR_CALL = /\b(gtag|fbq|clarity)\s*\(|\bttq\s*\.|\bdataLayer\b|window\.clarity\b/;
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

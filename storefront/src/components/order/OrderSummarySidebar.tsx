@@ -47,6 +47,7 @@ function OrderSummarySidebar({
           v={playerId ? (serverId ? `${playerId} (${serverId})` : playerId) : "-"}
           dim={!playerId}
           mono
+          mask
         />
       </div>
       <div className="mb-4 flex flex-col gap-2 border-t border-dashed border-ink/40 pt-4 text-[13px]">
@@ -89,12 +90,13 @@ function OrderSummarySidebar({
 // change then).
 export default memo(OrderSummarySidebar);
 
-function Row({ k, v, dim, mono }: { k: string; v: string; dim?: boolean; mono?: boolean }) {
+function Row({ k, v, dim, mono, mask }: { k: string; v: string; dim?: boolean; mono?: boolean; mask?: boolean }) {
   return (
     <div className="flex items-start justify-between gap-3">
       <span className="text-on-surface-variant">{k}</span>
       <span
         className={`text-right font-semibold ${mono ? "font-mono" : ""} ${dim ? "text-on-surface-variant" : "text-on-surface"}`}
+        data-clarity-mask={mask ? "true" : undefined}
       >
         {v}
       </span>

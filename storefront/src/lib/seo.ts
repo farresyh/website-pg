@@ -34,6 +34,8 @@ const SeoSettingsSchema = z.object({
   tiktok_pixel_id: TrackingIdSchema,
   /** ADR-151 decision 9: the server owns GA4 purchase; optional for deploy skew. */
   ga4_server_purchase: z.boolean().optional().default(false),
+  /** ADR-151 decision 15: sent only for an owned brand; optional for deploy skew. */
+  clarity_project_id: TrackingIdSchema.optional().default(null),
   schema_organization_enabled: z.boolean(),
   schema_product_enabled: z.boolean(),
   schema_breadcrumb_enabled: z.boolean(),
@@ -61,6 +63,7 @@ const SEO_SETTINGS_FALLBACK: SeoSettings = {
   fb_pixel_id: null,
   tiktok_pixel_id: null,
   ga4_server_purchase: false,
+  clarity_project_id: null,
   schema_organization_enabled: false,
   schema_product_enabled: false,
   schema_breadcrumb_enabled: false,

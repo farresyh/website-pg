@@ -22,6 +22,7 @@ class AffiliateSeoSettings extends Model
         'meta_description_template',
         'ga_measurement_id',
         'fb_pixel_id',
+        'clarity_project_id',
         'tiktok_pixel_id',
         'schema_organization_enabled',
         'schema_product_enabled',

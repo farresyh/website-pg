@@ -100,3 +100,12 @@ test("a missing coupon is left out, not sent empty", () => {
   const ga = vendorCalls({ ...purchase, coupon: null }, new Set(["ga4"]))[0];
   assert.ok(!("coupon" in (ga.args[2] as object)));
 });
+
+test("Clarity only gets the player_check tag: it records, it doesn't count", () => {
+  const withClarity = new Set<VendorKey>(["clarity"]);
+  for (const event of funnel) {
+    const calls = vendorCalls(event, withClarity);
+    if (event.name === "player_check") assert.deepEqual(calls, [{ vendor: "clarity", method: "clarity", args: ["set", "player_check", "valid"] }]);
+    else assert.deepEqual(calls, [], `${event.name} must not reach Clarity`);
+  }
+});

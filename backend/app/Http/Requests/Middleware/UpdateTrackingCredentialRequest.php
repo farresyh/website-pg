@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Middleware;
 
+use App\Rules\PixelId;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -23,6 +24,8 @@ class UpdateTrackingCredentialRequest extends FormRequest
             'ga4_api_secret' => ['sometimes', 'nullable', 'string', 'max:512'],
             'meta_capi_token' => ['sometimes', 'nullable', 'string', 'max:1024'],
             'tiktok_events_token' => ['sometimes', 'nullable', 'string', 'max:512'],
+            // Not a secret: the Clarity project ID (decision 15), on the same owned-brand screen.
+            'clarity_project_id' => ['sometimes', 'nullable', new PixelId],
         ];
     }
 }
