@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
-import Script from "next/script";
-import { GoogleAnalytics } from "@next/third-parties/google";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
 import WebVitals from "@/components/WebVitals";
+import Tracking from "@/components/Tracking";
 import PromoLinkCapture from "@/components/PromoLinkCapture";
 import PromoSavedNote from "@/components/PromoSavedNote";
 import { SearchProvider } from "@/context/SearchContext";
@@ -106,37 +105,6 @@ export default async function RootLayout({
         {organizationJsonLd && (
           <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(organizationJsonLd) }} />
         )}
-        {/* ADR-101 decision 9: ADR-029 addendum decision 13's admin-authored
-          * free-text head/body_end <script> feed is removed (reversed) — it
-          * defeated any CSP allowlist by design. The FB/TikTok pixels below
-          * (and GA, end of body) are the only three vendors it was ever
-          * used for, and they're already named fields, not raw script. */}
-        {/* SEO-6/decision 14's FB Pixel + TikTok Pixel — next/script, not @next/third-parties (no official package exists for either).
-          * ADR-060 PR-6: the pixel id is now an affiliate-editable field
-          * (charset-gated server-side to `[A-Za-z0-9._-]`), and it lands
-          * inside this inline script — JSON.stringify it rather than raw
-          * `'${id}'` interpolation so a stray character can never break
-          * out of the string literal. */}
-        {settings.fb_pixel_id && (
-          <Script id="fb-pixel" strategy="afterInteractive">
-            {`
-              !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
-              fbq('init', ${JSON.stringify(settings.fb_pixel_id)});
-              fbq('track', 'PageView');
-            `}
-          </Script>
-        )}
-        {settings.tiktok_pixel_id && (
-          <Script id="tiktok-pixel" strategy="afterInteractive">
-            {`
-              !function (w, d, t) {
-                w.TiktokAnalyticsObject=t;var ttq=w[t]=w[t]||[];ttq.methods=["page","track","identify","instances","debug","on","off","once","ready","alias","group","enableCookie","disableCookie","holdConsent","revokeConsent","grantConsent"],ttq.setAndDefer=function(t,e){t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}};for(var i=0;i<ttq.methods.length;i++)ttq.setAndDefer(ttq,ttq.methods[i]);ttq.instance=function(t){for(var e=ttq._i[t]||[],n=0;n<ttq.methods.length;n++)ttq.setAndDefer(e,ttq.methods[n]);return e},ttq.load=function(e,n){var i="https://analytics.tiktok.com/i18n/pixel/events.js",o=n&&n.partner;ttq._i=ttq._i||{},ttq._i[e]=[],ttq._i[e]._u=i,ttq._t=ttq._t||{},ttq._t[e]=+new Date,ttq._o=ttq._o||{},ttq._o[e]=n||{};var a=document.createElement("script");a.type="text/javascript",a.async=!0,a.src=i+"?sdkid="+e+"&lib="+t;var s=document.getElementsByTagName("script")[0];s.parentNode.insertBefore(a,s)};
-                ttq.load(${JSON.stringify(settings.tiktok_pixel_id)});
-                ttq.page();
-              }(window, document, 'ttq');
-            `}
-          </Script>
-        )}
       </head>
       <body>
         {/* ADR-071 PR1a: the persistent chrome lives here, not per-page,
@@ -154,7 +122,9 @@ export default async function RootLayout({
             <BottomNav />
           </SearchProvider>
         </SiteConfigProvider>
-        {settings.ga_measurement_id && <GoogleAnalytics gaId={settings.ga_measurement_id} />}
+        {/* ADR-151: every tracking vendor loads through one module, from
+          * the brand's own IDs (no fallback to the primary's). */}
+        <Tracking ids={{ ga4: settings.ga_measurement_id, meta: settings.fb_pixel_id, tiktok: settings.tiktok_pixel_id, clarity: settings.clarity_project_id }} skipGa4Purchase={settings.ga4_server_purchase} />
         {/* ADR-071 PR4 decision 12 — Core Web Vitals. SpeedInsights is
           * the dashboard; WebVitals mirrors every measurement to
           * `/api/vitals` so a budget regression is visible in the logs

@@ -185,7 +185,7 @@ export default function Step1AccountInfo({
       {game.playerValidatorEnabled && result?.status === "valid" && (
         <p className="mt-3 flex items-center gap-2 rounded-md border-2 border-success bg-success p-3 text-[13px] text-on-success">
           <CheckCircle size={16} weight="fill" />
-          Valid account found{result.nickname ? `: ${result.nickname}` : ""}.
+          Valid account found{result.nickname ? <>: <span data-clarity-mask="true">{result.nickname}</span></> : ""}.
         </p>
       )}
 

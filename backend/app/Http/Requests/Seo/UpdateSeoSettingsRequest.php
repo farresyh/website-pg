@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Seo;
 
+use App\Rules\PixelId;
 use App\Rules\SharedBrandText;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -25,9 +26,10 @@ class UpdateSeoSettingsRequest extends FormRequest
             'default_og_image' => ['nullable', 'string', 'max:2048'],
             'meta_title_template' => ['nullable', 'string', 'max:255', new SharedBrandText],
             'meta_description_template' => ['nullable', 'string', 'max:500', new SharedBrandText],
-            'ga_measurement_id' => ['nullable', 'string', 'max:32'],
-            'fb_pixel_id' => ['nullable', 'string', 'max:32'],
-            'tiktok_pixel_id' => ['nullable', 'string', 'max:32'],
+            // ADR-151 decision 4: the same rule the portal uses.
+            'ga_measurement_id' => ['nullable', new PixelId],
+            'fb_pixel_id' => ['nullable', new PixelId],
+            'tiktok_pixel_id' => ['nullable', new PixelId],
             'schema_organization_enabled' => ['sometimes', 'boolean'],
             'schema_product_enabled' => ['sometimes', 'boolean'],
             'schema_breadcrumb_enabled' => ['sometimes', 'boolean'],

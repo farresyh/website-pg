@@ -60,6 +60,7 @@ export default function MiddlewareSidebar() {
         { kind: "link", name: "Product Manager", href: "/middleware/product-manager", icon: <ListIcon /> },
         { kind: "link", name: "Payment Methods", href: "/middleware/payment-methods", icon: <DollarLineIcon /> },
         { kind: "link", name: "Payment Gateways", href: "/middleware/payment-gateways", icon: <SettingsIcon /> },
+        { kind: "link", name: "Tracking", href: "/middleware/tracking", icon: <TrendUpIcon /> },
         { kind: "link", name: "Price Sync", href: "/middleware/price-sync", icon: <TrendUpIcon /> },
         { kind: "link", name: "Seller Optimizer", href: "/middleware/seller-optimizer", icon: <ListIcon /> },
         { kind: "link", name: "Validators", href: "/middleware/validators", icon: <BlockIcon /> },

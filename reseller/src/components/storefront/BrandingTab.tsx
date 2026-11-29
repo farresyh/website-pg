@@ -329,6 +329,12 @@ export default function BrandingTab() {
             <p className="text-theme-xs text-ink-subtle">
               Only the pixel IDs are yours to set — meta tags and structured data stay platform-managed.
             </p>
+            {/* ADR-151 decision 16: say what a pixel receives before it becomes a support question. */}
+            <p className="text-theme-xs text-ink-subtle">
+              Your pixels receive page views and the checkout funnel: ViewContent, AddToCart,
+              InitiateCheckout, AddPaymentInfo and Purchase (in Malaysian ringgit, with the order
+              number as the event ID). Google Analytics gets the same steps under its own names.
+            </p>
             <Field label="Google Analytics measurement ID" hint="Looks like G-XXXXXXXXXX">
               <Input
                 value={form.ga_measurement_id}

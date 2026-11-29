@@ -29,6 +29,9 @@ import ReviewModal from "@/components/order/ReviewModal";
 import PaymentChannelPicker from "@/components/order/PaymentChannelPicker";
 import PaymentsUnavailableNotice from "@/components/order/PaymentsUnavailableNotice";
 import { dismissPromoNote, forgetPromoCode } from "@/lib/promo";
+import { beforeLeaving, markCheckoutHere, track, trackingContext } from "@/lib/tracking/track";
+import { useOncePerVisit } from "@/lib/tracking/useOncePerVisit";
+import type { TrackItem } from "@/lib/tracking/adapters";
 
 interface OrderFormProps {
   /** ADR-097 decision 9 — needs GameDetail (not the narrower Game), for zoneOptions. */
@@ -165,6 +168,31 @@ export default function OrderForm({
   );
   // The card is for one package: picking another drops it (a normal order).
   const nightMarketCard = nightMarketCardId !== null && selectedPackageId === nightMarketPackageId ? nightMarketCardId : null;
+  // ADR-151 decision 5: the checkout funnel. Each event has one firing point.
+  const trackOnce = useOncePerVisit();
+  const trackItem = (packageName?: string): TrackItem => ({
+    gameSlug: game.slug,
+    gameName: game.name,
+    packageName,
+    kind: nightMarketCard !== null ? "night_market" : "topup",
+  });
+  useEffect(() => {
+    trackOnce("view_item", () => track({ name: "view_item", item: { gameSlug: game.slug, gameName: game.name, kind: "topup" } }));
+    // A Night Market card arrives with its package already chosen: no click
+    // runs handleSelectPackage, so its add_to_cart is sent here.
+    const preselected = initialPackages.find((p) => p.id === nightMarketPackageId);
+    if (nightMarketCardId !== null && preselected) {
+      trackOnce("add_to_cart", () =>
+        track({ name: "add_to_cart", item: { gameSlug: game.slug, gameName: game.name, packageName: preselected.name, kind: "night_market" }, valueRm: preselected.priceRm }),
+      );
+    }
+    // Once per mount (one visit); the guard also absorbs a StrictMode re-run.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // What begin_checkout and add_payment_info carry, read from handlers
+  // (openReview is memoized with no deps). Kept current by an effect below once the preview
+  // total is known; the value is the total the server previewed.
+  const checkoutSnapshotRef = useRef<{ item: TrackItem; valueRm: number; coupon: string | null; paymentType: string | null } | null>(null);
   const step1Ref = useRef<HTMLDivElement>(null);
   const step3Ref = useRef<HTMLDivElement>(null);
   // Brings a step into view without a manual scroll — mobile/tablet only
@@ -276,6 +304,8 @@ export default function OrderForm({
   // useCallback so the memoized OrderSummarySidebar isn't re-rendered
   // just because OrderForm re-rendered (ADR-071 PR2).
   const openReview = useCallback(() => {
+    const snapshot = checkoutSnapshotRef.current;
+    if (snapshot) trackOnce("begin_checkout", () => track({ name: "begin_checkout", ...snapshot }));
     idempotencyKeyRef.current = crypto.randomUUID();
     setVoucherCode(null);
     try {
@@ -290,7 +320,7 @@ export default function OrderForm({
       // safe fallback
     }
     setReviewOpen(true);
-  }, []);
+  }, [trackOnce]);
 
   // Stable identity so ReviewModal's focus-trap effect (keyed on `open`)
   // isn't handed a fresh `onClose` on every keystroke in its contact
@@ -346,6 +376,16 @@ export default function OrderForm({
       : null;
   const [totalPreview, setTotalPreview] = useState<{ key: string; result: CheckoutTotalPreview } | null>(null);
   const preview = totalPreview && totalPreview.key === totalPreviewKey ? totalPreview.result : null;
+  useEffect(() => {
+    checkoutSnapshotRef.current = selectedPackage
+      ? {
+          item: trackItem(selectedPackage.name),
+          valueRm: preview ? preview.final_amount_sen / 100 : selectedPackage.priceRm,
+          coupon: promoCode,
+          paymentType: selectedChannel?.label ?? null,
+        }
+      : null;
+  });
   // The key of a preview that failed (network, timeout): the Review Modal
   // then says so instead of showing "Checking…" for an applied promo forever.
   const [failedPreviewKey, setFailedPreviewKey] = useState<string | null>(null);
@@ -439,8 +479,10 @@ export default function OrderForm({
     try {
       const result = await validatePlayer(game.id, playerId, game.extraField ? (zone ?? serverId) : undefined);
       setValidationResult(result);
+      track({ name: "player_check", gameSlug: game.slug, result: result.status });
       if (result.status === "valid") setStep1Continued(true);
     } catch (err) {
+      track({ name: "player_check", gameSlug: game.slug, result: "error" });
       setVerifyError(
         err instanceof ApiError
           ? err.message
@@ -458,6 +500,8 @@ export default function OrderForm({
   // A package tapped before the ID is verified is kept; on a phone the page
   // scrolls up to Step 1 so the customer fills the ID in next.
   function handleSelectPackage(id: number) {
+    const picked = packages.find((p) => p.id === id);
+    if (picked) trackOnce("add_to_cart", () => track({ name: "add_to_cart", item: trackItem(picked.name), valueRm: picked.priceRm }));
     setSelectedPackageId(id);
     if (!step1Continued) scrollToStep(step1Ref);
   }
@@ -514,6 +558,8 @@ export default function OrderForm({
         // with the real /order/status/{order_number} once the Order
         // exists, so the customer lands straight on their own order
         // instead of the general lookup page.
+        // ADR-151 decision 12: attribution context (owned brands keep it 30 days).
+        tracking: trackingContext(),
         channel_properties: {
           success_return_url: `${window.location.origin}/track-order`,
           failure_return_url: `${window.location.origin}/track-order`,
@@ -523,6 +569,16 @@ export default function OrderForm({
       if (promoCode) forgetPromoCode();
       const redirectUrl = extractCheckoutRedirectUrl(result.payment_actions);
       setRedirecting(true);
+      // ADR-151 decisions 5 and 7: only after the order exists; an
+      // idempotent repeat returns the same order and is not counted again.
+      const snapshot = checkoutSnapshotRef.current;
+      if (snapshot) {
+        trackOnce(`add_payment_info:${result.order_number}`, () =>
+          track({ name: "add_payment_info", ...snapshot, orderNumber: result.order_number }),
+        );
+        markCheckoutHere(result.order_number, snapshot.item.kind, snapshot.coupon);
+      }
+      await beforeLeaving();
       if (redirectUrl) {
         window.location.assign(redirectUrl);
       } else {

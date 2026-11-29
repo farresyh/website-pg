@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Check, Copy, WhatsappLogo, GameController, User, CreditCard } from "@phosphor-icons/react/dist/ssr";
 import { ApiError } from "@/lib/api-client";
 import { getEcho } from "@/lib/echo";
+import { claimPurchaseHere, track } from "@/lib/tracking/track";
 import { useReconcileOnResume } from "@/lib/useReconcileOnResume";
 import { checkOrderPayment, trackOrder, TrackedOrderSchema, type TrackedOrder } from "@/lib/track-order";
 import { useSiteConfig } from "@/context/SiteConfigContext";
@@ -179,6 +180,30 @@ export default function OrderStatusTracker({ orderNumber }: { orderNumber: strin
       clearTimeout(timer);
     };
   }, [orderNumber]);
+
+  // ADR-151 decision 7: `purchase` from the browser that checked out only
+  // (its Confirm Pay marker), once. Value and items come from the server's
+  // order, never from what the form showed.
+  const paid = order?.payment_status === "paid";
+  useEffect(() => {
+    if (!order || !paid) return;
+    const marker = claimPurchaseHere(order.order_number);
+    if (!marker) return;
+    track({
+      name: "purchase",
+      item: {
+        gameSlug: order.game?.slug ?? "unknown",
+        gameName: order.game?.name ?? "Unknown",
+        packageName: order.package_name ?? undefined,
+        kind: marker.kind,
+      },
+      valueRm: order.final_amount / 100,
+      coupon: marker.coupon,
+      orderNumber: order.order_number,
+    });
+    // Fires on the paid transition; `order` itself changes on every poll.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paid]);
 
   useEffect(() => {
     if (!order || order.payment_status !== "pending" || paymentChecked.current) return;
@@ -399,8 +424,8 @@ export default function OrderStatusTracker({ orderNumber }: { orderNumber: strin
           <DetailCard icon={<GameController size={18} weight="fill" />} title="Game & Package">
             <DetailRow k="Game" v={order.game?.name ?? "-"} />
             <DetailRow k="Package" v={order.package_name ?? "-"} />
-            <DetailRow k={isLoginOrder ? (order.player_label ?? "Login") : "Player ID"} v={order.player_id} mono />
-            {order.server_id && <DetailRow k="Server ID" v={order.server_id} mono last />}
+            <DetailRow k={isLoginOrder ? (order.player_label ?? "Login") : "Player ID"} v={order.player_id} mono mask />
+            {order.server_id && <DetailRow k="Server ID" v={order.server_id} mono last mask />}
             {joki && (
               <>
                 <DetailRow k="Climb" v={`${joki.from ?? "-"} → ${joki.to ?? "-"}${joki.is_express ? " · Express" : ""}`} />
@@ -415,9 +440,9 @@ export default function OrderStatusTracker({ orderNumber }: { orderNumber: strin
 
           {hasContact && (
             <DetailCard icon={<User size={18} weight="fill" />} title="Customer Info">
-              {order.customer_name_masked && <DetailRow k="Name" v={order.customer_name_masked} />}
-              {order.customer_email_masked && <DetailRow k="Email" v={order.customer_email_masked} />}
-              {order.customer_phone_masked && <DetailRow k="Phone" v={order.customer_phone_masked} last />}
+              {order.customer_name_masked && <DetailRow k="Name" v={order.customer_name_masked} mask />}
+              {order.customer_email_masked && <DetailRow k="Email" v={order.customer_email_masked} mask />}
+              {order.customer_phone_masked && <DetailRow k="Phone" v={order.customer_phone_masked} last mask />}
             </DetailCard>
           )}
 
@@ -507,11 +532,12 @@ function DetailCard({ icon, title, children }: { icon: ReactNode; title: string;
   );
 }
 
-function DetailRow({ k, v, mono, last }: { k: string; v: string; mono?: boolean; last?: boolean }) {
+/** `mask`: ADR-151 decision 15, hidden from Clarity recordings (Player ID, contact). */
+function DetailRow({ k, v, mono, last, mask }: { k: string; v: string; mono?: boolean; last?: boolean; mask?: boolean }) {
   return (
     <div className={`flex justify-between gap-4 py-2 ${last ? "" : "border-b border-ink/15"}`}>
       <span className="text-[13px] text-on-surface-variant">{k}</span>
-      <span className={`text-right text-[13px] font-bold ${mono ? "font-mono" : ""}`}>{v}</span>
+      <span className={`text-right text-[13px] font-bold ${mono ? "font-mono" : ""}`} data-clarity-mask={mask ? "true" : undefined}>{v}</span>
     </div>
   );
 }

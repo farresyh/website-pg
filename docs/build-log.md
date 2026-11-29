@@ -2966,3 +2966,90 @@ The founder asked whether the docs needed a full update. A scan of the living do
 **Verified.** Backend suite 4,385 green (sqlite); the new migration and Night Market tests also on MySQL 8.4 with `SHOW INDEX`. Storefront tests 74, admin tests 29, `tsc` and eslint on both. Not browser-checked locally: the dev DB has no active member. Prod check after release: switch off first (nothing visible changes), then the founder switches on and opts in from a real member.
 
 **Gotchas.** A `cat >` overwrote the existing `storefront/src/lib/whatsapp.test.ts`; caught by `git diff --stat` and restored before commit. Running the migration test and a `RefreshDatabase` class in one MySQL run breaks the second (DDL ends the transaction); run them apart. Built at review: decision 16's link is `message_subscription_id`, not `membership_id` (ADR-068 addendum updated).
+
+## 2026-11-29 — Release #911 (item 85) and GA4 on PekanGame
+
+**Release.** `staging`→`main` (founder asked): item 85 PRs #909 and #910, docs #908. Merge `475f607b`; CI green, deploy success; box release `84308539`; migration batch 88 (both item 85 migrations). Checked read-only on prod after deploy: `/api/health` every check true; `message_subscriptions` 5 rows, `night_market_alerts` 5 rows (copied, old table kept); all 14 memberships have a `whatsapp_opt_in_code`; `platform_settings.membership_whatsapp_reminders_enabled` false, so no reminder goes out until the founder switches it on. The `gh run watch` used to follow the run died on a network error; the run itself (`46253693146`) finished success with `deploy` success.
+
+**GA4 on PekanGame (production config write, founder asked).** Before this, every brand's GA, Facebook and TikTok IDs were empty (checked read-only on prod), so no tracking had ever run. A new Google Analytics account **LWF Group** with property **PekanGame** (Malaysia time, MYR) and web stream `https://pekangame.com` was created under the founder's Google login (the founder accepted Google's terms). Measurement ID `G-90CM7L6VQB` was saved in Admin → Global SEO Settings: before, `affiliate_seo_settings` row for affiliate 1 had `ga_measurement_id` null; after, `G-90CM7L6VQB` (FB and TikTok still null). Verified: the ID is in pekangame.com's HTML, `gtag/js` loads, `page_view` goes to `www.google-analytics.com` with no CSP error in the console, and GA Realtime showed the visit. Facebook Pixel, TikTok Pixel and Microsoft Clarity are not set up yet; the founder asked for a review of the whole pixel feature first (next entry when it is written up).
+## 2026-11-29 — Storefront tracking redesign designed (ADR-151, PRD §16 item 209)
+
+**Review first (read-only).** No brand had tracking IDs before today. Meta and TikTok send one page view per load (the storefront navigates client-side); the admin and the portal validate pixel IDs differently, and `@next/third-parties` puts the GA ID straight into an inline script; no funnel events and no tests; CSP has no `www.facebook.com` image/connect host and no Clarity; `seo_scripts` is dead since ADR-101.
+
+**Grill.** Q1–Q25 with the founder (Malay): four vendors, a seven-step funnel in the real checkout order, server purchase for owned brands, browser only for Affiliates, Clarity on owned brands, no banner.
+
+**Stress test (three forks: browser, server, vendor facts and privacy), verified before reporting.** Changes the founder accepted (S1–S9):
+- **S1:** CHIP returns to `/order/status/{order}`, not `/track-order`, and that page is also opened from receipts, so the browser purchase is tied to a marker set at Confirm Pay.
+- **S2:** GA4 browser-to-Measurement-Protocol de-duplication is undocumented, so owned brands send GA4 purchase from the server only.
+- **S3:** no refund event, because a voucher compensation stays in Reports sales.
+- **S4:** checkout is a cross-site fetch, so the browser sends its cookie IDs (including `ga_session_id`) as body fields.
+- **S5:** Clarity Balanced, not Strict (Strict blanks all text).
+- **S6:** never send voucher codes.
+- **S7:** secrets under `/middleware`.
+- **S8:** `player_check` to GA4 only.
+- **S9:** the privacy text needs vendor and transfer-abroad wording (PDPA Act A1727, Guideline 3/2025); lawyer questions go with item 150.
+
+The founder also asked about a Codashop-style region popup; it is recorded under item 117 (multi-region), not here.
+
+## 2026-11-29 — Item 209 PR 1 built: one tracking module and the browser funnel (ADR-151)
+
+**What.**
+- **Storefront module.** `storefront/src/lib/tracking/` holds `vendors.ts` (the registry), `adapters.ts` (events → GA4/Meta/TikTok calls), `markers.ts` (checkout-browser purchase markers) and `track.ts` (vendor loaders, queue, once-per-visit guard). `<Tracking>` in the root layout loads the brand's vendors and owns Meta/TikTok page views on every route change.
+- **Funnel wiring.** `OrderForm` sends `view_item`, `player_check`, `add_to_cart`, `begin_checkout` and `add_payment_info`, the last only after the order exists, with a 300 ms wait before the CHIP redirect when Meta/TikTok are on. `OrderStatusTracker` sends `purchase` only with this browser's Confirm Pay marker, valued from the server's `final_amount`. Joki and Membership leave markers. Membership sends on activation.
+- **CSP.** `next.config.ts` builds the policy from `lib/csp.ts`, which reads the registry. Meta's `www.facebook.com` is allowed now (it was blocked).
+- **Validation.** `@next/third-parties` is removed. The `PixelId` rule is shared by the admin and the portal, and the storefront re-checks IDs.
+- **Clean-up and copy.** The `seo_scripts` table (0 rows on prod) and the `SeoScript` model are dropped. The portal's Branding tab names the events a pixel receives.
+
+**Verified.**
+- Backend: 4,386 tests green (sqlite), including the new admin pixel-rule test; pint passes. The drop migration runs up, down and up again on the dev DB.
+- Storefront: 94 tests (20 new: adapters, markers, CSP registry, module boundary); `tsc`, eslint and `next build` pass. The built server's CSP header lists every vendor host.
+- Portal: `tsc` and eslint pass.
+- E2E `storefront-checkout.spec` passes locally. Its first run caught a wrong expectation, not a code bug: the E2E game has no validator, so no `player_check` is sent.
+
+**Gotchas.**
+- The React compiler lint (`react-hooks/immutability`) refuses a ref that a `useCallback` captured before its declaration. The checkout snapshot ref moved above `openReview`.
+- `php artisan test --parallel` needs ParaTest, which is not installed; the suite runs serially.
+
+## 2026-11-29 — Item 209 PR 2 built: server-side purchase for owned brands (ADR-151)
+
+**What.**
+- **Tables.** `tracking_credentials` (encrypted, per owned brand), `tracking_contexts` (cookie IDs, page path, IP, user agent; 30 days) and `tracking_deliveries` (unique per subject, vendor and event).
+- **Senders.** `TrackingDispatcher` with three `TrackingVendor` clients: GA4 Measurement Protocol, Meta Conversions API, TikTok Events API.
+- **Triggers.** `DispatchTrackingPurchase` on `OrderStatusUpdated`, and `completePaidAttempt()` for membership. `DeliverTrackingEvent` runs on its own `tracking` Horizon lane.
+- **Checkout.** Checkout and membership subscribe take an optional `tracking` object; bad values are dropped, never a 422. The storefront reads the vendor cookies (`lib/tracking/context.ts`) and remembers `ttclid` from the landing URL.
+- **Settings and storefront.** `/api/catalog/seo/settings` gains `ga4_server_purchase`, and the storefront then skips its own GA4 purchase.
+- **Admin.** Middleware → Tracking (step-up on save).
+- **Scheduled tasks.** `app:prune-tracking-contexts` and `app:alert-tracking-failures`, daily.
+
+**Verified.**
+- Backend: 4,406 tests green, 20 new.
+  - Each vendor's payload: paid amount, order number, promo code, context, and no cost, contact or Player ID.
+  - Brand, test, wallet and unpaid guards; the listener firing twice; a vendor failure retried then failed; a secret removed after queueing; membership completed twice.
+  - Context capture; bad values dropped; tracking kept out of the idempotency hash.
+  - Encrypted secrets that are never returned; the affiliate refusal; prune and alert.
+- Storefront: 98 tests, 4 new for cookie parsing.
+- Admin: the Middleware → Tracking screen was checked in a real browser against a throwaway backend (light and dark, dialog open). The PUT body keeps an untouched secret, sends a new one and clears a removed one; the save stops at the expected step-up 403 for a throwaway admin.
+
+**Gotchas.**
+- The admin kit's `Button` has no `loading` prop; it reached the DOM as a React warning. The screen uses `disabled` and a "Saving…" label.
+- A Playwright screenshot taken right after a dialog's input appears catches the open animation, so the first shot looked closed. Wait about 800 ms.
+- `lib/membership.ts` is also imported by Server Components, so once it imported `lib/tracking/track.ts` (which held the `useOncePerVisit` hook) `next build` failed: a React hook in a server module. `tsc` and the unit tests didn't catch it. The hook moved to `lib/tracking/useOncePerVisit.ts` (`"use client"`), so `track.ts` has no React import. The e2e specs (checkout, membership subscribe, joki) pass after the fix.
+
+## 2026-11-29 — Item 209 PR 3 built: Microsoft Clarity on owned brands (ADR-151)
+
+**What.**
+- **Storage.** `affiliate_seo_settings.clarity_project_id`, edited per owned brand under Middleware → Tracking.
+- **Who gets it.** `/api/catalog/seo/settings` returns the ID only for an owned brand.
+- **Storefront.** The registry, CSP and loader cover Clarity (`*.clarity.ms`, `c.bing.com`). Clarity gets only the `player_check` tag.
+- **Masking.** `data-clarity-mask` on the Player ID, server ID, nickname and masked contact text (Order Summary, Review Modal, order status).
+
+**Verified.**
+- Backend: 4,407 tests green, including Clarity served only for an owned brand, a malformed ID refused, and an ID no longer served once a brand stops being owned.
+- Storefront: 99 tests; `next build` passes.
+- E2E checkout passes: Clarity loads on an owned brand and the status page's Player ID carries the mask.
+- Admin: the Tracking screen and dialog with the Clarity field checked in a real browser.
+## 2026-11-29 — Symfony security patches (composer audit)
+
+CI's `composer audit` job (not a required check) began failing on every PR from new Symfony advisories reported 2026-11-25. The advisories affect versions below 8.1.12 and are all host-related: `UrlGenerator` can build URLs to another host (routing CVE-2026-133746 and CVE-2026-133754), plus http-kernel CVE-2026-133743 and mailer CVE-2026-133751 and CVE-2026-133755. Production ran the affected versions.
+
+Updated within 8.1.x only: routing 8.1.12, http-kernel 8.1.13, http-foundation 8.1.13, mailer 8.1.12, mime 8.1.12, var-dumper 8.1.12. `--with-all-dependencies` would have pulled four packages up to 8.2.0, so each was pinned with `--with ~8.1.x`. `composer audit` is clean; the backend suite has 4,385 tests green.

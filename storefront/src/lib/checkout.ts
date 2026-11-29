@@ -101,6 +101,8 @@ const CheckoutPayloadSchema = z.object({
   night_market_card_id: z.number().optional(),
   /** ADR-126: a joki order's climb and requests; the price is never sent (ORD-9). */
   joki: JokiSelectionSchema.optional(),
+  /** ADR-151 decision 12: vendor cookie IDs and the page path, read by `trackingContext()`. Never money. */
+  tracking: z.record(z.string(), z.string()).optional(),
 });
 
 export type CheckoutPayload = z.infer<typeof CheckoutPayloadSchema>;

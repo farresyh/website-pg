@@ -93,6 +93,7 @@ use App\Http\Controllers\Middleware\SandboxOrderController;
 use App\Http\Controllers\Middleware\SellerOptimizerController;
 use App\Http\Controllers\Middleware\SupplierController;
 use App\Http\Controllers\Middleware\SupplierProductController;
+use App\Http\Controllers\Middleware\TrackingCredentialController;
 use App\Http\Controllers\Middleware\WhatsAppOutboxController;
 use App\Http\Controllers\NightMarketController;
 use App\Http\Controllers\Onboarding\PartnerApplicationController as OnboardingApplicationController;
@@ -805,6 +806,12 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::put('/{gatewayKey}', [PaymentGatewayController::class, 'update'])->middleware('mfa.stepup');
     });
 
+    // ADR-151 decision 14 — owned brands' server-side tracking secrets.
+    Route::middleware('admin.role:super_admin')->prefix('middleware/tracking')->group(function () {
+        Route::get('/', [TrackingCredentialController::class, 'index']);
+        Route::put('/{affiliate}', [TrackingCredentialController::class, 'update'])->whereNumber('affiliate')->middleware('mfa.stepup');
+    });
+
     // ADR-051 (MUI-9) — read-only Request Logs viewer. Super Admin
     // only, same boundary as every other supplier-facing screen here.
     Route::middleware('admin.role:super_admin')->prefix('middleware/request-logs')->group(function () {
@@ -1204,9 +1211,8 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         // SeoScriptController) removed. It defeated any CSP allowlist by
         // design; GA/fb_pixel_id/tiktok_pixel_id (AffiliateSeoSettings,
         // above) already cover the only three vendors this was ever
-        // actually used for. The `seo_scripts` table/model stay (harmless
-        // dead data, nothing reads them anymore) rather than a destructive
-        // drop.
+        // actually used for. The dead `seo_scripts` table and model were
+        // dropped by ADR-151 decision 18.
 
         Route::get('/crawler-rules', [CrawlerRuleController::class, 'index']);
         Route::post('/crawler-rules', [CrawlerRuleController::class, 'store']);

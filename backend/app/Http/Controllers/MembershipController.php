@@ -16,6 +16,8 @@ use App\Services\Membership\MembershipSubscriptionService;
 use App\Services\Membership\MembershipWhatsAppReminders;
 use App\Services\Payment\Chip\FpxBankRedirect;
 use App\Services\Pricing\MembershipPricingService;
+use App\Services\Tracking\PurchaseEvent;
+use App\Services\Tracking\TrackingContextRecorder;
 use App\Support\StorefrontBrand;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -227,7 +229,7 @@ class MembershipController extends Controller
      * email, and the amount are all resolved server-side. Returns the
      * CHIP checkout URL for the storefront to redirect to.
      */
-    public function subscribe(SubscribeRequest $request): JsonResponse
+    public function subscribe(SubscribeRequest $request, TrackingContextRecorder $tracking): JsonResponse
     {
         // ADR-080 decision 1: the brand's Membership gate is the
         // `membership.enabled` route middleware (403 before this runs).
@@ -252,6 +254,9 @@ class MembershipController extends Controller
         } catch (MembershipSubscriptionException $e) {
             return response()->json(['message' => $e->getMessage()], 502);
         }
+
+        // ADR-151 decision 12: attribution context for the membership purchase.
+        $tracking->record($attempt->affiliate, PurchaseEvent::SUBJECT_MEMBERSHIP, $attempt->id, $request->validated('tracking'), $request);
 
         return response()->json([
             'subscription_number' => $attempt->subscription_number,
