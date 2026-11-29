@@ -16,6 +16,27 @@ test("guest checkout -> payment -> order status", async ({ page, request }) => {
   // route — legitimately over the 60s default on a cold CI runner.
   test.slow();
 
+  // ADR-151 decision 19: no tracking hit leaves the runner. gtag still
+  // queues into window.dataLayer with its script blocked, and this init
+  // script copies each event name into sessionStorage so the funnel
+  // survives the full-page redirects (to the fake gateway and back).
+  await page.route(/googletagmanager\.com|google-analytics\.com|facebook\.(com|net)|tiktok(w)?\.(com|us)/, (route) => route.abort());
+  await page.addInitScript(() => {
+    const layer: unknown[] = [];
+    const push = layer.push.bind(layer);
+    layer.push = (...items: unknown[]) => {
+      for (const item of items) {
+        const args = item as ArrayLike<unknown>;
+        if (args && args[0] === "event") {
+          const seen = JSON.parse(sessionStorage.getItem("e2e_events") ?? "[]") as string[];
+          sessionStorage.setItem("e2e_events", JSON.stringify([...seen, String(args[1])]));
+        }
+      }
+      return push(...items);
+    };
+    (window as unknown as { dataLayer: unknown[] }).dataLayer = layer;
+  });
+
   await page.goto(`${STOREFRONT_URL}/order/${E2E_GAME_SLUG}`);
 
   await page.locator("#playerId").fill("900000001");
@@ -121,4 +142,12 @@ test("guest checkout -> payment -> order status", async ({ page, request }) => {
   // runner (prd.md §16 item 5) — test.slow() already triples the
   // per-test budget to 180s, so this has ample room to widen.
   await expect(page.getByText("Delivered")).toBeVisible({ timeout: 30_000 });
+
+  // ADR-151 decisions 5 and 7: the funnel in the real flow's order, each
+  // step once, and purchase sent by this (the checkout) browser. No
+  // player_check: the E2E game has no validator, so Step 1 is a plain
+  // Continue and nothing is checked.
+  await expect
+    .poll(async () => JSON.parse((await page.evaluate(() => sessionStorage.getItem("e2e_events"))) ?? "[]"), { timeout: 15_000 })
+    .toEqual(["view_item", "add_to_cart", "begin_checkout", "add_payment_info", "purchase"]);
 });

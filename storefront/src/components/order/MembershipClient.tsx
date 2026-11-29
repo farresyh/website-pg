@@ -1,5 +1,6 @@
 "use client";
 
+import { claimPurchaseHere, track } from "@/lib/tracking/track";
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Envelope, ShieldCheck, SignOut, SpinnerGap, WarningCircle } from "@phosphor-icons/react/dist/ssr";
@@ -57,6 +58,23 @@ export default function MembershipClient({ paymentsEnabled = true, offer }: { pa
   // which point the receipt email is the fallback). Every setState is
   // inside a callback, never synchronous in the effect body.
   const awaitingActivation = checkoutParam === "success" && token !== null && (dashboard?.membership ?? null) === null;
+
+  // ADR-151 decision 7: once the paid membership shows, the browser that
+  // started the payment sends `purchase` (its marker carries the server's
+  // subscription number and charged total), once.
+  const membershipActive = (dashboard?.membership ?? null) !== null;
+  useEffect(() => {
+    if (checkoutParam !== "success" || !membershipActive) return;
+    const marker = claimPurchaseHere("membership");
+    if (!marker?.detail) return;
+    track({
+      name: "purchase",
+      item: { gameSlug: "membership", gameName: "Membership", packageName: marker.detail.name, kind: "membership" },
+      valueRm: marker.detail.valueRm,
+      coupon: null,
+      orderNumber: marker.detail.ref,
+    });
+  }, [checkoutParam, membershipActive]);
   useEffect(() => {
     if (!awaitingActivation) return;
 

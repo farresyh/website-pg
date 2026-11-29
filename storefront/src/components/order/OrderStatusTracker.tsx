@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Check, Copy, WhatsappLogo, GameController, User, CreditCard } from "@phosphor-icons/react/dist/ssr";
 import { ApiError } from "@/lib/api-client";
 import { getEcho } from "@/lib/echo";
+import { claimPurchaseHere, track } from "@/lib/tracking/track";
 import { useReconcileOnResume } from "@/lib/useReconcileOnResume";
 import { checkOrderPayment, trackOrder, TrackedOrderSchema, type TrackedOrder } from "@/lib/track-order";
 import { useSiteConfig } from "@/context/SiteConfigContext";
@@ -179,6 +180,30 @@ export default function OrderStatusTracker({ orderNumber }: { orderNumber: strin
       clearTimeout(timer);
     };
   }, [orderNumber]);
+
+  // ADR-151 decision 7: `purchase` from the browser that checked out only
+  // (its Confirm Pay marker), once. Value and items come from the server's
+  // order, never from what the form showed.
+  const paid = order?.payment_status === "paid";
+  useEffect(() => {
+    if (!order || !paid) return;
+    const marker = claimPurchaseHere(order.order_number);
+    if (!marker) return;
+    track({
+      name: "purchase",
+      item: {
+        gameSlug: order.game?.slug ?? "unknown",
+        gameName: order.game?.name ?? "Unknown",
+        packageName: order.package_name ?? undefined,
+        kind: marker.kind,
+      },
+      valueRm: order.final_amount / 100,
+      coupon: marker.coupon,
+      orderNumber: order.order_number,
+    });
+    // Fires on the paid transition; `order` itself changes on every poll.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paid]);
 
   useEffect(() => {
     if (!order || order.payment_status !== "pending" || paymentChecked.current) return;

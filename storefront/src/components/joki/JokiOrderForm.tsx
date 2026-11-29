@@ -1,5 +1,6 @@
 "use client";
 
+import { markCheckoutHere } from "@/lib/tracking/track";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError } from "@/lib/api-client";
@@ -260,6 +261,9 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
       });
       const redirectUrl = extractCheckoutRedirectUrl(result.payment_actions);
       setRedirecting(true);
+      // ADR-151 decision 6: joki sends `purchase` only, from the status page
+      // this marker unlocks.
+      markCheckoutHere(result.order_number, "joki", null);
       if (redirectUrl) window.location.assign(redirectUrl);
       else router.push(`/order/status/${encodeURIComponent(result.order_number)}`);
     } catch (err) {
