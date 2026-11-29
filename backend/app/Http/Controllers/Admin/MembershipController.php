@@ -5,12 +5,14 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Membership\RecordMembershipPaymentRequest;
 use App\Models\Affiliate;
+use App\Models\CustomerNotification;
 use App\Models\Membership;
 use App\Models\MembershipCheckoutAttempt;
 use App\Models\MembershipFeeRecord;
 use App\Models\MembershipReminder;
 use App\Models\Order;
 use App\Services\Membership\MembershipFeeService;
+use App\Services\Notification\CustomerNotificationService;
 use App\Services\Order\PaymentStatus;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -39,7 +41,7 @@ class MembershipController extends Controller
     public function index(Request $request): JsonResponse
     {
         $query = Membership::query()
-            ->with(['membershipPlan:id,name,quota_sen', 'affiliate:id,business_name'])
+            ->with(['membershipPlan:id,name,quota_sen', 'affiliate:id,business_name', 'whatsAppReminderSubscriptions'])
             ->withCount('orders');
 
         if ($affiliateId = $request->integer('affiliate_id')) {
@@ -104,7 +106,7 @@ class MembershipController extends Controller
      */
     public function show(Membership $membership): JsonResponse
     {
-        $membership->loadMissing(['membershipPlan:id,name,quota_sen', 'affiliate:id,business_name'])
+        $membership->loadMissing(['membershipPlan:id,name,quota_sen', 'affiliate:id,business_name', 'whatsAppReminderSubscriptions'])
             ->loadCount('orders');
 
         $feePayments = MembershipFeeRecord::query()
@@ -144,13 +146,16 @@ class MembershipController extends Controller
                 'channel_code' => $attempt->channel_code,
             ]);
 
-        // ADR-068 2026-10-13 addendum, decision 10. Two per 30-day period, so 24 is about a year.
-        $reminders = $membership->reminders()
+        // ADR-068 2026-10-13 addendum, decision 10, and its 2026-11-29 addendum, decision 22:
+        // one history, email rows from membership_reminders and WhatsApp rows from the outbox,
+        // each from its own source of truth. Three per 30-day period, so 36 is about a year.
+        $emails = $membership->reminders()
             ->orderByDesc('id')
-            ->limit(24)
+            ->limit(36)
             ->get()
             ->map(fn (MembershipReminder $reminder) => [
-                'id' => $reminder->id,
+                'id' => "email-{$reminder->id}",
+                'channel' => 'email',
                 'kind' => $reminder->kind,
                 'period_ends_at' => $reminder->expires_at->toIso8601String(),
                 'status' => $reminder->status,
@@ -159,6 +164,26 @@ class MembershipController extends Controller
                 'sent_at' => $reminder->sent_at?->toIso8601String(),
                 'created_at' => $reminder->created_at?->toIso8601String(),
             ]);
+
+        $whatsapp = CustomerNotification::query()
+            ->where('event', CustomerNotificationService::EVENT_MEMBERSHIP_FINAL)
+            ->whereIn('message_subscription_id', $membership->whatsAppReminderSubscriptions->modelKeys())
+            ->orderByDesc('id')
+            ->limit(12)
+            ->get()
+            ->map(fn (CustomerNotification $row) => [
+                'id' => "whatsapp-{$row->id}",
+                'channel' => 'whatsapp',
+                'kind' => 'final',
+                'period_ends_at' => CustomerNotificationService::membershipFinalPeriodEnd($row)?->toIso8601String(),
+                'status' => $row->status,
+                'attempts' => $row->attempts,
+                'error' => $row->error,
+                'sent_at' => $row->sent_at?->toIso8601String(),
+                'created_at' => $row->created_at?->toIso8601String(),
+            ]);
+
+        $reminders = $emails->concat($whatsapp)->sortByDesc('created_at')->take(36)->values();
 
         $memberOrders = Order::query()
             ->where('membership_id', $membership->id)
@@ -230,6 +255,7 @@ class MembershipController extends Controller
             'quota_used_sen' => max(0, $planQuotaSen - $membership->quota_remaining_sen),
             'quota_total_sen' => $planQuotaSen,
             'orders_count' => $membership->orders_count ?? 0,
+            'whatsapp_reminder' => $membership->relationLoaded('whatsAppReminderSubscriptions') ? $membership->whatsAppReminderState() : null,
         ];
     }
 }

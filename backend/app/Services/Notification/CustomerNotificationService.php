@@ -4,16 +4,19 @@ namespace App\Services\Notification;
 
 use App\Models\CustomerNotification;
 use App\Models\JokiSetting;
+use App\Models\Membership;
 use App\Models\MessageSubscription;
 use App\Models\Order;
 use App\Models\PlatformSettings;
 use App\Models\Voucher;
 use App\Models\VoucherRedemption;
 use App\Models\WhatsappContact;
+use App\Services\Membership\MembershipReminderService;
 use App\Services\Order\DeliveryStatus;
 use App\Support\BrandIdentity;
 use App\Support\MalaysiaTime;
 use App\Support\PhoneNumber;
+use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Support\Facades\DB;
 
@@ -55,6 +58,10 @@ final class CustomerNotificationService
     public const EVENT_NIGHT_MARKET_OPEN = 'nm_open';
 
     public const EVENT_OPT_IN_INVALID = 'opt_in_invalid';
+
+    public const EVENT_MEMBERSHIP_OPT_IN = 'membership_opt_in';
+
+    public const EVENT_MEMBERSHIP_FINAL = 'membership_final';
 
     /**
      * ADR-068 2026-11-29 addendum, decision 18: the one STOP line, true for
@@ -229,6 +236,59 @@ final class CustomerNotificationService
     }
 
     /**
+     * ADR-068 2026-11-29 addendum, decisions 1 and 19: confirms "MEMBER
+     * REMIND ON". Says when the first reminder comes: an opt-in on the last
+     * day is too late for this period (the H+1 email still goes).
+     */
+    public function membershipOptInReply(Membership $membership, WhatsAppRecipient $to, string $inboundMessageId): void
+    {
+        $brand = $this->brand($membership->affiliate_id);
+        $tier = $membership->membershipPlan->name;
+        $remindOn = $membership->expiresOn()->subDay();
+
+        $when = app(MembershipReminderService::class)->whatsAppReachesThisPeriod($membership)
+            ? "on {$remindOn->toFormattedDayDateString()}, the day before your {$tier} membership ends"
+            : "the day before your {$tier} membership ends, from your next renewal on. This one ends on {$membership->expiresOn()->toFormattedDayDateString()}";
+
+        $this->queue(
+            event: self::EVENT_MEMBERSHIP_OPT_IN,
+            dedupeKey: self::EVENT_MEMBERSHIP_OPT_IN.':message:'.$inboundMessageId,
+            to: $to,
+            message: "*{$brand['name']}*: Done. We'll remind you here {$when}.\n\n".self::STOP_FOOTER,
+            orderId: null,
+            voucherId: null,
+        );
+    }
+
+    /**
+     * ADR-068 2026-11-29 addendum, decisions 15–16 and 19: the one WhatsApp
+     * renewal reminder of a period. One per membership and end date, to
+     * whichever number holds the opt-in; re-checked at send time.
+     */
+    public function membershipFinal(MessageSubscription $subscription, Membership $membership): void
+    {
+        $to = $subscription->recipient();
+
+        if ($to === null) {
+            return;
+        }
+
+        $brand = $this->brand($membership->affiliate_id);
+        $plan = $membership->membershipPlan;
+
+        $this->queue(
+            event: self::EVENT_MEMBERSHIP_FINAL,
+            dedupeKey: $this->membershipFinalKey($membership),
+            to: $to,
+            message: "*{$brand['name']}*: Your {$plan->name} membership ends on {$membership->expiresOn()->toFormattedDayDateString()}. "
+                ."Renew for RM{$this->rm($plan->fee_sen)} to keep your member prices: https://{$brand['host']}/membership\n\n".self::STOP_FOOTER,
+            orderId: null,
+            voucherId: null,
+            subscriptionId: $subscription->id,
+        );
+    }
+
+    /**
      * ADR-068 2026-11-29 addendum, decision 5: an opt-in keyword that could
      * not be honoured (unknown store, feature off, wrong or stale code). At
      * most one reply per sender per Malaysia day, so a flood of bad opt-ins
@@ -369,8 +429,35 @@ final class CustomerNotificationService
 
         return match ($subscription->purpose) {
             MessageSubscription::PURPOSE_NIGHT_MARKET => $subscription->affiliate->nightMarketEnabledEffective(),
+            // Still the same period and still due: a renewal or the switch going off drops it.
+            MessageSubscription::PURPOSE_MEMBERSHIP_REMINDER => $this->membershipStillDue($subscription, $notification),
             default => false,
         };
+    }
+
+    private function membershipStillDue(MessageSubscription $subscription, CustomerNotification $notification): bool
+    {
+        $membership = Membership::query()->with(['membershipPlan', 'affiliate'])->find($subscription->subject_id);
+
+        return $membership !== null
+            && $notification->dedupe_key === $this->membershipFinalKey($membership)
+            && app(MembershipReminderService::class)->finalDueOnWhatsApp($membership);
+    }
+
+    /** One per membership and paid-through end: a renewal moves the end, so the next period gets its own. */
+    private function membershipFinalKey(Membership $membership): string
+    {
+        return self::EVENT_MEMBERSHIP_FINAL.":{$membership->id}:{$membership->expires_at->getTimestamp()}";
+    }
+
+    /** The paid-through end a `membership_final` row was for, read back from its key (admin history). */
+    public static function membershipFinalPeriodEnd(CustomerNotification $notification): ?CarbonImmutable
+    {
+        $timestamp = explode(':', (string) $notification->dedupe_key)[2] ?? null;
+
+        return $notification->event === self::EVENT_MEMBERSHIP_FINAL && ctype_digit((string) $timestamp)
+            ? CarbonImmutable::createFromTimestampUTC((int) $timestamp)
+            : null;
     }
 
     /**

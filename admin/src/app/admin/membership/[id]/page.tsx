@@ -52,9 +52,18 @@ const reminderSeverity: Record<MemberReminderStatus, "success" | "info" | "dange
   queued: "info",
   failed: "danger",
   skipped: "secondary",
+  expired: "secondary",
+  unknown: "danger",
+  superseded: "secondary",
 };
 
-const reminderKind = { before: "Before end (H-3)", after: "After end (H+1)" } as const;
+const reminderKind = {
+  before: "Email · before end (H-3)",
+  after: "Email · after end (H+1)",
+  final: "WhatsApp · day before end",
+} as const;
+
+const whatsappState = { on: "On", stopped: "Stopped", none: "Not opted in" } as const;
 
 const BACK = (
   <Link href="/admin/membership" className="text-theme-sm text-brand-500 hover:underline">
@@ -152,6 +161,7 @@ export default function MemberDetailPage() {
         </StatCard>
         <StatCard label="Cycle Started">{formatMemberDate(member.cycle_started_at)}</StatCard>
         <StatCard label="Renews / Expires">{formatMemberDate(member.expires_at)}</StatCard>
+        <StatCard label="WhatsApp Reminder">{member.whatsapp_reminder ? whatsappState[member.whatsapp_reminder] : "—"}</StatCard>
       </div>
 
       {/* Fee Payments */}
@@ -257,9 +267,9 @@ export default function MemberDetailPage() {
       <section className="mb-6">
         <h2 className="mb-1 text-base font-semibold text-gray-800 dark:text-white/90">Renewal Reminders</h2>
         <p className="mb-3 text-theme-xs text-gray-500 dark:text-gray-400">
-          Emails sent 3 days before and 1 day after each period ends (Malaysia dates).{" "}
-          <span className="font-medium">Skipped</span> means the member renewed first or the brand stopped taking
-          renewals.
+          Emails sent 3 days before and 1 day after each period ends, and one WhatsApp message the day before to a
+          member who opted in (Malaysia dates). <span className="font-medium">Skipped</span> means the member renewed
+          first, stopped messages, or reminders were switched off.
         </p>
         <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
           <div className="max-w-full overflow-x-auto">

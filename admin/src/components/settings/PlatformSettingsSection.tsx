@@ -21,6 +21,7 @@ export default function PlatformSettingsSection({
   const [maintenanceMessage, setMaintenanceMessage] = useState(platform.maintenance_message ?? "");
   const [whatsappEnabled, setWhatsappEnabled] = useState(platform.whatsapp_notifications_enabled);
   const [optInCheckout, setOptInCheckout] = useState(platform.opt_in_checkout_on_order_message);
+  const [memberReminders, setMemberReminders] = useState(platform.membership_whatsapp_reminders_enabled);
   const [deliveryEstimate, setDeliveryEstimate] = useState(platform.delivery_estimate);
   const [supportHours, setSupportHours] = useState(platform.support_hours ?? "");
   const [tickerEnabled, setTickerEnabled] = useState(platform.recent_purchases_ticker_enabled);
@@ -50,6 +51,7 @@ export default function PlatformSettingsSection({
         vip_spend_threshold_sen: vipThresholdSen,
         whatsapp_notifications_enabled: whatsappEnabled,
         opt_in_checkout_on_order_message: optInCheckout,
+        membership_whatsapp_reminders_enabled: memberReminders,
         delivery_estimate: deliveryEstimate.trim(),
         support_hours: supportHours.trim() || null,
         recent_purchases_ticker_enabled: tickerEnabled,
@@ -216,6 +218,17 @@ export default function PlatformSettingsSection({
             </p>
           </div>
           <Switch checked={optInCheckout} onChange={setOptInCheckout} />
+        </div>
+        <div className="mt-4 flex items-center justify-between border-t border-gray-100 pt-4 dark:border-gray-800">
+          <div>
+            <h4 className="text-sm font-medium text-gray-800 dark:text-white/90">Membership renewal reminders on WhatsApp</h4>
+            <p className="text-theme-xs text-gray-500 dark:text-gray-400">
+              Shows members a &quot;Remind me on WhatsApp&quot; button (membership page, receipt and 3-days-before email). A member who
+              sends that message gets one WhatsApp the day before their membership ends. Turn off to hide the button and stop the
+              reminders; the emails carry on.
+            </p>
+          </div>
+          <Switch checked={memberReminders} onChange={setMemberReminders} />
         </div>
       </div>
 

@@ -7,6 +7,7 @@ use App\Models\MessageSubscription;
 use App\Models\Order;
 use App\Models\PlatformSettings;
 use App\Models\WhatsappContact;
+use App\Services\Membership\MembershipWhatsAppReminders;
 use App\Services\NightMarket\NightMarketAlerts;
 use App\Services\OpenWa\OpenWaClient;
 use App\Support\PhoneNumber;
@@ -39,10 +40,16 @@ use Illuminate\Support\Facades\Log;
  */
 final class CustomerWhatsAppInboundService
 {
+    /** @var list<WhatsAppOptIn> */
+    private readonly array $optIns;
+
     public function __construct(
         private readonly CustomerNotificationService $notifications,
-        private readonly NightMarketAlerts $nightMarketAlerts,
-    ) {}
+        NightMarketAlerts $nightMarketAlerts,
+        MembershipWhatsAppReminders $membershipReminders,
+    ) {
+        $this->optIns = [$nightMarketAlerts, $membershipReminders];
+    }
 
     /** @param  array<string, mixed>  $data  OpenWA `message.received` data */
     public function handle(array $data): void
@@ -91,10 +98,12 @@ final class CustomerWhatsAppInboundService
         // contain "pg-" (ADR-068 2026-11-29 addendum, decision 14). The sender
         // is remembered first, which opts a new sender in for receipts too;
         // it never undoes a STOP (decision 2).
-        if (NightMarketAlerts::matches($text)) {
-            $this->nightMarketAlerts->handleWhatsApp($text, $this->rememberSender($phone, $lidChat), $to, $messageId);
+        foreach ($this->optIns as $optIn) {
+            if ($optIn->matches($text)) {
+                $optIn->handleWhatsApp($text, $this->rememberSender($phone, $lidChat), $to, $messageId);
 
-            return;
+                return;
+            }
         }
 
         if (preg_match('/\bPG-[A-Z0-9]{6,}\b/i', $text, $match) !== 1) {

@@ -104,6 +104,7 @@ final class MembershipFeeService
                             'cycle_started_at' => now(),
                             'quota_remaining_sen' => $plan->quota_sen,
                             'expires_at' => now()->addDays(self::CYCLE_DAYS),
+                            'whatsapp_opt_in_code' => Membership::newOptInCode(),
                         ]);
                         $isNew = true;
                     } catch (UniqueConstraintViolationException) {
