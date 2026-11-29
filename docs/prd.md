@@ -859,7 +859,7 @@ before building.
 **A. Buildable now: code, no new design**
 - **187** Night Market and the storefront engagement changes ([ADR-141](./adr/ADR-141-night-market.md) 2026-11-27 addendum, Accepted; [ADR-123](./adr/ADR-123-public-game-id-checker.md) 2026-11-27 addendum): grilled, stress-tested and simulated 2026-11-27. PR 1 (bottom bar, Menu grid drawer, Membership tab, Quick Top-Up off on mobile) built 2026-11-27, PR #884; PR 2 (recent-purchases ticker, ADR-141 2026-11-27 build addendum) built 2026-11-27, PR #885; PR 3 split into 3a (pricing core and checkout, built 2026-11-27, PR #886), 3b (card dealing, gate, endpoints, built 2026-11-27, PR #887) and 3c (admin view, reports, alerts, built 2026-11-27, PR #888) (ADR-141 2026-11-27 build addenda); PR 4 split into 4a (page, nav, checkout, built 2026-11-28, PR #889) and 4b (Friday notifications, built 2026-11-28, PR #890) (ADR-141 2026-11-28 addenda). All built; released via #891 (2026-11-28); the founder switched it on for PekanGame and OhahaStore on 2026-11-28 (first live weekend); the newcomer-swap fix, step scroll, iOS field zoom and bottom-nav spacing via #892, released via #893. Open: the six-week success check (decision 29). Details below.
 
-- **85** Membership renewal reminder on WhatsApp ([ADR-068](./adr/ADR-068-self-serve-membership-subscription-payment.md) 2026-11-29 addendum, Accepted): trigger fired (12 active members, 2026-11-29); grilled and stress-tested 2026-11-29. The member opts in by message; one subscription store for every opt-in; one STOP. PR 1 (shared store, STOP, resolver, footer, send-time re-check) then PR 2 (the reminder), one release, switch off; aim before 2026-12-10. Details below.
+- **85** Membership renewal reminder on WhatsApp ([ADR-068](./adr/ADR-068-self-serve-membership-subscription-payment.md) 2026-11-29 addendum, Accepted): trigger fired (12 active members, 2026-11-29); grilled and stress-tested 2026-11-29. The member opts in by message; one subscription store for every opt-in; one STOP. PR 1 (shared store, STOP, resolver, footer, send-time re-check) built 2026-11-29, PR #909; PR 2 (the reminder) built 2026-11-29, PR #910 (stacked on #909). One release, switch off; release before the first Night Market email (2026-12-04) and the December expiries (from 2026-12-10). Details below.
 
 **B. Needs a short grill / ADR addendum first** (in this order, founder, 2026-11-24; 190, 81, 105 and 204 done, see Recently closed)
 - **150** Promote Membership and Night Market to buyers (widened 2026-11-29): its trigger fired (12 active members). First a banner on the order status page, then a line in the Delivered receipt once the founder has asked the lawyer about it. Grill after item 85. Details below.
@@ -1081,7 +1081,10 @@ before building.
     link helper, the invalid-opt-in reply, the shared STOP footer, the
     send-time re-check in `prepare()`. PR 2: the opt-in code, the reminder,
     the Settings switch (off), the admin view. One release; then a later
-    release drops `night_market_alerts`.
+    release drops `night_market_alerts`. Built 2026-11-29: PR 1 = #909, PR 2 =
+    #910 (build-log 2026-11-29). Open: merge, release, founder switches it on
+    (Settings → Platform) and opts in from a real member account; then a
+    release that re-copies stragglers and drops `night_market_alerts`.
 
 104. **Reseller wallet top-up KPIs (founder, 2026-10-15) — design not started.**
     Nothing shows how often or how much Resellers top up their wallets. Today
