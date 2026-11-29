@@ -2990,3 +2990,9 @@ The founder asked whether the docs needed a full update. A scan of the living do
 - **S9:** the privacy text needs vendor and transfer-abroad wording (PDPA Act A1727, Guideline 3/2025); lawyer questions go with item 150.
 
 The founder also asked about a Codashop-style region popup; it is recorded under item 117 (multi-region), not here.
+
+## 2026-11-29 — Symfony security patches (composer audit)
+
+CI's `composer audit` job (not a required check) began failing on every PR from new Symfony advisories reported 2026-11-25. The advisories affect versions below 8.1.12 and are all host-related: `UrlGenerator` can build URLs to another host (routing CVE-2026-133746 and CVE-2026-133754), plus http-kernel CVE-2026-133743 and mailer CVE-2026-133751 and CVE-2026-133755. Production ran the affected versions.
+
+Updated within 8.1.x only: routing 8.1.12, http-kernel 8.1.13, http-foundation 8.1.13, mailer 8.1.12, mime 8.1.12, var-dumper 8.1.12. `--with-all-dependencies` would have pulled four packages up to 8.2.0, so each was pinned with `--with ~8.1.x`. `composer audit` is clean; the backend suite has 4,385 tests green.
