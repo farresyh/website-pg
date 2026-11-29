@@ -3053,3 +3053,14 @@ The founder also asked about a Codashop-style region popup; it is recorded under
 CI's `composer audit` job (not a required check) began failing on every PR from new Symfony advisories reported 2026-11-25. The advisories affect versions below 8.1.12 and are all host-related: `UrlGenerator` can build URLs to another host (routing CVE-2026-133746 and CVE-2026-133754), plus http-kernel CVE-2026-133743 and mailer CVE-2026-133751 and CVE-2026-133755. Production ran the affected versions.
 
 Updated within 8.1.x only: routing 8.1.12, http-kernel 8.1.13, http-foundation 8.1.13, mailer 8.1.12, mime 8.1.12, var-dumper 8.1.12. `--with-all-dependencies` would have pulled four packages up to 8.2.0, so each was pinned with `--with ~8.1.x`. `composer audit` is clean; the backend suite has 4,385 tests green.
+
+## 2026-11-29 — Release #918 (item 209 tracking redesign, Symfony patches)
+
+**Release.** `staging`→`main` (founder asked): #914, #916, #917 (item 209, ADR-151), #915 (Symfony patches), docs #912, #913. Merge `c6e41ecb`; CI green, deploy success; box release `84315973`; migration batch 89 (three migrations).
+
+**Checked on prod after deploy.**
+- `/api/health`: every check true. Horizon's `supervisor-tracking` is running.
+- The storefront's live CSP lists `www.facebook.com`, `*.clarity.ms` and `c.bing.com`.
+- `/api/catalog/seo/settings` for PekanGame: `ga_measurement_id` `G-90CM7L6VQB`, `clarity_project_id` null, `ga4_server_purchase` false.
+- In Chrome on pekangame.com, the new loader defined `gtag`, the home page sent `page_view` and an order page sent `view_item` (item `mobile-legends-malaysia`, `topup`, MYR), with no CSP error. GA4 Realtime showed both (9 active users in 30 minutes, real traffic).
+- Clarity and Meta did not load: no IDs yet.
