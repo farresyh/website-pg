@@ -1,6 +1,6 @@
 # ADR-068: Self-serve membership subscription payment — customer pays for a tier through the CHIP checkout, membership auto-created on webhook (ADR-027 Phase 7, payment half)
 
-> **Standing (2026-10-13):** In force; the 2026-10-13 addendum adds the renewal reminders. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-11-29):** In force; the 2026-10-13 addendum adds the renewal reminders; the 2026-11-29 addendum builds the WhatsApp reminder with a message opt-in and one subscription store (revises decisions 15–19). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted (design) — 2026-09-03, grilled with the founder this session via `/mattpocock-skills:grilling` (17 questions over three rounds), before any code touched. **Design only — no code exists yet.** Completes [ADR-027](./ADR-027-vip-membership.md)'s deferred "Phase 7" — the **payment half only**; the WhatsApp renewal-reminder half stays deferred, vendor still unpicked. Reuses the CHIP `PaymentGateway` seam (ADR-001 / ADR-022 / `backend/AGENTS.md`) and the `MembershipFeeService::recordFeePaid()` single-seam that ADR-027's 2026-08-29 Phase 6.5 addendum (decision Q12) built for exactly this caller. Folds in two member-identity-correctness fixes surfaced by the first real production member order `PG-PYAYMRYNUYV0` (see the secondary section).
 
@@ -178,3 +178,48 @@
 **Rationale:** email is the channel the membership identity already proves, so phase 1 guesses nothing. Window-based selection plus a unique key makes the job safe to miss a day and safe to run twice. Fixing the date, brand and logo seams once means the receipt and the reminder cannot drift.
 
 **Consequence to track:** a member who renews after the `before` reminder is never sent `after` for that period. A Plunk outage longer than the job's retries leaves `failed` rows to read on the member page; there is no separate alert at this scale.
+
+### 2026-11-29 addendum — WhatsApp renewal reminder at build time: the member opts in by message; one subscription store for every opt-in (revises decisions 15–19; PRD §16 item 85)
+
+**Status:** Accepted, 2026-11-29. Grilled with the founder in Malay (Q1–Q19), then a three-fork stress test against the code (inbound and consent; sending and scheduling; membership, brand and surfaces), whose findings the founder accepted. Not money-critical: no price, ledger, voucher or wallet is read or written.
+
+**Context:** decision 15's trigger fired: 12 active members on 2026-11-29 (11 PekanGame, 1 OhahaStore), all paid. Nobody has renewed yet; the first expiry is 2026-11-30 and ten more fall on 10–28 December. Decisions 17–18 (a phone field is consent; `STOP RENEW`) predate the founder's ADR-141 2026-11-28 rule that we never message a number that has not written to us, which rejected a checkbox with a phone field. Of the 12 members, 4 have a checkout phone already opted in for receipts, and that phone may not be the member's own.
+
+**Decision — consent (applies to every WhatsApp opt-in, not only membership):**
+1. **The member opts in by sending a message** (replaces decision 17). A "Remind me on WhatsApp" button opens WhatsApp to the OpenWA CS number with `MEMBER REMIND ON <brand host> <code>` typed in. Sending it records the consent and gets a branded reply. No phone field; we never message a number that did not write to us. The founder may re-open this once the CS number has matured (Q1).
+2. **One opt-in per purpose; opt-in turns on receipts one way.** Receipts, Night Market and membership reminders each need their own opt-in. Any opt-in message also opts in receipts for a **new** sender (the customer wrote to us, ADR-116 decision 5); it never undoes a STOP, only `START` does. A receipt opt-in grants nothing else (Q2, Q19).
+3. **Every opt-in names its brand.** Receipts through the order number; Night Market and membership through the host in the text. Every message after it starts with that brand's `*{Brand}*`. A new brand, owned or affiliate, follows the same rule (Q7, Q12).
+4. **One `STOP` ends everything** (replaces decision 18: no `STOP RENEW`/`START RENEW`). `START` brings back receipts only; Night Market and membership are re-armed by their button (Q4).
+5. **An invalid opt-in gets one short branded reply** (unknown host, wrong code, feature off for the brand, inactive member), at most one per sender per Malaysia day, and only when the keyword prefix matched; any other text stays silent. Night Market moves from silence to the same reply (Q13; stress test).
+
+**Decision — the member's code:**
+6. `memberships.whatsapp_opt_in_code`: unique, nullable, short, from an alphabet without 0/O/1/I. Generated in the one create path (`MembershipFeeService`) and backfilled for existing rows in the migration (no model event, no lazy GET). Shown only to the verified member: `MembershipController::me()` and the emails sent to the member's own address.
+7. The code identifies the membership; the host must match its brand (a consistency check). **The code rotates on every successful opt-in**, so a forwarded email cannot quietly move the reminders to another number.
+8. **Only an active member can opt in.** A second number's opt-in replaces the first (one number per membership, Q9, Q14).
+
+**Decision — storage (the root cause of three consent stores and a growing STOP):**
+9. **One table, `message_subscriptions`**, replaces `night_market_alerts`: `purpose` (`night_market`, `membership_reminder`), `affiliate_id`, `channel` (`email`, `whatsapp`), `whatsapp_contact_id` (WhatsApp rows) or `address` (email rows), `subject_id` (unsigned, not null, default 0: the membership id, or 0 for Night Market), `source`, `opted_in_at`, `opted_out_at`, `last_sent_week` (Night Market only). The unique key uses `subject_id`, never a nullable column (MySQL treats NULLs as distinct). A future purpose is a new `purpose` value, not a new table. Receipts stay on `whatsapp_contacts`: their rules differ (`START`, `asked_order`, the phone and `@lid` merge).
+10. **WhatsApp rows reference `whatsapp_contacts.id`**, where one person's phone and `@lid` are already joined. STOP is `WhatsappContact::matching()` → their ids → one update on `message_subscriptions`. This closes a gap where an opt-in stored as `@lid` missed a STOP that arrived with the phone, or the other way round.
+11. **Expand–contract.** The new table's migration copies `night_market_alerts` keeping each `id`, so signed Night Market unsubscribe links stay valid. The next release re-copies stragglers written by old code during the deploy, then drops the old table. Ship before the first Night Market email (Friday 2026-12-04 20:00 MYT).
+
+**Decision — one brand resolver:**
+12. `NightMarketAlerts::brandForHost()` is a drifted copy of `ResolveStorefrontBrand` that skips the active-brand guard. One host→brand resolver (primary hosts, a servable active domain, an active affiliate) is extracted and used by the middleware and every opt-in parser, with a test that the host a button puts in the text resolves back to its brand.
+13. **Opt-in buttons go to the OpenWA number only:** one storefront helper used by Night Market and membership, which hides the button when that number is unset (`supportChatHref()` falls back to the brand's own support phone, which OpenWA does not read). The emails build the same link from the same config.
+14. Inbound opt-in matchers are one ordered list, each anchored and case-insensitive, all checked before the order-number regex (a host like `pg-store.com` contains `pg-store`).
+
+**Decision — sending:**
+15. **One WhatsApp reminder per period, kind `final`, from the day before expiry** (replaces sending both kinds on WhatsApp). Email keeps `before` (H-3) and `after` (H+1). `kindDue()` takes a channel: WhatsApp is due when the Malaysia date is on or after the expiry date minus one and `expires_at` is still in the future. Past expiry it is skipped; the H+1 email covers it. The text says "ends on {date}", never "tomorrow", because a missed day is caught later (Q3).
+16. **WhatsApp status lives only in `customer_notifications`**, with a nullable `membership_id` (decision 19 as written). Dedupe key `membership_final:{membership id}:{expires_at}`. `membership_reminders` stays email-only, so nothing copies status between two tables (Q10 (b)).
+17. **Re-check at send time in `prepare()`**, the one place: for `membership_final`, still due, subscription active, the switch on, the brand active and taking renewals; for `nm_open`, subscription active. A null result is skipped. Until now only joki was re-checked, so a STOP within the outbox's two-day life could still be sent.
+18. **The brand header stays in each template**, guarded by a test that every branded event's text starts with `*{brand}*`. One shared STOP footer, "Reply STOP to stop all messages from us.", used by receipts (inside the `asked_order` variants), joki, Night Market and membership; none on voucher messages (still sent after STOP), "order not found", or the STOP/START replies. The STOP reply names everything it stops (Q18).
+19. **Content, English:** `*{Brand}*` · tier · "ends on {date}" · the plan's renewal fee (display only) · `https://{brand host}/membership` · the STOP footer. The opt-in reply says reminders start from the next renewal date, since an opt-in after the 10:00 run on the last day misses that period.
+
+**Decision — controls and surfaces:**
+20. `platform_settings.membership_whatsapp_reminders_enabled`, default **off**, in Settings (Q5). Checked when queueing and in `prepare()`. When off, the buttons are hidden.
+21. Buttons: the membership receipt email, the `/membership` dashboard, and the `before` email only (an expired member cannot opt in) (Q8).
+22. Admin: the member page shows WhatsApp status (on / stopped / none) and one reminder history merged from `membership_reminders` (email) and `customer_notifications` (WhatsApp); the member list gains a WhatsApp column (Q17).
+23. Two PRs, one release, switch off: PR 1 the subscription table, one STOP, one resolver, the invalid-opt-in reply, the footer, the send-time re-check (Night Market behaviour unchanged otherwise); PR 2 the membership reminder (Q16).
+
+**Not decided here:** promoting Membership and Night Market to buyers (PRD §16 item 150, widened: a banner on the order status page and a line in the receipt; the founder asks the lawyer about the receipt line first). A win-back message after a lapse: wait for December's renewal data.
+
+**Consequence to track:** opt-ins per member and renewals before and after the December wave; the STOP rate on reminders against receipts (~13%); invalid-opt-in replies per day.
