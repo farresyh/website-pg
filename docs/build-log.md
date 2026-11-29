@@ -3070,3 +3070,22 @@ Updated within 8.1.x only: routing 8.1.12, http-kernel 8.1.13, http-foundation 8
 - **Section 8:** now "Cookies, Analytics & Advertising Tools". It covers the server-side purchase record and its contents, what it never contains, the 30-day limit, session recordings with typed and personal text hidden, and processing outside Malaysia.
 
 The founder chose general terms with "such as" over a fixed vendor list, so adding a vendor needs no rewrite. Before: 6,165 characters. After: 7,378, byte-identical to the prepared text; no other section changed. Live on pekangame.com/privacy with `{store_name}` substituted. The wording still goes to the lawyer with item 150's questions.
+
+**Tracking set up for PekanGame (production config, guided with the founder, 2026-11-29 15:20–16:30 UTC).** ADR-151 decisions 8–15. The founder created every account, accepted every term and pasted every secret; Claude entered only the public IDs.
+- **Meta.**
+  - Business Portfolio "LWF Group Sdn Bhd" (business email `business@pekangame.com`).
+  - Dataset "PekanGame Web", Pixel ID `1189588713729839`. Meta's automatic "Conversions API with Meta" was left off: we run our own CAPI.
+  - Pixel ID saved in Admin → SEO at 15:22. CAPI token saved by the founder under Middleware → Tracking at 15:46.
+- **TikTok.**
+  - Ad account "LWF GROUP SDN BHD" (MYR, Kuala Lumpur time).
+  - Pixel "PekanGame Web", ID `DC650FRC77UE3V3A8S20`, saved in Admin → SEO at 16:18. Events API token saved by the founder at 16:21.
+- **Clarity.** Project "PekanGame" (under the founder's Google login), Project ID `zlb8ljoe8t`, saved under Middleware → Tracking. Masking mode confirmed Balanced.
+- **GA4.** Measurement Protocol API secret saved by the founder at 16:28. `/api/catalog/seo/settings` now answers `ga4_server_purchase: true`, so the browser no longer sends GA4 `purchase` for PekanGame.
+
+**Verified on pekangame.com (headless Chromium with the automation flag hidden; Meta's pixel drops events when `navigator.webdriver` is true).**
+- Meta: `PageView` and `ViewContent` (`content_ids ["mobile-legends-malaysia"]`) POSTed to `www.facebook.com/tr`.
+- TikTok: `Pageview`, `LandingPageView` and `ViewContent` reached `analytics.tiktok.com`, plus the IPv6 enrich call to `analytics-ipv6.tiktokw.us`.
+- Clarity: its tag loaded and `l.clarity.ms/collect` uploaded.
+- No CSP error for any vendor.
+
+The founder's own Chrome runs AdBlock, which blocks the Meta script for their own visits; the pixel itself works. Server-side deliveries are pending the first paid order after the secrets were saved (none yet at 16:30).
