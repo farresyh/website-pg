@@ -124,6 +124,24 @@ class SeoControllerTest extends TestCase
         $this->assertDatabaseHas('affiliate_seo_settings', ['default_meta_title' => 'New Title', 'ga_measurement_id' => 'G-XYZ999']);
     }
 
+    /** ADR-151 decision 4: the admin uses the portal's charset rule, not just a length cap. */
+    public function test_update_settings_rejects_a_pixel_id_that_could_break_out_of_a_script(): void
+    {
+        $this->actingAsSuperAdmin();
+        $this->primaryAffiliate();
+
+        foreach (['ga_measurement_id' => "G-1');alert(1)//", 'fb_pixel_id' => '1</script>', 'tiktok_pixel_id' => str_repeat('A', 65)] as $field => $value) {
+            $this->putJson('/api/seo/settings', [$field => $value])
+                ->assertStatus(422)
+                ->assertJsonValidationErrors($field);
+        }
+
+        $this->putJson('/api/seo/settings', ['ga_measurement_id' => 'G-90CM7L6VQB', 'fb_pixel_id' => '', 'tiktok_pixel_id' => 'C4ABCD.12_x-y'])
+            ->assertOk()
+            ->assertJsonPath('ga_measurement_id', 'G-90CM7L6VQB')
+            ->assertJsonPath('fb_pixel_id', null);
+    }
+
     public function test_update_settings_rejects_a_meta_title_over_seventy_characters(): void
     {
         $this->actingAsSuperAdmin();

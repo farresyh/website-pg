@@ -143,3 +143,20 @@
 - If Google documents gtag-to-Measurement-Protocol de-duplication, decision 9 can let the browser send GA4 purchase too; until then, one source.
 - A GA4 refund event, if ever wanted, would hang on `OrderSettlementService::settle`, and GA would then diverge from Reports by design.
 - When multi-region opens (PRD §16 items 117 and 189), `currency` follows the region and Advanced Matching is reconsidered.
+
+### 2026-11-29 addendum — PR 1 build settlements
+
+Settled while building PR 1. None changes a decision above.
+
+1. **The module loads every vendor itself.** That includes GA4: `@next/third-parties` is removed. Its `GoogleAnalytics` component splices the ID into script text; `lib/tracking/track.ts` passes each ID as a value (`gtag('config', id)`, `fbq('init', id)`, the TikTok `sdkid` URL-encoded). With the shared `PixelId` rule and the storefront's re-check, an ID can no longer reach a script as code.
+2. **Events wait for the vendors.** A component's mount effect (`view_item`) can run before `<Tracking>` has configured the vendors, so `track()` holds events in a short queue (50) and flushes it on configure.
+3. **One item ID across the funnel:** `{game slug}:{package name}`. The order status payload has no package ID, and GA4 item reports join `view_item` → `purchase` only on a shared ID.
+4. **`add_to_cart` and `begin_checkout` are once per visit** through `useOncePerVisit()`, a guard on the order form's instance. A new visit is a new mount. A StrictMode re-run or a Review Modal remount does not count twice.
+5. **`player_check` fires only where a Player ID is actually checked.** A game without a validator shows a plain Continue, like a login game, and sends none.
+6. **Membership's marker carries the subscribe response's figures** (`subscription_number`, `total_charged_sen`, plan name). Its return URL has neither a reference nor an order payload. The marker key is fixed, so a new subscription replaces a sent one.
+7. **TikTok's purchase name starts as `CompletePayment`.** It is one constant in `lib/tracking/vendors.ts`, still to be confirmed in TikTok Test Events (decision 5).
+8. **CSP keeps `https://analytics.google.com` beside `https://*.analytics.google.com`,** because a wildcard does not cover the bare host the old policy allowed.
+9. **E2E.**
+   - `E2ESeeder` gives the primary brand `G-E2ETEST`.
+   - `storefront-checkout.spec` aborts every vendor host and checks the five dataLayer events (`view_item`, `add_to_cart`, `begin_checkout`, `add_payment_info`, `purchase`) in order across the redirects. The E2E game has no validator, so there is no `player_check`.
+   - The other specs also load gtag for that ID. They send no useful hit and assert nothing about tracking.

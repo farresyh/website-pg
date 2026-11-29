@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { buildCsp } from "./src/lib/csp";
 
 /**
  * `next/image` refuses any remote host not listed here (HTTP 400 from
@@ -24,43 +25,14 @@ const apiOrigin = process.env.NEXT_PUBLIC_API_URL
   ? new URL(process.env.NEXT_PUBLIC_API_URL).origin
   : null;
 
-/**
- * ADR-101 decision 8 (narrowed, see the ADR's 2026-09-16 addendum 3):
- * a static `headers()` CSP, not a per-request nonce — a nonce forces
- * every page to render dynamically (Next's own bundled CSP guide),
- * which would reverse ADR-071 PR1's whole point (removing
- * `force-dynamic` from this same root layout so pages stay
- * static/ISR-cached). Decision 9 already removed the one known
- * inline-script-injection vector (the admin free-text SeoScript
- * field), so a source allowlist alone — no `strict-dynamic`/nonce
- * needed — already delivers the report's real ask (block an
- * unauthorized script *origin*, the Magecart/skimmer case).
- * `'unsafe-inline'` stays on script-src/style-src because Next's own
- * hydration payload, the JSON-LD/theme-preset inline tags
- * (`app/layout.tsx`), and the FB/TikTok pixel init snippets are all
- * inline by construction — none of them are the threat this CSP
- * exists to stop, an unrecognised *source* is.
- */
 // React needs eval() in development mode for stack-trace reconstruction
 // (Next's own CSP guide) — never used in production, so this only ever
 // loosens dev/e2e, not the deployed policy.
 const isDev = process.env.NODE_ENV !== "production";
 
-const cspDirectives = [
-  "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://www.googletagmanager.com https://connect.facebook.net https://analytics.tiktok.com https://challenges.cloudflare.com`,
-  // ADR-123: Cloudflare Turnstile on the Game ID Checker runs in an iframe.
-  "frame-src https://challenges.cloudflare.com",
-  "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: https://cdn.pekangame.space${apiOrigin ? ` ${apiOrigin}` : ""}`,
-  "font-src 'self'",
-  `connect-src 'self'${apiOrigin ? ` ${apiOrigin}` : ""} https://www.google-analytics.com https://analytics.google.com https://analytics.tiktok.com`,
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'self'",
-  "upgrade-insecure-requests",
-].join("; ");
+// ADR-101 decision 8 + ADR-151 decision 3: the policy and its reasoning
+// live in src/lib/csp.ts, built from the tracking vendor registry.
+const cspDirectives = buildCsp({ isDev, apiOrigin });
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,

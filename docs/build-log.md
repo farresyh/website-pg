@@ -2990,3 +2990,22 @@ The founder asked whether the docs needed a full update. A scan of the living do
 - **S9:** the privacy text needs vendor and transfer-abroad wording (PDPA Act A1727, Guideline 3/2025); lawyer questions go with item 150.
 
 The founder also asked about a Codashop-style region popup; it is recorded under item 117 (multi-region), not here.
+
+## 2026-11-29 — Item 209 PR 1 built: one tracking module and the browser funnel (ADR-151)
+
+**What.**
+- **Storefront module.** `storefront/src/lib/tracking/` holds `vendors.ts` (the registry), `adapters.ts` (events → GA4/Meta/TikTok calls), `markers.ts` (checkout-browser purchase markers) and `track.ts` (vendor loaders, queue, once-per-visit guard). `<Tracking>` in the root layout loads the brand's vendors and owns Meta/TikTok page views on every route change.
+- **Funnel wiring.** `OrderForm` sends `view_item`, `player_check`, `add_to_cart`, `begin_checkout` and `add_payment_info`, the last only after the order exists, with a 300 ms wait before the CHIP redirect when Meta/TikTok are on. `OrderStatusTracker` sends `purchase` only with this browser's Confirm Pay marker, valued from the server's `final_amount`. Joki and Membership leave markers. Membership sends on activation.
+- **CSP.** `next.config.ts` builds the policy from `lib/csp.ts`, which reads the registry. Meta's `www.facebook.com` is allowed now (it was blocked).
+- **Validation.** `@next/third-parties` is removed. The `PixelId` rule is shared by the admin and the portal, and the storefront re-checks IDs.
+- **Clean-up and copy.** The `seo_scripts` table (0 rows on prod) and the `SeoScript` model are dropped. The portal's Branding tab names the events a pixel receives.
+
+**Verified.**
+- Backend: 4,386 tests green (sqlite), including the new admin pixel-rule test; pint passes. The drop migration runs up, down and up again on the dev DB.
+- Storefront: 94 tests (20 new: adapters, markers, CSP registry, module boundary); `tsc`, eslint and `next build` pass. The built server's CSP header lists every vendor host.
+- Portal: `tsc` and eslint pass.
+- E2E `storefront-checkout.spec` passes locally. Its first run caught a wrong expectation, not a code bug: the E2E game has no validator, so no `player_check` is sent.
+
+**Gotchas.**
+- The React compiler lint (`react-hooks/immutability`) refuses a ref that a `useCallback` captured before its declaration. The checkout snapshot ref moved above `openReview`.
+- `php artisan test --parallel` needs ParaTest, which is not installed; the suite runs serially.
