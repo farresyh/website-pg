@@ -4,12 +4,13 @@ namespace App\Services\NightMarket;
 
 use App\Jobs\SendNightMarketOpenEmailJob;
 use App\Models\Affiliate;
-use App\Models\AffiliateDomain;
-use App\Models\NightMarketAlert;
+use App\Models\MessageSubscription;
 use App\Models\PlatformSettings;
-use App\Services\Affiliate\AffiliateDomainStatus;
+use App\Models\WhatsappContact;
 use App\Services\Notification\CustomerNotificationService;
 use App\Services\Notification\WhatsAppRecipient;
+use App\Support\StorefrontHost;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Str;
 
@@ -23,6 +24,9 @@ use Illuminate\Support\Str;
  *   CS number, so the message is never a cold reachout from the shared,
  *   unofficial session (ADR-116 decision 5); STOP ends it with receipts.
  *
+ * Both are `message_subscriptions` rows of purpose `night_market` (ADR-068
+ * 2026-11-29 addendum; ADR-141 2026-11-29 addendum).
+ *
  * Every send goes through the existing seams: PlunkMailer (queued, one job
  * per email) and CustomerNotificationService → the paced WhatsAppOutbox,
  * never a burst.
@@ -35,54 +39,41 @@ final class NightMarketAlerts
 
     public function emailEnabled(Affiliate $brand, string $email): bool
     {
-        return NightMarketAlert::query()->active()
-            ->where('affiliate_id', $brand->id)
-            ->where('channel', NightMarketAlert::CHANNEL_EMAIL)
+        return $this->scope($brand)->active()
+            ->where('channel', MessageSubscription::CHANNEL_EMAIL)
             ->where('address', Str::lower($email))
             ->exists();
     }
 
     public function setEmail(Affiliate $brand, string $email, bool $on): void
     {
-        $this->set($brand, NightMarketAlert::CHANNEL_EMAIL, Str::lower($email), NightMarketAlert::SOURCE_PAGE, $on);
+        $this->set($brand, MessageSubscription::CHANNEL_EMAIL, ['address' => Str::lower($email)], MessageSubscription::SOURCE_PAGE, $on);
+    }
+
+    /** Is this inbound text the opt-in keyword? Checked before the order-number lookup. */
+    public static function matches(string $text): bool
+    {
+        return preg_match('/^\s*NIGHT\s+MARKET\s+ON\b/i', $text) === 1;
     }
 
     /**
-     * An inbound WhatsApp message. True when it was the opt-in keyword
-     * (handled: consent recorded and confirmed, or ignored on a brand
-     * without Night Market), false for any other text.
+     * The keyword from a sender (already remembered as `$contact`): the
+     * consent is recorded and confirmed, or, for an unknown host or a brand
+     * without Night Market, one short reply says it didn't work.
      */
-    public function handleWhatsApp(string $text, ?string $phone, ?string $lidChat, string $messageId): bool
+    public function handleWhatsApp(string $text, WhatsappContact $contact, WhatsAppRecipient $to, string $messageId): void
     {
-        if (preg_match('/^\s*NIGHT\s+MARKET\s+ON\b\s*(\S*)/i', $text, $match) !== 1) {
-            return false;
-        }
-
-        $brand = $this->brandForHost($match[1]);
-        $to = $phone !== null ? WhatsAppRecipient::phone($phone) : new WhatsAppRecipient(null, $lidChat);
+        preg_match('/^\s*NIGHT\s+MARKET\s+ON\b\s*(\S*)/i', $text, $match);
+        $brand = StorefrontHost::resolve($match[1] ?? '')?->brand;
 
         if ($brand === null || ! $brand->nightMarketEnabledEffective()) {
-            return true;
-        }
+            $this->notifications->optInInvalid($brand?->id, $contact->id, $to, 'the Night Market page');
 
-        $this->set($brand, NightMarketAlert::CHANNEL_WHATSAPP, (string) ($phone ?? $lidChat), NightMarketAlert::SOURCE_MESSAGE, true);
-        $this->notifications->nightMarketOptInReply($brand->id, $to, $messageId);
-
-        return true;
-    }
-
-    /** STOP ends every Night Market WhatsApp opt-in of this sender, on every brand (decision 26). */
-    public function stopWhatsApp(?string $phone, ?string $lidChat): void
-    {
-        $addresses = array_values(array_filter([$phone, $lidChat]));
-        if ($addresses === []) {
             return;
         }
 
-        NightMarketAlert::query()->active()
-            ->where('channel', NightMarketAlert::CHANNEL_WHATSAPP)
-            ->whereIn('address', $addresses)
-            ->update(['opted_out_at' => now()]);
+        $this->set($brand, MessageSubscription::CHANNEL_WHATSAPP, ['whatsapp_contact_id' => $contact->id], MessageSubscription::SOURCE_MESSAGE, true);
+        $this->notifications->nightMarketOptInReply($brand->id, $to, $messageId);
     }
 
     /**
@@ -101,53 +92,39 @@ final class NightMarketAlerts
             ->filter(fn (Affiliate $brand) => $brand->nightMarketEnabledEffective($settings));
 
         foreach ($brands as $brand) {
-            NightMarketAlert::query()->active()->where('affiliate_id', $brand->id)->orderBy('id')
-                ->each(function (NightMarketAlert $alert) use ($week, &$counts) {
-                    if ($alert->channel === NightMarketAlert::CHANNEL_EMAIL) {
-                        SendNightMarketOpenEmailJob::dispatch($alert->id, $week);
+            $this->scope($brand)->active()->with('whatsappContact')->orderBy('id')
+                ->each(function (MessageSubscription $subscription) use ($week, &$counts) {
+                    if ($subscription->channel === MessageSubscription::CHANNEL_EMAIL) {
+                        SendNightMarketOpenEmailJob::dispatch($subscription->id, $week);
                         $counts['emails']++;
 
                         return;
                     }
 
-                    $isChat = str_contains($alert->address, '@');
-                    $this->notifications->nightMarketOpen(
-                        $alert->affiliate_id,
-                        $isChat ? new WhatsAppRecipient(null, $alert->address) : WhatsAppRecipient::phone($alert->address),
-                        $week,
-                    );
-                    $counts['whatsapp']++;
+                    $to = $subscription->recipient();
+                    if ($to !== null) {
+                        $this->notifications->nightMarketOpen($subscription, $to, $week);
+                        $counts['whatsapp']++;
+                    }
                 });
         }
 
         return $counts;
     }
 
-    /** The brand a host names: a primary host, or an active custom domain. */
-    public function brandForHost(string $host): ?Affiliate
+    /** @return Builder<MessageSubscription> */
+    private function scope(Affiliate $brand)
     {
-        $host = Str::lower(trim(preg_replace(['#^https?://#i', '#[/?].*$#', '#:\d+$#'], '', trim($host)) ?? ''));
-        if ($host === '') {
-            return null;
-        }
-
-        if (in_array($host, config('services.storefront.primary_hosts'), true)) {
-            return Affiliate::primary();
-        }
-
-        return AffiliateDomain::query()
-            ->where('hostname', $host)
-            ->where('status', AffiliateDomainStatus::Active)
-            ->first()?->affiliate;
+        return MessageSubscription::query()
+            ->where('purpose', MessageSubscription::PURPOSE_NIGHT_MARKET)
+            ->where('affiliate_id', $brand->id)
+            ->where('subject_id', 0);
     }
 
-    private function set(Affiliate $brand, string $channel, string $address, string $source, bool $on): void
+    /** @param  array{address?: string, whatsapp_contact_id?: int}  $recipient */
+    private function set(Affiliate $brand, string $channel, array $recipient, string $source, bool $on): void
     {
-        $existing = NightMarketAlert::query()
-            ->where('affiliate_id', $brand->id)
-            ->where('channel', $channel)
-            ->where('address', $address)
-            ->first();
+        $existing = $this->scope($brand)->where('channel', $channel)->where($recipient)->first();
 
         if ($existing !== null) {
             // A fresh opt-in records its own time and source; an opt-out keeps the history.
@@ -163,15 +140,17 @@ final class NightMarketAlerts
         }
 
         try {
-            NightMarketAlert::query()->create([
+            MessageSubscription::query()->create([
+                'purpose' => MessageSubscription::PURPOSE_NIGHT_MARKET,
                 'affiliate_id' => $brand->id,
                 'channel' => $channel,
-                'address' => $address,
+                ...$recipient,
+                'subject_id' => 0,
                 'source' => $source,
                 'opted_in_at' => now(),
             ]);
         } catch (UniqueConstraintViolationException) {
-            // A concurrent opt-in for the same address won.
+            // A concurrent opt-in for the same recipient won.
         }
     }
 }

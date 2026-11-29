@@ -42,6 +42,7 @@ class CustomerNotification extends Model
         'dedupe_key',
         'order_id',
         'voucher_id',
+        'message_subscription_id',
         'phone',
         'chat_id',
         'message',

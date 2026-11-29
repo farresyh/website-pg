@@ -7,6 +7,7 @@ use App\Models\Affiliate;
 use App\Models\AffiliateDomain;
 use App\Services\Affiliate\AffiliateDomainStatus;
 use App\Services\Cors\ActiveCustomDomainOrigins;
+use App\Support\StorefrontHost;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -511,7 +512,7 @@ class AffiliateDomainService
         $reserved = $hostname === 'pekangame.space'
             || str_ends_with($hostname, '.pekangame.space')
             || $hostname === strtolower((string) config('services.vercel.connect_cname'))
-            || in_array($hostname, (array) config('services.storefront.primary_hosts'), true);
+            || StorefrontHost::isPrimary($hostname);
 
         if ($reserved) {
             throw ValidationException::withMessages([

@@ -16,9 +16,11 @@ use App\Models\PlatformSettings;
 use App\Models\Supplier;
 use App\Models\Voucher;
 use App\Models\VoucherRedemption;
+use App\Models\WhatsappContact;
 use App\Services\Affiliate\AffiliateDomainStatus;
 use App\Services\Notification\CustomerNotificationService;
 use App\Services\Notification\OrderStatusCard;
+use App\Services\Notification\WhatsAppRecipient;
 use App\Services\OpenWa\OpenWaRecipientNotOnWhatsAppException;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
@@ -215,6 +217,31 @@ class CustomerWhatsAppNotificationTest extends TestCase
         $this->assertStringContainsString('PG-FULLCOVER', $notification->message);
         $this->assertStringContainsString('RM10.00', $notification->message);
         Queue::assertPushed(SendCustomerWhatsAppJob::class, 1);
+    }
+
+    /**
+     * ADR-068 2026-11-29 addendum, decision 18: every branded message opens
+     * with its brand, and the one STOP footer is only where it is true (a
+     * voucher still goes after a STOP, so its message never offers STOP).
+     */
+    public function test_every_branded_message_opens_with_its_brand_and_only_opt_in_messages_offer_stop(): void
+    {
+        Queue::fake();
+        $service = app(CustomerNotificationService::class);
+        WhatsappContact::query()->create(['phone' => '60123456789', 'opted_in_at' => now(), 'opt_in_source' => 'message']);
+
+        $failed = $this->failedOrder();
+        $this->postJson("/api/orders/{$failed->id}/voucher")->assertCreated();
+        $service->orderStatusCard($failed, WhatsAppRecipient::phone('60123456789'), 'm-1');
+        $service->orderDelivered($this->failedOrder(['delivery_status' => DeliveryStatus::Delivered->value])->id);
+
+        $rows = CustomerNotification::query()->get()->keyBy('event');
+        $this->assertEqualsCanonicalizing(['voucher_issued', 'status_card', 'delivered_receipt'], $rows->keys()->all());
+        foreach ($rows as $event => $row) {
+            $this->assertStringStartsWith('*PekanGame*', $row->message, $event);
+        }
+        $this->assertStringEndsWith(CustomerNotificationService::STOP_FOOTER, $rows['delivered_receipt']->message);
+        $this->assertStringNotContainsString('STOP', $rows['voucher_issued']->message);
     }
 
     public function test_a_standalone_voucher_is_sent_only_when_the_admin_gave_a_phone(): void

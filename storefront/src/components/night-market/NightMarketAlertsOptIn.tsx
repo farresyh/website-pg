@@ -4,17 +4,17 @@ import { useEffect, useState } from "react";
 import { WhatsappLogo } from "@phosphor-icons/react/dist/ssr";
 import { useSiteConfig } from "@/context/SiteConfigContext";
 import { getNightMarketEmailAlert, setNightMarketEmailAlert } from "@/lib/night-market";
-import { withPrefill } from "@/lib/whatsapp";
+import { optInHref } from "@/lib/whatsapp";
 
 /**
  * ADR-141 decision 26 (item 187 PR 4b): "tell me when it opens".
  * Email: a switch for the verified email. WhatsApp: the customer sends us
  * "NIGHT MARKET ON <this store's host>" from their own WhatsApp, so we only
  * ever message a number that wrote first (ADR-116 decision 5); the host
- * tells the backend which brand. Hidden without a support number.
+ * tells the backend which brand. Hidden without the OpenWA support number.
  */
 export default function NightMarketAlertsOptIn({ token }: { token: string | null }) {
-  const { branding, supportHref } = useSiteConfig();
+  const { branding } = useSiteConfig();
   const [email, setEmail] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,8 +47,7 @@ export default function NightMarketAlertsOptIn({ token }: { token: string | null
     }
   }
 
-  const host = new URL(branding.canonicalOrigin).host;
-  const whatsappHref = supportHref ? withPrefill(supportHref, `NIGHT MARKET ON ${host}`) : null;
+  const whatsappHref = optInHref(branding, "NIGHT MARKET ON");
 
   if (!token && !whatsappHref) return null;
 
