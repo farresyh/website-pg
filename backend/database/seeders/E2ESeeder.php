@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\Affiliate;
+use App\Models\AffiliateSeoSettings;
 use App\Models\Campaign;
 use App\Models\Game;
 use App\Models\MembershipOtpCode;
@@ -50,6 +51,11 @@ class E2ESeeder extends Seeder
         // order below is the primary brand's (the one `DatabaseSeeder`
         // just seeded).
         $affiliate = Affiliate::primary();
+
+        // ADR-151 decision 19: a GA4 ID so storefront-checkout.spec can assert
+        // the funnel's dataLayer events (it aborts every vendor host, so no
+        // hit leaves the runner).
+        AffiliateSeoSettings::query()->updateOrCreate(['affiliate_id' => $affiliate->id], ['ga_measurement_id' => 'G-E2ETEST']);
 
         // ADR-078 2026-11-08 addendum: storefront-proxy.spec's saved redirect.
         Redirect::create([

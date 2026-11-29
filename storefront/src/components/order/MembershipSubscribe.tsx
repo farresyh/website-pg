@@ -1,5 +1,6 @@
 "use client";
 
+import { markCheckoutHere } from "@/lib/tracking/track";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check } from "@phosphor-icons/react/dist/ssr";
 import { ApiError } from "@/lib/api-client";
@@ -131,6 +132,13 @@ export default function MembershipSubscribe({
     try {
       const result = await subscribe(token, selectedPlanId, channelCode, idemKey.current, bankCode);
       if (result.checkoutUrl) {
+        // ADR-151 decision 7: the return URL carries no reference, so the
+        // server's figures for this attempt ride on the marker.
+        markCheckoutHere("membership", "membership", null, {
+          ref: result.subscriptionNumber,
+          valueRm: result.totalChargedRm,
+          name: selectedPlan?.name ?? "Membership",
+        });
         window.location.assign(result.checkoutUrl);
         return;
       }

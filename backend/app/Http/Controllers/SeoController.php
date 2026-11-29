@@ -9,6 +9,7 @@ use App\Models\CrawlerRule;
 use App\Models\Faq;
 use App\Models\Redirect;
 use App\Services\Cache\NextRevalidation;
+use App\Services\Tracking\TrackingDispatcher;
 use App\Support\StorefrontBrand;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -65,6 +66,9 @@ class SeoController extends Controller
                     'ga_measurement_id' => $affiliateSettings?->ga_measurement_id,
                     'fb_pixel_id' => $affiliateSettings?->fb_pixel_id,
                     'tiktok_pixel_id' => $affiliateSettings?->tiktok_pixel_id,
+                    // ADR-151 decision 9: the server sends this brand's GA4
+                    // purchase, so the storefront must not send its own.
+                    'ga4_server_purchase' => app(TrackingDispatcher::class)->ownsGa4Purchase($affiliate, $affiliateSettings),
                     'schema_organization_enabled' => $primarySettings?->schema_organization_enabled ?? true,
                     'schema_product_enabled' => $primarySettings?->schema_product_enabled ?? true,
                     'schema_breadcrumb_enabled' => $primarySettings?->schema_breadcrumb_enabled ?? true,

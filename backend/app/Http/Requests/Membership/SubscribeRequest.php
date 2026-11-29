@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Membership;
 
+use App\Http\Requests\Tracking\TrackingContextRules;
 use App\Rules\ChargeablePaymentChannel;
 use App\Services\Payment\Chip\FpxBankRedirect;
 use Illuminate\Foundation\Http\FormRequest;
@@ -23,6 +24,9 @@ class SubscribeRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        // ADR-151 decision 12: a bad tracking value is dropped, never a 422.
+        $this->merge(['tracking' => TrackingContextRules::sanitize($this->input('tracking'))]);
+
         // Match CreateCheckoutRequest — an absent client key still yields
         // a stable per-request one so the attempt row's unique index holds.
         if (! $this->filled('idempotency_key')) {
@@ -36,6 +40,8 @@ class SubscribeRequest extends FormRequest
     public function rules(): array
     {
         return [
+            // ADR-151 decision 12: optional attribution context (owned brands use it).
+            ...TrackingContextRules::rules(),
             'membership_plan_id' => ['required', 'integer', 'exists:membership_plans,id'],
             'payment_method' => [
                 'required',
