@@ -10,7 +10,7 @@
  * founder registers them (ADR-151, Consequence to track).
  */
 
-export type VendorKey = "ga4" | "meta" | "tiktok";
+export type VendorKey = "ga4" | "meta" | "tiktok" | "clarity";
 
 export interface VendorHosts {
   script: readonly string[];
@@ -39,6 +39,12 @@ export const VENDORS: Record<VendorKey, VendorHosts> = {
     script: ["https://analytics.tiktok.com"],
     connect: ["https://analytics.tiktok.com", "https://analytics-ipv6.tiktokw.us"],
     img: ["https://analytics.tiktok.com"],
+  },
+  // Microsoft's Clarity CSP guide (ADR-151 decision 15; owned brands only).
+  clarity: {
+    script: ["https://*.clarity.ms", "https://c.bing.com"],
+    connect: ["https://*.clarity.ms", "https://c.bing.com"],
+    img: ["https://*.clarity.ms", "https://c.bing.com"],
   },
 };
 

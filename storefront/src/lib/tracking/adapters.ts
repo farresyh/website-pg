@@ -33,7 +33,7 @@ export type TrackEvent =
 /** One call on a vendor global: `gtag(...args)`, `fbq(...args)`, `ttq.track(...)` / `ttq.page()`. */
 export interface VendorCall {
   vendor: VendorKey;
-  method: "gtag" | "fbq" | "ttq.track" | "ttq.page";
+  method: "gtag" | "fbq" | "ttq.track" | "ttq.page" | "clarity";
   args: unknown[];
 }
 
@@ -86,7 +86,8 @@ const PAID_MEDIA_NAMES: Partial<Record<TrackEvent["name"], { meta: string; tikto
  *
  * - `page_view`: GA4 sends its own on load and on client navigation
  *   (enhanced measurement, decision 5), so only Meta and TikTok get it.
- * - `player_check`: GA4 only (S8).
+ * - `player_check`: GA4, and a Clarity tag so recordings can be filtered by
+ *   the result (S8). Clarity gets nothing else: it records, it doesn't count.
  * - `purchase`: the order number is GA4's `transaction_id` and the Meta /
  *   TikTok event ID, so a server copy of the same purchase is dropped by
  *   the vendor (decision 9). `skipGa4Purchase` is set when the server owns
@@ -97,6 +98,7 @@ export function vendorCalls(event: TrackEvent, enabled: ReadonlySet<VendorKey>, 
   const ga = (args: unknown[]) => enabled.has("ga4") && calls.push({ vendor: "ga4", method: "gtag", args });
   const fb = (args: unknown[]) => enabled.has("meta") && calls.push({ vendor: "meta", method: "fbq", args });
   const tt = (method: VendorCall["method"], args: unknown[]) => enabled.has("tiktok") && calls.push({ vendor: "tiktok", method, args });
+  const cl = (args: unknown[]) => enabled.has("clarity") && calls.push({ vendor: "clarity", method: "clarity", args });
 
   switch (event.name) {
     case "page_view":
@@ -105,6 +107,7 @@ export function vendorCalls(event: TrackEvent, enabled: ReadonlySet<VendorKey>, 
       return calls;
     case "player_check":
       ga(["event", "player_check", { game: event.gameSlug, result: event.result }]);
+      cl(["set", "player_check", event.result]);
       return calls;
     case "view_item":
       ga(["event", "view_item", { currency: CURRENCY, items: [gaItem(event.item)] }]);

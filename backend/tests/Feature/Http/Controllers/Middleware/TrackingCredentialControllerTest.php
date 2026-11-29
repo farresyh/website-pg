@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Http\Controllers\Middleware;
 
+use App\Http\Controllers\SeoController;
 use App\Models\AdminUser;
 use App\Models\Affiliate;
 use App\Models\TrackingContext;
@@ -73,5 +74,24 @@ class TrackingCredentialControllerTest extends TestCase
         app(TrackingContextRecorder::class)->record($affiliate, 'order', 1, ['fbp' => 'fb.1.1.2'], Request::create('/'));
 
         $this->assertSame(0, TrackingContext::query()->count());
+    }
+
+    /** ADR-151 decision 15: Clarity is set per owned brand here and reaches only that owned brand's storefront. */
+    public function test_the_clarity_id_is_set_here_and_served_only_for_an_owned_brand(): void
+    {
+        $this->admin();
+        $brand = $this->primaryAffiliate();
+
+        $this->putJson("/api/middleware/tracking/{$brand->id}", ['clarity_project_id' => 'abc123xyz'])
+            ->assertOk()
+            ->assertJsonPath('clarity_project_id', 'abc123xyz');
+        $this->getJson('/api/catalog/seo/settings')->assertOk()->assertJsonPath('clarity_project_id', 'abc123xyz');
+
+        $this->putJson("/api/middleware/tracking/{$brand->id}", ['clarity_project_id' => "x');alert(1)//"])->assertStatus(422);
+
+        // A brand that stops being owned stops serving it, even with the ID still stored.
+        $brand->update(['is_owned' => false]);
+        SeoController::forgetCache($brand->id);
+        $this->getJson('/api/catalog/seo/settings')->assertOk()->assertJsonPath('clarity_project_id', null);
     }
 }

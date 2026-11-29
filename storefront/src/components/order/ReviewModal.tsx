@@ -392,7 +392,7 @@ export default function ReviewModal({
         <div className="mb-5 flex flex-col gap-2.5 text-sm">
           <Row k="Product" v={game.name} />
           <Row k="Package" v={pkg.name} />
-          <Row k={playerLabel} v={serverId ? `${playerId} (${serverId})` : playerId} />
+          <Row k={playerLabel} v={serverId ? `${playerId} (${serverId})` : playerId} mask />
           <Row k="Payment Channel" v={channelLabel} />
         </div>
 
@@ -683,11 +683,11 @@ export default function ReviewModal({
   );
 }
 
-function Row({ k, v }: { k: string; v: string }) {
+function Row({ k, v, mask }: { k: string; v: string; mask?: boolean }) {
   return (
     <div className="flex items-start justify-between gap-3">
       <span className="text-on-surface-variant">{k}</span>
-      <span className="text-right font-semibold">{v}</span>
+      <span className="text-right font-semibold" data-clarity-mask={mask ? "true" : undefined}>{v}</span>
     </div>
   );
 }

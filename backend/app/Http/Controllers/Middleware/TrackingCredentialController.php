@@ -14,7 +14,8 @@ use Illuminate\Http\JsonResponse;
 /**
  * ADR-151 decision 14: /middleware → Tracking. Each owned brand's
  * server-side tracking secrets (GA4 Measurement Protocol API secret, Meta
- * Conversions API token, TikTok Events API token). A secret is never
+ * Conversions API token, TikTok Events API token), plus the brand's Clarity
+ * project ID (not a secret; owned brands only, decision 15). A secret is never
  * returned: only whether it is set and its last four characters. Writes
  * are super_admin and behind `mfa.stepup` (routes/api.php).
  */
@@ -45,7 +46,11 @@ class TrackingCredentialController extends Controller
         }
         $credentials->save();
 
-        // The storefront's `ga4_server_purchase` flag reads these.
+        if ($request->has('clarity_project_id')) {
+            AffiliateSeoSettings::query()->updateOrCreate(['affiliate_id' => $brand->id], ['clarity_project_id' => $request->validated('clarity_project_id') ?: null]);
+        }
+
+        // The storefront's `ga4_server_purchase` flag and Clarity ID read these.
         SeoController::forgetCache($brand->id);
 
         return response()->json($this->present($brand));
@@ -73,6 +78,7 @@ class TrackingCredentialController extends Controller
                 'meta' => filled($ids?->fb_pixel_id),
                 'tiktok' => filled($ids?->tiktok_pixel_id),
             ],
+            'clarity_project_id' => $ids?->clarity_project_id,
             'secrets' => $secrets,
             'last_24h' => [
                 'sent' => TrackingDelivery::query()->where('affiliate_id', $brand->id)->where('status', TrackingDelivery::STATUS_SENT)->where('updated_at', '>=', $since)->count(),
