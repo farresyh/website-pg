@@ -3034,6 +3034,20 @@ The founder also asked about a Codashop-style region popup; it is recorded under
 - The admin kit's `Button` has no `loading` prop; it reached the DOM as a React warning. The screen uses `disabled` and a "Saving…" label.
 - A Playwright screenshot taken right after a dialog's input appears catches the open animation, so the first shot looked closed. Wait about 800 ms.
 - `lib/membership.ts` is also imported by Server Components, so once it imported `lib/tracking/track.ts` (which held the `useOncePerVisit` hook) `next build` failed: a React hook in a server module. `tsc` and the unit tests didn't catch it. The hook moved to `lib/tracking/useOncePerVisit.ts` (`"use client"`), so `track.ts` has no React import. The e2e specs (checkout, membership subscribe, joki) pass after the fix.
+
+## 2026-11-29 — Item 209 PR 3 built: Microsoft Clarity on owned brands (ADR-151)
+
+**What.**
+- **Storage.** `affiliate_seo_settings.clarity_project_id`, edited per owned brand under Middleware → Tracking.
+- **Who gets it.** `/api/catalog/seo/settings` returns the ID only for an owned brand.
+- **Storefront.** The registry, CSP and loader cover Clarity (`*.clarity.ms`, `c.bing.com`). Clarity gets only the `player_check` tag.
+- **Masking.** `data-clarity-mask` on the Player ID, server ID, nickname and masked contact text (Order Summary, Review Modal, order status).
+
+**Verified.**
+- Backend: 4,407 tests green, including Clarity served only for an owned brand, a malformed ID refused, and an ID no longer served once a brand stops being owned.
+- Storefront: 99 tests; `next build` passes.
+- E2E checkout passes: Clarity loads on an owned brand and the status page's Player ID carries the mask.
+- Admin: the Tracking screen and dialog with the Clarity field checked in a real browser.
 ## 2026-11-29 — Symfony security patches (composer audit)
 
 CI's `composer audit` job (not a required check) began failing on every PR from new Symfony advisories reported 2026-11-25. The advisories affect versions below 8.1.12 and are all host-related: `UrlGenerator` can build URLs to another host (routing CVE-2026-133746 and CVE-2026-133754), plus http-kernel CVE-2026-133743 and mailer CVE-2026-133751 and CVE-2026-133755. Production ran the affected versions.

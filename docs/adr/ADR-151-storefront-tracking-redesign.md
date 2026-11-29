@@ -177,3 +177,14 @@ Settled while building PR 2 (server-side purchase). None changes a decision abov
 7. **Its own Horizon lane:** `supervisor-tracking`, queue `tracking`, one process, tries 5.
 8. **`ga4_server_purchase`** is a field on `/api/catalog/seo/settings`. It is true when the brand is owned and has both the GA4 ID and secret. Saving secrets forgets that brand's cached settings.
 9. **Scheduled tasks:** `tracking-context-pruning` and `tracking-failure-alert`, daily, both ROUTINE. The alert reuses `BackupFailureAlerter` with area `Tracking` and stays silent on a clean day.
+
+### 2026-11-29 addendum — PR 3 build settlements (Clarity)
+
+1. **The Clarity ID is edited under Middleware → Tracking, not Admin → SEO.** Decision 14 put it beside the pixel IDs, and it is stored there (`affiliate_seo_settings.clarity_project_id`). But Admin → SEO edits only the primary brand, and Clarity is meant for every owned brand (OhahaStore included). The Tracking screen already lists each owned brand. The ID is not a secret and is shown in full; it is checked with the shared `PixelId` rule and saved behind the screen's step-up.
+2. **The backend decides who gets Clarity.** `/api/catalog/seo/settings` returns `clarity_project_id` only when the resolved brand `is_owned`, and the storefront loads Clarity only when the field is present. A brand that stops being owned stops serving it, even with the ID still stored (tested).
+3. **What Clarity receives.** Only the `player_check` result, as a `set` tag for filtering recordings. Funnel events and purchases never reach it: it records, it doesn't count.
+4. **Masking.**
+   - Balanced (the default) masks every input.
+   - `data-clarity-mask="true"` covers the text that shows a Player ID or server ID (Order Summary, Review Modal, order status), the validated account nickname, and the masked name, email and phone on the order status page.
+   - The E2E checkout checks that Clarity loaded and that the status page's Player ID carries the mask.
+5. **CSP:** `https://*.clarity.ms` and `https://c.bing.com` in script, connect and image, from the same registry.

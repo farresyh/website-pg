@@ -19,6 +19,8 @@ export interface TrackingIds {
   ga4: string | null;
   meta: string | null;
   tiktok: string | null;
+  /** Only ever present for an owned brand: the backend decides (ADR-151 decision 15). */
+  clarity: string | null;
 }
 
 type Gtag = (...args: unknown[]) => void;
@@ -33,6 +35,7 @@ declare global {
     fbq?: ((...args: unknown[]) => void) & Record<string, unknown>;
     _fbq?: unknown;
     ttq?: TtqLike & Record<string, unknown>;
+    clarity?: ((...args: unknown[]) => void) & { q?: unknown[] };
     TiktokAnalyticsObject?: string;
   }
 }
@@ -116,11 +119,23 @@ function loadTikTok(id: string): void {
   addScript(`${src}?sdkid=${encodeURIComponent(id)}&lib=ttq`);
 }
 
+/** Clarity's tag, as a function. Masking is Balanced (the project default): every input is masked; PII shown as text carries `data-clarity-mask`. */
+function loadClarity(id: string): void {
+  if (!window.clarity) {
+    const c = function (...args: unknown[]) {
+      (c.q = c.q ?? []).push(args);
+    } as NonNullable<Window["clarity"]>;
+    window.clarity = c;
+  }
+  addScript(`https://www.clarity.ms/tag/${encodeURIComponent(id)}`);
+}
+
 function run(call: VendorCall): void {
   try {
     if (call.method === "gtag") window.gtag?.(...call.args);
     else if (call.method === "fbq") window.fbq?.(...call.args);
     else if (call.method === "ttq.track") window.ttq?.track(...call.args);
+    else if (call.method === "clarity") window.clarity?.(...call.args);
     else window.ttq?.page();
   } catch {
     // A vendor script throwing must never break checkout.
@@ -151,6 +166,10 @@ export function configureTracking(ids: TrackingIds, opts: { skipGa4Purchase?: bo
   if (ids.tiktok) {
     loadTikTok(ids.tiktok);
     enabled.add("tiktok");
+  }
+  if (ids.clarity) {
+    loadClarity(ids.clarity);
+    enabled.add("clarity");
   }
   queue.splice(0).forEach(dispatch);
 }

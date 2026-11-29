@@ -124,7 +124,7 @@ export default async function RootLayout({
         </SiteConfigProvider>
         {/* ADR-151: every tracking vendor loads through one module, from
           * the brand's own IDs (no fallback to the primary's). */}
-        <Tracking ids={{ ga4: settings.ga_measurement_id, meta: settings.fb_pixel_id, tiktok: settings.tiktok_pixel_id }} skipGa4Purchase={settings.ga4_server_purchase} />
+        <Tracking ids={{ ga4: settings.ga_measurement_id, meta: settings.fb_pixel_id, tiktok: settings.tiktok_pixel_id, clarity: settings.clarity_project_id }} skipGa4Purchase={settings.ga4_server_purchase} />
         {/* ADR-071 PR4 decision 12 — Core Web Vitals. SpeedInsights is
           * the dashboard; WebVitals mirrors every measurement to
           * `/api/vitals` so a budget regression is visible in the logs

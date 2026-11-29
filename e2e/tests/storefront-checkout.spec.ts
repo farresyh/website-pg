@@ -20,7 +20,7 @@ test("guest checkout -> payment -> order status", async ({ page, request }) => {
   // queues into window.dataLayer with its script blocked, and this init
   // script copies each event name into sessionStorage so the funnel
   // survives the full-page redirects (to the fake gateway and back).
-  await page.route(/googletagmanager\.com|google-analytics\.com|facebook\.(com|net)|tiktok(w)?\.(com|us)/, (route) => route.abort());
+  await page.route(/googletagmanager\.com|google-analytics\.com|facebook\.(com|net)|tiktok(w)?\.(com|us)|clarity\.ms|c\.bing\.com/, (route) => route.abort());
   await page.addInitScript(() => {
     const layer: unknown[] = [];
     const push = layer.push.bind(layer);
@@ -150,4 +150,9 @@ test("guest checkout -> payment -> order status", async ({ page, request }) => {
   await expect
     .poll(async () => JSON.parse((await page.evaluate(() => sessionStorage.getItem("e2e_events"))) ?? "[]"), { timeout: 15_000 })
     .toEqual(["view_item", "add_to_cart", "begin_checkout", "add_payment_info", "purchase"]);
+
+  // ADR-151 decision 15: Clarity loads on an owned brand, and the Player ID
+  // shown on the status page is masked from its recordings.
+  expect(await page.evaluate(() => typeof (window as unknown as { clarity?: unknown }).clarity)).toBe("function");
+  await expect(page.getByText("900000001").first()).toHaveAttribute("data-clarity-mask", "true");
 });
