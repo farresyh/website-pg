@@ -9,6 +9,7 @@ use App\Listeners\Horizon\AlertOnLongQueueWait;
 use App\Listeners\Reseller\DispatchResellerOrderWebhook;
 use App\Listeners\Reseller\SendResellerBotOrderNotification;
 use App\Listeners\Scheduling\RecordScheduledTaskHeartbeat;
+use App\Listeners\Tracking\DispatchTrackingPurchase;
 use App\Models\AdminUser;
 use App\Models\AffiliateMembershipTier;
 use App\Models\AffiliateSubscription;
@@ -52,6 +53,10 @@ use App\Services\Supplier\SupplierAdapter;
 use App\Services\Supplier\SupplierAdapterFactory;
 use App\Services\Supplier\SupplierConfigSchema;
 use App\Services\Supplier\SupplierNotConfiguredException;
+use App\Services\Tracking\Ga4MeasurementProtocol;
+use App\Services\Tracking\MetaConversionsApi;
+use App\Services\Tracking\TikTokEventsApi;
+use App\Services\Tracking\TrackingDispatcher;
 use App\Support\CurrentAffiliate;
 use App\Support\ResellerApiOpenApi;
 use App\Support\StorefrontBrand;
@@ -96,6 +101,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        // ADR-151 decision 8: the three server-side tracking vendors.
+        $this->app->singleton(TrackingDispatcher::class, fn () => new TrackingDispatcher([
+            new Ga4MeasurementProtocol,
+            new MetaConversionsApi,
+            new TikTokEventsApi,
+        ]));
+
         // ADR-057: the affiliate-tenant resolver AffiliateScope reads.
         // `scoped`, not `singleton` — reset between HTTP requests and
         // between queue jobs so one request's tenant never leaks into
@@ -484,6 +496,9 @@ class AppServiceProvider extends ServiceProvider
         // not instead of it; `ResellerWebhookDispatcher` no-ops unless the
         // order is wallet-owned and its reseller has an active endpoint.
         Event::listen(OrderStatusUpdated::class, [DispatchResellerOrderWebhook::class, 'handle']);
+        // ADR-151 decision 8: server-side purchase for owned brands, from the
+        // same seam; the dispatcher no-ops for an Affiliate or an unconfigured brand.
+        Event::listen(OrderStatusUpdated::class, [DispatchTrackingPurchase::class, 'handle']);
 
         // ADR-047 decision 1 — broadcasts OrderStatusUpdated whenever
         // payment_status/delivery_status actually changes, replacing

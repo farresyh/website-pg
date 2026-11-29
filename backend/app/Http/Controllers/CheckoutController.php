@@ -40,6 +40,8 @@ use App\Services\Payment\PaymentGateway;
 use App\Services\Payment\PaymentGatewayFactory;
 use App\Services\Payment\PaymentReconciliationService;
 use App\Services\Pricing\PaymentMethodFeeResolver;
+use App\Services\Tracking\PurchaseEvent;
+use App\Services\Tracking\TrackingContextRecorder;
 use App\Services\Voucher\InvalidVoucherException;
 use App\Support\StorefrontBrand;
 use Illuminate\Http\JsonResponse;
@@ -84,7 +86,7 @@ class CheckoutController extends Controller
         private readonly NightMarketCheckout $nightMarketCheckout,
     ) {}
 
-    public function store(CreateCheckoutRequest $request): JsonResponse
+    public function store(CreateCheckoutRequest $request, TrackingContextRecorder $tracking): JsonResponse
     {
         // ADR-028 decision 8: maintenance mode blocks new checkout
         // submissions only — browsing, order tracking, and payment/
@@ -250,6 +252,9 @@ class CheckoutController extends Controller
             // ADR-118: thrown by the quote, before any Order is created.
             throw ValidationException::withMessages(['promo_code' => [$e->getMessage()]]);
         }
+
+        // ADR-151 decision 12: after the order's transaction, best-effort, owned brands only.
+        $tracking->record($affiliate, PurchaseEvent::SUBJECT_ORDER, $order->id, $request->validated('tracking'), $request);
 
         return $this->buildCheckoutResponse($order, $gateway, 201, $data['fpx_bank_code'] ?? null);
     }

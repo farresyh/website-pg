@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { trackingContext } from "@/lib/tracking/track";
 import { apiFetch } from "@/lib/api-client";
 import { parseResponse } from "@/lib/schema-validation";
 import { catalogCache, safeRead } from "@/lib/cache";
@@ -335,6 +336,8 @@ export async function subscribe(
       idempotency_key: idempotencyKey,
       // ADR-130: sent for FPX only; the backend refuses it on any other channel.
       fpx_bank_code: fpxBankCode ?? undefined,
+      // ADR-151 decision 12: attribution context for the server-side purchase.
+      tracking: trackingContext(),
     },
   });
   const wire = parseResponse(SubscribeWireSchema, raw, "SubscribeWire", path);

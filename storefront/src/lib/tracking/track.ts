@@ -1,7 +1,7 @@
-import { useCallback, useRef } from "react";
 import { vendorCalls, type OrderKind, type TrackEvent, type VendorCall } from "./adapters.ts";
 import { claimPurchase, markCheckout, type CheckoutMarker } from "./markers.ts";
 import type { VendorKey } from "./vendors.ts";
+import { buildTrackingContext, type TrackingContextBody } from "./context.ts";
 
 /**
  * ADR-151 decision 2: the browser side of tracking. Components call
@@ -39,6 +39,7 @@ declare global {
 
 const enabled = new Set<VendorKey>();
 let configured = false;
+let skipGa4Purchase = false;
 const queue: TrackEvent[] = [];
 const QUEUE_CAP = 50;
 
@@ -127,13 +128,18 @@ function run(call: VendorCall): void {
 }
 
 function dispatch(event: TrackEvent): void {
-  vendorCalls(event, enabled).forEach(run);
+  vendorCalls(event, enabled, { skipGa4Purchase }).forEach(run);
 }
 
-/** Called once by `<Tracking>` with the brand's IDs (each already re-checked in `lib/seo.ts`). */
-export function configureTracking(ids: TrackingIds): void {
+/**
+ * Called once by `<Tracking>` with the brand's IDs (each already re-checked
+ * in `lib/seo.ts`). `skipGa4Purchase`: the server sends this brand's GA4
+ * purchase (ADR-151 decision 9), so the browser sends Meta/TikTok only.
+ */
+export function configureTracking(ids: TrackingIds, opts: { skipGa4Purchase?: boolean } = {}): void {
   if (configured) return;
   configured = true;
+  skipGa4Purchase = opts.skipGa4Purchase ?? false;
   if (ids.ga4) {
     loadGa4(ids.ga4);
     enabled.add("ga4");
@@ -190,17 +196,37 @@ export function claimPurchaseHere(ref: string): CheckoutMarker | null {
   return store ? claimPurchase(store, ref) : null;
 }
 
+
+const TTCLID_KEY = "pg_ttclid";
+
 /**
- * Once per page visit (ADR-151 decision 5): `add_to_cart` on the first
- * package, `begin_checkout` on the first "Review & Pay". The guard lives on
- * the component instance, so a new visit (a new mount) starts fresh and a
- * StrictMode double effect or a modal remount does not count twice.
+ * TikTok's click ID arrives on the landing URL and is gone by checkout, so
+ * `<Tracking>` keeps it (ADR-151 decision 12). Seven days, like the
+ * purchase markers.
  */
-export function useOncePerVisit(): (key: string, fire: () => void) => void {
-  const seen = useRef<Set<string>>(new Set());
-  return useCallback((key: string, fire: () => void) => {
-    if (seen.current.has(key)) return;
-    seen.current.add(key);
-    fire();
-  }, []);
+export function rememberClickIds(): void {
+  try {
+    const ttclid = new URLSearchParams(window.location.search).get("ttclid");
+    if (ttclid) window.localStorage.setItem(TTCLID_KEY, JSON.stringify({ v: ttclid, at: Date.now() }));
+  } catch {
+    // Storage blocked: no click ID, nothing breaks.
+  }
+}
+
+function storedTtclid(): string | null {
+  try {
+    const raw = window.localStorage.getItem(TTCLID_KEY);
+    if (!raw) return null;
+    const { v, at } = JSON.parse(raw) as { v: string; at: number };
+    return Date.now() - at < 7 * 24 * 60 * 60 * 1000 ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The `tracking` body field for Confirm Pay and the membership subscribe request. */
+export function trackingContext(): TrackingContextBody | undefined {
+  if (typeof window === "undefined") return undefined;
+  const body = buildTrackingContext(document.cookie, window.location.pathname, storedTtclid());
+  return Object.keys(body).length ? body : undefined;
 }

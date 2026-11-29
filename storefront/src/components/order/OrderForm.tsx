@@ -29,7 +29,8 @@ import ReviewModal from "@/components/order/ReviewModal";
 import PaymentChannelPicker from "@/components/order/PaymentChannelPicker";
 import PaymentsUnavailableNotice from "@/components/order/PaymentsUnavailableNotice";
 import { dismissPromoNote, forgetPromoCode } from "@/lib/promo";
-import { beforeLeaving, markCheckoutHere, track, useOncePerVisit } from "@/lib/tracking/track";
+import { beforeLeaving, markCheckoutHere, track, trackingContext } from "@/lib/tracking/track";
+import { useOncePerVisit } from "@/lib/tracking/useOncePerVisit";
 import type { TrackItem } from "@/lib/tracking/adapters";
 
 interface OrderFormProps {
@@ -557,6 +558,8 @@ export default function OrderForm({
         // with the real /order/status/{order_number} once the Order
         // exists, so the customer lands straight on their own order
         // instead of the general lookup page.
+        // ADR-151 decision 12: attribution context (owned brands keep it 30 days).
+        tracking: trackingContext(),
         channel_properties: {
           success_return_url: `${window.location.origin}/track-order`,
           failure_return_url: `${window.location.origin}/track-order`,
