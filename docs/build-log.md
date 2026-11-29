@@ -3064,3 +3064,9 @@ Updated within 8.1.x only: routing 8.1.12, http-kernel 8.1.13, http-foundation 8
 - `/api/catalog/seo/settings` for PekanGame: `ga_measurement_id` `G-90CM7L6VQB`, `clarity_project_id` null, `ga4_server_purchase` false.
 - In Chrome on pekangame.com, the new loader defined `gtag`, the home page sent `page_view` and an order page sent `view_item` (item `mobile-legends-malaysia`, `topup`, MYR), with no CSP error. GA4 Realtime showed both (9 active users in 30 minutes, real traffic).
 - Clarity and Meta did not load: no IDs yet.
+
+**Privacy text updated (production content write, founder approved the wording, 2026-11-29 14:14 UTC).** ADR-151 decision 17. Admin → Settings → Footer Settings → Privacy Policy, through the editor:
+- **Section 3 (Marketing & Measurement Services):** now names analytics, advertising and site-experience providers "such as Google, Meta, TikTok and Microsoft", what is never shared, and that the data may be processed outside Malaysia.
+- **Section 8:** now "Cookies, Analytics & Advertising Tools". It covers the server-side purchase record and its contents, what it never contains, the 30-day limit, session recordings with typed and personal text hidden, and processing outside Malaysia.
+
+The founder chose general terms with "such as" over a fixed vendor list, so adding a vendor needs no rewrite. Before: 6,165 characters. After: 7,378, byte-identical to the prepared text; no other section changed. Live on pekangame.com/privacy with `{store_name}` substituted. The wording still goes to the lawyer with item 150's questions.
