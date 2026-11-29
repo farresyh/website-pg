@@ -11,6 +11,8 @@ use App\Services\Payment\PaymentGatewayFactory;
 use App\Services\Payment\PaymentRequest;
 use App\Services\Pricing\CheckoutTotalService;
 use App\Services\Pricing\PaymentMethodFeeResolver;
+use App\Services\Tracking\PurchaseEvent;
+use App\Services\Tracking\TrackingDispatcher;
 use App\Support\StorefrontBrand;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -198,6 +200,12 @@ final class MembershipSubscriptionService
         if ($attempt->status !== MembershipCheckoutAttemptStatus::Paid) {
             $attempt->update(['status' => MembershipCheckoutAttemptStatus::Paid->value, 'gateway_fee_sen' => $gatewayFeeSen]);
         }
+
+        // ADR-151 decision 8: membership has no observer, so its server-side
+        // purchase is queued here. This runs unlocked, so a concurrent
+        // completion can reach it twice; the delivery's unique key stops a
+        // second send.
+        app(TrackingDispatcher::class)->dispatchPurchase(PurchaseEvent::SUBJECT_MEMBERSHIP, $attempt->id, $attempt->affiliate);
     }
 
     /**

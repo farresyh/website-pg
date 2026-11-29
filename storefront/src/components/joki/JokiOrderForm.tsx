@@ -1,6 +1,6 @@
 "use client";
 
-import { markCheckoutHere } from "@/lib/tracking/track";
+import { markCheckoutHere, trackingContext } from "@/lib/tracking/track";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiError } from "@/lib/api-client";
@@ -254,6 +254,8 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
         idempotency_key: idempotencyKeyRef.current ?? crypto.randomUUID(),
         voucher_code: voucherCode ?? undefined,
         // Overwritten server-side with the real order's status page (see OrderForm).
+        // ADR-151 decision 12: attribution context (owned brands keep it 30 days).
+        tracking: trackingContext(),
         channel_properties: {
           success_return_url: `${window.location.origin}/track-order`,
           failure_return_url: `${window.location.origin}/track-order`,

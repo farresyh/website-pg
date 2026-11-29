@@ -160,3 +160,20 @@ Settled while building PR 1. None changes a decision above.
    - `E2ESeeder` gives the primary brand `G-E2ETEST`.
    - `storefront-checkout.spec` aborts every vendor host and checks the five dataLayer events (`view_item`, `add_to_cart`, `begin_checkout`, `add_payment_info`, `purchase`) in order across the redirects. The E2E game has no validator, so there is no `player_check`.
    - The other specs also load gtag for that ID. They send no useful hit and assert nothing about tracking.
+
+### 2026-11-29 addendum — PR 2 build settlements
+
+Settled while building PR 2 (server-side purchase). None changes a decision above.
+
+1. **Secrets live in their own table, `tracking_credentials`,** one row per owned brand, with `encrypted` casts and `$hidden`. They are not on `affiliate_seo_settings`, so the /middleware boundary is a table boundary too. On save, a key left out keeps its value and a key sent empty clears it. The screen shows only `set` and the last four characters.
+2. **A bad `tracking` value is dropped before validation** (`TrackingContextRules::sanitize()` in `prepareForValidation()`), never answered with a 422. Analytics never fails a checkout.
+3. **Context is stored only for owned brands** (`TrackingContextRecorder` returns early otherwise). An Affiliate's customers' IP and cookie IDs are never kept, since nothing would send them.
+4. **Where secrets travel.**
+   - The Meta token goes in the request body, not the URL, so it never lands in a URL log.
+   - The GA4 API secret has to be a query parameter; Measurement Protocol only accepts it there.
+   - The Meta Graph version is `META_CAPI_GRAPH_VERSION`, default `v24.0`, to be checked in Meta Test Events with the first token.
+5. **The event is rebuilt from the order or attempt at send time.** A delivery whose brand, secret or pixel ID was removed after queueing ends `failed` without sending.
+6. **Membership dispatches at the end of `completePaidAttempt()`.** That path runs unlocked, so the delivery's unique key is what stops a second send (tested by completing the same attempt twice).
+7. **Its own Horizon lane:** `supervisor-tracking`, queue `tracking`, one process, tries 5.
+8. **`ga4_server_purchase`** is a field on `/api/catalog/seo/settings`. It is true when the brand is owned and has both the GA4 ID and secret. Saving secrets forgets that brand's cached settings.
+9. **Scheduled tasks:** `tracking-context-pruning` and `tracking-failure-alert`, daily, both ROUTINE. The alert reuses `BackupFailureAlerter` with area `Tracking` and stays silent on a clean day.

@@ -93,6 +93,7 @@ use App\Http\Controllers\Middleware\SandboxOrderController;
 use App\Http\Controllers\Middleware\SellerOptimizerController;
 use App\Http\Controllers\Middleware\SupplierController;
 use App\Http\Controllers\Middleware\SupplierProductController;
+use App\Http\Controllers\Middleware\TrackingCredentialController;
 use App\Http\Controllers\Middleware\WhatsAppOutboxController;
 use App\Http\Controllers\NightMarketController;
 use App\Http\Controllers\Onboarding\PartnerApplicationController as OnboardingApplicationController;
@@ -803,6 +804,12 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
     Route::middleware('admin.role:super_admin')->prefix('middleware/payment-gateways')->group(function () {
         Route::get('/', [PaymentGatewayController::class, 'index']);
         Route::put('/{gatewayKey}', [PaymentGatewayController::class, 'update'])->middleware('mfa.stepup');
+    });
+
+    // ADR-151 decision 14 — owned brands' server-side tracking secrets.
+    Route::middleware('admin.role:super_admin')->prefix('middleware/tracking')->group(function () {
+        Route::get('/', [TrackingCredentialController::class, 'index']);
+        Route::put('/{affiliate}', [TrackingCredentialController::class, 'update'])->whereNumber('affiliate')->middleware('mfa.stepup');
     });
 
     // ADR-051 (MUI-9) — read-only Request Logs viewer. Super Admin

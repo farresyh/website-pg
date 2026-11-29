@@ -3009,3 +3009,28 @@ The founder also asked about a Codashop-style region popup; it is recorded under
 **Gotchas.**
 - The React compiler lint (`react-hooks/immutability`) refuses a ref that a `useCallback` captured before its declaration. The checkout snapshot ref moved above `openReview`.
 - `php artisan test --parallel` needs ParaTest, which is not installed; the suite runs serially.
+
+## 2026-11-29 — Item 209 PR 2 built: server-side purchase for owned brands (ADR-151)
+
+**What.**
+- **Tables.** `tracking_credentials` (encrypted, per owned brand), `tracking_contexts` (cookie IDs, page path, IP, user agent; 30 days) and `tracking_deliveries` (unique per subject, vendor and event).
+- **Senders.** `TrackingDispatcher` with three `TrackingVendor` clients: GA4 Measurement Protocol, Meta Conversions API, TikTok Events API.
+- **Triggers.** `DispatchTrackingPurchase` on `OrderStatusUpdated`, and `completePaidAttempt()` for membership. `DeliverTrackingEvent` runs on its own `tracking` Horizon lane.
+- **Checkout.** Checkout and membership subscribe take an optional `tracking` object; bad values are dropped, never a 422. The storefront reads the vendor cookies (`lib/tracking/context.ts`) and remembers `ttclid` from the landing URL.
+- **Settings and storefront.** `/api/catalog/seo/settings` gains `ga4_server_purchase`, and the storefront then skips its own GA4 purchase.
+- **Admin.** Middleware → Tracking (step-up on save).
+- **Scheduled tasks.** `app:prune-tracking-contexts` and `app:alert-tracking-failures`, daily.
+
+**Verified.**
+- Backend: 4,406 tests green, 20 new.
+  - Each vendor's payload: paid amount, order number, promo code, context, and no cost, contact or Player ID.
+  - Brand, test, wallet and unpaid guards; the listener firing twice; a vendor failure retried then failed; a secret removed after queueing; membership completed twice.
+  - Context capture; bad values dropped; tracking kept out of the idempotency hash.
+  - Encrypted secrets that are never returned; the affiliate refusal; prune and alert.
+- Storefront: 98 tests, 4 new for cookie parsing.
+- Admin: the Middleware → Tracking screen was checked in a real browser against a throwaway backend (light and dark, dialog open). The PUT body keeps an untouched secret, sends a new one and clears a removed one; the save stops at the expected step-up 403 for a throwaway admin.
+
+**Gotchas.**
+- The admin kit's `Button` has no `loading` prop; it reached the DOM as a React warning. The screen uses `disabled` and a "Saving…" label.
+- A Playwright screenshot taken right after a dialog's input appears catches the open animation, so the first shot looked closed. Wait about 800 ms.
+- `lib/membership.ts` is also imported by Server Components, so once it imported `lib/tracking/track.ts` (which held the `useOncePerVisit` hook) `next build` failed: a React hook in a server module. `tsc` and the unit tests didn't catch it. The hook moved to `lib/tracking/useOncePerVisit.ts` (`"use client"`), so `track.ts` has no React import. The e2e specs (checkout, membership subscribe, joki) pass after the fix.

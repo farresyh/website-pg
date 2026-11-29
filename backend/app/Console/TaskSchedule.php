@@ -57,6 +57,8 @@ class TaskSchedule
     public const ROUTINE = [
         'closed-month-check',
         'player-validation-pruning',
+        'tracking-context-pruning',
+        'tracking-failure-alert',
         'supplier-request-log-pruning',
         'job-batch-pruning',
         'report-assistant-audit-log-pruning',
@@ -247,6 +249,18 @@ class TaskSchedule
 
         // ADR-021 — prunes player_validations PII past its retention window —
         // see PrunePlayerValidationsCommand's own docblock.
+        // ADR-151 decision 12: attribution context lives 30 days.
+        $schedule->command('app:prune-tracking-contexts')
+            ->daily()
+            ->name('tracking-context-pruning')
+            ->withoutOverlapping($overlap);
+
+        // ADR-151 decision 13: one email when a server-side tracking delivery failed.
+        $schedule->command('app:alert-tracking-failures')
+            ->daily()
+            ->name('tracking-failure-alert')
+            ->withoutOverlapping($overlap);
+
         $schedule->command('app:prune-player-validations')
             ->daily()
             ->name('player-validation-pruning')

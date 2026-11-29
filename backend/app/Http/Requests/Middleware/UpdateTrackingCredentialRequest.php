@@ -1,0 +1,28 @@
+<?php
+
+namespace App\Http\Requests\Middleware;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+/**
+ * ADR-151 decision 14: an owned brand's server-side tracking secrets. A key
+ * left out keeps its stored value; a key sent empty clears it. The values
+ * are opaque vendor tokens, so only the type and a length cap are checked.
+ */
+class UpdateTrackingCredentialRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    /** @return array<string, mixed> */
+    public function rules(): array
+    {
+        return [
+            'ga4_api_secret' => ['sometimes', 'nullable', 'string', 'max:512'],
+            'meta_capi_token' => ['sometimes', 'nullable', 'string', 'max:1024'],
+            'tiktok_events_token' => ['sometimes', 'nullable', 'string', 'max:512'],
+        ];
+    }
+}

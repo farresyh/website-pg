@@ -209,6 +209,12 @@ return [
      * external dependency (the key and the verified sender domains are
      * provisioned in production).
      */
+    // ADR-151 decision 8: Meta Conversions API. Graph versions expire about
+    // two years after release; bump this when Meta announces the end date.
+    'meta_capi' => [
+        'graph_version' => env('META_CAPI_GRAPH_VERSION', 'v24.0'),
+    ],
+
     'plunk' => [
         'base_url' => env('PLUNK_BASE_URL', 'https://next-api.useplunk.com'),
         'api_key' => env('PLUNK_API_KEY'),

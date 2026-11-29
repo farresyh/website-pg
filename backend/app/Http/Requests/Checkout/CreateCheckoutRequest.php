@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Checkout;
 
 use App\Http\Requests\Joki\JokiSelectionRules;
+use App\Http\Requests\Tracking\TrackingContextRules;
 use App\Rules\ChargeablePaymentChannel;
 use App\Services\Payment\Chip\FpxBankRedirect;
 use Closure;
@@ -68,12 +69,20 @@ class CreateCheckoutRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        // ADR-151 decision 12: a bad tracking value is dropped, never a 422.
+        $this->merge(['tracking' => TrackingContextRules::sanitize($this->input('tracking'))]);
+    }
+
     /**
      * @return array<string, mixed>
      */
     public function rules(): array
     {
         return [
+            // ADR-151 decision 12: optional attribution context (owned brands use it).
+            ...TrackingContextRules::rules(),
             'game_id' => ['required', 'integer', 'exists:games,id'],
             'package_id' => ['required', 'integer', 'exists:packages,id'],
             'customer_email' => ['required', 'email', 'max:255'],

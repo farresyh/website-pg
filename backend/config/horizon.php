@@ -377,6 +377,21 @@ return [
             'timeout' => 30,
             'nice' => 0,
         ],
+        // ADR-151 decision 13: server-side tracking (GA4 MP, Meta CAPI,
+        // TikTok Events API). Its own lane so a slow or failing vendor never
+        // sits in front of an order job; tries=5 matches DeliverTrackingEvent.
+        'supervisor-tracking' => [
+            'connection' => 'redis',
+            'queue' => ['tracking'],
+            'balance' => 'off',
+            'maxProcesses' => 1,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 128,
+            'tries' => 5,
+            'timeout' => 30,
+            'nice' => 0,
+        ],
         // ADR-116 decision 7: customer WhatsApp notifications. Exactly one
         // worker, never scaled: one send at a time is part of the anti-ban
         // posture, not a throughput choice. The per-recipient gap comes from
@@ -462,6 +477,7 @@ return [
             'supervisor-backups' => ['maxProcesses' => 1],
             'supervisor-supplier-request-logs' => ['maxProcesses' => 1],
             'supervisor-reseller-webhooks' => ['maxProcesses' => 1],
+            'supervisor-tracking' => ['maxProcesses' => 1],
             'supervisor-whatsapp' => ['maxProcesses' => 1],
             'supervisor-whatsapp-reply' => ['maxProcesses' => 1],
             'supervisor-cs-assistant' => ['maxProcesses' => 1],
@@ -476,6 +492,7 @@ return [
             'supervisor-backups' => ['maxProcesses' => 1],
             'supervisor-supplier-request-logs' => ['maxProcesses' => 1],
             'supervisor-reseller-webhooks' => ['maxProcesses' => 1],
+            'supervisor-tracking' => ['maxProcesses' => 1],
             'supervisor-whatsapp' => ['maxProcesses' => 1],
             'supervisor-whatsapp-reply' => ['maxProcesses' => 1],
             'supervisor-cs-assistant' => ['maxProcesses' => 1],
