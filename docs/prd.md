@@ -859,8 +859,10 @@ before building.
 **A. Buildable now: code, no new design**
 - **187** Night Market and the storefront engagement changes ([ADR-141](./adr/ADR-141-night-market.md) 2026-11-27 addendum, Accepted; [ADR-123](./adr/ADR-123-public-game-id-checker.md) 2026-11-27 addendum): grilled, stress-tested and simulated 2026-11-27. PR 1 (bottom bar, Menu grid drawer, Membership tab, Quick Top-Up off on mobile) built 2026-11-27, PR #884; PR 2 (recent-purchases ticker, ADR-141 2026-11-27 build addendum) built 2026-11-27, PR #885; PR 3 split into 3a (pricing core and checkout, built 2026-11-27, PR #886), 3b (card dealing, gate, endpoints, built 2026-11-27, PR #887) and 3c (admin view, reports, alerts, built 2026-11-27, PR #888) (ADR-141 2026-11-27 build addenda); PR 4 split into 4a (page, nav, checkout, built 2026-11-28, PR #889) and 4b (Friday notifications, built 2026-11-28, PR #890) (ADR-141 2026-11-28 addenda). All built; released via #891 (2026-11-28); the founder switched it on for PekanGame and OhahaStore on 2026-11-28 (first live weekend); the newcomer-swap fix, step scroll, iOS field zoom and bottom-nav spacing via #892, released via #893. Open: the six-week success check (decision 29). Details below.
 
+- **85** Membership renewal reminder on WhatsApp ([ADR-068](./adr/ADR-068-self-serve-membership-subscription-payment.md) 2026-11-29 addendum, Accepted): trigger fired (12 active members, 2026-11-29); grilled and stress-tested 2026-11-29. The member opts in by message; one subscription store for every opt-in; one STOP. PR 1 (shared store, STOP, resolver, footer, send-time re-check) built 2026-11-29, PR #909; PR 2 (the reminder) built 2026-11-29, PR #910 (stacked on #909). One release, switch off; release before the first Night Market email (2026-12-04) and the December expiries (from 2026-12-10). Details below.
+
 **B. Needs a short grill / ADR addendum first** (in this order, founder, 2026-11-24; 190, 81, 105 and 204 done, see Recently closed)
-- None open.
+- **150** Promote Membership and Night Market to buyers (widened 2026-11-29): its trigger fired (12 active members). First a banner on the order status page, then a line in the Delivered receipt once the founder has asked the lawyer about it. Grill after item 85. Details below.
 
 **C. Founder actions (no code)**
 - **158** Grade the CS assistant's drafts; PR 4 (Live) is built once a category meets the Live gate (ADR-136). Details below.
@@ -881,8 +883,6 @@ before building.
 - **195** Upgrade the managed MySQL cluster from 1 GiB to 2 GiB ([ADR-144](./adr/ADR-144-prod-db-capacity-and-telemetry-hygiene.md)), when the 95% memory alert fires, the database restarts or runs out of memory, or the small-table slow-query check on 2026-12-03 fails. Details below.
 - **59** OpenWA engine switch, with item 4.
 - **83** Give back an admin voucher's ledger debit on revoke/expiry, with the first admin-issued voucher.
-- **85** Membership renewal reminder on WhatsApp (designed), at 10 active members or when members don't renew despite the email.
-- **150** Membership pitch to a non-member after a delivery, at around ten active members.
 - **108** Add affiliate custom domains to the Turnstile widget automatically (ADR-123), at about 5 active affiliate domains or when the manual step is tiresome.
 - **111** Turnstile on the admin and portal logins (ADR-019 2026-10-17 addendum), at the first "Account locked" alert that isn't the founder.
 - **169** Send `max_price` to suppliers, for **reseller-wallet orders only** ([ADR-137](./adr/ADR-137-gamevion-v2-api.md) 2026-11-07 addendum holds the design, the 2026-11-15 addendum its scope and three code-trace findings). The first trigger fired on 2026-11-13 (order 437, −RM1.17); decided 2026-11-15 to watch instead: RM1.30 lost in all, only on the ~1% wallet margin. Trigger: losses over RM20 in a Malaysia month, or over RM5 on one order; the daily loss email (ADR-111 2026-11-15 addendum) says when.
@@ -1067,15 +1067,24 @@ before building.
     Production had 0 admin-issued vouchers on 2026-10-12. Grill revoke and
     expiry together (expiry needs a scheduled job) when one exists.
 
-85. **Membership renewal reminder on WhatsApp — designed, waiting on a
-    trigger** (ADR-068 2026-10-13 addendum, decisions 15-19). Trigger: 10 active
-    members, or the founder sees members not renewing despite the email,
-    whichever comes first. Design: an optional WhatsApp number in the subscribe
-    panel and on the `/membership` dashboard (filling it in is consent; STOP
-    stops it), stored as `memberships.whatsapp_phone`; email stays and
-    WhatsApp is added; `STOP RENEW` stops membership reminders only, so
-    receipts continue; sent through `CustomerNotificationService` with a
-    nullable `membership_id`; a "WhatsApp" card on the admin member page.
+85. **Membership renewal reminder on WhatsApp** ([ADR-068](./adr/ADR-068-self-serve-membership-subscription-payment.md)
+    2026-11-29 addendum, which replaces decisions 15–19 of its 2026-10-13
+    addendum). Trigger fired 2026-11-29: 12 active members, all paid, nobody
+    renewed yet; first expiry 2026-11-30, ten more on 10–28 December. Grilled
+    with the founder (Q1–Q19) and stress-tested by three forks the same day.
+    The member taps "Remind me on WhatsApp" (receipt email, `/membership`,
+    H-3 email) and sends `MEMBER REMIND ON <host> <code>` to the CS number;
+    one WhatsApp reminder from the day before expiry; one STOP ends every
+    purpose. PR 1: `message_subscriptions` replaces `night_market_alerts`
+    (expand–contract, before the first Night Market email on 2026-12-04),
+    STOP through `whatsapp_contacts`, one host→brand resolver, one opt-in
+    link helper, the invalid-opt-in reply, the shared STOP footer, the
+    send-time re-check in `prepare()`. PR 2: the opt-in code, the reminder,
+    the Settings switch (off), the admin view. One release; then a later
+    release drops `night_market_alerts`. Built 2026-11-29: PR 1 = #909, PR 2 =
+    #910 (build-log 2026-11-29). Open: merge, release, founder switches it on
+    (Settings → Platform) and opts in from a real member account; then a
+    release that re-copies stragglers and drops `night_market_alerts`.
 
 104. **Reseller wallet top-up KPIs (founder, 2026-10-15) — design not started.**
     Nothing shows how often or how much Resellers top up their wallets. Today
@@ -1133,7 +1142,7 @@ before building.
       and whether checkout needs it too.
 
 
-150. **Membership pitch to a non-member after a delivery** (founder idea, 2026-10-30; design not started, needs its own ADR and grill). Detecting it is easy: `orders.pricing_basis` is `member` for a member order, so the pitch goes to a non-member order of a game with member pricing on a brand with membership on, and the saving on that order is computable server-side with `MembershipPricingService::calculateMemberPrice` (only the saving is shown, never cost or margin). Options, cheapest and safest first: (1) a banner on the order status page ("a member would have paid RM X for this order", with a link), which needs no consent and carries no ban risk; (2) one extra line inside the delivered receipt, not a second message; (3) a separate second WhatsApp message, only after an explicit marketing opt-in (for example replying `MEMBER`), with its own STOP and rate caps. Why the WhatsApp options wait: [ADR-116](./adr/ADR-116-customer-order-notifications-over-whatsapp.md) opts a number in for order updates only, a promotion needs its own consent (PDPA), and a customer's Report on the unofficial OpenWA number can ban it and with it the human support line. Why the whole item waits: on 2026-10-30 production had 42 real storefront orders from only 4 customer emails, 2 opted-in WhatsApp contacts and no active member. Build when there are real repeat customers (around ten active members, as for item 85; 1 active member on 2026-11-01 and still 1 on 2026-11-04). Recommended first step then: option 1.
+150. **Membership pitch to a non-member after a delivery** (founder idea, 2026-10-30; design not started, needs its own ADR and grill). **2026-11-29:** the trigger fired (12 active members), and the founder widened it to promoting Night Market as well; option 3 (a separate marketing message to receipt contacts) was weighed and set aside in the item 85 grill as the riskiest and narrowest reach. Next: grill options 1 and 2 after item 85; the founder asks the lawyer whether a promotional line in the receipt is allowed. Detecting it is easy: `orders.pricing_basis` is `member` for a member order, so the pitch goes to a non-member order of a game with member pricing on a brand with membership on, and the saving on that order is computable server-side with `MembershipPricingService::calculateMemberPrice` (only the saving is shown, never cost or margin). Options, cheapest and safest first: (1) a banner on the order status page ("a member would have paid RM X for this order", with a link), which needs no consent and carries no ban risk; (2) one extra line inside the delivered receipt, not a second message; (3) a separate second WhatsApp message, only after an explicit marketing opt-in (for example replying `MEMBER`), with its own STOP and rate caps. Why the WhatsApp options wait: [ADR-116](./adr/ADR-116-customer-order-notifications-over-whatsapp.md) opts a number in for order updates only, a promotion needs its own consent (PDPA), and a customer's Report on the unofficial OpenWA number can ban it and with it the human support line. Why the whole item waits: on 2026-10-30 production had 42 real storefront orders from only 4 customer emails, 2 opted-in WhatsApp contacts and no active member. Build when there are real repeat customers (around ten active members, as for item 85; 1 active member on 2026-11-01 and still 1 on 2026-11-04). Recommended first step then: option 1.
 
 151. **A partner sandbox** (a test-type reseller API key: orders flagged `is_test`, no Purchase Balance debit, `FakeSupplierAdapter` outcomes, webhook still sent), its own money-critical ADR (grill + code trace: wallet, ledger, reports, receipts, rate limits, bot) after item 146's PR 1 ships (it did: item 146 closed 2026-11-01, so the item now waits on the founder). The checklist's first-order step changes to "test in the sandbox, then order" when it exists ([ADR-133](./adr/ADR-133-partner-onboarding.md) "Not decided here"; the admin-only sandbox is [ADR-018](./adr/ADR-018-sandbox-test-orders.md)).
 
