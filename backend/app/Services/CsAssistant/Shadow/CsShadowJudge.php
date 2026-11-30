@@ -5,6 +5,7 @@ namespace App\Services\CsAssistant\Shadow;
 use App\Models\CsAssistantSettings;
 use App\Models\CsBotDraft;
 use App\Models\CsMessage;
+use App\Services\CsAssistant\CsConversation;
 use App\Services\CsAssistant\CsKnowledgeBook;
 use App\Services\Llm\ChatModelException;
 use App\Services\Llm\ChatModels;
@@ -21,8 +22,6 @@ use Illuminate\Support\Collection;
  */
 final class CsShadowJudge
 {
-    public const ANSWER_WINDOW_MINUTES = 120;
-
     public function __construct(
         private readonly ChatModels $models,
         private readonly CsSpend $spend,
@@ -52,7 +51,7 @@ final class CsShadowJudge
     {
         return CsBotDraft::query()
             ->whereNull('judged_at')
-            ->where('asked_at', '<=', $now->copy()->subMinutes(self::ANSWER_WINDOW_MINUTES))
+            ->where('asked_at', '<=', $now->copy()->subMinutes(CsConversation::ANSWER_WINDOW_MINUTES))
             ->orderBy('id')
             ->get();
     }
@@ -115,22 +114,9 @@ final class CsShadowJudge
     /** @return Collection<int, CsMessage>|null staff's reply to the burst, null when there was none */
     private function staffAnswer(CsBotDraft $draft): ?Collection
     {
-        $last = CsMessage::query()->find($draft->last_message_id);
-        if ($last === null) {
-            return null;
-        }
+        $answer = CsConversation::turnEndingWith(CsConversation::chat($draft->chat_hash), $draft->last_message_id)['answer'] ?? [];
 
-        $after = CsMessage::query()
-            ->where('chat_hash', $draft->chat_hash)
-            ->where('sender', '!=', CsMessage::SENDER_SYSTEM)
-            ->where(fn ($q) => $q->where('sent_at', '>', $last->sent_at)->orWhere(fn ($q) => $q->where('sent_at', $last->sent_at)->where('id', '>', $last->id)))
-            ->where('sent_at', '<=', $last->sent_at->copy()->addMinutes(self::ANSWER_WINDOW_MINUTES))
-            ->orderBy('sent_at')->orderBy('id')
-            ->get();
-
-        $answer = $after->takeWhile(fn (CsMessage $m) => $m->sender === CsMessage::SENDER_STAFF);
-
-        return $answer->isEmpty() ? null : $answer->values();
+        return $answer === [] ? null : collect($answer);
     }
 
     private function pair(CsBotDraft $draft, string $staff): string

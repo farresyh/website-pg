@@ -9,6 +9,7 @@ use App\Models\CsIgnoredChat;
 use App\Models\CsMessage;
 use App\Services\CsAssistant\CsAnswerer;
 use App\Services\CsAssistant\CsChatContext;
+use App\Services\CsAssistant\CsConversation;
 use App\Services\CsAssistant\CsTakeover;
 use App\Services\Llm\ChatModels;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -16,15 +17,12 @@ use Illuminate\Support\Collection;
 
 /**
  * ADR-136 decisions 11, 18 and 22: in Shadow, the assistant drafts one answer
- * per customer burst and sends nothing. A delayed job per customer message
- * exits when a newer one arrived, so the last message of a burst drafts for
- * the whole burst.
+ * per customer burst (CsConversation's question) and sends nothing. A delayed
+ * job per customer message exits when a newer one arrived, so the last
+ * message of a burst drafts for the whole burst.
  */
 final class CsShadowDrafter
 {
-    /** A gap this long ends a burst even with no staff reply in between. */
-    public const BURST_GAP_MINUTES = 120;
-
     public function __construct(
         private readonly CsAnswerer $answerer,
         private readonly CsSpend $spend,
@@ -53,19 +51,23 @@ final class CsShadowDrafter
             return null;
         }
 
-        $chat = CsMessage::query()->where('chat_hash', $last->chat_hash)->orderBy('sent_at')->orderBy('id')->get();
+        $chat = CsConversation::chat($last->chat_hash);
 
         // Decision 22: a newer customer message drafts instead (it has its own job).
         if ($chat->contains(fn (CsMessage $m) => $m->sender === CsMessage::SENDER_CUSTOMER && $this->after($m, $last))) {
             return null;
         }
 
-        // Decision 16: a chat staff started is outreach.
-        if ($chat->firstWhere('sender', '!=', CsMessage::SENDER_SYSTEM)?->sender !== CsMessage::SENDER_CUSTOMER) {
+        if (CsConversation::isOutreach($chat)) {
             return null;
         }
 
-        $burst = $this->burst($chat, $last);
+        // The burst is the question of the turn this message ends (it is the chat's last, so nothing answered it yet).
+        $turn = CsConversation::turnEndingWith($chat->reject(fn (CsMessage $m) => $this->after($m, $last))->values(), $last->id);
+        if ($turn === null) {
+            return null;
+        }
+        $burst = collect($turn['question']);
         $orderNumbers = $burst->flatMap(fn (CsMessage $m) => $m->order_numbers ?? [])->unique()->values()->all();
 
         if (! $this->hasQuestion($burst)) {
@@ -109,35 +111,6 @@ final class CsShadowDrafter
         } catch (UniqueConstraintViolationException) {
             return null; // a redelivered event drafted it first
         }
-    }
-
-    /**
-     * The customer messages that end at $last: back to the previous staff
-     * message, or a two-hour silence. Our own sends (receipts, the status
-     * card) do not end a burst.
-     *
-     * @param  Collection<int, CsMessage>  $chat
-     * @return Collection<int, CsMessage>
-     */
-    private function burst(Collection $chat, CsMessage $last): Collection
-    {
-        $burst = collect();
-        $next = $last;
-
-        foreach ($chat->reverse() as $m) {
-            if ($this->after($m, $last)) {
-                continue;
-            }
-            if ($m->sender === CsMessage::SENDER_STAFF || $m->sent_at->lt($next->sent_at->copy()->subMinutes(self::BURST_GAP_MINUTES))) {
-                break;
-            }
-            if ($m->sender === CsMessage::SENDER_CUSTOMER) {
-                $burst->prepend($m);
-                $next = $m;
-            }
-        }
-
-        return $burst;
     }
 
     /**

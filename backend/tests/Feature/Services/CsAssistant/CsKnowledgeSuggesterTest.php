@@ -221,6 +221,17 @@ class CsKnowledgeSuggesterTest extends TestCase
         $this->assertSame([$brand->id, null, null], $byChat);
     }
 
+    public function test_a_chat_quiet_for_over_a_week_is_not_read_again(): void
+    {
+        $this->msg('old', 'customer', 'official ke?', '2026-10-27 01:00:00');
+        $this->msg('old', 'staff', 'ya boss', '2026-10-27 01:02:00');
+        $this->msg('new', 'customer', 'official ke?', '2026-11-04 01:00:00');
+        $this->msg('new', 'staff', 'ya boss', '2026-11-04 01:02:00');
+
+        $this->assertSame(1, $this->suggest());
+        $this->assertSame(str_pad('new', 64, '0'), CsKnowledgeSuggestion::query()->sole()->chat_hash);
+    }
+
     public function test_the_prune_drops_messages_and_suggestions_older_than_two_years_only(): void
     {
         $this->travelTo('2028-11-05 00:00:00');
