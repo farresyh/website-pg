@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Services\Ledger;
 
+use App\Models\LedgerEntry;
+use App\Models\Order;
 use App\Services\Ledger\InsufficientBalanceException;
 use App\Services\Ledger\LedgerService;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -18,6 +20,38 @@ class LedgerServiceTest extends TestCase
         $service->openAccount('platform', null);
 
         $this->assertSame(0, $service->balance('platform', null));
+    }
+
+    /** ADR-152 decision 10: the order's recognition and its profit rows share one timestamp, so every reader files them in the same month. */
+    public function test_order_profit_rows_are_dated_at_the_recognition_moment(): void
+    {
+        $this->travelTo('2026-11-30 15:59:59'); // 23:59:59 MYT on the last night of the month
+        $order = Order::factory()->create(['recognised_at' => null]);
+        // The clock moves between the order save and the ledger write, as it does on a real delivery.
+        Order::saved(fn () => $this->travel(1)->seconds());
+
+        app(LedgerService::class)->creditOrderProfit($order);
+
+        $recognisedAt = $order->fresh()->recognised_at->toDateTimeString();
+        $this->assertSame('2026-11-30 15:59:59', $recognisedAt);
+        $this->assertSame(
+            [$recognisedAt, $recognisedAt],
+            LedgerEntry::query()->where('reference_id', $order->id)->pluck('created_at')->map->toDateTimeString()->all(),
+        );
+    }
+
+    /** A partial delivery's settlement credits later than recognition; its rows are dated when written, never earlier. */
+    public function test_order_profit_rows_of_an_already_recognised_order_are_dated_now(): void
+    {
+        $order = Order::factory()->create(['recognised_at' => '2026-11-10 00:00:00']);
+        $this->travelTo('2026-12-02 03:00:00');
+
+        app(LedgerService::class)->creditOrderProfit($order);
+
+        $this->assertSame(
+            ['2026-12-02 03:00:00', '2026-12-02 03:00:00'],
+            LedgerEntry::query()->where('reference_id', $order->id)->pluck('created_at')->map->toDateTimeString()->all(),
+        );
     }
 
     public function test_credit_increases_balance(): void
