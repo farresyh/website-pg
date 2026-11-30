@@ -4,8 +4,8 @@ namespace App\Console\Commands\CsAssistant;
 
 use App\Models\CsBotDraft;
 use App\Models\CsMessage;
+use App\Services\CsAssistant\CsConversation;
 use App\Services\CsAssistant\CsSenderClassifier;
-use App\Services\CsAssistant\Shadow\CsShadowJudge;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -52,7 +52,7 @@ class ReclassifyCsOutgoingCommand extends Command
                 foreach ($ours as $m) {
                     // A draft is graded against staff's reply within the answer window after it.
                     $q->orWhere(fn (Builder $w) => $w->where('chat_hash', $m->chat_hash)
-                        ->whereBetween('asked_at', [$m->sent_at->copy()->subMinutes(CsShadowJudge::ANSWER_WINDOW_MINUTES), $m->sent_at]));
+                        ->whereBetween('asked_at', [$m->sent_at->copy()->subMinutes(CsConversation::ANSWER_WINDOW_MINUTES), $m->sent_at]));
                 }
             });
 

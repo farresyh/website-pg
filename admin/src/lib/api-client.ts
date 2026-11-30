@@ -190,5 +190,6 @@ export async function apiDownload(path: string, filename: string): Promise<void>
   document.body.appendChild(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+  // Revoking at once can cancel the download in Safari (ADR-152 decision 9).
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

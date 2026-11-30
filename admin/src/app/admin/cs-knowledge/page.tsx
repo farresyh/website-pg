@@ -318,7 +318,12 @@ export default function CsKnowledgePage() {
                               ))}
                             </ul>
                           </DataTableCell>
-                          <DataTableCell className="min-w-[240px] max-w-sm px-5 py-4 align-top text-theme-sm whitespace-pre-line text-ink-muted">{e.answer}</DataTableCell>
+                          <DataTableCell className="min-w-[240px] max-w-sm px-5 py-4 align-top text-theme-sm whitespace-pre-line text-ink-muted">
+                            {e.answer}
+                            {e.problems.length > 0 && (
+                              <p className="mt-2 text-theme-xs text-error-600 dark:text-error-400">Not used by the assistant: {e.problems.join(", ")}. Edit to fix.</p>
+                            )}
+                          </DataTableCell>
                           <DataTableCell className="px-5 py-4 align-top text-theme-sm text-ink-muted">
                             {e.affiliate?.business_name ?? "All brands"}
                             <p className="text-theme-xs text-ink-subtle">{e.game?.name ?? "All games"}</p>

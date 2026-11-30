@@ -19,6 +19,7 @@ type NumberKey =
   | "handover_minutes"
   | "manual_handover_minutes"
   | "burst_wait_seconds"
+  | "takeover_hours"
   | "daily_cost_cap_sen"
   | "live_min_drafts"
   | "live_min_accuracy_pct"
@@ -29,6 +30,11 @@ const NUMBERS: { key: NumberKey; label: string; hint: string }[] = [
   { key: "handover_minutes", label: "Hand over after (minutes after paid)", hint: "Past this, a paid order that has not arrived goes to staff." },
   { key: "manual_handover_minutes", label: "Manual games: hand over after (minutes)", hint: "Manual and joki games take longer, so they get their own limit." },
   { key: "burst_wait_seconds", label: "Wait for the customer to finish (seconds)", hint: "One answer for the whole burst of messages." },
+  {
+    key: "takeover_hours",
+    label: "Staff takeover (hours)",
+    hint: "After staff reply in a chat, the assistant stays out of it this long. Drafts asked then are not counted for Live.",
+  },
   { key: "daily_cost_cap_sen", label: "Daily cost cap (sen)", hint: "Reaching it switches the assistant Off for the rest of the day." },
   { key: "live_min_drafts", label: "Ready for Live: at least this many graded drafts", hint: "Per category." },
   { key: "live_min_accuracy_pct", label: "Ready for Live: at least this % right", hint: "Same meaning, partly right or correct handover." },

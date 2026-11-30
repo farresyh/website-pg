@@ -158,3 +158,7 @@ Production, read-only, 2026-11-06:
 ### 2026-11-29 addendum — the seller optimizer's exemption is withdrawn
 
 [ADR-146](./ADR-146-digiflazz-seller-optimizer.md)'s 2026-11-29 addendum (Phase 2) no longer applies a cost at the moment of a switch. After a Live run that saved anything it queues the ordinary full price sync, so a switch's cost passes through this ADR's swing rules, hold and breaker like any other price change. Nothing else here changes.
+
+### 2026-12-01 addendum — build names
+
+Decision 15's defaults live in `SupplierSyncPolicy` (`price_drop_hold_pct`, default 30). There is no `PriceSwingPolicy` class.

@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Models\Affiliate;
 use App\Models\CsEvalResult;
 use App\Services\CsAssistant\CsAnswerer;
 use App\Services\Llm\ChatModels;
@@ -39,7 +40,8 @@ class RunCsEvalCaseJob implements ShouldQueue
 
         $case = $result->evalCase;
         $started = hrtime(true);
-        $draft = $answerer->draft($result->model, $case->messages, $case->affiliate_id, $case->order_facts);
+        // A case with no brand is written for the primary; a chat's unknown brand is the drafter's case, not the test's.
+        $draft = $answerer->draft($result->model, $case->messages, $case->affiliate_id ?? Affiliate::primary()->id, $case->order_facts);
 
         $notes = [];
         if ($draft['error'] !== null) {

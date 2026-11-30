@@ -3053,3 +3053,85 @@ The founder also asked about a Codashop-style region popup; it is recorded under
 CI's `composer audit` job (not a required check) began failing on every PR from new Symfony advisories reported 2026-11-25. The advisories affect versions below 8.1.12 and are all host-related: `UrlGenerator` can build URLs to another host (routing CVE-2026-133746 and CVE-2026-133754), plus http-kernel CVE-2026-133743 and mailer CVE-2026-133751 and CVE-2026-133755. Production ran the affected versions.
 
 Updated within 8.1.x only: routing 8.1.12, http-kernel 8.1.13, http-foundation 8.1.13, mailer 8.1.12, mime 8.1.12, var-dumper 8.1.12. `--with-all-dependencies` would have pulled four packages up to 8.2.0, so each was pinned with `--with ~8.1.x`. `composer audit` is clean; the backend suite has 4,385 tests green.
+
+## 2026-11-29 — Release #918 (item 209 tracking redesign, Symfony patches)
+
+**Release.** `staging`→`main` (founder asked): #914, #916, #917 (item 209, ADR-151), #915 (Symfony patches), docs #912, #913. Merge `c6e41ecb`; CI green, deploy success; box release `84315973`; migration batch 89 (three migrations).
+
+**Checked on prod after deploy.**
+- `/api/health`: every check true. Horizon's `supervisor-tracking` is running.
+- The storefront's live CSP lists `www.facebook.com`, `*.clarity.ms` and `c.bing.com`.
+- `/api/catalog/seo/settings` for PekanGame: `ga_measurement_id` `G-90CM7L6VQB`, `clarity_project_id` null, `ga4_server_purchase` false.
+- In Chrome on pekangame.com, the new loader defined `gtag`, the home page sent `page_view` and an order page sent `view_item` (item `mobile-legends-malaysia`, `topup`, MYR), with no CSP error. GA4 Realtime showed both (9 active users in 30 minutes, real traffic).
+- Clarity and Meta did not load: no IDs yet.
+
+**Privacy text updated (production content write, founder approved the wording, 2026-11-29 14:14 UTC).** ADR-151 decision 17. Admin → Settings → Footer Settings → Privacy Policy, through the editor:
+- **Section 3 (Marketing & Measurement Services):** now names analytics, advertising and site-experience providers "such as Google, Meta, TikTok and Microsoft", what is never shared, and that the data may be processed outside Malaysia.
+- **Section 8:** now "Cookies, Analytics & Advertising Tools". It covers the server-side purchase record and its contents, what it never contains, the 30-day limit, session recordings with typed and personal text hidden, and processing outside Malaysia.
+
+The founder chose general terms with "such as" over a fixed vendor list, so adding a vendor needs no rewrite. Before: 6,165 characters. After: 7,378, byte-identical to the prepared text; no other section changed. Live on pekangame.com/privacy with `{store_name}` substituted. The wording still goes to the lawyer with item 150's questions.
+
+**Tracking set up for PekanGame (production config, guided with the founder, 2026-11-29 15:20–16:30 UTC).** ADR-151 decisions 8–15. The founder created every account, accepted every term and pasted every secret; Claude entered only the public IDs.
+- **Meta.**
+  - Business Portfolio "LWF Group Sdn Bhd" (business email `business@pekangame.com`).
+  - Dataset "PekanGame Web", Pixel ID `1189588713729839`. Meta's automatic "Conversions API with Meta" was left off: we run our own CAPI.
+  - Pixel ID saved in Admin → SEO at 15:22. CAPI token saved by the founder under Middleware → Tracking at 15:46.
+- **TikTok.**
+  - Ad account "LWF GROUP SDN BHD" (MYR, Kuala Lumpur time).
+  - Pixel "PekanGame Web", ID `DC650FRC77UE3V3A8S20`, saved in Admin → SEO at 16:18. Events API token saved by the founder at 16:21.
+- **Clarity.** Project "PekanGame" (under the founder's Google login), Project ID `zlb8ljoe8t`, saved under Middleware → Tracking. Masking mode confirmed Balanced.
+- **GA4.** Measurement Protocol API secret saved by the founder at 16:28. `/api/catalog/seo/settings` now answers `ga4_server_purchase: true`, so the browser no longer sends GA4 `purchase` for PekanGame.
+
+**Verified on pekangame.com (headless Chromium with the automation flag hidden; Meta's pixel drops events when `navigator.webdriver` is true).**
+- Meta: `PageView` and `ViewContent` (`content_ids ["mobile-legends-malaysia"]`) POSTed to `www.facebook.com/tr`.
+- TikTok: `Pageview`, `LandingPageView` and `ViewContent` reached `analytics.tiktok.com`, plus the IPv6 enrich call to `analytics-ipv6.tiktokw.us`.
+- Clarity: its tag loaded and `l.clarity.ms/collect` uploaded.
+- No CSP error for any vendor.
+
+The founder's own Chrome runs AdBlock, which blocks the Meta script for their own visits; the pixel itself works. Server-side deliveries are pending the first paid order after the secrets were saved (none yet at 16:30).
+
+## 2026-11-30 — CS assistant: knowledge review, then one text check, takeover in Shadow, knowledge gaps (ADR-136 2026-11-30 addendum)
+
+**Knowledge review on prod (production content write, founder approved each decision in Malay, 2026-11-30).** The 42 pending suggestions were settled through the same steps the admin page runs (`CsKnowledgeController` approve, merge, reject), as reviewer id 1, after a dry run in a rolled-back transaction: 5 approved as new entries (E41 the Weekly Pass limit of 10, counting down to 0/10, then burnt; E42 membership needs no account, only email and OTP; E43 no refund after a successful top-up to the ID given; E44 how long an order takes; E45 no saved ID, profile or app yet), 16 merged (E10's hours now 11:00–01:00, the founder's answer; E11 says PUBG is manual; E17 also "we don't buy accounts"), 21 rejected, and E35 (a duplicate of E9) archived. Before: 42 pending, 27 approved entries. After: 0 pending, 31 approved. S444 was rejected rather than merged because E1 already had the form's 20-question cap.
+
+**Then a review of the whole setup, and a stress test with the founder.** Found against prod data (read-only): E19 tripped the reply guard (5 of 6 `partner` guard hits), 171 of 700 drafts had no brand and were answered as PekanGame (17 opened with a PajoStore, OhahaStore or PekanGame Contact Support prefill), the FAQ fed the model `{store_name}` and a 10-minute delay rule that contradicts knowledge, 201 of 266 graded drafts (75%) were asked within 12 hours of a staff message, the judge counted 19 correct `no_knowledge` handovers as wrong, and the conversation split lived in three places. The AI spend recorded for the assistant was about USD 4.40 for 3–29 November; the founder's higher Console figure is not from this feature.
+
+**What shipped on `feature/cs-knowledge-hygiene`.**
+- `CsTextCheck` (was `CsReplyGuard`) checks a reply, an entry on save (entry form and merge) and every entry when the prompt is built; a failing entry is left out and its problems are shown on the entries table. The API docs host is allowed.
+- The model reads approved knowledge only (`CsKnowledgeBook`), not the FAQ.
+- The brand: order, our last send, then the Contact Support prefill when it names exactly one active brand; else unknown, where the prompt names no store, gives no link, has no `game_info`, and reads only entries for every brand.
+- `CsTakeover` (setting `takeover_hours`, default 12): no Shadow draft while staff have a chat; the Live gate leaves out drafts asked then.
+- The judge grades a `no_knowledge` handover against the knowledge the assistant had: `should_have_answered` (wrong) or `knowledge_gap` (not counted, shown per category). Guard hits block only inside the 7-day window.
+- `CsConversation` is the one split for the drafter, judge and suggester; the suggester reads only chats active in the last 7 days.
+- Merge keeps the 20-question cap and skips a repeated question. `use_count` (never written) is dropped.
+
+**Gotchas.** A model test case with no brand means the primary, so `RunCsEvalCaseJob` now passes the primary's id; only a real chat can have an unknown brand. On prod only E19 fails the new check, for the word "markup" (it is scoped to PekanGame, so its `pekangame.com` price-list link is allowed); it is left out of the prompt until it is edited in the panel.
+
+**Verified.** Backend suite 4,421 tests green; admin `tsc`, lint and build clean; the nightly commands ran against the local dev DB without error. The admin screens were not checked in a browser in this session.
+
+## 2026-12-01 — Affiliate Commission Statement (ADR-152, PRD §16 item 210)
+
+**Ask (founder).** A Reseller downloads a Payment Receipt for each Add Balance; an Affiliate had nothing for its commission. The founder asked for a monthly statement (orders, commission rate, total) that PajoStore downloads in the portal and the admin keeps from the Withdrawals page. Prod, read-only: PajoStore's December payout ticket #1 opened at 00:10 MYT for RM 1,683.26 (Pending); its November was 507 orders, RM 30,419.40 sales, at two markups (122 at 5%, 385 at 6%).
+
+**Decided.** Grilled Q1–Q15 with the founder, then three read-only forks stress-tested it (ledger and tally; surfaces and privacy; month-end pack). Findings that changed the design: the bank in the header comes from the ticket's snapshot (a later bank change would rewrite old statements and pack versions); owned brands are excluded (561 zero rows on prod); the ticket note never calls the remainder a fee reserve; the CSV carries the delivery status (a partial delivery prorates commission); a pack check ties each statement to the frozen earnings line.
+
+**Built.**
+- `AffiliateStatementService`: one `figures()` per affiliate and ended MYT month from its own ledger rows (`created_at`), tally asserted against `LedgerService::balance()`; PDF (`statements/affiliate-month`), CSV (BOM, masked email/phone/player, unmasked name), one `download()` for both routes. `CS-0005-202611` numbering.
+- Routes: `GET /api/affiliate/statements`, `/statements/{month}/{pdf|csv}`; `GET /api/withdrawals/{withdrawal}/statement/{pdf|csv}` (the month the ticket pays). Throttled `document-pdf`, as is the reseller receipt now.
+- Month-end pack: `11-affiliate-commission-statements/`, and a version 1 fails if a statement's closing differs from `position_lines.affiliate_earnings_sen`.
+- Folded in (Q12–Q14): `creditOrderProfit()` stamps `recognised_at` and both rows with one `now` (a delivery at 23:59:59 MYT could file the two in different months; reproduced in a test first); `Csv::put()` neutralises `= + - @` tab/CR cells, and the Customer Analytics, Reports and Rebate exports moved onto it; `pdf/letterhead` and `pdf/seller` partials and `PlatformSettings::sellerBlock()` (the KOL statement now prints the address); `ContactMask::accountNo()` replaces a private helper; the receipt uses `MalaysiaTime`; the kit gains `DownloadMenu`; one portal `downloadFile()`; both apps revoke the object URL after a delay (Safari could cancel the download).
+- e-Invoice for commission (self-billed) added to the accountant's questions, item 206.
+
+**Verified.** Backend suite 4,443 green; admin and portal `tsc`, lint, portal `npm test`. A realistic PajoStore-shaped PDF rendered and checked by eye (a heading alignment fix followed). Browser check on a throwaway sqlite backend (deleted afterwards): the portal Withdrawal page lists November and October with Download, both files download (PDF and CSV), the mobile layout holds; the admin Withdrawals row's Statement menu downloads the PDF.
+
+**Gotchas.** In a test, `Order::factory()->create([...] + $extra)` keeps the left-hand keys, so the override never applied. A portal request test kept the previous request's bearer token, so a guest check needs its own test.
+
+## 2026-12-01 — Docs audit before the release
+
+Three read-only forks audited `prd.md`, the ADR log, and every AGENTS.md plus `foundation-security.md` against code, git and prod (read-only); the top findings were re-checked by hand. Fixed:
+- §14: SabiqMarket added (own brand, payments approved, founder); ten KOL campaigns with Syuki (RM200 from December, `SYUKI`; its fee row has no end month although the founder's terms are December and January, so the founder sets the end in the panel); December KOL fees RM2,000; dormancy outcome (KZMartMY deactivated 2026-11-28, FixFast and JA Gaming active); the rebate ladder in effect; the first payout ticket (#1, PajoStore, RM 1,683.26) recorded and its "waiting" bullet removed.
+- §15 Night Market: four "on staging" labels to "released via #891", and the stale switch sentence dropped. §16: items 187 and 200 moved to D, 209 to C (all released; only checks or founder actions are open); item 105's PR label; a typo in item 206.
+- `AGENTS.md`: the deploy gate also excludes `docs-check`. `backend/AGENTS.md`: the removed `wholesaleTierMarkupPct()` no longer named. `foundation-security.md`: Digiflazz's `PanelClient` named beside the two adapters; a CSV-injection line (ADR-152 decision 8).
+- ADR-132 and ADR-138: build-name addenda (no `AffiliatePayoutService`, no `PriceSwingPolicy`). Index rows for ADR-116, 141 and 150 shortened, and ADR-150's build status taken out.
+- Left as is: the §14 snapshot line (dated 2026-11-22, so history).
+- Recorded here (it was waiting for a docs PR): the first server-side purchase deliveries (ADR-151). Order 1374 on 2026-11-29 16:58 UTC went to GA4, Meta and TikTok, each `sent` on attempt 1. By 2026-12-01, 11 orders had gone to each of the three vendors, all `sent`, none failed (`tracking_deliveries`, prod read-only).

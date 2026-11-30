@@ -23,17 +23,12 @@
 </style>
 </head>
 <body>
-<table>
-    <tr>
-        <td><h1>Sales Statement</h1></td>
-        <td style="text-align: right;"><img src="data:image/png;base64,{{ base64_encode(file_get_contents(resource_path('img/lwf-logo.png'))) }}" alt="LWF" style="height: 34px;"></td>
-    </tr>
-</table>
+@include('pdf.letterhead', ['title' => 'Sales Statement'])
 
 <table class="meta" style="margin-top: 14px;">
     <tr><td class="k">Campaign</td><td>{{ $campaign }}</td></tr>
     <tr><td class="k">Month</td><td>{{ $month->format('F Y') }}</td></tr>
-    <tr><td class="k">Issued by</td><td>{{ $seller['name'] ?? 'PekanGame' }}@if($seller['reg_no']) ({{ $seller['reg_no'] }})@endif</td></tr>
+    <tr><td class="k">Issued by</td><td>@include('pdf.seller')</td></tr>
     <tr><td class="k">Month closed on</td><td>{{ $closed_at->format('j F Y') }}</td></tr>
     @if($replaces)
         <tr><td class="k">Replaces</td><td>the statement of {{ $replaces->format('j F Y') }}, after the month was reopened</td></tr>

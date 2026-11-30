@@ -77,6 +77,14 @@ final class ContactMask
         return $first.'••••@'.$domain;
     }
 
+    /** A bank account number -> `••••6789`, its last four digits only (ADR-152 decision 9). */
+    public static function accountNo(?string $accountNo): ?string
+    {
+        $digits = preg_replace('/\D+/', '', (string) $accountNo) ?: trim((string) $accountNo);
+
+        return $digits === '' ? null : '••••'.mb_substr($digits, -4);
+    }
+
     /** `0123456789` -> `01•-•••-•789`; keeps the leading 2 and trailing 3 digits. */
     public static function phone(?string $phone): ?string
     {

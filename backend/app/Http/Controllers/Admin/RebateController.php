@@ -12,6 +12,7 @@ use App\Services\Rebate\RebateEligibilityService;
 use App\Services\Rebate\RebateLadderService;
 use App\Services\Rebate\RebateMonthReport;
 use App\Services\Rebate\RebateNotifier;
+use App\Support\Csv;
 use App\Support\MalaysiaTime;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -81,9 +82,9 @@ class RebateController extends Controller
 
         return response()->streamDownload(function () use ($rows, $rm) {
             $out = fopen('php://output', 'w');
-            fputcsv($out, ['Record', 'Reseller', 'Period', 'Kind', 'Step', 'Amount (RM)', 'State', 'Adjusted', 'Recognised sales (RM)', 'Recognised profit (RM)', 'Ladder cumulative (RM)', 'Cap (RM)', 'Ladder version', 'Tier', 'Computed at', 'Claimed at', 'Expired at', 'Forfeited at']);
+            Csv::put($out, ['Record', 'Reseller', 'Period', 'Kind', 'Step', 'Amount (RM)', 'State', 'Adjusted', 'Recognised sales (RM)', 'Recognised profit (RM)', 'Ladder cumulative (RM)', 'Cap (RM)', 'Ladder version', 'Tier', 'Computed at', 'Claimed at', 'Expired at', 'Forfeited at']);
             foreach ($rows as $r) {
-                fputcsv($out, [
+                Csv::put($out, [
                     $r['record'], $r['business_name'] ?? '', $r['period'] ?? '', $r['kind'] ?? '', $r['step'] ?? '',
                     $rm($r['amount_sen']), $r['state'], isset($r['adjusted']) ? ($r['adjusted'] ? 'yes' : 'no') : '',
                     $rm($r['sales_sen'] ?? null), $rm($r['profit_sen'] ?? null), $rm($r['ladder_cumulative_sen'] ?? null), $rm($r['cap_sen'] ?? null),

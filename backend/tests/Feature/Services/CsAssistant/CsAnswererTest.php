@@ -2,11 +2,13 @@
 
 namespace Tests\Feature\Services\CsAssistant;
 
+use App\Models\Affiliate;
 use App\Models\CsKnowledgeEntry;
+use App\Models\Faq;
 use App\Models\Game;
 use App\Models\Supplier;
 use App\Services\CsAssistant\CsAnswerer;
-use App\Services\CsAssistant\CsReplyGuard;
+use App\Services\CsAssistant\CsTextCheck;
 use App\Services\Llm\ChatModelException;
 use App\Services\Llm\ChatModels;
 use App\Services\Llm\ChatRequest;
@@ -29,11 +31,13 @@ class CsAnswererTest extends TestCase
 
     private const MODEL = 'gemini-3.1-flash-lite';
 
+    private Affiliate $primary;
+
     protected function setUp(): void
     {
         parent::setUp();
-        config(['services.storefront.url' => 'https://pekangame.com', 'services.onboarding.url' => 'https://onboarding.pekangame.space']);
-        $this->primaryAffiliate();
+        config(['services.storefront.url' => 'https://pekangame.com', 'services.onboarding.url' => 'https://onboarding.pekangame.space', 'services.docs_site.url' => 'https://docs.pekangame.space']);
+        $this->primary = $this->primaryAffiliate();
     }
 
     private function fake(array $script): FakeChatModel
@@ -44,9 +48,10 @@ class CsAnswererTest extends TestCase
         return $fake;
     }
 
-    private function draft(array $messages, ?array $facts = null): array
+    /** The chat's brand defaults to the primary; pass null for an unknown brand. */
+    private function draft(array $messages, ?array $facts = null, int|false|null $brand = false): array
     {
-        return app(CsAnswerer::class)->draft(self::MODEL, $messages, null, $facts);
+        return app(CsAnswerer::class)->draft(self::MODEL, $messages, $brand === false ? $this->primary->id : $brand, $facts);
     }
 
     public function test_a_reply_from_approved_knowledge_passes_through(): void
@@ -137,13 +142,62 @@ class CsAnswererTest extends TestCase
 
     public function test_the_guard_allows_the_brand_and_the_application_links_only(): void
     {
-        $guard = app(CsReplyGuard::class);
+        $check = app(CsTextCheck::class);
 
-        $this->assertSame([], $guard->violations('Boleh apply kat https://onboarding.pekangame.space/apply atau tengok www.pekangame.com ya. RM8.44 sahaja.', 'pekangame.com'));
-        $this->assertSame([], $guard->violations('Bonus masuk sekali je per akaun.Semak dalam game ya', 'pekangame.com'));
-        $this->assertSame(['link: pekangame.com'], $guard->violations('Tengok pekangame.com', 'ohahastore.com'));
+        $this->assertSame([], $check->reply('Boleh apply kat https://onboarding.pekangame.space/apply atau tengok www.pekangame.com ya. RM8.44 sahaja.', 'pekangame.com'));
+        $this->assertSame([], $check->reply('Bonus masuk sekali je per akaun.Semak dalam game ya', 'pekangame.com'));
+        $this->assertSame(['link: pekangame.com'], $check->reply('Tengok pekangame.com', 'ohahastore.com'));
         // Punctuation after a link is not part of the host (run #1).
-        $this->assertSame([], $guard->violations('Kami PekanGame (https://pekangame.com) ya. Lawati https://pekangame.com, pilih game. Atau pekangame.com.', 'pekangame.com'));
+        $this->assertSame([], $check->reply('Kami PekanGame (https://pekangame.com) ya. Lawati https://pekangame.com, pilih game. Atau pekangame.com.', 'pekangame.com'));
+        // 2026-11-30 addendum (1): the API docs are ours; an unknown brand allows no storefront.
+        $this->assertSame([], $check->reply('Dokumentasi API: https://docs.pekangame.space', 'pekangame.com'));
+        $this->assertSame(['link: pekangame.com'], $check->reply('Tengok pekangame.com', null));
+    }
+
+    public function test_an_entry_the_check_rejects_never_reaches_the_prompt(): void
+    {
+        // E19 on prod (2026-11-30): approved before SharedBrandText, carrying a word and a link a reply may not.
+        CsKnowledgeEntry::query()->create(['category' => 'partner', 'questions' => ['Nak jadi reseller'], 'answer' => 'Boss set markup sendiri. Harga kat https://pekangame.com/price-list', 'status' => CsKnowledgeEntry::STATUS_APPROVED]);
+        CsKnowledgeEntry::query()->create(['category' => 'partner', 'questions' => ['API ada?'], 'answer' => 'Ada, dokumentasi kat https://docs.pekangame.space', 'status' => CsKnowledgeEntry::STATUS_APPROVED]);
+        $fake = $this->fake([FakeChatModel::json(['action' => 'handover', 'reply' => 'Team akan balas', 'handover_reason' => 'no_knowledge', 'category' => 'partner', 'entry_ids' => []])]);
+
+        $this->draft(['nak jadi reseller']);
+
+        $system = $fake->requests[0]->system;
+        $this->assertStringNotContainsString('set markup sendiri', $system);
+        $this->assertStringContainsString('dokumentasi kat https://docs.pekangame.space', $system);
+    }
+
+    public function test_the_faq_never_reaches_the_prompt(): void
+    {
+        Faq::query()->create(['question' => 'How long?', 'answer' => 'Contact {store_name} after 10 minutes.', 'is_active' => true, 'sort_order' => 1]);
+        $fake = $this->fake([FakeChatModel::json(['action' => 'reply', 'reply' => 'ok boss', 'category' => 'other', 'entry_ids' => []])]);
+
+        $this->draft(['lama ke']);
+
+        $this->assertStringNotContainsString('after 10 minutes', $fake->requests[0]->system);
+        $this->assertStringNotContainsString('{store_name}', $fake->requests[0]->system);
+    }
+
+    public function test_an_unknown_brand_names_no_store_gives_no_link_and_reads_only_shared_entries(): void
+    {
+        $other = Affiliate::query()->create(['business_name' => 'Ohaha', 'markup_pct' => 0, 'status' => 'active']);
+        CsKnowledgeEntry::query()->create(['category' => 'other', 'questions' => ['shared'], 'answer' => 'SHARED ANSWER', 'status' => CsKnowledgeEntry::STATUS_APPROVED]);
+        CsKnowledgeEntry::query()->create(['category' => 'other', 'questions' => ['ohaha'], 'answer' => 'OHAHA ONLY', 'affiliate_id' => $other->id, 'status' => CsKnowledgeEntry::STATUS_APPROVED]);
+        $fake = $this->fake([FakeChatModel::json(['action' => 'reply', 'reply' => 'Boleh beli kat https://pekangame.com ya', 'category' => 'how_to_buy', 'entry_ids' => []])]);
+
+        $draft = $this->draft(['nak beli diamond'], brand: null);
+
+        $system = $fake->requests[0]->system;
+        $this->assertStringNotContainsString('Platform Owner', $system);
+        $this->assertStringNotContainsString('pekangame.com', $system);
+        $this->assertStringContainsString('ask which store', $system);
+        $this->assertStringContainsString('SHARED ANSWER', $system);
+        $this->assertStringNotContainsString('OHAHA ONLY', $system);
+        $this->assertSame([], $fake->requests[0]->tools);
+        // A storefront link with no known brand is a guard hit, so it reaches staff.
+        $this->assertSame(['handover', 'guard'], [$draft['action'], $draft['handover_reason']]);
+        $this->assertSame(['link: pekangame.com'], $draft['violations']);
     }
 
     public function test_a_model_that_keeps_calling_tools_must_answer_on_the_last_call(): void

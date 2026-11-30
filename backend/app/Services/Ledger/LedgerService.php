@@ -6,6 +6,7 @@ use App\Models\LedgerAccount;
 use App\Models\LedgerEntry;
 use App\Models\Order;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
 final class LedgerService
@@ -81,7 +82,27 @@ final class LedgerService
         ?string $reason = null,
         ?string $idempotencyKey = null,
     ): LedgerEntry {
-        return LedgerEntry::query()->create([
+        return $this->write($ownerType, $ownerId, $amount, $type, $referenceType, $referenceId, $createdBy, $reason, $idempotencyKey);
+    }
+
+    /**
+     * The one insert. `$at` is only ever a `now()` the caller took in this
+     * same call (ADR-152 decision 10), so a row is never backdated;
+     * `created_at` is not fillable, and a set one is kept by save().
+     */
+    private function write(
+        LedgerOwnerType|string $ownerType,
+        ?int $ownerId,
+        int $amount,
+        string $type,
+        ?string $referenceType = null,
+        ?int $referenceId = null,
+        ?int $createdBy = null,
+        ?string $reason = null,
+        ?string $idempotencyKey = null,
+        ?CarbonInterface $at = null,
+    ): LedgerEntry {
+        $entry = (new LedgerEntry)->fill([
             'owner_type' => LedgerOwnerType::coerce($ownerType)->value,
             'owner_id' => $ownerId,
             'type' => $type,
@@ -92,6 +113,12 @@ final class LedgerService
             'reason' => $reason,
             'idempotency_key' => $idempotencyKey,
         ]);
+        if ($at !== null) {
+            $entry->forceFill(['created_at' => $at]);
+        }
+        $entry->save();
+
+        return $entry;
     }
 
     /**
@@ -104,16 +131,19 @@ final class LedgerService
     public function creditOrderProfit(Order $order): void
     {
         // ADR-127 decision 2: the one recognition moment. Both callers hold the order's lock.
+        // ADR-152 decision 10: one timestamp for the recognition and both rows, so the
+        // balance (created_at) and Reports (recognised_at) never file them in different months.
+        $now = now();
         if ($order->recognised_at === null) {
-            $order->forceFill(['recognised_at' => now()])->save();
+            $order->forceFill(['recognised_at' => $now])->save();
         }
 
         if ($order->is_test) {
             return;
         }
 
-        $this->credit(LedgerOwnerType::Platform, null, $order->platform_profit, 'order_profit', 'order', $order->id);
-        $this->credit(LedgerOwnerType::Affiliate, $order->affiliate_id, $order->affiliate_profit, 'order_profit', 'order', $order->id);
+        $this->write(LedgerOwnerType::Platform, null, $order->platform_profit, 'order_profit', 'order', $order->id, at: $now);
+        $this->write(LedgerOwnerType::Affiliate, $order->affiliate_id, $order->affiliate_profit, 'order_profit', 'order', $order->id, at: $now);
     }
 
     /**
