@@ -5,12 +5,14 @@ namespace Tests\Feature\Services\Accounting;
 use App\Jobs\BuildMonthEndPackJob;
 use App\Models\AccountingPeriodClose;
 use App\Models\AdminUser;
+use App\Models\Affiliate;
 use App\Models\BudgetEnvelope;
 use App\Models\BudgetEnvelopePosting;
 use App\Models\CashAccount;
 use App\Models\MonthEndPack;
 use App\Models\Order;
 use App\Services\Accounting\AccountingEvidenceService;
+use App\Services\Accounting\AccountingLine;
 use App\Services\Accounting\BudgetEnvelopeService;
 use App\Services\Accounting\EnvelopePostingType;
 use App\Services\Accounting\EvidenceSubject;
@@ -20,6 +22,8 @@ use App\Services\Accounting\MonthCloseService;
 use App\Services\Accounting\MonthEndPackService;
 use App\Services\Accounting\PaidFrom;
 use App\Services\Backup\BackupFailureAlerter;
+use App\Services\Ledger\LedgerOwnerType;
+use App\Services\Ledger\LedgerService;
 use App\Services\Order\PaymentStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -142,6 +146,52 @@ class MonthEndPackTest extends TestCase
         app(MonthEndPackService::class)->build($pack);
 
         $this->assertStringContainsString('FILE MISSING: '.$expense->receipt_path, $this->unzip($pack->fresh())['10-proofs/index.csv']);
+    }
+
+    /** An affiliate (not an owned brand) that earned in September. */
+    private function affiliateEarnedInSeptember(): Affiliate
+    {
+        $affiliate = Affiliate::query()->forceCreate(['business_name' => 'Acme Store', 'markup_pct' => 6, 'max_markup_pct' => 25, 'status' => 'active']);
+        Carbon::setTestNow('2026-09-12 02:00:00');
+        app(LedgerService::class)->credit(LedgerOwnerType::Affiliate, $affiliate->id, 1500, 'order_profit', 'order', 4242);
+        Carbon::setTestNow('2026-10-05 10:00:00');
+
+        return $affiliate;
+    }
+
+    /** ADR-152 decision 7: every affiliate's Commission Statement of the month, and only theirs. */
+    public function test_the_pack_carries_each_affiliates_commission_statement(): void
+    {
+        $this->september();
+        $this->affiliateEarnedInSeptember();
+        $this->closeSeptember();
+
+        $files = $this->unzip(MonthEndPack::query()->sole());
+
+        $statements = array_values(array_filter(array_keys($files), fn ($n) => str_starts_with($n, '11-affiliate-commission-statements/')));
+        $this->assertSame(['11-affiliate-commission-statements/commission-statement-acme-store-2026-09.pdf'], $statements);
+        $this->assertStringStartsWith('%PDF', $files[$statements[0]]);
+        $this->assertStringContainsString('11-affiliate-commission-statements/', $files['INDEX.csv']);
+    }
+
+    /** ADR-152 decision 7: a statement whose closing balance is not the frozen affiliate earnings line is a bug. */
+    public function test_version_one_fails_when_a_commission_statement_does_not_match_the_frozen_earnings(): void
+    {
+        $this->september();
+        $affiliate = $this->affiliateEarnedInSeptember();
+        Bus::fake([BuildMonthEndPackJob::class]);
+        $close = $this->closeSeptember();
+        $lines = $close->position_lines;
+        $lines['affiliate_earnings_sen'] = [AccountingLine::make('Acme Store', "affiliate:{$affiliate->id}", 1400)];
+        AccountingPeriodClose::query()->whereKey($close->id)->update(['position_lines' => json_encode($lines)]);
+        $alerter = Mockery::mock(BackupFailureAlerter::class);
+        $alerter->shouldReceive('alert')->once()->withArgs(fn ($context, $message) => str_contains($message, 'Commission Statement closing balance, Acme Store'));
+        $this->app->instance(BackupFailureAlerter::class, $alerter);
+
+        $pack = MonthEndPack::query()->sole();
+        app(MonthEndPackService::class)->build($pack);
+
+        $this->assertSame(MonthEndPack::FAILED, $pack->fresh()->status);
     }
 
     /** Decision 4: right after a close, a recomputed figure that differs is a bug: no pack, an alert. */

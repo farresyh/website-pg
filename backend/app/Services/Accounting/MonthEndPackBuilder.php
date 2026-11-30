@@ -3,11 +3,13 @@
 namespace App\Services\Accounting;
 
 use App\Models\AccountingPeriodClose;
+use App\Models\Affiliate;
 use App\Models\CampaignMonthStatement;
 use App\Models\PaymentSettlement;
 use App\Models\Supplier;
 use App\Models\SupplierBalanceSnapshot;
 use App\Models\SupplierLedgerEntry;
+use App\Services\Affiliate\AffiliateStatementService;
 use App\Services\Campaign\CampaignStatementPdf;
 use App\Support\Csv;
 use App\Support\MalaysiaTime;
@@ -40,6 +42,7 @@ final class MonthEndPackBuilder
         private readonly ChipReconciliationReport $chip,
         private readonly TransactionRegisterService $register,
         private readonly SupplierBalanceSnapshotService $supplierBalances,
+        private readonly AffiliateStatementService $affiliateStatements,
     ) {}
 
     /** @return string the path of a temporary ZIP the caller stores and deletes */
@@ -53,7 +56,12 @@ final class MonthEndPackBuilder
 
         $live = $this->position->lines($year, $month);
         $lines = $close->position_lines ?? $live['lines'];
-        $differences = $this->differences($close, $this->summary->forPeriod($year, $month), $live['position']);
+        $statements = $this->affiliateStatements->affiliatesWithActivity($prefix)
+            ->map(fn (Affiliate $a) => $this->affiliateStatements->figures($a, $prefix) + ['affiliate_id' => $a->id]);
+        $differences = [
+            ...$this->differences($close, $this->summary->forPeriod($year, $month), $live['position']),
+            ...self::statementDifferences($statements->all(), $lines['affiliate_earnings_sen'] ?? []),
+        ];
         if ($differences !== [] && $version === 1 && ! $retro) {
             throw new RuntimeException("{$label}: the recomputed figures differ from the close just taken (".implode('; ', array_column($differences, 'what')).'). Nothing was built.');
         }
@@ -124,6 +132,10 @@ final class MonthEndPackBuilder
             $pdf = CampaignStatementPdf::render($statement);
             $add("09-kol-sales-statements/{$pdf['filename']}", $pdf['bytes'], 'KOL Sales Statement, frozen at the close');
         }
+        foreach ($statements as $figures) {
+            $pdf = AffiliateStatementService::render($figures);
+            $add("11-affiliate-commission-statements/{$pdf['filename']}", $pdf['bytes'], "Affiliate Commission Statement ({$figures['number']}); its closing balance is the affiliate's month-end earnings line");
+        }
 
         $proofIndex = [];
         foreach ($proofs as $proof) {
@@ -173,6 +185,28 @@ final class MonthEndPackBuilder
                 if ((int) ($position[$side][$key] ?? 0) !== (int) $frozen) {
                     $out[] = ['what' => MonthEndPackLabels::position($key), 'frozen' => (int) $frozen, 'recomputed' => (int) ($position[$side][$key] ?? 0)];
                 }
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * ADR-152 decision 7: each Commission Statement's closing balance against
+     * that affiliate's month-end earnings line (absent = 0).
+     *
+     * @param  list<array<string, mixed>>  $statements
+     * @param  list<array{reference: ?string, amount_sen: int}>  $earningsLines
+     * @return list<array{what: string, frozen: int, recomputed: int}>
+     */
+    private static function statementDifferences(array $statements, array $earningsLines): array
+    {
+        $frozen = array_column($earningsLines, 'amount_sen', 'reference');
+        $out = [];
+        foreach ($statements as $s) {
+            $line = (int) ($frozen['affiliate:'.$s['affiliate_id']] ?? 0);
+            if ($line !== $s['closing_sen']) {
+                $out[] = ['what' => "Commission Statement closing balance, {$s['affiliate']}", 'frozen' => $line, 'recomputed' => $s['closing_sen']];
             }
         }
 

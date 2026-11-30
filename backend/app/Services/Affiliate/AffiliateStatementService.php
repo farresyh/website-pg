@@ -130,19 +130,33 @@ final class AffiliateStatementService
     /** The statement of account as HTML (the PDF's source; tests read it as text). */
     public function html(Affiliate $affiliate, string $month): string
     {
-        return view('statements.affiliate-month', [
-            's' => $this->figures($affiliate, $month),
-            'seller' => PlatformSettings::current()->sellerBlock(),
-        ])->render();
+        return self::view($this->figures($affiliate, $month));
     }
 
     /** @return array{filename: string, bytes: string} */
     public function pdf(Affiliate $affiliate, string $month): array
     {
+        return self::render($this->figures($affiliate, $month));
+    }
+
+    /**
+     * The PDF of figures already built (the month-end pack checks them first).
+     *
+     * @param  array<string, mixed>  $figures
+     * @return array{filename: string, bytes: string}
+     */
+    public static function render(array $figures): array
+    {
         return [
-            'filename' => sprintf('commission-statement-%s-%s.pdf', Str::slug($affiliate->business_name), $month),
-            'bytes' => Pdf::loadHTML($this->html($affiliate, $month))->output(),
+            'filename' => sprintf('commission-statement-%s-%s.pdf', Str::slug($figures['affiliate']), $figures['month']),
+            'bytes' => Pdf::loadHTML(self::view($figures))->output(),
         ];
+    }
+
+    /** @param  array<string, mixed>  $figures */
+    private static function view(array $figures): string
+    {
+        return view('statements.affiliate-month', ['s' => $figures, 'seller' => PlatformSettings::current()->sellerBlock()])->render();
     }
 
     /** The one download response, for the portal, the admin and any later reader (decision 7). */
