@@ -32,7 +32,7 @@ final class CampaignStatementPdf
             'closed_at' => $statement->created_at->setTimezone(MalaysiaTime::TIMEZONE),
             'replaces' => $replaced?->created_at->setTimezone(MalaysiaTime::TIMEZONE),
             'voided' => $statement->voided_at !== null,
-            'seller' => ['name' => $settings->company_legal_name, 'reg_no' => $settings->company_reg_no],
+            'seller' => $settings->sellerBlock(),
         ]);
 
         return [

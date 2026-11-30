@@ -10,6 +10,7 @@ use App\Services\Auth\AccountOwnerType;
 use App\Services\Backup\BackupFailureAlerter;
 use App\Services\Membership\PlunkMailer;
 use App\Services\Membership\PlunkSendException;
+use App\Support\ContactMask;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -74,7 +75,7 @@ final class AffiliateBankDetailsService
     private function notify(Affiliate $affiliate, AffiliateBankChange $change): void
     {
         $by = $change->impersonation_session_id !== null ? 'an admin, signed in as you' : 'your partner portal login';
-        $to = sprintf('%s, account ending %s, %s', $change->new_bank_name, self::lastFour($change->new_bank_account_no), $change->new_bank_account_holder);
+        $to = sprintf('%s, account %s, %s', $change->new_bank_name, ContactMask::accountNo($change->new_bank_account_no), $change->new_bank_account_holder);
 
         $emails = AffiliateUser::query()
             ->where('owner_type', AccountOwnerType::Affiliate->value)->where('owner_id', $affiliate->id)
@@ -97,7 +98,7 @@ final class AffiliateBankDetailsService
 
         $from = $change->old_bank_account_no === null
             ? 'none (first time set)'
-            : sprintf('%s, account ending %s', $change->old_bank_name, self::lastFour($change->old_bank_account_no));
+            : sprintf('%s, account %s', $change->old_bank_name, ContactMask::accountNo($change->old_bank_account_no));
 
         $this->alerter->alert(
             "{$affiliate->business_name} changed their payout bank details",
@@ -105,10 +106,5 @@ final class AffiliateBankDetailsService
                 ."\n\nTheir next payout ticket uses the new details. Check the change is genuine before approving it.",
             'Affiliate bank',
         );
-    }
-
-    private static function lastFour(string $accountNo): string
-    {
-        return substr(preg_replace('/\D/', '', $accountNo) ?: $accountNo, -4);
     }
 }

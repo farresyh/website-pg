@@ -505,7 +505,7 @@ Route::prefix('reseller-portal')->middleware(['auth:affiliate', 'account.type:re
     Route::post('/wallet/topup', [ResellerPortalWalletController::class, 'topup'])->middleware('throttle:5,1,reseller-topup');
     Route::post('/wallet/topup/{reference}/resume', [ResellerPortalWalletController::class, 'resume'])->middleware('throttle:10,1,reseller-topup-resume');
     Route::post('/wallet/topup/{reference}/cancel', [ResellerPortalWalletController::class, 'cancel'])->middleware('throttle:5,1,reseller-topup-cancel');
-    Route::get('/wallet/receipts/{number}', [ResellerPortalWalletReceiptController::class, 'show']);
+    Route::get('/wallet/receipts/{number}', [ResellerPortalWalletReceiptController::class, 'show'])->middleware('throttle:30,1,document-pdf'); // ADR-152 decision 9: DomPDF is CPU-heavy
     // ADR-131 2026-11-26 addendum: the Billing tab.
     Route::get('/wallet/billing', [ResellerPortalWalletController::class, 'billing']);
 

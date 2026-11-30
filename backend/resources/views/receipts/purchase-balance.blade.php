@@ -25,12 +25,7 @@
 </style>
 </head>
 <body>
-<table>
-    <tr>
-        <td><h1>Payment Receipt</h1></td>
-        <td style="text-align: right;"><img src="data:image/png;base64,{{ base64_encode(file_get_contents(resource_path('img/lwf-logo.png'))) }}" alt="LWF" style="height: 34px;"></td>
-    </tr>
-</table>
+@include('pdf.letterhead', ['title' => 'Payment Receipt'])
 
 <table class="meta" style="margin-top: 14px;">
     <tr><td class="k">Receipt number</td><td>{{ $number }}</td></tr>
@@ -41,9 +36,7 @@
 <table class="parties">
     <tr>
         <td>
-            <strong>{{ $seller['name'] ?? 'PekanGame' }}</strong><br>
-            @if($seller['reg_no']) Registration no. {{ $seller['reg_no'] }}<br> @endif
-            @if($seller['address']) {!! nl2br(e($seller['address'])) !!} @endif
+            @include('pdf.seller')
         </td>
         <td>
             <strong>Bill to</strong><br>
