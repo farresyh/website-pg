@@ -83,3 +83,9 @@ export function completeWithdrawal(id: number, values: CompleteWithdrawalValues)
 export function downloadWithdrawalProof(withdrawal: Pick<Withdrawal, "id">) {
   return apiDownload(`/api/withdrawals/${withdrawal.id}/proof`, `withdrawal-${withdrawal.id}-payout-proof`);
 }
+
+/** ADR-152 decision 7: the Commission Statement of the month a monthly ticket pays. */
+export function downloadWithdrawalStatement(withdrawal: Pick<Withdrawal, "id">, format: "pdf" | "csv") {
+  const name = format === "pdf" ? "commission-statement" : "commission-orders";
+  return apiDownload(`/api/withdrawals/${withdrawal.id}/statement/${format}`, `${name}-ticket-${withdrawal.id}.${format}`);
+}

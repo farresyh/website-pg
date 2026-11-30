@@ -39,7 +39,9 @@ import {
   approveWithdrawal,
   rejectWithdrawal,
   downloadWithdrawalProof,
+  downloadWithdrawalStatement,
 } from "@/lib/withdrawals";
+import { DownloadMenu } from "@/components/ui/download-menu";
 import CompleteWithdrawalModal from "@/components/withdrawals/CompleteWithdrawalModal";
 
 const STAT_CARDS: { key: keyof WithdrawalIndexResponse["stats"]; label: string }[] = [
@@ -254,6 +256,16 @@ export default function WithdrawalsPage() {
                             )}
                             {w.status === "rejected" && (
                               <span className="text-ink-subtle">—</span>
+                            )}
+                            {w.payout_period && (
+                              <DownloadMenu
+                                label="Statement"
+                                onError={(message) => notify.stickyError("Could not download the statement", message)}
+                                items={[
+                                  { label: "Statement (PDF)", onSelect: () => downloadWithdrawalStatement(w, "pdf") },
+                                  { label: "Order details (CSV)", onSelect: () => downloadWithdrawalStatement(w, "csv") },
+                                ]}
+                              />
                             )}
                           </div>
                         </DataTableCell>

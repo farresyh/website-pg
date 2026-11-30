@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getClientSession } from "@/lib/session";
 import { ApiError } from "@/lib/api-client";
-import { getWithdrawals, type WithdrawalRow, type WithdrawalsResponse } from "@/lib/portal";
+import { downloadStatement, getStatements, getWithdrawals, type StatementMonth, type WithdrawalRow, type WithdrawalsResponse } from "@/lib/portal";
+import { DownloadMenu } from "@/components/ui/download-menu";
 import { dateAndTime, formatRm, type StatusBadge } from "@/lib/format";
 import { Badge, CardHead, ErrorNote, PageHeader, Panel, Skeleton } from "@/components/composites";
 import { PortalIcon } from "@/components/shell/PortalIcon";
@@ -18,6 +19,7 @@ import { StepsCard } from "@/components/money/MoneyForm";
  */
 export default function WithdrawalPage() {
   const [data, setData] = useState<WithdrawalsResponse | null>(null);
+  const [statements, setStatements] = useState<StatementMonth[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -31,6 +33,9 @@ export default function WithdrawalPage() {
         setError(null);
       })
       .catch((err: unknown) => !cancelled && setError(err instanceof ApiError ? err.message : "Could not load withdrawals."));
+    getStatements(session.token)
+      .then((result) => !cancelled && setStatements(result.data))
+      .catch((err: unknown) => !cancelled && setError(err instanceof ApiError ? err.message : "Could not load statements."));
     return () => {
       cancelled = true;
     };
@@ -150,6 +155,33 @@ export default function WithdrawalPage() {
                 </li>
               );
             })}
+          </ul>
+        )}
+      </Panel>
+
+      {/* ADR-152: the month's statement of account (PDF) and its orders (CSV). */}
+      <Panel className="mt-4">
+        <CardHead title="Commission statements" description="One per month, once the month has ended." divided />
+        {!statements ? (
+          <div className="p-5">
+            <Skeleton className="h-16" />
+          </div>
+        ) : statements.length === 0 ? (
+          <p className="p-8 text-center text-sm text-ink-subtle">Your first statement appears after the month you earn your first commission.</p>
+        ) : (
+          <ul className="divide-y divide-border">
+            {statements.map((s) => (
+              <li key={s.month} className="flex items-center justify-between gap-4 px-5 py-3">
+                <span className="text-sm font-medium text-ink">{s.label}</span>
+                <DownloadMenu
+                  onError={setError}
+                  items={[
+                    { label: "Statement (PDF)", onSelect: () => downloadStatement(getClientSession()?.token ?? "", s.month, "pdf") },
+                    { label: "Order details (CSV)", onSelect: () => downloadStatement(getClientSession()?.token ?? "", s.month, "csv") },
+                  ]}
+                />
+              </li>
+            ))}
           </ul>
         )}
       </Panel>
