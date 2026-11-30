@@ -12,10 +12,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class CsBotDraft extends Model
 {
-    public const GRADES = ['same', 'partly', 'different', 'correct_handover', 'should_have_handed_over', 'unclear'];
+    public const GRADES = ['same', 'partly', 'different', 'correct_handover', 'should_have_handed_over', 'should_have_answered', 'knowledge_gap', 'unclear'];
 
     /** Grades that count as right for decision 27's accuracy. */
     public const RIGHT = ['same', 'partly', 'correct_handover'];
+
+    /** Grades left out of decision 27's counts: no evidence either way (2026-11-30 addendum, 5). */
+    public const NOT_COUNTED = ['unclear', 'knowledge_gap'];
 
     protected $fillable = [
         'chat_hash', 'last_message_id', 'first_message_id', 'question', 'order_numbers', 'affiliate_id', 'asked_at',

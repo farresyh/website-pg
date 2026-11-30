@@ -9,6 +9,7 @@ use App\Models\CsIgnoredChat;
 use App\Models\CsMessage;
 use App\Services\CsAssistant\CsAnswerer;
 use App\Services\CsAssistant\CsChatContext;
+use App\Services\CsAssistant\CsTakeover;
 use App\Services\Llm\ChatModels;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
@@ -68,6 +69,11 @@ final class CsShadowDrafter
         $orderNumbers = $burst->flatMap(fn (CsMessage $m) => $m->order_numbers ?? [])->unique()->values()->all();
 
         if (! $this->hasQuestion($burst)) {
+            return null;
+        }
+
+        // Decision 11 (2026-11-30 addendum, 4): staff have this chat; Live would stay silent.
+        if (CsTakeover::at($last->chat_hash, $burst->first()->sent_at)) {
             return null;
         }
 

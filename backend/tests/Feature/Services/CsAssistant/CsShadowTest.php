@@ -226,6 +226,37 @@ class CsShadowTest extends TestCase
         $this->assertStringContainsString('What staff actually replied', $judge->requests[0]->messages[0]['text']);
     }
 
+    public function test_a_no_knowledge_handover_is_judged_against_the_knowledge_the_assistant_had(): void
+    {
+        CsKnowledgeEntry::query()->create(['category' => 'other', 'questions' => ['Ada jual akaun?'], 'answer' => 'Kami tak jual akaun game boss.', 'status' => CsKnowledgeEntry::STATUS_APPROVED]);
+        $last = $this->msg(CsMessage::SENDER_CUSTOMER, 'ada jual acc ml?', '2026-11-05 01:00:00');
+        $this->msg(CsMessage::SENDER_STAFF, 'takda jual account', '2026-11-05 01:02:00');
+        $draft = CsBotDraft::query()->create($this->draftRow(['last_message_id' => $last->id, 'first_message_id' => $last->id, 'asked_at' => $last->sent_at, 'action' => 'handover', 'handover_reason' => 'no_knowledge', 'category' => 'other']));
+        // A grade outside the knowledge grades is not taken (2026-11-30 addendum, 5).
+        $judge = $this->fake('claude-sonnet-5-5', [FakeChatModel::json(['grade' => 'different', 'note' => 'x']), FakeChatModel::json(['grade' => 'should_have_answered', 'note' => 'The entry covers it.'])]);
+
+        app(CsShadowJudge::class)->judge($draft);
+        $this->assertNull($draft->refresh()->grade);
+        $this->assertSame(['correct_handover', 'should_have_answered', 'knowledge_gap'], $judge->requests[0]->jsonSchema['properties']['grade']['enum']);
+        $this->assertStringContainsString('Kami tak jual akaun game boss.', $judge->requests[0]->messages[0]['text']);
+
+        $draft->update(['judged_at' => null]);
+        app(CsShadowJudge::class)->judge($draft);
+        $this->assertSame('should_have_answered', $draft->refresh()->grade);
+    }
+
+    public function test_no_draft_while_staff_have_the_chat(): void
+    {
+        $this->msg(CsMessage::SENDER_CUSTOMER, 'order sy x masuk', '2026-11-05 01:00:00');
+        $this->msg(CsMessage::SENDER_STAFF, 'jap kita check', '2026-11-05 01:05:00');
+        $during = $this->msg(CsMessage::SENDER_CUSTOMER, 'ok baik', '2026-11-05 02:00:00');
+        $this->answer();
+        $this->assertNull(app(CsShadowDrafter::class)->draft($during->id), 'staff replied an hour ago: Live would stay silent');
+
+        $after = $this->msg(CsMessage::SENDER_CUSTOMER, 'boleh bayar guna tng?', '2026-11-05 13:06:00');
+        $this->assertNotNull(app(CsShadowDrafter::class)->draft($after->id), 'past the 12-hour takeover');
+    }
+
     public function test_no_staff_reply_closes_ungraded_and_an_image_reply_is_unclear(): void
     {
         $a = $this->msg(CsMessage::SENDER_CUSTOMER, 'harga?', '2026-11-05 01:00:00');

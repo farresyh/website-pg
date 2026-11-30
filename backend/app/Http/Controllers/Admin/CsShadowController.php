@@ -29,7 +29,7 @@ class CsShadowController extends Controller
         return response()->json([
             'data' => $settings->only([
                 'mode', 'answer_model', 'judge_model', 'reassure_minutes', 'handover_minutes', 'manual_handover_minutes',
-                'burst_wait_seconds', 'daily_cost_cap_sen', 'live_min_drafts', 'live_min_accuracy_pct', 'live_handover_window_days', 'cost_cap_tripped_at', 'updated_at',
+                'burst_wait_seconds', 'takeover_hours', 'daily_cost_cap_sen', 'live_min_drafts', 'live_min_accuracy_pct', 'live_handover_window_days', 'cost_cap_tripped_at', 'updated_at',
             ]),
             'models' => array_keys((array) config('services.cs_assistant.models')),
             'missing_keys' => $models->missingKeys([$settings->answer_model, $settings->judge_model]),

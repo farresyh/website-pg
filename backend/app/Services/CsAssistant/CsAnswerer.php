@@ -25,6 +25,7 @@ final class CsAnswerer
         private readonly ChatModels $models,
         private readonly CsGameInfo $gameInfo,
         private readonly CsTextCheck $check,
+        private readonly CsKnowledgeBook $knowledge,
     ) {}
 
     /**
@@ -129,22 +130,7 @@ final class CsAnswerer
 
     private function system(?BrandIdentity $brand, ?int $brandId): string
     {
-        // 2026-11-30 addendum (1–3): approved knowledge only (not the FAQ), for this
-        // brand (or, when the brand is unknown, every brand's shared entries), and
-        // only entries that pass the same check as a reply.
-        // ponytail: every entry rides in the prompt; past ~150 entries (~20K tokens) add retrieval (decision 17).
-        $entries = CsKnowledgeEntry::query()
-            ->where('status', CsKnowledgeEntry::STATUS_APPROVED)
-            ->where(fn ($q) => $brandId === null ? $q->whereNull('affiliate_id') : $q->whereNull('affiliate_id')->orWhere('affiliate_id', $brandId))
-            ->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>=', today()))
-            ->with('game:id,name')
-            ->orderBy('id')
-            ->get()
-            ->filter(fn (CsKnowledgeEntry $e) => $this->check->entryProblems($e) === []);
-
-        $knowledge = $entries->map(fn (CsKnowledgeEntry $e) => "[entry {$e->id}] category: {$e->category}".($e->game ? "; game: {$e->game->name}" : '')
-            ."\nCustomers ask: ".implode(' | ', $e->questions)
-            ."\nApproved answer: {$e->answer}")->implode("\n\n");
+        $knowledge = $this->knowledge->text($brandId);
 
         $store = $brand === null
             ? 'a game top-up store (diamonds, UC and similar). The customer may have bought from one of several stores this number supports, and it is not known which'
@@ -187,7 +173,7 @@ final class CsAnswerer
         Answer with JSON only: action, reply, handover_reason (when handing over), category (one of: how_to_buy, price_package, payment, order_status, order_failed, game_id_server, voucher_promo, partner, other), entry_ids (the knowledge entries you used).
 
         Approved knowledge:
-        {$this->orNone($knowledge)}
+        {$knowledge}
         PROMPT;
     }
 
@@ -213,11 +199,6 @@ final class CsAnswerer
     private function applyUrl(): string
     {
         return rtrim((string) config('services.onboarding.url'), '/').'/apply';
-    }
-
-    private function orNone(string $text): string
-    {
-        return $text === '' ? '(none yet)' : $text;
     }
 
     /** @return array<string, mixed> */
