@@ -3134,3 +3134,4 @@ Three read-only forks audited `prd.md`, the ADR log, and every AGENTS.md plus `f
 - `AGENTS.md`: the deploy gate also excludes `docs-check`. `backend/AGENTS.md`: the removed `wholesaleTierMarkupPct()` no longer named. `foundation-security.md`: Digiflazz's `PanelClient` named beside the two adapters; a CSV-injection line (ADR-152 decision 8).
 - ADR-132 and ADR-138: build-name addenda (no `AffiliatePayoutService`, no `PriceSwingPolicy`). Index rows for ADR-116, 141 and 150 shortened, and ADR-150's build status taken out.
 - Left as is: the §14 snapshot line (dated 2026-11-22, so history).
+- Recorded here (it was waiting for a docs PR): the first server-side purchase deliveries (ADR-151). Order 1374 on 2026-11-29 16:58 UTC went to GA4, Meta and TikTok, each `sent` on attempt 1. By 2026-12-01, 11 orders had gone to each of the three vendors, all `sent`, none failed (`tracking_deliveries`, prod read-only).
