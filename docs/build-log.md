@@ -3125,3 +3125,13 @@ The founder's own Chrome runs AdBlock, which blocks the Meta script for their ow
 **Verified.** Backend suite 4,443 green; admin and portal `tsc`, lint, portal `npm test`. A realistic PajoStore-shaped PDF rendered and checked by eye (a heading alignment fix followed). Browser check on a throwaway sqlite backend (deleted afterwards): the portal Withdrawal page lists November and October with Download, both files download (PDF and CSV), the mobile layout holds; the admin Withdrawals row's Statement menu downloads the PDF.
 
 **Gotchas.** In a test, `Order::factory()->create([...] + $extra)` keeps the left-hand keys, so the override never applied. A portal request test kept the previous request's bearer token, so a guest check needs its own test.
+
+## 2026-12-01 — Docs audit before the release
+
+Three read-only forks audited `prd.md`, the ADR log, and every AGENTS.md plus `foundation-security.md` against code, git and prod (read-only); the top findings were re-checked by hand. Fixed:
+- §14: SabiqMarket added (own brand, payments approved, founder); ten KOL campaigns with Syuki (RM200 from December, `SYUKI`; its fee row has no end month although the founder's terms are December and January, so the founder sets the end in the panel); December KOL fees RM2,000; dormancy outcome (KZMartMY deactivated 2026-11-28, FixFast and JA Gaming active); the rebate ladder in effect; the first payout ticket (#1, PajoStore, RM 1,683.26) recorded and its "waiting" bullet removed.
+- §15 Night Market: four "on staging" labels to "released via #891", and the stale switch sentence dropped. §16: items 187 and 200 moved to D, 209 to C (all released; only checks or founder actions are open); item 105's PR label; a typo in item 206.
+- `AGENTS.md`: the deploy gate also excludes `docs-check`. `backend/AGENTS.md`: the removed `wholesaleTierMarkupPct()` no longer named. `foundation-security.md`: Digiflazz's `PanelClient` named beside the two adapters; a CSV-injection line (ADR-152 decision 8).
+- ADR-132 and ADR-138: build-name addenda (no `AffiliatePayoutService`, no `PriceSwingPolicy`). Index rows for ADR-116, 141 and 150 shortened, and ADR-150's build status taken out.
+- Left as is: the §14 snapshot line (dated 2026-11-22, so history).
+- Recorded here (it was waiting for a docs PR): the first server-side purchase deliveries (ADR-151). Order 1374 on 2026-11-29 16:58 UTC went to GA4, Meta and TikTok, each `sent` on attempt 1. By 2026-12-01, 11 orders had gone to each of the three vendors, all `sent`, none failed (`tracking_deliveries`, prod read-only).

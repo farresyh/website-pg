@@ -48,3 +48,7 @@ What the code does today (traced 2026-10-30):
 - **Tests that encode the manual request change or go:** `AffiliateWithdrawalTest::test_store_*`, `AffiliateWithdrawalConcurrencyTest` (rewritten around the opener); the ADR-127 scenario seeder (`MoneyFlows::affiliateWithdraws`) now writes the Pending ticket directly, so the scenario picks the amount, and approves and completes it as before; the opener's own rules are proven in `AffiliateMonthlyPayoutTest`.
 - **Docs to update with the build:** ADR-059 addendum, PRD RES-6/WTH-1..5/§15/§16, `docs/adr.md` rows, `build-log.md`.
 - **Reserve invariant test:** a table over active / grace / lapsed / free / no subscription, run against `chargeCycle()` itself, proving the balance left after approve covers the next fee.
+
+### 2026-12-01 addendum — build names
+
+Decision 9's single computation was built as `AffiliateWithdrawalService::plan()` (per affiliate; the scheduled run and the portal `payout` block) and `worklist()` (the admin's `GET /withdrawals/payout-run`). There is no `AffiliatePayoutService` class.
