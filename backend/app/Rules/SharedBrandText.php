@@ -27,11 +27,17 @@ class SharedBrandText implements ValidationRule
             return;
         }
 
-        $pattern = self::pattern();
-
-        if ($pattern !== null && preg_match($pattern, $value) === 1) {
+        if (self::names($value)) {
             $fail('This text shows on every brand, so it cannot name '.self::primaryName().'. Write {store_name} instead.');
         }
+    }
+
+    /** Whether the text names the primary brand in any form. */
+    public static function names(string $text): bool
+    {
+        $pattern = self::pattern();
+
+        return $pattern !== null && preg_match($pattern, $text) === 1;
     }
 
     /** "PekanGame" → /pekan\s*game/i, so the spaced and joined forms both match. Null when there is no primary. */

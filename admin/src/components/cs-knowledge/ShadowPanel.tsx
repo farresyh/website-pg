@@ -22,6 +22,8 @@ const GRADE_SEVERITY: Record<Grade, "success" | "warn" | "danger" | "secondary" 
   correct_handover: "success",
   different: "warn",
   should_have_handed_over: "danger",
+  should_have_answered: "warn",
+  knowledge_gap: "secondary",
   unclear: "secondary",
 };
 
@@ -71,7 +73,7 @@ export default function ShadowPanel() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-gray-100 text-theme-xs text-ink-muted dark:border-gray-800">
-              {["Category", "Graded drafts", "Right", "Accuracy", "Should have handed over (recent · all-time)", "Blocked by guard", "Ready for Live"].map((h) => (
+              {["Category", "Graded drafts", "Right", "Accuracy", "Should have handed over (recent · all-time)", "Blocked by guard (recent)", "Knowledge gaps", "Ready for Live"].map((h) => (
                 <th key={h} className="px-5 py-3 text-start font-medium">
                   {h}
                 </th>
@@ -89,6 +91,7 @@ export default function ShadowPanel() {
                   {r.should_have_handed_over_recent} · {r.should_have_handed_over}
                 </td>
                 <td className="px-5 py-3 text-ink-muted">{r.guard_hits}</td>
+                <td className="px-5 py-3 text-ink-muted">{r.knowledge_gaps}</td>
                 <td className="px-5 py-3">{r.ready ? <StatusText severity="success">Ready</StatusText> : <span className="text-ink-subtle">Not yet</span>}</td>
               </tr>
             ))}

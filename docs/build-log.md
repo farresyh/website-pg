@@ -3089,3 +3089,22 @@ The founder chose general terms with "such as" over a fixed vendor list, so addi
 - No CSP error for any vendor.
 
 The founder's own Chrome runs AdBlock, which blocks the Meta script for their own visits; the pixel itself works. Server-side deliveries are pending the first paid order after the secrets were saved (none yet at 16:30).
+
+## 2026-11-30 — CS assistant: knowledge review, then one text check, takeover in Shadow, knowledge gaps (ADR-136 2026-11-30 addendum)
+
+**Knowledge review on prod (production content write, founder approved each decision in Malay, 2026-11-30).** The 42 pending suggestions were settled through the same steps the admin page runs (`CsKnowledgeController` approve, merge, reject), as reviewer id 1, after a dry run in a rolled-back transaction: 5 approved as new entries (E41 the Weekly Pass limit of 10, counting down to 0/10, then burnt; E42 membership needs no account, only email and OTP; E43 no refund after a successful top-up to the ID given; E44 how long an order takes; E45 no saved ID, profile or app yet), 16 merged (E10's hours now 11:00–01:00, the founder's answer; E11 says PUBG is manual; E17 also "we don't buy accounts"), 21 rejected, and E35 (a duplicate of E9) archived. Before: 42 pending, 27 approved entries. After: 0 pending, 31 approved. S444 was rejected rather than merged because E1 already had the form's 20-question cap.
+
+**Then a review of the whole setup, and a stress test with the founder.** Found against prod data (read-only): E19 tripped the reply guard (5 of 6 `partner` guard hits), 171 of 700 drafts had no brand and were answered as PekanGame (17 opened with a PajoStore, OhahaStore or PekanGame Contact Support prefill), the FAQ fed the model `{store_name}` and a 10-minute delay rule that contradicts knowledge, 201 of 266 graded drafts (75%) were asked within 12 hours of a staff message, the judge counted 19 correct `no_knowledge` handovers as wrong, and the conversation split lived in three places. The AI spend recorded for the assistant was about USD 4.40 for 3–29 November; the founder's higher Console figure is not from this feature.
+
+**What shipped on `feature/cs-knowledge-hygiene`.**
+- `CsTextCheck` (was `CsReplyGuard`) checks a reply, an entry on save (entry form and merge) and every entry when the prompt is built; a failing entry is left out and its problems are shown on the entries table. The API docs host is allowed.
+- The model reads approved knowledge only (`CsKnowledgeBook`), not the FAQ.
+- The brand: order, our last send, then the Contact Support prefill when it names exactly one active brand; else unknown, where the prompt names no store, gives no link, has no `game_info`, and reads only entries for every brand.
+- `CsTakeover` (setting `takeover_hours`, default 12): no Shadow draft while staff have a chat; the Live gate leaves out drafts asked then.
+- The judge grades a `no_knowledge` handover against the knowledge the assistant had: `should_have_answered` (wrong) or `knowledge_gap` (not counted, shown per category). Guard hits block only inside the 7-day window.
+- `CsConversation` is the one split for the drafter, judge and suggester; the suggester reads only chats active in the last 7 days.
+- Merge keeps the 20-question cap and skips a repeated question. `use_count` (never written) is dropped.
+
+**Gotchas.** A model test case with no brand means the primary, so `RunCsEvalCaseJob` now passes the primary's id; only a real chat can have an unknown brand. On prod only E19 fails the new check, for the word "markup" (it is scoped to PekanGame, so its `pekangame.com` price-list link is allowed); it is left out of the prompt until it is edited in the panel.
+
+**Verified.** Backend suite 4,421 tests green; admin `tsc`, lint and build clean; the nightly commands ran against the local dev DB without error. The admin screens were not checked in a browser in this session.

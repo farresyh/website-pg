@@ -10,31 +10,33 @@ use Illuminate\Support\Collection;
 
 /**
  * ADR-136 decision 10, PR 2 (no AI, 2026-11-04 addendum): turns finished CS
- * conversations into pending knowledge suggestions. A run of customer
- * messages is the question; the staff messages after it, until the customer
- * writes again or two hours pass, are the answer. Our own sends are ignored.
- * Re-runnable: one suggestion per question (its first message id).
+ * conversations into pending knowledge suggestions, one per CsConversation
+ * turn that staff answered in text. Re-runnable: one suggestion per question
+ * (its first message id).
  */
 final class CsKnowledgeSuggester
 {
     /** A chat is finished when nothing was said in it for this long. */
     public const QUIET_HOURS = 6;
 
-    /** Decision 18's answer window. */
-    public const ANSWER_WINDOW_MINUTES = 120;
+    /**
+     * 2026-11-30 addendum (7): only chats with a message this recent are read,
+     * so a change to how a chat is split never re-creates suggestions for old
+     * chats, and the nightly scan stops growing with history.
+     */
+    public const RECENT_DAYS = 7;
 
     /** Returns how many suggestions were added. */
     public function run(CarbonInterface $now): int
     {
         $ignored = CsIgnoredChat::query()->pluck('chat_hash')->flip();
-        $cutoff = $now->subHours(self::QUIET_HOURS);
         $added = 0;
 
-        // ponytail: scans every quiet chat each night (hundreds of rows today, ~20k at 2 years of 10x volume); add a processed-up-to marker per chat if it gets slow.
         $chats = CsMessage::query()
             ->selectRaw('chat_hash, max(sent_at) as last_at')
             ->groupBy('chat_hash')
-            ->havingRaw('max(sent_at) <= ?', [$cutoff])
+            ->havingRaw('max(sent_at) <= ?', [$now->subHours(self::QUIET_HOURS)])
+            ->havingRaw('max(sent_at) >= ?', [$now->subDays(self::RECENT_DAYS)])
             ->pluck('chat_hash');
 
         foreach ($chats as $chat) {
@@ -42,66 +44,19 @@ final class CsKnowledgeSuggester
                 continue;
             }
 
-            $messages = CsMessage::query()->where('chat_hash', $chat)->orderBy('sent_at')->orderBy('id')->get();
-
-            // Decision 16: a chat staff started is outreach, not a customer question.
-            if ($messages->firstWhere('sender', '!=', CsMessage::SENDER_SYSTEM)?->sender !== CsMessage::SENDER_CUSTOMER) {
+            $messages = CsConversation::chat($chat);
+            if (CsConversation::isOutreach($messages)) {
                 continue;
             }
 
-            foreach ($this->pairs($messages) as [$question, $answer]) {
-                $added += $this->store($chat, $question, $answer, $messages) ? 1 : 0;
+            foreach (CsConversation::turns($messages) as $turn) {
+                if (collect($turn['answer'])->contains(fn (CsMessage $m) => filled($m->body))) {
+                    $added += $this->store($chat, $turn['question'], $turn['answer'], $messages) ? 1 : 0;
+                }
             }
         }
 
         return $added;
-    }
-
-    /**
-     * @param  Collection<int, CsMessage>  $messages  one chat, oldest first
-     * @return list<array{0: list<CsMessage>, 1: list<CsMessage>}>
-     */
-    private function pairs(Collection $messages): array
-    {
-        $pairs = [];
-        $question = [];
-        $answer = [];
-
-        $close = function () use (&$pairs, &$question, &$answer) {
-            if ($question !== [] && collect($answer)->contains(fn (CsMessage $m) => filled($m->body))) {
-                $pairs[] = [$question, $answer];
-            }
-            $question = [];
-            $answer = [];
-        };
-
-        foreach ($messages as $m) {
-            if ($m->sender === CsMessage::SENDER_SYSTEM) {
-                continue;
-            }
-
-            if ($m->sender === CsMessage::SENDER_CUSTOMER) {
-                if ($answer !== []) {
-                    $close();
-                }
-                $question[] = $m;
-
-                continue;
-            }
-
-            // Staff.
-            $asked = end($question);
-            if ($asked !== false && $m->sent_at->lte($asked->sent_at->copy()->addMinutes(self::ANSWER_WINDOW_MINUTES))) {
-                $answer[] = $m;
-            } elseif ($answer !== []) {
-                $close();
-            } else {
-                $question = [];
-            }
-        }
-        $close();
-
-        return $pairs;
     }
 
     /**

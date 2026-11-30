@@ -15,6 +15,7 @@ export interface AssistantSettings {
   handover_minutes: number;
   manual_handover_minutes: number;
   burst_wait_seconds: number;
+  takeover_hours: number;
   daily_cost_cap_sen: number;
   live_min_drafts: number;
   live_min_accuracy_pct: number;
@@ -36,6 +37,8 @@ export const GRADES = [
   { value: "different", label: "Different" },
   { value: "correct_handover", label: "Correct handover" },
   { value: "should_have_handed_over", label: "Should have handed over" },
+  { value: "should_have_answered", label: "Should have answered (knowledge had it)" },
+  { value: "knowledge_gap", label: "Knowledge gap (not counted)" },
   { value: "unclear", label: "Unclear" },
 ] as const;
 export type Grade = (typeof GRADES)[number]["value"];
@@ -70,7 +73,10 @@ export interface AccuracyRow {
   should_have_handed_over: number;
   /** Inside the settings' window: only these block Live (ADR-136 2026-11-23 addendum). */
   should_have_handed_over_recent: number;
+  /** Inside the same window as missed handovers (ADR-136 2026-11-30 addendum, 6). */
   guard_hits: number;
+  /** Handed over with no approved entry covering it: not counted in the % (2026-11-30 addendum, 5). */
+  knowledge_gaps: number;
   ready: boolean;
 }
 

@@ -5,6 +5,7 @@ namespace Tests\Feature\Http\Controllers\Admin;
 use App\Models\AdminUser;
 use App\Models\CsAssistantSettings;
 use App\Models\CsBotDraft;
+use App\Models\CsMessage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -20,7 +21,7 @@ class CsShadowControllerTest extends TestCase
     {
         return $overrides + [
             'mode' => 'shadow', 'answer_model' => 'claude-haiku-5-5', 'judge_model' => 'claude-sonnet-5-5',
-            'reassure_minutes' => 15, 'handover_minutes' => 30, 'manual_handover_minutes' => 180, 'burst_wait_seconds' => 30,
+            'reassure_minutes' => 15, 'handover_minutes' => 30, 'manual_handover_minutes' => 180, 'burst_wait_seconds' => 30, 'takeover_hours' => 12,
             'daily_cost_cap_sen' => 1000, 'live_min_drafts' => 20, 'live_min_accuracy_pct' => 90, 'live_handover_window_days' => 7,
         ];
     }
@@ -146,5 +147,51 @@ class CsShadowControllerTest extends TestCase
 
         $this->putJson(self::BASE.'/assistant-settings', $this->settings(['live_handover_window_days' => 0]))->assertUnprocessable();
         $this->putJson(self::BASE.'/assistant-settings', $this->settings(['live_handover_window_days' => 14]))->assertOk()->assertJsonPath('data.live_handover_window_days', 14);
+    }
+
+    public function test_the_gate_counts_only_drafts_live_would_have_sent_and_keeps_knowledge_gaps_apart(): void
+    {
+        Sanctum::actingAs(AdminUser::factory()->create(['role' => 'super_admin']));
+        CsAssistantSettings::current()->update(['live_min_drafts' => 2, 'live_min_accuracy_pct' => 100, 'live_handover_window_days' => 7, 'takeover_hours' => 12]);
+        $staffChat = str_pad('staff', 64, '0');
+        CsMessage::query()->create(['wa_message_id' => 'w1', 'chat_hash' => $staffChat, 'direction' => 'out', 'sender' => 'staff', 'type' => 'text', 'body' => 'kita check', 'source' => 'webhook', 'sent_at' => now()->subHours(2)]);
+
+        $this->draft('other', 'same');
+        $this->draft('other', 'same');
+        // Asked while staff had the chat: Live would have been silent (2026-11-30 addendum, 4).
+        $this->draft('other', 'different', ['chat_hash' => $staffChat, 'asked_at' => now()->subHour()]);
+        // A knowledge gap is not a wrong answer (5); "should have answered" is.
+        $this->draft('other', 'knowledge_gap', ['action' => 'handover', 'handover_reason' => 'no_knowledge']);
+        $this->draft('how_to_buy', 'same');
+        $this->draft('how_to_buy', 'should_have_answered', ['action' => 'handover', 'handover_reason' => 'no_knowledge']);
+
+        $rows = collect($this->getJson(self::BASE.'/shadow-accuracy')->assertOk()->json('data'))->keyBy('category');
+
+        $this->assertSame(['graded' => 2, 'right' => 2, 'knowledge_gaps' => 1, 'ready' => true], collect($rows['other'])->only(['graded', 'right', 'knowledge_gaps', 'ready'])->all());
+        $this->assertSame(['graded' => 2, 'right' => 1, 'ready' => false], collect($rows['how_to_buy'])->only(['graded', 'right', 'ready'])->all());
+    }
+
+    public function test_a_guard_hit_blocks_only_inside_the_window(): void
+    {
+        Sanctum::actingAs(AdminUser::factory()->create(['role' => 'super_admin']));
+        CsAssistantSettings::current()->update(['live_min_drafts' => 2, 'live_min_accuracy_pct' => 50, 'live_handover_window_days' => 7]);
+
+        $this->draft('partner', 'correct_handover', ['action' => 'handover', 'handover_reason' => 'guard', 'violations' => ['link: docs.example'], 'asked_at' => now()->subDays(9)]);
+        $this->draft('partner', 'same');
+        $this->draft('payment', 'correct_handover', ['action' => 'handover', 'handover_reason' => 'guard', 'violations' => ['word: untung'], 'asked_at' => now()->subDays(2)]);
+        $this->draft('payment', 'same');
+
+        $rows = collect($this->getJson(self::BASE.'/shadow-accuracy')->assertOk()->json('data'))->keyBy('category');
+
+        $this->assertSame([0, true], [$rows['partner']['guard_hits'], $rows['partner']['ready']]);
+        $this->assertSame([1, false], [$rows['payment']['guard_hits'], $rows['payment']['ready']]);
+    }
+
+    public function test_the_takeover_period_is_a_panel_setting_within_bounds(): void
+    {
+        Sanctum::actingAs(AdminUser::factory()->create(['role' => 'super_admin']));
+
+        $this->putJson(self::BASE.'/assistant-settings', $this->settings(['takeover_hours' => 0]))->assertUnprocessable();
+        $this->putJson(self::BASE.'/assistant-settings', $this->settings(['takeover_hours' => 24]))->assertOk()->assertJsonPath('data.takeover_hours', 24);
     }
 }

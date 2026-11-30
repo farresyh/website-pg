@@ -47,7 +47,6 @@ class CsKnowledgeEntry extends Model
             'questions' => 'array',
             'valid_until' => 'date:Y-m-d',
             'approved_at' => 'datetime',
-            'use_count' => 'integer',
         ];
     }
 

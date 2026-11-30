@@ -2,11 +2,14 @@
 
 namespace App\Services\CsAssistant;
 
+use App\Models\Affiliate;
 use App\Models\CsAssistantSettings;
 use App\Models\CsMessage;
 use App\Models\CustomerNotification;
 use App\Models\Order;
+use App\Services\Affiliate\AffiliateStatus;
 use App\Services\Order\PaymentStatus;
+use App\Support\BrandIdentity;
 use Illuminate\Support\Collection;
 
 /**
@@ -17,8 +20,11 @@ use Illuminate\Support\Collection;
 final class CsChatContext
 {
     /**
-     * Decision 9: the order's own brand, else that of our latest send to the
-     * chat before the question, else unknown (null).
+     * Decision 9 (2026-11-30 addendum, 3): the order's own brand, else that of
+     * our latest send to the chat before the question, else the store named
+     * in the storefront's Contact Support prefill when it is exactly an active
+     * brand's name, else unknown (null). A forged prefill only gets another
+     * brand's public answers.
      *
      * @param  list<string>  $orderNumbers
      * @param  Collection<int, CsMessage>  $chat  oldest first
@@ -35,13 +41,36 @@ final class CsChatContext
         $send = $chat->filter(fn (CsMessage $m) => $m->customer_notification_id !== null && $m->sent_at->lte($first->sent_at))->last()
             ?? $chat->firstWhere('customer_notification_id', '!=', null);
 
-        if ($send === null) {
+        if ($send !== null) {
+            return Order::query()
+                ->whereKey(CustomerNotification::query()->whereKey($send->customer_notification_id)->value('order_id'))
+                ->value('affiliate_id');
+        }
+
+        return self::prefilledBrand($chat, $first);
+    }
+
+    /** `whatsapp.ts` / `OrderStatusTracker.tsx`: "Salam support {store}, saya …". */
+    private const PREFILL = '/^\s*salam support (.+?), saya /iu';
+
+    /** @param  Collection<int, CsMessage>  $chat  oldest first */
+    private static function prefilledBrand(Collection $chat, CsMessage $first): ?int
+    {
+        $named = $chat
+            ->filter(fn (CsMessage $m) => $m->sender === CsMessage::SENDER_CUSTOMER && $m->sent_at->lte($first->sent_at) && filled($m->body))
+            ->reverse()
+            ->map(fn (CsMessage $m) => preg_match(self::PREFILL, (string) $m->body, $match) === 1 ? mb_strtolower(trim($match[1])) : null)
+            ->first(fn (?string $name) => $name !== null);
+
+        if ($named === null) {
             return null;
         }
 
-        return Order::query()
-            ->whereKey(CustomerNotification::query()->whereKey($send->customer_notification_id)->value('order_id'))
-            ->value('affiliate_id');
+        $ids = Affiliate::query()->where('status', AffiliateStatus::Active->value)->pluck('id')
+            ->filter(fn (int $id) => mb_strtolower(BrandIdentity::of($id)->name) === $named)
+            ->values();
+
+        return $ids->count() === 1 ? $ids->first() : null;
     }
 
     /**
