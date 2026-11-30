@@ -18,7 +18,7 @@
     .items td { padding: 7px 8px; border-bottom: 1px solid #e3e3e8; }
     .items tr.sub td { font-weight: bold; }
     .items tr.total td { font-weight: bold; border-bottom: 0; border-top: 1px solid #1b1b1f; }
-    .num { text-align: right; }
+    .items .num { text-align: right; }
     .indent { padding-left: 22px !important; }
     .note { margin-top: 30px; font-size: 10px; line-height: 1.5; }
 </style>
