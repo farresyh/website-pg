@@ -3135,3 +3135,11 @@ Three read-only forks audited `prd.md`, the ADR log, and every AGENTS.md plus `f
 - ADR-132 and ADR-138: build-name addenda (no `AffiliatePayoutService`, no `PriceSwingPolicy`). Index rows for ADR-116, 141 and 150 shortened, and ADR-150's build status taken out.
 - Left as is: the §14 snapshot line (dated 2026-11-22, so history).
 - Recorded here (it was waiting for a docs PR): the first server-side purchase deliveries (ADR-151). Order 1374 on 2026-11-29 16:58 UTC went to GA4, Meta and TikTok, each `sent` on attempt 1. By 2026-12-01, 11 orders had gone to each of the three vendors, all `sent`, none failed (`tracking_deliveries`, prod read-only).
+
+## 2026-12-01 — Release #923 (item 210 Commission Statement, CS knowledge hygiene)
+
+**Released** `staging`→`main` via PR #923 (the founder asked): merge `faff3db8`; every CI job green, then the deploy job; box release `84430614`; migration batch 90 (`2026_11_30_120000_cs_knowledge_hygiene`). Vercel production deploys for admin, portal, storefront and docs succeeded. Carries #921 (ADR-152), #920 (ADR-136 2026-11-30 addendum) and docs #919, #922.
+
+**Checked on prod (read-only).** `/api/health` 200; the admin and portal log-in pages answer 200; `cs_knowledge_entries.use_count` is gone. PajoStore's statement list is `2026-11` only. Its November figures: `CS-0005-202611`, opening 0, 122 orders at 5% (RM 186.14) and 385 at 6% (RM 1,497.12), commission RM 1,683.26, no fees, payouts or adjustments, closing RM 1,683.26, note = payout ticket #1 for RM 1,683.26 with nothing left, bank from the ticket's snapshot.
+
+**Founder actions after release.** Edit CS knowledge entry E19 (it stays out of the prompt until then, #920); approve and record PajoStore's payout ticket #1; set Syuki's fee row to end in January 2027 if the terms are December–January.
