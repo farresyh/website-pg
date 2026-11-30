@@ -57,6 +57,7 @@ use App\Http\Controllers\Affiliate\OnboardingController as AffiliateOnboardingCo
 use App\Http\Controllers\Affiliate\OrderController as AffiliateOrderController;
 use App\Http\Controllers\Affiliate\ProfileController as AffiliateProfileController;
 use App\Http\Controllers\Affiliate\ReportController as AffiliateReportController;
+use App\Http\Controllers\Affiliate\StatementController as AffiliateStatementController;
 use App\Http\Controllers\Affiliate\Storefront\BrandingController as AffiliateStorefrontBrandingController;
 use App\Http\Controllers\Affiliate\Storefront\HeroSlideController as AffiliateStorefrontHeroSlideController;
 use App\Http\Controllers\Affiliate\Storefront\PricingController as AffiliateStorefrontPricingController;
@@ -450,6 +451,10 @@ Route::prefix('affiliate')->group(function () {
             Route::get('/profile', [AffiliateProfileController::class, 'show']);
             Route::put('/profile', [AffiliateProfileController::class, 'update']);
             Route::get('/withdrawals', [AffiliateWithdrawalController::class, 'index']);
+            // ADR-152: Commission Statements (a read, so a read-only affiliate still gets them).
+            Route::get('/statements', [AffiliateStatementController::class, 'index']);
+            Route::get('/statements/{month}/{format}', [AffiliateStatementController::class, 'show'])
+                ->where(['month' => '\d{4}-\d{2}', 'format' => 'pdf|csv'])->middleware('throttle:30,1,document-pdf');
             Route::post('/impersonation/end', [AffiliateImpersonationEndController::class, 'end'])->withoutMiddleware('affiliate.writable');
 
             // ADR-060 PR-5 — self-serve custom-domain management (branded
@@ -571,6 +576,9 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::patch('/{withdrawal}/reject', [WithdrawalController::class, 'reject']);
         Route::post('/{withdrawal}/complete', [WithdrawalController::class, 'complete'])->middleware('mfa.stepup');
         Route::get('/{withdrawal}/proof', [WithdrawalController::class, 'downloadProof']);
+        // ADR-152 decision 7: the Commission Statement of the month this ticket pays.
+        Route::get('/{withdrawal}/statement/{format}', [WithdrawalController::class, 'downloadStatement'])
+            ->where('format', 'pdf|csv')->middleware('throttle:30,1,document-pdf');
     });
 
     // REV-1..5 (ADR-053) — PRD §3: "Admin ... manages orders, reports,

@@ -7,17 +7,20 @@ use App\Http\Requests\Withdrawal\CompleteWithdrawalRequest;
 use App\Http\Requests\Withdrawal\RejectWithdrawalRequest;
 use App\Models\Affiliate;
 use App\Models\Withdrawal;
+use App\Services\Affiliate\AffiliateStatementService;
 use App\Services\Affiliate\AffiliateWithdrawalService;
 use App\Services\Ledger\InsufficientBalanceException;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
 use App\Services\Withdrawal\WithdrawalStatus;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -236,5 +239,16 @@ class WithdrawalController extends Controller
         $path = $withdrawal->proof_path ?? abort(404);
 
         return Storage::disk(config('filesystems.accounting_disk'))->download($path, "withdrawal-{$withdrawal->id}-payout-proof.".pathinfo($path, PATHINFO_EXTENSION));
+    }
+
+    /** ADR-152 decision 7: the statement of the month a monthly ticket pays (`payout_period` − 1). */
+    public function downloadStatement(Withdrawal $withdrawal, string $format, AffiliateStatementService $statements): Response
+    {
+        if ($withdrawal->owner_type !== LedgerOwnerType::Affiliate->value || $withdrawal->payout_period === null) {
+            abort(404);
+        }
+        $affiliate = Affiliate::withTrashed()->findOrFail($withdrawal->owner_id);
+
+        return $statements->download($affiliate, CarbonImmutable::parse($withdrawal->payout_period.'-01')->subMonthNoOverflow()->format('Y-m'), $format);
     }
 }
