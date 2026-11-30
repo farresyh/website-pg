@@ -867,7 +867,7 @@ before building.
 **C. Founder actions (no code)**
 - **158** Grade the CS assistant's drafts; PR 4 (Live) is built once a category meets the Live gate (ADR-136). Details below.
 - **11** Sentry (error tracking) is still not set up. Details below.
-- **206** Ask the outside accountant whether a reseller's Purchase Balance top-up, or the orders paid from it, need an invoice or e-Invoice (MyInvois), and in what form (founder, 2026-11-26). Details below.
+- **206** Ask the outside accountant whether a reseller's Purchase Balance top-up, or the orders paid from it, need an invoice or e-Invoice (MyInvois), and in what form (founder, 2026-11-26).; also whether affiliate commission needs a self-billed e-Invoice (ADR-152, 2026-12-01). Details below.
 
 **D. Waiting on a trigger: don't build early**
 - **203** Campaign clippers ([ADR-148](./adr/ADR-148-campaign-clippers.md), Proposed, founder, 2026-11-24): clippers clip a KOL campaign's content and are paid per 1,000 verified views. Trigger: TikTok's express written consent for commercial use (requested 2026-11-26); build only after it. Details below.
@@ -911,7 +911,11 @@ before building.
     monthly statement of the orders paid from it; (2) does the accounting
     SaaS issue it from data we export, and which; (3) does the receipt's
     title or wording change. The Billing tab (ADR-131 2026-11-26 addendum)
-    already holds the per-payment data either answer needs.
+    already holds the per-payment data either answer needs. (4) Added 2026-12-01 (ADR-152 decision 11): LHDN's
+    guideline lists commission paid to agents and dealers as a self-billed
+    e-Invoice case. Does an Affiliate's monthly commission need one, and
+    does the Commission Statement's title or wording change? The statement
+    never calls itself an invoice.
 
 202. **Supplier cutoff and Price Sync revamp (ADR-147, Accepted, 2026-11-22).**
     Build order (ADR-147 decision 23), each its own PR into `staging`:
