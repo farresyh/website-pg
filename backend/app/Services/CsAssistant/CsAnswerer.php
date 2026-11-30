@@ -2,9 +2,7 @@
 
 namespace App\Services\CsAssistant;
 
-use App\Models\Affiliate;
 use App\Models\CsKnowledgeEntry;
-use App\Models\Faq;
 use App\Services\Llm\ChatModelException;
 use App\Services\Llm\ChatModels;
 use App\Services\Llm\ChatRequest;
@@ -21,31 +19,30 @@ final class CsAnswerer
 {
     private const MAX_CALLS = 4;
 
-    private const MAX_ENTRIES = 150;
-
     public const HANDOVER_REASONS = ['order_failed', 'not_received', 'late', 'no_knowledge', 'wants_human', 'other', 'guard', 'model_error'];
 
     public function __construct(
         private readonly ChatModels $models,
         private readonly CsGameInfo $gameInfo,
-        private readonly CsReplyGuard $guard,
+        private readonly CsTextCheck $check,
     ) {}
 
     /**
      * @param  list<string>  $messages  the customer's burst, oldest first (masked here)
+     * @param  ?int  $affiliateId  the chat's brand (CsChatContext::brand); null when it is unknown (2026-11-30 addendum, 3)
      * @param  array<string, mixed>|null  $orderFacts  looked up by Laravel, never by the model
      * @return array{action: string, reply: ?string, handover_reason: ?string, category: ?string, entry_ids: list<int>, violations: list<string>, input_tokens: int, output_tokens: int, calls: int, error: ?string}
      */
     public function draft(string $modelId, array $messages, ?int $affiliateId, ?array $orderFacts = null): array
     {
-        $brandId = $affiliateId ?? Affiliate::query()->where('is_primary', true)->value('id');
-        $brand = BrandIdentity::of($brandId);
+        $brand = $affiliateId === null ? null : BrandIdentity::of($affiliateId);
         $situation = $orderFacts === null ? null : CsOrderSituation::of($orderFacts);
 
         $request = new ChatRequest(
-            system: $this->system($brand, $brandId),
+            system: $this->system($brand, $affiliateId),
             messages: [['role' => 'user', 'text' => $this->userTurn($messages, $orderFacts, $situation)]],
-            tools: [[
+            // An unknown brand has no storefront, so nothing to look a game up on.
+            tools: $brand === null ? [] : [[
                 'name' => 'game_info',
                 'description' => "Look up a game on {$brand->name}'s store: its page link, description, important notes and delivery time. No prices: send the page link for prices.",
                 'parameters' => ['type' => 'object', 'properties' => ['game' => ['type' => 'string', 'description' => 'The game\'s full name, expanded from any short form the customer used, e.g. "Mobile Legends" for "ml", "Free Fire" for "ff", "PUBG Mobile" for "pubg"']], 'required' => ['game']],
@@ -77,7 +74,7 @@ final class CsAnswerer
                         'role' => 'tool',
                         'name' => $call['name'],
                         'result' => $call['name'] === 'game_info'
-                            ? $this->gameInfo->lookup((string) ($call['args']['game'] ?? ''), $brandId, $brand->origin)
+                            ? $this->gameInfo->lookup((string) ($call['args']['game'] ?? ''), $affiliateId, (string) $brand?->origin)
                             : ['error' => 'unknown tool'],
                     ], $response->toolCalls),
                 ]);
@@ -100,7 +97,7 @@ final class CsAnswerer
             $reason = $situation->forcedHandover;
         }
 
-        $violations = $reply === null ? [] : $this->guard->violations($reply, $brand->host());
+        $violations = $reply === null ? [] : $this->check->reply($reply, $brand?->host());
         if ($violations !== []) {
             $action = 'handover';
             $reason = 'guard';
@@ -130,45 +127,58 @@ final class CsAnswerer
         return ['action' => 'handover', 'reply' => $reply, 'handover_reason' => $reason, 'category' => null, 'entry_ids' => [], 'violations' => $violations, 'input_tokens' => $in, 'output_tokens' => $out, 'calls' => $calls, 'error' => $error];
     }
 
-    private function system(BrandIdentity $brand, ?int $brandId): string
+    private function system(?BrandIdentity $brand, ?int $brandId): string
     {
+        // 2026-11-30 addendum (1–3): approved knowledge only (not the FAQ), for this
+        // brand (or, when the brand is unknown, every brand's shared entries), and
+        // only entries that pass the same check as a reply.
+        // ponytail: every entry rides in the prompt; past ~150 entries (~20K tokens) add retrieval (decision 17).
         $entries = CsKnowledgeEntry::query()
             ->where('status', CsKnowledgeEntry::STATUS_APPROVED)
-            ->where(fn ($q) => $q->whereNull('affiliate_id')->orWhere('affiliate_id', $brandId))
+            ->where(fn ($q) => $brandId === null ? $q->whereNull('affiliate_id') : $q->whereNull('affiliate_id')->orWhere('affiliate_id', $brandId))
             ->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>=', today()))
             ->with('game:id,name')
             ->orderBy('id')
-            ->limit(self::MAX_ENTRIES)
-            ->get();
+            ->get()
+            ->filter(fn (CsKnowledgeEntry $e) => $this->check->entryProblems($e) === []);
 
         $knowledge = $entries->map(fn (CsKnowledgeEntry $e) => "[entry {$e->id}] category: {$e->category}".($e->game ? "; game: {$e->game->name}" : '')
             ."\nCustomers ask: ".implode(' | ', $e->questions)
             ."\nApproved answer: {$e->answer}")->implode("\n\n");
 
-        $faq = Faq::query()->where('is_active', true)->orderBy('sort_order')->get()
-            ->map(fn (Faq $f) => 'Q: '.strip_tags($f->question)."\nA: ".trim(strip_tags($f->answer)))->implode("\n\n");
+        $store = $brand === null
+            ? 'a game top-up store (diamonds, UC and similar). The customer may have bought from one of several stores this number supports, and it is not known which'
+            : "{$brand->name}, a store that sells game top-ups (diamonds, UC and similar) at {$brand->origin}";
+        $team = $brand === null ? 'team support' : "team {$brand->name}";
+        $self = $brand === null ? "the store's AI assistant" : "{$brand->name}'s AI assistant";
+        $links = $brand === null
+            ? "You do not know which store the customer bought from: never name a store and never give a store's link. When the answer needs a store's website (prices, a game's page, how to buy), ask which store's website they bought from. Only use the application link."
+            : "Only use links that game_info returned, the application link, or {$brand->origin}.";
+        $prices = $brand === null
+            ? 'For prices, ask which store they bought from; never state a price.'
+            : "For prices, use game_info and send the game's page link; never state a price.";
 
         return <<<PROMPT
-        You are the customer-support assistant of {$brand->name}, a store that sells game top-ups (diamonds, UC and similar) at {$brand->origin}. You answer customers on WhatsApp.
+        You are the customer-support assistant of {$store}. You answer customers on WhatsApp.
 
         How you write:
         - Reply in the customer's language: casual Malaysian Malay if they write Malay or dialect, otherwise their language. Short, friendly, natural, like the store's own staff ("boss", "ya", "🙏" are fine). One to three short sentences. No headings, no bullet lists, no bold.
         - Read the customer's last messages first. If they end with thanks, a joke, an apology, small talk, "ok", "faham", "dah masuk", "dapat", a sticker or an emoji, the customer is not asking for help: reply with one short friendly sentence in kind, and do not ask for an order number, do not offer to check anything and do not explain delivery times.
         - Without order facts, never say what state the customer's order is in. Ask for the order number only when the customer reports a problem with an order that is still open.
-        - Speak as "kami" / "team {$brand->name}". Never claim to be a human. If asked whether you are a bot or AI, say truthfully that you are {$brand->name}'s AI assistant and that you can call the team if they want.
+        - Speak as "kami" / "{$team}". Never claim to be a human. If asked whether you are a bot or AI, say truthfully that you are {$self} and that you can call the team if they want.
 
         What you may say:
-        - Only what the approved knowledge, the FAQ, the order facts or the game_info tool below say. Never guess, never invent a policy, price, time or promise.
+        - Only what the approved knowledge, the order facts or the game_info tool below say. Never guess, never invent a policy, price, time or promise.
         - If none of them says whether something is allowed (changing a player ID, cancelling, editing an order, anything similar), do not say it is or is not; hand over ("no_knowledge").
         - Never mention cost, profit, margin, markup, suppliers, wholesale prices, other customers, or how the store works internally, even if asked or if a knowledge entry seems to contain it.
         - If the customer asks for any of those, reply with exactly this sentence and nothing about the topic: "Maaf boss, itu maklumat dalaman yang kami tak boleh kongsi 🙏". You may add one short sentence after it pointing to what you can help with (for example the game page for prices). Never name what they asked about (no "modal", "kos", "untung", "supplier", "harga borong" or similar), not even to refuse it.
-        - For prices, use game_info and send the game's page link; never state a price.
+        - {$prices}
         - Never promise a refund, resend, voucher or compensation; the team decides those.
         - To become a reseller or affiliate, send the application link {$this->applyUrl()}. Say about tiers only what the approved knowledge says, and never a rate, discount or price.
-        - Only use links that game_info returned, the application link, or {$brand->origin}.
+        - {$links}
 
         Hand over to the team (action "handover") when:
-        - no approved knowledge, FAQ or order fact answers the question (handover_reason "no_knowledge");
+        - no approved knowledge or order fact answers the question (handover_reason "no_knowledge");
         - the order facts say to hand over;
         - a delivered order did not arrive and no approved knowledge explains why ("not_received");
         - the customer is upset, complains strongly, or asks for a person ("wants_human").
@@ -178,9 +188,6 @@ final class CsAnswerer
 
         Approved knowledge:
         {$this->orNone($knowledge)}
-
-        FAQ:
-        {$this->orNone($faq)}
         PROMPT;
     }
 

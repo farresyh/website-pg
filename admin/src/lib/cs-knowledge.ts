@@ -59,6 +59,8 @@ export interface Entry {
   approved_at: string | null;
   use_count: number;
   updated_at: string;
+  /** ADR-136 2026-11-30 addendum (1): why the assistant leaves this approved entry out; empty when it is used. */
+  problems: string[];
 }
 
 export interface EntryValues {

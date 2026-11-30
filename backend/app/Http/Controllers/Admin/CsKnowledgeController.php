@@ -8,6 +8,7 @@ use App\Http\Requests\CsKnowledge\MergeCsKnowledgeSuggestionRequest;
 use App\Models\CsIgnoredChat;
 use App\Models\CsKnowledgeEntry;
 use App\Models\CsKnowledgeSuggestion;
+use App\Services\CsAssistant\CsTextCheck;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +32,12 @@ class CsKnowledgeController extends Controller
             ->when($request->query('status'), fn ($q, $status) => $q->where('status', $status))
             ->latest('asked_at')
             ->paginate(25);
+
+        // 2026-11-30 addendum (1): an entry the check rejects is left out of the prompt; say so here.
+        $check = app(CsTextCheck::class);
+        foreach ($page->items() as $entry) {
+            $entry->setAttribute('problems', $entry->status === CsKnowledgeEntry::STATUS_APPROVED ? $check->entryProblems($entry) : []);
+        }
 
         return response()->json([
             'data' => $page->items(),
@@ -59,9 +66,22 @@ class CsKnowledgeController extends Controller
                 throw ValidationException::withMessages(['cs_knowledge_entry_id' => ['Restore this entry before merging into it.']]);
             }
 
+            // 2026-11-30 addendum (8): the form's cap, no repeated question, and the same text check.
+            $question = trim($data['question']);
+            $known = array_map(fn (string $q) => mb_strtolower(trim($q)), $entry->questions);
+            $questions = in_array(mb_strtolower($question), $known, true) ? $entry->questions : [...$entry->questions, $question];
+            $answer = filled($data['answer'] ?? null) ? $data['answer'] : $entry->answer;
+
+            if (count($questions) > CsKnowledgeEntryRequest::MAX_QUESTIONS) {
+                throw ValidationException::withMessages(['cs_knowledge_entry_id' => ['This entry already has '.CsKnowledgeEntryRequest::MAX_QUESTIONS.' questions. Edit it to drop one, or reject this suggestion.']]);
+            }
+            if (($problems = app(CsTextCheck::class)->entry($answer, $questions, $entry->affiliate_id)) !== []) {
+                throw ValidationException::withMessages(['answer' => ['The assistant could not use this entry: '.implode(', ', $problems).'.']]);
+            }
+
             $entry->update([
-                'questions' => [...$entry->questions, trim($data['question'])],
-                'answer' => filled($data['answer'] ?? null) ? $data['answer'] : $entry->answer,
+                'questions' => $questions,
+                'answer' => $answer,
                 'approved_by' => $request->user()->id,
                 'approved_at' => now(),
             ]);
@@ -107,6 +127,12 @@ class CsKnowledgeController extends Controller
             ->when($request->query('status'), fn ($q, $status) => $q->where('status', $status))
             ->latest('updated_at')
             ->paginate((int) $request->query('per_page', 25));
+
+        // 2026-11-30 addendum (1): an entry the check rejects is left out of the prompt; say so here.
+        $check = app(CsTextCheck::class);
+        foreach ($page->items() as $entry) {
+            $entry->setAttribute('problems', $entry->status === CsKnowledgeEntry::STATUS_APPROVED ? $check->entryProblems($entry) : []);
+        }
 
         return response()->json([
             'data' => $page->items(),

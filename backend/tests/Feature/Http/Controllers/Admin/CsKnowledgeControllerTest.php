@@ -210,4 +210,46 @@ class CsKnowledgeControllerTest extends TestCase
         $this->postJson('/api/cs-knowledge/entries', $this->entryPayload(['affiliate_id' => 999]))->assertJsonValidationErrors('affiliate_id');
         $this->postJson('/api/cs-knowledge/entries', $this->entryPayload(['valid_until' => '2020-01-01']))->assertJsonValidationErrors('valid_until');
     }
+
+    public function test_an_entry_the_assistant_could_not_say_is_refused_on_save(): void
+    {
+        $this->primaryAffiliate();
+        config(['services.storefront.url' => 'https://pekangame.com', 'services.docs_site.url' => 'https://docs.pekangame.space']);
+        $this->superAdmin();
+
+        $this->postJson('/api/cs-knowledge/entries', $this->entryPayload(['answer' => 'Boss set markup sendiri.']))
+            ->assertJsonValidationErrors(['answer' => 'word: markup']);
+        // A shared entry carries no storefront link: another brand's customer would be sent there.
+        $this->postJson('/api/cs-knowledge/entries', $this->entryPayload(['answer' => 'Harga kat https://pekangame.com/price-list']))
+            ->assertJsonValidationErrors(['answer' => 'link: pekangame.com']);
+        $this->postJson('/api/cs-knowledge/entries', $this->entryPayload(['answer' => 'Dokumentasi API kat https://docs.pekangame.space']))->assertCreated();
+    }
+
+    public function test_the_entry_list_flags_an_approved_entry_the_check_rejects(): void
+    {
+        $this->superAdmin();
+        $bad = $this->entry(['answer' => 'Untung boss 10%']);
+        $good = $this->entry();
+
+        $rows = collect($this->getJson('/api/cs-knowledge/entries')->assertOk()->json('data'))->keyBy('id');
+
+        $this->assertSame(['word: untung', 'percentage'], $rows[$bad->id]['problems']);
+        $this->assertSame([], $rows[$good->id]['problems']);
+    }
+
+    public function test_merging_skips_a_repeated_question_and_keeps_the_question_cap(): void
+    {
+        $this->superAdmin();
+        $entry = $this->entry();
+
+        $this->postJson("/api/cs-knowledge/suggestions/{$this->suggestion()->id}/merge", ['cs_knowledge_entry_id' => $entry->id, 'question' => ' kenapa bonus first topup tak masuk? '])->assertOk();
+        $this->assertSame(['Kenapa bonus First Topup tak masuk?'], $entry->refresh()->questions);
+
+        $entry->update(['questions' => array_map(fn ($i) => "soalan {$i}", range(1, 20))]);
+        $s = $this->suggestion();
+        $this->postJson("/api/cs-knowledge/suggestions/{$s->id}/merge", ['cs_knowledge_entry_id' => $entry->id, 'question' => 'soalan 21'])
+            ->assertJsonValidationErrors('cs_knowledge_entry_id');
+        $this->assertCount(20, $entry->refresh()->questions);
+        $this->assertSame(CsKnowledgeSuggestion::STATUS_PENDING, $s->refresh()->status);
+    }
 }
