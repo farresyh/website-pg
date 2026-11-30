@@ -236,6 +236,7 @@ class RouteAccessTest extends TestCase
             'GET api/withdrawals',
             'GET api/withdrawals/payout-run',
             'GET api/withdrawals/{withdrawal}/proof',
+            'GET api/withdrawals/{withdrawal}/statement/{format}',
             'PATCH api/hero-slides/{hero_slide}/status',
             'PATCH api/packages/{package}/catalog-code',
             'PATCH api/packages/{package}/combo-override',

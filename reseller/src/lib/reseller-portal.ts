@@ -1,4 +1,4 @@
-import { apiBlob, apiFetch } from "@/lib/api-client";
+import { apiFetch, downloadFile } from "@/lib/api-client";
 import type { LedgerEntry, Paginated } from "@/lib/portal";
 import type { RebateClaimResult, RebatePage } from "@/lib/rebate";
 import type { BillingPayment } from "@/lib/billing";
@@ -49,14 +49,8 @@ export function getBilling(token: string, page = 1) {
 }
 
 /** Fetches the Payment Receipt PDF (ADR-131 decision 9) and hands it to the browser as a download. */
-export async function downloadReceipt(token: string, receiptNumber: string): Promise<void> {
-  const blob = await apiBlob(`/api/reseller-portal/wallet/receipts/${encodeURIComponent(receiptNumber)}`, { token });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `${receiptNumber}.pdf`;
-  link.click();
-  URL.revokeObjectURL(url);
+export function downloadReceipt(token: string, receiptNumber: string): Promise<void> {
+  return downloadFile(`/api/reseller-portal/wallet/receipts/${encodeURIComponent(receiptNumber)}`, `${receiptNumber}.pdf`, token);
 }
 
 export interface TopupResponse {

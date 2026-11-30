@@ -1,4 +1,4 @@
-import { apiFetch, apiUpload } from "@/lib/api-client";
+import { apiFetch, apiUpload, downloadFile } from "@/lib/api-client";
 import type { Onboarding, OwnerType } from "@/lib/onboarding";
 
 /**
@@ -328,6 +328,21 @@ export function updateProfile(
 
 export function getWithdrawals(token: string) {
   return apiFetch<WithdrawalsResponse>("/api/affiliate/withdrawals", { token });
+}
+
+/** ADR-152: one Commission Statement per ended month with activity, newest first. */
+export interface StatementMonth {
+  month: string;
+  label: string;
+}
+
+export function getStatements(token: string) {
+  return apiFetch<{ data: StatementMonth[] }>("/api/affiliate/statements", { token });
+}
+
+export function downloadStatement(token: string, month: string, format: "pdf" | "csv") {
+  const name = format === "pdf" ? `commission-statement-${month}.pdf` : `commission-orders-${month}.csv`;
+  return downloadFile(`/api/affiliate/statements/${month}/${format}`, name, token);
 }
 
 export function endImpersonation(token: string) {

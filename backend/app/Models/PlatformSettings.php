@@ -99,6 +99,16 @@ class PlatformSettings extends Model
         'reseller_dormancy_warning_days' => 'integer',
     ];
 
+    /**
+     * The issuing company on every PDF document (ADR-152 decision 9).
+     *
+     * @return array{name: ?string, reg_no: ?string, address: ?string}
+     */
+    public function sellerBlock(): array
+    {
+        return ['name' => $this->company_legal_name, 'reg_no' => $this->company_reg_no, 'address' => $this->company_address];
+    }
+
     public static function current(): self
     {
         // Every default is given explicitly, not left to the column's

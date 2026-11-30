@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Affiliate;
 use App\Services\Report\ReportService;
+use App\Support\Csv;
 use App\Support\MalaysiaTime;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\CarbonImmutable;
@@ -276,14 +277,14 @@ class ReportController extends Controller
 
         return response()->streamDownload(function () use ($rows, $resellerRebates) {
             $out = fopen('php://output', 'w');
-            fputcsv($out, [
+            Csv::put($out, [
                 'Order #', 'Paid At', 'Customer', 'Affiliate', 'Game', 'Package', 'Payment Method',
                 'Pricing Basis', 'Reseller', 'Delivery Status', 'Paid (RM)', 'Wallet Refund (RM)', 'Paid Sales (RM)',
                 'Platform Profit (RM)', 'Affiliate Profit (RM)',
             ]);
 
             foreach ($rows as $row) {
-                fputcsv($out, [
+                Csv::put($out, [
                     $row['order_number'],
                     $row['paid_at'],
                     $row['customer_email'],
@@ -304,7 +305,7 @@ class ReportController extends Controller
 
             if ($resellerRebates !== null) {
                 // Under Platform Profit, negative: a reduction of revenue (ADR-139 decision 20).
-                fputcsv($out, ['Reseller rebates (month-level revenue reduction; not in the rows above)', '', '', '', '', '', '', '', '', '', '', '', '', number_format(-$resellerRebates / 100, 2, '.', ''), '']);
+                Csv::put($out, ['Reseller rebates (month-level revenue reduction; not in the rows above)', '', '', '', '', '', '', '', '', '', '', '', '', number_format(-$resellerRebates / 100, 2, '.', ''), '']);
             }
 
             fclose($out);

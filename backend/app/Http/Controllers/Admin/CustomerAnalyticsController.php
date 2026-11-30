@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\CustomerAnalyticsFilterRequest;
 use App\Services\CustomerAnalytics\CustomerAnalyticsService;
+use App\Support\Csv;
 use App\Support\MalaysiaTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -56,10 +57,10 @@ class CustomerAnalyticsController extends Controller
 
         return response()->streamDownload(function () use ($rows) {
             $out = fopen('php://output', 'w');
-            fputcsv($out, ['Email', 'Name', 'Source', 'Segment', 'Orders Count', 'Total Spent (RM)', 'Last Order']);
+            Csv::put($out, ['Email', 'Name', 'Source', 'Segment', 'Orders Count', 'Total Spent (RM)', 'Last Order']);
 
             foreach ($rows as $row) {
-                fputcsv($out, [
+                Csv::put($out, [
                     $row['customer_email'],
                     $row['customer_name'] ?? '',
                     $row['source_label'],

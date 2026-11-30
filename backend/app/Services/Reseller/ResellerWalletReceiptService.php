@@ -8,6 +8,7 @@ use App\Models\PlatformSettings;
 use App\Models\Reseller;
 use App\Models\WalletTopupAttempt;
 use App\Services\Ledger\LedgerOwnerType;
+use App\Support\MalaysiaTime;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -92,11 +93,7 @@ final class ResellerWalletReceiptService
                 'contact' => $reseller->contact_name,
                 'email' => $reseller->email,
             ]),
-            'seller' => [
-                'name' => $settings->company_legal_name,
-                'reg_no' => $settings->company_reg_no,
-                'address' => $settings->company_address,
-            ],
+            'seller' => $settings->sellerBlock(),
         ];
     }
 
@@ -115,7 +112,7 @@ final class ResellerWalletReceiptService
         }
 
         return [
-            'issued_at' => $attempt->ledgerCredit->created_at->setTimezone('Asia/Kuala_Lumpur'),
+            'issued_at' => $attempt->ledgerCredit->created_at->setTimezone(MalaysiaTime::TIMEZONE),
             'amount_sen' => $attempt->amount_sen,
             'fee_sen' => $attempt->total_charged_sen - $attempt->amount_sen,
             'total_sen' => $attempt->total_charged_sen,
@@ -133,7 +130,7 @@ final class ResellerWalletReceiptService
         }
 
         return [
-            'issued_at' => $entry->created_at->setTimezone('Asia/Kuala_Lumpur'),
+            'issued_at' => $entry->created_at->setTimezone(MalaysiaTime::TIMEZONE),
             'amount_sen' => $entry->amount,
             'fee_sen' => 0,
             'total_sen' => $entry->amount,

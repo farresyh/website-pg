@@ -78,10 +78,10 @@ export async function apiFetch<T>(
   return payload as T;
 }
 
-/** A binary GET (a receipt PDF) with the bearer token; errors surface as `ApiError` like `apiFetch`. */
+/** A binary GET (a PDF or CSV) with the bearer token; errors surface as `ApiError` like `apiFetch`. */
 export async function apiBlob(path: string, { token }: { token?: string } = {}): Promise<Blob> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
-    headers: { Accept: "application/pdf", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    headers: { Accept: "application/pdf, text/csv, application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
   });
   if (!response.ok) {
     handleUnauthenticated(response.status);
@@ -89,6 +89,22 @@ export async function apiBlob(path: string, { token }: { token?: string } = {}):
     throw new ApiError(response.status, payload?.code, payload?.message ?? `Request to ${path} failed (${response.status})`, payload?.errors);
   }
   return response.blob();
+}
+
+/**
+ * The one portal download (receipts, statements): the routes are bearer-gated,
+ * so the file is fetched as a Blob and handed to the browser (ADR-152 decision 9).
+ */
+export async function downloadFile(path: string, filename: string, token: string): Promise<void> {
+  const url = URL.createObjectURL(await apiBlob(path, { token }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  // Revoking at once can cancel the download in Safari.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /**

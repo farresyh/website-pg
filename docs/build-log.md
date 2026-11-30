@@ -3108,3 +3108,20 @@ The founder's own Chrome runs AdBlock, which blocks the Meta script for their ow
 **Gotchas.** A model test case with no brand means the primary, so `RunCsEvalCaseJob` now passes the primary's id; only a real chat can have an unknown brand. On prod only E19 fails the new check, for the word "markup" (it is scoped to PekanGame, so its `pekangame.com` price-list link is allowed); it is left out of the prompt until it is edited in the panel.
 
 **Verified.** Backend suite 4,421 tests green; admin `tsc`, lint and build clean; the nightly commands ran against the local dev DB without error. The admin screens were not checked in a browser in this session.
+
+## 2026-12-01 — Affiliate Commission Statement (ADR-152, PRD §16 item 210)
+
+**Ask (founder).** A Reseller downloads a Payment Receipt for each Add Balance; an Affiliate had nothing for its commission. The founder asked for a monthly statement (orders, commission rate, total) that PajoStore downloads in the portal and the admin keeps from the Withdrawals page. Prod, read-only: PajoStore's December payout ticket #1 opened at 00:10 MYT for RM 1,683.26 (Pending); its November was 507 orders, RM 30,419.40 sales, at two markups (122 at 5%, 385 at 6%).
+
+**Decided.** Grilled Q1–Q15 with the founder, then three read-only forks stress-tested it (ledger and tally; surfaces and privacy; month-end pack). Findings that changed the design: the bank in the header comes from the ticket's snapshot (a later bank change would rewrite old statements and pack versions); owned brands are excluded (561 zero rows on prod); the ticket note never calls the remainder a fee reserve; the CSV carries the delivery status (a partial delivery prorates commission); a pack check ties each statement to the frozen earnings line.
+
+**Built.**
+- `AffiliateStatementService`: one `figures()` per affiliate and ended MYT month from its own ledger rows (`created_at`), tally asserted against `LedgerService::balance()`; PDF (`statements/affiliate-month`), CSV (BOM, masked email/phone/player, unmasked name), one `download()` for both routes. `CS-0005-202611` numbering.
+- Routes: `GET /api/affiliate/statements`, `/statements/{month}/{pdf|csv}`; `GET /api/withdrawals/{withdrawal}/statement/{pdf|csv}` (the month the ticket pays). Throttled `document-pdf`, as is the reseller receipt now.
+- Month-end pack: `11-affiliate-commission-statements/`, and a version 1 fails if a statement's closing differs from `position_lines.affiliate_earnings_sen`.
+- Folded in (Q12–Q14): `creditOrderProfit()` stamps `recognised_at` and both rows with one `now` (a delivery at 23:59:59 MYT could file the two in different months; reproduced in a test first); `Csv::put()` neutralises `= + - @` tab/CR cells, and the Customer Analytics, Reports and Rebate exports moved onto it; `pdf/letterhead` and `pdf/seller` partials and `PlatformSettings::sellerBlock()` (the KOL statement now prints the address); `ContactMask::accountNo()` replaces a private helper; the receipt uses `MalaysiaTime`; the kit gains `DownloadMenu`; one portal `downloadFile()`; both apps revoke the object URL after a delay (Safari could cancel the download).
+- e-Invoice for commission (self-billed) added to the accountant's questions, item 206.
+
+**Verified.** Backend suite 4,443 green; admin and portal `tsc`, lint, portal `npm test`. A realistic PajoStore-shaped PDF rendered and checked by eye (a heading alignment fix followed). Browser check on a throwaway sqlite backend (deleted afterwards): the portal Withdrawal page lists November and October with Download, both files download (PDF and CSV), the mobile layout holds; the admin Withdrawals row's Statement menu downloads the PDF.
+
+**Gotchas.** In a test, `Order::factory()->create([...] + $extra)` keeps the left-hand keys, so the override never applied. A portal request test kept the previous request's bearer token, so a guest check needs its own test.
