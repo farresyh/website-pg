@@ -11,6 +11,7 @@ use App\Models\AffiliateUser;
 use App\Models\PlatformSettings;
 use App\Services\Auth\AccountOwnerType;
 use App\Services\Clipper\ClipperAccountService;
+use App\Services\Clipper\ClipperTerms;
 use App\Services\PlayerCheck\TurnstileVerifier;
 use App\Support\AccountLoginThrottle;
 use Illuminate\Http\JsonResponse;
@@ -32,6 +33,11 @@ class ClipperAuthController extends Controller
     private const SENT = 'Check your email for a link to set your password.';
 
     public function __construct(private readonly ClipperAccountService $accounts) {}
+
+    public function status(): JsonResponse
+    {
+        return response()->json(['open' => PlatformSettings::current()->clipper_signups_open, 'terms_version' => ClipperTerms::VERSION]);
+    }
 
     public function register(ClipperRegisterRequest $request, TurnstileVerifier $turnstile): JsonResponse
     {

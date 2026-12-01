@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { SESSION_COOKIE_NAME } from "@/lib/auth";
+import { CLIP_SESSION_COOKIE } from "@/lib/clip/session";
 
 /**
  * Next.js 16 renamed `middleware.ts` to `proxy.ts` (same mechanism).
@@ -13,13 +14,52 @@ import { SESSION_COOKIE_NAME } from "@/lib/auth";
  * application on its own host. The onboarding host (`onboarding.…`, so
  * `onboarding.localhost:3002` works in development) serves only `/apply`
  * and `/onboard/…`, never indexed; the portal host serves neither.
+ *
+ * ADR-148 (PekanClip): the `clippers.` host serves only the clipper pages, which live under
+ * `/clip/*` and are reached by rewriting `/x` to `/clip/x` (so `/login`, `/set-password` and
+ * `/forgot-password` there are the clipper ones). Every other host 404s `/clip`. Signed-out
+ * visitors to `/home` go to `/login`; the backend still authorizes every call.
  */
+const CLIP_PUBLIC = new Set(["/", "/signup", "/login", "/set-password", "/forgot-password", "/terms", "/privacy"]);
+const CLIP_SIGNED_IN = new Set(["/home"]);
+
+function clipperHost(request: NextRequest): NextResponse {
+  const { pathname } = request.nextUrl;
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  const hasSession = request.cookies.has(CLIP_SESSION_COOKIE);
+
+  if (!CLIP_PUBLIC.has(path) && !CLIP_SIGNED_IN.has(path)) {
+    return new NextResponse("Not found", { status: 404 });
+  }
+  if (CLIP_SIGNED_IN.has(path) && !hasSession) {
+    return NextResponse.redirect(new URL("/login", request.url));
+  }
+  if (hasSession && (path === "/login" || path === "/signup")) {
+    return NextResponse.redirect(new URL("/home", request.url));
+  }
+
+  const url = request.nextUrl.clone();
+  url.pathname = path === "/" ? "/clip" : `/clip${path}`;
+  const response = NextResponse.rewrite(url);
+  response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  return response;
+}
+
+const isClipPath = (pathname: string) => pathname === "/clip" || pathname.startsWith("/clip/");
 const isApplicationPath = (pathname: string) =>
   pathname === "/apply" || pathname.startsWith("/apply/") || pathname.startsWith("/onboard/");
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const onOnboardingHost = (request.headers.get("host") ?? "").toLowerCase().startsWith("onboarding.");
+  const host = (request.headers.get("host") ?? "").toLowerCase();
+  if (host.startsWith("clippers.")) {
+    return clipperHost(request);
+  }
+  if (isClipPath(pathname)) {
+    return new NextResponse("Not found", { status: 404 });
+  }
+
+  const onOnboardingHost = host.startsWith("onboarding.");
 
   if (onOnboardingHost) {
     if (!isApplicationPath(pathname)) {
