@@ -80,7 +80,7 @@ export interface OrderResendAttempt {
   id: number;
   // ADR-106 addendum (2026-09-21): set for a combo leg's own attempt, null for an order-level one.
   order_delivery_leg_id?: number | null;
-  attempt_type: "initial" | "retry" | "resend" | "manual_confirm";
+  attempt_type: "initial" | "retry" | "resend" | "manual_confirm" | "late_failure_reopen";
   package: { id: number; name: string; supplier_package_ref?: string } | null;
   cost_price_sen: number;
   standard_selling_price_sen: number;
@@ -242,6 +242,9 @@ export interface OrderDetail extends OrderListItem {
   // order (or a combo leg) was final. "success" may mean the player has the
   // item; "failure" may mean they don't.
   late_supplier_results?: LateSupplierResult[];
+  // ADR-102 2026-12-01 addendum — delivered, not a combo, and the supplier
+  // failed it late on the reference that delivered it: shows Reopen.
+  reopenable_after_late_failure?: boolean;
   // ADR-111 addendum (2026-09-22) — one Cost Price figure, not two
   // competing ones (`cost_price` catalog snapshot vs the internal
   // `real_cost_price_sen`): whichever cost actually produced the
@@ -525,6 +528,11 @@ export function markOrderDelivered(id: number, values: MarkOrderDeliveredValues)
  */
 export function confirmOrderDeliveryFailed(id: number, values: { note: string }) {
   return apiFetch<OrderDetail>(`/api/orders/${id}/confirm-failed`, { method: "POST", body: values });
+}
+
+/** ADR-102 2026-12-01 addendum — Delivered → Failed after a late supplier failure (super admin). */
+export function reopenOrderAfterLateFailure(id: number, values: { note: string }) {
+  return apiFetch<OrderDetail>(`/api/orders/${id}/reopen-after-late-failure`, { method: "POST", body: values });
 }
 
 /**

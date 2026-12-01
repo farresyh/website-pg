@@ -131,7 +131,12 @@ export function buildDeliveryLogEntries(order: OrderDetail | undefined, attempts
       id: `${attempt.attempt_type}-${attempt.id}`,
       date: attempt.created_at,
       type: attempt.attempt_type === "manual_confirm" ? "manual_confirm" : "resend",
-      typeLabel: attempt.attempt_type === "manual_confirm" ? "Manual Confirmation" : "Resend Delivery",
+      typeLabel:
+        attempt.attempt_type === "manual_confirm"
+          ? "Manual Confirmation"
+          : attempt.attempt_type === "late_failure_reopen"
+            ? "Reopened: Late Supplier Failure"
+            : "Resend Delivery",
       packageName: attempt.package?.name ?? order?.package?.name ?? "—",
       sku: attempt.package?.supplier_package_ref ?? order?.supplier_product_ref ?? "—",
       costVsCheckout: costByAttempt.get(attempt.id) ?? null,
