@@ -9,6 +9,7 @@ use App\Http\Requests\Affiliate\AffiliateSetPasswordRequest;
 use App\Models\AffiliateImpersonationSession;
 use App\Models\AffiliateUser;
 use App\Services\Affiliate\AffiliateInviteService;
+use App\Services\Auth\AccountOwnerType;
 use App\Services\Backup\BackupFailureAlerter;
 use App\Services\Reseller\ResellerAccountStatus;
 use App\Support\AccountLoginThrottle;
@@ -44,7 +45,8 @@ class AffiliateAuthController extends Controller
         // A row whose invite is still unaccepted has a null password —
         // Hash::check() would throw on null, so short-circuit to the same
         // generic error an unknown email gets.
-        if (! $user || $user->password === null || ! Hash::check($request->validated('password'), $user->password)) {
+        // ADR-148 S3: a PekanClip login signs in only at /api/clipper/login.
+        if (! $user || $user->owner_type === AccountOwnerType::Clipper || $user->password === null || ! Hash::check($request->validated('password'), $user->password)) {
             // Only a real account alerts: made-up emails can't flood the inbox.
             if ($throttle->recordFailure() && $user) {
                 $this->alerter->alert('Account locked', "Portal account {$email} was locked for 15 minutes after too many wrong passwords (last from IP {$request->ip()}).", 'Security');
@@ -118,7 +120,8 @@ class AffiliateAuthController extends Controller
 
         defer(function () use ($email, $invites) {
             $user = AffiliateUser::query()->where('email', $email)->first();
-            $status = $user === null ? Password::INVALID_USER : $invites->sendPasswordReset($user);
+            // ADR-148 S3: a clipper resets on PekanClip, never through the portal's link.
+            $status = $user === null || $user->owner_type === AccountOwnerType::Clipper ? Password::INVALID_USER : $invites->sendPasswordReset($user);
 
             Log::info('Portal password reset requested', ['affiliate_user_id' => $user?->id, 'status' => $status]);
         });
@@ -165,6 +168,7 @@ class AffiliateAuthController extends Controller
     public function me(Request $request): JsonResponse
     {
         $user = $request->user();
+        abort_if($user->owner_type === AccountOwnerType::Clipper, 403, 'Forbidden: this endpoint is for portal accounts only.');
 
         return response()->json([
             'affiliate_user' => $user->only(['id', 'owner_type', 'owner_id', 'name', 'email', 'last_login_at']),

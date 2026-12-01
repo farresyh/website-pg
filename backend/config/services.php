@@ -376,6 +376,12 @@ return [
         'url' => explode(',', env('RESELLER_PORTAL_URL', 'http://localhost:3002'))[0],
     ],
 
+    // ADR-148 (PekanClip): the clipper site, a third host of the portal app. Links in clipper
+    // emails point here.
+    'clippers' => [
+        'url' => env('CLIPPERS_URL', 'http://clippers.localhost:3002'),
+    ],
+
     // ADR-133: the public reseller application (`/apply`, `/onboard/{token}`), served by the
     // portal app on its own host. Links in the applicant emails point here.
     'onboarding' => [

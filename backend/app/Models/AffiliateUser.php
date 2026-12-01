@@ -85,6 +85,16 @@ class AffiliateUser extends Authenticatable implements CanResetPasswordContract
         return Reseller::query()->find($this->owner_id);
     }
 
+    /** ADR-148: null when this row's owner_type isn't 'clipper'. */
+    public function clipperOwner(): ?Clipper
+    {
+        if ($this->owner_type !== AccountOwnerType::Clipper) {
+            return null;
+        }
+
+        return Clipper::query()->find($this->owner_id);
+    }
+
     /**
      * The business/account name to show in an invite email or portal
      * header, regardless of owner kind — the one place both branches
@@ -96,6 +106,7 @@ class AffiliateUser extends Authenticatable implements CanResetPasswordContract
         return match ($this->owner_type) {
             AccountOwnerType::Affiliate => $this->affiliateOwner()?->business_name,
             AccountOwnerType::Reseller => $this->resellerOwner()?->business_name,
+            AccountOwnerType::Clipper => $this->clipperOwner()?->display_name,
         };
     }
 }
