@@ -381,11 +381,15 @@ final class SupplierFundingService
 
         $referenceType = $leg !== null ? 'order_delivery_leg' : 'order';
         $referenceId = $leg?->id ?? $order->id;
+        // ADR-127 2026-12-01 addendum: one drawdown per supplier transaction, so a
+        // resend after a late-failure reopen (new reference) is charged again.
+        $supplierReference = $leg?->reference_number ?? $order->reference_number;
 
         try {
             $alreadyRecorded = SupplierLedgerEntry::query()
                 ->where('reference_type', $referenceType)
                 ->where('reference_id', $referenceId)
+                ->where('supplier_reference', $supplierReference)
                 ->where('type', SupplierLedgerEntryType::OrderDrawdown->value)
                 ->exists();
 
@@ -400,6 +404,7 @@ final class SupplierFundingService
                 'currency' => $supplier->currency,
                 'reference_type' => $referenceType,
                 'reference_id' => $referenceId,
+                'supplier_reference' => $supplierReference,
             ]);
 
             // ADR-115 2026-11-05 addendum, decision 6: every delivery path records its drawdown here.
@@ -416,6 +421,44 @@ final class SupplierFundingService
                 'exception' => $e->getMessage(),
             ]);
         }
+    }
+
+    /**
+     * ADR-102 / ADR-127 2026-12-01 addenda (PRD §16 item 211): the supplier
+     * failed a transaction it had confirmed, and gave the charge back. Gives
+     * back exactly what was drawn down under that reference (nothing if no
+     * drawdown was recorded), once per reference (`drawdown_key`). Unlike a
+     * drawdown it runs inside the caller's transaction and throws: the
+     * order's reopen and its refund commit together or not at all.
+     */
+    public function recordOrderRefund(Order $order, string $supplierReference, int $adminUserId, string $reason): ?SupplierLedgerEntry
+    {
+        if ($order->is_test) {
+            return null;
+        }
+
+        $drawdowns = SupplierLedgerEntry::query()
+            ->where('type', SupplierLedgerEntryType::OrderDrawdown->value)
+            ->where('reference_type', 'order')
+            ->where('reference_id', $order->id)
+            ->where('supplier_reference', $supplierReference)
+            ->get(['supplier_id', 'amount', 'currency']);
+
+        if ($drawdowns->isEmpty()) {
+            return null;
+        }
+
+        return SupplierLedgerEntry::query()->create([
+            'supplier_id' => $drawdowns->first()->supplier_id,
+            'type' => SupplierLedgerEntryType::Refund->value,
+            'amount' => -$drawdowns->sum(fn (SupplierLedgerEntry $row) => (float) $row->amount),
+            'currency' => $drawdowns->first()->currency,
+            'reference_type' => 'order',
+            'reference_id' => $order->id,
+            'supplier_reference' => $supplierReference,
+            'created_by' => $adminUserId,
+            'reason' => $reason,
+        ]);
     }
 
     /**

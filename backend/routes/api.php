@@ -711,6 +711,11 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::get('/export', [CustomerAnalyticsController::class, 'export']);
     });
 
+    // ADR-102 2026-12-01 addendum — the one exit from delivered: it undoes money, so super admin only.
+    Route::middleware('admin.role:super_admin')->prefix('orders')->group(function () {
+        Route::post('/{order}/reopen-after-late-failure', [OrderController::class, 'reopenAfterLateFailure']);
+    });
+
     Route::middleware('admin.role:super_admin,admin')->prefix('orders')->group(function () {
         Route::get('/', [OrderController::class, 'index']);
         // ADR-092/ADR-108: registered before {order} so the literal

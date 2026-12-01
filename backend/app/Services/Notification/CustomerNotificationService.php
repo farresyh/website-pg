@@ -7,10 +7,12 @@ use App\Models\JokiSetting;
 use App\Models\Membership;
 use App\Models\MessageSubscription;
 use App\Models\Order;
+use App\Models\OrderResendAttempt;
 use App\Models\PlatformSettings;
 use App\Models\Voucher;
 use App\Models\VoucherRedemption;
 use App\Models\WhatsappContact;
+use App\Services\Fulfillment\LateFailureReopenService;
 use App\Services\Membership\MembershipReminderService;
 use App\Services\Order\DeliveryStatus;
 use App\Support\BrandIdentity;
@@ -461,6 +463,21 @@ final class CustomerNotificationService
     }
 
     /**
+     * ADR-102 2026-12-01 addendum: an order delivered again after a
+     * late-failure reopen gets a fresh receipt. Empty for every order never
+     * reopened, so their key is unchanged.
+     */
+    private function reopenSuffix(Order $order): string
+    {
+        $reopens = OrderResendAttempt::query()
+            ->where('order_id', $order->id)
+            ->where('attempt_type', LateFailureReopenService::ATTEMPT_TYPE)
+            ->count();
+
+        return $reopens === 0 ? '' : ":reopen:{$reopens}";
+    }
+
+    /**
      * Second 2026-11-26 addendum, decision 4: the first receipt to a checkout
      * number opted in because someone asked about its order says why, once.
      */
@@ -483,7 +500,7 @@ final class CustomerNotificationService
 
             $this->queue(
                 event: self::EVENT_DELIVERED_RECEIPT,
-                dedupeKey: self::EVENT_DELIVERED_RECEIPT.':order:'.$order->id.$this->recipientSuffix($order, $to),
+                dedupeKey: self::EVENT_DELIVERED_RECEIPT.':order:'.$order->id.$this->recipientSuffix($order, $to).$this->reopenSuffix($order),
                 to: $to,
                 message: OrderStatusCard::render($order, $this->brand($order->affiliate_id))."\n\n".$footer,
                 orderId: $order->id,

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ConfirmOrderDeliveryFailedRequest;
 use App\Http\Requests\MarkOrderDeliveredRequest;
+use App\Http\Requests\ReopenAfterLateFailureRequest;
 use App\Http\Requests\ResendOrderDeliveryRequest;
 use App\Jobs\FulfillOrderJob;
 use App\Jobs\ResendOrderDeliveryJob;
@@ -19,6 +20,7 @@ use App\Models\OrderCredential;
 use App\Models\Package;
 use App\Models\WhatsappContact;
 use App\Services\Checkout\CheckoutInputValidator;
+use App\Services\Fulfillment\LateFailureReopenService;
 use App\Services\Fulfillment\OrderFulfillmentException;
 use App\Services\Fulfillment\OrderFulfillmentService;
 use App\Services\Fulfillment\OrderResendService;
@@ -775,6 +777,21 @@ class OrderController extends Controller
     }
 
     /**
+     * ADR-102 2026-12-01 addendum (PRD §16 item 211): Delivered → Failed after
+     * the supplier failed it late. Super admin only (route); the service owns
+     * the gate, the lock and the money it undoes.
+     */
+    public function reopenAfterLateFailure(ReopenAfterLateFailureRequest $request, Order $order, LateFailureReopenService $reopen): JsonResponse
+    {
+        // ADR-018 decision #2: a sandbox order has no real money to undo.
+        if ($order->is_test) {
+            abort(404);
+        }
+
+        return $this->orderDetailResponse($reopen->reopen($order, $request->validated('note'), $request->user()));
+    }
+
+    /**
      * ADR-073 decision 7: Refund to Wallet replaces Issue Voucher for a
      * Reseller-wallet order — a thin caller of OrderSettlementService
      * (ADR-094 2026-10-04 addendum), which owns the gate (Failed or
@@ -967,6 +984,10 @@ class OrderController extends Controller
             // order (null: earned nothing). platform_profit/affiliate_profit
             // above stay the expected figures.
             'earned_profit' => $order->earnedProfit(),
+            // ADR-102 2026-12-01 addendum: shows Reopen on the late-result banner.
+            'reopenable_after_late_failure' => $order->delivery_status === DeliveryStatus::Delivered
+                && ! $order->isCombo()
+                && LateFailureReopenService::evidence($order) !== null,
             // ADR-111 addendum — one "Cost Price" figure, not two
             // competing columns (raw `cost_price` catalog snapshot vs
             // `real_cost_price_sen`): whichever cost actually went into

@@ -142,8 +142,67 @@ final class LedgerService
             return;
         }
 
-        $this->write(LedgerOwnerType::Platform, null, $order->platform_profit, 'order_profit', 'order', $order->id, at: $now);
-        $this->write(LedgerOwnerType::Affiliate, $order->affiliate_id, $order->affiliate_profit, 'order_profit', 'order', $order->id, at: $now);
+        $earlier = $this->orderProfitNets($order);
+        if ($earlier === []) {
+            $this->write(LedgerOwnerType::Platform, null, $order->platform_profit, 'order_profit', 'order', $order->id, at: $now);
+            $this->write(LedgerOwnerType::Affiliate, $order->affiliate_id, $order->affiliate_profit, 'order_profit', 'order', $order->id, at: $now);
+
+            return;
+        }
+
+        // ADR-102 2026-12-01 addendum: delivered again after a late-failure
+        // reopen reversed the first credit. Only a net of zero may be credited
+        // again, as a reasoned row (the first one holds the `dedupe_key`);
+        // anything else is the double credit the backstop exists to stop.
+        if (array_filter($earlier) !== []) {
+            throw new \LogicException("Order #{$order->id} already holds order profit; it is credited again only after a reopen reversed it.");
+        }
+
+        $reason = "Order {$order->order_number} delivered again after a reopen";
+        foreach ([[LedgerOwnerType::Platform, null, $order->platform_profit], [LedgerOwnerType::Affiliate, $order->affiliate_id, $order->affiliate_profit]] as [$owner, $ownerId, $amount]) {
+            if ($amount !== 0) {
+                $this->write($owner, $ownerId, $amount, 'order_profit', 'order', $order->id, reason: $reason, at: $now);
+            }
+        }
+    }
+
+    /**
+     * ADR-102 2026-12-01 addendum (PRD §16 item 211): a delivered order the
+     * supplier failed late gives back what it earned. Negates each owner's net
+     * `order_profit` (corrections included, so what was credited, not the
+     * order's profit columns that ADR-105/111 may since have moved); an owner
+     * at zero gets no row. The reason is shown on the affiliate's Commission
+     * Statement, so it names no supplier and no cost. Caller holds the order lock.
+     */
+    public function reverseOrderProfit(Order $order): void
+    {
+        if ($order->is_test) {
+            return;
+        }
+
+        $now = now();
+        foreach ($this->orderProfitNets($order) as $owner => $net) {
+            if ($net === 0) {
+                continue;
+            }
+            [$ownerType, $ownerId] = explode(':', $owner);
+            $this->write($ownerType, $ownerId === '' ? null : (int) $ownerId, -$net, 'order_profit', 'order', $order->id,
+                reason: "Order {$order->order_number} reopened: the delivery failed after it was confirmed", at: $now);
+        }
+    }
+
+    /** @return array<string, int> "owner_type:owner_id" => net sen, empty when nothing was ever credited */
+    private function orderProfitNets(Order $order): array
+    {
+        return LedgerEntry::query()
+            ->where('type', 'order_profit')
+            ->where('reference_type', 'order')
+            ->where('reference_id', $order->id)
+            ->selectRaw('owner_type, owner_id, SUM(amount) as net')
+            ->groupBy('owner_type', 'owner_id')
+            ->get()
+            ->mapWithKeys(fn ($row) => ["{$row->owner_type}:{$row->owner_id}" => (int) $row->net])
+            ->all();
     }
 
     /**
