@@ -245,6 +245,8 @@ export interface OrderDetail extends OrderListItem {
   // ADR-102 2026-12-01 addendum — delivered, not a combo, and the supplier
   // failed it late on the reference that delivered it: shows Reopen.
   reopenable_after_late_failure?: boolean;
+  // ADR-102 2026-12-01 combo addendum — the combo legs Reopen shows on.
+  reopenable_leg_ids?: number[];
   // ADR-111 addendum (2026-09-22) — one Cost Price figure, not two
   // competing ones (`cost_price` catalog snapshot vs the internal
   // `real_cost_price_sen`): whichever cost actually produced the
@@ -531,7 +533,7 @@ export function confirmOrderDeliveryFailed(id: number, values: { note: string })
 }
 
 /** ADR-102 2026-12-01 addendum — Delivered → Failed after a late supplier failure (super admin). */
-export function reopenOrderAfterLateFailure(id: number, values: { note: string }) {
+export function reopenOrderAfterLateFailure(id: number, values: { note: string; leg_id?: number }) {
   return apiFetch<OrderDetail>(`/api/orders/${id}/reopen-after-late-failure`, { method: "POST", body: values });
 }
 
@@ -625,6 +627,7 @@ export function correctManualToDelivered(id: number, values: { supplier_id: numb
 
 export interface LateSupplierResult {
   outcome: "success" | "failure";
+  leg_id: number | null;
   leg_number: number | null;
   supplier_reference: string;
   created_at: string | null;
