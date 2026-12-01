@@ -1,0 +1,187 @@
+<?php
+
+namespace App\Services\Clipper;
+
+use App\Models\AffiliateUser;
+use App\Models\Clipper;
+use App\Models\ClipperTermsAcceptance;
+use App\Services\Auth\AccountOwnerType;
+use App\Services\Membership\PlunkMailer;
+use App\Support\PhoneNumber;
+use Illuminate\Contracts\Auth\PasswordBrokerFactory;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * ADR-148 PR 1 (2026-12-01 addendum S2–S6): the one writer of clipper accounts.
+ *
+ * Sign-up takes no password. The emailed set-password link (the `affiliate_users` broker, 24
+ * hours, single use, as a partner invite) proves the mailbox and sets the password in one step,
+ * which is what marks the email verified. So nobody can pre-register someone else's email with a
+ * password of their own and wait for the owner to verify it.
+ */
+final class ClipperAccountService
+{
+    public function __construct(
+        private readonly PasswordBrokerFactory $brokers,
+        private readonly PlunkMailer $mailer,
+    ) {}
+
+    /**
+     * S4: every outcome the caller can't distinguish. A partner's email, a verified clipper's
+     * email, or a pending one all answer the same; only a pending clipper gets a mail (the link
+     * again, the broker's 60-second throttle applies). The pending profile is never changed.
+     *
+     * @param  array{display_name: string, email: string, phone: string, country: string, language: string, date_of_birth: string}  $data
+     */
+    public function register(array $data, ?string $ip): void
+    {
+        $email = Str::lower(trim($data['email']));
+        $existing = AffiliateUser::query()->where('email', $email)->first();
+
+        if ($existing !== null) {
+            $clipper = $existing->clipperOwner();
+            if ($clipper !== null && $clipper->email_verified_at === null && $clipper->isActive()) {
+                $this->sendLink($existing, $clipper);
+            }
+            Log::info('Clipper sign-up for an email already in use', ['affiliate_user_id' => $existing->id]);
+
+            return;
+        }
+
+        $phone = PhoneNumber::normalize($data['phone']);
+        if (Clipper::query()->where('phone_normalized', $phone)->exists()) {
+            throw self::phoneTaken();
+        }
+
+        try {
+            [$user, $clipper] = DB::transaction(function () use ($data, $email, $phone, $ip) {
+                $clipper = Clipper::query()->create([
+                    'display_name' => trim($data['display_name']),
+                    'country' => Str::upper($data['country']),
+                    'language' => $data['language'],
+                    'phone' => $data['phone'],
+                    'phone_normalized' => $phone,
+                    'date_of_birth' => $data['date_of_birth'],
+                    'cross_border_consent_at' => now(),
+                ]);
+                $user = AffiliateUser::query()->create([
+                    'owner_type' => AccountOwnerType::Clipper,
+                    'owner_id' => $clipper->id,
+                    'name' => $clipper->display_name,
+                    'email' => $email,
+                    'password' => null,
+                    'is_active' => true,
+                ]);
+                ClipperTermsAcceptance::query()->create([
+                    'clipper_id' => $clipper->id,
+                    'terms_version' => ClipperTerms::VERSION,
+                    'ip' => $ip,
+                    'accepted_at' => now(),
+                ]);
+
+                return [$user, $clipper];
+            });
+        } catch (UniqueConstraintViolationException $e) {
+            // Two sign-ups racing: the email loses silently (S4), the phone says so (S6).
+            if (Clipper::query()->where('phone_normalized', $phone)->exists() && ! AffiliateUser::query()->where('email', $email)->exists()) {
+                throw self::phoneTaken();
+            }
+
+            return;
+        }
+
+        $this->sendLink($user, $clipper);
+    }
+
+    /**
+     * Set or reset the password from the emailed link. Clippers only: a partner's reset token is
+     * refused here like a wrong one. The first success verifies the email; every success ends the
+     * old sessions.
+     */
+    public function setPassword(string $email, string $token, string $password): void
+    {
+        $user = AffiliateUser::query()->where('email', Str::lower(trim($email)))->first();
+        if ($user === null || $user->owner_type !== AccountOwnerType::Clipper) {
+            throw ValidationException::withMessages(['email' => [__(Password::INVALID_TOKEN)]]);
+        }
+
+        $status = $this->brokers->broker('affiliate_users')->reset(
+            ['email' => $user->email, 'token' => $token, 'password' => $password],
+            function (AffiliateUser $user, string $password) {
+                DB::transaction(function () use ($user, $password) {
+                    $user->forceFill(['password' => Hash::make($password), 'remember_token' => Str::random(60)])->save();
+                    $clipper = $user->clipperOwner();
+                    if ($clipper !== null && $clipper->email_verified_at === null) {
+                        $clipper->forceFill(['email_verified_at' => now()])->save();
+                    }
+                    $user->tokens()->delete();
+                });
+            },
+        );
+
+        if ($status !== Password::PasswordReset) {
+            throw ValidationException::withMessages(['email' => [__($status)]]);
+        }
+    }
+
+    /** Forgot password: an active clipper gets the link; anyone else gets nothing (the caller answers generically). */
+    public function sendPasswordLink(string $email): string
+    {
+        $user = AffiliateUser::query()->where('email', Str::lower(trim($email)))->first();
+        $clipper = $user?->clipperOwner();
+        if ($clipper === null || ! $clipper->isActive() || ! $user->is_active) {
+            return Password::INVALID_USER;
+        }
+
+        return $this->sendLink($user, $clipper);
+    }
+
+    /** S5: suspension ends every session at once; EnsureAccountType and login refuse it from then. */
+    public function suspend(Clipper $clipper, string $reason): void
+    {
+        DB::transaction(function () use ($clipper, $reason) {
+            $clipper->forceFill(['status' => ClipperStatus::Suspended, 'status_reason' => $reason, 'status_changed_at' => now()])->save();
+            $clipper->login?->tokens()->delete();
+        });
+    }
+
+    public function reactivate(Clipper $clipper): void
+    {
+        $clipper->forceFill(['status' => ClipperStatus::Active, 'status_reason' => null, 'status_changed_at' => now()])->save();
+    }
+
+    private function sendLink(AffiliateUser $user, Clipper $clipper): string
+    {
+        $welcome = $clipper->email_verified_at === null;
+
+        return $this->brokers->broker('affiliate_users')->sendResetLink(
+            ['email' => $user->email],
+            fn (AffiliateUser $user, string $token) => $this->mailer->sendView(
+                $user->email,
+                ClipperMailCopy::subject($clipper->language, $welcome),
+                'emails.clipper-set-password',
+                [
+                    'copy' => ClipperMailCopy::setPassword($clipper->language, $welcome),
+                    'name' => $clipper->display_name,
+                    'url' => self::setPasswordUrl($token, $user->email),
+                ],
+            ),
+        );
+    }
+
+    public static function setPasswordUrl(string $token, string $email): string
+    {
+        return rtrim((string) config('services.clippers.url'), '/').'/set-password?'.http_build_query(['token' => $token, 'email' => $email]);
+    }
+
+    private static function phoneTaken(): ValidationException
+    {
+        return ValidationException::withMessages(['phone' => ['This phone number is already registered.']]);
+    }
+}
