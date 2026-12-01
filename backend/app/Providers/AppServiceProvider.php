@@ -40,6 +40,7 @@ use App\Services\PlayerValidation\MlbbPlayerValidator;
 use App\Services\PlayerValidation\PlayerValidatorRegistry;
 use App\Services\PlayerValidation\Providers\IsanMlbbValidator;
 use App\Services\PlayerValidation\Providers\RedxGameValidator;
+use App\Services\PlayerValidation\Providers\SynostoreMlbbValidator;
 use App\Services\PlayerValidation\Providers\UniplayValidator;
 use App\Services\ReportAssistant\Gemini\FakeGeminiClient;
 use App\Services\ReportAssistant\Gemini\GeminiApiClient;
@@ -354,8 +355,8 @@ class AppServiceProvider extends ServiceProvider
             );
         });
 
-        // MLBB's validator chain — isan -> UniPlay (ADR-005 2026-11-16
-        // addendum; RedxGame left the chain, it 403s our server). Bound under 'player-validator.mlbb'
+        // MLBB's validator chain — isan -> UniPlay -> Synostore (ADR-005 2026-11-16, 2026-12-01
+        // addenda; RedxGame left the chain, it 403s our server). Bound under 'player-validator.mlbb'
         // so PlayerValidatorRegistry resolves it like any validator key; the
         // public Game ID Checker reuses it (ADR-123 2026-10-28 addendum).
         $mlbbChain = function () {
@@ -369,6 +370,10 @@ class AppServiceProvider extends ServiceProvider
                 new UniplayValidator(
                     baseUrl: $config['uniplay']['base_url'],
                     timeoutSeconds: $config['uniplay']['timeout'],
+                ),
+                new SynostoreMlbbValidator(
+                    baseUrl: $config['synostore']['base_url'],
+                    timeoutSeconds: $config['synostore']['timeout'],
                 ),
             ]);
         };
@@ -583,6 +588,11 @@ class AppServiceProvider extends ServiceProvider
             Limit::perHour(10)->by('onboarding-apply-hour:'.$request->ip()),
         ]);
         RateLimiter::for('onboarding', fn (Request $request) => Limit::perMinute(60)->by('onboarding:'.$request->ip()));
+        // ADR-148 S6: PekanClip sign-up, per IP (Turnstile is the other half).
+        RateLimiter::for('clipper-register', fn (Request $request) => [
+            Limit::perMinute(3)->by('clipper-register-min:'.$request->ip()),
+            Limit::perHour(10)->by('clipper-register-hour:'.$request->ip()),
+        ]);
 
         RateLimiter::for('otp-request', function (Request $request) {
             return [

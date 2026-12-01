@@ -166,6 +166,25 @@ final class OrderStatusService
         return DeliveryStatus::NotStarted;
     }
 
+    /**
+     * ADR-102 2026-12-01 addendum (PRD §16 item 211): the one exit from
+     * Delivered. The supplier failed, on the order's current reference, a
+     * transaction it had confirmed; Failed (not NeedsReview, whose resend
+     * replays the same reference and so the same failure) opens Resend with
+     * a new reference, Issue Voucher and the wallet refund. Only
+     * LateFailureReopenService calls it, behind its evidence gate.
+     */
+    public function reopenAfterLateFailure(DeliveryStatus $currentDeliveryStatus): DeliveryStatus
+    {
+        if ($currentDeliveryStatus !== DeliveryStatus::Delivered) {
+            throw new InvalidOrderTransitionException(
+                "Cannot reopen after a late supplier failure: delivery_status is {$currentDeliveryStatus->value}, must be delivered",
+            );
+        }
+
+        return DeliveryStatus::Failed;
+    }
+
     public function markPending(DeliveryStatus $currentDeliveryStatus): DeliveryStatus
     {
         if ($currentDeliveryStatus !== DeliveryStatus::Processing) {

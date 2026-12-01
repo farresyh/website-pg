@@ -64,6 +64,11 @@ class EnsureAccountType
             }
         }
 
+        // ADR-148 S5: suspension deletes a clipper's tokens; a stray one gets the same denial.
+        if ($expected === AccountOwnerType::Clipper && ! ($user->clipperOwner()?->isActive() ?? false)) {
+            throw new HttpException(403, 'Forbidden: account suspended.');
+        }
+
         return $next($request);
     }
 }

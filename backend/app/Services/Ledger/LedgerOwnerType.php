@@ -33,6 +33,8 @@ enum LedgerOwnerType: string
     case Platform = 'platform';
     case Affiliate = 'affiliate';
     case ResellerWallet = 'reseller_wallet';
+    // ADR-148 decision 35: `('clipper', <clippers.id>)`, what we owe a clipper for counted views.
+    case Clipper = 'clipper';
 
     /**
      * Normalize a value that may already be an enum or a raw string

@@ -407,6 +407,9 @@ Route::prefix('catalog')->middleware('storefront.brand')->group(function () {
 // Sanctum guard (config/auth.php). Own throttle buckets from day one:
 // per the lesson above every throttle:N route needs its own prefix or
 // it silently shares one per-IP bucket with every other prefixless one.
+// ADR-148 (PekanClip): the clipper endpoints live in their own file.
+Route::prefix('clipper')->group(base_path('routes/clipper.php'));
+
 Route::prefix('affiliate')->group(function () {
     Route::post('/login', [AffiliateAuthController::class, 'login'])->middleware('throttle:5,1,affiliate-login');
     Route::post('/set-password', [AffiliateAuthController::class, 'setPassword'])->middleware('throttle:6,1,affiliate-set-password');
@@ -706,6 +709,11 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::get('/customers', [CustomerAnalyticsController::class, 'customers']);
         Route::get('/customers/{email}', [CustomerAnalyticsController::class, 'show']);
         Route::get('/export', [CustomerAnalyticsController::class, 'export']);
+    });
+
+    // ADR-102 2026-12-01 addendum — the one exit from delivered: it undoes money, so super admin only.
+    Route::middleware('admin.role:super_admin')->prefix('orders')->group(function () {
+        Route::post('/{order}/reopen-after-late-failure', [OrderController::class, 'reopenAfterLateFailure']);
     });
 
     Route::middleware('admin.role:super_admin,admin')->prefix('orders')->group(function () {

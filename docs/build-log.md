@@ -3135,3 +3135,86 @@ Three read-only forks audited `prd.md`, the ADR log, and every AGENTS.md plus `f
 - ADR-132 and ADR-138: build-name addenda (no `AffiliatePayoutService`, no `PriceSwingPolicy`). Index rows for ADR-116, 141 and 150 shortened, and ADR-150's build status taken out.
 - Left as is: the §14 snapshot line (dated 2026-11-22, so history).
 - Recorded here (it was waiting for a docs PR): the first server-side purchase deliveries (ADR-151). Order 1374 on 2026-11-29 16:58 UTC went to GA4, Meta and TikTok, each `sent` on attempt 1. By 2026-12-01, 11 orders had gone to each of the three vendors, all `sent`, none failed (`tracking_deliveries`, prod read-only).
+
+## 2026-12-01 — Release #923 (item 210 Commission Statement, CS knowledge hygiene)
+
+**Released** `staging`→`main` via PR #923 (the founder asked): merge `faff3db8`; every CI job green, then the deploy job; box release `84430614`; migration batch 90 (`2026_11_30_120000_cs_knowledge_hygiene`). Vercel production deploys for admin, portal, storefront and docs succeeded. Carries #921 (ADR-152), #920 (ADR-136 2026-11-30 addendum) and docs #919, #922.
+
+**Checked on prod (read-only).** `/api/health` 200; the admin and portal log-in pages answer 200; `cs_knowledge_entries.use_count` is gone. PajoStore's statement list is `2026-11` only. Its November figures: `CS-0005-202611`, opening 0, 122 orders at 5% (RM 186.14) and 385 at 6% (RM 1,497.12), commission RM 1,683.26, no fees, payouts or adjustments, closing RM 1,683.26, note = payout ticket #1 for RM 1,683.26 with nothing left, bank from the ticket's snapshot.
+
+**Founder actions after release.** Edit CS knowledge entry E19 (it stays out of the prompt until then, #920); approve and record PajoStore's payout ticket #1; set Syuki's fee row to end in January 2027 if the terms are December–January.
+
+## 2026-12-01 — MLBB player check: Synostore is the third provider (ADR-005 2026-12-01 addendum)
+
+**What happened (read-only prod).** From 02:39 to 04:02 UTC isan and UniPlay both timed out on every MLBB check: 14 `region_unknown` rows with no provider, no MLBB order in the window. isan timed out from the box and from outside (still down at 04:18 UTC); UniPlay's checker page loaded (200, 0.1 s) but a real lookup hung for 5 s. An unauthenticated POST to its ajax endpoint answered at once, so the lookup behind it hung, not a block of our server. isan answered twice at 04:03–04:04 and one MLBB order followed at 04:05.
+
+**Stores tried for a third source** (isan's README sample ID and a made-up one only, no customer ID sent): OuraStore 403s every non-browser request (BJKREATIF WAF page), dropped. Gamevion `/api/b2c/check` (`game: mlbb_sgmy`) works from the box but calls a non-Malaysian ID `invalid`. SynoStore `POST /api/mlbb-region` works from the box while isan is down.
+
+**Built** on `fix/mlbb-synostore-validator`: `SynostoreMlbbValidator` (invalid only on 200 + `ok: false` + not `unavailable` + "tidak dijumpai"; everything else unavailable), last in the MLBB chain for checkout, the reseller bot and the public checker. `MlbbPlayerValidator` stops at a confirmed invalid, so typos never reach Synostore. Timeouts isan 3 s, UniPlay 3 s (were 5 s), Synostore 6 s; the 8 s deadline is unchanged. Prod `.env` sets none of these keys, so the config defaults apply.
+
+**Verified.** `SynostoreMlbbValidatorTest` (6) and two new chain tests, red first; backend suite 4,451 green. The real class against synostore.com from local tinker: the sample ID → valid, "Outrageous Dominance", `ID`; a made-up ID → invalid.
+
+**After release, check:** the first `player_validations.provider = 'synostore'` row, and no `SynostoreMlbbValidator` warnings while isan and UniPlay answer.
+## 2026-12-01 — PekanClip PR 1: clipper accounts (ADR-148 2026-12-01 addendum)
+
+**Built** on `feature/pekanclip-accounts`: `AccountOwnerType::Clipper` and `LedgerOwnerType::Clipper`; `clippers` (profile, `phone_normalized` unique, status, `email_verified_at`, cross-border consent time) and `clipper_terms_acceptances`; `platform_settings.clipper_signups_open` (default off). `ClipperAccountService` is the one writer: register, set password, password link, suspend, reactivate. `/api/clipper/{register,login,set-password,forgot-password,me,logout}` in `routes/clipper.php`, included from `routes/api.php`. `EnsureAccountType` denies a suspended clipper; the partner login, `/api/affiliate/me` and the partner forgot-password refuse or ignore clipper rows; `AffiliateUser::ownerBusinessName()` has a Clipper arm (T12). `CLIPPERS_URL` in services and CORS. Set-password email in the clipper's language (`ClipperMailCopy`, ms/id/en, no i18n library).
+
+**Changed from the addendum while building.** S2 said "email verified before a password account can sign in". Reading the code showed that a sign-up that takes a password still lets an attacker register a victim's email with the attacker's password and wait for the victim to click "verify". So sign-up takes no password: the emailed link (the `affiliate_users` broker, 24 hours, single use, as a partner invite) sets the password, and that is what verifies the email. A second sign-up for a pending email only resends the link and never changes the profile.
+
+**Verified.** `ClipperAccountTest` (16), red first; `RouteAccessTest`'s public-route list gains the four clipper routes. Backend suite 4,459 green. Local dev DB migrated (`2026_12_01_140000_create_clippers_tables`).
+
+**Gotcha.** The sign-up throttle (3 a minute per IP) returned 429 in a test that made four sign-ups in a row; the test travels a minute.
+
+**Open:** the admin switch for `clipper_signups_open` and an admin clipper list (with suspend) come with the admin PRs; Google sign-in (S1) with PR 7.
+
+## 2026-12-01 — PekanClip PR 2: the public site on `clippers.` (ADR-148 build plan PR 2)
+
+**Built** on `feature/pekanclip-site` (on top of PR 1): the PekanClip pages under `reseller/src/app/clip/*` (front page, sign-up, sign-in, set password, forgot password, signed-in home, Terms, Privacy), served only on the `clippers.` host. `proxy.ts` rewrites `/x` there to `/clip/x` (the portal already owns `/login`, `/set-password` and `/forgot-password`), 404s `/clip` on every other host, sends `X-Robots-Tag: noindex` and gates `/home` on the `pekanclip_session` presence cookie. Own session, API client and route handlers (`/api/clip-login`, `/api/clip-logout`). S8: typed dictionaries ms/id/en with a key-parity test, the language from the `pekanclip_lang` cookie, the profile language after sign-in, and a `lang` parameter on set-password links. Terms and Privacy drafted from ADR-148 in three languages, with the YouTube clauses (§III.A.1–2: bound by the YouTube Terms; YouTube API Services named; Google Privacy Policy linked) and TikTok's answers (our count final; TikTok data deleted on disconnect); the footer shows all four links on every page. Backend: public `GET /api/clipper/status` (sign-ups open, Terms version).
+
+**Verified.** Backend `ClipperAccountTest` (17) and `RouteAccessTest`; portal `tsc`, `eslint`, `npm test` (27, with `i18n.test.ts`), `next build`. In Chrome on `http://clippers.localhost:3002`, against `php artisan serve` with Cloudflare's always-pass Turnstile test keys and Plunk pointed at a local catcher (no real email sent): front page closed and open; sign-up form (Malay); the sign-up itself sent through the API, since this Chrome profile got a 503 for `challenges.cloudflare.com` and the Herd site; the caught Indonesian email; set password, sign in (the site switches to the profile language), home, Terms in Indonesian, sign out (back to `/login`, `/home` then redirects), forgot password (Indonesian email, link opens the page in Indonesian). Host routing by `curl`: `/terms` 200 on `clippers.`, `/clip` 404 on the portal host, `/dashboard` 404 on `clippers.`. Two layout faults found by eye and fixed: the profile panel had no padding (`Facts` is built to sit under a balance hero), and the header kept "Sign in" while signed in.
+
+**Not verified:** the Turnstile widget rendering on the sign-up page (blocked in this Chrome profile); check it on the Vercel preview. The Terms and Privacy text needs the founder's review before merge.
+
+**Then, on the founder's review of the local site (same day):** the front page rebuilt as a marketing page on the structure of the reference's (hero with labelled example previews, a facts strip, three steps with previews, four reasons, an earnings calculator using the crediting rule `floor(views × rate ÷ 1000)`, questions, a call to action), with no audience numbers, testimonials or leaderboard (YouTube's policies forbid ranking channels by views). The signed-in area got its full side menu now (founder): Dashboard, Campaigns, My clips, Earnings & payouts, Connected accounts, Profile, with "coming soon" pages that say what each will hold; a menu toggle below `lg`. Dictionaries split per language (`lib/clip/dict/{en,ms,id}.ts`). Checked in Chrome: the front page in English and Indonesian, the dashboard, a coming-soon page, the side menu (a wrapped badge fixed). Not checked by eye at phone width (the window would not resize).
+
+**Open:** `clippers.pekangame.com` needs a Vercel domain on the portal project and `CLIPPERS_URL` on the backend before the site is public; the Turnstile widget's hostname list needs `clippers.pekangame.com`.
+
+## 2026-12-01 — First late supplier failure: PG-SO3JQ5UW9W9V, refund recorded (production write); the delivered order has no exit (PRD §16 item 211)
+
+**What happened (read-only prod).** Order 1468, PG-SO3JQ5UW9W9V (PUBG Mobile Global 1800 UC, affiliate 6), paid 06:07 UTC. Two attempts failed (sellers PG1, rc 02 and rc 55); the resend on seller PG2 (REF-01M8RBTN06EGV7JFS9MYKJB4TT, trx 6b0e867c9c0fe73b0922e3e7) answered Sukses at 09:05 UTC with `sn` "N/A", so the order went Delivered, `order_profit` platform RM12.89 and affiliate RM0 were credited, and the supplier ledger drew down -408,625 IDR. At 09:42 UTC Digiflazz sent Gagal (rc 02) for the same reference: `late_supplier_results` row 1 and the CRITICAL "Supplier reported failure after the order was delivered" alert, as the 2026-11-15 addendum designed. The first late result ever recorded.
+
+**Refund confirmed.** The founder saw the refund in Digiflazz's Mutasi Saldo. With nothing in flight (10:10 UTC), the live balance read through the adapter was 64,175,201 IDR against a ledger of 63,766,576: a gap of exactly +408,625.
+
+**Production write (founder's go-ahead in chat).** Through the admin (Accounting → Suppliers → DigiFlazz → Correct… → Adjust on the 2026-11-27 transfer, #12): MANUAL_ADJUSTMENT +408,625 IDR, ledger entry 1356, by admin 1 at 10:12:23 UTC, with the order, trx, reference and the confirmation in the reason. After: the ledger showed 64,175,201 IDR, equal to the live balance read just before; the next read (10:13 UTC) differed by -160,700 IDR, the one order then pending at Digiflazz (PG-RR4I3K7XPNJU), which the ledger records only when it finishes.
+
+**The gap.** The customer confirmed the UC did not arrive, but the order stays Delivered: `delivered` is terminal, and Resend, Retry and Issue Voucher show only for failed, needs_review and partially_delivered. Founder: build a proper exit in a new session (grill and money code trace first), PRD §16 item 211.
+
+## 2026-12-01 — Reopen a delivered order after a late supplier failure (PRD §16 item 211, single orders)
+
+**Why.** PG-SO3JQ5UW9W9V (entry above) was delivered, then failed late, and the order had no exit. Grilled with the founder in two rounds (Q1–Q16), then stress-tested by three read-only forks (fulfillment and state; ledger and compensation; downstream readers). Decisions: [ADR-102](./adr/ADR-102-order-delivery-failure-guard-unification.md) and [ADR-127](./adr/ADR-127-financial-truth-dated-facts.md) 2026-12-01 addenda.
+
+**What the stress test changed.** Four findings reshaped the first plan.
+- The resend's supplier charge would have been skipped as a duplicate: `recordOrderDrawdown()` and `drawdown_key` allowed one drawdown per order. Drawdowns are now keyed per supplier reference.
+- A manual refund adjustment leaves the refunded drawdown in cost of sales. The reopen now writes the `REFUND` itself (the enum existed with no writer), and `FundedCostOfSales` nets it per unit.
+- The reversal must negate the ledger sums, not the order's profit columns. `delivered_at` must be cleared (Seller Optimizer, Reseller API).
+- Clearing `recognised_at` would have broken the Transaction Register and the Monthly Summary, which date the first credit by it, so it stays.
+
+**What shipped (branch `fix/reopen-after-late-failure`).**
+- `OrderStatusService::reopenAfterLateFailure()` (Delivered → Failed) and `LateFailureReopenService` (gate and one transaction).
+- `LedgerService::reverseOrderProfit()`, and `creditOrderProfit()` writes a reasoned re-credit only when earlier rows net to zero, else it throws.
+- A `reopen()` beside each instrument's `commit()` (voucher, promo, Night Market card).
+- `SupplierFundingService::recordOrderRefund()`, and the migration adding `supplier_ledger_entries.supplier_reference`, with a backfill and the per-reference `drawdown_key`.
+- The receipt dedupe key gains `:reopen:{n}`, and the late-failure alert wording points to Reopen.
+- Route `POST /api/orders/{order}/reopen-after-late-failure` (super admin group) and the `reopenable_after_late_failure` flag.
+- Admin: a Reopen button on the late-result banner (super admin), `ReopenLateFailureModal`, and a Delivery Logs label.
+
+**Verified.**
+- `LateFailureReopenTest` (8) drives the real Digiflazz webhook: Sukses, late Gagal, reopen, resend Sukses. Ledger nets 892 → 0 → 888 sen. The supplier rows are drawdown, refund and drawdown. December's cost of sales is 112 sen, the delivering charge only. The test also covers the voucher held again, an admin refused, no late failure, a late failure on an earlier reference, a second reopen, a closed month, and a double credit that still throws.
+- The full backend suite is green (4,476; `RouteAccessTest` caught the first route placement under the admin group).
+- The migration ran up, down and up on MySQL 8.4 (docker) and on the local dev DB.
+- Admin `tsc`, `eslint` and unit tests pass.
+- Prod read-only: 1,346 drawdowns, all of which resolve to a reference for the backfill; no `REFUND` row yet.
+
+**Gotcha.** `RouteAccessTest` reads only the first `admin.role` middleware on a route. A route-level `admin.role:super_admin` stacked on the admin group's `super_admin,admin` is effectively super-admin only, but it reads as open to admins. Give such a route its own `super_admin` group.
+
+**Left.** Combo legs (item 211 stays open for them). For order 1468, after release: offset manual entry 1356 with −408,625 IDR (founder's go-ahead), then Reopen and Resend.

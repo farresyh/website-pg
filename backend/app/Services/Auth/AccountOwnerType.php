@@ -17,6 +17,8 @@ enum AccountOwnerType: string
 {
     case Affiliate = 'affiliate';
     case Reseller = 'reseller';
+    // ADR-148 (PekanClip): a clipper's login. Its own endpoints (`/api/clipper/*`), never the portal's.
+    case Clipper = 'clipper';
 
     /**
      * Normalize a value that may already be an enum or a raw string (a

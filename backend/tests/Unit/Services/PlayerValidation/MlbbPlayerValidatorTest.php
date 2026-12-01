@@ -78,6 +78,35 @@ class MlbbPlayerValidatorTest extends TestCase
         $this->assertSame('uniplay', $result->provider);
     }
 
+    /**
+     * ADR-005 2026-12-01 addendum: once a second provider confirms the
+     * invalid answer, the chain stops, so a customer's typo never reaches
+     * the last-resort provider (a competitor's store, Synostore).
+     */
+    public function test_a_confirmed_invalid_answer_stops_the_chain(): void
+    {
+        $first = $this->fakeProvider(PlayerValidationResult::invalid('isan'));
+        $second = $this->fakeProvider(PlayerValidationResult::invalid('uniplay'));
+        $third = $this->fakeProvider(null, new \LogicException('must not be called'));
+
+        $result = (new MlbbPlayerValidator([$first, $second, $third]))->validate('99999999', '9999');
+
+        $this->assertFalse($result->valid);
+        $this->assertSame('uniplay', $result->provider);
+    }
+
+    public function test_an_unconfirmed_invalid_answer_goes_on_to_the_next_answering_provider(): void
+    {
+        $first = $this->fakeProvider(PlayerValidationResult::invalid('isan'));
+        $second = $this->fakeProvider(null, new ProviderUnavailableException('down'));
+        $third = $this->fakeProvider(PlayerValidationResult::valid('synostore', 'Prime.', 'MY'));
+
+        $result = (new MlbbPlayerValidator([$first, $second, $third]))->validate('51049607', '2005');
+
+        $this->assertTrue($result->valid);
+        $this->assertSame('synostore', $result->provider);
+    }
+
     public function test_an_invalid_answer_stands_when_no_later_provider_can_answer(): void
     {
         $first = $this->fakeProvider(PlayerValidationResult::invalid('isan'));
