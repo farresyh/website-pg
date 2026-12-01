@@ -3188,3 +3188,33 @@ Three read-only forks audited `prd.md`, the ADR log, and every AGENTS.md plus `f
 **Production write (founder's go-ahead in chat).** Through the admin (Accounting → Suppliers → DigiFlazz → Correct… → Adjust on the 2026-11-27 transfer, #12): MANUAL_ADJUSTMENT +408,625 IDR, ledger entry 1356, by admin 1 at 10:12:23 UTC, with the order, trx, reference and the confirmation in the reason. After: the ledger showed 64,175,201 IDR, equal to the live balance read just before; the next read (10:13 UTC) differed by -160,700 IDR, the one order then pending at Digiflazz (PG-RR4I3K7XPNJU), which the ledger records only when it finishes.
 
 **The gap.** The customer confirmed the UC did not arrive, but the order stays Delivered: `delivered` is terminal, and Resend, Retry and Issue Voucher show only for failed, needs_review and partially_delivered. Founder: build a proper exit in a new session (grill and money code trace first), PRD §16 item 211.
+
+## 2026-12-01 — Reopen a delivered order after a late supplier failure (PRD §16 item 211, single orders)
+
+**Why.** PG-SO3JQ5UW9W9V (entry above) was delivered, then failed late, and the order had no exit. Grilled with the founder in two rounds (Q1–Q16), then stress-tested by three read-only forks (fulfillment and state; ledger and compensation; downstream readers). Decisions: [ADR-102](./adr/ADR-102-order-delivery-failure-guard-unification.md) and [ADR-127](./adr/ADR-127-financial-truth-dated-facts.md) 2026-12-01 addenda.
+
+**What the stress test changed.** Four findings reshaped the first plan.
+- The resend's supplier charge would have been skipped as a duplicate: `recordOrderDrawdown()` and `drawdown_key` allowed one drawdown per order. Drawdowns are now keyed per supplier reference.
+- A manual refund adjustment leaves the refunded drawdown in cost of sales. The reopen now writes the `REFUND` itself (the enum existed with no writer), and `FundedCostOfSales` nets it per unit.
+- The reversal must negate the ledger sums, not the order's profit columns. `delivered_at` must be cleared (Seller Optimizer, Reseller API).
+- Clearing `recognised_at` would have broken the Transaction Register and the Monthly Summary, which date the first credit by it, so it stays.
+
+**What shipped (branch `fix/reopen-after-late-failure`).**
+- `OrderStatusService::reopenAfterLateFailure()` (Delivered → Failed) and `LateFailureReopenService` (gate and one transaction).
+- `LedgerService::reverseOrderProfit()`, and `creditOrderProfit()` writes a reasoned re-credit only when earlier rows net to zero, else it throws.
+- A `reopen()` beside each instrument's `commit()` (voucher, promo, Night Market card).
+- `SupplierFundingService::recordOrderRefund()`, and the migration adding `supplier_ledger_entries.supplier_reference`, with a backfill and the per-reference `drawdown_key`.
+- The receipt dedupe key gains `:reopen:{n}`, and the late-failure alert wording points to Reopen.
+- Route `POST /api/orders/{order}/reopen-after-late-failure` (super admin group) and the `reopenable_after_late_failure` flag.
+- Admin: a Reopen button on the late-result banner (super admin), `ReopenLateFailureModal`, and a Delivery Logs label.
+
+**Verified.**
+- `LateFailureReopenTest` (8) drives the real Digiflazz webhook: Sukses, late Gagal, reopen, resend Sukses. Ledger nets 892 → 0 → 888 sen. The supplier rows are drawdown, refund and drawdown. December's cost of sales is 112 sen, the delivering charge only. The test also covers the voucher held again, an admin refused, no late failure, a late failure on an earlier reference, a second reopen, a closed month, and a double credit that still throws.
+- The full backend suite is green (4,476; `RouteAccessTest` caught the first route placement under the admin group).
+- The migration ran up, down and up on MySQL 8.4 (docker) and on the local dev DB.
+- Admin `tsc`, `eslint` and unit tests pass.
+- Prod read-only: 1,346 drawdowns, all of which resolve to a reference for the backfill; no `REFUND` row yet.
+
+**Gotcha.** `RouteAccessTest` reads only the first `admin.role` middleware on a route. A route-level `admin.role:super_admin` stacked on the admin group's `super_admin,admin` is effectively super-admin only, but it reads as open to admins. Give such a route its own `super_admin` group.
+
+**Left.** Combo legs (item 211 stays open for them). For order 1468, after release: offset manual entry 1356 with −408,625 IDR (founder's go-ahead), then Reopen and Resend.
