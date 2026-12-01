@@ -3143,3 +3143,15 @@ Three read-only forks audited `prd.md`, the ADR log, and every AGENTS.md plus `f
 **Checked on prod (read-only).** `/api/health` 200; the admin and portal log-in pages answer 200; `cs_knowledge_entries.use_count` is gone. PajoStore's statement list is `2026-11` only. Its November figures: `CS-0005-202611`, opening 0, 122 orders at 5% (RM 186.14) and 385 at 6% (RM 1,497.12), commission RM 1,683.26, no fees, payouts or adjustments, closing RM 1,683.26, note = payout ticket #1 for RM 1,683.26 with nothing left, bank from the ticket's snapshot.
 
 **Founder actions after release.** Edit CS knowledge entry E19 (it stays out of the prompt until then, #920); approve and record PajoStore's payout ticket #1; set Syuki's fee row to end in January 2027 if the terms are December–January.
+
+## 2026-12-01 — PekanClip PR 1: clipper accounts (ADR-148 2026-12-01 addendum)
+
+**Built** on `feature/pekanclip-accounts`: `AccountOwnerType::Clipper` and `LedgerOwnerType::Clipper`; `clippers` (profile, `phone_normalized` unique, status, `email_verified_at`, cross-border consent time) and `clipper_terms_acceptances`; `platform_settings.clipper_signups_open` (default off). `ClipperAccountService` is the one writer: register, set password, password link, suspend, reactivate. `/api/clipper/{register,login,set-password,forgot-password,me,logout}` in `routes/clipper.php`, included from `routes/api.php`. `EnsureAccountType` denies a suspended clipper; the partner login, `/api/affiliate/me` and the partner forgot-password refuse or ignore clipper rows; `AffiliateUser::ownerBusinessName()` has a Clipper arm (T12). `CLIPPERS_URL` in services and CORS. Set-password email in the clipper's language (`ClipperMailCopy`, ms/id/en, no i18n library).
+
+**Changed from the addendum while building.** S2 said "email verified before a password account can sign in". Reading the code showed that a sign-up that takes a password still lets an attacker register a victim's email with the attacker's password and wait for the victim to click "verify". So sign-up takes no password: the emailed link (the `affiliate_users` broker, 24 hours, single use, as a partner invite) sets the password, and that is what verifies the email. A second sign-up for a pending email only resends the link and never changes the profile.
+
+**Verified.** `ClipperAccountTest` (16), red first; `RouteAccessTest`'s public-route list gains the four clipper routes. Backend suite 4,459 green. Local dev DB migrated (`2026_12_01_140000_create_clippers_tables`).
+
+**Gotcha.** The sign-up throttle (3 a minute per IP) returned 429 in a test that made four sign-ups in a row; the test travels a minute.
+
+**Open:** the admin switch for `clipper_signups_open` and an admin clipper list (with suspend) come with the admin PRs; Google sign-in (S1) with PR 7.
