@@ -231,12 +231,13 @@ return [
     // one storefront request; a slow/hung provider must fail fast so
     // the next one in the chain still gets a chance.
     'player_validators' => [
-        // First in MLBB's chain (ADR-005 2026-11-16 addendum). 5s so UniPlay
-        // still starts inside MlbbPlayerValidator's 8s deadline when isan
-        // times out. ~0.13s measured from the prod box, 2026-11-16.
+        // First in MLBB's chain (ADR-005 2026-11-16 addendum). ~0.13s
+        // measured from the prod box, 2026-11-16. 3s (was 5s, ADR-005
+        // 2026-12-01) so that when isan and UniPlay both time out, Synostore
+        // still starts inside MlbbPlayerValidator's 8s deadline.
         'isan' => [
             'base_url' => env('ISAN_MLBB_BASE_URL', 'https://mlbb-api.isan.eu.org'),
-            'timeout' => (int) env('ISAN_MLBB_TIMEOUT_SECONDS', 5),
+            'timeout' => (int) env('ISAN_MLBB_TIMEOUT_SECONDS', 3),
         ],
         // Free Fire, Genshin, HSR, ZZZ only since ADR-005 2026-11-16 (it
         // left MLBB's chain). Typical: ~1.5s cold, ~0.15s repeat.
@@ -248,10 +249,16 @@ return [
             // would turn a typo into "contact support".
             'standalone_timeout' => (int) env('REDXGAME_STANDALONE_TIMEOUT_SECONDS', 10),
         ],
-        // MLBB fallback after isan, last in the chain.
+        // MLBB fallback after isan. 3s (was 5s), same reason as isan's.
         'uniplay' => [
             'base_url' => env('UNIPLAY_BASE_URL', 'https://uniplay.id'),
-            'timeout' => (int) env('UNIPLAY_TIMEOUT_SECONDS', 5),
+            'timeout' => (int) env('UNIPLAY_TIMEOUT_SECONDS', 3),
+        ],
+        // Last in MLBB's chain (ADR-005 2026-12-01 addendum). A new ID took
+        // ~3s from the prod box (2026-12-01), a repeat ~0.1s.
+        'synostore' => [
+            'base_url' => env('SYNOSTORE_BASE_URL', 'https://synostore.com'),
+            'timeout' => (int) env('SYNOSTORE_TIMEOUT_SECONDS', 6),
         ],
     ],
 

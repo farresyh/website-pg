@@ -5,13 +5,14 @@ namespace App\Services\PlayerValidation;
 use Illuminate\Support\Facades\Log;
 
 /**
- * MLBB's fallback chain — isan -> UniPlay, in that priority order
- * (ADR-005 2026-11-16 addendum). Each provider's
+ * MLBB's fallback chain — isan -> UniPlay -> Synostore, in that priority
+ * order (ADR-005 2026-11-16 and 2026-12-01 addenda). Each provider's
  * ProviderUnavailableException is caught and logged, then
  * the next is tried. An invalid answer from any provider but the last is
- * confirmed by the next one, and stands only when no later provider can
- * answer (ADR-005 2026-11-25 addendum: isan once answered "Not found"
- * for every ID). Only when every provider is unavailable does
+ * confirmed by the next one that answers, and stands only when no later
+ * provider can answer (ADR-005 2026-11-25 addendum: isan once answered
+ * "Not found" for every ID); a confirmed invalid ends the chain (2026-12-01
+ * addendum). Only when every provider is unavailable does
  * this itself throw. Callers treat that identically to
  * "region_unknown" (per the founder's decision): block checkout,
  * direct the customer to contact support.
@@ -58,7 +59,9 @@ final class MlbbPlayerValidator implements PlayerValidator
                 continue;
             }
 
-            if ($result->valid) {
+            // A second provider's invalid confirms the first: stop, so a typo
+            // never reaches the last-resort provider (ADR-005 2026-12-01).
+            if ($result->valid || $invalid !== null) {
                 return $result;
             }
 
