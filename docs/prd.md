@@ -861,6 +861,7 @@ before building.
 - **85** Membership renewal reminder on WhatsApp ([ADR-068](./adr/ADR-068-self-serve-membership-subscription-payment.md) 2026-11-29 addendum, Accepted): trigger fired (12 active members, 2026-11-29); grilled and stress-tested 2026-11-29. The member opts in by message; one subscription store for every opt-in; one STOP. PR 1 (shared store, STOP, resolver, footer, send-time re-check) built 2026-11-29, PR #909; PR 2 (the reminder) built 2026-11-29, PR #910. **Released 2026-11-29 via #911, switch off.** Open: the founder switches it on and opts in from a real member; a later release drops `night_market_alerts`. Details below.
 
 **B. Needs a short grill / ADR addendum first** (in this order, founder, 2026-11-24; 190, 81, 105 and 204 done, see Recently closed)
+- **211** Reopen a delivered order after a late supplier failure (ADR-102 addendum to write, founder, 2026-12-01): a Gagal after Sukses is recorded and alerted, but a Delivered order has no exit, so it cannot be resent or compensated. First case PG-SO3JQ5UW9W9V (2026-12-01). Grill and money code-trace first. Details below.
 - **150** Promote Membership and Night Market to buyers (widened 2026-11-29): its trigger fired (12 active members). First a banner on the order status page, then a line in the Delivered receipt once the founder has asked the lawyer about it. Grill after item 85. Details below.
 
 **C. Founder actions (no code)**
@@ -1244,6 +1245,25 @@ before building.
      the transfer abroad (lawyer questions with item 150). After release:
      the founder registers Meta, TikTok and Clarity; each is verified in its
      vendor test tool.
+
+211. **Reopen a delivered order after a late supplier failure** (ADR-102
+     addendum to write, founder, 2026-12-01). The 2026-11-15 addendum records a
+     Gagal that arrives after a Sukses (`late_supplier_results`) and emails an
+     alert, but `delivered` is terminal (`OrderStatusService` has no exit) and
+     Resend, Retry and Issue Voucher show only for failed, needs_review and
+     partially_delivered. So a customer whose credit never arrived cannot be
+     resent or compensated through the order. First case: PG-SO3JQ5UW9W9V (PUBG
+     Global 1800 UC, affiliate 6), Sukses 09:05 UTC then Gagal 09:42 UTC on
+     2026-12-01; Digiflazz refunded 408,625 IDR (recorded as a manual
+     adjustment, build-log); the customer confirmed the UC did not arrive.
+     Founder (2026-12-01): build it properly in a new session, not as a patch.
+     To grill: the exit (Delivered → Needs Review, only with a late failure on
+     the current reference, audited); the order profit already credited on
+     delivery (`order_profit`, its `dedupe_key`) against Resend's recompute
+     (ADR-105) and the combo residual (ADR-107); the affiliate share; whether
+     the supplier refund adjustment is recorded by the same action; the
+     customer message; combo legs; the storefront and portal status. Run the
+     money code trace (ledger, fulfillment, readers) before Accepted.
 
 203. **PekanClip, campaign clippers** ([ADR-148](./adr/ADR-148-campaign-clippers.md), Accepted for the
      core 2026-12-01; proposed 2026-11-24). A clip budget for the whole campaign (default RM200) and rate
