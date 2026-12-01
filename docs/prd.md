@@ -856,6 +856,7 @@ feature.** Every open item, sorted by what it needs to finish. Re-verify
 before building.
 
 **A. Buildable now: code, no new design**
+- **203** PekanClip, campaign clippers ([ADR-148](./adr/ADR-148-campaign-clippers.md), Accepted for the core 2026-12-01): the core (accounts, clip terms, review, ledger, payout, site) is built now in eight PRs; TikTok stays in Sandbox until its written consent (new request 2026-12-01, ref 7414270a3a187a18) and YouTube until its API Compliance Audit answer. Details below.
 - **85** Membership renewal reminder on WhatsApp ([ADR-068](./adr/ADR-068-self-serve-membership-subscription-payment.md) 2026-11-29 addendum, Accepted): trigger fired (12 active members, 2026-11-29); grilled and stress-tested 2026-11-29. The member opts in by message; one subscription store for every opt-in; one STOP. PR 1 (shared store, STOP, resolver, footer, send-time re-check) built 2026-11-29, PR #909; PR 2 (the reminder) built 2026-11-29, PR #910. **Released 2026-11-29 via #911, switch off.** Open: the founder switches it on and opts in from a real member; a later release drops `night_market_alerts`. Details below.
 
 **B. Needs a short grill / ADR addendum first** (in this order, founder, 2026-11-24; 190, 81, 105 and 204 done, see Recently closed)
@@ -870,7 +871,6 @@ before building.
 **D. Waiting on a trigger: don't build early**
 - **187** Night Market and the storefront engagement changes ([ADR-141](./adr/ADR-141-night-market.md) 2026-11-27 addendum, Accepted; [ADR-123](./adr/ADR-123-public-game-id-checker.md) 2026-11-27 addendum): grilled, stress-tested and simulated 2026-11-27. PR 1 (bottom bar, Menu grid drawer, Membership tab, Quick Top-Up off on mobile) built 2026-11-27, PR #884; PR 2 (recent-purchases ticker, ADR-141 2026-11-27 build addendum) built 2026-11-27, PR #885; PR 3 split into 3a (pricing core and checkout, built 2026-11-27, PR #886), 3b (card dealing, gate, endpoints, built 2026-11-27, PR #887) and 3c (admin view, reports, alerts, built 2026-11-27, PR #888) (ADR-141 2026-11-27 build addenda); PR 4 split into 4a (page, nav, checkout, built 2026-11-28, PR #889) and 4b (Friday notifications, built 2026-11-28, PR #890) (ADR-141 2026-11-28 addenda). All built; released via #891 (2026-11-28); the founder switched it on for PekanGame and OhahaStore on 2026-11-28 (first live weekend); the newcomer-swap fix, step scroll, iOS field zoom and bottom-nav spacing via #892, released via #893. Open: the six-week success check (decision 29). Details below.
 - **200** Digiflazz seller optimizer ([ADR-146](./adr/ADR-146-digiflazz-seller-optimizer.md), Accepted, founder, 2026-11-21): the backend picks each SKU's seller in the Digiflazz buyer panel (cheapest available, per-game Auto / Trusted list / Manual, 06:00, 19:00 and 23:00 MYT), replacing the founder's PC script. Grilled, stress-tested and code-traced 2026-11-21. Phase 1 (Off / Dry run, `/middleware/seller-optimizer`, monthly-saving estimate) built 2026-11-23 (ADR-146 2026-11-23 addendum, items 1–14) and live via #840, #846 and #848; the founder pasted the panel cookie and set Dry run the same day (runs #3–#5 completed). Reviewed 2026-11-28 (ADR-146 2026-11-28 addendum): runs #3–#21 put PG1 on the cheapest seller (run #21: `PUBGG_1800_PG1` → SATSETSATSET); S4 answered yes (keep the pace); PUBG starts on Auto, Trusted list set by the founder if needed; estimate RM−16 to RM271 a month, about RM30 of it outside PUBG. The cookie ran out every ~48 hours because renewals were dropped; fixed in #902, released via #903 (2026-11-28). Phase 2 (Live) grilled, stress-tested and code-traced 2026-11-29 (ADR-146 2026-11-29 addendum: one code per save, read-back, the ordinary price sync after a Live run, default Manual, alerts once a day); PR #905, released via #906 (2026-11-29). Live since 2026-11-29 for MLBB Malaysia, MLBB Indonesia and PUBG Mobile Global (founder); first Live run #23: 51 of 51 saves accepted, the cookie renewed and stored, the price sync after it put all 51 on the new sellers' prices. Open: watch PUBG failures on the cheaper sellers (Trusted list if they fail) and the next scheduled runs; then the other games one by one; retire the PC script when every game is Auto.
-- **203** Campaign clippers ([ADR-148](./adr/ADR-148-campaign-clippers.md), Proposed, founder, 2026-11-24): clippers clip a KOL campaign's content and are paid per 1,000 verified views. Trigger: TikTok's express written consent for commercial use (requested 2026-11-26); build only after it. Details below.
 - **202** Supplier cutoff and Price Sync revamp ([ADR-147](./adr/ADR-147-supplier-cutoff-and-price-sync-revamp.md), founder, 2026-11-22): all four PRs released via #832 on 2026-11-22. Open (triggers): review flap churn on `status_since` data on 2026-12-06 (two weeks); check the first real failover and the first hold on prod when they happen (none yet). Details below.
 - **178** SEO meta strategy and per-game "About this game" content (ADR-140, founder, 2026-11-11). Built and released in #783. Open (triggers 2026-12-09, 2027-01-06): the founder's backlinks and the +4/+8-week Search Console checks; the +2-week check ran 2026-11-26 (MLBB Malaysia indexed, Discovery 2%→7%, 5 external links, none to a game page; build-log 2026-11-26). Details below.
 - **186** Player-ID check for Free Fire, Genshin, HSR and ZZZ is down: RedxGame's Cloudflare answers 403 to our server since about 2026-11-06, and RedxGame gives official access only to its resellers (buying at its prices). MLBB is restored via isan (release #802). isan's Free Fire lookup gives a nickname but no region; its Genshin/HSR/ZZZ lookups answer "Not found" even for the founder's real UIDs (2026-11-16). Founder's decision (2026-11-17): the check is switched off for all nine (`player_validator_enabled` = 0 on every Free Fire game, Genshin, HSR and ZZZ; checked on prod) and stays off. Trigger: official access from RedxGame or another official checker. Details below.
@@ -1244,19 +1244,22 @@ before building.
      the founder registers Meta, TikTok and Clarity; each is verified in its
      vendor test tool.
 
-203. **Campaign clippers** ([ADR-148](./adr/ADR-148-campaign-clippers.md), Proposed,
-     founder, 2026-11-24). A clip budget for the whole campaign (default RM200) and rate
+203. **PekanClip, campaign clippers** ([ADR-148](./adr/ADR-148-campaign-clippers.md), Accepted for the
+     core 2026-12-01; proposed 2026-11-24). A clip budget for the whole campaign (default RM200) and rate
      (default RM2 per 1,000 verified views) on each KOL campaign; clippers
      connect TikTok (Login Kit) or YouTube, submit public clips; the system
      checks each one and an admin reviews only new clippers' first clips, big
      earners, flags and a sample (disclosure toggle required); views are
      tracked every 12 hours for 30 days and credited to a `clipper` ledger
      balance, paid monthly (TT in RM for foreign clippers). Grilled and
-     code-traced 2026-11-24. TikTok answered 2026-11-26 (ADR-148 addendum):
-     commercial use needs TikTok's express written consent, separate from App
-     Review. **Founder (2026-11-26): build only after that consent.** Next:
-     the founder sends the consent request; on a yes, build, then App Review
-     with a Sandbox demo. Accountant questions before the first payout.
+     code-traced 2026-11-24; TikTok's 2026-11-26 answer (commercial use needs
+     its express written consent) and YouTube's policies (read 2026-12-01: an
+     API Compliance Audit is the route) gate the platform integrations, not
+     the core. Re-traced and stress-tested 2026-12-01 (22 fixes, S1–S22).
+     **Founder (2026-12-01): build the core now**, TikTok in Sandbox only,
+     official APIs only. Open: TikTok's answer to the 2026-12-01 request (ref
+     7414270a3a187a18); the YouTube audit request; the eight build PRs;
+     accountant questions (decision 15, S21) before the first payout.
 
 195. **Managed MySQL 1 GiB → 2 GiB, on a trigger** ([ADR-144](./adr/ADR-144-prod-db-capacity-and-telemetry-hygiene.md), founder,
      2026-11-18). The cluster is 1 GiB on purpose; memory sits flat at about
