@@ -3241,7 +3241,11 @@ Before and after, the Digiflazz ledger total was 62,103,970 IDR, unchanged. Afte
 - the supplier rows for the order are ORDER_DRAWDOWN −408,625 and REFUND +408,625 (#1369), both on the old reference;
 - the audit row is attempt 1589 (`late_failure_reopen`).
 
-The founder resent it at 12:08 UTC on package 96 (`PUBGG_1800_PG1`), under the new reference `REF-01M8RR3HRDNWF0HDHJDFDW228M`. Digiflazz answered Pending (rc 03). The order was still Pending 75 minutes later, and the outcome follows in the next entry.
+The founder resent it at 12:08 UTC on package 96 (`PUBGG_1800_PG1`), under the new reference `REF-01M8RR3HRDNWF0HDHJDFDW228M`. Digiflazz answered Pending (rc 03), then Sukses at 13:28 UTC (SN `MPTX-20261201-OY54RF5FZ3`, price 407,254 IDR). Checked read-only on prod right after:
+- the order is `delivered`, with a real cost of 9,211 sen, so platform profit is 10,531 − 9,211 = 1,320 sen;
+- `order_profit` rows: +1,289, −1,289 and +1,320 (entry 2473, reason "delivered again after a reopen"), so the earned profit is 1,320 sen platform and 0 affiliate;
+- supplier rows: ORDER_DRAWDOWN −408,625 and REFUND +408,625 on the old reference, then ORDER_DRAWDOWN −407,254 (#1380) on the new one, the second charge the old per-order key would have dropped;
+- the new receipt `delivered_receipt:order:1468:reopen:1` was sent to the checkout number, and its `@lid` copy was queued.
 
 ## 2026-12-01 — Reopen a combo leg after a late supplier failure; the month close waits for reopens (PRD §16 item 211 closed)
 
