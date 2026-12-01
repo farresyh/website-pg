@@ -40,6 +40,7 @@ use App\Services\PlayerValidation\MlbbPlayerValidator;
 use App\Services\PlayerValidation\PlayerValidatorRegistry;
 use App\Services\PlayerValidation\Providers\IsanMlbbValidator;
 use App\Services\PlayerValidation\Providers\RedxGameValidator;
+use App\Services\PlayerValidation\Providers\SynostoreMlbbValidator;
 use App\Services\PlayerValidation\Providers\UniplayValidator;
 use App\Services\ReportAssistant\Gemini\FakeGeminiClient;
 use App\Services\ReportAssistant\Gemini\GeminiApiClient;
@@ -354,8 +355,8 @@ class AppServiceProvider extends ServiceProvider
             );
         });
 
-        // MLBB's validator chain — isan -> UniPlay (ADR-005 2026-11-16
-        // addendum; RedxGame left the chain, it 403s our server). Bound under 'player-validator.mlbb'
+        // MLBB's validator chain — isan -> UniPlay -> Synostore (ADR-005 2026-11-16, 2026-12-01
+        // addenda; RedxGame left the chain, it 403s our server). Bound under 'player-validator.mlbb'
         // so PlayerValidatorRegistry resolves it like any validator key; the
         // public Game ID Checker reuses it (ADR-123 2026-10-28 addendum).
         $mlbbChain = function () {
@@ -369,6 +370,10 @@ class AppServiceProvider extends ServiceProvider
                 new UniplayValidator(
                     baseUrl: $config['uniplay']['base_url'],
                     timeoutSeconds: $config['uniplay']['timeout'],
+                ),
+                new SynostoreMlbbValidator(
+                    baseUrl: $config['synostore']['base_url'],
+                    timeoutSeconds: $config['synostore']['timeout'],
                 ),
             ]);
         };

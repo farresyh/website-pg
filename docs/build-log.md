@@ -3143,3 +3143,15 @@ Three read-only forks audited `prd.md`, the ADR log, and every AGENTS.md plus `f
 **Checked on prod (read-only).** `/api/health` 200; the admin and portal log-in pages answer 200; `cs_knowledge_entries.use_count` is gone. PajoStore's statement list is `2026-11` only. Its November figures: `CS-0005-202611`, opening 0, 122 orders at 5% (RM 186.14) and 385 at 6% (RM 1,497.12), commission RM 1,683.26, no fees, payouts or adjustments, closing RM 1,683.26, note = payout ticket #1 for RM 1,683.26 with nothing left, bank from the ticket's snapshot.
 
 **Founder actions after release.** Edit CS knowledge entry E19 (it stays out of the prompt until then, #920); approve and record PajoStore's payout ticket #1; set Syuki's fee row to end in January 2027 if the terms are December–January.
+
+## 2026-12-01 — MLBB player check: Synostore is the third provider (ADR-005 2026-12-01 addendum)
+
+**What happened (read-only prod).** From 02:39 to 04:02 UTC isan and UniPlay both timed out on every MLBB check: 14 `region_unknown` rows with no provider, no MLBB order in the window. isan timed out from the box and from outside (still down at 04:18 UTC); UniPlay's checker page loaded (200, 0.1 s) but a real lookup hung for 5 s. An unauthenticated POST to its ajax endpoint answered at once, so the lookup behind it hung, not a block of our server. isan answered twice at 04:03–04:04 and one MLBB order followed at 04:05.
+
+**Stores tried for a third source** (isan's README sample ID and a made-up one only, no customer ID sent): OuraStore 403s every non-browser request (BJKREATIF WAF page), dropped. Gamevion `/api/b2c/check` (`game: mlbb_sgmy`) works from the box but calls a non-Malaysian ID `invalid`. SynoStore `POST /api/mlbb-region` works from the box while isan is down.
+
+**Built** on `fix/mlbb-synostore-validator`: `SynostoreMlbbValidator` (invalid only on 200 + `ok: false` + not `unavailable` + "tidak dijumpai"; everything else unavailable), last in the MLBB chain for checkout, the reseller bot and the public checker. `MlbbPlayerValidator` stops at a confirmed invalid, so typos never reach Synostore. Timeouts isan 3 s, UniPlay 3 s (were 5 s), Synostore 6 s; the 8 s deadline is unchanged. Prod `.env` sets none of these keys, so the config defaults apply.
+
+**Verified.** `SynostoreMlbbValidatorTest` (6) and two new chain tests, red first; backend suite 4,451 green. The real class against synostore.com from local tinker: the sample ID → valid, "Outrageous Dominance", `ID`; a made-up ID → invalid.
+
+**After release, check:** the first `player_validations.provider = 'synostore'` row, and no `SynostoreMlbbValidator` warnings while isan and UniPlay answer.
