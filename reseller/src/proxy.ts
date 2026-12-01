@@ -21,7 +21,7 @@ import { CLIP_SESSION_COOKIE } from "@/lib/clip/session";
  * visitors to `/home` go to `/login`; the backend still authorizes every call.
  */
 const CLIP_PUBLIC = new Set(["/", "/signup", "/login", "/set-password", "/forgot-password", "/terms", "/privacy"]);
-const CLIP_SIGNED_IN = new Set(["/home"]);
+const CLIP_SIGNED_IN = new Set(["/home", "/campaigns", "/clips", "/earnings", "/accounts", "/profile"]);
 
 function clipperHost(request: NextRequest): NextResponse {
   const { pathname } = request.nextUrl;

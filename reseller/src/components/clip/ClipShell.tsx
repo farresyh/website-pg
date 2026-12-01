@@ -18,7 +18,7 @@ export default function ClipShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col bg-canvas">
       <header className="border-b border-border bg-surface">
-        <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-3 px-4 py-3.5 sm:px-6">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3.5 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5">
             <span className="grid h-[30px] w-[30px] place-items-center rounded-md bg-ink text-[13px] font-bold tracking-tight text-surface">PC</span>
             <span className="text-[15px] font-bold tracking-tight text-ink">
@@ -48,10 +48,10 @@ export default function ClipShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6 sm:py-10">{children}</main>
+      <main className="flex-1">{children}</main>
 
       <footer className="border-t border-border">
-        <div className="mx-auto flex max-w-4xl flex-col items-center gap-3 px-4 py-6 text-xs sm:px-6">
+        <div className="mx-auto flex max-w-6xl flex-col items-center gap-3 px-4 py-6 text-xs sm:px-6">
           <nav aria-label="Legal" className="flex flex-wrap justify-center gap-x-4 gap-y-2">
             <Link href="/terms" className="text-ink-muted underline underline-offset-2 hover:text-ink">
               {t.nav.terms}

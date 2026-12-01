@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { ClipLocaleProvider } from "@/components/clip/ClipLocale";
-import ClipShell from "@/components/clip/ClipShell";
 import { serverLocale } from "@/lib/clip/server-locale";
 
 /**
@@ -18,7 +17,7 @@ export default async function ClipLayout({ children }: { children: React.ReactNo
 
   return (
     <ClipLocaleProvider locale={locale}>
-      <ClipShell>{children}</ClipShell>
+      {children}
     </ClipLocaleProvider>
   );
 }
