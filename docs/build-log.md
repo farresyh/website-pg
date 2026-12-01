@@ -3218,3 +3218,48 @@ Three read-only forks audited `prd.md`, the ADR log, and every AGENTS.md plus `f
 **Gotcha.** `RouteAccessTest` reads only the first `admin.role` middleware on a route. A route-level `admin.role:super_admin` stacked on the admin group's `super_admin,admin` is effectively super-admin only, but it reads as open to admins. Give such a route its own `super_admin` group.
 
 **Left.** Combo legs (item 211 stays open for them). For order 1468, after release: offset manual entry 1356 with −408,625 IDR (founder's go-ahead), then Reopen and Resend.
+
+## 2026-12-01 — Release #932, and PG-SO3JQ5UW9W9V reopened and resent (production write)
+
+**Release #932** (merge `7084c163`; main CI and the Forge `deploy` job green) carries:
+- #931: reopen a delivered order after a late supplier failure;
+- #925: Synostore as the third MLBB provider;
+- #927 and #928: PekanClip PR 1 and 2 (sign-ups closed);
+- docs #924, #926, #929 and #930.
+
+Both migrations ran on prod. `/api/health` answered 503 once during the deploy, then 200 three times in a row with every check true. Read-only checks after the deploy:
+- every one of the 1,346 drawdowns has a `supplier_reference`; order 1468's drawdown (#1346) carries `REF-01M8RBTN06EGV7JFS9MYKJB4TT`;
+- order 1468 was reopenable (late result #1, December open).
+
+**Production writes (founder's go-ahead in chat).** Through the same service methods the admin buttons call, as admin 1, in one tinker run:
+1. MANUAL_ADJUSTMENT −408,625 IDR on transfer #12 (entry 1368), offsetting the morning's manual entry 1356, because the reopen records the refund itself.
+2. `LateFailureReopenService::reopen()` on order 1468.
+
+Before and after, the Digiflazz ledger total was 62,103,970 IDR, unchanged. After the run:
+- the order is `failed`, with `delivered_at` and `real_cost_price_sen` cleared;
+- `order_profit` +1,289 and −1,289 (entry 2456), so it nets to 0; there is no affiliate row, because the affiliate's share was 0;
+- the supplier rows for the order are ORDER_DRAWDOWN −408,625 and REFUND +408,625 (#1369), both on the old reference;
+- the audit row is attempt 1589 (`late_failure_reopen`).
+
+The founder resent it at 12:08 UTC on package 96 (`PUBGG_1800_PG1`), under the new reference `REF-01M8RR3HRDNWF0HDHJDFDW228M`. Digiflazz answered Pending (rc 03). The order was still Pending 75 minutes later, and the outcome follows in the next entry.
+
+## 2026-12-01 — Reopen a combo leg after a late supplier failure; the month close waits for reopens (PRD §16 item 211 closed)
+
+**Why.** Decision 7 of the single-order addendum left combo legs open. Grilled C1–C6 with the founder ([ADR-102](./adr/ADR-102-order-delivery-failure-guard-unification.md) 2026-12-01 combo addendum). The trace showed the existing seams already carry a reopened leg: Retry from Failed, the per-reference drawdown key, and settlement's `creditOrderProfit()`. It also found that a reopened order resent after its month was closed would move that closed month, single orders included (C6).
+
+**What shipped (branch `fix/reopen-combo-leg`).**
+- `LateFailureReopenService::reopenLeg()`, which shares the undo step with `reopen()`.
+- `OrderStatusService::reopenComboAfterLateLegFailure()`: Delivered or unsettled PartiallyDelivered → PartiallyDelivered or Failed.
+- `recordOrderRefund()` takes the leg.
+- `reopenable_leg_ids` and `leg_id` on the Order Detail payload, and the same endpoint with `leg_id`.
+- `MonthCloseService::blockedReason()` refuses while `unresolvedRecognisedBefore()` lists an order.
+- Admin: a "Reopen Leg n" button on the banner, and the modal wording per leg.
+
+**Verified.** `LateFailureReopenTest` has 13 tests, and the combo ones drive the real Digiflazz leg webhooks:
+- Two legs delivered, so profit is 1,020 sen. A late Gagal on leg 1, then a reopen, leaves the order Partially Delivered with the profit netted to 0 and a leg REFUND.
+- Retry under a new reference, then Sukses: profit 1,018 sen, credited once, and a second drawdown on the new reference.
+- Settle instead: a voucher of 700 sen, and the delivered leg's profit of 428 sen.
+- Refusals: a leg with no late failure, and a combo reopened as a whole.
+- The close blocker lists the reopened order until it is compensated.
+
+Admin `tsc`, `eslint` and unit tests (29) pass.
