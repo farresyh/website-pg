@@ -26,6 +26,13 @@ use Illuminate\Support\Collection;
  */
 final class FundedCostOfSales
 {
+    /**
+     * A unit's cost is its drawdowns net of any supplier refund of them (a
+     * late failure reopened, ADR-102 2026-12-01 addendum), so a reopened then
+     * resent order costs only the charge that delivered it.
+     */
+    private const UNIT_COST_TYPES = [SupplierLedgerEntryType::OrderDrawdown->value, SupplierLedgerEntryType::Refund->value];
+
     public function __construct(private readonly RecognisedRevenue $revenue = new RecognisedRevenue) {}
 
     /**
@@ -131,7 +138,7 @@ final class FundedCostOfSales
     private function drawdownsNotInCogs(Carbon $from, Carbon $toExclusive, array $recognisedKeys, string $lastDay): int
     {
         $outside = SupplierLedgerEntry::query()
-            ->where('type', SupplierLedgerEntryType::OrderDrawdown->value)
+            ->whereIn('type', self::UNIT_COST_TYPES)
             ->where('created_at', '>=', $from)
             ->where('created_at', '<', $toExclusive)
             ->get(['id', 'supplier_id', 'amount', 'created_at', 'reference_type', 'reference_id'])
@@ -154,7 +161,7 @@ final class FundedCostOfSales
         $ids = fn (string $type) => collect($keys)->filter(fn ($k) => str_starts_with($k, "{$type}:"))->map(fn ($k) => (int) substr($k, strlen($type) + 1))->values()->all();
 
         return SupplierLedgerEntry::query()
-            ->where('type', SupplierLedgerEntryType::OrderDrawdown->value)
+            ->whereIn('type', self::UNIT_COST_TYPES)
             ->where(fn ($q) => $q
                 ->where(fn ($q) => $q->where('reference_type', 'order')->whereIn('reference_id', $ids('order')))
                 ->orWhere(fn ($q) => $q->where('reference_type', 'order_delivery_leg')->whereIn('reference_id', $ids('order_delivery_leg'))))

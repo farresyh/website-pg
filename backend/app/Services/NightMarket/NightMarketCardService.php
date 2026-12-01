@@ -111,6 +111,27 @@ final class NightMarketCardService
     }
 
     /**
+     * ADR-102 2026-12-01 addendum: VoucherService::reopen()'s twin. The card
+     * stays the order's, reserved, so restore() can release it or a resend
+     * commit it again.
+     */
+    public function reopen(int $orderId): void
+    {
+        $card = NightMarketCard::query()
+            ->where('order_id', $orderId)
+            ->where('status', NightMarketCard::STATUS_BOUGHT)
+            ->lockForUpdate()
+            ->first();
+
+        if ($card === null) {
+            return;
+        }
+
+        $card->update(['status' => NightMarketCard::STATUS_RESERVED, 'bought_at' => null]);
+        $this->forgetShownCards($card);
+    }
+
+    /**
      * A failed payment, or a delivery that failed in full (decision 16): the
      * card can be bought again, but only inside its own week, which checkout
      * checks. A card already bought is never given back.

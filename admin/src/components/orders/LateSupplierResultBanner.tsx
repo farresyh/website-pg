@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import type { OrderDetail } from "@/lib/orders";
 
 /**
@@ -5,7 +6,16 @@ import type { OrderDetail } from "@/lib/orders";
  * order (or one of its combo legs) was final. Shown above the actions so the
  * admin checks the supplier before settling, resending or refunding.
  */
-export default function LateSupplierResultBanner({ order }: { order: OrderDetail }) {
+export default function LateSupplierResultBanner({
+  order,
+  canReopen = false,
+  onReopen,
+}: {
+  order: OrderDetail;
+  /** ADR-102 2026-12-01 addendum: a super admin, on an order the server says can be reopened. */
+  canReopen?: boolean;
+  onReopen?: () => void;
+}) {
   const results = order.late_supplier_results ?? [];
   if (results.length === 0) return null;
 
@@ -29,9 +39,18 @@ export default function LateSupplierResultBanner({ order }: { order: OrderDetail
         ))}
       </ul>
       <p className="mt-2 text-ink-muted">
-        Check {supplierName}&apos;s transaction history and the customer before any refund, resend or settlement, then
-        record the matching manual adjustment in the supplier ledger.
+        Check {supplierName}&apos;s transaction history and the customer before any refund, resend or settlement.
+        {order.reopenable_after_late_failure
+          ? " If the credit never arrived, a super admin reopens the order: that records the supplier's refund and reverses the profit, so add no manual adjustment."
+          : " Then record the matching manual adjustment in the supplier ledger."}
       </p>
+      {canReopen && order.reopenable_after_late_failure && onReopen && (
+        <div className="mt-3">
+          <Button size="small" severity="danger" onClick={onReopen}>
+            Reopen Order
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

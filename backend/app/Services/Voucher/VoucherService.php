@@ -475,6 +475,19 @@ final class VoucherService
     }
 
     /**
+     * ADR-102 2026-12-01 addendum: a delivered order reopened after a late
+     * supplier failure holds its redemption again, so Issue Voucher gives it
+     * back (restore() reads only `reserved`) and a resend commits it anew.
+     */
+    public function reopen(int $orderId): void
+    {
+        VoucherRedemption::query()
+            ->where('order_id', $orderId)
+            ->where('status', 'committed')
+            ->update(['status' => 'reserved']);
+    }
+
+    /**
      * Gives a reserved redemption's amount back to the voucher's
      * `remaining` balance — ADR-024 decision #6's two triggers
      * (payment never completed, or delivery abandoned via admin's

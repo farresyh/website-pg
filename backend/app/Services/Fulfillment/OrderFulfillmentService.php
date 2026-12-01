@@ -1466,7 +1466,9 @@ final class OrderFulfillmentService
                 $result->outcome !== SupplierOutcome::Success => ['Supplier reported failure after the order was delivered',
                     "{$where} is delivered, but the supplier later reported failure for reference {$result->supplier_reference}. "
                     .'The customer may not have the credit: check with the supplier and the customer. '
-                    ."If the supplier returned {$priceText}, record a manual adjustment of +{$priceText} in the supplier ledger."],
+                    // ADR-102 2026-12-01 addendum: Reopen records the supplier's refund itself; a manual adjustment as well would count it twice.
+                    .'If it was not delivered, a super admin reopens the order from Order Detail (Reopen), which records the supplier refund of '
+                    ."{$priceText} and reverses the profit; then resend or issue a voucher. Do not also record a manual adjustment."],
                 $status === DeliveryStatus::Delivered => ['Supplier reported success on an earlier reference of a delivered order',
                     "{$where} was delivered under reference {$current}, but the supplier also reported success for {$which} {$result->supplier_reference}, charging {$priceText}. "
                     .'The credit may have been delivered twice: check with the supplier. '.$adjustment],

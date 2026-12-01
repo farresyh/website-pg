@@ -24,6 +24,7 @@ class SupplierLedgerEntry extends Model
         'currency',
         'reference_type',
         'reference_id',
+        'supplier_reference',
         'created_by',
         'reason',
     ];

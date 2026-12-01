@@ -168,6 +168,18 @@ final class CampaignService
     }
 
     /**
+     * ADR-102 2026-12-01 addendum: VoucherService::reopen()'s twin. The budget
+     * is a sum over held redemptions (no counter), so nothing else moves.
+     */
+    public function reopen(int $orderId): void
+    {
+        PromoCodeRedemption::query()
+            ->where('order_id', $orderId)
+            ->where('status', PromoCodeRedemption::STATUS_COMMITTED)
+            ->update(['status' => PromoCodeRedemption::STATUS_RESERVED]);
+    }
+
+    /**
      * Payment failed (whole) or the order was compensated (the undelivered
      * share, mirroring VoucherService::restore()). Null is the whole
      * redemption. A restored redemption frees the customer's slot (V5).
