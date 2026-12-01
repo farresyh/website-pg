@@ -1,6 +1,6 @@
 # ADR-102: Order delivery-failure guard unification + Digiflazz `rc`-classification correction + admin refund-clarity UI
 
-> **Standing (2026-12-01):** In force; a delivered order the supplier fails late on its current reference can be reopened to Failed by a super admin, undoing its profit, instruments and supplier charge (2026-12-01 addendum); compensation read models (amounts, refund entry, `isRealised()`) read eager-loadable relations while guards keep fresh queries (2026-11-25 addendum); late supplier results kept in `late_supplier_results` for orders and combo legs, alerted both ways, only a late Success blocks compensation (2026-11-15 addendum); every reference sent is registered, a late Success on a superseded one is kept and stops automatic follow-ups (2026-11-24 addendum); decision 12 reversed by ADR-108; the same-reference age limit holds on every re-submit path (2026-11-05 addendum); for combos, stale `Processing` and the age limit are revised by ADR-103's 2026-11-07 addendum; the limit stays counted from the order's age (2026-11-07 addendum). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-01):** In force; a delivered order, or one combo leg, the supplier fails late on its current reference can be reopened by a super admin, undoing its profit, instruments and supplier charge, and a month close waits for unresolved reopens (2026-12-01 addenda); compensation read models (amounts, refund entry, `isRealised()`) read eager-loadable relations while guards keep fresh queries (2026-11-25 addendum); late supplier results kept in `late_supplier_results` for orders and combo legs, alerted both ways, only a late Success blocks compensation (2026-11-15 addendum); every reference sent is registered, a late Success on a superseded one is kept and stops automatic follow-ups (2026-11-24 addendum); decision 12 reversed by ADR-108; the same-reference age limit holds on every re-submit path (2026-11-05 addendum); for combos, stale `Processing` and the age limit are revised by ADR-103's 2026-11-07 addendum; the limit stays counted from the order's age (2026-11-07 addendum). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted — grilled (`/mattpocock-skills:grilling`) 2026-09-16. **Phase 1 (decisions 1-2) built + merged to `staging` same day** (PR #225). **Phase 2 (decisions 3-9) built + merged to `staging`** (PR #226). **Phase 3 (decisions 10-13, player/server-ID resend correction + admin refund-info UI) built** — see the 2026-09-16 addenda below. This ADR's own decisions are now fully built; only sibling ADR-103 (combo per-leg reference independence) remains.
 
@@ -223,3 +223,31 @@ Code trace: every caller of `cashCompensationSen()`, `compensationAmountSen()`, 
 7. **Combo legs are left to a separate change.** A late Gagal on a delivered leg needs the leg reopened and the order rolled up to PartiallyDelivered with ADR-107's residual. There have been no cases on production.
 
 **Consequence to track.** Profit shares already paid out are not clawed back: an affiliate balance can go negative (withdrawal and tier fee then behave as for any negative balance), and a finalised rebate or campaign-fee month keeps its share; accepted as rare. A `REFUND` is valued in the moving-average pool at the average when it is written, so it differs from its drawdown's cost only when a deposit lands between the two; the pool still ties to the sen. For order 1468 the refund was first recorded by hand (entry 1356); before it is reopened, that entry is offset by a −408,625 IDR manual adjustment (founder's go-ahead) so the refund is counted once.
+
+### 2026-12-01 combo addendum — a delivered combo leg the supplier fails late can be reopened; a month close waits for unresolved reopens (PRD §16 item 211)
+
+**Context.** Decision 7 of the 2026-12-01 addendum left combo legs to a separate change. A code trace of the combo paths found that the existing seams already carry the rest:
+- a Failed leg is retried under a new reference (`claimLeg()`);
+- the drawdown key is now per reference (ADR-127 2026-12-01 addendum);
+- settlement of a partial delivery credits the delivered legs' profit through `creditOrderProfit()` (ADR-094 decision 35), which re-credits safely after a reversal;
+- an unsettled PartiallyDelivered order is outside revenue until it is settled.
+
+The same trace found a gap that also applies to single orders. Once an order is reopened, its month can be closed, and a later redelivery dated by `recognised_at` would then move that closed month.
+
+**Decision** (grilled with the founder, C1–C6, 2026-12-01).
+- **C1 — scope.** A super admin reopens one delivered leg at a time, with a note. The gate:
+  - the leg is Delivered;
+  - a late failure sits on the leg's own current reference, with no late success on it;
+  - the order is Delivered, or PartiallyDelivered and not yet compensated;
+  - the month `recognised_at` falls in is open.
+  
+  A settled partial order is refused, because it would need a further compensation, which is another design. A combo order is never reopened as a whole.
+- **C2 — status and profit.** The leg goes to Failed. The order goes to what its legs now roll up to: PartiallyDelivered, or Failed when no leg is left delivered (`OrderStatusService::reopenComboAfterLateLegFailure()`). The order's profit is reversed as for a single order; for an unsettled partial nothing was credited, so nothing is reversed. After that the existing paths run unchanged:
+  - Retry delivers the leg again, and ADR-107's residual is credited once more;
+  - settlement compensates the leg's share and credits the delivered legs' profit.
+- **C3 — supplier refund.** The `REFUND` is written against the leg (`order_delivery_leg`) under the leg's reference, for exactly that leg's drawdown. The leg's `delivered_at` and `real_cost_price_sen` are cleared, and its `failure_reason` is set.
+- **C4 — instruments.** Instruments are held again as for a single order. Settlement then gives back the undelivered share and commits a Night Market card; Retry commits everything again.
+- **C5 — admin.** A "Reopen Leg n" button sits on the late-result banner, for the legs the backend lists in `reopenable_leg_ids`. The endpoint is the same, with `leg_id`, and the audit row carries the leg.
+- **C6 — month close.** `MonthCloseService::blockedReason()` refuses to close a month while any reopened order whose `recognised_at` falls in or before it is neither delivered again nor compensated. It names the orders in the preview and on the close (`LateFailureReopenService::unresolvedRecognisedBefore()`). A closed month therefore never moves.
+
+**Consequence to track.** The single-order consequences carry over: no clawback of profit shares already paid out, and a refund valued at the pool average when it is written. No combo late failure has happened on production yet.
