@@ -17,6 +17,8 @@ class ReopenAfterLateFailureRequest extends FormRequest
     {
         return [
             'note' => ['required', 'string', 'max:255'],
+            // A combo is reopened one leg at a time; the service checks the leg is the order's.
+            'leg_id' => ['nullable', 'integer'],
         ];
     }
 }
