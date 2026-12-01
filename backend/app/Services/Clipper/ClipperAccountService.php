@@ -169,15 +169,16 @@ final class ClipperAccountService
                 [
                     'copy' => ClipperMailCopy::setPassword($clipper->language, $welcome),
                     'name' => $clipper->display_name,
-                    'url' => self::setPasswordUrl($token, $user->email),
+                    'url' => self::setPasswordUrl($token, $user->email, $clipper->language),
                 ],
             ),
         );
     }
 
-    public static function setPasswordUrl(string $token, string $email): string
+    /** `lang` opens the page in the clipper's language (the site otherwise defaults to Malay). */
+    public static function setPasswordUrl(string $token, string $email, string $language): string
     {
-        return rtrim((string) config('services.clippers.url'), '/').'/set-password?'.http_build_query(['token' => $token, 'email' => $email]);
+        return rtrim((string) config('services.clippers.url'), '/').'/set-password?'.http_build_query(['token' => $token, 'email' => $email, 'lang' => $language]);
     }
 
     private static function phoneTaken(): ValidationException

@@ -85,6 +85,13 @@ The app also serves the public reseller application (ADR-133) on the
 and 404s them on the portal host. Locally, open
 `http://onboarding.localhost:3002/apply`.
 
+The app also serves **PekanClip** (ADR-148) on the `clippers.` host. Its pages live under
+`src/app/clip/*`, and `proxy.ts` rewrites `/x` there to `/clip/x` (so `/login`,
+`/set-password` and `/forgot-password` on that host are the clipper ones); every other host
+404s `/clip`. Its own session (`lib/clip/session.ts`, cookie `pekanclip_session`), API client
+(`lib/clip/api.ts`, `/api/clipper/*`) and three languages (`lib/clip/i18n.ts`, ms/id/en, no i18n
+library; `i18n.test.ts` checks the keys match). Locally, open `http://clippers.localhost:3002/`.
+
 ## Build & Test
 
 ```bash

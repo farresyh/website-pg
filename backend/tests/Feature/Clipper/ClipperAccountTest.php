@@ -110,6 +110,7 @@ class ClipperAccountTest extends TestCase
         $this->assertCount(1, $mails);
         $this->assertSame('aina@example.test', $this->linkFrom($mails[0])['email']);
         $this->assertStringContainsString('Tetapkan kata sandi', $mails[0]); // Indonesian, from the profile
+        $this->assertStringContainsString('lang=id', $mails[0]); // the page opens in it too
     }
 
     public function test_the_link_sets_the_password_verifies_the_email_and_then_login_works(): void
@@ -160,6 +161,13 @@ class ClipperAccountTest extends TestCase
         $this->postJson('/api/clipper/register', $this->signUp())->assertStatus(202)->assertJsonPath('message', self::SENT);
 
         $this->assertCount($before, $this->mails());
+    }
+
+    public function test_status_says_whether_sign_ups_are_open(): void
+    {
+        $this->getJson('/api/clipper/status')->assertOk()->assertJson(['open' => true, 'terms_version' => ClipperTerms::VERSION]);
+        PlatformSettings::current()->update(['clipper_signups_open' => false]);
+        $this->getJson('/api/clipper/status')->assertOk()->assertJsonPath('open', false);
     }
 
     public function test_sign_up_is_refused_while_closed_without_turnstile_or_under_18(): void

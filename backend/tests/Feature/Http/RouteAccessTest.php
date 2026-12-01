@@ -75,6 +75,7 @@ class RouteAccessTest extends TestCase
             'GET api/catalog/seo/robots',
             'GET api/catalog/seo/settings',
             'GET api/catalog/storefront-status',
+            'GET api/clipper/status',
             'GET api/csrf-token',
             'GET api/health',
             'GET api/health/whatsapp',
