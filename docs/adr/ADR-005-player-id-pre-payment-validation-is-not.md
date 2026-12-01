@@ -1,6 +1,6 @@
 # ADR-005 (D5): Player-ID pre-payment validation is not universal
 
-> **Standing (2026-11-25):** In force — MLBB chain isan → UniPlay, Redx out of it (2026-11-16 addendum); an invalid answer is confirmed by the next provider (2026-11-25 addendum). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-01):** In force — MLBB chain isan → UniPlay → Synostore, Redx out of it (2026-11-16 and 2026-12-01 addenda); an invalid answer is confirmed by the next provider, and a confirmed invalid ends the chain (2026-11-25 and 2026-12-01 addenda). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted — 2026-07-23
 
@@ -128,3 +128,19 @@ Checked from the prod box, 2026-11-16: a known ID (the API's own README sample) 
 **Consequence to track:**
 - isan recovered by itself: the last wrong "invalid" was 16:30 UTC and its first valid answer after the release came at 17:25 UTC, so the outage lasted about one to two hours. Released via #853 (17:19 UTC). If isan breaks this way again, every MLBB check takes isan's ~0.1 s plus UniPlay's answer; if it never recovers, it can be dropped from the chain.
 - A genuinely wrong ID now waits for UniPlay too, so a UniPlay outage makes a real typo show isan's invalid answer, as before.
+
+### 2026-12-01 addendum — Synostore is the third MLBB provider; a confirmed invalid ends the chain
+
+**Context:** On 2026-12-01 from 02:39 to 04:02 UTC, isan and UniPlay both timed out (5 s each, `cURL error 28`) on every MLBB check: 14 `region_unknown` rows with no provider, and no MLBB order in that window. isan timed out from the prod box and from outside it; UniPlay's checker page loaded but its `ajax/check-region.php` lookup hung for a real ID. Two other stores were tried the same day (read-only, isan's public README sample ID and a made-up one): OuraStore answers 403 to any non-browser request, so it was dropped. Gamevion's `/api/b2c/check` works but reports a non-Malaysian ID as `invalid`. SynoStore's `POST /api/mlbb-region` answered from the prod box while isan was down: a found player gives `{ok: true, nickname, countryCode}` (~3 s for a new ID, ~0.1 s repeated), a made-up one `{ok: false, message: "ID tidak dijumpai…"}`. No captcha, token or cookie.
+
+**Decision (founder, 2026-12-01):**
+1. `MlbbPlayerValidator` chain = `IsanMlbbValidator` → `UniplayValidator` → `SynostoreMlbbValidator`, for checkout, the reseller bot and the public Game ID Checker. Synostore's only invalid answer is HTTP 200, `ok: false`, not `unavailable`, with "tidak dijumpai" in the message; anything else is unavailable.
+2. A second provider's invalid answer confirms the first and ends the chain, so a customer's typo never reaches Synostore. Synostore is asked only when isan or UniPlay could not settle the answer.
+3. Timeouts: isan 3 s and UniPlay 3 s (were 5 s), Synostore 6 s; the chain's 8 s start deadline is unchanged. When isan and UniPlay both time out, Synostore starts at about 6 s and the worst wait is about 14 s (the storefront aborts at 20 s). If UniPlay must re-fetch its cached token while hanging, it can pass 8 s and Synostore is skipped.
+
+**Rationale:** isan and UniPlay are both unofficial and failed together; a third, independent source keeps MLBB checkout open. Synostore is a competing Malaysian store and sees every ID it is sent, so it is last and gated as narrowly as the chain allows.
+
+**Consequence to track:**
+- `player_validations.provider = 'synostore'` rows show when it carried a check; `Player validator provider unavailable` warnings naming `SynostoreMlbbValidator` show it failing.
+- It is an internal store endpoint, not an API: it can change shape or block us without notice. A changed "not found" message reads as unavailable (blocked checkout, never a wrong invalid).
+- A real isan answer slower than 3 s now falls through to UniPlay; isan measured ~0.13 s.
