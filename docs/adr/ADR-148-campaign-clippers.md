@@ -1,6 +1,6 @@
 # ADR-148: Campaign clippers — clippers clip a KOL campaign's content and are paid per 1,000 verified views, from a clip budget on the campaign
 
-> **Standing (2026-12-01):** In force (Status: Accepted for the core, 2026-12-01 addendum) — PekanClip at `clippers.pekangame.com`; the core is built now; TikTok stays in Sandbox until its written consent and YouTube waits for an API Compliance Audit answer. Extends [ADR-118](./ADR-118-marketing-campaigns.md) (a clip budget as the campaign's third component), [ADR-002](./ADR-002-ledger-based-balance-not-a-mutable-column.md) (a `clipper` ledger owner), [ADR-132](./ADR-132-affiliate-monthly-auto-payout.md) (the monthly payout ticket), [ADR-072](./ADR-072-reseller-system-split.md) and [ADR-133](./ADR-133-partner-onboarding.md) (a third account type and a third host of the partner portal), and [ADR-083](./ADR-083-internal-accounting-financial-reconciliation.md) (its own expense lines). The 2026-12-01 addendum's fixes (S1–S22) override decisions 17–44 and T1–T19 where they conflict.
+> **Standing (2026-12-02):** In force (Status: Accepted for the core, 2026-12-01 addendum) — PekanClip at `clippers.pekangame.com`; the core is built now; TikTok stays in Sandbox until its written consent and YouTube waits for an API Compliance Audit answer. Extends [ADR-118](./ADR-118-marketing-campaigns.md) (a clip budget as the campaign's third component), [ADR-002](./ADR-002-ledger-based-balance-not-a-mutable-column.md) (a `clipper` ledger owner), [ADR-132](./ADR-132-affiliate-monthly-auto-payout.md) (the monthly payout ticket), [ADR-072](./ADR-072-reseller-system-split.md) and [ADR-133](./ADR-133-partner-onboarding.md) (a third account type and a third host of the partner portal), and [ADR-083](./ADR-083-internal-accounting-financial-reconciliation.md) (its own expense lines). The 2026-12-01 addendum's fixes (S1–S22) override decisions 17–44 and T1–T19 where they conflict; the 2026-12-02 addendum (F1–F11) settles the clipper site's design (storefront brand, an exception to ADR-038; no Join; money stages computed from the ledger).
 
 **Status:** Accepted for the core, 2026-12-01 (see that addendum); Proposed 2026-11-24. PRD §16 item 203 (group E). Researched with the founder in Malay on 2026-11-24 (R1–R6, below). Decisions 1–16 are the founder's, from the research. Decisions 17–44 were Claude's draft, grilled with the founder in five rounds the same day and settled. The money code-trace pass ran the same day (T1–T19 below). Still open before Accepted: TikTok's express written consent (2026-11-26 addendum).
 
@@ -251,3 +251,72 @@ Grilled with the founder the same day (Q1–Q5).
 **Consequence to track.**
 - Two outside answers now gate the launch, TikTok's consent and YouTube's audit; either may refuse, and the core then has no platform. That risk is accepted to have the core ready.
 - If YouTube's answer requires OAuth, decision 23 and its sign-up step change (Google's OAuth verification for a YouTube scope; to check then).
+
+### 2026-12-02 addendum — PekanClip frontend: the founder's v1 design checked against this ADR and the code
+
+**Context.** The founder designed the clipper site in FigCraft (PekanClip v1: landing, overview, campaigns, campaign details, submit, my clips, earnings and payouts, connected accounts, profile; desktop and mobile), on PekanGame's storefront brand, with Clippers Farm and the PR 2 site as references. The handoff lives outside the repo. Claude checked it against decisions 1–44, S1–S22 and the code. Findings:
+- The design's money ladder (Estimated → Pending → Approved → Available → Paid) assumes every clip is reviewed and that unreviewed money is not payable. Neither holds: a clip that passes the automatic checks earns at once (decision 30), and its credits are in the payout unless the clip awaits review (S13). Credits of a clip still inside its 30 days are paid and clawed back if it is later reversed (decisions 34, 37).
+- The design adds a **Join campaign** step (as Clippers Farm does). This ADR has no membership: a clipper submits to any open campaign, and the disclosure self-declaration on every submission (decision 11) is the stronger acceptance record.
+- **Payout details:** since the ADR-058 2026-11-16 addendum, an affiliate edits their own bank details in the portal through `AffiliateBankDetailsService` (one writer, `affiliate_bank_changes`, an email to the affiliate, an alert to admins, the ticket flag `bank_details_changed_since_last_approval`). Decisions 14 and 40's "admin-only" means only admins see the full details; the clipper writes them.
+- **Campaign data:** `campaigns` has `name` and `ended_at` only: no planned end date, start date or game. The design's "Ends 31 Dec", "Upcoming", "Ending soon" and game filter have no data behind them.
+- **Colours:** the design's tokens equal the storefront `default` theme (ADR-150) and add "proposed" success and danger colours. The storefront theme already has `success`, `danger`, `danger-container`, `warning`, `warning-text`. The portal's own tokens already use `ink`, `surface`, `border` and `cyan-*`, so the storefront names cannot sit beside them unprefixed. `scripts/sync-shared-files.mjs` already copies `storefront/src/lib/theme-presets.ts` into the portal, drift-guarded by CI.
+- **Money stages, worked through S13 and S14:** balance 100, credits awaiting review 20 → ready 80; the ticket opens for 80 (Pending, not yet debited) → ready 0; a counting clip worth 30 is reversed → balance 70, ready −30; approve shrinks the ticket to 50 (S14) → ready 0; approve debits 50 → balance 20, ready 0, in payout 50. The stages below hold at every step.
+
+**Decisions (founder, 2026-12-02; Claude's proposals settled in Malay).**
+- **F1. Clipper pages use the storefront brand, not PrimeReact.** This is an exception to ADR-038 for the pages under `reseller/src/app/clip` only; the admin's clip screens stay PrimeReact (decision 44). A small kit in `reseller/src/components/clip` (button, badge, card, input, budget bar, clip row) uses native elements: `<select>`, a checkbox switch, `<details>` for the FAQ, a plain `<table>`. The PR 1–2 clip pages move off `components/ui` onto it.
+  - **Colours:** `sync-shared-files.mjs` also writes `reseller/src/app/clip-theme.generated.css`: the storefront `default` theme's roles as `--color-pc-<role>` (the prefix avoids the portal's names). The portal's colour-token test reads it, and CI's drift job guards it. PekanClip follows the PekanGame theme when that theme changes.
+  - **No new colours.** Status badges use the theme's `success`, `danger`, `danger-container`, `warning` and `warning-text`.
+  - **Fonts:** Space Grotesk, Inter and JetBrains Mono are copied from the storefront by the same script.
+  - **Light theme only.**
+- **F2. No Join.** The submit form sits inline on the campaign page (no modal or bottom sheet).
+  - "Clippers" on a campaign = the distinct clippers with at least one clip that entered tracking.
+  - "Your campaigns" = the campaigns the clipper has clips in.
+  - The new-clipper checklist has two steps: connect an account, then submit a first clip.
+- **F3. Money stages** (replace the design's ladder). Each is computed from the ledger, withdrawals and clip review state; none is stored.
+  - **In review:** net credits of the clipper's clips awaiting review (R_now in S13).
+  - **Ready for payout:** ledger balance − In review − the amount of the clipper's Pending (not yet debited) ticket. It can be negative after a reversal; it is then shown as owed and taken from future earnings.
+  - **In payout:** Pending tickets plus Approved tickets not yet completed.
+  - **Paid:** completed tickets.
+  - **Counting is a clip status, not a money stage.** Ready shows "of which RM x from clips still counting", with the note that a clip deleted or made private inside its 30 days has its earnings taken back.
+  - **"Earned this month"** = the clipper's credits net of reversals in the Malaysia month (decision 36's accrual, per clipper). It replaces "Estimated this month".
+- **F4. Clip statuses:** Counting (day N of 30), In review, Held (spike, decision 33), Final (30 days done), Unavailable (reversed, restorable; decision 34), Rejected (with its reason).
+  - A submission that fails an automatic check never becomes a clip; it is an error on the form.
+  - The success state says "Counting" or "In review". A clipper's first three clips always show "In review".
+  - The view count can be absent on an old paid TikTok clip (2026-11-26 decision 4); the page shows "—".
+- **F5. Submit form:**
+  - A required disclosure self-declaration, worded per platform (TikTok's "Disclose commercial content"; YouTube's "paid promotion"; decision 10).
+  - The campaign hashtag, shown as required with a copy button.
+  - One error message for each automatic check in decision 30.
+- **F6. Payout details: the clipper writes them**, through a writer that mirrors `AffiliateBankDetailsService` (an audit row, an email to the clipper, an alert to admins, the ticket flag). There is no hold after a change; an admin sees the flag before approving, as for affiliates.
+  - **Malaysia:** bank name, account number and holder, paid by DuitNow transfer. No DuitNow-proxy field.
+  - **Abroad:** adds SWIFT/BIC, bank country, and an address if the bank asks.
+  - All fields are encrypted (decision 40, T10). The clipper sees them masked.
+  - A foreign ticket shows gross, TT fee and amount sent (decision 39).
+- **F7. Campaign status: Open, Almost full (80% of the clip budget used) and Budget full.** Closed and ended campaigns leave the marketplace but stay on the clipper's own clips.
+  - There is no end date, Upcoming or Ending soon.
+  - The marketplace is one grid, open campaigns first and then most budget left. Search, game filter, sort and tabs wait until there are more than about a dozen open campaigns.
+  - Card and page fields come from the clip terms (PR 3): clipper-facing title, the KOL's display name, cover image, brief, must-include, source links, hashtag and platforms.
+- **F8. Rules come from one place.** Rate range, tracking days, minimum payouts, payout window and TT fee are one `rules` object on `GET /api/clipper/status`, rendered by the landing page, sidebar, campaign page and earnings page. They are never typed into a page.
+- **F9. Dropped from v1.**
+  - The notifications bell and panel.
+  - Email preference toggles: every email is transactional (decision 42).
+  - Clipper-ID and payout-reference formats: the database ids are used.
+  - "Log out of all devices".
+  - Self-service account deletion: closure is by email to support. TikTok data is deleted by disconnecting, which is self-service.
+  - The mobile "+" button: the bottom nav has four tabs.
+  - Sample RM figures in the landing hero: the calculator, marked "Example only", is the example.
+  - A CMS for the FAQ: the text lives in the S8 dictionaries.
+  - **Leaderboard** stays in the menu greyed under "Coming later", not clickable.
+- **F10. Language switch: BM / ID / EN** (S8), not EN/BM.
+  - Profile holds name, phone, country, language and date of birth (read-only).
+  - There is no email change in v1. Sign-in is password or Google, not an email code.
+- **F11. Connected accounts:**
+  - TikTok is connected through Login Kit (Sandbox until consent).
+  - YouTube is connected by the channel-description code (decision 23) until the audit answer (B2).
+  - "What we can see" lists exactly decision 22's scopes.
+  - Disconnecting warns that TikTok data is deleted at once and that an unpaid clip with no locked count is not paid (2026-11-26 decision 5).
+
+**Consequence to track.**
+- Clipper pages diverge from the portal kit on purpose. A screen that needs a component the clip kit lacks gets a native element first. A PrimeReact import under `app/clip` or `components/clip` is a review flag.
+- F3's Ready can show a negative figure; its wording is checked with real data after the first reversal.
+- F7's "about a dozen" trigger for search and filters is checked when campaigns are opened, not built ahead.

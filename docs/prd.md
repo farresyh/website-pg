@@ -1260,7 +1260,7 @@ before building.
      **Founder (2026-12-01): build the core now**, TikTok in Sandbox only,
      official APIs only. Open: TikTok's answer to the 2026-12-01 request (ref
      7414270a3a187a18); the YouTube audit request (needs the site public); build PRs 3–8 (PR 1
-     and 2 released via #932 (#927, #928), sign-ups closed; the founder redesigns the site on PekanGame branding first);
+     and 2 released via #932 (#927, #928), sign-ups closed); the founder's v1 design was checked against the ADR (2026-12-02 addendum, F1–F11: storefront brand instead of PrimeReact, no Join, money stages from the ledger, payout details written by the clipper) and goes back to FigCraft for a v2 before PR 8;
      accountant questions (decision 15, S21) before the first payout.
 
 195. **Managed MySQL 1 GiB → 2 GiB, on a trigger** ([ADR-144](./adr/ADR-144-prod-db-capacity-and-telemetry-hygiene.md), founder,
