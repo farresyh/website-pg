@@ -3267,3 +3267,29 @@ The founder resent it at 12:08 UTC on package 96 (`PUBGG_1800_PG1`), under the n
 - The close blocker lists the reopened order until it is compensated.
 
 Admin `tsc`, `eslint` and unit tests (29) pass.
+
+## 2026-12-02 — PekanClip PR 3: campaign clip terms in the admin ([ADR-148](./adr/ADR-148-campaign-clippers.md) decisions 24, 25, 27; S22; B5; F7)
+
+**Why.** Build plan step 3. The clip terms are the campaign's third part, next to its KOL fee and promo codes, and the KOL's written OK has to be on file before any campaign takes clips. The 2026-12-02 frontend addendum (F7) added the fields the clipper site shows: a clipper-facing title, the KOL's display name and a cover image.
+
+**What shipped (branch `feature/clip-terms`).**
+- Two tables:
+  - `campaign_clip_terms`: one row per campaign. It holds the title, KOL name, cover image URL (a Gallery URL, as for games and hero slides), brief, must-include, source links, hashtag, platforms, `budget_sen`, `rate_per_1k_sen` and `is_open`.
+  - `campaign_clip_kol_oks`: append-only. The newest file is the one in force, and replacing it keeps the old one (S22).
+- `ClipTermsService` is the one writer.
+  - It locks the campaign row, then the terms row. Credits in PR 5 will lock only the terms row (S10), so this order never inverts against them.
+  - The rate is limited to RM1–RM5 on the server. The hashtag is one word: letters in any script, digits and `_`.
+  - Opening is refused without a KOL OK file, on an ended campaign, or with no budget left. Closing always works.
+  - "Taking clips" reads `Campaign::hasEnded()` live (B5), so un-ending a campaign reopens it without a write.
+  - The KOL OK file goes through `AccountingFileStore` to the accounting disk (T17) and is downloaded through a streamed, super-admin-only route.
+- `usedSen()` returns 0 until PR 5. No clip credit can exist before then. PR 5 replaces the body, and the budget floor (decision 25) then applies through the existing check.
+- Admin: a PekanClip card on the campaign page (`ClipTermsCard`, PrimeReact kit). It has the KOL OK list and upload, the terms form with defaults from the API (RM200 and RM2, `#PekanGame`, both platforms), and a status tag (Taking clips / Budget full / Open but ended / Closed / Not set up). The card has its own controller and component, so `CampaignController` and the page stay as they were (S22, T18).
+
+**Verified.**
+- `ClipTermsAdminTest`: 12 tests. They cover the defaults, create then update with who changed it, the rate edges (99 and 501 refused, 100 and 500 accepted), field validation, the opening rules, the live end, closing, the replaced OK kept, file type and date, the other campaign's file returning 404, and the super-admin gate.
+- The full backend suite passes: 4,493 tests.
+- Admin `tsc`, `eslint` and unit tests pass.
+- Browser check, on a throwaway sqlite backend with the admin dev server:
+  - Opening without the OK shows "Upload the KOL's written OK before opening for clips."
+  - After uploading a PNG, saving with "Open for clips" shows "Taking clips".
+- **Gotcha:** the first build reloaded the whole form after an upload and wiped unsaved edits. It now refreshes only the file list.

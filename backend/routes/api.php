@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\AffiliateMembershipTierController;
 use App\Http\Controllers\Admin\BlacklistController;
 use App\Http\Controllers\Admin\BudgetEnvelopeController;
 use App\Http\Controllers\Admin\CampaignController;
+use App\Http\Controllers\Admin\ClipTermsController;
 use App\Http\Controllers\Admin\CrawlerRuleController;
 use App\Http\Controllers\Admin\CsEvalController;
 use App\Http\Controllers\Admin\CsKnowledgeController;
@@ -973,6 +974,11 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::patch('/campaign-fees/{campaignFee}', [CampaignController::class, 'updateFee']);
         Route::get('/campaign-statements/{statement}/pdf', [CampaignController::class, 'statementPdf']);
         Route::post('/campaigns/{campaign}/codes', [CampaignController::class, 'storeCode']);
+        // ADR-148 PR 3: a campaign's clip terms and the KOL's written OK (decisions 24, 27).
+        Route::get('/campaigns/{campaign}/clip-terms', [ClipTermsController::class, 'show']);
+        Route::put('/campaigns/{campaign}/clip-terms', [ClipTermsController::class, 'update']);
+        Route::post('/campaigns/{campaign}/clip-terms/kol-oks', [ClipTermsController::class, 'storeKolOk']);
+        Route::get('/campaigns/{campaign}/clip-terms/kol-oks/{kolOk}', [ClipTermsController::class, 'downloadKolOk']);
         Route::patch('/promo-codes/{promoCode}', [CampaignController::class, 'updateCode']);
     });
 
