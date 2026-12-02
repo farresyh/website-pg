@@ -45,6 +45,8 @@ class PlatformSettings extends Model
         'clipper_signups_open',
         'clip_review_first_n',
         'clip_review_sample_percent',
+        'clip_review_earnings_sen',
+        'clip_spike_hold_sen',
         'campaign_min_margin_percent',
         'campaign_qualified_min_sen',
         'campaign_target_cac_sen',
@@ -85,6 +87,8 @@ class PlatformSettings extends Model
         'clipper_signups_open' => 'boolean',
         'clip_review_first_n' => 'integer',
         'clip_review_sample_percent' => 'integer',
+        'clip_review_earnings_sen' => 'integer',
+        'clip_spike_hold_sen' => 'integer',
         'campaign_min_margin_percent' => 'decimal:2',
         'campaign_qualified_min_sen' => 'integer',
         'campaign_target_cac_sen' => 'integer',
@@ -141,6 +145,9 @@ class PlatformSettings extends Model
             // ADR-148 decision 30 (a), (d): a clipper's first clips, then a sample, go to review.
             'clip_review_first_n' => 3,
             'clip_review_sample_percent' => 10,
+            // Decision 30 (b) and consent addendum C5.
+            'clip_review_earnings_sen' => 1000,
+            'clip_spike_hold_sen' => 2000,
             'campaign_min_margin_percent' => 2.00,
             'campaign_qualified_min_sen' => 1000,
             // ADR-075 2026-11-14 addendum: read back as null it would be a

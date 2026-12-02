@@ -13,4 +13,16 @@ interface ClipPlatform
 {
     /** @throws ClipPlatformUnavailable */
     public function findVideo(ClipperPlatformAccount $account, string $videoId): ?PlatformVideo;
+
+    /**
+     * The 12-hour check (decision 32): the account's own videos among `$videoIds`, keyed by
+     * video ID. A video missing from the result was not returned (deleted, private, or no
+     * longer the account's). The provider batches the calls (TikTok: 20 IDs per call).
+     *
+     * @param  list<string>  $videoIds
+     * @return array<string, VideoStats>
+     *
+     * @throws ClipPlatformUnavailable the whole check is skipped, nothing changes
+     */
+    public function readVideos(ClipperPlatformAccount $account, array $videoIds): array;
 }

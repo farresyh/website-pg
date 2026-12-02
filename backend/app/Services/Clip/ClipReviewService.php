@@ -11,18 +11,18 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
 /**
- * ADR-148 decisions 11, 12, 30: the one writer of a review decision.
+ * ADR-148 decisions 11, 12, 30, 37, consent addendum C5: the one writer of a review decision.
  *
- * Approve needs the admin to have seen the platform's disclosure label (decision 11: reject
- * until it is on). Reject ends the clip for good. The optional screenshot is stored before the
- * row and removed if the decision fails (AccountingFileStore). The clipper is emailed after
- * commit (decision 42).
- *
- * ponytail: no money moves yet. PR 5 adds the reversal of a rejected clip's credits here,
- * inside this transaction (terms row → clipper ledger account, T2).
+ * Approve needs the admin to have seen the platform's disclosure label (decision 11) and
+ * clears a spike hold, crediting what the clip earned meanwhile. Reject ends the clip for good
+ * and reverses everything it earned, dated now. Lock order as every clip money path: terms row,
+ * clip, then the clipper's ledger account (T2). The optional screenshot is stored before the
+ * row and removed if the decision fails; the clipper is emailed after commit (decision 42).
  */
 final class ClipReviewService
 {
+    public function __construct(private readonly ClipCreditService $credits) {}
+
     public function decide(Clip $clip, AdminUser $by, bool $approve, ?string $rejectReason, bool $labelSeen, ?UploadedFile $screenshot): ClipReview
     {
         if ($approve && ! $labelSeen) {
@@ -32,9 +32,11 @@ final class ClipReviewService
             throw new ClipRefused('reason_required', 'Give the clipper a reason for the rejection.');
         }
 
+        $campaignId = ClipCreditService::campaignIdOf($clip->id);
+
         return AccountingFileStore::storeThen($screenshot, config('filesystems.accounting_disk'), 'clips/review', now(),
-            fn (?string $path) => DB::transaction(function () use ($clip, $by, $approve, $rejectReason, $labelSeen, $path) {
-                $clip = Clip::query()->lockForUpdate()->findOrFail($clip->id);
+            fn (?string $path) => DB::transaction(function () use ($campaignId, $clip, $by, $approve, $rejectReason, $labelSeen, $path) {
+                [$terms, $clip] = $this->credits->lock($campaignId, $clip->id);
                 $review = $clip->open_review_id === null ? null : ClipReview::query()->lockForUpdate()->find($clip->open_review_id);
                 if ($review === null || $review->decided_at !== null) {
                     throw new ClipRefused('no_open_review', 'This clip is not waiting for review (someone may have just decided it).');
@@ -49,11 +51,13 @@ final class ClipReviewService
                     'screenshot_path' => $path,
                 ])->save();
 
-                $clip->forceFill(['open_review_id' => null]);
-                if (! $approve) {
-                    $clip->forceFill(['status' => ClipStatus::Rejected, 'rejected_at' => now()]);
+                $clip->forceFill(['open_review_id' => null])->save();
+                if ($approve) {
+                    $this->credits->releaseHold($terms, $clip, $by, $review->id);
+                } else {
+                    $clip->forceFill(['status' => ClipStatus::Rejected, 'rejected_at' => now(), 'held_at' => null])->save();
+                    $this->credits->reverseAll($clip, 'Rejected in review: '.trim((string) $rejectReason), $by->id);
                 }
-                $clip->save();
 
                 SendClipReviewEmailJob::dispatch($review->id)->afterCommit();
 

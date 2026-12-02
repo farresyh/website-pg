@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\AffiliateImpersonationController;
 use App\Http\Controllers\Admin\AffiliateMembershipTierController;
 use App\Http\Controllers\Admin\BlacklistController;
 use App\Http\Controllers\Admin\BudgetEnvelopeController;
+use App\Http\Controllers\Admin\CampaignClipController;
 use App\Http\Controllers\Admin\CampaignController;
 use App\Http\Controllers\Admin\ClipReviewController;
 use App\Http\Controllers\Admin\ClipTermsController;
@@ -980,6 +981,10 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::put('/campaigns/{campaign}/clip-terms', [ClipTermsController::class, 'update']);
         Route::post('/campaigns/{campaign}/clip-terms/kol-oks', [ClipTermsController::class, 'storeKolOk']);
         Route::get('/campaigns/{campaign}/clip-terms/kol-oks/{kolOk}', [ClipTermsController::class, 'downloadKolOk']);
+        // ADR-148 PR 5: a campaign's clips, and restoring an unavailable one (decision 34, S12).
+        Route::get('/campaigns/{campaign}/clips', [CampaignClipController::class, 'index']);
+        Route::post('/clips/{clip}/restore', [CampaignClipController::class, 'restore']);
+        Route::post('/clips/{clip}/send-to-review', [CampaignClipController::class, 'sendToReview']);
         Route::patch('/promo-codes/{promoCode}', [CampaignController::class, 'updateCode']);
     });
 

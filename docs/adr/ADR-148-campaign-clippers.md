@@ -383,3 +383,32 @@ Grilled with the founder the same day (Q1–Q5).
 **Consequence to track.**
 - PR 5 adds the reversal of a rejected clip's credits inside `ClipReviewService::decide()`, and the past-RM10 and C5 spike reasons to `ClipReviewReason`.
 - PR 7 adds the TikTok tokens to `clipper_platform_accounts` and, at disconnect, nulls `external_id`, `display_name`, `avatar_url` and the clips' `video_id`/`video_url` (keeping a paid clip's link for its payout record, C7).
+
+### 2026-12-02 addendum — PR 5 build decisions: tracking, credits, reversals and the budget lock
+
+**Context.** PR 5 builds decisions 32–37, S9–S12 and consent addendum C3–C5. The founder approved the plan on 2026-12-02, including the RM20 spike hold and the RM10 review, both panel settings, and an immediate credit on restore. A code trace before building found that every existing `ledger_entries` reader filters by `owner_type` or `type`, so clipper rows reach no report until PR 6 adds the clip lines.
+
+**Decision.**
+- **K1. One money writer, `ClipCreditService`.**
+  - It writes credits, reversals and catch-ups (restore, cleared hold).
+  - A credit is S9's target: `floor(counted_views × rate ÷ 1000) − net credited`, capped by the budget left.
+  - Rows carry `reference_type = 'clip'` (S11): `clip_credit` with the idempotency key `clip:{id}:snap:{snapshot}`, `:restore:{unavailable time}` or `:release:{review}`, and `clip_reversal`.
+  - `ClipTermsService::usedSen()` is the computed net of those rows.
+- **K2. One lock order on every path: terms row, clip, clipper's ledger account (T2).** The clip's campaign is read *before* the transaction. A plain read ahead of the locks fixes the REPEATABLE READ snapshot, and the "budget used" and "net credited" sums then miss a credit committed while waiting. This is the 2026-11-16 gotcha. `ClipCreditConcurrencyTest` found it here: 1,600 sen credited on a 1,000 budget, and a reject leaving 1,400 sen unreversed. It passes after the fix.
+- **K3. `LedgerService::clawback()` (T1).** It takes the account lock like `debit()` but has no insufficient check, so a reversal after a payout leaves a negative balance (decision 37). The clipper's ledger account opens at sign-up, as a reseller's does.
+- **K4. The check.**
+  - `clip:track` runs hourly and checks each tracking clip once its last check is 12 hours old (15 minutes' slack), grouped by connected account.
+  - A clip is never checked after day 30; the run marks it Final (C4).
+  - An unreachable platform skips the account and changes nothing.
+  - Snapshots keep the time, the views and whether the hashtag was there; `clip:prune-snapshots` deletes them after 30 days (decision 43).
+- **K5. Flags.** One clip has one open review, and new reasons join it:
+  - a drop over 10% → `drop`;
+  - gone, private or without the hashtag once → `missing`, and twice in a row → Unavailable with everything reversed;
+  - past the earnings setting → `earnings`, once per clip;
+  - one check owing more than the spike setting → `spike`. This holds the clip: views keep counting, nothing is credited.
+- **K6. Review money.** Approve clears a hold and credits what the clip earned meanwhile, up to the budget left; this also covers a clip whose 30 days ended while it was held. Reject reverses everything the clip earned.
+- **K7. Restore** is super admin, on the campaign's new clips card. It credits again at once and is refused with "raise the budget by RM x" when the budget left is short (S12).
+- **K8. Spot check (decision 11).** "Send to review" on the clips card puts any counting or final clip in the queue with the reason `spot_check`, so an admin can reject a clip found later, for example one with bought views.
+
+**Consequence to track.**
+- PR 6 adds the clip lines to the Monthly Accounting Summary and month close (S17–S20) and the payout reserve (S13). **Release PR 5 together with PR 6.** There is no live risk before then, because no real platform can produce a credit until PR 7.

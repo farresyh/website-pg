@@ -6,7 +6,10 @@ use App\Models\AdminUser;
 use App\Models\Campaign;
 use App\Models\CampaignClipKolOk;
 use App\Models\CampaignClipTerms;
+use App\Models\Clip;
+use App\Models\LedgerEntry;
 use App\Services\Accounting\AccountingFileStore;
+use App\Services\Ledger\LedgerOwnerType;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -111,13 +114,16 @@ final class ClipTermsService
     }
 
     /**
-     * Budget used = the campaign's clip credits net of reversals (T3), computed, never a counter.
-     * ponytail: always 0 until PR 5 adds clips and their ledger types; no credit can exist before it.
-     * PR 5 replaces this body and its callers read it inside the terms-row lock (T2).
+     * Budget used = the campaign's clip credits net of reversals (T3), computed, never a counter,
+     * so a reversal gives its budget back. Money paths read it after locking the terms row (T2).
      */
     public function usedSen(CampaignClipTerms $terms): int
     {
-        return 0;
+        return (int) LedgerEntry::query()
+            ->where('owner_type', LedgerOwnerType::Clipper->value)
+            ->where('reference_type', 'clip')
+            ->whereIn('reference_id', Clip::query()->select('id')->where('campaign_id', $terms->campaign_id))
+            ->sum('amount');
     }
 
     private function reject(string $field, string $message): never

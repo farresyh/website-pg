@@ -3387,3 +3387,44 @@ The CI `deploy` job passed. The box runs release 84597940. The migration `2026_1
   - the email failed gracefully with no Plunk key;
   - the settings card showed 3 and 10.
 - Local dev DB migrated (plain `migrate`).
+
+## 2026-12-02 — PekanClip PR 5: view tracking, credits, reversals and the budget lock ([ADR-148](./adr/ADR-148-campaign-clippers.md) decisions 32–37, S9–S12, C3–C5; 2026-12-02 PR 5 addendum K1–K8)
+
+**What shipped.**
+- **The check.** `clip:track` runs hourly (CRITICAL, `clip-tracking`) and checks each tracking clip every 12 hours, batched per connected account. There is no check after day 30; the clip turns Final. `clip:prune-snapshots` (daily) deletes checks older than 30 days.
+- **Credits.**
+  - `ClipCreditService` is the one writer.
+  - A credit is a target from the highest view count, capped by the budget left. A lower count never takes money back.
+  - "Budget used" is now the real net of clip credits and reversals.
+- **Flags and holds.**
+  - drop over 10%;
+  - gone or hashtag missing once → review; twice in a row → Unavailable and everything reversed;
+  - past RM10 → review once;
+  - one check owing over RM20 → held until an admin approves, which credits the catch-up.
+  - The two amounts are panel settings on the Campaigns page.
+- **Reversals.**
+  - Reject reverses everything the clip earned, through `LedgerService::clawback()`. A clipper's balance can go negative after a payout (decision 37).
+  - Restore credits again at once and is refused when the budget is short.
+  - "Send to review" handles a spot check.
+- **Admin.**
+  - a "PekanClip clips" card on the campaign page (views counted, earned, status, Restore, Send to review);
+  - new review reasons in Clip Review;
+  - two more settings.
+- **Ledger.** A clipper's ledger account opens at sign-up. `ledger_entries` gets an index on (owner_type, reference_type, reference_id).
+
+**Found by the concurrency proof.** `ClipCreditConcurrencyTest` first failed:
+- 1,600 sen credited on a 1,000 sen budget;
+- a reject that raced a check left 1,400 sen unreversed.
+
+The cause was a plain read of the clip's campaign inside the transaction, before the locks. Under REPEATABLE READ it fixed the snapshot, so "budget used" and "net credited" missed the other process's committed credit. This is the 2026-11-16 gotcha. The fix reads the campaign before the transaction, so the lock is the first statement. Both proofs then passed three runs in a row.
+
+**Not yet.** The accounting lines (Monthly Summary, month close) and the payout come in PR 6. Release PR 5 with PR 6. Nothing can be credited on prod before PR 7 connects a real platform.
+
+**Checked.**
+- Backend:
+  - full suite (4,539) passed before the spot check was added, and 4,540 after it;
+  - Clip tests and the two concurrency proofs passed on MySQL.
+- Admin: `tsc` and lint clean.
+- Browser, on a throwaway backend:
+  - the campaign page showed "Used RM 6.00" from the ledger;
+  - an unavailable clip showed RM 0.00 and was restored to RM 10.00.

@@ -6,6 +6,8 @@ use App\Models\AffiliateUser;
 use App\Models\Clipper;
 use App\Models\ClipperTermsAcceptance;
 use App\Services\Auth\AccountOwnerType;
+use App\Services\Ledger\LedgerOwnerType;
+use App\Services\Ledger\LedgerService;
 use App\Services\Membership\PlunkMailer;
 use App\Support\PhoneNumber;
 use Illuminate\Contracts\Auth\PasswordBrokerFactory;
@@ -30,6 +32,7 @@ final class ClipperAccountService
     public function __construct(
         private readonly PasswordBrokerFactory $brokers,
         private readonly PlunkMailer $mailer,
+        private readonly LedgerService $ledger,
     ) {}
 
     /**
@@ -84,6 +87,8 @@ final class ClipperAccountService
                     'ip' => $ip,
                     'accepted_at' => now(),
                 ]);
+                // ADR-148 decision 35: the clipper's earnings account, the lock row reversals take (T1).
+                $this->ledger->openAccount(LedgerOwnerType::Clipper, $clipper->id);
 
                 return [$user, $clipper];
             });

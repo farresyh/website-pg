@@ -11,6 +11,8 @@ use App\Models\ClipperPlatformAccount;
 use App\Services\Auth\AccountOwnerType;
 use App\Services\Clip\ClipperPlatformAccountService;
 use App\Services\Clip\ClipTermsService;
+use App\Services\Ledger\LedgerOwnerType;
+use App\Services\Ledger\LedgerService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
@@ -32,6 +34,7 @@ trait ClipFixtures
             'cross_border_consent_at' => now(),
         ]);
         $clipper->forceFill(['email_verified_at' => now()])->save();
+        app(LedgerService::class)->openAccount(LedgerOwnerType::Clipper, $clipper->id);
         AffiliateUser::query()->create([
             'owner_type' => AccountOwnerType::Clipper->value,
             'owner_id' => $clipper->id,

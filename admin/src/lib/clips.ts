@@ -2,7 +2,7 @@ import { apiFetch, apiUpload } from "@/lib/api-client";
 import type { ClipPlatform } from "@/lib/clip-terms";
 
 /** ADR-148 PR 4: the clip review queue (decisions 11, 12, 30). */
-export type ClipReviewReason = "first_clips" | "sample";
+export type ClipReviewReason = "first_clips" | "sample" | "earnings" | "spike" | "drop" | "missing" | "spot_check";
 
 export type ClipQueueItem = {
   clip_id: number;
@@ -25,6 +25,11 @@ export type ClipQueuePage = { data: ClipQueueItem[]; meta: { current_page: numbe
 export const REASON_LABEL: Record<ClipReviewReason, string> = {
   first_clips: "First clips",
   sample: "Random sample",
+  earnings: "Past the earnings check",
+  spike: "Spike, held",
+  drop: "Views dropped >10%",
+  missing: "Gone or hashtag missing",
+  spot_check: "Spot check",
 };
 
 export const listClipQueue = (page = 1) => apiFetch<ClipQueuePage>(`/api/clips/review-queue?page=${page}`);
@@ -39,3 +44,29 @@ export function decideClip(clipId: number, d: ClipDecision) {
   if (d.screenshot) form.append("screenshot", d.screenshot);
   return apiUpload<{ review_id: number; decision: string }>(`/api/clips/${clipId}/review`, form);
 }
+
+/** ADR-148 decision 44: a campaign's clips with views and money (PR 5). */
+export type ClipStatusView = "counting" | "in_review" | "held" | "final" | "unavailable" | "rejected";
+
+export type CampaignClip = {
+  id: number;
+  clipper: { id: number; display_name: string; country: string };
+  platform: ClipPlatform;
+  account: string | null;
+  video_url: string | null;
+  rate_per_1k_sen: number;
+  counted_views: number;
+  earned_sen: number;
+  submitted_at: string;
+  last_checked_at: string | null;
+  status: ClipStatusView;
+  counting_day: number | null;
+  status_reason: string | null;
+};
+
+export const listCampaignClips = (campaignId: number, page = 1) =>
+  apiFetch<{ data: CampaignClip[]; meta: ClipQueuePage["meta"] }>(`/api/campaigns/${campaignId}/clips?page=${page}`);
+
+export const restoreClip = (clipId: number) => apiFetch<{ restored: boolean }>(`/api/clips/${clipId}/restore`, { method: "POST" });
+
+export const sendClipToReview = (clipId: number) => apiFetch<{ queued: boolean }>(`/api/clips/${clipId}/send-to-review`, { method: "POST" });

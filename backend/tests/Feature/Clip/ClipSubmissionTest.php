@@ -183,6 +183,11 @@ class ClipSubmissionTest extends TestCase
                     {
                         throw new ClipPlatformUnavailable('timeout');
                     }
+
+                    public function readVideos(ClipperPlatformAccount $account, array $videoIds): array
+                    {
+                        throw new ClipPlatformUnavailable('timeout');
+                    }
                 };
             }
         });

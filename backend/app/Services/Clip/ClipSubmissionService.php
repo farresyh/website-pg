@@ -7,7 +7,6 @@ use App\Models\CampaignClipTerms;
 use App\Models\Clip;
 use App\Models\Clipper;
 use App\Models\ClipperPlatformAccount;
-use App\Models\ClipReview;
 use App\Models\PlatformSettings;
 use App\Services\Clip\Platform\ClipPlatformRegistry;
 use App\Services\Clip\Platform\ClipPlatformUnavailable;
@@ -128,15 +127,8 @@ final class ClipSubmissionService
         ]);
         $clip->save();
 
-        $reasons = $this->reviewReasons($clipper, $clip);
-        if ($reasons !== []) {
-            $review = (new ClipReview)->forceFill([
-                'clip_id' => $clip->id,
-                'reasons' => array_map(fn (ClipReviewReason $r) => $r->value, $reasons),
-                'opened_at' => $now,
-            ]);
-            $review->save();
-            $clip->forceFill(['open_review_id' => $review->id])->save();
+        foreach ($this->reviewReasons($clipper, $clip) as $reason) {
+            ClipReviewQueue::open($clip, $reason);
         }
 
         return $clip;
