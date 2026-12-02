@@ -7,6 +7,7 @@ use App\Http\Requests\Clip\DecideClipReviewRequest;
 use App\Models\Clip;
 use App\Models\ClipReview;
 use App\Services\Clip\ClipReviewService;
+use App\Services\Clip\ClipView;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -19,7 +20,7 @@ class ClipReviewController extends Controller
     public function queue(): JsonResponse
     {
         $page = Clip::query()->whereNotNull('open_review_id')
-            ->with(['openReview', 'clipper:id,display_name,country', 'campaign.clipTerms:id,campaign_id,title,hashtag', 'platformAccount:id,display_name'])
+            ->with(['openReview', 'reviews', 'clipper:id,display_name,country', 'campaign.clipTerms:id,campaign_id,title,hashtag', 'platformAccount:id,display_name'])
             ->withCount(['reviews as earlier_reviews_count' => fn ($q) => $q->whereNotNull('decided_at')])
             ->orderBy('open_review_id')->paginate(25);
 
@@ -38,6 +39,9 @@ class ClipReviewController extends Controller
                 'submitted_at' => $clip->submitted_at->toISOString(),
                 'declared_at' => $clip->declared_at->toISOString(),
                 'earlier_reviews' => $clip->earlier_reviews_count,
+                // B4: the clip's own state, so an unavailable clip is not approved by mistake.
+                'status' => ClipView::of($clip)['status'],
+                'counted_views' => $clip->counted_views,
             ])->values(),
             'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total()],
         ]);

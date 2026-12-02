@@ -23,6 +23,7 @@ use App\Services\Clip\Platform\ClipPlatformRegistry;
 use App\Services\Clip\Platform\ClipPlatformUnavailable;
 use App\Services\Clip\Platform\FakeClipPlatform;
 use App\Services\Clip\Platform\PlatformVideo;
+use App\Services\Clipper\ClipperAccountService;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
 use Carbon\CarbonImmutable;
@@ -283,6 +284,70 @@ class ClipTrackingTest extends TestCase
         $this->assertSame(0, $this->earned($clip));
 
         $this->postJson("/api/clips/{$clip->id}/send-to-review")->assertStatus(422)->assertJsonPath('reason', 'not_reviewable');
+    }
+
+    public function test_a_budget_capped_clip_is_not_held_as_a_spike(): void
+    {
+        $terms = $this->campaign->clipTerms;
+        app(ClipTermsService::class)->save($this->campaign, [...$terms->only(['title', 'kol_name', 'brief', 'source_links', 'hashtag', 'platforms', 'rate_per_1k_sen', 'is_open']), 'budget_sen' => 1_000], $this->admin());
+        $clip = $this->clip(5_000);
+        $this->check(0); // 1,000 sen, the whole budget
+        foreach ([9_000, 13_000, 16_000] as $views) { // owed grows past RM20; each check adds at most RM8
+            $this->views($clip, $views);
+            $this->check();
+        }
+
+        $clip->refresh();
+        $this->assertNull($clip->held_at);
+        $this->assertNotContains('spike', $clip->openReview?->reasons ?? []);
+        $this->assertSame(1_000, $this->earned($clip));
+    }
+
+    public function test_the_final_hour_gets_one_last_check(): void
+    {
+        $clip = $this->clip(1_000);
+        $this->check(0);
+        Carbon::setTestNow($clip->tracking_ends_at->subHours(11)); // checked 11 h before the end: not due by the 12-hour rule
+        app(ClipTrackingService::class)->run();
+        $this->views($clip, 4_000);
+
+        Carbon::setTestNow($clip->tracking_ends_at->subMinutes(30));
+        app(ClipTrackingService::class)->run();
+
+        $this->assertSame(4_000, $clip->refresh()->counted_views);
+        $this->assertSame(800, $this->earned($clip));
+    }
+
+    public function test_a_suspended_clippers_clips_pause(): void
+    {
+        $clip = $this->clip(1_000);
+        $this->check(0);
+        app(ClipperAccountService::class)->suspend($this->clipper, 'Fraud check');
+        $this->views($clip, 5_000);
+
+        $this->check();
+
+        $this->assertSame(1_000, $clip->refresh()->counted_views);
+        $this->assertSame(200, $this->earned($clip));
+    }
+
+    public function test_only_a_super_admin_clears_a_hold(): void
+    {
+        $clip = $this->clip(15_000);
+        $this->check(0);
+        $this->assertNotNull($clip->refresh()->held_at);
+
+        try {
+            app(ClipReviewService::class)->decide($clip, AdminUser::factory()->create(['role' => 'admin']), true, null, true, null);
+            $this->fail('expected super_admin_only');
+        } catch (ClipRefused $e) {
+            $this->assertSame('super_admin_only', $e->reason);
+        }
+        $this->assertNotNull($clip->refresh()->held_at);
+        $this->assertSame(0, $this->earned($clip));
+
+        Sanctum::actingAs(AdminUser::factory()->create(['role' => 'admin']));
+        $this->getJson('/api/clips/review-queue')->assertJsonPath('data.0.status', 'held')->assertJsonPath('data.0.counted_views', 15_000);
     }
 
     public function test_nothing_is_checked_after_thirty_days(): void
