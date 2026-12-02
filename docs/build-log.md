@@ -3418,7 +3418,7 @@ The CI `deploy` job passed. The box runs release 84597940. The migration `2026_1
 
 The cause was a plain read of the clip's campaign inside the transaction, before the locks. Under REPEATABLE READ it fixed the snapshot, so "budget used" and "net credited" missed the other process's committed credit. This is the 2026-11-16 gotcha. The fix reads the campaign before the transaction, so the lock is the first statement. Both proofs then passed three runs in a row.
 
-**Not yet.** The accounting lines (Monthly Summary, month close) and the payout come in PR 6. Release PR 5 with PR 6. Nothing can be credited on prod before PR 7 connects a real platform.
+**Not yet.** The accounting lines (Monthly Summary, month close) and the payout come in PR 6, which must ship before PR 7 connects a real platform. PR 5 is inert on prod: the platform drivers are empty, so nothing can be credited. It may be released before PR 6 (corrected by the hardening entry below).
 
 **Checked.**
 - Backend:
@@ -3428,3 +3428,34 @@ The cause was a plain read of the clip's campaign inside the transaction, before
 - Browser, on a throwaway backend:
   - the campaign page showed "Used RM 6.00" from the ledger;
   - an unavailable clip showed RM 0.00 and was restored to RM 10.00.
+
+## 2026-12-02 — PekanClip hardening after a review of PR 1–5 ([ADR-148](./adr/ADR-148-campaign-clippers.md) hardening addendum H1–H6)
+
+**Why.** The founder asked to stop before PR 6 and review all the PekanClip work for maintainability, reliability and patching.
+
+**Fixed.**
+- **H1, money.** A spike is now this check's view growth, not the owed backlog. Before, a clip capped by a full budget was held as a "spike".
+- **H2.** One last check in the final hour of day 30.
+- **H3.** A suspended clipper's clips pause.
+- **H4.** The review queue shows Held, Unavailable or Rejected, and the views counted.
+- **H5.** Only a super admin approves a held clip (founder).
+- **H6.** `RebateTable` is renamed `CardTable`.
+
+New tests:
+- a budget-capped clip is not held;
+- the final-hour check counts;
+- a suspended clipper pauses;
+- an admin is refused on a held clip.
+
+The H1 and H2 tests fail on the old logic.
+
+**Production, read-only.**
+- 0 clippers, 0 clip terms, sign-ups closed.
+- `CLIP_*_DRIVER` empty.
+- `clippers.pekangame.com` has no DNS record.
+- `CLIPPERS_URL` is unset, so it defaults to `clippers.localhost`.
+- The launch checklist went into PRD §16 item 203.
+
+**Checked.**
+- Backend: the Clip tests pass, and the full suite.
+- Admin: `tsc`, lint and test clean.

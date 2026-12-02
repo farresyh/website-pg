@@ -51,6 +51,11 @@ final class ClipReviewService
                     'screenshot_path' => $path,
                 ])->save();
 
+                if ($approve && $clip->held_at !== null && $by->role !== 'super_admin') {
+                    // B5 (founder, 2026-12-02): clearing a hold credits money, so only a super admin may.
+                    throw new ClipRefused('super_admin_only', 'Only a super admin can approve a held clip.');
+                }
+
                 $clip->forceFill(['open_review_id' => null])->save();
                 if ($approve) {
                     $this->credits->releaseHold($terms, $clip, $by, $review->id);

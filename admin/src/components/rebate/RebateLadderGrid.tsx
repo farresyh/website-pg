@@ -8,7 +8,7 @@
 
 import type { ReactNode } from "react";
 import type { RebateLadder, RebateTier } from "@/lib/rebate";
-import { RebateTable, TD_STRONG } from "@/components/rebate/RebateTable";
+import { CardTable, TD_STRONG } from "@/components/tables/CardTable";
 
 export const rebateRm = (sen: number) => `RM ${(sen / 100).toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -17,7 +17,7 @@ export function RebateLadderGrid({ title, ladder, tiers }: { title: ReactNode; l
   const rows = ladder.steps.map((step, i) => ({ id: i, step, previous: i === 0 ? null : ladder.steps[i - 1] }));
 
   return (
-    <RebateTable
+    <CardTable
       title={title}
       headers={[
         "Monthly sales reached",

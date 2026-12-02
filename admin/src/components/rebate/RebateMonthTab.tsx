@@ -11,7 +11,7 @@ import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { StatusText } from "@/components/orders/StatusText";
-import { RebateTable, TD, TD_STRONG } from "@/components/rebate/RebateTable";
+import { CardTable, TD, TD_STRONG } from "@/components/tables/CardTable";
 import { rebateRm } from "@/components/rebate/RebateLadderGrid";
 import { ApiError } from "@/lib/api-client";
 import { downloadRebateMonth, formatRebatePeriod, getRebateMonth, type RebateMonth } from "@/lib/rebate";
@@ -100,7 +100,7 @@ export function RebateMonthTab({ reloadKey }: { reloadKey: number }) {
             ))}
           </div>
 
-          <RebateTable
+          <CardTable
             title={<h2 className="text-section-title font-semibold text-ink">Resellers, {formatRebatePeriod(data.period)}</h2>}
             headers={["Reseller", "Sales", "Our profit", "Step reached", "Cap", "Earned", "Claimed", "Waiting", "Lapsed"]}
             rows={data.resellers.map((r) => ({ ...r, id: r.reseller_id }))}
@@ -129,7 +129,7 @@ export function RebateMonthTab({ reloadKey }: { reloadKey: number }) {
             ]}
           />
 
-          <RebateTable
+          <CardTable
             title={<h2 className="text-section-title font-semibold text-ink">Rewards</h2>}
             headers={["Reseller", "Step", "Amount", "State", "Sales / profit when written", "Ladder / cap", "Claimed", "Lapsed"]}
             rows={data.rows}

@@ -88,11 +88,15 @@ final class ClipCreditService
             if ($clip->counted_views > 0 && $views * 10 < $clip->counted_views * 9) {
                 ClipReviewQueue::open($clip, ClipReviewReason::Drop);
             }
-            $clip->forceFill(['missing_checks' => 0, 'counted_views' => max($clip->counted_views, $views)])->save();
+            $before = $clip->counted_views;
+            $clip->forceFill(['missing_checks' => 0, 'counted_views' => max($before, $views)])->save();
 
+            // C5: a spike is what THIS check's new views are worth, not what is owed: a clip
+            // capped by a full budget keeps an owed amount that grows without any spike.
+            $growthSen = intdiv($clip->counted_views * $clip->rate_per_1k_sen, 1000) - intdiv($before * $clip->rate_per_1k_sen, 1000);
             $owed = $this->owedSen($clip);
             if ($owed > 0 && $clip->held_at === null) {
-                if ($owed > PlatformSettings::current()->clip_spike_hold_sen) {
+                if ($growthSen > PlatformSettings::current()->clip_spike_hold_sen) {
                     $clip->forceFill(['held_at' => now()])->save();
                     ClipReviewQueue::open($clip, ClipReviewReason::Spike);
                 } else {
