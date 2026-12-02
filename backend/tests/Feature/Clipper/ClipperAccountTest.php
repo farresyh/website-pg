@@ -188,6 +188,19 @@ class ClipperAccountTest extends TestCase
         $this->assertSame(0, Clipper::query()->count());
     }
 
+    /** Consent addendum C8: Malaysia and Indonesia only (any case), and the acceptance records Terms v2. */
+    public function test_sign_up_is_limited_to_malaysia_and_indonesia(): void
+    {
+        $this->postJson('/api/clipper/register', $this->signUp(['country' => 'SG']))
+            ->assertStatus(422)->assertJsonValidationErrors('country');
+        $this->assertSame(0, Clipper::query()->count());
+
+        $this->postJson('/api/clipper/register', $this->signUp(['country' => 'my']))->assertStatus(202);
+        $this->assertSame('MY', Clipper::query()->sole()->country);
+        $this->assertDatabaseHas('clipper_terms_acceptances', ['terms_version' => ClipperTerms::VERSION]);
+        $this->assertSame(2, ClipperTerms::VERSION);
+    }
+
     /** S6: one phone number, one clipper, compared through PhoneNumber. */
     public function test_a_phone_number_already_used_by_a_clipper_is_refused(): void
     {

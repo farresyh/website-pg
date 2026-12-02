@@ -13,6 +13,13 @@ class ClipperRegisterRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if (is_string($this->input('country'))) {
+            $this->merge(['country' => strtoupper($this->input('country'))]);
+        }
+    }
+
     public function rules(): array
     {
         return [
@@ -23,7 +30,8 @@ class ClipperRegisterRequest extends FormRequest
                     $fail('Enter a phone number with its country code.');
                 }
             }],
-            'country' => ['required', 'string', 'size:2', 'alpha'],
+            // ADR-148 consent addendum C8: TikTok's consent names Malaysia and Indonesia only.
+            'country' => ['required', 'string', 'in:MY,ID'],
             'language' => ['required', 'in:ms,id,en'],
             'date_of_birth' => ['required', 'date', 'after:1900-01-01', 'before_or_equal:'.now()->subYears(18)->toDateString()],
             'accept_terms' => ['accepted'],
@@ -34,6 +42,9 @@ class ClipperRegisterRequest extends FormRequest
 
     public function messages(): array
     {
-        return ['date_of_birth.before_or_equal' => 'PekanClip is for people aged 18 and over.'];
+        return [
+            'date_of_birth.before_or_equal' => 'PekanClip is for people aged 18 and over.',
+            'country.in' => 'PekanClip is open to people living in Malaysia or Indonesia.',
+        ];
     }
 }

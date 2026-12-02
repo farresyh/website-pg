@@ -3325,3 +3325,24 @@ The CI `deploy` job passed. The box runs release 84597940. The migration `2026_1
 - **Customer:** the new receipt `delivered_receipt:order:1594:reopen:1` was sent at 07:55:59, and its `@lid` copy at 07:56:12.
 
 **Note.** This is the second late failure on `PUBGG_1800_PG1` in two days. Both came from the seller `@csrapidreloads` at 408,625 IDR; the first was PG-SO3JQ5UW9W9V. It should be considered at the seller-optimizer review.
+
+## 2026-12-02 — PekanClip: TikTok's written consent applied to the Terms, Privacy Policy and sign-up (ADR-148 consent addendum)
+
+**Why.** TikTok granted written consent for PekanClip on 2026-12-02. It covers clippers in Malaysia and Indonesia only, reading only `view_count` and the caption, for 30 days from submission. It also allows keeping each paid clip's counted views in its payout record. The live Terms and Privacy Policy (PR 2) said "30 days from when the clip starts earning", listed the caption as kept data, and left paid promotion and the payout record's view figure unstated. Sign-up also took any country (ADR-148 2026-12-02 consent addendum, C3, C4, C7–C9; docs PR #939).
+
+**What changed.**
+- **Terms (ms/id/en):**
+  - §2: you must live in Malaysia or Indonesia.
+  - §4: no paid ads or TikTok Promote on a clip.
+  - §6: 30 days from submission.
+- **Privacy Policy (ms/id/en):**
+  - §2: keeps whether the caption had the hashtag, not the caption.
+  - §4: names the basic profile and the two fields read, says the caption is not kept, and says a paid clip's payout record keeps its counted views while an unpaid clip keeps its earnings without the view figure.
+- **Terms version:** `ClipperTerms::VERSION` is 2.
+- **Sign-up:** `ClipperRegisterRequest` takes `country` MY or ID only (upper-cased first), and the portal's country list has those two.
+
+**Checked.**
+- Production had 0 clippers and 0 Terms acceptances (read-only tinker), so the version bump strands no one.
+- `php artisan test --filter=Clipper`: 18 passed, including a new test (SG refused, `my` accepted as MY, acceptance at v2).
+- Portal: `npm test` 27 passed, `tsc` and `lint` clean.
+- The new Privacy text was seen rendered on `clippers.localhost:3002/privacy`.
