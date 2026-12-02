@@ -411,4 +411,29 @@ Grilled with the founder the same day (Q1–Q5).
 - **K8. Spot check (decision 11).** "Send to review" on the clips card puts any counting or final clip in the queue with the reason `spot_check`, so an admin can reject a clip found later, for example one with bought views.
 
 **Consequence to track.**
-- PR 6 adds the clip lines to the Monthly Accounting Summary and month close (S17–S20) and the payout reserve (S13). **Release PR 5 together with PR 6.** There is no live risk before then, because no real platform can produce a credit until PR 7.
+- PR 6 adds the clip lines to the Monthly Accounting Summary and month close (S17–S20) and the payout reserve (S13). PR 6 must ship before PR 7 connects a real platform. PR 5 itself is inert on production: the platform drivers are empty there, so no credit can be written. It may be released before PR 6 (corrected in the hardening addendum below).
+
+### 2026-12-02 addendum — PekanClip hardening after a review of PR 1–5
+
+**Context.** Before PR 6, the founder asked for a careful review of everything built for PekanClip: what runs locally, what production would do, and whether any of it was patched together. Claude re-read the code and checked production read-only. Findings:
+- **One money bug in PR 5.** The spike hold compared what a clip was *owed* with the threshold. A clip capped by a full budget keeps an owed amount that grows with no spike, so it was held as a "spike" (rate RM2, budget RM10: 15,000 → 16,000 views added RM2, but RM22 owed passed the RM20 hold).
+- The last check could fall up to 12 hours before day 30 ends, so views from the final hours were lost.
+- A suspended clipper's clips kept being checked and credited.
+- The review queue did not show the clip's state, so an unavailable clip could be approved by someone expecting that to restore it.
+- A regular admin could clear a hold, which credits money.
+- The clips card reused a component named for the rebate screens.
+- **Not online:**
+  - `clippers.pekangame.com` has no DNS record, so the PR 2 site is not reachable;
+  - production has no `CLIPPERS_URL`, so a set-password email would link to `clippers.localhost`;
+  - sign-ups are closed and have no admin switch.
+  - PR 5 is inert on production (empty platform drivers), which corrects the PR 5 addendum's "release together with PR 6".
+
+**Decision.**
+- **H1. A spike is this check's growth.** The rule is `floor(new counted × rate ÷ 1000) − floor(previous counted × rate ÷ 1000) >` the hold setting. It replaces C5's reading of "what one check would credit", which counted an owed backlog.
+- **H2. One last check in the final hour** of a clip's 30 days. It runs when the clip's last check is more than two hours before the end, so views up to day 30 count.
+- **H3. A suspended clipper's clips pause.** They are not checked and earn nothing new, and they resume if the clipper is reactivated (S5).
+- **H4. The review queue shows the clip's state.** It shows Held, Unavailable ("approving does not restore it") or Rejected, and the views counted.
+- **H5. Only a super admin may approve a held clip** (founder, 2026-12-02), because clearing a hold credits money. It is enforced in `ClipReviewService`; the Approve button is hidden for other admins.
+- **H6.** The table component is renamed `CardTable` (`components/tables`).
+
+**Consequence to track.** A launch checklist is in PRD §16 item 203.

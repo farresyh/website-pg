@@ -1267,7 +1267,7 @@ before building.
      2026-12-02); TikTok App Review; the YouTube audit request (needs the
      site public); (Terms v2, Privacy and the MY/ID sign-up rule are done:
      build-log 2026-12-02); build PRs 6–8 (PR 1 and 2 released via #932,
-     PR 3 via #937, PR 4 and 5 on staging, PR 5 to be released with PR 6; sign-ups closed); FigCraft v2 (F1–F11 applied) is the
+     PR 3 via #937, PR 4 and 5 and the hardening on staging, all inert on prod until PR 7; sign-ups closed). **Launch checklist** (ADR-148 hardening addendum): DNS and a Vercel domain for `clippers.pekangame.com`; `CLIPPERS_URL` on the backend `.env`; the Turnstile hostname; an admin switch for `clipper_signups_open`; PR 6 before PR 7; TikTok App Review; the YouTube audit; the accountant's answers (decision 15, S21); FigCraft v2 (F1–F11 applied) is the
      reference for PR 8, which applies the consent addendum's design fixes in
      code (the FigCraft file is not updated);
      accountant questions (decision 15, S21) before the first payout.
