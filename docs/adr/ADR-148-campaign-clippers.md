@@ -363,3 +363,23 @@ Grilled with the founder the same day (Q1–Q5).
 - TikTok's answer to C6. Until then every clip that earns more than RM20 in 12 hours waits for an admin.
 - App Review is the last TikTok gate; its demo must show only C2's scopes and C3's fields.
 - Any later change to what we read, keep or show on TikTok data goes back to TikTok before it is built.
+
+### 2026-12-02 addendum — PR 4 build decisions: clip submission and the review queue
+
+**Context.** PR 4 builds decision 30's submission checks and review queue, with the platform behind one seam and a fake provider (founder go-ahead 2026-12-02: clipper pages wait for PR 8; the review numbers are panel settings). Building it settled points the ADR left open.
+
+**Decision.**
+- **P1. Lifecycle and review are two axes.** `clips.status` is the lifecycle (tracking, final, unavailable, rejected); review is `clips.open_review_id`, pointing at the one open row in `clip_reviews` (append-only, one row per pass through the queue, with decision 12's evidence). A clip keeps counting while it awaits review (decision 30), and S13's reserve reads an indexed column. The clipper's status (F4) is derived by `ClipView`: rejected, then unavailable, then in review, then final, then counting.
+- **P2. "Posted after the campaign opened" uses `campaign_clip_terms.opened_at`**, set by `ClipTermsService` on the first opening and kept through a close and reopen.
+- **P3. A TikTok video's posting time comes from its ID** (the top 32 bits are the Unix time; checked against three @pekangame videos to the minute), so the check reads no field beyond the consent's `view_count` and caption (C3). YouTube's provider will use `publishedAt`.
+- **P4. TikTok share links** (`vm.`/`vt.tiktok.com`, `tiktok.com/t/…`) are resolved by following TikTok's own redirect and reading only its `Location` header; no page content and no Developer Services call.
+- **P5. The hashtag is matched as a whole tag in any case**: `#PekanGame` matches `#pekangame!`, not `#PekanGameFans` or `abc#PekanGame`.
+- **P6. The S7 HMAC is keyed from `APP_KEY`.** Rotating `APP_KEY` must rehash `account_hmac` and `video_hmac` from the old key (noted in `ClipFingerprint`).
+- **P7. One provider per platform from `config/clip.php`** (`CLIP_TIKTOK_DRIVER`, `CLIP_YOUTUBE_DRIVER`); empty means "not open yet" (`platform_unavailable`); `fake` serves tests and local development (`php artisan clip:fake-video`) and is refused in production. The seam is one method, `findVideo(account, videoId)`, read with the account's own access, so another account's video is null, not an error.
+- **P8. Refusal codes** (F5, one message each): `not_declared`, `not_a_link`, `campaign_closed`, `platform_not_allowed`, `already_submitted`, `no_connected_account`, `platform_unavailable`, `platform_unreachable`, `not_your_video`, `video_private`, `posted_before_open`, `hashtag_missing`; and for connecting, `account_taken` and `account_limit`. The PekanClip site maps each to its ms/id/en copy (PR 8).
+- **P9. Review:** first N clips per clipper, then a random sample (`Lottery`), both panel settings on the Campaigns page (defaults 3 and 10%). Approve needs "disclosure label seen" (decision 11); reject needs a reason, ends the clip and the video can never return. Any admin may review (ops work, like the Manual Queue); the settings stay super admin. The clipper is emailed after commit, in their language, best-effort (decision 42).
+- **P10. Lock order on submit: terms row, then clipper row.** Credits (PR 5) take terms row, then ledger account, so no cycle. The platform is asked before the transaction; the write re-checks the campaign under the lock, and the unique `video_hmac` catches a race on the same video.
+
+**Consequence to track.**
+- PR 5 adds the reversal of a rejected clip's credits inside `ClipReviewService::decide()`, and the past-RM10 and C5 spike reasons to `ClipReviewReason`.
+- PR 7 adds the TikTok tokens to `clipper_platform_accounts` and, at disconnect, nulls `external_id`, `display_name`, `avatar_url` and the clips' `video_id`/`video_url` (keeping a paid clip's link for its payout record, C7).

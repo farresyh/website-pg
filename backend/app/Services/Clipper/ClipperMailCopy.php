@@ -47,6 +47,48 @@ final class ClipperMailCopy
         ],
     ];
 
+    /** Decisions 30, 42: the clip review outcome; `:campaign` and `:reason` are filled in. */
+    private const REVIEW = [
+        'ms' => [
+            'approved_subject' => 'Klip anda telah diluluskan',
+            'approved_body' => 'Klip anda untuk kempen ":campaign" telah disemak dan diluluskan. Ia terus dikira untuk tempoh 30 harinya.',
+            'rejected_subject' => 'Klip anda tidak diluluskan',
+            'rejected_body' => 'Klip anda untuk kempen ":campaign" tidak diluluskan. Sebab: :reason. Apa-apa pendapatan daripada klip ini tidak dibayar, dan video ini tidak boleh dihantar semula.',
+            'greeting' => 'Hai',
+            'button' => 'Lihat klip saya',
+        ],
+        'id' => [
+            'approved_subject' => 'Klip Anda disetujui',
+            'approved_body' => 'Klip Anda untuk kampanye ":campaign" sudah direview dan disetujui. Klip tetap dihitung selama 30 harinya.',
+            'rejected_subject' => 'Klip Anda tidak disetujui',
+            'rejected_body' => 'Klip Anda untuk kampanye ":campaign" tidak disetujui. Alasan: :reason. Penghasilan dari klip ini tidak dibayar, dan video ini tidak dapat dikirim ulang.',
+            'greeting' => 'Hai',
+            'button' => 'Lihat klip saya',
+        ],
+        'en' => [
+            'approved_subject' => 'Your clip was approved',
+            'approved_body' => 'Your clip for the ":campaign" campaign was reviewed and approved. It keeps counting for its 30 days.',
+            'rejected_subject' => 'Your clip was not approved',
+            'rejected_body' => 'Your clip for the ":campaign" campaign was not approved. Reason: :reason. Anything it earned is not paid, and this video cannot be submitted again.',
+            'greeting' => 'Hi',
+            'button' => 'See my clips',
+        ],
+    ];
+
+    /** @return array{subject: string, greeting: string, body: string, button: string} */
+    public static function review(string $language, bool $approved, string $campaign, ?string $reason): array
+    {
+        $s = self::REVIEW[$language] ?? self::REVIEW['en'];
+        $key = $approved ? 'approved' : 'rejected';
+
+        return [
+            'subject' => $s["{$key}_subject"],
+            'greeting' => $s['greeting'],
+            'body' => strtr($s["{$key}_body"], [':campaign' => $campaign, ':reason' => (string) $reason]),
+            'button' => $s['button'],
+        ];
+    }
+
     public static function subject(string $language, bool $welcome): string
     {
         return self::strings($language)[$welcome ? 'welcome_subject' : 'reset_subject'];

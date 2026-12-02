@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\AffiliateMembershipTierController;
 use App\Http\Controllers\Admin\BlacklistController;
 use App\Http\Controllers\Admin\BudgetEnvelopeController;
 use App\Http\Controllers\Admin\CampaignController;
+use App\Http\Controllers\Admin\ClipReviewController;
 use App\Http\Controllers\Admin\ClipTermsController;
 use App\Http\Controllers\Admin\CrawlerRuleController;
 use App\Http\Controllers\Admin\CsEvalController;
@@ -980,6 +981,13 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::post('/campaigns/{campaign}/clip-terms/kol-oks', [ClipTermsController::class, 'storeKolOk']);
         Route::get('/campaigns/{campaign}/clip-terms/kol-oks/{kolOk}', [ClipTermsController::class, 'downloadKolOk']);
         Route::patch('/promo-codes/{promoCode}', [CampaignController::class, 'updateCode']);
+    });
+
+    // ADR-148 PR 4: the clip review queue (decisions 12, 30). Ops work, like Orders.
+    Route::middleware('admin.role:super_admin,admin')->group(function () {
+        Route::get('/clips/review-queue', [ClipReviewController::class, 'queue']);
+        Route::post('/clips/{clip}/review', [ClipReviewController::class, 'decide']);
+        Route::get('/clip-reviews/{review}/screenshot', [ClipReviewController::class, 'screenshot']);
     });
 
     Route::middleware('admin.role:super_admin')->prefix('accounting')->group(function () {
