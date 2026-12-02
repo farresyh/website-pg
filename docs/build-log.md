@@ -3346,3 +3346,44 @@ The CI `deploy` job passed. The box runs release 84597940. The migration `2026_1
 - `php artisan test --filter=Clipper`: 18 passed, including a new test (SG refused, `my` accepted as MY, acceptance at v2).
 - Portal: `npm test` 27 passed, `tsc` and `lint` clean.
 - The new Privacy text was seen rendered on `clippers.localhost:3002/privacy`.
+
+## 2026-12-02 — PekanClip PR 4: clip submission and the admin review queue ([ADR-148](./adr/ADR-148-campaign-clippers.md) decision 30, F4, F5; 2026-12-02 PR 4 addendum P1–P10)
+
+**What shipped.**
+- **Connected platform accounts** (`clipper_platform_accounts`):
+  - one writer, `ClipperPlatformAccountService::connect()`;
+  - unique by an HMAC of the platform ID (S7);
+  - three per platform; an account is never shared between clippers.
+  - The real connect flows come later (TikTok Login Kit in PR 7; YouTube after its audit).
+- **Submission** (`POST /api/clipper/clips`, `ClipSubmissionService`):
+  - the three ticks, the link (TikTok share links resolved from their redirect), platform allowed, never submitted before, the clipper's own connected account, public, posted after the first opening, the hashtag as a whole tag;
+  - each refusal has its own code (P8);
+  - the rate is frozen on the clip, and tracking ends 30 days after submission.
+  - A clipper's first N clips, then a random sample, open a review.
+- **Platform seam:** `ClipPlatform::findVideo()`, resolved per platform from `config/clip.php`. `FakeClipPlatform` serves tests and local development and is refused in production. `php artisan clip:fake-video` tries it locally.
+- **Review queue:**
+  - `/admin/clips`, any admin, the Manual Queue's card list;
+  - approve needs the disclosure label seen; reject needs a reason, ends the clip, and the video can never return;
+  - an optional screenshot is kept on the accounting disk;
+  - the clipper is emailed in ms/id/en after commit, best-effort.
+- **Panel settings:** first clips reviewed (default 3) and the sample percent (default 10), on the Campaigns page, super admin.
+- `GET /api/clipper/clips` lists a clipper's own clips with the F4 status.
+
+**No money moves yet.** Credits, the budget and reversals come with PR 5.
+
+**Gotchas.**
+- `RouteAccessTest` pins every route a regular admin can reach; the three review routes were added on purpose.
+- Running the Clip tests on MySQL first failed on the stale `llm_report_*` views (backend/AGENTS.md gotcha 8); dropping them fixed it.
+
+**Checked.**
+- Backend:
+  - full suite: 4,529 passed, after pinning the review routes;
+  - Clip tests: 30 feature, 17 unit, all passing on sqlite and on real MySQL.
+- Admin: `tsc`, lint and `npm test` (29) clean.
+- Browser, on a throwaway sqlite backend with two fake clips:
+  - the queue listed both;
+  - Reject with a reason removed the clip from the queue and stored the decision;
+  - the clip became `rejected`;
+  - the email failed gracefully with no Plunk key;
+  - the settings card showed 3 and 10.
+- Local dev DB migrated (plain `migrate`).
