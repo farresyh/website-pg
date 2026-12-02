@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Clipper\ClipController;
 use App\Http\Controllers\Clipper\ClipperAuthController;
 use Illuminate\Support\Facades\Route;
 
@@ -20,4 +21,7 @@ Route::post('/forgot-password', [ClipperAuthController::class, 'forgotPassword']
 Route::middleware(['auth:affiliate', 'account.type:clipper'])->group(function () {
     Route::get('/me', [ClipperAuthController::class, 'me']);
     Route::post('/logout', [ClipperAuthController::class, 'logout']);
+    // ADR-148 PR 4: submit a clip (decision 30, F5) and list your own.
+    Route::get('/clips', [ClipController::class, 'index']);
+    Route::post('/clips', [ClipController::class, 'store'])->middleware('throttle:10,1,clipper-submit');
 });
