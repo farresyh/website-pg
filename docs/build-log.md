@@ -3293,3 +3293,35 @@ Admin `tsc`, `eslint` and unit tests (29) pass.
   - Opening without the OK shows "Upload the KOL's written OK before opening for clips."
   - After uploading a PNG, saving with "Open for clips" shows "Taking clips".
 - **Gotcha:** the first build reloaded the whole form after an upload and wiped unsaved edits. It now refreshes only the file list.
+
+## 2026-12-02 — Release #937; first combo leg reopened on prod (PG-NZI0D6W6ILQE)
+
+**Why.** Combo PG-NZI0D6W6ILQE (order 1594, affiliate 5) had leg 2 (PUBG 1800 UC, `PUBGG_1800_PG1`) confirmed Sukses at 21:08 UTC on 1 Dec. Digiflazz then sent Gagal at 05:32 UTC on 2 Dec (late result #3). The combo-leg reopen (#933) was on staging only, so the order had no exit on prod. The founder asked for the release.
+
+**Released.** #937 (merge `0acf7357`) carried:
+- #933, the combo-leg reopen and the month-close guard;
+- #936, PekanClip PR 3;
+- #934 and #935, docs.
+
+The CI `deploy` job passed. The box runs release 84597940. The migration `2026_12_02_100000_create_campaign_clip_terms_tables` ran in batch 92. `/api/health` returned 200.
+
+**The reopen (founder, admin panel).** Reopen Leg 2 ran at 07:48:28 UTC. Two retries followed:
+- `…F11` at 07:48: Pending, then failed. Digiflazz charged 411,257 IDR and refunded it. The balance chain shows it: 147,970,091 after the charge, then 147,965,137 after the next attempt's 416,211 charge, which is 147,970,091 + 411,257 − 416,211. We correctly recorded no drawdown for it.
+- `…4P` at 07:53: delivered at 07:55:54. It went to a different seller than the one that failed late.
+
+**Money checked on prod (read-only).**
+- **Profit** (`ledger_entries`, reference order 1594):
+  - +2,294 platform and +1,785 affiliate (04:18);
+  - reversed −2,294 and −1,785 (07:48, "reopened");
+  - re-credited +2,083 platform and +1,785 affiliate (07:55, "delivered again after a reopen").
+  
+  The net matches the order's `platform_profit` 2,083 and `affiliate_profit` 1,785. The platform earns 211 sen less: the new seller cost 7,586 IDR more. The affiliate's share does not depend on cost, so it is unchanged.
+- **Supplier ledger for leg 2:**
+  - ORDER_DRAWDOWN −408,625 (#1430) on the original reference;
+  - REFUND +408,625 (#1491) at the reopen;
+  - ORDER_DRAWDOWN −416,211 (#1492) on `…4P`.
+  
+  The net is one charge for one delivery. Leg 1's drawdown of −805,025 (#1465) is untouched.
+- **Customer:** the new receipt `delivered_receipt:order:1594:reopen:1` was sent at 07:55:59, and its `@lid` copy at 07:56:12.
+
+**Note.** This is the second late failure on `PUBGG_1800_PG1` in two days. Both came from the seller `@csrapidreloads` at 408,625 IDR; the first was PG-SO3JQ5UW9W9V. It should be considered at the seller-optimizer review.
