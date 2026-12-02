@@ -1267,8 +1267,9 @@ before building.
      2026-12-02); TikTok App Review; the YouTube audit request (needs the
      site public); Terms/Privacy and the MY/ID country rule in the next code
      PR (C-list "What changes"); build PRs 4–8 (PR 1 and 2 released via #932,
-     PR 3 via #937, sign-ups closed); the founder's FigCraft v2 (F1–F11
-     applied) gets the consent addendum's design fixes before PR 8;
+     PR 3 via #937, sign-ups closed); FigCraft v2 (F1–F11 applied) is the
+     reference for PR 8, which applies the consent addendum's design fixes in
+     code (the FigCraft file is not updated);
      accountant questions (decision 15, S21) before the first payout.
 
 195. **Managed MySQL 1 GiB → 2 GiB, on a trigger** ([ADR-144](./adr/ADR-144-prod-db-capacity-and-telemetry-hygiene.md), founder,
