@@ -323,6 +323,8 @@ class CampaignController extends Controller
             'campaign_trial_months' => $settings->campaign_trial_months,
             'clip_review_first_n' => $settings->clip_review_first_n,
             'clip_review_sample_percent' => $settings->clip_review_sample_percent,
+            'clip_review_earnings_sen' => $settings->clip_review_earnings_sen,
+            'clip_spike_hold_sen' => $settings->clip_spike_hold_sen,
         ];
     }
 
