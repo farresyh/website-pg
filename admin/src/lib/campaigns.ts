@@ -77,6 +77,9 @@ export interface CampaignSettings {
   /** ADR-148 decision 30 (a), (d): a clipper's first clips, then this percent, go to review. */
   clip_review_first_n: number;
   clip_review_sample_percent: number;
+  /** Decision 30 (b) and consent addendum C5, in sen. */
+  clip_review_earnings_sen: number;
+  clip_spike_hold_sen: number;
 }
 
 export interface CampaignFee extends FeeTerms {

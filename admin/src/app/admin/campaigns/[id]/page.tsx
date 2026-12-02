@@ -20,6 +20,7 @@ import { KpiCard, Pending, ReportCard, ReportTable, type ReportColumn } from "@/
 import { CodeForm, EndCampaignForm, EndMonthForm, FeeForm, FormDialog } from "@/components/campaigns/CampaignForms";
 import { useRange } from "@/components/campaigns/RangeFilter";
 import ClipTermsCard from "@/components/campaigns/ClipTermsCard";
+import CampaignClipsCard from "@/components/campaigns/CampaignClipsCard";
 import { getClientSession } from "@/lib/session";
 import { ApiError } from "@/lib/api-client";
 import {
@@ -334,6 +335,7 @@ export default function CampaignDetailPage() {
 
         {/* Re-mounts when the campaign is ended or un-ended, so "taking clips" reads the live end (B5). */}
         <ClipTermsCard key={campaign.ended_at ?? "running"} campaignId={campaign.id} campaignName={campaign.name} />
+        <CampaignClipsCard campaignId={campaign.id} />
 
         <ReportCard title="Customers" subtitle="All time, from their first KOL order. Sales match the scorecard." flush>
           <ReportTable columns={customerColumns} rows={campaign.customers} rowKey={(c) => c.first_order_number} />
