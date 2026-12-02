@@ -857,7 +857,7 @@ feature.** Every open item, sorted by what it needs to finish. Re-verify
 before building.
 
 **A. Buildable now: code, no new design**
-- **203** PekanClip, campaign clippers ([ADR-148](./adr/ADR-148-campaign-clippers.md), Accepted for the core 2026-12-01): the core (accounts, clip terms, review, ledger, payout, site) is built now in eight PRs; TikTok stays in Sandbox until its written consent (new request 2026-12-01, ref 7414270a3a187a18) and YouTube until its API Compliance Audit answer. Details below.
+- **203** PekanClip, campaign clippers ([ADR-148](./adr/ADR-148-campaign-clippers.md), Accepted for the core 2026-12-01): the core (accounts, clip terms, review, ledger, payout, site) is built now in eight PRs; TikTok's written consent was granted 2026-12-02 (consent addendum C1–C11: two scopes, `view_count` and caption only, Malaysia and Indonesia only, a views-only spike hold until likes are allowed), so TikTok waits for App Review; YouTube waits for its API Compliance Audit answer. Details below.
 - **85** Membership renewal reminder on WhatsApp ([ADR-068](./adr/ADR-068-self-serve-membership-subscription-payment.md) 2026-11-29 addendum, Accepted): trigger fired (12 active members, 2026-11-29); grilled and stress-tested 2026-11-29. The member opts in by message; one subscription store for every opt-in; one STOP. PR 1 (shared store, STOP, resolver, footer, send-time re-check) built 2026-11-29, PR #909; PR 2 (the reminder) built 2026-11-29, PR #910. **Released 2026-11-29 via #911, switch off.** Open: the founder switches it on and opts in from a real member; a later release drops `night_market_alerts`. Details below.
 
 **B. Needs a short grill / ADR addendum first** (in this order, founder, 2026-11-24; 190, 81, 105 and 204 done, see Recently closed)
@@ -1257,10 +1257,19 @@ before building.
      its express written consent) and YouTube's policies (read 2026-12-01: an
      API Compliance Audit is the route) gate the platform integrations, not
      the core. Re-traced and stress-tested 2026-12-01 (22 fixes, S1–S22).
-     **Founder (2026-12-01): build the core now**, TikTok in Sandbox only,
-     official APIs only. Open: TikTok's answer to the 2026-12-01 request (ref
-     7414270a3a187a18); the YouTube audit request (needs the site public); build PRs 3–8 (PR 1
-     and 2 released via #932 (#927, #928), sign-ups closed); the founder's v1 design was checked against the ADR (2026-12-02 addendum, F1–F11: storefront brand instead of PrimeReact, no Join, money stages from the ledger, payout details written by the clipper) and goes back to FigCraft for a v2 before PR 8;
+     **Founder (2026-12-01): build the core now**, official APIs only.
+     **TikTok granted written consent 2026-12-02** (consent addendum C1–C11):
+     `user.info.basic` + `video.list` only, read `view_count` and the caption
+     only, sign-up limited to Malaysia and Indonesia, paid clips keep their
+     counted views; the spike rule is now a RM20-per-snapshot hold with an
+     admin like-rate check, calibrated on @pekangame's own Studio data.
+     Open: TikTok's answer to the like/comment-count request (C6, sent
+     2026-12-02); TikTok App Review; the YouTube audit request (needs the
+     site public); Terms/Privacy and the MY/ID country rule in the next code
+     PR (C-list "What changes"); build PRs 4–8 (PR 1 and 2 released via #932,
+     PR 3 via #937, sign-ups closed); FigCraft v2 (F1–F11 applied) is the
+     reference for PR 8, which applies the consent addendum's design fixes in
+     code (the FigCraft file is not updated);
      accountant questions (decision 15, S21) before the first payout.
 
 195. **Managed MySQL 1 GiB → 2 GiB, on a trigger** ([ADR-144](./adr/ADR-144-prod-db-capacity-and-telemetry-hygiene.md), founder,
