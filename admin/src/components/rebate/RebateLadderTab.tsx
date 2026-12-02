@@ -12,7 +12,7 @@ import { StatusText } from "@/components/orders/StatusText";
 import { ApiError } from "@/lib/api-client";
 import { formatRebateDate, getRebateLadders, type RebateLadder, type RebateLadders } from "@/lib/rebate";
 import { RebateLadderGrid } from "@/components/rebate/RebateLadderGrid";
-import { RebateTable, TD, TD_STRONG } from "@/components/rebate/RebateTable";
+import { CardTable, TD, TD_STRONG } from "@/components/tables/CardTable";
 import RebateLadderEditor from "@/components/rebate/RebateLadderEditor";
 
 const savedAt = (iso: string) => new Date(iso).toLocaleString("en-MY", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -88,7 +88,7 @@ export function RebateLadderTab({ reloadKey }: { reloadKey: number }) {
         </p>
       )}
 
-      <RebateTable
+      <CardTable
         title={<h2 className="text-section-title font-semibold text-ink">All versions</h2>}
         headers={["Effective from", "Status", "Steps", "Monthly cap", "Saved by", "Saved at"]}
         rows={data.ladders}

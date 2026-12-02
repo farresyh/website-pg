@@ -66,7 +66,10 @@ export default function ClipReviewPage() {
                   {item.reasons.map((r) => (
                     <Tag key={r} severity="info">{REASON_LABEL[r]}</Tag>
                   ))}{" "}
-                  {item.earlier_reviews > 0 && <Tag severity="secondary">Reviewed before</Tag>}
+                  {item.earlier_reviews > 0 && <Tag severity="secondary">Reviewed before</Tag>}{" "}
+                  {item.status === "held" && <Tag severity="warn">Held: earns nothing until approved</Tag>}
+                  {item.status === "unavailable" && <Tag severity="secondary">Unavailable: approving does not restore it</Tag>}
+                  {item.status === "rejected" && <Tag severity="danger">Rejected</Tag>}
                 </p>
                 <p className="text-ink-muted">
                   {item.campaign.title ?? "—"} · needs <span className="font-mono">{item.campaign.hashtag}</span> · {PLATFORM_LABEL[item.platform]} · {item.account ?? "—"}
@@ -76,12 +79,16 @@ export default function ClipReviewPage() {
                     <a href={item.video_url} target="_blank" rel="noopener noreferrer" className="text-brand-600 hover:underline">Open the clip ↗</a>
                   ) : "—"}
                 </p>
+                <p className="text-ink-muted">{item.counted_views.toLocaleString()} views counted</p>
                 <p className="text-theme-xs text-ink-subtle">
                   Posted {when(item.posted_at)} · submitted {when(item.submitted_at)} · disclosure declared {when(item.declared_at)}
                 </p>
               </div>
               <div className="flex gap-2">
-                <Button size="small" onClick={() => setOpen({ item, decision: "approve" })}>Approve</Button>
+                {/* B5: clearing a hold credits money, so only a super admin approves a held clip. */}
+                {(item.status !== "held" || session?.role === "super_admin") && (
+                  <Button size="small" onClick={() => setOpen({ item, decision: "approve" })}>Approve</Button>
+                )}
                 <Button size="small" variant="outlined" severity="danger" onClick={() => setOpen({ item, decision: "reject" })}>Reject</Button>
               </div>
             </div>

@@ -18,6 +18,8 @@ export type ClipQueueItem = {
   submitted_at: string;
   declared_at: string;
   earlier_reviews: number;
+  status: ClipStatusView;
+  counted_views: number;
 };
 
 export type ClipQueuePage = { data: ClipQueueItem[]; meta: { current_page: number; last_page: number; total: number } };

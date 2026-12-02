@@ -10,7 +10,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Tag } from "@/components/ui/tag";
 import { notify } from "@/components/ui/toast";
-import { RebateTable, TD, TD_STRONG } from "@/components/rebate/RebateTable";
+import { CardTable, TD, TD_STRONG } from "@/components/tables/CardTable";
 import { ApiError } from "@/lib/api-client";
 import { rm } from "@/lib/campaigns";
 import { PLATFORM_LABEL } from "@/lib/clip-terms";
@@ -56,7 +56,7 @@ export default function CampaignClipsCard({ campaignId }: { campaignId: number }
   }
 
   return (
-    <RebateTable
+    <CardTable
       title={<h2 className="text-base font-semibold text-ink">PekanClip clips</h2>}
       headers={["Clipper", "Clip", "Status", "Views counted", "Earned", ""]}
       rows={clips ?? []}
