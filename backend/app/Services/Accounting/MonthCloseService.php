@@ -7,6 +7,7 @@ use App\Models\BudgetEnvelope;
 use App\Models\CashAccount;
 use App\Services\Backup\BackupFailureAlerter;
 use App\Services\Campaign\CampaignFeeSchedule;
+use App\Services\Fulfillment\LateFailureReopenService;
 use App\Services\Rebate\RebateMonthService;
 use App\Support\MalaysiaTime;
 use Illuminate\Support\Carbon;
@@ -220,6 +221,13 @@ final class MonthCloseService
         // ADR-139 decision 23: the month's rebate figures must be final before it closes.
         if (($rebates = $this->rebates->closeBlocker($year, $month)) !== null) {
             return $rebates;
+        }
+
+        // ADR-102 2026-12-01 combo addendum, decision C6: a reopened order delivered again later would move
+        // this month's revenue after the close, so it is resolved (resent or compensated) first.
+        $reopened = LateFailureReopenService::unresolvedRecognisedBefore(Carbon::create($year, $month, 1, 0, 0, 0, MalaysiaTime::TIMEZONE)->addMonthNoOverflow()->utc());
+        if ($reopened->isNotEmpty()) {
+            return 'Resend or compensate the reopened order'.($reopened->count() > 1 ? 's' : '').' first: '.$reopened->implode(', ').'.';
         }
 
         // ADR-083 2026-11-25 addendum, decision 5: every record that moved real money has its proof or a written reason.

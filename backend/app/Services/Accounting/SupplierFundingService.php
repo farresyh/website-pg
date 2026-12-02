@@ -431,16 +431,20 @@ final class SupplierFundingService
      * drawdown it runs inside the caller's transaction and throws: the
      * order's reopen and its refund commit together or not at all.
      */
-    public function recordOrderRefund(Order $order, string $supplierReference, int $adminUserId, string $reason): ?SupplierLedgerEntry
+    public function recordOrderRefund(Order $order, string $supplierReference, int $adminUserId, string $reason, ?OrderDeliveryLeg $leg = null): ?SupplierLedgerEntry
     {
         if ($order->is_test) {
             return null;
         }
 
+        // A combo leg draws down on its own (ADR-094 decision 11), so it is refunded on its own.
+        $referenceType = $leg !== null ? 'order_delivery_leg' : 'order';
+        $referenceId = $leg?->id ?? $order->id;
+
         $drawdowns = SupplierLedgerEntry::query()
             ->where('type', SupplierLedgerEntryType::OrderDrawdown->value)
-            ->where('reference_type', 'order')
-            ->where('reference_id', $order->id)
+            ->where('reference_type', $referenceType)
+            ->where('reference_id', $referenceId)
             ->where('supplier_reference', $supplierReference)
             ->get(['supplier_id', 'amount', 'currency']);
 
@@ -453,8 +457,8 @@ final class SupplierFundingService
             'type' => SupplierLedgerEntryType::Refund->value,
             'amount' => -$drawdowns->sum(fn (SupplierLedgerEntry $row) => (float) $row->amount),
             'currency' => $drawdowns->first()->currency,
-            'reference_type' => 'order',
-            'reference_id' => $order->id,
+            'reference_type' => $referenceType,
+            'reference_id' => $referenceId,
             'supplier_reference' => $supplierReference,
             'created_by' => $adminUserId,
             'reason' => $reason,

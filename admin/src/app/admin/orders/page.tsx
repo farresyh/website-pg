@@ -296,6 +296,7 @@ function OrdersPageInner() {
   const [markDeliveredModalOpen, setMarkDeliveredModalOpen] = useState(false);
   const [confirmFailedModalOpen, setConfirmFailedModalOpen] = useState(false);
   const [reopenModalOpen, setReopenModalOpen] = useState(false);
+  const [reopenLegId, setReopenLegId] = useState<number | undefined>(undefined);
   const [refundingToWallet, setRefundingToWallet] = useState(false);
   // ADR-094 decision 10: a combo order's only working recovery path —
   // resendOrderDelivery() (package-swap) always 422s for a combo
@@ -755,7 +756,10 @@ function OrdersPageInner() {
           <LateSupplierResultBanner
             order={selected}
             canReopen={session?.role === "super_admin"}
-            onReopen={() => setReopenModalOpen(true)}
+            onReopen={(legId) => {
+              setReopenLegId(legId);
+              setReopenModalOpen(true);
+            }}
           />
 
           {/* ADR-026 addendum (2026-09-16), renamed by ADR-102 decision 3/5 — server-computed from the persisted error_code (ADR-098's own rc table), never a second hand-copied list here. Text only now — its Retry/Resend button moved into the header action-bar above (PR-2b). */}
@@ -829,6 +833,7 @@ function OrdersPageInner() {
             onClose={() => setReopenModalOpen(false)}
             onReopened={handleReopened}
             order={selected}
+            legId={reopenLegId}
           />
         </>
       )}

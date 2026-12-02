@@ -788,7 +788,11 @@ class OrderController extends Controller
             abort(404);
         }
 
-        return $this->orderDetailResponse($reopen->reopen($order, $request->validated('note'), $request->user()));
+        $legId = $request->validated('leg_id');
+
+        return $this->orderDetailResponse($legId === null
+            ? $reopen->reopen($order, $request->validated('note'), $request->user())
+            : $reopen->reopenLeg($order, (int) $legId, $request->validated('note'), $request->user()));
     }
 
     /**
@@ -976,6 +980,7 @@ class OrderController extends Controller
             'late_supplier_results' => $order->lateSupplierResults()->with('leg:id,leg_number')->orderBy('id')->get()
                 ->map(fn (LateSupplierResult $r) => [
                     'outcome' => $r->outcome->value,
+                    'leg_id' => $r->order_delivery_leg_id,
                     'leg_number' => $r->leg?->leg_number,
                     'supplier_reference' => $r->supplier_reference,
                     'created_at' => $r->created_at?->toISOString(),
@@ -988,6 +993,8 @@ class OrderController extends Controller
             'reopenable_after_late_failure' => $order->delivery_status === DeliveryStatus::Delivered
                 && ! $order->isCombo()
                 && LateFailureReopenService::evidence($order) !== null,
+            // ADR-102 2026-12-01 combo addendum (C5): the legs Reopen shows on.
+            'reopenable_leg_ids' => $order->isCombo() ? LateFailureReopenService::reopenableLegIds($order) : [],
             // ADR-111 addendum — one "Cost Price" figure, not two
             // competing columns (raw `cost_price` catalog snapshot vs
             // `real_cost_price_sen`): whichever cost actually went into

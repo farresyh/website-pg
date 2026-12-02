@@ -185,6 +185,24 @@ final class OrderStatusService
         return DeliveryStatus::Failed;
     }
 
+    /**
+     * ADR-102 2026-12-01 combo addendum (C2): a combo whose delivered leg the
+     * supplier failed late. From Delivered, or from an unsettled
+     * PartiallyDelivered (the caller checks it is not compensated), to what
+     * its legs now roll up to: PartiallyDelivered or Failed.
+     */
+    public function reopenComboAfterLateLegFailure(DeliveryStatus $currentDeliveryStatus, DeliveryStatus $legsRollup): DeliveryStatus
+    {
+        if (! in_array($currentDeliveryStatus, [DeliveryStatus::Delivered, DeliveryStatus::PartiallyDelivered], true)
+            || ! in_array($legsRollup, [DeliveryStatus::PartiallyDelivered, DeliveryStatus::Failed], true)) {
+            throw new InvalidOrderTransitionException(
+                "Cannot reopen a combo leg: delivery_status is {$currentDeliveryStatus->value} and the legs roll up to {$legsRollup->value}",
+            );
+        }
+
+        return $legsRollup;
+    }
+
     public function markPending(DeliveryStatus $currentDeliveryStatus): DeliveryStatus
     {
         if ($currentDeliveryStatus !== DeliveryStatus::Processing) {
