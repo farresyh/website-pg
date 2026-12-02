@@ -70,6 +70,8 @@ final class ClipTermsService
                 'budget_sen' => $data['budget_sen'],
                 'rate_per_1k_sen' => $data['rate_per_1k_sen'],
                 'is_open' => $data['is_open'],
+                // Decision 30: clips must be posted after the first opening; a later close and reopen keeps it.
+                'opened_at' => $terms->opened_at ?? ($data['is_open'] ? now() : null),
                 'updated_by' => $by->id,
             ])->save();
 
