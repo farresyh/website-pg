@@ -250,6 +250,31 @@ final class LedgerService
     }
 
     /**
+     * ADR-148 T1: a reversal that may take the balance below zero (a clip reversed after its
+     * credits were paid out is clawed back from future earnings, decision 37). It takes the
+     * owner's account lock like debit(), so it serialises with a payout reading the balance,
+     * but has no "insufficient" check. `$amount` is positive; the stored row is negative.
+     */
+    public function clawback(
+        LedgerOwnerType|string $ownerType,
+        ?int $ownerId,
+        int $amount,
+        string $type,
+        ?string $referenceType = null,
+        ?int $referenceId = null,
+        ?int $createdBy = null,
+        ?string $reason = null,
+    ): LedgerEntry {
+        $ownerType = LedgerOwnerType::coerce($ownerType)->value;
+
+        return DB::transaction(function () use ($ownerType, $ownerId, $amount, $type, $referenceType, $referenceId, $createdBy, $reason) {
+            LedgerAccount::query()->where('owner_type', $ownerType)->where('owner_id', $ownerId)->lockForUpdate()->firstOrFail();
+
+            return $this->write($ownerType, $ownerId, -$amount, $type, $referenceType, $referenceId, $createdBy, $reason);
+        });
+    }
+
+    /**
      * A payout debit — `type = 'withdrawal'`. Thin wrapper over debit()
      * kept as the named entry point every existing caller (WithdrawalController,
      * the affiliate/platform-owner payout flow) already uses.

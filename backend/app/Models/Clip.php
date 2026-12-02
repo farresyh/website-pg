@@ -24,6 +24,11 @@ class Clip extends Model
             'campaign_id' => 'integer',
             'clipper_platform_account_id' => 'integer',
             'rate_per_1k_sen' => 'integer',
+            'counted_views' => 'integer',
+            'last_checked_at' => 'datetime',
+            'missing_checks' => 'integer',
+            'held_at' => 'datetime',
+            'unavailable_at' => 'datetime',
             'status' => ClipStatus::class,
             'posted_at' => 'datetime',
             'submitted_at' => 'datetime',
@@ -57,6 +62,11 @@ class Clip extends Model
     public function reviews(): HasMany
     {
         return $this->hasMany(ClipReview::class)->orderBy('id');
+    }
+
+    public function snapshots(): HasMany
+    {
+        return $this->hasMany(ClipSnapshot::class)->orderBy('id');
     }
 
     public function awaitsReview(): bool
