@@ -27,13 +27,8 @@ export function dictionary(locale: Locale): Dictionary {
   return DICTIONARIES[locale];
 }
 
-/** Countries offered at sign-up (ISO 3166 alpha-2). Malaysia and Indonesia first (ADR-148 decision 8). */
+/** Countries offered at sign-up (ISO 3166 alpha-2): Malaysia and Indonesia only, the two TikTok's consent names (ADR-148 consent addendum C8). */
 export const COUNTRIES: { code: string; name: string }[] = [
   { code: "MY", name: "Malaysia" },
   { code: "ID", name: "Indonesia" },
-  { code: "SG", name: "Singapore" },
-  { code: "BN", name: "Brunei" },
-  { code: "PH", name: "Philippines" },
-  { code: "TH", name: "Thailand" },
-  { code: "VN", name: "Vietnam" },
 ];

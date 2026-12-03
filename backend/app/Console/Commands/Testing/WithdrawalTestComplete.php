@@ -2,8 +2,9 @@
 
 namespace App\Console\Commands\Testing;
 
+use App\Models\AdminUser;
 use App\Models\Withdrawal;
-use App\Services\Affiliate\AffiliateWithdrawalService;
+use App\Services\Withdrawal\WithdrawalPayoutService;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -30,7 +31,7 @@ class WithdrawalTestComplete extends Command
         Storage::fake(config('filesystems.accounting_disk'));
 
         try {
-            app(AffiliateWithdrawalService::class)->recordPayout($withdrawal, now('Asia/Kuala_Lumpur')->toDateString(), 'CONCURRENCY-TEST', UploadedFile::fake()->create('payout.pdf', 10, 'application/pdf'));
+            app(WithdrawalPayoutService::class)->recordPayout($withdrawal, AdminUser::query()->firstOrFail(), now('Asia/Kuala_Lumpur')->toDateString(), 'CONCURRENCY-TEST', UploadedFile::fake()->create('payout.pdf', 10, 'application/pdf'));
             file_put_contents($resultFile, 'success');
         } catch (ValidationException $e) {
             file_put_contents($resultFile, 'failed:'.$e->getMessage());

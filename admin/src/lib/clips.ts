@@ -1,0 +1,80 @@
+import { apiFetch, apiUpload } from "@/lib/api-client";
+import type { ClipPlatform } from "@/lib/clip-terms";
+
+/** ADR-148 PR 4: the clip review queue (decisions 11, 12, 30). */
+export type ClipReviewReason = "first_clips" | "sample" | "earnings" | "spike" | "drop" | "missing" | "spot_check";
+
+export type ClipQueueItem = {
+  clip_id: number;
+  review_id: number;
+  reasons: ClipReviewReason[];
+  opened_at: string | null;
+  clipper: { id: number; display_name: string; country: string };
+  campaign: { id: number; title: string | null; hashtag: string | null };
+  platform: ClipPlatform;
+  account: string | null;
+  video_url: string | null;
+  posted_at: string;
+  submitted_at: string;
+  declared_at: string;
+  earlier_reviews: number;
+  status: ClipStatusView;
+  counted_views: number;
+};
+
+export type ClipQueuePage = { data: ClipQueueItem[]; meta: { current_page: number; last_page: number; total: number } };
+
+export const REASON_LABEL: Record<ClipReviewReason, string> = {
+  first_clips: "First clips",
+  sample: "Random sample",
+  earnings: "Past the earnings check",
+  spike: "Spike, held",
+  drop: "Views dropped >10%",
+  missing: "Gone or hashtag missing",
+  spot_check: "Spot check",
+};
+
+export const listClipQueue = (page = 1) => apiFetch<ClipQueuePage>(`/api/clips/review-queue?page=${page}`);
+
+export type ClipDecision = { decision: "approve" | "reject"; reject_reason: string; disclosure_label_seen: boolean; screenshot: File | null };
+
+export function decideClip(clipId: number, d: ClipDecision) {
+  const form = new FormData();
+  form.append("decision", d.decision);
+  form.append("disclosure_label_seen", d.disclosure_label_seen ? "1" : "0");
+  if (d.decision === "reject") form.append("reject_reason", d.reject_reason);
+  if (d.screenshot) form.append("screenshot", d.screenshot);
+  return apiUpload<{ review_id: number; decision: string }>(`/api/clips/${clipId}/review`, form);
+}
+
+/** ADR-148 decision 44: a campaign's clips with views and money (PR 5). */
+export type ClipStatusView = "counting" | "in_review" | "held" | "final" | "unavailable" | "rejected";
+
+export type CampaignClip = {
+  id: number;
+  campaign: { id: number; title: string | null };
+  clipper: { id: number; display_name: string; country: string };
+  platform: ClipPlatform;
+  account: string | null;
+  video_url: string | null;
+  rate_per_1k_sen: number;
+  counted_views: number;
+  earned_sen: number;
+  submitted_at: string;
+  last_checked_at: string | null;
+  status: ClipStatusView;
+  counting_day: number | null;
+  status_reason: string | null;
+};
+
+/** ADR-148 W10: every clip, or one campaign's or one clipper's, in the PekanClip panel. */
+export const listClips = (filter: { campaign_id?: number; clipper_id?: number }, page = 1) => {
+  const q = new URLSearchParams({ page: String(page) });
+  if (filter.campaign_id) q.set("campaign_id", String(filter.campaign_id));
+  if (filter.clipper_id) q.set("clipper_id", String(filter.clipper_id));
+  return apiFetch<{ data: CampaignClip[]; meta: ClipQueuePage["meta"] }>(`/api/pekanclip/clips?${q}`);
+};
+
+export const restoreClip = (clipId: number) => apiFetch<{ restored: boolean }>(`/api/pekanclip/clips/${clipId}/restore`, { method: "POST" });
+
+export const sendClipToReview = (clipId: number) => apiFetch<{ queued: boolean }>(`/api/pekanclip/clips/${clipId}/send-to-review`, { method: "POST" });

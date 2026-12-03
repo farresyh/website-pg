@@ -3,6 +3,7 @@
 namespace App\Services\Accounting;
 
 use App\Models\Affiliate;
+use App\Models\Clipper;
 use App\Models\LedgerEntry;
 use App\Models\MembershipCheckoutAttempt;
 use App\Models\MembershipFeeRecord;
@@ -797,15 +798,21 @@ final class TransactionRegisterService
         $affiliateNamesById = Affiliate::query()
             ->whereIn('id', $withdrawals->where('owner_type', LedgerOwnerType::Affiliate->value)->pluck('owner_id')->unique())
             ->pluck('business_name', 'id');
+        // ADR-148 T11: a clipper payout names the clipper.
+        $clipperNamesById = Clipper::query()
+            ->whereIn('id', $withdrawals->where('owner_type', LedgerOwnerType::Clipper->value)->pluck('owner_id')->unique())
+            ->pluck('display_name', 'id');
 
         return $withdrawals
             ->map(fn (Withdrawal $withdrawal) => [
                 'date' => $withdrawal->processed_at->toIso8601String(),
                 'type' => 'withdrawal_payout',
                 'reference' => "Withdrawal #{$withdrawal->id}",
-                'description' => 'Withdrawal payout — '.($withdrawal->owner_type === LedgerOwnerType::Affiliate->value
-                    ? ($affiliateNamesById[$withdrawal->owner_id] ?? 'unknown affiliate')
-                    : $withdrawal->owner_type)
+                'description' => 'Withdrawal payout — '.match ($withdrawal->owner_type) {
+                    LedgerOwnerType::Affiliate->value => $affiliateNamesById[$withdrawal->owner_id] ?? 'unknown affiliate',
+                    LedgerOwnerType::Clipper->value => 'PekanClip clipper '.($clipperNamesById[$withdrawal->owner_id] ?? "#{$withdrawal->owner_id}"),
+                    default => $withdrawal->owner_type,
+                }
                     .($withdrawal->transferred_on !== null ? ", bank transfer on {$withdrawal->transferred_on->toDateString()}, bank ref {$withdrawal->bank_reference}" : ''),
                 'supplier' => null,
                 'currency' => 'MYR',

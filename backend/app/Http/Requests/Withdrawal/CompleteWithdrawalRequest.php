@@ -25,6 +25,8 @@ class CompleteWithdrawalRequest extends FormRequest
             'transferred_on' => ['required', 'date_format:Y-m-d'],
             'bank_reference' => ['required', 'string', 'min:3', 'max:100'],
             'proof' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            // ADR-148 S16: the TT fee the bank actually charged on a clipper's foreign payout.
+            'transfer_fee_sen' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:100000'],
         ];
     }
 }

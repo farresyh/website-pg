@@ -21,6 +21,7 @@ class CampaignClipTerms extends Model
         'budget_sen' => 'integer',
         'rate_per_1k_sen' => 'integer',
         'is_open' => 'boolean',
+        'opened_at' => 'datetime',
     ];
 
     public function campaign(): BelongsTo

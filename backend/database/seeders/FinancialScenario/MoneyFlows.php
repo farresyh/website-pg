@@ -2,9 +2,10 @@
 
 namespace Database\Seeders\FinancialScenario;
 
-use App\Http\Controllers\Admin\WithdrawalController;
+use App\Models\AffiliateUser;
 use App\Models\BudgetEnvelope;
 use App\Models\ChipSettledTransaction;
+use App\Models\Clipper;
 use App\Models\CurrencyRate;
 use App\Models\Membership;
 use App\Models\MembershipCheckoutAttempt;
@@ -20,14 +21,17 @@ use App\Services\Accounting\FundType;
 use App\Services\Accounting\PaidFrom;
 use App\Services\Accounting\SettlementReconciliationService;
 use App\Services\Accounting\SupplierFundingService;
-use App\Services\Affiliate\AffiliateWithdrawalService;
+use App\Services\Clip\ClipCreditService;
+use App\Services\Clipper\ClipperBankDetailsService;
+use App\Services\Clipper\ClipperPayoutService;
 use App\Services\Fulfillment\OrderResendService;
+use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
 use App\Services\Membership\MembershipSessionTokenService;
 use App\Services\Order\PaymentStatus;
 use App\Services\Reseller\ResellerWalletTopupService;
+use App\Services\Withdrawal\WithdrawalPayoutService;
 use App\Services\Withdrawal\WithdrawalStatus;
-use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -171,14 +175,48 @@ trait MoneyFlows
             'status' => WithdrawalStatus::Pending,
         ]);
 
-        $request = Request::create('/', 'PATCH');
-        $request->setUserResolver(fn () => $this->admin);
-        $controller = app(WithdrawalController::class);
-        $controller->approve($request, $withdrawal);
-        app(AffiliateWithdrawalService::class)->recordPayout($withdrawal, now('Asia/Kuala_Lumpur')->toDateString(), 'SCENARIO-PAYOUT', UploadedFile::fake()->create('payout.pdf', 10, 'application/pdf'));
+        $payouts = app(WithdrawalPayoutService::class);
+        $payouts->approve($withdrawal, $this->admin);
+        $payouts->recordPayout($withdrawal, $this->admin, now('Asia/Kuala_Lumpur')->toDateString(), 'SCENARIO-PAYOUT', UploadedFile::fake()->create('payout.pdf', 10, 'application/pdf'));
         $this->bank(-$amountSen);
 
         return $withdrawal->fresh();
+    }
+
+    /**
+     * ADR-148: a PekanClip clipper with a Malaysian bank who has earned `$sen` in clip credits
+     * (credits move no cash, T9). The credit is written directly: this flow is about the payout.
+     */
+    public function clipperEarns(int $sen): Clipper
+    {
+        $clipper = Clipper::query()->create([
+            'display_name' => 'Scenario Clipper', 'country' => 'MY', 'language' => 'en', 'phone' => '+60123334444',
+            'phone_normalized' => '60123334444', 'date_of_birth' => '2000-01-01', 'cross_border_consent_at' => now(),
+        ]);
+        $login = AffiliateUser::query()->create(['owner_type' => 'clipper', 'owner_id' => $clipper->id, 'name' => 'Scenario Clipper', 'email' => 'scenario-clipper@pekangame.test', 'password' => 'x', 'is_active' => true]);
+        app(ClipperBankDetailsService::class)->change($clipper->refresh(), [
+            'legal_name' => 'Scenario Clipper', 'bank_name' => 'Maybank', 'bank_account_no' => '5550001111', 'bank_account_holder' => 'SCENARIO CLIPPER', 'bank_country' => 'MY',
+        ], $login);
+        app(LedgerService::class)->openAccount(LedgerOwnerType::Clipper, $clipper->id);
+        app(LedgerService::class)->credit(LedgerOwnerType::Clipper, $clipper->id, $sen, ClipCreditService::CREDIT, 'clip', 1, null, 'Scenario clip', 'scenario:clip:1');
+
+        return $clipper->refresh();
+    }
+
+    public function clipperTicket(Clipper $clipper): Withdrawal
+    {
+        return app(ClipperPayoutService::class)->openMonthly($clipper) ?? throw new \LogicException('No clipper ticket opened.');
+    }
+
+    /** The approved monthly ticket is paid from the PekanClip envelope; the bank sends the gross. */
+    public function payClipper(Withdrawal $ticket): Withdrawal
+    {
+        PlatformSettings::current()->update(['clip_payout_envelope_id' => BudgetEnvelope::query()->where('is_active', true)->orderBy('id')->value('id')]);
+        $payouts = app(WithdrawalPayoutService::class);
+        $payouts->recordPayout($ticket->refresh(), $this->admin, now('Asia/Kuala_Lumpur')->toDateString(), 'SCENARIO-CLIP', UploadedFile::fake()->create('payout.pdf', 10, 'application/pdf'));
+        $this->bank(-$ticket->amount);
+
+        return $ticket->fresh();
     }
 
     /** The admin resends a Failed order on its own package (ADR-105). */

@@ -6,6 +6,7 @@ use App\Models\Affiliate;
 use App\Models\BudgetEnvelope;
 use App\Models\BudgetEnvelopeEntry;
 use App\Models\BudgetEnvelopePosting;
+use App\Models\Clipper;
 use App\Models\LedgerEntry;
 use App\Models\Order;
 use App\Models\Reseller;
@@ -210,8 +211,11 @@ final class CashPositionService
         ];
     }
 
-    /** One row per account (reseller wallet or affiliate earnings) with a balance. */
-    private function ledgerLines(LedgerOwnerType $owner, Carbon $toExclusive): array
+    /**
+     * One row per account (reseller wallet, affiliate earnings or clipper earnings) with a
+     * balance. Public for the Monthly Summary's PekanClip payable (ADR-148 S20, W9).
+     */
+    public function ledgerLines(LedgerOwnerType $owner, Carbon $toExclusive): array
     {
         $balances = LedgerEntry::query()
             ->where('owner_type', $owner->value)
@@ -219,19 +223,22 @@ final class CashPositionService
             ->selectRaw('owner_id, SUM(amount) as balance')
             ->groupBy('owner_id')
             ->pluck('balance', 'owner_id');
-        $names = ($owner === LedgerOwnerType::ResellerWallet ? Reseller::withTrashed() : Affiliate::withTrashed())
-            ->whereIn('id', $balances->keys()->filter())->pluck('business_name', 'id');
+        $names = self::ownerNames($owner, $balances->keys()->filter()->all());
 
         return $balances->filter(fn ($b) => (int) $b !== 0)
             ->map(fn ($b, $id) => AccountingLine::make((string) ($names[$id] ?? "{$owner->value} #{$id}"), "{$owner->value}:{$id}", (int) $b))
             ->values()->all();
     }
 
-    /** Debited from the affiliate's ledger at approval; the cash leaves only when the payout is marked completed. */
-    private function withdrawalsApprovedNotPaid(Carbon $toExclusive): array
+    /**
+     * Debited from the owner's ledger at approval; the cash leaves only when the payout is
+     * marked completed. Affiliates are a cash claim here; clippers are the PekanClip payable
+     * (ADR-148 S20), never a claim (T9).
+     */
+    public function withdrawalsApprovedNotPaid(Carbon $toExclusive, LedgerOwnerType $owner = LedgerOwnerType::Affiliate): array
     {
         return Withdrawal::query()
-            ->where('owner_type', LedgerOwnerType::Affiliate->value)
+            ->where('owner_type', $owner->value)
             ->whereIn('status', [WithdrawalStatus::Approved->value, WithdrawalStatus::Completed->value])
             ->where(fn ($q) => $q->whereNull('processed_at')->orWhere('processed_at', '>=', $toExclusive))
             ->whereIn('id', LedgerEntry::query()
@@ -242,6 +249,19 @@ final class CashPositionService
             ->get()
             ->map(fn (Withdrawal $w) => AccountingLine::make("Payout #{$w->id} to {$w->bank_account_holder}", "withdrawal:{$w->id}", (int) $w->amount))
             ->values()->all();
+    }
+
+    /**
+     * @param  list<int>  $ids
+     * @return Collection<int, string>
+     */
+    private static function ownerNames(LedgerOwnerType $owner, array $ids): Collection
+    {
+        return match ($owner) {
+            LedgerOwnerType::ResellerWallet => Reseller::withTrashed()->whereIn('id', $ids)->pluck('business_name', 'id'),
+            LedgerOwnerType::Clipper => Clipper::query()->whereIn('id', $ids)->pluck('display_name', 'id'),
+            default => Affiliate::withTrashed()->whereIn('id', $ids)->pluck('business_name', 'id'),
+        };
     }
 
     /**

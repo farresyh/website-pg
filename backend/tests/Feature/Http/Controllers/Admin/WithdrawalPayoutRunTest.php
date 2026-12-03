@@ -62,7 +62,7 @@ class WithdrawalPayoutRunTest extends TestCase
         $this->ticket($a, '2026-11');
 
         $this->getJson('/api/withdrawals')->assertOk()
-            ->assertJsonPath('withdrawals.0.affiliate.name', 'Acme')
+            ->assertJsonPath('withdrawals.0.owner.name', 'Acme')
             ->assertJsonPath('withdrawals.0.payout_period', '2026-11');
     }
 

@@ -1,9 +1,9 @@
 "use client";
 
 /**
- * The rebate screens' tables, on the components/ui DataTable kit with the
- * /admin/orders cell spacing (ADR-038, the style benchmark). One wrapper so
- * every rebate table has the same card, header row and empty state.
+ * A table in a card, on the components/ui DataTable kit with the /admin/orders
+ * cell spacing (ADR-038, the style benchmark): the same card, header row and
+ * empty state for the rebate screens and the campaign's PekanClip clips.
  */
 
 import type { ReactNode } from "react";
@@ -32,7 +32,7 @@ interface Props<T extends { id: number | string }> {
   cells: (row: T) => [string, ReactNode][];
 }
 
-export function RebateTable<T extends { id: number | string }>({ title, headers, rows, empty, cells }: Props<T>) {
+export function CardTable<T extends { id: number | string }>({ title, headers, rows, empty, cells }: Props<T>) {
   return (
     <section className="mb-6 overflow-hidden rounded-2xl border border-gray-200 bg-surface dark:border-gray-800">
       {title && <div className="border-b border-gray-100 px-5 py-3.5 dark:border-gray-800">{title}</div>}

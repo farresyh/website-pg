@@ -204,7 +204,7 @@ export default function WithdrawalsPage() {
                           {new Date(w.created_at).toLocaleString()}
                         </DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm text-gray-800 dark:text-white/90">
-                          {w.affiliate?.name ?? "—"}
+                          {w.owner.name ?? "—"}
                           {w.payout_period && <div className="text-theme-xs text-gray-500 dark:text-gray-400">{w.payout_period}</div>}
                         </DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-gray-800 dark:text-white/90">

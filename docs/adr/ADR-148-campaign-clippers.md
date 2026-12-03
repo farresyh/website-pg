@@ -1,6 +1,6 @@
 # ADR-148: Campaign clippers — clippers clip a KOL campaign's content and are paid per 1,000 verified views, from a clip budget on the campaign
 
-> **Standing (2026-12-02):** In force (Status: Accepted for the core, 2026-12-01 addendum) — PekanClip at `clippers.pekangame.com`; the core is built now; TikTok stays in Sandbox until its written consent and YouTube waits for an API Compliance Audit answer. Extends [ADR-118](./ADR-118-marketing-campaigns.md) (a clip budget as the campaign's third component), [ADR-002](./ADR-002-ledger-based-balance-not-a-mutable-column.md) (a `clipper` ledger owner), [ADR-132](./ADR-132-affiliate-monthly-auto-payout.md) (the monthly payout ticket), [ADR-072](./ADR-072-reseller-system-split.md) and [ADR-133](./ADR-133-partner-onboarding.md) (a third account type and a third host of the partner portal), and [ADR-083](./ADR-083-internal-accounting-financial-reconciliation.md) (its own expense lines). The 2026-12-01 addendum's fixes (S1–S22) override decisions 17–44 and T1–T19 where they conflict; the 2026-12-02 addendum (F1–F11) settles the clipper site's design (storefront brand, an exception to ADR-038; no Join; money stages computed from the ledger).
+> **Standing (2026-12-02):** In force (Status: Accepted for the core, 2026-12-01 addendum) — PekanClip at `clippers.pekangame.com`; the core is built now; TikTok's written consent was granted 2026-12-02 (that addendum narrows scopes, fields and countries, and recalibrates the spike rule), so TikTok waits only for App Review, and YouTube waits for an API Compliance Audit answer. Extends [ADR-118](./ADR-118-marketing-campaigns.md) (a clip budget as the campaign's third component), [ADR-002](./ADR-002-ledger-based-balance-not-a-mutable-column.md) (a `clipper` ledger owner), [ADR-132](./ADR-132-affiliate-monthly-auto-payout.md) (the monthly payout ticket), [ADR-072](./ADR-072-reseller-system-split.md) and [ADR-133](./ADR-133-partner-onboarding.md) (a third account type and a third host of the partner portal), and [ADR-083](./ADR-083-internal-accounting-financial-reconciliation.md) (its own expense lines). The 2026-12-01 addendum's fixes (S1–S22) override decisions 17–44 and T1–T19 where they conflict; the 2026-12-02 addendum (F1–F11) settles the clipper site's design (storefront brand, an exception to ADR-038; no Join; money stages computed from the ledger).
 
 **Status:** Accepted for the core, 2026-12-01 (see that addendum); Proposed 2026-11-24. PRD §16 item 203 (group E). Researched with the founder in Malay on 2026-11-24 (R1–R6, below). Decisions 1–16 are the founder's, from the research. Decisions 17–44 were Claude's draft, grilled with the founder in five rounds the same day and settled. The money code-trace pass ran the same day (T1–T19 below). Still open before Accepted: TikTok's express written consent (2026-11-26 addendum).
 
@@ -320,3 +320,174 @@ Grilled with the founder the same day (Q1–Q5).
 - Clipper pages diverge from the portal kit on purpose. A screen that needs a component the clip kit lacks gets a native element first. A PrimeReact import under `app/clip` or `components/clip` is a review flag.
 - F3's Ready can show a negative figure; its wording is checked with real data after the first reversal.
 - F7's "about a dozen" trigger for search and filters is checked when campaigns are opened, not built ahead.
+
+### 2026-12-02 addendum — TikTok's written consent granted; what it narrows, and a spike rule calibrated on real data
+
+**Context.**
+- **TikTok granted written consent** under Developer Terms III.3(c) on 2026-12-02 (support ticket 7414270a3a187a18; founder pasted the email; full text kept outside the repo with the research notes). It covers PekanGame Clippers (App ID 7711415671317415957, LWF Group Sdn. Bhd.) on `clippers.pekangame.com`, for exactly the use our request described:
+  - clippers aged 18+ **in Malaysia and Indonesia**, each clip with "Disclose commercial content" on (self-declared, checked by staff);
+  - Login Kit with **`user.info.basic` and `video.list` only**;
+  - ownership checked through `/v2/video/query/` with the clipper's own token, other accounts' clips rejected;
+  - accepted clips queried every 12 hours **for 30 days from submission**, 20 videos per call, **reading only `view_count` and the caption** (for the hashtag);
+  - reward on the highest `view_count` read so far, at a fixed rate per 1,000 views (default RM2, up to RM5) within the campaign budget (default RM200), paid monthly by bank transfer, spikes held for review, the Terms saying our count is final and not real-time;
+  - each **paid** clip's final counted view figure kept in its payment record (with amount, rate and clip reference); raw results deleted after 30 days; tokens and all TikTok data deleted at once on disconnect or closure, except that record; nothing sold, shared or published.
+  - Also: no downloading, caching, re-hosting or editing TikTok videos; no removing attribution or TikTok branding; no implying TikTok's endorsement. TikTok may revoke it at any time, and any breach revokes it.
+- **The narrow field list was ours.** Our request (2026-12-01) asked to read only `view_count` and the caption, so like, comment and share counts are outside the consent although `video.list` returns them.
+- **Spike data (2026-12-02).** Claude pulled 53 of @pekangame's own videos from TikTok Studio in the founder's browser (hourly views for the first 48 hours, daily for the first 7 days; files in the research folder, outside the repo). On the 33 videos with 3,000+ views, read as our 12-hour snapshots would see them:
+  - Organic growth between two 12-hour checks reached **50×** (1,753 → 87,895, our best video), then 7.5×, 4.8× and 4.4×; the rest 1.1–2.7×. Decision 33's "20× in 12 hours" would hold our best organic video.
+  - The **like rate stayed 3.1–10.4%**, and the most viral videos had the highest (about 10%). Bought or bot views typically come with very few likes. So views alone cannot tell organic from bought; likes can.
+  - The founder rejected "a brand account is not like a clipper's": PekanGame's account also started from zero, as clippers do.
+- **Rate range.** The founder asked whether RM2 is a minimum: it is the default; the panel takes RM1–RM5 (`UpdateClipTermsRequest`), inside the consent's "default RM2, up to RM5".
+
+**Decision (founder, 2026-12-02).**
+- **C1. The TikTok gate moves from consent to App Review** (revises B2's TikTok bullet). Real TikTok creators are connected and rewarded only after App Review passes; until then TikTok stays in Sandbox (B4). Everything below is in scope of the consent and is built as written.
+- **C2. Scopes: `user.info.basic` and `video.list` only** (revises decision 22; settles the 2026-11-26 note). `user.info.profile` is dropped, so there is no `@username`: connected accounts show TikTok's `display_name` and avatar, the avatar loaded from TikTok's URL and never stored as a file (revises F11's account rows).
+- **C3. Fields read: `view_count` and the caption, nothing else** (revises decision 32's like/comment/share counts). The caption is read to check the hashtag and not stored; a snapshot keeps the time, the view count and the hashtag result. No TikTok cover image or thumbnail is read or shown: My clips uses the campaign art or a platform mark (revises the v2 design's `thumbUrl`).
+- **C4. Tracking lasts 30 days from submission** (decision 32's "from entering tracking" restated in the consent's words; the same instant, since a clip enters tracking at submit, decision 30).
+- **C5. Spike rule, views only, until likes are allowed** (replaces decision 33's spike test; its other flags stay): a snapshot whose new credit for one clip exceeds **RM20** (panel setting) holds the clip for review instead of crediting it. At RM2 per 1,000 that is 10,000 views in 12 hours: 5 of our 33 videos crossed it between two later checks, 9 counting the first 12 hours after posting (a clip submitted the moment it is posted). The ratio test is dropped. The admin's review checklist: open the clip, compare likes and comments to views on its public page, and look for a "Promoted" or "Sponsored" label. Thresholds are tuned after the first month of real clips.
+- **C6. Like and comment counts requested for fraud checks only.** The founder sent TikTok a request on 2026-12-02 (same ticket) to also read `like_count` and `comment_count` on the same calls, used only to flag or hold a clip, never to compute a reward, stored with the snapshot and deleted with it after 30 days, never in the payment record, deleted at disconnect, visible only to review staff, disclosed in the Privacy Policy. **If granted:** a spike (C5) with a like rate under 1.5% is held; one at 3% or more is credited without a hold (both panel settings); in between goes to review as C5. **If refused:** C5 stands.
+- **C7. The paid clip's counted views stay in its payout record** (settles the 2026-11-26 addendum's decision 4 on its first branch). A clip disconnected before it is paid loses its view figure at disconnect; its RM credits stay in the ledger, so its payout record has amount, rate and clip reference only (the design's "—"). A clip paid before disconnect shows its counted views.
+- **C8. Sign-up is limited to Malaysia and Indonesia** (founder chose this over "other countries for YouTube only"; revises decisions 8 and 42's "foreign clippers" to Indonesian ones). The country is required and must be MY or ID, for every platform. Foreign payouts (decision 39, S16) therefore mean Indonesian banks.
+- **C9. Paid promotion of a clip is banned in the Terms**, explicitly: no TikTok Promote, ads or other paid boosting (§4 already bans bought views). Views from paid promotion are real but bought, so a clip that used it is rejected and reversed.
+- **C10. TikTok's content rules on the site:** campaign source videos are the KOL's own files under the KOL OK (decision 13), never downloaded from TikTok; clips are linked to, never embedded from a stored copy; no "official TikTok partner" or "approved by TikTok" wording; the Connect button follows TikTok's brand guidelines.
+- **C11. The S7 HMACs stay after disconnect.** They are one-way codes of the TikTok `open_id` and video IDs, kept to enforce "one account, one clipper, ever" and "a video is submitted once", and already named in the Privacy Policy. Read as a fraud record, not TikTok data; revisited if TikTok objects.
+
+**What changes in the code and the design.**
+- Terms and Privacy (`reseller/src/lib/clip/legal.ts`, ms/id/en, a new Terms version): Terms §6 "30 days from submission"; §4 adds C9; Privacy §2 drops "caption" from what is kept; Privacy §4 adds the counted view figure to the payout record (C7), and C6's like and comment counts only if TikTok grants them. Done in the next code PR, before App Review.
+- Sign-up (`ClipperRegisterRequest`): country `in:MY,ID` (C8), in the same PR.
+- The clipper pages (PR 8), built from FigCraft v2 as the reference (founder: the FigCraft file is a sketch and brand guide, not updated for these): account rows show the display name (C2); no TikTok thumbnails (C3); a paid TikTok clip shows its counted views (C7); "What we can see" reads "your display name and profile picture; the view count and caption of the clips you submit" (C2, C3); the country field offers Malaysia and Indonesia only (C8).
+
+**Rationale.** The consent is the permission; reading or keeping anything outside it would revoke it, so the build follows its words, not what the API happens to return. Our own data showed a views-only spike rule either holds every viral clip or misses bought views, so the honest interim rule is a money threshold plus a human look at the public page, while we ask for the one signal that separates them. Limiting countries to the two the consent names avoids a TikTok-only exception in sign-up.
+
+**Consequence to track.**
+- TikTok's answer to C6. Until then every clip that earns more than RM20 in 12 hours waits for an admin.
+- App Review is the last TikTok gate; its demo must show only C2's scopes and C3's fields.
+- Any later change to what we read, keep or show on TikTok data goes back to TikTok before it is built.
+
+### 2026-12-02 addendum — PR 4 build decisions: clip submission and the review queue
+
+**Context.** PR 4 builds decision 30's submission checks and review queue, with the platform behind one seam and a fake provider (founder go-ahead 2026-12-02: clipper pages wait for PR 8; the review numbers are panel settings). Building it settled points the ADR left open.
+
+**Decision.**
+- **P1. Lifecycle and review are two axes.** `clips.status` is the lifecycle (tracking, final, unavailable, rejected); review is `clips.open_review_id`, pointing at the one open row in `clip_reviews` (append-only, one row per pass through the queue, with decision 12's evidence). A clip keeps counting while it awaits review (decision 30), and S13's reserve reads an indexed column. The clipper's status (F4) is derived by `ClipView`: rejected, then unavailable, then in review, then final, then counting.
+- **P2. "Posted after the campaign opened" uses `campaign_clip_terms.opened_at`**, set by `ClipTermsService` on the first opening and kept through a close and reopen.
+- **P3. A TikTok video's posting time comes from its ID** (the top 32 bits are the Unix time; checked against three @pekangame videos to the minute), so the check reads no field beyond the consent's `view_count` and caption (C3). YouTube's provider will use `publishedAt`.
+- **P4. TikTok share links** (`vm.`/`vt.tiktok.com`, `tiktok.com/t/…`) are resolved by following TikTok's own redirect and reading only its `Location` header; no page content and no Developer Services call.
+- **P5. The hashtag is matched as a whole tag in any case**: `#PekanGame` matches `#pekangame!`, not `#PekanGameFans` or `abc#PekanGame`.
+- **P6. The S7 HMAC is keyed from `APP_KEY`.** Rotating `APP_KEY` must rehash `account_hmac` and `video_hmac` from the old key (noted in `ClipFingerprint`).
+- **P7. One provider per platform from `config/clip.php`** (`CLIP_TIKTOK_DRIVER`, `CLIP_YOUTUBE_DRIVER`); empty means "not open yet" (`platform_unavailable`); `fake` serves tests and local development (`php artisan clip:fake-video`) and is refused in production. The seam is one method, `findVideo(account, videoId)`, read with the account's own access, so another account's video is null, not an error.
+- **P8. Refusal codes** (F5, one message each): `not_declared`, `not_a_link`, `campaign_closed`, `platform_not_allowed`, `already_submitted`, `no_connected_account`, `platform_unavailable`, `platform_unreachable`, `not_your_video`, `video_private`, `posted_before_open`, `hashtag_missing`; and for connecting, `account_taken` and `account_limit`. The PekanClip site maps each to its ms/id/en copy (PR 8).
+- **P9. Review:** first N clips per clipper, then a random sample (`Lottery`), both panel settings on the Campaigns page (defaults 3 and 10%). Approve needs "disclosure label seen" (decision 11); reject needs a reason, ends the clip and the video can never return. Any admin may review (ops work, like the Manual Queue); the settings stay super admin. The clipper is emailed after commit, in their language, best-effort (decision 42).
+- **P10. Lock order on submit: terms row, then clipper row.** Credits (PR 5) take terms row, then ledger account, so no cycle. The platform is asked before the transaction; the write re-checks the campaign under the lock, and the unique `video_hmac` catches a race on the same video.
+
+**Consequence to track.**
+- PR 5 adds the reversal of a rejected clip's credits inside `ClipReviewService::decide()`, and the past-RM10 and C5 spike reasons to `ClipReviewReason`.
+- PR 7 adds the TikTok tokens to `clipper_platform_accounts` and, at disconnect, nulls `external_id`, `display_name`, `avatar_url` and the clips' `video_id`/`video_url` (keeping a paid clip's link for its payout record, C7).
+
+### 2026-12-02 addendum — PR 5 build decisions: tracking, credits, reversals and the budget lock
+
+**Context.** PR 5 builds decisions 32–37, S9–S12 and consent addendum C3–C5. The founder approved the plan on 2026-12-02, including the RM20 spike hold and the RM10 review, both panel settings, and an immediate credit on restore. A code trace before building found that every existing `ledger_entries` reader filters by `owner_type` or `type`, so clipper rows reach no report until PR 6 adds the clip lines.
+
+**Decision.**
+- **K1. One money writer, `ClipCreditService`.**
+  - It writes credits, reversals and catch-ups (restore, cleared hold).
+  - A credit is S9's target: `floor(counted_views × rate ÷ 1000) − net credited`, capped by the budget left.
+  - Rows carry `reference_type = 'clip'` (S11): `clip_credit` with the idempotency key `clip:{id}:snap:{snapshot}`, `:restore:{unavailable time}` or `:release:{review}`, and `clip_reversal`.
+  - `ClipTermsService::usedSen()` is the computed net of those rows.
+- **K2. One lock order on every path: terms row, clip, clipper's ledger account (T2).** The clip's campaign is read *before* the transaction. A plain read ahead of the locks fixes the REPEATABLE READ snapshot, and the "budget used" and "net credited" sums then miss a credit committed while waiting. This is the 2026-11-16 gotcha. `ClipCreditConcurrencyTest` found it here: 1,600 sen credited on a 1,000 budget, and a reject leaving 1,400 sen unreversed. It passes after the fix.
+- **K3. `LedgerService::clawback()` (T1).** It takes the account lock like `debit()` but has no insufficient check, so a reversal after a payout leaves a negative balance (decision 37). The clipper's ledger account opens at sign-up, as a reseller's does.
+- **K4. The check.**
+  - `clip:track` runs hourly and checks each tracking clip once its last check is 12 hours old (15 minutes' slack), grouped by connected account.
+  - A clip is never checked after day 30; the run marks it Final (C4).
+  - An unreachable platform skips the account and changes nothing.
+  - Snapshots keep the time, the views and whether the hashtag was there; `clip:prune-snapshots` deletes them after 30 days (decision 43).
+- **K5. Flags.** One clip has one open review, and new reasons join it:
+  - a drop over 10% → `drop`;
+  - gone, private or without the hashtag once → `missing`, and twice in a row → Unavailable with everything reversed;
+  - past the earnings setting → `earnings`, once per clip;
+  - one check owing more than the spike setting → `spike`. This holds the clip: views keep counting, nothing is credited.
+- **K6. Review money.** Approve clears a hold and credits what the clip earned meanwhile, up to the budget left; this also covers a clip whose 30 days ended while it was held. Reject reverses everything the clip earned.
+- **K7. Restore** is super admin, on the campaign's new clips card. It credits again at once and is refused with "raise the budget by RM x" when the budget left is short (S12).
+- **K8. Spot check (decision 11).** "Send to review" on the clips card puts any counting or final clip in the queue with the reason `spot_check`, so an admin can reject a clip found later, for example one with bought views.
+
+**Consequence to track.**
+- PR 6 adds the clip lines to the Monthly Accounting Summary and month close (S17–S20) and the payout reserve (S13). PR 6 must ship before PR 7 connects a real platform. PR 5 itself is inert on production: the platform drivers are empty there, so no credit can be written. It may be released before PR 6 (corrected in the hardening addendum below).
+
+### 2026-12-02 addendum — PekanClip hardening after a review of PR 1–5
+
+**Context.** Before PR 6, the founder asked for a careful review of everything built for PekanClip: what runs locally, what production would do, and whether any of it was patched together. Claude re-read the code and checked production read-only. Findings:
+- **One money bug in PR 5.** The spike hold compared what a clip was *owed* with the threshold. A clip capped by a full budget keeps an owed amount that grows with no spike, so it was held as a "spike" (rate RM2, budget RM10: 15,000 → 16,000 views added RM2, but RM22 owed passed the RM20 hold).
+- The last check could fall up to 12 hours before day 30 ends, so views from the final hours were lost.
+- A suspended clipper's clips kept being checked and credited.
+- The review queue did not show the clip's state, so an unavailable clip could be approved by someone expecting that to restore it.
+- A regular admin could clear a hold, which credits money.
+- The clips card reused a component named for the rebate screens.
+- **Not online:**
+  - `clippers.pekangame.com` has no DNS record, so the PR 2 site is not reachable;
+  - production has no `CLIPPERS_URL`, so a set-password email would link to `clippers.localhost`;
+  - sign-ups are closed and have no admin switch.
+  - PR 5 is inert on production (empty platform drivers), which corrects the PR 5 addendum's "release together with PR 6".
+
+**Decision.**
+- **H1. A spike is this check's growth.** The rule is `floor(new counted × rate ÷ 1000) − floor(previous counted × rate ÷ 1000) >` the hold setting. It replaces C5's reading of "what one check would credit", which counted an owed backlog.
+- **H2. One last check in the final hour** of a clip's 30 days. It runs when the clip's last check is more than two hours before the end, so views up to day 30 count.
+- **H3. A suspended clipper's clips pause.** They are not checked and earn nothing new, and they resume if the clipper is reactivated (S5).
+- **H4. The review queue shows the clip's state.** It shows Held, Unavailable ("approving does not restore it") or Rejected, and the views counted.
+- **H5. Only a super admin may approve a held clip** (founder, 2026-12-02), because clearing a hold credits money. It is enforced in `ClipReviewService`; the Approve button is hidden for other admins.
+- **H6.** The table component is renamed `CardTable` (`components/tables`).
+
+**Consequence to track.** A launch checklist is in PRD §16 item 203.
+
+### 2026-12-03 addendum — PR 6 pre-build trace: payout, accounting, and a PekanClip panel of its own
+
+**Context.**
+- Before building PR 6 (payout and accounting, S13–S21), the founder asked for a code-trace and stress test against the current code (PR 4, PR 5 and the hardening had landed since S13–S21 were written).
+- Three read-only forks traced one layer each (payout; accounting readers; admin and downstream), with worked numbers. Claude re-checked the key findings in code.
+- Production scale (read-only, 2026-12-03): one withdrawal ever (an affiliate, period 2026-12, Completed); 0 clippers, 0 clip terms, 0 clipper ledger rows. The envelopes include "Marketing Budget" (id 2).
+
+**What held.**
+- S13's reserve is right in six worked cases: approval or reversal after the cut-off, a review opened after it on earlier credits, a clawback to a negative balance, and held, rejected or unavailable clips.
+- There is no lock cycle. Opener, clawback, approve and month close all end at `ledger_accounts`; completion is withdrawal → envelopes. `post()`'s nested `storeThen(null)` and transaction become a savepoint inside the completion transaction.
+- S20's roll-forward holds exactly over three months, including a shrink at approve, a TT fee and a clawback to negative.
+- T9 holds: neither the clipper balance nor an approved-unpaid clipper ticket is a cash-position claim.
+
+**Decision.**
+- **W1. R is "awaiting review now".** It is the net clip ledger rows of this clipper's clips with `open_review_id` set, as the plan runs; R_cutoff also filters `created_at < cutoff`. Rebuilding "open at the cut-off" from `clip_reviews` is not used: it would hold back money already approved. `amount = max(0, min(B_cutoff − R_cutoff, B_now − R_now))`.
+- **W2. Minimum and TT fee follow the bank's country, not the clipper's.** The destination sets the cost.
+  - A Malaysian bank: RM50 minimum, no fee, no SWIFT.
+  - Any other bank: RM100 minimum on the gross (S16), SWIFT required, and the TT fee copied from the setting at open.
+- **W3. Clipper bank details are built in PR 6** (the fields did not exist).
+  - Columns on `clippers`: `legal_name`, `bank_name`, `bank_account_no`, `bank_account_holder`, `bank_country`, `swift_bic`. They use the `encrypted` cast, sit in `$hidden`, and are not fillable (T10).
+  - One writer, `ClipperBankDetailsService`, on the `AffiliateBankDetailsService` pattern, audited in `clipper_bank_changes`. A clipper endpoint `PUT /api/clipper/bank` and a read `GET /api/clipper/payouts` serve PR 8's pages.
+  - The withdrawal snapshots `swift_bic` and `bank_country` (nullable) and `transfer_fee_sen` (default 0).
+- **W4. Legal name (founder, 2026-12-03; replaces decision 19's "checked against the profile").** The clipper gives their full name as on their IC or KTP with the bank details. The ticket shows a "name mismatch" flag when the normalised holder name (upper case, punctuation dropped, spaces collapsed) differs. It never blocks a payout: banks shorten long names.
+- **W5. A suspended clipper gets no ticket (founder, 2026-12-03).** The plan skips with `suspended`, and the worklist shows it with the balance. The money waits for an admin decision.
+- **W6. The payout envelope is a panel setting (founder, 2026-12-03).** `platform_settings.clip_payout_envelope_id` is edited with the other PekanClip settings. Completing a clipper ticket is refused with a clear message while it is unset or the envelope is archived (`post()` already refuses an archived envelope). Also on `platform_settings`: `clip_payout_min_my_sen` (5000), `clip_payout_min_foreign_sen` (10000) and `clip_tt_fee_sen` (1468). An `after()` check against the stored values keeps the TT fee below the foreign minimum (a `lt:` rule misses a patch that sends one field).
+- **W7. S14 in detail.** Approve of a clipper ticket locks the withdrawal, then the ledger account, *before* computing. It re-plans at the ticket's own `payout_period` cut-off.
+  - If the amount shrinks, the ticket shrinks, audited in a new `withdrawal_changes` table (field, old, new, admin, reason). The same table records a Pending TT fee edit and S16's actual fee.
+  - If the amount falls below the minimum, the ticket is **committed** as Rejected with the reason, not thrown: a throw would roll back the reject.
+  - The affiliate path does not re-plan: its balance falls only through the tier fee, which is already reserved.
+- **W8. S15's seam takes the admin.** `WithdrawalPayoutService::{approve, reject, recordPayout}` replace the controller's approve/reject and `AffiliateWithdrawalService::recordPayout()`. `recordPayout` takes the `AdminUser`, because `post()` requires one. Both `Testing/WithdrawalTest*` commands call the seam.
+- **W9. Accounting readers that were not in S17–S20:**
+  - `MonthClosePanel` adds its own expense total. `preview()` now returns one total of expenses after profit (envelope, KOL accrued, clip accrued), and the panel shows it, so it cannot drift from `net_sen`.
+  - `CashPositionService::withdrawalsApprovedNotPaid()` and `ledgerLines()` take a `LedgerOwnerType`, so S20's payable reuses them rather than copying them. `ledgerLines()` names a clipper by `display_name`.
+  - The evidence label "Affiliate payout" becomes "Payout" with the owner's name. Completed clipper withdrawals are already in the evidence check.
+  - The Transaction Register names the clipper (T11).
+  - `budget_envelope_postings.withdrawal_id` is unique: one posting per payout.
+- **W10. A PekanClip panel (founder, 2026-12-03; revises decision 44 and S22's placement).**
+  - `/pekanclip` is a panel of its own in the admin app, on the Middleware Panel pattern (`PanelShell` and its own sidebar). Its menus: Review (moved from `/admin/clips`), Clips (all campaigns), Clippers (status, country, balance, bank set, Suspend and Reactivate), Payouts (clipper tickets, the monthly worklist, Record payout with the TT fee) and Settings (review settings, payout settings, the sign-ups switch).
+  - The PekanGame admin keeps only the campaign page's "Clip terms" card, with a link into the panel: the clip budget is a component of the KOL campaign (ADR-118). `/admin/withdrawals` shows affiliate tickets only.
+  - **Access:** any admin may enter. Review, Clips and Payouts follow today's rules: any admin reviews (P9); approving a payout under the RM2,000 maker-checker threshold is open to any admin. Clippers' Suspend and Reactivate, Settings, approving a held clip (H5) and restore (K7) are super admin. Laravel enforces every rule; the panel only hides.
+- **W11. What is and is not separate.**
+  - The screens are separate (W10).
+  - The ledger is one engine with the clipper as its own owner (`owner_type = clipper`, its own entry types), as affiliates and resellers already are; no PekanGame report reads those rows.
+  - Money leaving the bank goes through the one withdrawal seam, whoever is paid.
+  - The books are one set: PekanClip is a marketing programme of LWF Group Sdn Bhd, so its cost is the company's Advertising expense. It shows as its own PekanClip section in the Monthly Accounting Summary (accrued, paid, payable), outside operating profit and the allocation (decision 36). Separate books only if PekanClip ever becomes its own company.
+- **W12. Other build details.**
+  - `clipper:open-payouts` runs daily, CRITICAL, in `TaskSchedule`, like the affiliate opener.
+  - Ticket-opened and payout-completed emails go through a best-effort job after commit, in the clipper's language (decision 42), for clippers only.
+  - The worklist shows each clipper's "held for review" amount. Many below-minimum clippers show as one count and total.
+
+**Consequence to track.**
+- Review volume decides how much is paid. Every clip past RM10 and every clipper's first three clips wait for an admin, so a queue not cleared before the 1st holds that money for a month.
+- A credit, or a review opened by a check, can commit just after an opener's or approve's snapshot (credits take no ledger lock, S10). The ticket may then pay a clip flagged a moment later; a later reject becomes decision 37's accepted clawback.

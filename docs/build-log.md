@@ -3293,3 +3293,230 @@ Admin `tsc`, `eslint` and unit tests (29) pass.
   - Opening without the OK shows "Upload the KOL's written OK before opening for clips."
   - After uploading a PNG, saving with "Open for clips" shows "Taking clips".
 - **Gotcha:** the first build reloaded the whole form after an upload and wiped unsaved edits. It now refreshes only the file list.
+
+## 2026-12-02 — Release #937; first combo leg reopened on prod (PG-NZI0D6W6ILQE)
+
+**Why.** Combo PG-NZI0D6W6ILQE (order 1594, affiliate 5) had leg 2 (PUBG 1800 UC, `PUBGG_1800_PG1`) confirmed Sukses at 21:08 UTC on 1 Dec. Digiflazz then sent Gagal at 05:32 UTC on 2 Dec (late result #3). The combo-leg reopen (#933) was on staging only, so the order had no exit on prod. The founder asked for the release.
+
+**Released.** #937 (merge `0acf7357`) carried:
+- #933, the combo-leg reopen and the month-close guard;
+- #936, PekanClip PR 3;
+- #934 and #935, docs.
+
+The CI `deploy` job passed. The box runs release 84597940. The migration `2026_12_02_100000_create_campaign_clip_terms_tables` ran in batch 92. `/api/health` returned 200.
+
+**The reopen (founder, admin panel).** Reopen Leg 2 ran at 07:48:28 UTC. Two retries followed:
+- `…F11` at 07:48: Pending, then failed. Digiflazz charged 411,257 IDR and refunded it. The balance chain shows it: 147,970,091 after the charge, then 147,965,137 after the next attempt's 416,211 charge, which is 147,970,091 + 411,257 − 416,211. We correctly recorded no drawdown for it.
+- `…4P` at 07:53: delivered at 07:55:54. It went to a different seller than the one that failed late.
+
+**Money checked on prod (read-only).**
+- **Profit** (`ledger_entries`, reference order 1594):
+  - +2,294 platform and +1,785 affiliate (04:18);
+  - reversed −2,294 and −1,785 (07:48, "reopened");
+  - re-credited +2,083 platform and +1,785 affiliate (07:55, "delivered again after a reopen").
+  
+  The net matches the order's `platform_profit` 2,083 and `affiliate_profit` 1,785. The platform earns 211 sen less: the new seller cost 7,586 IDR more. The affiliate's share does not depend on cost, so it is unchanged.
+- **Supplier ledger for leg 2:**
+  - ORDER_DRAWDOWN −408,625 (#1430) on the original reference;
+  - REFUND +408,625 (#1491) at the reopen;
+  - ORDER_DRAWDOWN −416,211 (#1492) on `…4P`.
+  
+  The net is one charge for one delivery. Leg 1's drawdown of −805,025 (#1465) is untouched.
+- **Customer:** the new receipt `delivered_receipt:order:1594:reopen:1` was sent at 07:55:59, and its `@lid` copy at 07:56:12.
+
+**Note.** This is the second late failure on `PUBGG_1800_PG1` in two days. Both came from the seller `@csrapidreloads` at 408,625 IDR; the first was PG-SO3JQ5UW9W9V. It should be considered at the seller-optimizer review.
+
+## 2026-12-02 — PekanClip: TikTok's written consent applied to the Terms, Privacy Policy and sign-up (ADR-148 consent addendum)
+
+**Why.** TikTok granted written consent for PekanClip on 2026-12-02. It covers clippers in Malaysia and Indonesia only, reading only `view_count` and the caption, for 30 days from submission. It also allows keeping each paid clip's counted views in its payout record. The live Terms and Privacy Policy (PR 2) said "30 days from when the clip starts earning", listed the caption as kept data, and left paid promotion and the payout record's view figure unstated. Sign-up also took any country (ADR-148 2026-12-02 consent addendum, C3, C4, C7–C9; docs PR #939).
+
+**What changed.**
+- **Terms (ms/id/en):**
+  - §2: you must live in Malaysia or Indonesia.
+  - §4: no paid ads or TikTok Promote on a clip.
+  - §6: 30 days from submission.
+- **Privacy Policy (ms/id/en):**
+  - §2: keeps whether the caption had the hashtag, not the caption.
+  - §4: names the basic profile and the two fields read, says the caption is not kept, and says a paid clip's payout record keeps its counted views while an unpaid clip keeps its earnings without the view figure.
+- **Terms version:** `ClipperTerms::VERSION` is 2.
+- **Sign-up:** `ClipperRegisterRequest` takes `country` MY or ID only (upper-cased first), and the portal's country list has those two.
+
+**Checked.**
+- Production had 0 clippers and 0 Terms acceptances (read-only tinker), so the version bump strands no one.
+- `php artisan test --filter=Clipper`: 18 passed, including a new test (SG refused, `my` accepted as MY, acceptance at v2).
+- Portal: `npm test` 27 passed, `tsc` and `lint` clean.
+- The new Privacy text was seen rendered on `clippers.localhost:3002/privacy`.
+
+## 2026-12-02 — PekanClip PR 4: clip submission and the admin review queue ([ADR-148](./adr/ADR-148-campaign-clippers.md) decision 30, F4, F5; 2026-12-02 PR 4 addendum P1–P10)
+
+**What shipped.**
+- **Connected platform accounts** (`clipper_platform_accounts`):
+  - one writer, `ClipperPlatformAccountService::connect()`;
+  - unique by an HMAC of the platform ID (S7);
+  - three per platform; an account is never shared between clippers.
+  - The real connect flows come later (TikTok Login Kit in PR 7; YouTube after its audit).
+- **Submission** (`POST /api/clipper/clips`, `ClipSubmissionService`):
+  - the three ticks, the link (TikTok share links resolved from their redirect), platform allowed, never submitted before, the clipper's own connected account, public, posted after the first opening, the hashtag as a whole tag;
+  - each refusal has its own code (P8);
+  - the rate is frozen on the clip, and tracking ends 30 days after submission.
+  - A clipper's first N clips, then a random sample, open a review.
+- **Platform seam:** `ClipPlatform::findVideo()`, resolved per platform from `config/clip.php`. `FakeClipPlatform` serves tests and local development and is refused in production. `php artisan clip:fake-video` tries it locally.
+- **Review queue:**
+  - `/admin/clips`, any admin, the Manual Queue's card list;
+  - approve needs the disclosure label seen; reject needs a reason, ends the clip, and the video can never return;
+  - an optional screenshot is kept on the accounting disk;
+  - the clipper is emailed in ms/id/en after commit, best-effort.
+- **Panel settings:** first clips reviewed (default 3) and the sample percent (default 10), on the Campaigns page, super admin.
+- `GET /api/clipper/clips` lists a clipper's own clips with the F4 status.
+
+**No money moves yet.** Credits, the budget and reversals come with PR 5.
+
+**Gotchas.**
+- `RouteAccessTest` pins every route a regular admin can reach; the three review routes were added on purpose.
+- Running the Clip tests on MySQL first failed on the stale `llm_report_*` views (backend/AGENTS.md gotcha 8); dropping them fixed it.
+
+**Checked.**
+- Backend:
+  - full suite: 4,529 passed, after pinning the review routes;
+  - Clip tests: 30 feature, 17 unit, all passing on sqlite and on real MySQL.
+- Admin: `tsc`, lint and `npm test` (29) clean.
+- Browser, on a throwaway sqlite backend with two fake clips:
+  - the queue listed both;
+  - Reject with a reason removed the clip from the queue and stored the decision;
+  - the clip became `rejected`;
+  - the email failed gracefully with no Plunk key;
+  - the settings card showed 3 and 10.
+- Local dev DB migrated (plain `migrate`).
+
+## 2026-12-02 — PekanClip PR 5: view tracking, credits, reversals and the budget lock ([ADR-148](./adr/ADR-148-campaign-clippers.md) decisions 32–37, S9–S12, C3–C5; 2026-12-02 PR 5 addendum K1–K8)
+
+**What shipped.**
+- **The check.** `clip:track` runs hourly (CRITICAL, `clip-tracking`) and checks each tracking clip every 12 hours, batched per connected account. There is no check after day 30; the clip turns Final. `clip:prune-snapshots` (daily) deletes checks older than 30 days.
+- **Credits.**
+  - `ClipCreditService` is the one writer.
+  - A credit is a target from the highest view count, capped by the budget left. A lower count never takes money back.
+  - "Budget used" is now the real net of clip credits and reversals.
+- **Flags and holds.**
+  - drop over 10%;
+  - gone or hashtag missing once → review; twice in a row → Unavailable and everything reversed;
+  - past RM10 → review once;
+  - one check owing over RM20 → held until an admin approves, which credits the catch-up.
+  - The two amounts are panel settings on the Campaigns page.
+- **Reversals.**
+  - Reject reverses everything the clip earned, through `LedgerService::clawback()`. A clipper's balance can go negative after a payout (decision 37).
+  - Restore credits again at once and is refused when the budget is short.
+  - "Send to review" handles a spot check.
+- **Admin.**
+  - a "PekanClip clips" card on the campaign page (views counted, earned, status, Restore, Send to review);
+  - new review reasons in Clip Review;
+  - two more settings.
+- **Ledger.** A clipper's ledger account opens at sign-up. `ledger_entries` gets an index on (owner_type, reference_type, reference_id).
+
+**Found by the concurrency proof.** `ClipCreditConcurrencyTest` first failed:
+- 1,600 sen credited on a 1,000 sen budget;
+- a reject that raced a check left 1,400 sen unreversed.
+
+The cause was a plain read of the clip's campaign inside the transaction, before the locks. Under REPEATABLE READ it fixed the snapshot, so "budget used" and "net credited" missed the other process's committed credit. This is the 2026-11-16 gotcha. The fix reads the campaign before the transaction, so the lock is the first statement. Both proofs then passed three runs in a row.
+
+**Not yet.** The accounting lines (Monthly Summary, month close) and the payout come in PR 6, which must ship before PR 7 connects a real platform. PR 5 is inert on prod: the platform drivers are empty, so nothing can be credited. It may be released before PR 6 (corrected by the hardening entry below).
+
+**Checked.**
+- Backend:
+  - full suite (4,539) passed before the spot check was added, and 4,540 after it;
+  - Clip tests and the two concurrency proofs passed on MySQL.
+- Admin: `tsc` and lint clean.
+- Browser, on a throwaway backend:
+  - the campaign page showed "Used RM 6.00" from the ledger;
+  - an unavailable clip showed RM 0.00 and was restored to RM 10.00.
+
+## 2026-12-02 — PekanClip hardening after a review of PR 1–5 ([ADR-148](./adr/ADR-148-campaign-clippers.md) hardening addendum H1–H6)
+
+**Why.** The founder asked to stop before PR 6 and review all the PekanClip work for maintainability, reliability and patching.
+
+**Fixed.**
+- **H1, money.** A spike is now this check's view growth, not the owed backlog. Before, a clip capped by a full budget was held as a "spike".
+- **H2.** One last check in the final hour of day 30.
+- **H3.** A suspended clipper's clips pause.
+- **H4.** The review queue shows Held, Unavailable or Rejected, and the views counted.
+- **H5.** Only a super admin approves a held clip (founder).
+- **H6.** `RebateTable` is renamed `CardTable`.
+
+New tests:
+- a budget-capped clip is not held;
+- the final-hour check counts;
+- a suspended clipper pauses;
+- an admin is refused on a held clip.
+
+The H1 and H2 tests fail on the old logic.
+
+**Production, read-only.**
+- 0 clippers, 0 clip terms, sign-ups closed.
+- `CLIP_*_DRIVER` empty.
+- `clippers.pekangame.com` has no DNS record.
+- `CLIPPERS_URL` is unset, so it defaults to `clippers.localhost`.
+- The launch checklist went into PRD §16 item 203.
+
+**Checked.**
+- Backend: the Clip tests pass, and the full suite.
+- Admin: `tsc`, lint and test clean.
+
+## 2026-12-03 — PekanClip PR 6: clipper payouts and PekanClip in the books, and a PekanClip panel of its own ([ADR-148](./adr/ADR-148-campaign-clippers.md) decisions 36–41, S13–S21; 2026-12-03 PR 6 addendum W1–W12)
+
+**Why.** PR 6 had to ship before PR 7 connects a real platform: credits could be written, but nothing paid them out and no report saw them. The founder asked for a code-trace and stress test first ("tidak tampal menampal").
+
+**Pre-build trace.**
+- Three read-only forks, one per layer: payout; accounting readers; admin and downstream. Claude re-checked the key findings in code.
+- What held: S13's reserve in six worked cases; no lock cycle; S20's roll-forward exact over three months; T9.
+- What was missing or wrong:
+  - clippers had no bank fields at all;
+  - `MonthClosePanel` summed its own expense total;
+  - CashPosition's payable helpers were affiliate-only;
+  - S14 needed the ticket's own cut-off, a lock before computing, and a committed (not thrown) reject;
+  - `recordPayout()` had no admin, which `post()` needs.
+- Production scale (read-only): one withdrawal ever (an affiliate, Completed); 0 clippers.
+
+**Founder decisions (in Malay):**
+- the payout envelope is a panel setting;
+- a suspended clipper gets no ticket;
+- the clipper gives a legal name with the bank details;
+- PekanClip gets its own panel in the admin app, and the books stay one set with a PekanClip section.
+
+Claude corrected one reading: PekanClip is a marketing cost, not a revenue stream.
+
+**Built.**
+- **Bank details (W3, W4).** Encrypted columns on `clippers`, one writer `ClipperBankDetailsService` (audited in `clipper_bank_changes`, change email to the clipper, alert to the admins), `PUT /api/clipper/bank`, `GET /api/clipper/payouts`.
+- **The opener (decision 38, S13, W1, W2, W5).** `ClipperPayoutService`: `max(0, min(B_cutoff − R_cutoff, B_now − R_now))`, where R is the net credits of clips with an open review. The minimum and TT fee follow the bank's country. Skip reasons `already_opened`, `open_ticket`, `suspended`, `no_bank`, `below_min`. `clip:open-payouts` runs daily at 00:10 MYT, CRITICAL.
+- **One payout seam (S14–S16, W7, W8).** `WithdrawalPayoutService` now owns approve, reject and record payout for every owner. It replaces the controller's methods and `AffiliateWithdrawalService::recordPayout()`; the controller, both Testing commands and the scenario seeder call it.
+  - A clipper ticket is re-planned at approve: it shrinks (audited in `withdrawal_changes`) or is rejected below the minimum.
+  - At completion it records the TT fee actually charged (audited) and posts one Advertising expense of the gross, linked by `budget_envelope_postings.withdrawal_id` (unique). `void()` refuses that posting.
+- **Accounting (T8–T11, S17–S20, W9).**
+  - The clip lines: accrued, paid, payable.
+  - `envelopeExpensesByCategory()` and the evidence check skip payout postings.
+  - Month close `net_sen` subtracts the clip accrual, and `preview()` returns `expenses_after_profit_sen` for the panel.
+  - CashPosition's two helpers take an owner type.
+  - The Register names the clipper. The evidence label is "Payout".
+  - The month-end pack fails v1 if the PekanClip payable does not roll forward.
+- **PekanClip panel (W10).** `/pekanclip` with Review (moved from `/admin/clips`), Clips, Clippers (Suspend/Reactivate), Payouts (worklist, approve, Record payout with the TT fee and the amount to send, first-payout and name-mismatch flags) and Settings (review, payout, sign-ups switch). The API is under `/api/pekanclip/*`.
+  - The campaign page keeps only Clip terms, with a link into the panel.
+  - The clip settings left the Campaigns page.
+  - `/admin/withdrawals` lists affiliates only.
+  - The withdrawals payload has `owner{type,id,name}` from one presenter.
+
+**Verified.**
+- Backend fast suite green. New tests:
+  - `ClipperPayoutPlanTest` (11, S13 cases with real numbers through the tracking seam);
+  - `ClipperPayoutCompletionTest` (6);
+  - `ClipAccountingTest` (4: three-month roll-forward, no double count, net, the roll-forward catching a missing posting);
+  - `PekanClipAdminTest` (5);
+  - `ClipperBankDetailsTest` (3);
+  - `FinancialScenarioTest` gains a PekanClip payout that moves no cash gap.
+- Concurrency suite on MySQL: `ClipperPayoutConcurrencyTest` (reversal vs opener, reversal vs approve, two openers, two completions) and the existing withdrawal and clip credit proofs, all green.
+- Admin `tsc`, lint, 29 tests and `next build` clean.
+- A real browser on a throwaway sqlite backend with five seeded clippers: Payouts showed the worklist (no bank, below minimum), the flags and an Indonesian ticket's TT fee; Record payout read "RM150.00 earned − RM16.00 TT fee, send RM134.00". Clippers, Settings, Clips and the Monthly Summary's PekanClip lines rendered. Throwaway servers and DB removed.
+
+**Gotchas.**
+- `git mv` stages immediately, so a later `git add backend && git commit` carried three admin renames into a backend commit; re-split before pushing.
+- `Clipper::create()` leaves `status` null in memory (the DB default is not read back); re-read the row before planning.
+- A "Marketing Budget" envelope is seeded by a migration, so tests use `firstOrCreate`.
+
+**Not done, by design.** The clipper's bank and payout pages are PR 8's; the accountant's answers (decision 15, S21) still gate the first payout.

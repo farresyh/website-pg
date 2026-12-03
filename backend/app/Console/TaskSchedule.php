@@ -51,6 +51,8 @@ class TaskSchedule
         'supplier-balance-month-end-snapshot',
         'order-credential-wipe',
         'whatsapp-outbox-alert',
+        'clip-tracking',
+        'clip-payout-open',
     ];
 
     /** Stale → admin Dashboard only. */
@@ -83,6 +85,7 @@ class TaskSchedule
         'server-patch-check',
         'digiflazz-seller-optimizer',
         'digiflazz-seller-optimizer-requested',
+        'clip-snapshot-pruning',
     ];
 
     public static function isCritical(string $name): bool
@@ -250,6 +253,18 @@ class TaskSchedule
         // ADR-021 — prunes player_validations PII past its retention window —
         // see PrunePlayerValidationsCommand's own docblock.
         // ADR-151 decision 12: attribution context lives 30 days.
+        // ADR-148 decision 32: each PekanClip clip is checked once its last check is 12 hours old.
+        $schedule->command('clip:track')
+            ->hourly()
+            ->name('clip-tracking')
+            ->withoutOverlapping($overlap);
+
+        // ADR-148 decision 43: raw clip checks are kept 30 days.
+        $schedule->command('clip:prune-snapshots')
+            ->daily()
+            ->name('clip-snapshot-pruning')
+            ->withoutOverlapping($overlap);
+
         $schedule->command('app:prune-tracking-contexts')
             ->daily()
             ->name('tracking-context-pruning')
@@ -436,6 +451,14 @@ class TaskSchedule
             ->dailyAt('00:10')
             ->timezone(MalaysiaTime::TIMEZONE)
             ->name('affiliate-payout-open')
+            ->withoutOverlapping($overlap);
+
+        // ADR-148 decision 38: the clipper payout tickets, the same shape and time as the
+        // affiliate opener above.
+        $schedule->command('clip:open-payouts')
+            ->dailyAt('00:10')
+            ->timezone(MalaysiaTime::TIMEZONE)
+            ->name('clip-payout-open')
             ->withoutOverlapping($overlap);
 
         // ADR-069 decision 12 — Supplier.balance is otherwise only refreshed

@@ -31,6 +31,7 @@ class BudgetEnvelopePosting extends Model
         'fund_type',
         'expense_category',
         'campaign_id',
+        'withdrawal_id',
         'reference_no',
         'receipt_path',
         'reverses_posting_id',
@@ -46,6 +47,7 @@ class BudgetEnvelopePosting extends Model
         'fund_type' => FundType::class,
         'expense_category' => ExpenseCategory::class,
         'campaign_id' => 'integer',
+        'withdrawal_id' => 'integer',
     ];
 
     protected static function booted(): void
