@@ -3693,13 +3693,13 @@ The founder asked for it, before starting the Fiuu gateway, so the gateway's che
 
 ## 2026-12-04 — PekanClip visual refine after a design review ([ADR-148](./adr/ADR-148-campaign-clippers.md) 2026-12-04 addendum)
 
-**Why.** The founder found the site plain and its colours competing. An outside review (ChatGPT, pasted by the founder) named the causes; the founder chose the fixes. The PekanGame palette is kept, the rate badge stays magenta (ink was tried; the founder preferred magenta), and the scope is the landing and Overview.
+**Why.** The founder found the site plain and its colours competing. An outside review (ChatGPT, pasted by the founder) named the causes; the founder chose the fixes. The PekanGame palette is kept, the rate badge becomes ink, and the scope is the landing and Overview.
 
 **Built.**
 - **Kit.**
   - Hard shadows only on the primary CTA and `raised` cards; ordinary cards have a light border.
   - Outline buttons have no shadow. Buttons use sentence case.
-  - The rate badge stays magenta. `MetricTile` gains a `featured` (violet) variant.
+  - The rate badge is ink. `MetricTile` gains a `featured` (violet) variant.
   - Clip rows sit in one divided container (`ClipList`), not a shadowed card per row.
 - **Landing.**
   - Hero: "Get paid" in violet, a short lead, one dominant clip preview (a labelled placeholder) with a small mascot, and "See open campaigns" as the main action while sign-ups are closed, with a small chip.

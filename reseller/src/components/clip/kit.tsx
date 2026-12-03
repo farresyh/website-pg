@@ -10,7 +10,7 @@ import Link from "next/link";
  *
  * Visual refine (founder, 2026-12-04): hard shadows only on the primary CTA and on cards marked
  * `raised` (the one card a section is about); ordinary cards take a light border, and lists use
- * dividers. Fewer uppercase labels. The rate badge stays magenta, its only use.
+ * dividers. Fewer uppercase labels; the rate badge is ink, not magenta.
  */
 
 const BUTTON = {
@@ -124,10 +124,10 @@ export function Badge({ kind, children }: { kind: BadgeKind; children: React.Rea
   );
 }
 
-/** The rate badge, magenta's one use (design system §1; founder kept it over ink, 2026-12-04). */
+/** The rate badge: ink with white text (founder, 2026-12-04; was magenta). */
 export function RateBadge({ sen, per }: { sen: number; per: string }) {
   return (
-    <span className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-[4px] bg-pc-magenta px-2 font-pc-mono text-[13px] font-bold text-pc-on-primary">
+    <span className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-[4px] bg-pc-ink px-2 font-pc-mono text-[13px] font-bold text-pc-page">
       {rm(sen)}
       <span className="text-[11px] font-normal">/ {per}</span>
     </span>
