@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useClip, writeLocaleCookie } from "@/components/clip/ClipLocale";
 import { ErrorNote, Panel } from "@/components/composites";
 import { Field } from "@/components/storefront/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ClipApiError, login } from "@/lib/clip/api";
+import { ClipApiError, login, startGoogleSignIn } from "@/lib/clip/api";
 import { setClipSession } from "@/lib/clip/session";
 
 /** ADR-148 (PekanClip): sign-in. The clipper's profile language becomes the site language. */
@@ -19,6 +19,24 @@ export default function ClipLoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // ADR-148 PR 7: the Google callback comes back here with an error code when it cannot sign in.
+  useEffect(() => {
+    (async () => {
+      const code = new URLSearchParams(window.location.search).get("error");
+      const errors = t.google.errors as Record<string, string>;
+      if (code) setError(errors[code] ?? t.google.errors.google_failed);
+    })();
+  }, [t]);
+
+  async function google() {
+    setError(null);
+    try {
+      await startGoogleSignIn();
+    } catch {
+      setError(t.google.errors.google_failed);
+    }
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -41,6 +59,10 @@ export default function ClipLoginPage() {
     <div className="mx-auto max-w-sm space-y-5">
       <h1 className="text-[24px] font-[650] leading-8 tracking-[-0.02em] text-ink">{t.login.title}</h1>
       {error && <ErrorNote message={error} />}
+      <Button type="button" variant="outlined" onClick={google} className="w-full">
+        {t.google.button}
+      </Button>
+      <p className="text-center text-theme-xs text-ink-subtle">{t.google.or}</p>
       <form onSubmit={submit}>
         <Panel>
           <div className="space-y-4 p-5">
