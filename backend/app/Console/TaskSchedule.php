@@ -52,6 +52,7 @@ class TaskSchedule
         'order-credential-wipe',
         'whatsapp-outbox-alert',
         'clip-tracking',
+        'clip-payout-open',
     ];
 
     /** Stale → admin Dashboard only. */
@@ -450,6 +451,14 @@ class TaskSchedule
             ->dailyAt('00:10')
             ->timezone(MalaysiaTime::TIMEZONE)
             ->name('affiliate-payout-open')
+            ->withoutOverlapping($overlap);
+
+        // ADR-148 decision 38: the clipper payout tickets, the same shape and time as the
+        // affiliate opener above.
+        $schedule->command('clip:open-payouts')
+            ->dailyAt('00:10')
+            ->timezone(MalaysiaTime::TIMEZONE)
+            ->name('clip-payout-open')
             ->withoutOverlapping($overlap);
 
         // ADR-069 decision 12 — Supplier.balance is otherwise only refreshed

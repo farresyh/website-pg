@@ -41,7 +41,7 @@ final class SendClipReviewEmailJob implements ShouldQueue
         );
 
         try {
-            $mailer->sendView($email, $copy['subject'], 'emails.clipper-clip-review', [
+            $mailer->sendView($email, $copy['subject'], 'emails.clipper-notice', [
                 'copy' => $copy,
                 'name' => $clipper->display_name,
                 'url' => rtrim((string) config('services.clippers.url'), '/').'/clips',

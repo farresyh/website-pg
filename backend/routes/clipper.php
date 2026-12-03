@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Clipper\ClipController;
 use App\Http\Controllers\Clipper\ClipperAuthController;
+use App\Http\Controllers\Clipper\ClipperPayoutController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -24,4 +25,7 @@ Route::middleware(['auth:affiliate', 'account.type:clipper'])->group(function ()
     // ADR-148 PR 4: submit a clip (decision 30, F5) and list your own.
     Route::get('/clips', [ClipController::class, 'index']);
     Route::post('/clips', [ClipController::class, 'store'])->middleware('throttle:10,1,clipper-submit');
+    // ADR-148 PR 6 (W3): payouts and the payout bank details; PR 8 builds the pages.
+    Route::get('/payouts', [ClipperPayoutController::class, 'show']);
+    Route::put('/bank', [ClipperPayoutController::class, 'updateBank'])->middleware('throttle:5,1,clipper-bank');
 });

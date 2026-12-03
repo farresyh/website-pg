@@ -75,6 +75,64 @@ final class ClipperMailCopy
         ],
     ];
 
+    /**
+     * ADR-148 PR 6 (W3, decision 42): bank details changed, a payout ticket opened, a payout sent.
+     * `:gross`, `:fee`, `:sent` and `:account` are filled in.
+     */
+    private const MONEY = [
+        'ms' => [
+            'greeting' => 'Hai',
+            'bank_changed_subject' => 'Butiran bank PekanClip anda telah ditukar',
+            'bank_changed_body' => 'Butiran bank untuk bayaran PekanClip anda telah ditukar kepada akaun :account. Bayaran seterusnya dihantar ke akaun ini. Jika bukan anda yang membuat perubahan ini, tukar kata laluan anda dan hubungi kami segera.',
+            'opened_subject' => 'Bayaran PekanClip anda sedang diproses',
+            'opened_body' => 'Bayaran bulanan anda sebanyak :gross sedang diproses dan akan dipindahkan dalam 7 hari pertama bulan ini.',
+            'opened_fee_body' => 'Bayaran bulanan anda sebanyak :gross sedang diproses. Caj pemindahan antarabangsa (:fee) ditolak, jadi kami menghantar :sent dalam 7 hari pertama bulan ini.',
+            'sent_subject' => 'Bayaran PekanClip anda telah dihantar',
+            'sent_body' => 'Kami telah memindahkan :sent ke akaun bank anda.',
+            'button' => 'Lihat bayaran saya',
+        ],
+        'id' => [
+            'greeting' => 'Hai',
+            'bank_changed_subject' => 'Detail bank PekanClip Anda telah diubah',
+            'bank_changed_body' => 'Detail bank untuk pembayaran PekanClip Anda telah diubah ke rekening :account. Pembayaran berikutnya dikirim ke rekening ini. Jika bukan Anda yang mengubahnya, ganti kata sandi Anda dan segera hubungi kami.',
+            'opened_subject' => 'Pembayaran PekanClip Anda sedang diproses',
+            'opened_body' => 'Pembayaran bulanan Anda sebesar :gross sedang diproses dan akan ditransfer dalam 7 hari pertama bulan ini.',
+            'opened_fee_body' => 'Pembayaran bulanan Anda sebesar :gross sedang diproses. Biaya transfer internasional (:fee) dipotong, jadi kami mengirim :sent dalam 7 hari pertama bulan ini.',
+            'sent_subject' => 'Pembayaran PekanClip Anda telah dikirim',
+            'sent_body' => 'Kami telah mentransfer :sent ke rekening bank Anda.',
+            'button' => 'Lihat pembayaran saya',
+        ],
+        'en' => [
+            'greeting' => 'Hi',
+            'bank_changed_subject' => 'Your PekanClip bank details were changed',
+            'bank_changed_body' => 'The bank details for your PekanClip payouts were changed to account :account. Your next payout goes to this account. If you did not make this change, change your password and contact us at once.',
+            'opened_subject' => 'Your PekanClip payout is being processed',
+            'opened_body' => 'Your monthly payout of :gross is being processed and will be transferred within the first 7 days of this month.',
+            'opened_fee_body' => 'Your monthly payout of :gross is being processed. The international transfer fee (:fee) is deducted, so we send :sent within the first 7 days of this month.',
+            'sent_subject' => 'Your PekanClip payout was sent',
+            'sent_body' => 'We transferred :sent to your bank account.',
+            'button' => 'See my payouts',
+        ],
+    ];
+
+    /**
+     * @param  'bank_changed'|'opened'|'sent'  $kind
+     * @return array{subject: string, greeting: string, body: string, button: string}
+     */
+    public static function money(string $language, string $kind, int $grossSen = 0, int $feeSen = 0, string $account = ''): array
+    {
+        $s = self::MONEY[$language] ?? self::MONEY['en'];
+        $rm = fn (int $sen) => 'RM'.number_format($sen / 100, 2);
+        $body = $kind === 'opened' && $feeSen > 0 ? 'opened_fee_body' : "{$kind}_body";
+
+        return [
+            'subject' => $s["{$kind}_subject"],
+            'greeting' => $s['greeting'],
+            'body' => strtr($s[$body], [':gross' => $rm($grossSen), ':fee' => $rm($feeSen), ':sent' => $rm($grossSen - $feeSen), ':account' => $account]),
+            'button' => $s['button'],
+        ];
+    }
+
     /** @return array{subject: string, greeting: string, body: string, button: string} */
     public static function review(string $language, bool $approved, string $campaign, ?string $reason): array
     {
