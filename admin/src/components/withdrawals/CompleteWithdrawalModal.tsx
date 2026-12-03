@@ -1,9 +1,11 @@
 "use client";
 
 /**
- * ADR-083 2026-11-25 addendum, decision 7: record an affiliate payout
- * already sent by bank transfer, with its proof. The amount is the
- * approved ticket's; the transfer goes out first.
+ * ADR-083 2026-11-25 addendum, decision 7: record a payout already sent by
+ * bank transfer, with its proof. The amount is the approved ticket's; the
+ * transfer goes out first. ADR-148 S16: a clipper paid to a bank outside
+ * Malaysia bears the TT fee, so the dialog asks what the bank actually
+ * charged and shows what to send (gross − fee); the books record the gross.
  */
 
 import React, { useState } from "react";
@@ -57,8 +59,13 @@ function Content({ withdrawal, onCompleted }: { withdrawal: Withdrawal; onComple
   const [proof, setProof] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const foreign = withdrawal.owner_type === "clipper" && withdrawal.bank_country !== null && withdrawal.bank_country !== "MY";
+  const [fee, setFee] = useState((withdrawal.transfer_fee_sen / 100).toFixed(2));
+  const feeSen = Math.round(Number(fee) * 100);
+  const feeValid = !foreign || (Number.isFinite(feeSen) && fee.trim() !== "" && feeSen >= 0 && feeSen < withdrawal.amount);
+  const sendSen = foreign && feeValid ? withdrawal.amount - feeSen : withdrawal.amount;
 
-  const ready = proof !== null && transferredOn !== "" && reference.trim().length >= 3;
+  const ready = proof !== null && transferredOn !== "" && reference.trim().length >= 3 && feeValid;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -66,8 +73,8 @@ function Content({ withdrawal, onCompleted }: { withdrawal: Withdrawal; onComple
     setError(null);
     setSubmitting(true);
     try {
-      await completeWithdrawal(withdrawal.id, { transferred_on: transferredOn, bank_reference: reference.trim(), proof });
-      notify.success("Payout recorded", `${withdrawal.affiliate?.name ?? `Withdrawal #${withdrawal.id}`} · ${formatRm(withdrawal.amount)} paid by bank transfer`);
+      await completeWithdrawal(withdrawal.id, { transferred_on: transferredOn, bank_reference: reference.trim(), proof, ...(foreign ? { transfer_fee_sen: feeSen } : {}) });
+      notify.success("Payout recorded", `${withdrawal.owner.name ?? `Withdrawal #${withdrawal.id}`} · ${formatRm(sendSen)} paid by bank transfer`);
       onCompleted();
     } catch (err) {
       const messages = messagesOf(err);
@@ -81,17 +88,24 @@ function Content({ withdrawal, onCompleted }: { withdrawal: Withdrawal; onComple
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-gray-800 dark:bg-white/[0.02]">
-        <p className="text-theme-xs text-gray-500 dark:text-gray-400">Amount to pay</p>
-        <p className="text-2xl font-semibold text-gray-800 dark:text-white/90">{formatRm(withdrawal.amount)}</p>
+        <p className="text-theme-xs text-gray-500 dark:text-gray-400">Amount to send</p>
+        <p className="text-2xl font-semibold text-gray-800 dark:text-white/90">{formatRm(sendSen)}</p>
+        {foreign && (
+          <p className="text-theme-xs text-gray-500 dark:text-gray-400">
+            {formatRm(withdrawal.amount)} earned − {formatRm(feeValid ? feeSen : 0)} TT fee borne by the clipper
+          </p>
+        )}
         <p className="mt-1 text-theme-sm text-gray-600 dark:text-gray-300">
           {withdrawal.bank_name} — {withdrawal.bank_account_no}
           <br />
           {withdrawal.bank_account_holder}
+          {withdrawal.swift_bic && <><br />SWIFT {withdrawal.swift_bic} · {withdrawal.bank_country}</>}
+          {withdrawal.payee_legal_name && <><br />Legal name: {withdrawal.payee_legal_name}</>}
         </p>
       </div>
 
       <p className="text-sm text-gray-600 dark:text-gray-300">
-        Send {formatRm(withdrawal.amount)} to this account by bank transfer FIRST, then record it here with the bank&apos;s proof. This cannot be undone.
+        Send {formatRm(sendSen)} to this account by bank transfer FIRST, then record it here with the bank&apos;s proof. This cannot be undone.
       </p>
 
       {error && (
@@ -107,6 +121,12 @@ function Content({ withdrawal, onCompleted }: { withdrawal: Withdrawal; onComple
           <Label htmlFor="payout_ref">Bank reference</Label>
           <Input id="payout_ref" value={reference} onChange={(e) => setReference(e.target.value)} placeholder="Transfer reference" maxLength={100} required />
         </div>
+        {foreign && (
+          <div className="sm:col-span-2">
+            <Label htmlFor="payout_fee">TT fee the bank charged (RM)</Label>
+            <Input id="payout_fee" inputMode="decimal" value={fee} onChange={(e) => setFee(e.target.value)} error={!feeValid} required />
+          </div>
+        )}
         <div className="sm:col-span-2">
           <Label htmlFor="payout_proof">Proof of transfer</Label>
           <input
@@ -122,7 +142,7 @@ function Content({ withdrawal, onCompleted }: { withdrawal: Withdrawal; onComple
 
       <DialogFooter>
         <Button type="submit" disabled={!ready || submitting}>
-          {submitting ? "Recording…" : `Record ${formatRm(withdrawal.amount)} payout`}
+          {submitting ? "Recording…" : `Record ${formatRm(sendSen)} payout`}
         </Button>
       </DialogFooter>
     </form>
@@ -137,7 +157,7 @@ export default function CompleteWithdrawalModal({ withdrawal, onClose, onComplet
         <DialogPositioner>
           <DialogPopup className="w-full max-w-lg">
             <DialogHeader>
-              <DialogTitle>Record payout{withdrawal?.affiliate?.name ? ` to ${withdrawal.affiliate.name}` : ""}</DialogTitle>
+              <DialogTitle>Record payout{withdrawal?.owner.name ? ` to ${withdrawal.owner.name}` : ""}</DialogTitle>
               <DialogHeaderActions>
                 <DialogClose aria-label="Close">
                   <CloseIcon className="h-5 w-5" />

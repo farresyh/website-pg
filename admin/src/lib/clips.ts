@@ -52,6 +52,7 @@ export type ClipStatusView = "counting" | "in_review" | "held" | "final" | "unav
 
 export type CampaignClip = {
   id: number;
+  campaign: { id: number; title: string | null };
   clipper: { id: number; display_name: string; country: string };
   platform: ClipPlatform;
   account: string | null;
@@ -66,9 +67,14 @@ export type CampaignClip = {
   status_reason: string | null;
 };
 
-export const listCampaignClips = (campaignId: number, page = 1) =>
-  apiFetch<{ data: CampaignClip[]; meta: ClipQueuePage["meta"] }>(`/api/campaigns/${campaignId}/clips?page=${page}`);
+/** ADR-148 W10: every clip, or one campaign's or one clipper's, in the PekanClip panel. */
+export const listClips = (filter: { campaign_id?: number; clipper_id?: number }, page = 1) => {
+  const q = new URLSearchParams({ page: String(page) });
+  if (filter.campaign_id) q.set("campaign_id", String(filter.campaign_id));
+  if (filter.clipper_id) q.set("clipper_id", String(filter.clipper_id));
+  return apiFetch<{ data: CampaignClip[]; meta: ClipQueuePage["meta"] }>(`/api/pekanclip/clips?${q}`);
+};
 
-export const restoreClip = (clipId: number) => apiFetch<{ restored: boolean }>(`/api/clips/${clipId}/restore`, { method: "POST" });
+export const restoreClip = (clipId: number) => apiFetch<{ restored: boolean }>(`/api/pekanclip/clips/${clipId}/restore`, { method: "POST" });
 
-export const sendClipToReview = (clipId: number) => apiFetch<{ queued: boolean }>(`/api/clips/${clipId}/send-to-review`, { method: "POST" });
+export const sendClipToReview = (clipId: number) => apiFetch<{ queued: boolean }>(`/api/pekanclip/clips/${clipId}/send-to-review`, { method: "POST" });

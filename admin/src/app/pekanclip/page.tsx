@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * ADR-148 decision 30, consent addendum C5: PekanClip clips waiting for a person. A clip keeps
+ * ADR-148 decision 30, consent addendum C5, W10: PekanClip clips waiting for a person (the panel's home). A clip keeps
  * counting while it waits; its earnings are paid only after approval. Oldest first. Any admin
  * may review (ops work, like the Manual Queue).
  */
