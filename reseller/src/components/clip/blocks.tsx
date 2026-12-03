@@ -2,8 +2,26 @@
 
 import Link from "next/link";
 import { useClip } from "@/components/clip/ClipLocale";
-import { Badge, BudgetBar, ButtonLink, Card, Eyebrow, Mono, PlatformChip, RateBadge, rm, views, type BadgeKind } from "@/components/clip/kit";
-import type { CampaignCard as CampaignCardData, ClipRowData, ClipRules, Ladder, NextPayout } from "@/lib/clip/api";
+import {
+  Badge,
+  BudgetBar,
+  ButtonLink,
+  Card,
+  Eyebrow,
+  Mono,
+  PlatformChip,
+  RateBadge,
+  rm,
+  views,
+  type BadgeKind,
+} from "@/components/clip/kit";
+import type {
+  CampaignCard as CampaignCardData,
+  ClipRowData,
+  ClipRules,
+  Ladder,
+  NextPayout,
+} from "@/lib/clip/api";
 import { fill } from "@/lib/clip/i18n";
 
 /**
@@ -12,9 +30,48 @@ import { fill } from "@/lib/clip/i18n";
  */
 
 const MONTHS: Record<string, string[]> = {
-  en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
-  ms: ["Jan", "Feb", "Mac", "Apr", "Mei", "Jun", "Jul", "Ogo", "Sep", "Okt", "Nov", "Dis"],
-  id: ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"],
+  en: [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+  ],
+  ms: [
+    "Jan",
+    "Feb",
+    "Mac",
+    "Apr",
+    "Mei",
+    "Jun",
+    "Jul",
+    "Ogo",
+    "Sep",
+    "Okt",
+    "Nov",
+    "Dis",
+  ],
+  id: [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "Mei",
+    "Jun",
+    "Jul",
+    "Agu",
+    "Sep",
+    "Okt",
+    "Nov",
+    "Des",
+  ],
 };
 
 /** "2027-01" -> "Jan 2027" in the clipper's language. */
@@ -24,21 +81,57 @@ export function monthLabel(period: string, locale: string): string {
 }
 
 /** An ISO time as "20 Nov" (Malaysia). */
-export function shortDate(iso: string | null | undefined, locale: string): string {
+export function shortDate(
+  iso: string | null | undefined,
+  locale: string,
+): string {
   if (!iso) return "—";
   const d = new Date(iso);
-  const day = Number(new Intl.DateTimeFormat("en-MY", { day: "numeric", timeZone: "Asia/Kuala_Lumpur" }).format(d));
-  const month = Number(new Intl.DateTimeFormat("en-MY", { month: "numeric", timeZone: "Asia/Kuala_Lumpur" }).format(d));
+  const day = Number(
+    new Intl.DateTimeFormat("en-MY", {
+      day: "numeric",
+      timeZone: "Asia/Kuala_Lumpur",
+    }).format(d),
+  );
+  const month = Number(
+    new Intl.DateTimeFormat("en-MY", {
+      month: "numeric",
+      timeZone: "Asia/Kuala_Lumpur",
+    }).format(d),
+  );
   return `${day} ${(MONTHS[locale] ?? MONTHS.en)[month - 1]}`;
 }
 
 /** F3: In review → Ready for payout → In payout → Paid; Ready can be negative (owed). */
-export function LadderCard({ ladder, rules, zero = false, showOpen = false }: { ladder: Ladder; rules: ClipRules | null; zero?: boolean; showOpen?: boolean }) {
+export function LadderCard({
+  ladder,
+  rules,
+  zero = false,
+  showOpen = false,
+}: {
+  ladder: Ladder;
+  rules: ClipRules | null;
+  zero?: boolean;
+  showOpen?: boolean;
+}) {
   const { t } = useClip();
   const l = t.site.ladder;
-  const window = rules ? { first: rules.payout_first_day, last: rules.payout_last_day } : { first: "", last: "" };
-  const stages: { kind: BadgeKind; badge: string; amount: number; hint: string; extra?: React.ReactNode }[] = [
-    { kind: "in_review", badge: l.inReview, amount: ladder.in_review_sen, hint: l.inReviewHint },
+  const window = rules
+    ? { first: rules.payout_first_day, last: rules.payout_last_day }
+    : { first: "", last: "" };
+  const stages: {
+    kind: BadgeKind;
+    badge: string;
+    amount: number;
+    hint: string;
+    extra?: React.ReactNode;
+  }[] = [
+    {
+      kind: "in_review",
+      badge: l.inReview,
+      amount: ladder.in_review_sen,
+      hint: l.inReviewHint,
+    },
     {
       kind: "ready",
       badge: l.ready,
@@ -48,10 +141,17 @@ export function LadderCard({ ladder, rules, zero = false, showOpen = false }: { 
         ladder.ready_sen < 0 ? (
           <p className="mt-1 text-xs text-pc-danger">{l.owed}</p>
         ) : ladder.still_counting_sen > 0 ? (
-          <p className="mt-1 text-xs text-pc-teal">{fill(l.stillCounting, { amount: rm(ladder.still_counting_sen) })}</p>
+          <p className="mt-1 text-xs text-pc-teal">
+            {fill(l.stillCounting, { amount: rm(ladder.still_counting_sen) })}
+          </p>
         ) : null,
     },
-    { kind: "in_payout", badge: l.inPayout, amount: ladder.in_payout_sen, hint: l.inPayoutHint },
+    {
+      kind: "in_payout",
+      badge: l.inPayout,
+      amount: ladder.in_payout_sen,
+      hint: l.inPayoutHint,
+    },
     { kind: "paid", badge: l.paid, amount: ladder.paid_sen, hint: l.paidHint },
   ];
 
@@ -59,11 +159,16 @@ export function LadderCard({ ladder, rules, zero = false, showOpen = false }: { 
     <Card className="p-5 md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="font-pc-display text-xl font-semibold">{zero ? l.howTitle : l.title}</h2>
+          <h2 className="font-pc-display text-xl font-semibold">
+            {zero ? l.howTitle : l.title}
+          </h2>
           <p className="mt-1 text-sm text-pc-muted">{l.lead}</p>
         </div>
         {showOpen && (
-          <Link href="/earnings" className="text-sm font-semibold uppercase tracking-[0.02em] text-pc-primary hover:underline">
+          <Link
+            href="/earnings"
+            className="text-sm font-semibold uppercase tracking-[0.02em] text-pc-primary hover:underline"
+          >
             {l.open}
           </Link>
         )}
@@ -72,45 +177,91 @@ export function LadderCard({ ladder, rules, zero = false, showOpen = false }: { 
         {stages.map((s, i) => (
           <li key={s.kind} className="relative min-w-0">
             <Badge kind={s.kind}>{s.badge}</Badge>
-            <p className={`mt-2 font-pc-mono text-xl font-bold ${s.amount < 0 ? "text-pc-danger" : "text-pc-ink"}`}>{rm(s.amount)}</p>
+            <p
+              className={`mt-2 font-pc-mono text-xl font-bold ${s.amount < 0 ? "text-pc-danger" : "text-pc-ink"}`}
+            >
+              {rm(s.amount)}
+            </p>
             <p className="mt-1 text-xs text-pc-muted">{s.hint}</p>
             {s.extra}
             {i < stages.length - 1 && (
-              <span aria-hidden className="absolute -right-3 top-1 hidden text-pc-muted lg:block">
+              <span
+                aria-hidden
+                className="absolute -right-3 top-1 hidden text-pc-muted lg:block"
+              >
                 →
               </span>
             )}
           </li>
         ))}
       </ol>
-      {rules && <p className="mt-3 text-sm text-pc-muted">{fill(l.note, { days: rules.tracking_days })}</p>}
+      {rules && (
+        <p className="mt-3 text-sm text-pc-muted">
+          {fill(l.note, { days: rules.tracking_days })}
+        </p>
+      )}
     </Card>
   );
 }
 
 /** The next payout: amount, window, the minimum bar and the method (G2; abroad shows the TT fee). */
-export function NextPayoutCard({ next, rules }: { next: NextPayout; rules: ClipRules | null }) {
+export function NextPayoutCard({
+  next,
+  rules,
+}: {
+  next: NextPayout;
+  rules: ClipRules | null;
+}) {
   const { locale, t } = useClip();
   const o = t.site.overview;
-  const abroad = next.method !== null && next.method.bank_country !== null && next.method.bank_country !== "MY";
-  const vars = { first: rules?.payout_first_day ?? "", last: rules?.payout_last_day ?? "", month: monthLabel(next.period, locale), fee: rm(next.transfer_fee_sen) };
+  const abroad =
+    next.method !== null &&
+    next.method.bank_country !== null &&
+    next.method.bank_country !== "MY";
+  const vars = {
+    first: rules?.payout_first_day ?? "",
+    last: rules?.payout_last_day ?? "",
+    month: monthLabel(next.period, locale),
+    fee: rm(next.transfer_fee_sen),
+  };
   const reached = next.amount_sen >= next.min_sen;
-  const fillPct = next.min_sen > 0 ? Math.min(100, Math.round((next.amount_sen / next.min_sen) * 100)) : 100;
+  const fillPct =
+    next.min_sen > 0
+      ? Math.min(100, Math.round((next.amount_sen / next.min_sen) * 100))
+      : 100;
 
   return (
     <Card className="flex flex-col p-5 md:p-6">
       <Eyebrow>{o.nextPayout}</Eyebrow>
-      <p className="mt-2 font-pc-mono text-[32px] font-bold leading-none md:text-[40px]">{rm(next.amount_sen)}</p>
-      <p className="mt-3 text-sm text-pc-muted">{fill(abroad ? o.goesOutAbroad : o.goesOut, vars)}</p>
+      <p className="mt-2 font-pc-mono text-[32px] font-bold leading-none md:text-[40px]">
+        {rm(next.amount_sen)}
+      </p>
+      <p className="mt-3 text-sm text-pc-muted">
+        {fill(abroad ? o.goesOutAbroad : o.goesOut, vars)}
+      </p>
       <div className="mt-4 h-3 overflow-hidden rounded-[4px] border-2 border-pc-ink bg-pc-container">
         <div className="h-full bg-pc-cyan" style={{ width: `${fillPct}%` }} />
       </div>
-      <p className={`mt-2 font-pc-mono text-sm ${reached ? "text-pc-teal" : "text-pc-muted"}`}>
-        {reached ? `✓ ${fill(o.aboveMin, { amount: rm(next.min_sen) })}` : fill(o.belowMin, { amount: rm(next.min_sen - next.amount_sen), min: rm(next.min_sen) })}
+      <p
+        className={`mt-2 font-pc-mono text-sm ${reached ? "text-pc-teal" : "text-pc-muted"}`}
+      >
+        {reached
+          ? `✓ ${fill(o.aboveMin, { amount: rm(next.min_sen) })}`
+          : fill(o.belowMin, {
+              amount: rm(next.min_sen - next.amount_sen),
+              min: rm(next.min_sen),
+            })}
       </p>
       <div className="mt-auto flex items-center justify-between gap-3 border-t-2 border-pc-outline-variant pt-4">
-        <p className="min-w-0 truncate font-pc-mono text-sm">{next.method ? `${next.method.bank_name} · ${next.method.bank_account_no ?? ""}` : o.noBank}</p>
-        <Link href="/earnings#payout-details" className="shrink-0 text-sm font-semibold uppercase text-pc-primary hover:underline">
+        <p className="min-w-0 font-pc-mono text-sm">
+          {next.method
+            ? `${next.method.bank_name} · ${next.method.bank_account_no ?? ""}`
+            : o.noBank}
+        </p>
+        <Link
+          href="/earnings#payout-details"
+          className="shrink-0 text-sm font-semibold uppercase text-pc-primary hover:underline"
+        >
           {next.method ? o.change : o.addBank}
         </Link>
       </div>
@@ -127,15 +278,27 @@ const CLIP_BADGE: Record<ClipRowData["status"], BadgeKind> = {
   unavailable: "unavailable",
 };
 
-/** F4: a clip as a row (desktop) or a compact card (mobile). Views can be "—" (C7). */
-export function ClipRow({ clip, rules }: { clip: ClipRowData; rules: ClipRules | null }) {
+/**
+ * F4: a clip as a row, or a compact card where its container is narrow (mobile, or the campaign
+ * page's "Your clips here" column): a container query, not the screen width. Views can be "—" (C7).
+ */
+export function ClipRow({
+  clip,
+  rules,
+}: {
+  clip: ClipRowData;
+  rules: ClipRules | null;
+}) {
   const { locale, t } = useClip();
   const c = t.site.clip;
   const meta =
     clip.status === "counting" && clip.counting_day
       ? fill(c.day, { n: clip.counting_day, total: rules?.tracking_days ?? 30 })
       : clip.status === "in_review" && clip.counting_day
-        ? fill(c.day, { n: clip.counting_day, total: rules?.tracking_days ?? 30 })
+        ? fill(c.day, {
+            n: clip.counting_day,
+            total: rules?.tracking_days ?? 30,
+          })
         : clip.status === "held"
           ? c.heldMeta
           : clip.status === "unavailable" && clip.unavailable_day
@@ -143,44 +306,67 @@ export function ClipRow({ clip, rules }: { clip: ClipRowData; rules: ClipRules |
             : null;
 
   return (
-    <Card as="li" className="grid grid-cols-[auto_1fr] items-center gap-4 p-3 md:grid-cols-[auto_minmax(0,1fr)_120px_120px_130px] md:p-4">
-      <span aria-hidden className="h-16 w-10 rounded-[4px] border-2 border-pc-ink bg-pc-on-fixed md:h-20 md:w-12" />
-      <div className="min-w-0">
-        <p className="truncate font-semibold">{clip.campaign.title ?? "—"}</p>
-        <div className="mt-1 flex flex-wrap items-center gap-2 font-pc-mono text-xs text-pc-muted">
-          <PlatformChip platform={clip.platform} />
-          <span>{fill(c.submitted, { date: shortDate(clip.submitted_at, locale) })}</span>
-          {meta && <span>· {meta}</span>}
+    <li className="@container">
+      <Card
+        as="div"
+        className="grid grid-cols-[auto_1fr] items-center gap-4 p-3 @2xl:grid-cols-[auto_minmax(0,1fr)_120px_120px_130px] @2xl:p-4"
+      >
+        <span
+          aria-hidden
+          className="h-16 w-10 rounded-[4px] border-2 border-pc-ink bg-pc-on-fixed @2xl:h-20 @2xl:w-12"
+        />
+        <div className="min-w-0">
+          <p className="truncate font-semibold">{clip.campaign.title ?? "—"}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-2 font-pc-mono text-xs text-pc-muted">
+            <PlatformChip platform={clip.platform} />
+            <span>
+              {fill(c.submitted, {
+                date: shortDate(clip.submitted_at, locale),
+              })}
+            </span>
+            {meta && <span>· {meta}</span>}
+          </div>
+          {clip.status === "rejected" && clip.status_reason && (
+            <p className="mt-1 text-xs text-pc-danger">{clip.status_reason}</p>
+          )}
+          <div className="mt-2 flex flex-wrap items-center gap-3 @2xl:hidden">
+            <Badge kind={CLIP_BADGE[clip.status]}>{c[clip.status]}</Badge>
+            <Mono className="text-sm">{views(clip.counted_views)}</Mono>
+            <Mono className="text-sm font-bold">{rm(clip.earned_sen)}</Mono>
+          </div>
         </div>
-        {clip.status === "rejected" && clip.status_reason && <p className="mt-1 text-xs text-pc-danger">{clip.status_reason}</p>}
-        <div className="mt-2 flex flex-wrap items-center gap-3 md:hidden">
+        <div className="hidden @2xl:block">
+          <Eyebrow>{c.views}</Eyebrow>
+          <Mono className="text-lg font-bold">{views(clip.counted_views)}</Mono>
+        </div>
+        <div className="hidden @2xl:block">
+          <Eyebrow>{c.earning}</Eyebrow>
+          <Mono className="text-lg font-bold">{rm(clip.earned_sen)}</Mono>
+        </div>
+        <div className="hidden flex-col items-start gap-1 @2xl:flex">
           <Badge kind={CLIP_BADGE[clip.status]}>{c[clip.status]}</Badge>
-          <Mono className="text-sm">{views(clip.counted_views)}</Mono>
-          <Mono className="text-sm font-bold">{rm(clip.earned_sen)}</Mono>
+          {clip.video_url && (
+            <a
+              href={clip.video_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs font-semibold text-pc-primary hover:underline"
+            >
+              {c.open} ↗
+            </a>
+          )}
         </div>
-      </div>
-      <div className="hidden md:block">
-        <Eyebrow>{c.views}</Eyebrow>
-        <Mono className="text-lg font-bold">{views(clip.counted_views)}</Mono>
-      </div>
-      <div className="hidden md:block">
-        <Eyebrow>{c.earning}</Eyebrow>
-        <Mono className="text-lg font-bold">{rm(clip.earned_sen)}</Mono>
-      </div>
-      <div className="hidden flex-col items-start gap-1 md:flex">
-        <Badge kind={CLIP_BADGE[clip.status]}>{c[clip.status]}</Badge>
-        {clip.video_url && (
-          <a href={clip.video_url} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-pc-primary hover:underline">
-            {c.open} ↗
-          </a>
-        )}
-      </div>
-    </Card>
+      </Card>
+    </li>
   );
 }
 
 /** F7: a campaign's status word. */
-export function CampaignStatusBadge({ status }: { status: CampaignCardData["status"] }) {
+export function CampaignStatusBadge({
+  status,
+}: {
+  status: CampaignCardData["status"];
+}) {
   const { t } = useClip();
   return <Badge kind={status}>{t.site.campaigns[status]}</Badge>;
 }
@@ -194,12 +380,28 @@ export function CampaignCardTile({ campaign }: { campaign: CampaignCardData }) {
       <div className="relative aspect-[4/3] border-b-2 border-pc-ink bg-pc-on-fixed">
         {campaign.cover_image_url && (
           // eslint-disable-next-line @next/next/no-img-element -- an admin-set cover URL
-          <img src={campaign.cover_image_url} alt="" className="absolute inset-0 size-full object-cover" />
+          <img
+            src={campaign.cover_image_url}
+            alt=""
+            className="absolute inset-0 size-full object-cover"
+          />
         )}
-        <span aria-hidden className="absolute left-3 top-3 size-5 border-l-[3px] border-t-[3px] border-pc-cyan" />
-        <span aria-hidden className="absolute right-3 top-3 size-5 border-r-[3px] border-t-[3px] border-pc-cyan" />
-        <span aria-hidden className="absolute bottom-3 left-3 size-5 border-b-[3px] border-l-[3px] border-pc-cyan" />
-        <span aria-hidden className="absolute bottom-3 right-3 size-5 border-b-[3px] border-r-[3px] border-pc-cyan" />
+        <span
+          aria-hidden
+          className="absolute left-3 top-3 size-5 border-l-[3px] border-t-[3px] border-pc-cyan"
+        />
+        <span
+          aria-hidden
+          className="absolute right-3 top-3 size-5 border-r-[3px] border-t-[3px] border-pc-cyan"
+        />
+        <span
+          aria-hidden
+          className="absolute bottom-3 left-3 size-5 border-b-[3px] border-l-[3px] border-pc-cyan"
+        />
+        <span
+          aria-hidden
+          className="absolute bottom-3 right-3 size-5 border-b-[3px] border-r-[3px] border-pc-cyan"
+        />
         <div className="absolute left-5 top-5">
           <CampaignStatusBadge status={campaign.status} />
         </div>
@@ -208,16 +410,32 @@ export function CampaignCardTile({ campaign }: { campaign: CampaignCardData }) {
         </div>
       </div>
       <div className="flex flex-1 flex-col gap-3 p-4">
-        <p className="text-sm font-semibold text-pc-muted">{campaign.kol_name}</p>
-        <h3 className="font-pc-display text-lg font-semibold leading-snug">{campaign.title}</h3>
+        <p className="text-sm font-semibold text-pc-muted">
+          {campaign.kol_name}
+        </p>
+        <h3 className="font-pc-display text-lg font-semibold leading-snug">
+          {campaign.title}
+        </h3>
         <div className="flex flex-wrap gap-2">
           {campaign.platforms.map((p) => (
             <PlatformChip key={p} platform={p} />
           ))}
         </div>
-        <BudgetBar usedPercent={campaign.budget_used_percent} leftSen={campaign.budget_left_sen} usedLabel={s.claimed} leftLabel={s.left} />
-        {campaign.your_clips ? <p className="font-pc-mono text-xs text-pc-muted">{fill(s.yourClips, { n: campaign.your_clips })}</p> : null}
-        <ButtonLink href={`/campaigns/${campaign.id}`} className="mt-auto w-full">
+        <BudgetBar
+          usedPercent={campaign.budget_used_percent}
+          leftSen={campaign.budget_left_sen}
+          usedLabel={s.claimed}
+          leftLabel={s.left}
+        />
+        {campaign.your_clips ? (
+          <p className="font-pc-mono text-xs text-pc-muted">
+            {fill(s.yourClips, { n: campaign.your_clips })}
+          </p>
+        ) : null}
+        <ButtonLink
+          href={`/campaigns/${campaign.id}`}
+          className="mt-auto w-full"
+        >
           {s.viewBrief}
         </ButtonLink>
       </div>
@@ -235,13 +453,22 @@ export function CampaignRow({ campaign }: { campaign: CampaignCardData }) {
         <p className="font-semibold">{campaign.title}</p>
         <p className="font-pc-mono text-xs text-pc-muted">
           {campaign.kol_name}
-          {campaign.your_clips ? ` · ${fill(s.yourClips, { n: campaign.your_clips })}` : ""}
+          {campaign.your_clips
+            ? ` · ${fill(s.yourClips, { n: campaign.your_clips })}`
+            : ""}
         </p>
       </div>
       <RateBadge sen={campaign.rate_per_1k_sen} per={s.per} />
-      <BudgetBar usedPercent={campaign.budget_used_percent} leftSen={campaign.budget_left_sen} usedLabel={s.claimed} leftLabel={s.left} />
+      <BudgetBar
+        usedPercent={campaign.budget_used_percent}
+        leftSen={campaign.budget_left_sen}
+        usedLabel={s.claimed}
+        leftLabel={s.left}
+      />
       <CampaignStatusBadge status={campaign.status} />
-      <ButtonLink href={`/campaigns/${campaign.id}#submit`}>{s.submitClip}</ButtonLink>
+      <ButtonLink href={`/campaigns/${campaign.id}#submit`}>
+        {s.submitClip}
+      </ButtonLink>
     </li>
   );
 }

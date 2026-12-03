@@ -9,7 +9,14 @@ let cached: Promise<ClipRules | null> | null = null;
 export function useClipRules(): ClipRules | null {
   const [rules, setRules] = useState<ClipRules | null>(null);
   useEffect(() => {
-    cached ??= getSignupStatus().then((s) => s.rules, () => null);
+    // A failed fetch is not cached, so the next page tries again.
+    cached ??= getSignupStatus().then(
+      (s) => s.rules,
+      () => {
+        cached = null;
+        return null;
+      },
+    );
     let live = true;
     cached.then((r) => live && setRules(r));
     return () => {

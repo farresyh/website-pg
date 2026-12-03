@@ -14,6 +14,7 @@ import {
   Mono,
   Notice,
   PageTitle,
+  READONLY,
 } from "@/components/clip/kit";
 import { useClipRules } from "@/components/clip/useClipRules";
 import { useClipSession } from "@/components/clip/useClipSession";
@@ -144,11 +145,11 @@ function ProfileForm({
                 </select>
               </Field>
               <Field label={t.dashboard.email} hint={p.readOnly}>
-                <input className={INPUT} value={clipper.email} readOnly />
+                <input className={`${INPUT} ${READONLY}`} value={clipper.email} readOnly />
               </Field>
               <Field label={p.dob} hint={p.readOnly}>
                 <input
-                  className={INPUT}
+                  className={`${INPUT} ${READONLY}`}
                   value={clipper.date_of_birth ?? ""}
                   readOnly
                 />

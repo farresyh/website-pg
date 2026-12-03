@@ -173,7 +173,11 @@ export function Notice({ tone = "info", children }: { tone?: "info" | "danger" |
 }
 
 export const INPUT =
-  "h-11 w-full rounded-[6px] border-2 border-pc-ink bg-pc-card px-3 font-pc-body text-sm text-pc-ink placeholder:text-pc-outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-pc-cyan aria-[invalid=true]:border-pc-danger read-only:border-pc-outline-variant read-only:bg-pc-container read-only:text-pc-muted";
+  "h-11 w-full rounded-[6px] border-2 border-pc-ink bg-pc-card px-3 font-pc-body text-sm text-pc-ink placeholder:text-pc-outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-pc-cyan aria-[invalid=true]:border-pc-danger";
+
+/** A read-only field (email, date of birth): `container` fill, muted text, `outline-variant` border. Not a
+ * `:read-only` variant, which a `<select>` also matches. */
+export const READONLY = "border-pc-outline-variant bg-pc-container text-pc-muted";
 
 export function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: React.ReactNode }) {
   return (

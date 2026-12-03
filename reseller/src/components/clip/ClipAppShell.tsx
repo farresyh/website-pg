@@ -44,7 +44,7 @@ const isActive = (pathname: string, href: string) => pathname === href || pathna
 export default function ClipAppShell({ children }: { children: React.ReactNode }) {
   const { t } = useClip();
   const router = useRouter();
-  const pathname = usePathname().replace(/^\/clip/, "") || "/";
+  const pathname = usePathname().replace(/^\/clip(?=\/|$)/, "") || "/";
   const session = useClipSession();
   const rules = useClipRules();
   const [menu, setMenu] = useState(false);
@@ -63,7 +63,8 @@ export default function ClipAppShell({ children }: { children: React.ReactNode }
   }
 
   const nav = CLIP_NAV(t);
-  const current = nav.flatMap((s) => s.items).find((i) => isActive(pathname, i.href));
+  const section = nav.find((s) => s.items.some((i) => isActive(pathname, i.href)));
+  const current = section?.items.find((i) => isActive(pathname, i.href));
   const initial = (session?.clipper.display_name ?? "?").trim().charAt(0).toUpperCase();
 
   return (
@@ -127,7 +128,7 @@ export default function ClipAppShell({ children }: { children: React.ReactNode }
         {/* Desktop topbar */}
         <header className="hidden h-[72px] items-center justify-between border-b-2 border-pc-ink bg-pc-page px-10 lg:flex">
           <p className="font-pc-mono text-sm text-pc-muted">
-            {t.site.shell.workspace} / <span className="text-pc-ink">{current?.label ?? ""}</span>
+            {section?.group ?? t.site.shell.workspace} / <span className="text-pc-ink">{current?.label ?? ""}</span>
           </p>
           <LangSwitch />
         </header>
