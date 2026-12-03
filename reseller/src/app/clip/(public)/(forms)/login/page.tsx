@@ -4,12 +4,10 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useClip, writeLocaleCookie } from "@/components/clip/ClipLocale";
-import { ErrorNote, Panel } from "@/components/composites";
-import { Field } from "@/components/storefront/shared";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button, Card, Field, INPUT, Notice } from "@/components/clip/kit";
 import { ClipApiError, login, startGoogleSignIn } from "@/lib/clip/api";
 import { setClipSession } from "@/lib/clip/session";
+import { safeNext } from "@/lib/clip/next-path";
 
 /** ADR-148 (PekanClip): sign-in. The clipper's profile language becomes the site language. */
 export default function ClipLoginPage() {
@@ -32,7 +30,7 @@ export default function ClipLoginPage() {
   async function google() {
     setError(null);
     try {
-      await startGoogleSignIn();
+      await startGoogleSignIn(new URLSearchParams(window.location.search).get("next"));
     } catch {
       setError(t.google.errors.google_failed);
     }
@@ -46,7 +44,7 @@ export default function ClipLoginPage() {
       const session = await login(email, password);
       setClipSession(session);
       writeLocaleCookie(session.clipper.language);
-      router.replace("/home");
+      router.replace(safeNext(new URLSearchParams(window.location.search).get("next")));
       router.refresh();
     } catch (err) {
       setError(err instanceof ClipApiError ? err.message : t.common.networkError);
@@ -57,34 +55,34 @@ export default function ClipLoginPage() {
 
   return (
     <div className="mx-auto max-w-sm space-y-5">
-      <h1 className="text-[24px] font-[650] leading-8 tracking-[-0.02em] text-ink">{t.login.title}</h1>
-      {error && <ErrorNote message={error} />}
-      <Button type="button" variant="outlined" onClick={google} className="w-full">
+      <h1 className="font-pc-display text-[28px] font-bold tracking-[-0.02em] text-pc-ink">{t.login.title}</h1>
+      {error && <Notice tone="danger">{error}</Notice>}
+      <Button type="button" variant="outline" onClick={google} className="w-full">
         {t.google.button}
       </Button>
-      <p className="text-center text-theme-xs text-ink-subtle">{t.google.or}</p>
+      <p className="text-center text-xs text-pc-muted">{t.google.or}</p>
       <form onSubmit={submit}>
-        <Panel>
+        <Card>
           <div className="space-y-4 p-5">
             <Field label={t.login.email}>
-              <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
+              <input className={INPUT} type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
             </Field>
             <Field label={t.login.password}>
-              <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+              <input className={INPUT} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
             </Field>
             <Button type="submit" disabled={submitting || !email || !password} className="w-full">
               {t.login.submit}
             </Button>
           </div>
-        </Panel>
+        </Card>
       </form>
       <div className="flex flex-wrap justify-between gap-2 text-sm">
-        <Link href="/forgot-password" className="text-cyan-700 underline underline-offset-2">
+        <Link href="/forgot-password" className="text-pc-primary underline underline-offset-2">
           {t.login.forgot}
         </Link>
-        <span className="text-ink-muted">
+        <span className="text-pc-muted">
           {t.login.noAccount}{" "}
-          <Link href="/signup" className="text-cyan-700 underline underline-offset-2">
+          <Link href="/signup" className="text-pc-primary underline underline-offset-2">
             {t.nav.signup}
           </Link>
         </span>

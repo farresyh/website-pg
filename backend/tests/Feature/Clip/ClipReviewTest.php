@@ -78,7 +78,7 @@ class ClipReviewTest extends TestCase
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.clip_id', $clip->id)
             ->assertJsonPath('data.0.reasons', ['first_clips'])
-            ->assertJsonPath('data.0.campaign.hashtag', '#PekanGame')
+            ->assertJsonPath('data.0.campaign.hashtags', ['#PekanGame'])
             ->assertJsonPath('data.0.account', 'Aina tiktok')
             ->assertJsonPath('data.0.video_url', $clip->video_url);
     }

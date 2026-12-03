@@ -165,6 +165,37 @@ final class ClipperAccountService
         return $this->sendLink($user, $clipper);
     }
 
+    /**
+     * ADR-148 G4: the clipper edits their own name, phone, country and language. The phone stays
+     * unique among clippers through PhoneNumber (S6); email and date of birth never change here.
+     *
+     * @param  array{display_name: string, phone: string, country: string, language: string}  $data
+     */
+    public function updateProfile(Clipper $clipper, array $data): Clipper
+    {
+        $phone = PhoneNumber::normalize($data['phone']);
+        if (Clipper::query()->where('phone_normalized', $phone)->whereKeyNot($clipper->id)->exists()) {
+            throw self::phoneTaken();
+        }
+
+        try {
+            DB::transaction(function () use ($clipper, $data, $phone) {
+                $clipper->forceFill([
+                    'display_name' => trim($data['display_name']),
+                    'phone' => $data['phone'],
+                    'phone_normalized' => $phone,
+                    'country' => Str::upper($data['country']),
+                    'language' => $data['language'],
+                ])->save();
+                $clipper->login?->forceFill(['name' => $clipper->display_name])->save();
+            });
+        } catch (UniqueConstraintViolationException) {
+            throw self::phoneTaken();
+        }
+
+        return $clipper;
+    }
+
     /** S5: suspension ends every session at once; EnsureAccountType and login refuse it from then. */
     public function suspend(Clipper $clipper, string $reason): void
     {

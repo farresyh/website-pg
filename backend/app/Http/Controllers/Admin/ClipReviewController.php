@@ -20,7 +20,7 @@ class ClipReviewController extends Controller
     public function queue(): JsonResponse
     {
         $page = Clip::query()->whereNotNull('open_review_id')
-            ->with(['openReview', 'reviews', 'clipper:id,display_name,country', 'campaign.clipTerms:id,campaign_id,title,hashtag', 'platformAccount:id,display_name'])
+            ->with(['openReview', 'reviews', 'clipper:id,display_name,country', 'campaign.clipTerms:id,campaign_id,title,hashtags', 'platformAccount:id,display_name'])
             ->withCount(['reviews as earlier_reviews_count' => fn ($q) => $q->whereNotNull('decided_at')])
             ->orderBy('open_review_id')->paginate(25);
 
@@ -31,7 +31,7 @@ class ClipReviewController extends Controller
                 'reasons' => $clip->openReview?->reasons ?? [],
                 'opened_at' => $clip->openReview?->opened_at?->toISOString(),
                 'clipper' => ['id' => $clip->clipper_id, 'display_name' => $clip->clipper->display_name, 'country' => $clip->clipper->country],
-                'campaign' => ['id' => $clip->campaign_id, 'title' => $clip->campaign->clipTerms?->title, 'hashtag' => $clip->campaign->clipTerms?->hashtag],
+                'campaign' => ['id' => $clip->campaign_id, 'title' => $clip->campaign->clipTerms?->title, 'hashtags' => $clip->campaign->clipTerms?->hashtags ?? []],
                 'platform' => $clip->platform,
                 'account' => $clip->platformAccount->display_name,
                 'video_url' => $clip->video_url,

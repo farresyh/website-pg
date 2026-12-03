@@ -1,0 +1,40 @@
+<?php
+
+namespace App\Services\Clip;
+
+use App\Models\Clip;
+
+/**
+ * ADR-148 F4: one clip as the clipper sees it (My clips, Overview, a campaign's "Your clips").
+ * The one shape, so the three lists never drift. Load `campaign.clipTerms`, `platformAccount` and
+ * `reviews` first.
+ */
+final class ClipRow
+{
+    public const WITH = ['campaign.clipTerms:id,campaign_id,title', 'platformAccount:id,display_name', 'reviews'];
+
+    /** @return array<string, mixed> */
+    public static function present(Clip $clip, int $earnedSen): array
+    {
+        $view = ClipView::of($clip);
+
+        return [
+            'id' => $clip->id,
+            'campaign' => ['id' => $clip->campaign_id, 'title' => $clip->campaign->clipTerms?->title],
+            'platform' => $clip->platform,
+            'account' => $clip->platformAccount->display_name,
+            'video_url' => $clip->video_url,
+            'submitted_at' => $clip->submitted_at->toISOString(),
+            'tracking_ends_at' => $clip->tracking_ends_at->toISOString(),
+            // F4: the counted (highest) views, null once deleted at disconnect (C7), and what the
+            // clip earned net of reversals.
+            'counted_views' => $clip->counted_views,
+            'earned_sen' => $earnedSen,
+            ...$view,
+            // G7: the day an unavailable clip went missing, for "gone on day N".
+            'unavailable_day' => $view['status'] === 'unavailable' && $clip->unavailable_at !== null
+                ? min((int) floor($clip->submitted_at->diffInDays($clip->unavailable_at, true)) + 1, ClipSubmissionService::TRACKING_DAYS)
+                : null,
+        ];
+    }
+}

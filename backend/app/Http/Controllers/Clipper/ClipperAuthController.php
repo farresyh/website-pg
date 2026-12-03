@@ -9,10 +9,12 @@ use App\Http\Requests\Clipper\ClipperGoogleStartRequest;
 use App\Http\Requests\Clipper\ClipperLoginRequest;
 use App\Http\Requests\Clipper\ClipperRegisterRequest;
 use App\Http\Requests\Clipper\ClipperSetPasswordRequest;
+use App\Http\Requests\Clipper\UpdateClipperProfileRequest;
 use App\Models\AffiliateUser;
 use App\Models\PlatformSettings;
 use App\Services\Auth\AccountOwnerType;
 use App\Services\Clipper\ClipperAccountService;
+use App\Services\Clipper\ClipperRules;
 use App\Services\Clipper\ClipperTerms;
 use App\Services\Clipper\OAuth\ClipperOAuthService;
 use App\Services\PlayerCheck\TurnstileVerifier;
@@ -43,7 +45,8 @@ class ClipperAuthController extends Controller
 
     public function status(): JsonResponse
     {
-        return response()->json(['open' => PlatformSettings::current()->clipper_signups_open, 'terms_version' => ClipperTerms::VERSION]);
+        // F8, G3: every rule the site shows comes from here.
+        return response()->json(['open' => PlatformSettings::current()->clipper_signups_open, 'terms_version' => ClipperTerms::VERSION, 'rules' => ClipperRules::current()]);
     }
 
     public function register(ClipperRegisterRequest $request, TurnstileVerifier $turnstile): JsonResponse
@@ -162,6 +165,15 @@ class ClipperAuthController extends Controller
         return response()->json(['clipper' => self::profile($request->user())]);
     }
 
+    /** G4. */
+    public function updateProfile(UpdateClipperProfileRequest $request): JsonResponse
+    {
+        $user = $request->user();
+        $this->accounts->updateProfile($user->clipperOwner(), $request->validated());
+
+        return response()->json(['clipper' => self::profile($user->refresh())]);
+    }
+
     public function logout(Request $request): JsonResponse
     {
         $request->user()->currentAccessToken()->delete();
@@ -197,6 +209,11 @@ class ClipperAuthController extends Controller
             'country' => $clipper->country,
             'language' => $clipper->language,
             'status' => $clipper->status->value,
+            // G4, F10: shown read-only on the profile.
+            'phone' => $clipper->phone,
+            'date_of_birth' => $clipper->date_of_birth?->format('Y-m-d'),
+            'joined_at' => $clipper->created_at?->toISOString(),
+            'sign_in_method' => $user->password === null ? 'google' : 'password',
         ];
     }
 }

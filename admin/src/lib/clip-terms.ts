@@ -10,7 +10,8 @@ export type ClipTermsInput = {
   brief: string;
   must_include: string | null;
   source_links: string[];
-  hashtag: string;
+  /** ADR-148 G5: one to three, every one required in the caption. */
+  hashtags: string[];
   platforms: ClipPlatform[];
   budget_sen: number;
   rate_per_1k_sen: number;
@@ -24,7 +25,7 @@ export type ClipTermsPayload = {
   accepting_clips: boolean;
   campaign_ended: boolean;
   kol_oks: ClipKolOk[];
-  defaults: { budget_sen: number; rate_per_1k_sen: number; hashtag: string; platforms: ClipPlatform[] };
+  defaults: { budget_sen: number; rate_per_1k_sen: number; hashtags: string[]; platforms: ClipPlatform[] };
   rate_range_sen: [number, number];
 };
 

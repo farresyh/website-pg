@@ -89,7 +89,7 @@ class ClipSubmissionTest extends TestCase
 
         // Decision 28: a later rate change does not touch a clip already tracking.
         $terms = $campaign->clipTerms;
-        app(ClipTermsService::class)->save($campaign, [...$terms->only(['title', 'kol_name', 'brief', 'source_links', 'hashtag', 'platforms', 'budget_sen', 'is_open']), 'rate_per_1k_sen' => 500], AdminUser::factory()->superAdmin()->create());
+        app(ClipTermsService::class)->save($campaign, [...$terms->only(['title', 'kol_name', 'brief', 'source_links', 'hashtags', 'platforms', 'budget_sen', 'is_open']), 'rate_per_1k_sen' => 500], AdminUser::factory()->superAdmin()->create());
         $this->assertSame(200, $clip->refresh()->rate_per_1k_sen);
     }
 

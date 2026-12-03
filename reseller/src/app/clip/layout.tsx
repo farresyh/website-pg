@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import localFont from "next/font/local";
 import { ClipLocaleProvider } from "@/components/clip/ClipLocale";
 import { serverLocale } from "@/lib/clip/server-locale";
 
@@ -12,12 +13,17 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
+// ADR-148 F1: the storefront's three fonts, copied in by scripts/sync-shared-files.mjs.
+const display = localFont({ src: "../fonts/clip-space-grotesk-latin.woff2", weight: "300 700", variable: "--pc-font-display" });
+const body = localFont({ src: "../fonts/clip-inter-latin.woff2", weight: "100 900", variable: "--pc-font-body" });
+const mono = localFont({ src: "../fonts/clip-jetbrains-mono-latin.woff2", weight: "100 800", variable: "--pc-font-mono" });
+
 export default async function ClipLayout({ children }: { children: React.ReactNode }) {
   const locale = await serverLocale();
 
   return (
     <ClipLocaleProvider locale={locale}>
-      {children}
+      <div className={`${display.variable} ${body.variable} ${mono.variable} font-pc-body`}>{children}</div>
     </ClipLocaleProvider>
   );
 }

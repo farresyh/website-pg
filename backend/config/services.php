@@ -380,6 +380,8 @@ return [
     // emails point here.
     'clippers' => [
         'url' => env('CLIPPERS_URL', 'http://clippers.localhost:3002'),
+        // ADR-148 G3: shown on the profile ("to close your account, email …") and in the rules.
+        'support_email' => env('CLIPPERS_SUPPORT_EMAIL', 'business@pekangame.com'),
     ],
 
     // ADR-148 PR 7: TikTok Login Kit (the PekanGame Clippers app; Sandbox until App Review) and

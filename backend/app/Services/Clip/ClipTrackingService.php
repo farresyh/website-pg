@@ -51,7 +51,7 @@ final class ClipTrackingService
             ->whereHas('platformAccount', fn ($q) => $q->usable())
             // A suspended clipper's clips pause (S5); they resume if the clipper is reactivated.
             ->whereHas('clipper', fn ($q) => $q->where('status', ClipperStatus::Active->value))
-            ->with('campaign.clipTerms:id,campaign_id,hashtag')
+            ->with('campaign.clipTerms:id,campaign_id,hashtags')
             ->get(['id', 'campaign_id', 'clipper_platform_account_id', 'platform', 'video_id'])
             ->groupBy('clipper_platform_account_id');
 
@@ -80,7 +80,7 @@ final class ClipTrackingService
                 $this->credits->applyCheck(
                     $clip->id,
                     $video?->views,
-                    $video === null ? null : ClipHashtag::present($video->caption, (string) $clip->campaign->clipTerms?->hashtag),
+                    $video === null ? null : ClipHashtag::allPresent($video->caption, $clip->campaign->clipTerms?->hashtags ?? []),
                 );
                 $checked++;
             }

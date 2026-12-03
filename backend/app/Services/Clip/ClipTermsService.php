@@ -32,7 +32,7 @@ final class ClipTermsService
     public const MAX_RATE_SEN = 500;
 
     /** Decisions 4, 5 and 24: what a new campaign's form starts from. */
-    public const DEFAULTS = ['budget_sen' => 20_000, 'rate_per_1k_sen' => 200, 'hashtag' => '#PekanGame', 'platforms' => self::PLATFORMS];
+    public const DEFAULTS = ['budget_sen' => 20_000, 'rate_per_1k_sen' => 200, 'hashtags' => ['#PekanGame'], 'platforms' => self::PLATFORMS];
 
     /**
      * Create or replace the terms. Opening needs the KOL's OK on file (decision 27), a budget
@@ -68,7 +68,7 @@ final class ClipTermsService
                 'brief' => $data['brief'],
                 'must_include' => $data['must_include'] ?? null,
                 'source_links' => array_values($data['source_links']),
-                'hashtag' => $data['hashtag'],
+                'hashtags' => array_values($data['hashtags']),
                 'platforms' => array_values($data['platforms']),
                 'budget_sen' => $data['budget_sen'],
                 'rate_per_1k_sen' => $data['rate_per_1k_sen'],

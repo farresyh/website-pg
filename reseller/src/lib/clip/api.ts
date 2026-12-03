@@ -56,7 +56,22 @@ export interface SignUpAnswers {
   turnstile_token: string;
 }
 
-export const getSignupStatus = () => request<{ open: boolean; terms_version: number }>("/status");
+/** ADR-148 F8, G3: every rule the site shows. Never type these numbers into a page. */
+export interface ClipRules {
+  rate_min_sen: number;
+  rate_max_sen: number;
+  tracking_days: number;
+  payout_first_day: number;
+  payout_last_day: number;
+  payout_min_my_sen: number;
+  payout_min_foreign_sen: number;
+  tt_fee_sen: number;
+  first_clips_reviewed: number;
+  platform_fee: boolean;
+  support_email: string;
+}
+
+export const getSignupStatus = () => request<{ open: boolean; terms_version: number; rules: ClipRules }>("/status");
 export const register = (answers: SignUpAnswers) => request<{ message: string }>("/register", { method: "POST", body: answers });
 export const setPassword = (body: { token: string; email: string; password: string; password_confirmation: string }) =>
   request<{ message: string }>("/set-password", { method: "POST", body });
@@ -90,7 +105,11 @@ export interface GoogleSignup {
   display_name: string | null;
 }
 
-export async function startGoogleSignIn(): Promise<void> {
+/** G8: where to land after a Google round trip; read back through `safeNext`. */
+export const NEXT_KEY = "pekanclip_next";
+
+export async function startGoogleSignIn(next?: string | null): Promise<void> {
+  if (next) window.sessionStorage.setItem(NEXT_KEY, next);
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   const nonce = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
   window.sessionStorage.setItem(GOOGLE_NONCE_KEY, nonce);
@@ -145,6 +164,121 @@ export interface ConnectedAccount {
 export const getAccounts = (token: string) => request<{ accounts: ConnectedAccount[]; max_per_platform: number }>("/accounts", { token });
 export const connectTikTok = (token: string) => request<{ url: string }>("/accounts/tiktok/connect", { method: "POST", token });
 export const disconnectAccount = (token: string, id: number) => request<{ message: string }>(`/accounts/${id}`, { method: "DELETE", token });
+
+/* ADR-148 PR 8 (G1, G2, G4, G6): the clipper site's reads and writes. */
+
+export type CampaignStatus = "open" | "almost_full" | "budget_full" | "closed";
+export type ClipStatus = "counting" | "in_review" | "held" | "final" | "rejected" | "unavailable";
+
+export interface CampaignCard {
+  id: number;
+  title: string;
+  kol_name: string;
+  cover_image_url: string | null;
+  hashtags: string[];
+  platforms: string[];
+  rate_per_1k_sen: number;
+  budget_sen: number;
+  budget_left_sen: number;
+  budget_used_percent: number;
+  status: CampaignStatus;
+  your_clips?: number;
+}
+
+export interface CampaignDetail extends CampaignCard {
+  brief: string;
+  must_include: string | null;
+  source_links: string[];
+}
+
+export interface ClipRowData {
+  id: number;
+  campaign: { id: number; title: string | null };
+  platform: string;
+  account: string | null;
+  video_url: string | null;
+  submitted_at: string;
+  tracking_ends_at: string;
+  counted_views: number | null;
+  earned_sen: number;
+  status: ClipStatus;
+  counting_day: number | null;
+  status_reason: string | null;
+  unavailable_day: number | null;
+}
+
+export interface Ladder {
+  in_review_sen: number;
+  ready_sen: number;
+  still_counting_sen: number;
+  in_payout_sen: number;
+  paid_sen: number;
+}
+
+export interface NextPayout {
+  period: string;
+  amount_sen: number;
+  min_sen: number;
+  transfer_fee_sen: number;
+  method: { bank_name: string; bank_account_no: string | null; bank_country: string | null } | null;
+}
+
+export interface Overview {
+  metrics: { views_30d: number; earned_this_month_sen: number; ready_sen: number; clips_submitted: number };
+  ladder: Ladder;
+  next_payout: NextPayout;
+  recent_clips: ClipRowData[];
+  your_campaigns: CampaignCard[];
+  has_connected_account: boolean;
+}
+
+export interface PayoutsPayload {
+  balance_sen: number;
+  held_for_review_sen: number;
+  min: number;
+  transfer_fee: number;
+  bank: { legal_name: string | null; bank_name: string; bank_account_no: string | null; bank_account_holder: string; bank_country: string | null; swift_bic: string | null } | null;
+  payouts: { id: number; payout_period: string; amount_sen: number; transfer_fee_sen: number; sent_sen: number; status: string; transferred_on: string | null; method: { bank_name: string; bank_account_no: string | null; bank_country: string | null } }[];
+}
+
+export interface BankForm {
+  legal_name: string;
+  bank_name: string;
+  bank_account_no: string;
+  bank_account_holder: string;
+  bank_country: string;
+  swift_bic: string | null;
+}
+
+export type ClipTab = "all" | "counting" | "in_review" | "final" | "unavailable";
+export interface ClipFilters {
+  tab?: ClipTab;
+  platform?: string;
+  q?: string;
+  sort?: "newest" | "views" | "earned";
+}
+
+const query = (filters: ClipFilters) => {
+  const params = new URLSearchParams(Object.entries(filters).filter(([, v]) => v !== undefined && v !== "" && v !== "all") as [string, string][]);
+  return params.size ? `?${params}` : "";
+};
+
+export const getOpenCampaigns = () => request<{ campaigns: CampaignCard[] }>("/open-campaigns");
+export const getOverview = (token: string) => request<Overview>("/overview", { token });
+export const getCampaigns = (token: string) => request<{ campaigns: CampaignCard[] }>("/campaigns", { token });
+export const getCampaign = (token: string, id: number) => request<{ campaign: CampaignDetail; your_clips: ClipRowData[] }>(`/campaigns/${id}`, { token });
+export const getClips = (token: string, filters: ClipFilters) =>
+  request<{ data: ClipRowData[]; counts: Record<ClipTab, number> }>(`/clips${query(filters)}`, { token });
+export const submitClip = (token: string, campaignId: number, link: string) =>
+  request<{ clip: ClipRowData }>("/clips", {
+    method: "POST",
+    token,
+    body: { campaign_id: campaignId, link, declared_disclosure: true, declared_hashtag: true, declared_own_public: true },
+  });
+export const getPayouts = (token: string) => request<PayoutsPayload>("/payouts", { token });
+export const updateBank = (token: string, body: BankForm) => request<PayoutsPayload>("/bank", { method: "PUT", token, body });
+export const updateProfile = (token: string, body: { display_name: string; phone: string; country: string; language: string }) =>
+  request<{ clipper: ClipperProfile }>("/profile", { method: "PUT", token, body });
 
 async function signOutLocally(token?: string): Promise<void> {
   clearClipSession();
