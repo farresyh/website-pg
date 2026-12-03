@@ -3683,4 +3683,10 @@ The founder asked for it, before starting the Fiuu gateway, so the gateway's che
 - Playwright captures at 1440 and 390 compared with the v2 PNGs. On mobile the hero first overflowed the screen; it was resized, and the page is now exactly 390 px wide.
 - Portal `tsc`, `eslint` and `npm test` (29) pass.
 
+**Floating pill top bar (founder, 2026-12-04, from a reference video).**
+- The public header is now a sticky floating pill: rounded-full, ink border, hard shadow.
+- It tightens once the page scrolls (6xl to 4xl wide, smaller logo).
+- It is kept in the brand, with solid paper and no blur, because the design system has no blur or glass.
+- On a phone the language switch sits under the pill and hides on scroll.
+
 **Next.** A redesign beyond v2 waits for the founder's reference screenshots. A change of colours reopens F1.
