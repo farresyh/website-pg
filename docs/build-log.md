@@ -3615,3 +3615,49 @@ The founder asked for it, before starting the Fiuu gateway, so the gateway's che
 **Still to do.**
 - Not yet run live: Google sign-up of a new email (it needs local Turnstile keys; the tests cover it).
 - Then PR 8 (the rest of the clipper site).
+
+## 2026-12-03 — PekanClip PR 8: the clipper site from FigCraft v2, and several hashtags per campaign ([ADR-148](./adr/ADR-148-campaign-clippers.md) PR 8 addendum)
+
+**Why.** The last PekanClip build PR: the rest of the clipper site, built from the founder's FigCraft v2 handoff (outside the repo; it already applies F1–F11). The handoff's nine open questions were answered from the ADR.
+
+**Founder decisions (2026-12-03).**
+- The support email is `business@pekangame.com`.
+- A campaign may require **several hashtags**, up to three, all checked (G5).
+- My clips is built as designed, with tabs, search, platform and sort. These are part of v2, not extras; F7 removed them only from the marketplace.
+- "Verified views · 30 days" counts the views of clips submitted in the last 30 days.
+
+**Built.**
+- **Backend.**
+  - The clipper campaign API (G1), with the marketplace, the campaign page and up to four public open campaigns for the landing. It carries clip terms only (T19).
+  - `/overview`, which computes F3's money ladder, earned this month, the next payout and "Your campaigns" (G2).
+  - The `rules` object on `/status` (F8, G3).
+  - `PUT /profile`, through one writer in `ClipperAccountService` (G4).
+  - My clips filters with a count per tab (G6), "gone on day N" (G7), and a masked method on payout history.
+  - `campaign_clip_terms.hashtags` (a JSON list of 1–3) replaces `hashtag`, at submit, in the 12-hour check, in the admin card and in review (G5).
+- **Portal (`clippers.` host).**
+  - The clip theme is generated from the storefront `default` theme (`clip-theme.generated.css`, `--color-pc-*`), and its three fonts are copied by `sync-shared-files.mjs` (F1).
+  - A clip kit and shell (G10).
+  - Landing, Overview, Campaigns, the campaign page with the inline submit form, My clips, Earnings, Connected accounts and Profile, on desktop and mobile.
+  - The public form and legal pages moved off the portal kit.
+  - `/home` → `/dashboard`, and `?next=` through `safeNext` with no open redirect (G8).
+  - 217 new strings in ms/id/en. The landing copy was fixed to the ADR: MY/ID only (C8), no Join (F2), and rule numbers as placeholders (F8).
+
+**Verified.**
+- Backend: the full suite passes, 4,598 tests (the gallery test was run on its own; see the gotcha).
+  - New: `ClipperSiteApiTest` (8), which includes F3's worked example through a ticket being opened and approved.
+  - Hashtag-list tests at submit, in the check and in the admin.
+- Portal: `tsc`, `eslint`, `npm test` (29, including `safeNext` and `fill`) and `npm run build` pass. The sync script leaves no drift.
+- Admin: `tsc`, `eslint` and `npm test` pass.
+- Visual check against the v2 PNGs in Chrome, on desktop at 1470 px and on mobile at 390 px (Playwright), with the local test clipper. It found and fixed these:
+  - The fonts were not applied. `@theme` resolved the next/font variables on `:root`; it is now `@theme inline`.
+  - Clip rows in the 352 px "Your clips here" column used the desktop grid. They are now a container query.
+  - `/clips` lost its active menu item. The `^/clip` strip also cut "/clips".
+  - `<select>` matched `:read-only` styling.
+  - A failed rules fetch was cached for the page.
+  - The campaign art was too tall on mobile.
+
+**Gotchas.**
+- **Chrome's window could not be resized while it was full screen**, so the mobile check ran in headless Playwright from `e2e/` (390×844), with the session injected.
+- **`php artisan test` crashes on `GalleryImageControllerTest`** through memory in the full run. `vendor/bin/phpunit` without that class, plus that class on its own, both pass.
+
+**Still to do.** PR into staging. Then the launch checklist (PRD §16 item 203): DNS, `CLIPPERS_URL`, the Turnstile host, TikTok App Review with a Sandbox demo, the YouTube audit, and the accountant's answers.
