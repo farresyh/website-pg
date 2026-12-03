@@ -3690,3 +3690,26 @@ The founder asked for it, before starting the Fiuu gateway, so the gateway's che
 - On phones and tablets a menu button (☰) in the pill opens a panel with the section links, Sign in and the language switch. It closes on a tap or on Escape (founder: nothing in the bar may be out of reach on mobile).
 
 **Next.** A redesign beyond v2 waits for the founder's reference screenshots. A change of colours reopens F1.
+
+## 2026-12-04 — PekanClip visual refine after a design review ([ADR-148](./adr/ADR-148-campaign-clippers.md) 2026-12-04 addendum)
+
+**Why.** The founder found the site plain and its colours competing. An outside review (ChatGPT, pasted by the founder) named the causes; the founder chose the fixes. The PekanGame palette is kept, the rate badge becomes ink, and the scope is the landing and Overview.
+
+**Built.**
+- **Kit.**
+  - Hard shadows only on the primary CTA and `raised` cards; ordinary cards have a light border.
+  - Outline buttons have no shadow. Buttons use sentence case.
+  - The rate badge is ink. `MetricTile` gains a `featured` (violet) variant.
+  - Clip rows sit in one divided container (`ClipList`), not a shadowed card per row.
+- **Landing.**
+  - Hero: "Get paid" in violet, a short lead, one dominant clip preview (a labelled placeholder) with a small mascot, and "See open campaigns" as the main action while sign-ups are closed, with a small chip.
+  - Campaigns: one is featured, several form a grid, none is a compact empty state.
+  - How it works is one connected sequence.
+  - Why is folded in beside the calculator.
+  - The FAQ is a divided list with a yellow-edged house-rules note; the closing CTA is compact.
+  - The page is 25% shorter on desktop (4,413 to 3,313 px).
+- **Overview.** Ready for payout is the featured metric; the ladder's inner box and the checklist are lighter.
+
+**Verified.** Before and after Playwright captures at 1440 and 390 px (landing and Overview). Portal `tsc`, `eslint` and `npm test` (29) pass.
+
+**Still needed from the founder.** Creator or gameplay art the KOL has cleared, for the hero and the campaign covers.

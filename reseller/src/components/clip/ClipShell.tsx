@@ -72,7 +72,7 @@ export default function ClipShell({ children }: { children: React.ReactNode }) {
               </ButtonLink>
             ) : (
               <>
-                <Link href="/login" className="hidden font-semibold uppercase text-pc-primary hover:underline md:inline">
+                <Link href="/login" className="hidden font-semibold text-pc-primary hover:underline md:inline">
                   {t.nav.login}
                 </Link>
                 <ButtonLink href="/signup" variant="primary" className="rounded-full">
@@ -102,7 +102,7 @@ export default function ClipShell({ children }: { children: React.ReactNode }) {
                 </a>
               ))}
               {!signedIn && (
-                <Link href="/login" onClick={() => setMenu(false)} className="rounded-[12px] px-3 py-3 font-semibold uppercase text-pc-primary hover:bg-pc-fixed">
+                <Link href="/login" onClick={() => setMenu(false)} className="rounded-[12px] px-3 py-3 font-semibold text-pc-primary hover:bg-pc-fixed">
                   {t.nav.login}
                 </Link>
               )}

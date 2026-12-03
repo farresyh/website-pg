@@ -592,3 +592,23 @@ Grilled with the founder the same day (Q1–Q5).
 
 **Consequence to track.**
 - The App Review submission describes the hashtag check as "every required campaign hashtag", per G5.
+
+### 2026-12-04 addendum — PekanClip visual refine after a design review
+
+**Context.** The founder found the clipper site too plain and its colours competing ("AI slop"). An outside design review (ChatGPT, pasted by the founder) named the causes: the same strong ink border and hard shadow on every component, violet, cyan, magenta and yellow all competing, oversized mascot and colour blocks, every section repeating title plus white cards, and a lone campaign card in a grid looking empty.
+
+**Decision (founder, 2026-12-04).**
+- **The palette stays the PekanGame theme (F1 unchanged).** The refine changes hierarchy, not colours. A PekanClip-only palette was offered and set aside until this has been seen.
+- **G10 revised.** Hard shadows go only on the main CTA and on the card a section is about (`raised`). Ordinary cards take a light border, and lists use dividers. Fewer uppercase labels: buttons and links use sentence case.
+- **The rate badge is ink with white text.** It replaces magenta, which the v2 design system reserved for it.
+- **The landing.**
+  - "Get paid" is in violet, and the lead is shorter.
+  - The hero is one dominant clip preview, a clearly labelled placeholder until creator art is cleared with the KOL (decision 13), with a smaller mascot.
+  - While sign-ups are closed, "See open campaigns" is the main action and a small chip says sign-ups open soon.
+  - One open campaign shows as a wide featured layout; several show in a grid; none shows as a compact empty state.
+  - How it works is one connected sequence.
+  - Why PekanClip folds in beside the calculator and drops the point the rules strip already makes.
+  - The FAQ and the closing CTA are denser.
+- **Overview.** "Ready for payout" is the one featured metric (violet), and the others are quieter.
+
+**Consequence to track.** Creator thumbnails need assets the KOL has cleared; until then the hero and campaign art stay labelled placeholders.

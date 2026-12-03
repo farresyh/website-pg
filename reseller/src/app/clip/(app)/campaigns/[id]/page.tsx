@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { CampaignStatusBadge, ClipRow } from "@/components/clip/blocks";
+import { CampaignStatusBadge, ClipList, ClipRow } from "@/components/clip/blocks";
 import { useClip } from "@/components/clip/ClipLocale";
 import { Button, buttonClass, Card, EmptyState, Eyebrow, Loading, Mono, Notice, RateBadge, rm, BudgetBar } from "@/components/clip/kit";
 import { SubmitClipForm } from "@/components/clip/SubmitClipForm";
@@ -65,7 +65,7 @@ export default function ClipCampaignPage() {
 
   return (
     <div className="space-y-8 pb-16 lg:pb-0">
-      <Link href="/campaigns" className="text-sm font-semibold uppercase text-pc-primary hover:underline">
+      <Link href="/campaigns" className="text-sm font-semibold text-pc-primary hover:underline">
         ← {c.back}
       </Link>
 
@@ -168,11 +168,11 @@ export default function ClipCampaignPage() {
             {data.your_clips.length === 0 ? (
               <EmptyState title={c.noClipsTitle} text={c.noClipsText} />
             ) : (
-              <ul className="space-y-3">
+              <ClipList>
                 {data.your_clips.map((clip) => (
                   <ClipRow key={clip.id} clip={clip} rules={rules} />
                 ))}
-              </ul>
+              </ClipList>
             )}
           </div>
         </Card>

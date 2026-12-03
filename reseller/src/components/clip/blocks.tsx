@@ -167,13 +167,13 @@ export function LadderCard({
         {showOpen && (
           <Link
             href="/earnings"
-            className="text-sm font-semibold uppercase tracking-[0.02em] text-pc-primary hover:underline"
+            className="text-sm font-semibold text-pc-primary hover:underline"
           >
             {l.open}
           </Link>
         )}
       </div>
-      <ol className="mt-4 grid gap-4 rounded-[8px] border-2 border-pc-ink bg-pc-low p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <ol className="mt-4 grid gap-4 rounded-[8px] bg-pc-low p-4 sm:grid-cols-2 lg:grid-cols-4">
         {stages.map((s, i) => (
           <li key={s.kind} className="relative min-w-0">
             <Badge kind={s.kind}>{s.badge}</Badge>
@@ -231,7 +231,7 @@ export function NextPayoutCard({
       : 100;
 
   return (
-    <Card className="flex flex-col p-5 md:p-6">
+    <Card raised className="flex flex-col p-5 md:p-6">
       <Eyebrow>{o.nextPayout}</Eyebrow>
       <p className="mt-2 font-pc-mono text-[32px] font-bold leading-none md:text-[40px]">
         {rm(next.amount_sen)}
@@ -260,7 +260,7 @@ export function NextPayoutCard({
         </p>
         <Link
           href="/earnings#payout-details"
-          className="shrink-0 text-sm font-semibold uppercase text-pc-primary hover:underline"
+          className="shrink-0 text-sm font-semibold text-pc-primary hover:underline"
         >
           {next.method ? o.change : o.addBank}
         </Link>
@@ -307,10 +307,7 @@ export function ClipRow({
 
   return (
     <li className="@container">
-      <Card
-        as="div"
-        className="grid grid-cols-[auto_1fr] items-center gap-4 p-3 @2xl:grid-cols-[auto_minmax(0,1fr)_120px_120px_130px] @2xl:p-4"
-      >
+      <div className="grid grid-cols-[auto_1fr] items-center gap-4 px-3 py-3 @2xl:grid-cols-[auto_minmax(0,1fr)_120px_120px_130px] @2xl:px-4">
         <span
           aria-hidden
           className="h-16 w-10 rounded-[4px] border-2 border-pc-ink bg-pc-on-fixed @2xl:h-20 @2xl:w-12"
@@ -356,9 +353,14 @@ export function ClipRow({
             </a>
           )}
         </div>
-      </Card>
+      </div>
     </li>
   );
+}
+
+/** Clip rows in one light container with dividers (visual refine: no shadow per row). */
+export function ClipList({ children }: { children: React.ReactNode }) {
+  return <ul className="divide-y divide-pc-outline-variant overflow-hidden rounded-[8px] border border-pc-outline-variant bg-pc-card">{children}</ul>;
 }
 
 /** F7: a campaign's status word. */
@@ -376,7 +378,7 @@ export function CampaignCardTile({ campaign }: { campaign: CampaignCardData }) {
   const { t } = useClip();
   const s = t.site.campaigns;
   return (
-    <Card as="article" className="flex flex-col overflow-hidden">
+    <Card raised as="article" className="flex flex-col overflow-hidden">
       <div className="relative aspect-[4/3] border-b-2 border-pc-ink bg-pc-on-fixed">
         {campaign.cover_image_url && (
           // eslint-disable-next-line @next/next/no-img-element -- an admin-set cover URL

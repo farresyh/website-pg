@@ -143,7 +143,7 @@ export default function ClipAccountsPage() {
               type="button"
               onClick={connect}
               disabled={busy}
-              className="mt-4 flex w-full items-center justify-center rounded-[8px] border-2 border-dashed border-pc-ink bg-pc-low px-4 py-4 text-sm font-semibold uppercase hover:bg-pc-container disabled:opacity-60"
+              className="mt-4 flex w-full items-center justify-center rounded-[8px] border-2 border-dashed border-pc-ink bg-pc-low px-4 py-4 text-sm font-semibold hover:bg-pc-container disabled:opacity-60"
             >
               + {busy ? a.connecting : a.connectTikTok}
             </button>

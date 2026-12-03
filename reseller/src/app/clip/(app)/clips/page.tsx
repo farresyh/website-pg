@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ClipRow } from "@/components/clip/blocks";
+import { ClipList, ClipRow } from "@/components/clip/blocks";
 import { useClip } from "@/components/clip/ClipLocale";
 import { ButtonLink, EmptyState, INPUT, Loading, Notice, PageTitle } from "@/components/clip/kit";
 import { useClipRules } from "@/components/clip/useClipRules";
@@ -105,11 +105,11 @@ export default function ClipClipsPage() {
       ) : data.data.length === 0 ? (
         <EmptyState title={s.noMatchTitle} text={s.noMatchText} />
       ) : (
-        <ul className="space-y-3">
+        <ClipList>
           {data.data.map((c) => (
             <ClipRow key={c.id} clip={c} rules={rules} />
           ))}
-        </ul>
+        </ClipList>
       )}
     </div>
   );
