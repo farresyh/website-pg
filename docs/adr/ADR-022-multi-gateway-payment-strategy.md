@@ -1,6 +1,6 @@
 # ADR-022: Multi-gateway payment strategy — CHIP for Malaysia-local, Xendit retained for international + split-payment (built 2026-08-04)
 
-> **Standing (2026-11-14):** In force as CHIP-only; Xendit decisions reversed by its own 2026-09-01 addendum; payout framing superseded by [ADR-059](./ADR-059-reseller-portal.md) decision 6. The 2026-11-14 addendum binds a started payment to its gateway and records what a second gateway needs. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-03):** In force as CHIP-only; Xendit decisions reversed by its own 2026-09-01 addendum; payout framing superseded by [ADR-059](./ADR-059-reseller-portal.md) decision 6. The 2026-11-14 addendum binds a started payment to its gateway and records what a second gateway needs. The 2026-12-03 addendum records Curlec (approved) for Touch 'n Go, Boost, GrabPay and cards beside CHIP, the founder's routing, and the server-to-server question that blocks its flow. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted — 2026-07-30 (grilled with the founder one decision at a time via `/mattpocock-skills:grilling`, following primary-source research on CHIP and HitPay). **Superseded in part by this ADR's own 2026-09-01 addendum: decision 4 (retain Xendit) is reversed and decision 3 (CHIP scope) narrowed — the system is now CHIP-only, Xendit deleted. The seam and the rest of the 2026-08-03 addendum stand.** **Decision 2's "split-payment / payout API" framing is superseded by [ADR-059](./ADR-059-reseller-portal.md) decision 6:** reseller payout is a plain manual bank transfer (WTH-1..5), no CHIP Send / Disbursement integration.
 
@@ -142,3 +142,61 @@ This prompted researching two candidate gateways — **CHIP** (`chip-in.asia`) a
 - Moving a method from one gateway to another means activating the new row and switching the old one off. Payments already started on the old gateway finish there (decision 1).
 
 **Rationale.** Stamping removes the five gateway lookups instead of hiding them behind a new factory method; reading the gateway again from a mutable row is the bug class decision 1 closes. One definition of "chargeable" serves validation and the charge. The guard keeps a new inline lookup from coming back.
+
+### 2026-12-03 addendum — Curlec approved as the second gateway; what it offers, the founder's routing, and the open question that blocks the design
+
+**Status of this addendum: Proposed, waiting on Curlec support.** Its flow decision depends on Curlec's answer about server-to-server payments (below). The prerequisites recorded in the 2026-11-14 addendum are built now because they hold whatever the answer is.
+
+**Context.**
+- Of the founder's three applications (stated 2026-11-26 as Fiuu, Xendit and HitPay), the approval came from **Curlec** (Razorpay's Malaysian arm, `curlec.com`), Basic plan, account LWF GROUP SDN. BHD. The founder first called it Fiuu; it is not Fiuu. This is not a Xendit return, so the 2026-09-01 reversal stands.
+- **What the live account offers.** Read on 2026-12-03 from `GET /v1/methods` with the live key ID:
+  - on: cards (Visa and Mastercard; credit, debit, prepaid), FPX (every retail bank and the `_C` corporate banks), and the wallets `touchngo`, `boost` and `grabpay`;
+  - off: DuitNow and DuitNow QR, ShopeePay, Atome, Amex.
+  - The Curlec dashboard's Payment methods page shows Cards only, which is misleading; the API is the source.
+- **API facts.**
+  - Base `https://api.razorpay.com/v1`, Basic auth (key ID and secret). `/v1/methods` takes the key ID alone.
+  - Amounts are integer sen.
+  - Orders are `POST /v1/orders`. A payment is captured automatically by default; an authorised payment not captured in 3 days is refunded.
+  - The `fee` field on a payment includes its tax and is null until capture.
+  - Webhooks carry `X-Razorpay-Signature` (HMAC-SHA256 of the raw body with the webhook secret) and `x-razorpay-event-id` for dedupe. Events include `payment.captured`, `payment.failed`, `order.paid` and `payment_link.*`.
+  - Settlement is T+2 working days from capture per the docs; the founder expects the same. The API has `GET /v1/settlements` and a monthly `GET /v1/settlements/recon/combined`, whose item fields the docs do not list.
+- **Pricing (Basic, from the pricing page).** FPX is 1.5% or RM1 per transaction, *whichever is greater* (that is `max(1.5% × amount, RM1)`). Touch 'n Go, Boost and GrabPay are 1.5%, cards 2.4% (foreign cards 3.3%), with no fixed part. The page's "18% GST" is not ours: the founder says no GST or SST applies. Against CHIP's flat RM1 FPX, Curlec's FPX costs the same up to RM66.67 and more above it. CHIP declined e-wallets and cards on 2026-11-05.
+- **Live tests (2026-12-03, run by the founder).**
+  - `POST /v1/payments/create/json` (server-to-server, `method=wallet`, `wallet=touchngo`) answered "The requested URL was not found on the server". Server-to-server payments are not enabled on the account; the docs show them only for cards (Apple Pay) and say Curlec must enable them.
+  - A Payment Link (`plink_U7XIdh105125FU`, RM1, unpaid) restricted with `options.checkout.method` = wallet only **still offered FPX**, asked for mobile and email first, then went through Wallet → Touch 'n Go → Touch 'n Go's web login: four steps on Curlec's page. The founder rejected that flow.
+
+**Decisions (founder, 2026-12-03).**
+1. **Routing.**
+   - CHIP keeps FPX and DuitNow QR: it is cheaper (FPX RM1 flat, DuitNow 1%), proven with real money, and Curlec has no DuitNow.
+   - Curlec takes what CHIP lacks: Touch 'n Go, Boost, GrabPay and domestic cards. Curlec's FPX stays off (a fallback only).
+2. **The customer pays the fee** on every method, as with CHIP today: 1.5% on a wallet, 2.4% on a card. The fee resolver's gross-up applies, because the gateway takes its percentage of what the customer pays.
+3. **Where each method appears.**
+   - Storefront checkout and Membership: every method, CHIP's and Curlec's.
+   - A reseller's wallet top-up: FPX (CHIP) only.
+   - Every storefront brand gets them, as with CHIP.
+4. **The customer goes straight to the method**: tapping Touch 'n Go lands on Touch 'n Go, with no Curlec page in between, as FPX bank-direct does on CHIP (ADR-130). One button per method.
+5. **Domestic cards only.** International payments stay off on the account, so a foreign card is declined (its 3.3% would exceed the 2.4% we charge).
+
+**Open, blocking the flow design.** Decision 4 needs Curlec to enable server-to-server payments for wallets, cards and FPX with a bank code. The founder sent the question to Curlec support on 2026-12-03, with the order and link IDs above. The question also asks:
+- the right key to hide FPX on a Payment Link;
+- whether prefilled contact details skip that step;
+- whether card server-to-server needs PCI DSS;
+- the recon API's fields;
+- per-wallet limits.
+
+Answers:
+- **If yes:** a live RM1 server-to-server test for each method, then this addendum's design (gateway class, webhook, settlement import), grilled, before any code.
+- **If no:** the fallback is Checkout.js on our page, configured to one method with the contact prefilled. That is one Curlec step and needs a grill of its own, because it brings a third-party script onto every storefront (ADR-101's CSP).
+- **Payment Links are not used either way:** the method restriction leaked FPX, which would let a customer charged a wallet's fee pay by a dearer method.
+
+**Prerequisites (revises the 2026-11-14 addendum's list).**
+- **Built:** `payment_methods.method_key` becomes the real method (`fpx`, `fpx_b2b1`, `duitnow_qr`), not the gateway's. So the one-active-row-per-method guard (decision 4 of the 2026-08-03 addendum) stops a Curlec FPX row from going live beside CHIP's. It is a data migration of three rows, idempotent.
+- **Not built: `channel_code` stays unique across gateways.** The 2026-11-14 note would let two gateways share a code. A code trace on 2026-12-03 found that `channel_code` is what the storefront sends and what an order, an attempt and a receipt label carry; `forChannel()`, `chargeableForChannel()` and `labelsForChannels()` all look it up alone. A shared code would make those lookups ambiguous, so the change would add risk rather than remove it.
+  - Curlec's codes (`touchngo`, `boost`, `grabpay`, `card`) do not collide with CHIP's (`fpx`, `fpx_b2b1`, `dnqr`).
+  - If a Curlec FPX row is ever added, it takes the code `fpx_curlec`, and the Curlec adapter sends `fpx` to its API.
+- **Not built: `payment_ref` on wallet top-ups is not renamed.** Top-ups stay on CHIP (decision 3).
+
+**Consequence to track.**
+- Curlec support's answer gates everything after the prerequisites.
+- The founder regenerates the live API key, because its secret appeared in a terminal error on 2026-12-03.
+- The settlement import is the largest part of the build, and it must ship before any Curlec method is switched on, or the month-end cash position shows a gap.

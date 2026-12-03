@@ -3538,3 +3538,24 @@ The founder asked for it, before starting the Fiuu gateway, so the gateway's che
 **Gotcha:** the first post-release check ran while Forge was still switching `current`, so a new class was "not found"; re-run after `readlink` showed the new release.
 
 **For the founder:** before the first clipper payout, choose the envelope in PekanClip → Settings; the accountant's answers (decision 15, S21) still gate it.
+
+## 2026-12-03 — Curlec approved as the second gateway; live checks; `method_key` is the real method ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-03 addendum)
+
+**What happened.** The founder's approved gateway is **Curlec** (Razorpay Malaysia), not Fiuu.
+- **Read-only checks.** Claude read Curlec's API docs and pricing and the dashboard. The dashboard's Payment methods page lists Cards only.
+- **The founder ran the live checks** from the terminal, because the auto-mode classifier blocks Claude from sending a `.env` secret to an outside API.
+  - `GET /v1/methods` (live key ID): cards, FPX, Touch 'n Go, Boost and GrabPay are on; DuitNow, ShopeePay and Atome are off.
+  - The server-to-server call `POST /v1/payments/create/json` answered "URL not found".
+  - A wallet-only Payment Link (RM1, unpaid, expired) still offered FPX and took four steps to reach Touch 'n Go's login.
+- **Founder decisions:**
+  - CHIP keeps FPX and DuitNow QR; Curlec takes the wallets and domestic cards.
+  - The customer pays the fee.
+  - Storefront and Membership get every method; reseller top-up stays FPX.
+  - Each button goes straight to its method.
+- **Waiting on Curlec support** to enable server-to-server payments; the founder sent the question.
+
+**Built.** A data migration renames `method_key` to the real method (`fpx`, `fpx_b2b1`, `duitnow_qr`), with the seeder and the tests updated. `channel_code` stays globally unique after a code trace: every lookup and every stored payment uses it alone. The full backend suite passes (4,575). Production gets the migration at the next release (three rows).
+
+**Gotchas.**
+- The first terminal check printed part of the API secret in a shell error, because the `.env` line had a space after `=`. The founder is to regenerate the key.
+- Curlec's FPX is its own method, not `netbanking`, so `netbanking: false` does not hide it.
