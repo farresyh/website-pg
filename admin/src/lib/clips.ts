@@ -10,7 +10,7 @@ export type ClipQueueItem = {
   reasons: ClipReviewReason[];
   opened_at: string | null;
   clipper: { id: number; display_name: string; country: string };
-  campaign: { id: number; title: string | null; hashtag: string | null };
+  campaign: { id: number; title: string | null; hashtags: string[] };
   platform: ClipPlatform;
   account: string | null;
   video_url: string | null;
