@@ -3520,3 +3520,21 @@ Claude corrected one reading: PekanClip is a marketing cost, not a revenue strea
 - A "Marketing Budget" envelope is seeded by a migration, so tests use `firstOrCreate`.
 
 **Not done, by design.** The clipper's bank and payout pages are PR 8's; the accountant's answers (decision 15, S21) still gate the first payout.
+
+## 2026-12-03 — Release #945: PekanClip PR 4–6 (submission, tracking, payouts, books, panel)
+
+The founder asked for it, before starting the Fiuu gateway, so the gateway's checkout changes ship alone. `staging` → `main`, merge `46ef79f8` at 07:29 UTC, carrying #938–#944.
+
+**Pre-release checks (production, read-only):** three additive migrations; none pending otherwise; `ledger_entries` 2,811 rows (the new index is instant), `withdrawals` 1, `budget_envelope_postings` 67, `clippers` 0; `/api/health` 200; box release `84597940`.
+
+**CI and deploy:** the release PR green; the `main` run `47058328764` green in every job including `deploy`; the four Vercel deployments succeeded.
+
+**Checked after release (read-only):**
+- Box release `84710837` (commit `46ef79f`); the three migrations ran in batch 93; the new columns and tables exist; `/api/health` 200.
+- The one affiliate withdrawal (#1, PajoStore, RM1,683.26, Completed) reads through the new presenter with `owner {affiliate, 5, PajoStore}`.
+- PekanClip stays inert: sign-ups closed, both `CLIP_*` drivers null, payout envelope unset, the clipper worklist empty, November's clip lines 0.
+- Scheduler lists `clip:track` (hourly), `clip:prune-snapshots` and `clip:open-payouts` (16:10 UTC = 00:10 MYT).
+
+**Gotcha:** the first post-release check ran while Forge was still switching `current`, so a new class was "not found"; re-run after `readlink` showed the new release.
+
+**For the founder:** before the first clipper payout, choose the envelope in PekanClip → Settings; the accountant's answers (decision 15, S21) still gate it.
