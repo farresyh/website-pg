@@ -133,15 +133,15 @@ function Calculator({ rules }: { rules: ClipRules }) {
         )}
         {slider(t.landing.calcClips, String(clips), <input type="range" min={1} max={20} value={clips} onChange={(e) => setClips(Number(e.target.value))} className="mt-3 w-full accent-pc-primary" />)}
       </div>
-      <div className="flex flex-col justify-between bg-pc-magenta p-6 text-pc-on-primary">
+      <div className="flex flex-col justify-between bg-pc-ink p-6 text-pc-page">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.08em]">{t.landing.calcMonth}</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.08em] opacity-70">{t.landing.calcMonth}</p>
           <p className="mt-3 font-pc-mono text-[44px] font-bold leading-none text-pc-cyan">{rm(monthSen)}</p>
-          <Mono className="mt-3 block text-xs">
+          <Mono className="mt-3 block text-xs opacity-80">
             {views.toLocaleString("en-MY")} × {rm(rateSen)} ÷ 1,000 × {clips}
           </Mono>
         </div>
-        <p className="mt-6 text-xs leading-5">{fill(t.landing.calcNote, { days: rules.tracking_days })}</p>
+        <p className="mt-6 text-xs leading-5 opacity-70">{fill(t.landing.calcNote, { days: rules.tracking_days })}</p>
       </div>
     </div>
   );
@@ -210,14 +210,12 @@ export default function Landing() {
       </section>
 
       {/* The rules strip (DATA from the server). */}
-      {/* Founder, 2026-12-04: magenta, not ink. Cyan only on the large values (4.3:1, AA for large
-          text); small text is white (6.7:1). */}
-      <section className="border-y-2 border-pc-ink bg-pc-magenta">
+      <section className="bg-pc-ink">
         <ul className={`${SECTION} grid grid-cols-2 gap-6 py-7 lg:grid-cols-4`}>
           {t.landing.strip.map(([value, caption]) => (
             <li key={caption}>
               <p className="font-pc-mono text-2xl font-bold text-pc-cyan">{text(value)}</p>
-              <p className="mt-1 text-sm text-pc-on-primary">{caption}</p>
+              <p className="mt-1 text-sm text-pc-page/75">{caption}</p>
             </li>
           ))}
         </ul>
