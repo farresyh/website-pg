@@ -171,6 +171,8 @@ final class AccountingEvidenceService
             EvidenceSubject::EnvelopePosting => BudgetEnvelopePosting::query()
                 ->whereIn('type', array_map(fn (EnvelopePostingType $t) => $t->value, self::POSTING_TYPES))
                 ->whereNull('reverses_posting_id')
+                // ADR-148 S18: a payout's posting carries no proof of its own; the proof is on the withdrawal.
+                ->whereNull('withdrawal_id')
                 ->whereNotExists(fn ($q) => $q->from('budget_envelope_postings as reversal')->whereColumn('reversal.reverses_posting_id', 'budget_envelope_postings.id'))
                 ->when($id, fn ($q) => $q->whereKey($id))
                 ->when($firstDay, fn ($q) => $q->where('transaction_date', '>=', $firstDay)->where('transaction_date', '<', $nextFirstDay))
@@ -201,7 +203,7 @@ final class AccountingEvidenceService
                 ->when($id, fn ($q) => $q->whereKey($id))
                 ->when($from, fn ($q) => $q->where('processed_at', '>=', $from)->where('processed_at', '<', $to))
                 ->get()
-                ->map(fn (Withdrawal $w) => $row($w->id, $w->transferred_on?->toDateString() ?? $klDay($w->processed_at), (int) $w->amount, "Payout #{$w->id} to {$w->bank_account_holder}", $own($w->proof_path))),
+                ->map(fn (Withdrawal $w) => $row($w->id, $w->transferred_on?->toDateString() ?? $klDay($w->processed_at), (int) $w->amount, ucfirst($w->owner_type)." payout #{$w->id} to {$w->bank_account_holder}", $own($w->proof_path))),
         };
     }
 

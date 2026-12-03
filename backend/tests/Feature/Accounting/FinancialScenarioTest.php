@@ -3,6 +3,7 @@
 namespace Tests\Feature\Accounting;
 
 use App\Models\AccountingPeriodClose;
+use App\Models\AdminUser;
 use App\Models\Affiliate;
 use App\Models\AffiliateUser;
 use App\Models\BudgetEnvelopePosting;
@@ -36,6 +37,7 @@ use App\Services\Rebate\RebateClaimService;
 use App\Services\Rebate\RebateMonthService;
 use App\Services\Report\ReportService;
 use App\Services\Reseller\ResellerWalletService;
+use App\Services\Withdrawal\WithdrawalPayoutService;
 use App\Services\Withdrawal\WithdrawalStatus;
 use Carbon\CarbonImmutable;
 use Database\Seeders\FinancialScenario\FinancialScenario;
@@ -395,6 +397,33 @@ class FinancialScenarioTest extends TestCase
 
         $this->assertSame(WithdrawalStatus::Completed, $this->withdrawal->status);
         $this->assertSame(0, app(CashPositionService::class)->asOf(2026, 10)['claims']['affiliate_withdrawals_unpaid_sen']);
+    }
+
+    /**
+     * ADR-148 T9, T11, S16: a PekanClip payout moves no gap. Credits are not a cash claim; an
+     * approved, unpaid clipper ticket is not one either; at completion the bank and the envelope
+     * both drop by the gross.
+     */
+    public function test_a_pekanclip_payout_moves_no_gap(): void
+    {
+        $s = $this->scenario;
+        $gap = fn (): int => CashPositionService::gapSen(app(MonthCloseService::class)->preview(2026, 10)['position'], $s->bankAsOf('2026-10-31'));
+        $gapBefore = $gap();
+
+        $november = fn (): int => CashPositionService::gapSen(app(MonthCloseService::class)->preview(2026, 11)['position'], $s->bankAsOf('2026-11-30'));
+        $clipper = $s->at('2026-10-01 01:00')->clipperEarns(8_000);
+        $this->assertSame($gapBefore, $gap(), 'earned: no cash, no claim');
+
+        $ticket = $s->at('2026-11-01 00:10')->clipperTicket($clipper);
+        $novemberBefore = $november();
+        $s->at('2026-11-02 10:00');
+        app(WithdrawalPayoutService::class)->approve($ticket, AdminUser::factory()->superAdmin()->create());
+        $this->assertSame($novemberBefore, $november(), 'approved, not paid: still no claim');
+
+        $s->payClipper($ticket);
+        $this->assertSame($novemberBefore, $november(), 'paid: the bank and the envelope drop together');
+        $lines = app(MonthlyAccountingSummaryService::class)->forPeriod(2026, 11);
+        $this->assertSame([0, 8_000, 0], [$lines['clip_fees_accrued_sen'], $lines['clip_fees_paid_sen'], $lines['clip_fees_payable_sen']]);
     }
 
     /** Invariant 10: every Delivered order from an API supplier has exactly one drawdown. */

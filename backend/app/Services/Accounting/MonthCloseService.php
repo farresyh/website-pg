@@ -54,6 +54,7 @@ final class MonthCloseService
         $expenses = $this->summary->envelopeExpensesByCategory($year, $month);
         // ADR-083 2026-11-25 addendum, decision 5: listed for a closed month too, where late proof is still welcome.
         $proofGaps = $this->evidence->gapsFor($year, $month);
+        $afterProfit = array_sum($expenses) + $lines['kol_fees_accrued_sen'] + $lines['clip_fees_accrued_sen'];
 
         return [
             'period' => sprintf('%04d-%02d', $year, $month),
@@ -70,7 +71,11 @@ final class MonthCloseService
             'envelope_expenses' => collect($expenses)->map(fn (int $sen, string $category) => ['category' => $category, 'label' => ExpenseCategory::from($category)->label(), 'amount_sen' => $sen])->values(),
             // ADR-118 V13: KOL fees count in their month of service, from the schedule, not by payment date.
             'kol_fees_accrued_sen' => $lines['kol_fees_accrued_sen'],
-            'net_sen' => $lines['operating_profit_sen'] - array_sum($expenses) - $lines['kol_fees_accrued_sen'],
+            // ADR-148 S17: PekanClip credits are an advertising cost of their month, like KOL fees.
+            'clip_fees_accrued_sen' => $lines['clip_fees_accrued_sen'],
+            // W9: the one total of costs after operating profit, so the panel shows it rather than adding its own.
+            'expenses_after_profit_sen' => $afterProfit,
+            'net_sen' => $lines['operating_profit_sen'] - $afterProfit,
             'position' => $close?->equation ?? $this->position->asOf($year, $month, $allocate),
             'close' => $close === null ? null : [
                 'id' => $close->id,

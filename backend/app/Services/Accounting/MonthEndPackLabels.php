@@ -37,6 +37,9 @@ final class MonthEndPackLabels
         'kol_fees_accrued_sen' => 'KOL fees — expense (accrued)',
         'kol_fees_paid_sen' => 'KOL fees — paid (cash)',
         'kol_prepaid_balance_sen' => 'KOL fees — prepaid / (owed) at month end',
+        'clip_fees_accrued_sen' => 'PekanClip clip fees — expense (accrued)',
+        'clip_fees_paid_sen' => 'PekanClip clip fees — paid (cash)',
+        'clip_fees_payable_sen' => 'PekanClip clip fees — owed / (receivable) at month end',
         'operating_profit_sen' => 'Operating profit',
     ];
 

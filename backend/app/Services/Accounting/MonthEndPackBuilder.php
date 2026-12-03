@@ -58,8 +58,10 @@ final class MonthEndPackBuilder
         $lines = $close->position_lines ?? $live['lines'];
         $statements = $this->affiliateStatements->affiliatesWithActivity($prefix)
             ->map(fn (Affiliate $a) => $this->affiliateStatements->figures($a, $prefix) + ['affiliate_id' => $a->id]);
+        $profitLines = $this->summary->forPeriod($year, $month);
         $differences = [
-            ...$this->differences($close, $this->summary->forPeriod($year, $month), $live['position']),
+            ...$this->differences($close, $profitLines, $live['position']),
+            ...$this->clipRollForward($year, $month, $profitLines),
             ...self::statementDifferences($statements->all(), $lines['affiliate_earnings_sen'] ?? []),
         ];
         if ($differences !== [] && $version === 1 && ! $retro) {
@@ -189,6 +191,26 @@ final class MonthEndPackBuilder
         }
 
         return $out;
+    }
+
+    /**
+     * ADR-148 S20: what is owed to clippers rolls forward exactly,
+     * `payable_end = payable_start + accrued − paid`. It fails only when a completed clipper
+     * payout has no Envelope posting of the same amount in the same month, or a clipper ledger
+     * row is not a clip credit, reversal or payout: the drifts worth stopping a close for.
+     *
+     * @param  array<string, int>  $profitLines
+     * @return list<array{what: string, frozen: int, recomputed: int}>
+     */
+    private function clipRollForward(int $year, int $month, array $profitLines): array
+    {
+        [$from] = MonthlyAccountingSummaryService::monthBounds($year, $month);
+        $start = AccountingLine::sum($this->summary->clipPayableLines($from));
+        $expected = $start + $profitLines['clip_fees_accrued_sen'] - $profitLines['clip_fees_paid_sen'];
+
+        return $expected === $profitLines['clip_fees_payable_sen'] ? [] : [[
+            'what' => 'PekanClip payable roll-forward (opening + accrued − paid)', 'frozen' => $expected, 'recomputed' => $profitLines['clip_fees_payable_sen'],
+        ]];
     }
 
     /**
