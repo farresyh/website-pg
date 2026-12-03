@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useClip, writeLocaleCookie } from "@/components/clip/ClipLocale";
-import { ErrorNote } from "@/components/composites";
+import { Notice } from "@/components/clip/kit";
 import { ClipApiError, googleNonce, googleSession, setPendingGoogleSignup } from "@/lib/clip/api";
 import { setClipSession } from "@/lib/clip/session";
 import { NEXT_KEY } from "@/lib/clip/api";
@@ -50,12 +50,12 @@ export default function ClipGoogleReturnPage() {
     })();
   }, [router, t]);
 
-  if (!error) return <p className="text-sm text-ink-muted">{t.google.working}</p>;
+  if (!error) return <p className="text-sm text-pc-muted">{t.google.working}</p>;
 
   return (
     <div className="mx-auto max-w-sm space-y-4">
-      <ErrorNote message={error} />
-      <Link href="/login" className="text-sm text-cyan-700 underline underline-offset-2">
+      <Notice tone="danger">{error}</Notice>
+      <Link href="/login" className="text-sm text-pc-primary underline underline-offset-2">
         {t.common.back}
       </Link>
     </div>

@@ -1,99 +1,51 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
+import { CampaignCardTile } from "@/components/clip/blocks";
 import { useClip } from "@/components/clip/ClipLocale";
-import { buttonClass } from "@/components/composites";
-import { getSignupStatus } from "@/lib/clip/api";
-import type { Dictionary } from "@/lib/clip/i18n";
+import { ButtonLink, Card, Eyebrow, Mono, rm } from "@/components/clip/kit";
+import { getOpenCampaigns, getSignupStatus, type CampaignCard, type ClipRules } from "@/lib/clip/api";
+import { fill } from "@/lib/clip/i18n";
 
 /**
- * ADR-148 (PekanClip): the public front page, structured like the reference (hero, how it works,
- * why, earnings calculator, questions, call to action). Only facts from ADR-148: no audience
- * numbers, testimonials or leaderboard (YouTube's policies forbid ranking channels by views). The
- * product previews are labelled as examples.
+ * ADR-148 PR 8 (FigCraft v2 "02 Landing"): hero, the rules strip, up to four open campaigns from
+ * the API (Open and Almost full only), how it works (no joining, F2), the calculator, why, FAQ and
+ * a final call to action. Every rule number comes from the server (F8); no balance card or RM
+ * figures in the hero (F9); only facts from ADR-148, no audience numbers or leaderboard.
  */
 const SECTION = "mx-auto w-full max-w-6xl px-4 sm:px-6";
-const EYEBROW = "text-xs font-semibold uppercase tracking-[0.1em] text-ink-subtle";
-const H2 = "mt-2 text-[26px] font-[650] leading-8 tracking-[-0.02em] text-ink";
 
-function ExampleTag({ t }: { t: Dictionary }) {
-  return <span className="rounded bg-canvas px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-ink-subtle">{t.landing.preview.example}</span>;
-}
-
-function CampaignPreview({ t }: { t: Dictionary }) {
-  return (
-    <div className="rounded-xl border border-border bg-surface p-4">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-semibold text-ink">{t.landing.preview.campaignName}</p>
-        <span className="rounded-md bg-cyan-600 px-2 py-0.5 text-xs font-semibold text-on-cyan">{t.landing.preview.rate}</span>
-      </div>
-      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-subtle">
-        <div className="h-full w-2/5 rounded-full bg-cyan-600" />
-      </div>
-      <p className="mt-1.5 text-xs text-ink-subtle">{t.landing.preview.budgetUsed}</p>
-    </div>
-  );
-}
-
-function SubmitPreview({ t }: { t: Dictionary }) {
-  return (
-    <div className="rounded-xl border border-border bg-surface p-4">
-      <div className="flex gap-2">
-        <span className="min-w-0 flex-1 truncate rounded-lg border border-border px-3 py-2 text-xs text-ink-subtle">{t.landing.preview.linkPlaceholder}</span>
-        <span className="rounded-lg bg-ink px-3 py-2 text-xs font-semibold text-surface">{t.landing.preview.submit}</span>
-      </div>
-      <p className="mt-2 text-xs font-medium text-success-ink">✓ {t.landing.preview.passed}</p>
-    </div>
-  );
-}
-
-function BalancePreview({ t }: { t: Dictionary }) {
-  return (
-    <div className="rounded-xl border border-border bg-surface p-4">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-subtle">{t.landing.preview.balanceLabel}</p>
-      <p className="mt-1 text-2xl font-[650] tracking-[-0.02em] text-ink">RM186.40</p>
-      <p className="mt-1 text-xs text-ink-subtle">{t.landing.preview.payout}</p>
-    </div>
-  );
-}
-
-const PREVIEWS = [CampaignPreview, SubmitPreview, BalancePreview];
-
-function formatRm(sen: number): string {
-  return `RM${(sen / 100).toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
-
-function Calculator({ t }: { t: Dictionary }) {
+function Calculator({ rules }: { rules: ClipRules }) {
+  const { t } = useClip();
   const [views, setViews] = useState(25000);
-  const [rateSen, setRateSen] = useState(200);
-  // The crediting rule: floor(views × rate ÷ 1000), in sen (ADR-148 2026-12-01 addendum S9).
+  const [rateSen, setRateSen] = useState(Math.min(Math.max(200, rules.rate_min_sen), rules.rate_max_sen));
+  // The crediting rule: floor(views × rate ÷ 1000), in sen (ADR-148 S9).
   const earnedSen = Math.floor((views * rateSen) / 1000);
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-      <div className="space-y-6 rounded-2xl border border-border bg-surface p-6">
+      <Card className="space-y-6 p-6">
         <label className="block">
-          <span className="flex items-center justify-between text-sm font-medium text-ink">
+          <span className="flex items-center justify-between text-sm font-semibold">
             {t.landing.calcViews}
-            <span className="font-semibold tabular-nums">{views.toLocaleString("en-MY")}</span>
+            <Mono className="font-bold">{views.toLocaleString("en-MY")}</Mono>
           </span>
-          <input type="range" min={1000} max={500000} step={1000} value={views} onChange={(e) => setViews(Number(e.target.value))} className="mt-3 w-full accent-cyan-600" />
+          <input type="range" min={1000} max={500000} step={1000} value={views} onChange={(e) => setViews(Number(e.target.value))} className="mt-3 w-full accent-pc-primary" />
         </label>
         <label className="block">
-          <span className="flex items-center justify-between text-sm font-medium text-ink">
+          <span className="flex items-center justify-between text-sm font-semibold">
             {t.landing.calcRate}
-            <span className="font-semibold tabular-nums">{formatRm(rateSen)}</span>
+            <Mono className="font-bold">{rm(rateSen)}</Mono>
           </span>
-          <input type="range" min={100} max={500} step={50} value={rateSen} onChange={(e) => setRateSen(Number(e.target.value))} className="mt-3 w-full accent-cyan-600" />
+          <input type="range" min={rules.rate_min_sen} max={rules.rate_max_sen} step={50} value={rateSen} onChange={(e) => setRateSen(Number(e.target.value))} className="mt-3 w-full accent-pc-primary" />
         </label>
-      </div>
-      <div className="flex flex-col justify-between rounded-2xl bg-ink p-6 text-surface">
+      </Card>
+      <div className="flex flex-col justify-between rounded-[8px] border-2 border-pc-ink bg-pc-ink p-6 text-pc-page shadow-pc-4">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.1em] opacity-70">{t.landing.calcResult}</p>
-          <p className="mt-2 text-[40px] font-[650] leading-none tracking-[-0.03em] tabular-nums">{formatRm(earnedSen)}</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.08em] opacity-70">{t.landing.calcResult}</p>
+          <p className="mt-2 font-pc-mono text-[40px] font-bold leading-none">{rm(earnedSen)}</p>
         </div>
-        <p className="mt-6 text-xs leading-5 opacity-70">{t.landing.calcNote}</p>
+        <p className="mt-6 text-xs leading-5 opacity-70">{fill(t.landing.calcNote, { days: rules.tracking_days })}</p>
       </div>
     </div>
   );
@@ -101,145 +53,158 @@ function Calculator({ t }: { t: Dictionary }) {
 
 export default function Landing() {
   const { t } = useClip();
-  const [open, setOpen] = useState<boolean | null>(null);
+  const [status, setStatus] = useState<{ open: boolean; rules: ClipRules } | null>(null);
+  const [campaigns, setCampaigns] = useState<CampaignCard[] | null>(null);
 
   useEffect(() => {
-    getSignupStatus().then((s) => setOpen(s.open), () => setOpen(false));
+    getSignupStatus().then((s) => setStatus({ open: s.open, rules: s.rules }), () => null);
+    getOpenCampaigns().then((r) => setCampaigns(r.campaigns), () => setCampaigns([]));
   }, []);
 
+  const rules = status?.rules ?? null;
+  const vars = rules
+    ? { min: rm(rules.rate_min_sen), max: rm(rules.rate_max_sen), days: rules.tracking_days, first: rules.payout_first_day, last: rules.payout_last_day, my: rm(rules.payout_min_my_sen), abroad: rm(rules.payout_min_foreign_sen) }
+    : null;
+  const text = (s: string) => (vars ? fill(s, vars) : s);
+
   const cta =
-    open === true ? (
+    status?.open === true ? (
       <div className="flex flex-wrap gap-3">
-        <Link href="/signup" className={buttonClass("primary")}>
+        <ButtonLink href="/signup" variant="primary">
           {t.landing.openCta}
-        </Link>
-        <Link href="/login" className={buttonClass("secondary")}>
+        </ButtonLink>
+        <ButtonLink href="#campaigns">{t.landing.seeCampaigns}</ButtonLink>
+      </div>
+    ) : status?.open === false ? (
+      <Card className="max-w-md p-4">
+        <p className="font-semibold">{t.landing.closedTitle}</p>
+        <p className="mt-1 text-sm text-pc-muted">{t.landing.closedText}</p>
+        <ButtonLink href="/login" variant="text" className="mt-2 px-0">
           {t.landing.loginCta}
-        </Link>
-      </div>
-    ) : open === false ? (
-      <div className="max-w-md rounded-xl border border-border bg-surface px-4 py-3">
-        <p className="text-sm font-semibold text-ink">{t.landing.closedTitle}</p>
-        <p className="mt-1 text-sm text-ink-muted">{t.landing.closedText}</p>
-      </div>
+        </ButtonLink>
+      </Card>
     ) : null;
 
   return (
-    <div className="pb-4">
-      {/* Hero */}
-      <section className={`${SECTION} grid items-center gap-10 py-12 sm:py-16 lg:grid-cols-[1.15fr_1fr]`}>
+    <div className="pb-8">
+      {/* Hero: no balance card or RM toast (F9); two clip frames instead. */}
+      <section className={`${SECTION} grid items-center gap-10 py-12 sm:py-16 lg:grid-cols-[1.2fr_1fr]`}>
         <div className="space-y-5">
-          <p className={EYEBROW}>{t.landing.eyebrow}</p>
-          <h1 className="text-[40px] font-[700] leading-[1.05] tracking-[-0.035em] text-ink sm:text-[56px]">
+          <Eyebrow>{t.landing.eyebrow}</Eyebrow>
+          <h1 className="font-pc-display text-[40px] font-bold leading-[1.02] tracking-[-0.03em] sm:text-[64px]">
             {t.landing.titleA}
             <br />
-            <span className="text-cyan-600">{t.landing.titleAccent}</span>
+            <span className="text-pc-primary">{t.landing.titleAccent}</span>
           </h1>
-          <p className="max-w-xl text-base leading-7 text-ink-muted">{t.landing.lead}</p>
+          <p className="max-w-xl text-base leading-7 text-pc-muted">{t.landing.lead}</p>
           <div className="pt-1">{cta}</div>
         </div>
-        <div className="relative rounded-3xl border border-border bg-subtle p-5 sm:p-6">
-          <div className="absolute right-5 top-5">
-            <ExampleTag t={t} />
-          </div>
-          <div className="space-y-3 pt-6">
-            <CampaignPreview t={t} />
-            <SubmitPreview t={t} />
-            <BalancePreview t={t} />
-          </div>
+        <div aria-hidden className="relative mx-auto flex h-[360px] w-full max-w-sm items-center justify-center">
+          {[
+            "-rotate-6 -translate-x-16",
+            "rotate-3 translate-x-14 translate-y-6",
+          ].map((pos, i) => (
+            <div key={i} className={`absolute h-[320px] w-[180px] rounded-[8px] border-2 border-pc-ink bg-pc-on-fixed shadow-pc-8 ${pos}`}>
+              <span className="absolute left-3 top-3 size-5 border-l-[3px] border-t-[3px] border-pc-cyan" />
+              <span className="absolute right-3 top-3 size-5 border-r-[3px] border-t-[3px] border-pc-cyan" />
+              <span className="absolute bottom-3 left-3 size-5 border-b-[3px] border-l-[3px] border-pc-cyan" />
+              <span className="absolute bottom-3 right-3 size-5 border-b-[3px] border-r-[3px] border-pc-cyan" />
+            </div>
+          ))}
         </div>
       </section>
 
-      {/* Facts */}
-      <section className="border-y border-border bg-surface">
-        <ul className={`${SECTION} grid grid-cols-2 gap-px py-5 text-center sm:grid-cols-4`}>
-          {t.landing.facts.map((fact) => (
-            <li key={fact} className="px-2 py-1 text-sm font-semibold text-ink">
-              {fact}
+      {/* Rules strip (DATA from the server). */}
+      <section className="border-y-2 border-pc-ink bg-pc-ink">
+        <ul className={`${SECTION} grid grid-cols-2 gap-px py-4 lg:grid-cols-4`}>
+          {t.landing.facts.map((f) => (
+            <li key={f} className="px-2 py-2 text-center font-pc-mono text-sm font-semibold text-pc-page">
+              {text(f)}
             </li>
           ))}
         </ul>
       </section>
 
-      {/* How it works */}
+      {/* Open campaigns from the API, Open and Almost full only. */}
+      <section id="campaigns" className={`${SECTION} scroll-mt-6 py-14`}>
+        <Eyebrow>{t.landing.openEyebrow}</Eyebrow>
+        <h2 className="mt-2 font-pc-display text-[28px] font-semibold">{t.landing.openTitle}</h2>
+        {campaigns !== null && campaigns.length === 0 ? (
+          <p className="mt-6 rounded-[8px] border-2 border-dashed border-pc-ink bg-pc-low p-6 text-sm text-pc-muted">{t.landing.openEmpty}</p>
+        ) : (
+          <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {(campaigns ?? []).map((c) => (
+              <CampaignCardTile key={c.id} campaign={c} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* How it works: pick, post and submit, earn (no joining). */}
       <section className={`${SECTION} py-14`}>
-        <p className={EYEBROW}>{t.landing.howEyebrow}</p>
-        <h2 className={H2}>{t.landing.howTitle}</h2>
-        <p className="mt-2 text-sm text-ink-muted">{t.landing.howLead}</p>
-        <ol className="mt-8 grid gap-4 md:grid-cols-3">
-          {t.landing.steps.map(([title, text], i) => {
-            const Preview = PREVIEWS[i];
-            return (
-              <li key={title} className="flex flex-col rounded-2xl border border-border bg-surface p-6">
-                <span className="text-[32px] font-[700] leading-none tracking-[-0.03em] text-cyan-600">0{i + 1}</span>
-                <p className="mt-4 text-base font-semibold text-ink">{title}</p>
-                <p className="mt-1.5 flex-1 text-sm leading-6 text-ink-muted">{text}</p>
-                <div className="mt-5 rounded-xl bg-subtle p-3">
-                  <Preview t={t} />
-                </div>
-              </li>
-            );
-          })}
+        <Eyebrow>{t.landing.howEyebrow}</Eyebrow>
+        <h2 className="mt-2 font-pc-display text-[28px] font-semibold">{t.landing.howTitle}</h2>
+        <p className="mt-2 max-w-2xl text-pc-muted">{t.landing.howLead}</p>
+        <ol className="mt-8 grid gap-6 md:grid-cols-3">
+          {t.landing.steps.map(([title, body], i) => (
+            <Card as="li" key={title} className="p-6">
+              <span className="grid size-9 place-items-center rounded-full border-2 border-pc-ink bg-pc-cyan font-pc-mono font-bold text-pc-on-cyan">{i + 1}</span>
+              <p className="mt-4 font-pc-display text-xl font-semibold">{title}</p>
+              <p className="mt-2 text-sm text-pc-muted">{text(body)}</p>
+            </Card>
+          ))}
         </ol>
       </section>
 
-      {/* Why */}
-      <section className="border-y border-border bg-surface">
-        <div className={`${SECTION} py-14`}>
-          <p className={EYEBROW}>{t.landing.whyEyebrow}</p>
-          <h2 className={H2}>{t.landing.whyTitle}</h2>
-          <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {t.landing.why.map(([title, text]) => (
-              <li key={title} className="rounded-2xl border border-border bg-canvas p-5">
-                <p className="text-sm font-semibold text-ink">{title}</p>
-                <p className="mt-1.5 text-sm leading-6 text-ink-muted">{text}</p>
-              </li>
-            ))}
-          </ul>
+      {rules && (
+        <section className={`${SECTION} py-14`}>
+          <Eyebrow>{t.landing.calcEyebrow}</Eyebrow>
+          <h2 className="mt-2 font-pc-display text-[28px] font-semibold">{t.landing.calcTitle}</h2>
+          <p className="mb-8 mt-2 max-w-2xl text-pc-muted">{t.landing.calcLead}</p>
+          <Calculator rules={rules} />
+        </section>
+      )}
+
+      <section className={`${SECTION} py-14`}>
+        <Eyebrow>{t.landing.whyEyebrow}</Eyebrow>
+        <h2 className="mt-2 font-pc-display text-[28px] font-semibold">{t.landing.whyTitle}</h2>
+        <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          {t.landing.why.map(([title, body]) => (
+            <Card key={title} className="p-6">
+              <p className="font-pc-display text-lg font-semibold">{title}</p>
+              <p className="mt-2 text-sm text-pc-muted">{text(body)}</p>
+            </Card>
+          ))}
         </div>
       </section>
 
-      {/* Calculator */}
-      <section className={`${SECTION} py-14`}>
-        <p className={EYEBROW}>{t.landing.calcEyebrow}</p>
-        <h2 className={H2}>{t.landing.calcTitle}</h2>
-        <p className="mb-8 mt-2 text-sm text-ink-muted">{t.landing.calcLead}</p>
-        <Calculator t={t} />
-      </section>
-
-      {/* Questions */}
-      <section className="border-t border-border bg-surface">
-        <div className={`${SECTION} grid gap-8 py-14 lg:grid-cols-[1fr_2fr]`}>
-          <div>
-            <p className={EYEBROW}>{t.landing.faqEyebrow}</p>
-            <h2 className={H2}>{t.landing.faqTitle}</h2>
-            <p className="mt-3 text-sm leading-6 text-ink-muted">{t.landing.rules}</p>
-          </div>
-          <div className="divide-y divide-border rounded-2xl border border-border">
-            {t.landing.faq.map(([question, answer]) => (
-              <details key={question} className="group px-5 py-4">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-semibold text-ink">
-                  {question}
-                  <span className="text-ink-subtle transition-transform group-open:rotate-45">+</span>
-                </summary>
-                <p className="mt-2 text-sm leading-6 text-ink-muted">{answer}</p>
-              </details>
-            ))}
-          </div>
+      <section className={`${SECTION} grid gap-8 py-14 lg:grid-cols-[1fr_1.4fr]`}>
+        <div>
+          <Eyebrow>{t.landing.faqEyebrow}</Eyebrow>
+          <h2 className="mt-2 font-pc-display text-[28px] font-semibold">{t.landing.faqTitle}</h2>
+          <p className="mt-4 rounded-[8px] border-2 border-pc-ink bg-pc-warning p-4 text-sm font-semibold text-pc-ink">{t.landing.rules}</p>
+        </div>
+        <div className="space-y-3">
+          {t.landing.faq.map(([q, a]) => (
+            <details key={q} className="group rounded-[8px] border-2 border-pc-ink bg-pc-card p-4 shadow-pc-2">
+              <summary className="cursor-pointer list-none font-semibold marker:hidden">
+                <span className="mr-2 inline-block font-pc-mono text-pc-primary group-open:rotate-45">+</span>
+                {q}
+              </summary>
+              <p className="mt-2 text-sm text-pc-muted">{text(a)}</p>
+            </details>
+          ))}
         </div>
       </section>
 
-      {/* Call to action */}
       <section className={`${SECTION} py-14`}>
-        <div className="flex flex-col items-start gap-5 rounded-3xl bg-ink px-6 py-10 text-surface sm:flex-row sm:items-center sm:justify-between sm:px-10">
-          <div>
-            <h2 className="text-[26px] font-[650] leading-8 tracking-[-0.02em]">{t.landing.ctaTitle}</h2>
-            <p className="mt-2 max-w-lg text-sm leading-6 opacity-75">{open === false ? t.landing.closedText : t.landing.ctaText}</p>
-          </div>
-          {open === true && (
-            <Link href="/signup" className={buttonClass("primary")}>
+        <div className="rounded-[8px] border-2 border-pc-ink bg-pc-fixed p-8 shadow-pc-8 sm:p-12">
+          <h2 className="font-pc-display text-[32px] font-bold text-pc-on-fixed">{t.landing.ctaTitle}</h2>
+          <p className="mt-3 max-w-xl text-pc-on-fixed">{status?.open === false ? t.landing.closedText : t.landing.ctaText}</p>
+          {status?.open && (
+            <ButtonLink href="/signup" variant="primary" className="mt-6">
               {t.landing.openCta}
-            </Link>
+            </ButtonLink>
           )}
         </div>
       </section>
