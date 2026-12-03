@@ -3660,4 +3660,4 @@ The founder asked for it, before starting the Fiuu gateway, so the gateway's che
 - **Chrome's window could not be resized while it was full screen**, so the mobile check ran in headless Playwright from `e2e/` (390×844), with the session injected.
 - **`php artisan test` crashes on `GalleryImageControllerTest`** through memory in the full run. `vendor/bin/phpunit` without that class, plus that class on its own, both pass.
 
-**Still to do.** PR into staging. Then the launch checklist (PRD §16 item 203): DNS, `CLIPPERS_URL`, the Turnstile host, TikTok App Review with a Sandbox demo, the YouTube audit, and the accountant's answers.
+**Still to do.** #949 into staging. Then the launch checklist (PRD §16 item 203): DNS, `CLIPPERS_URL`, the Turnstile host, TikTok App Review with a Sandbox demo, the YouTube audit, and the accountant's answers.
