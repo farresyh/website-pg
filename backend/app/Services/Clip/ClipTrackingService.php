@@ -47,7 +47,8 @@ final class ClipTrackingService
                 // The last check falls in the final hour, so views up to day 30 count.
                 ->orWhere(fn ($q) => $q->where('tracking_ends_at', '<=', now()->addHour())
                     ->whereRaw('last_checked_at < '.$this->hoursBefore('tracking_ends_at', 2))))
-            ->whereHas('platformAccount', fn ($q) => $q->whereNull('disconnected_at'))
+            // An account waiting for a reconnect pauses its clips, like a suspended clipper (PR 7, M3).
+            ->whereHas('platformAccount', fn ($q) => $q->usable())
             // A suspended clipper's clips pause (S5); they resume if the clipper is reactivated.
             ->whereHas('clipper', fn ($q) => $q->where('status', ClipperStatus::Active->value))
             ->with('campaign.clipTerms:id,campaign_id,hashtag')

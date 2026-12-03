@@ -24,7 +24,10 @@ class ClipperRegisterRequest extends FormRequest
     {
         return [
             'display_name' => ['required', 'string', 'min:2', 'max:80'],
-            'email' => ['required', 'email', 'max:255'],
+            // ADR-148 PR 7 (M7): a Google sign-up carries a ticket in place of the email.
+            'email' => ['required_without:google_ticket', 'nullable', 'email', 'max:255'],
+            'google_ticket' => ['nullable', 'string', 'max:128'],
+            'nonce' => ['required_with:google_ticket', 'nullable', 'string', 'min:16', 'max:128'],
             'phone' => ['required', 'string', 'max:32', function (string $attribute, mixed $value, \Closure $fail) {
                 if (PhoneNumber::normalize(is_string($value) ? $value : null) === null) {
                     $fail('Enter a phone number with its country code.');

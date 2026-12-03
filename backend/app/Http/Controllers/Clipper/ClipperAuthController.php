@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Clipper;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Clipper\ClipperForgotPasswordRequest;
+use App\Http\Requests\Clipper\ClipperGoogleExchangeRequest;
+use App\Http\Requests\Clipper\ClipperGoogleStartRequest;
 use App\Http\Requests\Clipper\ClipperLoginRequest;
 use App\Http\Requests\Clipper\ClipperRegisterRequest;
 use App\Http\Requests\Clipper\ClipperSetPasswordRequest;
@@ -12,9 +14,11 @@ use App\Models\PlatformSettings;
 use App\Services\Auth\AccountOwnerType;
 use App\Services\Clipper\ClipperAccountService;
 use App\Services\Clipper\ClipperTerms;
+use App\Services\Clipper\OAuth\ClipperOAuthService;
 use App\Services\PlayerCheck\TurnstileVerifier;
 use App\Support\AccountLoginThrottle;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -32,7 +36,10 @@ class ClipperAuthController extends Controller
 {
     private const SENT = 'Check your email for a link to set your password.';
 
-    public function __construct(private readonly ClipperAccountService $accounts) {}
+    public function __construct(
+        private readonly ClipperAccountService $accounts,
+        private readonly ClipperOAuthService $oauth,
+    ) {}
 
     public function status(): JsonResponse
     {
@@ -53,9 +60,51 @@ class ClipperAuthController extends Controller
             return response()->json(['message' => 'Please complete the verification and try again.', 'reason' => 'turnstile_failed'], 422);
         }
 
+        // ADR-148 PR 7 (M7): a Google sign-up is verified at once and signed in.
+        if (filled($data['google_ticket'] ?? null)) {
+            $email = $this->oauth->takeSignupEmail($data['google_ticket'], (string) $data['nonce']);
+            if ($email === null) {
+                return response()->json(['message' => 'Your Google sign-in expired. Please continue with Google again.', 'reason' => 'google_expired'], 422);
+            }
+            $user = $this->accounts->register($data, $request->ip(), $email);
+
+            return $user === null
+                ? response()->json(['message' => 'This email already has a PekanClip account. Sign in instead.', 'reason' => 'email_in_use'], 409)
+                : response()->json(self::session($user), 201);
+        }
+
         $this->accounts->register($data, $request->ip());
 
         return response()->json(['message' => self::SENT], 202);
+    }
+
+    /** ADR-148 PR 7 (M5, M6): where to send the browser for "Sign in with Google". */
+    public function googleStart(ClipperGoogleStartRequest $request): JsonResponse
+    {
+        abort_if(blank(config('services.google_signin.client_id')), 503, 'Google sign-in is not available right now.');
+
+        return response()->json(['url' => $this->oauth->startGoogle($request->validated('nonce'))]);
+    }
+
+    public function googleCallback(Request $request): RedirectResponse
+    {
+        return redirect()->away($this->oauth->googleCallback(
+            self::param($request, 'code'), self::param($request, 'state'), self::param($request, 'error'),
+        ));
+    }
+
+    /** The page trades the callback's one-time code for a session, or a Google sign-up ticket (M7). */
+    public function googleExchange(ClipperGoogleExchangeRequest $request): JsonResponse
+    {
+        $result = $this->oauth->exchangeGoogle($request->validated('code'), $request->validated('nonce'));
+        if ($result === null) {
+            return response()->json(['message' => 'This sign-in link has expired. Please try again.', 'reason' => 'google_expired'], 422);
+        }
+        if (isset($result['signup'])) {
+            return response()->json(['signup' => $result['signup']]);
+        }
+
+        return response()->json(self::session($result['user']));
     }
 
     public function setPassword(ClipperSetPasswordRequest $request): JsonResponse
@@ -104,12 +153,8 @@ class ClipperAuthController extends Controller
         }
 
         $throttle->clear();
-        $user->forceFill(['last_login_at' => now()])->save();
 
-        return response()->json([
-            'token' => $user->createToken('clipper')->plainTextToken,
-            'clipper' => self::profile($user),
-        ]);
+        return response()->json(self::session($user));
     }
 
     public function me(Request $request): JsonResponse
@@ -122,6 +167,21 @@ class ClipperAuthController extends Controller
         $request->user()->currentAccessToken()->delete();
 
         return response()->json(['message' => 'Logged out']);
+    }
+
+    /** A new clipper session: the bearer token and the profile. @return array{token: string, clipper: array<string, mixed>} */
+    private static function session(AffiliateUser $user): array
+    {
+        $user->forceFill(['last_login_at' => now()])->save();
+
+        return ['token' => $user->createToken('clipper')->plainTextToken, 'clipper' => self::profile($user)];
+    }
+
+    private static function param(Request $request, string $key): ?string
+    {
+        $value = $request->query($key);
+
+        return is_string($value) && $value !== '' ? $value : null;
     }
 
     /** @return array<string, mixed> */

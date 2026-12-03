@@ -40,21 +40,30 @@ final class ClipperAccountService
      * email, or a pending one all answer the same; only a pending clipper gets a mail (the link
      * again, the broker's 60-second throttle applies). The pending profile is never changed.
      *
-     * @param  array{display_name: string, email: string, phone: string, country: string, language: string, date_of_birth: string}  $data
+     * ADR-148 PR 7 (M7): with `$verifiedEmail` (Google has proven the mailbox), the account is
+     * verified at once and no link is mailed; the new login is returned so the caller can sign it
+     * in. An email already in use still answers like any other (null).
+     *
+     * @param  array{display_name: string, email?: string, phone: string, country: string, language: string, date_of_birth: string}  $data
      */
-    public function register(array $data, ?string $ip): void
+    public function register(array $data, ?string $ip, ?string $verifiedEmail = null): ?AffiliateUser
     {
-        $email = Str::lower(trim($data['email']));
+        $email = Str::lower(trim($verifiedEmail ?? $data['email']));
         $existing = AffiliateUser::query()->where('email', $email)->first();
 
         if ($existing !== null) {
+            if ($verifiedEmail !== null) {
+                Log::info('Clipper Google sign-up for an email already in use', ['affiliate_user_id' => $existing->id]);
+
+                return null;
+            }
             $clipper = $existing->clipperOwner();
             if ($clipper !== null && $clipper->email_verified_at === null && $clipper->isActive()) {
                 $this->sendLink($existing, $clipper);
             }
             Log::info('Clipper sign-up for an email already in use', ['affiliate_user_id' => $existing->id]);
 
-            return;
+            return null;
         }
 
         $phone = PhoneNumber::normalize($data['phone']);
@@ -63,7 +72,7 @@ final class ClipperAccountService
         }
 
         try {
-            [$user, $clipper] = DB::transaction(function () use ($data, $email, $phone, $ip) {
+            [$user, $clipper] = DB::transaction(function () use ($data, $email, $phone, $ip, $verifiedEmail) {
                 $clipper = Clipper::query()->create([
                     'display_name' => trim($data['display_name']),
                     'country' => Str::upper($data['country']),
@@ -73,6 +82,9 @@ final class ClipperAccountService
                     'date_of_birth' => $data['date_of_birth'],
                     'cross_border_consent_at' => now(),
                 ]);
+                if ($verifiedEmail !== null) {
+                    $clipper->forceFill(['email_verified_at' => now()])->save();
+                }
                 $user = AffiliateUser::query()->create([
                     'owner_type' => AccountOwnerType::Clipper,
                     'owner_id' => $clipper->id,
@@ -98,10 +110,16 @@ final class ClipperAccountService
                 throw self::phoneTaken();
             }
 
-            return;
+            return null;
+        }
+
+        if ($verifiedEmail !== null) {
+            return $user;
         }
 
         $this->sendLink($user, $clipper);
+
+        return null;
     }
 
     /**
