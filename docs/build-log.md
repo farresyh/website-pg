@@ -3699,7 +3699,7 @@ The founder asked for it, before starting the Fiuu gateway, so the gateway's che
 - **Kit.**
   - Hard shadows only on the primary CTA and `raised` cards; ordinary cards have a light border.
   - Outline buttons have no shadow. Buttons use sentence case.
-  - The rate badge is ink. `MetricTile` gains a `featured` (violet) variant.
+  - The rate badge is ink, and magenta moves to the landing's rules strip and calculator result (founder), with cyan only on the large values. `MetricTile` gains a `featured` (violet) variant.
   - Clip rows sit in one divided container (`ClipList`), not a shadowed card per row.
 - **Landing.**
   - Hero: "Get paid" in violet, a short lead, one dominant clip preview (a labelled placeholder) with a small mascot, and "See open campaigns" as the main action while sign-ups are closed, with a small chip.
