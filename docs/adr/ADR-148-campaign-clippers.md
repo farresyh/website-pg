@@ -541,3 +541,54 @@ Grilled with the founder the same day (Q1–Q5).
 **Consequence to track.**
 - The token, refresh and revoke request shapes are confirmed in Sandbox before App Review; the provider's tests pin what we send.
 - Production: the callback URIs on the production API host are registered when App Review starts (launch checklist, item 203).
+
+### 2026-12-03 addendum — PR 8 build decisions: the clipper site from FigCraft v2
+
+**Context.**
+- PR 8 builds the rest of the clipper site from the founder's FigCraft v2 handoff, which already applies F1–F11. The handoff lives outside the repo. The screens are Landing, Overview, Campaigns, Campaign details with the inline submit form, My clips, Earnings & payouts, Connected accounts and Profile, each on desktop and mobile.
+- The v2 tokens equal the storefront `default` theme role for role, so F1's generated `--color-pc-*` file is the colour source.
+- The handoff's nine open questions are answered from this ADR, except where the founder decided below (2026-12-03).
+
+**Decision.**
+- **G1. A clipper campaign API.**
+  - It serves only T19's fields: title, KOL name, cover, brief, must-include, source links, hashtags, platforms, rate, total budget, budget left, used percent and status.
+  - The status is computed from `acceptingClips()` and `usedSen()`:
+    - Open;
+    - Almost full, at 80% or more used (F7);
+    - Budget full, when nothing is left.
+  - A closed or ended campaign is left out of the list, but stays reachable through the clipper's own clips.
+  - The order is open first, then most budget left.
+  - A public variant for the landing page returns at most 4 campaigns, Open or Almost full only.
+- **G2. Overview.** One endpoint computes everything from the ledger, withdrawals and review state; nothing is stored.
+  - **F3's stages:**
+    - In review = R_now;
+    - Ready = balance − R_now − the Pending ticket;
+    - of which still counting = the net credits of this clipper's clips still counting and not awaiting review;
+    - In payout = Pending + Approved-not-completed;
+    - Paid = Completed.
+  - **Earned this month:** credits net of reversals in the Malaysia month.
+  - **Views:** the counted views of clips submitted in the last 30 days (founder, 2026-12-03).
+  - **Also:** the clips count, the next payout (window, the minimum by the bank's country (W2), the masked method, and the TT fee as an estimate from the setting (S16 records the actual)), the latest 3 clips and "Your campaigns" (F2).
+- **G3. F8's `rules` object** on `GET /api/clipper/status`: rate range, tracking days, payout window, both minimums, TT fee, "no platform fee" and the support email (`business@pekangame.com`, founder, 2026-12-03; `CLIPPERS_SUPPORT_EMAIL`). No page types these.
+- **G4. Profile edits** go through one writer in `ClipperAccountService`.
+  - The clipper may change display name, phone, country (MY or ID, C8) and language.
+  - The phone stays unique through `PhoneNumber` (S6).
+  - Email and date of birth are read-only (F10).
+  - The sign-in method shown is derived: "Google" when the login has no password.
+- **G5. Several required hashtags (founder, 2026-12-03; revises decision 24's "one required hashtag").**
+  - `campaign_clip_terms.hashtags` is a JSON list of 1 to 3 tags. It replaces `hashtag`, and existing rows migrate.
+  - Every tag must be in the caption, at submit and at each check, each matched as a whole tag (P5). A missing one is decision 34's "hashtag removed".
+  - It is still a hashtag check on the caption, inside C3's "caption, for the hashtag". The App Review notes name it.
+- **G6. My clips as designed.**
+  - Server-side filters: status tab, platform, a campaign search, and sort (newest, most views, most earned).
+  - Each tab shows its count.
+  - Held counts under In review.
+- **G7. The Unavailable reason** reads "gone, private or hashtag removed on day N", from `unavailable_at`. A Rejected reason is the admin's text (P9).
+- **G8. Routes.**
+  - `/home` becomes `/dashboard` (PR 8 to-do, founder 2026-12-02); the old path redirects.
+  - Sign-in returns to `?next=` only when it is a signed-in clipper path, never another host (no open redirect).
+- **G9. YouTube** shows "opens once YouTube approves our access" until the audit answers (B2). The design's verify flow is not built yet.
+- **G10.** The clipper kit follows the design system's shape rules: 2px ink borders, hard offset shadows, radius 6 and 8, and one filled violet button per viewport. Status badges use the theme's own colours (F1).
+
+**Consequence to track.**
+- The App Review submission describes the hashtag check as "every required campaign hashtag", per G5.
