@@ -7,7 +7,6 @@ use App\Http\Controllers\Admin\AffiliateImpersonationController;
 use App\Http\Controllers\Admin\AffiliateMembershipTierController;
 use App\Http\Controllers\Admin\BlacklistController;
 use App\Http\Controllers\Admin\BudgetEnvelopeController;
-use App\Http\Controllers\Admin\CampaignClipController;
 use App\Http\Controllers\Admin\CampaignController;
 use App\Http\Controllers\Admin\ClipReviewController;
 use App\Http\Controllers\Admin\ClipTermsController;
@@ -33,6 +32,7 @@ use App\Http\Controllers\Admin\OrderCredentialController;
 use App\Http\Controllers\Admin\PartnerApplicationController;
 use App\Http\Controllers\Admin\PartnerSupplierController;
 use App\Http\Controllers\Admin\PaymentSettlementController;
+use App\Http\Controllers\Admin\PekanClipController;
 use App\Http\Controllers\Admin\RebateController;
 use App\Http\Controllers\Admin\RedirectController;
 use App\Http\Controllers\Admin\ReportAssistantController;
@@ -581,6 +581,7 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::patch('/{withdrawal}/approve', [WithdrawalController::class, 'approve'])->middleware('mfa.stepup');
         Route::patch('/{withdrawal}/reject', [WithdrawalController::class, 'reject']);
         Route::post('/{withdrawal}/complete', [WithdrawalController::class, 'complete'])->middleware('mfa.stepup');
+        Route::patch('/{withdrawal}/transfer-fee', [WithdrawalController::class, 'updateTransferFee']);
         Route::get('/{withdrawal}/proof', [WithdrawalController::class, 'downloadProof']);
         // ADR-152 decision 7: the Commission Statement of the month this ticket pays.
         Route::get('/{withdrawal}/statement/{format}', [WithdrawalController::class, 'downloadStatement'])
@@ -981,11 +982,24 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::put('/campaigns/{campaign}/clip-terms', [ClipTermsController::class, 'update']);
         Route::post('/campaigns/{campaign}/clip-terms/kol-oks', [ClipTermsController::class, 'storeKolOk']);
         Route::get('/campaigns/{campaign}/clip-terms/kol-oks/{kolOk}', [ClipTermsController::class, 'downloadKolOk']);
-        // ADR-148 PR 5: a campaign's clips, and restoring an unavailable one (decision 34, S12).
-        Route::get('/campaigns/{campaign}/clips', [CampaignClipController::class, 'index']);
-        Route::post('/clips/{clip}/restore', [CampaignClipController::class, 'restore']);
-        Route::post('/clips/{clip}/send-to-review', [CampaignClipController::class, 'sendToReview']);
         Route::patch('/promo-codes/{promoCode}', [CampaignController::class, 'updateCode']);
+    });
+
+    // ADR-148 W10: the PekanClip panel. Any admin reads and reviews; money and account actions
+    // and the settings are super admin. Payout tickets go through /withdrawals (owner-neutral).
+    Route::middleware('admin.role:super_admin,admin')->prefix('pekanclip')->group(function () {
+        Route::get('/clips', [PekanClipController::class, 'clips']);
+        Route::get('/clippers', [PekanClipController::class, 'clippers']);
+        Route::get('/payout-run', [PekanClipController::class, 'payoutRun']);
+    });
+    Route::middleware('admin.role:super_admin')->prefix('pekanclip')->group(function () {
+        Route::get('/settings', [PekanClipController::class, 'settings']);
+        Route::patch('/settings', [PekanClipController::class, 'updateSettings']);
+        Route::post('/clippers/{clipper}/suspend', [PekanClipController::class, 'suspend']);
+        Route::post('/clippers/{clipper}/reactivate', [PekanClipController::class, 'reactivate']);
+        // Decision 34, S12, K7, K8: restore an unavailable clip; spot-check any live clip.
+        Route::post('/clips/{clip}/restore', [PekanClipController::class, 'restore']);
+        Route::post('/clips/{clip}/send-to-review', [PekanClipController::class, 'sendToReview']);
     });
 
     // ADR-148 PR 4: the clip review queue (decisions 12, 30). Ops work, like Orders.

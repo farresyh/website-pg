@@ -153,12 +153,12 @@ class ClipReviewTest extends TestCase
     {
         Sanctum::actingAs(AdminUser::factory()->superAdmin()->create());
 
-        $this->patchJson('/api/campaigns/settings', ['clip_review_first_n' => 5, 'clip_review_sample_percent' => 25])
+        $this->patchJson('/api/pekanclip/settings', ['clip_review_first_n' => 5, 'clip_review_sample_percent' => 25])
             ->assertOk()->assertJsonPath('clip_review_first_n', 5)->assertJsonPath('clip_review_sample_percent', 25);
-        $this->patchJson('/api/campaigns/settings', ['clip_review_sample_percent' => 101])->assertStatus(422);
+        $this->patchJson('/api/pekanclip/settings', ['clip_review_sample_percent' => 101])->assertStatus(422);
 
         Sanctum::actingAs(AdminUser::factory()->create(['role' => 'admin']));
-        $this->patchJson('/api/campaigns/settings', ['clip_review_first_n' => 0])->assertForbidden();
+        $this->patchJson('/api/pekanclip/settings', ['clip_review_first_n' => 0])->assertForbidden();
     }
 
     public function test_only_admins_reach_the_queue(): void

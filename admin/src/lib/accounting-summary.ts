@@ -41,6 +41,14 @@ export interface MonthlyAccountingSummary {
   kol_fees_paid_sen: number;
   /** Positive: prepaid (an asset). Negative: owed to KOLs (accrued expense). */
   kol_prepaid_balance_sen: number;
+  /**
+   * ADR-148 S17, S20: PekanClip, a marketing cost like KOL fees and never in operating profit.
+   * Accrued = clip credits net of reversals this month; paid = payouts sent; payable = owed to
+   * clippers at month end (negative: owed by them after a clawback). Absent on a month closed before PR 6.
+   */
+  clip_fees_accrued_sen: number;
+  clip_fees_paid_sen: number;
+  clip_fees_payable_sen: number;
   /** ADR-083 2026-10-10 addendum, decision 11 — what the month close allocates. */
   operating_profit_sen: number;
 }
@@ -90,6 +98,10 @@ export interface MonthClose {
   envelope_expenses: { category: string; label: string; amount_sen: number }[];
   /** ADR-118 V13: KOL fees in their month of service (KOL payments are not in envelope_expenses). */
   kol_fees_accrued_sen: number;
+  /** ADR-148 S17: PekanClip clip fees in their month (credits net of reversals). */
+  clip_fees_accrued_sen: number;
+  /** W9: envelope expenses + KOL accrued + clip accrued, the one total `net_sen` subtracts. */
+  expenses_after_profit_sen: number;
   net_sen: number;
   position: CashPosition;
   close: {

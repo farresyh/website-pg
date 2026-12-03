@@ -14,6 +14,7 @@ use App\Models\Voucher;
 use App\Models\VoucherCashRefund;
 use App\Models\VoucherRedemption;
 use App\Services\Campaign\CampaignFeeSchedule;
+use App\Services\Clip\ClipCreditService;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Rebate\RebateLiability;
 use App\Services\Report\ReportService;
@@ -66,6 +67,7 @@ final class MonthlyAccountingSummaryService
             'reseller_wallet_balance_sen' => $this->resellerWalletBalance($toExclusive),
             'envelope_manual_expenses_sen' => array_sum($this->envelopeExpensesByCategory($year, $month)),
             ...$this->kolFeeLines($year, $month),
+            ...$this->clipFeeLines($from, $toExclusive),
         ];
 
         return [...$lines, 'operating_profit_sen' => self::operatingProfit($lines)];
@@ -91,6 +93,7 @@ final class MonthlyAccountingSummaryService
             'admin_issued_vouchers_sen' => $this->adminIssuedVoucherLines($from, $toExclusive),
             'reseller_rebates_sen' => $rebates->reductionLines($from, $toExclusive),
             'reseller_rebate_breakage_sen' => $rebates->breakageLines($from, $toExclusive),
+            'clip_fees_payable_sen' => $this->clipPayableLines($toExclusive),
         ];
     }
 
@@ -199,6 +202,8 @@ final class MonthlyAccountingSummaryService
             ->whereIn('type', [EnvelopePostingType::Expense->value, EnvelopePostingType::DirectorPaidExpense->value])
             // ADR-118 V13: a KOL fee payment is its own line (kolFeeLines()), expensed by its schedule.
             ->whereNull('campaign_id')
+            // ADR-148 T8: a clipper payout is the clip "paid" line (clipFeeLines()); here it would count twice.
+            ->whereNull('withdrawal_id')
             ->whereDate('transaction_date', '>=', $first)
             ->whereDate('transaction_date', '<=', $last)
             ->get(['expense_category', 'amount_sen'])
@@ -233,6 +238,54 @@ final class MonthlyAccountingSummaryService
                 ->sum('amount_sen'),
             // Positive: paid ahead (prepayment, an asset). Negative: owed to the KOL (accrued expense).
             'kol_prepaid_balance_sen' => (int) $campaigns->sum(fn (Campaign $c) => $schedule->balanceSen($c, $period)),
+        ];
+    }
+
+    /**
+     * ADR-148 decisions 36, 41, T9, S17, S20: PekanClip is a marketing cost of the company
+     * (Advertising), a section of its own beside the KOL fees, and like them never in
+     * operatingProfit() or the allocation: the payout already came out of its envelope.
+     * - accrued: clip credits net of reversals written in the KL month (a reversal of an
+     *   earlier month's credit lowers this month; a closed month is never touched);
+     * - paid: the payout postings, dated the day the transfer went out;
+     * - payable: what is owed to clippers at the month end, their ledger balances plus tickets
+     *   approved (debited) but not yet paid. Negative = owed by clippers after a clawback.
+     * So `payable_end = payable_start + accrued − paid` (checked by the month-end pack).
+     *
+     * @return array{clip_fees_accrued_sen: int, clip_fees_paid_sen: int, clip_fees_payable_sen: int}
+     */
+    private function clipFeeLines(Carbon $from, Carbon $toExclusive): array
+    {
+        $kl = fn (Carbon $at) => $at->copy()->setTimezone(MalaysiaTime::TIMEZONE)->toDateString();
+
+        return [
+            'clip_fees_accrued_sen' => (int) LedgerEntry::query()
+                ->where('owner_type', LedgerOwnerType::Clipper->value)
+                ->whereIn('type', [ClipCreditService::CREDIT, ClipCreditService::REVERSAL])
+                ->where('created_at', '>=', $from)->where('created_at', '<', $toExclusive)
+                ->sum('amount'),
+            'clip_fees_paid_sen' => (int) BudgetEnvelopePosting::query()
+                ->whereNotNull('withdrawal_id')
+                ->whereDate('transaction_date', '>=', $kl($from))
+                ->whereDate('transaction_date', '<', $kl($toExclusive))
+                ->sum('amount_sen'),
+            'clip_fees_payable_sen' => AccountingLine::sum($this->clipPayableLines($toExclusive)),
+        ];
+    }
+
+    /**
+     * What is owed to clippers at an instant, one row per clipper balance and per approved,
+     * unpaid ticket. Public for the month-end pack's roll-forward (S20).
+     *
+     * @return list<array{label: string, reference: ?string, amount_sen: int, detail: array<string, mixed>}>
+     */
+    public function clipPayableLines(Carbon $toExclusive): array
+    {
+        $cash = app(CashPositionService::class);
+
+        return [
+            ...$cash->ledgerLines(LedgerOwnerType::Clipper, $toExclusive),
+            ...$cash->withdrawalsApprovedNotPaid($toExclusive, LedgerOwnerType::Clipper),
         ];
     }
 

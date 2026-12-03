@@ -26,7 +26,7 @@ enum EvidenceSubject: string
             self::WalletManualCredit => 'Purchase Balance manual credit',
             self::WalletClosureRefund => 'Closed account refund',
             self::VoucherCashRefund => 'Voucher cash refund',
-            self::Withdrawal => 'Affiliate payout',
+            self::Withdrawal => 'Payout',
         };
     }
 }

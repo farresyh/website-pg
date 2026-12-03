@@ -17,7 +17,6 @@ import { Tag } from "@/components/ui/tag";
 import { notify } from "@/components/ui/toast";
 import { KpiCard, Pending, ReportCard, ReportTable, type ReportColumn } from "@/components/reports/ReportKit";
 import CampaignSettingsCard from "@/components/campaigns/CampaignSettingsCard";
-import ClipReviewSettingsCard from "@/components/campaigns/ClipReviewSettingsCard";
 import { FeeForm, FormDialog } from "@/components/campaigns/CampaignForms";
 import { useRange } from "@/components/campaigns/RangeFilter";
 import { getClientSession } from "@/lib/session";
@@ -135,7 +134,6 @@ export default function CampaignsPage() {
           </ReportCard>
 
           {settings && <CampaignSettingsCard key={JSON.stringify(settings)} settings={settings} onSaved={(s) => { setSettings(s); load(); }} />}
-          {settings && <ClipReviewSettingsCard key={`clip-${JSON.stringify(settings)}`} settings={settings} onSaved={setSettings} />}
         </div>
       )}
 

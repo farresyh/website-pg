@@ -437,3 +437,57 @@ Grilled with the founder the same day (Q1–Q5).
 - **H6.** The table component is renamed `CardTable` (`components/tables`).
 
 **Consequence to track.** A launch checklist is in PRD §16 item 203.
+
+### 2026-12-03 addendum — PR 6 pre-build trace: payout, accounting, and a PekanClip panel of its own
+
+**Context.**
+- Before building PR 6 (payout and accounting, S13–S21), the founder asked for a code-trace and stress test against the current code (PR 4, PR 5 and the hardening had landed since S13–S21 were written).
+- Three read-only forks traced one layer each (payout; accounting readers; admin and downstream), with worked numbers. Claude re-checked the key findings in code.
+- Production scale (read-only, 2026-12-03): one withdrawal ever (an affiliate, period 2026-12, Completed); 0 clippers, 0 clip terms, 0 clipper ledger rows. The envelopes include "Marketing Budget" (id 2).
+
+**What held.**
+- S13's reserve is right in six worked cases: approval or reversal after the cut-off, a review opened after it on earlier credits, a clawback to a negative balance, and held, rejected or unavailable clips.
+- There is no lock cycle. Opener, clawback, approve and month close all end at `ledger_accounts`; completion is withdrawal → envelopes. `post()`'s nested `storeThen(null)` and transaction become a savepoint inside the completion transaction.
+- S20's roll-forward holds exactly over three months, including a shrink at approve, a TT fee and a clawback to negative.
+- T9 holds: neither the clipper balance nor an approved-unpaid clipper ticket is a cash-position claim.
+
+**Decision.**
+- **W1. R is "awaiting review now".** It is the net clip ledger rows of this clipper's clips with `open_review_id` set, as the plan runs; R_cutoff also filters `created_at < cutoff`. Rebuilding "open at the cut-off" from `clip_reviews` is not used: it would hold back money already approved. `amount = max(0, min(B_cutoff − R_cutoff, B_now − R_now))`.
+- **W2. Minimum and TT fee follow the bank's country, not the clipper's.** The destination sets the cost.
+  - A Malaysian bank: RM50 minimum, no fee, no SWIFT.
+  - Any other bank: RM100 minimum on the gross (S16), SWIFT required, and the TT fee copied from the setting at open.
+- **W3. Clipper bank details are built in PR 6** (the fields did not exist).
+  - Columns on `clippers`: `legal_name`, `bank_name`, `bank_account_no`, `bank_account_holder`, `bank_country`, `swift_bic`. They use the `encrypted` cast, sit in `$hidden`, and are not fillable (T10).
+  - One writer, `ClipperBankDetailsService`, on the `AffiliateBankDetailsService` pattern, audited in `clipper_bank_changes`. A clipper endpoint `PUT /api/clipper/bank` and a read `GET /api/clipper/payouts` serve PR 8's pages.
+  - The withdrawal snapshots `swift_bic` and `bank_country` (nullable) and `transfer_fee_sen` (default 0).
+- **W4. Legal name (founder, 2026-12-03; replaces decision 19's "checked against the profile").** The clipper gives their full name as on their IC or KTP with the bank details. The ticket shows a "name mismatch" flag when the normalised holder name (upper case, punctuation dropped, spaces collapsed) differs. It never blocks a payout: banks shorten long names.
+- **W5. A suspended clipper gets no ticket (founder, 2026-12-03).** The plan skips with `suspended`, and the worklist shows it with the balance. The money waits for an admin decision.
+- **W6. The payout envelope is a panel setting (founder, 2026-12-03).** `platform_settings.clip_payout_envelope_id` is edited with the other PekanClip settings. Completing a clipper ticket is refused with a clear message while it is unset or the envelope is archived (`post()` already refuses an archived envelope). Also on `platform_settings`: `clip_payout_min_my_sen` (5000), `clip_payout_min_foreign_sen` (10000) and `clip_tt_fee_sen` (1468). An `after()` check against the stored values keeps the TT fee below the foreign minimum (a `lt:` rule misses a patch that sends one field).
+- **W7. S14 in detail.** Approve of a clipper ticket locks the withdrawal, then the ledger account, *before* computing. It re-plans at the ticket's own `payout_period` cut-off.
+  - If the amount shrinks, the ticket shrinks, audited in a new `withdrawal_changes` table (field, old, new, admin, reason). The same table records a Pending TT fee edit and S16's actual fee.
+  - If the amount falls below the minimum, the ticket is **committed** as Rejected with the reason, not thrown: a throw would roll back the reject.
+  - The affiliate path does not re-plan: its balance falls only through the tier fee, which is already reserved.
+- **W8. S15's seam takes the admin.** `WithdrawalPayoutService::{approve, reject, recordPayout}` replace the controller's approve/reject and `AffiliateWithdrawalService::recordPayout()`. `recordPayout` takes the `AdminUser`, because `post()` requires one. Both `Testing/WithdrawalTest*` commands call the seam.
+- **W9. Accounting readers that were not in S17–S20:**
+  - `MonthClosePanel` adds its own expense total. `preview()` now returns one total of expenses after profit (envelope, KOL accrued, clip accrued), and the panel shows it, so it cannot drift from `net_sen`.
+  - `CashPositionService::withdrawalsApprovedNotPaid()` and `ledgerLines()` take a `LedgerOwnerType`, so S20's payable reuses them rather than copying them. `ledgerLines()` names a clipper by `display_name`.
+  - The evidence label "Affiliate payout" becomes "Payout" with the owner's name. Completed clipper withdrawals are already in the evidence check.
+  - The Transaction Register names the clipper (T11).
+  - `budget_envelope_postings.withdrawal_id` is unique: one posting per payout.
+- **W10. A PekanClip panel (founder, 2026-12-03; revises decision 44 and S22's placement).**
+  - `/pekanclip` is a panel of its own in the admin app, on the Middleware Panel pattern (`PanelShell` and its own sidebar). Its menus: Review (moved from `/admin/clips`), Clips (all campaigns), Clippers (status, country, balance, bank set, Suspend and Reactivate), Payouts (clipper tickets, the monthly worklist, Record payout with the TT fee) and Settings (review settings, payout settings, the sign-ups switch).
+  - The PekanGame admin keeps only the campaign page's "Clip terms" card, with a link into the panel: the clip budget is a component of the KOL campaign (ADR-118). `/admin/withdrawals` shows affiliate tickets only.
+  - **Access:** any admin may enter. Review, Clips and Payouts follow today's rules: any admin reviews (P9); approving a payout under the RM2,000 maker-checker threshold is open to any admin. Clippers' Suspend and Reactivate, Settings, approving a held clip (H5) and restore (K7) are super admin. Laravel enforces every rule; the panel only hides.
+- **W11. What is and is not separate.**
+  - The screens are separate (W10).
+  - The ledger is one engine with the clipper as its own owner (`owner_type = clipper`, its own entry types), as affiliates and resellers already are; no PekanGame report reads those rows.
+  - Money leaving the bank goes through the one withdrawal seam, whoever is paid.
+  - The books are one set: PekanClip is a marketing programme of LWF Group Sdn Bhd, so its cost is the company's Advertising expense. It shows as its own PekanClip section in the Monthly Accounting Summary (accrued, paid, payable), outside operating profit and the allocation (decision 36). Separate books only if PekanClip ever becomes its own company.
+- **W12. Other build details.**
+  - `clipper:open-payouts` runs daily, CRITICAL, in `TaskSchedule`, like the affiliate opener.
+  - Ticket-opened and payout-completed emails go through a best-effort job after commit, in the clipper's language (decision 42), for clippers only.
+  - The worklist shows each clipper's "held for review" amount. Many below-minimum clippers show as one count and total.
+
+**Consequence to track.**
+- Review volume decides how much is paid. Every clip past RM10 and every clipper's first three clips wait for an admin, so a queue not cleared before the 1st holds that money for a month.
+- A credit, or a review opened by a check, can commit just after an opener's or approve's snapshot (credits take no ledger lock, S10). The ticket may then pay a clip flagged a moment later; a later reject becomes decision 37's accepted clawback.

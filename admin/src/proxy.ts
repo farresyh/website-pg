@@ -24,9 +24,9 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Guards the Admin Panel and Middleware Panel route groups only.
+  // Guards the Admin, Middleware and PekanClip (ADR-148 W10) panel route groups only.
   // "/middleware" here is the Supplier Middleware business panel (§6.20/6.21
   // of the PRD) — unrelated to this Next.js `proxy`/middleware mechanism;
   // the naming overlap is coincidental.
-  matcher: ["/admin/:path*", "/middleware/:path*"],
+  matcher: ["/admin/:path*", "/middleware/:path*", "/pekanclip/:path*"],
 };

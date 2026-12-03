@@ -76,8 +76,8 @@ const sections: PanelNavSection[] = [
       { kind: "link", name: "Membership", href: "/admin/membership", icon: <BoxLineIcon /> },
       // ADR-118 V15: KOL promo codes and their scorecard (super admin).
       { kind: "link", name: "Campaigns", href: "/admin/campaigns", icon: <TrendUpIcon /> },
-      // ADR-148 decision 30: PekanClip clips waiting for a person.
-      { kind: "link", name: "Clip Review", href: "/admin/clips", icon: <TagIcon /> },
+      // ADR-148 W10: PekanClip has its own panel (review, clips, clippers, payouts).
+      { kind: "link", name: "PekanClip", href: "/pekanclip", icon: <TagIcon /> },
       { kind: "link", name: "Reviews", href: "/admin/reviews", icon: <TagIcon /> },
       { kind: "link", name: "Blacklist", href: "/admin/blacklist", icon: <BlockIcon /> },
       // ADR-136 decision 10: what the support assistant may say, approved here.
