@@ -189,11 +189,12 @@ Answers:
 - **If no:** the fallback is Checkout.js on our page, configured to one method with the contact prefilled. That is one Curlec step and needs a grill of its own, because it brings a third-party script onto every storefront (ADR-101's CSP).
 - **Payment Links are not used either way:** the method restriction leaked FPX, which would let a customer charged a wallet's fee pay by a dearer method.
 
-**Prerequisites built now (from the 2026-11-14 addendum).**
-- `payment_methods.method_key` becomes the real method (`fpx`, `fpx_b2b1`, `duitnow_qr`), not the gateway's.
-- `channel_code` is unique per gateway, not globally.
-
-Both hold whichever flow Curlec allows. `payment_ref` on wallet top-ups is not renamed: top-ups stay on CHIP (decision 3).
+**Prerequisites (revises the 2026-11-14 addendum's list).**
+- **Built:** `payment_methods.method_key` becomes the real method (`fpx`, `fpx_b2b1`, `duitnow_qr`), not the gateway's. So the one-active-row-per-method guard (decision 4 of the 2026-08-03 addendum) stops a Curlec FPX row from going live beside CHIP's. It is a data migration of three rows, idempotent.
+- **Not built: `channel_code` stays unique across gateways.** The 2026-11-14 note would let two gateways share a code. A code trace on 2026-12-03 found that `channel_code` is what the storefront sends and what an order, an attempt and a receipt label carry; `forChannel()`, `chargeableForChannel()` and `labelsForChannels()` all look it up alone. A shared code would make those lookups ambiguous, so the change would add risk rather than remove it.
+  - Curlec's codes (`touchngo`, `boost`, `grabpay`, `card`) do not collide with CHIP's (`fpx`, `fpx_b2b1`, `dnqr`).
+  - If a Curlec FPX row is ever added, it takes the code `fpx_curlec`, and the Curlec adapter sends `fpx` to its API.
+- **Not built: `payment_ref` on wallet top-ups is not renamed.** Top-ups stay on CHIP (decision 3).
 
 **Consequence to track.**
 - Curlec support's answer gates everything after the prerequisites.

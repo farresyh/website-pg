@@ -33,12 +33,12 @@ class PaymentMethodSeederTest extends TestCase
         $personal = PaymentMethod::query()->where('channel_code', 'fpx')->firstOrFail();
         $this->assertSame('chip', $personal->gateway);
         $this->assertSame('fpx', $personal->category);
-        $this->assertSame('fpx_chip', $personal->method_key);
+        $this->assertSame('fpx', $personal->method_key);
         $this->assertSame(0.0, (float) $personal->percentage_rate);
         $this->assertSame(100, $personal->flat_fee_sen);
 
         $business = PaymentMethod::query()->where('channel_code', 'fpx_b2b1')->firstOrFail();
-        $this->assertSame('fpx_chip_b2b1', $business->method_key);
+        $this->assertSame('fpx_b2b1', $business->method_key);
         $this->assertSame(0.0, (float) $business->percentage_rate);
         $this->assertSame(200, $business->flat_fee_sen);
     }
@@ -49,7 +49,7 @@ class PaymentMethodSeederTest extends TestCase
 
         $duitnow = PaymentMethod::query()->where('channel_code', 'dnqr')->firstOrFail();
         $this->assertSame('chip', $duitnow->gateway);
-        $this->assertSame('duitnow_qr_chip', $duitnow->method_key);
+        $this->assertSame('duitnow_qr', $duitnow->method_key);
         $this->assertFalse($duitnow->is_active);
     }
 
