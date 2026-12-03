@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { ClipLogo } from "@/components/clip/Brand";
 import { useClip } from "@/components/clip/ClipLocale";
 import { ButtonLink } from "@/components/clip/kit";
@@ -16,12 +17,28 @@ import { useClipSession } from "@/components/clip/useClipSession";
 export default function ClipShell({ children }: { children: React.ReactNode }) {
   const { t } = useClip();
   const signedIn = useClipSession() !== null;
+  // The landing's section links (FigCraft v2 nav), on the front page only.
+  const home = (usePathname().replace(/^\/clip(?=\/|$)/, "") || "/") === "/";
 
   return (
     <div className="flex min-h-screen flex-col bg-pc-page font-pc-body text-pc-ink">
       <header className="border-b-2 border-pc-ink bg-pc-page">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3 sm:px-6">
           <ClipLogo />
+          {home && (
+            <nav aria-label="Sections" className="ml-6 hidden items-center gap-6 text-sm font-semibold lg:flex">
+              {[
+                ["#campaigns", t.landing.navCampaigns],
+                ["#how", t.landing.navHow],
+                ["#earnings", t.landing.navEarnings],
+                ["#faq", t.landing.navFaq],
+              ].map(([href, label]) => (
+                <a key={href} href={href} className="hover:text-pc-primary">
+                  {label}
+                </a>
+              ))}
+            </nav>
+          )}
           <nav className="ml-auto flex items-center gap-3 text-sm">
             <LangSwitch />
             {signedIn ? (

@@ -65,6 +65,11 @@ export function rm(sen: number): string {
   return sen < 0 ? `−RM${abs}` : `RM${abs}`;
 }
 
+/** Whole ringgit without decimals (`RM50`), for rule figures in running text. */
+export function rmShort(sen: number): string {
+  return sen % 100 === 0 ? `RM${(sen / 100).toLocaleString("en-MY")}` : rm(sen);
+}
+
 export function views(n: number | null | undefined): string {
   return n === null || n === undefined ? "—" : n.toLocaleString("en-MY");
 }

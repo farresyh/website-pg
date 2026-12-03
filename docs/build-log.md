@@ -3661,3 +3661,26 @@ The founder asked for it, before starting the Fiuu gateway, so the gateway's che
 - **`php artisan test` crashes on `GalleryImageControllerTest`** through memory in the full run. `vendor/bin/phpunit` without that class, plus that class on its own, both pass.
 
 **Still to do.** #949 into staging. Then the launch checklist (PRD §16 item 203): DNS, `CLIPPERS_URL`, the Turnstile host, TikTok App Review with a Sandbox demo, the YouTube audit, and the accountant's answers.
+
+## 2026-12-03 — PekanClip landing brought up to FigCraft v2 (PR 8 follow-up)
+
+**Why.** The founder found the landing too plain. Compared side by side with the v2 PNG (frame 496), it was missing most of v2's design. This was Claude's miss: #949 did no side-by-side check of the landing.
+
+**Built.**
+- **Hero:** the mascot holding a phone in a violet clip frame, with crop marks, the rate badge and a timer, over a tilted cyan frame; the yellow eyebrow chip; the mono "free to sign up" line.
+- **Rules strip:** an ink band with big cyan mono values (`RM1–RM5`, `RM0`, `TikTok + Shorts`, `1–7`), all from `/status`.
+- **Open campaigns:** "Pick a creator. Start cutting." with See all. With no campaign open, it shows empty dashed frames.
+- **How it works:** `01`–`03` with a small mock per step, each tagged "Example".
+- **Calculator:** a third slider, clips per month, and the formula line.
+- **Why:** icon tiles.
+- **FAQ:** an open item turns violet.
+- **CTA:** an ink panel with violet and cyan diagonal stripes and the mascot.
+- **Header:** section links on the front page.
+- **Assets:** the mascot images are WebP copies from the PekanGame brand kit (31 KB and 22 KB) in `reseller/public/images/clip/`.
+- New ms/id/en strings. Rule figures use `rmShort` (`RM50`, not `RM50.00`).
+
+**Verified.**
+- Playwright captures at 1440 and 390 compared with the v2 PNGs. On mobile the hero first overflowed the screen; it was resized, and the page is now exactly 390 px wide.
+- Portal `tsc`, `eslint` and `npm test` (29) pass.
+
+**Next.** A redesign beyond v2 waits for the founder's reference screenshots. A change of colours reopens F1.
