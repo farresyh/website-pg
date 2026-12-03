@@ -61,4 +61,14 @@ class ClipLinkAndHashtagTest extends TestCase
     {
         $this->assertSame($present, ClipHashtag::present($caption, '#PekanGame'));
     }
+
+    public function test_every_required_hashtag_must_be_there(): void
+    {
+        $tags = ['#PekanGame', '#MLBB'];
+
+        $this->assertTrue(ClipHashtag::allPresent('savage! #mlbb #PEKANGAME', $tags));
+        $this->assertFalse(ClipHashtag::allPresent('savage! #PekanGame', $tags));
+        $this->assertSame(['#MLBB'], ClipHashtag::missing('savage! #PekanGame #MLBBFans', $tags));
+        $this->assertFalse(ClipHashtag::allPresent('anything #PekanGame', []));
+    }
 }

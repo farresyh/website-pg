@@ -115,7 +115,7 @@ final class ClipSubmissionService
         match (true) {
             ! $found->isPublic => throw new ClipRefused('video_private', 'This video is not public.'),
             $terms->opened_at === null || $found->postedAt->lt($terms->opened_at) => throw new ClipRefused('posted_before_open', 'This video was posted before the campaign opened.'),
-            ! ClipHashtag::present($found->caption, $terms->hashtag) => throw new ClipRefused('hashtag_missing', "Put {$terms->hashtag} in the video's caption."),
+            ! ClipHashtag::allPresent($found->caption, $terms->hashtags) => throw new ClipRefused('hashtag_missing', 'Put '.implode(' ', ClipHashtag::missing($found->caption, $terms->hashtags) ?: $terms->hashtags)." in the video's caption."),
             default => null,
         };
     }

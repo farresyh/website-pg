@@ -25,7 +25,9 @@ class UpdateClipTermsRequest extends FormRequest
             'source_links' => ['present', 'array', 'max:10'],
             'source_links.*' => ['url:http,https', 'max:500'],
             // A hashtag is one word: letters (any script), digits and underscores.
-            'hashtag' => ['required', 'string', 'max:50', 'regex:/^#[\p{L}\p{N}_]+$/u'],
+            // ADR-148 G5: up to three required hashtags, every one in the caption.
+            'hashtags' => ['required', 'array', 'min:1', 'max:3'],
+            'hashtags.*' => ['required', 'string', 'max:50', 'regex:/^#[\p{L}\p{N}_]+$/u', 'distinct:ignore_case'],
             'platforms' => ['required', 'array', 'min:1'],
             'platforms.*' => ['distinct', 'in:'.implode(',', ClipTermsService::PLATFORMS)],
             'budget_sen' => ['required', 'integer', 'min:0', 'max:100000000'],
@@ -38,7 +40,8 @@ class UpdateClipTermsRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'hashtag.regex' => 'One hashtag starting with #, letters, numbers and _ only.',
+            'hashtags.*.regex' => 'Each hashtag starts with #, letters, numbers and _ only.',
+            'hashtags.*.distinct' => 'Each hashtag only once.',
             'rate_per_1k_sen.min' => 'The rate is RM1 to RM5 per 1,000 views.',
             'rate_per_1k_sen.max' => 'The rate is RM1 to RM5 per 1,000 views.',
         ];

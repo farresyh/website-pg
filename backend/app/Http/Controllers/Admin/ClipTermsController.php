@@ -53,7 +53,7 @@ class ClipTermsController extends Controller
 
         return [
             'terms' => $terms === null ? null : [
-                ...$terms->only(['title', 'kol_name', 'cover_image_url', 'brief', 'must_include', 'source_links', 'hashtag', 'platforms', 'budget_sen', 'rate_per_1k_sen', 'is_open']),
+                ...$terms->only(['title', 'kol_name', 'cover_image_url', 'brief', 'must_include', 'source_links', 'hashtags', 'platforms', 'budget_sen', 'rate_per_1k_sen', 'is_open']),
                 'used_sen' => $this->clipTerms->usedSen($terms),
                 'updated_at' => $terms->updated_at?->toISOString(),
             ],

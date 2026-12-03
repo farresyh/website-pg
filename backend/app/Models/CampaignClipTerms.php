@@ -18,6 +18,7 @@ class CampaignClipTerms extends Model
         'campaign_id' => 'integer',
         'source_links' => 'array',
         'platforms' => 'array',
+        'hashtags' => 'array',
         'budget_sen' => 'integer',
         'rate_per_1k_sen' => 'integer',
         'is_open' => 'boolean',
