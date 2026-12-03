@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Services\Auth\AccountOwnerType;
 use App\Services\Clipper\ClipperStatus;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
@@ -49,6 +50,11 @@ class Clipper extends Model
     public function login(): HasOne
     {
         return $this->hasOne(AffiliateUser::class, 'owner_id')->where('owner_type', AccountOwnerType::Clipper->value);
+    }
+
+    public function clips(): HasMany
+    {
+        return $this->hasMany(Clip::class);
     }
 
     /** W3: what a payout needs; SWIFT only for a bank outside Malaysia (W2). */

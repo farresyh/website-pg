@@ -278,12 +278,12 @@ class ClipTrackingTest extends TestCase
         $this->check(0);
         Sanctum::actingAs($this->admin());
 
-        $this->postJson("/api/clips/{$clip->id}/send-to-review")->assertOk();
+        $this->postJson("/api/pekanclip/clips/{$clip->id}/send-to-review")->assertOk();
         $this->assertSame(['spot_check'], $clip->refresh()->openReview->reasons);
         app(ClipReviewService::class)->decide($clip, $this->admin(), false, 'Bought views', false, null);
         $this->assertSame(0, $this->earned($clip));
 
-        $this->postJson("/api/clips/{$clip->id}/send-to-review")->assertStatus(422)->assertJsonPath('reason', 'not_reviewable');
+        $this->postJson("/api/pekanclip/clips/{$clip->id}/send-to-review")->assertStatus(422)->assertJsonPath('reason', 'not_reviewable');
     }
 
     public function test_a_budget_capped_clip_is_not_held_as_a_spike(): void
