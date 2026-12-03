@@ -20,7 +20,7 @@ import { CLIP_SESSION_COOKIE } from "@/lib/clip/session";
  * `/forgot-password` there are the clipper ones). Every other host 404s `/clip`. Signed-out
  * visitors to `/home` go to `/login`; the backend still authorizes every call.
  */
-const CLIP_PUBLIC = new Set(["/", "/signup", "/login", "/set-password", "/forgot-password", "/terms", "/privacy"]);
+const CLIP_PUBLIC = new Set(["/", "/signup", "/login", "/set-password", "/forgot-password", "/terms", "/privacy", "/auth/google"]);
 const CLIP_SIGNED_IN = new Set(["/home", "/campaigns", "/clips", "/earnings", "/accounts", "/profile"]);
 
 function clipperHost(request: NextRequest): NextResponse {

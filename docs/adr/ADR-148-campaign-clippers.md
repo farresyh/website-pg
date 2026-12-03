@@ -491,3 +491,53 @@ Grilled with the founder the same day (Q1–Q5).
 **Consequence to track.**
 - Review volume decides how much is paid. Every clip past RM10 and every clipper's first three clips wait for an admin, so a queue not cleared before the 1st holds that money for a month.
 - A credit, or a review opened by a check, can commit just after an opener's or approve's snapshot (credits take no ledger lock, S10). The ticket may then pay a clip flagged a moment later; a later reject becomes decision 37's accepted clawback.
+
+### 2026-12-03 addendum — PR 7 build decisions: TikTok Login Kit (Sandbox) and Google sign-in
+
+**Context.**
+- PR 7 connects the first real platform (TikTok, Sandbox only, C1) and adds Google sign-in (decision 17, S1–S2). Before building, the founder asked for a stress test and code trace against the code from PR 1–6.
+- TikTok's docs, read 2026-12-03: an access token lives 2 hours and a refresh token 180 days. A refresh "will return a different `refresh_token`", and a replaced one makes later refreshes fail until the user authorises again. Users may grant only some of the requested scopes. `video.list` reads the user's public videos only. The token, refresh and revoke pages could not be read (HTTP 403), so their request and error shapes are confirmed in Sandbox.
+- Setup done with the founder on 2026-12-03:
+  - TikTok: a Sandbox "PekanClip Sandbox" on the PekanGame Clippers app, with Login Kit (Web), `user.info.basic` and `video.list` only (C2).
+  - Google: a Cloud project "PekanGame Clippers" (`pekangame-clippers`), owned by the founder's Gmail. PekanGame has no Google Workspace, and none is needed. Its consent screen is "PekanClip", External, in Testing mode, with a Web client. The same project serves YouTube's audit (B2).
+- The trace found two silent-wrong-money paths in how PR 4–5 meet a real provider (M1, M2 below).
+
+**Decision.**
+- **M1. Disconnect ends the account's clips.** PR 4 nulls `video_id` at disconnect. A clip still `tracking` whose account is reconnected would then read as missing twice, become Unavailable and have everything reversed. So at disconnect every `tracking` clip of that account becomes Final, paid on what it has already earned (2026-11-26 decision 5).
+- **M2. A token or scope failure is never "video missing".** A provider returns `readVideos()` results only from a successful response. A 401 (`access_token_invalid` after one refresh attempt, `scope_not_authorized`) or any non-`ok` error throws, so the check skips the account and changes nothing. Returning an empty list would reverse every clip of the account.
+- **M3. Refresh is serialised per account.** Concurrent refreshes would spend a rotated token and disconnect the clipper for no reason.
+  - A refresh runs under a per-account cache lock (Redis on production). After the lock it re-reads the row, because another worker may have refreshed already.
+  - The returned pair is saved at once. No database row lock is held across the HTTP call.
+  - A refused refresh (invalid grant) sets `reauth_required_at`: the account's clips pause, as for a suspended clipper (H3), and a submission on it is refused with `reconnect_required`. Reconnecting the same account stores new tokens and clears the flag.
+- **M4. Both scopes or nothing.** A TikTok connection whose granted scope lacks `user.info.basic` or `video.list` is refused with `scope_missing`, and nothing is stored.
+- **M5. OAuth state is bound to the browser.** This blocks login CSRF: a victim signed into an attacker's PekanClip account who then enters their own bank details.
+  - The page creates a random nonce in `sessionStorage` and sends it with the start request.
+  - The `state` is random, single use and expires after 10 minutes. It is kept in the cache with the nonce's hash, the PKCE verifier, the purpose and, for TikTok, the clipper.
+  - The callback never puts a bearer token in a URL. It redirects with a one-time code (60 seconds), which the page exchanges with the same nonce, through a route handler that also sets the presence cookie (the `clip-login` pattern).
+- **M6. Google sign-in** (decision 17, S1, S2) uses the authorisation-code flow with PKCE and scopes `openid email profile`.
+  - The identity is the `email` of an ID token with `email_verified` true. The token is received directly from Google's token endpoint over TLS (OIDC Core 3.1.3.7), so no signature check is needed.
+  - The email is matched only to a login where `owner_type = clipper` (S1). A partner's email gets the same generic refusal as an unknown error.
+  - A suspended clipper is refused.
+  - A clipper whose email is not yet verified becomes verified, and signs in. Under PR 1 its password is still null, so S2's "clears its password" has nothing to clear.
+  - Google's `sub` is not stored (decision 17: the email is the link).
+- **M7. Google sign-up for a new email (founder, 2026-12-03, option a).**
+  - The callback issues a sign-up ticket (10 minutes, single use, bound to the nonce) that carries the verified email to the sign-up form. The clipper fills the same profile (country MY or ID, phone, date of birth, Terms and cross-border consent, Turnstile) behind the same sign-ups switch.
+  - The account is verified at once and signed in, with no set-password mail.
+  - A password can be added later through "forgot password".
+- **M8. Disconnect deletes the TikTok data** (2026-11-26 decision 5, C7, PR 4 addendum).
+  - Our access is revoked at TikTok (best-effort).
+  - Tokens, `external_id`, `display_name` and `avatar_url` are nulled, and the snapshots of its clips are deleted.
+  - Every clip loses `video_id`. Only a paid clip keeps `video_url` and `counted_views`; on the others they are nulled.
+  - The S7 HMACs stay (C11).
+- **M9. "Paid clip" (founder, 2026-12-03).** A clip with a `clip_credit` row created before the cut-off of one of its clipper's Completed withdrawals. It matches S13: credits before a paid cut-off are what that payout covered.
+- **M10. Configuration and environments.**
+  - `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`, `TIKTOK_REDIRECT_URI`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REDIRECT_URI` are set in `.env`.
+  - Local testing uses `https://backend.test/…/tiktok/callback` (Herd, TLS) and `http://localhost:8000/…/google/callback`, because Google refuses a `.test` host.
+  - Production keeps `CLIP_TIKTOK_DRIVER` empty until App Review passes (C1). The Sandbox only admits its own target users, and none is a production clipper.
+  - Google stays in Testing mode until launch. Brand verification needs `pekangame.com` verified in Search Console.
+- **M11. Avatar URLs** come from TikTok's CDN and may expire. They are refreshed at each reconnect, and the page falls back to the name's initial.
+- A private TikTok video is not returned by `video.list`, so at submit it is refused as `not_your_video` rather than `video_private`, and in tracking it counts as missing (decision 34), unchanged.
+
+**Consequence to track.**
+- The token, refresh and revoke request shapes are confirmed in Sandbox before App Review; the provider's tests pin what we send.
+- Production: the callback URIs on the production API host are registered when App Review starts (launch checklist, item 203).

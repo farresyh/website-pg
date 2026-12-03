@@ -3559,3 +3559,59 @@ The founder asked for it, before starting the Fiuu gateway, so the gateway's che
 **Gotchas.**
 - The first terminal check printed part of the API secret in a shell error, because the `.env` line had a space after `=`. The founder is to regenerate the key.
 - Curlec's FPX is its own method, not `netbanking`, so `netbanking: false` does not hide it.
+
+## 2026-12-03 — PekanClip PR 7: TikTok Login Kit (Sandbox) and Google sign-in ([ADR-148](./adr/ADR-148-campaign-clippers.md) PR 7 addendum)
+
+**Why.** The first real platform behind the clip seam (TikTok, Sandbox only until App Review, C1) and Google sign-in for clippers (decision 17). The founder asked for a stress test and code trace first, against the code from PR 1–6. It found two silent-wrong-money paths where PR 4–5 meet a real provider (M1, M2), plus the rules M3–M11.
+
+**Setup with the founder (browser, 2026-12-03).**
+- **TikTok.** A Sandbox "PekanClip Sandbox" on the PekanGame Clippers app (`7711415671317415957`), with Login Kit (Web), `user.info.basic` and `video.list` only, and the PekanGame icon. The redirect URI is `https://kedairuncit-backend.test/api/clipper/oauth/tiktok/callback`. Production stays Draft, with no product or scope.
+- **Google.** The Cloud project "PekanGame Clippers" (`pekangame-clippers`), owned by the founder's Gmail. PekanGame needs no Google Workspace.
+  - Consent screen "PekanClip", External, Testing mode; developer contact `business@pekangame.com`. The founder ticked the API services user data policy in the browser.
+  - Web client "PekanClip web" with the redirect `http://localhost:8000/api/clipper/oauth/google/callback`.
+  - The project is also the one the YouTube audit needs (B2). It used the account's last free project slot.
+
+**Built.**
+- **Backend.**
+  - **TikTok provider.** `TikTokClipPlatform` sits behind `ClipPlatform` and reads `/v2/video/query/` with `fields=id,view_count,video_description`, 20 IDs per call. `TikTokApi` is a thin HTTP client (no Socialite, T16).
+  - **Tokens.** `TikTokTokenStore` holds the tokens, encrypted on `clipper_platform_accounts`. A refresh runs under a per-account cache lock and re-reads the row after taking it. A refused refresh sets `reauth_required_at`: the account's clips pause, and a submission is refused with `reconnect_required`.
+  - **Connect.** Connecting needs both scopes (`scope_missing`), and a refused connect revokes its grant.
+  - **Disconnect.** `ClipperPlatformAccountService::disconnect()` ends the account's tracking clips (Final) and deletes the tokens, profile, snapshots and video IDs. Only a paid clip (M9) keeps its link and counted views. `clips.counted_views` is now nullable.
+  - **Google sign-in.** `GoogleSignIn` uses PKCE and the ID token's verified email. `ClipperOAuthService` keeps single-use states and ties the one-time code to the browser's nonce. A partner email gets the generic refusal (S1). A new email gets a sign-up ticket, and `register` with the ticket creates a verified, signed-in clipper (M7).
+  - **Routes.** `/api/clipper/oauth/{google/start,google/callback,google/exchange,tiktok/callback}` and `/api/clipper/accounts` (list, TikTok connect, disconnect).
+- **Portal (`clippers.` host).**
+  - "Continue with Google" on sign-in and sign-up.
+  - `/auth/google` exchanges the code. The `/api/clip-google` route handler sets the presence cookie.
+  - The sign-up form carries the Google ticket.
+  - The Connected accounts page: connect, reconnect, and disconnect with the warning, and "What we can see".
+  - ms/id/en copy, and one Privacy line on what Google sign-in shares.
+
+**Verified.**
+- Backend: 23 new tests (TikTok provider and connect, disconnect, Google sign-in). The full suite passes, 4,598 tests.
+- The M1 test fails with the fix removed and passes with it.
+- Portal: `tsc`, `lint`, `npm test` (27) and `npm run build` pass.
+- Local dev DB migrated (backup first; the `llm_report_*` views are intact).
+- **Live round trip, 2026-12-03, local, with the founder's credentials:**
+  - **Google, a new email while sign-ups are closed:** Google's account chooser, then the consent screen (name, picture, email), then `/login?error=signups_closed`. The code exchange, PKCE and ID-token check all work against Google.
+  - **Google, a pending clipper:** signed in to the Malay dashboard. `email_verified_at` was set and the password stayed null.
+  - **TikTok connect:** TikTok's screen asked only for profile and public videos. The PekanGame account (a Sandbox target user, B4) was connected with both scopes.
+  - **Reading videos:** `/v2/video/query/` read 5 of 5 PekanGame videos (views and the hashtag result). The posting times from the video IDs are plausible.
+  - **Submission:** a PekanGame video was accepted (In review, first clips), and another account's video was refused (`not_your_video`).
+  - **`clip:track`:** 5,158 views, 1,031 sen credited (RM2 per 1,000, floored), with a snapshot of the views and hashtag only.
+  - **Disconnect from the page:** the warning showed. Tokens and profile were nulled and the HMAC kept. The clip went Final with no video ID, link or views (unpaid), its snapshots were deleted, and the 1,031 sen stayed. The revoke at TikTok raised no error.
+- **Two bugs the live run found, both fixed in #948:**
+  - **The browser hit the TikTok callback twice.** The second hit found its state spent and showed "link expired" over a connection that had worked. A callback is now answered once per state: a repeat within 2 minutes gets the first answer, and a lock serialises hits that arrive together. There is a test.
+  - **The portal's CSP `img-src` blocked TikTok's CDN**, so the avatar always fell back to the initial. `*.tiktokcdn.com` and `*.tiktokcdn-us.com` are now allowed.
+
+**Gotchas.**
+- **Chrome's Secure DNS (set to Cloudflare 1.1.1.1) could not resolve `.test`** (`DNS_PROBE_FINISHED_NXDOMAIN`), while the Terminal reached Herd fine. Setting the founder's Chrome to "OS default" fixed it. Until then the portal ran against `http://localhost:8000`. A Cloudflare quick tunnel was tried first: the first one's name was cached as missing by the Mac's resolver, and the second was refused.
+- **A Herd PHP worker kept the old `config/services.php`** after the edit, so it answered 503 for Google start; `herd restart php` fixed it.
+- **Google refuses `.test` redirect hosts** ("must end with a public top-level domain"), so local Google uses `http://localhost:8000`. TikTok needs https, so it uses the Herd site. Both URIs are env settings.
+- **The Herd site is `kedairuncit-backend.test`, not `backend.test`** (backend `AGENTS.md`, gotcha 6). The first TikTok redirect URI used the wrong host and was corrected.
+- **TikTok's token, refresh and revoke doc pages answer HTTP 403** to fetchers. Their shapes follow the OAuth v2 pattern TikTok documents elsewhere and are confirmed in the Sandbox round trip.
+- **`Http::fake()` appends stubs and the first match wins.** A test that changes TikTok's answer mid-test swaps in a fresh client factory.
+- **`php artisan test` crashed with "Premature end of PHP process"** on a gallery test that passes alone. `vendor/bin/phpunit` runs the whole suite cleanly.
+
+**Still to do.**
+- Not yet run live: Google sign-up of a new email (it needs local Turnstile keys; the tests cover it).
+- Then PR 8 (the rest of the clipper site).

@@ -2,23 +2,29 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useClip } from "@/components/clip/ClipLocale";
+import { useRouter } from "next/navigation";
+import { useClip, writeLocaleCookie } from "@/components/clip/ClipLocale";
 import TurnstileWidget, { turnstileConfigured } from "@/components/application/TurnstileWidget";
 import { ErrorNote, Panel } from "@/components/composites";
 import { Field } from "@/components/storefront/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ClipApiError, getSignupStatus, register } from "@/lib/clip/api";
+import { ClipApiError, getSignupStatus, googleNonce, googleSession, pendingGoogleSignup, register, setPendingGoogleSignup, startGoogleSignIn, type GoogleSignup } from "@/lib/clip/api";
+import { setClipSession } from "@/lib/clip/session";
 import { COUNTRIES, LOCALE_LABELS, LOCALES } from "@/lib/clip/i18n";
 
 const SELECT = "w-full rounded-lg border border-border bg-surface px-3 py-2.5 text-sm text-ink";
 
 /**
  * ADR-148 decisions 7, 16, 19 and the 2026-12-01 addendum: sign-up asks for no password. The
- * emailed link sets it and confirms the email in one step.
+ * emailed link sets it and confirms the email in one step. PR 7 (M7): after "Continue with
+ * Google" for a new email, the form carries the Google ticket instead of the email; the account is
+ * verified at once and signed in.
  */
 export default function ClipSignupPage() {
   const { locale, t } = useClip();
+  const router = useRouter();
+  const [google, setGoogle] = useState<GoogleSignup | null>(null);
   const [open, setOpen] = useState<boolean | null>(null);
   const [form, setForm] = useState({ display_name: "", email: "", phone: "", country: "MY", language: locale as string, date_of_birth: "" });
   const [acceptTerms, setAcceptTerms] = useState(false);
@@ -33,7 +39,19 @@ export default function ClipSignupPage() {
 
   useEffect(() => {
     getSignupStatus().then((s) => setOpen(s.open), () => setOpen(false));
+    (async () => {
+      const pending = pendingGoogleSignup();
+      if (pending) {
+        setGoogle(pending);
+        if (pending.display_name) setForm((f) => (f.display_name ? f : { ...f, display_name: pending.display_name ?? "" }));
+      }
+    })();
   }, []);
+
+  function switchToEmail() {
+    setPendingGoogleSignup(null);
+    setGoogle(null);
+  }
 
   const set = (key: keyof typeof form, value: string) => setForm((f) => ({ ...f, [key]: value }));
   const fieldError = (key: string) => fieldErrors[key]?.[0];
@@ -45,9 +63,26 @@ export default function ClipSignupPage() {
     setError(null);
     setFieldErrors({});
     try {
-      await register({ ...form, accept_terms: acceptTerms, consent_cross_border: consent, turnstile_token: token });
+      const answers = { ...form, accept_terms: acceptTerms, consent_cross_border: consent, turnstile_token: token };
+      if (google) {
+        const session = await googleSession({ action: "register", ...answers, email: undefined, google_ticket: google.ticket, nonce: googleNonce() ?? "" });
+        if ("token" in session) {
+          setPendingGoogleSignup(null);
+          setClipSession(session);
+          writeLocaleCookie(session.clipper.language);
+          router.replace("/home");
+          router.refresh();
+        }
+        return;
+      }
+      await register(answers);
       setSent(true);
     } catch (err) {
+      if (google && err instanceof ClipApiError && (err.reason === "google_expired" || err.reason === "email_in_use")) {
+        setPendingGoogleSignup(null);
+        setError(t.google.errors[err.reason]);
+        return;
+      }
       if (err instanceof ClipApiError && err.status === 422 && err.errors) {
         setFieldErrors(err.errors);
         setError(t.signup.fixFields);
@@ -92,15 +127,36 @@ export default function ClipSignupPage() {
         <p className="mt-2 text-sm text-ink-muted">{t.signup.lead}</p>
       </div>
       {error && <ErrorNote message={error} />}
+      {!google && (
+        <>
+          <Button type="button" variant="outlined" onClick={() => startGoogleSignIn().catch(() => setError(t.google.errors.google_failed))} className="w-full">
+            {t.google.button}
+          </Button>
+          <p className="text-center text-theme-xs text-ink-subtle">{t.google.or}</p>
+        </>
+      )}
       <form onSubmit={submit} className="space-y-5" noValidate>
         <Panel>
           <div className="grid gap-4 p-5 sm:grid-cols-2">
             <Field label={t.signup.displayName}>
               <Input value={form.display_name} onChange={(e) => set("display_name", e.target.value)} maxLength={80} required error={Boolean(fieldError("display_name"))} hint={fieldError("display_name")} />
             </Field>
-            <Field label={t.signup.email}>
-              <Input type="email" value={form.email} onChange={(e) => set("email", e.target.value)} autoComplete="email" required error={Boolean(fieldError("email"))} hint={fieldError("email")} />
-            </Field>
+            {google ? (
+              <Field label={t.signup.email}>
+                <div className="space-y-1">
+                  <p className="text-sm text-ink">
+                    {t.google.signupAs} <strong className="font-semibold">{google.email}</strong>
+                  </p>
+                  <button type="button" onClick={switchToEmail} className="text-theme-xs text-cyan-700 underline underline-offset-2">
+                    {t.google.useEmail}
+                  </button>
+                </div>
+              </Field>
+            ) : (
+              <Field label={t.signup.email}>
+                <Input type="email" value={form.email} onChange={(e) => set("email", e.target.value)} autoComplete="email" required error={Boolean(fieldError("email"))} hint={fieldError("email")} />
+              </Field>
+            )}
             <Field label={t.signup.phone}>
               <Input type="tel" value={form.phone} onChange={(e) => set("phone", e.target.value)} autoComplete="tel" placeholder="+60 12-345 6789" required error={Boolean(fieldError("phone"))} hint={fieldError("phone")} />
             </Field>

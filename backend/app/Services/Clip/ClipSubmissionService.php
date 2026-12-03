@@ -8,6 +8,7 @@ use App\Models\Clip;
 use App\Models\Clipper;
 use App\Models\ClipperPlatformAccount;
 use App\Models\PlatformSettings;
+use App\Services\Clip\Platform\ClipAccountNeedsReconnect;
 use App\Services\Clip\Platform\ClipPlatformRegistry;
 use App\Services\Clip\Platform\ClipPlatformUnavailable;
 use App\Services\Clip\Platform\PlatformVideo;
@@ -77,15 +78,33 @@ final class ClipSubmissionService
         $provider = $this->platforms->for($video->platform)
             ?? throw new ClipRefused('platform_unavailable', 'This platform is not open for clips yet.');
 
+        // PR 7 (M3): an account whose tokens were refused is skipped; if the video was not found
+        // on the others, the clipper is asked to reconnect rather than told it is not theirs.
+        $needsReconnect = false;
         try {
             foreach ($accounts as $account) {
-                $found = $provider->findVideo($account, $video->videoId);
+                if ($account->reauth_required_at !== null) {
+                    $needsReconnect = true;
+
+                    continue;
+                }
+                try {
+                    $found = $provider->findVideo($account, $video->videoId);
+                } catch (ClipAccountNeedsReconnect) {
+                    $needsReconnect = true;
+
+                    continue;
+                }
                 if ($found !== null) {
                     return [$account, $found];
                 }
             }
         } catch (ClipPlatformUnavailable) {
             throw new ClipRefused('platform_unreachable', 'We could not reach the platform. Try again in a minute.');
+        }
+
+        if ($needsReconnect) {
+            throw new ClipRefused('reconnect_required', 'Reconnect your account, then try again.');
         }
 
         throw new ClipRefused('not_your_video', 'This video is not from one of your connected accounts.');

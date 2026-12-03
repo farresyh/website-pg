@@ -19,6 +19,7 @@ class ClipPlatformRegistry
             'fake' => app()->isProduction()
                 ? throw new RuntimeException('The fake clip platform cannot run in production.')
                 : new FakeClipPlatform($platform),
+            'tiktok' => $platform === 'tiktok' ? app(TikTok\TikTokClipPlatform::class) : throw new RuntimeException("The tiktok driver serves only TikTok, not {$platform}."),
             default => throw new RuntimeException("Unknown clip platform driver [{$driver}] for {$platform}."),
         };
     }

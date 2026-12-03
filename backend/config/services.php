@@ -382,6 +382,20 @@ return [
         'url' => env('CLIPPERS_URL', 'http://clippers.localhost:3002'),
     ],
 
+    // ADR-148 PR 7: TikTok Login Kit (the PekanGame Clippers app; Sandbox until App Review) and
+    // Google sign-in for clippers. The redirect URIs must match the ones registered with each.
+    'tiktok' => [
+        'client_key' => env('TIKTOK_CLIENT_KEY'),
+        'client_secret' => env('TIKTOK_CLIENT_SECRET'),
+        'redirect_uri' => env('TIKTOK_REDIRECT_URI'),
+    ],
+
+    'google_signin' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect_uri' => env('GOOGLE_REDIRECT_URI'),
+    ],
+
     // ADR-133: the public reseller application (`/apply`, `/onboard/{token}`), served by the
     // portal app on its own host. Links in the applicant emails point here.
     'onboarding' => [

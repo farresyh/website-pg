@@ -18,7 +18,7 @@ export const CLIP_NAV = (t: Dictionary) => [
   ] },
   { group: t.nav.groupMoney, items: [{ href: "/earnings", label: t.nav.earnings, soon: true }] },
   { group: t.nav.groupAccount, items: [
-    { href: "/accounts", label: t.nav.accounts, soon: true },
+    { href: "/accounts", label: t.nav.accounts },
     { href: "/profile", label: t.nav.profile },
   ] },
 ];
