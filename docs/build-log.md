@@ -3459,3 +3459,64 @@ The H1 and H2 tests fail on the old logic.
 **Checked.**
 - Backend: the Clip tests pass, and the full suite.
 - Admin: `tsc`, lint and test clean.
+
+## 2026-12-03 — PekanClip PR 6: clipper payouts and PekanClip in the books, and a PekanClip panel of its own ([ADR-148](./adr/ADR-148-campaign-clippers.md) decisions 36–41, S13–S21; 2026-12-03 PR 6 addendum W1–W12)
+
+**Why.** PR 6 had to ship before PR 7 connects a real platform: credits could be written, but nothing paid them out and no report saw them. The founder asked for a code-trace and stress test first ("tidak tampal menampal").
+
+**Pre-build trace.**
+- Three read-only forks, one per layer: payout; accounting readers; admin and downstream. Claude re-checked the key findings in code.
+- What held: S13's reserve in six worked cases; no lock cycle; S20's roll-forward exact over three months; T9.
+- What was missing or wrong:
+  - clippers had no bank fields at all;
+  - `MonthClosePanel` summed its own expense total;
+  - CashPosition's payable helpers were affiliate-only;
+  - S14 needed the ticket's own cut-off, a lock before computing, and a committed (not thrown) reject;
+  - `recordPayout()` had no admin, which `post()` needs.
+- Production scale (read-only): one withdrawal ever (an affiliate, Completed); 0 clippers.
+
+**Founder decisions (in Malay):**
+- the payout envelope is a panel setting;
+- a suspended clipper gets no ticket;
+- the clipper gives a legal name with the bank details;
+- PekanClip gets its own panel in the admin app, and the books stay one set with a PekanClip section.
+
+Claude corrected one reading: PekanClip is a marketing cost, not a revenue stream.
+
+**Built.**
+- **Bank details (W3, W4).** Encrypted columns on `clippers`, one writer `ClipperBankDetailsService` (audited in `clipper_bank_changes`, change email to the clipper, alert to the admins), `PUT /api/clipper/bank`, `GET /api/clipper/payouts`.
+- **The opener (decision 38, S13, W1, W2, W5).** `ClipperPayoutService`: `max(0, min(B_cutoff − R_cutoff, B_now − R_now))`, where R is the net credits of clips with an open review. The minimum and TT fee follow the bank's country. Skip reasons `already_opened`, `open_ticket`, `suspended`, `no_bank`, `below_min`. `clip:open-payouts` runs daily at 00:10 MYT, CRITICAL.
+- **One payout seam (S14–S16, W7, W8).** `WithdrawalPayoutService` now owns approve, reject and record payout for every owner. It replaces the controller's methods and `AffiliateWithdrawalService::recordPayout()`; the controller, both Testing commands and the scenario seeder call it.
+  - A clipper ticket is re-planned at approve: it shrinks (audited in `withdrawal_changes`) or is rejected below the minimum.
+  - At completion it records the TT fee actually charged (audited) and posts one Advertising expense of the gross, linked by `budget_envelope_postings.withdrawal_id` (unique). `void()` refuses that posting.
+- **Accounting (T8–T11, S17–S20, W9).**
+  - The clip lines: accrued, paid, payable.
+  - `envelopeExpensesByCategory()` and the evidence check skip payout postings.
+  - Month close `net_sen` subtracts the clip accrual, and `preview()` returns `expenses_after_profit_sen` for the panel.
+  - CashPosition's two helpers take an owner type.
+  - The Register names the clipper. The evidence label is "Payout".
+  - The month-end pack fails v1 if the PekanClip payable does not roll forward.
+- **PekanClip panel (W10).** `/pekanclip` with Review (moved from `/admin/clips`), Clips, Clippers (Suspend/Reactivate), Payouts (worklist, approve, Record payout with the TT fee and the amount to send, first-payout and name-mismatch flags) and Settings (review, payout, sign-ups switch). The API is under `/api/pekanclip/*`.
+  - The campaign page keeps only Clip terms, with a link into the panel.
+  - The clip settings left the Campaigns page.
+  - `/admin/withdrawals` lists affiliates only.
+  - The withdrawals payload has `owner{type,id,name}` from one presenter.
+
+**Verified.**
+- Backend fast suite green. New tests:
+  - `ClipperPayoutPlanTest` (11, S13 cases with real numbers through the tracking seam);
+  - `ClipperPayoutCompletionTest` (6);
+  - `ClipAccountingTest` (4: three-month roll-forward, no double count, net, the roll-forward catching a missing posting);
+  - `PekanClipAdminTest` (5);
+  - `ClipperBankDetailsTest` (3);
+  - `FinancialScenarioTest` gains a PekanClip payout that moves no cash gap.
+- Concurrency suite on MySQL: `ClipperPayoutConcurrencyTest` (reversal vs opener, reversal vs approve, two openers, two completions) and the existing withdrawal and clip credit proofs, all green.
+- Admin `tsc`, lint, 29 tests and `next build` clean.
+- A real browser on a throwaway sqlite backend with five seeded clippers: Payouts showed the worklist (no bank, below minimum), the flags and an Indonesian ticket's TT fee; Record payout read "RM150.00 earned − RM16.00 TT fee, send RM134.00". Clippers, Settings, Clips and the Monthly Summary's PekanClip lines rendered. Throwaway servers and DB removed.
+
+**Gotchas.**
+- `git mv` stages immediately, so a later `git add backend && git commit` carried three admin renames into a backend commit; re-split before pushing.
+- `Clipper::create()` leaves `status` null in memory (the DB default is not read back); re-read the row before planning.
+- A "Marketing Budget" envelope is seeded by a migration, so tests use `firstOrCreate`.
+
+**Not done, by design.** The clipper's bank and payout pages are PR 8's; the accountant's answers (decision 15, S21) still gate the first payout.
