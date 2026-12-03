@@ -1,0 +1,26 @@
+/* GENERATED from storefront/src/lib/theme-presets.ts by scripts/sync-shared-files.mjs. Do not edit. */
+@theme {
+  --color-pc-primary: #6b38d4;
+  --color-pc-hover: #8455ef;
+  --color-pc-fixed: #e9ddff;
+  --color-pc-on-fixed: #23005c;
+  --color-pc-on-primary: #ffffff;
+  --color-pc-cyan: #57dffe;
+  --color-pc-teal: #00687a;
+  --color-pc-on-cyan: #00363f;
+  --color-pc-magenta: #b10e6b;
+  --color-pc-warning: #ffd700;
+  --color-pc-warning-text: #7a5200;
+  --color-pc-success: #2e7d32;
+  --color-pc-danger: #ba1a1a;
+  --color-pc-danger-container: #ffdad6;
+  --color-pc-ink: #19192f;
+  --color-pc-muted: #4b4550;
+  --color-pc-outline: #7b7486;
+  --color-pc-outline-variant: #cbc3b7;
+  --color-pc-page: #f7f4ec;
+  --color-pc-low: #fbf7ee;
+  --color-pc-container: #f2ede1;
+  --color-pc-high: #ece5d7;
+  --color-pc-card: #ffffff;
+}
