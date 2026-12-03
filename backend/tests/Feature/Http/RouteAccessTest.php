@@ -255,6 +255,7 @@ class RouteAccessTest extends TestCase
             'PATCH api/reviews/{review}/reject',
             'PATCH api/withdrawals/{withdrawal}/approve',
             'PATCH api/withdrawals/{withdrawal}/reject',
+            'PATCH api/withdrawals/{withdrawal}/transfer-fee',
             'POST api/clips/{clip}/review',
             'POST api/gallery/images',
             'POST api/games',

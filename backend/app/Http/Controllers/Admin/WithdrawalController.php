@@ -5,21 +5,20 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Withdrawal\CompleteWithdrawalRequest;
 use App\Http\Requests\Withdrawal\RejectWithdrawalRequest;
+use App\Http\Requests\Withdrawal\UpdateTransferFeeRequest;
 use App\Models\Affiliate;
 use App\Models\Withdrawal;
 use App\Services\Affiliate\AffiliateStatementService;
 use App\Services\Affiliate\AffiliateWithdrawalService;
-use App\Services\Ledger\InsufficientBalanceException;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
+use App\Services\Withdrawal\WithdrawalPayoutService;
 use App\Services\Withdrawal\WithdrawalStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -117,121 +116,30 @@ class WithdrawalController extends Controller
             || $lastApproved->bank_account_holder !== $withdrawal->bank_account_holder;
     }
 
-    /**
-     * WTH-5: at/above the configured threshold, approval requires a
-     * Super Admin who did not request this withdrawal. Below threshold,
-     * any admin.role user may approve — including their own request.
-     *
-     * Two admins can call this for the same Withdrawal at nearly the
-     * same time (e.g. both viewing the same pending row). Without a
-     * lock, both would read status=Pending before either commits, both
-     * pass the checks, and both write a ledger debit for one request —
-     * same double-processing risk class as the fix already applied to
-     * OrderFulfillmentService::fulfill(). The Withdrawal row itself is
-     * locked here (not just the ledger_accounts row LedgerService
-     * already locks inside withdraw()) because the thing that must be
-     * serialized per-request is "has this specific withdrawal already
-     * been approved," not just "is there enough balance."
-     */
-    public function approve(Request $request, Withdrawal $withdrawal): JsonResponse
+    /** WTH-5, ADR-148 S14: `WithdrawalPayoutService::approve()` (a clipper ticket is re-planned first). */
+    public function approve(Request $request, Withdrawal $withdrawal, WithdrawalPayoutService $payouts): JsonResponse
     {
-        $admin = $request->user();
-
-        $withdrawal = DB::transaction(function () use ($withdrawal, $admin) {
-            $locked = Withdrawal::query()->lockForUpdate()->findOrFail($withdrawal->id);
-
-            if ($locked->status !== WithdrawalStatus::Pending) {
-                throw ValidationException::withMessages([
-                    'status' => ['Only a pending withdrawal can be approved.'],
-                ]);
-            }
-
-            $threshold = config('withdrawals.maker_checker_threshold_sen');
-
-            if ($locked->amount >= $threshold) {
-                if ($admin->role !== 'super_admin') {
-                    throw ValidationException::withMessages([
-                        'amount' => ['Withdrawals at or above the maker-checker threshold require Super Admin approval.'],
-                    ]);
-                }
-
-                if ($admin->id === $locked->requested_by) {
-                    throw ValidationException::withMessages([
-                        'approved_by' => ['A different Super Admin must approve this withdrawal.'],
-                    ]);
-                }
-            }
-
-            try {
-                $this->ledger->withdraw(
-                    $locked->owner_type,
-                    $locked->owner_id,
-                    $locked->amount,
-                    referenceType: 'withdrawal',
-                    referenceId: $locked->id,
-                    createdBy: $admin->id,
-                );
-            } catch (InsufficientBalanceException $e) {
-                throw ValidationException::withMessages(['amount' => [$e->getMessage()]]);
-            }
-
-            $locked->update([
-                'status' => WithdrawalStatus::Approved,
-                'approved_by' => $admin->id,
-            ]);
-
-            return $locked;
-        });
-
-        return response()->json($withdrawal->fresh());
+        return response()->json($payouts->approve($withdrawal, $request->user())->fresh());
     }
 
-    /**
-     * Only valid from Pending for MVP — an Approved withdrawal already
-     * has its ledger debit written; reversing that is a deliberately
-     * deferred edge case (see docs/prd.md §14).
-     *
-     * Same TOCTOU risk class as approve() (see its doc comment): without
-     * a row lock, a reject() racing an approve() on the same Pending
-     * withdrawal could both read status=Pending before either commits —
-     * approve() debits the ledger and marks Approved, then reject()'s
-     * unconditional update() overwrites that to Rejected, leaving a
-     * withdrawal that says "rejected" while the ledger already paid it
-     * out. Locking the row here (and re-checking status after acquiring
-     * the lock) serializes the two the same way approve() does.
-     */
-    public function reject(RejectWithdrawalRequest $request, Withdrawal $withdrawal): JsonResponse
+    public function reject(RejectWithdrawalRequest $request, Withdrawal $withdrawal, WithdrawalPayoutService $payouts): JsonResponse
     {
-        $admin = $request->user();
-        $adminNote = $request->validated('admin_note');
-
-        $withdrawal = DB::transaction(function () use ($withdrawal, $admin, $adminNote) {
-            $locked = Withdrawal::query()->lockForUpdate()->findOrFail($withdrawal->id);
-
-            if ($locked->status !== WithdrawalStatus::Pending) {
-                throw ValidationException::withMessages([
-                    'status' => ['Only a pending withdrawal can be rejected.'],
-                ]);
-            }
-
-            $locked->update([
-                'status' => WithdrawalStatus::Rejected,
-                'approved_by' => $admin->id,
-                'admin_note' => $adminNote,
-            ]);
-
-            return $locked;
-        });
-
-        return response()->json($withdrawal->fresh());
+        return response()->json($payouts->reject($withdrawal, $request->user(), $request->validated('admin_note'))->fresh());
     }
 
-    /** ADR-083 2026-11-25 addendum, decision 7: `AffiliateWithdrawalService::recordPayout()` is the one writer. */
-    public function complete(CompleteWithdrawalRequest $request, Withdrawal $withdrawal, AffiliateWithdrawalService $payouts): JsonResponse
+    /** ADR-083 2026-11-25 addendum, decision 7; ADR-148 S15, S16: `WithdrawalPayoutService::recordPayout()` is the one writer. */
+    public function complete(CompleteWithdrawalRequest $request, Withdrawal $withdrawal, WithdrawalPayoutService $payouts): JsonResponse
     {
-        $paid = $payouts->recordPayout($withdrawal, $request->validated('transferred_on'), $request->validated('bank_reference'), $request->file('proof'));
+        $fee = $request->validated('transfer_fee_sen');
+        $paid = $payouts->recordPayout($withdrawal, $request->user(), $request->validated('transferred_on'), $request->validated('bank_reference'), $request->file('proof'), $fee === null ? null : (int) $fee);
 
         return response()->json($paid->fresh());
+    }
+
+    /** ADR-148 decision 39: the TT fee on a Pending clipper ticket, audited. */
+    public function updateTransferFee(UpdateTransferFeeRequest $request, Withdrawal $withdrawal, WithdrawalPayoutService $payouts): JsonResponse
+    {
+        return response()->json($payouts->updateTransferFee($withdrawal, (int) $request->validated('transfer_fee_sen'), $request->user())->fresh());
     }
 
     public function downloadProof(Withdrawal $withdrawal): StreamedResponse

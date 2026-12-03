@@ -2,7 +2,6 @@
 
 namespace Database\Seeders\FinancialScenario;
 
-use App\Http\Controllers\Admin\WithdrawalController;
 use App\Models\BudgetEnvelope;
 use App\Models\ChipSettledTransaction;
 use App\Models\CurrencyRate;
@@ -20,14 +19,13 @@ use App\Services\Accounting\FundType;
 use App\Services\Accounting\PaidFrom;
 use App\Services\Accounting\SettlementReconciliationService;
 use App\Services\Accounting\SupplierFundingService;
-use App\Services\Affiliate\AffiliateWithdrawalService;
 use App\Services\Fulfillment\OrderResendService;
 use App\Services\Ledger\LedgerService;
 use App\Services\Membership\MembershipSessionTokenService;
 use App\Services\Order\PaymentStatus;
 use App\Services\Reseller\ResellerWalletTopupService;
+use App\Services\Withdrawal\WithdrawalPayoutService;
 use App\Services\Withdrawal\WithdrawalStatus;
-use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -171,11 +169,9 @@ trait MoneyFlows
             'status' => WithdrawalStatus::Pending,
         ]);
 
-        $request = Request::create('/', 'PATCH');
-        $request->setUserResolver(fn () => $this->admin);
-        $controller = app(WithdrawalController::class);
-        $controller->approve($request, $withdrawal);
-        app(AffiliateWithdrawalService::class)->recordPayout($withdrawal, now('Asia/Kuala_Lumpur')->toDateString(), 'SCENARIO-PAYOUT', UploadedFile::fake()->create('payout.pdf', 10, 'application/pdf'));
+        $payouts = app(WithdrawalPayoutService::class);
+        $payouts->approve($withdrawal, $this->admin);
+        $payouts->recordPayout($withdrawal, $this->admin, now('Asia/Kuala_Lumpur')->toDateString(), 'SCENARIO-PAYOUT', UploadedFile::fake()->create('payout.pdf', 10, 'application/pdf'));
         $this->bank(-$amountSen);
 
         return $withdrawal->fresh();

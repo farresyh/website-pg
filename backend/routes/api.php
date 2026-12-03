@@ -581,6 +581,7 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::patch('/{withdrawal}/approve', [WithdrawalController::class, 'approve'])->middleware('mfa.stepup');
         Route::patch('/{withdrawal}/reject', [WithdrawalController::class, 'reject']);
         Route::post('/{withdrawal}/complete', [WithdrawalController::class, 'complete'])->middleware('mfa.stepup');
+        Route::patch('/{withdrawal}/transfer-fee', [WithdrawalController::class, 'updateTransferFee']);
         Route::get('/{withdrawal}/proof', [WithdrawalController::class, 'downloadProof']);
         // ADR-152 decision 7: the Commission Statement of the month this ticket pays.
         Route::get('/{withdrawal}/statement/{format}', [WithdrawalController::class, 'downloadStatement'])
