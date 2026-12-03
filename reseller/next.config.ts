@@ -32,7 +32,8 @@ const csp = (turnstile: boolean) => [
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}${turnstile ? " https://challenges.cloudflare.com" : ""}`,
   ...(turnstile ? ["frame-src https://challenges.cloudflare.com"] : []),
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: blob: https://cdn.pekangame.space${apiOrigin ? ` ${apiOrigin}` : ""}`,
+  // ADR-148 PR 7 (C2): a connected TikTok account's picture loads from TikTok's own CDN, never stored.
+  `img-src 'self' data: blob: https://cdn.pekangame.space https://*.tiktokcdn.com https://*.tiktokcdn-us.com${apiOrigin ? ` ${apiOrigin}` : ""}`,
   "font-src 'self'",
   `connect-src 'self'${apiOrigin ? ` ${apiOrigin}` : ""}`,
   "object-src 'none'",

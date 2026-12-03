@@ -51,6 +51,11 @@ final class ClipperOAuthService
     /** @return string the clippers-site URL the browser goes to next */
     public function googleCallback(?string $code, ?string $state, ?string $error): string
     {
+        return $this->once($state, fn () => $this->finishGoogle($code, $state, $error));
+    }
+
+    private function finishGoogle(?string $code, ?string $state, ?string $error): string
+    {
         $saved = $this->take('state', $state);
         if (($saved['purpose'] ?? null) !== 'google' || $error !== null || $code === null) {
             return self::site('/login', ['error' => 'google_cancelled']);
@@ -135,6 +140,11 @@ final class ClipperOAuthService
     /** @return string the clippers-site accounts page, with `connected` or an `error` code */
     public function tiktokCallback(?string $code, ?string $state, ?string $error): string
     {
+        return $this->once($state, fn () => $this->finishTikTok($code, $state, $error));
+    }
+
+    private function finishTikTok(?string $code, ?string $state, ?string $error): string
+    {
         $saved = $this->take('state', $state);
         if (($saved['purpose'] ?? null) !== 'tiktok') {
             return self::site('/accounts', ['error' => 'connect_expired']);
@@ -178,6 +188,32 @@ final class ClipperOAuthService
         }
 
         return self::site('/accounts', ['connected' => 'tiktok']);
+    }
+
+    /**
+     * A callback answered once per state. Found in the live Sandbox test (2026-12-03): the browser
+     * hit the TikTok callback twice, and the second hit, finding its state spent, showed "expired"
+     * over a connection that had worked. Now a repeat within two minutes gets the first answer,
+     * and the lock makes two hits at the same moment wait for each other rather than race.
+     *
+     * @param  callable(): string  $run
+     */
+    private function once(?string $state, callable $run): string
+    {
+        if ($state === null || $state === '' || strlen($state) > 128) {
+            return $run();
+        }
+
+        return Cache::lock("clip-oauth-callback:{$state}", 30)->block(20, function () use ($state, $run) {
+            $done = Cache::get("clip-oauth-done:{$state}");
+            if (is_string($done)) {
+                return $done;
+            }
+            $url = $run();
+            Cache::put("clip-oauth-done:{$state}", $url, 120);
+
+            return $url;
+        });
     }
 
     /** @param  array<string, mixed>  $value */

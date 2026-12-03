@@ -232,12 +232,16 @@ class TikTokClipPlatformTest extends TestCase
         Http::assertSent(fn (Request $r) => $r->url() === self::REVOKE);
     }
 
-    public function test_a_state_is_single_use_and_a_forged_one_does_nothing(): void
+    public function test_a_state_is_single_use_a_repeated_callback_gets_the_same_answer_and_a_forged_one_does_nothing(): void
     {
         $state = $this->startConnect();
         Http::fake([self::TOKEN => Http::response(self::tokens('9')), self::USER => Http::response(['data' => ['user' => []], 'error' => ['code' => 'ok']])]);
 
         $this->get("/api/clipper/oauth/tiktok/callback?code=c1&state={$state}")->assertRedirect('https://clippers.test/accounts?connected=tiktok');
+        // Live Sandbox test 2026-12-03: the browser hit the callback twice; the second hit must
+        // not show "expired" over a connection that worked, nor exchange the code again.
+        $this->get("/api/clipper/oauth/tiktok/callback?code=c1&state={$state}")->assertRedirect('https://clippers.test/accounts?connected=tiktok');
+        $this->travel(3)->minutes();
         $this->get("/api/clipper/oauth/tiktok/callback?code=c1&state={$state}")->assertRedirect('https://clippers.test/accounts?error=connect_expired');
         $this->get('/api/clipper/oauth/tiktok/callback?code=c1&state=forged')->assertRedirect('https://clippers.test/accounts?error=connect_expired');
         Http::assertSentCount(2);
