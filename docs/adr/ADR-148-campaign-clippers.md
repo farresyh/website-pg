@@ -600,7 +600,7 @@ Grilled with the founder the same day (Q1–Q5).
 **Decision (founder, 2026-12-04).**
 - **The palette stays the PekanGame theme (F1 unchanged).** The refine changes hierarchy, not colours. A PekanClip-only palette was offered and set aside until this has been seen.
 - **G10 revised.** Hard shadows go only on the main CTA and on the card a section is about (`raised`). Ordinary cards take a light border, and lists use dividers. Fewer uppercase labels: buttons and links use sentence case.
-- **The rate badge is ink with white text, and magenta moves to the landing's two bold blocks** (founder, 2026-12-04): the rules strip and the calculator's result panel. On magenta, cyan is kept only for the large values (4.3:1, AA for large text); small text is white (6.7:1).
+- **The rate badge is ink with white text.** It replaces magenta, which the v2 design system reserved for it.
 - **The landing.**
   - "Get paid" is in violet, and the lead is shorter.
   - The hero is one dominant clip preview, a clearly labelled placeholder until creator art is cleared with the KOL (decision 13), with a smaller mascot.
