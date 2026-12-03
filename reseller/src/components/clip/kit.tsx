@@ -7,11 +7,15 @@ import Link from "next/link";
  * elements first; no PrimeReact under `app/clip` or `components/clip` (F1).
  *
  * One filled violet (primary) button per viewport; everything else is outline or text.
+ *
+ * Visual refine (founder, 2026-12-04): hard shadows only on the primary CTA and on cards marked
+ * `raised` (the one card a section is about); ordinary cards take a light border, and lists use
+ * dividers. Fewer uppercase labels; the rate badge is ink, not magenta.
  */
 
 const BUTTON = {
   primary: "bg-pc-primary text-pc-on-primary border-pc-ink shadow-pc-4 hover:bg-pc-hover",
-  outline: "bg-pc-card text-pc-ink border-pc-ink shadow-pc-4 hover:bg-pc-low",
+  outline: "bg-pc-card text-pc-ink border-pc-ink hover:bg-pc-low",
   danger: "bg-pc-danger text-pc-on-primary border-pc-ink shadow-pc-2",
   text: "bg-transparent text-pc-primary border-transparent hover:underline",
 } as const;
@@ -19,7 +23,7 @@ const BUTTON = {
 export type ButtonVariant = keyof typeof BUTTON;
 
 export function buttonClass(variant: ButtonVariant = "outline", extra = ""): string {
-  return `inline-flex min-h-11 items-center justify-center gap-2 rounded-[6px] border-2 px-5 font-pc-body text-sm font-semibold uppercase tracking-[0.02em] transition-[transform,background-color] active:translate-x-px active:translate-y-px disabled:cursor-not-allowed disabled:border-pc-outline-variant disabled:bg-pc-high disabled:text-pc-muted disabled:shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pc-cyan ${BUTTON[variant]} ${extra}`;
+  return `inline-flex min-h-11 items-center justify-center gap-2 rounded-[6px] border-2 px-5 font-pc-body text-sm font-semibold transition-[transform,background-color] active:translate-x-px active:translate-y-px disabled:cursor-not-allowed disabled:border-pc-outline-variant disabled:bg-pc-high disabled:text-pc-muted disabled:shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pc-cyan ${BUTTON[variant]} ${extra}`;
 }
 
 export function Button({ variant = "outline", className = "", ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }) {
@@ -30,8 +34,20 @@ export function ButtonLink({ variant = "outline", className = "", ...props }: Re
   return <Link {...props} className={buttonClass(variant, className)} />;
 }
 
-export function Card({ children, className = "", as: Tag = "section" }: { children: React.ReactNode; className?: string; as?: "section" | "div" | "li" | "article" }) {
-  return <Tag className={`rounded-[8px] border-2 border-pc-ink bg-pc-card shadow-pc-4 ${className}`}>{children}</Tag>;
+export function Card({
+  children,
+  className = "",
+  as: Tag = "section",
+  raised = false,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  as?: "section" | "div" | "li" | "article";
+  /** The one card a section is about: ink border and a hard shadow. Others stay light. */
+  raised?: boolean;
+}) {
+  const edge = raised ? "border-2 border-pc-ink shadow-pc-4" : "border border-pc-outline-variant";
+  return <Tag className={`rounded-[8px] bg-pc-card ${edge} ${className}`}>{children}</Tag>;
 }
 
 export function Eyebrow({ children, className = "" }: { children: React.ReactNode; className?: string }) {
@@ -108,10 +124,10 @@ export function Badge({ kind, children }: { kind: BadgeKind; children: React.Rea
   );
 }
 
-/** The rate badge, magenta's one use (design system §1). */
+/** The rate badge: ink with white text (founder, 2026-12-04; was magenta). */
 export function RateBadge({ sen, per }: { sen: number; per: string }) {
   return (
-    <span className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-[4px] border-2 border-pc-ink bg-pc-magenta px-2 font-pc-mono text-[13px] font-bold text-pc-on-primary">
+    <span className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-[4px] bg-pc-ink px-2 font-pc-mono text-[13px] font-bold text-pc-page">
       {rm(sen)}
       <span className="text-[11px] font-normal">/ {per}</span>
     </span>
@@ -148,19 +164,29 @@ export function BudgetBar({ usedPercent, leftSen, usedLabel, leftLabel }: { used
   );
 }
 
-export function MetricTile({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: "danger" }) {
+/** A metric; `featured` is the one figure a page is about (Ready for payout on Overview). */
+export function MetricTile({ label, value, hint, tone, featured = false }: { label: string; value: string; hint?: string; tone?: "danger"; featured?: boolean }) {
+  if (featured) {
+    return (
+      <div className="rounded-[8px] border-2 border-pc-ink bg-pc-primary p-5 text-pc-on-primary shadow-pc-4">
+        <p className="font-pc-body text-xs font-semibold uppercase tracking-[0.08em] opacity-80">{label}</p>
+        <p className={`mt-2 font-pc-mono text-[32px] font-bold leading-none md:text-[40px] ${tone === "danger" ? "text-pc-danger-container" : ""}`}>{value}</p>
+        {hint && <p className="mt-2 font-pc-body text-sm opacity-80">{hint}</p>}
+      </div>
+    );
+  }
   return (
-    <Card className="p-5" as="div">
+    <div className="rounded-[8px] border border-pc-outline-variant bg-pc-card p-5">
       <Eyebrow>{label}</Eyebrow>
-      <p className={`mt-2 font-pc-mono text-[28px] font-bold leading-none md:text-[36px] ${tone === "danger" ? "text-pc-danger" : "text-pc-ink"}`}>{value}</p>
+      <p className={`mt-2 font-pc-mono text-2xl font-bold leading-none md:text-[28px] ${tone === "danger" ? "text-pc-danger" : "text-pc-ink"}`}>{value}</p>
       {hint && <p className="mt-2 font-pc-body text-sm text-pc-muted">{hint}</p>}
-    </Card>
+    </div>
   );
 }
 
 export function EmptyState({ title, text, action }: { title: string; text: string; action?: React.ReactNode }) {
   return (
-    <div className="flex flex-col items-start gap-2 rounded-[8px] border-2 border-dashed border-pc-ink bg-pc-low p-6">
+    <div className="flex flex-col items-start gap-2 rounded-[8px] border border-dashed border-pc-outline bg-pc-low p-6">
       <p className="font-pc-display text-lg font-semibold text-pc-ink">{title}</p>
       <p className="font-pc-body text-sm text-pc-muted">{text}</p>
       {action}

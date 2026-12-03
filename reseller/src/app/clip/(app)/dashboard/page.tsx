@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CampaignRow, ClipRow, LadderCard, monthLabel, NextPayoutCard } from "@/components/clip/blocks";
+import { CampaignRow, ClipList, ClipRow, LadderCard, monthLabel, NextPayoutCard } from "@/components/clip/blocks";
 import { useClip } from "@/components/clip/ClipLocale";
 import { ButtonLink, Card, EmptyState, Loading, MetricTile, Notice, PageTitle, rm, SectionTitle, views } from "@/components/clip/kit";
 import { useClipRules } from "@/components/clip/useClipRules";
@@ -54,7 +54,7 @@ export default function ClipOverviewPage() {
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <MetricTile label={o.views} value={views(data.metrics.views_30d)} hint={o.viewsHint} />
         <MetricTile label={o.earned} value={rm(data.metrics.earned_this_month_sen)} hint={o.earnedHint} tone={data.metrics.earned_this_month_sen < 0 ? "danger" : undefined} />
-        <MetricTile label={t.site.ladder.readyTitle} value={rm(data.metrics.ready_sen)} hint={fill(o.readyHint, window)} tone={data.metrics.ready_sen < 0 ? "danger" : undefined} />
+        <MetricTile featured label={t.site.ladder.readyTitle} value={rm(data.metrics.ready_sen)} hint={fill(o.readyHint, window)} tone={data.metrics.ready_sen < 0 ? "danger" : undefined} />
         <MetricTile label={o.clips} value={String(data.metrics.clips_submitted)} hint={fill(o.clipsHint, { n: data.your_campaigns.length })} />
       </div>
 
@@ -69,7 +69,7 @@ export default function ClipOverviewPage() {
               { title: o.step1Title, text: o.step1Text, ok: data.has_connected_account, href: "/accounts", cta: o.connect },
               { title: o.step2Title, text: o.step2Text, ok: false, href: "/campaigns", cta: o.browse },
             ].map((step, i) => (
-              <li key={step.title} className="flex flex-wrap items-center gap-4 rounded-[8px] border-2 border-pc-ink bg-pc-card p-4">
+              <li key={step.title} className="flex flex-wrap items-center gap-4 rounded-[8px] border border-pc-outline-variant bg-pc-card p-4">
                 <span className={`grid size-8 shrink-0 place-items-center rounded-full border-2 border-pc-ink font-pc-mono text-sm font-bold ${step.ok ? "bg-pc-success text-pc-on-primary" : "bg-pc-cyan text-pc-on-cyan"}`}>
                   {step.ok ? "✓" : i + 1}
                 </span>
@@ -93,7 +93,7 @@ export default function ClipOverviewPage() {
         <SectionTitle
           title={o.recent}
           action={
-            <a href="/clips" className="text-sm font-semibold uppercase text-pc-primary hover:underline">
+            <a href="/clips" className="text-sm font-semibold text-pc-primary hover:underline">
               {o.seeAll}
             </a>
           }
@@ -101,11 +101,11 @@ export default function ClipOverviewPage() {
         {data.recent_clips.length === 0 ? (
           <EmptyState title={o.noClipsTitle} text={o.noClipsText} />
         ) : (
-          <ul className="space-y-3">
+          <ClipList>
             {data.recent_clips.map((c) => (
               <ClipRow key={c.id} clip={c} rules={rules} />
             ))}
-          </ul>
+          </ClipList>
         )}
       </section>
 
@@ -114,7 +114,7 @@ export default function ClipOverviewPage() {
           <SectionTitle
             title={o.yourCampaigns}
             action={
-              <a href="/campaigns" className="text-sm font-semibold uppercase text-pc-primary hover:underline">
+              <a href="/campaigns" className="text-sm font-semibold text-pc-primary hover:underline">
                 {o.allCampaigns}
               </a>
             }
