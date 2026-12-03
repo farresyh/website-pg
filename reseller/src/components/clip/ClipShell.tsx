@@ -26,7 +26,7 @@ export default function ClipShell({ children }: { children: React.ReactNode }) {
             </span>
           </Link>
           <nav className="ml-auto flex items-center gap-4 text-sm">
-            <Link href={signedIn ? "/home" : "/login"} className="text-ink-muted hover:text-ink">
+            <Link href={signedIn ? "/dashboard" : "/login"} className="text-ink-muted hover:text-ink">
               {signedIn ? t.nav.home : t.nav.login}
             </Link>
             <label className="flex items-center gap-1.5 text-ink-muted">

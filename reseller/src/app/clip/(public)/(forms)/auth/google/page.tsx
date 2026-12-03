@@ -7,6 +7,8 @@ import { useClip, writeLocaleCookie } from "@/components/clip/ClipLocale";
 import { ErrorNote } from "@/components/composites";
 import { ClipApiError, googleNonce, googleSession, setPendingGoogleSignup } from "@/lib/clip/api";
 import { setClipSession } from "@/lib/clip/session";
+import { NEXT_KEY } from "@/lib/clip/api";
+import { safeNext } from "@/lib/clip/next-path";
 
 /**
  * ADR-148 PR 7 (M5–M7): where the Google callback sends the browser, `/auth/google?code=…`. The
@@ -39,7 +41,8 @@ export default function ClipGoogleReturnPage() {
         }
         setClipSession(result);
         writeLocaleCookie(result.clipper.language);
-        router.replace("/home");
+        router.replace(safeNext(window.sessionStorage.getItem(NEXT_KEY)));
+        window.sessionStorage.removeItem(NEXT_KEY);
         router.refresh();
       } catch (err) {
         setError(err instanceof ClipApiError ? t.google.errors.google_expired : t.common.networkError);

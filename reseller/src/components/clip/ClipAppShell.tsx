@@ -3,40 +3,58 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useClip, useSetLocale } from "@/components/clip/ClipLocale";
+import { ClipLogo } from "@/components/clip/Brand";
+import { useClip } from "@/components/clip/ClipLocale";
+import { rm } from "@/components/clip/kit";
+import { LangSwitch } from "@/components/clip/LangSwitch";
+import { useClipRules } from "@/components/clip/useClipRules";
 import { useClipSession } from "@/components/clip/useClipSession";
 import { logout } from "@/lib/clip/api";
-import { isLocale, LOCALE_LABELS, LOCALES, type Dictionary } from "@/lib/clip/i18n";
+import { fill, type Dictionary } from "@/lib/clip/i18n";
 import { getClipSession } from "@/lib/clip/session";
 
-/** ADR-148 (PekanClip): the signed-in menu, grouped like the reference (work, earnings, account). */
+/**
+ * ADR-148 PR 8 (FigCraft v2 "App Shell / Sidebar"): the signed-in clipper frame.
+ * - Desktop: a 264px sidebar (Workspace, Money, Account, "Coming later"), the payout-window card
+ *   from the rules (F8), the clipper and Log out; a topbar with a mono breadcrumb and BM / ID / EN.
+ * - Mobile: a topbar (logo, language, avatar menu) and a floating ink bottom nav with 4 tabs
+ *   (F9: no "+" button, no notifications bell).
+ */
 export const CLIP_NAV = (t: Dictionary) => [
-  { group: t.nav.groupWork, items: [
-    { href: "/home", label: t.nav.dashboard },
-    { href: "/campaigns", label: t.nav.campaigns, soon: true },
-    { href: "/clips", label: t.nav.clips, soon: true },
-  ] },
-  { group: t.nav.groupMoney, items: [{ href: "/earnings", label: t.nav.earnings, soon: true }] },
-  { group: t.nav.groupAccount, items: [
-    { href: "/accounts", label: t.nav.accounts },
-    { href: "/profile", label: t.nav.profile },
-  ] },
+  {
+    group: t.site.shell.workspace,
+    items: [
+      { href: "/dashboard", label: t.site.shell.overview },
+      { href: "/campaigns", label: t.nav.campaigns },
+      { href: "/clips", label: t.nav.clips },
+    ],
+  },
+  { group: t.site.shell.money, items: [{ href: "/earnings", label: t.nav.earnings }] },
+  {
+    group: t.site.shell.account,
+    items: [
+      { href: "/accounts", label: t.nav.accounts },
+      { href: "/profile", label: t.nav.profile },
+    ],
+  },
 ];
 
+const isActive = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
+
 export default function ClipAppShell({ children }: { children: React.ReactNode }) {
-  const { locale, t } = useClip();
-  const setLocale = useSetLocale();
+  const { t } = useClip();
   const router = useRouter();
   const pathname = usePathname().replace(/^\/clip/, "") || "/";
   const session = useClipSession();
-  const [open, setOpen] = useState(false);
+  const rules = useClipRules();
+  const [menu, setMenu] = useState(false);
 
   // The cookie can outlive the tab's sessionStorage (a new tab): sign out cleanly instead of waiting.
   useEffect(() => {
     if (getClipSession() === null) {
-      logout("").then(() => router.replace("/login"));
+      logout("").then(() => router.replace(`/login?next=${encodeURIComponent(pathname)}`));
     }
-  }, [router]);
+  }, [router, pathname]);
 
   async function signOut() {
     await logout(session?.token ?? "");
@@ -44,99 +62,140 @@ export default function ClipAppShell({ children }: { children: React.ReactNode }
     router.refresh();
   }
 
-  const nav = (
-    <nav className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-4" aria-label={t.nav.menu}>
-      {CLIP_NAV(t).map((section) => (
-        <div key={section.group}>
-          <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-subtle">{section.group}</p>
-          <ul className="space-y-0.5">
-            {section.items.map((item) => {
-              const active = pathname === item.href;
-              return (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    onClick={() => setOpen(false)}
-                    aria-current={active ? "page" : undefined}
-                    className={`flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm ${active ? "bg-subtle font-semibold text-ink" : "text-ink-muted hover:bg-subtle hover:text-ink"}`}
-                  >
-                    <span className="min-w-0">{item.label}</span>
-                    {item.soon && <span className="shrink-0 whitespace-nowrap rounded bg-canvas px-1.5 py-0.5 text-[10px] font-medium text-ink-subtle">{t.dashboard.comingSoon}</span>}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
-    </nav>
-  );
-
-  const footer = (
-    <div className="space-y-3 border-t border-border p-4">
-      {session && (
-        <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-ink">{session.clipper.display_name}</p>
-          <p className="truncate text-xs text-ink-subtle">{session.clipper.email}</p>
-        </div>
-      )}
-      <select
-        aria-label={t.nav.language}
-        value={locale}
-        onChange={(e) => isLocale(e.target.value) && setLocale(e.target.value)}
-        className="w-full rounded-md border border-border bg-surface px-2 py-1.5 text-sm text-ink"
-      >
-        {LOCALES.map((l) => (
-          <option key={l} value={l}>
-            {LOCALE_LABELS[l]}
-          </option>
-        ))}
-      </select>
-      <button type="button" onClick={signOut} className="w-full rounded-md border border-border-strong px-3 py-1.5 text-sm text-ink hover:bg-subtle">
-        {t.nav.logout}
-      </button>
-    </div>
-  );
-
-  const brand = (
-    <Link href="/home" className="flex items-center gap-2.5">
-      <span className="grid h-[30px] w-[30px] place-items-center rounded-md bg-ink text-[13px] font-bold tracking-tight text-surface">PC</span>
-      <span className="text-[15px] font-bold tracking-tight text-ink">
-        Pekan<span className="text-cyan-600">Clip</span>
-      </span>
-    </Link>
-  );
+  const nav = CLIP_NAV(t);
+  const current = nav.flatMap((s) => s.items).find((i) => isActive(pathname, i.href));
+  const initial = (session?.clipper.display_name ?? "?").trim().charAt(0).toUpperCase();
 
   return (
-    <div className="min-h-screen bg-canvas lg:flex">
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-border bg-surface lg:sticky lg:top-0 lg:flex lg:h-screen">
-        <div className="px-5 py-4">{brand}</div>
-        {nav}
-        {footer}
+    <div className="min-h-screen bg-pc-page font-pc-body text-pc-ink lg:flex">
+      <aside className="hidden w-[264px] shrink-0 flex-col gap-1 border-r-2 border-pc-ink bg-pc-low px-4 py-6 lg:sticky lg:top-0 lg:flex lg:h-screen lg:overflow-y-auto">
+        <ClipLogo href="/dashboard" />
+        <nav className="mt-5 flex flex-col gap-1" aria-label={t.nav.menu}>
+          {nav.map((section) => (
+            <div key={section.group} className="mb-3 flex flex-col gap-1">
+              <p className="px-1 pb-1 text-xs font-semibold uppercase tracking-[0.08em] text-pc-muted">{section.group}</p>
+              {section.items.map((item) => {
+                const active = isActive(pathname, item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className={`flex items-center gap-3 rounded-[6px] border-2 px-3 py-2.5 text-[15px] font-semibold ${active ? "border-pc-ink bg-pc-fixed text-pc-on-fixed shadow-pc-2" : "border-transparent text-pc-ink hover:bg-pc-container"}`}
+                  >
+                    <span aria-hidden className={`size-5 rounded-[5px] border-2 ${active ? "border-pc-primary" : "border-pc-ink"}`} />
+                    {item.label}
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
+          <p className="px-1 pb-1 text-xs font-semibold uppercase tracking-[0.08em] text-pc-muted">{t.site.shell.later}</p>
+          <span aria-disabled className="flex items-center gap-3 rounded-[6px] border-2 border-transparent px-3 py-2.5 text-[15px] text-pc-outline">
+            <span aria-hidden className="size-5 rounded-[5px] border-2 border-pc-outline" />
+            <span className="flex-1">{t.site.shell.leaderboard}</span>
+            <span aria-hidden className="size-1.5 rounded-full bg-pc-outline-variant" />
+          </span>
+        </nav>
+
+        <div className="mt-auto flex flex-col gap-3 pt-6">
+          {rules && (
+            <div className="rounded-[8px] border-2 border-pc-ink bg-pc-card p-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.08em] text-pc-muted">{t.site.shell.payoutWindow}</p>
+              <p className="mt-1.5 font-pc-display text-base font-semibold">{fill(t.site.shell.payoutDays, { first: rules.payout_first_day, last: rules.payout_last_day })}</p>
+              <p className="mt-1 font-pc-mono text-sm text-pc-muted">
+                {fill(t.site.shell.minMy, { amount: rm(rules.payout_min_my_sen) })}
+                <br />
+                {fill(t.site.shell.minAbroad, { amount: rm(rules.payout_min_foreign_sen) })}
+              </p>
+            </div>
+          )}
+          <div className="flex items-center gap-3 border-t-2 border-pc-ink pt-4">
+            <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full border-2 border-pc-ink bg-pc-fixed font-semibold text-pc-on-fixed">{initial}</span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold">{session?.clipper.display_name}</p>
+              <p className="truncate font-pc-mono text-xs text-pc-muted">{session?.clipper.email}</p>
+            </div>
+            <button type="button" onClick={signOut} className="text-xs font-semibold text-pc-primary hover:underline">
+              {t.nav.logout}
+            </button>
+          </div>
+        </div>
       </aside>
 
-      <header className="flex items-center justify-between border-b border-border bg-surface px-4 py-3 lg:hidden">
-        {brand}
-        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="rounded-md border border-border px-3 py-1.5 text-sm text-ink">
-          {t.nav.menu}
-        </button>
-      </header>
-      {open && (
-        <div className="flex flex-col border-b border-border bg-surface lg:hidden">
-          {nav}
-          {footer}
-        </div>
-      )}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Desktop topbar */}
+        <header className="hidden h-[72px] items-center justify-between border-b-2 border-pc-ink bg-pc-page px-10 lg:flex">
+          <p className="font-pc-mono text-sm text-pc-muted">
+            {t.site.shell.workspace} / <span className="text-pc-ink">{current?.label ?? ""}</span>
+          </p>
+          <LangSwitch />
+        </header>
 
-      <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-8">
-        <div className="mx-auto max-w-4xl">{children}</div>
-        <footer className="mx-auto mt-12 flex max-w-4xl flex-wrap gap-x-4 gap-y-2 border-t border-border pt-5 text-xs">
-          <Link href="/terms" className="text-ink-muted underline underline-offset-2 hover:text-ink">{t.nav.terms}</Link>
-          <Link href="/privacy" className="text-ink-muted underline underline-offset-2 hover:text-ink">{t.nav.privacy}</Link>
-          <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer" className="text-ink-muted underline underline-offset-2 hover:text-ink">{t.footer.youtubeTerms}</a>
-          <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer" className="text-ink-muted underline underline-offset-2 hover:text-ink">{t.footer.googlePrivacy}</a>
-        </footer>
-      </main>
+        {/* Mobile topbar */}
+        <header className="flex h-[60px] items-center justify-between gap-3 border-b-2 border-pc-ink bg-pc-page px-4 lg:hidden">
+          <ClipLogo href="/dashboard" size="sm" />
+          <div className="flex items-center gap-2">
+            <LangSwitch />
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setMenu((v) => !v)}
+                aria-expanded={menu}
+                aria-label={t.site.shell.more}
+                className="grid size-9 place-items-center rounded-full border-2 border-pc-ink bg-pc-fixed font-semibold text-pc-on-fixed"
+              >
+                {initial}
+              </button>
+              {menu && (
+                <div className="absolute right-0 top-11 z-30 w-52 rounded-[8px] border-2 border-pc-ink bg-pc-card p-1 shadow-pc-4">
+                  {[
+                    { href: "/profile", label: t.nav.profile },
+                    { href: "/accounts", label: t.nav.accounts },
+                  ].map((i) => (
+                    <Link key={i.href} href={i.href} onClick={() => setMenu(false)} className="block rounded-[6px] px-3 py-2 text-sm font-semibold hover:bg-pc-low">
+                      {i.label}
+                    </Link>
+                  ))}
+                  <button type="button" onClick={signOut} className="block w-full rounded-[6px] px-3 py-2 text-left text-sm font-semibold text-pc-primary hover:bg-pc-low">
+                    {t.nav.logout}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 px-4 pb-32 pt-6 md:px-10 md:pt-10 lg:pb-12">
+          <div className="mx-auto max-w-[1096px]">{children}</div>
+          <footer className="mx-auto mt-14 flex max-w-[1096px] flex-wrap gap-x-4 gap-y-2 border-t-2 border-pc-outline-variant pt-5 text-xs">
+            <Link href="/terms" className="text-pc-muted underline underline-offset-2 hover:text-pc-ink">{t.nav.terms}</Link>
+            <Link href="/privacy" className="text-pc-muted underline underline-offset-2 hover:text-pc-ink">{t.nav.privacy}</Link>
+            <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer" className="text-pc-muted underline underline-offset-2 hover:text-pc-ink">{t.footer.youtubeTerms}</a>
+            <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer" className="text-pc-muted underline underline-offset-2 hover:text-pc-ink">{t.footer.googlePrivacy}</a>
+          </footer>
+        </main>
+
+        {/* Mobile bottom nav: 4 tabs (F9), hidden on a campaign page, which shows its own sticky bar. */}
+        {!/^\/campaigns\/\d+$/.test(pathname) && (
+          <nav aria-label={t.nav.menu} className="fixed inset-x-4 bottom-4 z-20 grid h-[68px] grid-cols-4 rounded-[34px] border-2 border-pc-ink bg-pc-ink px-2 shadow-pc-4 lg:hidden">
+            {[
+              { href: "/dashboard", label: t.site.shell.overview },
+              { href: "/campaigns", label: t.nav.campaigns },
+              { href: "/clips", label: t.nav.clips },
+              { href: "/earnings", label: t.site.shell.money },
+            ].map((i) => {
+              const active = isActive(pathname, i.href);
+              return (
+                <Link key={i.href} href={i.href} aria-current={active ? "page" : undefined} className="flex flex-col items-center justify-center gap-1 text-[11px] font-semibold">
+                  <span aria-hidden className={`size-5 rounded-[5px] border-2 ${active ? "border-pc-cyan bg-pc-cyan" : "border-pc-page/70"}`} />
+                  <span className={active ? "text-pc-cyan" : "text-pc-page/80"}>{i.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+        )}
+      </div>
     </div>
   );
 }

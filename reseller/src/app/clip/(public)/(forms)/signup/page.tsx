@@ -70,7 +70,7 @@ export default function ClipSignupPage() {
           setPendingGoogleSignup(null);
           setClipSession(session);
           writeLocaleCookie(session.clipper.language);
-          router.replace("/home");
+          router.replace("/dashboard");
           router.refresh();
         }
         return;

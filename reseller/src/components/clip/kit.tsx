@@ -1,0 +1,190 @@
+import Link from "next/link";
+
+/**
+ * ADR-148 F1, G10: PekanClip's own small kit on the storefront brand ("Ink-Stamped Arcade
+ * Ledger"): 2px ink borders, hard offset shadows with no blur, radius 6 on controls and 8 on
+ * cards, Space Grotesk headings, Inter body and uppercase buttons, JetBrains Mono numbers. Native
+ * elements first; no PrimeReact under `app/clip` or `components/clip` (F1).
+ *
+ * One filled violet (primary) button per viewport; everything else is outline or text.
+ */
+
+const BUTTON = {
+  primary: "bg-pc-primary text-pc-on-primary border-pc-ink shadow-pc-4 hover:bg-pc-hover",
+  outline: "bg-pc-card text-pc-ink border-pc-ink shadow-pc-4 hover:bg-pc-low",
+  danger: "bg-pc-danger text-pc-on-primary border-pc-ink shadow-pc-2",
+  text: "bg-transparent text-pc-primary border-transparent hover:underline",
+} as const;
+
+export type ButtonVariant = keyof typeof BUTTON;
+
+export function buttonClass(variant: ButtonVariant = "outline", extra = ""): string {
+  return `inline-flex min-h-11 items-center justify-center gap-2 rounded-[6px] border-2 px-5 font-pc-body text-sm font-semibold uppercase tracking-[0.02em] transition-[transform,background-color] active:translate-x-px active:translate-y-px disabled:cursor-not-allowed disabled:border-pc-outline-variant disabled:bg-pc-high disabled:text-pc-muted disabled:shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-pc-cyan ${BUTTON[variant]} ${extra}`;
+}
+
+export function Button({ variant = "outline", className = "", ...props }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }) {
+  return <button type="button" {...props} className={buttonClass(variant, className)} />;
+}
+
+export function ButtonLink({ variant = "outline", className = "", ...props }: React.ComponentProps<typeof Link> & { variant?: ButtonVariant }) {
+  return <Link {...props} className={buttonClass(variant, className)} />;
+}
+
+export function Card({ children, className = "", as: Tag = "section" }: { children: React.ReactNode; className?: string; as?: "section" | "div" | "li" | "article" }) {
+  return <Tag className={`rounded-[8px] border-2 border-pc-ink bg-pc-card shadow-pc-4 ${className}`}>{children}</Tag>;
+}
+
+export function Eyebrow({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return <p className={`font-pc-body text-xs font-semibold uppercase tracking-[0.08em] text-pc-muted ${className}`}>{children}</p>;
+}
+
+export function PageTitle({ title, lead, action }: { title: string; lead?: string; action?: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="min-w-0">
+        <h1 className="font-pc-display text-[28px] font-bold leading-tight tracking-[-0.02em] text-pc-ink md:text-[40px]">{title}</h1>
+        {lead && <p className="mt-2 font-pc-body text-base text-pc-muted">{lead}</p>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+export function SectionTitle({ title, action }: { title: string; action?: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <h2 className="font-pc-display text-xl font-semibold text-pc-ink md:text-[22px]">{title}</h2>
+      {action}
+    </div>
+  );
+}
+
+/** Money in sen, as RM with two decimals; a negative amount keeps its minus sign (owed, F3). */
+export function rm(sen: number): string {
+  const abs = (Math.abs(sen) / 100).toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return sen < 0 ? `−RM${abs}` : `RM${abs}`;
+}
+
+export function views(n: number | null | undefined): string {
+  return n === null || n === undefined ? "—" : n.toLocaleString("en-MY");
+}
+
+export function Mono({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return <span className={`font-pc-mono tabular-nums ${className}`}>{children}</span>;
+}
+
+const BADGE = {
+  counting: "bg-pc-cyan text-pc-on-cyan border-pc-ink",
+  in_review: "bg-pc-container text-pc-ink border-pc-ink border-dashed",
+  held: "bg-pc-warning text-pc-ink border-pc-ink",
+  final: "bg-pc-card text-pc-success border-pc-success",
+  rejected: "bg-pc-danger-container text-pc-danger border-pc-danger",
+  unavailable: "bg-pc-high text-pc-muted border-pc-outline",
+  ready: "bg-pc-success text-pc-on-primary border-pc-ink",
+  in_payout: "bg-pc-fixed text-pc-on-fixed border-pc-ink",
+  paid: "bg-pc-ink text-pc-page border-pc-ink",
+  open: "bg-pc-card text-pc-ink border-pc-ink",
+  almost_full: "bg-pc-warning text-pc-ink border-pc-ink",
+  budget_full: "bg-pc-high text-pc-muted border-pc-outline",
+  closed: "bg-pc-high text-pc-muted border-pc-outline",
+} as const;
+
+export type BadgeKind = keyof typeof BADGE;
+
+/** A status is always a word; colour never carries the meaning alone. */
+export function Badge({ kind, children }: { kind: BadgeKind; children: React.ReactNode }) {
+  return (
+    <span className={`inline-flex h-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[4px] border px-2 font-pc-body text-[11px] font-semibold uppercase tracking-[0.06em] ${BADGE[kind]}`}>
+      {kind === "open" && <span aria-hidden className="size-1.5 rounded-full bg-pc-success" />}
+      {kind === "final" && <span aria-hidden>✓</span>}
+      {kind === "rejected" && <span aria-hidden>✕</span>}
+      {children}
+    </span>
+  );
+}
+
+/** The rate badge, magenta's one use (design system §1). */
+export function RateBadge({ sen, per }: { sen: number; per: string }) {
+  return (
+    <span className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-[4px] border-2 border-pc-ink bg-pc-magenta px-2 font-pc-mono text-[13px] font-bold text-pc-on-primary">
+      {rm(sen)}
+      <span className="text-[11px] font-normal">/ {per}</span>
+    </span>
+  );
+}
+
+export function PlatformChip({ platform }: { platform: string }) {
+  const label = platform === "youtube" ? "Shorts" : "TikTok";
+  return (
+    <span className="inline-flex h-6 items-center gap-1.5 rounded-[4px] border-2 border-pc-ink bg-pc-card px-1.5 font-pc-body text-xs font-semibold text-pc-ink">
+      <span aria-hidden className={`size-3 rounded-[2px] ${platform === "youtube" ? "bg-pc-danger" : "bg-pc-ink"}`} />
+      {label}
+    </span>
+  );
+}
+
+/** The budget bar reads like a video timeline (design system intro). */
+export function BudgetBar({ usedPercent, leftSen, usedLabel, leftLabel }: { usedPercent: number; leftSen: number; usedLabel: string; leftLabel: string }) {
+  const pct = Math.max(0, Math.min(100, usedPercent));
+  return (
+    <div className="min-w-0">
+      <div className="h-3 overflow-hidden rounded-[4px] border-2 border-pc-ink bg-pc-container" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
+        <div className="h-full border-r-2 border-pc-ink bg-pc-cyan" style={{ width: `${pct}%` }} />
+      </div>
+      <div className="mt-1 flex justify-between gap-2 font-pc-mono text-[11px] text-pc-muted">
+        <span>
+          {pct}% {usedLabel}
+        </span>
+        <span className="text-pc-ink">
+          {rm(leftSen)} {leftLabel}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export function MetricTile({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: "danger" }) {
+  return (
+    <Card className="p-5" as="div">
+      <Eyebrow>{label}</Eyebrow>
+      <p className={`mt-2 font-pc-mono text-[28px] font-bold leading-none md:text-[36px] ${tone === "danger" ? "text-pc-danger" : "text-pc-ink"}`}>{value}</p>
+      {hint && <p className="mt-2 font-pc-body text-sm text-pc-muted">{hint}</p>}
+    </Card>
+  );
+}
+
+export function EmptyState({ title, text, action }: { title: string; text: string; action?: React.ReactNode }) {
+  return (
+    <div className="flex flex-col items-start gap-2 rounded-[8px] border-2 border-dashed border-pc-ink bg-pc-low p-6">
+      <p className="font-pc-display text-lg font-semibold text-pc-ink">{title}</p>
+      <p className="font-pc-body text-sm text-pc-muted">{text}</p>
+      {action}
+    </div>
+  );
+}
+
+export function Notice({ tone = "info", children }: { tone?: "info" | "danger" | "success"; children: React.ReactNode }) {
+  const style = tone === "danger" ? "border-pc-danger bg-pc-danger-container text-pc-danger" : tone === "success" ? "border-pc-success bg-pc-card text-pc-success" : "border-pc-ink bg-pc-card text-pc-ink";
+  return (
+    <p role={tone === "danger" ? "alert" : "status"} className={`rounded-[6px] border-2 px-4 py-3 font-pc-body text-sm ${style}`}>
+      {children}
+    </p>
+  );
+}
+
+export const INPUT =
+  "h-11 w-full rounded-[6px] border-2 border-pc-ink bg-pc-card px-3 font-pc-body text-sm text-pc-ink placeholder:text-pc-outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-pc-cyan aria-[invalid=true]:border-pc-danger read-only:border-pc-outline-variant read-only:bg-pc-container read-only:text-pc-muted";
+
+export function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: React.ReactNode }) {
+  return (
+    <label className="block space-y-1.5">
+      <Eyebrow>{label}</Eyebrow>
+      {children}
+      {error ? <span className="block font-pc-body text-xs text-pc-danger">{error}</span> : hint ? <span className="block font-pc-body text-xs text-pc-muted">{hint}</span> : null}
+    </label>
+  );
+}
+
+export function Loading({ label }: { label: string }) {
+  return <p className="font-pc-body text-sm text-pc-muted">{label}</p>;
+}

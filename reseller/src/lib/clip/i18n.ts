@@ -32,3 +32,8 @@ export const COUNTRIES: { code: string; name: string }[] = [
   { code: "MY", name: "Malaysia" },
   { code: "ID", name: "Indonesia" },
 ];
+
+/** Fills `{name}` placeholders in a dictionary string; a missing value stays visible as `{name}`. */
+export function fill(template: string, values: Record<string, string | number>): string {
+  return template.replace(/\{(\w+)\}/g, (match, key: string) => (key in values ? String(values[key]) : match));
+}

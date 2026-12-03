@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ClipApiError, login, startGoogleSignIn } from "@/lib/clip/api";
 import { setClipSession } from "@/lib/clip/session";
+import { safeNext } from "@/lib/clip/next-path";
 
 /** ADR-148 (PekanClip): sign-in. The clipper's profile language becomes the site language. */
 export default function ClipLoginPage() {
@@ -32,7 +33,7 @@ export default function ClipLoginPage() {
   async function google() {
     setError(null);
     try {
-      await startGoogleSignIn();
+      await startGoogleSignIn(new URLSearchParams(window.location.search).get("next"));
     } catch {
       setError(t.google.errors.google_failed);
     }
@@ -46,7 +47,7 @@ export default function ClipLoginPage() {
       const session = await login(email, password);
       setClipSession(session);
       writeLocaleCookie(session.clipper.language);
-      router.replace("/home");
+      router.replace(safeNext(new URLSearchParams(window.location.search).get("next")));
       router.refresh();
     } catch (err) {
       setError(err instanceof ClipApiError ? err.message : t.common.networkError);
