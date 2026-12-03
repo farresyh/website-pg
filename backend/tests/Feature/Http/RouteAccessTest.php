@@ -77,6 +77,7 @@ class RouteAccessTest extends TestCase
             'GET api/catalog/storefront-status',
             'GET api/clipper/oauth/google/callback',
             'GET api/clipper/oauth/tiktok/callback',
+            'GET api/clipper/open-campaigns',
             'GET api/clipper/status',
             'GET api/csrf-token',
             'GET api/health',

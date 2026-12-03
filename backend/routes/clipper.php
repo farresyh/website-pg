@@ -3,6 +3,7 @@
 use App\Http\Controllers\Clipper\ClipController;
 use App\Http\Controllers\Clipper\ClipperAccountsController;
 use App\Http\Controllers\Clipper\ClipperAuthController;
+use App\Http\Controllers\Clipper\ClipperHomeController;
 use App\Http\Controllers\Clipper\ClipperPayoutController;
 use Illuminate\Support\Facades\Route;
 
@@ -14,6 +15,8 @@ use Illuminate\Support\Facades\Route;
 
 // Public: whether sign-ups are open, and the Terms version a sign-up accepts.
 Route::get('/status', [ClipperAuthController::class, 'status'])->middleware('throttle:60,1,clipper-status');
+// G1: the landing page's open campaigns (no sign-in; clip terms only, T19).
+Route::get('/open-campaigns', [ClipperHomeController::class, 'openCampaigns'])->middleware('throttle:60,1,clipper-open-campaigns');
 Route::post('/register', [ClipperAuthController::class, 'register'])->middleware('throttle:clipper-register');
 Route::post('/login', [ClipperAuthController::class, 'login'])->middleware('throttle:5,1,clipper-login');
 Route::post('/set-password', [ClipperAuthController::class, 'setPassword'])->middleware('throttle:6,1,clipper-set-password');
@@ -29,6 +32,11 @@ Route::get('/oauth/tiktok/callback', [ClipperAccountsController::class, 'tiktokC
 
 Route::middleware(['auth:affiliate', 'account.type:clipper'])->group(function () {
     Route::get('/me', [ClipperAuthController::class, 'me']);
+    Route::put('/profile', [ClipperAuthController::class, 'updateProfile'])->middleware('throttle:10,1,clipper-profile');
+    // ADR-148 PR 8 (G1, G2): Overview and the campaigns.
+    Route::get('/overview', [ClipperHomeController::class, 'overview']);
+    Route::get('/campaigns', [ClipperHomeController::class, 'campaigns']);
+    Route::get('/campaigns/{campaign}', [ClipperHomeController::class, 'campaign'])->whereNumber('campaign');
     Route::post('/logout', [ClipperAuthController::class, 'logout']);
     // ADR-148 PR 4: submit a clip (decision 30, F5) and list your own.
     Route::get('/clips', [ClipController::class, 'index']);
