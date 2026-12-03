@@ -21,13 +21,28 @@ export default function ClipShell({ children }: { children: React.ReactNode }) {
   // The landing's section links (FigCraft v2 nav), on the front page only.
   const home = (usePathname().replace(/^\/clip(?=\/|$)/, "") || "/") === "/";
   const [scrolled, setScrolled] = useState(false);
+  const [menu, setMenu] = useState(false);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
     onScroll();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("keydown", onKey);
+    };
   }, []);
+
+  const sections: [string, string][] = home
+    ? [
+        ["#campaigns", t.landing.navCampaigns],
+        ["#how", t.landing.navHow],
+        ["#earnings", t.landing.navEarnings],
+        ["#faq", t.landing.navFaq],
+      ]
+    : [];
 
   return (
     <div className="flex min-h-screen flex-col bg-pc-page font-pc-body text-pc-ink">
@@ -40,12 +55,7 @@ export default function ClipShell({ children }: { children: React.ReactNode }) {
           <ClipLogo size={scrolled ? "sm" : "md"} />
           {home && (
             <nav aria-label="Sections" className="ml-4 hidden items-center gap-5 text-sm font-semibold lg:flex">
-              {[
-                ["#campaigns", t.landing.navCampaigns],
-                ["#how", t.landing.navHow],
-                ["#earnings", t.landing.navEarnings],
-                ["#faq", t.landing.navFaq],
-              ].map(([href, label]) => (
+              {sections.map(([href, label]) => (
                 <a key={href} href={href} className="rounded-full px-2 py-1 hover:bg-pc-fixed hover:text-pc-on-fixed">
                   {label}
                 </a>
@@ -70,12 +80,39 @@ export default function ClipShell({ children }: { children: React.ReactNode }) {
                 </ButtonLink>
               </>
             )}
+            {/* Phones and tablets: everything the pill hides is one tap away. */}
+            <button
+              type="button"
+              onClick={() => setMenu((v) => !v)}
+              aria-expanded={menu}
+              aria-controls="clip-menu"
+              aria-label={t.nav.menu}
+              className="grid size-10 place-items-center rounded-full border-2 border-pc-ink bg-pc-card lg:hidden"
+            >
+              <span aria-hidden className="font-pc-mono text-lg leading-none">{menu ? "✕" : "☰"}</span>
+            </button>
           </nav>
         </div>
-        {/* On a phone the language switch sits under the pill, so the pill stays one line. */}
-        <div className={`mt-2 justify-end sm:hidden ${scrolled ? "hidden" : "flex"}`}>
-          <LangSwitch />
-        </div>
+        {menu && (
+          <div id="clip-menu" className="mx-auto mt-2 max-w-6xl rounded-[20px] border-2 border-pc-ink bg-pc-card p-3 shadow-pc-4 lg:hidden">
+            <nav className="flex flex-col">
+              {sections.map(([href, label]) => (
+                <a key={href} href={href} onClick={() => setMenu(false)} className="rounded-[12px] px-3 py-3 font-semibold hover:bg-pc-fixed">
+                  {label}
+                </a>
+              ))}
+              {!signedIn && (
+                <Link href="/login" onClick={() => setMenu(false)} className="rounded-[12px] px-3 py-3 font-semibold uppercase text-pc-primary hover:bg-pc-fixed">
+                  {t.nav.login}
+                </Link>
+              )}
+            </nav>
+            <div className="mt-2 flex items-center justify-between gap-3 border-t-2 border-pc-outline-variant px-3 pt-3">
+              <span className="text-xs font-semibold uppercase tracking-[0.08em] text-pc-muted">{t.nav.language}</span>
+              <LangSwitch />
+            </div>
+          </div>
+        )}
       </header>
 
       <main className="flex-1">{children}</main>

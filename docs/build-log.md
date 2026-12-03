@@ -3687,6 +3687,6 @@ The founder asked for it, before starting the Fiuu gateway, so the gateway's che
 - The public header is now a sticky floating pill: rounded-full, ink border, hard shadow.
 - It tightens once the page scrolls (6xl to 4xl wide, smaller logo).
 - It is kept in the brand, with solid paper and no blur, because the design system has no blur or glass.
-- On a phone the language switch sits under the pill and hides on scroll.
+- On phones and tablets a menu button (☰) in the pill opens a panel with the section links, Sign in and the language switch. It closes on a tap or on Escape (founder: nothing in the bar may be out of reach on mobile).
 
 **Next.** A redesign beyond v2 waits for the founder's reference screenshots. A change of colours reopens F1.
