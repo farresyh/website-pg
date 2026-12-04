@@ -24,3 +24,9 @@ test("only the three PekanClip languages are locales", () => {
   assert.ok(isLocale("ms") && isLocale("id") && isLocale("en"));
   assert.ok(!isLocale("fr") && !isLocale(undefined) && !isLocale(""));
 });
+
+test("fill puts values into placeholders and leaves unknown ones visible", async () => {
+  const { fill } = await import("./i18n.ts");
+  assert.equal(fill("day {n} of {total}", { n: 3, total: 30 }), "day 3 of 30");
+  assert.equal(fill("Hi {name}", {}), "Hi {name}");
+});

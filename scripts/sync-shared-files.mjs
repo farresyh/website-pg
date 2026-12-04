@@ -59,6 +59,12 @@ const copies = [
     target: `reseller/src/app/fonts/${font}`,
     banner: null,
   })),
+  // ADR-148 F1: PekanClip's fonts are the storefront's (Space Grotesk, Inter, JetBrains Mono).
+  ...["space-grotesk-latin.woff2", "inter-latin.woff2", "jetbrains-mono-latin.woff2"].map((font) => ({
+    source: `storefront/src/app/fonts/${font}`,
+    target: `reseller/src/app/fonts/clip-${font}`,
+    banner: null,
+  })),
   ...["payments/fpx.png", "payments/duitnow-qr.svg", "payments/cards.svg", "payments/ewallets.svg", "chip/powered-by-chip-long.svg"].map((image) => ({
     source: `storefront/public/images/${image}`,
     target: `reseller/public/images/${image}`,
@@ -87,6 +93,14 @@ for (const { source, target, banner } of copies) {
 
 // ADR-150: generated from the themes, not copied.
 const { THEMES, THEME_ROLES, DEFAULT_THEME_ID } = await import(join(repoRoot, "storefront/src/lib/theme-presets.ts"));
+const CLIP_ROLES = {
+  primary: "primary", hover: "primary-container", fixed: "primary-fixed", "on-fixed": "on-primary-fixed",
+  "on-primary": "on-primary", cyan: "secondary-container", teal: "secondary", "on-cyan": "on-secondary-container",
+  magenta: "tertiary", warning: "warning", "warning-text": "warning-text", success: "success", danger: "danger",
+  "danger-container": "danger-container", ink: "ink", muted: "on-surface-variant", outline: "outline",
+  "outline-variant": "outline-variant", page: "surface", low: "surface-container-low", container: "surface-container",
+  high: "surface-container-high", card: "surface-container-lowest",
+};
 const generated = [
   {
     target: "storefront/src/app/theme-roles.generated.css",
@@ -94,6 +108,16 @@ const generated = [
       "/* GENERATED from storefront/src/lib/theme-presets.ts by scripts/sync-shared-files.mjs. Do not edit. */\n" +
       "@theme {\n" +
       THEME_ROLES.map((role) => `  --color-${role}: ${THEMES[DEFAULT_THEME_ID].colors[role]};\n`).join("") +
+      "}\n",
+  },
+  {
+    // ADR-148 F1: PekanClip follows the PekanGame default theme. Names are the clip design's
+    // (FigCraft v2 "PekanClip Colors"), prefixed `pc-` so they never meet the portal's own tokens.
+    target: "reseller/src/app/clip-theme.generated.css",
+    content:
+      "/* GENERATED from storefront/src/lib/theme-presets.ts by scripts/sync-shared-files.mjs. Do not edit. */\n" +
+      "@theme {\n" +
+      Object.entries(CLIP_ROLES).map(([name, role]) => `  --color-pc-${name}: ${THEMES[DEFAULT_THEME_ID].colors[role]};\n`).join("") +
       "}\n",
   },
   {

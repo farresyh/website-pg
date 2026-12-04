@@ -110,18 +110,26 @@ final class CircuitBreakingSupplierAdapter implements SupplierAdapter
         // Every caller (daily refresh, Refresh Balance, credential probe,
         // Developer Tools) already handles a failed response; a throw aborted
         // the daily sweep and 500'd the admin actions.
+        //
+        // ADR-083 2026-12-04 addendum, decision 11: checkBalance never moves
+        // the breaker, failed or successful. Read hourly outside any order,
+        // a success would reset a breaker that order calls are tripping.
         try {
             $response = $call();
         } catch (ConnectionException $e) {
-            if ($callType !== 'listProducts') {
-                $this->breaker->recordFailure();
-            }
-
             if ($callType === 'checkBalance') {
                 return SupplierResponse::failure('CONNECTION_FAILED', $e->getMessage(), isServerError: true);
             }
 
+            if ($callType !== 'listProducts') {
+                $this->breaker->recordFailure();
+            }
+
             throw $e;
+        }
+
+        if ($callType === 'checkBalance') {
+            return $response;
         }
 
         if ($response->isServerError) {

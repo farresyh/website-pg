@@ -380,6 +380,22 @@ return [
     // emails point here.
     'clippers' => [
         'url' => env('CLIPPERS_URL', 'http://clippers.localhost:3002'),
+        // ADR-148 G3: shown on the profile ("to close your account, email …") and in the rules.
+        'support_email' => env('CLIPPERS_SUPPORT_EMAIL', 'business@pekangame.com'),
+    ],
+
+    // ADR-148 PR 7: TikTok Login Kit (the PekanGame Clippers app; Sandbox until App Review) and
+    // Google sign-in for clippers. The redirect URIs must match the ones registered with each.
+    'tiktok' => [
+        'client_key' => env('TIKTOK_CLIENT_KEY'),
+        'client_secret' => env('TIKTOK_CLIENT_SECRET'),
+        'redirect_uri' => env('TIKTOK_REDIRECT_URI'),
+    ],
+
+    'google_signin' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect_uri' => env('GOOGLE_REDIRECT_URI'),
     ],
 
     // ADR-133: the public reseller application (`/apply`, `/onboard/{token}`), served by the

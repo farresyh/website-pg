@@ -1,6 +1,6 @@
 # ADR-069: Digiflazz supplier hardening — inbound webhook, credential-rotation surfacing, raw-price visibility, balance freshness
 
-> **Standing (2026-10-09):** In force. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-05):** In force; decision 7 (a Sukses webhook writes `buyer_last_saldo` to `Supplier.balance`) is revised by [ADR-083](./ADR-083-internal-accounting-financial-reconciliation.md)'s 2026-12-04 addendum: only the balance call writes it, and a balance call no longer moves the order circuit breaker (revises the 2026-10-23 addendum, item 130). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted (design) — 2026-09-03, grilled with the founder this session via `/mattpocock-skills:grilling` (11 questions over two rounds), before any code touched. **Builds the `DigiflazzWebhookController` half of [ADR-032](./ADR-032-async-supplier-delivery.md) decision 4** that ADR-067 explicitly deferred, and closes four adjacent gaps ADR-067's consequences flagged. **Modifies ADR-032 decision 4** (the IP-allowlist detail) and **modifies [ADR-046](./ADR-046-supplier-management-screen.md) decision 3** (adds a post-save connection probe).
 

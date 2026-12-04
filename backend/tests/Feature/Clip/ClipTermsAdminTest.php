@@ -44,7 +44,7 @@ class ClipTermsAdminTest extends TestCase
             'brief' => 'Cut the best moments.',
             'must_include' => null,
             'source_links' => ['https://youtu.be/abc'],
-            'hashtag' => '#PekanGame',
+            'hashtags' => ['#PekanGame'],
             'platforms' => ['tiktok', 'youtube'],
             'budget_sen' => 20_000,
             'rate_per_1k_sen' => 200,
@@ -71,7 +71,7 @@ class ClipTermsAdminTest extends TestCase
             ->assertJsonPath('terms', null)
             ->assertJsonPath('defaults.budget_sen', 20_000)
             ->assertJsonPath('defaults.rate_per_1k_sen', 200)
-            ->assertJsonPath('defaults.hashtag', '#PekanGame')
+            ->assertJsonPath('defaults.hashtags', ['#PekanGame'])
             ->assertJsonPath('accepting_clips', false);
     }
 
@@ -98,15 +98,19 @@ class ClipTermsAdminTest extends TestCase
     public function test_fields_are_validated(): void
     {
         $this->putJson($this->url(), $this->terms([
-            'hashtag' => 'PekanGame',
+            'hashtags' => ['PekanGame'],
             'platforms' => ['instagram'],
             'source_links' => ['not a url'],
             'cover_image_url' => 'javascript:alert(1)',
-        ]))->assertJsonValidationErrors(['hashtag', 'platforms.0', 'source_links.0', 'cover_image_url']);
+        ]))->assertJsonValidationErrors(['hashtags.0', 'platforms.0', 'source_links.0', 'cover_image_url']);
 
         $this->putJson($this->url(), $this->terms(['platforms' => []]))->assertJsonValidationErrors('platforms');
         $this->putJson($this->url(), $this->terms(['platforms' => ['tiktok', 'tiktok']]))->assertJsonValidationErrors('platforms.0');
-        $this->putJson($this->url(), $this->terms(['hashtag' => '#KempenRaya2026']))->assertOk();
+        $this->putJson($this->url(), $this->terms(['hashtags' => ['#KempenRaya2026', '#MLBB']]))->assertOk();
+        // G5: one to three tags, each once.
+        $this->putJson($this->url(), $this->terms(['hashtags' => []]))->assertJsonValidationErrors('hashtags');
+        $this->putJson($this->url(), $this->terms(['hashtags' => ['#a', '#b', '#c', '#d']]))->assertJsonValidationErrors('hashtags');
+        $this->putJson($this->url(), $this->terms(['hashtags' => ['#MLBB', '#mlbb']]))->assertJsonValidationErrors('hashtags.1');
     }
 
     public function test_opening_needs_the_kol_ok_file(): void

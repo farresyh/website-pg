@@ -18,6 +18,7 @@ const SRC = join(import.meta.dirname, "..");
 const css = [
   join(SRC, "app/globals.css"),
   join(SRC, "app/tokens.generated.css"),
+  join(SRC, "app/clip-theme.generated.css"),
   join(SRC, "../node_modules/tailwindcss-primeui/v4/theme/colors.css"),
 ].map((path) => readFileSync(path, "utf8")).join("\n");
 const defined = new Set([...css.matchAll(/--color-([a-z0-9-]+):/g)].map((m) => m[1]));

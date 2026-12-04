@@ -491,3 +491,124 @@ Grilled with the founder the same day (Q1–Q5).
 **Consequence to track.**
 - Review volume decides how much is paid. Every clip past RM10 and every clipper's first three clips wait for an admin, so a queue not cleared before the 1st holds that money for a month.
 - A credit, or a review opened by a check, can commit just after an opener's or approve's snapshot (credits take no ledger lock, S10). The ticket may then pay a clip flagged a moment later; a later reject becomes decision 37's accepted clawback.
+
+### 2026-12-03 addendum — PR 7 build decisions: TikTok Login Kit (Sandbox) and Google sign-in
+
+**Context.**
+- PR 7 connects the first real platform (TikTok, Sandbox only, C1) and adds Google sign-in (decision 17, S1–S2). Before building, the founder asked for a stress test and code trace against the code from PR 1–6.
+- TikTok's docs, read 2026-12-03: an access token lives 2 hours and a refresh token 180 days. A refresh "will return a different `refresh_token`", and a replaced one makes later refreshes fail until the user authorises again. Users may grant only some of the requested scopes. `video.list` reads the user's public videos only. The token, refresh and revoke pages could not be read (HTTP 403), so their request and error shapes are confirmed in Sandbox.
+- Setup done with the founder on 2026-12-03:
+  - TikTok: a Sandbox "PekanClip Sandbox" on the PekanGame Clippers app, with Login Kit (Web), `user.info.basic` and `video.list` only (C2).
+  - Google: a Cloud project "PekanGame Clippers" (`pekangame-clippers`), owned by the founder's Gmail. PekanGame has no Google Workspace, and none is needed. Its consent screen is "PekanClip", External, in Testing mode, with a Web client. The same project serves YouTube's audit (B2).
+- The trace found two silent-wrong-money paths in how PR 4–5 meet a real provider (M1, M2 below).
+
+**Decision.**
+- **M1. Disconnect ends the account's clips.** PR 4 nulls `video_id` at disconnect. A clip still `tracking` whose account is reconnected would then read as missing twice, become Unavailable and have everything reversed. So at disconnect every `tracking` clip of that account becomes Final, paid on what it has already earned (2026-11-26 decision 5).
+- **M2. A token or scope failure is never "video missing".** A provider returns `readVideos()` results only from a successful response. A 401 (`access_token_invalid` after one refresh attempt, `scope_not_authorized`) or any non-`ok` error throws, so the check skips the account and changes nothing. Returning an empty list would reverse every clip of the account.
+- **M3. Refresh is serialised per account.** Concurrent refreshes would spend a rotated token and disconnect the clipper for no reason.
+  - A refresh runs under a per-account cache lock (Redis on production). After the lock it re-reads the row, because another worker may have refreshed already.
+  - The returned pair is saved at once. No database row lock is held across the HTTP call.
+  - A refused refresh (invalid grant) sets `reauth_required_at`: the account's clips pause, as for a suspended clipper (H3), and a submission on it is refused with `reconnect_required`. Reconnecting the same account stores new tokens and clears the flag.
+- **M4. Both scopes or nothing.** A TikTok connection whose granted scope lacks `user.info.basic` or `video.list` is refused with `scope_missing`, and nothing is stored.
+- **M5. OAuth state is bound to the browser.** This blocks login CSRF: a victim signed into an attacker's PekanClip account who then enters their own bank details.
+  - The page creates a random nonce in `sessionStorage` and sends it with the start request.
+  - The `state` is random, single use and expires after 10 minutes. It is kept in the cache with the nonce's hash, the PKCE verifier, the purpose and, for TikTok, the clipper.
+  - The callback never puts a bearer token in a URL. It redirects with a one-time code (60 seconds), which the page exchanges with the same nonce, through a route handler that also sets the presence cookie (the `clip-login` pattern).
+- **M6. Google sign-in** (decision 17, S1, S2) uses the authorisation-code flow with PKCE and scopes `openid email profile`.
+  - The identity is the `email` of an ID token with `email_verified` true. The token is received directly from Google's token endpoint over TLS (OIDC Core 3.1.3.7), so no signature check is needed.
+  - The email is matched only to a login where `owner_type = clipper` (S1). A partner's email gets the same generic refusal as an unknown error.
+  - A suspended clipper is refused.
+  - A clipper whose email is not yet verified becomes verified, and signs in. Under PR 1 its password is still null, so S2's "clears its password" has nothing to clear.
+  - Google's `sub` is not stored (decision 17: the email is the link).
+- **M7. Google sign-up for a new email (founder, 2026-12-03, option a).**
+  - The callback issues a sign-up ticket (10 minutes, single use, bound to the nonce) that carries the verified email to the sign-up form. The clipper fills the same profile (country MY or ID, phone, date of birth, Terms and cross-border consent, Turnstile) behind the same sign-ups switch.
+  - The account is verified at once and signed in, with no set-password mail.
+  - A password can be added later through "forgot password".
+- **M8. Disconnect deletes the TikTok data** (2026-11-26 decision 5, C7, PR 4 addendum).
+  - Our access is revoked at TikTok (best-effort).
+  - Tokens, `external_id`, `display_name` and `avatar_url` are nulled, and the snapshots of its clips are deleted.
+  - Every clip loses `video_id`. Only a paid clip keeps `video_url` and `counted_views`; on the others they are nulled.
+  - The S7 HMACs stay (C11).
+- **M9. "Paid clip" (founder, 2026-12-03).** A clip with a `clip_credit` row created before the cut-off of one of its clipper's Completed withdrawals. It matches S13: credits before a paid cut-off are what that payout covered.
+- **M10. Configuration and environments.**
+  - `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`, `TIKTOK_REDIRECT_URI`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REDIRECT_URI` are set in `.env`.
+  - Local testing uses `https://backend.test/…/tiktok/callback` (Herd, TLS) and `http://localhost:8000/…/google/callback`, because Google refuses a `.test` host.
+  - Production keeps `CLIP_TIKTOK_DRIVER` empty until App Review passes (C1). The Sandbox only admits its own target users, and none is a production clipper.
+  - Google stays in Testing mode until launch. Brand verification needs `pekangame.com` verified in Search Console.
+- **M11. Avatar URLs** come from TikTok's CDN and may expire. They are refreshed at each reconnect, and the page falls back to the name's initial.
+- A private TikTok video is not returned by `video.list`, so at submit it is refused as `not_your_video` rather than `video_private`, and in tracking it counts as missing (decision 34), unchanged.
+
+**Consequence to track.**
+- The token, refresh and revoke request shapes are confirmed in Sandbox before App Review; the provider's tests pin what we send.
+- Production: the callback URIs on the production API host are registered when App Review starts (launch checklist, item 203).
+
+### 2026-12-03 addendum — PR 8 build decisions: the clipper site from FigCraft v2
+
+**Context.**
+- PR 8 builds the rest of the clipper site from the founder's FigCraft v2 handoff, which already applies F1–F11. The handoff lives outside the repo. The screens are Landing, Overview, Campaigns, Campaign details with the inline submit form, My clips, Earnings & payouts, Connected accounts and Profile, each on desktop and mobile.
+- The v2 tokens equal the storefront `default` theme role for role, so F1's generated `--color-pc-*` file is the colour source.
+- The handoff's nine open questions are answered from this ADR, except where the founder decided below (2026-12-03).
+
+**Decision.**
+- **G1. A clipper campaign API.**
+  - It serves only T19's fields: title, KOL name, cover, brief, must-include, source links, hashtags, platforms, rate, total budget, budget left, used percent and status.
+  - The status is computed from `acceptingClips()` and `usedSen()`:
+    - Open;
+    - Almost full, at 80% or more used (F7);
+    - Budget full, when nothing is left.
+  - A closed or ended campaign is left out of the list, but stays reachable through the clipper's own clips.
+  - The order is open first, then most budget left.
+  - A public variant for the landing page returns at most 4 campaigns, Open or Almost full only.
+- **G2. Overview.** One endpoint computes everything from the ledger, withdrawals and review state; nothing is stored.
+  - **F3's stages:**
+    - In review = R_now;
+    - Ready = balance − R_now − the Pending ticket;
+    - of which still counting = the net credits of this clipper's clips still counting and not awaiting review;
+    - In payout = Pending + Approved-not-completed;
+    - Paid = Completed.
+  - **Earned this month:** credits net of reversals in the Malaysia month.
+  - **Views:** the counted views of clips submitted in the last 30 days (founder, 2026-12-03).
+  - **Also:** the clips count, the next payout (window, the minimum by the bank's country (W2), the masked method, and the TT fee as an estimate from the setting (S16 records the actual)), the latest 3 clips and "Your campaigns" (F2).
+- **G3. F8's `rules` object** on `GET /api/clipper/status`: rate range, tracking days, payout window, both minimums, TT fee, "no platform fee" and the support email (`business@pekangame.com`, founder, 2026-12-03; `CLIPPERS_SUPPORT_EMAIL`). No page types these.
+- **G4. Profile edits** go through one writer in `ClipperAccountService`.
+  - The clipper may change display name, phone, country (MY or ID, C8) and language.
+  - The phone stays unique through `PhoneNumber` (S6).
+  - Email and date of birth are read-only (F10).
+  - The sign-in method shown is derived: "Google" when the login has no password.
+- **G5. Several required hashtags (founder, 2026-12-03; revises decision 24's "one required hashtag").**
+  - `campaign_clip_terms.hashtags` is a JSON list of 1 to 3 tags. It replaces `hashtag`, and existing rows migrate.
+  - Every tag must be in the caption, at submit and at each check, each matched as a whole tag (P5). A missing one is decision 34's "hashtag removed".
+  - It is still a hashtag check on the caption, inside C3's "caption, for the hashtag". The App Review notes name it.
+- **G6. My clips as designed.**
+  - Server-side filters: status tab, platform, a campaign search, and sort (newest, most views, most earned).
+  - Each tab shows its count.
+  - Held counts under In review.
+- **G7. The Unavailable reason** reads "gone, private or hashtag removed on day N", from `unavailable_at`. A Rejected reason is the admin's text (P9).
+- **G8. Routes.**
+  - `/home` becomes `/dashboard` (PR 8 to-do, founder 2026-12-02); the old path redirects.
+  - Sign-in returns to `?next=` only when it is a signed-in clipper path, never another host (no open redirect).
+- **G9. YouTube** shows "opens once YouTube approves our access" until the audit answers (B2). The design's verify flow is not built yet.
+- **G10.** The clipper kit follows the design system's shape rules: 2px ink borders, hard offset shadows, radius 6 and 8, and one filled violet button per viewport. Status badges use the theme's own colours (F1).
+
+**Consequence to track.**
+- The App Review submission describes the hashtag check as "every required campaign hashtag", per G5.
+
+### 2026-12-04 addendum — PekanClip visual refine after a design review
+
+**Context.** The founder found the clipper site too plain and its colours competing ("AI slop"). An outside design review (ChatGPT, pasted by the founder) named the causes: the same strong ink border and hard shadow on every component, violet, cyan, magenta and yellow all competing, oversized mascot and colour blocks, every section repeating title plus white cards, and a lone campaign card in a grid looking empty.
+
+**Decision (founder, 2026-12-04).**
+- **The palette stays the PekanGame theme (F1 unchanged).** The refine changes hierarchy, not colours. A PekanClip-only palette was offered and set aside until this has been seen.
+- **G10 revised.** Hard shadows go only on the main CTA and on the card a section is about (`raised`). Ordinary cards take a light border, and lists use dividers. Fewer uppercase labels: buttons and links use sentence case.
+- **The rate badge is ink with white text.** It replaces magenta, which the v2 design system reserved for it. Magenta backgrounds on the rules strip and the calculator result were also tried, and the founder set them aside ("pelik"); both stay ink.
+- **The landing.**
+  - "Get paid" is in violet, and the lead is shorter.
+  - The hero is one dominant clip preview, a clearly labelled placeholder until creator art is cleared with the KOL (decision 13), with a smaller mascot.
+  - While sign-ups are closed, "See open campaigns" is the main action and a small chip says sign-ups open soon.
+  - One open campaign shows as a wide featured layout; several show in a grid; none shows as a compact empty state.
+  - How it works is one connected sequence.
+  - Why PekanClip folds in beside the calculator and drops the point the rules strip already makes.
+  - The FAQ and the closing CTA are denser.
+- **Overview.** "Ready for payout" is the one featured metric (violet), and the others are quieter.
+
+**Consequence to track.** Creator thumbnails need assets the KOL has cleared; until then the hero and campaign art stay labelled placeholders.

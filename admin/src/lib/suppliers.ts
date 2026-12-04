@@ -84,10 +84,12 @@ export const SUPPLIER_FIELD_DEFINITIONS: Record<string, SupplierField[]> = {
     // ADR-069 decision 13 + ADR-115 2026-11-05: the buffer's floor, in the
     // supplier's balance currency.
     { key: "low_balance_threshold", label: "Low-balance Floor", type: "number", placeholder: "e.g. 50 (blank = no floor; the busiest window still applies)" },
-    // ADR-083 decision 6: max acceptable gap between the polled balance
-    // above and this supplier's own funding-ledger sum before the
-    // Dashboard Health drift chip lights up. Blank = never checked.
+    // ADR-083 decision 6: max acceptable gap between the supplier's balance
+    // and this supplier's own funding-ledger sum, read at one instant, before
+    // the Dashboard drift chip lights up. Blank = never checked.
     { key: "drift_threshold", label: "Drift Threshold", type: "number", placeholder: "e.g. 50 (blank = drift never checked)" },
+    // ADR-083 2026-12-04 addendum, decision 3: how often the balance is read beside our ledger.
+    { key: "balance_reading_minutes", label: "Balance Reading Interval (minutes)", type: "number", placeholder: "60 (blank = 60; at least 5)" },
     // ADR-015 2026-10-17 addendum: email admins when this supplier's prices
     // haven't synced for this many minutes. Blank = 90, 0 = off.
     { key: "price_sync_stale_alert_minutes", label: "Price-sync Stale Alert (minutes)", type: "number", placeholder: "90 (blank = 90; 0 = no alert)" },
@@ -123,9 +125,11 @@ export const SUPPLIER_FIELD_DEFINITIONS: Record<string, SupplierField[]> = {
     // ADR-069 decision 13 + ADR-115 2026-11-05: the buffer's floor, in IDR —
     // the email and the Dashboard chip fire below max(floor, busiest window).
     { key: "low_balance_threshold", label: "Low-balance Floor", type: "number", placeholder: "e.g. 10000000 (IDR; blank = no floor; the busiest window still applies)" },
-    // ADR-083 decision 6: max acceptable gap (IDR) between the polled
-    // balance above and this supplier's own funding-ledger sum.
+    // ADR-083 decision 6: max acceptable gap (IDR) between the supplier's
+    // balance and this supplier's own funding-ledger sum, read at one instant.
     { key: "drift_threshold", label: "Drift Threshold", type: "number", placeholder: "e.g. 50000 (IDR; blank = drift never checked)" },
+    // ADR-083 2026-12-04 addendum, decision 3: how often the balance is read beside our ledger.
+    { key: "balance_reading_minutes", label: "Balance Reading Interval (minutes)", type: "number", placeholder: "60 (blank = 60; at least 5)" },
     // ADR-015 2026-10-17 addendum: email admins when this supplier's prices
     // haven't synced for this many minutes. Blank = 90, 0 = off.
     { key: "price_sync_stale_alert_minutes", label: "Price-sync Stale Alert (minutes)", type: "number", placeholder: "90 (blank = 90; 0 = no alert)" },

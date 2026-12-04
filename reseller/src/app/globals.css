@@ -2,6 +2,22 @@
 @import "tailwindcss-primeui";
 /* ADR-128: the admin's ADR-104 tokens, generated — edit admin/src/app/tokens.css instead. */
 @import "./tokens.generated.css";
+/* ADR-148 F1: PekanClip's colours, generated from the storefront default theme. */
+@import "./clip-theme.generated.css";
+
+/* ADR-148 F1: the clipper pages' fonts, loaded by app/clip/layout.tsx on the clip wrapper. `inline`
+   so each utility reads the next/font variable on the element, not on :root (where it is unset). */
+@theme inline {
+  --font-pc-display: var(--pc-font-display), ui-sans-serif, system-ui, sans-serif;
+  --font-pc-body: var(--pc-font-body), ui-sans-serif, system-ui, sans-serif;
+  --font-pc-mono: var(--pc-font-mono), ui-monospace, monospace;
+}
+
+@theme {
+  --shadow-pc-2: 2px 2px 0 0 var(--color-pc-ink);
+  --shadow-pc-4: 4px 4px 0 0 var(--color-pc-ink);
+  --shadow-pc-8: 8px 8px 0 0 var(--color-pc-ink);
+}
 
 @custom-variant dark (&:is(.dark *));
 

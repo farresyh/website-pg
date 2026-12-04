@@ -2,7 +2,7 @@
 
 /**
  * ADR-148 PR 3 (decisions 24, 25, 27; S22; B5): the campaign's PekanClip terms. Clippers see
- * only the title, KOL name, cover, brief, hashtag, platforms, rate and budget left (T19), never
+ * only the title, KOL name, cover, brief, hashtags, platforms, rate and budget left (T19), never
  * the KOL fee or sales on the rest of this page. Opening needs the KOL's written OK on file.
  */
 
@@ -34,7 +34,7 @@ type Form = {
   brief: string;
   must_include: string;
   source_links: string;
-  hashtag: string;
+  hashtags: string;
   platforms: ClipPlatform[];
   budget: string;
   rate: string;
@@ -52,7 +52,7 @@ function toForm(data: ClipTermsPayload, campaignName: string): Form {
     brief: t?.brief ?? "",
     must_include: t?.must_include ?? "",
     source_links: (t?.source_links ?? []).join("\n"),
-    hashtag: t?.hashtag ?? data.defaults.hashtag,
+    hashtags: (t?.hashtags ?? data.defaults.hashtags).join(" "),
     platforms: t?.platforms ?? data.defaults.platforms,
     budget: rmInput(t?.budget_sen ?? data.defaults.budget_sen),
     rate: rmInput(t?.rate_per_1k_sen ?? data.defaults.rate_per_1k_sen),
@@ -101,7 +101,7 @@ export default function ClipTermsCard({ campaignId, campaignName }: { campaignId
           brief: form.brief,
           must_include: form.must_include.trim() || null,
           source_links: form.source_links.split("\n").map((l) => l.trim()).filter(Boolean),
-          hashtag: form.hashtag.trim(),
+          hashtags: form.hashtags.split(/[\s,]+/).map((h) => h.trim()).filter(Boolean),
           platforms: form.platforms,
           budget_sen: toSen(form.budget) ?? -1,
           rate_per_1k_sen: toSen(form.rate) ?? -1,
@@ -204,8 +204,8 @@ export default function ClipTermsCard({ campaignId, campaignName }: { campaignId
             <Textarea id="ct-links" value={form.source_links} onChange={(e) => set("source_links", e.target.value)} placeholder="https://youtu.be/…" />
           </div>
           <div>
-            <Label htmlFor="ct-hashtag">Required hashtag</Label>
-            <Input id="ct-hashtag" value={form.hashtag} maxLength={50} onChange={(e) => set("hashtag", e.target.value)} required />
+            <Label htmlFor="ct-hashtag">Required hashtags (up to 3, space between)</Label>
+            <Input id="ct-hashtag" value={form.hashtags} maxLength={160} onChange={(e) => set("hashtags", e.target.value)} required />
           </div>
           <fieldset>
             <legend className="mb-1.5 text-sm font-medium text-ink">Platforms</legend>

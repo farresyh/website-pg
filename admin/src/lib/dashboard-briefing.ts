@@ -37,6 +37,9 @@ export function describeAttention(item: AttentionItem): { badge: string | null; 
       return { badge: "Low balance", tone: "warning", text: item.subject ?? "Supplier", href: "/admin/balance" };
     case "supplier_drift":
       return { badge: "Funding drift", tone: "warning", text: item.subject ?? "Supplier", href: "/admin/accounting/suppliers" };
+    // ADR-083 2026-12-04 addendum, decision 5: the balance could not be read for two intervals.
+    case "supplier_reading_stale":
+      return { badge: "No recent check", tone: "warning", text: `${item.subject ?? "Supplier"} balance`, href: "/middleware/suppliers" };
     case "withdrawals_to_process":
       return { badge: "Withdrawals", tone: "warning", text: `${n} to process`, href: "/admin/withdrawals" };
     case "price_changes_pending":

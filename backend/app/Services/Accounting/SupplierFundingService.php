@@ -3,6 +3,7 @@
 namespace App\Services\Accounting;
 
 use App\Jobs\CheckSupplierBufferJob;
+use App\Jobs\ReadSupplierBalanceJob;
 use App\Models\Order;
 use App\Models\OrderDeliveryLeg;
 use App\Models\Supplier;
@@ -108,6 +109,7 @@ final class SupplierFundingService
                 'reference_id' => $transfer->id,
                 'created_by' => $adminUserId,
             ]);
+            ReadSupplierBalanceJob::dispatch($supplier->id)->afterCommit();
 
             return $transfer;
         }));
@@ -218,6 +220,9 @@ final class SupplierFundingService
         string $reason,
         int $adminUserId,
     ): SupplierLedgerEntry {
+        // ADR-083 2026-12-04 addendum (Q13): the supplier's balance is read again once this commits.
+        ReadSupplierBalanceJob::dispatch($transfer->supplier_id)->afterCommit();
+
         return SupplierLedgerEntry::query()->create([
             'supplier_id' => $transfer->supplier_id,
             'type' => $type->value,

@@ -51,6 +51,8 @@ class SupplierTransferController extends Controller
         return response()->json([
             'ledger_balance' => $supplier->supplierLedgerBalance(),
             'currency' => $supplier->currency,
+            // ADR-083 2026-12-04 addendum, decision 10: the supplier's own balance only as a dated reading.
+            'last_reading' => $supplier->latestBalanceReading?->toSummary(),
             'transfers' => $this->funding->transfers($supplier, $perPage, $from, $toExclusive, $voided),
             'paid_from_options' => collect(PaidFrom::cases())
                 ->map(fn (PaidFrom $p) => ['value' => $p->value, 'label' => $p->label()])

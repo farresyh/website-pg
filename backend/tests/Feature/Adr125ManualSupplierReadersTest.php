@@ -196,7 +196,6 @@ class Adr125ManualSupplierReadersTest extends TestCase
         $this->assertSame(200.0, $prepaid->displayBalance());
         $this->assertSame(-65.0, $payAfter->displayBalance());
         $this->assertTrue($payAfter->isPayAfter());
-        $this->assertNull($payAfter->fundingDrift());
 
         $health = app(DashboardService::class)->health();
         $this->assertSame(-65.0, collect($health['suppliers'])->firstWhere('id', $payAfter->id)['balance']);

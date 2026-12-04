@@ -4,6 +4,7 @@ namespace Tests\Feature\Console;
 
 use App\Models\Order;
 use App\Models\Supplier;
+use App\Models\SupplierBalanceReading;
 use App\Models\SupplierLedgerEntry;
 use App\Services\Accounting\SupplierLedgerEntryType;
 use App\Services\Backup\BackupFailureAlerter;
@@ -23,9 +24,11 @@ use RuntimeException;
 use Tests\TestCase;
 
 /**
- * ADR-069 decision 12 — the daily balance refresh: writes
- * Supplier.balance for every active, configured supplier, warns on a
- * low balance, and never lets one supplier's failure abort the sweep.
+ * ADR-083 2026-12-04 addendum (was ADR-069 decision 12's daily refresh): the
+ * scheduled balance reading. Writes Supplier.balance and a reading beside the
+ * ledger for every active, configured supplier whose interval has passed,
+ * decides drift only at a reading, and never lets one supplier's failure
+ * abort the run.
  */
 class RefreshSupplierBalancesCommandTest extends TestCase
 {
@@ -131,65 +134,177 @@ class RefreshSupplierBalancesCommandTest extends TestCase
         $this->assertStringContainsString('failed', $supplier->fresh()->last_test_result);
     }
 
-    /** ADR-083 decision 6 (2026-11-15 addendum: and emails): the freshly-polled balance vs the funding ledger's own sum. */
-    public function test_it_warns_and_emails_when_the_funding_ledger_has_drifted(): void
+    private function ledgerTopup(Supplier $supplier, float $amount): void
+    {
+        SupplierLedgerEntry::query()->create(['supplier_id' => $supplier->id, 'type' => SupplierLedgerEntryType::Topup->value, 'amount' => $amount, 'currency' => 'MYR']);
+    }
+
+    /** Two scheduled runs one reading interval apart (default 60 minutes). */
+    private function readTwice(): void
+    {
+        $this->artisan('app:refresh-supplier-balances')->assertSuccessful();
+        $this->travel(61)->minutes();
+        $this->artisan('app:refresh-supplier-balances')->assertSuccessful();
+    }
+
+    /**
+     * ADR-083 decision 6 (2026-11-15: and emails; 2026-12-04 decision 5: only
+     * when the previous compared reading shows the same difference).
+     */
+    public function test_it_emails_when_two_compared_readings_show_the_same_drift(): void
     {
         $alerter = Mockery::spy(BackupFailureAlerter::class);
         $this->app->instance(BackupFailureAlerter::class, $alerter);
         $supplier = $this->configuredGamevion(['drift_threshold' => '10']);
-        SupplierLedgerEntry::query()->create([
-            'supplier_id' => $supplier->id,
-            'type' => SupplierLedgerEntryType::Topup->value,
-            'amount' => 700.0, // polled comes back 812.50 below — variance 112.50 > threshold 10
-            'currency' => 'MYR',
-        ]);
+        $this->ledgerTopup($supplier, 700.0);
         $this->app->bind('supplier-adapter.gamevion', fn () => $this->fakeAdapter(true, 812.50));
 
-        Log::shouldReceive('warning')
-            ->once()
-            ->withArgs(fn (string $message, array $ctx) => $message === 'Supplier funding ledger has drifted from the polled balance'
-                && $ctx['supplier'] === 'gamevion'
-                && $ctx['polled_balance'] === 812.50
-                && $ctx['ledger_balance'] === 700.0
-                && $ctx['variance'] === 112.50
-                && $ctx['threshold'] === 10.0);
+        $this->artisan('app:refresh-supplier-balances')->assertSuccessful();
+        $alerter->shouldNotHaveReceived('alert');
+        $this->assertFalse(SupplierBalanceReading::query()->sole()->is_drifted, 'one reading alone is the delivery/drawdown race, not drift');
 
+        $this->travel(61)->minutes();
         $this->artisan('app:refresh-supplier-balances')->assertSuccessful();
 
         $alerter->shouldHaveReceived('alert')->once()->withArgs(fn (string $context, string $message, string $area) => $area === 'Supplier ledger'
             && str_contains($message, '112.50') && str_contains($message, 'manual adjustment'));
+        $this->assertTrue(SupplierBalanceReading::query()->latest('id')->first()->is_drifted);
+        $this->assertNotNull($supplier->fresh()->drift_alerted_at);
     }
 
-    /** ADR-083 2026-11-15 addendum: an order the supplier holds but hasn't settled moves its balance before our ledger. */
-    public function test_the_drift_check_waits_while_an_order_is_in_flight(): void
+    /** Decision 8: the drift email goes once per Malaysia day, however many readings drift. */
+    public function test_the_drift_email_goes_once_a_day(): void
+    {
+        $this->travelTo(now()->setTimezone('Asia/Kuala_Lumpur')->setTime(8, 0)->utc());
+        $alerter = Mockery::spy(BackupFailureAlerter::class);
+        $this->app->instance(BackupFailureAlerter::class, $alerter);
+        $supplier = $this->configuredGamevion(['drift_threshold' => '10']);
+        $this->ledgerTopup($supplier, 700.0);
+        $this->app->bind('supplier-adapter.gamevion', fn () => $this->fakeAdapter(true, 812.50));
+
+        $this->readTwice();
+        $this->travel(61)->minutes();
+        $this->artisan('app:refresh-supplier-balances')->assertSuccessful();
+
+        $alerter->shouldHaveReceived('alert')->once();
+        $this->assertSame(2, SupplierBalanceReading::query()->where('is_drifted', true)->count(), 'the second and third readings both drift; only the first of them emails');
+    }
+
+    /** A difference that changes between readings is not drift: the second reading is a new instant. */
+    public function test_a_difference_that_changes_is_not_drift(): void
     {
         $alerter = Mockery::spy(BackupFailureAlerter::class);
         $this->app->instance(BackupFailureAlerter::class, $alerter);
         $supplier = $this->configuredGamevion(['drift_threshold' => '10']);
-        SupplierLedgerEntry::query()->create(['supplier_id' => $supplier->id, 'type' => SupplierLedgerEntryType::Topup->value, 'amount' => 700.0, 'currency' => 'MYR']);
-        Order::factory()->create(['supplier_id' => $supplier->id, 'delivery_status' => DeliveryStatus::Pending]);
-        $this->app->bind('supplier-adapter.gamevion', fn () => $this->fakeAdapter(true, 812.50));
+        $this->ledgerTopup($supplier, 700.0);
+        $balances = [812.50, 750.00];
+        $this->app->bind('supplier-adapter.gamevion', function () use (&$balances) {
+            return $this->fakeAdapter(true, array_shift($balances));
+        });
 
-        Log::shouldReceive('warning')->never();
-        Log::shouldReceive('info')->once()->withArgs(fn (string $message, array $ctx) => $message === 'Supplier drift check skipped: orders in flight' && $ctx['in_flight'] === 1);
-
-        $this->artisan('app:refresh-supplier-balances')->assertSuccessful();
+        $this->readTwice();
 
         $alerter->shouldNotHaveReceived('alert');
+        $this->assertSame(0, SupplierBalanceReading::query()->where('is_drifted', true)->count());
     }
 
+    /** ADR-083 2026-11-15 addendum, decision 4: an order the supplier holds but hasn't settled moves its balance before our ledger. */
+    public function test_a_reading_with_an_order_in_flight_is_not_compared(): void
+    {
+        $alerter = Mockery::spy(BackupFailureAlerter::class);
+        $this->app->instance(BackupFailureAlerter::class, $alerter);
+        $supplier = $this->configuredGamevion(['drift_threshold' => '10']);
+        $this->ledgerTopup($supplier, 700.0);
+        $order = Order::factory()->create(['supplier_id' => $supplier->id, 'delivery_status' => DeliveryStatus::Pending]);
+        $this->app->bind('supplier-adapter.gamevion', fn () => $this->fakeAdapter(true, 812.50));
+
+        $this->readTwice();
+
+        $alerter->shouldNotHaveReceived('alert');
+        $reading = SupplierBalanceReading::query()->latest('id')->first();
+        $this->assertSame(SupplierBalanceReading::OUTCOME_IN_FLIGHT, $reading->outcome);
+        $this->assertSame([$order->order_number], $reading->in_flight);
+        $this->assertFalse($reading->is_drifted);
+    }
+
+    /** 2026-11-15 decision 2: Needs Review is not in flight, so it can drift, and the email counts it. */
     public function test_the_drift_email_names_orders_awaiting_review(): void
     {
         $alerter = Mockery::spy(BackupFailureAlerter::class);
         $this->app->instance(BackupFailureAlerter::class, $alerter);
         $supplier = $this->configuredGamevion(['drift_threshold' => '10']);
-        SupplierLedgerEntry::query()->create(['supplier_id' => $supplier->id, 'type' => SupplierLedgerEntryType::Topup->value, 'amount' => 700.0, 'currency' => 'MYR']);
+        $this->ledgerTopup($supplier, 700.0);
         Order::factory()->create(['supplier_id' => $supplier->id, 'delivery_status' => DeliveryStatus::NeedsReview]);
         $this->app->bind('supplier-adapter.gamevion', fn () => $this->fakeAdapter(true, 812.50));
 
-        $this->artisan('app:refresh-supplier-balances')->assertSuccessful();
+        $this->readTwice();
 
         $alerter->shouldHaveReceived('alert')->once()->withArgs(fn (string $context, string $message) => str_contains($message, '1 order(s) or combo leg(s) in Needs Review'));
+    }
+
+    /**
+     * Decision 2: a ledger row written while the call is out makes the reading
+     * "moved", never compared, so a delivery recorded mid-call can't look like drift.
+     */
+    public function test_a_ledger_write_during_the_call_marks_the_reading_moved(): void
+    {
+        $supplier = $this->configuredGamevion(['drift_threshold' => '10']);
+        $this->ledgerTopup($supplier, 700.0);
+        $this->app->bind('supplier-adapter.gamevion', fn () => new class($supplier) implements SupplierAdapter
+        {
+            public function __construct(private readonly Supplier $supplier) {}
+
+            public function checkBalance(): SupplierResponse
+            {
+                SupplierLedgerEntry::query()->create(['supplier_id' => $this->supplier->id, 'type' => SupplierLedgerEntryType::OrderDrawdown->value, 'amount' => -50.0, 'currency' => 'MYR']);
+
+                return SupplierResponse::success(['balance' => 650.0]);
+            }
+
+            public function listProducts(): SupplierResponse
+            {
+                throw new RuntimeException('not used');
+            }
+
+            public function createOrder(SupplierOrderRequest $request): SupplierResponse
+            {
+                throw new RuntimeException('not used');
+            }
+
+            public function checkStatus(SupplierStatusCheckRequest $request): SupplierResponse
+            {
+                throw new RuntimeException('not used');
+            }
+
+            public function validatePlayer(string $playerId, ?string $serverId): SupplierResponse
+            {
+                throw new ValidationNotSupportedException('not used');
+            }
+        });
+
+        $this->artisan('app:refresh-supplier-balances')->assertSuccessful();
+
+        $reading = SupplierBalanceReading::query()->sole();
+        $this->assertSame(SupplierBalanceReading::OUTCOME_MOVED, $reading->outcome);
+        $this->assertEquals(650.0, $reading->ledger_balance);
+        $this->assertSame(2, $reading->ledger_entries);
+    }
+
+    /** Decision 3: read once per interval (default 60 minutes, set per supplier), not on every five-minute run. */
+    public function test_it_reads_only_when_the_interval_has_passed(): void
+    {
+        $supplier = $this->configuredGamevion(['balance_reading_minutes' => '30']);
+        $this->app->bind('supplier-adapter.gamevion', fn () => $this->fakeAdapter(true, 812.50));
+
+        $this->artisan('app:refresh-supplier-balances')->assertSuccessful();
+        $this->travel(10)->minutes();
+        $this->artisan('app:refresh-supplier-balances')->assertSuccessful();
+        $this->assertSame(1, SupplierBalanceReading::query()->count());
+
+        $this->travel(20)->minutes();
+        $this->artisan('app:refresh-supplier-balances')->assertSuccessful();
+        $this->assertSame(2, SupplierBalanceReading::query()->count());
+        $this->assertNotNull($supplier->fresh()->balance_checked_at);
     }
 
     public function test_it_does_not_warn_on_drift_when_no_drift_threshold_is_set(): void
@@ -215,9 +330,9 @@ class RefreshSupplierBalancesCommandTest extends TestCase
             'api_config' => ['base_url' => 'https://api.digiflazz.com'], // missing username/api_key/testing/separator
         ]);
 
-        $this->artisan('app:refresh-supplier-balances')
-            ->expectsOutputToContain('No active, fully-configured supplier to refresh.')
-            ->assertSuccessful();
+        $this->artisan('app:refresh-supplier-balances')->assertSuccessful();
+
+        $this->assertSame(0, SupplierBalanceReading::query()->count());
     }
 
     private function configuredDigiflazz(): Supplier

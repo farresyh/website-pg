@@ -46,6 +46,7 @@ use App\Http\Controllers\Admin\ResellerWhatsAppGroupController;
 use App\Http\Controllers\Admin\ReviewController as AdminReviewController;
 use App\Http\Controllers\Admin\SeoController as AdminSeoController;
 use App\Http\Controllers\Admin\SettingsController;
+use App\Http\Controllers\Admin\SupplierBalanceReadingController;
 use App\Http\Controllers\Admin\SupplierTransferController;
 use App\Http\Controllers\Admin\TransactionRegisterController;
 use App\Http\Controllers\Admin\VoucherController;
@@ -1014,6 +1015,10 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
             Route::get('/', [SupplierTransferController::class, 'index']);
             Route::post('/', [SupplierTransferController::class, 'store']);
         });
+
+        // ADR-083 2026-12-04 addendum, decision 10: supplier balance readings beside the ledger.
+        Route::get('/supplier-balance-readings/latest', [SupplierBalanceReadingController::class, 'latest']);
+        Route::get('/suppliers/{supplier}/balance-readings', [SupplierBalanceReadingController::class, 'index']);
 
         Route::get('/supplier-transfers/{supplierTransfer}/receipt', [SupplierTransferController::class, 'downloadReceipt']);
         // ADR-083 2026-09-15 addendum — correction actions, never an edit/delete on the transfer itself.

@@ -1,99 +1,147 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
+import { CampaignCardTile, CampaignStatusBadge } from "@/components/clip/blocks";
 import { useClip } from "@/components/clip/ClipLocale";
-import { buttonClass } from "@/components/composites";
-import { getSignupStatus } from "@/lib/clip/api";
-import type { Dictionary } from "@/lib/clip/i18n";
+import { Badge, BudgetBar, ButtonLink, Eyebrow, Mono, PlatformChip, RateBadge, rm, rmShort } from "@/components/clip/kit";
+import { getOpenCampaigns, getSignupStatus, type CampaignCard, type ClipRules } from "@/lib/clip/api";
+import { fill } from "@/lib/clip/i18n";
 
 /**
- * ADR-148 (PekanClip): the public front page, structured like the reference (hero, how it works,
- * why, earnings calculator, questions, call to action). Only facts from ADR-148: no audience
- * numbers, testimonials or leaderboard (YouTube's policies forbid ranking channels by views). The
- * product previews are labelled as examples.
+ * ADR-148 PR 8 follow-up, visual refine (founder, 2026-12-04, from a design review): on the
+ * PekanGame palette, fewer competing elements. Violet for the main action and "Get paid", cyan for
+ * crop marks, timelines and focus, yellow for warnings only. Hard shadows on the main CTA and the
+ * card a section is about; light borders and dividers elsewhere. The layout of open campaigns
+ * follows how many there are (one featured, a few in a grid, none as a tidy empty state). Every
+ * rule number comes from the server (F8); sample content carries an "Example" tag.
  */
 const SECTION = "mx-auto w-full max-w-6xl px-4 sm:px-6";
-const EYEBROW = "text-xs font-semibold uppercase tracking-[0.1em] text-ink-subtle";
-const H2 = "mt-2 text-[26px] font-[650] leading-8 tracking-[-0.02em] text-ink";
+const H2 = "mt-2 font-pc-display text-[28px] font-bold leading-tight tracking-[-0.02em] sm:text-[36px]";
 
-function ExampleTag({ t }: { t: Dictionary }) {
-  return <span className="rounded bg-canvas px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] text-ink-subtle">{t.landing.preview.example}</span>;
-}
-
-function CampaignPreview({ t }: { t: Dictionary }) {
+/** The clip frame's four cyan crop marks (design system: the "clip frame" signature). */
+function CropMarks({ inset = "left-3 top-3 right-3 bottom-3" }: { inset?: string }) {
+  const [l, tp, r, b] = inset.split(" ");
   return (
-    <div className="rounded-xl border border-border bg-surface p-4">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-semibold text-ink">{t.landing.preview.campaignName}</p>
-        <span className="rounded-md bg-cyan-600 px-2 py-0.5 text-xs font-semibold text-on-cyan">{t.landing.preview.rate}</span>
-      </div>
-      <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-subtle">
-        <div className="h-full w-2/5 rounded-full bg-cyan-600" />
-      </div>
-      <p className="mt-1.5 text-xs text-ink-subtle">{t.landing.preview.budgetUsed}</p>
-    </div>
+    <>
+      <span aria-hidden className={`absolute ${l} ${tp} size-5 border-l-[3px] border-t-[3px] border-pc-cyan`} />
+      <span aria-hidden className={`absolute ${r} ${tp} size-5 border-r-[3px] border-t-[3px] border-pc-cyan`} />
+      <span aria-hidden className={`absolute ${l} ${b} size-5 border-b-[3px] border-l-[3px] border-pc-cyan`} />
+      <span aria-hidden className={`absolute ${r} ${b} size-5 border-b-[3px] border-r-[3px] border-pc-cyan`} />
+    </>
   );
 }
 
-function SubmitPreview({ t }: { t: Dictionary }) {
+function ExampleTag() {
+  const { t } = useClip();
+  return <span className="rounded-[4px] border border-dashed border-pc-outline px-1.5 py-0.5 font-pc-mono text-[10px] uppercase tracking-[0.06em] text-pc-muted">{t.landing.example}</span>;
+}
+
+/** One dominant clip preview and one supporting frame; the mascot small, at the edge. */
+function HeroVisual({ rateSen }: { rateSen: number | null }) {
+  const { t } = useClip();
   return (
-    <div className="rounded-xl border border-border bg-surface p-4">
-      <div className="flex gap-2">
-        <span className="min-w-0 flex-1 truncate rounded-lg border border-border px-3 py-2 text-xs text-ink-subtle">{t.landing.preview.linkPlaceholder}</span>
-        <span className="rounded-lg bg-ink px-3 py-2 text-xs font-semibold text-surface">{t.landing.preview.submit}</span>
+    <div className="relative mx-auto h-[380px] w-full max-w-[340px] sm:h-[460px] sm:max-w-[420px]">
+      <div aria-hidden className="absolute left-0 top-16 h-[250px] w-[150px] -rotate-6 rounded-[8px] border-2 border-pc-ink bg-pc-cyan sm:h-[300px] sm:w-[180px]">
+        <CropMarks />
       </div>
-      <p className="mt-2 text-xs font-medium text-success-ink">✓ {t.landing.preview.passed}</p>
-    </div>
-  );
-}
-
-function BalancePreview({ t }: { t: Dictionary }) {
-  return (
-    <div className="rounded-xl border border-border bg-surface p-4">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-subtle">{t.landing.preview.balanceLabel}</p>
-      <p className="mt-1 text-2xl font-[650] tracking-[-0.02em] text-ink">RM186.40</p>
-      <p className="mt-1 text-xs text-ink-subtle">{t.landing.preview.payout}</p>
-    </div>
-  );
-}
-
-const PREVIEWS = [CampaignPreview, SubmitPreview, BalancePreview];
-
-function formatRm(sen: number): string {
-  return `RM${(sen / 100).toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
-
-function Calculator({ t }: { t: Dictionary }) {
-  const [views, setViews] = useState(25000);
-  const [rateSen, setRateSen] = useState(200);
-  // The crediting rule: floor(views × rate ÷ 1000), in sen (ADR-148 2026-12-01 addendum S9).
-  const earnedSen = Math.floor((views * rateSen) / 1000);
-
-  return (
-    <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
-      <div className="space-y-6 rounded-2xl border border-border bg-surface p-6">
-        <label className="block">
-          <span className="flex items-center justify-between text-sm font-medium text-ink">
-            {t.landing.calcViews}
-            <span className="font-semibold tabular-nums">{views.toLocaleString("en-MY")}</span>
-          </span>
-          <input type="range" min={1000} max={500000} step={1000} value={views} onChange={(e) => setViews(Number(e.target.value))} className="mt-3 w-full accent-cyan-600" />
-        </label>
-        <label className="block">
-          <span className="flex items-center justify-between text-sm font-medium text-ink">
-            {t.landing.calcRate}
-            <span className="font-semibold tabular-nums">{formatRm(rateSen)}</span>
-          </span>
-          <input type="range" min={100} max={500} step={50} value={rateSen} onChange={(e) => setRateSen(Number(e.target.value))} className="mt-3 w-full accent-cyan-600" />
-        </label>
-      </div>
-      <div className="flex flex-col justify-between rounded-2xl bg-ink p-6 text-surface">
-        <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.1em] opacity-70">{t.landing.calcResult}</p>
-          <p className="mt-2 text-[40px] font-[650] leading-none tracking-[-0.03em] tabular-nums">{formatRm(earnedSen)}</p>
+      <div className="absolute right-0 top-0 h-[360px] w-[230px] overflow-hidden rounded-[8px] border-2 border-pc-ink bg-pc-on-fixed shadow-pc-8 sm:h-[440px] sm:w-[280px]">
+        <CropMarks inset="left-4 top-4 right-4 bottom-4" />
+        <div className="absolute inset-x-6 top-14 flex flex-wrap items-center justify-between gap-2">
+          <Badge kind="open">{t.site.campaigns.open}</Badge>
+          {rateSen !== null && <RateBadge sen={rateSen} per={t.site.campaigns.per} />}
         </div>
-        <p className="mt-6 text-xs leading-5 opacity-70">{t.landing.calcNote}</p>
+        {/* A clearly labelled placeholder until creator art is cleared with the KOL (decision 13). */}
+        <div className="absolute inset-x-6 top-1/2 -translate-y-1/2 text-center">
+          <span aria-hidden className="mx-auto grid size-14 place-items-center rounded-full border-2 border-pc-cyan text-xl text-pc-cyan">▶</span>
+          <p className="mt-3 font-pc-display text-sm font-semibold text-pc-page">{t.landing.previewLabel}</p>
+          <p className="mt-1 font-pc-mono text-[10px] text-pc-page/60">{t.landing.previewNote}</p>
+        </div>
+        <div aria-hidden className="absolute inset-x-6 bottom-8">
+          <div className="h-1.5 overflow-hidden rounded-full bg-pc-page/20">
+            <div className="h-full w-2/5 bg-pc-cyan" />
+          </div>
+          <p className="mt-1.5 font-pc-mono text-[10px] text-pc-page/70">0:12 / 0:32</p>
+        </div>
+      </div>
+      {/* eslint-disable-next-line @next/next/no-img-element -- a small static brand asset */}
+      <img src="/images/clip/mascot-phone.webp" alt="" aria-hidden className="absolute -bottom-2 left-6 h-[150px] object-contain sm:h-[180px]" />
+    </div>
+  );
+}
+
+/** One open campaign: a wide featured layout rather than a lone card in a grid. */
+function FeaturedCampaign({ campaign }: { campaign: CampaignCard }) {
+  const { t } = useClip();
+  const s = t.site.campaigns;
+  return (
+    <article className="mt-8 grid overflow-hidden rounded-[8px] border-2 border-pc-ink bg-pc-card shadow-pc-4 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <div className="relative aspect-[16/10] border-b-2 border-pc-ink bg-pc-on-fixed md:aspect-auto md:min-h-[280px] md:border-b-0 md:border-r-2">
+        {campaign.cover_image_url && (
+          // eslint-disable-next-line @next/next/no-img-element -- an admin-set cover URL
+          <img src={campaign.cover_image_url} alt="" className="absolute inset-0 size-full object-cover" />
+        )}
+        <CropMarks />
+        <div className="absolute left-6 top-6">
+          <CampaignStatusBadge status={campaign.status} />
+        </div>
+      </div>
+      <div className="flex flex-col gap-4 p-6 md:p-8">
+        <p className="text-sm font-semibold text-pc-muted">{campaign.kol_name}</p>
+        <h3 className="font-pc-display text-2xl font-bold leading-snug sm:text-3xl">{campaign.title}</h3>
+        <div className="flex flex-wrap items-center gap-2">
+          <RateBadge sen={campaign.rate_per_1k_sen} per={s.per} />
+          {campaign.platforms.map((p) => (
+            <PlatformChip key={p} platform={p} />
+          ))}
+          <Mono className="text-sm text-pc-muted">{campaign.hashtags.join(" ")}</Mono>
+        </div>
+        <BudgetBar usedPercent={campaign.budget_used_percent} leftSen={campaign.budget_left_sen} usedLabel={s.claimed} leftLabel={s.left} />
+        <ButtonLink href={`/campaigns/${campaign.id}`} variant="primary" className="mt-auto self-start">
+          {s.viewBrief}
+        </ButtonLink>
+      </div>
+    </article>
+  );
+}
+
+function Calculator({ rules }: { rules: ClipRules }) {
+  const { t } = useClip();
+  const [views, setViews] = useState(25000);
+  const [rateSen, setRateSen] = useState(Math.min(Math.max(200, rules.rate_min_sen), rules.rate_max_sen));
+  const [clips, setClips] = useState(4);
+  // The crediting rule per clip: floor(views × rate ÷ 1000), in sen (ADR-148 S9).
+  const monthSen = Math.floor((views * rateSen) / 1000) * clips;
+
+  const slider = (label: string, value: string, input: React.ReactNode) => (
+    <label className="block">
+      <span className="flex items-center justify-between text-sm font-semibold">
+        {label}
+        <Mono className="font-bold">{value}</Mono>
+      </span>
+      {input}
+    </label>
+  );
+
+  return (
+    <div className="grid overflow-hidden rounded-[8px] border-2 border-pc-ink bg-pc-card shadow-pc-4 lg:grid-cols-[1.4fr_1fr]">
+      <div className="space-y-6 p-6">
+        {slider(t.landing.calcViews, views.toLocaleString("en-MY"), <input type="range" min={1000} max={100000} step={1000} value={views} onChange={(e) => setViews(Number(e.target.value))} className="mt-3 w-full accent-pc-primary" />)}
+        {slider(
+          t.landing.calcRate,
+          rm(rateSen),
+          <input type="range" min={rules.rate_min_sen} max={rules.rate_max_sen} step={50} value={rateSen} onChange={(e) => setRateSen(Number(e.target.value))} className="mt-3 w-full accent-pc-primary" />,
+        )}
+        {slider(t.landing.calcClips, String(clips), <input type="range" min={1} max={20} value={clips} onChange={(e) => setClips(Number(e.target.value))} className="mt-3 w-full accent-pc-primary" />)}
+      </div>
+      <div className="flex flex-col justify-between bg-pc-ink p-6 text-pc-page">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.08em] opacity-70">{t.landing.calcMonth}</p>
+          <p className="mt-3 font-pc-mono text-[44px] font-bold leading-none text-pc-cyan">{rm(monthSen)}</p>
+          <Mono className="mt-3 block text-xs opacity-80">
+            {views.toLocaleString("en-MY")} × {rm(rateSen)} ÷ 1,000 × {clips}
+          </Mono>
+        </div>
+        <p className="mt-6 text-xs leading-5 opacity-70">{fill(t.landing.calcNote, { days: rules.tracking_days })}</p>
       </div>
     </div>
   );
@@ -101,146 +149,214 @@ function Calculator({ t }: { t: Dictionary }) {
 
 export default function Landing() {
   const { t } = useClip();
-  const [open, setOpen] = useState<boolean | null>(null);
+  const [status, setStatus] = useState<{ open: boolean; rules: ClipRules } | null>(null);
+  const [campaigns, setCampaigns] = useState<CampaignCard[] | null>(null);
 
   useEffect(() => {
-    getSignupStatus().then((s) => setOpen(s.open), () => setOpen(false));
+    getSignupStatus().then((s) => setStatus({ open: s.open, rules: s.rules }), () => null);
+    getOpenCampaigns().then((r) => setCampaigns(r.campaigns), () => setCampaigns([]));
   }, []);
 
-  const cta =
-    open === true ? (
-      <div className="flex flex-wrap gap-3">
-        <Link href="/signup" className={buttonClass("primary")}>
-          {t.landing.openCta}
-        </Link>
-        <Link href="/login" className={buttonClass("secondary")}>
-          {t.landing.loginCta}
-        </Link>
-      </div>
-    ) : open === false ? (
-      <div className="max-w-md rounded-xl border border-border bg-surface px-4 py-3">
-        <p className="text-sm font-semibold text-ink">{t.landing.closedTitle}</p>
-        <p className="mt-1 text-sm text-ink-muted">{t.landing.closedText}</p>
-      </div>
-    ) : null;
+  const rules = status?.rules ?? null;
+  const vars = rules
+    ? { min: rmShort(rules.rate_min_sen), max: rmShort(rules.rate_max_sen), days: rules.tracking_days, first: rules.payout_first_day, last: rules.payout_last_day, my: rmShort(rules.payout_min_my_sen), abroad: rmShort(rules.payout_min_foreign_sen) }
+    : null;
+  const text = (s: string) => (vars ? fill(s, vars) : s);
+  const closed = status?.open === false;
+  const heroRate = campaigns?.[0]?.rate_per_1k_sen ?? (rules ? Math.min(Math.max(200, rules.rate_min_sen), rules.rate_max_sen) : null);
 
   return (
-    <div className="pb-4">
+    <div>
       {/* Hero */}
-      <section className={`${SECTION} grid items-center gap-10 py-12 sm:py-16 lg:grid-cols-[1.15fr_1fr]`}>
-        <div className="space-y-5">
-          <p className={EYEBROW}>{t.landing.eyebrow}</p>
-          <h1 className="text-[40px] font-[700] leading-[1.05] tracking-[-0.035em] text-ink sm:text-[56px]">
+      <section className={`${SECTION} grid items-center gap-10 pb-14 pt-10 sm:pt-16 lg:grid-cols-[1.1fr_1fr]`}>
+        <div className="space-y-6">
+          <Eyebrow className="text-pc-primary">{t.landing.eyebrow}</Eyebrow>
+          <h1 className="font-pc-display text-[40px] font-bold leading-[1.04] tracking-[-0.03em] [text-wrap:balance] sm:text-[52px]">
             {t.landing.titleA}
             <br />
-            <span className="text-cyan-600">{t.landing.titleAccent}</span>
+            <span className="text-pc-primary">{t.landing.titlePaid}</span> {t.landing.titleRest}
           </h1>
-          <p className="max-w-xl text-base leading-7 text-ink-muted">{t.landing.lead}</p>
-          <div className="pt-1">{cta}</div>
-        </div>
-        <div className="relative rounded-3xl border border-border bg-subtle p-5 sm:p-6">
-          <div className="absolute right-5 top-5">
-            <ExampleTag t={t} />
+          <p className="max-w-md text-lg leading-7 text-pc-muted">{t.landing.leadShort}</p>
+          {/* Sign-up stays off while it is closed: campaigns are the main action then. */}
+          <div className="flex flex-wrap items-center gap-3">
+            {closed ? (
+              <>
+                <ButtonLink href="#campaigns" variant="primary">
+                  {t.landing.seeCampaigns}
+                </ButtonLink>
+                <ButtonLink href="/login" variant="text">
+                  {t.landing.loginCta}
+                </ButtonLink>
+              </>
+            ) : (
+              <>
+                <ButtonLink href="/signup" variant="primary">
+                  {t.landing.openCta}
+                </ButtonLink>
+                <ButtonLink href="#campaigns">{t.landing.seeCampaigns}</ButtonLink>
+              </>
+            )}
           </div>
-          <div className="space-y-3 pt-6">
-            <CampaignPreview t={t} />
-            <SubmitPreview t={t} />
-            <BalancePreview t={t} />
-          </div>
+          {closed ? (
+            <p className="inline-flex items-center gap-2 rounded-full border border-pc-outline-variant bg-pc-card px-3 py-1.5 text-sm">
+              <span aria-hidden className="size-2 rounded-full bg-pc-warning ring-2 ring-pc-ink/20" />
+              <span className="font-semibold">{t.landing.signupsSoon}</span>
+            </p>
+          ) : (
+            rules && <Mono className="block text-sm text-pc-muted">{t.landing.heroLine}</Mono>
+          )}
         </div>
+        <HeroVisual rateSen={heroRate} />
       </section>
 
-      {/* Facts */}
-      <section className="border-y border-border bg-surface">
-        <ul className={`${SECTION} grid grid-cols-2 gap-px py-5 text-center sm:grid-cols-4`}>
-          {t.landing.facts.map((fact) => (
-            <li key={fact} className="px-2 py-1 text-sm font-semibold text-ink">
-              {fact}
+      {/* The rules strip (DATA from the server). */}
+      <section className="bg-pc-ink">
+        <ul className={`${SECTION} grid grid-cols-2 gap-6 py-7 lg:grid-cols-4`}>
+          {t.landing.strip.map(([value, caption]) => (
+            <li key={caption}>
+              <p className="font-pc-mono text-2xl font-bold text-pc-cyan">{text(value)}</p>
+              <p className="mt-1 text-sm text-pc-page/75">{caption}</p>
             </li>
           ))}
         </ul>
       </section>
 
-      {/* How it works */}
-      <section className={`${SECTION} py-14`}>
-        <p className={EYEBROW}>{t.landing.howEyebrow}</p>
-        <h2 className={H2}>{t.landing.howTitle}</h2>
-        <p className="mt-2 text-sm text-ink-muted">{t.landing.howLead}</p>
-        <ol className="mt-8 grid gap-4 md:grid-cols-3">
-          {t.landing.steps.map(([title, text], i) => {
-            const Preview = PREVIEWS[i];
-            return (
-              <li key={title} className="flex flex-col rounded-2xl border border-border bg-surface p-6">
-                <span className="text-[32px] font-[700] leading-none tracking-[-0.03em] text-cyan-600">0{i + 1}</span>
-                <p className="mt-4 text-base font-semibold text-ink">{title}</p>
-                <p className="mt-1.5 flex-1 text-sm leading-6 text-ink-muted">{text}</p>
-                <div className="mt-5 rounded-xl bg-subtle p-3">
-                  <Preview t={t} />
-                </div>
-              </li>
-            );
-          })}
-        </ol>
+      {/* Open campaigns: one featured, a few in a grid, none as a tidy empty state. */}
+      <section id="campaigns" className={`${SECTION} scroll-mt-24 py-14 sm:py-20`}>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <Eyebrow className="text-pc-primary">{t.landing.openEyebrow}</Eyebrow>
+            <h2 className={H2}>{t.landing.openTitle}</h2>
+          </div>
+          {campaigns && campaigns.length > 1 && (
+            <a href="/campaigns" className="text-sm font-semibold text-pc-primary hover:underline">
+              {t.landing.seeAll} →
+            </a>
+          )}
+        </div>
+        {campaigns === null ? null : campaigns.length === 0 ? (
+          <div className="mt-8 flex items-center gap-5 rounded-[8px] border border-dashed border-pc-outline bg-pc-low p-6">
+            <span aria-hidden className="relative hidden h-24 w-14 shrink-0 rounded-[6px] bg-pc-on-fixed sm:block">
+              <CropMarks inset="left-1.5 top-1.5 right-1.5 bottom-1.5" />
+            </span>
+            <p className="text-sm text-pc-muted">{t.landing.openEmpty}</p>
+          </div>
+        ) : campaigns.length === 1 ? (
+          <FeaturedCampaign campaign={campaigns[0]} />
+        ) : (
+          <div className={`mt-8 grid gap-6 sm:grid-cols-2 ${campaigns.length >= 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
+            {campaigns.map((c) => (
+              <CampaignCardTile key={c.id} campaign={c} />
+            ))}
+          </div>
+        )}
       </section>
 
-      {/* Why */}
-      <section className="border-y border-border bg-surface">
-        <div className={`${SECTION} py-14`}>
-          <p className={EYEBROW}>{t.landing.whyEyebrow}</p>
-          <h2 className={H2}>{t.landing.whyTitle}</h2>
-          <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {t.landing.why.map(([title, text]) => (
-              <li key={title} className="rounded-2xl border border-border bg-canvas p-5">
-                <p className="text-sm font-semibold text-ink">{title}</p>
-                <p className="mt-1.5 text-sm leading-6 text-ink-muted">{text}</p>
+      {/* How it works: one connected sequence, a small example inline per step. */}
+      <section id="how" className="scroll-mt-24 bg-pc-low py-14 sm:py-20">
+        <div className={SECTION}>
+          <Eyebrow className="text-pc-primary">{t.landing.howEyebrow}</Eyebrow>
+          <h2 className={H2}>{t.landing.howTitle}</h2>
+          <ol className="relative mt-10 grid gap-10 md:grid-cols-3 md:gap-8">
+            <span aria-hidden className="absolute left-5 right-5 top-5 hidden h-0.5 bg-pc-outline-variant md:block" />
+            {t.landing.steps.map(([title, body], i) => (
+              <li key={title} className="relative">
+                <span className="relative grid size-10 place-items-center rounded-full border-2 border-pc-ink bg-pc-primary font-pc-mono font-bold text-pc-on-primary">{i + 1}</span>
+                <p className="mt-4 font-pc-display text-xl font-semibold">{title}</p>
+                <p className="mt-2 text-sm text-pc-muted">{text(body)}</p>
+                <div className="mt-4 flex items-center justify-between gap-3">
+                  {i === 0 && (
+                    <div className="flex items-center gap-2">
+                      <Badge kind="open">{t.site.campaigns.open}</Badge>
+                      <RateBadge sen={200} per={t.site.campaigns.per} />
+                    </div>
+                  )}
+                  {i === 1 && (
+                    <p className="text-xs font-semibold text-pc-success">
+                      ✓ {t.landing.hashtagFound} · ✓ {t.landing.labelOn}
+                    </p>
+                  )}
+                  {i === 2 && (
+                    <Mono className="text-xs">
+                      12,480 ÷ 1,000 × {rm(200)} = <span className="font-bold">{rm(Math.floor((12480 * 200) / 1000))}</span>
+                    </Mono>
+                  )}
+                  <ExampleTag />
+                </div>
               </li>
             ))}
-          </ul>
+          </ol>
         </div>
       </section>
 
-      {/* Calculator */}
-      <section className={`${SECTION} py-14`}>
-        <p className={EYEBROW}>{t.landing.calcEyebrow}</p>
-        <h2 className={H2}>{t.landing.calcTitle}</h2>
-        <p className="mb-8 mt-2 text-sm text-ink-muted">{t.landing.calcLead}</p>
-        <Calculator t={t} />
-      </section>
-
-      {/* Questions */}
-      <section className="border-t border-border bg-surface">
-        <div className={`${SECTION} grid gap-8 py-14 lg:grid-cols-[1fr_2fr]`}>
-          <div>
-            <p className={EYEBROW}>{t.landing.faqEyebrow}</p>
-            <h2 className={H2}>{t.landing.faqTitle}</h2>
-            <p className="mt-3 text-sm leading-6 text-ink-muted">{t.landing.rules}</p>
+      {rules && (
+        <section id="earnings" className={`${SECTION} scroll-mt-24 py-14 sm:py-20`}>
+          <div className="grid gap-8 lg:grid-cols-[1fr_2fr] lg:items-start">
+            <div>
+              <Eyebrow className="text-pc-primary">{t.landing.calcEyebrow}</Eyebrow>
+              <h2 className={H2}>{t.landing.calcTitle}</h2>
+              <p className="mt-3 text-pc-muted">{t.landing.calcLead}</p>
+              {/* Why PekanClip, folded in: the points the strip above does not already make. */}
+              <ul className="mt-6 space-y-4">
+                {t.landing.why.slice(0, 3).map(([title, body], i) => (
+                  <li key={title} className="flex gap-3">
+                    <span aria-hidden className={`mt-0.5 grid size-7 shrink-0 place-items-center rounded-[6px] font-pc-mono text-xs font-bold ${i === 1 ? "bg-pc-fixed text-pc-on-fixed" : "bg-pc-cyan text-pc-on-cyan"}`}>
+                      {["✓", "0%", "▶"][i]}
+                    </span>
+                    <span>
+                      <span className="block font-semibold">{title}</span>
+                      <span className="block text-sm text-pc-muted">{text(body)}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <Calculator rules={rules} />
           </div>
-          <div className="divide-y divide-border rounded-2xl border border-border">
-            {t.landing.faq.map(([question, answer]) => (
-              <details key={question} className="group px-5 py-4">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-semibold text-ink">
-                  {question}
-                  <span className="text-ink-subtle transition-transform group-open:rotate-45">+</span>
+        </section>
+      )}
+
+      <section id="faq" className="scroll-mt-24 border-t border-pc-outline-variant py-14 sm:py-20">
+        <div className={`${SECTION} grid gap-8 lg:grid-cols-[1fr_1.6fr]`}>
+          <div>
+            <Eyebrow className="text-pc-primary">{t.landing.faqEyebrow}</Eyebrow>
+            <h2 className={H2}>{t.landing.faqTitle}</h2>
+            <div className="mt-5 rounded-[8px] border-l-4 border-pc-warning bg-pc-card p-4">
+              <p className="text-xs font-bold uppercase tracking-[0.08em] text-pc-warning-text">{t.landing.houseRules}</p>
+              <p className="mt-1 text-sm">{t.landing.rules}</p>
+            </div>
+          </div>
+          <div className="divide-y divide-pc-outline-variant border-y border-pc-outline-variant">
+            {t.landing.faq.map(([q, a]) => (
+              <details key={q} className="group">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-3.5 font-semibold marker:hidden group-open:text-pc-primary">
+                  {q}
+                  <span aria-hidden className="font-pc-mono text-lg">
+                    <span className="group-open:hidden">+</span>
+                    <span className="hidden group-open:inline">−</span>
+                  </span>
                 </summary>
-                <p className="mt-2 text-sm leading-6 text-ink-muted">{answer}</p>
+                <p className="pb-4 text-sm text-pc-muted">{text(a)}</p>
               </details>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Call to action */}
-      <section className={`${SECTION} py-14`}>
-        <div className="flex flex-col items-start gap-5 rounded-3xl bg-ink px-6 py-10 text-surface sm:flex-row sm:items-center sm:justify-between sm:px-10">
-          <div>
-            <h2 className="text-[26px] font-[650] leading-8 tracking-[-0.02em]">{t.landing.ctaTitle}</h2>
-            <p className="mt-2 max-w-lg text-sm leading-6 opacity-75">{open === false ? t.landing.closedText : t.landing.ctaText}</p>
+      {/* The closing call to action, compact. */}
+      <section className={`${SECTION} pb-16`}>
+        <div className="relative flex items-center gap-6 overflow-hidden rounded-[8px] bg-pc-ink p-6 sm:p-10">
+          <div aria-hidden className="absolute -right-8 top-0 hidden h-full w-[34%] -skew-x-[18deg] bg-pc-primary md:block" />
+          <div aria-hidden className="absolute right-[30%] top-0 hidden h-full w-6 -skew-x-[18deg] bg-pc-cyan md:block" />
+          <div className="relative max-w-lg">
+            <h2 className="font-pc-display text-[28px] font-bold text-pc-page sm:text-[36px]">{t.landing.ctaTitle}</h2>
+            <p className="mt-2 text-pc-page/80">{closed ? t.landing.closedText : t.landing.ctaText}</p>
+            <ButtonLink href={closed ? "#campaigns" : "/signup"} variant="primary" className="mt-5">
+              {closed ? t.landing.seeCampaigns : t.landing.openCta}
+            </ButtonLink>
           </div>
-          {open === true && (
-            <Link href="/signup" className={buttonClass("primary")}>
-              {t.landing.openCta}
-            </Link>
-          )}
+          {/* eslint-disable-next-line @next/next/no-img-element -- a small static brand asset */}
+          <img src="/images/clip/mascot-come-here.webp" alt="" aria-hidden className="relative ml-auto hidden h-[180px] object-contain md:block" />
         </div>
       </section>
     </div>

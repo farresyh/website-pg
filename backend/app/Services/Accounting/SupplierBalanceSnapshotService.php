@@ -4,11 +4,11 @@ namespace App\Services\Accounting;
 
 use App\Models\Order;
 use App\Models\Supplier;
+use App\Models\SupplierBalanceReading;
 use App\Models\SupplierBalanceSnapshot;
 use App\Models\SupplierLedgerEntry;
 use App\Services\Order\DeliveryStatus;
-use App\Services\Supplier\SupplierAdapterFactory;
-use App\Services\Supplier\SupplierConfigSchema;
+use App\Services\Supplier\SupplierBalanceReader;
 use App\Support\MalaysiaTime;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
@@ -21,14 +21,18 @@ use Throwable;
  * A close runs days later, when the balance has already moved on, so this
  * runs on its own at 00:00 KL on the 1st (TaskSchedule).
  *
- * The balance call is read-only, like `app:refresh-supplier-balances`. When
- * it fails, the balance the supplier reported on the month's last delivered
+ * The balance call is a reading through `SupplierBalanceReader` (ADR-083
+ * 2026-12-04 addendum, decision 6), the same one `app:refresh-supplier-balances`
+ * takes. When it fails, the balance the supplier reported on the month's last delivered
  * order stands in, compared with our ledger at the month end; the same
  * reading rebuilds months taken before this existed.
  */
 final class SupplierBalanceSnapshotService
 {
-    public function __construct(private readonly SupplierAdapterFactory $adapters) {}
+    /** A reading this soon after the month starts is the month-end one (the scheduled reading also runs at 00:00). */
+    private const SHARED_READING_MINUTES = 5;
+
+    public function __construct(private readonly SupplierBalanceReader $reader) {}
 
     /**
      * Snapshots the month that has just ended (KL). Only on the 1st: any
@@ -40,23 +44,19 @@ final class SupplierBalanceSnapshotService
      */
     public function takeMonthEnd(): int
     {
-        $now = now();
-        $kl = $now->copy()->setTimezone(MalaysiaTime::TIMEZONE);
+        $kl = now(MalaysiaTime::TIMEZONE);
         if ($kl->day !== 1) {
             return 0;
         }
         $period = $kl->copy()->subMonthNoOverflow()->startOfMonth()->toDateString();
         $taken = 0;
 
-        $suppliers = Supplier::query()->where('is_active', true)->apiBacked()->get()
-            ->filter(fn (Supplier $s) => SupplierConfigSchema::missingKeys($s->driver, $s->api_config ?? []) === []);
-
-        foreach ($suppliers as $supplier) {
+        foreach (Supplier::balanceReadable() as $supplier) {
             if (SupplierBalanceSnapshot::query()->where('supplier_id', $supplier->id)->whereDate('period_month', $period)->exists()) {
                 continue;
             }
 
-            SupplierBalanceSnapshot::query()->create(['supplier_id' => $supplier->id, 'period_month' => $period, 'taken_at' => $now, ...$this->reading($supplier, $now, $period)]);
+            SupplierBalanceSnapshot::query()->create(['supplier_id' => $supplier->id, 'period_month' => $period, ...$this->reading($supplier, $kl->copy()->startOfDay()->utc(), $period)]);
             $taken++;
         }
 
@@ -94,32 +94,43 @@ final class SupplierBalanceSnapshotService
         ];
     }
 
-    /** @return array{source: string, reported_balance: ?string, ledger_balance: string, in_flight: list<string>, note: ?string} */
-    private function reading(Supplier $supplier, Carbon $now, string $period): array
+    /**
+     * ADR-083 2026-12-04 addendum, decision 6: the month end is a balance
+     * reading like any other. One taken in the first minutes of the month
+     * (the scheduled reading also runs at 00:00) is copied rather than a
+     * second call made.
+     *
+     * @return array{taken_at: Carbon, source: string, reported_balance: ?string, ledger_balance: string, in_flight: list<string>, note: ?string}
+     */
+    private function reading(Supplier $supplier, Carbon $monthStart, string $period): array
     {
-        $ledger = self::decimal(SupplierLedgerEntry::query()->where('supplier_id', $supplier->id)->where('created_at', '<=', $now)->sum('amount'));
-        $inFlight = Order::query()->where('supplier_id', $supplier->id)
-            ->whereIn('delivery_status', [DeliveryStatus::Pending->value, DeliveryStatus::Processing->value])
-            ->orderBy('id')->pluck('order_number')->all();
+        $reading = SupplierBalanceReading::query()->where('supplier_id', $supplier->id)
+            ->whereBetween('taken_at', [$monthStart, $monthStart->copy()->addMinutes(self::SHARED_READING_MINUTES)])
+            ->oldest('id')->first();
 
+        $error = null;
         try {
-            $response = $this->adapters->for($supplier)->checkBalance();
-            $failure = $response->success && is_numeric($response->data['balance'] ?? null) ? null : ($response->errorMessage ?? 'The supplier returned no balance.');
+            $reading ??= $this->reader->read($supplier, SupplierBalanceReading::SOURCE_MONTH_END);
         } catch (Throwable $e) {
             report($e);
-            $failure = $e->getMessage();
+            $error = $e->getMessage();
         }
 
-        if ($failure === null) {
-            return ['source' => SupplierBalanceSnapshot::SOURCE_API, 'reported_balance' => self::decimal($response->data['balance']), 'ledger_balance' => $ledger, 'in_flight' => $inFlight, 'note' => null];
+        if ($reading !== null && $reading->outcome !== SupplierBalanceReading::OUTCOME_FAILED) {
+            return ['taken_at' => $reading->taken_at, 'source' => SupplierBalanceSnapshot::SOURCE_API, 'reported_balance' => self::decimal($reading->reported_balance),
+                'ledger_balance' => self::decimal($reading->ledger_balance), 'in_flight' => $reading->in_flight,
+                'note' => $reading->outcome === SupplierBalanceReading::OUTCOME_MOVED ? 'Our ledger or the orders in flight changed while the balance call was out; the two figures may be a moment apart.' : null];
         }
 
-        $monthEnd = Carbon::parse($period, MalaysiaTime::TIMEZONE)->addMonthNoOverflow();
-        $fallback = $this->lastOrderBalance($supplier, $monthEnd);
+        $failure = $reading?->note ?? $error ?? 'The supplier returned no balance.';
+        $takenAt = $reading?->taken_at ?? now();
+        $ledger = self::decimal(SupplierLedgerEntry::query()->where('supplier_id', $supplier->id)->where('created_at', '<=', $takenAt)->sum('amount'));
+        $inFlight = $reading?->in_flight ?? [];
+        $fallback = $this->lastOrderBalance($supplier, Carbon::parse($period, MalaysiaTime::TIMEZONE)->addMonthNoOverflow());
 
         return $fallback === null
-            ? ['source' => SupplierBalanceSnapshot::SOURCE_API, 'reported_balance' => null, 'ledger_balance' => $ledger, 'in_flight' => $inFlight, 'note' => "No balance: {$failure}"]
-            : ['source' => SupplierBalanceSnapshot::SOURCE_LAST_ORDER, 'reported_balance' => $fallback['reported'], 'ledger_balance' => $fallback['ledger'], 'in_flight' => $inFlight,
+            ? ['taken_at' => $takenAt, 'source' => SupplierBalanceSnapshot::SOURCE_API, 'reported_balance' => null, 'ledger_balance' => $ledger, 'in_flight' => $inFlight, 'note' => "No balance: {$failure}"]
+            : ['taken_at' => $takenAt, 'source' => SupplierBalanceSnapshot::SOURCE_LAST_ORDER, 'reported_balance' => $fallback['reported'], 'ledger_balance' => $fallback['ledger'], 'in_flight' => $inFlight,
                 'note' => "Balance call failed ({$failure}); using the balance the supplier reported on {$fallback['order_number']}, the month's last delivered order, against our ledger at the month end."];
     }
 

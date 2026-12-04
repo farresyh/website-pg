@@ -53,6 +53,8 @@ class ClipperPayoutController extends Controller
                     'sent_sen' => $w->amount - $w->transfer_fee_sen,
                     'status' => $w->status->value,
                     'transferred_on' => $w->transferred_on?->format('Y-m-d'),
+                    // G2: the bank this payout went to, masked (the withdrawal's snapshot).
+                    'method' => ['bank_name' => $w->bank_name, 'bank_account_no' => ContactMask::accountNo($w->bank_account_no), 'bank_country' => $w->bank_country],
                 ])->values(),
         ]);
     }

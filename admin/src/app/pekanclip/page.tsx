@@ -72,7 +72,7 @@ export default function ClipReviewPage() {
                   {item.status === "rejected" && <Tag severity="danger">Rejected</Tag>}
                 </p>
                 <p className="text-ink-muted">
-                  {item.campaign.title ?? "—"} · needs <span className="font-mono">{item.campaign.hashtag}</span> · {PLATFORM_LABEL[item.platform]} · {item.account ?? "—"}
+                  {item.campaign.title ?? "—"} · needs <span className="font-mono">{item.campaign.hashtags.join(" ")}</span> · {PLATFORM_LABEL[item.platform]} · {item.account ?? "—"}
                 </p>
                 <p className="text-ink-muted">
                   {item.video_url ? (

@@ -149,7 +149,7 @@ class CheckoutControllerFpxBankTest extends TestCase
     public function test_a_bank_is_refused_on_any_other_channel(): void
     {
         $this->bindChipShapedGateway();
-        $this->activeChannel('fpx_b2b1', ['method_key' => 'fpx_chip_b2b1']);
+        $this->activeChannel('fpx_b2b1', ['method_key' => 'fpx_b2b1']);
         ['game' => $game, 'package' => $package] = $this->gameAndPackage();
 
         $response = $this->postJson('/api/checkout', $this->payload($game, $package, ['channel_code' => 'fpx_b2b1', 'fpx_bank_code' => 'MB2U0227']));

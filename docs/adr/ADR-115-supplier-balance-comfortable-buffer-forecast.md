@@ -1,6 +1,6 @@
 # ADR-115: Supplier balance comfortable-buffer forecast — learned, per-supplier top-up threshold (design only, build parked)
 
-> **Standing (2026-11-05):** In force. The 2026-11-05 addendum revises decisions 4–10 and settles the 2026-10-13 addendum's open points (the busiest 60-day window instead of p90, weekend cover, the higher of floor and forecast, one email a day). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-05):** In force. Its polled balance is the hourly reading of [ADR-083](./ADR-083-internal-accounting-financial-reconciliation.md)'s 2026-12-04 addendum; the webhook no longer writes it (decision 6's second check point has one writer fewer). The 2026-11-05 addendum revises decisions 4–10 and settles the 2026-10-13 addendum's open points (the busiest 60-day window instead of p90, weekend cover, the higher of floor and forecast, one email a day). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Parked — grilled 2026-09-28 (`/mattpocock-skills:grilling`, 3 rounds), fully designed and decided below, **build deliberately deferred**. No automatic trigger to start building (decision 10) — the founder will say when.
 

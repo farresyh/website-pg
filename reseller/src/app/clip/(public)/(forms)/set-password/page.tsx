@@ -4,11 +4,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useClip, writeLocaleCookie } from "@/components/clip/ClipLocale";
+import { Button, Card, Field, INPUT, Notice } from "@/components/clip/kit";
 import { isLocale } from "@/lib/clip/i18n";
-import { ErrorNote, Panel } from "@/components/composites";
-import { Field } from "@/components/storefront/shared";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { ClipApiError, setPassword } from "@/lib/clip/api";
 
 /**
@@ -57,39 +54,39 @@ export default function ClipSetPasswordPage() {
     }
   }
 
-  if (link === null) return <p className="text-sm text-ink-muted">{t.common.loading}</p>;
+  if (link === null) return <p className="text-sm text-pc-muted">{t.common.loading}</p>;
 
   return (
     <div className="mx-auto max-w-sm space-y-5">
-      <h1 className="text-[24px] font-[650] leading-8 tracking-[-0.02em] text-ink">{t.setPassword.title}</h1>
-      {link === "invalid" && <ErrorNote message={t.setPassword.invalidLink} />}
-      {error && <ErrorNote message={error} />}
+      <h1 className="font-pc-display text-[28px] font-bold tracking-[-0.02em] text-pc-ink">{t.setPassword.title}</h1>
+      {link === "invalid" && <Notice tone="danger">{t.setPassword.invalidLink}</Notice>}
+      {error && <Notice tone="danger">{error}</Notice>}
       {done ? (
-        <Panel>
-          <div className="space-y-4 p-5 text-sm text-ink-muted">
+        <Card>
+          <div className="space-y-4 p-5 text-sm text-pc-muted">
             <p>{t.setPassword.done}</p>
-            <Link href="/login" className="text-cyan-700 underline underline-offset-2">
+            <Link href="/login" className="text-pc-primary underline underline-offset-2">
               {t.nav.login}
             </Link>
           </div>
-        </Panel>
+        </Card>
       ) : (
         link !== "invalid" && (
           <form onSubmit={submit}>
-            <Panel>
+            <Card>
               <div className="space-y-4 p-5">
-                <p className="text-sm text-ink-muted">{link.email}</p>
+                <p className="text-sm text-pc-muted">{link.email}</p>
                 <Field label={t.setPassword.password}>
-                  <Input type="password" value={password} onChange={(e) => setPasswordValue(e.target.value)} autoComplete="new-password" required />
+                  <input className={INPUT} type="password" value={password} onChange={(e) => setPasswordValue(e.target.value)} autoComplete="new-password" required />
                 </Field>
                 <Field label={t.setPassword.confirm}>
-                  <Input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" required />
+                  <input className={INPUT} type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" required />
                 </Field>
                 <Button type="submit" disabled={submitting} className="w-full">
                   {t.setPassword.submit}
                 </Button>
               </div>
-            </Panel>
+            </Card>
           </form>
         )
       )}

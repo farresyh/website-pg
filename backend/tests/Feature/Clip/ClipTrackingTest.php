@@ -149,7 +149,7 @@ class ClipTrackingTest extends TestCase
     public function test_the_budget_caps_credits_and_a_raise_lets_a_clip_catch_up(): void
     {
         $terms = $this->campaign->clipTerms;
-        app(ClipTermsService::class)->save($this->campaign, [...$terms->only(['title', 'kol_name', 'brief', 'source_links', 'hashtag', 'platforms', 'rate_per_1k_sen', 'is_open']), 'budget_sen' => 1_000], $this->admin());
+        app(ClipTermsService::class)->save($this->campaign, [...$terms->only(['title', 'kol_name', 'brief', 'source_links', 'hashtags', 'platforms', 'rate_per_1k_sen', 'is_open']), 'budget_sen' => 1_000], $this->admin());
         $a = $this->clip(4_000);
         $b = $this->clip(2_000);
 
@@ -159,7 +159,7 @@ class ClipTrackingTest extends TestCase
         $this->assertSame(1_000, $this->used());
         $this->assertFalse(app(ClipTermsService::class)->acceptingClips($terms->refresh(), $this->campaign->refresh()));
 
-        app(ClipTermsService::class)->save($this->campaign, [...$terms->only(['title', 'kol_name', 'brief', 'source_links', 'hashtag', 'platforms', 'rate_per_1k_sen', 'is_open']), 'budget_sen' => 1_500], $this->admin());
+        app(ClipTermsService::class)->save($this->campaign, [...$terms->only(['title', 'kol_name', 'brief', 'source_links', 'hashtags', 'platforms', 'rate_per_1k_sen', 'is_open']), 'budget_sen' => 1_500], $this->admin());
         $this->check();
         $this->assertSame(400, $this->earned($b)); // S9: a target, so it catches up
         $this->assertSame(1_200, $this->used());
@@ -206,6 +206,34 @@ class ClipTrackingTest extends TestCase
         $this->views($clip, 9_000);
         $this->check();
         $this->assertSame(0, $this->earned($clip));
+    }
+
+    public function test_dropping_one_of_several_required_hashtags_counts_as_missing(): void
+    {
+        // G5: a campaign may require several tags; each must stay in the caption.
+        $campaign = $this->openCampaign(['hashtags' => ['#PekanGame', '#MLBB']]);
+        Carbon::setTestNow(CarbonImmutable::now()->addHour());
+        $id = $this->tiktokId(CarbonImmutable::now()->subMinutes(5));
+        FakeClipPlatform::publish($this->account, $id, 'Savage #PekanGame', views: 1_000);
+        $this->expectExceptionObject(new ClipRefused('hashtag_missing', "Put #MLBB in the video's caption."));
+        app(ClipSubmissionService::class)->submit($this->clipper, $campaign, $this->tiktokLink($id), true);
+    }
+
+    public function test_a_check_flags_a_clip_that_lost_one_of_its_hashtags(): void
+    {
+        $campaign = $this->openCampaign(['hashtags' => ['#PekanGame', '#MLBB']]);
+        Carbon::setTestNow(CarbonImmutable::now()->addHour());
+        $id = $this->tiktokId(CarbonImmutable::now()->subMinutes(5));
+        FakeClipPlatform::publish($this->account, $id, 'Savage #PekanGame #MLBB', views: 1_000);
+        $clip = app(ClipSubmissionService::class)->submit($this->clipper, $campaign, $this->tiktokLink($id), true);
+        $this->check(0);
+        $this->assertSame(200, $this->earned($clip));
+
+        FakeClipPlatform::update('tiktok', $id, ['caption' => 'Savage #PekanGame']);
+        $this->check();
+
+        $this->assertSame(1, $clip->refresh()->missing_checks);
+        $this->assertSame(['missing'], $clip->openReview->reasons);
     }
 
     public function test_gone_twice_in_a_row_makes_a_clip_unavailable_and_restore_credits_it_again(): void
@@ -289,7 +317,7 @@ class ClipTrackingTest extends TestCase
     public function test_a_budget_capped_clip_is_not_held_as_a_spike(): void
     {
         $terms = $this->campaign->clipTerms;
-        app(ClipTermsService::class)->save($this->campaign, [...$terms->only(['title', 'kol_name', 'brief', 'source_links', 'hashtag', 'platforms', 'rate_per_1k_sen', 'is_open']), 'budget_sen' => 1_000], $this->admin());
+        app(ClipTermsService::class)->save($this->campaign, [...$terms->only(['title', 'kol_name', 'brief', 'source_links', 'hashtags', 'platforms', 'rate_per_1k_sen', 'is_open']), 'budget_sen' => 1_000], $this->admin());
         $clip = $this->clip(5_000);
         $this->check(0); // 1,000 sen, the whole budget
         foreach ([9_000, 13_000, 16_000] as $views) { // owed grows past RM20; each check adds at most RM8

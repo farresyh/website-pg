@@ -16,6 +16,10 @@ export interface ClipperProfile {
   country: string;
   language: string;
   status: string;
+  phone?: string;
+  date_of_birth?: string | null;
+  joined_at?: string | null;
+  sign_in_method?: "password" | "google";
 }
 
 export interface ClipSession {

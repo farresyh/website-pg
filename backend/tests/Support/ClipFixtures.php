@@ -59,7 +59,7 @@ trait ClipFixtures
         (new CampaignClipKolOk)->forceFill(['campaign_id' => $campaign->id, 'path' => 'clips/kol-ok/x.png', 'original_name' => 'x.png', 'ok_on' => '2026-12-01'])->save();
         app(ClipTermsService::class)->save($campaign, [
             'title' => 'Best plays', 'kol_name' => 'KOL', 'brief' => 'Cut it.', 'source_links' => ['https://youtu.be/abc'],
-            'hashtag' => '#PekanGame', 'platforms' => ['tiktok', 'youtube'], 'budget_sen' => 20_000, 'rate_per_1k_sen' => 200,
+            'hashtags' => ['#PekanGame'], 'platforms' => ['tiktok', 'youtube'], 'budget_sen' => 20_000, 'rate_per_1k_sen' => 200,
             'is_open' => true, ...$overrides,
         ], AdminUser::factory()->superAdmin()->create());
 

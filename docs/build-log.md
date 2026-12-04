@@ -3520,3 +3520,236 @@ Claude corrected one reading: PekanClip is a marketing cost, not a revenue strea
 - A "Marketing Budget" envelope is seeded by a migration, so tests use `firstOrCreate`.
 
 **Not done, by design.** The clipper's bank and payout pages are PR 8's; the accountant's answers (decision 15, S21) still gate the first payout.
+
+## 2026-12-03 — Release #945: PekanClip PR 4–6 (submission, tracking, payouts, books, panel)
+
+The founder asked for it, before starting the Fiuu gateway, so the gateway's checkout changes ship alone. `staging` → `main`, merge `46ef79f8` at 07:29 UTC, carrying #938–#944.
+
+**Pre-release checks (production, read-only):** three additive migrations; none pending otherwise; `ledger_entries` 2,811 rows (the new index is instant), `withdrawals` 1, `budget_envelope_postings` 67, `clippers` 0; `/api/health` 200; box release `84597940`.
+
+**CI and deploy:** the release PR green; the `main` run `47058328764` green in every job including `deploy`; the four Vercel deployments succeeded.
+
+**Checked after release (read-only):**
+- Box release `84710837` (commit `46ef79f`); the three migrations ran in batch 93; the new columns and tables exist; `/api/health` 200.
+- The one affiliate withdrawal (#1, PajoStore, RM1,683.26, Completed) reads through the new presenter with `owner {affiliate, 5, PajoStore}`.
+- PekanClip stays inert: sign-ups closed, both `CLIP_*` drivers null, payout envelope unset, the clipper worklist empty, November's clip lines 0.
+- Scheduler lists `clip:track` (hourly), `clip:prune-snapshots` and `clip:open-payouts` (16:10 UTC = 00:10 MYT).
+
+**Gotcha:** the first post-release check ran while Forge was still switching `current`, so a new class was "not found"; re-run after `readlink` showed the new release.
+
+**For the founder:** before the first clipper payout, choose the envelope in PekanClip → Settings; the accountant's answers (decision 15, S21) still gate it.
+
+## 2026-12-03 — Curlec approved as the second gateway; live checks; `method_key` is the real method ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-03 addendum)
+
+**What happened.** The founder's approved gateway is **Curlec** (Razorpay Malaysia), not Fiuu.
+- **Read-only checks.** Claude read Curlec's API docs and pricing and the dashboard. The dashboard's Payment methods page lists Cards only.
+- **The founder ran the live checks** from the terminal, because the auto-mode classifier blocks Claude from sending a `.env` secret to an outside API.
+  - `GET /v1/methods` (live key ID): cards, FPX, Touch 'n Go, Boost and GrabPay are on; DuitNow, ShopeePay and Atome are off.
+  - The server-to-server call `POST /v1/payments/create/json` answered "URL not found".
+  - A wallet-only Payment Link (RM1, unpaid, expired) still offered FPX and took four steps to reach Touch 'n Go's login.
+- **Founder decisions:**
+  - CHIP keeps FPX and DuitNow QR; Curlec takes the wallets and domestic cards.
+  - The customer pays the fee.
+  - Storefront and Membership get every method; reseller top-up stays FPX.
+  - Each button goes straight to its method.
+- **Waiting on Curlec support** to enable server-to-server payments; the founder sent the question.
+
+**Built.** A data migration renames `method_key` to the real method (`fpx`, `fpx_b2b1`, `duitnow_qr`), with the seeder and the tests updated. `channel_code` stays globally unique after a code trace: every lookup and every stored payment uses it alone. The full backend suite passes (4,575). Production gets the migration at the next release (three rows).
+
+**Gotchas.**
+- The first terminal check printed part of the API secret in a shell error, because the `.env` line had a space after `=`. The founder is to regenerate the key.
+- Curlec's FPX is its own method, not `netbanking`, so `netbanking: false` does not hide it.
+
+## 2026-12-03 — PekanClip PR 7: TikTok Login Kit (Sandbox) and Google sign-in ([ADR-148](./adr/ADR-148-campaign-clippers.md) PR 7 addendum)
+
+**Why.** The first real platform behind the clip seam (TikTok, Sandbox only until App Review, C1) and Google sign-in for clippers (decision 17). The founder asked for a stress test and code trace first, against the code from PR 1–6. It found two silent-wrong-money paths where PR 4–5 meet a real provider (M1, M2), plus the rules M3–M11.
+
+**Setup with the founder (browser, 2026-12-03).**
+- **TikTok.** A Sandbox "PekanClip Sandbox" on the PekanGame Clippers app (`7711415671317415957`), with Login Kit (Web), `user.info.basic` and `video.list` only, and the PekanGame icon. The redirect URI is `https://kedairuncit-backend.test/api/clipper/oauth/tiktok/callback`. Production stays Draft, with no product or scope.
+- **Google.** The Cloud project "PekanGame Clippers" (`pekangame-clippers`), owned by the founder's Gmail. PekanGame needs no Google Workspace.
+  - Consent screen "PekanClip", External, Testing mode; developer contact `business@pekangame.com`. The founder ticked the API services user data policy in the browser.
+  - Web client "PekanClip web" with the redirect `http://localhost:8000/api/clipper/oauth/google/callback`.
+  - The project is also the one the YouTube audit needs (B2). It used the account's last free project slot.
+
+**Built.**
+- **Backend.**
+  - **TikTok provider.** `TikTokClipPlatform` sits behind `ClipPlatform` and reads `/v2/video/query/` with `fields=id,view_count,video_description`, 20 IDs per call. `TikTokApi` is a thin HTTP client (no Socialite, T16).
+  - **Tokens.** `TikTokTokenStore` holds the tokens, encrypted on `clipper_platform_accounts`. A refresh runs under a per-account cache lock and re-reads the row after taking it. A refused refresh sets `reauth_required_at`: the account's clips pause, and a submission is refused with `reconnect_required`.
+  - **Connect.** Connecting needs both scopes (`scope_missing`), and a refused connect revokes its grant.
+  - **Disconnect.** `ClipperPlatformAccountService::disconnect()` ends the account's tracking clips (Final) and deletes the tokens, profile, snapshots and video IDs. Only a paid clip (M9) keeps its link and counted views. `clips.counted_views` is now nullable.
+  - **Google sign-in.** `GoogleSignIn` uses PKCE and the ID token's verified email. `ClipperOAuthService` keeps single-use states and ties the one-time code to the browser's nonce. A partner email gets the generic refusal (S1). A new email gets a sign-up ticket, and `register` with the ticket creates a verified, signed-in clipper (M7).
+  - **Routes.** `/api/clipper/oauth/{google/start,google/callback,google/exchange,tiktok/callback}` and `/api/clipper/accounts` (list, TikTok connect, disconnect).
+- **Portal (`clippers.` host).**
+  - "Continue with Google" on sign-in and sign-up.
+  - `/auth/google` exchanges the code. The `/api/clip-google` route handler sets the presence cookie.
+  - The sign-up form carries the Google ticket.
+  - The Connected accounts page: connect, reconnect, and disconnect with the warning, and "What we can see".
+  - ms/id/en copy, and one Privacy line on what Google sign-in shares.
+
+**Verified.**
+- Backend: 23 new tests (TikTok provider and connect, disconnect, Google sign-in). The full suite passes, 4,598 tests.
+- The M1 test fails with the fix removed and passes with it.
+- Portal: `tsc`, `lint`, `npm test` (27) and `npm run build` pass.
+- Local dev DB migrated (backup first; the `llm_report_*` views are intact).
+- **Live round trip, 2026-12-03, local, with the founder's credentials:**
+  - **Google, a new email while sign-ups are closed:** Google's account chooser, then the consent screen (name, picture, email), then `/login?error=signups_closed`. The code exchange, PKCE and ID-token check all work against Google.
+  - **Google, a pending clipper:** signed in to the Malay dashboard. `email_verified_at` was set and the password stayed null.
+  - **TikTok connect:** TikTok's screen asked only for profile and public videos. The PekanGame account (a Sandbox target user, B4) was connected with both scopes.
+  - **Reading videos:** `/v2/video/query/` read 5 of 5 PekanGame videos (views and the hashtag result). The posting times from the video IDs are plausible.
+  - **Submission:** a PekanGame video was accepted (In review, first clips), and another account's video was refused (`not_your_video`).
+  - **`clip:track`:** 5,158 views, 1,031 sen credited (RM2 per 1,000, floored), with a snapshot of the views and hashtag only.
+  - **Disconnect from the page:** the warning showed. Tokens and profile were nulled and the HMAC kept. The clip went Final with no video ID, link or views (unpaid), its snapshots were deleted, and the 1,031 sen stayed. The revoke at TikTok raised no error.
+- **Two bugs the live run found, both fixed in #948:**
+  - **The browser hit the TikTok callback twice.** The second hit found its state spent and showed "link expired" over a connection that had worked. A callback is now answered once per state: a repeat within 2 minutes gets the first answer, and a lock serialises hits that arrive together. There is a test.
+  - **The portal's CSP `img-src` blocked TikTok's CDN**, so the avatar always fell back to the initial. `*.tiktokcdn.com` and `*.tiktokcdn-us.com` are now allowed.
+
+**Gotchas.**
+- **Chrome's Secure DNS (set to Cloudflare 1.1.1.1) could not resolve `.test`** (`DNS_PROBE_FINISHED_NXDOMAIN`), while the Terminal reached Herd fine. Setting the founder's Chrome to "OS default" fixed it. Until then the portal ran against `http://localhost:8000`. A Cloudflare quick tunnel was tried first: the first one's name was cached as missing by the Mac's resolver, and the second was refused.
+- **A Herd PHP worker kept the old `config/services.php`** after the edit, so it answered 503 for Google start; `herd restart php` fixed it.
+- **Google refuses `.test` redirect hosts** ("must end with a public top-level domain"), so local Google uses `http://localhost:8000`. TikTok needs https, so it uses the Herd site. Both URIs are env settings.
+- **The Herd site is `kedairuncit-backend.test`, not `backend.test`** (backend `AGENTS.md`, gotcha 6). The first TikTok redirect URI used the wrong host and was corrected.
+- **TikTok's token, refresh and revoke doc pages answer HTTP 403** to fetchers. Their shapes follow the OAuth v2 pattern TikTok documents elsewhere and are confirmed in the Sandbox round trip.
+- **`Http::fake()` appends stubs and the first match wins.** A test that changes TikTok's answer mid-test swaps in a fresh client factory.
+- **`php artisan test` crashed with "Premature end of PHP process"** on a gallery test that passes alone. `vendor/bin/phpunit` runs the whole suite cleanly.
+
+**Still to do.**
+- Not yet run live: Google sign-up of a new email (it needs local Turnstile keys; the tests cover it).
+- Then PR 8 (the rest of the clipper site).
+
+## 2026-12-03 — PekanClip PR 8: the clipper site from FigCraft v2, and several hashtags per campaign ([ADR-148](./adr/ADR-148-campaign-clippers.md) PR 8 addendum)
+
+**Why.** The last PekanClip build PR: the rest of the clipper site, built from the founder's FigCraft v2 handoff (outside the repo; it already applies F1–F11). The handoff's nine open questions were answered from the ADR.
+
+**Founder decisions (2026-12-03).**
+- The support email is `business@pekangame.com`.
+- A campaign may require **several hashtags**, up to three, all checked (G5).
+- My clips is built as designed, with tabs, search, platform and sort. These are part of v2, not extras; F7 removed them only from the marketplace.
+- "Verified views · 30 days" counts the views of clips submitted in the last 30 days.
+
+**Built.**
+- **Backend.**
+  - The clipper campaign API (G1), with the marketplace, the campaign page and up to four public open campaigns for the landing. It carries clip terms only (T19).
+  - `/overview`, which computes F3's money ladder, earned this month, the next payout and "Your campaigns" (G2).
+  - The `rules` object on `/status` (F8, G3).
+  - `PUT /profile`, through one writer in `ClipperAccountService` (G4).
+  - My clips filters with a count per tab (G6), "gone on day N" (G7), and a masked method on payout history.
+  - `campaign_clip_terms.hashtags` (a JSON list of 1–3) replaces `hashtag`, at submit, in the 12-hour check, in the admin card and in review (G5).
+- **Portal (`clippers.` host).**
+  - The clip theme is generated from the storefront `default` theme (`clip-theme.generated.css`, `--color-pc-*`), and its three fonts are copied by `sync-shared-files.mjs` (F1).
+  - A clip kit and shell (G10).
+  - Landing, Overview, Campaigns, the campaign page with the inline submit form, My clips, Earnings, Connected accounts and Profile, on desktop and mobile.
+  - The public form and legal pages moved off the portal kit.
+  - `/home` → `/dashboard`, and `?next=` through `safeNext` with no open redirect (G8).
+  - 217 new strings in ms/id/en. The landing copy was fixed to the ADR: MY/ID only (C8), no Join (F2), and rule numbers as placeholders (F8).
+
+**Verified.**
+- Backend: the full suite passes, 4,598 tests (the gallery test was run on its own; see the gotcha).
+  - New: `ClipperSiteApiTest` (8), which includes F3's worked example through a ticket being opened and approved.
+  - Hashtag-list tests at submit, in the check and in the admin.
+- Portal: `tsc`, `eslint`, `npm test` (29, including `safeNext` and `fill`) and `npm run build` pass. The sync script leaves no drift.
+- Admin: `tsc`, `eslint` and `npm test` pass.
+- Visual check against the v2 PNGs in Chrome, on desktop at 1470 px and on mobile at 390 px (Playwright), with the local test clipper. It found and fixed these:
+  - The fonts were not applied. `@theme` resolved the next/font variables on `:root`; it is now `@theme inline`.
+  - Clip rows in the 352 px "Your clips here" column used the desktop grid. They are now a container query.
+  - `/clips` lost its active menu item. The `^/clip` strip also cut "/clips".
+  - `<select>` matched `:read-only` styling.
+  - A failed rules fetch was cached for the page.
+  - The campaign art was too tall on mobile.
+
+**Gotchas.**
+- **Chrome's window could not be resized while it was full screen**, so the mobile check ran in headless Playwright from `e2e/` (390×844), with the session injected.
+- **`php artisan test` crashes on `GalleryImageControllerTest`** through memory in the full run. `vendor/bin/phpunit` without that class, plus that class on its own, both pass.
+
+**Still to do.** #949 into staging. Then the launch checklist (PRD §16 item 203): DNS, `CLIPPERS_URL`, the Turnstile host, TikTok App Review with a Sandbox demo, the YouTube audit, and the accountant's answers.
+
+## 2026-12-03 — PekanClip landing brought up to FigCraft v2 (PR 8 follow-up)
+
+**Why.** The founder found the landing too plain. Compared side by side with the v2 PNG (frame 496), it was missing most of v2's design. This was Claude's miss: #949 did no side-by-side check of the landing.
+
+**Built.**
+- **Hero:** the mascot holding a phone in a violet clip frame, with crop marks, the rate badge and a timer, over a tilted cyan frame; the yellow eyebrow chip; the mono "free to sign up" line.
+- **Rules strip:** an ink band with big cyan mono values (`RM1–RM5`, `RM0`, `TikTok + Shorts`, `1–7`), all from `/status`.
+- **Open campaigns:** "Pick a creator. Start cutting." with See all. With no campaign open, it shows empty dashed frames.
+- **How it works:** `01`–`03` with a small mock per step, each tagged "Example".
+- **Calculator:** a third slider, clips per month, and the formula line.
+- **Why:** icon tiles.
+- **FAQ:** an open item turns violet.
+- **CTA:** an ink panel with violet and cyan diagonal stripes and the mascot.
+- **Header:** section links on the front page.
+- **Assets:** the mascot images are WebP copies from the PekanGame brand kit (31 KB and 22 KB) in `reseller/public/images/clip/`.
+- New ms/id/en strings. Rule figures use `rmShort` (`RM50`, not `RM50.00`).
+
+**Verified.**
+- Playwright captures at 1440 and 390 compared with the v2 PNGs. On mobile the hero first overflowed the screen; it was resized, and the page is now exactly 390 px wide.
+- Portal `tsc`, `eslint` and `npm test` (29) pass.
+
+**Floating pill top bar (founder, 2026-12-04, from a reference video).**
+- The public header is now a sticky floating pill: rounded-full, ink border, hard shadow.
+- It tightens once the page scrolls (6xl to 4xl wide, smaller logo).
+- It is kept in the brand, with solid paper and no blur, because the design system has no blur or glass.
+- On phones and tablets a menu button (☰) in the pill opens a panel with the section links, Sign in and the language switch. It closes on a tap or on Escape (founder: nothing in the bar may be out of reach on mobile).
+
+**Next.** A redesign beyond v2 waits for the founder's reference screenshots. A change of colours reopens F1.
+
+## 2026-12-04 — PekanClip visual refine after a design review ([ADR-148](./adr/ADR-148-campaign-clippers.md) 2026-12-04 addendum)
+
+**Why.** The founder found the site plain and its colours competing. An outside review (ChatGPT, pasted by the founder) named the causes; the founder chose the fixes. The PekanGame palette is kept, the rate badge becomes ink, and the scope is the landing and Overview.
+
+**Built.**
+- **Kit.**
+  - Hard shadows only on the primary CTA and `raised` cards; ordinary cards have a light border.
+  - Outline buttons have no shadow. Buttons use sentence case.
+  - The rate badge is ink. `MetricTile` gains a `featured` (violet) variant.
+  - Clip rows sit in one divided container (`ClipList`), not a shadowed card per row.
+- **Landing.**
+  - Hero: "Get paid" in violet, a short lead, one dominant clip preview (a labelled placeholder) with a small mascot, and "See open campaigns" as the main action while sign-ups are closed, with a small chip.
+  - Campaigns: one is featured, several form a grid, none is a compact empty state.
+  - How it works is one connected sequence.
+  - Why is folded in beside the calculator.
+  - The FAQ is a divided list with a yellow-edged house-rules note; the closing CTA is compact.
+  - The page is 25% shorter on desktop (4,413 to 3,313 px).
+- **Overview.** Ready for payout is the featured metric; the ladder's inner box and the checklist are lighter.
+
+**Verified.** Before and after Playwright captures at 1440 and 390 px (landing and Overview). Portal `tsc`, `eslint` and `npm test` (29) pass.
+
+**Still needed from the founder.** Creator or gameplay art the KOL has cleared, for the hero and the campaign covers.
+
+## 2026-12-04 — HitPay approved; Touch 'n Go straight to the wallet, grilled and stress-tested ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-04 addendum)
+
+**What happened.** HitPay approved the live account beside Curlec. The founder asked whether HitPay can do what CHIP does: send the customer straight to the method with no gateway page, which Curlec cannot do yet. Design only; no code.
+
+**Live tests (no customer involved; the founder ran the API calls from a script reading `backend/.env`, so the key never reached the chat).**
+- The HitPay sandbox could not test Malaysian wallets (its docs list `touch_n_go`, `duitnow`, `fpx` and `card` as live-only). Two attempts failed first with "Invalid business api key." because the dashboard field shows the key masked; copying the field copies asterisks.
+- Three live RM1.00 payment requests: Touch 'n Go `generate_direct_link` gave a `m.tngdigital.com.my` cashier link; Touch 'n Go and DuitNow `generate_qr` gave QR payloads. The link opened Touch 'n Go's Confirm Payment on the founder's phone and Touch 'n Go's own QR page on a desktop browser. No HitPay page either way.
+- `GET` on a request has no `direct_link`. `DELETE` answers 200 and `GET` then answers 404. The deleted request's wallet link still showed Pay; the founder paid it (RM1, 57 minutes after creation): charge `a360ab6e-f07f-…` Succeeded, fee MYR 0.01, payment request ID blank, order ID = our `reference_number`. This is the one RM1 test charge on the account (ADR-022 2026-12-04 decision 22).
+
+**Grill and stress test.** Q1–Q35 with the founder in Malay, then three reviewers in parallel (checkout and payment lifecycle; ledger, settlement and accounting; downstream readers). Their top findings were checked in code before they shaped the design: the checkout response is rebuilt from `getPayment()` (`CheckoutController::buildCheckoutResponse`); the bot's `.topupbaki` default is `offered()->first()`; `PaymentGatewayController::SECRET_KEYS` masks only `secret_key`; the portal top-up reads the storefront catalog; Membership creates a payment without a row lock. The ledger reviewer found that the books need no payout lag (a payment stays "paid, not settled" until its settlement row exists) and that a HitPay charge id cannot be the settlement match key.
+
+**Outcome.** ADR-022 2026-12-04 addendum (Accepted, 29 decisions, five-PR build order); PRD §16 item 212 (build) and item 213 (customer cancel / change method, its own grill); item 189 updated.
+
+**Still open.** Ask HitPay support whether `expires_after` reaches Touch 'n Go's own order timeout, whether a charge on an expired request keeps its `payment_request_id`, and which fee field is authoritative. The live HitPay API key and the salt sit in the founder's local `backend/.env` only (no code reads them yet).
+
+## 2026-12-04 — Curlec's reply on server-to-server ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) second 2026-12-04 addendum)
+
+Curlec support answered the founder's 2026-12-03 questions: S2S for wallets, cards and FPX is enabled on request; card S2S needs PCI DSS; fees exclude SST; settlement T+2; no per-transaction limits. The page they linked covers cards only; wallets and FPX are on the S2S Redirect API, whose response is an HTML page that forwards to the bank or wallet. The founder sends a reply asking to enable `fpx` and `wallet` only, for the wallet and bank codes, and the open reconciliation and SST questions. Touch 'n Go's gateway is then decided by a live RM1 test; PR 1a and 1b of item 212 go ahead either way. Cards through a hosted card form became PRD §16 item 214.
+
+## 2026-12-05 — The supplier's balance read at one instant, beside our ledger ([ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-04 addendum, §16 item 215)
+
+**Why.** At the November close the "API-polled" Digiflazz balance was IDR 160,700 off our ledger, and the ledger was right. `Supplier.balance` had several writers. Each webhook's `buyer_last_saldo` was written last-wins with no time of its own, and order 1430's two legs answered out of order. The Dashboard chip then compared that stale figure with the live ledger. No money figure was wrong: the close, COGS and the pool read the ledger, and the month-end snapshot made its own call.
+
+**What shipped (PR #954).**
+- `SupplierBalanceReader` is the one writer of the polled balance. Each call stores a `supplier_balance_readings` row: the supplier's figure, our ledger's COUNT and SUM before and after the call, and the orders and legs in flight. Its outcome is `compared`, `in_flight`, `moved` or `failed`. Rows are pruned after 13 months.
+- The webhook stops writing `Supplier.balance`. `buyer_last_saldo` stays on the order as evidence.
+- `app:refresh-supplier-balances` runs every five minutes. It reads each supplier whose `balance_reading_minutes` has passed (default 60, minimum 5).
+- A recorded, adjusted or voided transfer queues a reading after commit (`ReadSupplierBalanceJob`).
+- Drift is decided only at a compared reading. The previous compared reading must show the same difference. The email goes once per Malaysia day (`drift_alerted_at`).
+- Balance calls never move the order circuit breaker, whether they fail or succeed.
+- The month-end snapshot copies a reading taken from 00:00 to 00:05 on the 1st, or takes its own. The pack lists in-flight orders and any month-dated top-up recorded after the snapshot.
+- Dashboard: the chip reads the last stored reading, and there is a new "No recent check" item. Accounting → Suppliers shows the last reading, with a Readings page (`/api/accounting/...balance-readings`, super_admin). The Supplier Funding modal shows the dated reading instead of the bare polled figure.
+
+**Gotchas.**
+- `value('taken_at')` returns a raw string, not a Carbon.
+- A supplier with an unknown driver had counted as configured, because `missingKeys()` is empty for a driver with no schema. `Supplier::balanceReadable()` now also requires a known driver.
+- Locally, `php artisan test` still dies on the gallery 6000×6000 image test (memory). The rest of the suite (`vendor/bin/phpunit --exclude-filter test_store_rejects_a_file_over_the_dimension_limit`) gives 4,620 tests, all passing.
+
+**Verified.** Backend suite as above. Admin `tsc`, `eslint`, `npm test` (29) and `next build` pass. Dev DB migrated with plain `migrate`. Not yet checked against prod. After the release, read the first hourly readings and the Accounting page on prod, then close item 215 and TECH-05 in the accounting log.
