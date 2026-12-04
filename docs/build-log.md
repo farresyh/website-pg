@@ -3753,3 +3753,17 @@ Curlec support answered the founder's 2026-12-03 questions: S2S for wallets, car
 - Locally, `php artisan test` still dies on the gallery 6000×6000 image test (memory). The rest of the suite (`vendor/bin/phpunit --exclude-filter test_store_rejects_a_file_over_the_dimension_limit`) gives 4,620 tests, all passing.
 
 **Verified.** Backend suite as above. Admin `tsc`, `eslint`, `npm test` (29) and `next build` pass. Dev DB migrated with plain `migrate`. Not yet checked against prod. After the release, read the first hourly readings and the Accounting page on prod, then close item 215 and TECH-05 in the accounting log.
+
+## 2026-12-04 — Release #955: supplier balance readings (item 215), Curlec prerequisites, PekanClip PR 7–8 and landing
+
+The founder asked for it after item 215 merged. `staging` → `main`, merge `ce0ac9af`, carrying #947–#954.
+
+**CI and deploy:** the release PR green; the `main` run `47409088814` green in every job including `deploy`. Forge switched `current` to release `84891291` at 19:40:54 UTC; the four migrations ran in batch 94.
+
+**Checked after release (read-only):**
+- `/api/health` answered 503 (`scheduler: false`) from 19:40 to 19:45 UTC. `supplier-balance-refresh` is now judged against its new five-minute cron, and its last run was the old daily one (00:00 UTC). It ran at 19:45 and health went back to ok. Expect this once whenever a CRITICAL task's cron is shortened.
+- The first reading (19:45:08 UTC, scheduled): Digiflazz 87,075,740 IDR = our ledger 87,075,740 (1,735 entries), nothing in flight, `compared`, difference 0. `balance_checked_at` set, `last_test_result` success.
+- `payment_methods`: `fpx` (active), `fpx_b2b1` (inactive since 2026-10-29, unchanged), `duitnow_qr` (active); `/api/catalog/payment-methods` lists DuitNow QR and FPX.
+- Admin Accounting → Suppliers shows DigiFlazz's last reading, and its Readings page lists the 19:45 row (Chrome, founder's session).
+
+**After release:** item 215 closed. The Readings page moved to `useListQuery` (the ADR-104 list hook) in the docs PR for this release, so a slow filter response can't land on a newer one.
