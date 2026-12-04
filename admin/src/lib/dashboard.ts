@@ -9,13 +9,22 @@ import type { AttentionItem } from "@/lib/dashboard-briefing";
  * The Dashboard's business figures come from `@/lib/reports` (one definition).
  */
 
-/** ADR-083 decision 6 — null means drift_threshold isn't configured (not watched), never "in sync". */
-export interface SupplierFundingDrift {
-  ledger_balance: number;
-  polled_balance: number;
-  variance: number;
-  threshold: number;
+/**
+ * ADR-083 2026-12-04 addendum, decision 5: the supplier's last stored balance
+ * reading beside our ledger at the same instant. Null = the supplier is not
+ * read (manual, or not configured). `threshold` null = drift not watched.
+ */
+export interface SupplierLastReading {
+  outcome: "compared" | "in_flight" | "moved" | "failed" | null;
+  taken_at: string | null;
+  reported_balance: number | null;
+  ledger_balance: number | null;
+  difference: number | null;
+  threshold: number | null;
+  in_flight: number;
   is_drifted: boolean;
+  last_success_at: string | null;
+  is_stale: boolean;
 }
 
 export interface DashboardHealthSupplier {
@@ -35,7 +44,7 @@ export interface DashboardHealthSupplier {
   balance_myr_equivalent: number | null;
   /** ADR-115 2026-11-05 addendum — below the higher of the floor and the busiest-window forecast (SupplierBufferService). */
   low_balance: boolean;
-  drift: SupplierFundingDrift | null;
+  reading: SupplierLastReading | null;
   circuit_state: "closed" | "open";
 }
 
