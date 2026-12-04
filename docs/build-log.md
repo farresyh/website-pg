@@ -3728,3 +3728,7 @@ The founder asked for it, before starting the Fiuu gateway, so the gateway's che
 **Outcome.** ADR-022 2026-12-04 addendum (Accepted, 29 decisions, five-PR build order); PRD §16 item 212 (build) and item 213 (customer cancel / change method, its own grill); item 189 updated.
 
 **Still open.** Ask HitPay support whether `expires_after` reaches Touch 'n Go's own order timeout, whether a charge on an expired request keeps its `payment_request_id`, and which fee field is authoritative. The live HitPay API key and the salt sit in the founder's local `backend/.env` only (no code reads them yet).
+
+## 2026-12-04 — Curlec's reply on server-to-server ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) second 2026-12-04 addendum)
+
+Curlec support answered the founder's 2026-12-03 questions: S2S for wallets, cards and FPX is enabled on request; card S2S needs PCI DSS; fees exclude SST; settlement T+2; no per-transaction limits. The page they linked covers cards only; wallets and FPX are on the S2S Redirect API, whose response is an HTML page that forwards to the bank or wallet. The founder sends a reply asking to enable `fpx` and `wallet` only, for the wallet and bank codes, and the open reconciliation and SST questions. Touch 'n Go's gateway is then decided by a live RM1 test; PR 1a and 1b of item 212 go ahead either way. Cards through a hosted card form became PRD §16 item 214.

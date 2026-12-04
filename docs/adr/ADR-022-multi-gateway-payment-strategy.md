@@ -1,6 +1,6 @@
 # ADR-022: Multi-gateway payment strategy — CHIP for Malaysia-local, Xendit retained for international + split-payment (built 2026-08-04)
 
-> **Standing (2026-12-04):** In force; CHIP for FPX and DuitNow; Xendit decisions reversed by its own 2026-09-01 addendum; payout framing superseded by [ADR-059](./ADR-059-reseller-portal.md) decision 6. The 2026-11-14 addendum binds a started payment to its gateway and records what a second gateway needs. The 2026-12-03 addendum records Curlec (approved) for Touch 'n Go, Boost, GrabPay and cards beside CHIP, the founder's routing, and the server-to-server question that blocks its flow. The 2026-12-04 addendum puts Touch 'n Go on HitPay (straight to the wallet, no gateway page), makes every gateway plug in per method through shared seams, and makes settlement per gateway; Curlec stays the plan for Boost and cards. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-04):** In force; CHIP for FPX and DuitNow; Xendit decisions reversed by its own 2026-09-01 addendum; payout framing superseded by [ADR-059](./ADR-059-reseller-portal.md) decision 6. The 2026-11-14 addendum binds a started payment to its gateway and records what a second gateway needs. The 2026-12-03 addendum records Curlec (approved) for Touch 'n Go, Boost, GrabPay and cards beside CHIP, the founder's routing, and the server-to-server question that blocks its flow. The 2026-12-04 addendum puts Touch 'n Go on HitPay (straight to the wallet, no gateway page), makes every gateway plug in per method through shared seams, and makes settlement per gateway; The second 2026-12-04 addendum records Curlec's reply (S2S Redirect for wallets and FPX on request, card S2S needs PCI DSS): an RM1 test decides whether Touch 'n Go runs on Curlec or HitPay, and cards through a hosted card form become their own item. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted — 2026-07-30 (grilled with the founder one decision at a time via `/mattpocock-skills:grilling`, following primary-source research on CHIP and HitPay). **Superseded in part by this ADR's own 2026-09-01 addendum: decision 4 (retain Xendit) is reversed and decision 3 (CHIP scope) narrowed — the system is now CHIP-only, Xendit deleted. The seam and the rest of the 2026-08-03 addendum stand.** **Decision 2's "split-payment / payout API" framing is superseded by [ADR-059](./ADR-059-reseller-portal.md) decision 6:** reseller payout is a plain manual bank transfer (WTH-1..5), no CHIP Send / Disbursement integration.
 
@@ -275,3 +275,23 @@ Then decision 7's real RM1 test, then the founder switches Touch 'n Go on.
 - The first real payment checks fee rounding against the gross-up and SST; adjust the panel rate if they differ, no code change.
 - Curlec's server-to-server answer still decides Boost and cards, and whether Touch 'n Go moves.
 - Customer cancel / change method (decision 29) is a backlog item.
+
+### 2026-12-04 addendum — Curlec's reply: S2S Redirect for wallets and FPX on request, cards need PCI DSS
+
+**Status of this addendum: Accepted (facts and next step); the gateway choice for Touch 'n Go stays open until a live test.**
+
+**Curlec support's answers (received by the founder 2026-12-04).**
+- Server-to-server is enabled on request for wallets, cards and FPX with a bank code.
+- **Card S2S needs PCI DSS certification** (tokenisation is supported but still under PCI).
+- Fees are the Basic plan's and **exclude SST/GST**; settlement is **T+2 business days**; no minimum or maximum per transaction; S2S payments send `payment.captured`, `payment.failed` and `order.paid`; test mode covers wallets and S2S; international cards stay disabled unless asked for.
+- Still unanswered: reconciliation API fields, whether SST is added per transaction, and their Payment Link and contact-step questions (no longer needed: Payment Links are not used).
+
+**From Curlec's docs (read 2026-12-04).** The page they linked (S2S JSON v2) covers cards only. Wallets and FPX are on the **S2S Redirect API**, `POST /v1/payments/create/redirect` with `method` = `wallet` (+ `wallet` code) or `fpx` (+ `bank` code, sample `ARBK`), the customer's real `ip`, `user_agent` and `referrer`. Its response is **an HTML page** (not a URL) to open in the customer's browser, which loads `api.razorpay.com/v1/payments/{id}/authenticate` ("Loading Bank page…") and posts on to the bank or wallet. The docs list no wallet codes and no full bank-code list, and say FPX on S2S needs no PCI.
+
+**Decisions (founder, 2026-12-04).**
+1. The founder asks Curlec to enable **S2S Redirect for `fpx` and `wallet` only**, in test and live, not card S2S; and for the wallet codes, the FPX bank codes, whether `/authenticate` shows any Curlec page before the wallet, the reconciliation API's fields, and how SST is charged.
+2. **Touch 'n Go's gateway is decided by a live RM1 test**, as HitPay's was: if Curlec's S2S Redirect lands straight on Touch 'n Go, PR 2 of the 2026-12-04 HitPay addendum is built as `CurlecGateway` (1.5% + any SST, and Boost and GrabPay too); if not, it stays `HitPayGateway`, already proven. PR 1a and PR 1b are gateway-neutral and go ahead either way.
+3. A Curlec adapter would need two things the HitPay design does not: a hand-off endpoint on our own domain that serves the gateway's HTML once (the storefront still redirects to one URL), and the customer's real IP and user agent as neutral `PaymentRequest` fields. Both get a short grill when Curlec is chosen (CSP, ADR-101; the HTML's lifetime).
+4. **Cards are not ruled out.** Decision 5 of the HitPay addendum ("no cards for now") rested on reading the gateway's card form as a gateway page. For a card, the gateway's card form *is* the method, as Touch 'n Go's screen is for Touch 'n Go, so cards through a hosted or embedded card form (Curlec Checkout, HitPay drop-in), which needs no PCI DSS, become their own backlog item with their own grill (third-party script and CSP, fee per gateway, chargebacks, card fraud). Card S2S stays off.
+
+**Consequence to track.** Curlec's enablement and codes; the RM1 test; PRD §16 items 189, 212 and 214.
