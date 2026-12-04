@@ -27,6 +27,8 @@ import { Label } from "@/components/ui/label";
 import { OptionSelect } from "@/components/ui/option-select";
 import { Tag } from "@/components/ui/tag";
 import { getClientSession } from "@/lib/session";
+import { useClientSession } from "@/hooks/useClientSession";
+import { useListQuery } from "@/hooks/useListQuery";
 import { ApiError } from "@/lib/api-client";
 import {
   formatReadingTime,
@@ -34,7 +36,6 @@ import {
   READING_OUTCOME_LABEL,
   READING_SOURCE_LABEL,
   type SupplierBalanceReading,
-  type SupplierBalanceReadingsPage,
 } from "@/lib/supplier-transfers";
 
 const TH = "px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400";
@@ -54,42 +55,31 @@ function amount(value: string | null, currency: string): string {
 
 export default function SupplierBalanceReadingsPage() {
   const router = useRouter();
+  const session = useClientSession();
   const params = useParams<{ id: string }>();
   const supplierId = Number(params.id);
 
-  const [page, setPage] = useState<SupplierBalanceReadingsPage | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [outcome, setOutcome] = useState("");
-
-  function load(p: number) {
-    return getSupplierBalanceReadings(supplierId, { from: from || undefined, to: to || undefined, outcome: outcome || undefined, page: p })
-      .then((r) => {
-        setPage(r);
-        setError(null);
-      })
-      .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Could not load the readings."));
-  }
+  // What the list shows: the filters as last applied, and the page.
+  const [applied, setApplied] = useState({ from: "", to: "", outcome: "", page: 1 });
+  const { data: page, loading, error } = useListQuery(session ? JSON.stringify({ supplierId, ...applied }) : null, () =>
+    getSupplierBalanceReadings(supplierId, {
+      from: applied.from || undefined,
+      to: applied.to || undefined,
+      outcome: applied.outcome || undefined,
+      page: applied.page,
+    }),
+  );
 
   useEffect(() => {
-    if (!getClientSession()) {
-      router.replace("/login");
-      return;
-    }
-    load(1);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    if (!getClientSession()) router.replace("/login");
+  }, [router]);
 
-  if (error && !page) {
-    return <p className="rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>;
-  }
+  const errorText = error ? (error instanceof ApiError ? error.message : "Could not load the readings.") : null;
+  const currency = page?.supplier.currency ?? "";
 
-  if (!page) {
-    return <p className="text-sm text-gray-500 dark:text-gray-400">Loading…</p>;
-  }
-
-  const { currency } = page.supplier;
 
   return (
     <div>
@@ -97,9 +87,9 @@ export default function SupplierBalanceReadingsPage() {
         <Link href="/admin/accounting/suppliers" className="text-theme-sm text-brand-500 hover:underline">
           ← Back to Supplier Funding
         </Link>
-        <h1 className="mt-2 text-xl font-semibold text-gray-800 dark:text-white/90">{page.supplier.name} — Balance Readings</h1>
+        <h1 className="mt-2 text-xl font-semibold text-gray-800 dark:text-white/90">{page?.supplier.name ?? "Supplier"} — Balance Readings</h1>
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          Read every {page.supplier.interval_minutes} minutes and after every transfer you record. Each row is the supplier&apos;s balance and our
+          Read every {page?.supplier.interval_minutes ?? 60} minutes and after every transfer you record. Each row is the supplier&apos;s balance and our
           ledger at the same moment. Only a &quot;Compared&quot; reading is checked for drift, and drift needs the same difference on two compared
           readings in a row.
         </p>
@@ -118,14 +108,14 @@ export default function SupplierBalanceReadingsPage() {
           <Label htmlFor="br_outcome">Outcome</Label>
           <OptionSelect id="br_outcome" ariaLabel="Outcome" value={outcome} options={OUTCOME_OPTIONS} onChange={setOutcome} className="min-w-[12rem]" />
         </div>
-        <Button size="small" onClick={() => load(1)}>Filter</Button>
+        <Button size="small" onClick={() => setApplied({ from, to, outcome, page: 1 })}>Filter</Button>
       </div>
 
-      {error && <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>}
+      {errorText && <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{errorText}</p>}
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={page.data} dataKey="id">
+          <DataTable data={page?.data ?? []} dataKey="id" loading={loading}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
@@ -164,20 +154,20 @@ export default function SupplierBalanceReadingsPage() {
               </DataTableTable>
             </DataTableTableContainer>
           </DataTable>
-          {page.data.length === 0 && <p className="px-5 py-6 text-center text-theme-sm text-ink-subtle">No readings in this range.</p>}
+          {!loading && page?.data.length === 0 && <p className="px-5 py-6 text-center text-theme-sm text-ink-subtle">No readings in this range.</p>}
         </div>
       </div>
 
-      {page.last_page > 1 && (
+      {page && page.last_page > 1 && (
         <div className="mt-4 flex items-center justify-between text-theme-sm text-gray-500 dark:text-gray-400">
           <span>
             Page {page.current_page} of {page.last_page} ({page.total} total)
           </span>
           <div className="flex gap-2">
-            <Button size="small" variant="outlined" disabled={page.current_page <= 1} onClick={() => load(page.current_page - 1)}>
+            <Button size="small" variant="outlined" disabled={page.current_page <= 1} onClick={() => setApplied((a) => ({ ...a, page: page.current_page - 1 }))}>
               Previous
             </Button>
-            <Button size="small" variant="outlined" disabled={page.current_page >= page.last_page} onClick={() => load(page.current_page + 1)}>
+            <Button size="small" variant="outlined" disabled={page.current_page >= page.last_page} onClick={() => setApplied((a) => ({ ...a, page: page.current_page + 1 }))}>
               Next
             </Button>
           </div>
