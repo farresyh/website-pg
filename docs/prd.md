@@ -857,6 +857,7 @@ feature.** Every open item, sorted by what it needs to finish. Re-verify
 before building.
 
 **A. Buildable now: code, no new design**
+- **215** The supplier's balance read hourly at one instant, beside our ledger at that instant ([ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-04 addendum, Accepted 2026-12-05, grilled Q1–Q10): one PR. Details below.
 - **212** Touch 'n Go through HitPay, straight to the wallet, and gateway-neutral payment and settlement seams ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-04 addendum, Accepted; grilled Q1–Q35, live-tested, stress-tested by three reviewers 2026-12-04). Five PRs: 1a payment seams, 1b per-gateway accounting, 2 `HitPayGateway`, 3 HitPay payout import, 4 neutral storefront and portal marks; then a real RM1 test before the founder switches it on. Details below.
 - **203** PekanClip, campaign clippers ([ADR-148](./adr/ADR-148-campaign-clippers.md), Accepted for the core 2026-12-01): the core (accounts, clip terms, review, ledger, payout, site) is built now in eight PRs; TikTok's written consent was granted 2026-12-02 (consent addendum C1–C11: two scopes, `view_count` and caption only, Malaysia and Indonesia only, a views-only spike hold until likes are allowed), so TikTok waits for App Review; YouTube waits for its API Compliance Audit answer. Details below.
 - **85** Membership renewal reminder on WhatsApp ([ADR-068](./adr/ADR-068-self-serve-membership-subscription-payment.md) 2026-11-29 addendum, Accepted): trigger fired (12 active members, 2026-11-29); grilled and stress-tested 2026-11-29. The member opts in by message; one subscription store for every opt-in; one STOP. PR 1 (shared store, STOP, resolver, footer, send-time re-check) built 2026-11-29, PR #909; PR 2 (the reminder) built 2026-11-29, PR #910. **Released 2026-11-29 via #911, switch off.** Open: the founder switches it on and opts in from a real member; a later release drops `night_market_alerts`. Details below.
@@ -1274,6 +1275,22 @@ before building.
      reference for PR 8, which applies the consent addendum's design fixes in
      code (the FigCraft file is not updated);
      accountant questions (decision 15, S21) before the first payout.
+
+215. **The supplier's balance read at one instant, beside our ledger**
+     ([ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-04 addendum, Accepted, founder,
+     2026-12-05, grilled Q1–Q10). Found at the November close: the "API-polled" figure
+     was one Digiflazz webhook stale (IDR 160,700, order 1430's two legs
+     answered out of order), while the ledger was right. No money figure
+     is affected (close, snapshot, COGS and pool read the ledger or their
+     own balance call); the Dashboard drift chip, Accounting → Suppliers
+     and the displayed balance are. One PR: the webhook stops writing
+     `Supplier.balance`; an hourly `checkBalance()` (interval per supplier
+     in Middleware) stores a reading with the ledger and in-flight orders
+     at the same moment (`compared` / `in_flight` / `moved` / `failed`, kept
+     13 months); the drift email goes at the first compared reading over
+     the threshold, once a day; the Dashboard chip and Accounting →
+     Suppliers (last reading + a Readings list) read stored readings; the
+     month-end snapshot uses the same reading code and stays its own table.
 
 212. **Touch 'n Go through HitPay, and gateway-neutral payment and settlement seams**
      ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-04 addendum, Accepted). HitPay's
