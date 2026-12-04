@@ -8,6 +8,7 @@ use App\Models\CampaignMonthStatement;
 use App\Models\PaymentSettlement;
 use App\Models\Supplier;
 use App\Models\SupplierBalanceSnapshot;
+use App\Models\SupplierTransfer;
 use App\Models\SupplierLedgerEntry;
 use App\Services\Affiliate\AffiliateStatementService;
 use App\Services\Campaign\CampaignStatementPdf;
@@ -266,7 +267,8 @@ final class MonthEndPackBuilder
             $snapshot = SupplierBalanceSnapshot::query()->where('supplier_id', $supplier->id)->whereDate('period_month', $period)->first();
             if ($snapshot !== null) {
                 return self::supplierRow($supplier, $snapshot->reported_balance, $snapshot->ledger_balance, $snapshot->taken_at->copy()->setTimezone(MalaysiaTime::TIMEZONE)->format('Y-m-d H:i'),
-                    $snapshot->source === SupplierBalanceSnapshot::SOURCE_API ? 'balance call at the month end' : "supplier's balance on the month's last order", $snapshot->in_flight, $snapshot->note);
+                    $snapshot->source === SupplierBalanceSnapshot::SOURCE_API ? 'balance call at the month end' : "supplier's balance on the month's last order", $snapshot->in_flight, $snapshot->note,
+                    self::recordedAfterSnapshot($supplier, $snapshot, $toExclusive));
             }
 
             $last = $this->supplierBalances->lastOrderBalance($supplier, $toExclusive);
@@ -277,13 +279,35 @@ final class MonthEndPackBuilder
         })->values()->all();
     }
 
-    private static function supplierRow(Supplier $supplier, ?string $reported, ?string $ledger, ?string $takenAt, string $source, array $inFlight, ?string $note): array
+    /** @param  list<string>  $reconciling */
+    private static function supplierRow(Supplier $supplier, ?string $reported, ?string $ledger, ?string $takenAt, string $source, array $inFlight, ?string $note, array $reconciling = []): array
     {
         return [
             'supplier' => $supplier->name, 'currency' => $supplier->currency, 'reported' => $reported, 'ledger' => $ledger ?? '',
             'difference' => $reported === null || $ledger === null ? null : bcsub($reported, $ledger, 4),
-            'taken_at' => $takenAt, 'source' => $source, 'in_flight' => $inFlight, 'note' => $note,
+            'taken_at' => $takenAt, 'source' => $source, 'in_flight' => $inFlight, 'note' => $note, 'reconciling' => $reconciling,
         ];
+    }
+
+    /**
+     * ADR-083 2026-12-04 addendum, decision 6: a top-up dated in the month but
+     * recorded after the snapshot is in the close's supplier prepaid line (it
+     * counts a top-up by `transferred_on`) and not in the snapshot's ledger,
+     * which is our ledger at that instant. Listed so the two figures reconcile.
+     *
+     * @return list<string>
+     */
+    private static function recordedAfterSnapshot(Supplier $supplier, SupplierBalanceSnapshot $snapshot, Carbon $toExclusive): array
+    {
+        $lastDay = $toExclusive->copy()->setTimezone(MalaysiaTime::TIMEZONE)->subDay()->toDateString();
+
+        return SupplierTransfer::query()->where('supplier_id', $supplier->id)->whereNull('voided_at')
+            ->where('transferred_on', '<=', $lastDay)->where('created_at', '>', $snapshot->taken_at)
+            ->orderBy('id')->get()
+            ->map(fn (SupplierTransfer $t) => sprintf('Top-up #%d dated %s, recorded %s: %s %s, in the close\'s supplier prepaid but not in this ledger figure.',
+                $t->id, $t->transferred_on->format('Y-m-d'),
+                $t->created_at->copy()->setTimezone(MalaysiaTime::TIMEZONE)->format('Y-m-d H:i'), $supplier->currency, number_format((float) $t->netForeignReceived(), 2)))
+            ->all();
     }
 
     private function addStoredFile(ZipArchive $zip, array &$index, string $disk, string $path, string $name, string $what): void

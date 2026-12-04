@@ -87,7 +87,7 @@
         <tr><td colspan="5" class="muted">No API supplier had a balance with us this month.</td></tr>
     @endif
     @foreach($suppliers as $s)
-        <tr><td>{{ $s['supplier'] }} ({{ $s['currency'] }})</td><td class="num">{{ $s['reported'] ?? 'not recorded' }}</td><td class="num">{{ $s['ledger'] }}</td><td class="num">{{ $s['difference'] ?? '' }}</td><td>{{ $s['source'] }}@if($s['note'])<br><span class="muted">{{ $s['note'] }}</span>@endif</td></tr>
+        <tr><td>{{ $s['supplier'] }} ({{ $s['currency'] }})</td><td class="num">{{ $s['reported'] ?? 'not recorded' }}</td><td class="num">{{ $s['ledger'] }}</td><td class="num">{{ $s['difference'] ?? '' }}</td><td>{{ $s['source'] }}@if($s['note'])<br><span class="muted">{{ $s['note'] }}</span>@endif@if($s['in_flight'] !== [])<br><span class="muted">In flight: {{ implode(', ', $s['in_flight']) }}</span>@endif@foreach($s['reconciling'] ?? [] as $r)<br><span class="muted">{{ $r }}</span>@endforeach</td></tr>
     @endforeach
 </table>
 <p class="note muted">In the supplier's own currency. Expected causes of a difference: orders in flight (the supplier debits on acceptance, we record on success), a transfer in transit, or a drawdown that failed to record. Anything else is unexplained and is followed up.</p>
