@@ -5,6 +5,7 @@ namespace App\Console;
 use App\Jobs\SyncSupplierPricesJob;
 use App\Models\PriceSyncRun;
 use App\Models\Supplier;
+use App\Models\SupplierBalanceReading;
 use App\Models\SupplierLoginLink;
 use App\Support\MalaysiaTime;
 use Illuminate\Console\Scheduling\Schedule;
@@ -67,6 +68,7 @@ class TaskSchedule
         'sync-log-pruning',
         'credential-reveal-pruning',
         'supplier-login-link-pruning',
+        'supplier-balance-reading-pruning',
         'reseller-whatsapp-pending-link-pruning',
         'reseller-bot-command-log-pruning',
         'partner-application-pruning',
@@ -322,6 +324,12 @@ class TaskSchedule
             ->name('credential-reveal-pruning')
             ->withoutOverlapping($overlap);
 
+        // ADR-083 2026-12-04 addendum, decision 7 — balance readings past 13 months.
+        $schedule->command('model:prune', ['--model' => [SupplierBalanceReading::class]])
+            ->daily()
+            ->name('supplier-balance-reading-pruning')
+            ->withoutOverlapping($overlap);
+
         // ADR-125 decision 50 — a supplier login link past its expiry.
         $schedule->command('model:prune', ['--model' => [SupplierLoginLink::class]])
             ->daily()
@@ -461,13 +469,11 @@ class TaskSchedule
             ->name('clip-payout-open')
             ->withoutOverlapping($overlap);
 
-        // ADR-069 decision 12 — Supplier.balance is otherwise only refreshed
-        // by an admin clicking "Refresh Balance", so the Dashboard Health
-        // figure can be days stale. Refreshes every active configured supplier
-        // once a day and logs a warning when a balance drops below its own
-        // api_config['low_balance_threshold']. See RefreshSupplierBalancesCommand.
+        // ADR-083 2026-12-04 addendum, decision 3 (was daily, ADR-069 decision
+        // 12): every five minutes, reads each supplier whose own reading
+        // interval (default 60 minutes) has passed. See RefreshSupplierBalancesCommand.
         $schedule->command('app:refresh-supplier-balances')
-            ->daily()
+            ->everyFiveMinutes()
             ->name('supplier-balance-refresh')
             ->withoutOverlapping($overlap);
 

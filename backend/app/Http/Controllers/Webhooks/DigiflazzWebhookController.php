@@ -146,7 +146,7 @@ class DigiflazzWebhookController extends Controller
             $sent = SupplierReference::lookup($digiflazz->id, (string) $rawRefId);
 
             if ($sent !== null) {
-                return $this->handleSupersededReference($sent, $digiflazz, $data);
+                return $this->handleSupersededReference($sent, $data);
             }
 
             // Decision 5: the reference is committed before Digiflazz is
@@ -191,12 +191,10 @@ class DigiflazzWebhookController extends Controller
 
         $outcome = $this->outcomeFrom($data);
 
-        // Fold-in (decision 7): a Sukses callback carries the balance
-        // after the debit — keeps Dashboard Health fresh for the one
-        // supplier with live traffic, no scheduled call needed.
-        if ($outcome === SupplierOutcome::Success && isset($data['buyer_last_saldo']) && $order->supplier !== null) {
-            $order->supplier->recordPolledBalance((float) $data['buyer_last_saldo']);
-        }
+        // ADR-083 2026-12-04 addendum, decision 1 (revises ADR-069 decision 7):
+        // `buyer_last_saldo` is the balance when the transaction was sent, and
+        // webhooks arrive out of that order, so it stays on the order as
+        // evidence and never becomes the polled balance.
 
         if ($outcome === null) {
             // status is Pending, or something we don't act on.
@@ -243,7 +241,7 @@ class DigiflazzWebhookController extends Controller
      *
      * @param  array<string, mixed>  $data
      */
-    private function handleSupersededReference(SupplierReference $sent, Supplier $digiflazz, array $data): JsonResponse
+    private function handleSupersededReference(SupplierReference $sent, array $data): JsonResponse
     {
         Log::withContext(['order_id' => $sent->order_id, 'ref_id' => $sent->reference, 'superseded_reference' => true]);
 
@@ -257,10 +255,6 @@ class DigiflazzWebhookController extends Controller
         }
 
         $outcome = $this->outcomeFrom($data);
-
-        if ($outcome === SupplierOutcome::Success && isset($data['buyer_last_saldo'])) {
-            $digiflazz->recordPolledBalance((float) $data['buyer_last_saldo']);
-        }
 
         if ($outcome === null) {
             return response()->json(['message' => 'acknowledged']);
@@ -302,10 +296,6 @@ class DigiflazzWebhookController extends Controller
         }
 
         $outcome = $this->outcomeFrom($data);
-
-        if ($outcome === SupplierOutcome::Success && isset($data['buyer_last_saldo'])) {
-            $component->supplier->recordPolledBalance((float) $data['buyer_last_saldo']);
-        }
 
         if ($outcome === null) {
             return response()->json(['message' => 'acknowledged']);

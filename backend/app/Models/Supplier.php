@@ -4,9 +4,12 @@ namespace App\Models;
 
 use App\Jobs\CheckSupplierBufferJob;
 use Illuminate\Database\Eloquent\Builder;
+use App\Services\Supplier\SupplierConfigSchema;
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Supplier extends Model
 {
@@ -44,6 +47,8 @@ class Supplier extends Model
         'last_price_sync_at',
         'price_sync_alerted_at',
         'low_balance_alerted_at',
+        'balance_checked_at',
+        'drift_alerted_at',
     ];
 
     /**
@@ -63,6 +68,8 @@ class Supplier extends Model
         'last_price_sync_at' => 'datetime',
         'price_sync_alerted_at' => 'datetime',
         'low_balance_alerted_at' => 'datetime',
+        'balance_checked_at' => 'datetime',
+        'drift_alerted_at' => 'datetime',
     ];
 
     /**
@@ -245,19 +252,12 @@ class Supplier extends Model
     }
 
     /**
-     * ADR-083 decision 6: the ledger's own view of this supplier's balance,
-     * in the supplier's currency — `SUM(supplier_ledger_entries.amount)`,
-     * never cached. Compared against the API-polled `balance` column (still
-     * the source other code reads, ADR-069) by the drift check in
-     * `app:refresh-supplier-balances`. Not a replacement for `balance`.
-     */
-    /**
-     * ADR-115 2026-11-05 addendum, decision 6: the one writer of a polled
-     * `balance` (daily refresh, Refresh/probe, Digiflazz webhook). Every
-     * new balance queues the buffer check, so a drop seen by any of them
-     * is assessed.
+     * ADR-115 2026-11-05 addendum, decision 6; ADR-083 2026-12-04 addendum,
+     * decision 1: the one writer of the polled `balance`, called only by
+     * `SupplierBalanceReader` with the time the supplier was asked. Every
+     * new balance queues the buffer check.
      *
-     * @param  array<string, mixed>  $attributes  saved with it (last_tested_at, last_test_result)
+     * @param  array<string, mixed>  $attributes  saved with it (last_tested_at, last_test_result, balance_checked_at)
      */
     public function recordPolledBalance(?float $balance, array $attributes = []): void
     {
@@ -268,6 +268,13 @@ class Supplier extends Model
         }
     }
 
+    /**
+     * ADR-083 decision 6: the ledger's own view of this supplier's balance,
+     * in the supplier's currency — `SUM(supplier_ledger_entries.amount)`,
+     * never cached. A balance reading compares it with the supplier's own
+     * balance at one instant (ADR-083 2026-12-04 addendum). Not a
+     * replacement for `balance`.
+     */
     public function supplierLedgerBalance(): string
     {
         // number_format rather than a raw (string) cast: sqlite's SUM()
@@ -278,43 +285,31 @@ class Supplier extends Model
         return number_format((float) $this->ledgerEntries()->sum('amount'), 4, '.', '');
     }
 
-    /**
-     * ADR-083 decision 6 — one place both `RefreshSupplierBalancesCommand`
-     * (logs/warns) and `DashboardService::health()` (the amber chip) call,
-     * so the two never compute the variance differently. Same fail-safe-
-     * to-silent posture as `low_balance_threshold` (ADR-069 decision 13):
-     * null unless BOTH a polled `balance` and a configured
-     * `api_config['drift_threshold']` exist — an unconfigured supplier
-     * never drifts by this check's own definition, it's simply not
-     * watched yet. The ledger is never auto-mutated to match — a real
-     * variance is rectified by an explicit `MANUAL_ADJUSTMENT`, never by
-     * this method.
-     *
-     * @return array{ledger_balance: float, polled_balance: float, variance: float, threshold: float, is_drifted: bool}|null
-     */
-    public function fundingDrift(): ?array
+    /** ADR-083 2026-12-04 addendum, decision 2: the last balance reading, the one the screens show. */
+    public function latestBalanceReading(): HasOne
     {
-        $threshold = $this->api_config['drift_threshold'] ?? null;
+        return $this->hasOne(SupplierBalanceReading::class)->latestOfMany('id');
+    }
 
-        // A manual supplier has no polled balance to drift from (ADR-125 decision 21).
-        if (! $this->isApiBacked()) {
-            return null;
-        }
+    /**
+     * ADR-083 2026-12-04 addendum, decision 3: the suppliers whose balance is
+     * read, the same set the month-end snapshot reads: active, API-backed and
+     * fully configured.
+     *
+     * @return Collection<int, self>
+     */
+    public static function balanceReadable(): Collection
+    {
+        return self::query()->where('is_active', true)->apiBacked()->get()
+            ->filter(fn (self $s) => SupplierConfigSchema::fieldsFor($s->driver) !== [] && SupplierConfigSchema::missingKeys($s->driver, $s->api_config ?? []) === [])
+            ->values();
+    }
 
-        if ($this->balance === null || $threshold === null || ! is_numeric($threshold)) {
-            return null;
-        }
+    /** Decision 3: minutes between readings, set in Middleware → Suppliers (absent = 60, never under 5). */
+    public function balanceReadingMinutes(): int
+    {
+        $minutes = $this->api_config['balance_reading_minutes'] ?? null;
 
-        $ledgerBalance = (float) $this->supplierLedgerBalance();
-        $polledBalance = (float) $this->balance;
-        $variance = abs($polledBalance - $ledgerBalance);
-
-        return [
-            'ledger_balance' => $ledgerBalance,
-            'polled_balance' => $polledBalance,
-            'variance' => $variance,
-            'threshold' => (float) $threshold,
-            'is_drifted' => $variance > (float) $threshold,
-        ];
+        return is_numeric($minutes) ? max(5, (int) $minutes) : 60;
     }
 }

@@ -11,12 +11,14 @@ use App\Models\Order;
 use App\Models\OrderDeliveryLeg;
 use App\Models\Package;
 use App\Models\Supplier;
+use App\Models\SupplierBalanceReading;
 use App\Models\WhatsAppGroup;
 use App\Services\CircuitBreaker\CircuitBreaker;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Supplier\Gamevion\GamevionAdapter;
 use App\Services\Supplier\Manual\ManualSupplierStatusService;
 use App\Services\Supplier\SupplierAdapterFactory;
+use App\Services\Supplier\SupplierBalanceReader;
 use App\Services\Supplier\SupplierConfigSchema;
 use App\Services\Supplier\SupplierNotConfiguredException;
 use App\Services\Supplier\SupplierPackageStatusService;
@@ -164,7 +166,7 @@ class SupplierController extends Controller
      * (`category_whitelist`) are coerced to a real `string[]` — the
      * form submits them comma-separated.
      */
-    public function update(UpdateSupplierRequest $request, Supplier $supplier, SupplierAdapterFactory $adapters): JsonResponse
+    public function update(UpdateSupplierRequest $request, Supplier $supplier, SupplierBalanceReader $reader): JsonResponse
     {
         $data = $request->validated();
         $configChanged = array_key_exists('api_config', $data);
@@ -215,7 +217,7 @@ class SupplierController extends Controller
         // fails. Probe the connection right after saving and hand the
         // result back for the form to show. Never blocks the save.
         if ($configChanged && $supplier->isApiBacked()) {
-            $payload['connection_probe'] = $this->probeConnection($supplier, $adapters);
+            $payload['connection_probe'] = $this->probeConnection($supplier, $reader);
         }
 
         return response()->json($payload);
@@ -233,8 +235,8 @@ class SupplierController extends Controller
      * ADR-069 decision 11 — a read-only checkBalance() through the same
      * circuit-breaker-wrapped adapter path a real order uses, run after
      * a credential change so a silently-broken rotation shows up on the
-     * spot. Writes balance / last_tested_* exactly as refreshBalance()
-     * does, so the two never disagree.
+     * spot. A balance reading like refreshBalance()'s (ADR-083 2026-12-04
+     * addendum), so the two never disagree.
      *
      * ADR-069 stress-test Q3 — a `CIRCUIT_OPEN` failure
      * (`CircuitBreakingSupplierAdapter`, from *earlier* unrelated
@@ -243,17 +245,15 @@ class SupplierController extends Controller
      *
      * @return array{connection_ok: bool, balance: mixed, error: string|null, breaker_open?: bool}
      */
-    private function probeConnection(Supplier $supplier, SupplierAdapterFactory $adapters): array
+    private function probeConnection(Supplier $supplier, SupplierBalanceReader $reader): array
     {
         try {
-            $adapter = $adapters->for($supplier);
+            $reading = $reader->read($supplier, SupplierBalanceReading::SOURCE_BUTTON);
         } catch (UnsupportedSupplierException|SupplierNotConfiguredException $e) {
             return ['connection_ok' => false, 'balance' => null, 'error' => $e->getMessage()];
         }
 
-        $response = $adapter->checkBalance();
-
-        if (! $response->success && $response->errorCode === 'CIRCUIT_OPEN') {
+        if (str_starts_with((string) $reading->note, '[CIRCUIT_OPEN]')) {
             return [
                 'connection_ok' => false,
                 'balance' => null,
@@ -263,17 +263,12 @@ class SupplierController extends Controller
             ];
         }
 
-        $update = [
-            'last_tested_at' => now(),
-            'last_test_result' => $response->success ? 'success' : "failed: [{$response->errorCode}] {$response->errorMessage}",
-        ];
-
-        $supplier->recordPolledBalance($response->success && isset($response->data['balance']) ? (float) $response->data['balance'] : null, $update);
+        $ok = $reading->outcome !== SupplierBalanceReading::OUTCOME_FAILED;
 
         return [
-            'connection_ok' => $response->success,
-            'balance' => $response->success ? ($response->data['balance'] ?? null) : null,
-            'error' => $response->success ? null : "[{$response->errorCode}] {$response->errorMessage}",
+            'connection_ok' => $ok,
+            'balance' => $ok ? (float) $reading->reported_balance : null,
+            'error' => $ok ? null : $reading->note,
         ];
     }
 
@@ -332,26 +327,17 @@ class SupplierController extends Controller
      * payment-intent), this is a genuinely free read-only supplier
      * call, so there's no cost concern firing it on demand.
      */
-    public function refreshBalance(Supplier $supplier, SupplierAdapterFactory $adapters): JsonResponse
+    public function refreshBalance(Supplier $supplier, SupplierBalanceReader $reader): JsonResponse
     {
         if (! $supplier->isApiBacked()) {
             throw ValidationException::withMessages(['supplier' => ['A manual supplier has no API balance; its balance is its funding ledger.']]);
         }
 
         try {
-            $adapter = $adapters->for($supplier);
+            $reader->read($supplier, SupplierBalanceReading::SOURCE_BUTTON);
         } catch (UnsupportedSupplierException|SupplierNotConfiguredException $e) {
             throw ValidationException::withMessages(['supplier' => [$e->getMessage()]]);
         }
-
-        $response = $adapter->checkBalance();
-
-        $update = [
-            'last_tested_at' => now(),
-            'last_test_result' => $response->success ? 'success' : "failed: [{$response->errorCode}] {$response->errorMessage}",
-        ];
-
-        $supplier->recordPolledBalance($response->success && isset($response->data['balance']) ? (float) $response->data['balance'] : null, $update);
 
         return response()->json($this->present($supplier->fresh()));
     }

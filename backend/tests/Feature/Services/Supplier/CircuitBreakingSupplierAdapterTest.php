@@ -80,7 +80,7 @@ class CircuitBreakingSupplierAdapterTest extends TestCase
         $breaker = new CircuitBreaker('test-'.uniqid(), failureThreshold: 3, cooldownSeconds: 60);
         $adapter = new CircuitBreakingSupplierAdapter($inner, $breaker);
 
-        $response = $adapter->checkBalance();
+        $response = $adapter->checkStatus(new SupplierStatusCheckRequest('REF-1'));
 
         $this->assertTrue($response->success);
         $this->assertFalse($breaker->isOpen());
@@ -96,9 +96,9 @@ class CircuitBreakingSupplierAdapterTest extends TestCase
         $breaker = new CircuitBreaker('test-'.uniqid(), failureThreshold: 3, cooldownSeconds: 60);
         $adapter = new CircuitBreakingSupplierAdapter($inner, $breaker);
 
-        $adapter->checkBalance();
-        $adapter->checkBalance();
-        $adapter->checkBalance();
+        $adapter->checkStatus(new SupplierStatusCheckRequest('REF-1'));
+        $adapter->checkStatus(new SupplierStatusCheckRequest('REF-1'));
+        $adapter->checkStatus(new SupplierStatusCheckRequest('REF-1'));
 
         $this->assertFalse($breaker->isOpen());
     }
@@ -113,9 +113,9 @@ class CircuitBreakingSupplierAdapterTest extends TestCase
         $breaker = new CircuitBreaker('test-'.uniqid(), failureThreshold: 3, cooldownSeconds: 60);
         $adapter = new CircuitBreakingSupplierAdapter($inner, $breaker);
 
-        $adapter->checkBalance();
-        $adapter->checkBalance();
-        $adapter->checkBalance();
+        $adapter->checkStatus(new SupplierStatusCheckRequest('REF-1'));
+        $adapter->checkStatus(new SupplierStatusCheckRequest('REF-1'));
+        $adapter->checkStatus(new SupplierStatusCheckRequest('REF-1'));
 
         $this->assertTrue($breaker->isOpen());
     }
@@ -139,15 +139,13 @@ class CircuitBreakingSupplierAdapterTest extends TestCase
         $calls = [
             fn () => $adapter->createOrder(new SupplierOrderRequest('P1', 'REF-1', '123')),
             fn () => $adapter->checkStatus(new SupplierStatusCheckRequest('REF-1')),
-            fn () => $adapter->checkBalance(),
+            fn () => $adapter->checkStatus(new SupplierStatusCheckRequest('REF-2')),
         ];
 
-        foreach ($calls as $i => $call) {
+        foreach ($calls as $call) {
             try {
                 $call();
-                if ($i < 2) {
-                    $this->fail('ConnectionException should propagate from an order-path call');
-                }
+                $this->fail('ConnectionException should propagate from an order-path call');
             } catch (ConnectionException) {
             }
         }
@@ -158,11 +156,10 @@ class CircuitBreakingSupplierAdapterTest extends TestCase
     /**
      * Item 130 (ADR-069 2026-10-23 addendum): a balance read is never part
      * of an order, so a refused connection comes back as a failed response
-     * instead of a throw. Every checkBalance caller (daily refresh, Refresh
-     * Balance, credential probe, Developer Tools) then handles it as any
-     * other failure. The breaker still counts it, exactly once.
+     * instead of a throw. ADR-083 2026-12-04 addendum, decision 11: it never
+     * moves the breaker either, failed or successful.
      */
-    public function test_a_balance_check_connection_failure_is_returned_and_counted_once(): void
+    public function test_a_balance_check_connection_failure_is_returned_and_never_counted(): void
     {
         $inner = $this->fakeInner([
             new ConnectionException('cURL error 7: Failed to connect'),
@@ -172,14 +169,44 @@ class CircuitBreakingSupplierAdapterTest extends TestCase
         $adapter = new CircuitBreakingSupplierAdapter($inner, $breaker);
 
         $response = $adapter->checkBalance();
+        $adapter->checkBalance();
 
         $this->assertFalse($response->success);
         $this->assertSame('CONNECTION_FAILED', $response->errorCode);
         $this->assertStringContainsString('cURL error 7', $response->errorMessage);
-        $this->assertFalse($breaker->isOpen(), 'one failure must be counted once, not twice');
+        $this->assertFalse($breaker->isOpen());
+    }
 
+    /** Decision 11: an hourly successful balance read must not heal a breaker that order calls are tripping. */
+    public function test_a_successful_balance_check_does_not_reset_order_failures(): void
+    {
+        $inner = $this->fakeInner([
+            SupplierResponse::failure('500', 'server error', isServerError: true),
+            SupplierResponse::success(['balance' => 100]),
+            SupplierResponse::failure('500', 'server error', isServerError: true),
+        ]);
+        $breaker = new CircuitBreaker('test-'.uniqid(), failureThreshold: 2, cooldownSeconds: 60);
+        $adapter = new CircuitBreakingSupplierAdapter($inner, $breaker);
+
+        $adapter->checkStatus(new SupplierStatusCheckRequest('REF-1'));
         $adapter->checkBalance();
+        $adapter->checkStatus(new SupplierStatusCheckRequest('REF-2'));
+
         $this->assertTrue($breaker->isOpen());
+    }
+
+    /** Decision 11: repeated server errors on balance reads never open the breaker that pauses orders. */
+    public function test_balance_check_server_errors_do_not_trip_the_breaker(): void
+    {
+        $inner = $this->fakeInner(array_fill(0, 3, SupplierResponse::failure('500', 'server error', isServerError: true)));
+        $breaker = new CircuitBreaker('test-'.uniqid(), failureThreshold: 2, cooldownSeconds: 60);
+        $adapter = new CircuitBreakingSupplierAdapter($inner, $breaker);
+
+        foreach (range(1, 3) as $_) {
+            $adapter->checkBalance();
+        }
+
+        $this->assertFalse($breaker->isOpen());
     }
 
     /**
@@ -212,10 +239,10 @@ class CircuitBreakingSupplierAdapterTest extends TestCase
         $breaker = new CircuitBreaker('test-'.uniqid(), failureThreshold: 1, cooldownSeconds: 60);
         $adapter = new CircuitBreakingSupplierAdapter($inner, $breaker);
 
-        $adapter->checkBalance();
+        $adapter->checkStatus(new SupplierStatusCheckRequest('REF-1'));
         $this->assertTrue($breaker->isOpen());
 
-        $response = $adapter->checkBalance();
+        $response = $adapter->checkStatus(new SupplierStatusCheckRequest('REF-1'));
 
         $this->assertFalse($response->success);
         $this->assertSame('CIRCUIT_OPEN', $response->errorCode);
@@ -231,7 +258,7 @@ class CircuitBreakingSupplierAdapterTest extends TestCase
         // ADR-051 decision 3 — the skipped call still gets a synthetic
         // request-log row, distinct from a real HTTP failure.
         Queue::assertPushed(LogSupplierRequestJob::class, fn ($job) => $job->entry()['slug'] === $breaker->name()
-            && $job->entry()['call_type'] === 'checkBalance'
+            && $job->entry()['call_type'] === 'checkStatus'
             && $job->entry()['outcome'] === 'skipped_breaker_open');
     }
 
@@ -244,12 +271,12 @@ class CircuitBreakingSupplierAdapterTest extends TestCase
         $breaker = new CircuitBreaker('test-'.uniqid(), failureThreshold: 1, cooldownSeconds: 30);
         $adapter = new CircuitBreakingSupplierAdapter($inner, $breaker);
 
-        $adapter->checkBalance();
+        $adapter->checkStatus(new SupplierStatusCheckRequest('REF-1'));
         $this->assertTrue($breaker->isOpen());
 
         $this->travel(31)->seconds();
 
-        $response = $adapter->checkBalance();
+        $response = $adapter->checkStatus(new SupplierStatusCheckRequest('REF-1'));
 
         $this->assertTrue($response->success);
         $this->assertFalse($breaker->isOpen());

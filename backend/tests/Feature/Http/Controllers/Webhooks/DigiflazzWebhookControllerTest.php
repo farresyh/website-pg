@@ -152,13 +152,20 @@ class DigiflazzWebhookControllerTest extends TestCase
         ]);
     }
 
-    public function test_a_sukses_callback_refreshes_the_supplier_balance_from_buyer_last_saldo(): void
+    /**
+     * ADR-083 2026-12-04 addendum, decision 1: buyer_last_saldo carries no
+     * time of its own, and callbacks arrive out of order, so it never writes
+     * the polled balance; only a balance reading does.
+     */
+    public function test_a_sukses_callback_does_not_write_the_supplier_balance(): void
     {
         $order = $this->pendingOrder();
+        $before = $this->digiflazzSupplier()->fresh()->balance;
 
         $this->sendWebhook($this->suksesData($order, ['buyer_last_saldo' => 1234]))->assertOk();
 
-        $this->assertEquals(1234, $this->digiflazzSupplier()->fresh()->balance);
+        $this->assertEquals($before, $this->digiflazzSupplier()->fresh()->balance);
+        $this->assertSame(1234, $order->fresh()->supplier_response['buyer_last_saldo'], 'kept on the order as evidence');
     }
 
     /** ADR-098 — rc=44 (Saldo tidak cukup) has Terbentuk Transaksi=Tidak, genuinely retriable, so it stays a plain Failed. */
