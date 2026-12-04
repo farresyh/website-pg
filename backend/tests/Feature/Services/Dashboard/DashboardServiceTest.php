@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\PaymentMethod;
 use App\Models\Review;
 use App\Models\Supplier;
+use App\Models\SupplierBalanceReading;
 use App\Models\SupplierLedgerEntry;
 use App\Models\SupplierTransfer;
 use App\Models\Withdrawal;
@@ -208,47 +209,56 @@ class DashboardServiceTest extends TestCase
 
         // ADR-069 stress-test Q8 — health() reads the threshold out of
         // the encrypted api_config but must never surface it: the
-        // supplier row is a fixed whitelist of keys. ADR-083 decision 6
-        // adds 'drift' (null here — none of these three set drift_threshold).
+        // supplier row is a fixed whitelist of keys. ADR-083 2026-12-04
+        // addendum: 'reading' (null here — none of these is balance-readable).
         // 2026-09-15 addendum adds 'currency'/'balance_myr_equivalent'.
         $this->assertSame(
-            ['id', 'name', 'slug', 'balance', 'is_api_backed', 'is_pay_after', 'currency', 'balance_myr_equivalent', 'low_balance', 'drift', 'circuit_state'],
+            ['id', 'name', 'slug', 'balance', 'is_api_backed', 'is_pay_after', 'currency', 'balance_myr_equivalent', 'low_balance', 'reading', 'circuit_state'],
             array_keys($rows['Low One']),
         );
-        $this->assertNull($rows['Low One']['drift']);
+        $this->assertNull($rows['Low One']['reading']);
     }
 
-    /** ADR-083 decision 6: the drift chip's own data, computed via Supplier::fundingDrift(). */
-    public function test_health_flags_a_supplier_whose_funding_ledger_has_drifted(): void
+    private function readableSupplier(string $name, array $config = []): Supplier
+    {
+        return Supplier::query()->create([
+            'name' => $name, 'slug' => strtolower(str_replace(' ', '-', $name)).'-'.uniqid(), 'driver' => 'gamevion', 'is_active' => true, 'currency' => 'MYR',
+            'api_config' => ['base_url' => 'https://gamevion.cloud', 'bearer_token' => 't', 'api_key' => 'k', 'sandbox' => false, 'drift_threshold' => '10', ...$config],
+        ]);
+    }
+
+    /** ADR-083 2026-12-04 addendum, decision 5: the chip reads the stored reading, never a live ledger beside an older figure. */
+    public function test_health_shows_the_last_reading_and_flags_drift_from_it(): void
     {
         $this->fakeNoFxRateAvailable();
-        $drifted = Supplier::query()->create([
-            'name' => 'Drifted One', 'slug' => 'drifted-'.uniqid(), 'currency' => 'IDR', 'balance' => 100000,
-            'api_config' => ['drift_threshold' => '1000'],
-        ]);
-        SupplierLedgerEntry::query()->create([
-            'supplier_id' => $drifted->id,
-            'type' => SupplierLedgerEntryType::Topup->value,
-            'amount' => 50000, // 50,000 vs polled 100,000 — variance 50,000 > threshold 1,000
-            'currency' => 'IDR',
-        ]);
+        $drifted = $this->readableSupplier('Drifted One');
+        $drifted->update(['balance_checked_at' => now()]);
+        SupplierBalanceReading::query()->create(['supplier_id' => $drifted->id, 'taken_at' => now(), 'source' => SupplierBalanceReading::SOURCE_SCHEDULED,
+            'outcome' => SupplierBalanceReading::OUTCOME_COMPARED, 'reported_balance' => '100', 'ledger_balance' => '50', 'ledger_entries' => 1, 'in_flight' => [], 'is_drifted' => true]);
+        // A later top-up in the live ledger must not change what the reading says.
+        SupplierLedgerEntry::query()->create(['supplier_id' => $drifted->id, 'type' => SupplierLedgerEntryType::Topup->value, 'amount' => 50, 'currency' => 'MYR']);
 
-        $inSync = Supplier::query()->create([
-            'name' => 'In Sync One', 'slug' => 'insync-'.uniqid(), 'currency' => 'IDR', 'balance' => 100000,
-            'api_config' => ['drift_threshold' => '1000'],
-        ]);
-        SupplierLedgerEntry::query()->create([
-            'supplier_id' => $inSync->id,
-            'type' => SupplierLedgerEntryType::Topup->value,
-            'amount' => 100000,
-            'currency' => 'IDR',
-        ]);
+        $health = $this->dashboard->health();
+        $row = collect($health['suppliers'])->firstWhere('id', $drifted->id);
 
-        $rows = collect($this->dashboard->health()['suppliers'])->keyBy('name');
+        $this->assertTrue($row['reading']['is_drifted']);
+        $this->assertSame(50.0, $row['reading']['difference']);
+        $this->assertSame(50.0, $row['reading']['ledger_balance']);
+        $this->assertFalse($row['reading']['is_stale']);
+        $this->assertContains('supplier_drift', collect($health['attention']['items'])->pluck('key')->all());
+    }
 
-        $this->assertTrue($rows['Drifted One']['drift']['is_drifted']);
-        $this->assertSame(50000.0, $rows['Drifted One']['drift']['variance']);
-        $this->assertFalse($rows['In Sync One']['drift']['is_drifted']);
+    /** Decision 5: no successful reading for two intervals is "no recent check", not drift. */
+    public function test_health_flags_a_supplier_with_no_recent_reading(): void
+    {
+        $this->fakeNoFxRateAvailable();
+        $stale = $this->readableSupplier('Stale One');
+        $stale->update(['balance_checked_at' => now()->subMinutes(121)]);
+
+        $row = collect($this->dashboard->health()['suppliers'])->firstWhere('id', $stale->id);
+
+        $this->assertTrue($row['reading']['is_stale']);
+        $this->assertFalse($row['reading']['is_drifted']);
     }
 
     public function test_stuck_orders_combines_needs_review_and_stale_processing_and_stale_pending(): void

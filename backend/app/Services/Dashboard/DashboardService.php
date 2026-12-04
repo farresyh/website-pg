@@ -64,7 +64,7 @@ final class DashboardService
      * figure is the code that computes it in health().
      */
     private const DEFINITIONS = [
-        'suppliers' => 'Each supplier\'s balance as their own system last reported it, in their own currency (Digiflazz is in rupiah). The RM figure under it is only an estimate for comparing. "Circuit open": orders to that supplier are paused for a short while after repeated errors, then it tries again by itself. "Low balance": below the level set in Middleware, so top up soon. "Funding drift": the supplier\'s balance no longer matches our own record of top-ups and orders; check Accounting.',
+        'suppliers' => 'Each supplier\'s balance as their own system reported it at the last check (about every hour, and after every top-up you record), in their own currency (Digiflazz is in rupiah). The RM figure under it is only an estimate for comparing. "Circuit open": orders to that supplier are paused for a short while after repeated errors, then it tries again by itself. "Low balance": below the level set in Middleware, so top up soon. "Funding drift": at two checks in a row the supplier\'s balance differed from our own record of top-ups and orders by the same amount; check Accounting → Suppliers. "No recent check": the supplier\'s balance could not be read for a while.',
         'reseller_wallets' => 'Money resellers have topped up but not spent yet. We owe them this as stock. Supplier balances should stay well above it: a reseller can spend their wallet straight away, but the CHIP money that paid for their top-up reaches our bank only 1 to 2 days later.',
         'whatsapp' => 'Whether each WhatsApp number (the reseller bot, and the one that messages customers) was connected the last time WhatsApp told us, and when. "No recent event" means nothing was heard in the last hour. That is often fine, but if messages are not going out, check here first.',
         'stuck_orders' => 'Paid orders that have not finished as expected: the supplier gave an unclear answer (you need to confirm it), still processing after %d minutes, or still waiting longer than that supplier usually takes. The system keeps re-checking them; open any that stay here in Orders. Joki orders are counted on the Joki card instead.',
@@ -87,8 +87,10 @@ final class DashboardService
     {
         $breakerConfig = config('services.circuit_breaker');
 
+        $readable = Supplier::balanceReadable()->pluck('id')->all();
+
         // ADR-126 F5: the joki pool holds no balance; a penjoki's is "Owed".
-        $suppliers = Supplier::query()->exceptAssignmentPool()->get()->map(function (Supplier $supplier) use ($breakerConfig) {
+        $suppliers = Supplier::query()->exceptAssignmentPool()->with('latestBalanceReading')->get()->map(function (Supplier $supplier) use ($breakerConfig, $readable) {
             $breaker = new CircuitBreaker(
                 name: $supplier->slug,
                 failureThreshold: $breakerConfig['failure_threshold'],
@@ -101,12 +103,9 @@ final class DashboardService
             $balance = $supplier->displayBalance();
             $lowBalance = $supplier->is_active && ($this->buffers->assess($supplier)?->isShort() ?? false);
 
-            // ADR-083 decision 6 — same computation
-            // app:refresh-supplier-balances logs from, exposed here for
-            // the amber chip. Null (drift_threshold unconfigured) means
-            // "not watched", not "not drifted" — the frontend must not
-            // conflate the two.
-            $drift = $supplier->fundingDrift();
+            // ADR-083 2026-12-04 addendum, decision 5: the last stored reading,
+            // never a live ledger beside an older supplier figure.
+            $reading = in_array($supplier->id, $readable, true) ? self::readingSummary($supplier) : null;
 
             return [
                 'id' => $supplier->id,
@@ -131,7 +130,7 @@ final class DashboardService
                 'currency' => $supplier->currency,
                 'balance_myr_equivalent' => $this->balanceInMyr($supplier),
                 'low_balance' => $lowBalance,
-                'drift' => $drift,
+                'reading' => $reading,
                 'circuit_state' => $breaker->state()->value,
             ];
         })->values()->all();
@@ -287,8 +286,11 @@ final class DashboardService
             if ($supplier['low_balance']) {
                 $items[] = $item('supplier_low_balance', 'amber', 1, $supplier['name']);
             }
-            if ($supplier['drift']['is_drifted'] ?? false) {
+            if ($supplier['reading']['is_drifted'] ?? false) {
                 $items[] = $item('supplier_drift', 'amber', 1, $supplier['name']);
+            }
+            if ($supplier['reading']['is_stale'] ?? false) {
+                $items[] = $item('supplier_reading_stale', 'amber', 1, $supplier['name']);
             }
         }
 
@@ -365,6 +367,33 @@ final class DashboardService
                 ->where('supplier_ledger_entries.reference_type', 'order')
                 ->whereColumn('supplier_ledger_entries.reference_id', 'orders.id'))
             ->count();
+    }
+
+    /**
+     * ADR-083 2026-12-04 addendum, decision 5: the last reading as it was. The
+     * chip lights only for a drifted reading; a supplier with no successful
+     * reading for two intervals is stale, which is not drift.
+     *
+     * @return array{outcome: ?string, taken_at: ?string, reported_balance: ?float, ledger_balance: ?float, difference: ?float, threshold: ?float, in_flight: int, is_drifted: bool, last_success_at: ?string, is_stale: bool}
+     */
+    private static function readingSummary(Supplier $supplier): array
+    {
+        $reading = $supplier->latestBalanceReading;
+        $threshold = $supplier->api_config['drift_threshold'] ?? null;
+        $lastSuccess = $supplier->balance_checked_at;
+
+        return [
+            'outcome' => $reading?->outcome,
+            'taken_at' => $reading?->taken_at?->toISOString(),
+            'reported_balance' => $reading?->reported_balance === null ? null : (float) $reading->reported_balance,
+            'ledger_balance' => $reading === null ? null : (float) $reading->ledger_balance,
+            'difference' => $reading?->difference() === null ? null : (float) $reading->difference(),
+            'threshold' => is_numeric($threshold) ? (float) $threshold : null,
+            'in_flight' => count($reading?->in_flight ?? []),
+            'is_drifted' => (bool) $reading?->is_drifted,
+            'last_success_at' => $lastSuccess?->toISOString(),
+            'is_stale' => $lastSuccess === null || $lastSuccess->lt(now()->subMinutes(2 * $supplier->balanceReadingMinutes())),
+        ];
     }
 
     private function balanceInMyr(Supplier $supplier): ?float
