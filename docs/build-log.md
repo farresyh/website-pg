@@ -3732,3 +3732,24 @@ The founder asked for it, before starting the Fiuu gateway, so the gateway's che
 ## 2026-12-04 — Curlec's reply on server-to-server ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) second 2026-12-04 addendum)
 
 Curlec support answered the founder's 2026-12-03 questions: S2S for wallets, cards and FPX is enabled on request; card S2S needs PCI DSS; fees exclude SST; settlement T+2; no per-transaction limits. The page they linked covers cards only; wallets and FPX are on the S2S Redirect API, whose response is an HTML page that forwards to the bank or wallet. The founder sends a reply asking to enable `fpx` and `wallet` only, for the wallet and bank codes, and the open reconciliation and SST questions. Touch 'n Go's gateway is then decided by a live RM1 test; PR 1a and 1b of item 212 go ahead either way. Cards through a hosted card form became PRD §16 item 214.
+
+## 2026-12-05 — The supplier's balance read at one instant, beside our ledger ([ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-04 addendum, §16 item 215)
+
+**Why.** At the November close the "API-polled" Digiflazz balance was IDR 160,700 off our ledger, and the ledger was right. `Supplier.balance` had several writers. Each webhook's `buyer_last_saldo` was written last-wins with no time of its own, and order 1430's two legs answered out of order. The Dashboard chip then compared that stale figure with the live ledger. No money figure was wrong: the close, COGS and the pool read the ledger, and the month-end snapshot made its own call.
+
+**What shipped (PR #954).**
+- `SupplierBalanceReader` is the one writer of the polled balance. Each call stores a `supplier_balance_readings` row: the supplier's figure, our ledger's COUNT and SUM before and after the call, and the orders and legs in flight. Its outcome is `compared`, `in_flight`, `moved` or `failed`. Rows are pruned after 13 months.
+- The webhook stops writing `Supplier.balance`. `buyer_last_saldo` stays on the order as evidence.
+- `app:refresh-supplier-balances` runs every five minutes. It reads each supplier whose `balance_reading_minutes` has passed (default 60, minimum 5).
+- A recorded, adjusted or voided transfer queues a reading after commit (`ReadSupplierBalanceJob`).
+- Drift is decided only at a compared reading. The previous compared reading must show the same difference. The email goes once per Malaysia day (`drift_alerted_at`).
+- Balance calls never move the order circuit breaker, whether they fail or succeed.
+- The month-end snapshot copies a reading taken from 00:00 to 00:05 on the 1st, or takes its own. The pack lists in-flight orders and any month-dated top-up recorded after the snapshot.
+- Dashboard: the chip reads the last stored reading, and there is a new "No recent check" item. Accounting → Suppliers shows the last reading, with a Readings page (`/api/accounting/...balance-readings`, super_admin). The Supplier Funding modal shows the dated reading instead of the bare polled figure.
+
+**Gotchas.**
+- `value('taken_at')` returns a raw string, not a Carbon.
+- A supplier with an unknown driver had counted as configured, because `missingKeys()` is empty for a driver with no schema. `Supplier::balanceReadable()` now also requires a known driver.
+- Locally, `php artisan test` still dies on the gallery 6000×6000 image test (memory). The rest of the suite (`vendor/bin/phpunit --exclude-filter test_store_rejects_a_file_over_the_dimension_limit`) gives 4,620 tests, all passing.
+
+**Verified.** Backend suite as above. Admin `tsc`, `eslint`, `npm test` (29) and `next build` pass. Dev DB migrated with plain `migrate`. Not yet checked against prod. After the release, read the first hourly readings and the Accounting page on prod, then close item 215 and TECH-05 in the accounting log.

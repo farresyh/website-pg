@@ -53,11 +53,15 @@ final class SupplierConfigSchema
         // currency, same "absent = no warning" posture): the max
         // acceptable gap between the polled `balance` and this
         // supplier's own `supplier_ledger_entries` sum before
-        // `Supplier::fundingDrift()` flags it. A funding-ledger concern,
+        // a balance reading flags it (`SupplierBalanceReader`). A funding-ledger concern,
         // not supplier-integration — lives here anyway (not under
         // `/accounting`) because it's compared against the SAME polled
         // `balance` this schema already gates, and the edit form is the
         // one place that number is entered.
+        //
+        // ADR-083 2026-12-04 addendum, decision 3 — `balance_reading_minutes`
+        // (absent = 60, never under 5): how often the supplier's balance is
+        // read beside our ledger (Supplier::balanceReadingMinutes()).
         //
         // ADR-015 2026-10-17 addendum — `price_sync_stale_alert_minutes`:
         // CheckPriceSyncStalenessCommand emails admins once this supplier's
@@ -90,6 +94,7 @@ final class SupplierConfigSchema
             'webhook_secret' => 'secret',
             'low_balance_threshold' => 'number',
             'drift_threshold' => 'number',
+            'balance_reading_minutes' => 'number',
             'price_sync_stale_alert_minutes' => 'number',
             'transfer_spread_min_pct' => 'number',
             'transfer_spread_max_pct' => 'number',
@@ -109,7 +114,7 @@ final class SupplierConfigSchema
         // GamevionWebhookController, so it does not gate the adapter.
         // ADR-137 2026-11-05 decision 1: `games`, the codes chosen in the
         // games picker; empty fails the sync with a message, so it is optional.
-        'gamevion' => ['games' => 'list', 'webhook_secret' => 'secret', 'low_balance_threshold' => 'number', 'drift_threshold' => 'number', 'price_sync_stale_alert_minutes' => 'number', 'transfer_spread_min_pct' => 'number', 'transfer_spread_max_pct' => 'number', 'topup_lead_days' => 'number', 'buffer_margin_pct' => 'number', 'price_drop_hold_pct' => 'number', 'price_hold_hours' => 'number', 'mass_swing_limit' => 'number', 'cutoff_buffer_minutes' => 'number', 'resale_min_wait_minutes' => 'number', 'status_breaker_pct' => 'number'],
+        'gamevion' => ['games' => 'list', 'webhook_secret' => 'secret', 'low_balance_threshold' => 'number', 'drift_threshold' => 'number', 'balance_reading_minutes' => 'number', 'price_sync_stale_alert_minutes' => 'number', 'transfer_spread_min_pct' => 'number', 'transfer_spread_max_pct' => 'number', 'topup_lead_days' => 'number', 'buffer_margin_pct' => 'number', 'price_drop_hold_pct' => 'number', 'price_hold_hours' => 'number', 'mass_swing_limit' => 'number', 'cutoff_buffer_minutes' => 'number', 'resale_min_wait_minutes' => 'number', 'status_breaker_pct' => 'number'],
         // ADR-125 decisions 2-3: a manual supplier's own settings. Absent
         // `reply_sla_minutes` means the default (Supplier::DEFAULT_MANUAL_SLA_MINUTES).
         'manual' => ['reply_sla_minutes' => 'number'],

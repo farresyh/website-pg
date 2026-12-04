@@ -31,7 +31,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
-import { getSupplierTransfers, recordSupplierTransfer, spreadConfirmation, type SupplierFundingLedger } from "@/lib/supplier-transfers";
+import { formatReadingTime, getSupplierTransfers, recordSupplierTransfer, spreadConfirmation, type SupplierFundingLedger } from "@/lib/supplier-transfers";
 import type { Supplier } from "@/lib/suppliers";
 import { todayInKL } from "@/lib/date-range";
 
@@ -137,9 +137,18 @@ function Content({ supplier }: Omit<Props, "isOpen" | "onClose">) {
             <p className="text-theme-xs text-gray-500 dark:text-gray-400">Funding ledger balance ({ledger.currency})</p>
             <p className="text-2xl font-semibold text-gray-800 dark:text-white/90">{formatForeign(ledger.ledger_balance, ledger.currency)}</p>
             {/* ADR-125: a manual supplier has no API; its ledger is the balance. */}
+            {/* ADR-083 2026-12-04 addendum, decision 10: the supplier's own figure only as a dated reading, beside our ledger at that moment. */}
             {supplier.is_api_backed && (
               <p className="mt-1 text-theme-xs text-ink-subtle">
-                API-polled balance: {supplier.balance ?? "—"} {supplier.currency} — for reference only, not auto-reconciled here.
+                {ledger.last_reading?.reported_balance != null ? (
+                  <>
+                    Supplier said {formatForeign(ledger.last_reading.reported_balance, ledger.currency)} at {formatReadingTime(ledger.last_reading.taken_at)}, when our ledger was{" "}
+                    {formatForeign(ledger.last_reading.ledger_balance, ledger.currency)}.{" "}
+                    <Link href={`/admin/accounting/suppliers/${supplier.id}/readings`} className="text-brand-500 hover:underline">Readings →</Link>
+                  </>
+                ) : (
+                  "No balance reading yet."
+                )}
               </p>
             )}
           </div>

@@ -80,9 +80,71 @@ export interface PaidFromOption {
   label: string;
 }
 
+/**
+ * ADR-083 2026-12-04 addendum: the supplier's own balance, read at one
+ * instant beside our ledger at that instant. `difference` = supplier − ledger.
+ */
+export interface SupplierBalanceReading {
+  id: number;
+  taken_at: string;
+  source: "scheduled" | "button" | "transfer" | "month_end";
+  outcome: "compared" | "in_flight" | "moved" | "failed";
+  reported_balance: string | null;
+  ledger_balance: string;
+  difference: string | null;
+  in_flight: string[];
+  is_drifted: boolean;
+  note: string | null;
+}
+
+/** What each outcome means, in words (decision 2). */
+export const READING_OUTCOME_LABEL: Record<SupplierBalanceReading["outcome"], string> = {
+  compared: "Compared",
+  in_flight: "Orders in flight",
+  moved: "Ledger moved during the call",
+  failed: "Could not read",
+};
+
+export const READING_SOURCE_LABEL: Record<SupplierBalanceReading["source"], string> = {
+  scheduled: "Scheduled",
+  button: "Refresh button",
+  transfer: "After a transfer",
+  month_end: "Month end",
+};
+
+export function getLatestBalanceReadings() {
+  return apiFetch<{ data: Record<string, SupplierBalanceReading & { currency: string; interval_minutes: number }> }>(
+    "/api/accounting/supplier-balance-readings/latest",
+  );
+}
+
+export interface SupplierBalanceReadingsPage {
+  supplier: { id: number; name: string; currency: string; interval_minutes: number };
+  data: SupplierBalanceReading[];
+  current_page: number;
+  last_page: number;
+  total: number;
+}
+
+export function getSupplierBalanceReadings(supplierId: number, filters: { from?: string; to?: string; outcome?: string; page?: number } = {}) {
+  const params = new URLSearchParams();
+  if (filters.from) params.set("from", filters.from);
+  if (filters.to) params.set("to", filters.to);
+  if (filters.outcome) params.set("outcome", filters.outcome);
+  if (filters.page) params.set("page", String(filters.page));
+  const qs = params.toString();
+
+  return apiFetch<SupplierBalanceReadingsPage>(`/api/accounting/suppliers/${supplierId}/balance-readings${qs ? `?${qs}` : ""}`);
+}
+
+export function formatReadingTime(iso: string): string {
+  return new Date(iso).toLocaleString("en-MY", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kuala_Lumpur" });
+}
+
 export interface SupplierFundingLedger {
   ledger_balance: string;
   currency: string;
+  last_reading: SupplierBalanceReading | null;
   transfers: SupplierTransfersPage;
   paid_from_options: PaidFromOption[];
 }

@@ -153,9 +153,14 @@ export function StatusStrip({ health }: { health: DashboardHealth }) {
                     {s.name}
                     {s.circuit_state === "open" && <Pill tone="danger">Circuit open</Pill>}
                     {s.low_balance && <Pill tone="warning">Low balance</Pill>}
-                    {s.drift?.is_drifted && (
-                      <span title={`Ledger ${s.drift.ledger_balance.toLocaleString()} vs polled ${s.drift.polled_balance.toLocaleString()} (threshold ${s.drift.threshold.toLocaleString()})`}>
+                    {s.reading?.is_drifted && (
+                      <span title={`At ${s.reading.taken_at ? when(s.reading.taken_at) : "—"}: supplier ${s.reading.reported_balance?.toLocaleString()} vs our ledger ${s.reading.ledger_balance?.toLocaleString()} (difference ${s.reading.difference?.toLocaleString()}, the same on the check before)`}>
                         <Pill tone="warning">Funding drift</Pill>
+                      </span>
+                    )}
+                    {s.reading?.is_stale && (
+                      <span title={s.reading.last_success_at ? `Last read ${when(s.reading.last_success_at)}` : "Never read"}>
+                        <Pill tone="warning">No recent check</Pill>
                       </span>
                     )}
                   </>
