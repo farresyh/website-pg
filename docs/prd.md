@@ -857,6 +857,7 @@ feature.** Every open item, sorted by what it needs to finish. Re-verify
 before building.
 
 **A. Buildable now: code, no new design**
+- **212** Touch 'n Go through HitPay, straight to the wallet, and gateway-neutral payment and settlement seams ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-04 addendum, Accepted; grilled Q1–Q35, live-tested, stress-tested by three reviewers 2026-12-04). Five PRs: 1a payment seams, 1b per-gateway accounting, 2 `HitPayGateway`, 3 HitPay payout import, 4 neutral storefront and portal marks; then a real RM1 test before the founder switches it on. Details below.
 - **203** PekanClip, campaign clippers ([ADR-148](./adr/ADR-148-campaign-clippers.md), Accepted for the core 2026-12-01): the core (accounts, clip terms, review, ledger, payout, site) is built now in eight PRs; TikTok's written consent was granted 2026-12-02 (consent addendum C1–C11: two scopes, `view_count` and caption only, Malaysia and Indonesia only, a views-only spike hold until likes are allowed), so TikTok waits for App Review; YouTube waits for its API Compliance Audit answer. Details below.
 - **85** Membership renewal reminder on WhatsApp ([ADR-068](./adr/ADR-068-self-serve-membership-subscription-payment.md) 2026-11-29 addendum, Accepted): trigger fired (12 active members, 2026-11-29); grilled and stress-tested 2026-11-29. The member opts in by message; one subscription store for every opt-in; one STOP. PR 1 (shared store, STOP, resolver, footer, send-time re-check) built 2026-11-29, PR #909; PR 2 (the reminder) built 2026-11-29, PR #910. **Released 2026-11-29 via #911, switch off.** Open: the founder switches it on and opts in from a real member; a later release drops `night_market_alerts`. Details below.
 
@@ -875,7 +876,7 @@ before building.
 - **202** Supplier cutoff and Price Sync revamp ([ADR-147](./adr/ADR-147-supplier-cutoff-and-price-sync-revamp.md), founder, 2026-11-22): all four PRs released via #832 on 2026-11-22. Open (triggers): review flap churn on `status_since` data on 2026-12-06 (two weeks); check the first real failover and the first hold on prod when they happen (none yet). Details below.
 - **178** SEO meta strategy and per-game "About this game" content (ADR-140, founder, 2026-11-11). Built and released in #783. Open (triggers 2026-12-09, 2027-01-06): the founder's backlinks and the +4/+8-week Search Console checks; the +2-week check ran 2026-11-26 (MLBB Malaysia indexed, Discovery 2%→7%, 5 external links, none to a game page; build-log 2026-11-26). Details below.
 - **186** Player-ID check for Free Fire, Genshin, HSR and ZZZ is down: RedxGame's Cloudflare answers 403 to our server since about 2026-11-06, and RedxGame gives official access only to its resellers (buying at its prices). MLBB is restored via isan (release #802). isan's Free Fire lookup gives a nickname but no region; its Genshin/HSR/ZZZ lookups answer "Not found" even for the founder's real UIDs (2026-11-16). Founder's decision (2026-11-17): the check is switched off for all nine (`player_validator_enabled` = 0 on every Free Fire game, Genshin, HSR and ZZZ; checked on prod) and stays off. Trigger: official access from RedxGame or another official checker. Details below.
-- **189** Second payment gateway prerequisites ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-11-14 addendum). **2026-12-03: Curlec approved** (not Fiuu; 2026-12-03 addendum): wallets (TNG, Boost, GrabPay) and domestic cards beside CHIP; `method_key` is the real method (built 2026-12-03; `channel_code` stays globally unique, see the addendum); the flow waits for Curlec's answer on server-to-server payments. The founder has applied to Fiuu, Xendit and HitPay (stated 2026-11-26): Fiuu would add Malaysian e-wallets and cards only; Xendit or HitPay would also bring other regions' methods, and if either is approved the founder goes on to multi-region (parked item 117 reopens with it; choosing Xendit again reverses ADR-022's 2026-09-01 removal, so it needs an ADR-022 addendum and a grill first). Trigger: the first approval. Then: `method_key` as the real method, `channel_code` unique per gateway, a gateway-neutral `payment_ref` on wallet top-ups, and the settlement import and re-check for that gateway.
+- **189** Second payment gateway prerequisites ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-11-14 addendum). **2026-12-04: HitPay approved too and takes Touch 'n Go** (item 212); Curlec stays the plan for Boost and cards. **2026-12-03: Curlec approved** (not Fiuu; 2026-12-03 addendum): wallets (TNG, Boost, GrabPay) and domestic cards beside CHIP; `method_key` is the real method (built 2026-12-03; `channel_code` stays globally unique, see the addendum); the flow waits for Curlec's answer on server-to-server payments. The founder has applied to Fiuu, Xendit and HitPay (stated 2026-11-26): Fiuu would add Malaysian e-wallets and cards only; Xendit or HitPay would also bring other regions' methods, and if either is approved the founder goes on to multi-region (parked item 117 reopens with it; choosing Xendit again reverses ADR-022's 2026-09-01 removal, so it needs an ADR-022 addendum and a grill first). Trigger: the first approval. Then: `method_key` as the real method, `channel_code` unique per gateway, a gateway-neutral `payment_ref` on wallet top-ups, and the settlement import and re-check for that gateway.
 - **162** Gamevion v2 API, when the founder decides to use Gamevion (ADR-137). The ordered steps and the "don't press Reactivate" warning are in Details.
 - **177** Gamevion's price sync no longer fits its 300 s job (slow pricelists since 2026-11-12; Gamevion switched off 2026-11-16). Fix before Gamevion is switched back on (ADR-137).
 - **160** An admin editor for an affiliate storefront's default OG image (ADR-060 2026-11-03 addendum): today only the primary's row is editable, so an affiliate's homepage has no share image. When an affiliate asks for one.
@@ -892,6 +893,7 @@ before building.
 
 **E. New features: after the backlog** (each needs its own ADR + grill; the founder decides when)
 - **184** Send every Delivered receipt without opt-in (founder, 2026-11-14). Reopens ADR-116 decision 5 and its cold-reachout rationale; needs an addendum with opt-in and volume data first. The narrower 2026-11-26 ask (opt in the checkout number on an order-number message) is built: ADR-116 second 2026-11-26 addendum, PR #875. Details below.
+- **213** Let a customer cancel a pending payment or change method on the order status page (founder, 2026-12-04, [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-04 addendum decision 29). Money-critical for CHIP too: held promos and vouchers (ADR-118), one `payment_ref` per order, a cancel racing a payment, and HitPay's wallet link outliving the request. Its own grill.
 - **104** Reseller wallet top-up KPIs (how often, how much). Its trigger (item 28) has fallen.
 - **151** A partner sandbox (test-type reseller API key), its own money-critical ADR. Its trigger (item 146) has fallen.
 - **152** Refresh the admin sandbox (`/middleware/sandbox`) for wallet and combo orders; do it with item 151, which shares `FakeSupplierAdapter` (its 21 tests pass as of 2026-10-31).
@@ -1271,6 +1273,25 @@ before building.
      reference for PR 8, which applies the consent addendum's design fixes in
      code (the FigCraft file is not updated);
      accountant questions (decision 15, S21) before the first payout.
+
+212. **Touch 'n Go through HitPay, and gateway-neutral payment and settlement seams**
+     ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-04 addendum, Accepted). HitPay's
+     direct link goes straight to Touch 'n Go (phone: the app's Confirm
+     Payment; desktop: Touch 'n Go's QR page), proven live 2026-12-04. The
+     customer pays 1.9% by the gross-up; storefront and Membership only, every
+     brand; reseller top-ups stay FPX on CHIP. Build order: PR 1a (event
+     router, surfaces per method, Membership lock, one payable-minutes value,
+     credentials and probe per adapter), PR 1b (settlement rows get `gateway`
+     and `payment_ref`, unsettled and Re-check per gateway, one asset line per
+     gateway with frozen keys kept, data-driven Cash Equation table, register
+     labels, the `'chip'` literal guard; proven unchanged on prod), PR 2
+     (`HitPayGateway`, webhook, Middleware credentials and Test, a neutral
+     `channel_code`, the row off), PR 3 (daily payout import, late-settlement
+     alert, month close waits for the sync, a FinancialScenario flow), PR 4
+     (neutral trust marks, data-driven homepage section). Then a real RM1
+     payment followed to a matched settlement, then the founder switches it on.
+     Open with HitPay support: does `expires_after` reach Touch 'n Go's own
+     timeout (a deleted request's wallet link still took RM1, decision 28)?
 
 195. **Managed MySQL 1 GiB → 2 GiB, on a trigger** ([ADR-144](./adr/ADR-144-prod-db-capacity-and-telemetry-hygiene.md), founder,
      2026-11-18). The cluster is 1 GiB on purpose; memory sits flat at about

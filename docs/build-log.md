@@ -3713,3 +3713,18 @@ The founder asked for it, before starting the Fiuu gateway, so the gateway's che
 **Verified.** Before and after Playwright captures at 1440 and 390 px (landing and Overview). Portal `tsc`, `eslint` and `npm test` (29) pass.
 
 **Still needed from the founder.** Creator or gameplay art the KOL has cleared, for the hero and the campaign covers.
+
+## 2026-12-04 — HitPay approved; Touch 'n Go straight to the wallet, grilled and stress-tested ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-04 addendum)
+
+**What happened.** HitPay approved the live account beside Curlec. The founder asked whether HitPay can do what CHIP does: send the customer straight to the method with no gateway page, which Curlec cannot do yet. Design only; no code.
+
+**Live tests (no customer involved; the founder ran the API calls from a script reading `backend/.env`, so the key never reached the chat).**
+- The HitPay sandbox could not test Malaysian wallets (its docs list `touch_n_go`, `duitnow`, `fpx` and `card` as live-only). Two attempts failed first with "Invalid business api key." because the dashboard field shows the key masked; copying the field copies asterisks.
+- Three live RM1.00 payment requests: Touch 'n Go `generate_direct_link` gave a `m.tngdigital.com.my` cashier link; Touch 'n Go and DuitNow `generate_qr` gave QR payloads. The link opened Touch 'n Go's Confirm Payment on the founder's phone and Touch 'n Go's own QR page on a desktop browser. No HitPay page either way.
+- `GET` on a request has no `direct_link`. `DELETE` answers 200 and `GET` then answers 404. The deleted request's wallet link still showed Pay; the founder paid it (RM1, 57 minutes after creation): charge `a360ab6e-f07f-…` Succeeded, fee MYR 0.01, payment request ID blank, order ID = our `reference_number`. This is the one RM1 test charge on the account (ADR-022 2026-12-04 decision 22).
+
+**Grill and stress test.** Q1–Q35 with the founder in Malay, then three reviewers in parallel (checkout and payment lifecycle; ledger, settlement and accounting; downstream readers). Their top findings were checked in code before they shaped the design: the checkout response is rebuilt from `getPayment()` (`CheckoutController::buildCheckoutResponse`); the bot's `.topupbaki` default is `offered()->first()`; `PaymentGatewayController::SECRET_KEYS` masks only `secret_key`; the portal top-up reads the storefront catalog; Membership creates a payment without a row lock. The ledger reviewer found that the books need no payout lag (a payment stays "paid, not settled" until its settlement row exists) and that a HitPay charge id cannot be the settlement match key.
+
+**Outcome.** ADR-022 2026-12-04 addendum (Accepted, 29 decisions, five-PR build order); PRD §16 item 212 (build) and item 213 (customer cancel / change method, its own grill); item 189 updated.
+
+**Still open.** Ask HitPay support whether `expires_after` reaches Touch 'n Go's own order timeout, whether a charge on an expired request keeps its `payment_request_id`, and which fee field is authoritative. The live HitPay API key and the salt sit in the founder's local `backend/.env` only (no code reads them yet).
