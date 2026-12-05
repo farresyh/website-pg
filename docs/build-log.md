@@ -3988,6 +3988,14 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 - **The 7, decided by the founder the same day:** membership does not auto-renew (458 approved for PekanGame as #59, copied to OhahaStore #60 and SabiqMarket #61); "a company or a person?" is a question about whether the shop is legit, so 477 merged into #2 with #2's answer unchanged; 453 rejected (#17 stands: no game accounts sold); 464, 468, 469, 470 rejected, the reseller tiers stay as #21 and the price list say (A, S, SS). Prod also holds Tier SSS and Supreme for existing resellers; customers are not told about them.
 - **Final, on prod:** 0 pending, 42 approved entries.
 
+## 2026-12-05 — Release #970: CS knowledge rows, item 212 PR 3a and PR 5
+
+**Released** `staging` → `main` (merge `4ce386ad`, founder's request): #965, #966, #967 (PR 3a), #968 (PR 5), #969. No migration. CI and the deploy job passed; prod `current` is `4ce386a` (release `84931229`, 13:48 UTC).
+
+**Checked on prod after deploy.** `route:list` shows the one `POST api/webhooks/{gateway}`; `curl` with no signature: `/api/webhooks/chip` 401, `/api/webhooks/hitpay` 401, `/api/webhooks/xendit` 404; `/up` 200. Two HitPay orders were paid in the 40 minutes around the deploy, and no order created then is still pending.
+
+**Found, not caused by this release.** Since at least 11:46 UTC (before the deploy, so since PR 2), HitPay's `charge` events with no `reference_number` get 404 "no record found": `PaymentEventRouter::matchOrder()` returns nothing when the reference is empty, even though the event carries a `payment_request_id` that an order holds as its `payment_ref`. HitPay then retries them. Money is not affected: the same payment's `payment_request.completed` event carries the reference and pays the order (example: PG-NZQNA3MPIEVW, paid and delivered at 13:49 UTC while its charge event got 404). A fix is proposed to the founder, not built.
+
 ## 2026-12-05 — Fix: a payment event with no reference matches on its payment id
 
 **Why.** After release #970, prod logs showed HitPay `charge` events answered 404 "no record found" and retried. For every successful payment HitPay sends both `payment_request.completed` (with our reference) and `charge.created` (only the `payment_request_id`). The router matched on our reference alone, so the charge event always missed. Money was safe (the request event pays the order), but every payment left a 404 and retries, and a late charge for a request already gone would never pay.
