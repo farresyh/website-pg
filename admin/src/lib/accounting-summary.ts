@@ -55,7 +55,8 @@ export interface MonthlyAccountingSummary {
 
 /** ADR-083 2026-10-10 addendum, decision 13 — every figure except the cash accounts the founder types in. */
 export interface CashPosition {
-  assets: { supplier_prepaid_sen: number; chip_unsettled_net_sen: number };
+  /** supplier_prepaid_sen plus one `{gateway}_unsettled_net_sen` per gateway (ADR-022 2026-12-04 addendum, decision 24). */
+  assets: Record<string, number>;
   claims: {
     envelopes_sen: number;
     reseller_wallets_sen: number;
@@ -71,6 +72,8 @@ export interface CashPosition {
   /** What the envelopes should hold, from posting headers; differs from claims.envelopes_sen only if a posting is booked wrongly. */
   envelope_identity_sen: number;
   chip_unsettled_count: number;
+  /** Payments not settled yet, per gateway. Absent on a month closed before it existed. */
+  unsettled_counts?: Record<string, number>;
   /** Present on a closed month's snapshot. */
   cash_accounts_sen?: number;
   gap_sen?: number;
@@ -104,6 +107,8 @@ export interface MonthClose {
   expenses_after_profit_sen: number;
   net_sen: number;
   position: CashPosition;
+  /** The label of each key in position.assets, from the backend. */
+  asset_labels: Record<string, string>;
   close: {
     id: number;
     operating_profit_sen: number;

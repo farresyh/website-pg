@@ -9,6 +9,7 @@ use App\Models\PaymentSettlement;
 use App\Models\WalletTopupAttempt;
 use App\Services\Membership\MembershipCheckoutAttemptStatus;
 use App\Services\Order\PaymentStatus;
+use App\Services\Payment\Chip\ChipGateway;
 use App\Services\Report\ReportService;
 use App\Services\Reseller\WalletTopupAttemptStatus;
 use App\Support\MalaysiaTime;
@@ -35,6 +36,10 @@ use RuntimeException;
  * original bug this addendum fixes — comparing "everything paid in the
  * window" against "only what's actually settled" always looked wrong
  * whenever anything near the window's tail end hadn't settled yet).
+ *
+ * ADR-022 2026-12-04 addendum, decision 24: the `.xlsx` upload is CHIP's
+ * settlement source; matching and "paid, not settled" are per gateway, so
+ * another gateway's payment is never read as CHIP's.
  */
 final class SettlementReconciliationService
 {
@@ -59,6 +64,7 @@ final class SettlementReconciliationService
         }
 
         $alreadyReconciled = ChipSettledTransaction::query()
+            ->where('gateway', ChipGateway::KEY)
             ->whereIn('transaction_id', $transactionIds)
             ->pluck('transaction_id')
             ->all();
@@ -93,7 +99,7 @@ final class SettlementReconciliationService
             newlyUnmatchedCount: $outcome['newly_unmatched'],
             alreadyReconciledSkippedCount: $outcome['already_reconciled_skipped'],
             unmatchedTransactionIds: $outcome['unmatched_transaction_ids'],
-            paidButNotSettled: $this->paidButNotSettled($parsed->dateFrom, $parsed->dateTo),
+            paidButNotSettled: $this->paidButNotSettled($parsed->dateFrom, $parsed->dateTo, ChipGateway::KEY),
         );
     }
 
@@ -169,6 +175,7 @@ final class SettlementReconciliationService
     private function record(ParsedSettlementFile $parsed, array $newTransactions, UploadedFile $file, ?string $path, ?int $adminUserId, int $alreadyReconciledSkipped): array
     {
         $settlement = PaymentSettlement::query()->create([
+            'gateway' => ChipGateway::KEY,
             'date_from' => $parsed->dateFrom->toDateString(),
             'date_to' => $parsed->dateTo->toDateString(),
             'matched_gross_sen' => 0,
@@ -192,11 +199,14 @@ final class SettlementReconciliationService
         $hasGrossMismatch = false;
 
         foreach ($newTransactions as $transaction) {
-            $match = $this->resolveMatch($transaction->transactionId);
+            $match = $this->resolveMatch(ChipGateway::KEY, $transaction->transactionId);
 
             try {
                 ChipSettledTransaction::query()->create([
+                    'gateway' => ChipGateway::KEY,
                     'transaction_id' => $transaction->transactionId,
+                    // CHIP's match key is its purchase id, the transaction id itself.
+                    'payment_ref' => $transaction->transactionId,
                     'matched_type' => $match['type'] ?? null,
                     'matched_id' => $match['id'] ?? null,
                     'local_gross_sen' => $match['gross'] ?? null,
@@ -275,6 +285,7 @@ final class SettlementReconciliationService
     private function refuseNothingNew(array $transactionIds): never
     {
         $settlementIds = ChipSettledTransaction::query()
+            ->where('gateway', ChipGateway::KEY)
             ->whereIn('transaction_id', $transactionIds)
             ->distinct()
             ->orderBy('payment_settlement_id')
@@ -287,9 +298,10 @@ final class SettlementReconciliationService
         ]]);
     }
 
-    private function resolveMatch(string $transactionId): ?array
+    /** Decision 24: a payment matches only a record that started on the same gateway. */
+    private function resolveMatch(string $gateway, string $paymentRef): ?array
     {
-        if ($order = Order::query()->where('payment_ref', $transactionId)->where('is_test', false)->first(['id', 'final_amount', 'transaction_fee', 'gateway_fee_sen'])) {
+        if ($order = Order::query()->where('payment_gateway', $gateway)->where('payment_ref', $paymentRef)->where('is_test', false)->first(['id', 'final_amount', 'transaction_fee', 'gateway_fee_sen'])) {
             return [
                 'type' => ChipTransactionMatchType::Order,
                 'id' => $order->id,
@@ -299,7 +311,7 @@ final class SettlementReconciliationService
             ];
         }
 
-        if ($attempt = MembershipCheckoutAttempt::query()->where('payment_ref', $transactionId)->first(['id', 'total_charged_sen', 'fee_sen', 'gateway_fee_sen'])) {
+        if ($attempt = MembershipCheckoutAttempt::query()->where('gateway', $gateway)->where('payment_ref', $paymentRef)->first(['id', 'total_charged_sen', 'fee_sen', 'gateway_fee_sen'])) {
             return [
                 'type' => ChipTransactionMatchType::MembershipCheckoutAttempt,
                 'id' => $attempt->id,
@@ -309,7 +321,7 @@ final class SettlementReconciliationService
             ];
         }
 
-        if ($topup = WalletTopupAttempt::query()->where('chip_payment_ref', $transactionId)->first(['id', 'total_charged_sen', 'amount_sen', 'gateway_fee_sen'])) {
+        if ($topup = WalletTopupAttempt::query()->where('gateway', $gateway)->where('chip_payment_ref', $paymentRef)->first(['id', 'total_charged_sen', 'amount_sen', 'gateway_fee_sen'])) {
             return [
                 'type' => ChipTransactionMatchType::WalletTopupAttempt,
                 'id' => $topup->id,
@@ -362,29 +374,30 @@ final class SettlementReconciliationService
      *
      * @return array<int, array{reference: string, amount_sen: int, fee_sen: int}>
      */
-    public function paidButNotSettled(Carbon $dateFrom, Carbon $dateTo): array
+    public function paidButNotSettled(Carbon $dateFrom, Carbon $dateTo, string $gateway): array
     {
         // The window's dates are KL calendar dates (CHIP's own settlement
         // day); item 63 — they used to be read as UTC days, cutting at
         // 08:00 KL. Exclusive upper bound, same as Reports.
         [$from, $toExclusive] = app(ReportService::class)->dateRangeFromDates($dateFrom->toDateString(), $dateTo->toDateString());
 
-        return $this->unsettled($from, $toExclusive, ChipSettledTransaction::query()->pluck('transaction_id')->all());
+        return $this->unsettled($gateway, $from, $toExclusive, ChipSettledTransaction::query()->where('gateway', $gateway)->pluck('payment_ref')->all());
     }
 
     /**
-     * ADR-083 2026-10-10 addendum, decision 13 — every CHIP payment made
-     * before `$toExclusive` that no settlement had paid out by then (a
-     * settlement's `settled_on` is a KL date). The month close's "CHIP paid
-     * but not settled" asset.
+     * ADR-083 2026-10-10 addendum, decision 13 — every payment on `$gateway`
+     * made before `$toExclusive` that no settlement had paid out by then (a
+     * settlement's `settled_on` is a KL date). The month close's "paid but
+     * not settled" asset, one per gateway (ADR-022 2026-12-04 addendum,
+     * decision 24).
      *
      * @return array<int, array{reference: string, amount_sen: int, fee_sen: int}>
      */
-    public function paidButNotSettledBefore(Carbon $toExclusive): array
+    public function paidButNotSettledBefore(Carbon $toExclusive, string $gateway): array
     {
         $klDay = $toExclusive->copy()->setTimezone(MalaysiaTime::TIMEZONE)->toDateString();
 
-        return $this->unsettled(null, $toExclusive, ChipSettledTransaction::query()->where('settled_on', '<', $klDay)->pluck('transaction_id')->all());
+        return $this->unsettled($gateway, null, $toExclusive, ChipSettledTransaction::query()->where('gateway', $gateway)->where('settled_on', '<', $klDay)->pluck('payment_ref')->all());
     }
 
     /**
@@ -398,10 +411,10 @@ final class SettlementReconciliationService
      * @param  list<string>  $settledRefs
      * @return array<int, array{reference: string, amount_sen: int, fee_sen: int}>
      */
-    private function unsettled(?CarbonInterface $from, CarbonInterface $toExclusive, array $settledRefs): array
+    private function unsettled(string $gateway, ?CarbonInterface $from, CarbonInterface $toExclusive, array $settledRefs): array
     {
         $orders = Order::query()
-            ->where('payment_gateway', 'chip')
+            ->where('payment_gateway', $gateway)
             ->where('payment_status', PaymentStatus::Paid->value)
             ->where('is_test', false)
             ->when($from, fn ($q) => $q->where('paid_at', '>=', $from))->where('paid_at', '<', $toExclusive)
@@ -412,6 +425,7 @@ final class SettlementReconciliationService
             ->map(fn (Order $o) => ['reference' => $o->order_number, 'amount_sen' => $o->final_amount, 'fee_sen' => (int) $o->transaction_fee]);
 
         $memberships = MembershipCheckoutAttempt::query()
+            ->where('gateway', $gateway)
             ->where('status', MembershipCheckoutAttemptStatus::Paid->value)
             ->whereHas('feeRecord', fn ($q) => $q->when($from, fn ($q) => $q->where('created_at', '>=', $from))->where('created_at', '<', $toExclusive))
             ->whereNotIn('payment_ref', $settledRefs)
@@ -419,6 +433,7 @@ final class SettlementReconciliationService
             ->map(fn (MembershipCheckoutAttempt $m) => ['reference' => $m->subscription_number, 'amount_sen' => $m->total_charged_sen, 'fee_sen' => $m->total_charged_sen - $m->fee_sen]);
 
         $walletTopups = WalletTopupAttempt::query()
+            ->where('gateway', $gateway)
             ->where('status', WalletTopupAttemptStatus::Paid->value)
             ->whereHas('ledgerCredit', fn ($q) => $q->when($from, fn ($q) => $q->where('created_at', '>=', $from))->where('created_at', '<', $toExclusive))
             ->whereNotIn('chip_payment_ref', $settledRefs)

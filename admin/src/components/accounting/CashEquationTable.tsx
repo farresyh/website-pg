@@ -11,8 +11,12 @@ import type { CashPosition } from "@/lib/accounting-summary";
 
 interface Props {
   position: CashPosition;
+  /** The backend's label for each asset key (ADR-022 2026-12-04 addendum, decision 24). */
+  assetLabels: Record<string, string>;
   cashAccountsSen: number;
 }
+
+const UNSETTLED = /^(\w+)_unsettled_net_sen$/;
 
 export function cashGapSen(position: CashPosition, cashAccountsSen: number): number {
   const assets = Object.values(position.assets).reduce((a, b) => a + b, 0);
@@ -29,8 +33,15 @@ function Row({ label, sen }: { label: string; sen: number }) {
   );
 }
 
-export function CashEquationTable({ position, cashAccountsSen }: Props) {
+export function CashEquationTable({ position, assetLabels, cashAccountsSen }: Props) {
   const { assets, claims } = position;
+  const unsettledCounts = position.unsettled_counts ?? { chip: position.chip_unsettled_count };
+  const assetLabel = (key: string) => {
+    const label = assetLabels[key] ?? key;
+    const gateway = UNSETTLED.exec(key)?.[1];
+    const count = gateway === undefined ? undefined : unsettledCounts[gateway];
+    return count === undefined ? label : `${label} — ${count} payment${count === 1 ? "" : "s"}`;
+  };
   const gap = cashGapSen(position, cashAccountsSen);
   const identityOff = position.envelope_identity_sen !== claims.envelopes_sen;
 
@@ -40,8 +51,9 @@ export function CashEquationTable({ position, cashAccountsSen }: Props) {
         <div>
           <p className="mb-1 text-theme-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">What the company holds</p>
           <Row label="Cash accounts (as entered at the close)" sen={cashAccountsSen} />
-          <Row label="Supplier prepaid balance (month-end rate)" sen={assets.supplier_prepaid_sen} />
-          <Row label={`CHIP paid, not settled yet (${position.chip_unsettled_count}, less the fee each customer paid)`} sen={assets.chip_unsettled_net_sen} />
+          {Object.entries(assets).map(([key, sen]) => (
+            <Row key={key} label={assetLabel(key)} sen={sen} />
+          ))}
         </div>
         <div>
           <p className="mb-1 text-theme-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">What it owes or has set aside</p>

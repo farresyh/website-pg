@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class PaymentSettlement extends Model
 {
     protected $fillable = [
+        'gateway',
         'date_from',
         'date_to',
         'matched_gross_sen',

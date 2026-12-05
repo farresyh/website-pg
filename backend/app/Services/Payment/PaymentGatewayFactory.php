@@ -39,4 +39,23 @@ final class PaymentGatewayFactory
 
         return $this->container->make($key);
     }
+
+    /**
+     * Every gateway this platform has: the keys of the tagged credential
+     * declarations (ADR-022 2026-12-04 addendum, decision 18), sorted. The
+     * accounting reads it to give each gateway its own "paid, not settled"
+     * line (decision 24).
+     *
+     * @return list<string>
+     */
+    public function keys(): array
+    {
+        $keys = [];
+        foreach ($this->container->tagged('payment-gateway-credentials') as $declared) {
+            $keys[] = $declared->gatewayKey();
+        }
+        sort($keys);
+
+        return $keys;
+    }
 }

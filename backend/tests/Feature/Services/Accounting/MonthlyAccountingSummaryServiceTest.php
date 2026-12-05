@@ -55,6 +55,7 @@ class MonthlyAccountingSummaryServiceTest extends TestCase
     private function settlementWithFees(string $from, string $to, int $ourFee, int $chipFee): PaymentSettlement
     {
         $settlement = PaymentSettlement::query()->create([
+            'gateway' => 'chip',
             'date_from' => $from, 'date_to' => $to,
             'matched_gross_sen' => 0, 'matched_fee_sen' => 0, 'matched_net_sen' => 0,
             'file_gross_sen' => 0, 'file_fee_sen' => 999_999, 'file_net_sen' => 0,
@@ -62,7 +63,7 @@ class MonthlyAccountingSummaryServiceTest extends TestCase
         ]);
 
         ChipSettledTransaction::query()->create([
-            'transaction_id' => "tx-{$from}-{$to}",
+            'gateway' => 'chip', 'transaction_id' => "tx-{$from}-{$to}", 'payment_ref' => "tx-{$from}-{$to}",
             'local_fee_sen' => $ourFee,
             'amount_sen' => 1000, 'fee_sen' => $chipFee, 'net_amount_sen' => 1000 - $chipFee,
             'acquirer' => 'fpx', 'settled_on' => $to,
