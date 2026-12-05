@@ -53,6 +53,8 @@ export function describeAttention(item: AttentionItem): { badge: string | null; 
       return { badge: "Supplier group", tone: "warning", text: `${n} active ${n === 1 ? "supplier" : "suppliers"} with no WhatsApp group`, href: "/admin/suppliers" };
     case "backup_failed":
       return { badge: "Backup", tone: "warning", text: "Last backup failed", href: "/middleware/backups" };
+    case "payments_not_settled":
+      return { badge: "Not settled", tone: "warning", text: `${n} ${n === 1 ? "payment" : "payments"} past the gateway's settlement days`, href: "/admin/accounting/settlements" };
     case "customer_whatsapp_disconnected":
       return { badge: "Disconnected", tone: "warning", text: "Customer WhatsApp", href: "/admin/settings" };
     case "payments_off":

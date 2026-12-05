@@ -59,6 +59,7 @@ class TaskSchedule
     /** Stale → admin Dashboard only. */
     public const ROUTINE = [
         'closed-month-check',
+        'late-settlement-check',
         'player-validation-pruning',
         'tracking-context-pruning',
         'tracking-failure-alert',
@@ -488,6 +489,13 @@ class TaskSchedule
             ->dailyAt('03:30')
             ->timezone(MalaysiaTime::TIMEZONE)
             ->name('closed-month-check')
+            ->withoutOverlapping($overlap);
+
+        // ADR-022 2026-12-04 addendum, decision 25: a payment past its gateway's settlement days.
+        $schedule->command('app:check-late-settlements')
+            ->dailyAt('09:00')
+            ->timezone(MalaysiaTime::TIMEZONE)
+            ->name('late-settlement-check')
             ->withoutOverlapping($overlap);
 
         $schedule->command('app:snapshot-supplier-balances')

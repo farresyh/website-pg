@@ -147,4 +147,19 @@ class PaymentGatewayControllerTest extends TestCase
 
         $this->assertSame(['secret_key' => 'sk', 'brand_id' => 'b'], PaymentGateway::query()->firstOrFail()->api_config);
     }
+
+    /** ADR-022 2026-12-04 addendum, decision 25. */
+    public function test_settlement_alert_days_default_to_3_and_can_be_set_before_any_credential(): void
+    {
+        $this->actingAsAdmin();
+
+        $this->assertSame(3, collect($this->getJson('/api/middleware/payment-gateways')->json())->firstWhere('gateway_key', 'chip')['settlement_alert_days']);
+
+        $this->patchJson('/api/middleware/payment-gateways/chip/settlement-alert', ['settlement_alert_days' => 5])
+            ->assertOk()->assertJsonPath('settlement_alert_days', 5)->assertJsonPath('has_credentials', false);
+        $this->assertSame(5, PaymentGateway::settlementAlertDays('chip'));
+
+        $this->patchJson('/api/middleware/payment-gateways/chip/settlement-alert', ['settlement_alert_days' => 0])->assertUnprocessable();
+        $this->patchJson('/api/middleware/payment-gateways/nope/settlement-alert', ['settlement_alert_days' => 5])->assertNotFound();
+    }
 }

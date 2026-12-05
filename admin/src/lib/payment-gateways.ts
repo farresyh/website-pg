@@ -26,6 +26,8 @@ export interface PaymentGateway {
   configured_secret_keys: string[];
   visible_config: Record<string, string | null>;
   updated_at: string | null;
+  /** ADR-022 2026-12-04 addendum, decision 25: "alert if not settled after N days". */
+  settlement_alert_days: number;
 }
 
 export interface ConnectionProbe {
@@ -42,4 +44,11 @@ export function updatePaymentGateway(gatewayKey: string, apiConfig: Record<strin
     `/api/middleware/payment-gateways/${gatewayKey}`,
     { method: "PUT", body: { api_config: apiConfig } },
   );
+}
+
+export function updateSettlementAlertDays(gatewayKey: string, days: number) {
+  return apiFetch<PaymentGateway>(`/api/middleware/payment-gateways/${gatewayKey}/settlement-alert`, {
+    method: "PATCH",
+    body: { settlement_alert_days: days },
+  });
 }

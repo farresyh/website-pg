@@ -5,11 +5,13 @@ namespace App\Services\Accounting;
 use App\Models\ChipSettledTransaction;
 use App\Models\MembershipCheckoutAttempt;
 use App\Models\Order;
+use App\Models\PaymentGateway;
 use App\Models\PaymentSettlement;
 use App\Models\WalletTopupAttempt;
 use App\Services\Membership\MembershipCheckoutAttemptStatus;
 use App\Services\Order\PaymentStatus;
 use App\Services\Payment\Chip\ChipGateway;
+use App\Services\Payment\PaymentGatewayFactory;
 use App\Services\Report\ReportService;
 use App\Services\Reseller\WalletTopupAttemptStatus;
 use App\Support\MalaysiaTime;
@@ -382,6 +384,32 @@ final class SettlementReconciliationService
         [$from, $toExclusive] = app(ReportService::class)->dateRangeFromDates($dateFrom->toDateString(), $dateTo->toDateString());
 
         return $this->unsettled($gateway, $from, $toExclusive, ChipSettledTransaction::query()->where('gateway', $gateway)->pluck('payment_ref')->all());
+    }
+
+    /**
+     * ADR-022 2026-12-04 addendum, decision 25: per gateway, every payment
+     * made more than its "alert if not settled after N days" before the last
+     * day that gateway's settlements cover, and in none of them. Measured
+     * from the covered day, not today: CHIP's files are uploaded by hand, so
+     * today would measure the upload habit. A gateway with no settlement yet
+     * has nothing to measure against.
+     *
+     * @return array<string, array<int, array{reference: string, amount_sen: int, fee_sen: int}>>
+     */
+    public function overdueByGateway(): array
+    {
+        $overdue = [];
+        foreach (app(PaymentGatewayFactory::class)->keys() as $gateway) {
+            $coveredThrough = PaymentSettlement::query()->where('gateway', $gateway)->max('date_to');
+            $overdue[$gateway] = $coveredThrough === null ? [] : $this->unsettled(
+                $gateway,
+                null,
+                Carbon::parse(substr((string) $coveredThrough, 0, 10), MalaysiaTime::TIMEZONE)->subDays(PaymentGateway::settlementAlertDays($gateway))->utc(),
+                ChipSettledTransaction::query()->where('gateway', $gateway)->pluck('payment_ref')->all(),
+            );
+        }
+
+        return $overdue;
     }
 
     /**

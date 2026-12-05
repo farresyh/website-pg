@@ -12,6 +12,7 @@ use App\Models\Supplier;
 use App\Models\WhatsAppGroup;
 use App\Models\WhatsAppPendingLink;
 use App\Models\Withdrawal;
+use App\Services\Accounting\SettlementReconciliationService;
 use App\Services\Accounting\SupplierLedgerEntryType;
 use App\Services\Cache\PhpCodeCache;
 use App\Services\CircuitBreaker\CircuitBreaker;
@@ -304,6 +305,9 @@ final class DashboardService
             'whatsapp_links_pending' => WhatsAppPendingLink::query()->count(),
             'backup_failed' => (int) $backupFailed,
             'customer_whatsapp_disconnected' => (int) ($openWaCsSession !== null && $openWaCsSession['status'] !== 'connected'),
+            // ADR-022 2026-12-04 addendum, decision 25: the count the daily email lists.
+            // ponytail: reads every settled ref per gateway on each load; cache it if the dashboard slows.
+            'payments_not_settled' => array_sum(array_map('count', app(SettlementReconciliationService::class)->overdueByGateway())),
             // ADR-125 decision 21: a manual supplier has no drift check, and
             // recordOrderDrawdown() runs after commit and swallows errors,
             // so a Delivered order with no drawdown is surfaced here.

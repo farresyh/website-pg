@@ -12,6 +12,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Tag } from "@/components/ui/tag";
+import { Input } from "@/components/ui/input";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
 import { ApiError } from "@/lib/api-client";
@@ -20,11 +21,57 @@ import {
   type PaymentGateway,
   listPaymentGateways,
   updatePaymentGateway,
+  updateSettlementAlertDays,
 } from "@/lib/payment-gateways";
 import EditPaymentGatewayModal from "@/components/middleware/payment-gateways/EditPaymentGatewayModal";
 
 function formatDateTime(value: string | null): string {
   return value ? new Date(value).toLocaleString() : "—";
+}
+
+/** ADR-022 2026-12-04 addendum, decision 25: past this, the Dashboard and a daily email flag the payment. */
+function SettlementAlertDays({ gateway, onSaved }: { gateway: PaymentGateway; onSaved: () => void }) {
+  const [days, setDays] = useState(String(gateway.settlement_alert_days));
+  const [saving, setSaving] = useState(false);
+  const value = Number(days);
+  const valid = Number.isInteger(value) && value >= 1 && value <= 60;
+
+  async function save() {
+    setSaving(true);
+    try {
+      await updateSettlementAlertDays(gateway.gateway_key, value);
+      notify.success("Saved", `Alert after ${value} day${value === 1 ? "" : "s"} without a settlement.`);
+      onSaved();
+    } catch (err) {
+      notify.error("Could not save", err instanceof ApiError ? err.message : "unknown error");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form
+      className="mb-4 flex items-end gap-2"
+      onSubmit={(e) => { e.preventDefault(); if (valid) void save(); }}
+    >
+      <label className="flex-1 text-theme-sm text-ink-muted">
+        Alert if not settled after (days)
+        <Input
+          type="number"
+          min={1}
+          max={60}
+          value={days}
+          onChange={(e) => setDays(e.target.value)}
+          error={!valid}
+          hint={valid ? undefined : "1 to 60"}
+          className="mt-1 w-full"
+        />
+      </label>
+      <Button type="submit" size="small" variant="outlined" disabled={!valid || saving || value === gateway.settlement_alert_days}>
+        Save
+      </Button>
+    </form>
+  );
 }
 
 export default function PaymentGatewaysPage() {
@@ -118,6 +165,8 @@ export default function PaymentGatewaysPage() {
                     <dd className="text-ink">{formatDateTime(gateway.updated_at)}</dd>
                   </div>
                 </dl>
+
+                <SettlementAlertDays key={gateway.settlement_alert_days} gateway={gateway} onSaved={refresh} />
 
                 <Button size="small" variant="outlined" onClick={() => setEditTarget(key)}>
                   Edit

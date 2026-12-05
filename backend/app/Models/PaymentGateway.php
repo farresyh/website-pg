@@ -14,7 +14,11 @@ class PaymentGateway extends Model
     protected $fillable = [
         'gateway_key',
         'api_config',
+        'settlement_alert_days',
     ];
+
+    /** ADR-022 2026-12-04 addendum, decision 25: CHIP's agreed 3 days, until the panel says otherwise. */
+    public const DEFAULT_SETTLEMENT_ALERT_DAYS = 3;
 
     protected $hidden = [
         'api_config',
@@ -22,5 +26,11 @@ class PaymentGateway extends Model
 
     protected $casts = [
         'api_config' => 'encrypted:array',
+        'settlement_alert_days' => 'integer',
     ];
+
+    public static function settlementAlertDays(string $gatewayKey): int
+    {
+        return self::query()->where('gateway_key', $gatewayKey)->value('settlement_alert_days') ?? self::DEFAULT_SETTLEMENT_ALERT_DAYS;
+    }
 }

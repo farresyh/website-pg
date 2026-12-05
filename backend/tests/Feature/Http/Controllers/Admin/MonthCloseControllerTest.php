@@ -62,6 +62,11 @@ class MonthCloseControllerTest extends TestCase
             ->assertJsonPath('allocate_sen', 1200)
             ->assertJsonPath('blocked_reason', null)
             ->assertJsonPath('close', null)
+            // ADR-022 2026-12-04 addendum, decision 24: the table renders these assets with these labels.
+            ->assertJsonPath('asset_labels', [
+                'supplier_prepaid_sen' => 'Supplier prepaid balance (month-end rate)',
+                'chip_unsettled_net_sen' => 'CHIP paid, not settled yet (less the fee each customer paid)',
+            ])
             ->assertJsonPath('cash_accounts.0.name', 'Held by Farres (mixed)');
 
         $this->postJson('/api/accounting/month-close', $this->closePayload(1000))

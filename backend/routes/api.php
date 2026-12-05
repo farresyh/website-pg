@@ -825,6 +825,8 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
     Route::middleware('admin.role:super_admin')->prefix('middleware/payment-gateways')->group(function () {
         Route::get('/', [PaymentGatewayController::class, 'index']);
         Route::put('/{gatewayKey}', [PaymentGatewayController::class, 'update'])->middleware('mfa.stepup');
+        // ADR-022 2026-12-04 addendum, decision 25: an alert threshold, not a credential, so no step-up.
+        Route::patch('/{gatewayKey}/settlement-alert', [PaymentGatewayController::class, 'updateSettlementAlert']);
     });
 
     // ADR-151 decision 14 — owned brands' server-side tracking secrets.
