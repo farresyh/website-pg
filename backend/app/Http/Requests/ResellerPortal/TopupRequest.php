@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\ResellerPortal;
 
+use App\Services\Payment\PaymentSurface;
 use App\Rules\ChargeablePaymentChannel;
 use App\Services\Payment\Chip\FpxBankRedirect;
 use App\Services\Reseller\ResellerWalletTopupService;
@@ -32,7 +33,7 @@ class TopupRequest extends FormRequest
             'channel_code' => [
                 'required',
                 'string',
-                new ChargeablePaymentChannel,
+                new ChargeablePaymentChannel(PaymentSurface::ResellerTopup),
             ],
             // ADR-130: the bank picked on the portal.
             'fpx_bank_code' => FpxBankRedirect::rules(),

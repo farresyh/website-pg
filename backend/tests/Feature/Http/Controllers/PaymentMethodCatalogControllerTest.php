@@ -89,6 +89,35 @@ class PaymentMethodCatalogControllerTest extends TestCase
         $this->getJson('/api/catalog/payment-methods')->assertJsonCount(1);
     }
 
+    /** ADR-022 2026-12-04 addendum, decision 14: each surface lists only its own methods. */
+    public function test_index_lists_the_methods_offered_on_the_asked_surface(): void
+    {
+        $this->make(['channel_code' => 'AMBANK_FPX', 'offered_storefront' => false]);
+        $this->make(['channel_code' => 'TNG_A', 'method_key' => 'tng', 'category' => 'ewallet', 'offered_reseller_topup' => false]);
+
+        $codes = fn (string $query) => collect($this->getJson('/api/catalog/payment-methods'.$query)->assertOk()->json())->pluck('channel_code')->all();
+
+        $this->assertSame(['TNG_A'], $codes(''));
+        $this->assertSame(['TNG_A'], $codes('?surface=storefront'));
+        $this->assertSame(['TNG_A', 'AMBANK_FPX'], $codes('?surface=membership'));
+        $this->assertSame(['AMBANK_FPX'], $codes('?surface=reseller_topup'));
+        $this->getJson('/api/catalog/payment-methods?surface=bogus')->assertStatus(422);
+    }
+
+    public function test_index_invalidates_when_an_admin_changes_surfaces(): void
+    {
+        $paymentMethod = $this->make();
+        $this->getJson('/api/catalog/payment-methods?surface=reseller_topup')->assertJsonCount(1);
+
+        Sanctum::actingAs(AdminUser::factory()->create(['role' => 'super_admin']));
+        $this->patchJson("/api/middleware/payment-methods/{$paymentMethod->id}/surfaces", [
+            'offered_storefront' => true, 'offered_membership' => true, 'offered_reseller_topup' => false,
+        ])->assertOk()->assertJsonPath('offered_reseller_topup', false);
+
+        $this->getJson('/api/catalog/payment-methods?surface=reseller_topup')->assertJsonCount(0);
+        $this->getJson('/api/catalog/payment-methods')->assertJsonCount(1);
+    }
+
     /**
      * Same real bug class as CatalogController's/HeroSlideController's
      * own regression tests: this app's `database` cache store
@@ -102,7 +131,7 @@ class PaymentMethodCatalogControllerTest extends TestCase
         $first = $this->getJson('/api/catalog/payment-methods');
         $first->assertOk();
 
-        $cached = Cache::store('database')->get('catalog.public.payment_methods');
+        $cached = Cache::store('database')->get('catalog.public.payment_methods.storefront');
         $this->assertIsArray($cached);
 
         $second = $this->getJson('/api/catalog/payment-methods');

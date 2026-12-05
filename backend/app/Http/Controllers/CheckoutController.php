@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Payment\PaymentSurface;
 use App\Http\Requests\Checkout\CreateCheckoutRequest;
 use App\Http\Requests\Checkout\PreviewCheckoutTotalRequest;
 use App\Models\Affiliate;
@@ -127,7 +128,7 @@ class CheckoutController extends Controller
         // (channel deactivated mid-request) fails via firstOrFail(), never a
         // silent fallback to some default gateway, since that would
         // misroute a real payment.
-        $paymentMethod = PaymentMethod::chargeableForChannel($data['channel_code'])
+        $paymentMethod = PaymentMethod::chargeableForChannel($data['channel_code'], PaymentSurface::Storefront)
             ->firstOrFail();
         $gateway = $this->gatewayFactory->make($paymentMethod->gateway);
 
@@ -194,7 +195,7 @@ class CheckoutController extends Controller
                 packageMarkupPercent: (float) $package->markup_percent,
                 affiliateMarkupPct: $terms['markup'],
                 tierMarkupPct: $terms['tier'],
-                paymentFeeConfig: $this->fees->resolve($data['channel_code']),
+                paymentFeeConfig: $this->fees->resolve($data['channel_code'], PaymentSurface::Storefront),
                 paymentMethod: $paymentMethod->category,
                 paymentGateway: $paymentMethod->gateway,
                 channelCode: $data['channel_code'],
@@ -293,7 +294,7 @@ class CheckoutController extends Controller
                 affiliateMarkupPct: $terms['markup'],
                 tierMarkupPct: $terms['tier'],
                 affiliateId: $affiliate->id,
-                paymentFeeConfig: $this->fees->resolve($data['channel_code']),
+                paymentFeeConfig: $this->fees->resolve($data['channel_code'], PaymentSurface::Storefront),
                 membershipId: $membershipId,
                 voucherCode: $data['voucher_code'] ?? null,
                 customerEmail: $data['customer_email'] ?? '',

@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\PaymentMethod;
 use App\Services\Cache\NextRevalidation;
+use App\Services\Payment\PaymentSurface;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -24,6 +26,9 @@ use Illuminate\Support\Facades\Cache;
  * `method_key` are internal routing details, never a customer choice
  * or something a customer needs to see (ADR-022's newest addendum,
  * decision 5's own explicit constraint).
+ *
+ * `?surface=` (ADR-022 2026-12-04 addendum, decision 14) names where the
+ * list is shown: storefront (the default), membership or reseller_topup.
  */
 class PaymentMethodCatalogController extends Controller
 {
@@ -32,10 +37,15 @@ class PaymentMethodCatalogController extends Controller
 
     private const CACHE_KEY = 'catalog.public.payment_methods';
 
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
+        $surface = PaymentSurface::tryFrom((string) $request->query('surface', PaymentSurface::Storefront->value));
+        if ($surface === null) {
+            return response()->json(['message' => 'Unknown surface.'], 422);
+        }
+
         $channels = Cache::remember(
-            self::CACHE_KEY,
+            self::CACHE_KEY.'.'.$surface->value,
             self::CACHE_TTL_SECONDS,
             // Plain arrays only, never a raw Eloquent Collection/Model —
             // this app's `database` cache store corrupts a cached value
@@ -43,7 +53,7 @@ class PaymentMethodCatalogController extends Controller
             // read (see CatalogController's/HeroSlideController's own
             // doc comments for the full story).
             fn () => PaymentMethod::query()
-                ->offered()
+                ->offered($surface)
                 ->get()
                 ->map(fn (PaymentMethod $method) => [
                     'channel_code' => $method->channel_code,
@@ -58,7 +68,9 @@ class PaymentMethodCatalogController extends Controller
 
     public static function forgetCache(): void
     {
-        Cache::forget(self::CACHE_KEY);
+        foreach (PaymentSurface::cases() as $surface) {
+            Cache::forget(self::CACHE_KEY.'.'.$surface->value);
+        }
         NextRevalidation::purge(); // ADR-071 PR2
     }
 }

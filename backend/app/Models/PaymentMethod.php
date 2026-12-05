@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Payment\PaymentSurface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -29,6 +30,9 @@ class PaymentMethod extends Model
         'requires_issuer',
         'last_tested_at',
         'last_test_result',
+        'offered_storefront',
+        'offered_membership',
+        'offered_reseller_topup',
     ];
 
     protected $casts = [
@@ -37,17 +41,21 @@ class PaymentMethod extends Model
         'flat_fee_sen' => 'integer',
         'requires_issuer' => 'boolean',
         'last_tested_at' => 'datetime',
+        'offered_storefront' => 'boolean',
+        'offered_membership' => 'boolean',
+        'offered_reseller_topup' => 'boolean',
     ];
 
     /**
      * ADR-076 2026-11-12 addendum, decision 2: the methods a payer is
      * offered, in the order they are shown. The portal catalog and the
      * bot's `.topupbaki` both read this, so the group and the portal never
-     * offer from different sets.
+     * offer from different sets. ADR-022 2026-12-04 addendum, decision 14:
+     * always for one surface.
      */
-    public function scopeOffered(Builder $query): Builder
+    public function scopeOffered(Builder $query, PaymentSurface $surface): Builder
     {
-        return $query->where('is_active', true)->orderBy('category')->orderBy('label');
+        return $query->where('is_active', true)->where($surface->column(), true)->orderBy('category')->orderBy('label');
     }
 
     /**
@@ -72,9 +80,9 @@ class PaymentMethod extends Model
         return $channelCodes === [] ? [] : static::query()->whereIn('channel_code', array_values(array_unique($channelCodes)))->pluck('label', 'channel_code')->all();
     }
 
-    /** The same lookup for a new charge: only an active method may take one. */
-    public function scopeChargeableForChannel(Builder $query, string $channelCode): Builder
+    /** The same lookup for a new charge: only a method active and offered on that surface may take one. */
+    public function scopeChargeableForChannel(Builder $query, string $channelCode, PaymentSurface $surface): Builder
     {
-        return $query->forChannel($channelCode)->where('is_active', true);
+        return $query->forChannel($channelCode)->where('is_active', true)->where($surface->column(), true);
     }
 }

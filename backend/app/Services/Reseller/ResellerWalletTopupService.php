@@ -2,6 +2,7 @@
 
 namespace App\Services\Reseller;
 
+use App\Services\Payment\PaymentSurface;
 use App\Models\LedgerAccount;
 use App\Models\PaymentMethod;
 use App\Models\Reseller;
@@ -76,14 +77,14 @@ final class ResellerWalletTopupService
             );
         }
 
-        $paymentMethod = PaymentMethod::chargeableForChannel($channelCode)
+        $paymentMethod = PaymentMethod::chargeableForChannel($channelCode, PaymentSurface::ResellerTopup)
             ->firstOrFail();
 
         // S6-style channel fee — the same round-half-away-from-zero
         // formula every order/membership charge uses, borne by the
         // reseller on top of the amount actually credited (ADR-073
         // decision 3(a)).
-        $feeConfig = $this->fees->resolve($channelCode);
+        $feeConfig = $this->fees->resolve($channelCode, PaymentSurface::ResellerTopup);
         $totalChargedSen = $this->totals->calculate($amountSen, 0, $feeConfig)->finalAmount;
 
         // ADR-110 2026-10-29 addendum: before the lock below says "already pending",

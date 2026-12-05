@@ -192,9 +192,9 @@ export interface PaymentChannel {
   category: string;
 }
 
-/** Public, no-auth — same catalog the storefront checkout reads. */
+/** Public, no-auth — the catalog's reseller top-up list (ADR-022 2026-12-04 addendum, decision 14), the one the bot reads. */
 export function listPaymentChannels() {
-  return apiFetch<PaymentChannel[]>("/api/catalog/payment-methods");
+  return apiFetch<PaymentChannel[]>("/api/catalog/payment-methods?surface=reseller_topup");
 }
 
 /** ADR-139 decision 41: the Rebate page and the dashboard card, own tier only. */

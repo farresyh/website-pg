@@ -2,6 +2,7 @@
 
 namespace App\Services\Reseller\Bot;
 
+use App\Services\Payment\PaymentSurface;
 use App\Models\Game;
 use App\Models\Order;
 use App\Models\PaymentMethod;
@@ -708,8 +709,8 @@ final class ResellerBotService
         // Purchase Balance while it is offered; otherwise the first method
         // the portal offers too. The reply names whichever was used.
         $chosen = PlatformSettings::current()->bot_topup_payment_method_id;
-        $method = ($chosen !== null ? PaymentMethod::query()->offered()->find($chosen) : null)
-            ?? PaymentMethod::query()->offered()->first();
+        $method = ($chosen !== null ? PaymentMethod::query()->offered(PaymentSurface::ResellerTopup)->find($chosen) : null)
+            ?? PaymentMethod::query()->offered(PaymentSurface::ResellerTopup)->first();
 
         if ($method === null) {
             $this->logFailure($reseller, $groupId, $command->raw, 'topup_no_active_payment_method');

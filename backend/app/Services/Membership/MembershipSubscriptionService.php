@@ -2,6 +2,7 @@
 
 namespace App\Services\Membership;
 
+use App\Services\Payment\PaymentSurface;
 use App\Models\MembershipCheckoutAttempt;
 use App\Models\MembershipPlan;
 use App\Models\PaymentMethod;
@@ -95,7 +96,7 @@ final class MembershipSubscriptionService
         }
 
         $plan = MembershipPlan::query()->findOrFail($planId);
-        $paymentMethod = PaymentMethod::chargeableForChannel($channelCode)
+        $paymentMethod = PaymentMethod::chargeableForChannel($channelCode, PaymentSurface::Membership)
             ->firstOrFail();
 
         $totalChargedSen = $this->chargeSen($plan, $channelCode);
@@ -130,14 +131,14 @@ final class MembershipSubscriptionService
      */
     private function chargeSen(MembershipPlan $plan, string $channelCode): int
     {
-        return $this->totals->calculate($plan->fee_sen, 0, $this->fees->resolve($channelCode))->finalAmount;
+        return $this->totals->calculate($plan->fee_sen, 0, $this->fees->resolve($channelCode, PaymentSurface::Membership))->finalAmount;
     }
 
     /** ADR-055 2026-11-07 addendum: the least a customer can pay for this plan today. */
     public function lowestChargeSen(MembershipPlan $plan): int
     {
         return PaymentMethod::query()
-            ->where('is_active', true)
+            ->offered(PaymentSurface::Membership)
             ->pluck('channel_code')
             ->map(fn (string $channelCode) => $this->chargeSen($plan, $channelCode))
             ->min() ?? $plan->fee_sen;

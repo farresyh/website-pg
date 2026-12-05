@@ -3,6 +3,7 @@
 namespace Tests\Unit\Services\Pricing;
 
 use App\Models\PaymentMethod;
+use App\Services\Payment\PaymentSurface;
 use App\Services\Pricing\PaymentMethodFeeResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -29,7 +30,7 @@ class PaymentMethodFeeResolverTest extends TestCase
         $this->paymentMethod();
         $resolver = new PaymentMethodFeeResolver;
 
-        $fee = $resolver->resolve('CARDS');
+        $fee = $resolver->resolve('CARDS', PaymentSurface::Storefront);
 
         $this->assertSame(1.9, $fee->percentageRate);
         $this->assertSame(90, $fee->flatFeeSen);
@@ -46,7 +47,7 @@ class PaymentMethodFeeResolverTest extends TestCase
         ]);
         $resolver = new PaymentMethodFeeResolver;
 
-        $fee = $resolver->resolve('AMBANK_FPX');
+        $fee = $resolver->resolve('AMBANK_FPX', PaymentSurface::Storefront);
 
         $this->assertSame(0.0, $fee->percentageRate);
         $this->assertSame(210, $fee->flatFeeSen);
@@ -58,7 +59,7 @@ class PaymentMethodFeeResolverTest extends TestCase
 
         $this->expectException(\RuntimeException::class);
 
-        $resolver->resolve('BITCOIN');
+        $resolver->resolve('BITCOIN', PaymentSurface::Storefront);
     }
 
     public function test_throws_for_an_inactive_channel(): void
@@ -68,7 +69,7 @@ class PaymentMethodFeeResolverTest extends TestCase
 
         $this->expectException(\RuntimeException::class);
 
-        $resolver->resolve('GRABPAY');
+        $resolver->resolve('GRABPAY', PaymentSurface::Storefront);
     }
 
     /** PRD §16 item 180: a pending payment still resolves its switched-off method; a new charge does not. */
@@ -78,8 +79,22 @@ class PaymentMethodFeeResolverTest extends TestCase
         $this->paymentMethod(['channel_code' => 'GRABPAY', 'category' => 'ewallet', 'is_active' => false]);
 
         $this->assertSame('chip', PaymentMethod::forChannel('GRABPAY')->value('gateway'));
-        $this->assertNull(PaymentMethod::chargeableForChannel('GRABPAY')->first());
-        $this->assertSame('CARDS', PaymentMethod::chargeableForChannel('CARDS')->value('channel_code'));
+        $this->assertNull(PaymentMethod::chargeableForChannel('GRABPAY', PaymentSurface::Storefront)->first());
+        $this->assertSame('CARDS', PaymentMethod::chargeableForChannel('CARDS', PaymentSurface::Storefront)->value('channel_code'));
+    }
+
+    /** ADR-022 2026-12-04 addendum, decision 14: a method not offered on a surface takes no charge there. */
+    public function test_a_method_charges_only_on_the_surfaces_it_is_offered_on(): void
+    {
+        $this->paymentMethod(['offered_reseller_topup' => false]);
+
+        $this->assertNotNull(PaymentMethod::chargeableForChannel('CARDS', PaymentSurface::Storefront)->first());
+        $this->assertNotNull(PaymentMethod::chargeableForChannel('CARDS', PaymentSurface::Membership)->first());
+        $this->assertNull(PaymentMethod::chargeableForChannel('CARDS', PaymentSurface::ResellerTopup)->first());
+        $this->assertNull(PaymentMethod::query()->offered(PaymentSurface::ResellerTopup)->first());
+
+        $this->expectException(\RuntimeException::class);
+        (new PaymentMethodFeeResolver)->resolve('CARDS', PaymentSurface::ResellerTopup);
     }
 
     /**
