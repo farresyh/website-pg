@@ -4025,3 +4025,12 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 - `backend/AGENTS.md`, `reseller/AGENTS.md`, root `AGENTS.md` (PekanClip on the `clippers.` host).
 
 **Still open (next steps of the audit).** §15 rows rewritten as a status map; §16 regrouped and old closed items archived; ADR title/banner hygiene; three new `check-docs` checks; memory trimmed. PekanClip still needs a real review against the security checklist.
+
+## 2026-12-06 — Docs audit, step 2: PRD §15 is a status map again; §14 refreshed from prod
+
+**Why.** §15 had grown into a second build-log: rows up to 7,500 characters, each PR's "released via #N on date" appended, and stale facts hidden inside (the SEO row still said Meta, TikTok and Clarity were not set up, though item 209 records them set up for PekanGame; PekanClip said "Building" though all eight PRs are on `main`). §14 mixed current state with diaries (dormancy, KOL fee history) and missed November's close.
+
+**Changed.**
+- §15 rewritten: one row per area, the current state in a few lines, status 🟢 / 🟡 / 🚧, switch and count facts pointing to §14, open work to §16. About 85 KB → 17 KB. The removed history is already in this log and its archive.
+- §14 refreshed, read-only on prod 2026-12-06: snapshot (1,407 paid retail orders from 713 emails, 125 wallet orders, 19 active members, CHIP 1,397 / HitPay 10), Membership, WhatsApp notifications and Night Market switches on, PekanClip sign-ups closed, 11 KOL campaigns running (CIWING new), Naeem Industries and KZMartMY deactivated as dormant, **November closed on 2026-12-04** (operating profit RM4,205.27; §14 still said only September and October).
+- `AGENTS.md` step 7: a §15 row is rewritten as current truth, never appended to; §14 likewise.

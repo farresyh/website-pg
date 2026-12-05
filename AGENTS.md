@@ -100,7 +100,9 @@ banner). This file covers the whole repo.
    screenshot + `getComputedStyle`, not code reading.
 7. **Update the docs** — every one that the change makes untrue:
    - `docs/build-log.md`: append what shipped, why, gotchas hit.
-   - `docs/prd.md` §15: the feature-area row. §16: close, move, or add items —
+   - `docs/prd.md` §15: the feature-area row, **rewritten** as what is true
+     now (a few lines, no PR numbers or dates; those go to the build-log).
+     §14 likewise holds current state only. §16: close, move, or add items —
      including a line for any design-only ADR/addendum not yet built.
    - `docs/prd.md` §14: the headline, whenever a status fact in it changed
      (what's released, which supplier is live, who the customers are).
