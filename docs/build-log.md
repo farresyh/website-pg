@@ -3987,3 +3987,11 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 - **After, on prod:** 4 approved, 12 merged, 185 rejected, 7 pending of the 208; 39 approved entries, every one touched clean under `CsTextCheck::entryProblems`.
 - **The 7, decided by the founder the same day:** membership does not auto-renew (458 approved for PekanGame as #59, copied to OhahaStore #60 and SabiqMarket #61); "a company or a person?" is a question about whether the shop is legit, so 477 merged into #2 with #2's answer unchanged; 453 rejected (#17 stands: no game accounts sold); 464, 468, 469, 470 rejected, the reseller tiers stay as #21 and the price list say (A, S, SS). Prod also holds Tier SSS and Supreme for existing resellers; customers are not told about them.
 - **Final, on prod:** 0 pending, 42 approved entries.
+
+## 2026-12-05 — Fix: a payment event with no reference matches on its payment id
+
+**Why.** After release #970, prod logs showed HitPay `charge` events answered 404 "no record found" and retried. For every successful payment HitPay sends both `payment_request.completed` (with our reference) and `charge.created` (only the `payment_request_id`). The router matched on our reference alone, so the charge event always missed. Money was safe (the request event pays the order), but every payment left a 404 and retries, and a late charge for a request already gone would never pay.
+
+**Fix.** `PaymentEventRouter::matchByKey()`: our reference first; with none, the record whose stored payment ref is exactly the event's payment id (`orders.payment_ref`, `membership_checkout_attempts.payment_ref`, `wallet_topup_attempts.chip_payment_ref`); with neither, nothing. That id is the purchase we created, so the match is never wider than the reference's; the order's payment-id consistency check and every outcome rule in `OrderPaymentOutcomeService` are unchanged.
+
+**Tests.** A charge with no reference pays its order, and its twin answers "already processed"; another payment id, or none, still 404s; a membership attempt is paid the same way. Backend suite 4678 passed.
