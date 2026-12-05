@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Middleware;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Middleware\UpdatePaymentGatewayRequest;
+use App\Http\Requests\Middleware\UpdatePaymentGatewaySettlementAlertRequest;
 use App\Models\PaymentGateway;
 use App\Services\Payment\PaymentGatewayCredentials;
 use Illuminate\Http\JsonResponse;
@@ -53,6 +54,18 @@ class PaymentGatewayController extends Controller
         return response()->json($payload);
     }
 
+    public function updateSettlementAlert(UpdatePaymentGatewaySettlementAlertRequest $request, string $gatewayKey): JsonResponse
+    {
+        $declared = $this->declarations()[$gatewayKey] ?? abort(404);
+
+        $gateway = PaymentGateway::query()->firstOrNew(['gateway_key' => $gatewayKey]);
+        $gateway->api_config ??= [];
+        $gateway->settlement_alert_days = $request->integer('settlement_alert_days');
+        $gateway->save();
+
+        return response()->json($this->present($declared, $gateway));
+    }
+
     /** @return array<string, PaymentGatewayCredentials> */
     private function declarations(): array
     {
@@ -80,6 +93,7 @@ class PaymentGatewayController extends Controller
             'configured_secret_keys' => array_values(array_filter($secretKeys, fn (string $key) => ! empty($config[$key] ?? null))),
             'visible_config' => array_diff_key($config, array_flip($secretKeys)),
             'updated_at' => $gateway->updated_at?->toISOString(),
+            'settlement_alert_days' => $gateway->settlement_alert_days ?? PaymentGateway::DEFAULT_SETTLEMENT_ALERT_DAYS,
         ];
     }
 }

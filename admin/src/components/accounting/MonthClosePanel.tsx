@@ -132,7 +132,7 @@ export function MonthClosePanel({ year, month, data, onChanged }: Props) {
             Allocated <span className="font-mono font-medium">{formatRm(data.allocate_sen)}</span>. Cash accounts:{" "}
             {close.cash_balances.map((b) => `${b.name} ${formatRm(b.balance_sen)}`).join(" · ")}.
           </p>
-          <CashEquationTable position={data.position} cashAccountsSen={cashSen} />
+          <CashEquationTable position={data.position} assetLabels={data.asset_labels} cashAccountsSen={cashSen} />
           {close.gap_note && <p className="mt-3 text-theme-sm text-gray-600 dark:text-gray-300">Gap note: {close.gap_note}</p>}
           <MonthEndPackPanel closeId={close.id} period={data.period} pack={close.pack} onChanged={onChanged} />
           {close.can_reopen && (
@@ -201,7 +201,7 @@ export function MonthClosePanel({ year, month, data, onChanged }: Props) {
             </div>
           </div>
 
-          <CashEquationTable position={data.position} cashAccountsSen={cashSen} />
+          <CashEquationTable position={data.position} assetLabels={data.asset_labels} cashAccountsSen={cashSen} />
 
           <div>
             <Label htmlFor="gap_note">Gap note {Math.abs(gap) > 100 ? "(required — the gap is above RM1)" : "(optional)"}</Label>

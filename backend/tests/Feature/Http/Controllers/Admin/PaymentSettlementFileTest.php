@@ -31,6 +31,7 @@ class PaymentSettlementFileTest extends TestCase
     private function oldSettlement(): PaymentSettlement
     {
         return PaymentSettlement::query()->create([
+            'gateway' => 'chip',
             'date_from' => '2026-09-03', 'date_to' => '2026-09-19',
             'matched_gross_sen' => 1100, 'matched_fee_sen' => 100, 'matched_net_sen' => 1000,
             'file_gross_sen' => 1100, 'file_fee_sen' => 100, 'file_net_sen' => 1000,

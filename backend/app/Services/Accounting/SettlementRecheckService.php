@@ -21,8 +21,8 @@ use Illuminate\Validation\ValidationException;
  * record here is not paid. Asks CHIP and, on Paid, hands the answer to that
  * record's own paid seam: the one the webhook and reconcile use, with the
  * amount check and the lock inside. Never a manual credit, which is not tied
- * to the record and would double up with a late webhook. A settlement row is
- * always a CHIP payment, so the gateway is CHIP.
+ * to the record and would double up with a late webhook. The gateway asked
+ * is the record's own (ADR-022 2026-12-04 addendum, decision 24).
  */
 final class SettlementRecheckService
 {
@@ -42,7 +42,10 @@ final class SettlementRecheckService
             throw ValidationException::withMessages(['transaction' => ['This transaction matches no record here, so there is nothing to re-check.']]);
         }
 
-        $answer = $this->gateways->make('chip')->getPayment($transaction->transaction_id);
+        // ADR-022 2026-12-04 addendum, decision 24: the record's own gateway, asked with the record's own payment id.
+        $gateway = $record instanceof Order ? $record->payment_gateway : $record->gateway;
+        $paymentRef = $record instanceof WalletTopupAttempt ? $record->chip_payment_ref : $record->payment_ref;
+        $answer = $this->gateways->make($gateway)->getPayment($paymentRef);
 
         $result = match (true) {
             ! $answer->success => ['chip_unreachable', 'Could not reach CHIP. Nothing changed; try again shortly.'],

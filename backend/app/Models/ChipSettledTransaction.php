@@ -10,12 +10,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * ADR-110 PR-B addendum — one row per CHIP transaction actually
  * matched/recorded during a settlement `.xlsx` ingest. `transaction_id`
  * is the dedup key that makes a re-uploaded or date-overlapping file
- * safe — see the migration's own doc comment.
+ * safe — see the migration's own doc comment. ADR-022 2026-12-04
+ * addendum, decision 24: every gateway's settled payments live here, keyed
+ * `(gateway, transaction_id)`; `payment_ref` is our match key.
  */
 class ChipSettledTransaction extends Model
 {
     protected $fillable = [
+        'gateway',
         'transaction_id',
+        'payment_ref',
         'matched_type',
         'matched_id',
         'local_gross_sen',

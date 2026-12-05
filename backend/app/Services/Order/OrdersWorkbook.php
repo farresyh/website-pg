@@ -56,8 +56,12 @@ final class OrdersWorkbook
                 ? 'Reseller: '.$o->walletReseller->business_name
                 : ($o->affiliate && ! $o->affiliate->is_primary ? $o->affiliate->business_name : 'Direct'),
                 'meaning' => 'Where the order came from: Direct storefront, an affiliate brand, or a reseller.', 'use' => 'Reference'],
-            ['header' => 'Funding Source', 'value' => fn (Order $o) => $o->wallet_reseller_id !== null ? 'Reseller Wallet' : 'CHIP',
-                'meaning' => 'CHIP = new money paid in. Reseller Wallet = spent from a balance the reseller already topped up (that money arrived at top-up, not here).', 'use' => 'Splits cash from wallet spend'],
+            ['header' => 'Funding Source', 'value' => fn (Order $o) => match ($source = $o->fundingSource()) {
+                'reseller_wallet' => 'Reseller Wallet',
+                'voucher' => 'Voucher',
+                default => $source === null ? null : strtoupper($source),
+            },
+                'meaning' => 'The payment gateway (CHIP, HITPAY) = new money paid in. Reseller Wallet = spent from a balance the reseller already topped up (that money arrived at top-up, not here). Voucher = a voucher covered the whole order, no new money.', 'use' => 'Splits cash from wallet spend'],
             ['header' => 'Payment Status', 'value' => fn (Order $o) => $o->payment_status->value, 'meaning' => 'paid / pending / failed. Only "paid" rows count in the Summary totals.', 'use' => 'Filter for totals'],
             ['header' => 'Delivery Status', 'value' => fn (Order $o) => $o->delivery_status->value, 'meaning' => 'delivered, failed, partially_delivered, needs_review, pending, processing, not_started.', 'use' => 'Reference'],
             ['header' => 'Pricing Basis', 'value' => fn (Order $o) => $o->pricing_basis?->value, 'meaning' => 'standard, member, affiliate (wholesale tier), reseller-wallet, fixed (a joki order: a set price, and the cost is the penjoki\'s agreed payout), or night-market (a weekend card: part of the markup cut, never below the minimum profit).', 'use' => 'Reference'],

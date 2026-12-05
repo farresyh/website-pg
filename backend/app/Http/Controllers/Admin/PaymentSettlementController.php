@@ -48,7 +48,7 @@ class PaymentSettlementController extends Controller
         return response()->json([
             'settlement' => $settlement,
             'transactions' => $settlement->transactions()->orderByDesc('settled_on')->paginate($perPage)->withQueryString(),
-            'paid_but_not_settled' => $this->reconciliation->paidButNotSettled($settlement->date_from, $settlement->date_to),
+            'paid_but_not_settled' => $this->reconciliation->paidButNotSettled($settlement->date_from, $settlement->date_to, $settlement->gateway),
             'settled_but_unpaid' => $this->reconciliation->settledButUnpaid($settlement),
         ]);
     }

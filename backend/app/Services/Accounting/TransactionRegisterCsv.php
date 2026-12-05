@@ -11,8 +11,8 @@ use Illuminate\Support\Carbon;
  * pack write it here, so there is one format (ADR-083 2026-11-25 addendum,
  * decision 10). Dates are Kuala Lumpur time, as the bank and CHIP print
  * them. An order row shows what was charged after voucher and promo, and
- * its CHIP transaction id, so the accountant can join it to the CHIP
- * report. The footer is one subtotal per row type, excluding voided rows;
+ * its gateway transaction id, so the accountant can join it to that
+ * gateway's report (ADR-022 2026-12-04 addendum, decision 24). The footer is one subtotal per row type, excluding voided rows;
  * a single total across types added profit, cash and liabilities together.
  */
 final class TransactionRegisterCsv
@@ -34,7 +34,7 @@ final class TransactionRegisterCsv
             $row['amount_foreign'] ?? '',
             $row['status'],
             $row['funding_source'] ?? '',
-            $row['chip_transaction_id'] ?? '',
+            $row['gateway_transaction_id'] ?? '',
         ], $rows);
 
         $active = collect($rows)->where('status', '!=', 'voided');
@@ -44,6 +44,6 @@ final class TransactionRegisterCsv
                 '', '', '', ''];
         }
 
-        return Csv::toString(['Date (Kuala Lumpur)', 'Type', 'Reference', 'Description', 'Supplier', 'Currency', 'Gross (RM)', 'Voucher applied (RM)', 'Promo (RM)', 'Charged (RM)', 'Fee (RM)', 'Cost at delivery rate (RM)', 'Net (RM)', 'Amount (foreign)', 'Status', 'Funding source', 'CHIP transaction'], $lines);
+        return Csv::toString(['Date (Kuala Lumpur)', 'Type', 'Reference', 'Description', 'Supplier', 'Currency', 'Gross (RM)', 'Voucher applied (RM)', 'Promo (RM)', 'Charged (RM)', 'Fee (RM)', 'Cost at delivery rate (RM)', 'Net (RM)', 'Amount (foreign)', 'Status', 'Funding source', 'Gateway transaction'], $lines);
     }
 }

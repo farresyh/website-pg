@@ -75,6 +75,9 @@ use Illuminate\Support\Facades\Http;
  */
 final class ChipGateway implements PaymentGateway
 {
+    /** The gateway key: `payment_methods.gateway`, the factory binding, settlement rows (ADR-022 2026-12-04 addendum, decision 24). */
+    public const KEY = 'chip';
+
     private const PUBLIC_KEY_CACHE_KEY = 'payment-gateway.chip.public_key';
 
     private const PUBLIC_KEY_REFRESH_COOLDOWN_KEY = 'payment-gateway.chip.public_key.refresh_cooldown';

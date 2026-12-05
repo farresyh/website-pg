@@ -127,6 +127,34 @@ class SettlementReconciliationServiceTest extends TestCase
         unlink($path);
     }
 
+    /** ADR-022 2026-12-04 addendum, decision 24: a CHIP row is stamped CHIP and never matches another gateway's record. */
+    public function test_a_chip_file_row_never_matches_another_gateways_order(): void
+    {
+        Order::factory()->create([
+            'order_number' => 'PG-HITPAY1',
+            'payment_gateway' => 'hitpay',
+            'payment_ref' => 'tx-shared-1',
+            'payment_status' => PaymentStatus::Paid,
+            'paid_at' => '2026-09-07 12:00:00',
+            'final_amount' => 1100,
+            'transaction_fee' => 100,
+        ]);
+
+        $path = SettlementFixture::build('2026-09-07 to 2026-09-07', '11.00', '1.00', '10.00', [
+            ['transaction_id' => 'tx-shared-1', 'reference' => 'PG-HITPAY1', 'amount' => '11.00', 'fee' => '1.00', 'net' => '10.00', 'settled_on' => '2026-09-07 12:32'],
+        ]);
+
+        $result = $this->ingest($path);
+
+        $this->assertSame(0, $result->newlyMatchedCount);
+        $this->assertSame(1, $result->newlyUnmatchedCount);
+        $recorded = ChipSettledTransaction::query()->firstOrFail();
+        $this->assertSame(['chip', 'tx-shared-1', null], [$recorded->gateway, $recorded->payment_ref, $recorded->matched_type]);
+        $this->assertSame('chip', $result->settlement->gateway);
+
+        unlink($path);
+    }
+
     /** ADR-127 F2: the fee CHIP reported at payment rides along, so the page can show where the file's fee differs. */
     public function test_the_fee_chip_reported_at_payment_is_kept_beside_the_files_fee(): void
     {
@@ -486,7 +514,7 @@ class SettlementReconciliationServiceTest extends TestCase
     {
         Order::factory()->create(['order_number' => 'PG-MISSING', 'payment_gateway' => 'chip', 'payment_ref' => 'tx-never-settled', 'payment_status' => PaymentStatus::Paid, 'paid_at' => '2026-09-07 12:00:00', 'final_amount' => 500]);
 
-        $rows = $this->service()->paidButNotSettled(Carbon::parse('2026-09-07'), Carbon::parse('2026-09-07'));
+        $rows = $this->service()->paidButNotSettled(Carbon::parse('2026-09-07'), Carbon::parse('2026-09-07'), 'chip');
 
         $this->assertCount(1, $rows);
         $this->assertSame('PG-MISSING', $rows[0]['reference']);

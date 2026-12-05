@@ -55,6 +55,7 @@ class MonthlyAccountingSummaryServiceTest extends TestCase
     private function settlementWithFees(string $from, string $to, int $ourFee, int $chipFee): PaymentSettlement
     {
         $settlement = PaymentSettlement::query()->create([
+            'gateway' => 'chip',
             'date_from' => $from, 'date_to' => $to,
             'matched_gross_sen' => 0, 'matched_fee_sen' => 0, 'matched_net_sen' => 0,
             'file_gross_sen' => 0, 'file_fee_sen' => 999_999, 'file_net_sen' => 0,
@@ -62,7 +63,7 @@ class MonthlyAccountingSummaryServiceTest extends TestCase
         ]);
 
         ChipSettledTransaction::query()->create([
-            'transaction_id' => "tx-{$from}-{$to}",
+            'gateway' => 'chip', 'transaction_id' => "tx-{$from}-{$to}", 'payment_ref' => "tx-{$from}-{$to}",
             'local_fee_sen' => $ourFee,
             'amount_sen' => 1000, 'fee_sen' => $chipFee, 'net_amount_sen' => 1000 - $chipFee,
             'acquirer' => 'fpx', 'settled_on' => $to,
@@ -116,6 +117,8 @@ class MonthlyAccountingSummaryServiceTest extends TestCase
         $this->settlementWithFees('2026-10-25', '2026-10-31', ourFee: 100, chipFee: 80);
 
         $this->assertSame(20, $this->service()->forPeriod(2026, 10)['payment_processing_gain_loss_sen']);
+        // ADR-022 2026-12-04 addendum, decision 24: the per-gateway breakdown sits beside the unchanged total.
+        $this->assertSame(20, $this->service()->forPeriod(2026, 10)['payment_processing_gain_loss_chip_sen']);
         $this->assertSame(0, $this->service()->forPeriod(2026, 11)['payment_processing_gain_loss_sen']);
     }
 

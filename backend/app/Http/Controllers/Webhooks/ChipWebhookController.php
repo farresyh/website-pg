@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Webhooks;
 
 use App\Http\Controllers\Controller;
+use App\Services\Payment\Chip\ChipGateway;
 use App\Services\Payment\PaymentEventRouter;
 use App\Services\Payment\PaymentGateway;
 use App\Services\Payment\PaymentGatewayFactory;
@@ -22,7 +23,7 @@ use Illuminate\Support\Facades\Log;
  */
 class ChipWebhookController extends Controller
 {
-    private const GATEWAY = 'chip';
+    private const GATEWAY = ChipGateway::KEY;
 
     private readonly PaymentGateway $paymentGateway;
 
