@@ -5,6 +5,8 @@ import { GroupMarks, groupChannels, SecurePaymentNote, type ChannelGroup } from 
  * ADR-022 multi-gateway review addendum, decision 12: the active methods only,
  * from the same catalog as the checkout picker, so the homepage never promises
  * a method that is not switched on. No processor's mark (decision 11).
+ * A lone mark carries its name so the plate is not empty; several marks sit
+ * side by side alone, as the banks do, and the line below names them all.
  */
 function describe(group: ChannelGroup): string {
   if (group.key === "fpx") return "Maybank, CIMB, Public Bank, RHB & more";
@@ -34,7 +36,7 @@ export default function PaymentMethodsSection({ channels = [] }: { channels?: Pa
             className="flex flex-col rounded-lg border-2 border-ink bg-surface-container-lowest p-4 neo transition-all hover:bg-surface-container-low"
           >
             <div className="flex h-14 w-full items-center justify-center gap-3 rounded-md border border-ink/10 bg-white p-2">
-              <GroupMarks group={group} className={group.key === "fpx" ? "h-8 w-auto" : "h-10 w-auto"} labelled={group.key !== "fpx"} />
+              <GroupMarks group={group} className={group.key === "fpx" ? "h-8 w-auto" : "h-10 w-auto"} labelled={group.key !== "fpx" && group.channels.length === 1} />
             </div>
             <div className="mt-3.5 flex items-center gap-2">
               <h3 className="font-display text-[14px] font-bold text-on-surface">{group.label}</h3>
