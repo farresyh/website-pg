@@ -206,6 +206,17 @@ export interface MembershipMe {
   orderHistory: MembershipOrderHistoryRow[];
 }
 
+/**
+ * ADR-022 multi-gateway review addendum, decision 8: on the way back from the
+ * wallet, the server asks the gateway once and reports the latest attempt's
+ * status (`pending`, `paid`, `failed`, `expired`), or null when there is none.
+ */
+export async function getCheckoutStatus(token: string): Promise<string | null> {
+  const path = "/api/membership/checkout-status";
+  const raw = await apiFetch<unknown>(path, { token });
+  return parseResponse(z.object({ status: z.string().nullable() }), raw, "CheckoutStatusWire", path).status;
+}
+
 export async function getMe(token: string): Promise<MembershipMe> {
   const raw = await apiFetch<unknown>("/api/membership/me", { token });
   const wire = parseResponse(MeWireSchema, raw, "MeWire", "/api/membership/me");

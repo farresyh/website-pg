@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Envelope, ShieldCheck, SignOut, SpinnerGap, WarningCircle } from "@phosphor-icons/react/dist/ssr";
 import { ApiError } from "@/lib/api-client";
-import { sendOtp, verifyOtp, getMe, type MembershipMe, type MembershipOffer } from "@/lib/membership";
+import { sendOtp, verifyOtp, getMe, getCheckoutStatus, type MembershipMe, type MembershipOffer } from "@/lib/membership";
 import { setMembershipToken, clearMembershipToken } from "@/lib/membership-session";
 import { clearPendingSignIn, savePendingSignIn, usePendingSignIn } from "@/lib/membership-signin";
 import { useMembershipToken } from "@/hooks/useMembershipToken";
@@ -41,7 +41,8 @@ export default function MembershipClient({ paymentsEnabled = true, offer }: { pa
   const token = useMembershipToken();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const checkoutParam = searchParams.get("checkout"); // "success" | "failed" | null (ADR-068 decision 12)
+  // "return" since ADR-022's multi-gateway review (decision 8); "success" / "failed" stay for links made before it.
+  const checkoutParam = searchParams.get("checkout");
 
   const pending = usePendingSignIn();
   const [email, setEmail] = useState("");
@@ -51,20 +52,32 @@ export default function MembershipClient({ paymentsEnabled = true, offer }: { pa
   const [verifying, setVerifying] = useState(false);
   const [dashboard, setDashboard] = useState<MembershipMe | null>(null);
   const [confirmTimedOut, setConfirmTimedOut] = useState(false);
+  // The server's answer for a "return" landing: undefined until it arrives.
+  const [returnStatus, setReturnStatus] = useState<string | null | undefined>(undefined);
 
-  // ADR-068 decision 12: after paying, CHIP sends the member back to
-  // /membership?checkout=success. The webhook that activates the
-  // membership is async, so poll /me until it lands (or ~30s passes, at
+  // ADR-022 multi-gateway review addendum, decision 8: the gateway sends the
+  // member back to /membership?checkout=return whatever happened, and the
+  // server (which asks the gateway once) says whether the payment went
+  // through. Then poll /me until the membership lands (or ~30s passes, at
   // which point the receipt email is the fallback). Every setState is
   // inside a callback, never synchronous in the effect body.
-  const awaitingActivation = checkoutParam === "success" && token !== null && (dashboard?.membership ?? null) === null;
+  const returned = checkoutParam === "return";
+  useEffect(() => {
+    if (!returned || token === null) return;
+    getCheckoutStatus(token)
+      .then(setReturnStatus)
+      .catch(() => setReturnStatus(null));
+  }, [returned, token]);
+  const paymentFailed = checkoutParam === "failed" || returnStatus === "failed" || returnStatus === "expired";
+  const paymentGoingThrough = checkoutParam === "success" || (returned && returnStatus !== undefined && !paymentFailed);
+  const awaitingActivation = paymentGoingThrough && token !== null && (dashboard?.membership ?? null) === null;
 
   // ADR-151 decision 7: once the paid membership shows, the browser that
   // started the payment sends `purchase` (its marker carries the server's
   // subscription number and charged total), once.
   const membershipActive = (dashboard?.membership ?? null) !== null;
   useEffect(() => {
-    if (checkoutParam !== "success" || !membershipActive) return;
+    if (!(checkoutParam === "success" || returnStatus === "paid") || !membershipActive) return;
     const marker = claimPurchaseHere("membership");
     if (!marker?.detail) return;
     track({
@@ -74,7 +87,7 @@ export default function MembershipClient({ paymentsEnabled = true, offer }: { pa
       coupon: null,
       orderNumber: marker.detail.ref,
     });
-  }, [checkoutParam, membershipActive]);
+  }, [checkoutParam, returnStatus, membershipActive]);
   useEffect(() => {
     if (!awaitingActivation) return;
 
@@ -263,7 +276,7 @@ export default function MembershipClient({ paymentsEnabled = true, offer }: { pa
         </Button>
       </div>
 
-      {checkoutParam === "failed" && (
+      {paymentFailed && (
         <section className="flex items-center gap-3 rounded-lg border-2 border-ink bg-warning p-4 text-sm text-on-warning neo">
           <WarningCircle size={20} weight="fill" className="shrink-0" />
           Payment wasn&apos;t completed. Nothing was charged, pick a plan below to try again.

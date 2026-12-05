@@ -1,118 +1,54 @@
-import Image from "next/image";
 import type { PaymentChannel } from "@/lib/payment-methods";
+import { GroupMarks, groupChannels, SecurePaymentNote, type ChannelGroup } from "@/components/payment/PaymentMarks";
 
-interface PaymentCategory {
-  id: string;
-  name: string;
-  badgeSrc: string;
-  description: string;
-  categoryKeys: string[];
+/**
+ * ADR-022 multi-gateway review addendum, decision 12: the active methods only,
+ * from the same catalog as the checkout picker, so the homepage never promises
+ * a method that is not switched on. No processor's mark (decision 11).
+ */
+function describe(group: ChannelGroup): string {
+  if (group.key === "fpx") return "Maybank, CIMB, Public Bank, RHB & more";
+  if (group.key === "duitnow_qr") return "Scan & pay with any Malaysian banking or e-wallet app";
+  return group.channels.map((c) => c.label).join(", ");
 }
 
-const CHIP_PAYMENT_CATEGORIES: PaymentCategory[] = [
-  {
-    id: "online-banking",
-    name: "Online Banking (FPX)",
-    badgeSrc: "/images/chip/online-banking.svg",
-    description: "Maybank, CIMB, RHB, Public Bank, Bank Islam & more",
-    categoryKeys: ["fpx"],
-  },
-  {
-    id: "duitnow",
-    name: "DuitNow QR",
-    badgeSrc: "/images/chip/duitnow-qr.svg",
-    description: "Scan & pay instantly with any Malaysian banking or e-wallet app",
-    categoryKeys: ["duitnow_qr", "dnqr"],
-  },
-  {
-    id: "e-wallets",
-    name: "E-Wallets",
-    badgeSrc: "/images/chip/e-wallets.svg",
-    description: "Touch 'n Go eWallet, GrabPay, ShopeePay & more",
-    categoryKeys: ["ewallet", "razer_tng", "razer_grabpay", "shopee_pay"],
-  },
-  {
-    id: "card",
-    name: "Debit & Credit Card",
-    badgeSrc: "/images/chip/card.svg",
-    description: "Secured payment with Visa & Mastercard",
-    categoryKeys: ["card", "visa", "mastercard"],
-  },
-];
+const GRID_COLUMNS: Record<number, string> = { 1: "lg:grid-cols-1", 2: "lg:grid-cols-2", 3: "lg:grid-cols-3", 4: "lg:grid-cols-4" };
 
 export default function PaymentMethodsSection({ channels = [] }: { channels?: PaymentChannel[] }) {
-  // If backend returns channels, check active state; FPX is currently active
-  const activeCodes = new Set(channels.map((c) => c.channelCode.toLowerCase()));
-  const activeCategories = new Set(channels.map((c) => c.category.toLowerCase()));
+  const groups = groupChannels(channels);
+  if (groups.length === 0) return null;
 
   return (
     <section className="mx-auto max-w-[1200px] px-4 py-9 lg:py-12">
       <div className="text-center">
-        <h2 className="font-display text-headline-md tracking-tight">
-          Trusted Payment Methods
-        </h2>
+        <h2 className="font-display text-headline-md tracking-tight">Trusted Payment Methods</h2>
         <p className="mt-1.5 text-sm text-on-surface-variant">
           Fast, licensed, and encrypted payments backed by official payment providers
         </p>
       </div>
 
-      <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {CHIP_PAYMENT_CATEGORIES.map((category) => {
-          const isActive =
-            category.categoryKeys.some((k) => activeCodes.has(k) || activeCategories.has(k)) ||
-            (category.id === "online-banking" && (channels.length === 0 || activeCodes.has("fpx")));
-
-          return (
-            <div
-              key={category.id}
-              className="flex flex-col justify-between rounded-lg border-2 border-ink bg-surface-container-lowest p-4 neo transition-all hover:bg-surface-container-low"
-            >
-              <div>
-                <div className="flex h-14 w-full items-center justify-center rounded-md border border-ink/10 bg-white p-2">
-                  <Image
-                    src={category.badgeSrc}
-                    alt={category.name}
-                    width={260}
-                    height={44}
-                    className="h-8 w-auto max-w-full object-contain"
-                  />
-                </div>
-                <div className="mt-3.5">
-                  <div className="flex items-center gap-2">
-                    <h3 className="font-display text-[14px] font-bold text-on-surface">
-                      {category.name}
-                    </h3>
-                    {isActive ? (
-                      <span className="inline-flex items-center rounded-full bg-success/10 px-2 py-0.5 text-[10px] font-semibold text-success">
-                        Active
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center rounded-full bg-warning/10 px-2 py-0.5 text-[10px] font-semibold text-warning-text">
-                        Activating
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-1 text-[12px] leading-relaxed text-on-surface-variant">
-                    {category.description}
-                  </p>
-                </div>
-              </div>
+      <div className={`mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 ${GRID_COLUMNS[groups.length] ?? "lg:grid-cols-4"}`}>
+        {groups.map((group) => (
+          <div
+            key={group.key}
+            className="flex flex-col rounded-lg border-2 border-ink bg-surface-container-lowest p-4 neo transition-all hover:bg-surface-container-low"
+          >
+            <div className="flex h-14 w-full items-center justify-center gap-3 rounded-md border border-ink/10 bg-white p-2">
+              <GroupMarks group={group} className={group.key === "fpx" ? "h-8 w-auto" : "h-11 w-auto"} />
             </div>
-          );
-        })}
+            <div className="mt-3.5 flex items-center gap-2">
+              <h3 className="font-display text-[14px] font-bold text-on-surface">{group.label}</h3>
+              <span className="inline-flex items-center rounded-full bg-success/10 px-2 py-0.5 text-[10px] font-semibold text-success">
+                Active
+              </span>
+            </div>
+            <p className="mt-1 text-[12px] leading-relaxed text-on-surface-variant">{describe(group)}</p>
+          </div>
+        ))}
       </div>
 
-      <div className="mt-8 flex flex-col items-center justify-center gap-2 border-t-2 border-ink/10 pt-6 text-center sm:flex-row sm:gap-4">
-        <div className="flex items-center gap-2">
-          <span className="text-[12px] font-semibold text-on-surface-variant">Secured &amp; Powered by</span>
-          <Image
-            src="/images/chip/powered-by-chip-long.svg"
-            alt="Powered by CHIP"
-            width={180}
-            height={24}
-            className="h-5 w-auto object-contain"
-          />
-        </div>
+      <div className="mt-8 flex justify-center border-t-2 border-ink/10 pt-6">
+        <SecurePaymentNote />
       </div>
     </section>
   );

@@ -337,7 +337,8 @@ export default function OrderDetailCards({ order }: { order: OrderDetail }) {
             above — same confirmed rgb(0,0,0)-on-dark-card bug. */}
         <dl className="space-y-2 text-sm">
           <div className="flex justify-between"><dt className="text-ink-muted">Payment Method</dt><dd className="text-ink">{paymentMethodLabel(order.payment_method)}</dd></div>
-          <div className="flex justify-between"><dt className="text-ink-muted">Payment Ref (CHIP)</dt><dd className="text-ink">{order.payment_ref ?? "—"}</dd></div>
+          <div className="flex justify-between"><dt className="text-ink-muted">Gateway</dt><dd className="text-ink">{order.payment_gateway_name ?? "—"}</dd></div>
+          <div className="flex justify-between"><dt className="text-ink-muted">Payment Ref{order.payment_gateway_name ? ` (${order.payment_gateway_name})` : ""}</dt><dd className="text-ink">{order.payment_ref ?? "—"}</dd></div>
           <div className="flex justify-between"><dt className="text-ink-muted">Reference # (ORD-8)</dt><dd className="font-mono text-code-id text-ink">{order.reference_number ?? "—"}</dd></div>
         </dl>
 
