@@ -2,7 +2,7 @@
 
 namespace App\Services\Accounting;
 
-use App\Models\ChipSettledTransaction;
+use App\Models\SettledTransaction;
 use App\Models\MembershipCheckoutAttempt;
 use App\Models\Order;
 use App\Models\PaymentGateway;
@@ -65,7 +65,7 @@ final class SettlementReconciliationService
             throw ValidationException::withMessages(['file' => ['This settlement file has no transactions.']]);
         }
 
-        $alreadyReconciled = ChipSettledTransaction::query()
+        $alreadyReconciled = SettledTransaction::query()
             ->where('gateway', ChipGateway::KEY)
             ->whereIn('transaction_id', $transactionIds)
             ->pluck('transaction_id')
@@ -204,7 +204,7 @@ final class SettlementReconciliationService
             $match = $this->resolveMatch(ChipGateway::KEY, $transaction->transactionId);
 
             try {
-                ChipSettledTransaction::query()->create([
+                SettledTransaction::query()->create([
                     'gateway' => ChipGateway::KEY,
                     'transaction_id' => $transaction->transactionId,
                     // CHIP's match key is its purchase id, the transaction id itself.
@@ -286,7 +286,7 @@ final class SettlementReconciliationService
     /** @param  list<string>  $transactionIds */
     private function refuseNothingNew(array $transactionIds): never
     {
-        $settlementIds = ChipSettledTransaction::query()
+        $settlementIds = SettledTransaction::query()
             ->where('gateway', ChipGateway::KEY)
             ->whereIn('transaction_id', $transactionIds)
             ->distinct()
@@ -305,7 +305,7 @@ final class SettlementReconciliationService
     {
         if ($order = Order::query()->where('payment_gateway', $gateway)->where('payment_ref', $paymentRef)->where('is_test', false)->first(['id', 'final_amount', 'transaction_fee', 'gateway_fee_sen'])) {
             return [
-                'type' => ChipTransactionMatchType::Order,
+                'type' => SettlementMatchType::Order,
                 'id' => $order->id,
                 'gross' => $order->final_amount,
                 'fee' => $order->transaction_fee,
@@ -315,7 +315,7 @@ final class SettlementReconciliationService
 
         if ($attempt = MembershipCheckoutAttempt::query()->where('gateway', $gateway)->where('payment_ref', $paymentRef)->first(['id', 'total_charged_sen', 'fee_sen', 'gateway_fee_sen'])) {
             return [
-                'type' => ChipTransactionMatchType::MembershipCheckoutAttempt,
+                'type' => SettlementMatchType::MembershipCheckoutAttempt,
                 'id' => $attempt->id,
                 'gross' => $attempt->total_charged_sen,
                 'fee' => $attempt->total_charged_sen - $attempt->fee_sen,
@@ -325,7 +325,7 @@ final class SettlementReconciliationService
 
         if ($topup = WalletTopupAttempt::query()->where('gateway', $gateway)->where('chip_payment_ref', $paymentRef)->first(['id', 'total_charged_sen', 'amount_sen', 'gateway_fee_sen'])) {
             return [
-                'type' => ChipTransactionMatchType::WalletTopupAttempt,
+                'type' => SettlementMatchType::WalletTopupAttempt,
                 'id' => $topup->id,
                 'gross' => $topup->total_charged_sen,
                 'fee' => $topup->total_charged_sen - $topup->amount_sen,
@@ -347,16 +347,16 @@ final class SettlementReconciliationService
      */
     public function settledButUnpaid(PaymentSettlement $settlement): array
     {
-        $unpaid = fn (ChipTransactionMatchType $type, string $table, string $statusColumn) => ChipSettledTransaction::query()
+        $unpaid = fn (SettlementMatchType $type, string $table, string $statusColumn) => SettledTransaction::query()
             ->where('payment_settlement_id', $settlement->id)
             ->where('matched_type', $type->value)
             ->join($table, "{$table}.id", '=', 'chip_settled_transactions.matched_id')
             ->where("{$table}.{$statusColumn}", '!=', 'paid')
             ->pluck('chip_settled_transactions.id');
 
-        return $unpaid(ChipTransactionMatchType::Order, 'orders', 'payment_status')
-            ->concat($unpaid(ChipTransactionMatchType::MembershipCheckoutAttempt, 'membership_checkout_attempts', 'status'))
-            ->concat($unpaid(ChipTransactionMatchType::WalletTopupAttempt, 'wallet_topup_attempts', 'status'))
+        return $unpaid(SettlementMatchType::Order, 'orders', 'payment_status')
+            ->concat($unpaid(SettlementMatchType::MembershipCheckoutAttempt, 'membership_checkout_attempts', 'status'))
+            ->concat($unpaid(SettlementMatchType::WalletTopupAttempt, 'wallet_topup_attempts', 'status'))
             ->sort()->values()->all();
     }
 
@@ -383,7 +383,7 @@ final class SettlementReconciliationService
         // 08:00 KL. Exclusive upper bound, same as Reports.
         [$from, $toExclusive] = app(ReportService::class)->dateRangeFromDates($dateFrom->toDateString(), $dateTo->toDateString());
 
-        return $this->unsettled($gateway, $from, $toExclusive, ChipSettledTransaction::query()->where('gateway', $gateway)->pluck('payment_ref')->all());
+        return $this->unsettled($gateway, $from, $toExclusive, SettledTransaction::query()->where('gateway', $gateway)->pluck('payment_ref')->all());
     }
 
     /**
@@ -405,7 +405,7 @@ final class SettlementReconciliationService
                 $gateway,
                 null,
                 Carbon::parse(substr((string) $coveredThrough, 0, 10), MalaysiaTime::TIMEZONE)->subDays(PaymentGateway::settlementAlertDays($gateway))->utc(),
-                ChipSettledTransaction::query()->where('gateway', $gateway)->pluck('payment_ref')->all(),
+                SettledTransaction::query()->where('gateway', $gateway)->pluck('payment_ref')->all(),
             );
         }
 
@@ -425,7 +425,7 @@ final class SettlementReconciliationService
     {
         $klDay = $toExclusive->copy()->setTimezone(MalaysiaTime::TIMEZONE)->toDateString();
 
-        return $this->unsettled($gateway, null, $toExclusive, ChipSettledTransaction::query()->where('gateway', $gateway)->where('settled_on', '<', $klDay)->pluck('payment_ref')->all());
+        return $this->unsettled($gateway, null, $toExclusive, SettledTransaction::query()->where('gateway', $gateway)->where('settled_on', '<', $klDay)->pluck('payment_ref')->all());
     }
 
     /**

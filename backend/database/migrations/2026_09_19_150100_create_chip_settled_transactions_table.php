@@ -15,7 +15,7 @@ return new class extends Migration
      * before counting a row toward a new upload's totals.
      *
      * `matched_type`/`matched_id` identifies which of the three tables a
-     * CHIP `Transaction ID` belongs to (`ChipTransactionMatchType`:
+     * CHIP `Transaction ID` belongs to (`SettlementMatchType`:
      * `Order`, `MembershipCheckoutAttempt`, `WalletTopupAttempt`) — a raw
      * string enum + plain integer id, resolved by an explicit accessor,
      * never Eloquent's `morphTo()`/`morphMap()` (this codebase has never

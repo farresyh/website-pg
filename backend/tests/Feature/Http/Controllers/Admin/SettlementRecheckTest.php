@@ -3,7 +3,7 @@
 namespace Tests\Feature\Http\Controllers\Admin;
 
 use App\Models\AdminUser;
-use App\Models\ChipSettledTransaction;
+use App\Models\SettledTransaction;
 use App\Models\MembershipCheckoutAttempt;
 use App\Models\MembershipPlan;
 use App\Models\Order;
@@ -11,7 +11,7 @@ use App\Models\PaymentSettlement;
 use App\Models\PlatformSettings;
 use App\Models\Reseller;
 use App\Models\WalletTopupAttempt;
-use App\Services\Accounting\ChipTransactionMatchType;
+use App\Services\Accounting\SettlementMatchType;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
 use App\Services\Membership\MembershipCheckoutAttemptStatus;
@@ -97,9 +97,9 @@ class SettlementRecheckTest extends TestCase
         ]);
     }
 
-    private function settled(PaymentSettlement $settlement, string $transactionId, ?ChipTransactionMatchType $type, ?int $id, int $amountSen): ChipSettledTransaction
+    private function settled(PaymentSettlement $settlement, string $transactionId, ?SettlementMatchType $type, ?int $id, int $amountSen): SettledTransaction
     {
-        return ChipSettledTransaction::query()->create([
+        return SettledTransaction::query()->create([
             'gateway' => 'chip', 'transaction_id' => $transactionId, 'payment_ref' => $transactionId,
             'matched_type' => $type?->value,
             'matched_id' => $id,
@@ -136,7 +136,7 @@ class SettlementRecheckTest extends TestCase
         $this->actingAsSteppedUp(AdminUser::factory()->create(['role' => 'super_admin']));
     }
 
-    private function recheck(ChipSettledTransaction $transaction): TestResponse
+    private function recheck(SettledTransaction $transaction): TestResponse
     {
         return $this->postJson("/api/accounting/settlements/transactions/{$transaction->id}/recheck");
     }
@@ -150,8 +150,8 @@ class SettlementRecheckTest extends TestCase
         $topup = $this->topup();
         $paidOrder = Order::factory()->create(['payment_gateway' => 'chip', 'payment_ref' => 'chip-order-ok', 'payment_status' => PaymentStatus::Paid, 'final_amount' => 1100]);
 
-        $unpaid = $this->settled($settlement, 'chip-topup-1', ChipTransactionMatchType::WalletTopupAttempt, $topup->id, 10100);
-        $this->settled($settlement, 'chip-order-ok', ChipTransactionMatchType::Order, $paidOrder->id, 1100);
+        $unpaid = $this->settled($settlement, 'chip-topup-1', SettlementMatchType::WalletTopupAttempt, $topup->id, 10100);
+        $this->settled($settlement, 'chip-order-ok', SettlementMatchType::Order, $paidOrder->id, 1100);
         $this->settled($settlement, 'chip-unknown', null, null, 500);
 
         $this->getJson("/api/accounting/settlements/{$settlement->id}")
@@ -172,7 +172,7 @@ class SettlementRecheckTest extends TestCase
         $this->asSuperAdmin();
         $topup = $this->topup();
         $this->chipAmountSen = 10100;
-        $transaction = $this->settled($this->settlement(), 'chip-topup-1', ChipTransactionMatchType::WalletTopupAttempt, $topup->id, 10100);
+        $transaction = $this->settled($this->settlement(), 'chip-topup-1', SettlementMatchType::WalletTopupAttempt, $topup->id, 10100);
 
         $this->recheck($transaction)->assertOk()->assertJsonPath('outcome', 'applied');
         $this->recheck($transaction)->assertOk()->assertJsonPath('outcome', 'already_paid');
@@ -188,7 +188,7 @@ class SettlementRecheckTest extends TestCase
         $topup = $this->topup();
         $topup->reseller->delete();
         $this->chipAmountSen = 10100;
-        $transaction = $this->settled($this->settlement(), 'chip-topup-1', ChipTransactionMatchType::WalletTopupAttempt, $topup->id, 10100);
+        $transaction = $this->settled($this->settlement(), 'chip-topup-1', SettlementMatchType::WalletTopupAttempt, $topup->id, 10100);
 
         $this->recheck($transaction)
             ->assertOk()
@@ -215,7 +215,7 @@ class SettlementRecheckTest extends TestCase
             'status' => MembershipCheckoutAttemptStatus::Expired->value,
         ]);
         $this->chipAmountSen = $attempt->total_charged_sen;
-        $transaction = $this->settled($this->settlement(), 'chip-ms-1', ChipTransactionMatchType::MembershipCheckoutAttempt, $attempt->id, $attempt->total_charged_sen);
+        $transaction = $this->settled($this->settlement(), 'chip-ms-1', SettlementMatchType::MembershipCheckoutAttempt, $attempt->id, $attempt->total_charged_sen);
 
         $this->recheck($transaction)->assertOk()->assertJsonPath('outcome', 'applied');
         $this->assertSame(MembershipCheckoutAttemptStatus::Paid, $attempt->fresh()->status);
@@ -230,7 +230,7 @@ class SettlementRecheckTest extends TestCase
             'payment_status' => PaymentStatus::Failed, 'final_amount' => 1100, 'is_test' => false,
         ]);
         $this->chipAmountSen = 1100;
-        $transaction = $this->settled($this->settlement(), 'chip-order-1', ChipTransactionMatchType::Order, $order->id, 1100);
+        $transaction = $this->settled($this->settlement(), 'chip-order-1', SettlementMatchType::Order, $order->id, 1100);
 
         $this->recheck($transaction)->assertOk()->assertJsonPath('outcome', 'flagged_for_review');
 
@@ -243,7 +243,7 @@ class SettlementRecheckTest extends TestCase
         $this->asSuperAdmin();
         $topup = $this->topup();
         $this->chipAmountSen = 9999;
-        $transaction = $this->settled($this->settlement(), 'chip-topup-1', ChipTransactionMatchType::WalletTopupAttempt, $topup->id, 10100);
+        $transaction = $this->settled($this->settlement(), 'chip-topup-1', SettlementMatchType::WalletTopupAttempt, $topup->id, 10100);
 
         $this->recheck($transaction)->assertOk()->assertJsonPath('outcome', 'amount_mismatch');
         $this->assertSame(WalletTopupAttemptStatus::Failed, $topup->fresh()->status);
@@ -254,7 +254,7 @@ class SettlementRecheckTest extends TestCase
         $this->asSuperAdmin();
         $topup = $this->topup();
         $this->chipSays = 'cancelled';
-        $transaction = $this->settled($this->settlement(), 'chip-topup-1', ChipTransactionMatchType::WalletTopupAttempt, $topup->id, 10100);
+        $transaction = $this->settled($this->settlement(), 'chip-topup-1', SettlementMatchType::WalletTopupAttempt, $topup->id, 10100);
 
         $this->recheck($transaction)->assertOk()->assertJsonPath('outcome', 'not_paid_at_chip');
         $this->assertSame(WalletTopupAttemptStatus::Failed, $topup->fresh()->status);
@@ -265,7 +265,7 @@ class SettlementRecheckTest extends TestCase
         $this->asSuperAdmin();
         $topup = $this->topup();
         $this->chipSays = 'down';
-        $transaction = $this->settled($this->settlement(), 'chip-topup-1', ChipTransactionMatchType::WalletTopupAttempt, $topup->id, 10100);
+        $transaction = $this->settled($this->settlement(), 'chip-topup-1', SettlementMatchType::WalletTopupAttempt, $topup->id, 10100);
 
         $this->recheck($transaction)->assertStatus(502)->assertJsonPath('outcome', 'chip_unreachable');
     }
@@ -281,7 +281,7 @@ class SettlementRecheckTest extends TestCase
     public function test_recheck_needs_a_super_admin_who_stepped_up(): void
     {
         $topup = $this->topup();
-        $transaction = $this->settled($this->settlement(), 'chip-topup-1', ChipTransactionMatchType::WalletTopupAttempt, $topup->id, 10100);
+        $transaction = $this->settled($this->settlement(), 'chip-topup-1', SettlementMatchType::WalletTopupAttempt, $topup->id, 10100);
 
         $admin = AdminUser::factory()->create(['role' => 'super_admin', 'mfa_required' => true, 'mfa_enabled' => true]);
         Sanctum::actingAs($admin);

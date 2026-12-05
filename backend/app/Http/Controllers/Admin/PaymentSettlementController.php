@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UpdatePaymentSettlementRequest;
 use App\Http\Requests\Admin\UploadPaymentSettlementRequest;
-use App\Models\ChipSettledTransaction;
+use App\Models\SettledTransaction;
 use App\Models\PaymentSettlement;
 use App\Services\Accounting\SettlementRecheckService;
 use App\Services\Accounting\SettlementReconciliationService;
@@ -54,7 +54,7 @@ class PaymentSettlementController extends Controller
     }
 
     /** ADR-135 decision 13: Re-check with CHIP, through the record's own paid seam. */
-    public function recheck(ChipSettledTransaction $chipSettledTransaction, SettlementRecheckService $recheck): JsonResponse
+    public function recheck(SettledTransaction $chipSettledTransaction, SettlementRecheckService $recheck): JsonResponse
     {
         $result = $recheck->recheck($chipSettledTransaction);
 
@@ -79,7 +79,7 @@ class PaymentSettlementController extends Controller
         $perPage = (int) $request->query('per_page', 20);
 
         return response()->json(
-            ChipSettledTransaction::query()
+            SettledTransaction::query()
                 ->with('paymentSettlement')
                 ->when($from, fn ($q) => $q->where('settled_on', '>=', $from))
                 ->when($to, fn ($q) => $q->where('settled_on', '<=', $to))

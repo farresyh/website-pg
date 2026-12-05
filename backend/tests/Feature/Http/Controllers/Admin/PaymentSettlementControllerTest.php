@@ -3,7 +3,7 @@
 namespace Tests\Feature\Http\Controllers\Admin;
 
 use App\Models\AdminUser;
-use App\Models\ChipSettledTransaction;
+use App\Models\SettledTransaction;
 use App\Models\Order;
 use App\Models\PaymentSettlement;
 use App\Services\Order\PaymentStatus;
@@ -179,7 +179,7 @@ class PaymentSettlementControllerTest extends TestCase
                 'updated_at' => now(),
             ];
         }
-        ChipSettledTransaction::query()->insert($rows);
+        SettledTransaction::query()->insert($rows);
 
         $response = $this->getJson("/api/accounting/settlements/{$settlement->id}")->assertOk();
 
@@ -228,11 +228,11 @@ class PaymentSettlementControllerTest extends TestCase
         $this->actingAsAdmin();
         $windowA = PaymentSettlement::query()->create($this->settlementAttributes(['date_from' => '2026-09-01', 'date_to' => '2026-09-07']));
         $windowB = PaymentSettlement::query()->create($this->settlementAttributes(['date_from' => '2026-09-08', 'date_to' => '2026-09-14']));
-        $inRange = ChipSettledTransaction::query()->create([
+        $inRange = SettledTransaction::query()->create([
             'gateway' => 'chip', 'transaction_id' => 'tx-in-range', 'payment_ref' => 'tx-in-range', 'amount_sen' => 1100, 'fee_sen' => 100, 'net_amount_sen' => 1000,
             'acquirer' => 'FPX', 'settled_on' => '2026-09-09', 'payment_settlement_id' => $windowB->id,
         ]);
-        ChipSettledTransaction::query()->create([
+        SettledTransaction::query()->create([
             'gateway' => 'chip', 'transaction_id' => 'tx-out-of-range', 'payment_ref' => 'tx-out-of-range', 'amount_sen' => 500, 'fee_sen' => 50, 'net_amount_sen' => 450,
             'acquirer' => 'FPX', 'settled_on' => '2026-08-20', 'payment_settlement_id' => $windowA->id,
         ]);
@@ -250,11 +250,11 @@ class PaymentSettlementControllerTest extends TestCase
         $this->actingAsAdmin();
         $windowA = PaymentSettlement::query()->create($this->settlementAttributes(['date_from' => '2026-09-01', 'date_to' => '2026-09-07']));
         $windowB = PaymentSettlement::query()->create($this->settlementAttributes(['date_from' => '2026-09-08', 'date_to' => '2026-09-14']));
-        ChipSettledTransaction::query()->create([
+        SettledTransaction::query()->create([
             'gateway' => 'chip', 'transaction_id' => 'tx-window-a', 'payment_ref' => 'tx-window-a', 'amount_sen' => 1100, 'fee_sen' => 100, 'net_amount_sen' => 1000,
             'acquirer' => 'FPX', 'settled_on' => '2026-09-05', 'payment_settlement_id' => $windowA->id,
         ]);
-        ChipSettledTransaction::query()->create([
+        SettledTransaction::query()->create([
             'gateway' => 'chip', 'transaction_id' => 'tx-window-b', 'payment_ref' => 'tx-window-b', 'amount_sen' => 2200, 'fee_sen' => 200, 'net_amount_sen' => 2000,
             'acquirer' => 'FPX', 'settled_on' => '2026-09-10', 'payment_settlement_id' => $windowB->id,
         ]);
@@ -271,7 +271,7 @@ class PaymentSettlementControllerTest extends TestCase
         $this->actingAsAdmin();
         $window = PaymentSettlement::query()->create($this->settlementAttributes());
         for ($i = 1; $i <= 3; $i++) {
-            ChipSettledTransaction::query()->create([
+            SettledTransaction::query()->create([
                 'gateway' => 'chip', 'transaction_id' => "tx-page-{$i}", 'payment_ref' => "tx-page-{$i}", 'amount_sen' => 1100, 'fee_sen' => 100, 'net_amount_sen' => 1000,
                 'acquirer' => 'FPX', 'settled_on' => '2026-09-07', 'payment_settlement_id' => $window->id,
             ]);

@@ -4,7 +4,7 @@ namespace Database\Seeders\FinancialScenario;
 
 use App\Models\AffiliateUser;
 use App\Models\BudgetEnvelope;
-use App\Models\ChipSettledTransaction;
+use App\Models\SettledTransaction;
 use App\Models\Clipper;
 use App\Models\CurrencyRate;
 use App\Models\Membership;
@@ -104,7 +104,7 @@ trait MoneyFlows
      */
     public function settleChip(): void
     {
-        $settled = ChipSettledTransaction::query()->pluck('transaction_id')->all();
+        $settled = SettledTransaction::query()->pluck('transaction_id')->all();
         $rows = [
             ...Order::query()->where('payment_status', PaymentStatus::Paid->value)->where('is_test', false)
                 ->whereNotNull('payment_ref')->where('final_amount', '>', 0)->where('paid_at', '<=', now())->whereNotIn('payment_ref', $settled)

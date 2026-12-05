@@ -42,7 +42,7 @@ import {
   type PaymentSettlement,
   type Paginated,
   type SettlementIngestResult,
-  type ChipSettledTransactionWithWindow,
+  type SettledTransactionWithWindow,
   listPaymentSettlements,
   uploadPaymentSettlement,
   updatePaymentSettlement,
@@ -80,7 +80,7 @@ export default function PaymentSettlementsPage() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [dateRangePage, setDateRangePage] = useState(1);
-  const [dateRangeData, setDateRangeData] = useState<Paginated<ChipSettledTransactionWithWindow> | null>(null);
+  const [dateRangeData, setDateRangeData] = useState<Paginated<SettledTransactionWithWindow> | null>(null);
   const [dateRangeError, setDateRangeError] = useState<string | null>(null);
 
   const refresh = useCallback((p: number) => {

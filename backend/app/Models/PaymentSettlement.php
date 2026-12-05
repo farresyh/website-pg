@@ -53,7 +53,7 @@ class PaymentSettlement extends Model
 
     public function transactions(): HasMany
     {
-        return $this->hasMany(ChipSettledTransaction::class);
+        return $this->hasMany(SettledTransaction::class);
     }
 
     public function adminUser(): BelongsTo

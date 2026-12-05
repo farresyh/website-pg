@@ -2,7 +2,7 @@
 
 namespace App\Services\Accounting;
 
-use App\Models\ChipSettledTransaction;
+use App\Models\SettledTransaction;
 use App\Models\MembershipCheckoutAttempt;
 use App\Models\Order;
 use App\Models\WalletTopupAttempt;
@@ -34,7 +34,7 @@ final class SettlementRecheckService
     ) {}
 
     /** @return array{outcome: string, message: string} */
-    public function recheck(ChipSettledTransaction $transaction): array
+    public function recheck(SettledTransaction $transaction): array
     {
         $record = $transaction->matchedRecord();
 

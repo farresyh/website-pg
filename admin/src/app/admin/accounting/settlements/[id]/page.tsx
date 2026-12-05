@@ -24,7 +24,7 @@ import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
 import {
   type PaymentSettlement,
-  type ChipSettledTransaction,
+  type SettledTransaction,
   type Paginated,
   type PaidButNotSettledRow,
   getPaymentSettlement,
@@ -47,7 +47,7 @@ export default function PaymentSettlementDetailPage() {
   const settlementId = Number(params.id);
 
   const [settlement, setSettlement] = useState<PaymentSettlement | null>(null);
-  const [transactions, setTransactions] = useState<Paginated<ChipSettledTransaction> | null>(null);
+  const [transactions, setTransactions] = useState<Paginated<SettledTransaction> | null>(null);
   const [paidButNotSettled, setPaidButNotSettled] = useState<PaidButNotSettledRow[]>([]);
   const [settledButUnpaid, setSettledButUnpaid] = useState<number[]>([]);
   const [rechecking, setRechecking] = useState<number | null>(null);
@@ -209,7 +209,7 @@ export default function PaymentSettlementDetailPage() {
                 </DataTableTHead>
                 <DataTableTBody className="divide-y divide-gray-100 dark:divide-gray-800">
                   {({ item }) => {
-                    const t = item as unknown as ChipSettledTransaction;
+                    const t = item as unknown as SettledTransaction;
                     const grossMismatch = t.local_gross_sen !== null && t.local_gross_sen !== t.amount_sen;
                     return (
                       <DataTableRow key={t.id}>

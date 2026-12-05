@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Services\Accounting;
 
-use App\Models\ChipSettledTransaction;
+use App\Models\SettledTransaction;
 use App\Models\Order;
 use App\Models\PaymentSettlement;
 use App\Services\Accounting\CashPositionService;
@@ -36,7 +36,7 @@ class ChipUnsettledFeeTest extends TestCase
             'date_from' => $on, 'date_to' => $on, 'matched_gross_sen' => 0, 'matched_fee_sen' => 0, 'matched_net_sen' => 0,
             'file_gross_sen' => 0, 'file_fee_sen' => 0, 'file_net_sen' => 0, 'status' => 'matched', 'original_filename' => 'chip.xlsx',
         ]);
-        ChipSettledTransaction::query()->create([
+        SettledTransaction::query()->create([
             'gateway' => 'chip', 'transaction_id' => $order->payment_ref, 'payment_ref' => $order->payment_ref, 'matched_type' => 'order', 'matched_id' => $order->id,
             'amount_sen' => $order->final_amount, 'fee_sen' => $feeSen, 'net_amount_sen' => $order->final_amount - $feeSen,
             'acquirer' => 'dnqr', 'settled_on' => $on, 'payment_settlement_id' => $batch->id,

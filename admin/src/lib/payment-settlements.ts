@@ -37,7 +37,7 @@ export interface PaymentSettlement {
   created_at: string;
 }
 
-export interface ChipSettledTransaction {
+export interface SettledTransaction {
   id: number;
   transaction_id: string;
   matched_type: "order" | "membership_checkout_attempt" | "wallet_topup_attempt" | null;
@@ -76,7 +76,7 @@ export function listPaymentSettlements(page = 1) {
 export function getPaymentSettlement(id: number, transactionsPage = 1) {
   return apiFetch<{
     settlement: PaymentSettlement;
-    transactions: Paginated<ChipSettledTransaction>;
+    transactions: Paginated<SettledTransaction>;
     paid_but_not_settled: PaidButNotSettledRow[];
     /** ADR-135 decision 12: ids of this settlement's transactions whose record here is not paid, worked out live. */
     settled_but_unpaid: number[];
@@ -125,7 +125,7 @@ export function updatePaymentSettlement(id: number, values: UpdatePaymentSettlem
 }
 
 /** 2026-09-28 addendum — a matched CHIP transaction as returned by the cross-window date-range view, carrying its parent upload window for a "View Window" link. */
-export interface ChipSettledTransactionWithWindow extends ChipSettledTransaction {
+export interface SettledTransactionWithWindow extends SettledTransaction {
   payment_settlement: { id: number; date_from: string; date_to: string };
 }
 
@@ -151,5 +151,5 @@ export function getSettlementTransactionsByDateRange(filters: SettlementDateRang
   if (filters.per_page) params.set("per_page", String(filters.per_page));
   const qs = params.toString();
 
-  return apiFetch<Paginated<ChipSettledTransactionWithWindow>>(`/api/accounting/settlements/transactions${qs ? `?${qs}` : ""}`);
+  return apiFetch<Paginated<SettledTransactionWithWindow>>(`/api/accounting/settlements/transactions${qs ? `?${qs}` : ""}`);
 }
