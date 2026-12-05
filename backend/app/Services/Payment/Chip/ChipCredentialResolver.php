@@ -40,6 +40,11 @@ final class ChipCredentialResolver implements PaymentGatewayCredentials
         return 'upload';
     }
 
+    public function webhookActsOnPaidOnly(): bool
+    {
+        return false;
+    }
+
     public function fields(): array
     {
         return [

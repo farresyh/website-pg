@@ -30,7 +30,7 @@ use Illuminate\Support\Facades\Storage;
  *
  * PR-C shipped `manualCredit()` (decision 3b — admin-mediated top-up).
  * PR-G adds `completeTopup()` (decision 3a — the self-serve CHIP path's
- * own webhook-driven credit, `ChipWebhookController`'s third fallback
+ * own webhook-driven credit, `PaymentWebhookController`'s third fallback
  * branch) — both write the same `wallet_topup` ledger type, so reporting
  * never has a gap regardless of path. `wallet_debit` (PR-D) and
  * `wallet_refund` (PR-D's retry-then-refund terminal action) are the

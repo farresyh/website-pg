@@ -207,6 +207,17 @@ class HitPayGatewayTest extends TestCase
     }
 
     /** Test 5: a charge can land after its request is gone; our reference is `order_reference_number`. */
+    /** A charge as HitPay really sends it (read on prod 2026-12-05): no `all_inclusive_fee`, so the fee is fixed + discount. */
+    public function test_a_real_charge_without_an_all_inclusive_fee_takes_fixed_plus_discount(): void
+    {
+        $event = $this->gateway()->parseWebhookEvent([
+            'id' => 'ch-2', 'status' => 'succeeded', 'amount' => 252.82, 'currency' => 'myr', 'fixed_fee' => 0, 'discount_fee' => 4.8,
+            'net_amount' => 248.02, 'admin_fee' => 0, 'payment_request_id' => 'req-2', 'order_reference_number' => 'PG-REAL1',
+        ]);
+
+        $this->assertSame([PaymentStatus::Paid, 25282, 480], [$event->status, $event->amountSen, $event->feeSen]);
+    }
+
     public function test_parses_a_charge_event(): void
     {
         $event = $this->gateway()->parseWebhookEvent([

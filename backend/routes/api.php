@@ -126,11 +126,10 @@ use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\SeoController;
 use App\Http\Controllers\TrackOrderController;
 use App\Http\Controllers\VoucherPreviewController;
-use App\Http\Controllers\Webhooks\ChipWebhookController;
 use App\Http\Controllers\Webhooks\DigiflazzWebhookController;
 use App\Http\Controllers\Webhooks\GamevionWebhookController;
-use App\Http\Controllers\Webhooks\HitPayWebhookController;
 use App\Http\Controllers\Webhooks\OpenWaWebhookController;
+use App\Http\Controllers\Webhooks\PaymentWebhookController;
 use App\Http\Middleware\EnsureResellerApiKey;
 use Illuminate\Support\Facades\Route;
 
@@ -1378,23 +1377,19 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
     });
 });
 
-// Not behind auth:sanctum — CHIP isn't an admin user. Signature
+// Not behind auth:sanctum — a gateway isn't an admin user. Signature
 // verification inside the controller is the auth mechanism (PAY-1).
 // Rate-limited distinct from the general `api` group (which has no throttle
 // enabled at all, per bootstrap/app.php) — bounds the cost of an unsigned
 // flood before signature verification runs, without risking a real gateway
 // retry burst getting throttled. Found absent, fresh audit, 2026-08-14.
-// 120 → 600/min (ADR-048 addendum, 2026-09-29, audit K-5): 120 was within
-// reach of a real promo burst's webhooks plus gateway retries, and
-// OpenWA's traffic all arrives from one localhost IP.
-Route::post('/webhooks/chip', [ChipWebhookController::class, 'handle'])
-    ->middleware('throttle:600,1,webhook-chip')
-    ->name('webhooks.chip');
-
-// ADR-022 2026-12-04 addendum, decision 10: HitPay's registered event webhook; same throttle as CHIP's.
-Route::post('/webhooks/hitpay', [HitPayWebhookController::class, 'handle'])
-    ->middleware('throttle:600,1,webhook-hitpay')
-    ->name('webhooks.hitpay');
+// 600/min per gateway and IP (ADR-048 addendum, 2026-09-29, audit K-5).
+// ADR-022 multi-gateway review, decision 10: one route for every declared
+// gateway (`/webhooks/chip`, `/webhooks/hitpay`), so no URL changed.
+Route::post('/webhooks/{gateway}', [PaymentWebhookController::class, 'handle'])
+    ->whereIn('gateway', app(\App\Services\Payment\PaymentGatewayFactory::class)->keys())
+    ->middleware('throttle:payment-webhook')
+    ->name('webhooks.payment');
 
 // ADR-069 — Digiflazz async-delivery finalization (the ADR-032
 // decision 4 half, deferred through ADR-032's own build and ADR-067).

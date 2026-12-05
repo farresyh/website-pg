@@ -3963,3 +3963,14 @@ The answers feed PR 3.
 
 **Gotcha.** The renames had to run with `xargs`: a zsh `for f in $files` doesn't split words, so the first pass edited nothing.
 
+## 2026-12-05 — Item 212 PR 5: one payment webhook controller (ADR-022 multi-gateway review, decision 10)
+
+**What shipped.**
+- `PaymentWebhookController` on `POST /api/webhooks/{gateway}`, limited by `whereIn` to the gateways the factory declares (`chip`, `hitpay`); `ChipWebhookController` and `HitPayWebhookController` are gone. Both URLs are the same, so nothing is registered again at CHIP or HitPay. The throttle is a named limiter, `payment-webhook`, 600 a minute per gateway and IP, as the two routes had.
+- HitPay's rule that its webhook acts only on a paid event (failures come from the poll) moved to the gateway's declaration, `PaymentGatewayCredentials::webhookActsOnPaidOnly()` (CHIP false, HitPay true), beside `displayName()` and `settlementSource()`. Not on `PaymentGateway`: that interface has nine anonymous test implementations, and the rule is a declared fact, not a call.
+- The payload is read with `$request->json()->all()` for every gateway, as HitPay's controller did; CHIP's posts JSON, so the parsed event is the same.
+- Admin labels that meant every gateway stop saying CHIP: the summary's payment-processing definition, the accounting bridge line, the envelopes note and the month-end pack panel. Labels that really are CHIP's (reseller top-up, custom-domain approval, combo FPX fee) stay.
+- Tests: a real-shape HitPay charge (no `all_inclusive_fee`, read on prod) takes fixed + discount as its fee; a paid HitPay request pays a Membership attempt; an undeclared gateway's webhook is 404.
+
+**Verified.** Backend suite 4675 passed; `route:cache` keeps the route; `curl` on a local server: `chip` 401 and `hitpay` 401 on a bad signature, `xendit` 404; admin `tsc` and `eslint` clean.
+

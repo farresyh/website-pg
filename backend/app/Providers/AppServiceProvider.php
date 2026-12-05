@@ -99,7 +99,7 @@ class AppServiceProvider extends ServiceProvider
      * itself is bound to CHIP as the default (ADR-022's 2026-09-01
      * addendum — CHIP is the only gateway now); a webhook controller's
      * route is gateway-specific by URL, not resolved per-request, so
-     * ChipWebhookController still asks the factory for 'chip' explicitly
+     * PaymentWebhookController still asks the factory for 'chip' explicitly
      * rather than leaning on this default.
      */
     public function register(): void
@@ -577,6 +577,8 @@ class AppServiceProvider extends ServiceProvider
         // ADR-116 2026-11-03 addendum: OpenWA @lid lookups are WhatsApp contact
         // queries; a steady 20 a minute keeps a burst from looking like a scrape.
         RateLimiter::for('whatsapp-lookup', fn () => Limit::perMinute(20));
+        // ADR-022 multi-gateway review, decision 10: one bucket per gateway and IP, as the two routes had.
+        RateLimiter::for('payment-webhook', fn (Request $request) => Limit::perMinute(600)->by('webhook-'.$request->route('gateway').'|'.$request->ip()));
 
         // ADR-027's 2026-08-29 addendum, decision 26: OTP requests are
         // rate-limited per email address (not just per IP, unlike every
