@@ -9,7 +9,7 @@ export interface Paginated<T> {
 }
 
 /**
- * ADR-110 PR-B, fills ADR-083 decision 7 — CHIP Settlements. `status`
+ * ADR-110 PR-B, fills ADR-083 decision 7 — Payment Settlements (one tab per gateway since ADR-022's 2026-12-05 review). `status`
  * is fully computed at ingest (a per-transaction gross comparison
  * between `matched_*` — this platform's own records, summed ONLY over
  * the transactions this settlement actually matched — and `file_*`,
@@ -20,6 +20,7 @@ export interface Paginated<T> {
  */
 export interface PaymentSettlement {
   id: number;
+  gateway: string;
   date_from: string;
   date_to: string;
   matched_gross_sen: number;
@@ -69,13 +70,24 @@ export interface SettlementIngestResult {
   paid_but_not_settled: PaidButNotSettledRow[];
 }
 
-export function listPaymentSettlements(page = 1) {
-  return apiFetch<Paginated<PaymentSettlement>>(`/api/accounting/settlements?page=${page}`);
+/** ADR-022 2026-12-05 review, decisions 1 and 7: one tab per gateway; `upload` tabs take a file, `sync` tabs are read from the gateway. */
+export interface SettlementGateway {
+  key: string;
+  name: string;
+  settlement_source: "upload" | "sync";
+}
+
+export function listPaymentSettlements(gateway: string, page = 1) {
+  return apiFetch<Paginated<PaymentSettlement> & { gateways: SettlementGateway[] }>(
+    `/api/accounting/settlements?gateway=${encodeURIComponent(gateway)}&page=${page}`,
+  );
 }
 
 export function getPaymentSettlement(id: number, transactionsPage = 1) {
   return apiFetch<{
     settlement: PaymentSettlement;
+    /** ADR-022 2026-12-05 review, decision 7: the gateway's name for people. */
+    gateway_name: string;
     transactions: Paginated<SettledTransaction>;
     paid_but_not_settled: PaidButNotSettledRow[];
     /** ADR-135 decision 12: ids of this settlement's transactions whose record here is not paid, worked out live. */
@@ -130,6 +142,7 @@ export interface SettledTransactionWithWindow extends SettledTransaction {
 }
 
 export interface SettlementDateRangeFilters {
+  gateway?: string;
   from?: string;
   to?: string;
   page?: number;
@@ -145,6 +158,7 @@ export interface SettlementDateRangeFilters {
  */
 export function getSettlementTransactionsByDateRange(filters: SettlementDateRangeFilters = {}) {
   const params = new URLSearchParams();
+  if (filters.gateway) params.set("gateway", filters.gateway);
   if (filters.from) params.set("from", filters.from);
   if (filters.to) params.set("to", filters.to);
   if (filters.page) params.set("page", String(filters.page));

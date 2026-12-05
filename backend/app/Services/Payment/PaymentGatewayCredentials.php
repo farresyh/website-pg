@@ -18,6 +18,13 @@ interface PaymentGatewayCredentials
     public function displayName(): string;
 
     /**
+     * Where this gateway's settlements come from (decision 7):
+     * `upload` (an admin uploads the gateway's file) or `sync` (read from
+     * the gateway's API). The settlements page gives each its own tab.
+     */
+    public function settlementSource(): string;
+
+    /**
      * The fields stored in `payment_gateways.api_config`, in display order.
      * A secret field is never sent back to the panel.
      *

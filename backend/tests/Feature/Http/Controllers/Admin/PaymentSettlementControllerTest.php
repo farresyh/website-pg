@@ -139,6 +139,22 @@ class PaymentSettlementControllerTest extends TestCase
         $this->assertSame('2026-09-08', $response->json('data.0.date_from'));
     }
 
+    /** ADR-022 2026-12-05 review, decision 1: a tab per gateway, each with its own settlements and source. */
+    public function test_index_filters_by_gateway_and_lists_every_gateways_settlement_source(): void
+    {
+        $this->actingAsAdmin();
+        PaymentSettlement::query()->create($this->settlementAttributes(['date_from' => '2026-09-01', 'date_to' => '2026-09-07']));
+        PaymentSettlement::query()->create($this->settlementAttributes(['gateway' => 'hitpay', 'date_from' => '2026-09-08', 'date_to' => '2026-09-09']));
+
+        $response = $this->getJson('/api/accounting/settlements?gateway=hitpay')->assertOk();
+
+        $this->assertSame(['hitpay'], array_column($response->json('data'), 'gateway'));
+        $this->assertSame(
+            [['key' => 'chip', 'name' => 'CHIP', 'settlement_source' => 'upload'], ['key' => 'hitpay', 'name' => 'HitPay', 'settlement_source' => 'sync']],
+            $response->json('gateways'),
+        );
+    }
+
     public function test_index_paginates_at_25_per_page_by_default(): void
     {
         $this->actingAsAdmin();
