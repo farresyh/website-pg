@@ -865,7 +865,7 @@ before building.
 - **150** Promote Membership and Night Market to buyers (widened 2026-11-29): its trigger fired (12 active members). First a banner on the order status page, then a line in the Delivered receipt once the founder has asked the lawyer about it. Grill after item 85. Details below.
 
 **C. Founder actions (no code)**
-- **209** Storefront tracking redesign ([ADR-151](./adr/ADR-151-storefront-tracking-redesign.md), Accepted, founder, 2026-11-29): one tracking module and vendor registry, a checkout funnel, server-side purchase for owned brands, Clarity on owned brands. Grilled and stress-tested 2026-11-29. PR 1–3 (#914, #916, #917) released 2026-11-29 via #918. Open: the founder updates the privacy text (sections 3 and 8), then sets up Meta, TikTok and Clarity and saves the server secrets; confirm TikTok's purchase name and the Meta Graph version in the vendors' test tools. Details below.
+- **209** Storefront tracking redesign ([ADR-151](./adr/ADR-151-storefront-tracking-redesign.md), Accepted, founder, 2026-11-29): built and released 2026-11-29 via #918 (PR 1–3: #914, #916, #917). PekanGame has GA4, Meta, TikTok and Clarity set up, and the privacy text names them; by 2026-12-05 the server had sent 119 purchases to each of GA4, Meta and TikTok, all `sent`. Checked in the vendors' dashboards 2026-12-05: Meta deduplication meets best practice (83 browser + 117 server purchases received), TikTok received 113 as `Purchase`; low match quality on both is item 216. Open: pixels for OhahaStore and SabiqMarket only if their own ads need them. Details below.
 - **158** Grade the CS assistant's drafts; PR 4 (Live) is built once a category meets the Live gate (ADR-136). Details below.
 - **11** Sentry (error tracking) is still not set up. Details below.
 - **206** Ask the outside accountant whether a reseller's Purchase Balance top-up, or the orders paid from it, need an invoice or e-Invoice (MyInvois), and in what form (founder, 2026-11-26); also whether affiliate commission needs a self-billed e-Invoice (ADR-152, 2026-12-01). Details below.
@@ -894,6 +894,7 @@ before building.
 **E. New features: after the backlog** (each needs its own ADR + grill; the founder decides when)
 - **184** Send every Delivered receipt without opt-in (founder, 2026-11-14). Reopens ADR-116 decision 5 and its cold-reachout rationale; needs an addendum with opt-in and volume data first. The narrower 2026-11-26 ask (opt in the checkout number on an order-number message) is built: ADR-116 second 2026-11-26 addendum, PR #875. Details below.
 - **214** Domestic cards through a gateway's hosted or embedded card form (Curlec Checkout or HitPay drop-in; no PCI DSS), founder, 2026-12-04 ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) second 2026-12-04 addendum, decision 4). Its own grill: third-party script and CSP (ADR-101), fee per gateway (Curlec 2.4%, HitPay 1.2% + RM1), chargebacks, card fraud. After item 212.
+- **216** Hashed email and phone in the server purchase events to Meta and TikTok (founder, 2026-12-05). Meta's Event Match Quality for Purchase is 4.4/10 and TikTok flags "no email or phone" on its Purchase event (EMQ 38), because ADR-151 sends neither and parks Meta Advanced Matching. Revising that needs an [ADR-151](./adr/ADR-151-storefront-tracking-redesign.md) addendum and grill, the Privacy Policy naming the hashed contact sent to each vendor, and possibly the lawyer. Trigger: the founder starts paid ads on Meta or TikTok (TikTok reports a 13% lower CPA on average with both).
 - **213** Let a customer cancel a pending payment or change method on the order status page (founder, 2026-12-04, [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-04 addendum decision 29). Money-critical for CHIP too: held promos and vouchers (ADR-118), one `payment_ref` per order, a cancel racing a payment, and HitPay's wallet link outliving the request. Its own grill.
 - **104** Reseller wallet top-up KPIs (how often, how much). Its trigger (item 28) has fallen.
 - **151** A partner sandbox (test-type reseller API key), its own money-critical ADR. Its trigger (item 146) has fallen.
@@ -1233,20 +1234,23 @@ before building.
      money code trace, mark Accepted.
 
 209. **Storefront tracking redesign** ([ADR-151](./adr/ADR-151-storefront-tracking-redesign.md), Accepted,
-     founder, 2026-11-29). GA4 runs on PekanGame since 2026-11-29
-     (`G-90CM7L6VQB`, build-log); no other brand has IDs, and Meta, TikTok
-     and Clarity are not registered yet. Build in three PRs, one release:
-     PR 1 the storefront module (one `track()`, adapters, CSP from the same
-     registry, page views for Meta/TikTok on route change, the browser
-     funnel and the checkout-browser purchase), the shared pixel-ID rule and
-     the `seo_scripts` drop; PR 2 server purchase for owned brands on
+     founder, 2026-11-29). Built in three PRs and released together via #918
+     (2026-11-29): PR 1 the storefront module (one `track()`, adapters, CSP
+     from the same registry, page views on route change, the browser funnel
+     and the checkout-browser purchase), the shared pixel-ID rule and the
+     `seo_scripts` drop; PR 2 server purchase for owned brands on
      `OrderStatusUpdated` and membership, secrets under `/middleware`,
      attribution context with a 30-day prune, idempotent deliveries and the
-     daily alert; PR 3 Clarity (owned brands, Balanced masking). Before the
-     server sends are switched on, the privacy text names every vendor and
-     the transfer abroad (lawyer questions with item 150). After release:
-     the founder registers Meta, TikTok and Clarity; each is verified in its
-     vendor test tool.
+     daily alert; PR 3 Clarity (owned brands, Balanced masking).
+     **Set up for PekanGame on 2026-11-29**: privacy text sections 3 and 8
+     first, then GA4 (`G-90CM7L6VQB`), Meta Pixel and its CAPI token, TikTok
+     Pixel and its Events token, Clarity, and the GA4 Measurement Protocol
+     secret. **Checked on prod 2026-12-05:** `tracking_deliveries` holds 119
+     `sent` rows each for `ga4`, `meta` and `tiktok`, none failed. No other
+     brand has an ID. Still open: the founder confirms in Meta Events
+     Manager that browser and server purchases are deduplicated, and that
+     TikTok shows the purchase as `Purchase` (checked 2026-12-05: 113 received, Events API and browser, not `CompletePayment` as expected; it is accepted); OhahaStore and
+     SabiqMarket get their own pixels only when they run their own ads.
 
 203. **PekanClip, campaign clippers** ([ADR-148](./adr/ADR-148-campaign-clippers.md), Accepted for the
      core 2026-12-01; proposed 2026-11-24). A clip budget for the whole campaign (default RM200) and rate
