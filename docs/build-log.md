@@ -3868,3 +3868,42 @@ The founder asked for it after item 215 merged. `staging` → `main`, merge `ce0
 - **Fix.** The founder saved the webhook endpoint's own salt (08:27:41 UTC; 80 characters, not 64).
 - **Second test, PG-AYUKHL3M6MCX.** Paid 12 s after it was placed and delivered (supplier ref 40977AB2…), with no rejection logged.
 - See ADR-022's addendum "Touch 'n Go switched on; the webhook salt proven".
+
+## 2026-12-05 — Item 212 PR 4: neutral payment surfaces, Membership return, gateway names (ADR-022 multi-gateway review addendum)
+
+**Why.** Touch 'n Go went live on HitPay, but every storefront surface still said "Powered by CHIP". The homepage promised "Touch 'n Go, GrabPay, ShopeePay & more" and a card method still "Activating". HitPay's single return sent a Membership customer who abandoned to `?checkout=success`. The review addendum's decisions 7, 8 and 11–14 settle these.
+
+**What shipped (branch `feature/neutral-payment-surfaces`).**
+- **Storefront payment marks come from one module** (`components/payment/PaymentMarks`, `lib/payment-groups`), which groups the catalog's active channels:
+  - FPX shows our own bank logos;
+  - DuitNow shows PayNet's mark;
+  - each wallet shows its own mark;
+  - a kind with nothing active shows no tile, so the card tile is gone.
+  The picker, the homepage and the footer use it.
+- **`SecurePaymentNote` replaces every CHIP mark:**
+  - the picker, the review modal, the homepage and the footer;
+  - the Membership landing's "Secured by CHIP";
+  - the Affiliate storefront preview's "CHIP Secured".
+  `/images/chip/*` is deleted. The partner portal's own top-up mark stays, because top-ups stay on CHIP (decision 14).
+- **`PaymentRequest::returnUrl`.** CHIP uses it for both of its redirects, HitPay for its one. Checkout passes the order status page; Membership passes `/membership?checkout=return`.
+- **`MembershipSubscriptionService::reconcileAttempt()`**, shared by the daily sweep and the new `GET /api/membership/checkout-status`.
+  - The return is an early check: a failure is applied only when final.
+  - The Membership page shows the failed note, or waits for activation.
+  - Links made before this, still carrying `success` or `failed`, keep working.
+- **`PaymentGatewayCredentials::displayName()`** and `PaymentGatewayFactory::displayName()` are the one map from key to name, read by `MonthEndPackLabels`.
+- **Admin order detail** shows Gateway and "Payment Ref ({name})".
+
+**Verified.**
+- Backend: 4,667 passing.
+- Storefront: 101 tests; tsc and eslint clean.
+- Admin: 29 tests; tsc clean.
+- Portal: tsc clean.
+- A production build of the storefront against the live catalog (read-only GETs, brand passed as `X-Forwarded-Host`) showed:
+  - the homepage with three tiles (FPX with banks, DuitNow, Touch 'n Go);
+  - the footer marks;
+  - the order-page picker;
+  - no `chip` image on the page.
+
+**Found, not code.** Production `games.content_faq` (36 games, admin-edited content) answers "Apa kaedah bayaran…" with DuitNow QR and FPX only. It now needs Touch 'n Go; the founder decides how to edit it.
+
+**Gotcha.** `next dev` refuses assets for a host other than `localhost`. To screenshot a brand locally, serve a production build and send `X-Forwarded-Host`, which `resolveStorefrontHost()` reads first.
