@@ -11,6 +11,7 @@ use App\Services\Order\PaymentStatus;
 use App\Services\Reseller\ResellerWalletService;
 use App\Services\Reseller\WalletTopupAttemptStatus;
 use App\Services\Reseller\WalletTopupEndCause;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Log;
 
@@ -18,7 +19,8 @@ use Illuminate\Support\Facades\Log;
  * ADR-022 2026-12-04 addendum, decisions 12 and 13: the one place a
  * verified, parsed payment webhook event is routed to the record it pays —
  * an order, a membership checkout attempt or a wallet top-up attempt —
- * by `(gateway, our reference)`. Each gateway's webhook controller only
+ * by `(gateway, our reference)`, or by the payment id alone when the
+ * event carries no reference (matchByKey()). Each gateway's webhook controller only
  * verifies and parses, then calls route() with the gateway its URL names.
  *
  * The gateway check means one gateway can never mark another gateway's
@@ -55,20 +57,14 @@ final class PaymentEventRouter
 
         // ADR-068 decision 3 / S2: a self-serve membership subscription,
         // matched on our own `subscription_number`.
-        $attempt = MembershipCheckoutAttempt::query()
-            ->where('gateway', $gateway)
-            ->where('subscription_number', $event->referenceId)
-            ->first();
+        $attempt = $this->matchByKey(MembershipCheckoutAttempt::query()->where('gateway', $gateway), 'subscription_number', 'payment_ref', $event);
         if ($attempt !== null) {
             return $this->handleMembershipAttempt($attempt, $event);
         }
 
         // PR-G planning addendum decision 11: a self-serve wallet top-up,
         // matched on our own WalletTopupAttempt.reference.
-        $topupAttempt = WalletTopupAttempt::query()
-            ->where('gateway', $gateway)
-            ->where('reference', $event->referenceId)
-            ->first();
+        $topupAttempt = $this->matchByKey(WalletTopupAttempt::query()->where('gateway', $gateway), 'reference', 'chip_payment_ref', $event);
         if ($topupAttempt !== null) {
             return $this->handleWalletTopupAttempt($topupAttempt, $event);
         }
@@ -82,17 +78,30 @@ final class PaymentEventRouter
         return response()->json(['message' => 'order not found'], 404);
     }
 
-    private function matchOrder(string $gateway, PaymentWebhookEvent $event): ?Order
+    /**
+     * Our reference first. An event with none (a HitPay charge event can
+     * carry only its payment request id, seen on prod 2026-12-05) matches
+     * the record whose stored payment ref is exactly that id, which is the
+     * purchase we created, so the match is never wider than the reference's.
+     * An event with neither matches nothing.
+     *
+     * @template T of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  Builder<T>  $query
+     * @return T|null
+     */
+    private function matchByKey($query, string $referenceColumn, string $paymentRefColumn, PaymentWebhookEvent $event)
     {
-        if ($event->referenceId === '') {
-            return null;
+        if ($event->referenceId !== '') {
+            return $query->where($referenceColumn, $event->referenceId)->first();
         }
 
-        $order = Order::query()
-            ->where('payment_gateway', $gateway)
-            ->where('order_number', $event->referenceId)
-            ->whereNotNull('payment_ref')
-            ->first();
+        return $event->paymentRequestId === '' ? null : $query->where($paymentRefColumn, $event->paymentRequestId)->first();
+    }
+
+    private function matchOrder(string $gateway, PaymentWebhookEvent $event): ?Order
+    {
+        $order = $this->matchByKey(Order::query()->where('payment_gateway', $gateway)->whereNotNull('payment_ref'), 'order_number', 'payment_ref', $event);
 
         if ($order === null) {
             return null;

@@ -6,8 +6,8 @@ use App\Jobs\FulfillOrderJob;
 use App\Models\MembershipCheckoutAttempt;
 use App\Models\MembershipPlan;
 use App\Models\Order;
-use App\Services\Membership\MembershipCheckoutAttemptStatus;
 use App\Models\Supplier;
+use App\Services\Membership\MembershipCheckoutAttemptStatus;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -150,5 +150,57 @@ class HitPayWebhookControllerTest extends TestCase
     public function test_a_gateway_nobody_declared_has_no_webhook(): void
     {
         $this->postJson('/api/webhooks/xendit', ['status' => 'completed'])->assertNotFound();
+    }
+
+    /**
+     * Seen on prod 2026-12-05: a charge event with no reference at all got
+     * 404 and was retried. Its payment request id is the order's payment
+     * ref, so it matches on that (the shape is the real one: no reference
+     * fields, no `all_inclusive_fee`).
+     */
+    public function test_a_charge_with_no_reference_matches_on_its_payment_request_id(): void
+    {
+        $order = $this->order();
+
+        $this->deliver([
+            'id' => 'ch-1', 'status' => 'succeeded', 'amount' => 10.19, 'currency' => 'myr', 'fixed_fee' => 0, 'discount_fee' => 0.19,
+            'payment_request_id' => 'req-1',
+        ])->assertOk();
+
+        $this->assertSame(PaymentStatus::Paid, $order->fresh()->payment_status);
+
+        // Its twin, after the request event already paid it, is a repeat, not a 404.
+        $this->deliver(['id' => 'ch-1', 'status' => 'succeeded', 'amount' => 10.19, 'currency' => 'myr', 'fixed_fee' => 0, 'discount_fee' => 0.19, 'payment_request_id' => 'req-1'])
+            ->assertOk()->assertJson(['message' => 'already processed']);
+    }
+
+    /** The fallback never widens the match: another payment id, or none, still finds nothing. */
+    public function test_a_charge_with_no_reference_and_another_payment_id_matches_nothing(): void
+    {
+        $order = $this->order();
+
+        $this->deliver(['id' => 'ch-9', 'status' => 'succeeded', 'amount' => 10.19, 'currency' => 'myr', 'payment_request_id' => 'req-other'])->assertNotFound();
+        $this->deliver(['id' => 'ch-9', 'status' => 'succeeded', 'amount' => 10.19, 'currency' => 'myr', 'payment_request_id' => ''])->assertNotFound();
+
+        $this->assertSame(PaymentStatus::Pending, $order->fresh()->payment_status);
+    }
+
+    /** The same fallback for a membership attempt: its stored payment ref is the request id. */
+    public function test_a_charge_with_no_reference_pays_a_membership_attempt_by_its_payment_ref(): void
+    {
+        $plan = MembershipPlan::query()->where('name', 'Tier 2')->firstOrFail();
+        $attempt = MembershipCheckoutAttempt::query()->create([
+            'affiliate_id' => $this->primaryAffiliate()->id, 'email' => 'member@example.com', 'membership_plan_id' => $plan->id,
+            'fee_sen' => $plan->fee_sen, 'total_charged_sen' => $plan->fee_sen + 38, 'channel_code' => 'tng_a', 'gateway' => 'hitpay',
+            'subscription_number' => 'MS-HITPAY2', 'idempotency_key' => 'idem-hp-2', 'payment_ref' => 'req-m2',
+            'status' => MembershipCheckoutAttemptStatus::Pending->value,
+        ]);
+
+        $this->deliver([
+            'id' => 'ch-m2', 'status' => 'succeeded', 'amount' => number_format(($plan->fee_sen + 38) / 100, 2, '.', ''), 'currency' => 'myr',
+            'fixed_fee' => 0, 'discount_fee' => 0.38, 'payment_request_id' => 'req-m2',
+        ])->assertOk();
+
+        $this->assertSame(MembershipCheckoutAttemptStatus::Paid, $attempt->fresh()->status);
     }
 }
