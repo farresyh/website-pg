@@ -3907,3 +3907,30 @@ The founder asked for it after item 215 merged. `staging` → `main`, merge `ce0
 **Found, not code.** Production `games.content_faq` (36 games, admin-edited content) answers "Apa kaedah bayaran…" with DuitNow QR and FPX only. It now needs Touch 'n Go; the founder decides how to edit it.
 
 **Gotcha.** `next dev` refuses assets for a host other than `localhost`. To screenshot a brand locally, serve a production build and send `X-Forwarded-Host`, which `resolveStorefrontHost()` reads first.
+
+## 2026-12-05 — Release #964: item 212 PR 4 (neutral payment surfaces, Membership return, gateway names)
+
+`staging`→`main` on the founder's go-ahead, merge `e9fd9efc`. CI was green on every job, then `deploy` succeeded. It carries #961, #962 and #963. No migration.
+
+**One CI fix before merge.** `theme-preset-drift` failed: `scripts/sync-shared-files.mjs` copied `storefront/public/images/chip/powered-by-chip-long.svg` to the portal, and PR 4 had deleted it. The portal keeps its own copy now (its top-ups stay on CHIP), and the file is out of the sync list.
+
+**Checks after deploy (read-only).**
+- An unauthenticated `GET /api/membership/checkout-status` answers 401.
+- The live `pekangame.space` homepage HTML carries the new Touch 'n Go mark (`payments/tng.webp`) and "Secure payment", and no `images/chip` or "Powered by CHIP".
+
+**Production data patch (founder's go-ahead, 2026-12-05).** All 36 games' FAQ answered "Anda boleh bayar guna DuitNow QR atau Perbankan Dalam Talian (FPX)." The answer now reads "…DuitNow QR, Perbankan Dalam Talian (FPX) atau Touch 'n Go eWallet."
+- The patch ran through the `Game` model with tinker, the same way the admin saves content:
+  - `content_published_at` moved for published games (ADR-140 lastmod);
+  - `CatalogController::forgetPackagesCache()` ran per game, and `GameController::forgetIndexCache()` once.
+- Before: 36 rows with the old sentence, 0 with the new. Run 1 changed 36; run 2 changed 0. After: 0 old, 36 new.
+- The live `/order/mobile-legends-malaysia` shows the new answer.
+- The sentence names methods, so it needs editing again when another method goes live.
+
+**Privacy and Terms checked (read-only).** Only PekanGame has its own legal texts. They name no processor: "authorized payment gateways", "certified external payment gateways", "a secure partner payment portal". So HitPay makes nothing in them untrue. The founder chose to keep them general.
+
+**HitPay asked (founder, 2026-12-05):**
+- whether a payout carries a fee;
+- whether a payout can hold other deductions;
+- payout timing on weekends and public holidays;
+- official logo files.
+The answers feed PR 3.
