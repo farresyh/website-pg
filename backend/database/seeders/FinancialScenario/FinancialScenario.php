@@ -231,7 +231,7 @@ final class FinancialScenario
             return $order->fresh();
         }
 
-        $this->chipPaid($order->payment_ref, $order->reference_number, $order->final_amount);
+        $this->chipPaid($order->payment_ref, $order->order_number, $order->final_amount);
 
         return $order->fresh();
     }

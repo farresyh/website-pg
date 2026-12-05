@@ -1,0 +1,210 @@
+<?php
+
+namespace App\Services\Payment;
+
+use App\Models\MembershipCheckoutAttempt;
+use App\Models\Order;
+use App\Models\WalletTopupAttempt;
+use App\Services\Membership\MembershipCheckoutAttemptStatus;
+use App\Services\Membership\MembershipSubscriptionService;
+use App\Services\Order\PaymentStatus;
+use App\Services\Reseller\ResellerWalletService;
+use App\Services\Reseller\WalletTopupAttemptStatus;
+use App\Services\Reseller\WalletTopupEndCause;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Log;
+
+/**
+ * ADR-022 2026-12-04 addendum, decisions 12 and 13: the one place a
+ * verified, parsed payment webhook event is routed to the record it pays —
+ * an order, a membership checkout attempt or a wallet top-up attempt —
+ * by `(gateway, our reference)`. Each gateway's webhook controller only
+ * verifies and parses, then calls route() with the gateway its URL names.
+ *
+ * The gateway check means one gateway can never mark another gateway's
+ * record paid. The gateway's own payment id is a consistency check, never
+ * the only key: HitPay can send a charge with a blank payment request id
+ * (decision 12, live test 5).
+ *
+ * An order is matched only once its `payment_ref` exists, and it must equal
+ * the event's payment id whenever the event carries one, as the order match
+ * always has: an order whose link never committed has no voucher or quota
+ * reserved (CheckoutService reserveOrClose), so paying it would give the
+ * discount away unreserved. An attempt is matched on its reference alone,
+ * as before: a second create for the same attempt (decision 16's race)
+ * leaves the stored id naming the other purchase, and the customer's real
+ * payment must still land.
+ *
+ * ADR-014: fulfillment is dispatched by OrderPaymentOutcomeService to
+ * FulfillOrderJob, never run inline.
+ */
+final class PaymentEventRouter
+{
+    public function __construct(
+        private readonly OrderPaymentOutcomeService $paymentOutcomes,
+        private readonly MembershipSubscriptionService $subscriptions,
+        private readonly ResellerWalletService $wallets,
+    ) {}
+
+    public function route(string $gateway, PaymentWebhookEvent $event): JsonResponse
+    {
+        $order = $this->matchOrder($gateway, $event);
+        if ($order !== null) {
+            return $this->handleOrder($order, $event);
+        }
+
+        // ADR-068 decision 3 / S2: a self-serve membership subscription,
+        // matched on our own `subscription_number`.
+        $attempt = MembershipCheckoutAttempt::query()
+            ->where('gateway', $gateway)
+            ->where('subscription_number', $event->referenceId)
+            ->first();
+        if ($attempt !== null) {
+            return $this->handleMembershipAttempt($attempt, $event);
+        }
+
+        // PR-G planning addendum decision 11: a self-serve wallet top-up,
+        // matched on our own WalletTopupAttempt.reference.
+        $topupAttempt = WalletTopupAttempt::query()
+            ->where('gateway', $gateway)
+            ->where('reference', $event->referenceId)
+            ->first();
+        if ($topupAttempt !== null) {
+            return $this->handleWalletTopupAttempt($topupAttempt, $event);
+        }
+
+        Log::warning('Rejected payment webhook: no record found', [
+            'gateway' => $gateway,
+            'payment_request_id' => $event->paymentRequestId,
+            'reference' => $event->referenceId,
+        ]);
+
+        return response()->json(['message' => 'order not found'], 404);
+    }
+
+    private function matchOrder(string $gateway, PaymentWebhookEvent $event): ?Order
+    {
+        if ($event->referenceId === '') {
+            return null;
+        }
+
+        $order = Order::query()
+            ->where('payment_gateway', $gateway)
+            ->where('order_number', $event->referenceId)
+            ->whereNotNull('payment_ref')
+            ->first();
+
+        if ($order === null) {
+            return null;
+        }
+
+        if ($event->paymentRequestId !== '' && $order->payment_ref !== $event->paymentRequestId) {
+            Log::warning('Rejected payment webhook: payment id does not match the order', [
+                'gateway' => $gateway,
+                'order_number' => $order->order_number,
+                'payment_request_id' => $event->paymentRequestId,
+            ]);
+
+            return null;
+        }
+
+        return $order;
+    }
+
+    private function handleOrder(Order $order, PaymentWebhookEvent $event): JsonResponse
+    {
+        Log::withContext([
+            'order_number' => $order->order_number,
+            'payment_request_id' => $event->paymentRequestId,
+            // Informational only: the outcome keys off `status`.
+            'event_type' => $event->eventType,
+        ]);
+
+        // Item 63 (2026-10-04): every decision about the order — the PAY-2
+        // repeat-delivery check, the amount cross-check, M-4 and
+        // Paid-after-Failed → NeedsReview, the ADR-024 6a / M-9 give-back —
+        // lives in OrderPaymentOutcomeService under the Order lock, shared
+        // with reconciliation. A non-terminal status is acknowledged and
+        // never written.
+        $outcome = match ($event->status) {
+            PaymentStatus::Paid => $this->paymentOutcomes->applyPaid($order, $event->amountSen, $event->paidOn, $event->feeSen),
+            PaymentStatus::Failed => $this->paymentOutcomes->applyFailed($order),
+            default => null,
+        };
+
+        return match ($outcome) {
+            null, OrderPaymentOutcome::Failed => response()->json(['message' => 'acknowledged']),
+            OrderPaymentOutcome::AlreadyProcessed => response()->json(['message' => 'already processed']),
+            OrderPaymentOutcome::AmountMismatch => response()->json(['message' => 'amount mismatch'], 409),
+            OrderPaymentOutcome::FlaggedForReview => response()->json(['message' => 'ok, flagged for manual review']),
+            OrderPaymentOutcome::Fulfilling => response()->json(['message' => 'ok']),
+        };
+    }
+
+    /**
+     * ADR-068 decision 3: dedupe a repeat delivery, acknowledge a non-paid
+     * status, then hand a paid event to the one shared seam, which
+     * cross-checks the amount against the attempt's frozen snapshot.
+     */
+    private function handleMembershipAttempt(MembershipCheckoutAttempt $attempt, PaymentWebhookEvent $event): JsonResponse
+    {
+        Log::withContext([
+            'subscription_number' => $attempt->subscription_number,
+            'payment_request_id' => $event->paymentRequestId,
+            'event_type' => $event->eventType,
+        ]);
+
+        if ($attempt->status === MembershipCheckoutAttemptStatus::Paid) {
+            return response()->json(['message' => 'already processed']);
+        }
+
+        if ($event->status !== PaymentStatus::Paid) {
+            if ($event->status === PaymentStatus::Failed) {
+                $attempt->leavePending(MembershipCheckoutAttemptStatus::Failed);
+            }
+
+            return response()->json(['message' => 'acknowledged']);
+        }
+
+        return $this->attemptPaidResponse($this->subscriptions->applyPaid($attempt, $event->amountSen, $event->feeSen));
+    }
+
+    /**
+     * PR-G planning addendum decision 11: same shape as the membership
+     * branch; the amount is checked against `total_charged_sen`, the
+     * fee-inclusive charge, never `amount_sen`.
+     */
+    private function handleWalletTopupAttempt(WalletTopupAttempt $attempt, PaymentWebhookEvent $event): JsonResponse
+    {
+        Log::withContext([
+            'wallet_topup_reference' => $attempt->reference,
+            'payment_request_id' => $event->paymentRequestId,
+            'event_type' => $event->eventType,
+        ]);
+
+        if ($attempt->status === WalletTopupAttemptStatus::Paid) {
+            return response()->json(['message' => 'already processed']);
+        }
+
+        if ($event->status !== PaymentStatus::Paid) {
+            if ($event->status === PaymentStatus::Failed) {
+                // ADR-135 decision 8b: the one ended seam (status + the group's message).
+                $this->wallets->markEnded($attempt, WalletTopupEndCause::BankFailed);
+            }
+
+            return response()->json(['message' => 'acknowledged']);
+        }
+
+        return $this->attemptPaidResponse($this->wallets->applyPaid($attempt, $event->amountSen, $event->feeSen));
+    }
+
+    /** ADR-135 decision 11: the attempt's own seam decided; this only maps it to the reply. */
+    private function attemptPaidResponse(AttemptPaymentOutcome $outcome): JsonResponse
+    {
+        return match ($outcome) {
+            AttemptPaymentOutcome::AmountMismatch => response()->json(['message' => 'amount mismatch'], 409),
+            AttemptPaymentOutcome::AlreadyProcessed => response()->json(['message' => 'already processed']),
+            AttemptPaymentOutcome::Applied, AttemptPaymentOutcome::AppliedToClosedAccount => response()->json(['message' => 'ok']),
+        };
+    }
+}
