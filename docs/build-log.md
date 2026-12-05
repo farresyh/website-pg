@@ -3907,3 +3907,18 @@ The founder asked for it after item 215 merged. `staging` → `main`, merge `ce0
 **Found, not code.** Production `games.content_faq` (36 games, admin-edited content) answers "Apa kaedah bayaran…" with DuitNow QR and FPX only. It now needs Touch 'n Go; the founder decides how to edit it.
 
 **Gotcha.** `next dev` refuses assets for a host other than `localhost`. To screenshot a brand locally, serve a production build and send `X-Forwarded-Host`, which `resolveStorefrontHost()` reads first.
+
+## 2026-12-05 — Release #964: item 212 PR 4 (neutral payment surfaces, Membership return, gateway names)
+
+`staging`→`main` on the founder's go-ahead, merge `e9fd9efc`. CI was green on every job, then `deploy` succeeded. It carries #961, #962 and #963. No migration.
+
+**One CI fix before merge.** `theme-preset-drift` failed: `scripts/sync-shared-files.mjs` copied `storefront/public/images/chip/powered-by-chip-long.svg` to the portal, and PR 4 had deleted it. The portal keeps its own copy now (its top-ups stay on CHIP), and the file is out of the sync list.
+
+**Checks after deploy (read-only).**
+- An unauthenticated `GET /api/membership/checkout-status` answers 401.
+- The live `pekangame.space` homepage HTML carries the new Touch 'n Go mark (`payments/tng.webp`) and "Secure payment", and no `images/chip` or "Powered by CHIP".
+
+**Still open (founder):**
+- The 36 games' `content_faq` payment answer omits Touch 'n Go.
+- Every brand's Privacy and Terms text needs checking for a second processor.
+- HitPay needs asking whether a payout carries a fee.
