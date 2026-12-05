@@ -4003,3 +4003,11 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 **Fix.** `PaymentEventRouter::matchByKey()`: our reference first; with none, the record whose stored payment ref is exactly the event's payment id (`orders.payment_ref`, `membership_checkout_attempts.payment_ref`, `wallet_topup_attempts.chip_payment_ref`); with neither, nothing. That id is the purchase we created, so the match is never wider than the reference's; the order's payment-id consistency check and every outcome rule in `OrderPaymentOutcomeService` are unchanged.
 
 **Tests.** A charge with no reference pays its order, and its twin answers "already processed"; another payment id, or none, still 404s; a membership attempt is paid the same way. Backend suite 4678 passed.
+
+## 2026-12-05 — Fix: the homepage "View All ›" did nothing
+
+**Found in Clarity** (a sample of the 272 sessions with a dead click in 7 days): customers tapped "View All ›" beside Popular Picks, sometimes twice, then went to the menu. The link pointed at `#popular-picks`, the section it sits in, and that section already lists every game, so a tap changed nothing.
+
+**Fix.** The link is gone; `SectionHeading` loses its `link` prop, which nothing else used. Header "Products" and the Quick Counter's "View All Games" still go to `/#popular-picks` from elsewhere on the page.
+
+**Other dead clicks seen, not fixed here (UX choices for the founder):** the rows of the pre-payment Review modal (product, payment method, promo code), prices on `/price-list`, and the text of the "Rate Your Order" card. Clarity's heatmaps don't render our pages (blank screenshot), so these come from recording event lists.
