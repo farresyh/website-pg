@@ -1,6 +1,6 @@
 # ADR-011: Storefront stays guest-checkout — no Customer account/auth in MVP
 
-> **Standing (2026-10-09):** In force. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-06):** In force, narrowed: still no customer account or password, but a member proves an email by OTP ([ADR-027](./ADR-027-vip-membership.md) decision 2, [ADR-068](./ADR-068-self-serve-membership-subscription-payment.md)), and Night Market reuses that verified-email seam ([ADR-141](./ADR-141-night-market.md)). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted — 2026-07-24
 

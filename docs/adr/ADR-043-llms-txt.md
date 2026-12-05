@@ -1,4 +1,4 @@
-# ADR-043: `llms.txt` — auto-generated AI/LLM-context route (built 2026-08-22)
+# ADR-043: `llms.txt` — auto-generated AI/LLM-context route
 
 > **Standing (2026-11-11):** In force; decision 22 gets one exception from ADR-140. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 

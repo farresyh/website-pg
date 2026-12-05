@@ -2161,3 +2161,16 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 - Moved verbatim to `build-log-archive.md`: this file's 2026-11-05 → 11-19 entries ("Twelfth archive move") and §16's Recently closed items from 2026-10-27 to 2026-11-05. Headers and pointers in both files, `prd.md` and `AGENTS.md` updated.
 
 **Flagged, not done here.** Two trigger checks are due with no result recorded: item 195's Pulse check (2026-12-03) and item 202's flap-churn review (2026-12-06). Item 108's trigger needs the founder to restate or act on it.
+
+## 2026-12-06 — Docs audit, step 4: ADR log hygiene
+
+**Why.** The audit's ADR pass found the index mechanically sound but its meaning drifted: in-force ADRs that later ADRs had replaced or narrowed, build status in about 30 titles and three banners, ten Standing rows over the 250-character rule, and banners behind their own latest addendum.
+
+**Changed.**
+- Standings: ADR-012 Partly superseded (ADR-038, ADR-104); ADR-011 narrowed (ADR-027 member OTP, reused by ADR-068 and ADR-141); ADR-010 names the Redis container (ADR-048); ADR-085 reserved number subsumed by ADR-133; ADR-024 says "the gateway", not CHIP; ADR-037 and ADR-084 banners caught up with their addenda (no staging server; one `Order` schema).
+- Build status removed from 30 ADR titles ("(built …)", "BUILT + LIVE", "design only") and from the ADR-146/147/148 banners; the index rule already forbade it.
+- Ten index Standing rows cut to ≤250 characters (015, 061, 072, 083, 102, 104, 137, 140, 141, 148).
+- ADR-083 gets a "Current decisions" list under its banner, compiled from the addenda (its banner had become a 2,000-character run-on).
+- `adr.md` rules: build notes go to the build-log, an addendum only when a decision changes; the old `**Addendum, …**` form counts the same; before ADR-072 "Reseller" means today's Affiliate.
+
+**Not done.** ADR-139 keeps its numbered decisions as they are (they are already readable). Code comments still naming Xendit (`PaymentStatus.php`, `OrderFulfillmentService.php`) are code, outside this docs pass.

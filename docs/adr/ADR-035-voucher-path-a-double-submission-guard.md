@@ -1,4 +1,4 @@
-# ADR-035: Voucher Path A double-submission guard — idempotency key, mirroring checkout (built 2026-08-26)
+# ADR-035: Voucher Path A double-submission guard — idempotency key, mirroring checkout
 
 > **Standing (2026-10-09):** In force. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 

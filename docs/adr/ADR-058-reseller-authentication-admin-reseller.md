@@ -1,4 +1,4 @@
-# ADR-058: Reseller authentication + admin Reseller Management (RES-1..6) — BUILT + LIVE (guard later renamed `reseller`→`affiliate` by ADR-072)
+# ADR-058: Reseller authentication + admin Reseller Management (RES-1..6)
 
 > **Standing (2026-11-16):** In force; the 2026-11-12 addendum adds portal password reset; the 2026-11-16 addendum enforces RES-5 read-only by route and records bank-detail changes. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 

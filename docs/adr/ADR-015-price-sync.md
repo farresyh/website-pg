@@ -1,4 +1,4 @@
-# ADR-015: Price Sync — cost propagation + deactivation detection (built 2026-07-26)
+# ADR-015: Price Sync — cost propagation + deactivation detection
 
 > **Standing (2026-11-22):** In force; decision 3 (manual-only reactivation) reversed by ADR-100, whose triggers [ADR-147](./ADR-147-supplier-cutoff-and-price-sync-revamp.md) replaced (a package resells at the first confirmed-active sync; Pending Reactivation became "Off at supplier", Dismiss only); a package is switched on only through one seam with live blockers (2026-11-05 addendum); ownership of switch-off and creation moved to [ADR-138](./ADR-138-package-sale-lifecycle.md). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 

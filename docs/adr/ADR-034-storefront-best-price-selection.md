@@ -1,4 +1,4 @@
-# ADR-034: Storefront best-price selection — `packages.denomination` (built 2026-08-25)
+# ADR-034: Storefront best-price selection — `packages.denomination`
 
 > **Standing (2026-10-09):** In force. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 

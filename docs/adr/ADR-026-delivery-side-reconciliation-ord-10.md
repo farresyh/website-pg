@@ -1,4 +1,4 @@
-# ADR-026: Delivery-side reconciliation (ORD-10) — `NeedsReview` state for ambiguous Gamevion order-creation failures (built 2026-08-14)
+# ADR-026: Delivery-side reconciliation (ORD-10) — `NeedsReview` state for ambiguous Gamevion order-creation failures
 
 > **Standing (2026-11-05):** In force; its Gamevion `duplicate_reference` routing is retired by ADR-137 (decision 19). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 

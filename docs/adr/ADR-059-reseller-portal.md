@@ -1,4 +1,4 @@
-# ADR-059: Reseller portal — `reseller/` app, earnings ledger, withdrawals, self-service storefront config — BUILT + LIVE at `reseller.pekangame.space` (entity later renamed `Reseller`→`Affiliate` by ADR-072; the app now also serves wallet `Reseller` accounts)
+# ADR-059: Reseller portal — `reseller/` app, earnings ledger, withdrawals, self-service storefront config
 
 > **Standing (2026-10-30):** In force; 59c's manual withdrawal request revised by [ADR-132](./ADR-132-affiliate-monthly-auto-payout.md) (monthly auto-payout). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 

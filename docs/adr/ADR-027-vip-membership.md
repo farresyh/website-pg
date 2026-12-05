@@ -1,4 +1,4 @@
-# ADR-027: VIP Membership — Costco-style spend-quota subscription, email+OTP lightweight identity, member pricing (Phases 1-6.5 built 2026-08-29 — see the 2026-08-29 addenda; Phase 7 still unbuilt)
+# ADR-027: VIP Membership — Costco-style spend-quota subscription, email+OTP lightweight identity, member pricing
 
 > **Standing (2026-10-13):** In force. The 2026-08-29 addendum's decision 28 (renewal reminders on WhatsApp only, not email) is revised by [ADR-068](./ADR-068-self-serve-membership-subscription-payment.md)'s 2026-10-13 addendum: reminders go by email first (a member has no phone number); WhatsApp is designed and waits on a trigger. Phase 7 is complete (payment half ADR-068, reminders that addendum). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
