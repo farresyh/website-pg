@@ -366,3 +366,59 @@ PR 1b built decision 24 and the CHIP half of decision 25 of the 2026-12-04 adden
 
 - **The salt is the webhook endpoint's own salt** (Developers → Webhook Endpoints → the endpoint; 80 characters), not the API Keys salt (64 characters). With the API Keys salt saved, every delivery for order PG-TQ5NCD1RT9R7 was rejected: `payment_request` and `charge` at 08:15:42 UTC, and HitPay's retries at 08:16 and 08:18. The order was still paid, by the lookup when the customer came back to the order page. With the endpoint salt saved (08:27:41 UTC), order PG-AYUKHL3M6MCX was paid 12 seconds after it was placed, and no rejection was logged. This answers the PR 2 addendum's point 5. HitPay does retry failed deliveries.
 - **Decision 7 relaxed (founder, 2026-12-05).** The founder switched Touch 'n Go on after the RM1 test showed that the order is paid, delivered and charged the right fee (RM1.07 + 2 sen; `gateway_fee_sen` 2), without waiting for a payout. HitPay pays out only from RM5. The payout and the settlement match are checked once real payments take the balance past RM5, through PR 3's import.
+
+### 2026-12-05 addendum — Multi-gateway review: PR 3 corrected, PR 4–5 scoped (Accepted after a two-round grill)
+
+**Why.** The founder asked for a stress test of the whole multi-gateway design (maintainable, reliable, scalable, no patching) before PR 3. Three read-only reviews ran in parallel, one per layer (payment; ledger and settlement; downstream readers), and the top findings were verified by hand.
+
+**Verified on production (read-only), 2026-12-05.**
+- HitPay honours `expires_after`. The unpaid Touch 'n Go order PG-T1WJHOUWQ7TC's request went `expired` exactly 30 minutes after creation (16:49:40 → 17:19:40 MYT), and `getPayment()` reads it as a final failure. The review's candidate P0 (an abandoned TNG order stuck Pending forever) does not happen. No order-side age cap is added.
+- Three real customer orders went through Touch 'n Go within an hour of switch-on. Two were paid, one expired. No membership attempt has used it yet.
+
+**Corrections to the 2026-12-04 addendum.**
+1. **Decision 12 is corrected for settlement.** A settled HitPay row's `payment_ref` is the charge's `payment_request_id`, because that is what an order, membership attempt and top-up store as their payment ref, and what `unsettled()` and `resolveMatch()` compare. Our own reference is a fallback only, for a charge without a request id. `transaction_id` is the charge id. `ParsedSettlementTransaction` gains a `paymentRef`, which CHIP fills with its transaction id.
+2. **The settlement-row table keeps its name** (PR 1b's decision 1 stands: a rename breaks the release Forge is still serving during a zero-downtime deploy). Only the names people read change.
+
+**PR 3 rules found by the review.**
+- One settlement core, `record(gateway, ParsedSettlementFile, evidence, admin)`, owning the duplicate check, the closed-month refusal, matching, inserts and status. Two sources feed it: CHIP's `.xlsx` upload and the HitPay payout sync.
+- `payment_settlements` gains `external_id` with unique `(gateway, external_id)`. The sync skips a payout it already holds before calling the core, so a daily run never throws.
+- `payout.amount` goes to `file_net_sen`. `actual_bank_amount_sen` stays the founder's own bank figure.
+- The core marks `variance` when `file_net ≠ file_gross − file_fee` (a payout fee, if HitPay has one, is never silently lost).
+- A negative line (a dashboard refund) raises an alert and a variance note. It is never inserted, and it never crashes the sync.
+- A payout dated in a closed month is recorded as refused, with an alert, once.
+- The HitPay late alert counts from the last successful sync (`last_synced_at` on `payment_gateways`). It fires only when a payment is older than N days (HitPay default 5) **and** `GET /v1/balances` reports available ≥ RM5, which is HitPay's own payout condition.
+
+**Decisions from the grill (founder, 2026-12-05).**
+1. **One "Payment Settlements" page with a tab per gateway.** CHIP's tab has the upload; HitPay's tab shows "last synced" and Sync now.
+2. **The table and `chip_payment_ref` keep their names; the PHP classes are renamed.** `ChipSettledTransaction`, `ChipReconciliationReport` and `ChipTransactionMatchType` get neutral names, with the model still on `chip_settled_transactions`. This is safe during a deploy, because `matched_type` stores `'order'` / `'membership_checkout_attempt'` / `'wallet_topup_attempt'`, not class names.
+3. **The HitPay sync runs on three triggers, one idempotent function:**
+   - the Payout Created webhook;
+   - a daily job;
+   - a Sync now button.
+4. **The bank figure stays the founder's own entry.**
+5. **A payout short of Σ(charge − fee) is variance for review, never booked automatically**, until HitPay confirms whether it charges a payout fee.
+6. **HitPay late alert:** default 5 days, plus available ≥ RM5, counted from the last successful sync.
+7. **Each gateway's credentials declaration also declares `displayName()` and its settlement source (upload or sync).** The admin reads names, tabs and labels from it, and `MonthEndPackLabels::gatewayName()` reads it too.
+8. **Membership:**
+   - `PaymentRequest` gains one neutral `returnUrl`. CHIP uses it for both of its redirects, HitPay for its one.
+   - The membership page treats every return as "ask the server", and that return poll asks the gateway early, as an order's status page does.
+   - The membership sweep stays daily.
+9. **Build order: PR 4, then PR 3 (before the December close), then PR 5.**
+10. **PR 5 merges the webhook controllers into one `POST /webhooks/{gateway}`**, limited to the factory's keys. The URLs are unchanged, so nothing is registered again.
+11. **No processor name on any page.** The secure-payment note is neutral on the storefront (footer, review modal, Membership landing, homepage, picker) and in the Affiliate storefront preview. The processors are named in each brand's Privacy Policy (the founder's task).
+12. **The homepage "Trusted Payment Methods" shows active methods only, from the same catalog as the picker:**
+    - FPX with our own bank logos (`images/banks/`);
+    - DuitNow QR with PayNet's mark;
+    - e-wallets with the active wallets' marks and labels.
+    The card tile is hidden until a card method is active. Every `/images/chip/*` asset goes.
+13. **The admin order detail shows the gateway's name and "Payment Ref ({name})"**, with no link to the gateway's dashboard.
+14. **No Touch 'n Go mark in the partner portal** until a top-up is offered through an e-wallet.
+
+**Defaults the founder did not contest:**
+- CHIP's evidence files stay in their existing folder, and HitPay payouts get their own folder.
+- The month-end pack checklist lists every gateway.
+- The Payout webhook's payload is confirmed against a real one when PR 3 is built.
+
+**Founder's tasks:**
+- Check every brand's Privacy and Terms text for a second processor.
+- Ask HitPay whether a payout carries a fee.
