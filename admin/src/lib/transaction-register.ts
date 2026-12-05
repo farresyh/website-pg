@@ -51,7 +51,10 @@ export interface TransactionRegisterRow {
   amount_foreign: string | null;
   status: "active" | "voided";
   /** 2026-09-30 audit fix: "chip" (real bank inflow) vs "reseller_wallet" (spend from an already-collected wallet balance, or a top-up itself) — lets the Gross column be filtered/grouped instead of naively summed across two different kinds of money. Null where the distinction doesn't apply. */
-  funding_source: "chip" | "reseller_wallet" | null;
+  /** ADR-022 2026-12-04 addendum, decision 24: also a voucher-covered order ("voucher") or the gateway's key. */
+  funding_source: string | null;
+  /** The gateway's own id for the payment, on every row paid through one. */
+  gateway_transaction_id: string | null;
 }
 
 export interface TransactionRegisterFilters {

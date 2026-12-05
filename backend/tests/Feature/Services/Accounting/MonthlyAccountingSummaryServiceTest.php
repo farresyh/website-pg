@@ -117,6 +117,8 @@ class MonthlyAccountingSummaryServiceTest extends TestCase
         $this->settlementWithFees('2026-10-25', '2026-10-31', ourFee: 100, chipFee: 80);
 
         $this->assertSame(20, $this->service()->forPeriod(2026, 10)['payment_processing_gain_loss_sen']);
+        // ADR-022 2026-12-04 addendum, decision 24: the per-gateway breakdown sits beside the unchanged total.
+        $this->assertSame(20, $this->service()->forPeriod(2026, 10)['payment_processing_gain_loss_chip_sen']);
         $this->assertSame(0, $this->service()->forPeriod(2026, 11)['payment_processing_gain_loss_sen']);
     }
 

@@ -328,6 +328,20 @@ class Order extends Model
     }
 
     /**
+     * ADR-022 2026-12-04 addendum, decision 24: what paid for the order, as
+     * the register and the orders workbook label it: a reseller's wallet,
+     * a voucher that covered all of it, or the gateway it was paid on.
+     */
+    public function fundingSource(): ?string
+    {
+        return match (true) {
+            $this->wallet_reseller_id !== null => 'reseller_wallet',
+            (int) $this->final_amount === 0 => 'voucher',
+            default => $this->payment_gateway,
+        };
+    }
+
+    /**
      * ADR-111 addendum (2026-09-22, founder-requested): a single
      * "Cost Price" figure for Order Detail/CSV export to show — never
      * two competing cost columns (`cost_price` catalog snapshot vs

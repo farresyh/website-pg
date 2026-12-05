@@ -39,7 +39,7 @@ class ChipReconciliationReportTest extends TestCase
             ['transaction_id' => 'tx-nov', 'reference' => 'PG-NOV', 'amount' => '11.00', 'fee' => '1.00', 'net' => '10.00', 'settled_on' => '2026-11-01 09:00'],
         ]));
 
-        $report = app(ChipReconciliationReport::class)->forMonth(2026, 10);
+        $report = app(ChipReconciliationReport::class)->forMonth(2026, 10, 'chip');
 
         $this->assertSame(['tx-1', 'tx-stray'], array_column($report['transactions'], 'transaction_id'));
         $this->assertSame(['order', 'unmatched'], array_column($report['transactions'], 'matched_type'));

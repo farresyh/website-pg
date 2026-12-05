@@ -58,6 +58,11 @@ final class MonthEndPackLabels
 
     public static function profit(string $key): string
     {
+        // ADR-022 2026-12-04 addendum, decision 24: a gateway's share of the payment processing line.
+        if (! isset(self::PROFIT[$key]) && preg_match('/^payment_processing_gain_loss_(\w+)_sen$/', $key, $m)) {
+            return '  of which '.strtoupper($m[1]);
+        }
+
         return self::PROFIT[$key] ?? $key;
     }
 

@@ -31,6 +31,7 @@ class OrdersWorkbookTest extends TestCase
         return Order::query()->create(array_merge(['placed_via' => 'storefront',
             'affiliate_id' => $this->primaryAffiliate()->id,
             'order_number' => 'PG-'.uniqid(),
+            'payment_gateway' => 'chip',
             'customer_email' => 'buyer@example.com',
             'player_id' => '123456',
             'cost_price' => 900,

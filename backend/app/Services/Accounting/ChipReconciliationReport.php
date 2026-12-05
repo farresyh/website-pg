@@ -16,18 +16,20 @@ use Illuminate\Support\Collection;
  * never from file totals, which overlap at boundary days. Dated by the
  * transaction's Malaysia `settled_on`. What was paid but not yet settled at
  * the month end is the close's frozen `chip_unsettled_net_sen` rows.
+ * One gateway at a time (ADR-022 2026-12-04 addendum, decision 24).
  */
 final class ChipReconciliationReport
 {
     /**
      * @return array{transactions: list<array<string, mixed>>, payouts: list<array<string, mixed>>}
      */
-    public function forMonth(int $year, int $month): array
+    public function forMonth(int $year, int $month, string $gateway): array
     {
         $first = Carbon::create($year, $month, 1)->toDateString();
         $next = Carbon::create($year, $month, 1)->addMonthNoOverflow()->toDateString();
 
         $transactions = ChipSettledTransaction::query()
+            ->where('gateway', $gateway)
             ->where('settled_on', '>=', $first)->where('settled_on', '<', $next)
             ->orderBy('settled_on')->orderBy('id')
             ->get();
