@@ -23,6 +23,8 @@ final class PaymentRequest
         // The admin Test probe only: check channelCode against the gateway's
         // own list before creating anything (never on a customer's checkout).
         public readonly bool $verifyChannel = false,
-    ) {
-    }
+        // ADR-022 2026-12-04 addendum, decision 6: what the customer sees in
+        // the wallet (`{brand} {our reference}`); each adapter decides where it goes.
+        public readonly ?string $customerReference = null,
+    ) {}
 }

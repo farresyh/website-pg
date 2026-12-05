@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\PaymentMethodCatalogController;
 use App\Http\Requests\Middleware\UpdatePaymentMethodFeeRequest;
 use App\Http\Requests\Middleware\UpdatePaymentMethodStatusRequest;
+use App\Http\Requests\Middleware\UpdatePaymentMethodSurfacesRequest;
 use App\Models\PaymentMethod;
 use App\Services\Payment\PaymentCustomer;
 use App\Services\Payment\PaymentGatewayFactory;
@@ -77,10 +78,10 @@ class PaymentMethodController extends Controller
 
         $paymentMethod->update(['is_active' => $isActive]);
         Cache::forget(self::CACHE_KEY);
-        // Only this action changes what the public listing shows
-        // (label/channel_code/category never change here) — updateFee()
-        // and test() don't touch is_active, so they don't need to
-        // invalidate the public cache too.
+        // This and updateSurfaces() are the actions that change what the
+        // public listing shows (label/channel_code/category never change
+        // here) — updateFee() and test() don't, so they don't invalidate
+        // the public cache.
         PaymentMethodCatalogController::forgetCache();
 
         return response()->json($paymentMethod);
@@ -111,6 +112,20 @@ class PaymentMethodController extends Controller
                 'is_active' => ['Another gateway is already active for this payment method. Deactivate it first.'],
             ]);
         }
+    }
+
+    /**
+     * ADR-022 2026-12-04 addendum, decision 14: where this method is
+     * offered (storefront, Membership, reseller top-up). Changes what the
+     * public listing shows, so its cache goes too.
+     */
+    public function updateSurfaces(UpdatePaymentMethodSurfacesRequest $request, PaymentMethod $paymentMethod): JsonResponse
+    {
+        $paymentMethod->update($request->validated());
+        Cache::forget(self::CACHE_KEY);
+        PaymentMethodCatalogController::forgetCache();
+
+        return response()->json($paymentMethod);
     }
 
     public function updateFee(UpdatePaymentMethodFeeRequest $request, PaymentMethod $paymentMethod): JsonResponse

@@ -17,6 +17,8 @@ use App\Models\Voucher;
 use App\Models\Withdrawal;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Order\PaymentStatus;
+use App\Services\Payment\Chip\ChipGateway;
+use App\Services\Payment\PaymentGatewayFactory;
 use App\Services\Rebate\RebateLiability;
 use App\Services\Withdrawal\WithdrawalStatus;
 use App\Support\MalaysiaTime;
@@ -56,11 +58,18 @@ final class CashPositionService
         private readonly FundedCostOfSales $costOfSales,
         private readonly SettlementReconciliationService $settlements,
         private readonly RebateLiability $rebates,
+        private readonly PaymentGatewayFactory $gateways,
     ) {}
+
+    /** ADR-022 2026-12-04 addendum, decision 24: one asset per gateway; CHIP's frozen key is `chip_unsettled_net_sen`. */
+    public static function unsettledKey(string $gateway): string
+    {
+        return "{$gateway}_unsettled_net_sen";
+    }
 
     /**
      * @param  int  $pendingAllocationSen  a profit allocation not posted yet (the close preview), counted as if it were
-     * @return array{assets: array<string, int>, claims: array<string, int>, envelope_identity_sen: int, chip_unsettled_count: int}
+     * @return array{assets: array<string, int>, claims: array<string, int>, envelope_identity_sen: int, chip_unsettled_count: int, unsettled_counts: array<string, int>}
      */
     public function asOf(int $year, int $month, int $pendingAllocationSen = 0): array
     {
@@ -71,13 +80,16 @@ final class CashPositionService
      * The position and the rows behind every figure in it: `lines[$key]` sums
      * to `position[assets|claims][$key]` exactly.
      *
-     * @return array{position: array{assets: array<string, int>, claims: array<string, int>, envelope_identity_sen: int, chip_unsettled_count: int}, lines: array<string, list<array{label: string, reference: ?string, amount_sen: int, detail: array<string, mixed>}>>}
+     * @return array{position: array{assets: array<string, int>, claims: array<string, int>, envelope_identity_sen: int, chip_unsettled_count: int, unsettled_counts: array<string, int>}, lines: array<string, list<array{label: string, reference: ?string, amount_sen: int, detail: array<string, mixed>}>>}
      */
     public function lines(int $year, int $month, int $pendingAllocationSen = 0): array
     {
         [, $toExclusive] = MonthlyAccountingSummaryService::monthBounds($year, $month);
         $lastDay = $toExclusive->copy()->setTimezone(MalaysiaTime::TIMEZONE)->subDay()->toDateString();
-        $unsettled = $this->settlements->paidButNotSettledBefore($toExclusive);
+        $unsettled = [];
+        foreach ($this->gateways->keys() as $gateway) {
+            $unsettled[$gateway] = $this->settlements->paidButNotSettledBefore($toExclusive, $gateway);
+        }
         $suppliers = $this->supplierLines($toExclusive, $lastDay);
         $envelopes = $this->envelopeLines($lastDay);
 
@@ -85,10 +97,12 @@ final class CashPositionService
             $envelopes[] = AccountingLine::make('Profit allocation of this close (not posted yet)', null, $pendingAllocationSen);
         }
 
-        $lines = [
-            'supplier_prepaid_sen' => $suppliers['prepaid'],
-            // Each payment less the processing fee its customer paid: what the books assume CHIP takes until its settlement file lands (was a flat RM1 estimate).
-            'chip_unsettled_net_sen' => array_map(fn (array $p) => AccountingLine::make($p['reference'], $p['reference'], $p['amount_sen'] - $p['fee_sen'], ['gross_sen' => $p['amount_sen'], 'fee_sen' => $p['fee_sen']]), $unsettled),
+        $lines = ['supplier_prepaid_sen' => $suppliers['prepaid']];
+        foreach ($unsettled as $gateway => $payments) {
+            // Each payment less the processing fee its customer paid: what the books assume the gateway takes until its settlement lands (was a flat RM1 estimate).
+            $lines[self::unsettledKey($gateway)] = array_map(fn (array $p) => AccountingLine::make($p['reference'], $p['reference'], $p['amount_sen'] - $p['fee_sen'], ['gross_sen' => $p['amount_sen'], 'fee_sen' => $p['fee_sen']]), $payments);
+        }
+        $lines += [
             'envelopes_sen' => $envelopes,
             'reseller_wallets_sen' => $this->ledgerLines(LedgerOwnerType::ResellerWallet, $toExclusive),
             'affiliate_earnings_sen' => $this->ledgerLines(LedgerOwnerType::Affiliate, $toExclusive),
@@ -103,16 +117,16 @@ final class CashPositionService
         ];
 
         $sum = fn (string $key) => AccountingLine::sum($lines[$key]);
+        $assetKeys = ['supplier_prepaid_sen', ...array_map(self::unsettledKey(...), array_keys($unsettled))];
 
         return [
             'position' => [
-                'assets' => [
-                    'supplier_prepaid_sen' => $sum('supplier_prepaid_sen'),
-                    'chip_unsettled_net_sen' => $sum('chip_unsettled_net_sen'),
-                ],
+                'assets' => array_combine($assetKeys, array_map($sum, $assetKeys)),
                 'claims' => array_combine(self::CLAIM_KEYS, array_map($sum, self::CLAIM_KEYS)),
                 'envelope_identity_sen' => $this->envelopeIdentity($lastDay) + $pendingAllocationSen,
-                'chip_unsettled_count' => count($unsettled),
+                // Frozen in every close since ADR-083's 2026-10-10 addendum; `unsettled_counts` has every gateway's.
+                'chip_unsettled_count' => count($unsettled[ChipGateway::KEY] ?? []),
+                'unsettled_counts' => array_map('count', $unsettled),
             ],
             'lines' => $lines,
         ];

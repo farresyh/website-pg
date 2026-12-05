@@ -2,6 +2,7 @@
 
 namespace App\Services\Pricing;
 
+use App\Services\Payment\PaymentSurface;
 use App\Models\PaymentMethod;
 use RuntimeException;
 
@@ -17,9 +18,9 @@ use RuntimeException;
  */
 final class PaymentMethodFeeResolver
 {
-    public function resolve(string $channelCode): PaymentMethodFeeConfig
+    public function resolve(string $channelCode, PaymentSurface $surface): PaymentMethodFeeConfig
     {
-        $paymentMethod = PaymentMethod::chargeableForChannel($channelCode)
+        $paymentMethod = PaymentMethod::chargeableForChannel($channelCode, $surface)
             ->first();
 
         if ($paymentMethod === null) {

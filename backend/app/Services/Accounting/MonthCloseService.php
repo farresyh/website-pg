@@ -76,7 +76,9 @@ final class MonthCloseService
             // W9: the one total of costs after operating profit, so the panel shows it rather than adding its own.
             'expenses_after_profit_sen' => $afterProfit,
             'net_sen' => $lines['operating_profit_sen'] - $afterProfit,
-            'position' => $close?->equation ?? $this->position->asOf($year, $month, $allocate),
+            'position' => $position = $close?->equation ?? $this->position->asOf($year, $month, $allocate),
+            // ADR-022 2026-12-04 addendum, decision 24: the Cash Equation table renders whatever assets the position has, with these labels.
+            'asset_labels' => collect(array_keys($position['assets'] ?? []))->mapWithKeys(fn (string $key) => [$key => MonthEndPackLabels::position($key)]),
             'close' => $close === null ? null : [
                 'id' => $close->id,
                 'operating_profit_sen' => $close->operating_profit_sen,

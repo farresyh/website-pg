@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Checkout;
 
+use App\Services\Payment\PaymentSurface;
 use App\Http\Requests\Joki\JokiSelectionRules;
 use App\Rules\ChargeablePaymentChannel;
 use Illuminate\Foundation\Http\FormRequest;
@@ -38,7 +39,7 @@ class PreviewCheckoutTotalRequest extends FormRequest
                 'required',
                 'string',
                 'max:64',
-                new ChargeablePaymentChannel,
+                new ChargeablePaymentChannel(PaymentSurface::Storefront),
             ],
             'voucher_code' => ['nullable', 'string', 'max:32'],
             'customer_email' => ['nullable', 'required_with:voucher_code,promo_code', 'email', 'max:255'],

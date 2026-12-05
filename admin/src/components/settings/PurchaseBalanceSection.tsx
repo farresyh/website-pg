@@ -30,7 +30,9 @@ export default function PurchaseBalanceSection({
 }) {
   const [botMethodId, setBotMethodId] = useState(platform.bot_topup_payment_method_id === null ? "" : String(platform.bot_topup_payment_method_id));
   const botMethod = paymentMethods.find((m) => String(m.id) === botMethodId) ?? null;
-  const firstOffered = paymentMethods.find((m) => m.is_active) ?? null;
+  // The bot offers what the portal offers for top-ups (ADR-022 2026-12-04 addendum, decision 14).
+  const offeredForTopup = (m: PaymentMethodChoice) => m.is_active && m.offered_reseller_topup;
+  const firstOffered = paymentMethods.find(offeredForTopup) ?? null;
   const [maxRm, setMaxRm] = useState(String(platform.topup_max_sen / 100));
   const [capRm, setCapRm] = useState(String(platform.balance_cap_default_sen / 100));
   const [maxAgeMinutes, setMaxAgeMinutes] = useState(String(platform.bot_command_max_age_minutes));
@@ -128,13 +130,16 @@ export default function PurchaseBalanceSection({
               onChange={setBotMethodId}
               options={[
                 { value: "", label: "First method the portal offers" },
-                ...paymentMethods.map((m) => ({ value: String(m.id), label: m.is_active ? m.label : `${m.label} (switched off)` })),
+                ...paymentMethods.map((m) => ({
+                  value: String(m.id),
+                  label: !m.is_active ? `${m.label} (switched off)` : m.offered_reseller_topup ? m.label : `${m.label} (not offered for top-ups)`,
+                })),
               ]}
               className="w-full"
             />
-            {botMethod && !botMethod.is_active ? (
+            {botMethod && !offeredForTopup(botMethod) ? (
               <p className="mt-1 rounded-lg bg-warning-50 px-3 py-2 text-theme-xs text-warning-600 dark:bg-warning-500/15 dark:text-warning-400">
-                {botMethod.label} is switched off, so the bot uses {firstOffered ? firstOffered.label : "nothing (no method is on)"} until it is back on. The reply always names the method.
+                {botMethod.label} is {botMethod.is_active ? "not offered for top-ups" : "switched off"}, so the bot uses {firstOffered ? firstOffered.label : "nothing (no method is on)"} until it is back on. The reply always names the method.
               </p>
             ) : (
               <p className={HELP}>

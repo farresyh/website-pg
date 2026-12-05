@@ -82,6 +82,8 @@ export interface PaymentMethodChoice {
   label: string;
   channel_code: string;
   is_active: boolean;
+  /** ADR-022 2026-12-04 addendum, decision 14: offered on reseller top-ups. */
+  offered_reseller_topup: boolean;
 }
 
 export interface SettingsIndexResponse {

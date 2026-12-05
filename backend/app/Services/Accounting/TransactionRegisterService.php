@@ -55,7 +55,7 @@ use Illuminate\Support\Carbon;
 final class TransactionRegisterService
 {
     /**
-     * @return list<array{date: string, type: string, reference: string, description: string, supplier: ?string, currency: string, gross_sen: ?int, fee_sen: ?int, cost_sen: ?int, net_sen: ?int, amount_foreign: ?string, status: string, funding_source: ?string}>
+     * @return list<array{date: string, type: string, reference: string, description: string, supplier: ?string, currency: string, gross_sen: ?int, fee_sen: ?int, cost_sen: ?int, net_sen: ?int, amount_foreign: ?string, status: string, funding_source: ?string, gateway_transaction_id: ?string}>
      */
     public function rows(?CarbonInterface $from, ?CarbonInterface $toExclusive, ?string $type = null): array
     {
@@ -77,6 +77,8 @@ final class TransactionRegisterService
             ...$this->withdrawalRows($from, $toExclusive),
         ];
 
+        // Decision 24: every row type carries the column, null where no gateway was involved.
+        $rows = array_map(fn (array $row) => $row + ['gateway_transaction_id' => null], $rows);
         usort($rows, fn (array $a, array $b) => $b['date'] <=> $a['date']);
 
         if ($type !== null) {
@@ -165,7 +167,7 @@ final class TransactionRegisterService
                 'voucher_applied_sen' => (int) $order->voucher_discount,
                 'promo_sen' => (int) $order->promo_discount_sen,
                 'charged_sen' => (int) $order->final_amount,
-                'chip_transaction_id' => $order->payment_gateway === 'chip' ? $order->payment_ref : null,
+                'gateway_transaction_id' => $order->fundingSource() === $order->payment_gateway ? $order->payment_ref : null,
                 'fee_sen' => $order->transaction_fee,
                 // 2026-09-30 audit fix: `cost_price` is a checkout-time
                 // catalog snapshot, not proof the supplier was actually
@@ -193,7 +195,7 @@ final class TransactionRegisterService
                 // distinction as its own machine-readable field (mirrors
                 // `status` already being a column, not text baked into
                 // `description`) rather than a free-text label.
-                'funding_source' => $order->wallet_reseller_id !== null ? 'reseller_wallet' : 'chip',
+                'funding_source' => $order->fundingSource(),
             ])
             ->all();
     }
@@ -243,7 +245,7 @@ final class TransactionRegisterService
                 'net_sen' => (int) ($realizedProfitByOrderId[$order->id] ?? 0),
                 'amount_foreign' => null,
                 'status' => 'active',
-                'funding_source' => $order->wallet_reseller_id !== null ? 'reseller_wallet' : 'chip',
+                'funding_source' => $order->fundingSource(),
             ])
             ->values()
             ->all();
@@ -511,7 +513,7 @@ final class TransactionRegisterService
 
         $attemptsBySubscriptionNumber = MembershipCheckoutAttempt::query()
             ->whereIn('subscription_number', $records->pluck('idempotency_key')->filter()->unique())
-            ->get(['subscription_number', 'total_charged_sen', 'fee_sen'])
+            ->get(['subscription_number', 'gateway', 'payment_ref', 'total_charged_sen', 'fee_sen'])
             ->keyBy('subscription_number');
 
         return $records
@@ -533,7 +535,8 @@ final class TransactionRegisterService
                     'net_sen' => $record->amount_sen,
                     'amount_foreign' => null,
                     'status' => 'active',
-                    'funding_source' => null,
+                    'funding_source' => $attempt?->gateway,
+                    'gateway_transaction_id' => $attempt?->payment_ref,
                 ];
             })
             ->all();
@@ -575,12 +578,9 @@ final class TransactionRegisterService
                 'net_sen' => $topup->amount_sen,
                 'amount_foreign' => null,
                 'status' => 'active',
-                // `funding_source` exists to flag which *orders* were
-                // paid from an already-collected wallet balance (the
-                // double-count risk) — this row's own `type` already
-                // says "reseller_wallet_topup" unambiguously, so it adds
-                // nothing here.
-                'funding_source' => null,
+                // Decision 24: the gateway the top-up was paid on.
+                'funding_source' => $topup->gateway,
+                'gateway_transaction_id' => $topup->chip_payment_ref,
             ])
             ->all();
     }

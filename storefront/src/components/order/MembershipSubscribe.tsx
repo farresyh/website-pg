@@ -74,7 +74,7 @@ export default function MembershipSubscribe({
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([getSubscribeOptions(token), listPaymentChannels()])
+    Promise.all([getSubscribeOptions(token), listPaymentChannels("membership")])
       .then(([opts, chans]) => {
         if (cancelled) return;
         setOptions(opts);

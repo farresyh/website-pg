@@ -33,7 +33,10 @@ import {
   listPaymentMethods,
   updatePaymentMethodStatus,
   updatePaymentMethodFee,
+  updatePaymentMethodSurfaces,
   testPaymentMethod,
+  PAYMENT_SURFACES,
+  type PaymentSurfaceField,
 } from "@/lib/payment-methods";
 import { Switch } from "@/components/ui/switch";
 
@@ -146,6 +149,22 @@ export default function PaymentMethodsPage() {
     }
   }
 
+  async function handleToggleSurface(method: PaymentMethod, field: PaymentSurfaceField) {
+    if (!session) return;
+    try {
+      const updated = await updatePaymentMethodSurfaces(method.id, {
+        offered_storefront: method.offered_storefront,
+        offered_membership: method.offered_membership,
+        offered_reseller_topup: method.offered_reseller_topup,
+        [field]: !method[field],
+      });
+      notify.success("Offered-on updated", method.label);
+      list.mutate((prev) => prev.map((m) => (m.id === method.id ? { ...m, ...updated } : m)));
+    } catch (err) {
+      notify.error("Could not update where it is offered", err instanceof ApiError ? err.message : "Action failed.");
+    }
+  }
+
   async function handleTest(method: PaymentMethod) {
     if (!session) return;
     setTestingId(method.id);
@@ -169,8 +188,8 @@ export default function PaymentMethodsPage() {
       <div className="mb-6">
         <h1 className="text-page-title font-semibold text-ink">Payment Methods</h1>
         <p className="mt-1 text-sm text-ink-muted">
-          Per-channel activation and fee rates (SET-7/SET-11). Every channel starts inactive — confirm it actually
-          works with &quot;Test&quot; before turning it on for checkout.
+          Per-channel activation, where each channel is offered, and fee rates (SET-7/SET-11). Every channel starts
+          inactive — confirm it actually works with &quot;Test&quot; before turning it on for checkout.
         </p>
       </div>
 
@@ -201,6 +220,7 @@ export default function PaymentMethodsPage() {
                   <DataTableTHeadRow>
                     <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Active</DataTableTHeadCell>
                     <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Channel</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Offered on</DataTableTHeadCell>
                     <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Fee</DataTableTHeadCell>
                     <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Last Test</DataTableTHeadCell>
                     <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Actions</DataTableTHeadCell>
@@ -219,6 +239,20 @@ export default function PaymentMethodsPage() {
                           <span className="font-medium text-ink">{method.label}</span>
                           <br />
                           <span className="text-theme-xs text-ink-subtle">{method.channel_code} · {method.gateway}</span>
+                        </DataTableCell>
+                        <DataTableCell className="px-5 py-4 text-theme-sm">
+                          <div className="flex flex-col gap-1.5">
+                            {PAYMENT_SURFACES.map(({ field, label }) => (
+                              <label key={field} className="flex items-center gap-2 whitespace-nowrap text-theme-xs text-ink-muted">
+                                <Switch
+                                  checked={method[field]}
+                                  onChange={() => handleToggleSurface(method, field)}
+                                  ariaLabel={`${method.label}: offered on ${label}`}
+                                />
+                                {label}
+                              </label>
+                            ))}
+                          </div>
                         </DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm">
                           <FeeCell

@@ -32,11 +32,12 @@ class ChipUnsettledFeeTest extends TestCase
     private function settled(Order $order, int $feeSen, string $on): void
     {
         $batch = PaymentSettlement::query()->create([
+            'gateway' => 'chip',
             'date_from' => $on, 'date_to' => $on, 'matched_gross_sen' => 0, 'matched_fee_sen' => 0, 'matched_net_sen' => 0,
             'file_gross_sen' => 0, 'file_fee_sen' => 0, 'file_net_sen' => 0, 'status' => 'matched', 'original_filename' => 'chip.xlsx',
         ]);
         ChipSettledTransaction::query()->create([
-            'transaction_id' => $order->payment_ref, 'matched_type' => 'order', 'matched_id' => $order->id,
+            'gateway' => 'chip', 'transaction_id' => $order->payment_ref, 'payment_ref' => $order->payment_ref, 'matched_type' => 'order', 'matched_id' => $order->id,
             'amount_sen' => $order->final_amount, 'fee_sen' => $feeSen, 'net_amount_sen' => $order->final_amount - $feeSen,
             'acquirer' => 'dnqr', 'settled_on' => $on, 'payment_settlement_id' => $batch->id,
         ]);
@@ -55,5 +56,30 @@ class ChipUnsettledFeeTest extends TestCase
 
         $this->assertSame(3, $position['chip_unsettled_count']);
         $this->assertSame((68419 - 684) + (4208 - 42) + (1100 - 100), $position['assets']['chip_unsettled_net_sen']);
+    }
+
+    /** ADR-022 2026-12-04 addendum, decision 24: CHIP's frozen asset key stays; each declared gateway sits beside it. */
+    public function test_chips_frozen_asset_key_stays_beside_each_gateways(): void
+    {
+        $this->assertSame(['supplier_prepaid_sen', 'chip_unsettled_net_sen', 'hitpay_unsettled_net_sen'], array_keys(app(CashPositionService::class)->asOf(2026, 10)['assets']));
+    }
+
+    /**
+     * Decision 24: a second gateway's payment is its own asset, never CHIP's,
+     * and a settlement row on one gateway never settles another's payment.
+     */
+    public function test_each_gateway_has_its_own_unsettled_asset(): void
+    {
+        $chip = $this->chipOrder(1100, ['transaction_fee' => 100]);
+        $hitpay = $this->chipOrder(2000, ['payment_gateway' => 'hitpay', 'payment_ref' => $chip->payment_ref.'-h', 'transaction_fee' => 38]);
+        // A CHIP row whose id happens to equal the HitPay order's payment id settles nothing on HitPay.
+        $this->settled($hitpay, 38, '2026-10-31');
+
+        $position = app(CashPositionService::class)->asOf(2026, 10);
+
+        $this->assertSame(['supplier_prepaid_sen', 'chip_unsettled_net_sen', 'hitpay_unsettled_net_sen'], array_keys($position['assets']));
+        $this->assertSame(1100 - 100, $position['assets']['chip_unsettled_net_sen']);
+        $this->assertSame(2000 - 38, $position['assets']['hitpay_unsettled_net_sen']);
+        $this->assertSame(['chip' => 1, 'hitpay' => 1], $position['unsettled_counts']);
     }
 }

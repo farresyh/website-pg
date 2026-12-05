@@ -114,4 +114,52 @@ class PaymentGatewayControllerTest extends TestCase
         $this->assertFalse($response->json('connection_probe.connection_ok'));
         Http::assertNothingSent();
     }
+
+    /** ADR-022 2026-12-04 addendum, decision 18: the adapter's declaration drives the screen. */
+    public function test_index_lists_each_declared_gateway_with_its_fields_before_any_save(): void
+    {
+        $this->actingAsAdmin();
+
+        $body = $this->getJson('/api/middleware/payment-gateways')->assertOk()->json();
+
+        $this->assertSame('chip', $body[0]['gateway_key']);
+        $this->assertFalse($body[0]['has_credentials']);
+        $this->assertSame(['secret_key', 'brand_id', 'base_url'], array_column($body[0]['fields'], 'key'));
+        $this->assertTrue($body[0]['fields'][0]['secret']);
+    }
+
+    public function test_a_gateway_with_no_declaration_answers_404(): void
+    {
+        $this->actingAsAdmin();
+
+        $this->putJson('/api/middleware/payment-gateways/nope', ['api_config' => ['secret_key' => 'x']])->assertNotFound();
+        $this->assertSame(0, PaymentGateway::query()->count());
+    }
+
+    public function test_only_declared_fields_are_stored(): void
+    {
+        $this->actingAsAdmin();
+        Http::fake(['*' => Http::response(['ok' => true])]);
+
+        $this->putJson('/api/middleware/payment-gateways/chip', [
+            'api_config' => ['secret_key' => 'sk', 'brand_id' => 'b', 'injected' => 'nope'],
+        ])->assertOk();
+
+        $this->assertSame(['secret_key' => 'sk', 'brand_id' => 'b'], PaymentGateway::query()->firstOrFail()->api_config);
+    }
+
+    /** ADR-022 2026-12-04 addendum, decision 25. */
+    public function test_settlement_alert_days_default_to_3_and_can_be_set_before_any_credential(): void
+    {
+        $this->actingAsAdmin();
+
+        $this->assertSame(3, collect($this->getJson('/api/middleware/payment-gateways')->json())->firstWhere('gateway_key', 'chip')['settlement_alert_days']);
+
+        $this->patchJson('/api/middleware/payment-gateways/chip/settlement-alert', ['settlement_alert_days' => 5])
+            ->assertOk()->assertJsonPath('settlement_alert_days', 5)->assertJsonPath('has_credentials', false);
+        $this->assertSame(5, PaymentGateway::settlementAlertDays('chip'));
+
+        $this->patchJson('/api/middleware/payment-gateways/chip/settlement-alert', ['settlement_alert_days' => 0])->assertUnprocessable();
+        $this->patchJson('/api/middleware/payment-gateways/nope/settlement-alert', ['settlement_alert_days' => 5])->assertNotFound();
+    }
 }

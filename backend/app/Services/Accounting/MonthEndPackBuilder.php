@@ -8,10 +8,11 @@ use App\Models\CampaignMonthStatement;
 use App\Models\PaymentSettlement;
 use App\Models\Supplier;
 use App\Models\SupplierBalanceSnapshot;
-use App\Models\SupplierTransfer;
 use App\Models\SupplierLedgerEntry;
+use App\Models\SupplierTransfer;
 use App\Services\Affiliate\AffiliateStatementService;
 use App\Services\Campaign\CampaignStatementPdf;
+use App\Services\Payment\PaymentGatewayFactory;
 use App\Support\Csv;
 use App\Support\MalaysiaTime;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -41,6 +42,7 @@ final class MonthEndPackBuilder
         private readonly AccountingEvidenceService $evidence,
         private readonly BudgetEnvelopeService $envelopes,
         private readonly ChipReconciliationReport $chip,
+        private readonly PaymentGatewayFactory $gateways,
         private readonly TransactionRegisterService $register,
         private readonly SupplierBalanceSnapshotService $supplierBalances,
         private readonly AffiliateStatementService $affiliateStatements,
@@ -71,7 +73,6 @@ final class MonthEndPackBuilder
 
         $proofs = $this->evidence->proofsFor($year, $month, fresh: true);
         $directors = $this->envelopes->directorAccounts($year, $month);
-        $chip = $this->chip->forMonth($year, $month);
         $suppliers = $this->supplierRows($year, $month);
         [$from, $toExclusive] = MonthlyAccountingSummaryService::monthBounds($year, $month);
 
@@ -110,16 +111,21 @@ final class MonthEndPackBuilder
             $add("05-profit-line-details/{$key}.csv", $this->lineCsv($rows), 'Rows behind: '.MonthEndPackLabels::profit($key));
         }
 
-        $add("06-chip/transactions-settled-{$prefix}.csv", Csv::toString(
-            ['Transaction', 'Settled on', 'Settlement', 'Matched to', 'Reference', 'Gross (RM)', 'CHIP fee (RM)', 'Our fee (RM)', 'Net (RM)', 'Gross mismatch'],
-            array_map(fn (array $t) => [$t['transaction_id'], $t['settled_on'], $t['settlement_id'], $t['matched_type'], $t['matched_reference'] ?? '', Csv::rm($t['gross_sen']), Csv::rm($t['chip_fee_sen']), Csv::rm($t['our_fee_sen']), Csv::rm($t['net_sen']), $t['gross_mismatch'] ? 'YES' : ''], $chip['transactions']),
-        ), 'CHIP transactions settled in the month, from the reconciled rows');
-        $add("06-chip/payouts-{$prefix}.csv", Csv::toString(
-            ['Settlement', 'Period', 'Transactions', 'Gross (RM)', 'Fee (RM)', 'Net paid out (RM)', 'Bank amount recorded (RM)'],
-            array_map(fn (array $p) => [$p['settlement_id'], $p['period'] ?? '', $p['transactions'], Csv::rm($p['gross_sen']), Csv::rm($p['fee_sen']), Csv::rm($p['net_sen']), Csv::rm($p['bank_amount_recorded_sen'])], $chip['payouts']),
-        ), 'One line per CHIP payout: tick each against the bank statement');
-        foreach (PaymentSettlement::query()->whereIn('id', array_column($chip['payouts'], 'settlement_id'))->whereNotNull('file_path')->get() as $settlement) {
-            $this->addStoredFile($zip, $index, config('filesystems.accounting_disk'), $settlement->file_path, "06-chip/original-files/settlement-{$settlement->id}-".($settlement->original_filename ?? basename($settlement->file_path)), 'CHIP settlement file as uploaded');
+        // ADR-022 2026-12-04 addendum, decision 24: one folder per gateway (CHIP's keeps its name, 06-chip).
+        foreach ($this->gateways->keys() as $gateway) {
+            $report = $this->chip->forMonth($year, $month, $gateway);
+            $name = MonthEndPackLabels::gatewayName($gateway);
+            $add("06-{$gateway}/transactions-settled-{$prefix}.csv", Csv::toString(
+                ['Transaction', 'Settled on', 'Settlement', 'Matched to', 'Reference', 'Gross (RM)', "{$name} fee (RM)", 'Our fee (RM)', 'Net (RM)', 'Gross mismatch'],
+                array_map(fn (array $t) => [$t['transaction_id'], $t['settled_on'], $t['settlement_id'], $t['matched_type'], $t['matched_reference'] ?? '', Csv::rm($t['gross_sen']), Csv::rm($t['chip_fee_sen']), Csv::rm($t['our_fee_sen']), Csv::rm($t['net_sen']), $t['gross_mismatch'] ? 'YES' : ''], $report['transactions']),
+            ), "{$name} transactions settled in the month, from the reconciled rows");
+            $add("06-{$gateway}/payouts-{$prefix}.csv", Csv::toString(
+                ['Settlement', 'Period', 'Transactions', 'Gross (RM)', 'Fee (RM)', 'Net paid out (RM)', 'Bank amount recorded (RM)'],
+                array_map(fn (array $p) => [$p['settlement_id'], $p['period'] ?? '', $p['transactions'], Csv::rm($p['gross_sen']), Csv::rm($p['fee_sen']), Csv::rm($p['net_sen']), Csv::rm($p['bank_amount_recorded_sen'])], $report['payouts']),
+            ), "One line per {$name} payout: tick each against the bank statement");
+            foreach (PaymentSettlement::query()->whereIn('id', array_column($report['payouts'], 'settlement_id'))->whereNotNull('file_path')->get() as $settlement) {
+                $this->addStoredFile($zip, $index, config('filesystems.accounting_disk'), $settlement->file_path, "06-{$gateway}/original-files/settlement-{$settlement->id}-".($settlement->original_filename ?? basename($settlement->file_path)), "{$name} settlement file as uploaded");
+            }
         }
 
         $add("07-supplier-balances-{$prefix}.csv", Csv::toString(

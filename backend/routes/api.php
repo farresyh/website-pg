@@ -129,6 +129,7 @@ use App\Http\Controllers\VoucherPreviewController;
 use App\Http\Controllers\Webhooks\ChipWebhookController;
 use App\Http\Controllers\Webhooks\DigiflazzWebhookController;
 use App\Http\Controllers\Webhooks\GamevionWebhookController;
+use App\Http\Controllers\Webhooks\HitPayWebhookController;
 use App\Http\Controllers\Webhooks\OpenWaWebhookController;
 use App\Http\Middleware\EnsureResellerApiKey;
 use Illuminate\Support\Facades\Route;
@@ -825,6 +826,8 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
     Route::middleware('admin.role:super_admin')->prefix('middleware/payment-gateways')->group(function () {
         Route::get('/', [PaymentGatewayController::class, 'index']);
         Route::put('/{gatewayKey}', [PaymentGatewayController::class, 'update'])->middleware('mfa.stepup');
+        // ADR-022 2026-12-04 addendum, decision 25: an alert threshold, not a credential, so no step-up.
+        Route::patch('/{gatewayKey}/settlement-alert', [PaymentGatewayController::class, 'updateSettlementAlert']);
     });
 
     // ADR-151 decision 14 — owned brands' server-side tracking secrets.
@@ -1302,6 +1305,7 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::get('/', [PaymentMethodController::class, 'index']);
         Route::patch('/{payment_method}/status', [PaymentMethodController::class, 'updateStatus']);
         Route::patch('/{payment_method}/fee', [PaymentMethodController::class, 'updateFee']);
+        Route::patch('/{payment_method}/surfaces', [PaymentMethodController::class, 'updateSurfaces']);
         Route::post('/{payment_method}/test', [PaymentMethodController::class, 'test']);
     });
 
@@ -1384,6 +1388,11 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
 Route::post('/webhooks/chip', [ChipWebhookController::class, 'handle'])
     ->middleware('throttle:600,1,webhook-chip')
     ->name('webhooks.chip');
+
+// ADR-022 2026-12-04 addendum, decision 10: HitPay's registered event webhook; same throttle as CHIP's.
+Route::post('/webhooks/hitpay', [HitPayWebhookController::class, 'handle'])
+    ->middleware('throttle:600,1,webhook-hitpay')
+    ->name('webhooks.hitpay');
 
 // ADR-069 — Digiflazz async-delivery finalization (the ADR-032
 // decision 4 half, deferred through ADR-032's own build and ADR-067).

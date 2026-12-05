@@ -89,6 +89,7 @@ class SettlementRecheckTest extends TestCase
     private function settlement(): PaymentSettlement
     {
         return PaymentSettlement::query()->create([
+            'gateway' => 'chip',
             'date_from' => '2026-10-20', 'date_to' => '2026-10-20',
             'matched_gross_sen' => 0, 'matched_fee_sen' => 0, 'matched_net_sen' => 0,
             'file_gross_sen' => 0, 'file_fee_sen' => 0, 'file_net_sen' => 0,
@@ -99,7 +100,7 @@ class SettlementRecheckTest extends TestCase
     private function settled(PaymentSettlement $settlement, string $transactionId, ?ChipTransactionMatchType $type, ?int $id, int $amountSen): ChipSettledTransaction
     {
         return ChipSettledTransaction::query()->create([
-            'transaction_id' => $transactionId,
+            'gateway' => 'chip', 'transaction_id' => $transactionId, 'payment_ref' => $transactionId,
             'matched_type' => $type?->value,
             'matched_id' => $id,
             'local_gross_sen' => $type === null ? null : $amountSen,

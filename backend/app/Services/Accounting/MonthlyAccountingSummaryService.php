@@ -16,6 +16,7 @@ use App\Models\VoucherRedemption;
 use App\Services\Campaign\CampaignFeeSchedule;
 use App\Services\Clip\ClipCreditService;
 use App\Services\Ledger\LedgerOwnerType;
+use App\Services\Payment\PaymentGatewayFactory;
 use App\Services\Rebate\RebateLiability;
 use App\Services\Report\ReportService;
 use App\Support\MalaysiaTime;
@@ -121,7 +122,9 @@ final class MonthlyAccountingSummaryService
             'sales_revenue_sen' => $this->salesRevenue($from, $toExclusive),
             'membership_revenue_sen' => $this->membershipRevenue($from, $toExclusive),
             ...$this->costOfSales->forPeriod($from, $toExclusive),
-            'payment_processing_gain_loss_sen' => $this->paymentProcessingGainLoss($from, $toExclusive),
+            'payment_processing_gain_loss_sen' => array_sum($byGateway = $this->paymentProcessingGainLoss($from, $toExclusive)),
+            // ADR-022 2026-12-04 addendum, decision 24: the same total by gateway, information only.
+            ...array_combine(array_map(fn (string $g) => "payment_processing_gain_loss_{$g}_sen", array_keys($byGateway)), $byGateway),
             'supplier_prepaid_topup_sen' => $this->supplierTransfersSent($from, $toExclusive, payAfter: false),
             'pay_after_supplier_payments_sen' => $this->supplierTransfersSent($from, $toExclusive, payAfter: true),
             'bank_transfer_fees_sen' => $this->bankTransferFees($from, $toExclusive),
@@ -444,8 +447,13 @@ final class MonthlyAccountingSummaryService
      * `file_fee_sen` still includes it (ADR-110 2026-11-19 addendum; it
      * showed November 2026 at -RM14.81 for a real -RM0.03). An unmatched
      * transaction has no fee of ours, so CHIP's fee on it counts as a loss.
+     * Per gateway (ADR-022 2026-12-04 addendum, decision 24): every declared
+     * gateway, plus any gateway a settled row carries, so the total never
+     * drops a row.
+     *
+     * @return array<string, int>
      */
-    private function paymentProcessingGainLoss(Carbon $from, Carbon $toExclusive): int
+    private function paymentProcessingGainLoss(Carbon $from, Carbon $toExclusive): array
     {
         $settlementIds = PaymentSettlement::query()
             // Settlement windows are KL calendar dates, so compare against
@@ -454,12 +462,15 @@ final class MonthlyAccountingSummaryService
             ->where('date_to', '<', $toExclusive->copy()->setTimezone(MalaysiaTime::TIMEZONE)->toDateString())
             ->select('id');
 
-        $totals = ChipSettledTransaction::query()
+        $byGateway = ChipSettledTransaction::query()
             ->whereIn('payment_settlement_id', $settlementIds)
-            ->selectRaw('COALESCE(SUM(local_fee_sen), 0) as our_fee, COALESCE(SUM(fee_sen), 0) as chip_fee')
-            ->first();
+            ->groupBy('gateway')
+            ->selectRaw('gateway, COALESCE(SUM(local_fee_sen), 0) - COALESCE(SUM(fee_sen), 0) as gain')
+            ->pluck('gain', 'gateway');
 
-        return (int) $totals->our_fee - (int) $totals->chip_fee;
+        $keys = array_values(array_unique([...app(PaymentGatewayFactory::class)->keys(), ...$byGateway->keys()->all()]));
+
+        return array_combine($keys, array_map(fn (string $g) => (int) ($byGateway[$g] ?? 0), $keys));
     }
 
     /**

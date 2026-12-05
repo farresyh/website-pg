@@ -34,6 +34,8 @@ use App\Services\OpenWa\OpenWaClient;
 use App\Services\Payment\Chip\ChipCredentialResolver;
 use App\Services\Payment\Chip\ChipGateway;
 use App\Services\Payment\Fake\FakePaymentGateway;
+use App\Services\Payment\HitPay\HitPayCredentials;
+use App\Services\Payment\HitPay\HitPayGateway;
 use App\Services\Payment\PaymentGateway;
 use App\Services\Payment\PaymentGatewayFactory;
 use App\Services\PlayerValidation\MlbbPlayerValidator;
@@ -273,7 +275,26 @@ class AppServiceProvider extends ServiceProvider
             );
         });
 
+        // ADR-022 2026-12-04 addendum: HitPay (Touch 'n Go). Faked for e2e like CHIP.
+        $this->app->bind('payment-gateway.hitpay', function ($app) {
+            if ($app->environment('e2e')) {
+                return new FakePaymentGateway;
+            }
+
+            $credentials = $app->make(HitPayCredentials::class)->resolve();
+
+            return new HitPayGateway(
+                apiUrl: $credentials['api_url'],
+                apiKey: $credentials['api_key'],
+                salt: $credentials['salt'],
+                timeoutSeconds: config('services.hitpay.timeout'),
+                connectTimeoutSeconds: config('services.hitpay.connect_timeout'),
+            );
+        });
+
         $this->app->singleton(PaymentGatewayFactory::class);
+        // ADR-022 2026-12-04 addendum, decision 18: each gateway's credential declaration.
+        $this->app->tag([ChipCredentialResolver::class, HitPayCredentials::class], 'payment-gateway-credentials');
         // ADR-136 decision 33: one resolver, so a test's fake model sticks.
         $this->app->singleton(ChatModels::class);
 

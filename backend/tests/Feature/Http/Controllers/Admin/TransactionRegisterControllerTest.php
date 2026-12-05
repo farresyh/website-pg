@@ -67,6 +67,8 @@ class TransactionRegisterControllerTest extends TestCase
         $order = Order::query()->create(['placed_via' => 'storefront',
             'affiliate_id' => $this->primaryAffiliate()->id,
             'order_number' => 'KRS-REG-1',
+            'payment_gateway' => 'chip',
+            'payment_ref' => 'chip-reg-1',
             'customer_email' => 'buyer@example.com',
             'player_id' => '1',
             'game_id' => $game->id,
@@ -102,6 +104,12 @@ class TransactionRegisterControllerTest extends TestCase
         $this->assertSame(100, $row['net_sen']);
         $this->assertSame('Digiflazz', $row['supplier']);
         $this->assertSame('chip', $row['funding_source']);
+        $this->assertSame('chip-reg-1', $row['gateway_transaction_id']);
+
+        // ADR-022 2026-12-04 addendum, decision 24: a voucher that covered the whole order is its funding source.
+        $order->update(['final_amount' => 0, 'voucher_discount' => 1100]);
+        $row = collect($this->getJson('/api/accounting/transactions')->json('data'))->firstWhere('reference', 'KRS-REG-1');
+        $this->assertSame(['voucher', null], [$row['funding_source'], $row['gateway_transaction_id']]);
     }
 
     /**

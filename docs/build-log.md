@@ -3753,3 +3753,96 @@ Curlec support answered the founder's 2026-12-03 questions: S2S for wallets, car
 - Locally, `php artisan test` still dies on the gallery 6000×6000 image test (memory). The rest of the suite (`vendor/bin/phpunit --exclude-filter test_store_rejects_a_file_over_the_dimension_limit`) gives 4,620 tests, all passing.
 
 **Verified.** Backend suite as above. Admin `tsc`, `eslint`, `npm test` (29) and `next build` pass. Dev DB migrated with plain `migrate`. Not yet checked against prod. After the release, read the first hourly readings and the Accounting page on prod, then close item 215 and TECH-05 in the accounting log.
+
+## 2026-12-04 — Release #955: supplier balance readings (item 215), Curlec prerequisites, PekanClip PR 7–8 and landing
+
+The founder asked for it after item 215 merged. `staging` → `main`, merge `ce0ac9af`, carrying #947–#954.
+
+**CI and deploy:** the release PR green; the `main` run `47409088814` green in every job including `deploy`. Forge switched `current` to release `84891291` at 19:40:54 UTC; the four migrations ran in batch 94.
+
+**Checked after release (read-only):**
+- `/api/health` answered 503 (`scheduler: false`) from 19:40 to 19:45 UTC. `supplier-balance-refresh` is now judged against its new five-minute cron, and its last run was the old daily one (00:00 UTC). It ran at 19:45 and health went back to ok. Expect this once whenever a CRITICAL task's cron is shortened.
+- The first reading (19:45:08 UTC, scheduled): Digiflazz 87,075,740 IDR = our ledger 87,075,740 (1,735 entries), nothing in flight, `compared`, difference 0. `balance_checked_at` set, `last_test_result` success.
+- `payment_methods`: `fpx` (active), `fpx_b2b1` (inactive since 2026-10-29, unchanged), `duitnow_qr` (active); `/api/catalog/payment-methods` lists DuitNow QR and FPX.
+- Admin Accounting → Suppliers shows DigiFlazz's last reading, and its Readings page lists the 19:45 row (Chrome, founder's session).
+
+**After release:** item 215 closed. The Readings page moved to `useListQuery` (the ADR-104 list hook) in the docs PR for this release, so a slow filter response can't land on a newer one.
+
+## 2026-12-05 — Item 212 PR 1a: gateway-neutral payment seams (ADR-022 2026-12-04 addendum, decisions 8, 13, 14, 16, 18)
+
+**What shipped (branch `feature/payment-seams`, five commits).** No CHIP behaviour change.
+- **`PaymentEventRouter`.** One place routes a verified webhook event to an order, a membership attempt or a top-up attempt by `(gateway, our reference)`. `ChipWebhookController` now only verifies, parses and calls it. The gateway check means one gateway never pays another's record. Orders keep the strict match: `payment_ref` must exist and equal the event's id when the event carries one. A blank id (HitPay test 5) matches on our reference.
+- **One payable window.** `services.payment.payable_minutes` (30) replaces CHIP's hardcoded `due`, the top-up `EXPIRY_MINUTES` and the order and membership sweeps' `pending_after_minutes`. Production read 30/30 for those, the defaults, so nothing moves.
+- **Surfaces per method.** `payment_methods.offered_storefront/_membership/_reseller_topup`, default on. Every lookup names its surface. The bot's `.topupbaki` default, the portal list (`?surface=reseller_topup`) and Membership (`?surface=membership`) each read their own. Middleware → Payment Methods has an "Offered on" column. Settings → Purchase Balance marks a bot method that is not offered for top-ups.
+- **Membership lock.** `requestPayment()` locks the attempt row and re-checks `checkout_url` before asking the gateway, as orders do (M-7). A new two-process test (`MembershipCheckoutResumeConcurrencyTest`) calls the gateway twice without the lock and once with it.
+- **Credentials per adapter.** `PaymentGatewayCredentials` (`gatewayKey`, `fields`, `probe`), tagged; `ChipCredentialResolver` is CHIP's. The Middleware controller stores only declared fields, masks secrets and answers 404 for an undeclared key. The admin Payment Gateways screen reads the fields from the API.
+
+**HitPay replies.** Recorded in ADR-022's 2026-12-05 addendum: fee = `all_inclusive_fee`, no SST, expiry never stops a Touch 'n Go payment, refunds and a Reserve lower payouts. The founder sent follow-up questions the same day.
+
+**Gotchas.**
+- The FinancialScenario seeder sent `orders.reference_number` (the supplier reference) as CHIP's `reference`. Real CHIP echoes `order_number`, which is what CheckoutService sends. The old `payment_ref`-only match hid it; the router's reference match exposed it. Fixed in the seeder.
+- A first draft also checked the payment id on attempts. That would have dropped a real payment after decision 16's race (two creates, the stored id naming the other purchase), so attempts stay matched on reference alone.
+- A first draft of the Membership lock re-checked `payment_ref` too. A CHIP attempt with an id but no URL could then no longer ask for its link again, so the re-check is `checkout_url` only, as `ensureCheckoutUrl()` already read.
+
+**Verified.** Backend suite 4,633 passing (`vendor/bin/phpunit --exclude-filter test_store_rejects_a_file_over_the_dimension_limit`; the gallery test still runs out of memory in a full local run). Concurrency `Membership|Checkout` 9 passing on MySQL. Admin, storefront and portal `tsc` clean; admin `eslint` clean on the touched files. Dev DB migrated with plain `migrate`. Throwaway backend + admin dev server with Playwright: the "Offered on" switch sent `PATCH …/surfaces` with the three flags and the row updated; Payment Gateways built CHIP's card and edit form from the API's fields.
+
+## 2026-12-05 — Item 212 PR 1b: per-gateway accounting (ADR-022 2026-12-04 addendum, decision 24 and the CHIP half of 25)
+
+**What shipped (branch `feature/per-gateway-accounting`, three code commits).** With CHIP alone, every figure is the same as before. The rules and their reasons are in ADR-022's second 2026-12-05 addendum.
+- **Settlements carry their gateway.** `payment_settlements.gateway`; `chip_settled_transactions.gateway` and `payment_ref` (backfilled `chip` and `transaction_id`), unique `(gateway, transaction_id)`. The table keeps its name. Matching, "paid, not settled" and the unsettled list filter orders, memberships and top-ups by gateway. Re-check asks the record's own gateway.
+- **Cash position:** one `{gateway}_unsettled_net_sen` asset per declared gateway, CHIP's key unchanged, plus `unsettled_counts`. The month-close payload carries `asset_labels`; the Cash Equation table renders whatever assets the payload has.
+- **Gain/loss** gets `payment_processing_gain_loss_<gateway>_sen` beside the unchanged total. **Register and orders workbook** label an order's funding source by `Order::fundingSource()` (wallet, voucher, or its gateway). Every register row has `gateway_transaction_id`. **Month-end pack:** one `06-<gateway>/` folder each.
+- **Guard:** `NoChipLiteralOutsideItsAdapterTest` fails on a quoted `'chip'` outside CHIP's adapter, smoke and testing commands.
+- **Late-settlement alert (CHIP):** `payment_gateways.settlement_alert_days` (empty = 3) on the Payment Gateways screen, a Dashboard "Not settled" item, and a daily 09:00 KL email (`app:check-late-settlements`).
+
+**Prod facts that shaped it (read-only, 2026-12-05).**
+- Settlement uploads were 1 to 15 days apart (11 files, 2026-09-19 to 2026-12-02). 156 payments were more than 3 days old and unsettled. Counting from the last day the files cover, 0 are overdue. So the alert counts from that day, not from today.
+- Every real paid non-wallet order is `chip`: 1,352 charged and 25 covered by a voucher. Those 25 now read `voucher` in the register. The one order with a null gateway is a test order.
+- The "before" proof for the post-release check: November's `chip_unsettled_net_sen` 406,175 (49 rows) and `supplier_prepaid_sen` 1,890,914; settlement rows 1,133 (fee 71,590, amount 6,239,655); settlements 11.
+
+**Gotchas.**
+- Saving the alert days for a gateway with no row hit `api_config NOT NULL`. The row is now created with an empty config. CHIP's resolver falls back to `.env` field by field, so an empty row changes no credential.
+- A first draft summed gain/loss only over declared gateways, which would have dropped a row whose gateway was later removed. The breakdown now also lists any gateway the rows carry.
+- The month-close Cash Equation table could not be reached in a throwaway database, because November was blocked behind an unclosed October. Its payload (`asset_labels`) is covered by `MonthCloseControllerTest` instead.
+
+**HitPay's third reply** is recorded in the same addendum: the Reserve is readable by `GET /v1/balances`; charges carry `refunded_amount`/`refunded_at`; refund rights follow the staff role; `charge.created` has no `reference_number`.
+
+**Verified.**
+- Backend suite: 4,643 passing (`vendor/bin/phpunit --exclude-filter test_store_rejects_a_file_over_the_dimension_limit`).
+- Both migrations on MySQL (concurrency run): the unique and the index exist, and `settlement_alert_days` is `smallint unsigned NULL`.
+- Dev DB migrated with plain `migrate`. Admin `tsc` and `eslint` clean.
+- Browser check (throwaway backend, admin dev server, Playwright): the Dashboard showed "Not settled — 1 payment past the gateway's settlement days". On Payment Gateways, the days field sent `PATCH …/settlement-alert {"settlement_alert_days":5}` and kept 5 after a reload.
+- **After release:** re-run the read-only proof. November's lines must match the figures above, and the settlement-row COUNT and SUM must be unchanged.
+
+## 2026-12-05 — Item 212 PR 2: `HitPayGateway` for Touch 'n Go (ADR-022 2026-12-04 addendum, decisions 3, 6, 9–12, 15, 17–20)
+
+**Why now.** The founder chose to go live on HitPay without waiting one to two weeks for Curlec's server-to-server answer (ADR-022's third 2026-12-05 addendum). PR 1b (#958) was merged first.
+
+**What shipped (branch `feature/hitpay-gateway`).**
+- `HitPayGateway`. Each payment is one direct-link request for Touch 'n Go (`tng_a` → `touch_n_go`). The decoded link is kept in `hitpay_direct_links`, because HitPay's GET has none. Status is mapped per decision 11. Cancel never deletes. Amounts are read to sen without floats, MYR only.
+- `POST /api/webhooks/hitpay`. The HMAC is checked, then a completed payment request or a succeeded charge goes through `PaymentEventRouter`.
+- `HitPayCredentials`: API key, webhook salt, API URL. The probe is `GET /v1/balances`.
+- `PaymentRequest::customerReference` (`{brand} {reference}`) is what the wallet shows the customer.
+- The Touch 'n Go row: 1.9%, storefront and Membership, **off**.
+- Storefront: Touch 'n Go's own mark, and a neutral note in place of "Powered by CHIP" in the picker.
+
+**Found on the way (read-only and probe).**
+- `GET /v1/charges/a360ab6e…` (the 2026-12-04 test charge) carries our reference as `order_reference_number`; its `reference_number` is null and `payment_request_id` is filled.
+- `GET /v1/balances`: available 0, pending 0.99, reserve 0.
+- `GET /v1/payouts` is empty: HitPay pays out only from RM5 (founder, from HitPay).
+- A live probe through the adapter (create, then delete) answered 201 with a direct link on `m.tngdigital.com.my`; the DELETE answered 200.
+
+**Gotchas.**
+- `HITPAY_API_URL` is the host without `/v1`; the first read-only GET 404ed until the paths carried `/v1`.
+- A data migration that inserts a payment method changed every test that counts methods. It now inserts only where methods already exist (production).
+- Declaring HitPay adds `hitpay_unsettled_net_sen` (0) and a HitPay gain/loss breakdown beside CHIP's. CHIP's frozen keys are unchanged.
+- The `'chip'` guard matched the display name `'CHIP'`; it now matches the key exactly.
+- `phpunit.xml`, `phpunit.concurrency.xml` and the e2e boot blank `HITPAY_API_KEY`/`HITPAY_SALT`, so no test reads the live key.
+
+**Verified.** Backend suite: 4,662 passing. Storefront `tsc` and `eslint` clean. Dev DB migrated with plain `migrate`.
+
+**Before switching on (founder):**
+1. Register the webhook `https://api.pekangame.space/api/webhooks/hitpay` in HitPay (Developers → Webhook Endpoints, payment request and charge events).
+2. Enter the API key and that webhook's salt in Middleware → Payment Gateways.
+3. Press Test on the Touch 'n Go row.
+4. Make one real RM1 payment.

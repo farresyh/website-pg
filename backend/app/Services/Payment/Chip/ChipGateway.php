@@ -47,7 +47,7 @@ use Illuminate\Support\Facades\Http;
  *    `blocked` is `error` but for a failed fraud check). Everything
  *    else (`created`, `hold`, `pending_*`, `refunded`, `released`,
  *    `preauthorized`) is still in flight.
- *  - `createPayment()` sends `due` (+30 minutes) and
+ *  - `createPayment()` sends `due` (+ the payable window) and
  *    `purchase.due_strict: true` on every purchase, so a purchase
  *    this platform creates can always reach a real terminal status —
  *    without `due_strict`, CHIP's own default lets a purchase sit at
@@ -75,6 +75,9 @@ use Illuminate\Support\Facades\Http;
  */
 final class ChipGateway implements PaymentGateway
 {
+    /** The gateway key: `payment_methods.gateway`, the factory binding, settlement rows (ADR-022 2026-12-04 addendum, decision 24). */
+    public const KEY = 'chip';
+
     private const PUBLIC_KEY_CACHE_KEY = 'payment-gateway.chip.public_key';
 
     private const PUBLIC_KEY_REFRESH_COOLDOWN_KEY = 'payment-gateway.chip.public_key.refresh_cooldown';
@@ -119,14 +122,10 @@ final class ChipGateway implements PaymentGateway
             'reference' => $request->referenceId,
             // ADR-110 PR-A decision 2 — top-level per CHIP's own
             // PurchaseBody schema (`due_strict` above is the only
-            // due-related field nested under `purchase`). 30 minutes
-            // matches this codebase's existing "how long do we give
-            // someone to pay" convention (`wallet_topup_attempts`,
-            // `payment_reconciliation.pending_after_minutes`), applied
-            // uniformly to every PaymentRequest caller — order
-            // checkout, membership subscribe, wallet top-up, and the
-            // channel test-probe alike.
-            'due' => Carbon::now()->addMinutes(30)->timestamp,
+            // due-related field nested under `purchase`). The one payable
+            // window (ADR-022 2026-12-04 addendum, decision 8), applied to
+            // every PaymentRequest caller alike.
+            'due' => Carbon::now()->addMinutes((int) config('services.payment.payable_minutes'))->timestamp,
             // Server-to-server paid notification (ADR-022 2026-09-04
             // addendum). `success_redirect`/`failure_redirect` below are
             // only the customer's browser landing — never trusted to move

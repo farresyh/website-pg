@@ -60,7 +60,7 @@ class SettingsController extends Controller
             'footer' => $this->footerFor($affiliate),
             'platform' => PlatformSettings::current(),
             // ADR-076 2026-11-12 addendum: the choices for `.topupbaki`'s method, switched-off ones included (flagged).
-            'payment_methods' => PaymentMethod::query()->orderBy('category')->orderBy('label')->get(['id', 'label', 'channel_code', 'is_active']),
+            'payment_methods' => PaymentMethod::query()->orderBy('category')->orderBy('label')->get(['id', 'label', 'channel_code', 'is_active', 'offered_reseller_topup']),
         ]);
     }
 
