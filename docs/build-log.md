@@ -2189,3 +2189,13 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 **Memory (outside the repo).** `project_current_state` (32 KB of LATEST-N entries) and the PekanClip memory (19 KB build diary, still saying "NOT released") rewritten as short pointers; three stale descriptions fixed. Two facts found only in memory moved into PRD §16: HitPay confirmed no Reserve is held (2026-12-05), and the founder ticks Payout Created on the HitPay webhook before item 212 PR 3b; item 200 gains the review of PG1 seller @csrapidreloads (two late failures, 2026-12-01 and 12-02).
 
 **Seen during the audit.** On 2026-12-06 GitHub refused to start CI jobs ("recent account payments have failed"); the founder fixed billing and the re-runs passed.
+
+## 2026-12-06 — Trigger checks: item 195 fired (resize MySQL), item 202 reviewed (no change); 8 automatic failovers found
+
+**Why.** Both checks were overdue (195 due 2026-12-03, 202 due 2026-12-06). All read-only on prod.
+
+**Item 195 (ADR-144).** MySQL uptime 34 days (no restart). Pulse's 7-day window holds 11 queries over 1 s on tables under 100 rows (7 since 2026-12-03): primary-key or tiny-table reads of `affiliates`, `affiliate_domains`, `suppliers`, `sessions` and `games` at 1.0–2.6 s, often several in the same second, which is a database-wide pause rather than one bad query. Only one sits inside a nightly backup run. Trigger (c) has fired, so per ADR-144 the cluster goes to 2 GiB with no further grill. The resize is the founder's, in the DigitalOcean console, at a quiet hour (04:00–06:00 MYT). The same check: Pulse's weekly entries 31,304 (−86% from 217k, as ADR-144 expected); backup #144 restored every table, `excluded_tables_absent` empty.
+
+**Item 202 (ADR-147).** In the 14 days since release: 3,313 switch-offs, 101 packages off 10+ times (mostly MLBB Malaysia, PUBG Mobile Global, MLBB Philippines, Where Winds Meet). No on-span under 15 minutes (median on 8 h, median off 2.5 h), so they are real supplier outages, not flicker; 1 of 438 paid orders on those packages failed. Daily `supplier_sync` switch-offs fell from ~200 to under 75 from 2026-12-03. Decision recorded: `resale_min_wait_minutes` stays 0.
+
+**Found.** PRD §14 still listed "the first automatic failover" as not yet seen. Prod has 8 (2026-11-25 to 12-03, all storefront, PG1 → PG2): 6 delivered, 1 delivered after an admin resend, 1 (PG-FXCBXLJY95IB) failed and was compensated with a customer-cash voucher. §14, §15 and §16 corrected; only the first rc 58 hold is still unseen.

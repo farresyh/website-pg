@@ -744,7 +744,7 @@ stock through a Purchase Balance top-up. Switch history: build-log.
 - Google crawling the new game pages (ADR-140; checks on 25 Nov, 9 Dec and 6 Jan 2027, §16 item 178);
 - a KOL link in a real TikTok or Instagram browser (auto-apply, the saved note, the bank logos), and the membership page on a real phone;
 - Approve all's cache forget on Redis (ADR-138): a held row was approved one at a time on 2026-11-07, not yet through Approve all;
-- the first automatic failover and the first rc 58 hold (ADR-147); a held order's "Held until" status on the storefront has only been seen in tests;
+- the first rc 58 hold (ADR-147); a held order's "Held until" status on the storefront has only been seen in tests (automatic failover has run 8 times, checked 2026-12-06);
 - the Price Sync card showing "running" during a sync, and the Horizon long-wait email no longer arriving (#774).
 
 **Earlier releases** are recorded release by release in `docs/build-log.md`
@@ -791,7 +791,7 @@ Status: 🟢 built and in use · 🟡 built, not fully in use (the row says what
 | Payment Gateway (PAY-1..4) | 🟢 Two gateways, chosen per payment method. **CHIP** takes `fpx` (with the bank-direct grid) and `duitnow_qr` (code `dnqr`); `fpx_b2b1` is built but off. **HitPay** takes `tng` (Touch 'n Go) on the storefront and Membership. One webhook route, `POST /api/webhooks/{gateway}`. A failed attempt is final; an unpaid CHIP purchase closes after 30 min; the customer gets `check-payment` and "Try Again". Credentials are in the encrypted `payment_gateways` row (`/middleware/payment-gateways`). Which methods are on: §14. | ADR-022, ADR-110, ADR-130 |
 | Games & Packages (GAME-1..11) | 🟢 GAME-1..11 (GAME-12 dropped). A game or package with order history can't be deleted (ADR-119). Login games have manual packages at an agreed cost (ADR-125). | ADR-029, ADR-119, ADR-125 |
 | Combo Package | 🟢 Several packages sold as one SKU (up to 5 legs). The price is the sum of the legs or an override, never below cost. Each leg has its own references and attempts. A partial delivery is settled by voucher or wallet refund, with a real-cost residual. Combos follow their components on and off, and a component's markup reprices them. Editing a combo's legs is parked (§16). | ADR-028, ADR-046, ADR-094, ADR-106, ADR-107 |
-| Price Sync (SYNC-1..6) | 🟢 Raw sync, then promote to catalog. Price propagation and a sanity guard: floor, held drops, mass-change and status breakers. FX at the landed cost rate (ADR-134). A package goes on only through `PackageActivation`. Partial runs and a stale-supplier email; Product Manager relinks. Under ADR-147, one `PackageAvailability` seam ranks packages on every channel with the supplier cutoff as a preference, and a package resells at the first sync that sees it active. A confirmed seller-unavailable failure fails over once to a sibling; rc 58 holds an order up to 120 min. A failover or hold has not yet happened on prod (§14). | ADR-015/016, ADR-025, ADR-033, ADR-034, ADR-067, ADR-134, ADR-138, ADR-147 |
+| Price Sync (SYNC-1..6) | 🟢 Raw sync, then promote to catalog. Price propagation and a sanity guard: floor, held drops, mass-change and status breakers. FX at the landed cost rate (ADR-134). A package goes on only through `PackageActivation`. Partial runs and a stale-supplier email; Product Manager relinks. Under ADR-147, one `PackageAvailability` seam ranks packages on every channel with the supplier cutoff as a preference, and a package resells at the first sync that sees it active. A confirmed seller-unavailable failure fails over once to a sibling; rc 58 holds an order up to 120 min. Failover has run on prod (8 times by 2026-12-06); a hold has not yet happened (§14). | ADR-015/016, ADR-025, ADR-033, ADR-034, ADR-067, ADR-134, ADR-138, ADR-147 |
 | Digiflazz Seller Optimizer | 🟢 Mode `live` since 2026-11-29. `app:optimize-digiflazz-sellers` reads the buyer panel at 06:00, 19:00 and 23:00 MYT and saves each SKU's cheapest available seller for games set to Auto or Trusted list; Manual games are reported only. Settings: `/middleware/seller-optimizer`. Which games are Auto: §14. Open work: §16 item 200. | ADR-146 |
 | Supplier Management (SUPP-1..5) | 🟢 CRUD, encrypted credentials, balance refresh. One low-balance rule, `SupplierBufferService` (ADR-115), drives the chip, the Dashboard, `/admin/balance` and a daily email. Switching an API supplier off takes its packages and combos off sale. A manual supplier can be on only with an active WhatsApp group (`/admin/suppliers`). | ADR-046, ADR-069, ADR-115, ADR-125, ADR-138 |
 | Orders Management (ORD-1..11) | 🟢 Checkout and fulfilment, Resend (one seam), ORD-10 reconciliation, manual Check from Supplier/Gateway, one compensation guard. KPI cards, toolbar and Excel export; Processing = processing + pending, with a Payment filter. A manual queue handles manual-supplier orders. A late supplier result is kept, emailed and shown, and every reference sent is registered. A super admin can reopen a delivered order or combo leg that the supplier failed late. A daily email lists deliveries at a loss. | ADR-017, ADR-024, ADR-026, ADR-092, ADR-096, ADR-102, ADR-103, ADR-105, ADR-106, ADR-108, ADR-111, ADR-125 |
@@ -864,13 +864,13 @@ before building.
 - **203** PekanClip launch ([ADR-148](./adr/ADR-148-campaign-clippers.md)): all eight build PRs are released; launch waits on TikTok App Review, the YouTube audit, the accountant's answers, DNS and the launch checklist, and a security review against `foundation-security.md` §5a. Details below.
 - **85** Membership WhatsApp reminder: released with its switch off; the founder switches it on and opts in from a real member, then a release drops `night_market_alerts`. Details below.
 - **158** Grade the CS assistant's drafts; PR 4 (Live) is built once a category meets the Live gate ([ADR-136](./adr/ADR-136-customer-support-assistant.md)). Details below.
+- **195** Resize the managed MySQL cluster from 1 GiB to 2 GiB ([ADR-144](./adr/ADR-144-prod-db-capacity-and-telemetry-hygiene.md)): trigger (c) fired at the 2026-12-06 check, so the upgrade goes ahead with no further grill; the founder resizes it in the DigitalOcean console at a quiet hour. Details below.
 - **206** Ask the outside accountant about invoices / e-Invoice for reseller top-ups and affiliate commission. Details below.
 - **11** Sentry (error tracking) is still not set up. Details below.
 
 **D. Waiting on a trigger: don't build early**
 - **212** HitPay payout sync (PR 3b, [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md)): trigger is HitPay's first real payout (RM5 minimum, expected about 2026-12-08 to 12-09). The charge-event 404 fix (#972) is on `staging`, not yet released. Details below.
-- **202** Supplier cutoff and Price Sync revamp ([ADR-147](./adr/ADR-147-supplier-cutoff-and-price-sync-revamp.md)): the flap-churn review on `status_since` data is due 2026-12-06; check the first real failover and hold when they happen. Details below.
-- **195** Managed MySQL 1 GiB → 2 GiB ([ADR-144](./adr/ADR-144-prod-db-capacity-and-telemetry-hygiene.md)): trigger (c), the Pulse check due 2026-12-03, has no recorded result yet. Details below.
+- **202** Supplier cutoff and Price Sync revamp ([ADR-147](./adr/ADR-147-supplier-cutoff-and-price-sync-revamp.md)): the flap-churn review ran 2026-12-06 (no change needed); open only for the first real rc 58 hold. Details below.
 - **178** SEO Search Console checks on 2026-12-09 and 2027-01-06 ([ADR-140](./adr/ADR-140-seo-meta-strategy-and-game-content.md)). Details below.
 - **187** Night Market's six-week success check (ADR-141 decision 29), due about 2027-01-09. Details below.
 - **200** Seller optimizer ([ADR-146](./adr/ADR-146-digiflazz-seller-optimizer.md)): watch failures on cheaper sellers (Trusted list if they fail; the PG1 seller @csrapidreloads failed two orders late, 2026-12-01 and 12-02, so review it), then move the other games to Auto one by one and retire the founder's PC script.
@@ -947,9 +947,21 @@ before building.
     (2026-11-22, merge `55dd9cbf`). Off at supplier and the Product Manager
     cutoff line were seen on prod the same day. No failover or hold has run
     on prod yet (rc 58 has never occurred; rc 66 hit 8 orders before).
-    Open: review flap churn on `status_since` data on 2026-12-06 (ADR-147
-    Consequences; the founder can raise the minimum wait in `/middleware`),
-    and check the first real failover and hold.
+    **Flap-churn review, 2026-12-06** (read-only on prod, 14 days after
+    release): 3,313 switch-offs (2,497 `supplier_sync`, 676 combo cascades);
+    101 packages went off 10 or more times, mostly MLBB Malaysia (30), PUBG
+    Mobile Global (31), MLBB Philippines (19) and Where Winds Meet (9). They
+    are not quick flaps: no package came back on for under 15 minutes
+    before going off again (109 of 1,222 on-spans under an hour; median on
+    8 h, median off 2.5 h). Only 1 of the 438 paid orders on those packages
+    failed. Daily `supplier_sync` switch-offs fell from about 200 to under
+    75 from 2026-12-03. **Decision: keep `resale_min_wait_minutes` at its
+    default 0**; a wait would delay real availability without removing
+    flaps. **Failover:** 8 automatic failovers so far (2026-11-25 to 12-03,
+    all storefront orders, PG1 → PG2): 6 delivered at once; 1 delivered
+    after an admin resend; 1 (PG-FXCBXLJY95IB, RM358.28) failed and was
+    compensated with a customer-cash voucher. Profit stayed above the floor
+    on every one. Open: the first real rc 58 hold (none yet).
 
 187. **Night Market + storefront engagement (ADR-141 2026-11-27 addendum,
     Accepted; ADR-123 2026-11-27 addendum).** Grilled with the founder
@@ -1276,6 +1288,22 @@ before building.
      weekly entries fell by about 87% and the latest backup's restore test
      shows `excluded_tables_absent` empty. A resize fails over briefly: pick a
      quiet hour, then record it here and in `docs/build-log.md`.
+     **Check run 2026-12-06** (read-only on prod): (a) the DigitalOcean alert emails go to the founder, not checked here;
+     (b) MySQL uptime 34 days, no restart; **(c) fired**: Pulse holds 11
+     queries over 1 s on tables under 100 rows in its 7-day window (7 of
+     them since 2026-12-03), primary-key or tiny-table reads of
+     `affiliates` (5 rows), `affiliate_domains` (7), `suppliers` (4),
+     `sessions` (24) and `games` (40) taking 1.0–2.6 s, often several at
+     the same second, so the whole database paused, not one query. Only one
+     (2026-12-02 19:38 UTC) falls inside a nightly backup run; the
+     02:07 UTC database backup ends by 02:08. Pulse's
+     weekly entries are 31,304 (−86% from 217k, as expected), and backup
+     #144 (2026-12-05) restored every table with `excluded_tables_absent`
+     empty. **Next: the founder resizes `topup-prod-mysql` to 2 GiB in the
+     DigitalOcean console** (Databases → the cluster → Resize; it costs
+     about twice the 1 GiB node, see the console). Quiet hour: around
+     04:00–06:00 MYT, clear of the backups at 03:37 and 10:07 MYT. After
+     it, check `/api/health`, Pulse slow queries for a week, and record it.
 
 ## Recently closed (full detail in `docs/build-log.md` or, before 2026-11-20, `docs/build-log-archive.md`; why in `docs/adr.md`)
 
