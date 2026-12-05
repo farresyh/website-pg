@@ -1,6 +1,6 @@
 # ADR-010: Docker for MySQL only, not full Laravel Sail
 
-> **Standing (2026-10-09):** In force. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-06):** In force; a Redis container was added beside MySQL for the queue and cache ([ADR-048](./ADR-048-queue-driver-migration-to-redis-plus-horizon.md)). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted — 2026-07-23
 

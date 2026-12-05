@@ -1,4 +1,4 @@
-# ADR-025: Supplier price-sync sanity guard — floor + swing checks on Gamevion's incoming price (built 2026-08-21)
+# ADR-025: Supplier price-sync sanity guard — floor + swing checks on Gamevion's incoming price
 
 > **Standing (2026-11-06):** In force; decisions 2–5 and 7 revised by [ADR-138](./ADR-138-package-sale-lifecycle.md) (a rise applies at once, a drop of 30% or more is held and keeps selling, no swing switches a package off, Dismiss removed). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 

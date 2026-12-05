@@ -1,4 +1,4 @@
-# ADR-047: Realtime broadcasting — Laravel Reverb + Echo, replacing application-level polling (items 1-3 built 2026-08-27, closed at that scope — see addendum)
+# ADR-047: Realtime broadcasting — Laravel Reverb + Echo, replacing application-level polling
 
 > **Standing (2026-10-09):** In force. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
