@@ -3947,3 +3947,19 @@ The answers feed PR 3.
 - Checked right against production while doing it: unpaid orders expire after 30 minutes (#14), no `customer_cash` voucher has an expiry (0 of 47, #13), Tier 1 RM6.90 and Tier 2 RM19.90 (#9), reseller dormancy 7 days (#19).
 
 **Code.** The Knowledge table showed every question of an entry, so an entry with 20 questions filled the page. A row now shows its first 3 questions and 4 lines of the answer, with "Show all N questions" / "Show less" (`aria-expanded`). Pagination (25 per page) was already there. Checked in a browser on a throwaway sqlite backend with a 20-question entry.
+
+## 2026-12-05 — Item 212 PR 3a: one settlement core, a tab per gateway (ADR-022)
+
+**Why split.** Before building PR 3, a read-only look at HitPay's API on production: no payout yet (available RM0, pending RM342.72, reserve RM0), and a real charge has no `payout_id`, `all_inclusive_fee` or `refunded_amount`, fields the design assumed. The founder chose to build what doesn't depend on a payout's shape now (3a) and the sync after the first real payout (3b). Recorded in ADR-022's last 2026-12-05 addendum.
+
+**What shipped (branch `feature/settlement-core-hitpay-payouts`).**
+- `SettlementReconciliationService::record(gateway, parsed, evidence, admin)`: the one core. The duplicate check, the closed-month refusal, matching on `ParsedSettlementTransaction::paymentRef`, the inserts and the status run in one transaction. CHIP's upload stores the file, then calls it; a refusal deletes the file, as before.
+- New rule: a settlement whose net is not gross less fee is `variance`. On production all 11 CHIP settlements add up, so no CHIP upload changes status.
+- Renames, table untouched: `SettledTransaction` (on `chip_settled_transactions`), `SettlementMatchType`, `SettlementReconciliationReport`.
+- `PaymentGatewayCredentials::settlementSource()` (CHIP `upload`, HitPay `sync`); `GET /api/accounting/settlements` takes `gateway` and lists the gateways; the detail endpoint returns `gateway_name`.
+- Admin: "Payment Settlements" with a tab per gateway (the upload only on CHIP's), the detail page names its gateway and links back to its tab.
+
+**Verified.** Full backend suite 4672 passed; three new core tests (another gateway matched on its payment ref, net short of gross less fee is variance, the same payout refused); admin `tsc` and `eslint` clean; browser check on a throwaway sqlite backend (CHIP tab with upload, HitPay tab with the sync note, HitPay detail page and its back link).
+
+**Gotcha.** The renames had to run with `xargs`: a zsh `for f in $files` doesn't split words, so the first pass edited nothing.
+
