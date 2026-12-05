@@ -3785,3 +3785,31 @@ The founder asked for it after item 215 merged. `staging` → `main`, merge `ce0
 - A first draft of the Membership lock re-checked `payment_ref` too. A CHIP attempt with an id but no URL could then no longer ask for its link again, so the re-check is `checkout_url` only, as `ensureCheckoutUrl()` already read.
 
 **Verified.** Backend suite 4,633 passing (`vendor/bin/phpunit --exclude-filter test_store_rejects_a_file_over_the_dimension_limit`; the gallery test still runs out of memory in a full local run). Concurrency `Membership|Checkout` 9 passing on MySQL. Admin, storefront and portal `tsc` clean; admin `eslint` clean on the touched files. Dev DB migrated with plain `migrate`. Throwaway backend + admin dev server with Playwright: the "Offered on" switch sent `PATCH …/surfaces` with the three flags and the row updated; Payment Gateways built CHIP's card and edit form from the API's fields.
+
+## 2026-12-05 — Item 212 PR 1b: per-gateway accounting (ADR-022 2026-12-04 addendum, decision 24 and the CHIP half of 25)
+
+**What shipped (branch `feature/per-gateway-accounting`, three code commits).** With CHIP alone, every figure is the same as before. The rules and their reasons are in ADR-022's second 2026-12-05 addendum.
+- **Settlements carry their gateway.** `payment_settlements.gateway`; `chip_settled_transactions.gateway` and `payment_ref` (backfilled `chip` and `transaction_id`), unique `(gateway, transaction_id)`. The table keeps its name. Matching, "paid, not settled" and the unsettled list filter orders, memberships and top-ups by gateway. Re-check asks the record's own gateway.
+- **Cash position:** one `{gateway}_unsettled_net_sen` asset per declared gateway, CHIP's key unchanged, plus `unsettled_counts`. The month-close payload carries `asset_labels`; the Cash Equation table renders whatever assets the payload has.
+- **Gain/loss** gets `payment_processing_gain_loss_<gateway>_sen` beside the unchanged total. **Register and orders workbook** label an order's funding source by `Order::fundingSource()` (wallet, voucher, or its gateway). Every register row has `gateway_transaction_id`. **Month-end pack:** one `06-<gateway>/` folder each.
+- **Guard:** `NoChipLiteralOutsideItsAdapterTest` fails on a quoted `'chip'` outside CHIP's adapter, smoke and testing commands.
+- **Late-settlement alert (CHIP):** `payment_gateways.settlement_alert_days` (empty = 3) on the Payment Gateways screen, a Dashboard "Not settled" item, and a daily 09:00 KL email (`app:check-late-settlements`).
+
+**Prod facts that shaped it (read-only, 2026-12-05).**
+- Settlement uploads were 1 to 15 days apart (11 files, 2026-09-19 to 2026-12-02). 156 payments were more than 3 days old and unsettled. Counting from the last day the files cover, 0 are overdue. So the alert counts from that day, not from today.
+- Every real paid non-wallet order is `chip`: 1,352 charged and 25 covered by a voucher. Those 25 now read `voucher` in the register. The one order with a null gateway is a test order.
+- The "before" proof for the post-release check: November's `chip_unsettled_net_sen` 406,175 (49 rows) and `supplier_prepaid_sen` 1,890,914; settlement rows 1,133 (fee 71,590, amount 6,239,655); settlements 11.
+
+**Gotchas.**
+- Saving the alert days for a gateway with no row hit `api_config NOT NULL`. The row is now created with an empty config. CHIP's resolver falls back to `.env` field by field, so an empty row changes no credential.
+- A first draft summed gain/loss only over declared gateways, which would have dropped a row whose gateway was later removed. The breakdown now also lists any gateway the rows carry.
+- The month-close Cash Equation table could not be reached in a throwaway database, because November was blocked behind an unclosed October. Its payload (`asset_labels`) is covered by `MonthCloseControllerTest` instead.
+
+**HitPay's third reply** is recorded in the same addendum: the Reserve is readable by `GET /v1/balances`; charges carry `refunded_amount`/`refunded_at`; refund rights follow the staff role; `charge.created` has no `reference_number`.
+
+**Verified.**
+- Backend suite: 4,643 passing (`vendor/bin/phpunit --exclude-filter test_store_rejects_a_file_over_the_dimension_limit`).
+- Both migrations on MySQL (concurrency run): the unique and the index exist, and `settlement_alert_days` is `smallint unsigned NULL`.
+- Dev DB migrated with plain `migrate`. Admin `tsc` and `eslint` clean.
+- Browser check (throwaway backend, admin dev server, Playwright): the Dashboard showed "Not settled — 1 payment past the gateway's settlement days". On Payment Gateways, the days field sent `PATCH …/settlement-alert {"settlement_alert_days":5}` and kept 5 after a reload.
+- **After release:** re-run the read-only proof. November's lines must match the figures above, and the settlement-row COUNT and SUM must be unchanged.
