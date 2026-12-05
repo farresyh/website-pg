@@ -1,6 +1,6 @@
 <?php
 
-use App\Services\Accounting\ChipTransactionMatchType;
+use App\Services\Accounting\SettlementMatchType;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -45,7 +45,7 @@ return new class extends Migration
     private function backfillLocalAmounts(): void
     {
         DB::table('chip_settled_transactions')
-            ->where('matched_type', ChipTransactionMatchType::Order->value)
+            ->where('matched_type', SettlementMatchType::Order->value)
             ->whereNotNull('matched_id')
             ->update([
                 'local_gross_sen' => DB::raw(
@@ -57,7 +57,7 @@ return new class extends Migration
             ]);
 
         DB::table('chip_settled_transactions')
-            ->where('matched_type', ChipTransactionMatchType::MembershipCheckoutAttempt->value)
+            ->where('matched_type', SettlementMatchType::MembershipCheckoutAttempt->value)
             ->whereNotNull('matched_id')
             ->update([
                 'local_gross_sen' => DB::raw(
@@ -69,7 +69,7 @@ return new class extends Migration
             ]);
 
         DB::table('chip_settled_transactions')
-            ->where('matched_type', ChipTransactionMatchType::WalletTopupAttempt->value)
+            ->where('matched_type', SettlementMatchType::WalletTopupAttempt->value)
             ->whereNotNull('matched_id')
             ->update([
                 'local_gross_sen' => DB::raw(

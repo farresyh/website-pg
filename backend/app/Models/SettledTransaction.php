@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use App\Services\Accounting\ChipTransactionMatchType;
+use App\Services\Accounting\SettlementMatchType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -14,8 +14,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * addendum, decision 24: every gateway's settled payments live here, keyed
  * `(gateway, transaction_id)`; `payment_ref` is our match key.
  */
-class ChipSettledTransaction extends Model
+class SettledTransaction extends Model
 {
+    // ADR-022 2026-12-05 review, decision 2: the class is neutral, the table keeps its name (a rename would break the release Forge still serves mid-deploy).
+    protected $table = 'chip_settled_transactions';
+
     protected $fillable = [
         'gateway',
         'transaction_id',
@@ -34,7 +37,7 @@ class ChipSettledTransaction extends Model
     ];
 
     protected $casts = [
-        'matched_type' => ChipTransactionMatchType::class,
+        'matched_type' => SettlementMatchType::class,
         'local_gross_sen' => 'integer',
         'local_fee_sen' => 'integer',
         'amount_sen' => 'integer',
@@ -69,9 +72,9 @@ class ChipSettledTransaction extends Model
         }
 
         return match ($this->matched_type) {
-            ChipTransactionMatchType::Order => Order::query()->find($this->matched_id),
-            ChipTransactionMatchType::MembershipCheckoutAttempt => MembershipCheckoutAttempt::query()->find($this->matched_id),
-            ChipTransactionMatchType::WalletTopupAttempt => WalletTopupAttempt::query()->find($this->matched_id),
+            SettlementMatchType::Order => Order::query()->find($this->matched_id),
+            SettlementMatchType::MembershipCheckoutAttempt => MembershipCheckoutAttempt::query()->find($this->matched_id),
+            SettlementMatchType::WalletTopupAttempt => WalletTopupAttempt::query()->find($this->matched_id),
         };
     }
 

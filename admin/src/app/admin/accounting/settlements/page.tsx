@@ -16,9 +16,9 @@
  * row back to its own upload window.
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   DataTable,
   DataTableTableContainer,
@@ -42,7 +42,8 @@ import {
   type PaymentSettlement,
   type Paginated,
   type SettlementIngestResult,
-  type ChipSettledTransactionWithWindow,
+  type SettledTransactionWithWindow,
+  type SettlementGateway,
   listPaymentSettlements,
   uploadPaymentSettlement,
   updatePaymentSettlement,
@@ -62,9 +63,14 @@ const statusSeverity: Record<PaymentSettlement["status"], "secondary" | "success
   variance: "danger",
 };
 
-export default function PaymentSettlementsPage() {
+function PaymentSettlements() {
   const router = useRouter();
   const session = useClientSession();
+  // ADR-022 2026-12-05 review, decision 1: a tab per gateway; the detail page's back link names it.
+  const searchParams = useSearchParams();
+  const [gateway, setGateway] = useState(() => searchParams.get("gateway") ?? "chip");
+  const [gateways, setGateways] = useState<SettlementGateway[]>([]);
+  const current = gateways.find((g) => g.key === gateway);
 
   const [viewMode, setViewMode] = useState<"window" | "date">("window");
 
@@ -80,21 +86,24 @@ export default function PaymentSettlementsPage() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [dateRangePage, setDateRangePage] = useState(1);
-  const [dateRangeData, setDateRangeData] = useState<Paginated<ChipSettledTransactionWithWindow> | null>(null);
+  const [dateRangeData, setDateRangeData] = useState<Paginated<SettledTransactionWithWindow> | null>(null);
   const [dateRangeError, setDateRangeError] = useState<string | null>(null);
 
   const refresh = useCallback((p: number) => {
-    listPaymentSettlements(p)
-      .then(setSettlements)
+    listPaymentSettlements(gateway, p)
+      .then((res) => {
+        setSettlements(res);
+        setGateways(res.gateways);
+      })
       .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Could not load settlements."));
-  }, []);
+  }, [gateway]);
 
   const refreshDateRange = useCallback((p: number) => {
     setDateRangeError(null);
-    getSettlementTransactionsByDateRange({ from: dateFrom || undefined, to: dateTo || undefined, page: p })
+    getSettlementTransactionsByDateRange({ gateway, from: dateFrom || undefined, to: dateTo || undefined, page: p })
       .then(setDateRangeData)
       .catch((err: unknown) => setDateRangeError(err instanceof ApiError ? err.message : "Could not load transactions for this range."));
-  }, [dateFrom, dateTo]);
+  }, [gateway, dateFrom, dateTo]);
 
   useEffect(() => {
     const s = getClientSession();
@@ -104,7 +113,17 @@ export default function PaymentSettlementsPage() {
     }
     refresh(page);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page]);
+  }, [page, gateway]);
+
+  function handleGatewayChange(key: string) {
+    setGateway(key);
+    setPage(1);
+    setLastResult(null);
+    setDateRangeData(null);
+    setDateRangePage(1);
+    setViewMode("window");
+    router.replace(`/admin/accounting/settlements?gateway=${key}`);
+  }
 
   /** Fetched on-demand (toggle click / Filter click), never as an effect — nothing external to synchronize with, just a user action. */
   function handleViewModeChange(mode: "window" | "date") {
@@ -184,15 +203,39 @@ export default function PaymentSettlementsPage() {
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-xl font-semibold text-gray-800 dark:text-white/90">CHIP Settlements</h1>
+        <h1 className="text-xl font-semibold text-gray-800 dark:text-white/90">Payment Settlements</h1>
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          Upload CHIP&apos;s own dashboard settlement export (.xlsx). The original file is kept with the settlement. A
-          file whose date range overlaps an earlier upload is safe: a transaction already reconciled is never counted
-          twice, and a file with nothing new is refused.
+          What each payment gateway paid out, matched payment by payment against the orders, memberships and top-ups
+          here. A payment is never counted twice, and a settlement with nothing new is refused.
         </p>
       </div>
 
+      <div className="mb-4 flex flex-wrap gap-1 border-b border-gray-200 dark:border-gray-800">
+        {gateways.map((g) => (
+          <button
+            key={g.key}
+            type="button"
+            onClick={() => handleGatewayChange(g.key)}
+            className={`border-b-2 px-3 py-1.5 text-sm font-medium ${g.key === gateway ? "border-cyan-600 text-cyan-ink" : "border-transparent text-ink-muted hover:text-ink"}`}
+          >
+            {g.name}
+          </button>
+        ))}
+      </div>
+
+      {current?.settlement_source === "sync" && (
+        <p className="mb-6 rounded-lg border border-gray-200 p-4 text-theme-sm text-gray-600 dark:border-gray-800 dark:text-gray-400">
+          {current.name}&apos;s payouts are read from its API, so there is no file to upload. They appear here once the
+          payout sync is switched on.
+        </p>
+      )}
+
+      {current?.settlement_source === "upload" && (
       <div className="mb-6 rounded-lg border border-gray-200 p-4 dark:border-gray-800">
+        <p className="mb-3 text-theme-sm text-gray-500 dark:text-gray-400">
+          Upload {current.name}&apos;s own dashboard settlement export (.xlsx). The original file is kept with the
+          settlement. A file whose date range overlaps an earlier upload is safe.
+        </p>
         <Label htmlFor="settlement_file">Upload settlement .xlsx</Label>
         <input
           id="settlement_file"
@@ -204,6 +247,7 @@ export default function PaymentSettlementsPage() {
         />
         {uploading && <p className="mt-2 text-theme-xs text-ink-subtle">Uploading and reconciling…</p>}
       </div>
+      )}
 
       {error && (
         <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
@@ -446,5 +490,13 @@ export default function PaymentSettlementsPage() {
         </>
       )}
     </div>
+  );
+}
+
+export default function PaymentSettlementsPage() {
+  return (
+    <Suspense fallback={<p className="text-sm text-gray-500 dark:text-gray-400">Loading…</p>}>
+      <PaymentSettlements />
+    </Suspense>
   );
 }

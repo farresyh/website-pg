@@ -35,6 +35,11 @@ final class ChipCredentialResolver implements PaymentGatewayCredentials
         return 'CHIP';
     }
 
+    public function settlementSource(): string
+    {
+        return 'upload';
+    }
+
     public function fields(): array
     {
         return [

@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Services\Accounting;
 
-use App\Models\ChipSettledTransaction;
+use App\Models\SettledTransaction;
 use App\Models\Order;
 use App\Models\PaymentGateway;
 use App\Models\PaymentSettlement;
@@ -36,7 +36,7 @@ class LateSettlementAlertTest extends TestCase
             'file_gross_sen' => 0, 'file_fee_sen' => 0, 'file_net_sen' => 0, 'status' => 'matched', 'original_filename' => 'chip.xlsx',
         ]);
         if ($settles !== null) {
-            ChipSettledTransaction::query()->create([
+            SettledTransaction::query()->create([
                 'gateway' => 'chip', 'transaction_id' => $settles->payment_ref, 'payment_ref' => $settles->payment_ref, 'matched_type' => 'order', 'matched_id' => $settles->id,
                 'amount_sen' => 1100, 'fee_sen' => 100, 'net_amount_sen' => 1000, 'acquirer' => 'fpx', 'settled_on' => $dateTo, 'payment_settlement_id' => $batch->id,
             ]);

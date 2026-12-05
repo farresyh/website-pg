@@ -41,7 +41,7 @@ final class MonthEndPackBuilder
         private readonly CashPositionService $position,
         private readonly AccountingEvidenceService $evidence,
         private readonly BudgetEnvelopeService $envelopes,
-        private readonly ChipReconciliationReport $chip,
+        private readonly SettlementReconciliationReport $chip,
         private readonly PaymentGatewayFactory $gateways,
         private readonly TransactionRegisterService $register,
         private readonly SupplierBalanceSnapshotService $supplierBalances,

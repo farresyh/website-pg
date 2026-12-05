@@ -5,10 +5,11 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UpdatePaymentSettlementRequest;
 use App\Http\Requests\Admin\UploadPaymentSettlementRequest;
-use App\Models\ChipSettledTransaction;
+use App\Models\SettledTransaction;
 use App\Models\PaymentSettlement;
 use App\Services\Accounting\SettlementRecheckService;
 use App\Services\Accounting\SettlementReconciliationService;
+use App\Services\Payment\PaymentGatewayFactory;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -30,9 +31,16 @@ class PaymentSettlementController extends Controller
     {
         $perPage = (int) $request->query('per_page', 25);
 
-        return response()->json(
-            PaymentSettlement::query()->orderByDesc('date_from')->paginate($perPage)->withQueryString(),
-        );
+        // ADR-022 2026-12-05 review, decision 1: one page, a tab per gateway.
+        return response()->json([
+            ...PaymentSettlement::query()
+                ->when($request->filled('gateway'), fn ($q) => $q->where('gateway', $request->query('gateway')))
+                ->orderByDesc('date_from')
+                ->paginate($perPage)
+                ->withQueryString()
+                ->toArray(),
+            'gateways' => app(PaymentGatewayFactory::class)->settlementGateways(),
+        ]);
     }
 
     /**
@@ -47,6 +55,7 @@ class PaymentSettlementController extends Controller
 
         return response()->json([
             'settlement' => $settlement,
+            'gateway_name' => app(PaymentGatewayFactory::class)->displayName($settlement->gateway),
             'transactions' => $settlement->transactions()->orderByDesc('settled_on')->paginate($perPage)->withQueryString(),
             'paid_but_not_settled' => $this->reconciliation->paidButNotSettled($settlement->date_from, $settlement->date_to, $settlement->gateway),
             'settled_but_unpaid' => $this->reconciliation->settledButUnpaid($settlement),
@@ -54,7 +63,7 @@ class PaymentSettlementController extends Controller
     }
 
     /** ADR-135 decision 13: Re-check with CHIP, through the record's own paid seam. */
-    public function recheck(ChipSettledTransaction $chipSettledTransaction, SettlementRecheckService $recheck): JsonResponse
+    public function recheck(SettledTransaction $chipSettledTransaction, SettlementRecheckService $recheck): JsonResponse
     {
         $result = $recheck->recheck($chipSettledTransaction);
 
@@ -79,8 +88,9 @@ class PaymentSettlementController extends Controller
         $perPage = (int) $request->query('per_page', 20);
 
         return response()->json(
-            ChipSettledTransaction::query()
+            SettledTransaction::query()
                 ->with('paymentSettlement')
+                ->when($request->filled('gateway'), fn ($q) => $q->where('gateway', $request->query('gateway')))
                 ->when($from, fn ($q) => $q->where('settled_on', '>=', $from))
                 ->when($to, fn ($q) => $q->where('settled_on', '<=', $to))
                 ->orderByDesc('settled_on')

@@ -60,6 +60,23 @@ final class PaymentGatewayFactory
         return strtoupper($gateway);
     }
 
+    /**
+     * Every declared gateway with its name and settlement source, sorted by
+     * key: the settlements page's tabs.
+     *
+     * @return list<array{key: string, name: string, settlement_source: string}>
+     */
+    public function settlementGateways(): array
+    {
+        $gateways = [];
+        foreach ($this->container->tagged('payment-gateway-credentials') as $declared) {
+            $gateways[] = ['key' => $declared->gatewayKey(), 'name' => $declared->displayName(), 'settlement_source' => $declared->settlementSource()];
+        }
+        usort($gateways, fn (array $a, array $b) => strcmp($a['key'], $b['key']));
+
+        return $gateways;
+    }
+
     public function keys(): array
     {
         $keys = [];

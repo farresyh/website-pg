@@ -422,3 +422,16 @@ PR 1b built decision 24 and the CHIP half of decision 25 of the 2026-12-04 adden
 **Founder's tasks:**
 - Check every brand's Privacy and Terms text for a second processor.
 - Ask HitPay whether a payout carries a fee.
+
+### 2026-12-05 addendum — PR 3 is split: the settlement core now, the HitPay payout sync after the first real payout
+
+**Found on production (read-only), 2026-12-05.**
+- HitPay has made no payout yet. `GET /v1/payouts` is empty; `GET /v1/balances` reads available RM0, pending RM342.72, reserve RM0. The first payout is expected around 2026-12-08 to 12-09 (T+2 business days, from RM5).
+- A real charge from `GET /v1/charges` carries `id`, `amount`, `fixed_fee`, `discount_fee`, `net_amount`, `admin_fee`, `payment_request_id`, `status` and `created_at`. It has **no** `payout_id`, `all_inclusive_fee` or `refunded_amount`, which decision 24 and the second 2026-12-05 addendum assumed. `per_page` accepts only 10, 15, 20, 25, 40, 50, 75 or 99, and the list pages by cursor.
+
+**Decision (founder, 2026-12-05).** PR 3 is split.
+- **PR 3a, now:** the shared settlement core `record(gateway, parsed, evidence, admin)` (duplicate check per gateway, closed-month refusal, matching on the row's `paymentRef`, inserts, status, all in one transaction), which CHIP's upload now goes through; `variance` when a settlement's net is not its gross less its fee (every CHIP file on production adds up, 11 of 11); `ParsedSettlementTransaction::paymentRef`; the class renames (decision 2); `settlementSource()` on each gateway's credentials declaration (decision 7); one Payment Settlements page with a tab per gateway (decision 1).
+- **PR 3b, after the first real payout:** `external_id` and `last_synced_at` (both used only by the sync), the HitPay payout sync and its three triggers, negative lines, the closed-month refusal recorded once, the late alert with the RM5 condition, the month-close guard and the FinancialScenario flow. The payout's fields, its charges' fee field and how a charge names its payout are read from the real payout first.
+
+**Rationale.** The core and the page do not depend on what a payout looks like; the sync does, and the documented fields already proved wrong once. Building the sync on them would mean patching it after the first payout. Both halves still land before the December close.
+
