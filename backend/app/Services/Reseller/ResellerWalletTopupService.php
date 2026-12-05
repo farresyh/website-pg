@@ -40,9 +40,6 @@ final class ResellerWalletTopupService
     /** PR-G planning addendum decision 3: minimum RM10. The maximum and the balance cap are ADR-131 settings. */
     public const MIN_AMOUNT_SEN = 1000;
 
-    /** PR-G planning addendum decision 8. */
-    public const EXPIRY_MINUTES = 30;
-
     public function __construct(
         private readonly PaymentGatewayFactory $gateways,
         private readonly PaymentMethodFeeResolver $fees,
@@ -125,7 +122,7 @@ final class ResellerWalletTopupService
                 'channel_code' => $channelCode,
                 'gateway' => $paymentMethod->gateway,
                 'status' => WalletTopupAttemptStatus::Pending->value,
-                'expires_at' => now()->addMinutes(self::EXPIRY_MINUTES),
+                'expires_at' => now()->addMinutes((int) config('services.payment.payable_minutes')),
             ]);
         });
 
