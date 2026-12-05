@@ -3974,3 +3974,14 @@ The answers feed PR 3.
 
 **Verified.** Backend suite 4675 passed; `route:cache` keeps the route; `curl` on a local server: `chip` 401 and `hitpay` 401 on a bad signature, `xendit` 404; admin `tsc` and `eslint` clean.
 
+
+## 2026-12-05 — CS knowledge: the 208 pending suggestions reviewed (production data, founder's go-ahead)
+
+Done in the admin panel's own requests (approve, merge, reject, entry edit) from the founder's logged-in session, after the founder approved the plan.
+
+- **Approved as new entries (all brands):** #55 no account needed to buy, #56 support speaks Malay and English only, #57 no cryptocurrency (FPX, DuitNow QR, Touch 'n Go eWallet), #58 prices on the website's Price List page, in RM only.
+- **Merged as questions only (answers unchanged):** four membership questions into #9, copied to #53 and #54 (each now 8 questions); six reseller questions into #19 (17); one into #8 (now 20, the cap: three more near-duplicates of #8's own questions were rejected instead); one into #3.
+- **Rejected:** 185 (greetings, duplicates, conversation fragments, joki, which is not on sale, and "purchase history", which does not exist under guest checkout).
+- **Left pending for the founder (facts not verified):** 453 (PajoStore's PUBG account link), 458 (membership auto-renew), 464, 468, 469, 470 (reseller tier review rules), 477 ("a registered Sdn Bhd").
+- **Founder confirmed:** support hours stay 11 am to 1 am (#10); some staff replies had said 12 pm to 2 am or 11 to 2 am.
+- **After, on prod:** 4 approved, 12 merged, 185 rejected, 7 pending of the 208; 39 approved entries, every one touched clean under `CsTextCheck::entryProblems`.
