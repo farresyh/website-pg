@@ -1,6 +1,6 @@
 import Image from "next/image";
-import { LockSimple } from "@phosphor-icons/react/dist/ssr";
 import { PaymentChannelIcon } from "@/components/icons/PaymentIcons";
+import { groupChannels, SecurePaymentNote } from "@/components/payment/PaymentMarks";
 import type { PaymentChannel } from "@/lib/payment-methods";
 import fpxBanks from "@/lib/fpx-banks.json";
 
@@ -63,12 +63,6 @@ function FpxBankGrid({
   );
 }
 
-export const CHANNEL_GROUPS: { key: string; label: string }[] = [
-  { key: "fpx", label: "Online Banking (FPX)" },
-  { key: "duitnow_qr", label: "DuitNow QR" },
-  { key: "ewallet", label: "e-Wallet" },
-  { key: "card", label: "Debit & Credit Card" },
-];
 
 /**
  * The payment method step, grouped by kind, with a security note.
@@ -89,15 +83,7 @@ export default function PaymentChannelPicker({
 }) {
   return (
     <>
-      {CHANNEL_GROUPS.map((group) => {
-        const groupChannels = channels.filter(
-          (c) =>
-            c.category.toLowerCase() === group.key ||
-            (group.key === "duitnow_qr" &&
-              (c.category.toLowerCase() === "duitnow_qr" ||
-                c.channelCode.toLowerCase().includes("duitnow"))),
-        );
-        if (groupChannels.length === 0) return null;
+      {groupChannels(channels).map(({ channels: groupChannels, ...group }) => {
         // One channel in the group → the tile is its brand mark
         // alone (the group heading above already names the method,
         // and the mark carries the wordmark). Several channels →
@@ -153,14 +139,7 @@ export default function PaymentChannelPicker({
         );
       })}
 
-      {/* ADR-022 2026-12-04 addendum, decision 21: methods run on more than one gateway, so no gateway's mark. */}
-      <div className="mt-4 flex flex-wrap items-center gap-2 rounded-md border-2 border-ink/15 bg-surface-container p-2.5 text-xs text-on-surface-variant">
-        <LockSimple size={14} weight="fill" className="shrink-0 text-on-surface" aria-hidden />
-        <span>
-          <span className="font-semibold text-on-surface">Secure payment.</span> You pay in your own bank or
-          e-wallet app; we never see your login or card details.
-        </span>
-      </div>
+      <SecurePaymentNote className="mt-4 rounded-md border-2 border-ink/15 bg-surface-container p-2.5" />
     </>
   );
 }

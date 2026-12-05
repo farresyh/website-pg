@@ -3,11 +3,11 @@ import { Bank, Wallet } from "@phosphor-icons/react/dist/ssr";
 
 /**
  * Real, brand-official payment marks for the checkout / membership
- * payment-method pickers. FPX and DuitNow QR are PayNet's own artwork
- * (`public/images/payments/`); Cards and e-Wallets fall back to CHIP's
- * category lockups until individual providers (TnG, GrabPay, …) are
- * activated and get their own marks. The old hand-drawn placeholder SVGs
- * were replaced 2026-09-10 — see `docs/adr.md` ADR-079 follow-up.
+ * payment-method pickers, homepage and footer (`public/images/payments/`).
+ * FPX and DuitNow QR are PayNet's own artwork; Touch 'n Go's is the current
+ * mark from TNG Digital's own site (tngdigital.com.my, 2026-12-05).
+ * Cards and other e-wallets fall back to a category lockup (no processor
+ * branding) until they are activated and get their own marks.
  */
 type Mark = { src: string; width: number; height: number; alt: string };
 
@@ -16,7 +16,7 @@ const MARKS: Record<"fpx" | "duitnow" | "card" | "ewallet" | "tng", Mark> = {
   duitnow: { src: "/images/payments/duitnow-qr.svg", width: 165, height: 173, alt: "DuitNow QR" },
   card: { src: "/images/payments/cards.svg", width: 671, height: 113, alt: "Debit & credit card" },
   ewallet: { src: "/images/payments/ewallets.svg", width: 734, height: 113, alt: "e-Wallet" },
-  tng: { src: "/images/payments/tng.svg", width: 70, height: 48, alt: "Touch 'n Go eWallet" },
+  tng: { src: "/images/payments/tng.webp", width: 240, height: 240, alt: "Touch 'n Go eWallet" },
 };
 
 function resolveMark(code: string, cat: string): Mark | null {
@@ -25,8 +25,7 @@ function resolveMark(code: string, cat: string): Mark | null {
   if (code.includes("card") || cat === "card") return MARKS.card;
   // Touch 'n Go's channel code is neutral (`tng_a`, ADR-022 2026-12-04 addendum, decision 20).
   if (code.startsWith("tng") || code.includes("touchngo")) return MARKS.tng;
-  // A named single e-wallet (touchngo/grabpay/boost/…) has no brand mark
-  // of its own yet — the generic CHIP e-wallet lockup stands in.
+  // An e-wallet with no mark of its own yet: the generic e-wallet lockup.
   if (cat === "ewallet" || code.includes("tng") || code.includes("touchngo") || code.includes("grab") || code.includes("boost")) {
     return MARKS.ewallet;
   }

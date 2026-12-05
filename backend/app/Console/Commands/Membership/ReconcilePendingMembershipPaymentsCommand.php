@@ -6,8 +6,6 @@ use App\Models\MembershipCheckoutAttempt;
 use App\Services\Membership\MembershipCheckoutAttemptStatus;
 use App\Services\Membership\MembershipSubscriptionService;
 use App\Services\Order\PaymentStatus;
-use App\Services\Payment\AttemptPaymentOutcome;
-use App\Services\Payment\PaymentGatewayFactory;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -26,10 +24,10 @@ use Illuminate\Support\Facades\Log;
  * marks a genuinely-abandoned attempt `expired`.
  */
 #[Signature('app:reconcile-pending-membership-payments')]
-#[Description('Ask CHIP for the real status of stuck-pending self-serve membership subscription payments and complete or expire them.')]
+#[Description('Ask each attempt\'s own gateway for the real status of stuck-pending self-serve membership subscription payments and complete or expire them.')]
 class ReconcilePendingMembershipPaymentsCommand extends Command
 {
-    public function handle(PaymentGatewayFactory $gatewayFactory, MembershipSubscriptionService $subscriptions): int
+    public function handle(MembershipSubscriptionService $subscriptions): int
     {
         $pendingAfterMinutes = (int) config('services.payment.payable_minutes');
         $expireAfterHours = (int) config('services.membership_reconciliation.expire_after_hours');
@@ -42,7 +40,7 @@ class ReconcilePendingMembershipPaymentsCommand extends Command
         $this->info("Checking {$attempts->count()} stuck-pending membership attempt(s)...");
 
         foreach ($attempts as $attempt) {
-            $this->reconcile($attempt, $gatewayFactory, $subscriptions, $expireAfterHours);
+            $this->reconcile($attempt, $subscriptions, $expireAfterHours);
         }
 
         return self::SUCCESS;
@@ -50,7 +48,6 @@ class ReconcilePendingMembershipPaymentsCommand extends Command
 
     private function reconcile(
         MembershipCheckoutAttempt $attempt,
-        PaymentGatewayFactory $gatewayFactory,
         MembershipSubscriptionService $subscriptions,
         int $expireAfterHours,
     ): void {
@@ -59,7 +56,7 @@ class ReconcilePendingMembershipPaymentsCommand extends Command
             'payment_request_id' => $attempt->payment_ref,
         ]);
 
-        // No CHIP purchase id recorded — the createPayment() response was
+        // No gateway payment id recorded — the createPayment() response was
         // lost (S9). The client-retry path (`ensureCheckoutUrl`) is the
         // real recovery here; from a background sweep all we can safely
         // do is expire a genuinely stale one.
@@ -69,31 +66,10 @@ class ReconcilePendingMembershipPaymentsCommand extends Command
             return;
         }
 
-        $payment = $gatewayFactory->make($attempt->gateway)->getPayment($attempt->payment_ref);
+        $payment = $subscriptions->reconcileAttempt($attempt);
 
-        if (! $payment->success) {
-            Log::warning('Membership reconciliation: gateway lookup failed', [
-                'error_code' => $payment->errorCode,
-                'error_message' => $payment->errorMessage,
-            ]);
-
-            return;
-        }
-
-        $amountSen = is_array($payment->data) ? ($payment->data['amount_sen'] ?? null) : null;
-
-        match ($payment->status) {
-            PaymentStatus::Paid => $this->recover($attempt, $subscriptions, $amountSen, $payment->data['fee_sen'] ?? null),
-            PaymentStatus::Failed => $attempt->leavePending(MembershipCheckoutAttemptStatus::Failed),
-            default => $this->expireIfStale($attempt, $expireAfterHours, is_array($payment->data) ? ($payment->data['status'] ?? null) : null),
-        };
-    }
-
-    private function recover(MembershipCheckoutAttempt $attempt, MembershipSubscriptionService $subscriptions, mixed $amountSen, ?int $feeSen = null): void
-    {
-        // ADR-135 decision 11: the amount check and the activation live in the one seam.
-        if ($subscriptions->applyPaid($attempt, is_int($amountSen) ? $amountSen : null, $feeSen) === AttemptPaymentOutcome::Applied) {
-            Log::info('Membership reconciliation: recovered a stuck-pending subscription');
+        if ($payment->success && ! in_array($payment->status, [PaymentStatus::Paid, PaymentStatus::Failed], true)) {
+            $this->expireIfStale($attempt, $expireAfterHours, is_array($payment->data) ? ($payment->data['status'] ?? null) : null);
         }
     }
 

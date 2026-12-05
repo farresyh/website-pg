@@ -3846,3 +3846,64 @@ The founder asked for it after item 215 merged. `staging` → `main`, merge `ce0
 2. Enter the API key and that webhook's salt in Middleware → Payment Gateways.
 3. Press Test on the Touch 'n Go row.
 4. Make one real RM1 payment.
+
+## 2026-12-05 — Release #960: item 212 PR 1a, 1b and 2 (payment seams, per-gateway accounting, HitPay Touch 'n Go)
+
+`staging`→`main` on the founder's go-ahead, merge `b8283c63`. CI was green on every job, including `backend-concurrency`, then `deploy` succeeded. It carries #956, #957, #958 and #959.
+
+**Prod checks after deploy (read-only).**
+- No migration is pending.
+- An unsigned `POST /api/webhooks/hitpay` answers 401.
+- The Touch 'n Go row exists: `tng_a`, gateway hitpay, 1.90%, storefront and Membership, **off**. The active methods are still `fpx` and `dnqr` on CHIP.
+- There is no `payment_gateways` row for HitPay yet; the founder's first save in Middleware creates it.
+- PR 1b's figures match the pre-release proof exactly:
+  - settlements: 11, all chip
+  - settlement rows: 1,133, fee 71,590, amount 6,239,655
+  - November `supplier_prepaid_sen`: 1,890,914
+  - November `chip_unsettled_net_sen`: 406,175
+  - November `hitpay_unsettled_net_sen`: 0
+
+**Switched on (founder, 16:13 MYT).** The HitPay webhook is registered for payment request Completed and charge Created. Credentials were saved in Middleware, and the Touch 'n Go row is active.
+- **First RM1 test, PG-TQ5NCD1RT9R7.** Paid in 24 s and delivered; fee 2 sen. But every webhook was rejected (invalid signature, including HitPay's retries), because the saved salt was the API Keys salt. The order was paid by the lookup on the customer's return.
+- **Fix.** The founder saved the webhook endpoint's own salt (08:27:41 UTC; 80 characters, not 64).
+- **Second test, PG-AYUKHL3M6MCX.** Paid 12 s after it was placed and delivered (supplier ref 40977AB2…), with no rejection logged.
+- See ADR-022's addendum "Touch 'n Go switched on; the webhook salt proven".
+
+## 2026-12-05 — Item 212 PR 4: neutral payment surfaces, Membership return, gateway names (ADR-022 multi-gateway review addendum)
+
+**Why.** Touch 'n Go went live on HitPay, but every storefront surface still said "Powered by CHIP". The homepage promised "Touch 'n Go, GrabPay, ShopeePay & more" and a card method still "Activating". HitPay's single return sent a Membership customer who abandoned to `?checkout=success`. The review addendum's decisions 7, 8 and 11–14 settle these.
+
+**What shipped (branch `feature/neutral-payment-surfaces`).**
+- **Storefront payment marks come from one module** (`components/payment/PaymentMarks`, `lib/payment-groups`), which groups the catalog's active channels:
+  - FPX shows our own bank logos;
+  - DuitNow shows PayNet's mark;
+  - each wallet shows its own mark;
+  - a kind with nothing active shows no tile, so the card tile is gone.
+  The picker, the homepage and the footer use it.
+- **`SecurePaymentNote` replaces every CHIP mark:**
+  - the picker, the review modal, the homepage and the footer;
+  - the Membership landing's "Secured by CHIP";
+  - the Affiliate storefront preview's "CHIP Secured".
+  `/images/chip/*` is deleted. The partner portal's own top-up mark stays, because top-ups stay on CHIP (decision 14).
+- **`PaymentRequest::returnUrl`.** CHIP uses it for both of its redirects, HitPay for its one. Checkout passes the order status page; Membership passes `/membership?checkout=return`.
+- **`MembershipSubscriptionService::reconcileAttempt()`**, shared by the daily sweep and the new `GET /api/membership/checkout-status`.
+  - The return is an early check: a failure is applied only when final.
+  - The Membership page shows the failed note, or waits for activation.
+  - Links made before this, still carrying `success` or `failed`, keep working.
+- **`PaymentGatewayCredentials::displayName()`** and `PaymentGatewayFactory::displayName()` are the one map from key to name, read by `MonthEndPackLabels`.
+- **Admin order detail** shows Gateway and "Payment Ref ({name})".
+
+**Verified.**
+- Backend: 4,667 passing.
+- Storefront: 101 tests; tsc and eslint clean.
+- Admin: 29 tests; tsc clean.
+- Portal: tsc clean.
+- A production build of the storefront against the live catalog (read-only GETs, brand passed as `X-Forwarded-Host`) showed:
+  - the homepage with three tiles (FPX with banks, DuitNow, Touch 'n Go);
+  - the footer marks;
+  - the order-page picker;
+  - no `chip` image on the page.
+
+**Found, not code.** Production `games.content_faq` (36 games, admin-edited content) answers "Apa kaedah bayaran…" with DuitNow QR and FPX only. It now needs Touch 'n Go; the founder decides how to edit it.
+
+**Gotcha.** `next dev` refuses assets for a host other than `localhost`. To screenshot a brand locally, serve a production build and send `X-Forwarded-Host`, which `resolveStorefrontHost()` reads first.

@@ -32,7 +32,7 @@ const CTA_LABEL: Record<SubscribePlan["relation"], string> = {
  * eye lands on it first even sitting on the right. On mobile it stacks
  * first. Picking a tier reveals the payment step, then POST
  * /api/membership/subscribe returns a CHIP checkout URL to redirect to;
- * the server sets the return URLs back to /membership?checkout=…
+ * the server sets the one return URL, /membership?checkout=return
  * (handled by MembershipClient).
  */
 export default function MembershipSubscribe({

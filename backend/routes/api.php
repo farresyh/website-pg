@@ -317,6 +317,8 @@ Route::middleware('storefront.brand')->group(function () {
     // membership state + order history even when the brand's Membership
     // toggle (or the global kill switch) is off.
     Route::get('/membership/me', [MembershipController::class, 'me']);
+    // ADR-022 multi-gateway review addendum, decision 8: the member's return from the wallet asks the gateway once.
+    Route::get('/membership/checkout-status', [MembershipController::class, 'checkoutStatus'])->middleware('throttle:30,1,membership-checkout-status');
 
     // ADR-068 — self-serve subscription payment. Both session-token gated
     // inside the controller. `subscribe` carries the `membership-subscribe`

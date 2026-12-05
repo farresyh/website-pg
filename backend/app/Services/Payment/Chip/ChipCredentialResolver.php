@@ -30,6 +30,11 @@ final class ChipCredentialResolver implements PaymentGatewayCredentials
         return 'chip';
     }
 
+    public function displayName(): string
+    {
+        return 'CHIP';
+    }
+
     public function fields(): array
     {
         return [
