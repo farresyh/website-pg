@@ -5,98 +5,80 @@ namespace App\Http\Controllers\Middleware;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Middleware\UpdatePaymentGatewayRequest;
 use App\Models\PaymentGateway;
+use App\Services\Payment\PaymentGatewayCredentials;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Http;
 
 /**
- * ADR-110 PR-C — CHIP credential `.env`→DB migration. Deliberately
- * narrower than `SupplierController`: `payment_gateways` has no
- * create/delete (a gateway's `gateway_key` set is fixed by what
- * `PaymentGatewayFactory` supports, `chip` the only one today — ADR-022's
- * still-open seam for a future 2nd gateway), and no per-slug field
- * schema registry (`SupplierConfigSchema`'s equivalent) since only one
- * shape exists — `secret_key` is the one field masked as secret.
+ * ADR-110 PR-C — gateway credentials in the encrypted `payment_gateways`
+ * row. ADR-022 2026-12-04 addendum, decision 18: each gateway's adapter
+ * declares its fields, which are secret, and its connection probe
+ * (PaymentGatewayCredentials); this controller only calls them. No
+ * create/delete: the gateway set is the tagged declarations, not
+ * admin-defined. A gateway key with none answers 404.
  */
 class PaymentGatewayController extends Controller
 {
-    private const SECRET_KEYS = ['secret_key'];
-
+    /** One entry per declared gateway, saved or not, so a new gateway's form exists before its first save. */
     public function index(): JsonResponse
     {
-        $gateways = PaymentGateway::query()->orderBy('gateway_key')->get()
-            ->map(fn (PaymentGateway $gateway) => $this->present($gateway))
+        $rows = PaymentGateway::query()->get()->keyBy('gateway_key');
+
+        $gateways = collect($this->declarations())
+            ->sortKeys()
+            ->map(fn (PaymentGatewayCredentials $declared, string $key) => $this->present($declared, $rows->get($key) ?? new PaymentGateway(['gateway_key' => $key])))
             ->values();
 
         return response()->json($gateways);
     }
 
     /**
-     * Upsert semantics — `payment_gateways` starts empty (no seeded
-     * rows), so the founder's first save for a given `gatewayKey`
-     * creates the row; every save after that merges onto the existing
-     * `api_config` rather than replacing it (a blank/omitted secret
-     * field must never be read as "clear it", same ADR-046 decision 3
-     * discipline `SupplierController::update()` already follows).
+     * Upsert semantics: the first save creates the row; every save after
+     * merges onto the existing `api_config`, so a blank/omitted secret is
+     * never read as "clear it" (ADR-046 decision 3). Only declared fields
+     * are stored.
      */
     public function update(UpdatePaymentGatewayRequest $request, string $gatewayKey): JsonResponse
     {
-        $gateway = PaymentGateway::query()->firstOrNew(['gateway_key' => $gatewayKey]);
+        $declared = $this->declarations()[$gatewayKey] ?? abort(404);
+        $fieldKeys = array_column($declared->fields(), 'key');
 
-        $gateway->api_config = array_merge($gateway->api_config ?? [], $request->validated('api_config'));
+        $gateway = PaymentGateway::query()->firstOrNew(['gateway_key' => $gatewayKey]);
+        $incoming = array_intersect_key($request->validated('api_config'), array_flip($fieldKeys));
+        $gateway->api_config = array_merge($gateway->api_config ?? [], $incoming);
         $gateway->save();
 
-        $payload = $this->present($gateway);
-        $payload['connection_probe'] = $this->probeConnection($gateway);
+        $payload = $this->present($declared, $gateway);
+        $payload['connection_probe'] = $declared->probe($gateway->api_config ?? []);
 
         return response()->json($payload);
     }
 
-    /**
-     * A cheap authenticated call (`GET /public_key/`, same endpoint
-     * `ChipGateway::fetchPublicKey()` already uses for webhook
-     * verification) against the config just saved — never against the
-     * live `ChipGateway` container binding, which still resolves the
-     * old credential until this platform's own binding is cut over.
-     */
-    private function probeConnection(PaymentGateway $gateway): array
+    /** @return array<string, PaymentGatewayCredentials> */
+    private function declarations(): array
     {
-        $config = $gateway->api_config ?? [];
-        $baseUrl = $config['base_url'] ?? config('services.chip.base_url');
-        $secretKey = $config['secret_key'] ?? null;
-
-        if (empty($secretKey)) {
-            return ['connection_ok' => false, 'error' => 'No secret_key configured.'];
+        $declarations = [];
+        foreach (app()->tagged('payment-gateway-credentials') as $declared) {
+            $declarations[$declared->gatewayKey()] = $declared;
         }
 
-        $response = Http::baseUrl($baseUrl)->withToken($secretKey)->acceptJson()->timeout(10)->get('/public_key/');
-
-        return [
-            'connection_ok' => $response->successful(),
-            'error' => $response->successful() ? null : "HTTP {$response->status()}",
-        ];
+        return $declarations;
     }
 
     /**
      * @return array<string, mixed>
      */
-    private function present(PaymentGateway $gateway): array
+    private function present(PaymentGatewayCredentials $declared, PaymentGateway $gateway): array
     {
         $config = $gateway->api_config ?? [];
-
-        $visible = collect($config)
-            ->reject(fn ($value, string $key) => in_array($key, self::SECRET_KEYS, true))
-            ->all();
-
-        $configuredSecretKeys = collect(self::SECRET_KEYS)
-            ->filter(fn (string $key) => ! empty($config[$key] ?? null))
-            ->values()
-            ->all();
+        $fields = $declared->fields();
+        $secretKeys = array_column(array_filter($fields, fn (array $f) => $f['secret']), 'key');
 
         return [
-            'gateway_key' => $gateway->gateway_key,
+            'gateway_key' => $declared->gatewayKey(),
+            'fields' => $fields,
             'has_credentials' => $config !== [],
-            'configured_secret_keys' => $configuredSecretKeys,
-            'visible_config' => $visible,
+            'configured_secret_keys' => array_values(array_filter($secretKeys, fn (string $key) => ! empty($config[$key] ?? null))),
+            'visible_config' => array_diff_key($config, array_flip($secretKeys)),
             'updated_at' => $gateway->updated_at?->toISOString(),
         ];
     }

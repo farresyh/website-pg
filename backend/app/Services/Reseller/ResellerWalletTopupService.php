@@ -2,6 +2,7 @@
 
 namespace App\Services\Reseller;
 
+use App\Services\Payment\PaymentSurface;
 use App\Models\LedgerAccount;
 use App\Models\PaymentMethod;
 use App\Models\Reseller;
@@ -40,9 +41,6 @@ final class ResellerWalletTopupService
     /** PR-G planning addendum decision 3: minimum RM10. The maximum and the balance cap are ADR-131 settings. */
     public const MIN_AMOUNT_SEN = 1000;
 
-    /** PR-G planning addendum decision 8. */
-    public const EXPIRY_MINUTES = 30;
-
     public function __construct(
         private readonly PaymentGatewayFactory $gateways,
         private readonly PaymentMethodFeeResolver $fees,
@@ -79,14 +77,14 @@ final class ResellerWalletTopupService
             );
         }
 
-        $paymentMethod = PaymentMethod::chargeableForChannel($channelCode)
+        $paymentMethod = PaymentMethod::chargeableForChannel($channelCode, PaymentSurface::ResellerTopup)
             ->firstOrFail();
 
         // S6-style channel fee — the same round-half-away-from-zero
         // formula every order/membership charge uses, borne by the
         // reseller on top of the amount actually credited (ADR-073
         // decision 3(a)).
-        $feeConfig = $this->fees->resolve($channelCode);
+        $feeConfig = $this->fees->resolve($channelCode, PaymentSurface::ResellerTopup);
         $totalChargedSen = $this->totals->calculate($amountSen, 0, $feeConfig)->finalAmount;
 
         // ADR-110 2026-10-29 addendum: before the lock below says "already pending",
@@ -125,7 +123,7 @@ final class ResellerWalletTopupService
                 'channel_code' => $channelCode,
                 'gateway' => $paymentMethod->gateway,
                 'status' => WalletTopupAttemptStatus::Pending->value,
-                'expires_at' => now()->addMinutes(self::EXPIRY_MINUTES),
+                'expires_at' => now()->addMinutes((int) config('services.payment.payable_minutes')),
             ]);
         });
 

@@ -1,0 +1,33 @@
+<?php
+
+namespace App\Services\Payment;
+
+/**
+ * ADR-022 2026-12-04 addendum, decision 18: what a gateway's adapter
+ * declares about its own credentials, so the Middleware controller only
+ * calls it. Each implementation is tagged `payment-gateway-credentials`
+ * in AppServiceProvider; a gateway key with no tagged implementation has
+ * no credentials screen (404).
+ */
+interface PaymentGatewayCredentials
+{
+    /** The `payment_gateways.gateway_key` / PaymentGatewayFactory key. */
+    public function gatewayKey(): string;
+
+    /**
+     * The fields stored in `payment_gateways.api_config`, in display order.
+     * A secret field is never sent back to the panel.
+     *
+     * @return list<array{key: string, label: string, secret: bool, placeholder: ?string}>
+     */
+    public function fields(): array;
+
+    /**
+     * A cheap authenticated call against the given config (just saved,
+     * never the live binding's).
+     *
+     * @param  array<string, mixed>  $apiConfig
+     * @return array{connection_ok: bool, error: ?string}
+     */
+    public function probe(array $apiConfig): array;
+}

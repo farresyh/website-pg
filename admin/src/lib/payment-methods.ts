@@ -19,7 +19,19 @@ export interface PaymentMethod {
   requires_issuer: boolean;
   last_tested_at: string | null;
   last_test_result: string | null;
+  // ADR-022 2026-12-04 addendum, decision 14: where the method is offered.
+  offered_storefront: boolean;
+  offered_membership: boolean;
+  offered_reseller_topup: boolean;
 }
+
+export type PaymentSurfaceField = "offered_storefront" | "offered_membership" | "offered_reseller_topup";
+
+export const PAYMENT_SURFACES: { field: PaymentSurfaceField; label: string }[] = [
+  { field: "offered_storefront", label: "Storefront" },
+  { field: "offered_membership", label: "Membership" },
+  { field: "offered_reseller_topup", label: "Reseller top-up" },
+];
 
 /**
  * ADR-104 R19 — the one display label for an order's stored
@@ -66,6 +78,13 @@ export function updatePaymentMethodFee(id: number, percentageRate: number, flatF
   return apiFetch<PaymentMethod>(`/api/middleware/payment-methods/${id}/fee`, {
     method: "PATCH",
     body: { percentage_rate: percentageRate, flat_fee_sen: flatFeeSen },
+  });
+}
+
+export function updatePaymentMethodSurfaces(id: number, surfaces: Record<PaymentSurfaceField, boolean>) {
+  return apiFetch<PaymentMethod>(`/api/middleware/payment-methods/${id}/surfaces`, {
+    method: "PATCH",
+    body: surfaces,
   });
 }
 

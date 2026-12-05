@@ -13,7 +13,7 @@ import {
   DialogContent,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { PAYMENT_GATEWAY_FIELD_DEFINITIONS, type PaymentGateway } from "@/lib/payment-gateways";
+import { type PaymentGateway } from "@/lib/payment-gateways";
 
 interface EditPaymentGatewayModalProps {
   isOpen: boolean;
@@ -40,7 +40,7 @@ function EditPaymentGatewayFields({
   gatewayKey,
   gateway,
 }: Omit<EditPaymentGatewayModalProps, "isOpen"> & { gatewayKey: string; gateway: PaymentGateway | null }) {
-  const fields = PAYMENT_GATEWAY_FIELD_DEFINITIONS[gatewayKey] ?? [];
+  const fields = gateway?.fields ?? [];
   const [secretValues, setSecretValues] = useState<Record<string, string>>({});
   const [visibleValues, setVisibleValues] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
@@ -57,7 +57,7 @@ function EditPaymentGatewayFields({
 
     const apiConfig: Record<string, string> = {};
     for (const field of fields) {
-      if (field.type === "secret") {
+      if (field.secret) {
         if (secretValues[field.key]?.trim()) apiConfig[field.key] = secretValues[field.key].trim();
         continue;
       }
@@ -89,7 +89,7 @@ function EditPaymentGatewayFields({
 
         <form id="edit-payment-gateway-form" onSubmit={handleSubmit} className="space-y-4">
           {fields.map((field) => {
-            if (field.type === "secret") {
+            if (field.secret) {
               const isConfigured = gateway?.configured_secret_keys.includes(field.key) ?? false;
               return (
                 <div key={field.key}>
@@ -124,7 +124,7 @@ function EditPaymentGatewayFields({
                 </label>
                 <input
                   className={inputClass}
-                  placeholder={field.placeholder}
+                  placeholder={field.placeholder ?? undefined}
                   value={visibleValue(field.key)}
                   onChange={(e) => setVisibleValues((v) => ({ ...v, [field.key]: e.target.value }))}
                 />

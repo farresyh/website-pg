@@ -150,16 +150,15 @@ class ChipGatewayTest extends TestCase
      * ADR-110 PR-A decision 2 — a purchase this platform creates must
      * eventually become CHIP-side unpayable rather than sitting at
      * `overdue` forever (CHIP's own default: still payable past
-     * `.due`). 30 minutes matches this codebase's existing
-     * "how long do we give someone to pay" convention
-     * (`wallet_topup_attempts.expires_at`,
-     * `payment_reconciliation.pending_after_minutes`), applied
-     * uniformly across every `PaymentRequest` caller — no per-caller
-     * override.
+     * `.due`). `.due` is the one payable window
+     * (`services.payment.payable_minutes`, ADR-022 2026-12-04 addendum
+     * decision 8), applied uniformly across every `PaymentRequest`
+     * caller — no per-caller override.
      */
-    public function test_create_payment_sends_due_30_minutes_out_and_due_strict(): void
+    public function test_create_payment_sends_due_at_the_payable_window_and_due_strict(): void
     {
         Carbon::setTestNow('2026-09-19 10:00:00');
+        config(['services.payment.payable_minutes' => 20]);
 
         Http::fake([
             'gate.chip-in.asia/*' => Http::response([
@@ -177,7 +176,7 @@ class ChipGatewayTest extends TestCase
             customer: new PaymentCustomer(referenceId: 'KRS-1', givenNames: 'Buyer One', email: 'buyer@example.com'),
         ));
 
-        $expectedDue = Carbon::parse('2026-09-19 10:30:00')->timestamp;
+        $expectedDue = Carbon::parse('2026-09-19 10:20:00')->timestamp;
 
         Http::assertSent(function ($request) use ($expectedDue) {
             return $request['due'] === $expectedDue

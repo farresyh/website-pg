@@ -2,6 +2,7 @@
 
 namespace App\Services\Membership;
 
+use App\Services\Payment\PaymentSurface;
 use App\Models\MembershipCheckoutAttempt;
 use App\Models\MembershipPlan;
 use App\Models\PaymentMethod;
@@ -14,6 +15,7 @@ use App\Services\Pricing\PaymentMethodFeeResolver;
 use App\Services\Tracking\PurchaseEvent;
 use App\Services\Tracking\TrackingDispatcher;
 use App\Support\StorefrontBrand;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -95,7 +97,7 @@ final class MembershipSubscriptionService
         }
 
         $plan = MembershipPlan::query()->findOrFail($planId);
-        $paymentMethod = PaymentMethod::chargeableForChannel($channelCode)
+        $paymentMethod = PaymentMethod::chargeableForChannel($channelCode, PaymentSurface::Membership)
             ->firstOrFail();
 
         $totalChargedSen = $this->chargeSen($plan, $channelCode);
@@ -130,14 +132,14 @@ final class MembershipSubscriptionService
      */
     private function chargeSen(MembershipPlan $plan, string $channelCode): int
     {
-        return $this->totals->calculate($plan->fee_sen, 0, $this->fees->resolve($channelCode))->finalAmount;
+        return $this->totals->calculate($plan->fee_sen, 0, $this->fees->resolve($channelCode, PaymentSurface::Membership))->finalAmount;
     }
 
     /** ADR-055 2026-11-07 addendum: the least a customer can pay for this plan today. */
     public function lowestChargeSen(MembershipPlan $plan): int
     {
         return PaymentMethod::query()
-            ->where('is_active', true)
+            ->offered(PaymentSurface::Membership)
             ->pluck('channel_code')
             ->map(fn (string $channelCode) => $this->chargeSen($plan, $channelCode))
             ->min() ?? $plan->fee_sen;
@@ -209,6 +211,14 @@ final class MembershipSubscriptionService
     }
 
     /**
+     * ADR-022 2026-12-04 addendum, decision 16: the attempt row is locked
+     * and re-checked before the gateway is asked, as orders already are
+     * (CheckoutService::requestPayment(), M-7). Two concurrent retries of
+     * one attempt would otherwise both create a purchase: CHIP may dedupe
+     * on `reference`, HitPay does not. A failed call fails the attempt
+     * under the same lock, so a racing retry never finds it pending with
+     * no purchase behind it (S3).
+     *
      * @param  array<string, mixed>  $channelProperties
      */
     private function requestPayment(
@@ -223,30 +233,50 @@ final class MembershipSubscriptionService
         $channelProperties['success_return_url'] = "{$storefront}/membership?checkout=success";
         $channelProperties['failure_return_url'] = "{$storefront}/membership?checkout=failed";
 
-        $payment = $this->gateways->make($attempt->gateway)->createPayment(new PaymentRequest(
-            referenceId: $attempt->subscription_number,
-            amountSen: $attempt->total_charged_sen,
-            currency: 'MYR',
-            country: 'MY',
-            channelCode: $attempt->channel_code,
-            channelProperties: $channelProperties,
-            // Item 39 (2026-09-27 money-critical audit): brand name, not a
-            // hardcoded "PekanGame" — a member subscribing on an
-            // affiliate's whitelabel storefront should see that affiliate's
-            // own store name on CHIP's checkout page/receipt.
-            description: "{$this->storefrontBrand->displayName()} membership — {$attempt->membershipPlan->name}",
-            customer: new PaymentCustomer(
-                referenceId: $attempt->subscription_number,
-                givenNames: 'Member',
-                email: $attempt->email,
-            ),
-        ));
+        [$attempt, $payment] = DB::transaction(function () use ($attempt, $channelProperties) {
+            $locked = MembershipCheckoutAttempt::query()->lockForUpdate()->findOrFail($attempt->id);
 
-        if (! $payment->success) {
-            // S3 — no attempt is ever left `pending` with no CHIP
-            // purchase behind it.
-            $attempt->leavePending(MembershipCheckoutAttemptStatus::Failed);
+            // The same condition ensureCheckoutUrl() reads, now under the lock:
+            // a racing retry that waited here finds the link and hands it back.
+            if ($locked->checkout_url !== null || $locked->status !== MembershipCheckoutAttemptStatus::Pending) {
+                return [$locked, null];
+            }
 
+            $payment = $this->gateways->make($locked->gateway)->createPayment(new PaymentRequest(
+                referenceId: $locked->subscription_number,
+                amountSen: $locked->total_charged_sen,
+                currency: 'MYR',
+                country: 'MY',
+                channelCode: $locked->channel_code,
+                channelProperties: $channelProperties,
+                // Item 39 (2026-09-27 money-critical audit): brand name, not a
+                // hardcoded "PekanGame" — a member subscribing on an
+                // affiliate's whitelabel storefront should see that affiliate's
+                // own store name on CHIP's checkout page/receipt.
+                description: "{$this->storefrontBrand->displayName()} membership — {$locked->membershipPlan->name}",
+                customer: new PaymentCustomer(
+                    referenceId: $locked->subscription_number,
+                    givenNames: 'Member',
+                    email: $locked->email,
+                ),
+            ));
+
+            if (! $payment->success) {
+                // S3 — no attempt is ever left `pending` with no purchase behind it.
+                $locked->leavePending(MembershipCheckoutAttemptStatus::Failed);
+
+                return [$locked, $payment];
+            }
+
+            $locked->update([
+                'payment_ref' => $payment->data['payment_request_id'] ?? null,
+                'checkout_url' => $this->checkoutUrlFrom($payment->data),
+            ]);
+
+            return [$locked, $payment];
+        });
+
+        if ($payment !== null && ! $payment->success) {
             Log::warning('Membership subscription gateway call failed', [
                 'subscription_number' => $attempt->subscription_number,
                 'error_code' => $payment->errorCode,
@@ -255,11 +285,6 @@ final class MembershipSubscriptionService
 
             throw new MembershipSubscriptionException('The payment provider could not start this subscription. Please try again.');
         }
-
-        $attempt->update([
-            'payment_ref' => $payment->data['payment_request_id'] ?? null,
-            'checkout_url' => $this->checkoutUrlFrom($payment->data),
-        ]);
 
         return $attempt->fresh();
     }

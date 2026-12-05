@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Checkout;
 
+use App\Services\Payment\PaymentSurface;
 use App\Http\Requests\Joki\JokiSelectionRules;
 use App\Http\Requests\Tracking\TrackingContextRules;
 use App\Rules\ChargeablePaymentChannel;
@@ -100,7 +101,7 @@ class CreateCheckoutRequest extends FormRequest
                 'required',
                 'string',
                 'max:64',
-                new ChargeablePaymentChannel,
+                new ChargeablePaymentChannel(PaymentSurface::Storefront),
             ],
             // ADR-130: the bank picked on our page; only FPX has banks, and a
             // code off the list is refused (CHIP would accept it silently).

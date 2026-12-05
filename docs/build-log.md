@@ -3767,3 +3767,21 @@ The founder asked for it after item 215 merged. `staging` → `main`, merge `ce0
 - Admin Accounting → Suppliers shows DigiFlazz's last reading, and its Readings page lists the 19:45 row (Chrome, founder's session).
 
 **After release:** item 215 closed. The Readings page moved to `useListQuery` (the ADR-104 list hook) in the docs PR for this release, so a slow filter response can't land on a newer one.
+
+## 2026-12-05 — Item 212 PR 1a: gateway-neutral payment seams (ADR-022 2026-12-04 addendum, decisions 8, 13, 14, 16, 18)
+
+**What shipped (branch `feature/payment-seams`, five commits).** No CHIP behaviour change.
+- **`PaymentEventRouter`.** One place routes a verified webhook event to an order, a membership attempt or a top-up attempt by `(gateway, our reference)`. `ChipWebhookController` now only verifies, parses and calls it. The gateway check means one gateway never pays another's record. Orders keep the strict match: `payment_ref` must exist and equal the event's id when the event carries one. A blank id (HitPay test 5) matches on our reference.
+- **One payable window.** `services.payment.payable_minutes` (30) replaces CHIP's hardcoded `due`, the top-up `EXPIRY_MINUTES` and the order and membership sweeps' `pending_after_minutes`. Production read 30/30 for those, the defaults, so nothing moves.
+- **Surfaces per method.** `payment_methods.offered_storefront/_membership/_reseller_topup`, default on. Every lookup names its surface. The bot's `.topupbaki` default, the portal list (`?surface=reseller_topup`) and Membership (`?surface=membership`) each read their own. Middleware → Payment Methods has an "Offered on" column. Settings → Purchase Balance marks a bot method that is not offered for top-ups.
+- **Membership lock.** `requestPayment()` locks the attempt row and re-checks `checkout_url` before asking the gateway, as orders do (M-7). A new two-process test (`MembershipCheckoutResumeConcurrencyTest`) calls the gateway twice without the lock and once with it.
+- **Credentials per adapter.** `PaymentGatewayCredentials` (`gatewayKey`, `fields`, `probe`), tagged; `ChipCredentialResolver` is CHIP's. The Middleware controller stores only declared fields, masks secrets and answers 404 for an undeclared key. The admin Payment Gateways screen reads the fields from the API.
+
+**HitPay replies.** Recorded in ADR-022's 2026-12-05 addendum: fee = `all_inclusive_fee`, no SST, expiry never stops a Touch 'n Go payment, refunds and a Reserve lower payouts. The founder sent follow-up questions the same day.
+
+**Gotchas.**
+- The FinancialScenario seeder sent `orders.reference_number` (the supplier reference) as CHIP's `reference`. Real CHIP echoes `order_number`, which is what CheckoutService sends. The old `payment_ref`-only match hid it; the router's reference match exposed it. Fixed in the seeder.
+- A first draft also checked the payment id on attempts. That would have dropped a real payment after decision 16's race (two creates, the stored id naming the other purchase), so attempts stay matched on reference alone.
+- A first draft of the Membership lock re-checked `payment_ref` too. A CHIP attempt with an id but no URL could then no longer ask for its link again, so the re-check is `checkout_url` only, as `ensureCheckoutUrl()` already read.
+
+**Verified.** Backend suite 4,633 passing (`vendor/bin/phpunit --exclude-filter test_store_rejects_a_file_over_the_dimension_limit`; the gallery test still runs out of memory in a full local run). Concurrency `Membership|Checkout` 9 passing on MySQL. Admin, storefront and portal `tsc` clean; admin `eslint` clean on the touched files. Dev DB migrated with plain `migrate`. Throwaway backend + admin dev server with Playwright: the "Offered on" switch sent `PATCH …/surfaces` with the three flags and the row updated; Payment Gateways built CHIP's card and edit form from the API's fields.

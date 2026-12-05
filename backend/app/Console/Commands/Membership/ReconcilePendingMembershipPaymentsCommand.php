@@ -31,7 +31,7 @@ class ReconcilePendingMembershipPaymentsCommand extends Command
 {
     public function handle(PaymentGatewayFactory $gatewayFactory, MembershipSubscriptionService $subscriptions): int
     {
-        $pendingAfterMinutes = (int) config('services.membership_reconciliation.pending_after_minutes');
+        $pendingAfterMinutes = (int) config('services.payment.payable_minutes');
         $expireAfterHours = (int) config('services.membership_reconciliation.expire_after_hours');
 
         $attempts = MembershipCheckoutAttempt::query()

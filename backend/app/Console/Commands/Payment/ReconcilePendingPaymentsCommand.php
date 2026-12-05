@@ -34,7 +34,7 @@ class ReconcilePendingPaymentsCommand extends Command
 {
     public function handle(PaymentReconciliationService $reconciliation): int
     {
-        $pendingAfterMinutes = (int) config('services.payment_reconciliation.pending_after_minutes');
+        $pendingAfterMinutes = (int) config('services.payment.payable_minutes');
         $flagAfterHours = (int) config('services.payment_reconciliation.flag_after_hours');
 
         $orders = Order::query()

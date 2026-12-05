@@ -114,4 +114,37 @@ class PaymentGatewayControllerTest extends TestCase
         $this->assertFalse($response->json('connection_probe.connection_ok'));
         Http::assertNothingSent();
     }
+
+    /** ADR-022 2026-12-04 addendum, decision 18: the adapter's declaration drives the screen. */
+    public function test_index_lists_each_declared_gateway_with_its_fields_before_any_save(): void
+    {
+        $this->actingAsAdmin();
+
+        $body = $this->getJson('/api/middleware/payment-gateways')->assertOk()->json();
+
+        $this->assertSame('chip', $body[0]['gateway_key']);
+        $this->assertFalse($body[0]['has_credentials']);
+        $this->assertSame(['secret_key', 'brand_id', 'base_url'], array_column($body[0]['fields'], 'key'));
+        $this->assertTrue($body[0]['fields'][0]['secret']);
+    }
+
+    public function test_a_gateway_with_no_declaration_answers_404(): void
+    {
+        $this->actingAsAdmin();
+
+        $this->putJson('/api/middleware/payment-gateways/nope', ['api_config' => ['secret_key' => 'x']])->assertNotFound();
+        $this->assertSame(0, PaymentGateway::query()->count());
+    }
+
+    public function test_only_declared_fields_are_stored(): void
+    {
+        $this->actingAsAdmin();
+        Http::fake(['*' => Http::response(['ok' => true])]);
+
+        $this->putJson('/api/middleware/payment-gateways/chip', [
+            'api_config' => ['secret_key' => 'sk', 'brand_id' => 'b', 'injected' => 'nope'],
+        ])->assertOk();
+
+        $this->assertSame(['secret_key' => 'sk', 'brand_id' => 'b'], PaymentGateway::query()->firstOrFail()->api_config);
+    }
 }

@@ -857,7 +857,7 @@ feature.** Every open item, sorted by what it needs to finish. Re-verify
 before building.
 
 **A. Buildable now: code, no new design**
-- **212** Touch 'n Go through HitPay, straight to the wallet, and gateway-neutral payment and settlement seams ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-04 addendum, Accepted; grilled Q1–Q35, live-tested, stress-tested by three reviewers 2026-12-04). Five PRs: 1a payment seams, 1b per-gateway accounting, 2 `HitPayGateway`, 3 HitPay payout import, 4 neutral storefront and portal marks; then a real RM1 test before the founder switches it on. Details below.
+- **212** Touch 'n Go through HitPay, straight to the wallet, and gateway-neutral payment and settlement seams ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-04 addendum, Accepted; grilled Q1–Q35, live-tested, stress-tested by three reviewers 2026-12-04). Five PRs: 1a payment seams, 1b per-gateway accounting, 2 `HitPayGateway`, 3 HitPay payout import, 4 neutral storefront and portal marks; then a real RM1 test before the founder switches it on. **2026-12-05: PR 1a built** (branch `feature/payment-seams`, no CHIP behaviour change); next PR 1b. Details below.
 - **203** PekanClip, campaign clippers ([ADR-148](./adr/ADR-148-campaign-clippers.md), Accepted for the core 2026-12-01): the core (accounts, clip terms, review, ledger, payout, site) is built now in eight PRs; TikTok's written consent was granted 2026-12-02 (consent addendum C1–C11: two scopes, `view_count` and caption only, Malaysia and Indonesia only, a views-only spike hold until likes are allowed), so TikTok waits for App Review; YouTube waits for its API Compliance Audit answer. Details below.
 - **85** Membership renewal reminder on WhatsApp ([ADR-068](./adr/ADR-068-self-serve-membership-subscription-payment.md) 2026-11-29 addendum, Accepted): trigger fired (12 active members, 2026-11-29); grilled and stress-tested 2026-11-29. The member opts in by message; one subscription store for every opt-in; one STOP. PR 1 (shared store, STOP, resolver, footer, send-time re-check) built 2026-11-29, PR #909; PR 2 (the reminder) built 2026-11-29, PR #910. **Released 2026-11-29 via #911, switch off.** Open: the founder switches it on and opts in from a real member; a later release drops `night_market_alerts`. Details below.
 
@@ -1291,8 +1291,12 @@ before building.
      alert, month close waits for the sync, a FinancialScenario flow), PR 4
      (neutral trust marks, data-driven homepage section). Then a real RM1
      payment followed to a matched settlement, then the founder switches it on.
-     Open with HitPay support: does `expires_after` reach Touch 'n Go's own
-     timeout (a deleted request's wallet link still took RM1, decision 28)?
+     HitPay support answered 2026-12-05 (ADR-022 2026-12-05 addendum): fee =
+     `all_inclusive_fee`, no SST, expiry never stops a Touch 'n Go payment
+     (decision 28 stays open), refunds and a Reserve lower payouts. Before
+     PR 3 the founder checks the HitPay dashboard for a Reserve balance; the
+     follow-up questions (null `expiry_time`, Reserve, dashboard refunds,
+     late-payment webhooks) are open on the same thread.
 
 195. **Managed MySQL 1 GiB → 2 GiB, on a trigger** ([ADR-144](./adr/ADR-144-prod-db-capacity-and-telemetry-hygiene.md), founder,
      2026-11-18). The cluster is 1 GiB on purpose; memory sits flat at about

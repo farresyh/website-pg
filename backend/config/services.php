@@ -405,38 +405,45 @@ return [
         'privacy_contact' => env('ONBOARDING_PRIVACY_CONTACT', 'business@pekangame.com'),
     ],
 
+    // ADR-022 2026-12-04 addendum, decision 8: how long a customer has to
+    // pay, the one value for every gateway. Each adapter sends it as its
+    // own expiry (CHIP `due`), a wallet top-up's `expires_at` uses it, and
+    // the order and membership sweeps first ask the gateway once it has
+    // passed.
+    'payment' => [
+        'payable_minutes' => (int) env('PAYMENT_PAYABLE_MINUTES', 30),
+    ],
+
     // ADR-021 (PAY-3) — ReconcilePendingPaymentsCommand's own thresholds.
-    // pending_after_minutes: how stale a payment_status=pending order must
-    // be before it's even worth asking the gateway about (a checkout from
-    // 30 seconds ago just hasn't had its webhook arrive yet — not a real
-    // gap). flag_after_hours: the fallback safety-net cap — no terminal
+    // The sweep asks the gateway about a payment_status=pending order only
+    // once `payment.payable_minutes` has passed (a checkout from 30 seconds
+    // ago just hasn't had its webhook arrive yet — not a real gap).
+    // flag_after_hours: the fallback safety-net cap — no terminal
     // answer from the gateway after this long means "flag for admin
     // review", never "assume failed", since the gateway state might still
     // be genuinely open (grilled explicitly in ADR-021, not decided by
     // elapsed time alone).
     'payment_reconciliation' => [
-        'pending_after_minutes' => (int) env('PAYMENT_RECONCILIATION_PENDING_AFTER_MINUTES', 30),
         'flag_after_hours' => (int) env('PAYMENT_RECONCILIATION_FLAG_AFTER_HOURS', 24),
     ],
 
     // ADR-068 decision 10 / S16 — the self-serve membership-subscription
     // equivalent of payment_reconciliation above. A pending
-    // membership_checkout_attempts row older than `pending_after_minutes`
+    // membership_checkout_attempts row older than `payment.payable_minutes`
     // is checked against the gateway; one still not paid after
     // `expire_after_hours` is marked `expired` (abandoned).
     'membership_reconciliation' => [
-        'pending_after_minutes' => (int) env('MEMBERSHIP_RECONCILIATION_PENDING_AFTER_MINUTES', 30),
         'expire_after_hours' => (int) env('MEMBERSHIP_RECONCILIATION_EXPIRE_AFTER_HOURS', 24),
     ],
 
     // ADR-073 decision 3(a) / PR-G planning addendum decision 9 — the
     // self-serve wallet-top-up equivalent of payment_reconciliation
     // above. Unlike a membership attempt (soft expire_after_hours), a
-    // WalletTopupAttempt already carries its own hard 30-minute
-    // expires_at (decision 8) — this command's own "expire" branch acts
+    // WalletTopupAttempt already carries its own hard expires_at
+    // (decision 8, `payment.payable_minutes`) — this command's own "expire" branch acts
     // on that column directly, no separate expire-after config needed.
-    // pending_after_minutes is shorter than payment_reconciliation's own
-    // 30 (a top-up's whole window is only 30 minutes) — long enough
+    // pending_after_minutes is shorter than the payable window (a top-up
+    // is polled inside its window, not only after it) — long enough
     // that a webhook genuinely just hasn't arrived yet isn't mistaken
     // for stuck.
     'wallet_topup_reconciliation' => [

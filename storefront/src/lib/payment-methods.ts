@@ -27,8 +27,11 @@ const PaymentChannelWireSchema = z.object({
   category: z.string(),
 });
 
-export async function listPaymentChannels(): Promise<PaymentChannel[]> {
-  const path = "/api/catalog/payment-methods";
+/** ADR-022 2026-12-04 addendum, decision 14: where the list is shown. */
+export type PaymentSurface = "storefront" | "membership";
+
+export async function listPaymentChannels(surface: PaymentSurface = "storefront"): Promise<PaymentChannel[]> {
+  const path = `/api/catalog/payment-methods?surface=${surface}`;
   return safeRead(
     "listPaymentChannels",
     async () => {

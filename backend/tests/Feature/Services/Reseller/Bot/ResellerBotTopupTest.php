@@ -252,7 +252,27 @@ class ResellerBotTopupTest extends TestCase
 
         app(ResellerBotService::class)->handle(self::GROUP_ID, '.topupbaki 50', 'msg-1', now()->getTimestamp());
 
-        $this->assertSame($this->getJson('/api/catalog/payment-methods')->json('0.channel_code'), WalletTopupAttempt::query()->firstOrFail()->channel_code);
+        $this->assertSame($this->getJson('/api/catalog/payment-methods?surface=reseller_topup')->json('0.channel_code'), WalletTopupAttempt::query()->firstOrFail()->channel_code);
+    }
+
+    /**
+     * ADR-022 2026-12-04 addendum, decision 14: a storefront-only wallet
+     * that sorts first by category never becomes the bot's default.
+     */
+    public function test_the_bot_never_defaults_to_a_method_not_offered_for_top_ups(): void
+    {
+        PaymentMethod::query()->create([
+            'channel_code' => 'tng_a', 'method_key' => 'tng', 'label' => "Touch 'n Go eWallet", 'category' => 'ewallet',
+            'gateway' => 'chip', 'is_active' => true, 'percentage_rate' => 1.9, 'flat_fee_sen' => 0,
+            'offered_reseller_topup' => false,
+        ]);
+        $this->activeFpx();
+        $this->bindGateway();
+        $this->makeLinkedReseller();
+
+        app(ResellerBotService::class)->handle(self::GROUP_ID, '.topupbaki 50', 'msg-1', now()->getTimestamp());
+
+        $this->assertSame('fpx', WalletTopupAttempt::query()->firstOrFail()->channel_code);
     }
 
     public function test_topupbaki_is_unavailable_when_no_payment_method_is_active(): void
