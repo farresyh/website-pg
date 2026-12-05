@@ -2174,3 +2174,18 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 - `adr.md` rules: build notes go to the build-log, an addendum only when a decision changes; the old `**Addendum, …**` form counts the same; before ADR-072 "Reseller" means today's Affiliate.
 
 **Not done.** ADR-139 keeps its numbered decisions as they are (they are already readable). Code comments still naming Xendit (`PaymentStatus.php`, `OrderFulfillmentService.php`) are code, outside this docs pass.
+
+## 2026-12-06 — Docs audit, steps 5 and 6: three new `check-docs` checks; memory trimmed
+
+**Why.** Every drift the audit found passed `check-docs`, because it checked structure only. Three cheap checks would have caught most of it: a stale §14 release line (it said #955 three releases after), a deleted class still named in the security checklist (`ChipWebhookController`), and a new gateway missing from `backend/AGENTS.md` (HitPay).
+
+**Built** (`scripts/check-docs.mjs`, each with a self-test; a deliberate break of each was caught, then reverted):
+- §14's "Latest release … PR #N" must equal origin/main's last `…/staging` merge. The `docs-check` job now fetches `main` (depth 30).
+- Every backticked `…Controller` / `Service` / `Gateway` / `Adapter` / `Test` name in `AGENTS.md`, `backend/AGENTS.md`, `reseller/AGENTS.md` and `foundation-security.md` must exist as a `.php` file under `backend/`.
+- Every `Services/Payment/<Name>/<Name>Gateway.php` (not the fake) must be named in `backend/AGENTS.md`.
+- `AGENTS.md` step 7 lists them and says plainly that no check reads meaning; an audit still does.
+- `ci.yml`: the Playwright comment no longer says "3 golden-path tests" or `build-and-push`.
+
+**Memory (outside the repo).** `project_current_state` (32 KB of LATEST-N entries) and the PekanClip memory (19 KB build diary, still saying "NOT released") rewritten as short pointers; three stale descriptions fixed. Two facts found only in memory moved into PRD §16: HitPay confirmed no Reserve is held (2026-12-05), and the founder ticks Payout Created on the HitPay webhook before item 212 PR 3b; item 200 gains the review of PG1 seller @csrapidreloads (two late failures, 2026-12-01 and 12-02).
+
+**Seen during the audit.** On 2026-12-06 GitHub refused to start CI jobs ("recent account payments have failed"); the founder fixed billing and the re-runs passed.
