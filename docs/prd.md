@@ -873,7 +873,7 @@ before building.
 - **195** Managed MySQL 1 GiB → 2 GiB ([ADR-144](./adr/ADR-144-prod-db-capacity-and-telemetry-hygiene.md)): trigger (c), the Pulse check due 2026-12-03, has no recorded result yet. Details below.
 - **178** SEO Search Console checks on 2026-12-09 and 2027-01-06 ([ADR-140](./adr/ADR-140-seo-meta-strategy-and-game-content.md)). Details below.
 - **187** Night Market's six-week success check (ADR-141 decision 29), due about 2027-01-09. Details below.
-- **200** Seller optimizer ([ADR-146](./adr/ADR-146-digiflazz-seller-optimizer.md)): watch PUBG failures on cheaper sellers (Trusted list if they fail), then move the other games to Auto one by one and retire the founder's PC script.
+- **200** Seller optimizer ([ADR-146](./adr/ADR-146-digiflazz-seller-optimizer.md)): watch failures on cheaper sellers (Trusted list if they fail; the PG1 seller @csrapidreloads failed two orders late, 2026-12-01 and 12-02, so review it), then move the other games to Auto one by one and retire the founder's PC script.
 - **209** Tracking pixels for OhahaStore and SabiqMarket, only when they run their own ads ([ADR-151](./adr/ADR-151-storefront-tracking-redesign.md)). Details below.
 - **186** Player-ID check for Free Fire, Genshin, HSR and ZZZ stays off until RedxGame or another official checker gives access. Details below.
 - **162** Gamevion v2 API, when the founder decides to use Gamevion ([ADR-137](./adr/ADR-137-gamevion-v2-api.md)); needs a new API key and item 177 first. Details below.
@@ -1260,8 +1260,10 @@ before building.
      month close waiting for the sync, and a FinancialScenario flow. It waits
      for HitPay's first payout (RM5 minimum, expected about 2026-12-08 to
      12-09), because real charges lack `payout_id`, `all_inclusive_fee` and
-     `refunded_amount` until then. Before it, the founder checks the HitPay
-     dashboard for a Reserve balance.
+     `refunded_amount` until then. HitPay support confirmed on 2026-12-05
+     that no Reserve is held on the account (they notify if that changes).
+     Before PR 3b the founder ticks the Payout Created event on the HitPay
+     webhook.
 
 195. **Managed MySQL 1 GiB → 2 GiB, on a trigger** ([ADR-144](./adr/ADR-144-prod-db-capacity-and-telemetry-hygiene.md), founder,
      2026-11-18). The cluster is 1 GiB on purpose; memory sits flat at about

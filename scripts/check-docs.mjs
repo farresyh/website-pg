@@ -5,6 +5,7 @@
 // Run: node scripts/check-docs.mjs            (repo check, exit 1 on a finding)
 //      node scripts/check-docs.mjs --self-test
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import assert from 'node:assert/strict';
 
@@ -120,7 +121,71 @@ function checkStagingLabels(problems) {
   }
 }
 
+// PRD §14's "Latest release … PR #N" must be the last staging→main merge on
+// origin/main. A stale line also blinds checkStagingLabels. CI fetches main.
+export function releaseFromSubject(subject) {
+  return Number((subject.match(/^Merge pull request #(\d+) from [^/]+\/staging$/) || [])[1]) || 0;
+}
+
+function checkLatestRelease(problems) {
+  let subject;
+  try {
+    subject = execFileSync('git', ['log', 'origin/main', '--first-parent', '--merges', '--grep=/staging$', '-1', '--format=%s'], { cwd: ROOT, encoding: 'utf8' }).trim();
+  } catch {
+    console.log('latest-release check skipped: no origin/main');
+    return;
+  }
+  const onMain = releaseFromSubject(subject);
+  const prd = readFileSync(join(ROOT, 'docs/prd.md'), 'utf8');
+  const documented = Number((prd.match(/\*\*Latest release [^*]*?PR #(\d+)/) || [])[1]);
+  if (onMain && documented !== onMain) problems.push(`prd.md §14: Latest release says PR #${documented || '?'}, but origin/main's last release is #${onMain}`);
+}
+
+// Class names the agent-facing docs cite must still exist, so a renamed or
+// deleted class can't keep being described (a deleted ChipWebhookController
+// was named for weeks).
+const CODE_NAME = /`(?:[\w\\]*\\)?([A-Z]\w*(?:Controller|Service|Gateway|Adapter|Test))(?:::\w+(?:\(\))?)?`/g;
+
+export function codeNames(text) {
+  return [...new Set([...text.matchAll(CODE_NAME)].map((m) => m[1]))];
+}
+
+function phpBasenames(dir, out = new Set()) {
+  for (const e of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
+    if (e.isDirectory()) phpBasenames(join(dir, e.name), out);
+    else if (e.name.endsWith('.php')) out.add(e.name.slice(0, -4));
+  }
+  return out;
+}
+
+function checkCodeNames(problems) {
+  const known = phpBasenames('backend/app', phpBasenames('backend/tests'));
+  for (const rel of ['AGENTS.md', 'backend/AGENTS.md', 'reseller/AGENTS.md', 'docs/foundation-security.md']) {
+    for (const name of codeNames(readFileSync(join(ROOT, rel), 'utf8'))) {
+      if (!known.has(name)) problems.push(`${rel}: names \`${name}\`, but no ${name}.php exists under backend/`);
+    }
+  }
+}
+
+// Every real payment gateway (Services/Payment/<Name>/<Name>Gateway.php, not
+// the fake) is named in backend/AGENTS.md, so adding one updates the docs.
+function checkGatewaysNamed(problems) {
+  const base = 'backend/app/Services/Payment';
+  const agents = readFileSync(join(ROOT, 'backend/AGENTS.md'), 'utf8');
+  for (const d of readdirSync(join(ROOT, base), { withFileTypes: true })) {
+    if (!d.isDirectory() || d.name === 'Fake') continue;
+    for (const f of readdirSync(join(ROOT, base, d.name)).filter((x) => /Gateway\.php$/.test(x))) {
+      const cls = f.slice(0, -4);
+      if (!agents.includes(cls)) problems.push(`backend/AGENTS.md: payment gateway ${cls} is not named`);
+    }
+  }
+}
+
 function selfTest() {
+  assert.equal(releaseFromSubject('Merge pull request #970 from farresyh/staging'), 970);
+  assert.equal(releaseFromSubject('Merge pull request #971 from farresyh/hotfix/x'), 0);
+  assert.deepEqual(codeNames('`ChipGateway`, `App\\Support\\Csv`, `VoucherService::refundInCash()`, `HitPayWebhookControllerTest::test_a()`, `PaymentGateway`'),
+    ['ChipGateway', 'VoucherService', 'HitPayWebhookControllerTest', 'PaymentGateway']);
   assert.equal(lastAddendum('### 2026-10-01 addendum — a\n**Build addendum, 2026-11-02 — b**\n### 2026-09-01 note'), '2026-11-02');
   assert.equal(lastAddendum('no addenda here, 2026-01-01'), '');
   assert.equal(lastAddendum('**Context:** see the addendum of 2026-01-01'), '');
@@ -142,6 +207,9 @@ else {
   checkLinks(problems);
   checkBacklog(problems);
   checkStagingLabels(problems);
+  checkLatestRelease(problems);
+  checkCodeNames(problems);
+  checkGatewaysNamed(problems);
   checkPublicDocs(problems);
   for (const p of problems) console.error(`::error::${p}`);
   console.log(problems.length ? `${problems.length} docs problem(s)` : 'docs check passed');

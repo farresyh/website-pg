@@ -254,16 +254,18 @@ jobs:
         with:
           node-version: "22"
       - run: node scripts/check-docs.mjs --self-test
+      # The latest-release check reads origin/main's last staging merge.
+      - run: git fetch --no-tags --depth=30 origin main:refs/remotes/origin/main
       - run: node scripts/check-docs.mjs
 
-  # ADR-023 — the 3 golden-path tests only (guest checkout->payment->
-  # order status; admin login->Resend Delivery; admin login->Issue
-  # Voucher), Chromium only. Both the supplier layer (Gamevion) and the
+  # ADR-023 — golden-path specs in e2e/tests (guest checkout, admin
+  # resend and voucher, membership, joki, promo link and more),
+  # Chromium only. Both the supplier layer (Gamevion) and the
   # payment layer (CHIP) are faked unconditionally when APP_ENV=e2e
   # (AppServiceProvider::register() — ADR-022's 2026-09-01 addendum
   # moved payment onto the same fake-for-e2e footing as the supplier
   # layer), so this job needs no external secret at all. Deliberately
-  # absent from build-and-push's own `needs:` list — ADR-020 decision #9
+  # absent from the deploy job's `needs:` list — ADR-020 decision #9
   # explicitly does not require Playwright to gate a deploy, since
   # Phase 1's existing test gate (backend tests, concurrency proofs) is
   # already strong; this job surfaces regressions without blocking

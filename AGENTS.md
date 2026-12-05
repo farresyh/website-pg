@@ -115,8 +115,11 @@ banner). This file covers the whole repo.
    When `build-log.md` grows long, move its oldest entries verbatim to
    `build-log-archive.md` and update both headers and every pointer to them.
    `node scripts/check-docs.mjs` checks the mechanical rules (ADR index rows,
-   Standing words, Last addendum dates, links, PRD §16 Details, an "on staging" label on a PR older than the latest release); CI runs it as
-   `docs-check`.
+   Standing words, Last addendum dates, links, PRD §16 Details, an "on staging" label on a PR older than the latest release, §14's
+   latest release against `origin/main`, every class name cited in the AGENTS files and
+   `foundation-security.md` still existing, every payment gateway named in
+   `backend/AGENTS.md`); CI runs it as `docs-check`. It cannot check meaning:
+   a docs audit still reads the content against code and prod.
 8. **Commit** (granular), **push**, **open a PR into `staging`**. CI green is
    the only merge gate. When CI fails, read the actual PR page
    (`gh pr view <n> --json mergeable,statusCheckRollup`) before theorizing —
