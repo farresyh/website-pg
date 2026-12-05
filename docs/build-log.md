@@ -3863,4 +3863,8 @@ The founder asked for it after item 215 merged. `staging` → `main`, merge `ce0
   - November `chip_unsettled_net_sen`: 406,175
   - November `hitpay_unsettled_net_sen`: 0
 
-**Next (founder).** The HitPay webhook was registered for payment request Completed and charge Created. Next: enter the API key and that webhook's salt in Middleware, press Test on the Touch 'n Go row, switch it on, and pay RM1.
+**Switched on (founder, 16:13 MYT).** The HitPay webhook is registered for payment request Completed and charge Created. Credentials were saved in Middleware, and the Touch 'n Go row is active.
+- **First RM1 test, PG-TQ5NCD1RT9R7.** Paid in 24 s and delivered; fee 2 sen. But every webhook was rejected (invalid signature, including HitPay's retries), because the saved salt was the API Keys salt. The order was paid by the lookup on the customer's return.
+- **Fix.** The founder saved the webhook endpoint's own salt (08:27:41 UTC; 80 characters, not 64).
+- **Second test, PG-AYUKHL3M6MCX.** Paid 12 s after it was placed and delivered (supplier ref 40977AB2…), with no rejection logged.
+- See ADR-022's addendum "Touch 'n Go switched on; the webhook salt proven".
