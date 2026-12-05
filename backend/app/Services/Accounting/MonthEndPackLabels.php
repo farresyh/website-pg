@@ -2,8 +2,7 @@
 
 namespace App\Services\Accounting;
 
-use App\Services\Payment\Chip\ChipGateway;
-use App\Services\Payment\HitPay\HitPayGateway;
+use App\Services\Payment\PaymentGatewayFactory;
 
 /**
  * The words the month-end pack prints for each figure: the same labels the
@@ -69,10 +68,10 @@ final class MonthEndPackLabels
         return self::PROFIT[$key] ?? $key;
     }
 
-    /** How a gateway is written for people (ADR-022 2026-12-04 addendum, decision 24). */
+    /** How a gateway is written for people: its own declaration (ADR-022 multi-gateway review addendum, decision 7). */
     public static function gatewayName(string $gateway): string
     {
-        return [ChipGateway::KEY => 'CHIP', HitPayGateway::KEY => 'HitPay'][$gateway] ?? strtoupper($gateway);
+        return app(PaymentGatewayFactory::class)->displayName($gateway);
     }
 
     public static function position(string $key): string

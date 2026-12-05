@@ -5,10 +5,12 @@ namespace App\Services\Membership;
 use App\Models\MembershipCheckoutAttempt;
 use App\Models\MembershipPlan;
 use App\Models\PaymentMethod;
+use App\Services\Order\PaymentStatus;
 use App\Services\Payment\AttemptPaymentOutcome;
 use App\Services\Payment\PaymentCustomer;
 use App\Services\Payment\PaymentGatewayFactory;
 use App\Services\Payment\PaymentRequest;
+use App\Services\Payment\PaymentResponse;
 use App\Services\Payment\PaymentSurface;
 use App\Services\Pricing\CheckoutTotalService;
 use App\Services\Pricing\PaymentMethodFeeResolver;
@@ -43,6 +45,44 @@ final class MembershipSubscriptionService
         private readonly MembershipFeeService $membershipFees,
         private readonly StorefrontBrand $storefrontBrand,
     ) {}
+
+    /**
+     * Ask the attempt's own gateway once and apply its answer: the daily sweep
+     * and the member's return share this (ADR-022 multi-gateway review
+     * addendum, decision 8). An early check (the return) applies a failure only
+     * when the gateway says it is final, as an order's status page does.
+     * Null when no payment was ever created.
+     */
+    public function reconcileAttempt(MembershipCheckoutAttempt $attempt, bool $earlyCheck = false): ?PaymentResponse
+    {
+        if ($attempt->payment_ref === null) {
+            return null;
+        }
+
+        $payment = $this->gateways->make($attempt->gateway)->getPayment($attempt->payment_ref);
+
+        if (! $payment->success) {
+            Log::warning('Membership reconciliation: gateway lookup failed', [
+                'subscription_number' => $attempt->subscription_number,
+                'error_code' => $payment->errorCode,
+                'error_message' => $payment->errorMessage,
+            ]);
+
+            return $payment;
+        }
+
+        if ($payment->status === PaymentStatus::Paid) {
+            $amountSen = $payment->data['amount_sen'] ?? null;
+            // ADR-135 decision 11: the amount check and the activation live in the one seam.
+            if ($this->applyPaid($attempt, is_int($amountSen) ? $amountSen : null, $payment->data['fee_sen'] ?? null) === AttemptPaymentOutcome::Applied) {
+                Log::info('Membership reconciliation: recovered a pending subscription', ['subscription_number' => $attempt->subscription_number]);
+            }
+        } elseif ($payment->status === PaymentStatus::Failed && (! $earlyCheck || $payment->isFinalFailure())) {
+            $attempt->leavePending(MembershipCheckoutAttemptStatus::Failed);
+        }
+
+        return $payment;
+    }
 
     /**
      * @param  array<string, mixed>  $channelProperties
@@ -229,11 +269,12 @@ final class MembershipSubscriptionService
         // — must redirect back to the affiliate's own storefront origin,
         // not the platform default, or a member subscribing on
         // fixfastapp.com lands back on pekangame.space/membership instead.
-        $storefront = $this->storefrontBrand->url();
-        $channelProperties['success_return_url'] = "{$storefront}/membership?checkout=success";
-        $channelProperties['failure_return_url'] = "{$storefront}/membership?checkout=failed";
+        // ADR-022 multi-gateway review addendum, decision 8: one return page
+        // that asks the server, whatever the gateway reports on the way back.
+        $returnUrl = "{$this->storefrontBrand->url()}/membership?checkout=return";
+        unset($channelProperties['success_return_url'], $channelProperties['failure_return_url']);
 
-        [$attempt, $payment] = DB::transaction(function () use ($attempt, $channelProperties) {
+        [$attempt, $payment] = DB::transaction(function () use ($attempt, $channelProperties, $returnUrl) {
             $locked = MembershipCheckoutAttempt::query()->lockForUpdate()->findOrFail($attempt->id);
 
             // The same condition ensureCheckoutUrl() reads, now under the lock:
@@ -255,6 +296,7 @@ final class MembershipSubscriptionService
                 // own store name on CHIP's checkout page/receipt.
                 description: "{$this->storefrontBrand->displayName()} membership — {$locked->membershipPlan->name}",
                 customerReference: "{$this->storefrontBrand->displayName()} {$locked->subscription_number}",
+                returnUrl: $returnUrl,
                 customer: new PaymentCustomer(
                     referenceId: $locked->subscription_number,
                     givenNames: 'Member',

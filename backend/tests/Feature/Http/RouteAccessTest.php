@@ -83,6 +83,7 @@ class RouteAccessTest extends TestCase
             'GET api/health',
             'GET api/health/whatsapp',
             'GET api/joki/catalog',
+            'GET api/membership/checkout-status',
             'GET api/membership/me',
             'GET api/membership/offer',
             'GET api/membership/plans',

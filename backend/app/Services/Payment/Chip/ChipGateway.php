@@ -131,8 +131,8 @@ final class ChipGateway implements PaymentGateway
             // only the customer's browser landing — never trusted to move
             // an order's payment_status.
             'success_callback' => $this->callbackUrl,
-            'success_redirect' => $request->channelProperties['success_return_url'] ?? null,
-            'failure_redirect' => $request->channelProperties['failure_return_url'] ?? null,
+            'success_redirect' => $request->channelProperties['success_return_url'] ?? $request->returnUrl,
+            'failure_redirect' => $request->channelProperties['failure_return_url'] ?? $request->returnUrl,
             // CHIP's own channel enum ('fpx', 'fpx_b2b1', 'dnqr',
             // ...) is stored directly as payment_methods.channel_code and
             // passed straight through — no translation table. Supporting

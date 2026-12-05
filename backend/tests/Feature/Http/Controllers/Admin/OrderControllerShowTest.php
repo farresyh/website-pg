@@ -54,6 +54,15 @@ class OrderControllerShowTest extends TestCase
         $response->assertJsonPath('cost_basis', 'estimated');
     }
 
+    /** ADR-022 multi-gateway review addendum, decision 13: the gateway that took the payment, by name. */
+    public function test_show_names_the_orders_gateway(): void
+    {
+        $order = $this->order(['payment_gateway' => 'hitpay', 'payment_ref' => 'req-1']);
+        $this->actingAsAdmin();
+
+        $this->getJson("/api/orders/{$order->id}")->assertOk()->assertJsonPath('payment_gateway_name', 'HitPay');
+    }
+
     /**
      * ADR-111 addendum (2026-09-22) — the "real" case: platform_profit
      * genuinely was derived from real_cost_price_sen (not merely

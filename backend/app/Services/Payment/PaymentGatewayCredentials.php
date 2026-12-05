@@ -14,6 +14,9 @@ interface PaymentGatewayCredentials
     /** The `payment_gateways.gateway_key` / PaymentGatewayFactory key. */
     public function gatewayKey(): string;
 
+    /** How the gateway is written for people (ADR-022 multi-gateway review addendum, decision 7). */
+    public function displayName(): string;
+
     /**
      * The fields stored in `payment_gateways.api_config`, in display order.
      * A secret field is never sent back to the panel.

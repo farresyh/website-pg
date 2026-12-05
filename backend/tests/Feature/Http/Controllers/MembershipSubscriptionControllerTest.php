@@ -266,14 +266,9 @@ class MembershipSubscriptionControllerTest extends TestCase
         ], ['Authorization' => "Bearer {$token}", 'X-Storefront-Host' => 'shop.acme.com'])->assertCreated();
 
         $this->assertNotNull($gateway->received);
-        $this->assertSame(
-            'https://shop.acme.com/membership?checkout=success',
-            $gateway->received->channelProperties['success_return_url'],
-        );
-        $this->assertSame(
-            'https://shop.acme.com/membership?checkout=failed',
-            $gateway->received->channelProperties['failure_return_url'],
-        );
+        // ADR-022 multi-gateway review addendum, decision 8: one return page that asks the server.
+        $this->assertSame('https://shop.acme.com/membership?checkout=return', $gateway->received->returnUrl);
+        $this->assertArrayNotHasKey('success_return_url', $gateway->received->channelProperties);
     }
 
     public function test_subscribe_never_trusts_a_client_amount(): void

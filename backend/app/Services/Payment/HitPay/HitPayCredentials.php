@@ -19,6 +19,11 @@ final class HitPayCredentials implements PaymentGatewayCredentials
         return HitPayGateway::KEY;
     }
 
+    public function displayName(): string
+    {
+        return 'HitPay';
+    }
+
     public function fields(): array
     {
         return [
