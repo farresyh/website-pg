@@ -3985,3 +3985,5 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 - **Left pending for the founder (facts not verified):** 453 (PajoStore's PUBG account link), 458 (membership auto-renew), 464, 468, 469, 470 (reseller tier review rules), 477 ("a registered Sdn Bhd").
 - **Founder confirmed:** support hours stay 11 am to 1 am (#10); some staff replies had said 12 pm to 2 am or 11 to 2 am.
 - **After, on prod:** 4 approved, 12 merged, 185 rejected, 7 pending of the 208; 39 approved entries, every one touched clean under `CsTextCheck::entryProblems`.
+- **The 7, decided by the founder the same day:** membership does not auto-renew (458 approved for PekanGame as #59, copied to OhahaStore #60 and SabiqMarket #61); "a company or a person?" is a question about whether the shop is legit, so 477 merged into #2 with #2's answer unchanged; 453 rejected (#17 stands: no game accounts sold); 464, 468, 469, 470 rejected, the reseller tiers stay as #21 and the price list say (A, S, SS). Prod also holds Tier SSS and Supreme for existing resellers; customers are not told about them.
+- **Final, on prod:** 0 pending, 42 approved entries.
