@@ -274,6 +274,8 @@ class AppServiceProvider extends ServiceProvider
         });
 
         $this->app->singleton(PaymentGatewayFactory::class);
+        // ADR-022 2026-12-04 addendum, decision 18: each gateway's credential declaration.
+        $this->app->tag([ChipCredentialResolver::class], 'payment-gateway-credentials');
         // ADR-136 decision 33: one resolver, so a test's fake model sticks.
         $this->app->singleton(ChatModels::class);
 

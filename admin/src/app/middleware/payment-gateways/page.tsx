@@ -2,11 +2,10 @@
 
 /**
  * ADR-110 PR-C — CHIP credential `.env`→DB migration. One card per
- * known gateway key (`PAYMENT_GATEWAY_FIELD_DEFINITIONS`, `chip` the
- * only one today — ADR-022's still-open seam for a future 2nd
- * gateway), regardless of whether a `payment_gateways` row exists yet
- * — an unconfigured gateway shows "Not configured" rather than being
- * absent from the screen.
+ * gateway the backend declares (ADR-022 2026-12-04 addendum, decision
+ * 18: each adapter's fields come with it), regardless of whether a
+ * `payment_gateways` row exists yet — an unconfigured gateway shows
+ * "Not configured" rather than being absent from the screen.
  */
 
 import React, { useCallback, useEffect, useState } from "react";
@@ -19,7 +18,6 @@ import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
 import {
   type PaymentGateway,
-  PAYMENT_GATEWAY_FIELD_DEFINITIONS,
   listPaymentGateways,
   updatePaymentGateway,
 } from "@/lib/payment-gateways";
@@ -69,8 +67,6 @@ export default function PaymentGatewaysPage() {
     else notify.warn("Saved, but the connection check failed", probe.error ?? "unknown error");
   }
 
-  const knownKeys = Object.keys(PAYMENT_GATEWAY_FIELD_DEFINITIONS);
-
   return (
     <div>
       <div className="mb-6">
@@ -91,8 +87,8 @@ export default function PaymentGatewaysPage() {
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {gateways !== null &&
-          knownKeys.map((key) => {
-            const gateway = gateways.find((g) => g.gateway_key === key) ?? null;
+          gateways.map((gateway) => {
+            const key = gateway.gateway_key;
 
             return (
               <div
@@ -101,25 +97,25 @@ export default function PaymentGatewaysPage() {
               >
                 <div className="mb-3 flex items-start justify-between">
                   <p className="text-section-title font-semibold capitalize text-ink">{key}</p>
-                  <Tag severity={gateway?.has_credentials ? "success" : "secondary"}>
-                    {gateway?.has_credentials ? "Configured" : "Not configured"}
+                  <Tag severity={gateway.has_credentials ? "success" : "secondary"}>
+                    {gateway.has_credentials ? "Configured" : "Not configured"}
                   </Tag>
                 </div>
 
                 <dl className="mb-4 space-y-1.5 text-theme-sm">
-                  {(PAYMENT_GATEWAY_FIELD_DEFINITIONS[key] ?? [])
-                    .filter((field) => field.type !== "secret")
+                  {gateway.fields
+                    .filter((field) => !field.secret)
                     .map((field) => (
                       <div key={field.key} className="flex justify-between gap-2">
                         <dt className="shrink-0 text-ink-muted">{field.label}</dt>
                         <dd className="truncate text-right text-ink">
-                          {gateway?.visible_config[field.key] ?? "—"}
+                          {gateway.visible_config[field.key] ?? "—"}
                         </dd>
                       </div>
                     ))}
                   <div className="flex justify-between">
                     <dt className="text-ink-muted">Last updated</dt>
-                    <dd className="text-ink">{formatDateTime(gateway?.updated_at ?? null)}</dd>
+                    <dd className="text-ink">{formatDateTime(gateway.updated_at)}</dd>
                   </div>
                 </dl>
 

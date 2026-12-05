@@ -3,6 +3,8 @@
 namespace App\Services\Payment\Chip;
 
 use App\Models\PaymentGateway;
+use App\Services\Payment\PaymentGatewayCredentials;
+use Illuminate\Support\Facades\Http;
 
 /**
  * ADR-110 PR-C — the one place that reads `payment_gateways` (DB,
@@ -17,9 +19,47 @@ use App\Models\PaymentGateway;
  * `.env`'s `CHIP_SECRET_KEY`/`CHIP_BRAND_ID` are removed as part of
  * this ADR's own cutover, even though the real checkout/webhook path
  * was already safe.
+ *
+ * Also CHIP's declaration for the Middleware credentials screen (ADR-022
+ * 2026-12-04 addendum, decision 18): its fields and its connection probe.
  */
-final class ChipCredentialResolver
+final class ChipCredentialResolver implements PaymentGatewayCredentials
 {
+    public function gatewayKey(): string
+    {
+        return 'chip';
+    }
+
+    public function fields(): array
+    {
+        return [
+            ['key' => 'secret_key', 'label' => 'Secret Key', 'secret' => true, 'placeholder' => null],
+            ['key' => 'brand_id', 'label' => 'Brand ID', 'secret' => false, 'placeholder' => 'UUID, from portal.chip-in.asia/collect/developers/brands'],
+            ['key' => 'base_url', 'label' => 'Base URL', 'secret' => false, 'placeholder' => 'https://gate.chip-in.asia/api/v1'],
+        ];
+    }
+
+    /**
+     * `GET /public_key/`, the endpoint `ChipGateway::fetchPublicKey()` uses
+     * for webhook verification, against the config just saved.
+     */
+    public function probe(array $apiConfig): array
+    {
+        $baseUrl = $apiConfig['base_url'] ?? config('services.chip.base_url');
+        $secretKey = $apiConfig['secret_key'] ?? null;
+
+        if (empty($secretKey)) {
+            return ['connection_ok' => false, 'error' => 'No secret_key configured.'];
+        }
+
+        $response = Http::baseUrl($baseUrl)->withToken($secretKey)->acceptJson()->timeout(10)->get('/public_key/');
+
+        return [
+            'connection_ok' => $response->successful(),
+            'error' => $response->successful() ? null : "HTTP {$response->status()}",
+        ];
+    }
+
     /**
      * @return array{base_url: string, secret_key: string, brand_id: string}
      */
