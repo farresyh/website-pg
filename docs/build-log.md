@@ -3846,3 +3846,25 @@ The founder asked for it after item 215 merged. `staging` → `main`, merge `ce0
 2. Enter the API key and that webhook's salt in Middleware → Payment Gateways.
 3. Press Test on the Touch 'n Go row.
 4. Make one real RM1 payment.
+
+## 2026-12-05 — Release #960: item 212 PR 1a, 1b and 2 (payment seams, per-gateway accounting, HitPay Touch 'n Go)
+
+`staging`→`main` on the founder's go-ahead, merge `b8283c63`. CI was green on every job, including `backend-concurrency`, then `deploy` succeeded. It carries #956, #957, #958 and #959.
+
+**Prod checks after deploy (read-only).**
+- No migration is pending.
+- An unsigned `POST /api/webhooks/hitpay` answers 401.
+- The Touch 'n Go row exists: `tng_a`, gateway hitpay, 1.90%, storefront and Membership, **off**. The active methods are still `fpx` and `dnqr` on CHIP.
+- There is no `payment_gateways` row for HitPay yet; the founder's first save in Middleware creates it.
+- PR 1b's figures match the pre-release proof exactly:
+  - settlements: 11, all chip
+  - settlement rows: 1,133, fee 71,590, amount 6,239,655
+  - November `supplier_prepaid_sen`: 1,890,914
+  - November `chip_unsettled_net_sen`: 406,175
+  - November `hitpay_unsettled_net_sen`: 0
+
+**Switched on (founder, 16:13 MYT).** The HitPay webhook is registered for payment request Completed and charge Created. Credentials were saved in Middleware, and the Touch 'n Go row is active.
+- **First RM1 test, PG-TQ5NCD1RT9R7.** Paid in 24 s and delivered; fee 2 sen. But every webhook was rejected (invalid signature, including HitPay's retries), because the saved salt was the API Keys salt. The order was paid by the lookup on the customer's return.
+- **Fix.** The founder saved the webhook endpoint's own salt (08:27:41 UTC; 80 characters, not 64).
+- **Second test, PG-AYUKHL3M6MCX.** Paid 12 s after it was placed and delivered (supplier ref 40977AB2…), with no rejection logged.
+- See ADR-022's addendum "Touch 'n Go switched on; the webhook salt proven".
