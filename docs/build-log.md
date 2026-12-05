@@ -3918,7 +3918,19 @@ The founder asked for it after item 215 merged. `staging` → `main`, merge `ce0
 - An unauthenticated `GET /api/membership/checkout-status` answers 401.
 - The live `pekangame.space` homepage HTML carries the new Touch 'n Go mark (`payments/tng.webp`) and "Secure payment", and no `images/chip` or "Powered by CHIP".
 
-**Still open (founder):**
-- The 36 games' `content_faq` payment answer omits Touch 'n Go.
-- Every brand's Privacy and Terms text needs checking for a second processor.
-- HitPay needs asking whether a payout carries a fee.
+**Production data patch (founder's go-ahead, 2026-12-05).** All 36 games' FAQ answered "Anda boleh bayar guna DuitNow QR atau Perbankan Dalam Talian (FPX)." The answer now reads "…DuitNow QR, Perbankan Dalam Talian (FPX) atau Touch 'n Go eWallet."
+- The patch ran through the `Game` model with tinker, the same way the admin saves content:
+  - `content_published_at` moved for published games (ADR-140 lastmod);
+  - `CatalogController::forgetPackagesCache()` ran per game, and `GameController::forgetIndexCache()` once.
+- Before: 36 rows with the old sentence, 0 with the new. Run 1 changed 36; run 2 changed 0. After: 0 old, 36 new.
+- The live `/order/mobile-legends-malaysia` shows the new answer.
+- The sentence names methods, so it needs editing again when another method goes live.
+
+**Privacy and Terms checked (read-only).** Only PekanGame has its own legal texts. They name no processor: "authorized payment gateways", "certified external payment gateways", "a secure partner payment portal". So HitPay makes nothing in them untrue. The founder chose to keep them general.
+
+**HitPay asked (founder, 2026-12-05):**
+- whether a payout carries a fee;
+- whether a payout can hold other deductions;
+- payout timing on weekends and public holidays;
+- official logo files.
+The answers feed PR 3.
