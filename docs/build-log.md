@@ -3907,3 +3907,16 @@ The founder asked for it after item 215 merged. `staging` → `main`, merge `ce0
 **Found, not code.** Production `games.content_faq` (36 games, admin-edited content) answers "Apa kaedah bayaran…" with DuitNow QR and FPX only. It now needs Touch 'n Go; the founder decides how to edit it.
 
 **Gotcha.** `next dev` refuses assets for a host other than `localhost`. To screenshot a brand locally, serve a production build and send `X-Forwarded-Host`, which `resolveStorefrontHost()` reads first.
+
+## 2026-12-05 — CS knowledge: entries checked against production, stale ones fixed in the panel; long rows fold
+
+**Checked first.** The founder asked whether the CS assistant can go Live. It can't yet: PR 4 (Live) isn't built (the settings request accepts only `off` and `shadow`), and only `order_failed` meets decision 27's gate (38 counted, 97%). `order_status` and `other` stand at 27 counted and 81% each, the rest have fewer than 20. 840 drafts, 2 graded by an admin; 208 suggestions pending.
+
+**Production data, edited with the founder's go-ahead** through the admin API (same requests as the panel's Save and New entry), from the founder's own logged-in admin session:
+- Touch 'n Go eWallet (live on HitPay) added to #5, #2 and #13; #19 gets "FPX atau DuitNow QR" for adding balance (both are `offered_reseller_topup`, TNG isn't) plus a missing space.
+- #8 loses the question that #33 also had ("Kenapa diamond atau UC yang masuk kurang…").
+- Membership entries are per brand: #47 (how to buy membership) moved from all brands to PekanGame, copied to OhahaStore (#51) and SabiqMarket (#52); #9 (membership price, OhahaStore) copied to PekanGame (#53) and SabiqMarket (#54). PajoStore and FixFast Demo have membership off and no longer get these answers.
+- Before: 31 approved entries. After: 35 approved; all 11 touched rows read back from the DB with `CsTextCheck::entryProblems` empty.
+- Checked right against production while doing it: unpaid orders expire after 30 minutes (#14), no `customer_cash` voucher has an expiry (0 of 47, #13), Tier 1 RM6.90 and Tier 2 RM19.90 (#9), reseller dormancy 7 days (#19).
+
+**Code.** The Knowledge table showed every question of an entry, so an entry with 20 questions filled the page. A row now shows its first 3 questions and 4 lines of the answer, with "Show all N questions" / "Show less" (`aria-expanded`). Pagination (25 per page) was already there. Checked in a browser on a throwaway sqlite backend with a 20-question entry.
