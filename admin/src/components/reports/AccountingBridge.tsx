@@ -48,7 +48,7 @@ export function ProfitBridge({ bridge }: { bridge: ReportProfitBridge }) {
   const lines: BridgeLine[] = [
     { sign: "", label: "Owner profit", note: "Reports: the ledger profit of orders delivered in this range", sen: bridge.owner_profit, strong: true },
     line("Membership fees", bridge.membership_revenue),
-    line("Payment processing gain / loss", bridge.payment_processing_gain_loss, "Fees customers paid minus CHIP's fees, from settlement files"),
+    line("Payment processing gain / loss", bridge.payment_processing_gain_loss, "Fees customers paid minus the payment gateways' fees, from their settlements"),
     line("Bank transfer fees", bridge.bank_transfer_fees),
     line("Affiliate tier fees", bridge.affiliate_tier_fees),
     line("Voucher breakage", bridge.voucher_breakage, "Unspent balance of expired or revoked vouchers"),

@@ -69,7 +69,7 @@ final class MembershipQuotaService
      * (`CheckoutService::requestPayment()`) was never given back on a
      * failed/abandoned checkout. No-op if this order never actually
      * debited quota (most orders) or was already restored, so every
-     * restore-trigger call site (`ChipWebhookController`'s Failed branch,
+     * restore-trigger call site (`PaymentWebhookController`'s Failed branch,
      * `PaymentReconciliationService::markFailed()`) can invoke this
      * unconditionally, mirroring `VoucherService::restore()`.
      *

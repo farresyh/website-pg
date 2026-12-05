@@ -125,11 +125,10 @@ class RouteAccessTest extends TestCase
             'POST api/promo-clicks',
             'POST api/track-order/{orderNumber}/check-payment',
             'POST api/vouchers/preview',
-            'POST api/webhooks/chip',
             'POST api/webhooks/digiflazz',
             'POST api/webhooks/gamevion',
-            'POST api/webhooks/hitpay',
             'POST api/webhooks/openwa',
+            'POST api/webhooks/{gateway}',
             'PUT api/night-market/alerts',
             'PUT api/onboarding/stage-two/{token}',
         ], $public);

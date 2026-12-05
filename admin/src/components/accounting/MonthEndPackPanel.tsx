@@ -44,7 +44,7 @@ export function MonthEndPackPanel({ closeId, period, pack, onChanged }: Props) {
             {pack && <span className="ml-2 text-theme-xs text-gray-500 dark:text-gray-400">version {pack.version}</span>}
           </p>
           <p className="text-theme-xs text-gray-500 dark:text-gray-400">
-            Summary, register, ledgers, balance listings, CHIP, supplier balances, director accounts, KOL statements and every proof, in one ZIP.
+            Summary, register, ledgers, balance listings, payment gateway settlements, supplier balances, director accounts, KOL statements and every proof, in one ZIP.
           </p>
         </div>
         <div className="flex items-center gap-2">

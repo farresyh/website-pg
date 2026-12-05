@@ -1308,6 +1308,10 @@ before building.
      and `refunded_amount`. PR 3a (settlement core, renames, a tab per gateway)
      is built now; PR 3b (the payout sync, alerts, close guard, FinancialScenario)
      waits for the first payout, expected around 2026-12-08 to 12-09.
+     **PR 5 built** (branch `feature/one-webhook-controller`): one
+     `PaymentWebhookController` on `POST /webhooks/{gateway}` (only declared
+     gateways; URLs unchanged), gateway-wide admin labels neutral, missing
+     HitPay tests (real charge shape, Membership paid by HitPay, unknown gateway).
 
 195. **Managed MySQL 1 GiB → 2 GiB, on a trigger** ([ADR-144](./adr/ADR-144-prod-db-capacity-and-telemetry-hygiene.md), founder,
      2026-11-18). The cluster is 1 GiB on purpose; memory sits flat at about

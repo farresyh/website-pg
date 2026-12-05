@@ -60,6 +60,18 @@ final class PaymentGatewayFactory
         return strtoupper($gateway);
     }
 
+    /** Decision 10: whether `$gateway`'s webhook acts only on a paid event; false for an undeclared gateway. */
+    public function webhookActsOnPaidOnly(string $gateway): bool
+    {
+        foreach ($this->container->tagged('payment-gateway-credentials') as $declared) {
+            if ($declared->gatewayKey() === $gateway) {
+                return $declared->webhookActsOnPaidOnly();
+            }
+        }
+
+        return false;
+    }
+
     /**
      * Every declared gateway with its name and settlement source, sorted by
      * key: the settlements page's tabs.

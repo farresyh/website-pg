@@ -146,7 +146,7 @@ export default function EnvelopeLedgerPage() {
         <div>
           <h1 className="text-xl font-semibold text-gray-800 dark:text-white/90">Envelope Ledger</h1>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            What the company&apos;s money is set aside for. Supplier top-ups and CHIP payouts move money between places, not between envelopes, so they are never recorded here.
+            What the company&apos;s money is set aside for. Supplier top-ups and payment gateway payouts move money between places, not between envelopes, so they are never recorded here.
             Profit comes in once a month, from the{" "}
             <Link href="/admin/accounting/summary" className="text-brand-500 hover:underline">
               month close

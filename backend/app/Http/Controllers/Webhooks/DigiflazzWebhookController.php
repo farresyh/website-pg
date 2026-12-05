@@ -37,10 +37,10 @@ use Illuminate\Support\Facades\Log;
  * row. The `update` event (post-commit) or the reconcile poll
  * finalizes it. Do not alarm on 404s here.
  *
- * Mirrors ChipWebhookController's shape: verify, resolve the order,
+ * Mirrors PaymentWebhookController's shape: verify, resolve the order,
  * hand off to the one shared money path (finalizePendingDelivery),
  * return. finalizePendingDelivery() is inline here (not queued like
- * ChipWebhookController's FulfillOrderJob) because it makes no external
+ * PaymentWebhookController's FulfillOrderJob) because it makes no external
  * call — its own lockForUpdate() + idempotency guard already hold, and
  * a duplicate webhook / webhook-vs-poll race lands on an
  * InvalidOrderTransitionException we catch and acknowledge.

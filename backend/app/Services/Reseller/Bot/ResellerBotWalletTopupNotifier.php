@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
  * top-up fires *no* event whatsoever — `ResellerWalletService::completeTopup()`
  * just credits the ledger and marks the attempt `paid`. So this notifier
  * is called directly from inside `completeTopup()`, which is the one
- * seam both webhook (`ChipWebhookController`) and backstop
+ * seam both webhook (`PaymentWebhookController`) and backstop
  * (`ReconcilePendingWalletTopupsCommand`) top-up-completion paths share.
  *
  * A `ResellerBotWalletTopup` row existing for the attempt is what scopes
