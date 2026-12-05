@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\Membership\SubscribeRequest;
 use App\Models\Membership;
+use App\Models\MembershipCheckoutAttempt;
 use App\Models\MembershipPlan;
 use App\Models\Order;
 use App\Models\Package;
@@ -131,6 +132,35 @@ class MembershipController extends Controller
             });
 
         return response()->json([...$offer, 'is_primary_brand' => (bool) $brand->is_primary]);
+    }
+
+    /**
+     * ADR-022 multi-gateway review addendum, decision 8: where a member lands
+     * back from the wallet. Asks the latest attempt's own gateway once (an
+     * early check), then reports that attempt's status, so a missed webhook
+     * never leaves a paid member waiting for the daily sweep.
+     */
+    public function checkoutStatus(Request $request): JsonResponse
+    {
+        $session = $this->resolveSession($request);
+
+        if ($session === null) {
+            return response()->json(['message' => 'Invalid or expired session.'], 401);
+        }
+
+        $attempt = MembershipCheckoutAttempt::query()
+            ->where('affiliate_id', $session['affiliate_id'])
+            ->where('email', $session['email'])
+            ->where('created_at', '>=', now()->subDay())
+            ->latest('id')
+            ->first();
+
+        if ($attempt?->status === MembershipCheckoutAttemptStatus::Pending) {
+            $this->subscriptions->reconcileAttempt($attempt, earlyCheck: true);
+            $attempt->refresh();
+        }
+
+        return response()->json(['status' => $attempt?->status->value]);
     }
 
     public function me(Request $request): JsonResponse

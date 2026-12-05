@@ -26,5 +26,9 @@ final class PaymentRequest
         // ADR-022 2026-12-04 addendum, decision 6: what the customer sees in
         // the wallet (`{brand} {our reference}`); each adapter decides where it goes.
         public readonly ?string $customerReference = null,
+        // ADR-022 multi-gateway review addendum, decision 8: the one page the
+        // customer comes back to, which asks the server what happened (never a
+        // success page). CHIP uses it for both redirects, HitPay for its one.
+        public readonly ?string $returnUrl = null,
     ) {}
 }

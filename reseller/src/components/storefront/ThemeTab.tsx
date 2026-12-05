@@ -282,7 +282,7 @@ export default function ThemeTab() {
                         color: c["on-primary-fixed"],
                       }}
                     >
-                      CHIP Secured
+                      Secure payment
                     </span>
                   </div>
                 </div>

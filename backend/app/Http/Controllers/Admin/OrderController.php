@@ -29,6 +29,7 @@ use App\Services\Fulfillment\SupplierDeliveryCheckService;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\OrdersWorkbook;
 use App\Services\Order\PaymentStatus;
+use App\Services\Payment\PaymentGatewayFactory;
 use App\Services\Payment\PaymentReconciliationService;
 use App\Services\Report\ReportService;
 use App\Services\Supplier\SupplierAdapterFactory;
@@ -916,6 +917,8 @@ class OrderController extends Controller
             // a fresh page load too, not just right after a successful
             // action in the same session.
             'wallet_refunded' => $order->isAlreadyRefundedToWallet(),
+            // ADR-022 multi-gateway review addendum, decision 13: which gateway took the payment, by name.
+            'payment_gateway_name' => $order->payment_gateway !== null ? app(PaymentGatewayFactory::class)->displayName($order->payment_gateway) : null,
             // ADR-124: the customer's game login, never a secret value
             // (those come only from OrderCredentialController::reveal()).
             'customer_login' => OrderCredential::query()->where('order_id', $order->id)->first()?->adminSummary(),

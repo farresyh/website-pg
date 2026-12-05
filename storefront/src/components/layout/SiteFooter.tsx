@@ -1,8 +1,9 @@
 import Link from "next/link";
-import Image from "next/image";
 import { FacebookIcon, InstagramIcon, TikTokIcon, YouTubeIcon, WhatsAppIcon } from "@/components/icons/SocialIcons";
 import Logo from "@/components/ui/Logo";
 import { getBranding } from "@/lib/branding";
+import { listPaymentChannels } from "@/lib/payment-methods";
+import { GroupMarks, groupChannels, SecurePaymentNote } from "@/components/payment/PaymentMarks";
 
 const SOCIAL_ICONS = [
   { key: "facebook", label: "Facebook", Icon: FacebookIcon },
@@ -19,11 +20,13 @@ const SOCIAL_ICONS = [
  * its own data is simpler here than prop-drilling branding through
  * every one of this component's 4 call sites.
  *
- * ADR-079: Payment channels are dynamically loaded via listPaymentChannels()
- * to reflect real active gateways (is_active=true) with official SVG badges.
+ * ADR-022 multi-gateway review addendum, decisions 11–12: the active
+ * payment methods' own marks (from listPaymentChannels, the checkout's
+ * catalog) and a secure-payment note naming no processor.
  */
 export default async function SiteFooter() {
-  const branding = await getBranding();
+  const [branding, channels] = await Promise.all([getBranding(), listPaymentChannels()]);
+  const groups = groupChannels(channels);
   const currentYear = new Date().getFullYear();
   // The WhatsApp icon is the brand's own link as configured (a Channel or a
   // wa.me link), shown only when set; support chats go through `supportHref`
@@ -118,61 +121,25 @@ export default async function SiteFooter() {
 
         <div className="mb-5 border-t-2 border-ink pt-5">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <p className="mb-2.5 font-display text-[11px] font-bold uppercase tracking-wide text-on-surface-variant">
-                Payment Partners &amp; Methods
-              </p>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <div className="flex h-9 items-center justify-center rounded-md border-2 border-ink bg-white px-2.5 py-1 neo-sm">
-                  <Image
-                    src="/images/chip/online-banking.svg"
-                    alt="Online Banking (FPX)"
-                    width={100}
-                    height={22}
-                    className="h-5 w-auto object-contain"
-                  />
-                </div>
-                <div className="flex h-9 items-center justify-center rounded-md border-2 border-ink bg-white px-2.5 py-1 neo-sm">
-                  <Image
-                    src="/images/chip/duitnow-qr.svg"
-                    alt="DuitNow QR"
-                    width={85}
-                    height={22}
-                    className="h-5 w-auto object-contain"
-                  />
-                </div>
-                <div className="flex h-9 items-center justify-center rounded-md border-2 border-ink bg-white px-2.5 py-1 neo-sm">
-                  <Image
-                    src="/images/chip/e-wallets.svg"
-                    alt="E-Wallets (TNG, GrabPay, ShopeePay)"
-                    width={105}
-                    height={22}
-                    className="h-5 w-auto object-contain"
-                  />
-                </div>
-                <div className="flex h-9 items-center justify-center rounded-md border-2 border-ink bg-white px-2.5 py-1 neo-sm">
-                  <Image
-                    src="/images/chip/card.svg"
-                    alt="Debit & Credit Card (Visa, Mastercard)"
-                    width={80}
-                    height={22}
-                    className="h-5 w-auto object-contain"
-                  />
+            {groups.length > 0 && (
+              <div>
+                <p className="mb-2.5 font-display text-[11px] font-bold uppercase tracking-wide text-on-surface-variant">
+                  Payment Methods
+                </p>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {groups.map((group) => (
+                    <div
+                      key={group.key}
+                      title={group.label}
+                      className="flex h-9 items-center justify-center gap-1.5 rounded-md border-2 border-ink bg-white px-2.5 py-1 neo-sm"
+                    >
+                      <GroupMarks group={group} className={group.key === "fpx" ? "h-5 w-auto" : "h-7 w-auto"} />
+                    </div>
+                  ))}
                 </div>
               </div>
-            </div>
-            <div className="flex flex-col gap-1.5 pt-2 lg:items-end lg:pt-0">
-              <div className="flex items-center gap-2">
-                <span className="text-[11.5px] font-semibold text-on-surface-variant">Secured &amp; Powered by</span>
-                <Image
-                  src="/images/chip/powered-by-chip-long.svg"
-                  alt="Powered by CHIP"
-                  width={150}
-                  height={20}
-                  className="h-4.5 w-auto object-contain"
-                />
-              </div>
-            </div>
+            )}
+            <SecurePaymentNote className="lg:max-w-sm" />
           </div>
         </div>
 

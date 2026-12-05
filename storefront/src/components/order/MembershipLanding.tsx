@@ -92,7 +92,7 @@ export default function MembershipLanding({ offer, onSignIn }: { offer: Membersh
           </button>
 
           <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-medium text-on-surface-variant">
-            {["No password", "No auto-renewal", "Secured by CHIP"].map((item) => (
+            {["No password", "No auto-renewal", "Secure payment"].map((item) => (
               <li key={item} className="flex items-center gap-1">
                 <Check size={14} weight="bold" className="text-success" /> {item}
               </li>

@@ -12,7 +12,7 @@ import { withPrefill } from "@/lib/whatsapp";
 import Button from "@/components/ui/Button";
 import StatusBadge from "@/components/order/StatusBadge";
 import { formatDisplayTime } from "@/lib/display-time";
-import { CHANNEL_GROUPS } from "@/components/order/PaymentChannelPicker";
+import { CHANNEL_GROUPS } from "@/components/payment/PaymentMarks";
 import RateOrderModal from "@/components/order/RateOrderModal";
 
 // ADR-047 decision 1/4: Reverb push (subscribed below) is the primary

@@ -48,6 +48,18 @@ final class PaymentGatewayFactory
      *
      * @return list<string>
      */
+    /** A gateway's name for people, from its declaration; the key upper-cased when it has none. */
+    public function displayName(string $gateway): string
+    {
+        foreach ($this->container->tagged('payment-gateway-credentials') as $declared) {
+            if ($declared->gatewayKey() === $gateway) {
+                return $declared->displayName();
+            }
+        }
+
+        return strtoupper($gateway);
+    }
+
     public function keys(): array
     {
         $keys = [];

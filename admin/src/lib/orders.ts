@@ -157,6 +157,9 @@ export interface OrderDetail extends OrderListItem {
   /** ADR-141 decision 27: the Night Market card the order used; null for every other basis. */
   night_market_card: { id: number; week_key: string; cut_permille: number; is_upsize: boolean } | null;
   payment_ref: string | null;
+  /** ADR-022 multi-gateway review addendum, decision 13: the gateway's key and its name for people. */
+  payment_gateway: string | null;
+  payment_gateway_name: string | null;
   supplier_ref: string | null;
   supplier_response: Record<string, unknown> | null;
   // Full Game shape (not the list endpoint's {id,name} projection) —
