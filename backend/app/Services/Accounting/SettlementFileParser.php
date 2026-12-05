@@ -127,6 +127,8 @@ final class SettlementFileParser
 
             $transactions[] = new ParsedSettlementTransaction(
                 transactionId: $transactionId,
+                // CHIP's match key is its purchase id, the transaction id itself.
+                paymentRef: $transactionId,
                 referenceCode: filled($byName['Reference'] ?? null) ? trim((string) $byName['Reference']) : null,
                 amountSen: $this->toSen($byName['Amount']),
                 feeSen: $this->toSen($byName['Fee']),

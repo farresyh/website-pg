@@ -13,6 +13,8 @@ use App\Models\Reseller;
 use App\Models\WalletTopupAttempt;
 use App\Services\Accounting\SettlementMatchType;
 use App\Services\Accounting\MonthlyAccountingSummaryService;
+use App\Services\Accounting\ParsedSettlementFile;
+use App\Services\Accounting\ParsedSettlementTransaction;
 use App\Services\Accounting\SettlementFileParser;
 use App\Services\Accounting\SettlementIngestResult;
 use App\Services\Accounting\SettlementReconciliationService;
@@ -125,6 +127,78 @@ class SettlementReconciliationServiceTest extends TestCase
         $this->assertSame($order->id, $recorded->matchedRecord()->id);
 
         unlink($path);
+    }
+
+    /** One HitPay-shaped payout: the charge id is the row's id, the payment-request id is the match key. */
+    private function hitPayPayout(int $grossSen, int $feeSen, int $netSen): ParsedSettlementFile
+    {
+        return new ParsedSettlementFile(
+            dateFrom: Carbon::parse('2026-09-07'),
+            dateTo: Carbon::parse('2026-09-09'),
+            fileGrossSen: $grossSen,
+            fileFeeSen: $feeSen,
+            fileNetSen: $netSen,
+            transactions: [new ParsedSettlementTransaction(
+                transactionId: 'charge-1',
+                paymentRef: 'request-1',
+                referenceCode: 'PG-HP1',
+                amountSen: 1100,
+                feeSen: 21,
+                netAmountSen: 1079,
+                acquirer: 'touch_n_go',
+                settledOn: Carbon::parse('2026-09-09'),
+            )],
+        );
+    }
+
+    private function hitPayOrder(): Order
+    {
+        return Order::factory()->create([
+            'order_number' => 'PG-HP1',
+            'payment_gateway' => 'hitpay',
+            'payment_ref' => 'request-1',
+            'payment_status' => PaymentStatus::Paid,
+            'paid_at' => '2026-09-07 12:00:00',
+            'final_amount' => 1100,
+            'transaction_fee' => 21,
+        ]);
+    }
+
+    /** ADR-022 2026-12-05 review, correction 1: another gateway's row matches on its payment ref, not its own transaction id. */
+    public function test_the_core_matches_another_gateways_row_on_its_payment_ref(): void
+    {
+        $order = $this->hitPayOrder();
+
+        $outcome = $this->service()->record('hitpay', $this->hitPayPayout(1100, 21, 1079), ['original_filename' => 'payout-1.json'], null);
+
+        $this->assertSame(1, $outcome['newly_matched']);
+        $row = SettledTransaction::query()->firstOrFail();
+        $this->assertSame(['hitpay', 'charge-1', 'request-1', $order->id], [$row->gateway, $row->transaction_id, $row->payment_ref, $row->matched_id]);
+        $this->assertSame(['hitpay', 'matched'], [$outcome['settlement']->gateway, $outcome['settlement']->fresh()->status]);
+        $this->assertSame([], $this->service()->paidButNotSettled(Carbon::parse('2026-09-07'), Carbon::parse('2026-09-07'), 'hitpay'));
+    }
+
+    /** ADR-022 2026-12-05 review: a net short of gross less fee (a payout fee, say) is variance, never booked silently. */
+    public function test_a_settlement_whose_net_is_not_gross_less_fee_is_variance(): void
+    {
+        $this->hitPayOrder();
+
+        $outcome = $this->service()->record('hitpay', $this->hitPayPayout(1100, 21, 1000), ['original_filename' => 'payout-1.json'], null);
+
+        $this->assertSame(1, $outcome['newly_matched']);
+        $this->assertSame('variance', $outcome['settlement']->fresh()->status);
+    }
+
+    /** The core's duplicate check is per gateway: the same payout recorded twice is refused and adds nothing. */
+    public function test_the_core_refuses_a_payout_it_already_holds(): void
+    {
+        $this->hitPayOrder();
+        $this->service()->record('hitpay', $this->hitPayPayout(1100, 21, 1079), ['original_filename' => 'payout-1.json'], null);
+
+        $message = $this->refusal(fn () => $this->service()->record('hitpay', $this->hitPayPayout(1100, 21, 1079), ['original_filename' => 'payout-1.json'], null));
+
+        $this->assertStringContainsString('already reconciled', $message);
+        $this->assertSame(1, PaymentSettlement::query()->count());
     }
 
     /** ADR-022 2026-12-04 addendum, decision 24: a CHIP row is stamped CHIP and never matches another gateway's record. */
