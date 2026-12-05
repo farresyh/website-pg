@@ -758,7 +758,7 @@ hosts 308-redirect to it since 2026-10-08). `api.`, `admin.`, `reseller.`,
 
 **Infrastructure:**
 - Backend runs on the `pekangame-prod-lwf` DigitalOcean droplet, with the
-  managed MySQL cluster `topup-prod-mysql` in the same DO team (ADR-114).
+  managed MySQL cluster `topup-prod-mysql` (2 GiB since 2026-12-06, ADR-144) in the same DO team (ADR-114).
 - The 4 frontends are on Vercel in `sin1`.
 - Cloudflare sits in front of `api.`.
 
@@ -864,7 +864,6 @@ before building.
 - **203** PekanClip launch ([ADR-148](./adr/ADR-148-campaign-clippers.md)): all eight build PRs are released; launch waits on TikTok App Review, the YouTube audit, the accountant's answers, DNS and the launch checklist, and a security review against `foundation-security.md` §5a. Details below.
 - **85** Membership WhatsApp reminder: released with its switch off; the founder switches it on and opts in from a real member, then a release drops `night_market_alerts`. Details below.
 - **158** Grade the CS assistant's drafts; PR 4 (Live) is built once a category meets the Live gate ([ADR-136](./adr/ADR-136-customer-support-assistant.md)). Details below.
-- **195** Resize the managed MySQL cluster from 1 GiB to 2 GiB ([ADR-144](./adr/ADR-144-prod-db-capacity-and-telemetry-hygiene.md)): trigger (c) fired at the 2026-12-06 check, so the upgrade goes ahead with no further grill; the founder resizes it in the DigitalOcean console at a quiet hour. Details below.
 - **206** Ask the outside accountant about invoices / e-Invoice for reseller top-ups and affiliate commission. Details below.
 - **11** Sentry (error tracking) is still not set up. Details below.
 
@@ -1277,36 +1276,9 @@ before building.
      Before PR 3b the founder ticks the Payout Created event on the HitPay
      webhook.
 
-195. **Managed MySQL 1 GiB → 2 GiB, on a trigger** ([ADR-144](./adr/ADR-144-prod-db-capacity-and-telemetry-hygiene.md), founder,
-     2026-11-18). The cluster is 1 GiB on purpose; memory sits flat at about
-     86% with spikes to about 91%. Upgrade, with no further grill, at the
-     first of: (a) the DigitalOcean memory alert, set to 95% for 5 minutes,
-     fires; (b) the database restarts or runs out of memory (UptimeRobot on
-     `/api/health`); (c) on **2026-12-03** (two weeks after ADR-144's
-     release on 2026-11-18), Pulse still shows a query
-     over 1 s on a table under 100 rows. The same check confirms Pulse's
-     weekly entries fell by about 87% and the latest backup's restore test
-     shows `excluded_tables_absent` empty. A resize fails over briefly: pick a
-     quiet hour, then record it here and in `docs/build-log.md`.
-     **Check run 2026-12-06** (read-only on prod): (a) the DigitalOcean alert emails go to the founder, not checked here;
-     (b) MySQL uptime 34 days, no restart; **(c) fired**: Pulse holds 11
-     queries over 1 s on tables under 100 rows in its 7-day window (7 of
-     them since 2026-12-03), primary-key or tiny-table reads of
-     `affiliates` (5 rows), `affiliate_domains` (7), `suppliers` (4),
-     `sessions` (24) and `games` (40) taking 1.0–2.6 s, often several at
-     the same second, so the whole database paused, not one query. Only one
-     (2026-12-02 19:38 UTC) falls inside a nightly backup run; the
-     02:07 UTC database backup ends by 02:08. Pulse's
-     weekly entries are 31,304 (−86% from 217k, as expected), and backup
-     #144 (2026-12-05) restored every table with `excluded_tables_absent`
-     empty. **Next: the founder resizes `topup-prod-mysql` to 2 GiB in the
-     DigitalOcean console** (Databases → the cluster → Resize; it costs
-     about twice the 1 GiB node, see the console). Quiet hour: around
-     04:00–06:00 MYT, clear of the backups at 03:37 and 10:07 MYT. After
-     it, check `/api/health`, Pulse slow queries for a week, and record it.
-
 ## Recently closed (full detail in `docs/build-log.md` or, before 2026-11-20, `docs/build-log-archive.md`; why in `docs/adr.md`)
 
+- **195** 2026-12-06: managed MySQL resized from 1 GiB to 2 GiB by the founder (ADR-144 2026-12-06 addendum): trigger (c) fired at the check; buffer pool 32 MB → 256 MB; about 8 s of refused connections during the switch, no order or job affected. Details: build-log 2026-12-06.
 - **189** 2026-12-06: second payment gateway prerequisites, closed in the docs audit. HitPay was chosen and is live for Touch 'n Go (item 212); `method_key` is the real method (#947); Curlec is approved but not built (ADR-022 2026-12-03 and second 2026-12-04 addenda); cards are item 214; multi-region stays parked item 117.
 - **215** 2026-12-05: the supplier's balance read at one instant, beside our ledger ([ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-04 addendum, grilled Q1–Q16 with a stress test). Stored readings (hourly, after a transfer change, at month end), the webhook stops writing the balance, drift only at a reading, Accounting → Suppliers Readings page. Built #954, released #955; first prod reading compared at 0 difference (build-log 2026-12-05).
 - **211** 2026-12-01: reopen a delivered order, or one combo leg, after a late supplier failure ([ADR-102](./adr/ADR-102-order-delivery-failure-guard-unification.md) 2026-12-01 addenda, [ADR-127](./adr/ADR-127-financial-truth-dated-facts.md) 2026-12-01 addendum; grilled Q1–Q16 and C1–C6, three-fork stress test). A super admin's Reopen undoes the delivery's money in one transaction (profit reversed, instruments held again, supplier `REFUND`, drawdowns keyed per reference); Resend, Retry or settlement then books it once. A month close waits for unresolved reopens. Single orders released via #932; the first case PG-SO3JQ5UW9W9V was reopened and resent on prod. Combo legs and the month-close guard: #933, released via #937 (2026-12-02); the first combo case PG-NZI0D6W6ILQE was reopened and retried on prod. Details: build-log 2026-12-01 and 2026-12-02.

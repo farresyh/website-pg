@@ -2199,3 +2199,14 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 **Item 202 (ADR-147).** In the 14 days since release: 3,313 switch-offs, 101 packages off 10+ times (mostly MLBB Malaysia, PUBG Mobile Global, MLBB Philippines, Where Winds Meet). No on-span under 15 minutes (median on 8 h, median off 2.5 h), so they are real supplier outages, not flicker; 1 of 438 paid orders on those packages failed. Daily `supplier_sync` switch-offs fell from ~200 to under 75 from 2026-12-03. Decision recorded: `resale_min_wait_minutes` stays 0.
 
 **Found.** PRD §14 still listed "the first automatic failover" as not yet seen. Prod has 8 (2026-11-25 to 12-03, all storefront, PG1 → PG2): 6 delivered, 1 delivered after an admin resend, 1 (PG-FXCBXLJY95IB) failed and was compensated with a customer-cash voucher. §14, §15 and §16 corrected; only the first rc 58 hold is still unseen.
+
+## 2026-12-06 — Managed MySQL resized to 2 GiB (item 195 closed, ADR-144 2026-12-06 addendum)
+
+**What ran (founder, DigitalOcean console).** `topup-prod-mysql` resized from Basic Regular 1 vCPU / 1 GB ($15.15 a month) to 1 vCPU / 2 GB (30 GiB storage minimum, about $30.45 a month). The first Save did not take effect (a read-only check right after still showed the old node: uptime 34 days, buffer pool 32 MB); after the console showed green again, the switch had happened.
+
+**Before / after (read-only).**
+- Before: host `topup-prod-mysql-2`, uptime 2,943,834 s, `innodb_buffer_pool_size` 32 MB.
+- After (18:39 UTC 2026-12-05 = 02:39 MYT 2026-12-06): host `topup-prod-mysql-3`, uptime 55 s, buffer pool 256 MB; `/api/health` ok on every check.
+- The switch: 30 `SQLSTATE[HY000] [2002] Connection refused` errors in `laravel.log` between 18:38:32 and 18:38:39 UTC (about 8 s). No order was created in that window, no failed job in the hour, no paid order stuck in processing or pending.
+
+**Follow-up.** Pulse should show no query over 1 s on a tiny table from now on; if one appears, it is worth a look (trigger (a) and (b) still stand for the 2 GiB node).

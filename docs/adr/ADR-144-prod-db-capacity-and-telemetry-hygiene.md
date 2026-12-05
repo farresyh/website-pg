@@ -1,6 +1,6 @@
 # ADR-144: Production database capacity and telemetry hygiene — 1 GiB kept on purpose with upgrade triggers, Pulse's cache recorder off by default, backups that restore every table
 
-> **Standing (2026-11-18):** In force. Revises [ADR-020](./ADR-020-production-host.md) decision 2 (database size), [ADR-039](./ADR-039-database-backups.md) decisions 1 and 8 (what a backup carries, what the restore test demands) and [ADR-077](./ADR-077-storefront-read-path.md) decision 13 (Pulse recorders); records the size drift in [ADR-114](./ADR-114-production-infra-split-off-digitalocean-s-shared.md). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-06):** In force; decision 2's trigger (c) fired and the cluster is now 2 GiB (2026-12-06 addendum). Revises [ADR-020](./ADR-020-production-host.md) decision 2 (database size), [ADR-039](./ADR-039-database-backups.md) decisions 1 and 8 (what a backup carries, what the restore test demands) and [ADR-077](./ADR-077-storefront-read-path.md) decision 13 (Pulse recorders); records the size drift in [ADR-114](./ADR-114-production-infra-split-off-digitalocean-s-shared.md). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted, 2026-11-18. Grilled with the founder in Malay (`/mattpocock-skills:grilling`, three rounds, 8 questions), then stress-tested against the code and production (spatie's dump naming and option handling, every caller of the restore seam, mysqldump 8.4's options on the box, Redis stats, the readers and indexes of the audit tables, monthly order counts). The stress test changed two answers (Q3 → Q7, Q1 → Q8) and found four build-breaking details, listed under Consequence.
 
@@ -63,3 +63,7 @@ ADR-020 decision 2 chose a **2 GiB** cluster. The cluster rebuilt for ADR-114 is
 - **Verify after release:** Pulse's weekly entry count falls by about 87%; the next nightly archive holds two dumps (`mysql-mysql.sql`, `mysql-mysql_dump_schema.sql`) and its restore test passes with `excluded_tables_absent` empty.
 - **An upgrade to 2 GiB** is a resize in DigitalOcean with a short failover. Pick a quiet hour.
 - **A new privacy exclusion** goes into `$dumpExcludedTables` only; the companion dump picks it up.
+
+### 2026-12-06 addendum — trigger (c) fired; the cluster is 2 GiB
+
+The two-week check (PRD §16 item 195) found 11 queries over 1 s on tables under 100 rows in Pulse's 7-day window, several in the same second: database-wide pauses, the signal decision 2 (c) named. As decided, the cluster was resized with no further grill: the founder resized `topup-prod-mysql` to the Basic Regular 1 vCPU / 2 GB plan (30 GiB storage minimum, about $30.45 a month instead of $15.15) at 02:38 MYT on 2026-12-06. The new node's InnoDB buffer pool is 256 MB (was 32 MB). Decision 1's "1 GiB on purpose" is replaced by 2 GiB; the remaining triggers (a) and (b) now apply to the 2 GiB node, and the next step up is its own decision.
