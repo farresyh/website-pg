@@ -1,6 +1,6 @@
 # ADR-001 (D1): Payment gateway — Xendit
 
-> **Standing (2026-10-09):** Superseded — CHIP-only (ADR-022 2026-09-01 addendum); xenPlatform dropped (ADR-059). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-06):** Superseded — by [ADR-022](./ADR-022-multi-gateway-payment-strategy.md): each payment method names its gateway (CHIP, HitPay); Xendit removed (2026-09-01 addendum); xenPlatform dropped (ADR-059). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted — 2026-07-23. **FULLY SUPERSEDED.** (1) The xenPlatform clause was dropped entirely by [ADR-059](./ADR-059-reseller-portal.md) decision 6 (not deferred — see the OWNED addendum below). (2) Xendit-as-the-gateway was replaced by [ADR-022](./ADR-022-multi-gateway-payment-strategy.md) — CHIP added alongside 2026-08, then **Xendit removed entirely 2026-09-01** (ADR-022's CHIP-only addendum; code archived to `archive/xendit-gateway` + tag `xendit-archive-2026-09-01`). CHIP is the sole gateway, live in production with real money since 2026-09-03.
 

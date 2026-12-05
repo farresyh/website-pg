@@ -29,9 +29,9 @@ Laravel-specific, loaded only when working inside `backend/`.
   (`gamevion.cloud`, ADR-137) but is unfunded and has no package on;
   resolved per-order by `supplier_id` via `SupplierAdapterFactory`, ADR-031)
   and `PaymentGateway`
-  (`ChipGateway` is the one real implementation since ADR-022's 2026-09-01
-  addendum removed Xendit; still resolved per-channel via
-  `PaymentGatewayFactory`, which stays for a future multi-region gateway).
+  (`ChipGateway` for FPX and DuitNow QR, `HitPayGateway` for Touch 'n Go
+  since 2026-12-05; each payment method names its gateway and
+  `PaymentGatewayFactory` resolves it, ADR-022 2026-12-04 addendum).
   Add a new supplier/gateway by implementing the interface, not by branching
   inside a controller or service. The factory resolves by `Supplier.driver`
   (an API supplier's driver is its slug); a supplier with no API is
