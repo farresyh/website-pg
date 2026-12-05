@@ -1,6 +1,6 @@
 "use client";
 
-/** ADR-110 PR-B — one settlement batch's own matched/unmatched CHIP transactions. */
+/** ADR-110 PR-B — one settlement batch's own matched/unmatched transactions, for whichever gateway paid it out. */
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -24,7 +24,7 @@ import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
 import {
   type PaymentSettlement,
-  type ChipSettledTransaction,
+  type SettledTransaction,
   type Paginated,
   type PaidButNotSettledRow,
   getPaymentSettlement,
@@ -47,7 +47,8 @@ export default function PaymentSettlementDetailPage() {
   const settlementId = Number(params.id);
 
   const [settlement, setSettlement] = useState<PaymentSettlement | null>(null);
-  const [transactions, setTransactions] = useState<Paginated<ChipSettledTransaction> | null>(null);
+  const [gatewayName, setGatewayName] = useState("");
+  const [transactions, setTransactions] = useState<Paginated<SettledTransaction> | null>(null);
   const [paidButNotSettled, setPaidButNotSettled] = useState<PaidButNotSettledRow[]>([]);
   const [settledButUnpaid, setSettledButUnpaid] = useState<number[]>([]);
   const [rechecking, setRechecking] = useState<number | null>(null);
@@ -66,6 +67,7 @@ export default function PaymentSettlementDetailPage() {
     getPaymentSettlement(settlementId, page)
       .then((res) => {
         setSettlement(res.settlement);
+        setGatewayName(res.gateway_name);
         setTransactions(res.transactions);
         setPaidButNotSettled(res.paid_but_not_settled);
         setSettledButUnpaid(res.settled_but_unpaid);
@@ -80,11 +82,11 @@ export default function PaymentSettlementDetailPage() {
     try {
       const result = await recheckSettledTransaction(transactionId);
       const paidNow = result.outcome === "applied" || result.outcome === "flagged_for_review" || result.outcome === "already_paid";
-      if (paidNow) notify.success("Re-checked with CHIP", result.message);
-      else notify.stickyError("Re-checked with CHIP", result.message);
+      if (paidNow) notify.success(`Re-checked with ${gatewayName}`, result.message);
+      else notify.stickyError(`Re-checked with ${gatewayName}`, result.message);
       setReload((n) => n + 1);
     } catch (err: unknown) {
-      notify.stickyError("Re-check with CHIP failed", err instanceof ApiError ? err.message : "Could not re-check this payment.");
+      notify.stickyError(`Re-check with ${gatewayName} failed`, err instanceof ApiError ? err.message : "Could not re-check this payment.");
     } finally {
       setRechecking(null);
     }
@@ -113,15 +115,15 @@ export default function PaymentSettlementDetailPage() {
   return (
     <div>
       <div className="mb-6">
-        <Link href="/admin/accounting/settlements" className="text-theme-sm text-brand-500 hover:underline">
-          ← Back to CHIP Settlements
+        <Link href={`/admin/accounting/settlements?gateway=${settlement.gateway}`} className="text-theme-sm text-brand-500 hover:underline">
+          ← Back to {gatewayName} settlements
         </Link>
         <h1 className="mt-2 text-xl font-semibold text-gray-800 dark:text-white/90">
           Settlement {settlement.date_from} → {settlement.date_to}
         </h1>
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          Uploaded from {settlement.original_filename}. Matched net {rm(settlement.matched_net_sen)}, CHIP&apos;s own
-          file reports net {rm(settlement.file_net_sen)}.
+          From {settlement.original_filename}. Matched net {rm(settlement.matched_net_sen)}, {gatewayName}&apos;s own
+          figure is net {rm(settlement.file_net_sen)}.
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-3 text-theme-sm">
           {settlement.file_path ? (
@@ -131,7 +133,7 @@ export default function PaymentSettlementDetailPage() {
           ) : (
             <>
               <span className="text-gray-500 dark:text-gray-400">
-                No original file kept (uploaded before files were stored). Attach CHIP&apos;s original export: it is
+                No original file kept (uploaded before files were stored). Attach {gatewayName}&apos;s original export: it is
                 accepted only if its dates and totals match this settlement.
               </span>
               <label className="cursor-pointer rounded-lg border border-gray-300 px-3 py-1.5 font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.03]">
@@ -162,9 +164,9 @@ export default function PaymentSettlementDetailPage() {
             {paidButNotSettled.length} paid-but-not-yet-settled — likely why Expected Net is higher than File/Bank
           </p>
           <p className="mt-1 text-warning-600 dark:text-warning-400">
-            CHIP settles T+1/T+2 — these were charged inside this window but hadn&apos;t yet appeared in a settlement
-            file when this one was pulled. Not a discrepancy: they should show up in a later upload once CHIP
-            actually settles them.
+            {gatewayName} pays out a few days after a payment — these were charged inside this window but hadn&apos;t
+            yet appeared in a settlement when this one was recorded. Not a discrepancy: they should show up in a later
+            settlement once {gatewayName} pays them out.
           </p>
           <ul className="mt-2 space-y-1">
             {paidButNotSettled.map((row) => (
@@ -180,11 +182,11 @@ export default function PaymentSettlementDetailPage() {
       {settledButUnpaid.length > 0 && (
         <div className="mb-6 rounded-lg bg-error-50 p-4 text-theme-sm dark:bg-error-500/15">
           <p className="font-medium text-error-600 dark:text-error-400">
-            {settledButUnpaid.length} settled by CHIP but not paid here
+            {settledButUnpaid.length} settled by {gatewayName} but not paid here
           </p>
           <p className="mt-1 text-error-600 dark:text-error-400">
-            CHIP paid these out, but the order, membership or top-up here is not marked paid (usually a payment
-            that arrived after it had ended, with its webhook lost). Use Re-check with CHIP on each tagged row: it
+            {gatewayName} paid these out, but the order, membership or top-up here is not marked paid (usually a payment
+            that arrived after it had ended, with its webhook lost). Use Re-check with {gatewayName} on each tagged row: it
             records the payment the same way the webhook would. Don&apos;t credit the balance by hand, or a late
             webhook would credit it twice.
           </p>
@@ -209,7 +211,7 @@ export default function PaymentSettlementDetailPage() {
                 </DataTableTHead>
                 <DataTableTBody className="divide-y divide-gray-100 dark:divide-gray-800">
                   {({ item }) => {
-                    const t = item as unknown as ChipSettledTransaction;
+                    const t = item as unknown as SettledTransaction;
                     const grossMismatch = t.local_gross_sen !== null && t.local_gross_sen !== t.amount_sen;
                     return (
                       <DataTableRow key={t.id}>
@@ -223,7 +225,7 @@ export default function PaymentSettlementDetailPage() {
                                 {t.matched_type.replace(/_/g, " ")} #{t.matched_id} — settled but not paid here
                               </Tag>
                               <Button size="small" variant="outlined" disabled={rechecking !== null} onClick={() => void recheck(t.id)}>
-                                {rechecking === t.id ? "Checking…" : "Re-check with CHIP"}
+                                {rechecking === t.id ? "Checking…" : `Re-check with ${gatewayName}`}
                               </Button>
                             </div>
                           ) : grossMismatch ? (

@@ -289,7 +289,7 @@ final class CheckoutService
      * initiate() above), so this could mint two live purchases for one
      * order; whichever update() committed last silently discarded the
      * other's payment_request_id, orphaning it (unpayable back to this
-     * order once ChipWebhookController's strict payment_ref match misses).
+     * order once PaymentWebhookController's strict payment_ref match misses).
      * Locked and re-checked exactly like OrderFulfillmentService's own
      * defense-in-depth pattern, at the cost of holding this lock across
      * the live gateway call — deliberately different from initiate()'s

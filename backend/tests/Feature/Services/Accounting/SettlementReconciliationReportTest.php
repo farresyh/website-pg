@@ -3,7 +3,7 @@
 namespace Tests\Feature\Services\Accounting;
 
 use App\Models\Order;
-use App\Services\Accounting\ChipReconciliationReport;
+use App\Services\Accounting\SettlementReconciliationReport;
 use App\Services\Accounting\SettlementFileParser;
 use App\Services\Accounting\SettlementReconciliationService;
 use App\Services\Order\PaymentStatus;
@@ -14,7 +14,7 @@ use Tests\Support\SettlementFixture;
 use Tests\TestCase;
 
 /** ADR-083 2026-11-25 addendum, decision 11: the month's CHIP money, from reconciled rows only. */
-class ChipReconciliationReportTest extends TestCase
+class SettlementReconciliationReportTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -39,7 +39,7 @@ class ChipReconciliationReportTest extends TestCase
             ['transaction_id' => 'tx-nov', 'reference' => 'PG-NOV', 'amount' => '11.00', 'fee' => '1.00', 'net' => '10.00', 'settled_on' => '2026-11-01 09:00'],
         ]));
 
-        $report = app(ChipReconciliationReport::class)->forMonth(2026, 10, 'chip');
+        $report = app(SettlementReconciliationReport::class)->forMonth(2026, 10, 'chip');
 
         $this->assertSame(['tx-1', 'tx-stray'], array_column($report['transactions'], 'transaction_id'));
         $this->assertSame(['order', 'unmatched'], array_column($report['transactions'], 'matched_type'));

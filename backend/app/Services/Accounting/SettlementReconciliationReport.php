@@ -2,7 +2,7 @@
 
 namespace App\Services\Accounting;
 
-use App\Models\ChipSettledTransaction;
+use App\Models\SettledTransaction;
 use App\Models\MembershipCheckoutAttempt;
 use App\Models\Order;
 use App\Models\PaymentSettlement;
@@ -18,7 +18,7 @@ use Illuminate\Support\Collection;
  * the month end is the close's frozen `chip_unsettled_net_sen` rows.
  * One gateway at a time (ADR-022 2026-12-04 addendum, decision 24).
  */
-final class ChipReconciliationReport
+final class SettlementReconciliationReport
 {
     /**
      * @return array{transactions: list<array<string, mixed>>, payouts: list<array<string, mixed>>}
@@ -28,14 +28,14 @@ final class ChipReconciliationReport
         $first = Carbon::create($year, $month, 1)->toDateString();
         $next = Carbon::create($year, $month, 1)->addMonthNoOverflow()->toDateString();
 
-        $transactions = ChipSettledTransaction::query()
+        $transactions = SettledTransaction::query()
             ->where('gateway', $gateway)
             ->where('settled_on', '>=', $first)->where('settled_on', '<', $next)
             ->orderBy('settled_on')->orderBy('id')
             ->get();
         $references = $this->references($transactions);
 
-        $rows = $transactions->map(fn (ChipSettledTransaction $t) => [
+        $rows = $transactions->map(fn (SettledTransaction $t) => [
             'transaction_id' => $t->transaction_id,
             'settled_on' => Carbon::parse($t->settled_on)->toDateString(),
             'settlement_id' => $t->payment_settlement_id,
@@ -66,12 +66,12 @@ final class ChipReconciliationReport
     /** @return array<string, array<int, string>> the matched record's own reference, by type and id */
     private function references(Collection $transactions): array
     {
-        $ids = fn (ChipTransactionMatchType $type) => $transactions->where('matched_type', $type)->pluck('matched_id')->filter()->unique();
+        $ids = fn (SettlementMatchType $type) => $transactions->where('matched_type', $type)->pluck('matched_id')->filter()->unique();
 
         return [
-            ChipTransactionMatchType::Order->value => Order::query()->whereIn('id', $ids(ChipTransactionMatchType::Order))->pluck('order_number', 'id')->all(),
-            ChipTransactionMatchType::MembershipCheckoutAttempt->value => MembershipCheckoutAttempt::query()->whereIn('id', $ids(ChipTransactionMatchType::MembershipCheckoutAttempt))->pluck('subscription_number', 'id')->all(),
-            ChipTransactionMatchType::WalletTopupAttempt->value => WalletTopupAttempt::query()->whereIn('id', $ids(ChipTransactionMatchType::WalletTopupAttempt))->pluck('reference', 'id')->all(),
+            SettlementMatchType::Order->value => Order::query()->whereIn('id', $ids(SettlementMatchType::Order))->pluck('order_number', 'id')->all(),
+            SettlementMatchType::MembershipCheckoutAttempt->value => MembershipCheckoutAttempt::query()->whereIn('id', $ids(SettlementMatchType::MembershipCheckoutAttempt))->pluck('subscription_number', 'id')->all(),
+            SettlementMatchType::WalletTopupAttempt->value => WalletTopupAttempt::query()->whereIn('id', $ids(SettlementMatchType::WalletTopupAttempt))->pluck('reference', 'id')->all(),
         ];
     }
 }

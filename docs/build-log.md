@@ -3907,3 +3907,83 @@ The founder asked for it after item 215 merged. `staging` → `main`, merge `ce0
 **Found, not code.** Production `games.content_faq` (36 games, admin-edited content) answers "Apa kaedah bayaran…" with DuitNow QR and FPX only. It now needs Touch 'n Go; the founder decides how to edit it.
 
 **Gotcha.** `next dev` refuses assets for a host other than `localhost`. To screenshot a brand locally, serve a production build and send `X-Forwarded-Host`, which `resolveStorefrontHost()` reads first.
+
+## 2026-12-05 — Release #964: item 212 PR 4 (neutral payment surfaces, Membership return, gateway names)
+
+`staging`→`main` on the founder's go-ahead, merge `e9fd9efc`. CI was green on every job, then `deploy` succeeded. It carries #961, #962 and #963. No migration.
+
+**One CI fix before merge.** `theme-preset-drift` failed: `scripts/sync-shared-files.mjs` copied `storefront/public/images/chip/powered-by-chip-long.svg` to the portal, and PR 4 had deleted it. The portal keeps its own copy now (its top-ups stay on CHIP), and the file is out of the sync list.
+
+**Checks after deploy (read-only).**
+- An unauthenticated `GET /api/membership/checkout-status` answers 401.
+- The live `pekangame.space` homepage HTML carries the new Touch 'n Go mark (`payments/tng.webp`) and "Secure payment", and no `images/chip` or "Powered by CHIP".
+
+**Production data patch (founder's go-ahead, 2026-12-05).** All 36 games' FAQ answered "Anda boleh bayar guna DuitNow QR atau Perbankan Dalam Talian (FPX)." The answer now reads "…DuitNow QR, Perbankan Dalam Talian (FPX) atau Touch 'n Go eWallet."
+- The patch ran through the `Game` model with tinker, the same way the admin saves content:
+  - `content_published_at` moved for published games (ADR-140 lastmod);
+  - `CatalogController::forgetPackagesCache()` ran per game, and `GameController::forgetIndexCache()` once.
+- Before: 36 rows with the old sentence, 0 with the new. Run 1 changed 36; run 2 changed 0. After: 0 old, 36 new.
+- The live `/order/mobile-legends-malaysia` shows the new answer.
+- The sentence names methods, so it needs editing again when another method goes live.
+
+**Privacy and Terms checked (read-only).** Only PekanGame has its own legal texts. They name no processor: "authorized payment gateways", "certified external payment gateways", "a secure partner payment portal". So HitPay makes nothing in them untrue. The founder chose to keep them general.
+
+**HitPay asked (founder, 2026-12-05):**
+- whether a payout carries a fee;
+- whether a payout can hold other deductions;
+- payout timing on weekends and public holidays;
+- official logo files.
+The answers feed PR 3.
+
+## 2026-12-05 — CS knowledge: entries checked against production, stale ones fixed in the panel; long rows fold
+
+**Checked first.** The founder asked whether the CS assistant can go Live. It can't yet: PR 4 (Live) isn't built (the settings request accepts only `off` and `shadow`), and only `order_failed` meets decision 27's gate (38 counted, 97%). `order_status` and `other` stand at 27 counted and 81% each, the rest have fewer than 20. 840 drafts, 2 graded by an admin; 208 suggestions pending.
+
+**Production data, edited with the founder's go-ahead** through the admin API (same requests as the panel's Save and New entry), from the founder's own logged-in admin session:
+- Touch 'n Go eWallet (live on HitPay) added to #5, #2 and #13; #19 gets "FPX atau DuitNow QR" for adding balance (both are `offered_reseller_topup`, TNG isn't) plus a missing space.
+- #8 loses the question that #33 also had ("Kenapa diamond atau UC yang masuk kurang…").
+- Membership entries are per brand: #47 (how to buy membership) moved from all brands to PekanGame, copied to OhahaStore (#51) and SabiqMarket (#52); #9 (membership price, OhahaStore) copied to PekanGame (#53) and SabiqMarket (#54). PajoStore and FixFast Demo have membership off and no longer get these answers.
+- Before: 31 approved entries. After: 35 approved; all 11 touched rows read back from the DB with `CsTextCheck::entryProblems` empty.
+- Checked right against production while doing it: unpaid orders expire after 30 minutes (#14), no `customer_cash` voucher has an expiry (0 of 47, #13), Tier 1 RM6.90 and Tier 2 RM19.90 (#9), reseller dormancy 7 days (#19).
+
+**Code.** The Knowledge table showed every question of an entry, so an entry with 20 questions filled the page. A row now shows its first 3 questions and 4 lines of the answer, with "Show all N questions" / "Show less" (`aria-expanded`). Pagination (25 per page) was already there. Checked in a browser on a throwaway sqlite backend with a 20-question entry.
+
+## 2026-12-05 — Item 212 PR 3a: one settlement core, a tab per gateway (ADR-022)
+
+**Why split.** Before building PR 3, a read-only look at HitPay's API on production: no payout yet (available RM0, pending RM342.72, reserve RM0), and a real charge has no `payout_id`, `all_inclusive_fee` or `refunded_amount`, fields the design assumed. The founder chose to build what doesn't depend on a payout's shape now (3a) and the sync after the first real payout (3b). Recorded in ADR-022's last 2026-12-05 addendum.
+
+**What shipped (branch `feature/settlement-core-hitpay-payouts`).**
+- `SettlementReconciliationService::record(gateway, parsed, evidence, admin)`: the one core. The duplicate check, the closed-month refusal, matching on `ParsedSettlementTransaction::paymentRef`, the inserts and the status run in one transaction. CHIP's upload stores the file, then calls it; a refusal deletes the file, as before.
+- New rule: a settlement whose net is not gross less fee is `variance`. On production all 11 CHIP settlements add up, so no CHIP upload changes status.
+- Renames, table untouched: `SettledTransaction` (on `chip_settled_transactions`), `SettlementMatchType`, `SettlementReconciliationReport`.
+- `PaymentGatewayCredentials::settlementSource()` (CHIP `upload`, HitPay `sync`); `GET /api/accounting/settlements` takes `gateway` and lists the gateways; the detail endpoint returns `gateway_name`.
+- Admin: "Payment Settlements" with a tab per gateway (the upload only on CHIP's), the detail page names its gateway and links back to its tab.
+
+**Verified.** Full backend suite 4672 passed; three new core tests (another gateway matched on its payment ref, net short of gross less fee is variance, the same payout refused); admin `tsc` and `eslint` clean; browser check on a throwaway sqlite backend (CHIP tab with upload, HitPay tab with the sync note, HitPay detail page and its back link).
+
+**Gotcha.** The renames had to run with `xargs`: a zsh `for f in $files` doesn't split words, so the first pass edited nothing.
+
+## 2026-12-05 — Item 212 PR 5: one payment webhook controller (ADR-022 multi-gateway review, decision 10)
+
+**What shipped.**
+- `PaymentWebhookController` on `POST /api/webhooks/{gateway}`, limited by `whereIn` to the gateways the factory declares (`chip`, `hitpay`); `ChipWebhookController` and `HitPayWebhookController` are gone. Both URLs are the same, so nothing is registered again at CHIP or HitPay. The throttle is a named limiter, `payment-webhook`, 600 a minute per gateway and IP, as the two routes had.
+- HitPay's rule that its webhook acts only on a paid event (failures come from the poll) moved to the gateway's declaration, `PaymentGatewayCredentials::webhookActsOnPaidOnly()` (CHIP false, HitPay true), beside `displayName()` and `settlementSource()`. Not on `PaymentGateway`: that interface has nine anonymous test implementations, and the rule is a declared fact, not a call.
+- The payload is read with `$request->json()->all()` for every gateway, as HitPay's controller did; CHIP's posts JSON, so the parsed event is the same.
+- Admin labels that meant every gateway stop saying CHIP: the summary's payment-processing definition, the accounting bridge line, the envelopes note and the month-end pack panel. Labels that really are CHIP's (reseller top-up, custom-domain approval, combo FPX fee) stay.
+- Tests: a real-shape HitPay charge (no `all_inclusive_fee`, read on prod) takes fixed + discount as its fee; a paid HitPay request pays a Membership attempt; an undeclared gateway's webhook is 404.
+
+**Verified.** Backend suite 4675 passed; `route:cache` keeps the route; `curl` on a local server: `chip` 401 and `hitpay` 401 on a bad signature, `xendit` 404; admin `tsc` and `eslint` clean.
+
+
+## 2026-12-05 — CS knowledge: the 208 pending suggestions reviewed (production data, founder's go-ahead)
+
+Done in the admin panel's own requests (approve, merge, reject, entry edit) from the founder's logged-in session, after the founder approved the plan.
+
+- **Approved as new entries (all brands):** #55 no account needed to buy, #56 support speaks Malay and English only, #57 no cryptocurrency (FPX, DuitNow QR, Touch 'n Go eWallet), #58 prices on the website's Price List page, in RM only.
+- **Merged as questions only (answers unchanged):** four membership questions into #9, copied to #53 and #54 (each now 8 questions); six reseller questions into #19 (17); one into #8 (now 20, the cap: three more near-duplicates of #8's own questions were rejected instead); one into #3.
+- **Rejected:** 185 (greetings, duplicates, conversation fragments, joki, which is not on sale, and "purchase history", which does not exist under guest checkout).
+- **Left pending for the founder (facts not verified):** 453 (PajoStore's PUBG account link), 458 (membership auto-renew), 464, 468, 469, 470 (reseller tier review rules), 477 ("a registered Sdn Bhd").
+- **Founder confirmed:** support hours stay 11 am to 1 am (#10); some staff replies had said 12 pm to 2 am or 11 to 2 am.
+- **After, on prod:** 4 approved, 12 merged, 185 rejected, 7 pending of the 208; 39 approved entries, every one touched clean under `CsTextCheck::entryProblems`.
+- **The 7, decided by the founder the same day:** membership does not auto-renew (458 approved for PekanGame as #59, copied to OhahaStore #60 and SabiqMarket #61); "a company or a person?" is a question about whether the shop is legit, so 477 merged into #2 with #2's answer unchanged; 453 rejected (#17 stands: no game accounts sold); 464, 468, 469, 470 rejected, the reseller tiers stay as #21 and the price list say (A, S, SS). Prod also holds Tier SSS and Supreme for existing resellers; customers are not told about them.
+- **Final, on prod:** 0 pending, 42 approved entries.

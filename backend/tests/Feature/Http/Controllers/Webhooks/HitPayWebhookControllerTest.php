@@ -3,7 +3,10 @@
 namespace Tests\Feature\Http\Controllers\Webhooks;
 
 use App\Jobs\FulfillOrderJob;
+use App\Models\MembershipCheckoutAttempt;
+use App\Models\MembershipPlan;
 use App\Models\Order;
+use App\Services\Membership\MembershipCheckoutAttemptStatus;
 use App\Models\Supplier;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
@@ -12,7 +15,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
-/** ADR-022 2026-12-04 addendum, decisions 10, 12, 13: verify, parse, route by (hitpay, our reference). */
+/** ADR-022 2026-12-04 addendum, decisions 10, 12, 13: verify, parse, route by (hitpay, our reference); one controller for every gateway since the multi-gateway review's decision 10. */
 class HitPayWebhookControllerTest extends TestCase
 {
     use RefreshDatabase;
@@ -114,5 +117,38 @@ class HitPayWebhookControllerTest extends TestCase
         $this->deliver($this->completed(['status' => 'failed']))->assertOk()->assertJsonPath('message', 'ignored');
 
         $this->assertSame(PaymentStatus::Pending, $order->fresh()->payment_status);
+    }
+
+    /** Touch 'n Go is offered to Membership too: a paid HitPay request pays the subscription attempt. */
+    public function test_a_completed_request_pays_a_membership_attempt(): void
+    {
+        $plan = MembershipPlan::query()->where('name', 'Tier 2')->firstOrFail();
+        $attempt = MembershipCheckoutAttempt::query()->create([
+            'affiliate_id' => $this->primaryAffiliate()->id,
+            'email' => 'member@example.com',
+            'membership_plan_id' => $plan->id,
+            'fee_sen' => $plan->fee_sen,
+            'total_charged_sen' => $plan->fee_sen + 38,
+            'channel_code' => 'tng_a',
+            'gateway' => 'hitpay',
+            'subscription_number' => 'MS-HITPAY1',
+            'idempotency_key' => 'idem-hp-1',
+            'payment_ref' => 'req-m1',
+            'status' => MembershipCheckoutAttemptStatus::Pending->value,
+        ]);
+        $amount = number_format(($plan->fee_sen + 38) / 100, 2, '.', '');
+
+        $this->deliver($this->completed([
+            'id' => 'req-m1', 'reference_number' => 'MS-HITPAY1', 'amount' => $amount,
+            'payments' => [['id' => 'ch-m1', 'status' => 'succeeded', 'amount' => $amount, 'fees' => '0.38', 'created_at' => '2026-12-05T10:00:00+08:00']],
+        ]))->assertOk();
+
+        $this->assertSame(MembershipCheckoutAttemptStatus::Paid, $attempt->fresh()->status);
+    }
+
+    /** Decision 10: the one route takes only the factory's declared gateways. */
+    public function test_a_gateway_nobody_declared_has_no_webhook(): void
+    {
+        $this->postJson('/api/webhooks/xendit', ['status' => 'completed'])->assertNotFound();
     }
 }

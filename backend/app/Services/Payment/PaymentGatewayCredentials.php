@@ -18,6 +18,20 @@ interface PaymentGatewayCredentials
     public function displayName(): string;
 
     /**
+     * Where this gateway's settlements come from (decision 7):
+     * `upload` (an admin uploads the gateway's file) or `sync` (read from
+     * the gateway's API). The settlements page gives each its own tab.
+     */
+    public function settlementSource(): string;
+
+    /**
+     * Whether this gateway's webhook acts only on a paid event, leaving every
+     * other status to the status poll (HitPay, ADR-022 2026-12-04 addendum,
+     * decision 10). The one webhook controller reads it.
+     */
+    public function webhookActsOnPaidOnly(): bool;
+
+    /**
      * The fields stored in `payment_gateways.api_config`, in display order.
      * A secret field is never sent back to the panel.
      *

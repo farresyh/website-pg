@@ -24,6 +24,16 @@ final class HitPayCredentials implements PaymentGatewayCredentials
         return 'HitPay';
     }
 
+    public function settlementSource(): string
+    {
+        return 'sync';
+    }
+
+    public function webhookActsOnPaidOnly(): bool
+    {
+        return true;
+    }
+
     public function fields(): array
     {
         return [

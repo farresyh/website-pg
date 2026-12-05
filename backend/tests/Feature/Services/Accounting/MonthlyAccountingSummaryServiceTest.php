@@ -4,7 +4,7 @@ namespace Tests\Feature\Services\Accounting;
 
 use App\Models\AdminUser;
 use App\Models\BudgetEnvelope;
-use App\Models\ChipSettledTransaction;
+use App\Models\SettledTransaction;
 use App\Models\LedgerEntry;
 use App\Models\MembershipFeeRecord;
 use App\Models\MembershipPlan;
@@ -62,7 +62,7 @@ class MonthlyAccountingSummaryServiceTest extends TestCase
             'status' => 'matched', 'original_filename' => "{$from}.xlsx",
         ]);
 
-        ChipSettledTransaction::query()->create([
+        SettledTransaction::query()->create([
             'gateway' => 'chip', 'transaction_id' => "tx-{$from}-{$to}", 'payment_ref' => "tx-{$from}-{$to}",
             'local_fee_sen' => $ourFee,
             'amount_sen' => 1000, 'fee_sen' => $chipFee, 'net_amount_sen' => 1000 - $chipFee,

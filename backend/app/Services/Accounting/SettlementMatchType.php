@@ -7,12 +7,12 @@ namespace App\Services\Accounting;
  * `Transaction ID` can belong to: retail/affiliate checkout, self-serve
  * membership subscription, self-serve reseller wallet top-up. A raw
  * string enum + plain `matched_id`, resolved by
- * `ChipSettledTransaction::matchedRecord()` — never Eloquent's
+ * `SettledTransaction::matchedRecord()` — never Eloquent's
  * `morphTo()`/`morphMap()` (this codebase has never used Eloquent's
  * polymorphic relations anywhere, same `LedgerOwnerType` idiom,
  * ADR-057/059).
  */
-enum ChipTransactionMatchType: string
+enum SettlementMatchType: string
 {
     case Order = 'order';
     case MembershipCheckoutAttempt = 'membership_checkout_attempt';

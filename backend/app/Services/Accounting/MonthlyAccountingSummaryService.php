@@ -4,7 +4,7 @@ namespace App\Services\Accounting;
 
 use App\Models\BudgetEnvelopePosting;
 use App\Models\Campaign;
-use App\Models\ChipSettledTransaction;
+use App\Models\SettledTransaction;
 use App\Models\LedgerEntry;
 use App\Models\Order;
 use App\Models\PaymentSettlement;
@@ -462,7 +462,7 @@ final class MonthlyAccountingSummaryService
             ->where('date_to', '<', $toExclusive->copy()->setTimezone(MalaysiaTime::TIMEZONE)->toDateString())
             ->select('id');
 
-        $byGateway = ChipSettledTransaction::query()
+        $byGateway = SettledTransaction::query()
             ->whereIn('payment_settlement_id', $settlementIds)
             ->groupBy('gateway')
             ->selectRaw('gateway, COALESCE(SUM(local_fee_sen), 0) - COALESCE(SUM(fee_sen), 0) as gain')
