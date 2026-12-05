@@ -4011,3 +4011,17 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 **Fix.** The link is gone; `SectionHeading` loses its `link` prop, which nothing else used. Header "Products" and the Quick Counter's "View All Games" still go to `/#popular-picks` from elsewhere on the page.
 
 **Other dead clicks seen, not fixed here (UX choices for the founder):** the rows of the pre-payment Review modal (product, payment method, promo code), prices on `/price-list`, and the text of the "Rate Your Order" card. Clarity's heatmaps don't render our pages (blank screenshot), so these come from recording event lists.
+
+## 2026-12-06 — Docs audit, step 1: money and security facts (HitPay, failover, cash refund)
+
+**Why.** A read-only audit of all docs (four parallel passes: PRD §1–15, PRD §16 + build-log, the 152 ADRs, the AGENTS files + security checklist + memory) found that the structure passes `check-docs` but the content had drifted. The biggest cause: HitPay going live on 2026-12-05 never reached most docs. The founder agreed a six-step clean-up; this is step 1, the money and security path.
+
+**Changed.**
+- PRD §5, §6 PAY-1/3/4, CAMP-4, §7.1, §8 Order row, §10 (new HitPay row), §12, §13 glossary: gateway-neutral, CHIP and HitPay per method. §4.2 and §11 cite ADR-147 instead of the superseded ADR-100. OpenWA version corrected to v0.30.3.
+- PRD §14: payment methods re-checked on prod (read-only, 2026-12-06: `fpx`, `duitnow_qr` and `tng` on, `fpx_b2b1` off); latest release is #970, not #955.
+- PRD §15: the Payment Gateway row rewritten as current state; the Seller Optimizer row said Dry run, but prod mode is `live` (checked 2026-12-06, live since release #906).
+- `foundation-security.md`: the cash payout of a `customer_cash` voucher (ADR-004 2026-11-12 addendum) replaces "no cash-refund action exists"; `PaymentWebhookController` and `throttle:payment-webhook` replace the deleted CHIP-only names; a HitPay signature check; PekanClip added as a not-yet-reviewed item.
+- ADR-031 is now Partly superseded (its "no auto-failover" decision 2 was replaced by ADR-147 decisions 9–13); ADR-001 and ADR-022 standings and ADR-022's title name both gateways.
+- `backend/AGENTS.md`, `reseller/AGENTS.md`, root `AGENTS.md` (PekanClip on the `clippers.` host).
+
+**Still open (next steps of the audit).** §15 rows rewritten as a status map; §16 regrouped and old closed items archived; ADR title/banner hygiene; three new `check-docs` checks; memory trimmed. PekanClip still needs a real review against the security checklist.
