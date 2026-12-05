@@ -34,7 +34,7 @@ export default function PaymentMethodsSection({ channels = [] }: { channels?: Pa
             className="flex flex-col rounded-lg border-2 border-ink bg-surface-container-lowest p-4 neo transition-all hover:bg-surface-container-low"
           >
             <div className="flex h-14 w-full items-center justify-center gap-3 rounded-md border border-ink/10 bg-white p-2">
-              <GroupMarks group={group} className={group.key === "fpx" ? "h-8 w-auto" : "h-11 w-auto"} />
+              <GroupMarks group={group} className={group.key === "fpx" ? "h-8 w-auto" : "h-10 w-auto"} labelled={group.key !== "fpx"} />
             </div>
             <div className="mt-3.5 flex items-center gap-2">
               <h3 className="font-display text-[14px] font-bold text-on-surface">{group.label}</h3>

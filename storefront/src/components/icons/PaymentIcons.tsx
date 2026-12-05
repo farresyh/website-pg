@@ -4,7 +4,8 @@ import { Bank, Wallet } from "@phosphor-icons/react/dist/ssr";
 /**
  * Real, brand-official payment marks for the checkout / membership
  * payment-method pickers, homepage and footer (`public/images/payments/`).
- * FPX and DuitNow QR are PayNet's own artwork; Touch 'n Go has its own mark.
+ * FPX and DuitNow QR are PayNet's own artwork; Touch 'n Go's is the current
+ * mark from TNG Digital's own site (tngdigital.com.my, 2026-12-05).
  * Cards and other e-wallets fall back to a category lockup (no processor
  * branding) until they are activated and get their own marks.
  */
@@ -15,7 +16,7 @@ const MARKS: Record<"fpx" | "duitnow" | "card" | "ewallet" | "tng", Mark> = {
   duitnow: { src: "/images/payments/duitnow-qr.svg", width: 165, height: 173, alt: "DuitNow QR" },
   card: { src: "/images/payments/cards.svg", width: 671, height: 113, alt: "Debit & credit card" },
   ewallet: { src: "/images/payments/ewallets.svg", width: 734, height: 113, alt: "e-Wallet" },
-  tng: { src: "/images/payments/tng.svg", width: 36, height: 36, alt: "Touch 'n Go eWallet" },
+  tng: { src: "/images/payments/tng.webp", width: 240, height: 240, alt: "Touch 'n Go eWallet" },
 };
 
 function resolveMark(code: string, cat: string): Mark | null {

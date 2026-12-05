@@ -12,8 +12,12 @@ export { CHANNEL_GROUPS, groupChannels, type ChannelGroup } from "@/lib/payment-
  * run on more than one gateway, so no gateway's mark appears anywhere; only
  * the methods the catalog says are active are shown.
  */
-/** The marks for one group: FPX shows our own bank logos, every other kind its channels' marks. */
-export function GroupMarks({ group, className = "h-6 w-auto" }: { group: ChannelGroup; className?: string }) {
+/**
+ * The marks for one group: FPX shows our own bank logos, every other kind its
+ * channels' marks. `labelled` puts each channel's name beside its mark, for a
+ * square or stacked mark that would sit alone in a wide plate (homepage).
+ */
+export function GroupMarks({ group, className = "h-6 w-auto", labelled = false }: { group: ChannelGroup; className?: string; labelled?: boolean }) {
   if (group.key === "fpx") {
     return (
       <>
@@ -33,9 +37,19 @@ export function GroupMarks({ group, className = "h-6 w-auto" }: { group: Channel
   }
   return (
     <>
-      {group.channels.map((channel) => (
-        <PaymentChannelIcon key={channel.channelCode} channelCode={channel.channelCode} category={channel.category} className={className} />
-      ))}
+      {group.channels.map((channel) =>
+        labelled ? (
+          <span key={channel.channelCode} className="flex items-center gap-2.5">
+            <PaymentChannelIcon channelCode={channel.channelCode} category={channel.category} className={className} />
+            {/* The plate is white in every theme, so the name stays dark whatever the theme's ink is. */}
+            <span className="font-display text-[15px] font-bold" style={{ color: "#19192f" }}>
+              {channel.label}
+            </span>
+          </span>
+        ) : (
+          <PaymentChannelIcon key={channel.channelCode} channelCode={channel.channelCode} category={channel.category} className={className} />
+        ),
+      )}
     </>
   );
 }
