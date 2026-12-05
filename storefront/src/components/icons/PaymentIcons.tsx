@@ -15,7 +15,7 @@ const MARKS: Record<"fpx" | "duitnow" | "card" | "ewallet" | "tng", Mark> = {
   duitnow: { src: "/images/payments/duitnow-qr.svg", width: 165, height: 173, alt: "DuitNow QR" },
   card: { src: "/images/payments/cards.svg", width: 671, height: 113, alt: "Debit & credit card" },
   ewallet: { src: "/images/payments/ewallets.svg", width: 734, height: 113, alt: "e-Wallet" },
-  tng: { src: "/images/payments/tng.svg", width: 70, height: 48, alt: "Touch 'n Go eWallet" },
+  tng: { src: "/images/payments/tng.svg", width: 36, height: 36, alt: "Touch 'n Go eWallet" },
 };
 
 function resolveMark(code: string, cat: string): Mark | null {
