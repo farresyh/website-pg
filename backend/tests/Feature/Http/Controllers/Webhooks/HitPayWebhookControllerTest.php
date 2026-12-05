@@ -1,0 +1,118 @@
+<?php
+
+namespace Tests\Feature\Http\Controllers\Webhooks;
+
+use App\Jobs\FulfillOrderJob;
+use App\Models\Order;
+use App\Models\Supplier;
+use App\Services\Order\DeliveryStatus;
+use App\Services\Order\PaymentStatus;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Testing\TestResponse;
+use Tests\TestCase;
+
+/** ADR-022 2026-12-04 addendum, decisions 10, 12, 13: verify, parse, route by (hitpay, our reference). */
+class HitPayWebhookControllerTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['services.hitpay.salt' => 'salt-abc', 'services.hitpay.api_key' => 'key-123']);
+        Queue::fake();
+    }
+
+    private function order(array $overrides = []): Order
+    {
+        return Order::query()->create(array_merge(['placed_via' => 'storefront',
+            'affiliate_id' => $this->primaryAffiliate()->id,
+            'order_number' => 'PG-HITPAY1',
+            'customer_email' => 'buyer@example.com',
+            'player_id' => '123456',
+            'supplier_id' => Supplier::query()->firstOrCreate(['slug' => 'gamevion'], ['name' => 'Gamevion', 'api_config' => [], 'currency' => 'MYR'])->id,
+            'supplier_product_ref' => 'FFP5',
+            'cost_price' => 900, 'standard_selling_price' => 900, 'selling_price' => 1000, 'transaction_fee' => 19, 'final_amount' => 1019,
+            'platform_profit' => 100, 'affiliate_profit' => 0,
+            'payment_status' => PaymentStatus::Pending->value, 'delivery_status' => DeliveryStatus::NotStarted->value,
+            'payment_gateway' => 'hitpay', 'payment_ref' => 'req-1',
+        ], $overrides));
+    }
+
+    private function deliver(array $payload, string $salt = 'salt-abc'): TestResponse
+    {
+        $body = json_encode($payload);
+
+        return $this->call('POST', '/api/webhooks/hitpay', server: [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_HITPAY_SIGNATURE' => hash_hmac('sha256', $body, $salt),
+        ], content: $body);
+    }
+
+    private function completed(array $overrides = []): array
+    {
+        return array_merge([
+            'id' => 'req-1', 'status' => 'completed', 'reference_number' => 'PG-HITPAY1', 'amount' => '10.19', 'currency' => 'myr',
+            'payments' => [['id' => 'ch-1', 'status' => 'succeeded', 'amount' => '10.19', 'fees' => '0.19', 'created_at' => '2026-12-05T10:00:00+08:00']],
+        ], $overrides);
+    }
+
+    public function test_a_completed_request_pays_its_order_and_queues_fulfilment(): void
+    {
+        $order = $this->order();
+
+        $this->deliver($this->completed())->assertOk();
+
+        $this->assertSame(PaymentStatus::Paid, $order->fresh()->payment_status);
+        Queue::assertPushed(FulfillOrderJob::class);
+    }
+
+    public function test_a_late_charge_for_a_gone_request_pays_by_our_reference(): void
+    {
+        $order = $this->order();
+
+        $this->deliver([
+            'id' => 'ch-1', 'status' => 'succeeded', 'amount' => 10.19, 'currency' => 'myr', 'fixed_fee' => 0, 'discount_fee' => 0.19,
+            'all_inclusive_fee' => 0.19, 'payment_request_id' => 'req-1', 'order_reference_number' => 'PG-HITPAY1',
+        ])->assertOk();
+
+        $this->assertSame(PaymentStatus::Paid, $order->fresh()->payment_status);
+    }
+
+    public function test_a_bad_signature_is_rejected(): void
+    {
+        $order = $this->order();
+
+        $this->deliver($this->completed(), 'forged')->assertUnauthorized();
+
+        $this->assertSame(PaymentStatus::Pending, $order->fresh()->payment_status);
+    }
+
+    public function test_a_chip_order_with_the_same_reference_is_never_paid_by_hitpay(): void
+    {
+        $order = $this->order(['payment_gateway' => 'chip']);
+
+        $this->deliver($this->completed())->assertNotFound();
+
+        $this->assertSame(PaymentStatus::Pending, $order->fresh()->payment_status);
+    }
+
+    public function test_a_wrong_amount_never_pays(): void
+    {
+        $order = $this->order();
+
+        $this->deliver($this->completed(['amount' => '1.00']));
+
+        $this->assertNotSame(PaymentStatus::Paid, $order->fresh()->payment_status);
+    }
+
+    public function test_anything_not_paid_is_ignored(): void
+    {
+        $order = $this->order();
+
+        $this->deliver($this->completed(['status' => 'failed']))->assertOk()->assertJsonPath('message', 'ignored');
+
+        $this->assertSame(PaymentStatus::Pending, $order->fresh()->payment_status);
+    }
+}

@@ -368,6 +368,8 @@ final class CheckoutService
             // page/receipt, so it should describe what they're buying, not
             // repeat the reference.
             description: $order->package?->name ?? $order->game?->name ?? "Order {$order->order_number}",
+            // ADR-022 2026-12-04 addendum, decision 6: what a wallet shows the customer.
+            customerReference: "{$this->storefrontBrand->displayName()} {$order->order_number}",
             customer: new PaymentCustomer(
                 referenceId: $order->order_number,
                 givenNames: $order->customer_name,

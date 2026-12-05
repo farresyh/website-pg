@@ -2,6 +2,9 @@
 
 namespace App\Services\Accounting;
 
+use App\Services\Payment\Chip\ChipGateway;
+use App\Services\Payment\HitPay\HitPayGateway;
+
 /**
  * The words the month-end pack prints for each figure: the same labels the
  * admin's Monthly Summary and cash equation show, so the accountant and the
@@ -60,17 +63,23 @@ final class MonthEndPackLabels
     {
         // ADR-022 2026-12-04 addendum, decision 24: a gateway's share of the payment processing line.
         if (! isset(self::PROFIT[$key]) && preg_match('/^payment_processing_gain_loss_(\w+)_sen$/', $key, $m)) {
-            return '  of which '.strtoupper($m[1]);
+            return '  of which '.self::gatewayName($m[1]);
         }
 
         return self::PROFIT[$key] ?? $key;
+    }
+
+    /** How a gateway is written for people (ADR-022 2026-12-04 addendum, decision 24). */
+    public static function gatewayName(string $gateway): string
+    {
+        return [ChipGateway::KEY => 'CHIP', HitPayGateway::KEY => 'HitPay'][$gateway] ?? strtoupper($gateway);
     }
 
     public static function position(string $key): string
     {
         // ADR-022 2026-12-04 addendum, decision 24: a gateway's own "paid, not settled" asset.
         if (! isset(self::POSITION[$key]) && preg_match('/^(\w+)_unsettled_net_sen$/', $key, $m)) {
-            return strtoupper($m[1]).' paid, not settled yet (less the fee each customer paid)';
+            return self::gatewayName($m[1]).' paid, not settled yet (less the fee each customer paid)';
         }
 
         return self::POSITION[$key] ?? $key;

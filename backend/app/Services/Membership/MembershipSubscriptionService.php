@@ -2,7 +2,6 @@
 
 namespace App\Services\Membership;
 
-use App\Services\Payment\PaymentSurface;
 use App\Models\MembershipCheckoutAttempt;
 use App\Models\MembershipPlan;
 use App\Models\PaymentMethod;
@@ -10,6 +9,7 @@ use App\Services\Payment\AttemptPaymentOutcome;
 use App\Services\Payment\PaymentCustomer;
 use App\Services\Payment\PaymentGatewayFactory;
 use App\Services\Payment\PaymentRequest;
+use App\Services\Payment\PaymentSurface;
 use App\Services\Pricing\CheckoutTotalService;
 use App\Services\Pricing\PaymentMethodFeeResolver;
 use App\Services\Tracking\PurchaseEvent;
@@ -254,6 +254,7 @@ final class MembershipSubscriptionService
                 // affiliate's whitelabel storefront should see that affiliate's
                 // own store name on CHIP's checkout page/receipt.
                 description: "{$this->storefrontBrand->displayName()} membership — {$locked->membershipPlan->name}",
+                customerReference: "{$this->storefrontBrand->displayName()} {$locked->subscription_number}",
                 customer: new PaymentCustomer(
                     referenceId: $locked->subscription_number,
                     givenNames: 'Member',

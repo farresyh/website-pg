@@ -57,14 +57,14 @@ class LateSettlementAlertTest extends TestCase
         $this->order('2026-11-01 10:00:00', ['payment_gateway' => 'hitpay']); // another gateway's: never CHIP's
         $this->settlement('2026-11-10', $settled);
 
-        $this->assertSame(['chip' => [$late->order_number]], $this->overdue());
+        $this->assertSame(['chip' => [$late->order_number], 'hitpay' => []], $this->overdue());
     }
 
     public function test_no_settlement_yet_means_nothing_to_measure(): void
     {
         $this->order('2026-01-01 10:00:00');
 
-        $this->assertSame(['chip' => []], $this->overdue());
+        $this->assertSame(['chip' => [], 'hitpay' => []], $this->overdue());
     }
 
     public function test_the_days_come_from_the_panel_setting(): void
@@ -73,7 +73,7 @@ class LateSettlementAlertTest extends TestCase
         $this->settlement('2026-11-10');
         PaymentGateway::query()->create(['gateway_key' => 'chip', 'api_config' => [], 'settlement_alert_days' => 6]);
 
-        $this->assertSame(['chip' => []], $this->overdue());
+        $this->assertSame(['chip' => [], 'hitpay' => []], $this->overdue());
     }
 
     public function test_the_daily_check_is_quiet_when_nothing_is_overdue(): void

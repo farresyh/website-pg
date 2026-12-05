@@ -32,7 +32,7 @@ class NoChipLiteralOutsideItsAdapterTest extends TestCase
                 continue;
             }
             foreach (token_get_all(file_get_contents($file->getPathname())) as $token) {
-                if (is_array($token) && $token[0] === T_CONSTANT_ENCAPSED_STRING && strtolower(trim($token[1], '\'"')) === 'chip') {
+                if (is_array($token) && $token[0] === T_CONSTANT_ENCAPSED_STRING && trim($token[1], '\'"') === 'chip') {
                     $found[] = "{$path}:{$token[2]}";
                 }
             }

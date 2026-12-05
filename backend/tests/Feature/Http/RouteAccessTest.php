@@ -127,6 +127,7 @@ class RouteAccessTest extends TestCase
             'POST api/webhooks/chip',
             'POST api/webhooks/digiflazz',
             'POST api/webhooks/gamevion',
+            'POST api/webhooks/hitpay',
             'POST api/webhooks/openwa',
             'PUT api/night-market/alerts',
             'PUT api/onboarding/stage-two/{token}',

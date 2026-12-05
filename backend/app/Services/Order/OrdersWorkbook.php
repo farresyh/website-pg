@@ -3,6 +3,7 @@
 namespace App\Services\Order;
 
 use App\Models\Order;
+use App\Services\Accounting\MonthEndPackLabels;
 use App\Support\MalaysiaTime;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
@@ -59,9 +60,9 @@ final class OrdersWorkbook
             ['header' => 'Funding Source', 'value' => fn (Order $o) => match ($source = $o->fundingSource()) {
                 'reseller_wallet' => 'Reseller Wallet',
                 'voucher' => 'Voucher',
-                default => $source === null ? null : strtoupper($source),
+                default => $source === null ? null : MonthEndPackLabels::gatewayName($source),
             },
-                'meaning' => 'The payment gateway (CHIP, HITPAY) = new money paid in. Reseller Wallet = spent from a balance the reseller already topped up (that money arrived at top-up, not here). Voucher = a voucher covered the whole order, no new money.', 'use' => 'Splits cash from wallet spend'],
+                'meaning' => 'The payment gateway (CHIP, HitPay) = new money paid in. Reseller Wallet = spent from a balance the reseller already topped up (that money arrived at top-up, not here). Voucher = a voucher covered the whole order, no new money.', 'use' => 'Splits cash from wallet spend'],
             ['header' => 'Payment Status', 'value' => fn (Order $o) => $o->payment_status->value, 'meaning' => 'paid / pending / failed. Only "paid" rows count in the Summary totals.', 'use' => 'Filter for totals'],
             ['header' => 'Delivery Status', 'value' => fn (Order $o) => $o->delivery_status->value, 'meaning' => 'delivered, failed, partially_delivered, needs_review, pending, processing, not_started.', 'use' => 'Reference'],
             ['header' => 'Pricing Basis', 'value' => fn (Order $o) => $o->pricing_basis?->value, 'meaning' => 'standard, member, affiliate (wholesale tier), reseller-wallet, fixed (a joki order: a set price, and the cost is the penjoki\'s agreed payout), or night-market (a weekend card: part of the markup cut, never below the minimum profit).', 'use' => 'Reference'],
