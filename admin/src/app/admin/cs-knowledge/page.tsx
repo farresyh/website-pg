@@ -87,6 +87,10 @@ const SUGGESTION_STATUS: Record<SuggestionStatus, { label: string; severity: "su
 const TH = "px-5 py-3 text-start text-theme-xs font-medium text-ink-muted";
 const BLANK: EntryValues = { category: "other", questions: [], answer: "", affiliate_id: null, game_id: null, valid_until: null };
 
+const QUESTIONS_SHOWN = 3;
+// Roughly four lines of the answer column; longer answers are clamped until the row is opened.
+const ANSWER_CLAMP_CHARS = 200;
+
 const sameTab = (a: Tab, b: Tab) => a.kind === b.kind && a.status === b.status;
 const message = (err: unknown, fallback: string) => (err instanceof ApiError ? err.message : fallback);
 
@@ -105,6 +109,15 @@ export default function CsKnowledgePage() {
   const [editing, setEditing] = useState<Editing | null>(null);
   const [merging, setMerging] = useState<Suggestion | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
+  // An entry gathers questions as suggestions merge into it; rows stay short until opened.
+  const [openIds, setOpenIds] = useState<Set<number>>(new Set());
+  const toggleOpen = (id: number) =>
+    setOpenIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   const session = useClientSession();
   // One list per tab kind; a result of the other kind is never shown under this tab.
   const listed = useListQuery(
@@ -308,18 +321,34 @@ export default function CsKnowledgePage() {
                     {({ item }) => {
                       const e = item as unknown as Entry;
                       const expired = e.valid_until !== null && e.valid_until < new Date().toISOString().slice(0, 10);
+                      const open = openIds.has(e.id);
+                      const longEntry = e.questions.length > QUESTIONS_SHOWN || e.answer.length > ANSWER_CLAMP_CHARS;
                       return (
                         <DataTableRow key={e.id}>
                           <DataTableCell className="px-5 py-4 align-top text-theme-sm text-ink">{categoryLabel(e.category)}</DataTableCell>
                           <DataTableCell className="min-w-[200px] max-w-xs px-5 py-4 align-top text-theme-sm text-ink">
                             <ul className="space-y-1">
-                              {e.questions.map((q, i) => (
+                              {(open ? e.questions : e.questions.slice(0, QUESTIONS_SHOWN)).map((q, i) => (
                                 <li key={i}>{q}</li>
                               ))}
                             </ul>
+                            {longEntry && (
+                              <button
+                                type="button"
+                                className="mt-2 text-theme-xs font-medium text-cyan-ink hover:underline"
+                                aria-expanded={open}
+                                onClick={() => toggleOpen(e.id)}
+                              >
+                                {open
+                                  ? "Show less"
+                                  : e.questions.length > QUESTIONS_SHOWN
+                                    ? `Show all ${e.questions.length} questions`
+                                    : "Show full answer"}
+                              </button>
+                            )}
                           </DataTableCell>
                           <DataTableCell className="min-w-[240px] max-w-sm px-5 py-4 align-top text-theme-sm whitespace-pre-line text-ink-muted">
-                            {e.answer}
+                            <p className={open ? undefined : "line-clamp-4"}>{e.answer}</p>
                             {e.problems.length > 0 && (
                               <p className="mt-2 text-theme-xs text-error-600 dark:text-error-400">Not used by the assistant: {e.problems.join(", ")}. Edit to fix.</p>
                             )}
