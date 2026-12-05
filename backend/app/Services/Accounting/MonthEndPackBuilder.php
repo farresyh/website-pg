@@ -114,7 +114,7 @@ final class MonthEndPackBuilder
         // ADR-022 2026-12-04 addendum, decision 24: one folder per gateway (CHIP's keeps its name, 06-chip).
         foreach ($this->gateways->keys() as $gateway) {
             $report = $this->chip->forMonth($year, $month, $gateway);
-            $name = strtoupper($gateway);
+            $name = MonthEndPackLabels::gatewayName($gateway);
             $add("06-{$gateway}/transactions-settled-{$prefix}.csv", Csv::toString(
                 ['Transaction', 'Settled on', 'Settlement', 'Matched to', 'Reference', 'Gross (RM)', "{$name} fee (RM)", 'Our fee (RM)', 'Net (RM)', 'Gross mismatch'],
                 array_map(fn (array $t) => [$t['transaction_id'], $t['settled_on'], $t['settlement_id'], $t['matched_type'], $t['matched_reference'] ?? '', Csv::rm($t['gross_sen']), Csv::rm($t['chip_fee_sen']), Csv::rm($t['our_fee_sen']), Csv::rm($t['net_sen']), $t['gross_mismatch'] ? 'YES' : ''], $report['transactions']),

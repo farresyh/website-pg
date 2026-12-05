@@ -66,6 +66,7 @@ class MonthCloseControllerTest extends TestCase
             ->assertJsonPath('asset_labels', [
                 'supplier_prepaid_sen' => 'Supplier prepaid balance (month-end rate)',
                 'chip_unsettled_net_sen' => 'CHIP paid, not settled yet (less the fee each customer paid)',
+                'hitpay_unsettled_net_sen' => 'HitPay paid, not settled yet (less the fee each customer paid)',
             ])
             ->assertJsonPath('cash_accounts.0.name', 'Held by Farres (mixed)');
 

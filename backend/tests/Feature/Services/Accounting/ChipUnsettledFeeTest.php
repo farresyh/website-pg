@@ -6,7 +6,6 @@ use App\Models\ChipSettledTransaction;
 use App\Models\Order;
 use App\Models\PaymentSettlement;
 use App\Services\Accounting\CashPositionService;
-use App\Services\Payment\PaymentGatewayCredentials;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -59,10 +58,10 @@ class ChipUnsettledFeeTest extends TestCase
         $this->assertSame((68419 - 684) + (4208 - 42) + (1100 - 100), $position['assets']['chip_unsettled_net_sen']);
     }
 
-    /** ADR-022 2026-12-04 addendum, decision 24: with CHIP alone, the frozen asset keys are unchanged. */
-    public function test_with_chip_alone_the_assets_keep_their_frozen_keys(): void
+    /** ADR-022 2026-12-04 addendum, decision 24: CHIP's frozen asset key stays; each declared gateway sits beside it. */
+    public function test_chips_frozen_asset_key_stays_beside_each_gateways(): void
     {
-        $this->assertSame(['supplier_prepaid_sen', 'chip_unsettled_net_sen'], array_keys(app(CashPositionService::class)->asOf(2026, 10)['assets']));
+        $this->assertSame(['supplier_prepaid_sen', 'chip_unsettled_net_sen', 'hitpay_unsettled_net_sen'], array_keys(app(CashPositionService::class)->asOf(2026, 10)['assets']));
     }
 
     /**
@@ -71,25 +70,6 @@ class ChipUnsettledFeeTest extends TestCase
      */
     public function test_each_gateway_has_its_own_unsettled_asset(): void
     {
-        $this->app->bind('test.hitpay-credentials', fn () => new class implements PaymentGatewayCredentials
-        {
-            public function gatewayKey(): string
-            {
-                return 'hitpay';
-            }
-
-            public function fields(): array
-            {
-                return [];
-            }
-
-            public function probe(array $apiConfig): array
-            {
-                return ['connection_ok' => true, 'error' => null];
-            }
-        });
-        $this->app->tag(['test.hitpay-credentials'], 'payment-gateway-credentials');
-
         $chip = $this->chipOrder(1100, ['transaction_fee' => 100]);
         $hitpay = $this->chipOrder(2000, ['payment_gateway' => 'hitpay', 'payment_ref' => $chip->payment_ref.'-h', 'transaction_fee' => 38]);
         // A CHIP row whose id happens to equal the HitPay order's payment id settles nothing on HitPay.

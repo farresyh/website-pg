@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { LockSimple } from "@phosphor-icons/react/dist/ssr";
 import { PaymentChannelIcon } from "@/components/icons/PaymentIcons";
 import type { PaymentChannel } from "@/lib/payment-methods";
 import fpxBanks from "@/lib/fpx-banks.json";
@@ -70,7 +71,7 @@ export const CHANNEL_GROUPS: { key: string; label: string }[] = [
 ];
 
 /**
- * The payment method step, grouped by kind, with the CHIP security strip.
+ * The payment method step, grouped by kind, with a security note.
  * Shared by the top-up order page and `/joki` (ADR-126 PR 5), moved out
  * of OrderForm unchanged.
  */
@@ -152,19 +153,13 @@ export default function PaymentChannelPicker({
         );
       })}
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-md border-2 border-ink/15 bg-surface-container p-2.5 text-xs text-on-surface-variant">
-        <div className="flex items-center gap-2">
-          <span className="font-semibold text-on-surface">
-            Secured &amp; Powered by
-          </span>
-          <Image
-            src="/images/chip/powered-by-chip-long.svg"
-            alt="Powered by CHIP"
-            width={130}
-            height={18}
-            className="h-4 w-auto object-contain"
-          />
-        </div>
+      {/* ADR-022 2026-12-04 addendum, decision 21: methods run on more than one gateway, so no gateway's mark. */}
+      <div className="mt-4 flex flex-wrap items-center gap-2 rounded-md border-2 border-ink/15 bg-surface-container p-2.5 text-xs text-on-surface-variant">
+        <LockSimple size={14} weight="fill" className="shrink-0 text-on-surface" aria-hidden />
+        <span>
+          <span className="font-semibold text-on-surface">Secure payment.</span> You pay in your own bank or
+          e-wallet app; we never see your login or card details.
+        </span>
       </div>
     </>
   );

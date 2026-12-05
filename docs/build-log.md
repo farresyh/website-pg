@@ -3813,3 +3813,36 @@ The founder asked for it after item 215 merged. `staging` → `main`, merge `ce0
 - Dev DB migrated with plain `migrate`. Admin `tsc` and `eslint` clean.
 - Browser check (throwaway backend, admin dev server, Playwright): the Dashboard showed "Not settled — 1 payment past the gateway's settlement days". On Payment Gateways, the days field sent `PATCH …/settlement-alert {"settlement_alert_days":5}` and kept 5 after a reload.
 - **After release:** re-run the read-only proof. November's lines must match the figures above, and the settlement-row COUNT and SUM must be unchanged.
+
+## 2026-12-05 — Item 212 PR 2: `HitPayGateway` for Touch 'n Go (ADR-022 2026-12-04 addendum, decisions 3, 6, 9–12, 15, 17–20)
+
+**Why now.** The founder chose to go live on HitPay without waiting one to two weeks for Curlec's server-to-server answer (ADR-022's third 2026-12-05 addendum). PR 1b (#958) was merged first.
+
+**What shipped (branch `feature/hitpay-gateway`).**
+- `HitPayGateway`. Each payment is one direct-link request for Touch 'n Go (`tng_a` → `touch_n_go`). The decoded link is kept in `hitpay_direct_links`, because HitPay's GET has none. Status is mapped per decision 11. Cancel never deletes. Amounts are read to sen without floats, MYR only.
+- `POST /api/webhooks/hitpay`. The HMAC is checked, then a completed payment request or a succeeded charge goes through `PaymentEventRouter`.
+- `HitPayCredentials`: API key, webhook salt, API URL. The probe is `GET /v1/balances`.
+- `PaymentRequest::customerReference` (`{brand} {reference}`) is what the wallet shows the customer.
+- The Touch 'n Go row: 1.9%, storefront and Membership, **off**.
+- Storefront: Touch 'n Go's own mark, and a neutral note in place of "Powered by CHIP" in the picker.
+
+**Found on the way (read-only and probe).**
+- `GET /v1/charges/a360ab6e…` (the 2026-12-04 test charge) carries our reference as `order_reference_number`; its `reference_number` is null and `payment_request_id` is filled.
+- `GET /v1/balances`: available 0, pending 0.99, reserve 0.
+- `GET /v1/payouts` is empty: HitPay pays out only from RM5 (founder, from HitPay).
+- A live probe through the adapter (create, then delete) answered 201 with a direct link on `m.tngdigital.com.my`; the DELETE answered 200.
+
+**Gotchas.**
+- `HITPAY_API_URL` is the host without `/v1`; the first read-only GET 404ed until the paths carried `/v1`.
+- A data migration that inserts a payment method changed every test that counts methods. It now inserts only where methods already exist (production).
+- Declaring HitPay adds `hitpay_unsettled_net_sen` (0) and a HitPay gain/loss breakdown beside CHIP's. CHIP's frozen keys are unchanged.
+- The `'chip'` guard matched the display name `'CHIP'`; it now matches the key exactly.
+- `phpunit.xml`, `phpunit.concurrency.xml` and the e2e boot blank `HITPAY_API_KEY`/`HITPAY_SALT`, so no test reads the live key.
+
+**Verified.** Backend suite: 4,662 passing. Storefront `tsc` and `eslint` clean. Dev DB migrated with plain `migrate`.
+
+**Before switching on (founder):**
+1. Register the webhook `https://api.pekangame.space/api/webhooks/hitpay` in HitPay (Developers → Webhook Endpoints, payment request and charge events).
+2. Enter the API key and that webhook's salt in Middleware → Payment Gateways.
+3. Press Test on the Touch 'n Go row.
+4. Make one real RM1 payment.

@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands\Accounting;
 
+use App\Services\Accounting\MonthEndPackLabels;
 use App\Services\Accounting\SettlementReconciliationService;
 use App\Services\Backup\BackupFailureAlerter;
 use Illuminate\Console\Attributes\Description;
@@ -18,7 +19,7 @@ class CheckLateSettlementsCommand extends Command
         $lines = [];
         foreach ($settlements->overdueByGateway() as $gateway => $payments) {
             if ($payments !== []) {
-                $lines[] = sprintf('%s: %d payment(s) not settled: %s', strtoupper($gateway), count($payments), implode(', ', array_column($payments, 'reference')));
+                $lines[] = sprintf('%s: %d payment(s) not settled: %s', MonthEndPackLabels::gatewayName($gateway), count($payments), implode(', ', array_column($payments, 'reference')));
             }
         }
 

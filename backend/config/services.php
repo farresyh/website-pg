@@ -139,6 +139,16 @@ return [
         'callback_url' => env('CHIP_CALLBACK_URL', rtrim((string) env('APP_URL'), '/').'/api/webhooks/chip'),
     ],
 
+    // ADR-022 2026-12-04 addendum, decision 18: the `.env` fallback; the
+    // Middleware Payment Gateways screen (`payment_gateways`) wins per field.
+    'hitpay' => [
+        'api_url' => env('HITPAY_API_URL', 'https://api.hit-pay.com'),
+        'api_key' => env('HITPAY_API_KEY'),
+        'salt' => env('HITPAY_SALT'),
+        'timeout' => (int) env('HITPAY_TIMEOUT_SECONDS', 10),
+        'connect_timeout' => (int) env('HITPAY_CONNECT_TIMEOUT_SECONDS', 5),
+    ],
+
     /**
      * ADR-087 — Admin Reports LLM Assistant. Gemini REST API
      * (generativelanguage.googleapis.com), Flash tier per decision 4

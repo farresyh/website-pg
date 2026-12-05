@@ -129,6 +129,7 @@ use App\Http\Controllers\VoucherPreviewController;
 use App\Http\Controllers\Webhooks\ChipWebhookController;
 use App\Http\Controllers\Webhooks\DigiflazzWebhookController;
 use App\Http\Controllers\Webhooks\GamevionWebhookController;
+use App\Http\Controllers\Webhooks\HitPayWebhookController;
 use App\Http\Controllers\Webhooks\OpenWaWebhookController;
 use App\Http\Middleware\EnsureResellerApiKey;
 use Illuminate\Support\Facades\Route;
@@ -1387,6 +1388,11 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
 Route::post('/webhooks/chip', [ChipWebhookController::class, 'handle'])
     ->middleware('throttle:600,1,webhook-chip')
     ->name('webhooks.chip');
+
+// ADR-022 2026-12-04 addendum, decision 10: HitPay's registered event webhook; same throttle as CHIP's.
+Route::post('/webhooks/hitpay', [HitPayWebhookController::class, 'handle'])
+    ->middleware('throttle:600,1,webhook-hitpay')
+    ->name('webhooks.hitpay');
 
 // ADR-069 — Digiflazz async-delivery finalization (the ADR-032
 // decision 4 half, deferred through ADR-032's own build and ADR-067).
