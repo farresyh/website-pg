@@ -188,6 +188,17 @@ class Order extends Model
     }
 
     /**
+     * ADR-116 2026-12-06 addendum, decisions 8 and 10: the product a customer
+     * surface names is the order's snapshot `product_name`, which a resend,
+     * failover or reopen never changes; the live package name is only the
+     * fallback for a row written before the snapshot existed.
+     */
+    public function publicProductName(): ?string
+    {
+        return $this->product_name ?? $this->package?->name;
+    }
+
+    /**
      * ADR-126: a joki order — the only orders priced on the Fixed basis.
      * Its cost is the penjoki's agreed payout and no path may move it.
      */
@@ -669,6 +680,12 @@ class Order extends Model
     public function customerNotifications(): HasMany
     {
         return $this->hasMany(CustomerNotification::class);
+    }
+
+    /** ADR-116 2026-12-06 addendum, decision 12: the payment receipt email, if one was written. */
+    public function paymentReceipt(): HasOne
+    {
+        return $this->hasOne(OrderPaymentReceipt::class);
     }
 
     public function isAlreadyCompensated(): bool

@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\PlatformSettings;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
+use App\Support\BrandIdentity;
 
 /**
  * ADR-116 2026-09-30 addendum: the one WhatsApp layout for an order,
@@ -21,11 +22,11 @@ use App\Services\Order\PaymentStatus;
  */
 final class OrderStatusCard
 {
-    /** @param  array{name: string, host: string}  $brand */
+    /** @param  array{name: string, host: string, origin: string}  $brand */
     public static function render(Order $order, array $brand): string
     {
         $player = ($order->isLoginOrder() ? 'login ' : 'Player ID ').$order->publicPlayerLabel();
-        $item = ($order->package?->name ?? 'Top up').($order->game?->name ? ' · '.$order->game->name : '');
+        $item = ($order->publicProductName() ?? 'Top up').($order->game?->name ? ' · '.$order->game->name : '');
 
         return implode("\n", [
             "*{$brand['name']}* · Order {$order->order_number}",
@@ -81,7 +82,7 @@ final class OrderStatusCard
         ]));
     }
 
-    /** @param  array{name: string, host: string}  $brand */
+    /** @param  array{name: string, host: string, origin: string}  $brand */
     private static function closingLine(Order $order, array $brand): string
     {
         if ($order->payment_status === PaymentStatus::Failed) {
@@ -96,7 +97,7 @@ final class OrderStatusCard
             DeliveryStatus::Delivered => ($order->isLoginOrder()
                 ? 'Your top-up is done. We delete your login within about '.PlatformSettings::current()->credential_close_grace_hours.' hours. Please change your game password now.'
                 : 'Your top-up is in your game account.')
-                ." Enjoyed it? Leave a quick review:\nhttps://{$brand['host']}/order/status/{$order->order_number}",
+                ." Enjoyed it? Leave a quick review:\n".BrandIdentity::orderStatusUrlAt($brand['origin'], $order->order_number),
             // Item 116: OrderSettlementService refunds final_amount − transaction_fee.
             DeliveryStatus::Failed => "We couldn't complete this order. Our team is on it, and if it can't be delivered you'll receive a voucher here for what you paid, excluding the payment fee.",
             DeliveryStatus::NeedsReview => "Our team is checking this order manually. We'll message you here as soon as it's resolved.",

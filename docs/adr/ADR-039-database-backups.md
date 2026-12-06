@@ -1,4 +1,4 @@
-# ADR-039: Database backups — app-level, host-agnostic backup/restore mechanism (BAK-1..5) (design 2026-08-26; built 2026-08-26)
+# ADR-039: Database backups — app-level, host-agnostic backup/restore mechanism (BAK-1..5)
 
 > **Standing (2026-11-18):** In force; decisions 1 and 8 revised by ADR-144 (excluded tables keep their structure; the restore test demands every table, excluded ones empty). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 

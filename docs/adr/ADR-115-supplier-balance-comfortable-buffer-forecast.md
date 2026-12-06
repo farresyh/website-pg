@@ -1,4 +1,4 @@
-# ADR-115: Supplier balance comfortable-buffer forecast — learned, per-supplier top-up threshold (design only, build parked)
+# ADR-115: Supplier balance comfortable-buffer forecast — learned, per-supplier top-up threshold
 
 > **Standing (2026-12-05):** In force. Its polled balance is the hourly reading of [ADR-083](./ADR-083-internal-accounting-financial-reconciliation.md)'s 2026-12-04 addendum; the webhook no longer writes it (decision 6's second check point has one writer fewer). The 2026-11-05 addendum revises decisions 4–10 and settles the 2026-10-13 addendum's open points (the busiest 60-day window instead of p90, weekend cover, the higher of floor and forecast, one email a day). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 

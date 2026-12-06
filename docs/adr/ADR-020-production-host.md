@@ -1,4 +1,4 @@
-# ADR-020: Production host — DigitalOcean Basic Droplet + Managed MySQL, Docker Compose, Cloudflare-fronted (Phase 1 built 2026-07-30 — deploy mechanism superseded by ADR-066)
+# ADR-020: Production host — DigitalOcean Basic Droplet + Managed MySQL, Docker Compose, Cloudflare-fronted
 
 > **Standing (2026-11-18):** Partly superseded by ADR-066 (Forge deploy, Vercel frontends); decision 2's database size revised by ADR-144 (1 GiB on purpose, with upgrade triggers). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 

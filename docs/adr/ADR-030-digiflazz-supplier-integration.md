@@ -1,4 +1,4 @@
-# ADR-030: Digiflazz supplier integration — buyer-role adapter, prepaid games only (built 2026-08-25)
+# ADR-030: Digiflazz supplier integration — buyer-role adapter, prepaid games only
 
 > **Standing (2026-10-09):** In force; decision 2 modified by ADR-067, rc table reopened by ADR-098/102. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 

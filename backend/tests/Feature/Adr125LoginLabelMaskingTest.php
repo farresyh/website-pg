@@ -83,7 +83,7 @@ class Adr125LoginLabelMaskingTest extends TestCase
 
     public function test_the_whatsapp_card_masks_the_login_and_asks_for_a_password_change(): void
     {
-        $card = OrderStatusCard::render($this->loginOrder(), ['name' => 'PekanGame', 'host' => 'pekangame.space']);
+        $card = OrderStatusCard::render($this->loginOrder(), ['name' => 'PekanGame', 'host' => 'pekangame.space', 'origin' => 'https://pekangame.space']);
 
         $this->assertStringContainsString('Delivered to login p••••@example.com', $card);
         $this->assertStringNotContainsString('player@example.com', $card);

@@ -41,7 +41,8 @@ final class PlunkMailer
             $to,
             "{$code} is your {$branding['storeName']} verification code",
             'emails.membership-otp',
-            ['code' => $code, ...$branding]
+            ['code' => $code, ...$branding],
+            $branding['storeName'],
         );
     }
 
@@ -69,17 +70,27 @@ final class PlunkMailer
      * the ADR-058 affiliate set-password invite) formats its own
      * subject/body and calls this. Same short-timeout discipline as
      * ChipGateway/GamevionAdapter.
+     *
+     * `$fromName`: a customer email passes its brand's name (ADR-116
+     * 2026-12-06 addendum, decision 7); partner and admin email leave it
+     * null and go out as the configured "PekanGame".
+     *
+     * `$idempotencyKey`: Plunk sends a request carrying a key at most once
+     * per 24 hours and answers a reuse with 409, even when its own first
+     * answer was a 5xx. So with a key, 409 means "already accepted" and is
+     * not a failure (ADR-116 2026-12-06 second addendum, A).
      */
-    public function send(string $to, string $subject, string $body): void
+    public function send(string $to, string $subject, string $body, ?string $fromName = null, ?string $idempotencyKey = null): void
     {
         try {
             $response = Http::baseUrl($this->baseUrl)
                 ->withToken($this->apiKey)
+                ->withHeaders($idempotencyKey === null ? [] : ['Idempotency-Key' => $idempotencyKey])
                 ->timeout($this->timeoutSeconds)
                 ->connectTimeout($this->connectTimeoutSeconds)
                 ->post('/v1/send', [
                     'from' => [
-                        'name' => $this->fromName,
+                        'name' => self::displayName($fromName) ?? $this->fromName,
                         'email' => $this->fromEmail,
                     ],
                     'to' => $to,
@@ -88,6 +99,10 @@ final class PlunkMailer
                 ]);
         } catch (ConnectionException $e) {
             throw new PlunkSendException("Plunk send failed: {$e->getMessage()}", previous: $e);
+        }
+
+        if ($idempotencyKey !== null && $response->status() === 409) {
+            return;
         }
 
         if (! $response->successful()) {
@@ -99,10 +114,22 @@ final class PlunkMailer
      * Send an HTML email generated from a Laravel Markdown view.
      * Uses the default mail theme without needing a full Mailable class.
      */
-    public function sendView(string $to, string $subject, string $view, array $data = []): void
+    public function sendView(string $to, string $subject, string $view, array $data = [], ?string $fromName = null, ?string $idempotencyKey = null): void
     {
         $body = app(Markdown::class)->render($view, $data)->toHtml();
 
-        $this->send($to, $subject, $body);
+        $this->send($to, $subject, $body, $fromName, $idempotencyKey);
+    }
+
+    /**
+     * An affiliate edits its store name, so it is cleaned before it becomes
+     * a sender name: no control or format characters, no quotes or angle
+     * brackets, one line, at most 64 characters (ADR-116 2026-12-06 second addendum, D).
+     */
+    private static function displayName(?string $name): ?string
+    {
+        $clean = trim((string) preg_replace('/[\p{Cc}\p{Cf}"<>\s]+/u', ' ', (string) $name));
+
+        return $clean === '' ? null : mb_substr($clean, 0, 64);
     }
 }

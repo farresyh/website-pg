@@ -1,0 +1,130 @@
+<?php
+
+namespace App\Services\Notification;
+
+use App\Models\Order;
+use App\Models\OrderPaymentReceipt;
+use App\Models\PaymentMethod;
+use App\Models\PlatformSettings;
+use App\Support\BrandIdentity;
+use App\Support\MalaysiaTime;
+
+/**
+ * ADR-116 2026-12-06 addendum, decisions 6–10 (and the second addendum, G):
+ * what the order payment receipt says, built at send time from columns
+ * that never change after Paid (`OrderFactory` writes them once).
+ */
+final class OrderPaymentReceiptMessage
+{
+    /**
+     * The money lines, each a label and a signed amount in sen (null for a
+     * label-only line). Price is `selling_price + promo_discount_sen`, so
+     * the lines always sum to `final_amount` (the receipt's sum test). A
+     * receipt paid after the order failed shows none: the voucher and promo
+     * it named were given back (decision 4).
+     *
+     * @return list<array{0: string, 1: int|null}>
+     */
+    public static function amountLines(Order $order, bool $afterFailure): array
+    {
+        if ($afterFailure) {
+            return [];
+        }
+
+        $lines = [['Price', $order->selling_price + $order->promo_discount_sen]];
+
+        // Decision 8: a label only; neither saving is stored on the order.
+        if ((float) $order->member_discount_percent > 0) {
+            $lines[] = ['Member price ('.rtrim(rtrim((string) $order->member_discount_percent, '0'), '.').'% off)', null];
+        } elseif ($order->night_market_card_id !== null) {
+            $lines[] = ['Night Market card', null];
+        }
+
+        foreach ([['Promo', -$order->promo_discount_sen], ['Voucher', -$order->voucher_discount], ['Transaction fee', $order->transaction_fee]] as $line) {
+            if ($line[1] !== 0) {
+                $lines[] = $line;
+            }
+        }
+
+        return $lines;
+    }
+
+    /**
+     * @param  array{storeName: string, logoUrl: ?string, storeUrl: string}  $branding
+     * @return array{subject: string, data: array<string, mixed>}
+     */
+    public static function build(OrderPaymentReceipt $receipt, array $branding): array
+    {
+        $order = $receipt->order->loadMissing(['game:id,name', 'package:id,name', 'jokiOrder', 'affiliate:id,is_owned']);
+        $brandName = $branding['storeName'];
+        $total = self::rm($order->final_amount);
+        $settings = PlatformSettings::current();
+
+        return [
+            'subject' => "{$brandName} — Payment receipt {$order->order_number} ({$total})",
+            'data' => [
+                ...$branding,
+                'orderNumber' => $order->order_number,
+                'paidAt' => ($order->paid_at ?? now())->timezone(MalaysiaTime::TIMEZONE)->format('j M Y, g:i A').' (MYT)',
+                'product' => self::markdown(self::product($order)),
+                'player' => self::markdown(($order->isLoginOrder() ? 'Login ' : 'Player ID ').$order->publicPlayerLabel()),
+                'lines' => array_map(fn (array $line) => [$line[0], $line[1] === null ? '' : ($line[1] < 0 ? '−'.self::rm(-$line[1]) : self::rm($line[1]))], self::amountLines($order, $receipt->after_failure)),
+                'total' => $total,
+                'opening' => $order->final_amount === 0
+                    ? 'Your voucher covered this order in full.'
+                    : "We've received your payment of **{$total}**.",
+                'reviewNote' => $receipt->after_failure
+                    ? 'Your payment arrived after this order had already closed, so our team is reviewing it. The status page shows the latest, and we will contact you on WhatsApp.'
+                    : null,
+                'method' => $order->final_amount === 0
+                    ? 'Voucher'
+                    : (($order->channel_code !== null ? PaymentMethod::query()->forChannel($order->channel_code)->value('label') : null) ?? 'Online payment'),
+                'trackUrl' => BrandIdentity::orderStatusUrlAt($branding['storeUrl'], $order->order_number),
+                'supportUrl' => self::supportUrl($order, $brandName),
+                // Decision 8 (Q25): the full seller block on an owned brand; a
+                // third-party affiliate's receipt names only the collector.
+                'seller' => $order->affiliate?->is_owned && $settings->company_legal_name !== null ? $settings->sellerBlock() : null,
+                'collectorLine' => $order->affiliate?->is_owned || $settings->company_legal_name === null
+                    ? null
+                    : "Payment collected by {$settings->company_legal_name}",
+            ],
+        ];
+    }
+
+    /** Decision 8: the snapshot name; a joki order names its ranks, a combo its sold name. */
+    private static function product(Order $order): string
+    {
+        $joki = $order->jokiOrder;
+
+        if ($joki !== null) {
+            return 'Joki MLBB: '.($joki->from_rank['label'] ?? '?').' → '.($joki->to_rank['label'] ?? '?');
+        }
+
+        return ($order->publicProductName() ?? 'Top up').($order->game?->name ? ' · '.$order->game->name : '');
+    }
+
+    /** Decision 8 (Q26): the CS number, the same prefill the order page's support button sends. */
+    private static function supportUrl(Order $order, string $brandName): ?string
+    {
+        $digits = preg_replace('/\D/', '', (string) config('services.openwa.cs_phone'));
+
+        if ($digits === '') {
+            return null;
+        }
+
+        $text = "Salam support {$brandName}, saya perlukan bantuan untuk order {$order->order_number} (".($order->game?->name ?? 'Top Up').').';
+
+        return "https://wa.me/{$digits}?text=".rawurlencode($text);
+    }
+
+    /** The player label is typed by the customer: Markdown in it must stay text, never a link or a table break. */
+    private static function markdown(string $text): string
+    {
+        return (string) preg_replace('/([\\\\`*_\[\]()#|<>~!])/', '\\\\$1', $text);
+    }
+
+    private static function rm(int $sen): string
+    {
+        return 'RM'.number_format($sen / 100, 2);
+    }
+}

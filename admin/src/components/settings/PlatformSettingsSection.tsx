@@ -20,6 +20,7 @@ export default function PlatformSettingsSection({
   const [maintenanceMode, setMaintenanceMode] = useState(platform.maintenance_mode);
   const [maintenanceMessage, setMaintenanceMessage] = useState(platform.maintenance_message ?? "");
   const [whatsappEnabled, setWhatsappEnabled] = useState(platform.whatsapp_notifications_enabled);
+  const [receiptEmail, setReceiptEmail] = useState(platform.payment_receipt_email_enabled);
   const [optInCheckout, setOptInCheckout] = useState(platform.opt_in_checkout_on_order_message);
   const [memberReminders, setMemberReminders] = useState(platform.membership_whatsapp_reminders_enabled);
   const [deliveryEstimate, setDeliveryEstimate] = useState(platform.delivery_estimate);
@@ -50,6 +51,7 @@ export default function PlatformSettingsSection({
         maintenance_message: maintenanceMessage || null,
         vip_spend_threshold_sen: vipThresholdSen,
         whatsapp_notifications_enabled: whatsappEnabled,
+        payment_receipt_email_enabled: receiptEmail,
         opt_in_checkout_on_order_message: optInCheckout,
         membership_whatsapp_reminders_enabled: memberReminders,
         delivery_estimate: deliveryEstimate.trim(),
@@ -197,6 +199,21 @@ export default function PlatformSettingsSection({
             />
           </div>
         )}
+      </div>
+
+      <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <h3 className="text-sm font-semibold text-gray-800 dark:text-white/90">Order payment receipt email</h3>
+            <p className="text-theme-xs text-gray-500 dark:text-gray-400">
+              Emails every storefront buyer a receipt in their brand&apos;s name when an order is paid, on any payment method, a voucher
+              full cover included. Reseller wallet, test and Membership payments are left out. Turning it on sends nothing for orders
+              already paid. Once one real receipt has arrived, turn off CHIP&apos;s own &quot;Notify customers about successful
+              payments&quot;.
+            </p>
+          </div>
+          <Switch checked={receiptEmail} onChange={setReceiptEmail} />
+        </div>
       </div>
 
       <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">

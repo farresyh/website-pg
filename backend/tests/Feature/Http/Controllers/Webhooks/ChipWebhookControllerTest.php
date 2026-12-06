@@ -3,6 +3,7 @@
 namespace Tests\Feature\Http\Controllers\Webhooks;
 
 use App\Jobs\FulfillOrderJob;
+use App\Jobs\SendMembershipReceiptJob;
 use App\Models\LedgerEntry;
 use App\Models\Membership;
 use App\Models\MembershipCheckoutAttempt;
@@ -29,6 +30,7 @@ use App\Services\Supplier\SupplierResponse;
 use App\Services\Supplier\SupplierStatusCheckRequest;
 use App\Services\Supplier\ValidationNotSupportedException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
@@ -441,6 +443,8 @@ class ChipWebhookControllerTest extends TestCase
 
     public function test_a_paid_membership_callback_activates_the_membership_and_marks_the_attempt_paid(): void
     {
+        // The receipt is queued; its send (and its retries) are the job's own tests.
+        Bus::fake([SendMembershipReceiptJob::class]);
         $privateKey = $this->fakeChipPublicKey();
         $attempt = $this->pendingAttempt();
 
@@ -462,6 +466,7 @@ class ChipWebhookControllerTest extends TestCase
         $this->assertSame(MembershipStatus::Active, $membership->status);
         $this->assertSame(1, MembershipFeeRecord::query()->where('idempotency_key', 'MS-WEBHOOKTEST')->count());
         $this->assertSame($attempt->fee_sen, (int) LedgerEntry::query()->where('type', 'membership_fee')->sum('amount'));
+        Bus::assertDispatched(SendMembershipReceiptJob::class);
     }
 
     public function test_a_repeat_membership_callback_is_acknowledged_without_double_booking(): void

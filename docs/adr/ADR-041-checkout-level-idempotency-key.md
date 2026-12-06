@@ -1,4 +1,4 @@
-# ADR-041: Checkout-level idempotency key — client-generated key, unique DB constraint, replay/resume branching (built 2026-07-29)
+# ADR-041: Checkout-level idempotency key — client-generated key, unique DB constraint, replay/resume branching
 
 > **Standing (2026-10-09):** In force. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 

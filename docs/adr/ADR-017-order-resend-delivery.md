@@ -1,4 +1,4 @@
-# ADR-017: Order Resend Delivery — same-game package swap + live price reconciliation (built 2026-07-27)
+# ADR-017: Order Resend Delivery — same-game package swap + live price reconciliation
 
 > **Standing (2026-10-09):** In force; decisions 2/4 revised by ADR-105 (2026-10-06). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 

@@ -29,9 +29,9 @@ Laravel-specific, loaded only when working inside `backend/`.
   (`gamevion.cloud`, ADR-137) but is unfunded and has no package on;
   resolved per-order by `supplier_id` via `SupplierAdapterFactory`, ADR-031)
   and `PaymentGateway`
-  (`ChipGateway` is the one real implementation since ADR-022's 2026-09-01
-  addendum removed Xendit; still resolved per-channel via
-  `PaymentGatewayFactory`, which stays for a future multi-region gateway).
+  (`ChipGateway` for FPX and DuitNow QR, `HitPayGateway` for Touch 'n Go
+  since 2026-12-05; each payment method names its gateway and
+  `PaymentGatewayFactory` resolves it, ADR-022 2026-12-04 addendum).
   Add a new supplier/gateway by implementing the interface, not by branching
   inside a controller or service. The factory resolves by `Supplier.driver`
   (an API supplier's driver is its slug); a supplier with no API is
@@ -67,8 +67,10 @@ Laravel-specific, loaded only when working inside `backend/`.
   NeedsReview (ADR-102 + its 2026-09-29 addendum). Never mint a new
   reference for an order that may already have reached the supplier (M-1).
 - **Customer messages go only through `CustomerNotificationService`**
-  (ADR-116): WhatsApp from the OpenWA `customer-support` session, never
-  email, never a direct `OpenWaClient` call. It owns scope, the master
+  (ADR-116): WhatsApp from the OpenWA `customer-support` session, never a
+  direct `OpenWaClient` call. One order message goes by email: the order
+  payment receipt (`orderPaymentReceipt()`, called inside the Paid
+  transaction, ADR-116 2026-12-06 addendum). It owns scope, the master
   switch, opt-in, de-duplication (`customer_notifications.dedupe_key`),
   per-brand wording and pacing (the one-worker `whatsapp` lane). A new
   customer-facing event is a new method there. A recipient is a
@@ -76,9 +78,11 @@ Laravel-specific, loaded only when working inside `backend/`.
   number (ADR-116 2026-11-01 addendum); receipt-class recipients come only
   from `receiptRecipients()`. Compare or send a phone
   number only through `App\Support\PhoneNumber`, since stored
-  `customer_phone` is raw customer input and is never rewritten. The one
-  email exception is membership (OTP, receipt, renewal reminder): a member
-  is identified by email, so those go through `PlunkMailer`. Both channels
+  `customer_phone` is raw customer input and is never rewritten. Membership
+  (OTP, receipt, renewal reminder) and Night Market's opening email also
+  go by email, since a member is identified by email. Every customer email
+  goes through `PlunkMailer` in the brand's name, and a queued one uses
+  `RetriesCustomerEmail`. Both channels
   take the brand from `App\Support\BrandIdentity`. A manual supplier's
   WhatsApp group is told only through `SupplierGroupNotifier` (bot session,
   ADR-125). Both go through the one persisted queue, `WhatsAppOutbox`; never

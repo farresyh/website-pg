@@ -1,4 +1,4 @@
-# ADR-036: Voucher Merge — admin-triggered consolidation into a new code, no ledger write (built 2026-08-26)
+# ADR-036: Voucher Merge — admin-triggered consolidation into a new code, no ledger write
 
 > **Standing (2026-11-07):** In force; decision 4 narrowed: a no-expiry source keeps the merged voucher without one (2026-11-07 addendum). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 

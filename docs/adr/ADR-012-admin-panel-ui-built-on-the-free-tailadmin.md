@@ -1,6 +1,6 @@
 # ADR-012: Admin Panel UI built on the free TailAdmin template as a component/layout reference
 
-> **Standing (2026-10-09):** In force. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-06):** Partly superseded — the TailAdmin primitives were replaced by PrimeReact ([ADR-038](./ADR-038-admin-ui-component-library.md)) and the look by the design tokens ([ADR-104](./ADR-104-admin-panel-visual-redesign.md)); TailAdmin colour classes are now blocked in the portal. Only the original layout reference survives. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted — 2026-07-24
 

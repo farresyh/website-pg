@@ -17,9 +17,9 @@ change to those paths with the same care the existing code already does.
 | `backend/` | Laravel 13 API (PHP 8.4) | Sanctum auth (admin: cookie session, ADR-121; portal: bearer token; Reseller API: keys), MySQL, Redis queue (Horizon, ADR-048) + Redis cache (ADR-077). Own `AGENTS.md`: Laravel conventions + local-dev gotchas |
 | `admin/` | Next.js 16 admin panel | Games, Orders, Withdrawals, Vouchers, Price Sync Center, Gallery, Affiliates, Resellers, Campaigns, Accounting |
 | `storefront/` | Next.js 16 customer storefront | Guest checkout only — no customer accounts (ADR-011). Also renders every **Affiliate** whitelabel brand, resolved per `Host` / custom domain (ADR-060) |
-| `reseller/` | Next.js 16 partner portal | One app, two account types (ADR-072): **Affiliate** (whitelabel storefront owner — earnings ledger, withdrawals, wholesale tier, storefront config, custom domain) and **Reseller** (prepaid-balance account that never withdraws, shown as "Purchase Balance" — add balance, receipts, monthly rebate, API keys). Runs on `:3002` (ADR-059). The same app serves the public reseller application on `onboarding.pekangame.space` (`/apply`, `/onboard/[token]`, ADR-133); `proxy.ts` splits by host |
+| `reseller/` | Next.js 16 partner portal | One app, two account types (ADR-072): **Affiliate** (whitelabel storefront owner — earnings ledger, withdrawals, wholesale tier, storefront config, custom domain) and **Reseller** (prepaid-balance account that never withdraws, shown as "Purchase Balance" — add balance, receipts, monthly rebate, API keys). Runs on `:3002` (ADR-059). The same app serves the public reseller application on `onboarding.pekangame.space` (`/apply`, `/onboard/[token]`, ADR-133) and **PekanClip** on the `clippers.` host (ADR-148, own `pekanclip_session` login; see `reseller/AGENTS.md`); `proxy.ts` splits by host |
 | `docs-site/` | Astro 7 + Starlight — public Reseller API docs | The **4th frontend** (ADR-084), `docs.pekangame.space`. Spec is generated (`php artisan scramble:export`), never hand-edited; CI drift-guards it |
-| `docs/` | `prd.md` (§1–13 spec, §14 status headline, §15 feature tracker, §16 backlog), `adr.md` (the ADR **index**: one row per decision, with its Standing) + `adr/ADR-NNN-slug.md` (one file per decision), `build-log.md` (chronological record from 2026-11-05; older entries in `build-log-archive.md`), `foundation-security.md`, `legacy-reference-notes.md`; `archive/` holds superseded research and point-in-time audits (history only) | Read the ADR before assuming *why* something is built a certain way — it's almost always a recorded, deliberate decision. **One fact, one home:** build/live status → `prd.md` §15; why → the ADR file; what happened when → `build-log.md`. Archives are history, never current truth |
+| `docs/` | `prd.md` (§1–13 spec, §14 status headline, §15 feature tracker, §16 backlog), `adr.md` (the ADR **index**: one row per decision, with its Standing) + `adr/ADR-NNN-slug.md` (one file per decision), `build-log.md` (chronological record from 2026-11-20; older entries in `build-log-archive.md`), `foundation-security.md`, `legacy-reference-notes.md`; `archive/` holds superseded research and point-in-time audits (history only) | Read the ADR before assuming *why* something is built a certain way — it's almost always a recorded, deliberate decision. **One fact, one home:** build/live status → `prd.md` §15; why → the ADR file; what happened when → `build-log.md`. Archives are history, never current truth |
 
 > **Terminology (ADR-072):** the old whitelabel "Reseller" was renamed
 > **Affiliate**; "Reseller" now means a prepaid-wallet account with three order
@@ -100,7 +100,9 @@ banner). This file covers the whole repo.
    screenshot + `getComputedStyle`, not code reading.
 7. **Update the docs** — every one that the change makes untrue:
    - `docs/build-log.md`: append what shipped, why, gotchas hit.
-   - `docs/prd.md` §15: the feature-area row. §16: close, move, or add items —
+   - `docs/prd.md` §15: the feature-area row, **rewritten** as what is true
+     now (a few lines, no PR numbers or dates; those go to the build-log).
+     §14 likewise holds current state only. §16: close, move, or add items —
      including a line for any design-only ADR/addendum not yet built.
    - `docs/prd.md` §14: the headline, whenever a status fact in it changed
      (what's released, which supplier is live, who the customers are).
@@ -113,8 +115,11 @@ banner). This file covers the whole repo.
    When `build-log.md` grows long, move its oldest entries verbatim to
    `build-log-archive.md` and update both headers and every pointer to them.
    `node scripts/check-docs.mjs` checks the mechanical rules (ADR index rows,
-   Standing words, Last addendum dates, links, PRD §16 Details, an "on staging" label on a PR older than the latest release); CI runs it as
-   `docs-check`.
+   Standing words, Last addendum dates, links, PRD §16 Details, an "on staging" label on a PR older than the latest release, §14's
+   latest release against `origin/main`, every class name cited in the AGENTS files and
+   `foundation-security.md` still existing, every payment gateway named in
+   `backend/AGENTS.md`); CI runs it as `docs-check`. It cannot check meaning:
+   a docs audit still reads the content against code and prod.
 8. **Commit** (granular), **push**, **open a PR into `staging`**. CI green is
    the only merge gate. When CI fails, read the actual PR page
    (`gh pr view <n> --json mergeable,statusCheckRollup`) before theorizing —

@@ -2,14 +2,15 @@
 
 namespace Tests\Feature\Services\Accounting;
 
+use App\Jobs\SendMembershipReceiptJob;
 use App\Models\AdminUser;
 use App\Models\BudgetEnvelope;
-use App\Models\SettledTransaction;
 use App\Models\LedgerEntry;
 use App\Models\MembershipFeeRecord;
 use App\Models\MembershipPlan;
 use App\Models\Order;
 use App\Models\PaymentSettlement;
+use App\Models\SettledTransaction;
 use App\Models\Supplier;
 use App\Models\SupplierLedgerEntry;
 use App\Models\SupplierTransfer;
@@ -29,8 +30,8 @@ use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
 use App\Services\Voucher\VoucherService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
 use Tests\Support\PartialComboOrders;
 use Tests\TestCase;
 
@@ -150,7 +151,7 @@ class MonthlyAccountingSummaryServiceTest extends TestCase
     /** Through the real fee seam, which writes the record and its ledger credit together; a waived fee is RM0. */
     public function test_membership_revenue_is_the_months_membership_fee_ledger_rows(): void
     {
-        Mail::fake();
+        Bus::fake([SendMembershipReceiptJob::class]);
         $plan = MembershipPlan::query()->where('name', 'Tier 2')->firstOrFail();
         $fees = app(MembershipFeeService::class);
         $pay = function (string $at, string $email, int $amount, string $key) use ($fees, $plan) {

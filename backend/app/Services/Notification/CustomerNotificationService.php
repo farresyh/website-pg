@@ -2,11 +2,13 @@
 
 namespace App\Services\Notification;
 
+use App\Jobs\SendOrderPaymentReceiptJob;
 use App\Models\CustomerNotification;
 use App\Models\JokiSetting;
 use App\Models\Membership;
 use App\Models\MessageSubscription;
 use App\Models\Order;
+use App\Models\OrderPaymentReceipt;
 use App\Models\OrderResendAttempt;
 use App\Models\PlatformSettings;
 use App\Models\Voucher;
@@ -21,6 +23,7 @@ use App\Support\PhoneNumber;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * ADR-116: the one place a customer WhatsApp notification is decided,
@@ -35,7 +38,8 @@ use Illuminate\Support\Facades\DB;
  * De-duplication and pacing are WhatsAppOutbox's.
  *
  * Call it after the DB transaction that created the voucher or delivered
- * the order has committed.
+ * the order has committed. The one exception is `orderPaymentReceipt()`,
+ * an email: it is called inside the transaction that makes the order Paid.
  */
 final class CustomerNotificationService
 {
@@ -74,6 +78,50 @@ final class CustomerNotificationService
     public const STOP_FOOTER = 'Reply STOP to stop all messages from us.';
 
     public function __construct(private readonly WhatsAppOutbox $outbox) {}
+
+    /**
+     * ADR-116 2026-12-06 addendum, decisions 1–3 and 11–16, and its second
+     * addendum, B: the order payment receipt email. Called inside the
+     * transaction that makes a storefront order Paid, with the locked row,
+     * at both places that happens (`OrderPaymentOutcomeService::applyPaid()`,
+     * `CheckoutService`'s voucher full cover). The receipt row commits with
+     * Paid or not at all, once per order; the job is queued after commit, and
+     * a dispatch error is only logged, since the sweep
+     * (`app:redispatch-order-payment-receipts`) re-queues the row.
+     * `$afterFailure`: paid after the order failed or was compensated, so the
+     * receipt shows the amount only (decision 4).
+     */
+    public function orderPaymentReceipt(Order $order, bool $afterFailure = false): void
+    {
+        $email = trim((string) $order->customer_email);
+
+        if (! $this->inScope($order) || $email === '' || ! PlatformSettings::current()->payment_receipt_email_enabled) {
+            return;
+        }
+
+        $inserted = OrderPaymentReceipt::query()->insertOrIgnore([
+            'order_id' => $order->id,
+            'email' => $email,
+            'after_failure' => $afterFailure,
+            'status' => OrderPaymentReceipt::STATUS_QUEUED,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        if ($inserted === 0) {
+            return;
+        }
+
+        $receiptId = (int) OrderPaymentReceipt::query()->where('order_id', $order->id)->value('id');
+
+        DB::afterCommit(function () use ($receiptId, $order) {
+            try {
+                SendOrderPaymentReceiptJob::dispatch($receiptId);
+            } catch (\Throwable $e) {
+                Log::error('Order payment receipt not queued; the sweep will retry', ['order_number' => $order->order_number, 'error' => $e->getMessage()]);
+            }
+        });
+    }
 
     /**
      * ADR-116 decision 4: the order just became Delivered. A receipt goes to
@@ -411,7 +459,7 @@ final class CustomerNotificationService
             "🎮 Joki progress: {$current['label']}",
             "🎯 Target: {$order->jokiOrder->to_rank['label']}",
             '',
-            "Track it: https://{$brand['host']}/order/status/{$order->order_number}",
+            'Track it: '.BrandIdentity::orderStatusUrlAt($brand['origin'], $order->order_number),
             self::STOP_FOOTER,
         ]);
     }
@@ -634,12 +682,12 @@ final class CustomerNotificationService
             ->first();
     }
 
-    /** @return array{name: string, host: string} */
+    /** @return array{name: string, host: string, origin: string} */
     private function brand(int $affiliateId): array
     {
         $brand = BrandIdentity::of($affiliateId);
 
-        return ['name' => $brand->name, 'host' => $brand->host()];
+        return ['name' => $brand->name, 'host' => $brand->host(), 'origin' => $brand->origin];
     }
 
     private function firstName(?string $name): string

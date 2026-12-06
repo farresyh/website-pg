@@ -1,4 +1,4 @@
-# ADR-055: Membership upsell promo card — storefront Order Summary, Tier 2 teaser (design only, grilled 2026-08-30; built 2026-08-30)
+# ADR-055: Membership upsell promo card — storefront Order Summary, Tier 2 teaser
 
 > **Standing (2026-10-09):** In force. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 

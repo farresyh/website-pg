@@ -1,6 +1,6 @@
-# ADR-024: Voucher-at-Checkout — redemption timing, wallet model, and admin visibility (built 2026-08-14)
+# ADR-024: Voucher-at-Checkout — redemption timing, wallet model, and admin visibility
 
-> **Standing (2026-11-07):** In force; a percentage fee is grossed up to what CHIP takes (2026-11-01 addendum); a restore and a revoke are dated facts and a revoke is locked ([ADR-127](./ADR-127-financial-truth-dated-facts.md), 2026-10-24 addendum); a voucher in use can't be revoked ([ADR-036](./ADR-036-voucher-merge.md) 2026-11-07 addendum). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-11-07):** In force; a percentage fee is grossed up to what the gateway takes (2026-11-01 addendum; HitPay the same way, ADR-022 2026-12-04); a restore and a revoke are dated facts and a revoke is locked ([ADR-127](./ADR-127-financial-truth-dated-facts.md), 2026-10-24 addendum); a voucher in use can't be revoked ([ADR-036](./ADR-036-voucher-merge.md) 2026-11-07 addendum). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted (design) — 2026-08-13 (grilled with the founder one decision at a time via `/mattpocock-skills:grilling`, before any code touched)
 

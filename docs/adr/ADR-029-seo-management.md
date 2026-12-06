@@ -1,4 +1,4 @@
-# ADR-029: SEO Management — reseller-scoped SEO settings, redirects, and per-game wiring (built 2026-08-22)
+# ADR-029: SEO Management — reseller-scoped SEO settings, redirects, and per-game wiring
 
 > **Standing (2026-11-11):** In force; decision 8 revised by ADR-120, decision 1 by ADR-140. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 

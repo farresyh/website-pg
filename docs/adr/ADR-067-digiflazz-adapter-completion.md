@@ -1,4 +1,4 @@
-# ADR-067: Digiflazz adapter completion — buyer-area scoping, dual product status, per-supplier Product Manager grouping (built 2026-09-02)
+# ADR-067: Digiflazz adapter completion — buyer-area scoping, dual product status, per-supplier Product Manager grouping
 
 > **Standing (2026-11-22):** In force; decision 7 (cutoff discarded) revised by [ADR-147](./ADR-147-supplier-cutoff-and-price-sync-revamp.md). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 

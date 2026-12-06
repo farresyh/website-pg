@@ -22,8 +22,8 @@ The third Next.js app, alongside `admin/` and `storefront/`, on `:3002`
   the entity ADR-058/059 originally called "Reseller".*
 - **Reseller** — a prepaid-wallet account that never withdraws (ADR-072/073).
   Nav: Dashboard / Orders / Purchase Balance / Rebate / API Keys / Profile
-  (ADR-131 renamed the wallet for resellers; Rebate is ADR-139). Adds balance via
-  CHIP, spends it placing orders through three channels: this portal, the
+  (ADR-131 renamed the wallet for resellers; Rebate is ADR-139). Adds balance through
+  the payment gateway of the chosen method, spends it placing orders through three channels: this portal, the
   REST API (per-tenant keys — ADR-074, docs at `docs.pekangame.space`, ADR-084), and a WhatsApp
   bot (OpenWA — ADR-075). The only money it receives is a refund or a claimed
   rebate, both into Purchase Balance (ADR-139).

@@ -1,4 +1,4 @@
-# ADR-016: Price Sync Center — admin UI design (design only, downstream of ADR-015)
+# ADR-016: Price Sync Center — admin UI design
 
 > **Standing (2026-10-09):** In force. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 

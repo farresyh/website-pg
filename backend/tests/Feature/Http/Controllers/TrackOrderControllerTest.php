@@ -65,6 +65,24 @@ class TrackOrderControllerTest extends TestCase
         ]);
     }
 
+    /** ADR-116 2026-12-06 addendum, decision 10: the page names the product the order sold, not the package's name today. */
+    public function test_the_product_is_the_order_snapshot_even_after_the_package_is_renamed(): void
+    {
+        $supplier = Supplier::query()->create(['name' => 'Gamevion', 'slug' => 'gamevion', 'api_config' => [], 'currency' => 'MYR']);
+        $game = Game::query()->create(['name' => 'Mobile Legends (Malaysia)', 'slug' => 'mobile-legends-malaysia']);
+        $package = Package::query()->create([
+            'game_id' => $game->id, 'name' => '86 Diamonds', 'cost_price' => 421, 'standard_selling_price' => 500,
+            'supplier_id' => $supplier->id, 'supplier_package_ref' => 'A',
+        ]);
+        $order = $this->order(['game_id' => $game->id, 'package_id' => $package->id, 'product_name' => '86 Diamonds']);
+        $package->update(['name' => '86 Diamonds (Promo)']);
+
+        $this->getJson("/api/track-order/{$order->order_number}")->assertJson(['package_name' => '86 Diamonds']);
+
+        $legacy = $this->order(['game_id' => $game->id, 'package_id' => $package->id, 'product_name' => null]);
+        $this->getJson("/api/track-order/{$legacy->order_number}")->assertJson(['package_name' => '86 Diamonds (Promo)']);
+    }
+
     public function test_never_exposes_internal_financial_or_supplier_fields(): void
     {
         $order = $this->order([
