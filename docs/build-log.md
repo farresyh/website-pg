@@ -2256,3 +2256,13 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 **Prod checks (read-only).** Migration `2026_12_06_100000_create_order_payment_receipts_table` ran (batch 96); `order_payment_receipts` is empty and `payment_receipt_email_enabled` is false; `schedule:list` shows `app:redispatch-order-payment-receipts` every 10 minutes; `/api/health` 200.
 
 **Next (founder).** Turn on Settings → Platform → "Order payment receipt email", check one real receipt in the database and an inbox, then turn off CHIP's "Notify customers about successful payments".
+
+## 2026-12-06 — Customer emails: brand logo on a white circle, receipt preview line (ADR-116 fourth addendum)
+
+**Why.** The founder switched the receipt on and checked real receipts (SabiqMarket, 2026-12-06: `PG-DGGIBE6AAB9C`, `PG-MAOF8CIBL10F` sent on the first attempt within 4 s of Paid). Gmail showed the logo in a white square with jagged edges (light and dark mode), and the inbox preview read "SabiqMarket Logo Payment received…". Every brand logo on the CDN is transparent (all four corners alpha 0); the cause is WebP in email, and the logo's `alt` being the first text.
+
+**Built (`fix/email-logo-and-preheader`).** Migration `2026_12_06_200000` (`affiliate_branding.email_logo_path`); `ImageIngestService::emailBadge()`; `AffiliateBranding::replaceImage()` makes the rendition on every logo upload; `email_logo_url` accessor and `BrandIdentity::$emailLogoUrl`, used by `PlunkMailer::brandingFor()`; `app:generate-email-logos` for existing logos; the mail header's `alt` is the brand name and the logo shows at 72 px; the layout's optional preheader, set by the receipt.
+
+**Verified.** `EmailLogoAndPreviewTest` (4): the badge's size, transparent corners, white circle and centred logo; an admin upload makes the rendition and a removed logo drops it; the command fills only missing renditions and keeps the storefront logo's `?v=`; the receipt's text starts with the preheader and the `alt` is the brand alone. Badges made by the real `emailBadge()` from the five production logos and rendered in the real template, light and a simulated dark mode.
+
+**After release (prod write, founder's go-ahead first).** `php artisan app:generate-email-logos` on the box, for the five logos uploaded before this change.
