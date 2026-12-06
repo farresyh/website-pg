@@ -153,6 +153,32 @@ class ClipperPayoutCompletionTest extends TestCase
         $this->assertStringContainsString('RM104.00 sent + RM16.00 TT fee', $posting->description);
     }
 
+    /**
+     * Security review 2026-12-06: the fee was checked against the payout only when edited, so a
+     * ticket shrunk at approval could go out as "RM-10 sent + RM70 fee". Approval now refuses
+     * until the fee is corrected, and changes nothing.
+     */
+    public function test_approval_that_would_shrink_a_ticket_below_its_fee_is_refused(): void
+    {
+        PlatformSettings::current()->update(['clip_payout_min_foreign_sen' => 5_000]);
+        $this->bank($this->clipper, 'ID');
+        [$ticket, , $y] = $this->ticket();
+        $this->payouts()->updateTransferFee($ticket, 7_000, $this->admin); // below 12,000 when set
+        $this->at('2026-12-02 01:00:00');
+        $this->reject($y); // the ticket can now pay only 6,000
+
+        try {
+            $this->payouts()->approve($ticket, $this->admin);
+            $this->fail('expected the fee to be refused');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('transfer_fee_sen', $e->errors());
+        }
+
+        $ticket->refresh();
+        $this->assertSame([WithdrawalStatus::Pending, 12_000, 7_000], [$ticket->status, $ticket->amount, $ticket->transfer_fee_sen]);
+        $this->assertSame(1, WithdrawalChange::query()->count()); // only the fee edit
+    }
+
     public function test_a_malaysian_payout_has_no_transfer_fee(): void
     {
         [$ticket] = $this->ticket();
