@@ -26,6 +26,7 @@ width: 100% !important;
 {!! $head ?? '' !!}
 </head>
 <body>
+{!! $preheader ?? '' !!}
 
 <table class="wrapper" width="100%" cellpadding="0" cellspacing="0" role="presentation">
 <tr>

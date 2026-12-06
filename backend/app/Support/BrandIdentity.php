@@ -22,6 +22,8 @@ final readonly class BrandIdentity
         public string $name,
         public ?string $logoUrl,
         public string $origin,
+        // ADR-116 2026-12-06 fourth addendum: the logo as emails show it.
+        public ?string $emailLogoUrl = null,
     ) {}
 
     public static function of(?int $affiliateId): self
@@ -35,6 +37,7 @@ final readonly class BrandIdentity
             name: $branding?->store_name ?: ($affiliate?->business_name ?: 'PekanGame'),
             logoUrl: $branding?->logo_url,
             origin: $affiliate?->canonicalOrigin() ?? rtrim((string) config('services.storefront.url'), '/'),
+            emailLogoUrl: $branding?->email_logo_url,
         );
     }
 

@@ -1,5 +1,11 @@
-@props(['storeName' => 'PekanGame', 'logoUrl' => null, 'storeUrl' => null])
+@props(['storeName' => 'PekanGame', 'logoUrl' => null, 'storeUrl' => null, 'preheader' => null])
 <x-mail::layout>
+{{-- The inbox preview line (ADR-116 2026-12-06 fourth addendum): hidden in the email; the spacers keep the text after it out of the preview. --}}
+@if ($preheader)
+<x-slot:preheader>
+<div style="display: none; max-height: 0; overflow: hidden; mso-hide: all; font-size: 1px; line-height: 1px; color: transparent; opacity: 0;">{{ $preheader }}{!! str_repeat('&#847;&zwnj;&nbsp;', 90) !!}</div>
+</x-slot:preheader>
+@endif
 {{-- Header --}}
 <x-slot:header>
 <x-mail::header :url="$storeUrl ?? config('app.url')" :storeName="$storeName" :logoUrl="$logoUrl">

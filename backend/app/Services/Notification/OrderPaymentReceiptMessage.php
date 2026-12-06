@@ -64,6 +64,10 @@ final class OrderPaymentReceiptMessage
             'subject' => "{$brandName} — Payment receipt {$order->order_number} ({$total})",
             'data' => [
                 ...$branding,
+                // The inbox preview line (fourth addendum).
+                'preheader' => $order->final_amount === 0
+                    ? "Order {$order->order_number} is covered by your voucher. Thanks for your order."
+                    : "{$total} paid for order {$order->order_number}. Thanks for your order.",
                 'orderNumber' => $order->order_number,
                 'paidAt' => ($order->paid_at ?? now())->timezone(MalaysiaTime::TIMEZONE)->format('j M Y, g:i A').' (MYT)',
                 'product' => self::markdown(self::product($order)),
