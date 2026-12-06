@@ -1,0 +1,10 @@
+/** Money in sen, as RM with two decimals; a negative amount keeps its minus sign (owed, F3). */
+export function rm(sen: number): string {
+  const abs = (Math.abs(sen) / 100).toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return sen < 0 ? `−RM${abs}` : `RM${abs}`;
+}
+
+/** Whole ringgit without decimals (`RM50`), for rule figures in running text. */
+export function rmShort(sen: number): string {
+  return sen % 100 === 0 ? `RM${(sen / 100).toLocaleString("en-MY")}` : rm(sen);
+}

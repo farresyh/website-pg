@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { rm } from "@/lib/clip/money";
 
 /**
  * ADR-148 F1, G10: PekanClip's own small kit on the storefront brand ("Ink-Stamped Arcade
@@ -75,16 +76,7 @@ export function SectionTitle({ title, action }: { title: string; action?: React.
   );
 }
 
-/** Money in sen, as RM with two decimals; a negative amount keeps its minus sign (owed, F3). */
-export function rm(sen: number): string {
-  const abs = (Math.abs(sen) / 100).toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return sen < 0 ? `−RM${abs}` : `RM${abs}`;
-}
-
-/** Whole ringgit without decimals (`RM50`), for rule figures in running text. */
-export function rmShort(sen: number): string {
-  return sen % 100 === 0 ? `RM${(sen / 100).toLocaleString("en-MY")}` : rm(sen);
-}
+export { rm, rmShort } from "@/lib/clip/money";
 
 export function views(n: number | null | undefined): string {
   return n === null || n === undefined ? "—" : n.toLocaleString("en-MY");

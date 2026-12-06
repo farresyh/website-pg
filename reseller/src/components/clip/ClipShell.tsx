@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ClipLogo } from "@/components/clip/Brand";
+import { localizedPath, parseLocalizedPath } from "@/lib/clip/locale-path";
 import { useClip } from "@/components/clip/ClipLocale";
 import { ButtonLink } from "@/components/clip/kit";
 import { LangSwitch } from "@/components/clip/LangSwitch";
@@ -16,10 +17,10 @@ import { useClipSession } from "@/components/clip/useClipSession";
  * Policies §III.A.1–2).
  */
 export default function ClipShell({ children }: { children: React.ReactNode }) {
-  const { t } = useClip();
+  const { locale, t } = useClip();
   const signedIn = useClipSession() !== null;
-  // The landing's section links (FigCraft v2 nav), on the front page only.
-  const home = (usePathname().replace(/^\/clip(?=\/|$)/, "") || "/") === "/";
+  // The landing's section links (FigCraft v2 nav), on the front page only, in any language.
+  const home = parseLocalizedPath(usePathname().replace(/^\/clip(?=\/|$)/, "") || "/")?.page === "/";
   const [scrolled, setScrolled] = useState(false);
   const [menu, setMenu] = useState(false);
 
@@ -52,7 +53,7 @@ export default function ClipShell({ children }: { children: React.ReactNode }) {
         <div
           className={`mx-auto flex items-center gap-2 rounded-full border-2 border-pc-ink bg-pc-card shadow-pc-4 transition-[max-width,padding] duration-300 sm:gap-3 ${scrolled ? "max-w-4xl py-1.5 pl-3 pr-1.5" : "max-w-6xl py-2 pl-4 pr-2"}`}
         >
-          <ClipLogo size={scrolled ? "sm" : "md"} />
+          <ClipLogo href={localizedPath(locale, "/")} size={scrolled ? "sm" : "md"} />
           {home && (
             <nav aria-label="Sections" className="ml-4 hidden items-center gap-5 text-sm font-semibold lg:flex">
               {sections.map(([href, label]) => (
@@ -120,10 +121,10 @@ export default function ClipShell({ children }: { children: React.ReactNode }) {
       <footer className="border-t-2 border-pc-ink">
         <div className="mx-auto flex max-w-6xl flex-col items-center gap-3 px-4 py-6 text-xs sm:px-6">
           <nav aria-label="Legal" className="flex flex-wrap justify-center gap-x-4 gap-y-2">
-            <Link href="/terms" className="text-pc-muted underline underline-offset-2 hover:text-pc-ink">
+            <Link href={localizedPath(locale, "/terms")} className="text-pc-muted underline underline-offset-2 hover:text-pc-ink">
               {t.nav.terms}
             </Link>
-            <Link href="/privacy" className="text-pc-muted underline underline-offset-2 hover:text-pc-ink">
+            <Link href={localizedPath(locale, "/privacy")} className="text-pc-muted underline underline-offset-2 hover:text-pc-ink">
               {t.nav.privacy}
             </Link>
             <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer" className="text-pc-muted underline underline-offset-2 hover:text-pc-ink">

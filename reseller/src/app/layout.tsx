@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import { headers } from "next/headers";
+import { LOCALE_HEADER, isClipLocale } from "@/lib/clip/locale-path";
 import "./globals.css";
 import { ThemeProvider } from "@/context/ThemeContext";
 import { PrimeProvider } from "@/components/prime-provider";
@@ -17,11 +19,17 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  // ADR-148 SEO/GEO addendum G2: a PekanClip page declares its own language (the proxy sets the
+  // header on the clippers host only; elsewhere a sent one is ignored unless valid). The portal
+  // and onboarding are English.
+  const sent = (await headers()).get(LOCALE_HEADER);
+  const lang = isClipLocale(sent) ? sent : "en";
+
   return (
-    <html lang="en">
+    <html lang={lang}>
       <body className={figtree.className}>
         <PrimeProvider>
           <ToastProvider>
