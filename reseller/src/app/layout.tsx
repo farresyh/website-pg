@@ -17,6 +17,9 @@ export const metadata: Metadata = {
   // PRD §16 item 153 (founder, 2026-11-01): the portal is never in search results.
   // Applicants arrive through /apply on the onboarding host, never a portal link.
   robots: { index: false, follow: false },
+  // Declared here, not by the `app/favicon.ico` file convention, so PekanClip's layout can replace
+  // it on the clippers host (a file-convention favicon is added to every page of the app).
+  icons: { icon: "/favicon.ico" },
 };
 
 export default async function RootLayout({

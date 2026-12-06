@@ -11,6 +11,15 @@ export const metadata: Metadata = {
   title: "PekanClip",
   description: "Clip PekanGame creator campaigns on TikTok and YouTube Shorts and get paid per 1,000 views.",
   robots: { index: false, follow: false },
+  // Interim "PC" mark (founder, 2026-12-06) until the official logo exists; the clippers host
+  // only, so the portal keeps its own favicon. Made once with next/og from the share card's font.
+  icons: {
+    icon: [
+      { url: "/images/clip/pekanclip-icon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/images/clip/pekanclip-icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/images/clip/pekanclip-icon-180.png", sizes: "180x180", type: "image/png" }],
+  },
 };
 
 // ADR-148 F1: the storefront's three fonts, copied in by scripts/sync-shared-files.mjs.
