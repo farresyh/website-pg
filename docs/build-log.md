@@ -2230,3 +2230,5 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 - `Order::publicProductName()`: the snapshot `product_name`, live package name only as a fallback; read by `TrackOrderController::customerSafePayload()` and `OrderStatusCard`.
 
 **Verified.** New tests: `RetriesCustomerEmailTest` (schedule on all three jobs, receipt failure thrown, alert once per hour), the sender name default and cleaning, the track-order snapshot after a package rename, the link builder. Receipt preview rendered with the real mail theme and production brand logos for review (outside the repo).
+
+**Gotcha.** The membership receipt's old log-and-drop hid that two concurrency tests (`MembershipFeeRecordConcurrencyTest`, `MembershipCheckoutWebhookReconcileConcurrencyTest`) ran the receipt inline in their subprocesses (inherited `QUEUE_CONNECTION=sync`) and called the real Plunk API with a blank key on every CI run (401). Once the job rethrew, CI's `backend-concurrency` failed. Their subprocesses now queue to `database` like the other race tests, so no subprocess reaches Plunk. Two fast-suite tests that ran it inline now fake the job.

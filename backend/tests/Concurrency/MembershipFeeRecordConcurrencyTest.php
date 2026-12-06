@@ -42,6 +42,8 @@ class MembershipFeeRecordConcurrencyTest extends TestCase
             'DB_DATABASE' => 'kerox',
             'DB_USERNAME' => 'kerox',
             'DB_PASSWORD' => 'kerox',
+            // The receipt job is queued, not run: the race is the fee, and no subprocess may reach Plunk.
+            'QUEUE_CONNECTION' => 'database',
         ];
 
         $command = fn (string $resultFile) => [
