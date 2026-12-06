@@ -89,7 +89,8 @@ final class ClipperPayoutService
         $skip = match (true) {
             (clone $owned)->where('payout_period', $period)->exists() => 'already_opened',
             (clone $owned)->where('status', WithdrawalStatus::Pending->value)->exists() => 'open_ticket',
-            ! $clipper->isActive() => 'suspended',
+            // W5: suspension withholds; a closed account is still paid its balance (Terms §9).
+            $clipper->status === ClipperStatus::Suspended => 'suspended',
             ! $clipper->hasBankDetails() => 'no_bank',
             $amounts['amount'] < $terms['min'] => 'below_min',
             default => null,

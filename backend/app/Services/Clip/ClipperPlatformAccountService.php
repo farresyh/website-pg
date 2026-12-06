@@ -5,6 +5,7 @@ namespace App\Services\Clip;
 use App\Models\Clip;
 use App\Models\Clipper;
 use App\Models\ClipperPlatformAccount;
+use App\Models\ClipReview;
 use App\Models\ClipSnapshot;
 use App\Models\LedgerEntry;
 use App\Models\Withdrawal;
@@ -15,6 +16,7 @@ use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Withdrawal\WithdrawalStatus;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * ADR-148 decision 20, S7: the one writer of a clipper's connected platform accounts.
@@ -74,20 +76,31 @@ final class ClipperPlatformAccountService
      *   reconnect would read them as missing twice and reverse everything (M1).
      * - Tokens, the platform ID, name and picture go; so do its clips' snapshots and video IDs.
      *   Only a paid clip (M9) keeps its link and counted views, for its payout record (C7).
+     * - Review screenshots of its clips go too (security review 2026-12-06: a capture of the
+     *   clip's page is TikTok data); the review row itself (who, when, decision) stays. The
+     *   files are deleted after commit, so a rollback never leaves a row pointing at nothing.
      * - The HMACs stay (S7, C11). The token is revoked at the platform after commit, best-effort.
+     * - The account row is locked, as TikTokTokenStore locks it before storing a refresh: one of
+     *   the two always sees the other, so a refreshed token is never left behind (or unrevoked).
+     *
+     * The one deletion path for a platform account's data: closing a clipper calls it per account.
      */
     public function disconnect(ClipperPlatformAccount $account): void
     {
-        $token = DB::transaction(function () use ($account) {
+        [$token, $screenshots] = DB::transaction(function () use ($account) {
             Clipper::query()->lockForUpdate()->findOrFail($account->clipper_id);
-            $account->refresh();
+            $account = ClipperPlatformAccount::query()->lockForUpdate()->findOrFail($account->id);
             if ($account->disconnected_at !== null) {
-                return null;
+                return [null, []];
             }
             $token = $account->access_token;
 
             $clips = Clip::query()->where('clipper_platform_account_id', $account->id);
             $paid = $this->paidClipIds($account->clipper_id, (clone $clips)->pluck('id')->all());
+
+            $reviews = ClipReview::query()->whereIn('clip_id', (clone $clips)->select('id'))->whereNotNull('screenshot_path');
+            $screenshots = (clone $reviews)->pluck('screenshot_path')->all();
+            (clone $reviews)->update(['screenshot_path' => null]);
 
             (clone $clips)->where('status', ClipStatus::Tracking->value)->update(['status' => ClipStatus::Final->value]);
             ClipSnapshot::query()->whereIn('clip_id', (clone $clips)->select('id'))->delete();
@@ -100,9 +113,13 @@ final class ClipperPlatformAccountService
                 'scopes' => null, 'reauth_required_at' => null, 'disconnected_at' => now(),
             ])->save();
 
-            return $token;
+            return [$token, $screenshots];
         });
 
+        if ($screenshots !== []) {
+            Storage::disk(config('filesystems.accounting_disk'))->delete($screenshots);
+        }
+        $account->refresh();
         if ($token !== null && $account->platform === 'tiktok') {
             app(TikTokApi::class)->revoke($token);
         }

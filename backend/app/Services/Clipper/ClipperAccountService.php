@@ -4,8 +4,11 @@ namespace App\Services\Clipper;
 
 use App\Models\AffiliateUser;
 use App\Models\Clipper;
+use App\Models\ClipperPlatformAccount;
 use App\Models\ClipperTermsAcceptance;
 use App\Services\Auth\AccountOwnerType;
+use App\Services\Clip\ClipperPlatformAccountService;
+use App\Services\Clip\ClipRefused;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
 use App\Services\Membership\PlunkMailer;
@@ -33,6 +36,7 @@ final class ClipperAccountService
         private readonly PasswordBrokerFactory $brokers,
         private readonly PlunkMailer $mailer,
         private readonly LedgerService $ledger,
+        private readonly ClipperPlatformAccountService $platformAccounts,
     ) {}
 
     /**
@@ -200,6 +204,7 @@ final class ClipperAccountService
     public function suspend(Clipper $clipper, string $reason): void
     {
         DB::transaction(function () use ($clipper, $reason) {
+            $clipper = $this->lockOpen($clipper);
             $clipper->forceFill(['status' => ClipperStatus::Suspended, 'status_reason' => $reason, 'status_changed_at' => now()])->save();
             $clipper->login?->tokens()->delete();
         });
@@ -207,7 +212,41 @@ final class ClipperAccountService
 
     public function reactivate(Clipper $clipper): void
     {
-        $clipper->forceFill(['status' => ClipperStatus::Active, 'status_reason' => null, 'status_changed_at' => now()])->save();
+        DB::transaction(function () use ($clipper) {
+            $this->lockOpen($clipper)->forceFill(['status' => ClipperStatus::Active, 'status_reason' => null, 'status_changed_at' => now()])->save();
+        });
+    }
+
+    /**
+     * Terms §9, Privacy §4 and TikTok's grant: the clipper asked to close (by email; an admin
+     * acts). Sessions end and the account is marked closed first, so nothing new can connect;
+     * then every platform account goes through disconnect(), the one deletion path. Safe to run
+     * again: a half-finished close (a failure between accounts) is finished by a second run.
+     * The ledger, payout and fraud records stay (decision 43); the balance is still paid.
+     */
+    public function close(Clipper $clipper, string $reason): void
+    {
+        DB::transaction(function () use ($clipper, $reason) {
+            $locked = Clipper::query()->lockForUpdate()->findOrFail($clipper->id);
+            if ($locked->status !== ClipperStatus::Closed) {
+                $locked->forceFill(['status' => ClipperStatus::Closed, 'status_reason' => $reason, 'status_changed_at' => now()])->save();
+            }
+            $locked->login?->tokens()->delete();
+        });
+
+        ClipperPlatformAccount::query()->where('clipper_id', $clipper->id)->whereNull('disconnected_at')->get()
+            ->each(fn (ClipperPlatformAccount $account) => $this->platformAccounts->disconnect($account));
+    }
+
+    /** A closed account is never reopened or suspended over its closure. */
+    private function lockOpen(Clipper $clipper): Clipper
+    {
+        $locked = Clipper::query()->lockForUpdate()->findOrFail($clipper->id);
+        if ($locked->status === ClipperStatus::Closed) {
+            throw new ClipRefused('closed', 'This account is closed.');
+        }
+
+        return $locked;
     }
 
     private function sendLink(AffiliateUser $user, Clipper $clipper): string
