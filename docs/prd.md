@@ -891,6 +891,7 @@ before building.
 **E. New features: after the backlog** (each needs its own ADR + grill; the founder decides when)
 - **184** Send every Delivered receipt without opt-in (founder, 2026-11-14). Reopens ADR-116 decision 5 and its cold-reachout rationale; needs an addendum with opt-in and volume data first. The narrower 2026-11-26 ask (opt in the checkout number on an order-number message) is built: ADR-116 second 2026-11-26 addendum, PR #875. Details below.
 - **214** Domestic cards through a gateway's hosted or embedded card form (Curlec Checkout or HitPay drop-in; no PCI DSS), founder, 2026-12-04 ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) second 2026-12-04 addendum, decision 4). Its own grill: third-party script and CSP (ADR-101), fee per gateway (Curlec 2.4%, HitPay 1.2% + RM1), chargebacks, card fraud. After item 212. Curlec (approved 2026-12-03, not built) would also need its FPX and wallet server-to-server codes enabled.
+- **217** Order payment receipt by email at Paid, in every storefront brand, replacing CHIP's portal email ([ADR-116](./adr/ADR-116-customer-order-notifications-over-whatsapp.md) 2026-12-06 addendum, Accepted after a grill Q1–Q30 and a three-layer stress test, founder, 2026-12-06). The founder chose to build it next; the design is settled. Details below.
 - **216** Hashed email and phone in the server purchase events to Meta and TikTok (founder, 2026-12-05). Meta's Event Match Quality for Purchase is 4.4/10 and TikTok flags "no email or phone" on its Purchase event (EMQ 38), because ADR-151 sends neither and parks Meta Advanced Matching. Revising that needs an [ADR-151](./adr/ADR-151-storefront-tracking-redesign.md) addendum and grill, the Privacy Policy naming the hashed contact sent to each vendor, and possibly the lawyer. Trigger: the founder starts paid ads on Meta or TikTok (TikTok reports a 13% lower CPA on average with both).
 - **213** Let a customer cancel a pending payment or change method on the order status page (founder, 2026-12-04, [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-04 addendum decision 29). Money-critical for CHIP too: held promos and vouchers (ADR-118), one `payment_ref` per order, a cancel racing a payment, and HitPay's wallet link outliving the request. Its own grill.
 - **104** Reseller wallet top-up KPIs (how often, how much). Its trigger (item 28) has fallen.
@@ -1255,6 +1256,25 @@ before building.
      - [ ] the payout envelope chosen in PekanClip → Settings
      - [ ] a security review against `foundation-security.md` §5a
      - [ ] then the founder opens sign-ups (PekanClip → Settings)
+
+217. **Order payment receipt by email** ([ADR-116](./adr/ADR-116-customer-order-notifications-over-whatsapp.md)
+     2026-12-06 addendum holds every decision). Suggested build, one PR
+     each into `staging`:
+     1. The seam: `PlunkMailer` takes an optional brand (display name) and
+        the four customer emails pass it; one retry-and-alert model for
+        queued customer email (membership receipt, reminder, Night Market);
+        `BrandIdentity::orderStatusUrl()` replacing the three hand-built
+        status URLs; the track-order page reads `product_name`.
+     2. The receipt: `order_payment_receipts` table, the
+        `orderPaymentReceipt()` method and its two call sites (after
+        `FulfillOrderJob`), the email template, the sum test, the admin
+        order page's receipt status, the Settings → Platform switch (off),
+        and the docs the addendum lists (`backend/AGENTS.md`, SET-8, §7.1,
+        §10, §13, §15).
+     Before the switch (founder): Plunk off the free tier, a DMARC record for
+     `pekangame.com`, resellers told about portal Add Balance. Then switch on,
+     check one real receipt in the database and an inbox, then turn CHIP's
+     "Notify customers about successful payments" off.
 
 212. **Touch 'n Go through HitPay, and gateway-neutral payment and settlement seams**
      ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-04 addendum, Accepted). HitPay's

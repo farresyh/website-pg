@@ -2210,3 +2210,9 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 - The switch: 30 `SQLSTATE[HY000] [2002] Connection refused` errors in `laravel.log` between 18:38:32 and 18:38:39 UTC (about 8 s). No order was created in that window, no failed job in the hour, no paid order stuck in processing or pending.
 
 **Follow-up.** Pulse should show no query over 1 s on a tiny table from now on; if one appears, it is worth a look (trigger (a) and (b) still stand for the 2 GiB node).
+
+## 2026-12-06 — ADR-116 addendum: order payment receipt by email at Paid (design; PRD §16 item 217)
+
+**Why.** The founder found that CHIP emails every payer through a portal toggle, while a HitPay (Touch 'n Go) buyer gets nothing, and wanted one receipt for every gateway in the buyer's brand. While checking, a brand audit of every `PlunkMailer` email found the content of the four customer emails correct per brand, but the sender name fixed at "PekanGame" for every brand (OhahaStore and SabiqMarket customers received 28 OTPs in 30 days from "PekanGame").
+
+**Decided.** Grill Q1–Q30, then a three-layer stress test (trigger, content, operations) before writing the addendum. The test changed four decisions: the receipt gets its own table instead of the WhatsApp outbox; the product name comes from the `product_name` snapshot; the payment method from `payment_methods.label`; savings shown as labels only. It also found the Plunk free tier (1,000 emails a month for every kind) would be exceeded and block OTP, and that `pekangame.com` has no DMARC record; both are now switch-on prerequisites. Design only; nothing built.
