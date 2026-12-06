@@ -45,6 +45,8 @@ const csp = (turnstile: boolean) => [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // ADR-148 SEO/GEO addendum G6: the share card reads its fonts and mascot from disk at runtime.
+  outputFileTracingIncludes: { "/api/clip-og": ["./src/lib/clip/og/**"] },
   // ADR-131 decision 3: the page moved from /wallet to /balance. A CHIP purchase
   // started before the release still returns to /wallet?topup=… (up to 30 minutes),
   // and the query string is carried over.

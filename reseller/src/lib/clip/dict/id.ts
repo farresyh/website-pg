@@ -26,6 +26,14 @@ export const id: Dictionary = {
     youtubeTerms: "Persyaratan Layanan YouTube",
     googlePrivacy: "Kebijakan Privasi Google",
   },
+  meta: {
+    title: "PekanClip: dibayar untuk clip TikTok dan YouTube Shorts",
+    description: "Clip kreator PekanGame, unggah di TikTok atau YouTube Shorts milik Anda sendiri, dan dapatkan {min}–{max} untuk setiap 1.000 views terverifikasi. Untuk Malaysia dan Indonesia, dibayar setiap bulan ke rekening Anda.",
+    descriptionPlain: "Clip kreator PekanGame, unggah di TikTok atau YouTube Shorts milik Anda sendiri, dan dibayar untuk setiap 1.000 views terverifikasi. Untuk Malaysia dan Indonesia.",
+    ogTitle: "Clip kreator kami. Dibayar untuk setiap view.",
+    ogRate: "{min}–{max} per 1.000 views terverifikasi",
+    ogFooter: "TikTok + Shorts · Malaysia & Indonesia",
+  },
   landing: {
     eyebrow: "Oleh PekanGame · Malaysia dan Indonesia",
     titleA: "Klip kreator kami.",
@@ -79,6 +87,8 @@ export const id: Dictionary = {
     titleRest: "untuk setiap views.",
     leadShort: "Klip kreator PekanGame, unggah di TikTok atau Shorts Anda sendiri, dan dibayar per 1.000 views terverifikasi.",
     signupsSoon: "Pendaftaran segera dibuka",
+    signupsPaused: "Pendaftaran sedang ditutup sementara",
+    pausedText: "Pendaftaran sedang ditutup sementara. Jika Anda sudah punya akun, silakan masuk; pendaftaran baru dibuka kembali di sini.",
     previewLabel: "Pratinjau klip kreator",
     previewNote: "Gambar sementara sampai gambar kreator disetujui",
     heroLine: "Gratis daftar · Tanpa biaya platform · Dibayar bulanan",

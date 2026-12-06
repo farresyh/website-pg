@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ClipLogo } from "@/components/clip/Brand";
+import { localizedPath } from "@/lib/clip/locale-path";
 import { useClip } from "@/components/clip/ClipLocale";
 import { rm } from "@/components/clip/kit";
 import { LangSwitch } from "@/components/clip/LangSwitch";
@@ -42,7 +43,7 @@ export const CLIP_NAV = (t: Dictionary) => [
 const isActive = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
 export default function ClipAppShell({ children }: { children: React.ReactNode }) {
-  const { t } = useClip();
+  const { locale, t } = useClip();
   const router = useRouter();
   const pathname = usePathname().replace(/^\/clip(?=\/|$)/, "") || "/";
   const session = useClipSession();
@@ -170,8 +171,8 @@ export default function ClipAppShell({ children }: { children: React.ReactNode }
         <main className="flex-1 px-4 pb-32 pt-6 md:px-10 md:pt-10 lg:pb-12">
           <div className="mx-auto max-w-[1096px]">{children}</div>
           <footer className="mx-auto mt-14 flex max-w-[1096px] flex-wrap gap-x-4 gap-y-2 border-t-2 border-pc-outline-variant pt-5 text-xs">
-            <Link href="/terms" className="text-pc-muted underline underline-offset-2 hover:text-pc-ink">{t.nav.terms}</Link>
-            <Link href="/privacy" className="text-pc-muted underline underline-offset-2 hover:text-pc-ink">{t.nav.privacy}</Link>
+            <Link href={localizedPath(locale, "/terms")} className="text-pc-muted underline underline-offset-2 hover:text-pc-ink">{t.nav.terms}</Link>
+            <Link href={localizedPath(locale, "/privacy")} className="text-pc-muted underline underline-offset-2 hover:text-pc-ink">{t.nav.privacy}</Link>
             <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer" className="text-pc-muted underline underline-offset-2 hover:text-pc-ink">{t.footer.youtubeTerms}</a>
             <a href="https://policies.google.com/privacy" target="_blank" rel="noreferrer" className="text-pc-muted underline underline-offset-2 hover:text-pc-ink">{t.footer.googlePrivacy}</a>
           </footer>

@@ -71,7 +71,15 @@ export interface ClipRules {
   support_email: string;
 }
 
-export const getSignupStatus = () => request<{ open: boolean; terms_version: number; rules: ClipRules }>("/status");
+/** `launched`: PekanClip's first opening of sign-ups, never cleared (SEO/GEO addendum G3). */
+export interface ClipSiteStatus {
+  open: boolean;
+  launched: boolean;
+  terms_version: number;
+  rules: ClipRules;
+}
+
+export const getSignupStatus = () => request<ClipSiteStatus>("/status");
 export const register = (answers: SignUpAnswers) => request<{ message: string }>("/register", { method: "POST", body: answers });
 export const setPassword = (body: { token: string; email: string; password: string; password_confirmation: string }) =>
   request<{ message: string }>("/set-password", { method: "POST", body });

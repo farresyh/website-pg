@@ -92,6 +92,12 @@ export default async function SiteFooter() {
               <li>
                 <Link href="/privacy" className="hover:text-primary-on-surface">Privacy Policy</Link>
               </li>
+              {/* ADR-148 SEO/GEO addendum G8: the domain is fixed by TikTok's consent (G1). */}
+              {branding.capabilities.pekanclip && (
+                <li>
+                  <a href="https://clippers.pekangame.com" className="hover:text-primary-on-surface">PekanClip: get paid to clip</a>
+                </li>
+              )}
               {/* Founder feedback 2026-09-13: hidden from footer nav for
                   now — the page itself (ADR-091) stays fully live and
                   reachable at /price-list directly, this only removes

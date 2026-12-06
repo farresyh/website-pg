@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { localizedPath } from "@/lib/clip/locale-path";
 import { useClip, writeLocaleCookie } from "@/components/clip/ClipLocale";
 import { Button, Card, Field, INPUT, Notice } from "@/components/clip/kit";
 import TurnstileWidget, { turnstileConfigured } from "@/components/application/TurnstileWidget";
@@ -22,6 +23,8 @@ export default function ClipSignupPage() {
   const router = useRouter();
   const [google, setGoogle] = useState<GoogleSignup | null>(null);
   const [open, setOpen] = useState<boolean | null>(null);
+  // SEO/GEO addendum G3: after the launch, a closed sign-up is a pause, not "opening soon".
+  const [launched, setLaunched] = useState(false);
   const [form, setForm] = useState({ display_name: "", email: "", phone: "", country: "MY", language: locale as string, date_of_birth: "" });
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [consent, setConsent] = useState(false);
@@ -34,7 +37,13 @@ export default function ClipSignupPage() {
   const [sent, setSent] = useState(false);
 
   useEffect(() => {
-    getSignupStatus().then((s) => setOpen(s.open), () => setOpen(false));
+    getSignupStatus().then(
+      (s) => {
+        setOpen(s.open);
+        setLaunched(s.launched);
+      },
+      () => setOpen(false),
+    );
     (async () => {
       const pending = pendingGoogleSignup();
       if (pending) {
@@ -102,8 +111,8 @@ export default function ClipSignupPage() {
   if (!open) {
     return (
       <Card>
-        <h2 className="px-5 pt-5 font-pc-display text-xl font-semibold">{t.landing.closedTitle}</h2>
-        <p className="p-5 text-sm text-pc-muted">{t.landing.closedText}</p>
+        <h2 className="px-5 pt-5 font-pc-display text-xl font-semibold">{launched ? t.landing.signupsPaused : t.landing.closedTitle}</h2>
+        <p className="p-5 text-sm text-pc-muted">{launched ? t.landing.pausedText : t.landing.closedText}</p>
       </Card>
     );
   }
@@ -185,7 +194,7 @@ export default function ClipSignupPage() {
               <input type="checkbox" className="mt-1" checked={acceptTerms} onChange={(e) => setAcceptTerms(e.target.checked)} />
               <span>
                 {t.signup.acceptTerms}{" "}
-                <Link href="/terms" target="_blank" className="text-pc-primary underline underline-offset-2">
+                <Link href={localizedPath(locale, "/terms")} target="_blank" className="text-pc-primary underline underline-offset-2">
                   {t.nav.terms}
                 </Link>
               </span>
@@ -194,7 +203,7 @@ export default function ClipSignupPage() {
               <input type="checkbox" className="mt-1" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
               <span>
                 {t.signup.consent}{" "}
-                <Link href="/privacy" target="_blank" className="text-pc-primary underline underline-offset-2">
+                <Link href={localizedPath(locale, "/privacy")} target="_blank" className="text-pc-primary underline underline-offset-2">
                   {t.nav.privacy}
                 </Link>
               </span>
