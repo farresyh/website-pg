@@ -682,6 +682,12 @@ class Order extends Model
         return $this->hasMany(CustomerNotification::class);
     }
 
+    /** ADR-116 2026-12-06 addendum, decision 12: the payment receipt email, if one was written. */
+    public function paymentReceipt(): HasOne
+    {
+        return $this->hasOne(OrderPaymentReceipt::class);
+    }
+
     public function isAlreadyCompensated(): bool
     {
         return $this->voucher()->exists() || $this->isAlreadyRefundedToWallet() || $this->isVoucherRestored();

@@ -1,0 +1,44 @@
+@props(['orderNumber', 'paidAt', 'product', 'player', 'lines', 'total', 'opening', 'method', 'reviewNote' => null, 'trackUrl', 'supportUrl' => null, 'seller' => null, 'collectorLine' => null, 'storeName' => 'PekanGame', 'logoUrl' => null, 'storeUrl' => null])
+<x-mail::message :storeName="$storeName" :logoUrl="$logoUrl" :storeUrl="$storeUrl">
+# Payment received
+
+Thanks for your order. {!! $opening !!}
+
+@if ($reviewNote)
+<x-mail::panel>
+{{ $reviewNote }}
+</x-mail::panel>
+@endif
+
+**Order** {{ $orderNumber }}\
+**Paid** {{ $paidAt }}\
+**Payment method** {{ $method }}
+
+<x-mail::table>
+| {!! $product !!} | |
+|:--|--:|
+| {!! $player !!} | |
+@foreach ($lines as [$label, $amount])
+| {{ $label }} | {{ $amount }} |
+@endforeach
+| **Total paid** | **{{ $total }}** |
+</x-mail::table>
+
+<x-mail::button :url="$trackUrl">
+Track your order
+</x-mail::button>
+
+@if ($supportUrl)
+Need help? [Chat with us on WhatsApp]({{ $supportUrl }}) and quote your order number.
+@endif
+
+<x-slot:subcopy>
+@if ($seller)
+{{ $seller['name'] }}@if ($seller['reg_no']) ({{ $seller['reg_no'] }})@endif<br>
+@if ($seller['address']){{ $seller['address'] }}<br>@endif
+@elseif ($collectorLine)
+{{ $collectorLine }}<br>
+@endif
+This is a receipt for a payment you made at {{ $storeName }}. Keep it for your records.
+</x-slot:subcopy>
+</x-mail::message>

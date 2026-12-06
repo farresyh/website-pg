@@ -8,6 +8,7 @@ use App\Services\Accounting\AccountingPeriod;
 use App\Services\Campaign\CampaignService;
 use App\Services\Membership\MembershipQuotaService;
 use App\Services\NightMarket\NightMarketCardService;
+use App\Services\Notification\CustomerNotificationService;
 use App\Services\Order\InvalidOrderTransitionException;
 use App\Services\Order\OrderStatusService;
 use App\Services\Order\PaymentStatus;
@@ -41,6 +42,7 @@ final class OrderPaymentOutcomeService
         private readonly MembershipQuotaService $membershipQuota,
         private readonly OrderStatusService $orderStatus,
         private readonly CampaignService $campaigns,
+        private readonly CustomerNotificationService $notifications,
         private readonly NightMarketCardService $nightMarketCards = new NightMarketCardService,
     ) {}
 
@@ -86,11 +88,14 @@ final class OrderPaymentOutcomeService
                 }
 
                 $locked->update($attributes);
+                // ADR-116 2026-12-06 addendum, decision 4: the money was received, so a receipt still goes.
+                $this->notifications->orderPaymentReceipt($locked, afterFailure: true);
 
                 return OrderPaymentOutcome::FlaggedForReview;
             }
 
             $locked->update(['payment_status' => PaymentStatus::Paid->value, ...$this->paidFacts($locked, $paidOn, $feeSen)]);
+            $this->notifications->orderPaymentReceipt($locked);
 
             return OrderPaymentOutcome::Fulfilling;
         });

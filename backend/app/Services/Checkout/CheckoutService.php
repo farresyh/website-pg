@@ -10,6 +10,7 @@ use App\Services\Campaign\PromoCustomer;
 use App\Services\Membership\MembershipQuotaService;
 use App\Services\NightMarket\NightMarketCardService;
 use App\Services\NightMarket\NightMarketOffer;
+use App\Services\Notification\CustomerNotificationService;
 use App\Services\Order\DuplicateOrderException;
 use App\Services\Order\OrderDraft;
 use App\Services\Order\OrderFactory;
@@ -50,6 +51,7 @@ final class CheckoutService
         private readonly MembershipQuotaService $membershipQuota,
         private readonly StorefrontBrand $storefrontBrand,
         private readonly CampaignService $campaigns,
+        private readonly CustomerNotificationService $notifications,
         // A default for the hand-built test fixtures; it has no dependencies (ADR-141 decision 15).
         private readonly NightMarketCardService $nightMarketCards = new NightMarketCardService,
     ) {}
@@ -266,6 +268,7 @@ final class CheckoutService
             }
 
             $locked->update(['payment_status' => PaymentStatus::Paid->value, 'paid_at' => now()]);
+            $this->notifications->orderPaymentReceipt($locked);
 
             return false;
         });
