@@ -1276,8 +1276,9 @@ before building.
         receipt status, the Settings → Platform switch (off), and the docs
         the addendum lists (`backend/AGENTS.md`, SET-8, §7.1, §10, §13,
         §15).
-     Before the switch (founder): Plunk off the free tier (done, founder, 2026-12-06), a DMARC record for
-     `pekangame.com`, resellers told about portal Add Balance. Then switch on,
+     Before the switch, all done on 2026-12-06: Plunk off the free tier
+     (founder), a DMARC record for `pekangame.com` (`p=none`, build-log),
+     resellers told about portal Add Balance (founder). Then switch on,
      check one real receipt in the database and an inbox, then turn CHIP's
      "Notify customers about successful payments" off.
 
