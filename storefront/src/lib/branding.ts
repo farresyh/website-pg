@@ -67,6 +67,8 @@ const BrandingWireSchema = z.object({
       night_market: z.boolean().optional(),
       price_list: z.boolean(),
       check_id: z.boolean(),
+      // ADR-148 SEO/GEO addendum G8. Optional so an older backend parses; absent means false.
+      pekanclip: z.boolean().optional(),
     })
     .optional(),
   // Settings → Platform: the delivery promise and the WhatsApp team's hours, the same on every brand.
@@ -80,9 +82,11 @@ export interface BrandCapabilities {
   nightMarket: boolean;
   priceList: boolean;
   checkId: boolean;
+  /** ADR-148 G8: the primary brand links to PekanClip once it has launched. */
+  pekanclip: boolean;
 }
 
-const NO_CAPABILITIES: BrandCapabilities = { membership: false, joki: false, nightMarket: false, priceList: false, checkId: false };
+const NO_CAPABILITIES: BrandCapabilities = { membership: false, joki: false, nightMarket: false, priceList: false, checkId: false, pekanclip: false };
 
 export interface Branding {
   storeName: string;
@@ -169,6 +173,7 @@ export async function getBranding(): Promise<Branding> {
               nightMarket: wire.capabilities.night_market ?? false,
               priceList: wire.capabilities.price_list,
               checkId: wire.capabilities.check_id,
+              pekanclip: wire.capabilities.pekanclip ?? false,
             }
           : NO_CAPABILITIES,
         deliveryEstimate: wire.delivery_estimate?.trim() || null,
