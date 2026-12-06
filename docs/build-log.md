@@ -2266,3 +2266,52 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 **Verified.** `EmailLogoAndPreviewTest` (4): the badge's size, transparent corners, white circle and centred logo; an admin upload makes the rendition and a removed logo drops it; the command fills only missing renditions and keeps the storefront logo's `?v=`; the receipt's text starts with the preheader and the `alt` is the brand alone. Badges made by the real `emailBadge()` from the five production logos and rendered in the real template, light and a simulated dark mode.
 
 **After release (prod write, founder's go-ahead first).** `php artisan app:generate-email-logos` on the box, for the five logos uploaded before this change.
+
+**Prod write (founder's go-ahead, 2026-12-06).** After release #988: `php artisan app:generate-email-logos` made `affiliate-logos/{1,2,3,5,6}-email.png` (PekanGame, FixFast, OhahaStore, PajoStore, SabiqMarket), "5 logo(s) processed, 0 failed"; a second run processed 0. `PlunkMailer::brandingFor()` on prod returns the `-email.png` URL for all five, and each serves 200 `image/png` from the CDN.
+
+## 2026-12-06 — Release #988 (`staging` → `main`): email logo on a white circle, receipt preview line
+
+**Released (founder asked).** Merge `efd5af1b`; CI on `main` green apart from `docs-check` (the §14 release line, fixed by this entry's PR); the `deploy` job ran; box release `84967165`; migration `2026_12_06_200000_add_email_logo_path_to_affiliate_branding` ran (batch 97). Contents: #987, docs #986. Then the prod write above.
+
+## 2026-12-06 — PekanClip: TikTok's like/comment grant (C6), the §5a security review, `clippers.pekangame.com` public (ADR-148 2026-12-06 addendum)
+
+**Why.** TikTok granted C6 (like and comment counts as review signals, with conditions). The founder asked for the launch items Claude could do: DNS, the security review, App Review prep.
+
+**Infra (founder's go-ahead in chat).** Vercel: `clippers.pekangame.com` added to `pekangame-reseller` (Production). Cloudflare `pekangame.com`: CNAME `clippers` → `5d4ba8c74733f321.vercel-dns-016.com`, DNS only. Turnstile unchanged (its widget lists `pekangame.com`, which covers subdomains). The founder set `CLIPPERS_URL=https://clippers.pekangame.com` in the box `.env`; read back via tinker (`config('services.clippers.url')`). The site answers 200 with the PekanClip landing. Prod reads: payout envelope Marketing Budget, sign-ups off, 0 clippers, 0 clips.
+
+**Security review.** Three read-only forks in worktrees (auth/OAuth, money, platform data and consent); Claude verified the top findings in the code. Money: no finding above low. Fixed in PR A (`feature/pekanclip-like-count`), the rest is PR B (ADR addendum "Still open").
+
+**Built (PR A).** Migration `2026_12_06_300000_add_clip_like_counts` (`clip_snapshots.likes`/`comments`, `platform_settings.clip_spike_like_pass_bp` = 300, backfill `clips.last_checked_at` from `submitted_at`); `VideoStats` and `TikTokApi::queryVideos` read `like_count,comment_count`; `ClipCreditService` credits a spike whose like rate reaches the line; `ClipTrackingService` checks only clips 12 hours past their last query (no slack, no final-hour check) and the submit sets that time; `clip:prune-snapshots` hourly; review queue `latest_check`; `ClipperStatus::Closed`, `ClipperAccountService::close()`, `POST /api/pekanclip/clippers/{id}/close`; `disconnect()` locks the account row and deletes review screenshots after commit; `TikTokTokenStore` stores a refresh under that lock or revokes it; admin: Close account button, like-rate setting, last-check counts in the queue; reseller: Privacy (ms/id/en) and "What we can see".
+
+**Verified.** New tests: never queried twice within 12 hours; a spike at 3.0% credited, at 2.99% held with counts shown to an admin and absent from the clipper API, with no like count held; the granted fields read; a refresh finishing after a disconnect is revoked and not stored; disconnect deletes review screenshots and keeps the review; closing deletes platform data, ends sessions, is idempotent, refuses reactivate and suspend, and still opens a payout. Backend 4707/4707 (2 GB limit, the known local gallery-test memory ceiling); admin and reseller `tsc` + lint clean.
+
+**Gotcha.** Most clip tests and the payout fixture relied on the first check running at once after submit (the very behaviour TikTok's rule forbids); the fixture now sets `last_checked_at` 12 hours back instead of moving the clock, since the payout tests pin cut-off times.
+
+## 2026-12-06 — PekanClip security review, part 2 (PR B): real client IPs, TikTok connect CSRF, stale sign-ups, TT fee (ADR-148 second 2026-12-06 addendum)
+
+**Why.** The auth and payout findings left by PR A; the founder approved the approach after a plain-language walkthrough.
+
+**Built (`fix/pekanclip-security-pr-b`, stacked on PR A).**
+- Reseller: `lib/clip/api.ts` signs in (`/login`, `/oauth/google/exchange`, Google `/register`) straight to Laravel; `/api/clip-login` and the portal's `/api/login` only set the presence cookie (the admin's ADR-121 pattern); `/api/clip-google` deleted; the portal login page calls `/api/affiliate/login` itself.
+- TikTok connect: `ClipperTikTokStartRequest` (tab nonce), callback → `/accounts?tiktok=<one-time code>`, `POST /api/clipper/accounts/tiktok/finish` (`ClipperTikTokFinishRequest`), `ClipperOAuthService::finishTikTok()` throws `ClipRefused` reasons the page already maps; the accounts page finishes once, signed in.
+- `ClipperAccountService::discardPending()` / `discardExpiredPending()`, `clipper:discard-unverified` (hourly, ROUTINE); Google sign-in discards a pending profile instead of adopting it (revises S2).
+- `WithdrawalPayoutService::assertFeeBelowPayout()`, used by the fee edit and by the shrink at approval.
+
+**Verified.** New tests: a connect link sent to another clipper connects nothing and calls TikTok not at all; a finish with another tab's nonce is refused; a repeated callback still gets the same code, and the code works once; an unverified sign-up survives 23 hours and is discarded at 25 with its terms row, ledger account and user, then the email and phone sign up again; a verified clipper is never discarded; Google discards a pending profile and starts a sign-up; an approval that would shrink a ticket below its fee is refused and changes nothing. Production CORS preflight 204 for `/api/clipper/login`, `/api/clipper/oauth/google/exchange` (origin `clippers.pekangame.com`) and `/api/affiliate/login` (origin `reseller.pekangame.space`). Backend 4713/4713 with PR A (2 GB limit); reseller `tsc` + lint clean.
+
+**Gotcha.** The branch was first cut from `staging` and rebased onto PR A: both touch the same ADR addendum, PRD item and `TaskSchedule` block. `TaskScheduleTest` requires every named task in CRITICAL or ROUTINE.
+
+**After release (check with the founder).** Sign in on `reseller.pekangame.space` and on `clippers.pekangame.com` (Google) once each, since the login path moved from the server to the browser.
+
+## 2026-12-06 — PekanClip SEO/GEO (ADR-148 SEO/GEO addendum)
+
+**Why.** Before releasing PR A and PR B, the founder asked how PekanClip handles SEO and GEO and whether `pekanclip.com` would beat the subdomain. Grilled in three rounds, then stress-tested against the code and the live hosts; the stress test changed one decision (index from the launch, not the sign-up switch) and set seven build conditions (cached server fetch, the proxy's `noindex` header, host-aware robots, woff2/webp in `next/og`, FAQ rich results, `BrandCapabilities`, Search Console).
+
+**Built (`feature/pekanclip-seo-geo`).** See the addendum's "Built". Fonts for the share card: static TTF instances of the synced Space Grotesk (700) and Inter (500) woff2 made with fontTools in a scratch venv; the mascot PNG from the brand kit, resized to 440 px.
+
+**Verified.** Backend: `ClipperAccountTest` (the launch is the first opening and never cleared; `/status` `launched`), `BrandCapabilitiesTest` (`pekanclip` primary-only, after launch, kept when sign-ups close). Reseller: `locale-path.test.ts` (every page round-trips in every language; other paths are not language pages), `i18n.test.ts` (new keys in all three languages); `tsc`, lint. Live against a local backend and dev server on `clippers.localhost`: before launch every page `noindex`, `/robots.txt` `Allow: /` with no sitemap, sitemap empty, `llms.txt` 404; `/id` renders `<html lang="id">`, the Indonesian title and description with "RM1–RM5", canonical and four `hreflang` links, the `og:image` URL, no `{min}` in the HTML, and sets `pekanclip_lang=id`; after setting `clipper_launched_at` in the dev DB (restored after) the public pages are `index, follow`, `/signup` stays `noindex`, robots names the sitemap, the sitemap has 9 URLs with alternates, `llms.txt` lists the figures, the portal host's sitemap is empty, and the landing says sign-ups are paused. The 5-minute cache held the old status until the dev server restarted, as designed. The share card rendered in three languages and was checked by eye (spacing fixed once). In Chrome: `/id` → EN switches to `/en`, and `/signup` then renders in English. Not verified locally: the sign-up page's paused text (the local CORS list allows port 3002 only).
+
+**Interim favicon.** The clippers host showed the partner portal's favicon. A "PC" mark (32, 180, 512 px) drawn once with `next/og` and the share card's font, in `public/images/clip/`, declared in the PekanClip layout's `icons`. A file-convention `app/favicon.ico` is added to every page of the app, so it moved to `public/` and the root layout declares it; checked on both hosts' `<head>` (clippers: the PC icons only; portal: `/favicon.ico`, served 200).
+
+**Gotcha.** The name `ClipStatus` already meant a clip's status; the site status type is `ClipSiteStatus`.
+

@@ -1,9 +1,10 @@
 "use client";
 
 /**
- * ADR-058 58a reseller-portal login. Wired to Laravel's
- * POST /api/affiliate/login via the `/api/login` Route Handler (which
- * also sets the optimistic-gate cookie — see lib/auth.ts). MFA is
+ * ADR-058 58a reseller-portal login. The browser calls Laravel's
+ * POST /api/affiliate/login directly, so its rate limit sees the partner's
+ * own IP (security review 2026-12-06); then the `/api/login` Route Handler
+ * sets the optimistic-gate cookie (see lib/auth.ts). MFA is
  * descoped for the reseller portal (matches admin AUTH-7 — ADR-059
  * session decision), so there is no second step here.
  */
@@ -12,11 +13,19 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { setClientSession } from "@/lib/session";
+import { ApiError, apiFetch } from "@/lib/api-client";
 import { useSupportContacts, whatsAppLink } from "@/hooks/useSupportContacts";
 import { formatMalaysianPhone } from "@/lib/format";
 import AuthLayout from "@/components/shell/AuthLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+
+interface LoginPayload {
+  token: string;
+  affiliate_user: { id: number; owner_type: "affiliate" | "reseller"; owner_id: number; name: string; email: string };
+  affiliate?: { business_name: string } | null;
+  reseller?: { business_name: string } | null;
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -46,20 +55,8 @@ export default function LoginPage() {
     setSubmitting(true);
 
     try {
-      const response = await fetch("/api/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
-
-      const payload = await response.json().catch(() => null);
-
-      if (!response.ok) {
-        setError(
-          payload?.errors?.email?.[0] ?? payload?.message ?? "Login failed.",
-        );
-        return;
-      }
+      const payload = await apiFetch<LoginPayload>("/api/affiliate/login", { method: "POST", body: { email, password } });
+      await fetch("/api/login", { method: "POST" });
 
       setClientSession({
         token: payload.token,
@@ -73,8 +70,8 @@ export default function LoginPage() {
         business_name: payload.affiliate?.business_name ?? payload.reseller?.business_name ?? "",
       });
       router.push("/dashboard");
-    } catch {
-      setError("Could not reach the server. Please try again.");
+    } catch (err) {
+      setError(err instanceof ApiError ? (err.errors?.email?.[0] ?? err.message) : "Could not reach the server. Please try again.");
     } finally {
       setSubmitting(false);
     }

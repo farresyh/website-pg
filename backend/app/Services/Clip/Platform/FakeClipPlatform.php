@@ -45,7 +45,7 @@ final class FakeClipPlatform implements ClipPlatform
         foreach ($videoIds as $id) {
             $video = Cache::get(self::key($this->platform, $id));
             if (is_array($video) && $video['account_id'] === $account->id && $video['is_public']) {
-                $out[$id] = new VideoStats((int) ($video['views'] ?? 0), $video['caption']);
+                $out[$id] = new VideoStats((int) ($video['views'] ?? 0), $video['caption'], $video['likes'] ?? null, $video['comments'] ?? null);
             }
         }
 

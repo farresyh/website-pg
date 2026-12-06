@@ -59,17 +59,32 @@ class BrandCapabilitiesTest extends TestCase
     public function test_each_kind_of_brand_gets_its_own_capabilities(): void
     {
         $this->assertSame(
-            ['membership' => true, 'joki' => true, 'night_market' => true, 'price_list' => true, 'check_id' => true],
+            ['membership' => true, 'joki' => true, 'night_market' => true, 'price_list' => true, 'check_id' => true, 'pekanclip' => false],
             $this->capabilities(),
         );
         $this->assertSame(
-            ['membership' => false, 'joki' => false, 'night_market' => false, 'price_list' => true, 'check_id' => true],
+            ['membership' => false, 'joki' => false, 'night_market' => false, 'price_list' => true, 'check_id' => true, 'pekanclip' => false],
             $this->capabilities(self::OWNED),
         );
         $this->assertSame(
-            ['membership' => false, 'joki' => false, 'night_market' => false, 'price_list' => false, 'check_id' => false],
+            ['membership' => false, 'joki' => false, 'night_market' => false, 'price_list' => false, 'check_id' => false, 'pekanclip' => false],
             $this->capabilities(self::AFFILIATE),
         );
+    }
+
+    /**
+     * ADR-148 SEO/GEO addendum G8: after PekanClip's launch the primary brand links to it; no
+     * other brand ever does (ADR-140: another brand never names the primary), and closing
+     * sign-ups later keeps the link (G3: the launch is once).
+     */
+    public function test_pekanclip_is_offered_by_the_primary_brand_only_after_launch(): void
+    {
+        PlatformSettings::current()->update(['clipper_signups_open' => true]);
+        PlatformSettings::current()->update(['clipper_signups_open' => false]);
+
+        $this->assertTrue($this->capabilities()['pekanclip']);
+        $this->assertFalse($this->capabilities(self::OWNED)['pekanclip']);
+        $this->assertFalse($this->capabilities(self::AFFILIATE)['pekanclip']);
     }
 
     public function test_every_capability_matches_its_own_endpoint_on_every_brand(): void

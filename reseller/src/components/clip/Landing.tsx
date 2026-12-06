@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import { CampaignCardTile, CampaignStatusBadge } from "@/components/clip/blocks";
 import { useClip } from "@/components/clip/ClipLocale";
-import { Badge, BudgetBar, ButtonLink, Eyebrow, Mono, PlatformChip, RateBadge, rm, rmShort } from "@/components/clip/kit";
-import { getOpenCampaigns, getSignupStatus, type CampaignCard, type ClipRules } from "@/lib/clip/api";
+import { Badge, BudgetBar, ButtonLink, Eyebrow, Mono, PlatformChip, RateBadge, rm } from "@/components/clip/kit";
+import { getOpenCampaigns, getSignupStatus, type CampaignCard, type ClipRules, type ClipSiteStatus } from "@/lib/clip/api";
 import { fill } from "@/lib/clip/i18n";
+import { ruleVars } from "@/lib/clip/rules";
 
 /**
  * ADR-148 PR 8 follow-up, visual refine (founder, 2026-12-04, from a design review): on the
@@ -147,22 +148,27 @@ function Calculator({ rules }: { rules: ClipRules }) {
   );
 }
 
-export default function Landing() {
+/**
+ * SEO/GEO addendum G5: the status comes from the server render, so the first HTML (what search
+ * engines, AI engines and link previews read) already carries the figures. Only when the server
+ * could not read it does the browser ask again.
+ */
+export default function Landing({ initialStatus }: { initialStatus: ClipSiteStatus | null }) {
   const { t } = useClip();
-  const [status, setStatus] = useState<{ open: boolean; rules: ClipRules } | null>(null);
+  const [status, setStatus] = useState<ClipSiteStatus | null>(initialStatus);
   const [campaigns, setCampaigns] = useState<CampaignCard[] | null>(null);
 
   useEffect(() => {
-    getSignupStatus().then((s) => setStatus({ open: s.open, rules: s.rules }), () => null);
+    if (initialStatus === null) getSignupStatus().then(setStatus, () => null);
     getOpenCampaigns().then((r) => setCampaigns(r.campaigns), () => setCampaigns([]));
-  }, []);
+  }, [initialStatus]);
 
   const rules = status?.rules ?? null;
-  const vars = rules
-    ? { min: rmShort(rules.rate_min_sen), max: rmShort(rules.rate_max_sen), days: rules.tracking_days, first: rules.payout_first_day, last: rules.payout_last_day, my: rmShort(rules.payout_min_my_sen), abroad: rmShort(rules.payout_min_foreign_sen) }
-    : null;
+  const vars = rules ? ruleVars(rules) : null;
   const text = (s: string) => (vars ? fill(s, vars) : s);
   const closed = status?.open === false;
+  // G3: after the launch a closed sign-up is a pause, not "opening soon".
+  const paused = closed && status?.launched === true;
   const heroRate = campaigns?.[0]?.rate_per_1k_sen ?? (rules ? Math.min(Math.max(200, rules.rate_min_sen), rules.rate_max_sen) : null);
 
   return (
@@ -200,7 +206,7 @@ export default function Landing() {
           {closed ? (
             <p className="inline-flex items-center gap-2 rounded-full border border-pc-outline-variant bg-pc-card px-3 py-1.5 text-sm">
               <span aria-hidden className="size-2 rounded-full bg-pc-warning ring-2 ring-pc-ink/20" />
-              <span className="font-semibold">{t.landing.signupsSoon}</span>
+              <span className="font-semibold">{paused ? t.landing.signupsPaused : t.landing.signupsSoon}</span>
             </p>
           ) : (
             rules && <Mono className="block text-sm text-pc-muted">{t.landing.heroLine}</Mono>
@@ -350,7 +356,7 @@ export default function Landing() {
           <div aria-hidden className="absolute right-[30%] top-0 hidden h-full w-6 -skew-x-[18deg] bg-pc-cyan md:block" />
           <div className="relative max-w-lg">
             <h2 className="font-pc-display text-[28px] font-bold text-pc-page sm:text-[36px]">{t.landing.ctaTitle}</h2>
-            <p className="mt-2 text-pc-page/80">{closed ? t.landing.closedText : t.landing.ctaText}</p>
+            <p className="mt-2 text-pc-page/80">{paused ? t.landing.pausedText : closed ? t.landing.closedText : t.landing.ctaText}</p>
             <ButtonLink href={closed ? "#campaigns" : "/signup"} variant="primary" className="mt-5">
               {closed ? t.landing.seeCampaigns : t.landing.openCta}
             </ButtonLink>

@@ -9,15 +9,14 @@ import { en, type Dictionary } from "./dict/en.ts";
 import { id } from "./dict/id.ts";
 import { ms } from "./dict/ms.ts";
 
-export const LOCALES = ["ms", "id", "en"] as const;
-export type Locale = (typeof LOCALES)[number];
-export const DEFAULT_LOCALE: Locale = "ms";
-export const LOCALE_COOKIE = "pekanclip_lang";
+import { CLIP_LOCALES, type ClipLocale } from "./locale-path.ts";
+
+export { DEFAULT_LOCALE, LOCALE_COOKIE } from "./locale-path.ts";
+export const LOCALES = CLIP_LOCALES;
+export type Locale = ClipLocale;
 export const LOCALE_LABELS: Record<Locale, string> = { ms: "Bahasa Melayu", id: "Bahasa Indonesia", en: "English" };
 
-export function isLocale(value: unknown): value is Locale {
-  return typeof value === "string" && (LOCALES as readonly string[]).includes(value);
-}
+export { isClipLocale as isLocale } from "./locale-path.ts";
 
 export type { Dictionary };
 

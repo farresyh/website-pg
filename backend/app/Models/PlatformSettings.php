@@ -48,6 +48,7 @@ class PlatformSettings extends Model
         'clip_review_sample_percent',
         'clip_review_earnings_sen',
         'clip_spike_hold_sen',
+        'clip_spike_like_pass_bp',
         'clip_payout_min_my_sen',
         'clip_payout_min_foreign_sen',
         'clip_tt_fee_sen',
@@ -91,10 +92,12 @@ class PlatformSettings extends Model
         'bot_command_max_age_minutes' => 'integer',
         'partner_applications_open' => 'boolean',
         'clipper_signups_open' => 'boolean',
+        'clipper_launched_at' => 'datetime',
         'clip_review_first_n' => 'integer',
         'clip_review_sample_percent' => 'integer',
         'clip_review_earnings_sen' => 'integer',
         'clip_spike_hold_sen' => 'integer',
+        'clip_spike_like_pass_bp' => 'integer',
         'clip_payout_min_my_sen' => 'integer',
         'clip_payout_min_foreign_sen' => 'integer',
         'clip_tt_fee_sen' => 'integer',
@@ -129,6 +132,24 @@ class PlatformSettings extends Model
         return ['name' => $this->company_legal_name, 'reg_no' => $this->company_reg_no, 'address' => $this->company_address];
     }
 
+    /**
+     * ADR-148 SEO/GEO addendum G3: the first opening of PekanClip sign-ups is its launch, set
+     * here so every writer of the switch records it, and never cleared (not fillable).
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (self $settings) {
+            if ($settings->clipper_signups_open && $settings->clipper_launched_at === null) {
+                $settings->clipper_launched_at = now();
+            }
+        });
+    }
+
+    public function pekanClipLaunched(): bool
+    {
+        return $this->clipper_launched_at !== null;
+    }
+
     public static function current(): self
     {
         // Every default is given explicitly, not left to the column's
@@ -159,6 +180,8 @@ class PlatformSettings extends Model
             // Decision 30 (b) and consent addendum C5.
             'clip_review_earnings_sen' => 1000,
             'clip_spike_hold_sen' => 2000,
+            // C6 (TikTok's 2026-12-06 grant): a spike at 3% likes per view or more is not held.
+            'clip_spike_like_pass_bp' => 300,
             'clip_payout_min_my_sen' => 5000,
             'clip_payout_min_foreign_sen' => 10000,
             'clip_tt_fee_sen' => 1468,

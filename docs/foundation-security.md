@@ -61,7 +61,7 @@ Two gateways, chosen per payment method: CHIP (FPX, DuitNow QR) and HitPay (Touc
 
 ## 5a. PekanClip (ADR-148)
 
-- [ ] PekanClip moves real money (clipper credits and payouts, `ClipperPayoutService`) behind its own login (`pekanclip_session`, TikTok and Google OAuth). It has not yet been reviewed against this checklist; until it is, review a PekanClip change against sections 1–3 by hand.
+- [ ] PekanClip moves real money (clipper credits and payouts, `ClipperPayoutService`) behind its own login (`pekanclip_session`, TikTok and Google OAuth). Reviewed against sections 1–4 and 7 on 2026-12-06 ([ADR-148](./adr/ADR-148-campaign-clippers.md) 2026-12-06 addendum): the money path passed; the consent and data findings are fixed (12-hour TikTok query rule, account closure, hourly pruning, screenshots and refreshed tokens deleted with a disconnect). The auth findings are fixed in the next addendum: sign-in straight to Laravel (real client IPs, clipper and portal), the TikTok connect bound to its tab, unverified sign-ups discarded after 24 hours, the TT fee re-checked at approval.
 
 ## 6. Supplier Integration
 

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { SESSION_COOKIE_NAME } from "@/lib/auth";
 import { CLIP_SESSION_COOKIE } from "@/lib/clip/session";
+import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALE_HEADER, isClipLocale, isClippersHost, parseLocalizedPath } from "@/lib/clip/locale-path";
 
 /**
  * Next.js 16 renamed `middleware.ts` to `proxy.ts` (same mechanism).
@@ -20,7 +21,8 @@ import { CLIP_SESSION_COOKIE } from "@/lib/clip/session";
  * `/forgot-password` there are the clipper ones). Every other host 404s `/clip`. Signed-out
  * visitors to `/home` go to `/login`; the backend still authorizes every call.
  */
-const CLIP_PUBLIC = new Set(["/", "/signup", "/login", "/set-password", "/forgot-password", "/terms", "/privacy", "/auth/google"]);
+// The public language pages (`/`, `/terms`, `/privacy` and their `/id`, `/en` forms) are parseLocalizedPath()'s.
+const CLIP_PUBLIC = new Set(["/signup", "/login", "/set-password", "/forgot-password", "/auth/google"]);
 const CLIP_SIGNED_IN = new Set(["/dashboard", "/campaigns", "/clips", "/earnings", "/accounts", "/profile"]);
 // ADR-148 G8: a campaign page, `/campaigns/<id>`.
 const isClipSignedIn = (path: string) => CLIP_SIGNED_IN.has(path) || /^\/campaigns\/\d+$/.test(path);
@@ -29,12 +31,14 @@ function clipperHost(request: NextRequest): NextResponse {
   const { pathname } = request.nextUrl;
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
   const hasSession = request.cookies.has(CLIP_SESSION_COOKIE);
+  // SEO/GEO addendum G2: a public page's language is in its URL; every other page's is the cookie.
+  const localized = parseLocalizedPath(path);
 
   // G8: the signed-in home moved from /home to /dashboard.
   if (path === "/home") {
     return NextResponse.redirect(new URL("/dashboard", request.url));
   }
-  if (!CLIP_PUBLIC.has(path) && !isClipSignedIn(path)) {
+  if (localized === null && !CLIP_PUBLIC.has(path) && !isClipSignedIn(path)) {
     return new NextResponse("Not found", { status: 404 });
   }
   if (isClipSignedIn(path) && !hasSession) {
@@ -47,10 +51,22 @@ function clipperHost(request: NextRequest): NextResponse {
     return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 
+  const saved = request.cookies.get(LOCALE_COOKIE)?.value;
+  const locale = localized?.locale ?? (isClipLocale(saved) ? saved : DEFAULT_LOCALE);
+  const headers = new Headers(request.headers);
+  headers.set(LOCALE_HEADER, locale);
+
   const url = request.nextUrl.clone();
-  url.pathname = path === "/" ? "/clip" : `/clip${path}`;
-  const response = NextResponse.rewrite(url);
-  response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  const page = localized?.page ?? path;
+  url.pathname = page === "/" ? "/clip" : `/clip${page}`;
+  const response = NextResponse.rewrite(url, { request: { headers } });
+  if (localized) {
+    // The page's URL chose the language: sign-up and the signed-in pages continue in it.
+    response.cookies.set(LOCALE_COOKIE, locale, { path: "/", maxAge: 31_536_000, sameSite: "lax" });
+  } else {
+    // G4: only the public language pages may be indexed, and their own metadata says when (G3).
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  }
   return response;
 }
 
@@ -61,7 +77,7 @@ const isApplicationPath = (pathname: string) =>
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const host = (request.headers.get("host") ?? "").toLowerCase();
-  if (host.startsWith("clippers.")) {
+  if (isClippersHost(host)) {
     return clipperHost(request);
   }
   if (isClipPath(pathname)) {
@@ -113,6 +129,7 @@ export const config = {
   // Everything except Next internals, the API route handlers, and static
   // files. `images/` holds public artwork (the payment marks, ADR-128);
   // the image optimizer fetches it without the session cookie, so it must
-  // not be sent to /login.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|images/|api/).*)"],
+  // not be sent to /login. `robots.txt`, `sitemap.xml` and `llms.txt` answer per host
+  // themselves (ADR-148 SEO/GEO addendum G7).
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|images/|api/|robots\\.txt|sitemap\\.xml|llms\\.txt).*)"],
 };

@@ -4,8 +4,13 @@ namespace App\Services\Clipper;
 
 use App\Models\AffiliateUser;
 use App\Models\Clipper;
+use App\Models\ClipperPlatformAccount;
 use App\Models\ClipperTermsAcceptance;
+use App\Models\LedgerAccount;
+use App\Models\LedgerEntry;
 use App\Services\Auth\AccountOwnerType;
+use App\Services\Clip\ClipperPlatformAccountService;
+use App\Services\Clip\ClipRefused;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
 use App\Services\Membership\PlunkMailer;
@@ -33,6 +38,7 @@ final class ClipperAccountService
         private readonly PasswordBrokerFactory $brokers,
         private readonly PlunkMailer $mailer,
         private readonly LedgerService $ledger,
+        private readonly ClipperPlatformAccountService $platformAccounts,
     ) {}
 
     /**
@@ -196,10 +202,53 @@ final class ClipperAccountService
         return $clipper;
     }
 
+    /** The set-password link's life (the `affiliate_users` broker's 24 hours). */
+    public const PENDING_HOURS = 24;
+
+    /**
+     * Security review 2026-12-06: anyone can sign up with someone else's email and phone, so a
+     * sign-up nobody verified holds them only while its link lives. After that it is discarded,
+     * with its terms record, empty ledger account and reset token (nothing else can exist: an
+     * unverified clipper cannot sign in). Also called when the mailbox owner signs in with
+     * Google, who then signs up with their own answers (revises S2).
+     */
+    public function discardPending(Clipper $clipper): bool
+    {
+        return DB::transaction(function () use ($clipper) {
+            $locked = Clipper::query()->lockForUpdate()->find($clipper->id);
+            if ($locked === null || $locked->email_verified_at !== null) {
+                return false;
+            }
+            $account = LedgerAccount::query()->where('owner_type', LedgerOwnerType::Clipper->value)->where('owner_id', $locked->id);
+            if (LedgerEntry::query()->where('owner_type', LedgerOwnerType::Clipper->value)->where('owner_id', $locked->id)->exists()) {
+                return false; // never happens for an unverified clipper; money is never deleted
+            }
+            $user = $locked->login;
+            if ($user !== null) {
+                DB::table('affiliate_password_reset_tokens')->where('email', $user->email)->delete();
+                $user->tokens()->delete();
+                $user->delete();
+            }
+            ClipperTermsAcceptance::query()->where('clipper_id', $locked->id)->delete();
+            $account->delete();
+            $locked->delete();
+
+            return true;
+        });
+    }
+
+    /** @return int how many expired, unverified sign-ups were discarded */
+    public function discardExpiredPending(): int
+    {
+        return Clipper::query()->whereNull('email_verified_at')->where('created_at', '<', now()->subHours(self::PENDING_HOURS))
+            ->get()->filter(fn (Clipper $c) => $this->discardPending($c))->count();
+    }
+
     /** S5: suspension ends every session at once; EnsureAccountType and login refuse it from then. */
     public function suspend(Clipper $clipper, string $reason): void
     {
         DB::transaction(function () use ($clipper, $reason) {
+            $clipper = $this->lockOpen($clipper);
             $clipper->forceFill(['status' => ClipperStatus::Suspended, 'status_reason' => $reason, 'status_changed_at' => now()])->save();
             $clipper->login?->tokens()->delete();
         });
@@ -207,7 +256,41 @@ final class ClipperAccountService
 
     public function reactivate(Clipper $clipper): void
     {
-        $clipper->forceFill(['status' => ClipperStatus::Active, 'status_reason' => null, 'status_changed_at' => now()])->save();
+        DB::transaction(function () use ($clipper) {
+            $this->lockOpen($clipper)->forceFill(['status' => ClipperStatus::Active, 'status_reason' => null, 'status_changed_at' => now()])->save();
+        });
+    }
+
+    /**
+     * Terms §9, Privacy §4 and TikTok's grant: the clipper asked to close (by email; an admin
+     * acts). Sessions end and the account is marked closed first, so nothing new can connect;
+     * then every platform account goes through disconnect(), the one deletion path. Safe to run
+     * again: a half-finished close (a failure between accounts) is finished by a second run.
+     * The ledger, payout and fraud records stay (decision 43); the balance is still paid.
+     */
+    public function close(Clipper $clipper, string $reason): void
+    {
+        DB::transaction(function () use ($clipper, $reason) {
+            $locked = Clipper::query()->lockForUpdate()->findOrFail($clipper->id);
+            if ($locked->status !== ClipperStatus::Closed) {
+                $locked->forceFill(['status' => ClipperStatus::Closed, 'status_reason' => $reason, 'status_changed_at' => now()])->save();
+            }
+            $locked->login?->tokens()->delete();
+        });
+
+        ClipperPlatformAccount::query()->where('clipper_id', $clipper->id)->whereNull('disconnected_at')->get()
+            ->each(fn (ClipperPlatformAccount $account) => $this->platformAccounts->disconnect($account));
+    }
+
+    /** A closed account is never reopened or suspended over its closure. */
+    private function lockOpen(Clipper $clipper): Clipper
+    {
+        $locked = Clipper::query()->lockForUpdate()->findOrFail($clipper->id);
+        if ($locked->status === ClipperStatus::Closed) {
+            throw new ClipRefused('closed', 'This account is closed.');
+        }
+
+        return $locked;
     }
 
     private function sendLink(AffiliateUser $user, Clipper $clipper): string

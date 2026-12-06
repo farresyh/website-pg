@@ -110,6 +110,14 @@ class PekanClipController extends Controller
         return response()->json(['status' => $clipper->refresh()->status->value]);
     }
 
+    /** Terms §9, TikTok's grant: the clipper asked to close; their platform data goes at once. */
+    public function close(SuspendClipperRequest $request, Clipper $clipper, ClipperAccountService $accounts): JsonResponse
+    {
+        $accounts->close($clipper, $request->validated('reason'));
+
+        return response()->json(['status' => $clipper->refresh()->status->value]);
+    }
+
     public function reactivate(Clipper $clipper, ClipperAccountService $accounts): JsonResponse
     {
         $accounts->reactivate($clipper);
@@ -141,7 +149,7 @@ class PekanClipController extends Controller
     {
         return [
             ...$s->only([
-                'clipper_signups_open', 'clip_review_first_n', 'clip_review_sample_percent', 'clip_review_earnings_sen', 'clip_spike_hold_sen',
+                'clipper_signups_open', 'clip_review_first_n', 'clip_review_sample_percent', 'clip_review_earnings_sen', 'clip_spike_hold_sen', 'clip_spike_like_pass_bp',
                 'clip_payout_min_my_sen', 'clip_payout_min_foreign_sen', 'clip_tt_fee_sen', 'clip_payout_envelope_id',
             ]),
             'envelopes' => BudgetEnvelope::query()->where('is_active', true)->orderBy('id')->get(['id', 'name']),

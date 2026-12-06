@@ -65,6 +65,9 @@ trait ClipPayoutFixtures
         $id = $this->tiktokId(CarbonImmutable::now()->subMinutes(5));
         FakeClipPlatform::publish($this->account, $id, 'Savage #PekanGame', views: $sen * 5);
         $clip = app(ClipSubmissionService::class)->submit($this->clipper, $this->campaign, $this->tiktokLink($id), true);
+        // Due at once without moving the clock (the payout tests pin cut-off times): as if the
+        // submit's own query had been 12 hours ago.
+        $clip->forceFill(['last_checked_at' => now()->subHours(12)])->save();
         app(ClipTrackingService::class)->run();
         $this->assertSame($sen, app(ClipCreditService::class)->netCreditedSen($clip->id));
 

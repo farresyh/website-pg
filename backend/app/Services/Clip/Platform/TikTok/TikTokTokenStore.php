@@ -5,8 +5,10 @@ namespace App\Services\Clip\Platform\TikTok;
 use App\Models\ClipperPlatformAccount;
 use App\Services\Clip\Platform\ClipAccountNeedsReconnect;
 use App\Services\Clip\Platform\ClipPlatformUnavailable;
+use App\Services\Clip\Platform\PlatformTokens;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -59,13 +61,38 @@ final class TikTokTokenStore
 
                     throw new ClipAccountNeedsReconnect('TikTok refused the refresh token.');
                 }
-                $account->forceFill($tokens->columns())->save();
+                $this->store($account, $tokens);
 
                 return $tokens->accessToken;
             });
         } catch (LockTimeoutException) {
             throw new ClipPlatformUnavailable('Another TikTok token refresh is still running.');
         }
+    }
+
+    /**
+     * Stores a refreshed pair under the account's row lock, the lock disconnect() takes: a
+     * disconnect that committed while TikTok was answering wins, and the new token is revoked
+     * rather than written back (security review 2026-12-06; Privacy §4: deleted at once).
+     */
+    private function store(ClipperPlatformAccount $account, PlatformTokens $tokens): void
+    {
+        $stored = DB::transaction(function () use ($account, $tokens) {
+            $locked = ClipperPlatformAccount::query()->lockForUpdate()->findOrFail($account->id);
+            if ($locked->disconnected_at !== null) {
+                return false;
+            }
+            $locked->forceFill($tokens->columns())->save();
+
+            return true;
+        });
+
+        if (! $stored) {
+            $this->api->revoke($tokens->accessToken);
+
+            throw new ClipAccountNeedsReconnect('The TikTok account was disconnected during a token refresh.');
+        }
+        $account->refresh();
     }
 
     /** The account's clips pause and submissions on it ask for a reconnect (M3). */

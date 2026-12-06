@@ -73,19 +73,34 @@ class ClipperGoogleSignInTest extends TestCase
         return $q['code'];
     }
 
-    public function test_a_clipper_signs_in_with_google_and_a_pending_email_becomes_verified(): void
+    public function test_a_clipper_signs_in_with_google(): void
     {
         $clipper = $this->clipper();
-        $clipper->forceFill(['email_verified_at' => null])->save();
-        $email = $clipper->login->email;
-        $this->as(strtoupper($email));
+        $this->as(strtoupper($clipper->login->email));
 
         $location = $this->roundTrip();
         $this->assertStringStartsWith('https://clippers.test/auth/google?code=', $location);
 
         $this->postJson('/api/clipper/oauth/google/exchange', ['code' => self::code($location), 'nonce' => self::NONCE])
             ->assertOk()->assertJsonPath('clipper.id', $clipper->id)->assertJsonStructure(['token']);
-        $this->assertNotNull($clipper->refresh()->email_verified_at);
+    }
+
+    /**
+     * Security review 2026-12-06 (revises S2): an unverified sign-up was typed by someone who never
+     * proved the mailbox, so its owner signing in with Google does not inherit that profile (date
+     * of birth, phone, country): it is discarded and the owner signs up with their own answers.
+     */
+    public function test_google_discards_an_unverified_sign_up_instead_of_adopting_it(): void
+    {
+        $pending = $this->clipper();
+        $pending->forceFill(['email_verified_at' => null])->save();
+        $email = $pending->login->email;
+        $this->as($email);
+
+        $this->postJson('/api/clipper/oauth/google/exchange', ['code' => self::code($this->roundTrip()), 'nonce' => self::NONCE])
+            ->assertOk()->assertJsonPath('signup.email', $email);
+        $this->assertNull(Clipper::query()->find($pending->id));
+        $this->assertSame(0, AffiliateUser::query()->where('email', $email)->count());
     }
 
     public function test_the_code_works_once_and_only_with_the_nonce_that_started_it(): void

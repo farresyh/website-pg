@@ -12,7 +12,7 @@ import { Tag } from "@/components/ui/tag";
 import { ApiError } from "@/lib/api-client";
 import { useClientSession } from "@/hooks/useClientSession";
 import { PLATFORM_LABEL } from "@/lib/clip-terms";
-import { REASON_LABEL, listClipQueue, type ClipQueuePage, type ClipQueueItem } from "@/lib/clips";
+import { REASON_LABEL, likeRate, listClipQueue, type ClipQueuePage, type ClipQueueItem } from "@/lib/clips";
 import ClipReviewDialog from "@/components/clips/ClipReviewDialog";
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "—");
@@ -79,7 +79,10 @@ export default function ClipReviewPage() {
                     <a href={item.video_url} target="_blank" rel="noopener noreferrer" className="text-brand-600 hover:underline">Open the clip ↗</a>
                   ) : "—"}
                 </p>
-                <p className="text-ink-muted">{item.counted_views.toLocaleString()} views counted</p>
+                <p className="text-ink-muted">
+                  {item.counted_views.toLocaleString()} views counted
+                  <LastCheck check={item.latest_check} />
+                </p>
                 <p className="text-theme-xs text-ink-subtle">
                   Posted {when(item.posted_at)} · submitted {when(item.submitted_at)} · disclosure declared {when(item.declared_at)}
                 </p>
@@ -115,4 +118,11 @@ export default function ClipReviewPage() {
       />
     </div>
   );
+}
+
+/** C6: a risk signal beside the public page, never a verdict (TikTok's grant, condition 3). */
+function LastCheck({ check }: { check: ClipQueueItem["latest_check"] }) {
+  const rate = likeRate(check);
+  if (!check || rate === null) return null;
+  return <> · last check {check.likes?.toLocaleString()} likes, {(check.comments ?? 0).toLocaleString()} comments ({rate} likes per view)</>;
 }

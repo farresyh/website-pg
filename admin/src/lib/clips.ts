@@ -20,7 +20,15 @@ export type ClipQueueItem = {
   earlier_reviews: number;
   status: ClipStatusView;
   counted_views: number;
+  /** C6: the last check's counts, review staff only (TikTok's grant). Likes/comments null on YouTube. */
+  latest_check: { checked_at: string; views: number | null; likes: number | null; comments: number | null } | null;
 };
+
+/** Likes per view at the last check, "3.1%"; null when the platform gave no like count. */
+export function likeRate(check: ClipQueueItem["latest_check"]): string | null {
+  if (!check || check.likes === null || !check.views) return null;
+  return `${((check.likes / check.views) * 100).toFixed(1)}%`;
+}
 
 export type ClipQueuePage = { data: ClipQueueItem[]; meta: { current_page: number; last_page: number; total: number } };
 

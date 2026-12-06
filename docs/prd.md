@@ -738,7 +738,7 @@ account; PekanGame's own sales stay supported, and the founder confirmed with
 CHIP that PajoStore may collect payments (2026-11-11). A reseller only buys
 stock through a Purchase Balance top-up. Switch history: build-log.
 
-**Latest release 2026-12-06 (`staging`→`main`, PR #985, founder asked).** Merge `9b18fd04`, box release `84963644`, one migration (`order_payment_receipts`, the receipt switch): item 217 PR 1 and PR 2 (the order payment receipt email, switched off), the HitPay charge-event fix (#972), Popular Picks "View All" removed (#974), and the docs audit. Before it: #970 (2026-12-05). Details and prod checks: `build-log.md`.
+**Latest release 2026-12-06 (`staging`→`main`, PR #988, founder asked).** Merge `efd5af1b`, box release `84967165`, one migration (`affiliate_branding.email_logo_path`): customer emails show the brand logo as a PNG on a white circle, and the order payment receipt sets its own inbox preview line (#987). The receipt is switched on (founder). Before it: #985 (2026-12-06, the order payment receipt, HitPay charge-event fix). Details and prod checks: `build-log.md`.
 
 **Not yet seen on prod:**
 - the first rebate month and claim (ADR-139, from 2026-12-01);
@@ -818,7 +818,7 @@ Status: 🟢 built and in use · 🟡 built, not fully in use (the row says what
 | Storefront (checkout flow) | 🟢 Catalog, checkout, player validation, track order. Complete per-brand themes with CI contrast checks (ADR-150). Per-game How to Buy and a delivery badge; ID fields follow the game's contract; a login form for login games. Step 2 can be browsed before the ID is checked. Redis read cache behind a stale-while-revalidate proxy. Support links open the CS number with a brand prefill. A mobile bottom bar with a centre Menu; a recent-purchases ticker (a switch); the promo field; payment copy that names no gateway. | ADR-062–065, ADR-071, ADR-077–079, ADR-089, ADR-097, ADR-109, ADR-116, ADR-118, ADR-125, ADR-150 |
 | Reseller Price List (`/price-list`) | 🟢 Browse by game, then region, with search and an "Apply to become a reseller" button. Grouping comes from `games.family` / `games.region_label`. | ADR-091 |
 | Game ID Checker | 🟢 `/check-id` with Turnstile, per-IP limits and a provider budget, sharing the MLBB chain with checkout. Only Mobile Legends is listed while the other families' check is off (§16 item 186). A new affiliate domain must be added to the Turnstile widget by hand (§16 item 108). | ADR-123 |
-| PekanClip, campaign clippers | 🟡 Built and released, not launched. Includes: clipper accounts and the `clippers.` site (ms/id/en); campaign clip terms; submission and review; view tracking and credits; payouts through the shared payout seam; TikTok Login Kit (Sandbox only) and Google sign-in; the `/pekanclip` admin panel. Sign-ups are closed (`clipper_signups_open` off, checked 2026-12-06) and there are no production TikTok credentials. Launch checklist: §16 item 203. Security review pending (`foundation-security.md` §5a). | ADR-148 |
+| PekanClip, campaign clippers | 🟡 Built and released, not launched. Includes: clipper accounts and the `clippers.` site (ms/id/en); campaign clip terms; submission and review; view tracking and credits; payouts through the shared payout seam; TikTok Login Kit (Sandbox only) and Google sign-in; the `/pekanclip` admin panel. The site is public at `clippers.pekangame.com` with sign-ups closed (`clipper_signups_open` off), no clippers, and no production TikTok credentials (checked 2026-12-06). Public pages carry their language in the URL (`/`, `/id`, `/en`) and are indexed only from the launch (the first opening of sign-ups). YouTube is not built. Launch checklist and the security review's open fixes: §16 item 203. | ADR-148 |
 | Customer Login (Login Top-up) | 🟢 The customer's game login is kept in encrypted `order_credentials`, left out of DB dumps, and wiped by a 15-minute sweep within per-game ceilings. A super_admin reveals or replaces it behind step-up, with an audit row. The identifier is masked everywhere. The supplier gets a short link `/s/<token>`. | ADR-124, ADR-125, ADR-126 |
 | Joki MLBB | 🟡 Built, not on sale: the global switch is off (§14). Rank boosting from Epic up through the one checkout, an assignment pool of penjoki, progress updates, Admin → Joki, the `/joki` calculator. | ADR-126 |
 | Partner portal UI | 🟢 On the ADR-104 tokens and the admin's generated `components/ui` kit. Grouped nav shell, dashboards, orders, Purchase Balance, earnings, withdrawal, settings, forgot password. | ADR-104, ADR-112, ADR-128, ADR-131 |
@@ -863,7 +863,7 @@ before building.
 - **150** Promote Membership and Night Market to buyers: an order-status-page banner first, then a receipt line once the founder has asked the lawyer. Details below.
 
 **C. Founder actions (no code)**
-- **203** PekanClip launch ([ADR-148](./adr/ADR-148-campaign-clippers.md)): all eight build PRs are released; launch waits on TikTok App Review, the YouTube audit, the accountant's answers, DNS and the launch checklist, and a security review against `foundation-security.md` §5a. Details below.
+- **203** PekanClip launch ([ADR-148](./adr/ADR-148-campaign-clippers.md)): all eight build PRs are released and the site is public with sign-ups closed; launch waits on the security review's fixes (PR A, PR B), TikTok App Review, a YouTube build and its audit, and the accountant's answers. Details below.
 - **85** Membership WhatsApp reminder: released with its switch off; the founder switches it on and opts in from a real member, then a release drops `night_market_alerts`. Details below.
 - **158** Grade the CS assistant's drafts; PR 4 (Live) is built once a category meets the Live gate ([ADR-136](./adr/ADR-136-customer-support-assistant.md)). Details below.
 - **206** Ask the outside accountant about invoices / e-Invoice for reseller top-ups and affiliate commission. Details below.
@@ -1248,16 +1248,18 @@ before building.
      admin like-rate check, calibrated on @pekangame's own Studio data.
      **State (2026-12-06):** all eight build PRs are released (last via
      #955), inert on prod: sign-ups closed, no production TikTok
-     credentials. Build history: build-log 2026-12-01 to 2026-12-04.
-     **Launch checklist** (ADR-148 hardening addendum):
-     - [ ] TikTok's answer to the like/comment-count request (C6, sent 2026-12-02)
-     - [ ] TikTok App Review
-     - [ ] the YouTube API Compliance Audit (needs the site public)
+     credentials. Build history: build-log 2026-12-01 to 2026-12-06.
+     **Launch checklist** (ADR-148 hardening and 2026-12-06 addenda):
+     - [x] TikTok's answer to C6: granted 2026-12-06, as review signals (built in PR A)
+     - [x] DNS and a Vercel domain for `clippers.pekangame.com`; `CLIPPERS_URL` on the backend `.env` (Turnstile already covers `pekangame.com` subdomains)
+     - [x] the payout envelope: Marketing Budget
+     - [ ] security review against `foundation-security.md` §5a: done 2026-12-06, every finding fixed in PR A (consent and data) and PR B (auth, TT fee); ticked once both are released
+     - [ ] SEO/GEO (ADR-148 SEO/GEO addendum): built, released with PR A and PR B; then Search Console for `pekangame.com` (which Google account owns it, or a Domain property via a Cloudflare TXT record)
+     - [ ] TikTok App Review, after PR A, PR B and SEO/GEO are released (forms use `/en/terms`, `/en/privacy`)
+     - [ ] YouTube: the provider and channel connect are not built; build them, then the YouTube API Compliance Audit
      - [ ] the accountant's answers (decision 15, S21), before the first payout
-     - [ ] DNS and a Vercel domain for `clippers.pekangame.com`; `CLIPPERS_URL` on the backend `.env`; the Turnstile hostname
-     - [ ] the payout envelope chosen in PekanClip → Settings
-     - [ ] a security review against `foundation-security.md` §5a
-     - [ ] then the founder opens sign-ups (PekanClip → Settings)
+     - [ ] then the founder opens sign-ups (PekanClip → Settings): this is the launch, from which the public pages are indexed and pekangame.com's footer links to PekanClip
+     - [ ] optional: the founder buys `pekanclip.com`; a Cloudflare 301 to `clippers.pekangame.com`
 
 217. **Order payment receipt by email** ([ADR-116](./adr/ADR-116-customer-order-notifications-over-whatsapp.md)
      2026-12-06 addendum and its second addendum, after a second stress
@@ -1277,8 +1279,10 @@ before building.
      (founder), a DMARC record for `pekangame.com` (`p=none`, build-log),
      resellers told about portal Add Balance (founder). Then switch on,
      check one real receipt in the database and an inbox, then turn CHIP's
-     "Notify customers about successful payments" off. Open: those switch-on
-     steps (founder).
+     "Notify customers about successful payments" off. Switched on and
+     checked by the founder on 2026-12-06; the email logo and preview-line
+     fix (ADR-116 fourth addendum) released in #988. Open: CHIP's toggle
+     off (founder).
 
 212. **Touch 'n Go through HitPay, and gateway-neutral payment and settlement seams**
      ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-04 addendum, Accepted). HitPay's
