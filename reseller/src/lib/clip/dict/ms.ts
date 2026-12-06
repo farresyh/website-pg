@@ -181,7 +181,7 @@ export const ms: Dictionary = {
     confirm: "Ya, putuskan",
     cancel: "Batal",
     seeTitle: "Apa yang kami boleh lihat",
-    see: "Nama paparan dan gambar profil anda; bilangan view dan kapsyen klip yang anda hantar.",
+    see: "Nama paparan dan gambar profil anda; bilangan view, like dan komen serta kapsyen klip yang anda hantar.",
     youtubeSoon: "Sambungan YouTube dibuka setelah YouTube meluluskan akses kami.",
     justConnected: "TikTok disambung.",
     disconnected: "Sambungan akaun diputuskan.",

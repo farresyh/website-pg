@@ -181,7 +181,7 @@ export const id: Dictionary = {
     confirm: "Ya, putuskan",
     cancel: "Batal",
     seeTitle: "Apa yang dapat kami lihat",
-    see: "Nama tampilan dan foto profil Anda; jumlah views dan caption klip yang Anda kirim.",
+    see: "Nama tampilan dan foto profil Anda; jumlah views, like, dan komentar serta caption klip yang Anda kirim.",
     youtubeSoon: "Koneksi YouTube dibuka setelah YouTube menyetujui akses kami.",
     justConnected: "TikTok terhubung.",
     disconnected: "Akun diputuskan.",
