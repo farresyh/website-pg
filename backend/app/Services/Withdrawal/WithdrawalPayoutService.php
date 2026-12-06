@@ -186,6 +186,10 @@ final class WithdrawalPayoutService
             return false;
         }
 
+        // The fee was below the payout when set; a smaller payout must still clear it (security
+        // review 2026-12-06). A throw here rolls the approval back: the admin corrects the fee.
+        self::assertFeeBelowPayout($locked->transfer_fee_sen ?? 0, $available);
+
         WithdrawalChange::query()->create([
             'withdrawal_id' => $locked->id, 'field' => WithdrawalChange::AMOUNT, 'old_value' => $locked->amount, 'new_value' => $available,
             'admin_user_id' => $admin->id, 'reason' => 'Shrunk at approval: reversals or clips sent to review since the ticket opened',
@@ -195,14 +199,23 @@ final class WithdrawalPayoutService
         return true;
     }
 
+    /** The one check of a clipper ticket's TT fee: never negative, always below what is sent. */
+    private static function assertFeeBelowPayout(int $feeSen, int $amountSen): void
+    {
+        if ($feeSen < 0 || $feeSen >= $amountSen) {
+            throw ValidationException::withMessages(['transfer_fee_sen' => [sprintf(
+                'The transfer fee must be less than the payout (RM%s). Correct the fee first.',
+                number_format($amountSen / 100, 2),
+            )]]);
+        }
+    }
+
     private function changeTransferFee(Withdrawal $locked, int $feeSen, AdminUser $by, string $reason): void
     {
         if ($locked->bank_country === null || $locked->bank_country === 'MY') {
             throw ValidationException::withMessages(['transfer_fee_sen' => ['A payout to a Malaysian bank has no transfer fee.']]);
         }
-        if ($feeSen < 0 || $feeSen >= $locked->amount) {
-            throw ValidationException::withMessages(['transfer_fee_sen' => ['The transfer fee must be less than the payout.']]);
-        }
+        self::assertFeeBelowPayout($feeSen, $locked->amount);
 
         WithdrawalChange::query()->create([
             'withdrawal_id' => $locked->id, 'field' => WithdrawalChange::TRANSFER_FEE, 'old_value' => $locked->transfer_fee_sen, 'new_value' => $feeSen,

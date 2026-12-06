@@ -1253,7 +1253,7 @@ before building.
      - [x] TikTok's answer to C6: granted 2026-12-06, as review signals (built in PR A)
      - [x] DNS and a Vercel domain for `clippers.pekangame.com`; `CLIPPERS_URL` on the backend `.env` (Turnstile already covers `pekangame.com` subdomains)
      - [x] the payout envelope: Marketing Budget
-     - [ ] security review against `foundation-security.md` §5a: done 2026-12-06; PR A (consent and data fixes: 12-hour rule, account closure, pruning, screenshots, token refresh, Privacy) on its way; PR B (shared Vercel IP on clipper and portal login, TikTok connect CSRF, stale pending sign-ups, TT fee re-check) next
+     - [ ] security review against `foundation-security.md` §5a: done 2026-12-06, every finding fixed in PR A (consent and data) and PR B (auth, TT fee); ticked once both are released
      - [ ] TikTok App Review, after PR A and PR B are released
      - [ ] YouTube: the provider and channel connect are not built; build them, then the YouTube API Compliance Audit
      - [ ] the accountant's answers (decision 15, S21), before the first payout

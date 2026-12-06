@@ -3,40 +3,13 @@ import { cookies } from "next/headers";
 import { SESSION_COOKIE_NAME } from "@/lib/auth";
 
 /**
- * Server-side proxy for Laravel's POST /api/affiliate/login (ADR-058 58a).
- * Mirrors `admin/src/app/api/login/route.ts`:
- *  1. the real Sanctum token + affiliate payload go back to the client as
- *     JSON (for direct browser -> Laravel calls, ADR-009);
- *  2. a presence-only httpOnly cookie is set so `proxy.ts` can redirect
- *     signed-out visitors without a round trip — it never holds the token.
+ * ADR-058 58a: sets the presence-only cookie behind `proxy.ts`'s redirect gate, after the browser
+ * has signed in against Laravel's POST /api/affiliate/login directly (the login page). Mirrors
+ * `admin/src/app/api/login/route.ts` (ADR-121). It never holds the token and is not a security
+ * boundary. Security review 2026-12-06: Laravel used to be called from here, so it saw Vercel's
+ * IP and every partner shared one login rate limit.
  */
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://backend.test";
-
-export async function POST(request: Request) {
-  const body = await request.json().catch(() => null);
-
-  if (!body?.email || !body?.password) {
-    return NextResponse.json(
-      { message: "Email and password are required." },
-      { status: 422 },
-    );
-  }
-
-  const laravelResponse = await fetch(`${API_BASE_URL}/api/affiliate/login`, {
-    method: "POST",
-    headers: { Accept: "application/json", "Content-Type": "application/json" },
-    body: JSON.stringify({ email: body.email, password: body.password }),
-  });
-
-  const payload = await laravelResponse.json().catch(() => null);
-
-  if (!laravelResponse.ok) {
-    return NextResponse.json(
-      { message: payload?.message ?? "Login failed.", errors: payload?.errors },
-      { status: laravelResponse.status },
-    );
-  }
-
+export async function POST() {
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE_NAME, "1", {
     httpOnly: true,
@@ -45,5 +18,5 @@ export async function POST(request: Request) {
     path: "/",
   });
 
-  return NextResponse.json(payload);
+  return NextResponse.json({ ok: true });
 }

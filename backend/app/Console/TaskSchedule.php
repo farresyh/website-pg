@@ -89,6 +89,7 @@ class TaskSchedule
         'digiflazz-seller-optimizer',
         'digiflazz-seller-optimizer-requested',
         'clip-snapshot-pruning',
+        'clipper-unverified-discard',
         'order-payment-receipt-sweep',
     ];
 
@@ -265,6 +266,12 @@ class TaskSchedule
         $schedule->command('clip:track')
             ->hourly()
             ->name('clip-tracking')
+            ->withoutOverlapping($overlap);
+
+        // ADR-148 2026-12-06 addendum: a sign-up nobody verified in 24 hours frees its email and phone.
+        $schedule->command('clipper:discard-unverified')
+            ->hourly()
+            ->name('clipper-unverified-discard')
             ->withoutOverlapping($overlap);
 
         // ADR-148 decision 43 and TikTok's 2026-12-06 grant: raw clip checks are kept no more

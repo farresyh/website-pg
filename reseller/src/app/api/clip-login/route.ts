@@ -3,29 +3,13 @@ import { cookies } from "next/headers";
 import { CLIP_SESSION_COOKIE } from "@/lib/clip/session";
 
 /**
- * ADR-148 (PekanClip): the clipper sign-in, mirroring `app/api/login` for the portal. The token
- * and profile go back as JSON (the browser calls Laravel directly, ADR-009); the presence-only
- * cookie lets `proxy.ts` gate the signed-in pages. It never holds the token.
+ * ADR-148 (PekanClip): sets the presence-only cookie behind `proxy.ts`'s redirect gate, after the
+ * browser has signed in against Laravel directly (password or Google; `lib/clip/api.ts`). It never
+ * sees or holds the token, and it is not a security boundary: every clipper page's data comes
+ * from Laravel with the bearer token. Security review 2026-12-06: Laravel used to be called from
+ * here, so it saw Vercel's IP and every clipper shared one login rate limit.
  */
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://backend.test";
-
-export async function POST(request: Request) {
-  const body = await request.json().catch(() => null);
-  if (!body?.email || !body?.password) {
-    return NextResponse.json({ message: "Email and password are required." }, { status: 422 });
-  }
-
-  const laravel = await fetch(`${API_BASE_URL}/api/clipper/login`, {
-    method: "POST",
-    headers: { Accept: "application/json", "Content-Type": "application/json" },
-    body: JSON.stringify({ email: body.email, password: body.password }),
-  });
-  const payload = await laravel.json().catch(() => null);
-
-  if (!laravel.ok) {
-    return NextResponse.json({ message: payload?.message ?? "Sign-in failed.", errors: payload?.errors }, { status: laravel.status });
-  }
-
+export async function POST() {
   (await cookies()).set(CLIP_SESSION_COOKIE, "1", {
     httpOnly: true,
     sameSite: "lax",
@@ -33,5 +17,5 @@ export async function POST(request: Request) {
     path: "/",
   });
 
-  return NextResponse.json(payload);
+  return NextResponse.json({ ok: true });
 }

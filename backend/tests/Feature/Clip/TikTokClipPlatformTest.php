@@ -24,6 +24,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Lottery;
+use Illuminate\Testing\TestResponse;
 use Tests\Support\ClipFixtures;
 use Tests\TestCase;
 
@@ -36,6 +37,8 @@ class TikTokClipPlatformTest extends TestCase
 {
     use ClipFixtures;
     use RefreshDatabase;
+
+    private const NONCE = 'aina-tab-nonce-0001';
 
     private const TOKEN = 'https://open.tiktokapis.com/v2/oauth/token/';
 
@@ -231,7 +234,7 @@ class TikTokClipPlatformTest extends TestCase
             self::USER => Http::response(['data' => ['user' => ['open_id' => 'open-1', 'display_name' => 'Aina Clips', 'avatar_url' => 'https://p16.tiktokcdn.com/a.jpg']], 'error' => ['code' => 'ok']]),
         ]);
 
-        $this->get("/api/clipper/oauth/tiktok/callback?code=c1&state={$state}")->assertRedirect('https://clippers.test/accounts?connected=tiktok');
+        $this->finishConnect($state)->assertOk()->assertJsonPath('connected', 'tiktok');
 
         $this->account->refresh();
         $this->assertSame(['access-9', 'refresh-9', 'Aina Clips', null], [$this->account->access_token, $this->account->refresh_token, $this->account->display_name, $this->account->reauth_required_at]);
@@ -243,7 +246,7 @@ class TikTokClipPlatformTest extends TestCase
         $state = $this->startConnect();
         Http::fake([self::TOKEN => Http::response([...self::tokens('9'), 'open_id' => 'open-2', 'scope' => 'user.info.basic']), self::REVOKE => Http::response([])]);
 
-        $this->get("/api/clipper/oauth/tiktok/callback?code=c1&state={$state}")->assertRedirect('https://clippers.test/accounts?error=scope_missing');
+        $this->finishConnect($state)->assertStatus(422)->assertJsonPath('reason', 'scope_missing');
 
         $this->assertSame(1, ClipperPlatformAccount::query()->count());
         Http::assertSent(fn (Request $r) => $r->url() === self::REVOKE && $r['token'] === 'access-9');
@@ -260,7 +263,7 @@ class TikTokClipPlatformTest extends TestCase
             self::REVOKE => Http::response([]),
         ]);
 
-        $this->get("/api/clipper/oauth/tiktok/callback?code=c1&state={$state}")->assertRedirect('https://clippers.test/accounts?error=account_taken');
+        $this->finishConnect($state)->assertStatus(422)->assertJsonPath('reason', 'account_taken');
         $this->assertSame(0, ClipperPlatformAccount::query()->where('clipper_id', $other->id)->count());
         Http::assertSent(fn (Request $r) => $r->url() === self::REVOKE);
     }
@@ -270,14 +273,46 @@ class TikTokClipPlatformTest extends TestCase
         $state = $this->startConnect();
         Http::fake([self::TOKEN => Http::response(self::tokens('9')), self::USER => Http::response(['data' => ['user' => []], 'error' => ['code' => 'ok']])]);
 
-        $this->get("/api/clipper/oauth/tiktok/callback?code=c1&state={$state}")->assertRedirect('https://clippers.test/accounts?connected=tiktok');
+        $first = $this->get("/api/clipper/oauth/tiktok/callback?code=c1&state={$state}")->headers->get('Location');
+        $this->assertStringStartsWith('https://clippers.test/accounts?tiktok=', $first);
         // Live Sandbox test 2026-12-03: the browser hit the callback twice; the second hit must
-        // not show "expired" over a connection that worked, nor exchange the code again.
-        $this->get("/api/clipper/oauth/tiktok/callback?code=c1&state={$state}")->assertRedirect('https://clippers.test/accounts?connected=tiktok');
+        // not show "expired" over a connection that worked.
+        $this->get("/api/clipper/oauth/tiktok/callback?code=c1&state={$state}")->assertRedirect($first);
+        $this->postJson('/api/clipper/accounts/tiktok/finish', ['code' => self::connectCode($first), 'nonce' => self::NONCE])->assertOk();
+        $this->postJson('/api/clipper/accounts/tiktok/finish', ['code' => self::connectCode($first), 'nonce' => self::NONCE])
+            ->assertStatus(422)->assertJsonPath('reason', 'connect_expired');
         $this->travel(3)->minutes();
         $this->get("/api/clipper/oauth/tiktok/callback?code=c1&state={$state}")->assertRedirect('https://clippers.test/accounts?error=connect_expired');
         $this->get('/api/clipper/oauth/tiktok/callback?code=c1&state=forged')->assertRedirect('https://clippers.test/accounts?error=connect_expired');
         Http::assertSentCount(2);
+    }
+
+    /**
+     * Security review 2026-12-06 (connect CSRF): Budi starts a connect and sends the TikTok link to
+     * Aina. She approves on TikTok, the callback lands in her browser, and her tab finishes it as
+     * herself: refused, nothing is exchanged with TikTok, and her TikTok is not tied to Budi.
+     */
+    public function test_a_connect_link_sent_to_someone_else_connects_nothing(): void
+    {
+        $budi = $this->clipper('Budi');
+        $this->actingAsClipper($budi);
+        $state = $this->getConnectState('budi-tab-nonce-0001');
+        Http::fake();
+
+        $this->actingAsClipper($this->clipper); // Aina's own tab and session, her own nonce
+        $this->finishConnect($state)->assertStatus(422)->assertJsonPath('reason', 'connect_expired');
+
+        Http::assertNothingSent();
+        $this->assertSame(0, ClipperPlatformAccount::query()->where('clipper_id', $budi->id)->count());
+    }
+
+    public function test_finishing_needs_the_nonce_of_the_tab_that_started(): void
+    {
+        $state = $this->startConnect();
+        Http::fake();
+
+        $this->finishConnect($state, 'another-tab-nonce-01')->assertStatus(422)->assertJsonPath('reason', 'connect_expired');
+        Http::assertNothingSent();
     }
 
     public function test_connect_is_closed_where_tiktok_is_not_configured(): void
@@ -285,13 +320,13 @@ class TikTokClipPlatformTest extends TestCase
         config(['clip.drivers.tiktok' => null]);
         $this->actingAsClipper($this->clipper);
 
-        $this->postJson('/api/clipper/accounts/tiktok/connect')->assertStatus(422)->assertJsonPath('reason', 'platform_unavailable');
+        $this->postJson('/api/clipper/accounts/tiktok/connect', ['nonce' => self::NONCE])->assertStatus(422)->assertJsonPath('reason', 'platform_unavailable');
     }
 
     public function test_the_authorize_url_asks_for_exactly_the_consented_scopes(): void
     {
         $this->actingAsClipper($this->clipper);
-        $url = $this->postJson('/api/clipper/accounts/tiktok/connect')->assertOk()->json('url');
+        $url = $this->postJson('/api/clipper/accounts/tiktok/connect', ['nonce' => self::NONCE])->assertOk()->json('url');
 
         parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
         $this->assertStringStartsWith('https://www.tiktok.com/v2/auth/authorize/', $url);
@@ -313,10 +348,25 @@ class TikTokClipPlatformTest extends TestCase
         return $this->getConnectState();
     }
 
-    private function getConnectState(): string
+    private function getConnectState(string $nonce = self::NONCE): string
     {
-        parse_str((string) parse_url($this->postJson('/api/clipper/accounts/tiktok/connect')->json('url'), PHP_URL_QUERY), $query);
+        parse_str((string) parse_url($this->postJson('/api/clipper/accounts/tiktok/connect', ['nonce' => $nonce])->json('url'), PHP_URL_QUERY), $query);
 
         return $query['state'];
+    }
+
+    /** TikTok's redirect, then the signed-in tab's finish call, as the accounts page makes it. */
+    private function finishConnect(string $state, string $nonce = self::NONCE): TestResponse
+    {
+        $location = (string) $this->get("/api/clipper/oauth/tiktok/callback?code=c1&state={$state}")->headers->get('Location');
+
+        return $this->postJson('/api/clipper/accounts/tiktok/finish', ['code' => self::connectCode($location), 'nonce' => $nonce]);
+    }
+
+    private static function connectCode(string $location): string
+    {
+        parse_str((string) parse_url($location, PHP_URL_QUERY), $query);
+
+        return (string) ($query['tiktok'] ?? '');
     }
 }
