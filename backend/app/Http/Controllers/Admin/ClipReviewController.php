@@ -20,7 +20,7 @@ class ClipReviewController extends Controller
     public function queue(): JsonResponse
     {
         $page = Clip::query()->whereNotNull('open_review_id')
-            ->with(['openReview', 'reviews', 'clipper:id,display_name,country', 'campaign.clipTerms:id,campaign_id,title,hashtags', 'platformAccount:id,display_name'])
+            ->with(['openReview', 'reviews', 'latestSnapshot', 'clipper:id,display_name,country', 'campaign.clipTerms:id,campaign_id,title,hashtags', 'platformAccount:id,display_name'])
             ->withCount(['reviews as earlier_reviews_count' => fn ($q) => $q->whereNotNull('decided_at')])
             ->orderBy('open_review_id')->paginate(25);
 
@@ -42,6 +42,14 @@ class ClipReviewController extends Controller
                 // B4: the clip's own state, so an unavailable clip is not approved by mistake.
                 'status' => ClipView::of($clip)['status'],
                 'counted_views' => $clip->counted_views,
+                // C6: the last check's counts, for review staff only (TikTok's grant); a risk
+                // signal beside the public page, never shown to clippers.
+                'latest_check' => $clip->latestSnapshot === null ? null : [
+                    'checked_at' => $clip->latestSnapshot->checked_at->toISOString(),
+                    'views' => $clip->latestSnapshot->views,
+                    'likes' => $clip->latestSnapshot->likes,
+                    'comments' => $clip->latestSnapshot->comments,
+                ],
             ])->values(),
             'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total()],
         ]);

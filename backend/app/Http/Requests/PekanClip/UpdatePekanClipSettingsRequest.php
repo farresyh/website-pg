@@ -31,6 +31,8 @@ class UpdatePekanClipSettingsRequest extends FormRequest
             // Decision 30 (b) and consent addendum C5, in sen.
             'clip_review_earnings_sen' => ['sometimes', 'integer', 'min:0', 'max:10000000'],
             'clip_spike_hold_sen' => ['sometimes', 'integer', 'min:100', 'max:10000000'],
+            // C6: a spike at this like rate or more is credited, in basis points (300 = 3.00%).
+            'clip_spike_like_pass_bp' => ['sometimes', 'integer', 'min:1', 'max:10000'],
             // Decision 38, W2: the payout minimums and the TT fee, in sen.
             'clip_payout_min_my_sen' => ['sometimes', 'integer', 'min:100', 'max:10000000'],
             'clip_payout_min_foreign_sen' => ['sometimes', 'integer', 'min:100', 'max:10000000'],

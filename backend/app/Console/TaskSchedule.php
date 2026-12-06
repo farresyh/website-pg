@@ -261,21 +261,22 @@ class TaskSchedule
             ->name('rebate-progress-notify')
             ->withoutOverlapping($overlap);
 
-        // ADR-021 — prunes player_validations PII past its retention window —
-        // see PrunePlayerValidationsCommand's own docblock.
-        // ADR-151 decision 12: attribution context lives 30 days.
         // ADR-148 decision 32: each PekanClip clip is checked once its last check is 12 hours old.
         $schedule->command('clip:track')
             ->hourly()
             ->name('clip-tracking')
             ->withoutOverlapping($overlap);
 
-        // ADR-148 decision 43: raw clip checks are kept 30 days.
+        // ADR-148 decision 43 and TikTok's 2026-12-06 grant: raw clip checks are kept no more
+        // than 30 days, so the pruner runs hourly (daily let a row live up to 31 days).
         $schedule->command('clip:prune-snapshots')
-            ->daily()
+            ->hourly()
             ->name('clip-snapshot-pruning')
             ->withoutOverlapping($overlap);
 
+        // ADR-021 — prunes player_validations PII past its retention window —
+        // see PrunePlayerValidationsCommand's own docblock.
+        // ADR-151 decision 12: attribution context lives 30 days.
         $schedule->command('app:prune-tracking-contexts')
             ->daily()
             ->name('tracking-context-pruning')

@@ -123,7 +123,7 @@ class ClipTrackingTest extends TestCase
         $clip = $this->clip();
 
         $this->views($clip, 1_000);
-        $this->check(0); // the first check runs as soon as the clip is submitted
+        $this->check(); // the first check is 12 hours after submit: the submit itself queried TikTok
         $this->assertSame(200, $this->earned($clip));
 
         $this->check(1); // not 12 hours yet: nothing new
@@ -153,7 +153,7 @@ class ClipTrackingTest extends TestCase
         $a = $this->clip(4_000);
         $b = $this->clip(2_000);
 
-        $this->check(0);
+        $this->check();
         $this->assertSame(800, $this->earned($a));
         $this->assertSame(200, $this->earned($b)); // RM2 left of the RM10 budget
         $this->assertSame(1_000, $this->used());
@@ -170,7 +170,7 @@ class ClipTrackingTest extends TestCase
         $clip = $this->clip();
         $this->views($clip, 15_000); // 3,000 sen in one check, over the RM20 hold
 
-        $this->check(0);
+        $this->check();
         $clip->refresh();
         $this->assertNotNull($clip->held_at);
         $this->assertSame(0, $this->earned($clip));
@@ -192,7 +192,7 @@ class ClipTrackingTest extends TestCase
     public function test_reject_reverses_everything_even_after_a_payout_leaving_a_debt(): void
     {
         $clip = $this->clip(6_000);
-        $this->check(0); // 1,200 sen: past RM10, so it is in the queue
+        $this->check(); // 1,200 sen: past RM10, so it is in the queue
         $this->assertSame(1_200, $this->balance());
         app(LedgerService::class)->withdraw(LedgerOwnerType::Clipper, $this->clipper->id, 1_200);
 
@@ -226,7 +226,7 @@ class ClipTrackingTest extends TestCase
         $id = $this->tiktokId(CarbonImmutable::now()->subMinutes(5));
         FakeClipPlatform::publish($this->account, $id, 'Savage #PekanGame #MLBB', views: 1_000);
         $clip = app(ClipSubmissionService::class)->submit($this->clipper, $campaign, $this->tiktokLink($id), true);
-        $this->check(0);
+        $this->check();
         $this->assertSame(200, $this->earned($clip));
 
         FakeClipPlatform::update('tiktok', $id, ['caption' => 'Savage #PekanGame']);
@@ -239,7 +239,7 @@ class ClipTrackingTest extends TestCase
     public function test_gone_twice_in_a_row_makes_a_clip_unavailable_and_restore_credits_it_again(): void
     {
         $clip = $this->clip(2_000);
-        $this->check(0);
+        $this->check();
         $this->assertSame(400, $this->earned($clip));
 
         FakeClipPlatform::update('tiktok', $clip->video_id, ['caption' => 'tag removed']);
@@ -262,7 +262,7 @@ class ClipTrackingTest extends TestCase
     public function test_restore_is_refused_when_the_budget_left_is_short(): void
     {
         $clip = $this->clip(2_000);
-        $this->check(0);
+        $this->check();
         FakeClipPlatform::delete('tiktok', $clip->video_id);
         $this->check();
         $this->check();
@@ -270,7 +270,7 @@ class ClipTrackingTest extends TestCase
 
         $other = $this->clip(99_000); // takes 19,800 of the 20,000 budget once cleared
         PlatformSettings::current()->update(['clip_spike_hold_sen' => 1_000_000]);
-        $this->check(0);
+        $this->check();
         $this->assertSame(19_800, $this->earned($other));
 
         try {
@@ -286,7 +286,7 @@ class ClipTrackingTest extends TestCase
     public function test_past_the_earnings_threshold_a_clip_is_reviewed_once(): void
     {
         $clip = $this->clip(4_000);
-        $this->check(0); // 800 sen, under RM10
+        $this->check(); // 800 sen, under RM10
         $this->assertNull($clip->refresh()->open_review_id);
 
         $this->views($clip, 6_000);
@@ -303,7 +303,7 @@ class ClipTrackingTest extends TestCase
     public function test_a_spot_check_puts_a_live_clip_in_the_queue_so_it_can_be_rejected(): void
     {
         $clip = $this->clip(3_000);
-        $this->check(0);
+        $this->check();
         Sanctum::actingAs($this->admin());
 
         $this->postJson("/api/pekanclip/clips/{$clip->id}/send-to-review")->assertOk();
@@ -319,7 +319,7 @@ class ClipTrackingTest extends TestCase
         $terms = $this->campaign->clipTerms;
         app(ClipTermsService::class)->save($this->campaign, [...$terms->only(['title', 'kol_name', 'brief', 'source_links', 'hashtags', 'platforms', 'rate_per_1k_sen', 'is_open']), 'budget_sen' => 1_000], $this->admin());
         $clip = $this->clip(5_000);
-        $this->check(0); // 1,000 sen, the whole budget
+        $this->check(); // 1,000 sen, the whole budget
         foreach ([9_000, 13_000, 16_000] as $views) { // owed grows past RM20; each check adds at most RM8
             $this->views($clip, $views);
             $this->check();
@@ -331,25 +331,96 @@ class ClipTrackingTest extends TestCase
         $this->assertSame(1_000, $this->earned($clip));
     }
 
-    public function test_the_final_hour_gets_one_last_check(): void
+    /**
+     * TikTok's grant (2026-12-06): "no more frequently than once every 12 hours". The submit's
+     * own ownership query counts as a check, so the hourly run never queries a clip again
+     * within 12 hours of it, nor in a final hour before day 30.
+     */
+    public function test_a_clip_is_never_queried_twice_within_twelve_hours(): void
     {
         $clip = $this->clip(1_000);
-        $this->check(0);
-        Carbon::setTestNow($clip->tracking_ends_at->subHours(11)); // checked 11 h before the end: not due by the 12-hour rule
+        $this->assertEquals($clip->submitted_at, $clip->last_checked_at);
+
+        for ($hour = 1; $hour < 12; $hour++) {
+            $this->check(1);
+        }
+        $this->assertSame(0, ClipSnapshot::query()->count());
+
+        $this->check(1); // hour 12
+        $this->assertSame(1, ClipSnapshot::query()->count());
+
+        // Checked 11 hours before the end: the final hour does not bring a check forward.
+        Carbon::setTestNow($clip->tracking_ends_at->subHours(11));
         app(ClipTrackingService::class)->run();
         $this->views($clip, 4_000);
-
         Carbon::setTestNow($clip->tracking_ends_at->subMinutes(30));
         app(ClipTrackingService::class)->run();
 
-        $this->assertSame(4_000, $clip->refresh()->counted_views);
-        $this->assertSame(800, $this->earned($clip));
+        $checks = ClipSnapshot::query()->orderBy('id')->pluck('checked_at');
+        foreach ($checks->slice(1)->values() as $i => $at) {
+            $this->assertGreaterThanOrEqual(12 * 3600, $checks[$i]->diffInSeconds($at, true));
+        }
+        $this->assertSame(1_000, $clip->refresh()->counted_views);
+    }
+
+    /** C6 (granted 2026-12-06): a spike with a healthy like rate is credited, no hold. */
+    public function test_a_spike_with_a_like_rate_at_the_pass_line_is_credited_without_a_hold(): void
+    {
+        $clip = $this->clip();
+        $this->views($clip, 15_000);
+        FakeClipPlatform::update('tiktok', $clip->video_id, ['likes' => 450, 'comments' => 12]); // 3.0%
+
+        $this->check();
+
+        $clip->refresh();
+        $this->assertNull($clip->held_at);
+        $this->assertSame(3_000, $this->earned($clip));
+        $this->assertSame(['earnings'], $clip->openReview->reasons); // past RM10, reviewed as any clip is; not a spike
+    }
+
+    /** C6: below the line the spike is held for a person, who sees the counts; never a reject. */
+    public function test_a_spike_with_a_low_like_rate_is_held_and_the_reviewer_sees_the_counts(): void
+    {
+        $clip = $this->clip();
+        $this->views($clip, 15_000);
+        FakeClipPlatform::update('tiktok', $clip->video_id, ['likes' => 449, 'comments' => 3]);
+
+        $this->check();
+
+        $clip->refresh();
+        $this->assertNotNull($clip->held_at);
+        $this->assertSame(0, $this->earned($clip));
+        $this->assertSame(['spike'], $clip->openReview->reasons);
+        $this->assertSame(ClipStatus::Tracking, $clip->status); // a signal, never a rejection
+
+        Sanctum::actingAs(AdminUser::factory()->create(['role' => 'admin']));
+        $this->getJson('/api/clips/review-queue')
+            ->assertJsonPath('data.0.latest_check.views', 15_000)
+            ->assertJsonPath('data.0.latest_check.likes', 449)
+            ->assertJsonPath('data.0.latest_check.comments', 3);
+
+        // The clipper never sees them (the grant: review staff only).
+        Sanctum::actingAs($this->clipper->login()->firstOrFail(), ['*'], 'affiliate');
+        $this->assertStringNotContainsString('likes', $this->getJson('/api/clipper/clips')->getContent());
+    }
+
+    /** C5 stands when a platform gives no like count. */
+    public function test_a_spike_without_a_like_count_is_held(): void
+    {
+        $clip = $this->clip();
+        $this->views($clip, 15_000);
+        FakeClipPlatform::update('tiktok', $clip->video_id, ['likes' => null, 'comments' => null]);
+
+        $this->check();
+
+        $this->assertNotNull($clip->refresh()->held_at);
+        $this->assertNull(ClipSnapshot::query()->value('likes'));
     }
 
     public function test_a_suspended_clippers_clips_pause(): void
     {
         $clip = $this->clip(1_000);
-        $this->check(0);
+        $this->check();
         app(ClipperAccountService::class)->suspend($this->clipper, 'Fraud check');
         $this->views($clip, 5_000);
 
@@ -362,7 +433,7 @@ class ClipTrackingTest extends TestCase
     public function test_only_a_super_admin_clears_a_hold(): void
     {
         $clip = $this->clip(15_000);
-        $this->check(0);
+        $this->check();
         $this->assertNotNull($clip->refresh()->held_at);
 
         try {
@@ -381,7 +452,7 @@ class ClipTrackingTest extends TestCase
     public function test_nothing_is_checked_after_thirty_days(): void
     {
         $clip = $this->clip(1_000);
-        $this->check(0);
+        $this->check();
         Carbon::setTestNow($clip->tracking_ends_at->subMinute());
         $this->views($clip, 50_000);
 
@@ -415,15 +486,15 @@ class ClipTrackingTest extends TestCase
             }
         });
 
-        $this->assertSame(1, $this->check(0)['skipped_accounts']);
+        $this->assertSame(1, $this->check()['skipped_accounts']);
         $this->assertSame(0, ClipSnapshot::query()->count());
-        $this->assertNull($clip->refresh()->last_checked_at);
+        $this->assertEquals($clip->submitted_at, $clip->refresh()->last_checked_at); // the submit's query
     }
 
     public function test_checks_older_than_thirty_days_are_pruned_and_the_count_stays(): void
     {
         $clip = $this->clip(1_000);
-        $this->check(0);
+        $this->check();
         Carbon::setTestNow(CarbonImmutable::now()->addDays(31));
 
         $this->assertSame(1, app(ClipTrackingService::class)->pruneSnapshots());

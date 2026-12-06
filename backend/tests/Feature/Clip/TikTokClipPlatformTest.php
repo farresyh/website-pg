@@ -8,10 +8,12 @@ use App\Models\ClipperPlatformAccount;
 use App\Models\PlatformSettings;
 use App\Services\Clip\ClipCreditService;
 use App\Services\Clip\ClipFingerprint;
+use App\Services\Clip\ClipperPlatformAccountService;
 use App\Services\Clip\ClipRefused;
 use App\Services\Clip\ClipStatus;
 use App\Services\Clip\ClipSubmissionService;
 use App\Services\Clip\ClipTrackingService;
+use App\Services\Clip\Platform\ClipAccountNeedsReconnect;
 use App\Services\Clip\Platform\ClipPlatformUnavailable;
 use App\Services\Clip\Platform\TikTok\TikTokClipPlatform;
 use Carbon\CarbonImmutable;
@@ -76,7 +78,7 @@ class TikTokClipPlatformTest extends TestCase
     /** @param  array<string, array{0: int, 1: string}>  $videos  id => [views, caption] */
     private static function videos(array $videos): array
     {
-        return ['data' => ['videos' => array_map(fn ($id, $v) => ['id' => (string) $id, 'view_count' => $v[0], 'video_description' => $v[1]], array_keys($videos), $videos)], 'error' => ['code' => 'ok', 'message' => '']];
+        return ['data' => ['videos' => array_map(fn ($id, $v) => ['id' => (string) $id, 'view_count' => $v[0], 'video_description' => $v[1]] + (isset($v[2]) ? ['like_count' => $v[2], 'comment_count' => $v[3]] : []), array_keys($videos), $videos)], 'error' => ['code' => 'ok', 'message' => '']];
     }
 
     private static function tokens(string $suffix): array
@@ -89,16 +91,17 @@ class TikTokClipPlatformTest extends TestCase
         return app(TikTokClipPlatform::class);
     }
 
-    public function test_it_reads_only_the_consented_fields_in_batches_of_twenty(): void
+    public function test_it_reads_only_the_granted_fields_in_batches_of_twenty(): void
     {
-        Http::fake([self::QUERY => fn (Request $r) => Http::response(self::videos(array_fill_keys($r['filters']['video_ids'], [10, '#PekanGame'])))]);
+        Http::fake([self::QUERY => fn (Request $r) => Http::response(self::videos(array_fill_keys($r['filters']['video_ids'], [10, '#PekanGame', 3, 1])))]);
         $ids = array_map(fn ($i) => (string) (7_000_000 + $i), range(1, 25));
 
         $stats = $this->platform()->readVideos($this->account, $ids);
 
         $this->assertCount(25, $stats);
+        $this->assertSame([10, 3, 1], [$stats['7000001']->views, $stats['7000001']->likes, $stats['7000001']->comments]);
         Http::assertSentCount(2);
-        Http::assertSent(fn (Request $r) => str_contains($r->url(), 'fields=id%2Cview_count%2Cvideo_description')
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), 'fields=id%2Cview_count%2Clike_count%2Ccomment_count%2Cvideo_description')
             && $r->hasHeader('Authorization', 'Bearer access-1') && count($r['filters']['video_ids']) <= 20);
     }
 
@@ -126,6 +129,35 @@ class TikTokClipPlatformTest extends TestCase
         $this->platform()->readVideos($this->account, ['71']);
 
         Http::assertSent(fn (Request $r) => str_contains($r->url(), 'video/query') && $r->hasHeader('Authorization', 'Bearer access-2'));
+    }
+
+    /**
+     * Security review 2026-12-06: a disconnect that commits while a refresh is out must not get
+     * the new tokens written back (Privacy §4, TikTok's grant: deleted at once). The new token
+     * is revoked instead.
+     */
+    public function test_a_refresh_finishing_after_a_disconnect_is_revoked_not_stored(): void
+    {
+        $this->account->forceFill(['access_expires_at' => now()->addMinute()])->save();
+        Http::fake([
+            self::TOKEN => function () {
+                app(ClipperPlatformAccountService::class)->disconnect($this->account->fresh());
+
+                return Http::response(self::tokens('2'));
+            },
+            self::REVOKE => Http::response([]),
+        ]);
+
+        try {
+            $this->platform()->readVideos($this->account, ['71']);
+            $this->fail('expected a reconnect');
+        } catch (ClipAccountNeedsReconnect) {
+        }
+
+        $account = $this->account->refresh();
+        $this->assertSame([null, null], [$account->access_token, $account->refresh_token]);
+        Http::assertSent(fn (Request $r) => $r->url() === self::REVOKE && $r['token'] === 'access-2');
+        Http::assertNotSent(fn (Request $r) => str_contains($r->url(), 'video/query'));
     }
 
     public function test_a_token_another_worker_already_replaced_is_not_refreshed_again(): void
@@ -156,6 +188,7 @@ class TikTokClipPlatformTest extends TestCase
         $id = $this->tiktokId(now()->toImmutable()->subMinutes(5));
         Http::fake([self::QUERY => Http::response(self::videos([$id => [5_000, 'Savage #PekanGame']]))]);
         $clip = app(ClipSubmissionService::class)->submit($this->clipper, $campaign, $this->tiktokLink($id), true);
+        $clip->forceFill(['last_checked_at' => now()->subHours(12)])->save(); // due, the token still fresh
         app(ClipTrackingService::class)->run();
         $this->assertSame(1_000, app(ClipCreditService::class)->netCreditedSen($clip->id));
 
