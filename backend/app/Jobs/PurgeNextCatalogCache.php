@@ -25,7 +25,7 @@ use Throwable;
  * once is correct regardless of how many rows changed; the storefront
  * edge just re-fetches on the next request.
  *
- * Best-effort, like `SendMembershipReceiptJob`: if the storefront is
+ * Best-effort: if the storefront is
  * unreachable the mutation already succeeded, and the 30s TTL is the
  * backstop. 3 tries, then log and stop — never a `failed_jobs` pile-up.
  */

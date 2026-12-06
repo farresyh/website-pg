@@ -42,4 +42,21 @@ final readonly class BrandIdentity
     {
         return (string) parse_url($this->origin, PHP_URL_HOST);
     }
+
+    /** The order's status page on this brand, for a message (WhatsApp, email). */
+    public function orderStatusUrl(string $orderNumber): string
+    {
+        return self::orderStatusUrlAt($this->origin, $orderNumber);
+    }
+
+    /**
+     * The one builder of the order-status link (ADR-116 2026-12-06 addendum,
+     * decision 8). Checkout passes the request's own origin rather than the
+     * brand's canonical one: the payment return must land on the host the
+     * order was placed on (2026-12-06 second addendum, E).
+     */
+    public static function orderStatusUrlAt(string $origin, string $orderNumber): string
+    {
+        return rtrim($origin, '/').'/order/status/'.rawurlencode($orderNumber);
+    }
 }

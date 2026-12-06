@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Jobs\Concerns\RetriesCustomerEmail;
 use App\Models\MembershipReminder;
 use App\Services\Membership\MembershipReminderService;
 use App\Services\Membership\MembershipWhatsAppReminders;
@@ -19,19 +20,14 @@ use Throwable;
  * decisions 7-9). Re-checks the reminder is still due first: a member
  * who renewed, or a brand that stopped taking renewals, is `skipped`.
  *
- * Unlike `SendMembershipReceiptJob` (best-effort, swallowed), a failed
- * send is rethrown so the queue retries it, then recorded as `failed`
- * on the row the admin member page shows. Known ceiling: if Plunk took
- * the email but the response timed out, the retry sends a second copy.
+ * A failed send is rethrown so the queue retries it, then recorded as `failed`
+ * on the row the admin member page shows, and alerted
+ * (`RetriesCustomerEmail`). Known ceiling: if Plunk took the email but
+ * the response timed out, the retry sends a second copy.
  */
 final class SendMembershipReminderJob implements ShouldBeUnique, ShouldQueue
 {
-    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
-
-    public int $tries = 3;
-
-    /** @var list<int> */
-    public array $backoff = [60, 600];
+    use Dispatchable, InteractsWithQueue, Queueable, RetriesCustomerEmail, SerializesModels;
 
     /** Holds the unique lock if a queued job is lost; the command re-dispatches after this. */
     public int $uniqueFor = 3600;
@@ -84,7 +80,8 @@ final class SendMembershipReminderJob implements ShouldBeUnique, ShouldQueue
                     // ADR-068 2026-11-29 addendum, decision 21: the H-3 email only; an ended membership cannot opt in.
                     'whatsappUrl' => $before ? app(MembershipWhatsAppReminders::class)->optInLink($membership) : null,
                     ...$branding,
-                ]
+                ],
+                $branding['storeName'],
             );
         } catch (Throwable $e) {
             $reminder->update(['error' => $e->getMessage()]);
@@ -95,7 +92,7 @@ final class SendMembershipReminderJob implements ShouldBeUnique, ShouldQueue
         $reminder->update(['status' => MembershipReminder::STATUS_SENT, 'sent_at' => now(), 'error' => null]);
     }
 
-    public function failed(?Throwable $e): void
+    protected function markEmailFailed(?Throwable $e): void
     {
         MembershipReminder::query()
             ->whereKey($this->reminderId)

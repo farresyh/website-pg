@@ -55,4 +55,13 @@ class BrandIdentityTest extends TestCase
         $this->assertSame('PekanGame', $brand->name);
         $this->assertSame('https://pekangame.com', $brand->origin);
     }
+
+    /** ADR-116 2026-12-06 addendum, decision 8: one builder of the order-status link. */
+    public function test_the_order_status_link_is_built_on_the_brand_origin(): void
+    {
+        config(['services.storefront.url' => 'https://pekangame.com/']);
+
+        $this->assertSame('https://pekangame.com/order/status/PG-1', BrandIdentity::of(null)->orderStatusUrl('PG-1'));
+        $this->assertSame('https://fixfastapp.com/order/status/PG-2', BrandIdentity::orderStatusUrlAt('https://fixfastapp.com/', 'PG-2'));
+    }
 }

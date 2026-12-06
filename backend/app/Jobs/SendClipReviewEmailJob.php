@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * ADR-148 decision 42: tells the clipper a reviewed clip was approved or rejected (with the
- * reason), in their language. Best-effort like SendMembershipReceiptJob: the decision is
+ * reason), in their language. Best-effort (a partner email, not a customer one): the decision is
  * already committed, so a Plunk failure is logged, never retried into a storm.
  */
 final class SendClipReviewEmailJob implements ShouldQueue

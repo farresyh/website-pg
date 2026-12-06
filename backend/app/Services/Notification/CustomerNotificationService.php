@@ -411,7 +411,7 @@ final class CustomerNotificationService
             "🎮 Joki progress: {$current['label']}",
             "🎯 Target: {$order->jokiOrder->to_rank['label']}",
             '',
-            "Track it: https://{$brand['host']}/order/status/{$order->order_number}",
+            'Track it: '.BrandIdentity::orderStatusUrlAt($brand['origin'], $order->order_number),
             self::STOP_FOOTER,
         ]);
     }
@@ -634,12 +634,12 @@ final class CustomerNotificationService
             ->first();
     }
 
-    /** @return array{name: string, host: string} */
+    /** @return array{name: string, host: string, origin: string} */
     private function brand(int $affiliateId): array
     {
         $brand = BrandIdentity::of($affiliateId);
 
-        return ['name' => $brand->name, 'host' => $brand->host()];
+        return ['name' => $brand->name, 'host' => $brand->host(), 'origin' => $brand->origin];
     }
 
     private function firstName(?string $name): string

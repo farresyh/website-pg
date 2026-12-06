@@ -4,6 +4,7 @@ namespace Tests\Feature\Services\Membership;
 
 use App\Services\Membership\PlunkMailer;
 use App\Services\Membership\PlunkSendException;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -39,7 +40,8 @@ class PlunkMailerTest extends TestCase
         Http::assertSent(function ($request) {
             return $request->url() === 'https://next-api.useplunk.com/v1/send'
                 && $request->hasHeader('Authorization', 'Bearer sk_test_fake_key')
-                && $request['from'] === ['name' => 'FixFastApp', 'email' => 'no-reply@send.fixfastapp.com']
+                // ADR-116 2026-12-06 addendum, decision 7: a customer email goes out in its brand's name.
+                && $request['from'] === ['name' => 'PekanGame', 'email' => 'no-reply@send.fixfastapp.com']
                 && $request['to'] === 'member@example.com'
                 && str_contains($request['body'], '123456');
         });
@@ -60,6 +62,29 @@ class PlunkMailerTest extends TestCase
             && ! str_contains($request['subject'], 'Your verification code'));
     }
 
+    public function test_an_email_without_a_brand_goes_out_under_the_configured_sender_name(): void
+    {
+        Http::fake(['next-api.useplunk.com/v1/send' => Http::response(['success' => true], 200)]);
+
+        $this->mailer()->send('admin@example.com', 'Alert', '<p>x</p>');
+
+        Http::assertSent(fn ($request) => $request['from']['name'] === 'FixFastApp');
+    }
+
+    /** ADR-116 2026-12-06 second addendum, D: an affiliate edits its store name, so it is cleaned before it names the sender. */
+    public function test_a_brand_sender_name_is_cleaned_to_one_short_line(): void
+    {
+        Http::fake(['next-api.useplunk.com/v1/send' => Http::response(['success' => true], 200)]);
+
+        $this->mailer()->send('a@example.com', 'S', 'B', "Pajo\r\nBcc: x@evil.test \"<Store>\"");
+        $this->mailer()->send('a@example.com', 'S', 'B', str_repeat('A', 100));
+        $this->mailer()->send('a@example.com', 'S', 'B', " \n\t ");
+
+        $names = collect(Http::recorded())->map(fn ($pair) => $pair[0]['from']['name'])->all();
+
+        $this->assertSame(['Pajo Bcc: x@evil.test Store', str_repeat('A', 64), 'FixFastApp'], $names);
+    }
+
     public function test_throws_when_plunk_returns_a_non_success_response(): void
     {
         Http::fake(['next-api.useplunk.com/v1/send' => Http::response(['success' => false, 'error' => ['message' => 'Invalid API key']], 401)]);
@@ -71,7 +96,7 @@ class PlunkMailerTest extends TestCase
 
     public function test_throws_on_a_network_failure(): void
     {
-        Http::fake(['next-api.useplunk.com/v1/send' => fn () => throw new \Illuminate\Http\Client\ConnectionException('timed out')]);
+        Http::fake(['next-api.useplunk.com/v1/send' => fn () => throw new ConnectionException('timed out')]);
 
         $this->expectException(PlunkSendException::class);
 
