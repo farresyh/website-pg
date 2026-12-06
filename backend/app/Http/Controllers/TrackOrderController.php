@@ -104,7 +104,7 @@ class TrackOrderController extends Controller
         return [
             'order_number' => $order->order_number,
             'game' => $order->game !== null ? ['name' => $order->game->name, 'slug' => $order->game->slug] : null,
-            'package_name' => $order->package?->name,
+            'package_name' => $order->publicProductName(),
             // ADR-125 decisions 31/38: a login order's identifier is half
             // its login, so it is masked; a UID order is unchanged.
             'player_id' => $order->isLoginOrder() ? $order->publicPlayerLabel() : $order->player_id,

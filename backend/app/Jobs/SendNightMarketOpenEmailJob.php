@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Jobs\Concerns\RetriesCustomerEmail;
 use App\Models\MessageSubscription;
 use App\Services\Membership\PlunkMailer;
 use Illuminate\Bus\Queueable;
@@ -16,18 +17,14 @@ use Throwable;
  * ADR-141 decision 26: one "Night Market is open" email. Claims the week
  * on the subscription row first (an atomic update), so a rerun of the Friday
  * command, or a duplicate job, never sends a second copy; a failed send
- * releases the claim and the queue retries. Known ceiling, as the
+ * releases the claim and the queue retries, then alerts
+ * (`RetriesCustomerEmail`). Known ceiling, as the
  * membership reminder: a send Plunk took but whose response timed out is
  * retried once more.
  */
 final class SendNightMarketOpenEmailJob implements ShouldQueue
 {
-    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
-
-    public int $tries = 3;
-
-    /** @var list<int> */
-    public array $backoff = [60, 600];
+    use Dispatchable, InteractsWithQueue, Queueable, RetriesCustomerEmail, SerializesModels;
 
     public function __construct(public readonly int $subscriptionId, public readonly string $week) {}
 
@@ -58,6 +55,7 @@ final class SendNightMarketOpenEmailJob implements ShouldQueue
                     'unsubscribeUrl' => URL::signedRoute('night-market.unsubscribe', ['alert' => $subscription->id]),
                     ...$branding,
                 ],
+                $branding['storeName'],
             );
         } catch (Throwable $e) {
             $subscription->update(['last_sent_week' => null]);

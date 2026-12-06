@@ -122,7 +122,7 @@ class CustomerWhatsAppNotificationTest extends TestCase
     {
         $order = $this->failedOrder(['delivery_status' => DeliveryStatus::PartiallyDelivered->value]);
 
-        $card = OrderStatusCard::render($order, ['name' => 'PekanGame', 'host' => 'pekangame.space']);
+        $card = OrderStatusCard::render($order, ['name' => 'PekanGame', 'host' => 'pekangame.space', 'origin' => 'https://pekangame.space']);
 
         $this->assertStringContainsString('Partly delivered', $card);
         $this->assertStringNotContainsString('Processing', $card);
