@@ -800,7 +800,7 @@ Status: 🟢 built and in use · 🟡 built, not fully in use (the row says what
 | Vouchers (VCH-1..6) | 🟢 Store credit, used at checkout (partial or full cover). Typed expiry, a double-submit key, merge. Super Admin only at RM 500 and above (VCH-6). Only an admin-issued voucher debits the platform ledger. `vouchers.source` splits customer cash from gift credit: customer cash can be paid out by bank transfer (super_admin, step-up) and never revoked; gift credit can be revoked, with a reason. | ADR-004, ADR-024, ADR-035, ADR-036 |
 | Marketing Campaigns — KOL promo codes | 🟢 Percentage-off promo codes per campaign: one discount per customer per brand, a margin floor, and `?promo=` links. Monthly fees, fixed and/or a share of sales, with a frozen statement each month. The campaign scorecard is in Admin → Customers → Campaigns. Running campaigns: §14. | ADR-118 |
 | Customer Analytics (ANL-1..5) | 🟢 `/admin/customer-analytics`: customers grouped by email, with segments, a server-paged list and a detail page with order history and profit. | ADR-049, ADR-050, ADR-102 |
-| Membership (VIP, per-brand) | 🟢 Per-brand VIP with 2 fixed tiers: email-OTP identity, member pricing and quota, self-serve subscribe through the payment gateway, renewal reminder emails. The WhatsApp reminder is built and switched off (§16 item 85). Switch state: §14. | ADR-027, ADR-055, ADR-068, ADR-080 |
+| Membership (VIP, per-brand) | 🟢 Per-brand VIP with 2 fixed tiers: email-OTP identity, member pricing and quota, self-serve subscribe through the payment gateway, renewal reminder emails. Every customer email (OTP, receipt, reminder, Night Market) goes out in the brand's name; a queued one is retried, then alerted on Email (on `staging`). The WhatsApp reminder is built and switched off (§16 item 85). Switch state: §14. | ADR-027, ADR-055, ADR-068, ADR-080 |
 | Night Market | 🟢 Weekly cards dealt from a customer's purchase history cut part of the markup (never below cost + 1.5%): one card per player account per package per week. The `/night-market` page, the Friday banner and opt-in messages; admin price labels and loss reporting. On for PekanGame and OhahaStore (§14). Six-week review: §16 item 187. | ADR-141 |
 | Customer notifications (WhatsApp) | 🟢 Sent from the OpenWA `customer-support` session: voucher codes, Delivered receipts to opted-in numbers, status cards and not-found replies, STOP/START. `@lid` chats are tied to their checkout phone. One outbox with idempotency, a reply lane, retries, health checks and alerts (Middleware → WhatsApp). Order messages never go by email. | ADR-075, ADR-116 |
 | Customer-support assistant (CS WhatsApp) | 🟡 Shadow only: it drafts and never sends. Chats are kept masked in `cs_messages`; there is a knowledge book with nightly suggestions (`/admin/cs-knowledge`). `CsAnswerer` (Claude Haiku 5.5) drafts, and the drafts are graded nightly. Live (PR 4) is not built; it waits for a category to meet the Live gate (§16 item 158). | ADR-136 |
@@ -1258,20 +1258,25 @@ before building.
      - [ ] then the founder opens sign-ups (PekanClip → Settings)
 
 217. **Order payment receipt by email** ([ADR-116](./adr/ADR-116-customer-order-notifications-over-whatsapp.md)
-     2026-12-06 addendum holds every decision). Suggested build, one PR
-     each into `staging`:
-     1. The seam: `PlunkMailer` takes an optional brand (display name) and
-        the four customer emails pass it; one retry-and-alert model for
-        queued customer email (membership receipt, reminder, Night Market);
-        `BrandIdentity::orderStatusUrl()` replacing the three hand-built
-        status URLs; the track-order page reads `product_name`.
-     2. The receipt: `order_payment_receipts` table, the
-        `orderPaymentReceipt()` method and its two call sites (after
-        `FulfillOrderJob`), the email template, the sum test, the admin
-        order page's receipt status, the Settings → Platform switch (off),
-        and the docs the addendum lists (`backend/AGENTS.md`, SET-8, §7.1,
-        §10, §13, §15).
-     Before the switch (founder): Plunk off the free tier, a DMARC record for
+     2026-12-06 addendum and its second addendum, after a second stress
+     test, hold every decision). One PR each into `staging`:
+     1. **The seam — built, on `staging`:** customer emails in the brand's
+        name (`PlunkMailer`, sender name cleaned), one retry-and-alert
+        trait for queued customer email (`RetriesCustomerEmail`),
+        `BrandIdentity::orderStatusUrlAt()` as the one order-status link
+        builder, `Order::publicProductName()` read by the track-order page
+        and the WhatsApp order card.
+     2. **Open — the receipt:** `order_payment_receipts` with its `queued`
+        row written inside both Paid transactions while the switch is on,
+        dispatch after commit, a ROUTINE sweep re-dispatching rows still
+        queued after 10 minutes, `orderPaymentReceipt()` on
+        `RetriesCustomerEmail` with `Idempotency-Key` where Plunk's 409
+        counts as sent, the template (voucher full cover: "Your voucher
+        covered this order in full."), the sum test, the admin order page's
+        receipt status, the Settings → Platform switch (off), and the docs
+        the addendum lists (`backend/AGENTS.md`, SET-8, §7.1, §10, §13,
+        §15).
+     Before the switch (founder): Plunk off the free tier (done, founder, 2026-12-06), a DMARC record for
      `pekangame.com`, resellers told about portal Add Balance. Then switch on,
      check one real receipt in the database and an inbox, then turn CHIP's
      "Notify customers about successful payments" off.
