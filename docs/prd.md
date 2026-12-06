@@ -738,7 +738,7 @@ account; PekanGame's own sales stay supported, and the founder confirmed with
 CHIP that PajoStore may collect payments (2026-11-11). A reseller only buys
 stock through a Purchase Balance top-up. Switch history: build-log.
 
-**Latest release 2026-12-06 (`staging`→`main`, PR #985, founder asked).** Merge `9b18fd04`, box release `84963644`, one migration (`order_payment_receipts`, the receipt switch): item 217 PR 1 and PR 2 (the order payment receipt email, switched off), the HitPay charge-event fix (#972), Popular Picks "View All" removed (#974), and the docs audit. Before it: #970 (2026-12-05). Details and prod checks: `build-log.md`.
+**Latest release 2026-12-06 (`staging`→`main`, PR #988, founder asked).** Merge `efd5af1b`, box release `84967165`, one migration (`affiliate_branding.email_logo_path`): customer emails show the brand logo as a PNG on a white circle, and the order payment receipt sets its own inbox preview line (#987). The receipt is switched on (founder). Before it: #985 (2026-12-06, the order payment receipt, HitPay charge-event fix). Details and prod checks: `build-log.md`.
 
 **Not yet seen on prod:**
 - the first rebate month and claim (ADR-139, from 2026-12-01);
@@ -1277,8 +1277,10 @@ before building.
      (founder), a DMARC record for `pekangame.com` (`p=none`, build-log),
      resellers told about portal Add Balance (founder). Then switch on,
      check one real receipt in the database and an inbox, then turn CHIP's
-     "Notify customers about successful payments" off. Open: those switch-on
-     steps (founder).
+     "Notify customers about successful payments" off. Switched on and
+     checked by the founder on 2026-12-06; the email logo and preview-line
+     fix (ADR-116 fourth addendum) released in #988. Open: CHIP's toggle
+     off (founder).
 
 212. **Touch 'n Go through HitPay, and gateway-neutral payment and settlement seams**
      ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-04 addendum, Accepted). HitPay's

@@ -2266,3 +2266,9 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 **Verified.** `EmailLogoAndPreviewTest` (4): the badge's size, transparent corners, white circle and centred logo; an admin upload makes the rendition and a removed logo drops it; the command fills only missing renditions and keeps the storefront logo's `?v=`; the receipt's text starts with the preheader and the `alt` is the brand alone. Badges made by the real `emailBadge()` from the five production logos and rendered in the real template, light and a simulated dark mode.
 
 **After release (prod write, founder's go-ahead first).** `php artisan app:generate-email-logos` on the box, for the five logos uploaded before this change.
+
+**Prod write (founder's go-ahead, 2026-12-06).** After release #988: `php artisan app:generate-email-logos` made `affiliate-logos/{1,2,3,5,6}-email.png` (PekanGame, FixFast, OhahaStore, PajoStore, SabiqMarket), "5 logo(s) processed, 0 failed"; a second run processed 0. `PlunkMailer::brandingFor()` on prod returns the `-email.png` URL for all five, and each serves 200 `image/png` from the CDN.
+
+## 2026-12-06 — Release #988 (`staging` → `main`): email logo on a white circle, receipt preview line
+
+**Released (founder asked).** Merge `efd5af1b`; CI on `main` green apart from `docs-check` (the §14 release line, fixed by this entry's PR); the `deploy` job ran; box release `84967165`; migration `2026_12_06_200000_add_email_logo_path_to_affiliate_branding` ran (batch 97). Contents: #987, docs #986. Then the prod write above.
