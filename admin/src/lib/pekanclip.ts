@@ -8,7 +8,7 @@ export type ClipperRow = {
   email: string | null;
   country: string;
   language: string;
-  status: "active" | "suspended";
+  status: "active" | "suspended" | "closed";
   status_reason: string | null;
   joined_at: string;
   clips: number;
@@ -24,6 +24,9 @@ export const listClippers = (page = 1) => apiFetch<Paged<ClipperRow>>(`/api/peka
 
 export const suspendClipper = (id: number, reason: string) =>
   apiFetch<{ status: string }>(`/api/pekanclip/clippers/${id}/suspend`, { method: "POST", body: { reason } });
+
+export const closeClipper = (id: number, reason: string) =>
+  apiFetch<{ status: string }>(`/api/pekanclip/clippers/${id}/close`, { method: "POST", body: { reason } });
 
 export const reactivateClipper = (id: number) => apiFetch<{ status: string }>(`/api/pekanclip/clippers/${id}/reactivate`, { method: "POST" });
 
@@ -45,6 +48,8 @@ export type PekanClipSettings = {
   clip_review_sample_percent: number;
   clip_review_earnings_sen: number;
   clip_spike_hold_sen: number;
+  /** Basis points: 300 = 3.00% likes per view. */
+  clip_spike_like_pass_bp: number;
   clip_payout_min_my_sen: number;
   clip_payout_min_foreign_sen: number;
   clip_tt_fee_sen: number;
