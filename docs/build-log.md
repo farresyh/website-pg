@@ -2272,3 +2272,18 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 ## 2026-12-06 — Release #988 (`staging` → `main`): email logo on a white circle, receipt preview line
 
 **Released (founder asked).** Merge `efd5af1b`; CI on `main` green apart from `docs-check` (the §14 release line, fixed by this entry's PR); the `deploy` job ran; box release `84967165`; migration `2026_12_06_200000_add_email_logo_path_to_affiliate_branding` ran (batch 97). Contents: #987, docs #986. Then the prod write above.
+
+## 2026-12-06 — PekanClip: TikTok's like/comment grant (C6), the §5a security review, `clippers.pekangame.com` public (ADR-148 2026-12-06 addendum)
+
+**Why.** TikTok granted C6 (like and comment counts as review signals, with conditions). The founder asked for the launch items Claude could do: DNS, the security review, App Review prep.
+
+**Infra (founder's go-ahead in chat).** Vercel: `clippers.pekangame.com` added to `pekangame-reseller` (Production). Cloudflare `pekangame.com`: CNAME `clippers` → `5d4ba8c74733f321.vercel-dns-016.com`, DNS only. Turnstile unchanged (its widget lists `pekangame.com`, which covers subdomains). The founder set `CLIPPERS_URL=https://clippers.pekangame.com` in the box `.env`; read back via tinker (`config('services.clippers.url')`). The site answers 200 with the PekanClip landing. Prod reads: payout envelope Marketing Budget, sign-ups off, 0 clippers, 0 clips.
+
+**Security review.** Three read-only forks in worktrees (auth/OAuth, money, platform data and consent); Claude verified the top findings in the code. Money: no finding above low. Fixed in PR A (`feature/pekanclip-like-count`), the rest is PR B (ADR addendum "Still open").
+
+**Built (PR A).** Migration `2026_12_06_300000_add_clip_like_counts` (`clip_snapshots.likes`/`comments`, `platform_settings.clip_spike_like_pass_bp` = 300, backfill `clips.last_checked_at` from `submitted_at`); `VideoStats` and `TikTokApi::queryVideos` read `like_count,comment_count`; `ClipCreditService` credits a spike whose like rate reaches the line; `ClipTrackingService` checks only clips 12 hours past their last query (no slack, no final-hour check) and the submit sets that time; `clip:prune-snapshots` hourly; review queue `latest_check`; `ClipperStatus::Closed`, `ClipperAccountService::close()`, `POST /api/pekanclip/clippers/{id}/close`; `disconnect()` locks the account row and deletes review screenshots after commit; `TikTokTokenStore` stores a refresh under that lock or revokes it; admin: Close account button, like-rate setting, last-check counts in the queue; reseller: Privacy (ms/id/en) and "What we can see".
+
+**Verified.** New tests: never queried twice within 12 hours; a spike at 3.0% credited, at 2.99% held with counts shown to an admin and absent from the clipper API, with no like count held; the granted fields read; a refresh finishing after a disconnect is revoked and not stored; disconnect deletes review screenshots and keeps the review; closing deletes platform data, ends sessions, is idempotent, refuses reactivate and suspend, and still opens a payout. Backend 4707/4707 (2 GB limit, the known local gallery-test memory ceiling); admin and reseller `tsc` + lint clean.
+
+**Gotcha.** Most clip tests and the payout fixture relied on the first check running at once after submit (the very behaviour TikTok's rule forbids); the fixture now sets `last_checked_at` 12 hours back instead of moving the clock, since the payout tests pin cut-off times.
+
