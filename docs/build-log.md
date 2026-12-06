@@ -2303,3 +2303,13 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 
 **After release (check with the founder).** Sign in on `reseller.pekangame.space` and on `clippers.pekangame.com` (Google) once each, since the login path moved from the server to the browser.
 
+## 2026-12-06 — PekanClip SEO/GEO (ADR-148 SEO/GEO addendum)
+
+**Why.** Before releasing PR A and PR B, the founder asked how PekanClip handles SEO and GEO and whether `pekanclip.com` would beat the subdomain. Grilled in three rounds, then stress-tested against the code and the live hosts; the stress test changed one decision (index from the launch, not the sign-up switch) and set seven build conditions (cached server fetch, the proxy's `noindex` header, host-aware robots, woff2/webp in `next/og`, FAQ rich results, `BrandCapabilities`, Search Console).
+
+**Built (`feature/pekanclip-seo-geo`).** See the addendum's "Built". Fonts for the share card: static TTF instances of the synced Space Grotesk (700) and Inter (500) woff2 made with fontTools in a scratch venv; the mascot PNG from the brand kit, resized to 440 px.
+
+**Verified.** Backend: `ClipperAccountTest` (the launch is the first opening and never cleared; `/status` `launched`), `BrandCapabilitiesTest` (`pekanclip` primary-only, after launch, kept when sign-ups close). Reseller: `locale-path.test.ts` (every page round-trips in every language; other paths are not language pages), `i18n.test.ts` (new keys in all three languages); `tsc`, lint. Live against a local backend and dev server on `clippers.localhost`: before launch every page `noindex`, `/robots.txt` `Allow: /` with no sitemap, sitemap empty, `llms.txt` 404; `/id` renders `<html lang="id">`, the Indonesian title and description with "RM1–RM5", canonical and four `hreflang` links, the `og:image` URL, no `{min}` in the HTML, and sets `pekanclip_lang=id`; after setting `clipper_launched_at` in the dev DB (restored after) the public pages are `index, follow`, `/signup` stays `noindex`, robots names the sitemap, the sitemap has 9 URLs with alternates, `llms.txt` lists the figures, the portal host's sitemap is empty, and the landing says sign-ups are paused. The 5-minute cache held the old status until the dev server restarted, as designed. The share card rendered in three languages and was checked by eye (spacing fixed once). In Chrome: `/id` → EN switches to `/en`, and `/signup` then renders in English. Not verified locally: the sign-up page's paused text (the local CORS list allows port 3002 only).
+
+**Gotcha.** The name `ClipStatus` already meant a clip's status; the site status type is `ClipSiteStatus`.
+
