@@ -3,9 +3,12 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToAffiliate;
+use App\Services\Media\ImageIngestService;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 /**
  * ADR-028 decision 2 (narrowed by the 2026-08-22 addendum decision
@@ -26,6 +29,7 @@ class AffiliateBranding extends Model
         'theme',
         'description',
         'logo_path',
+        'email_logo_path',
         'favicon_path',
         'support_email',
         'support_phone',
@@ -57,6 +61,16 @@ class AffiliateBranding extends Model
         return Attribute::get(fn (): ?string => $this->versionedUrl($this->logo_path));
     }
 
+    /**
+     * ADR-116 2026-12-06 fourth addendum: the logo as an email shows it (a
+     * PNG on a white circle), only while the brand has a logo at all; null
+     * sends the email back to `logoUrl`.
+     */
+    protected function emailLogoUrl(): Attribute
+    {
+        return Attribute::get(fn (): ?string => $this->logo_path === null ? null : $this->versionedUrl($this->email_logo_path));
+    }
+
     /** ADR-089: same derive-at-read-time convention as `logoUrl`. */
     protected function faviconUrl(): Attribute
     {
@@ -73,6 +87,18 @@ class AffiliateBranding extends Model
     public function replaceImage(string $column, string $path): void
     {
         $this->{$column} = $path;
+
+        // Every logo upload goes through here, so the email rendition is made in one place.
+        // A failed rendition never fails the upload: emails fall back to the logo itself.
+        if ($column === 'logo_path') {
+            try {
+                $this->email_logo_path = app(ImageIngestService::class)->emailBadge($path);
+            } catch (Throwable $e) {
+                $this->email_logo_path = null;
+                Log::warning('Email logo not generated', ['affiliate_id' => $this->affiliate_id, 'error' => $e->getMessage()]);
+            }
+        }
+
         $this->updated_at = now();
         $this->save();
     }

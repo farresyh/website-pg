@@ -59,7 +59,8 @@ final class PlunkMailer
 
         return [
             'storeName' => $brand->name,
-            'logoUrl' => $brand->logoUrl,
+            // The PNG on a white circle where it exists (ADR-116 2026-12-06 fourth addendum).
+            'logoUrl' => $brand->emailLogoUrl ?? $brand->logoUrl,
             'storeUrl' => $brand->origin,
         ];
     }

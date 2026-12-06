@@ -113,7 +113,7 @@ img {
 
 /* Sized by height only so any logo keeps its own aspect ratio. */
 .logo {
-    height: 50px;
+    height: 72px;
     margin-top: 15px;
     margin-bottom: 10px;
     width: auto;
