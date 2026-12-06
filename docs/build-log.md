@@ -2287,3 +2287,19 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 
 **Gotcha.** Most clip tests and the payout fixture relied on the first check running at once after submit (the very behaviour TikTok's rule forbids); the fixture now sets `last_checked_at` 12 hours back instead of moving the clock, since the payout tests pin cut-off times.
 
+## 2026-12-06 — PekanClip security review, part 2 (PR B): real client IPs, TikTok connect CSRF, stale sign-ups, TT fee (ADR-148 second 2026-12-06 addendum)
+
+**Why.** The auth and payout findings left by PR A; the founder approved the approach after a plain-language walkthrough.
+
+**Built (`fix/pekanclip-security-pr-b`, stacked on PR A).**
+- Reseller: `lib/clip/api.ts` signs in (`/login`, `/oauth/google/exchange`, Google `/register`) straight to Laravel; `/api/clip-login` and the portal's `/api/login` only set the presence cookie (the admin's ADR-121 pattern); `/api/clip-google` deleted; the portal login page calls `/api/affiliate/login` itself.
+- TikTok connect: `ClipperTikTokStartRequest` (tab nonce), callback → `/accounts?tiktok=<one-time code>`, `POST /api/clipper/accounts/tiktok/finish` (`ClipperTikTokFinishRequest`), `ClipperOAuthService::finishTikTok()` throws `ClipRefused` reasons the page already maps; the accounts page finishes once, signed in.
+- `ClipperAccountService::discardPending()` / `discardExpiredPending()`, `clipper:discard-unverified` (hourly, ROUTINE); Google sign-in discards a pending profile instead of adopting it (revises S2).
+- `WithdrawalPayoutService::assertFeeBelowPayout()`, used by the fee edit and by the shrink at approval.
+
+**Verified.** New tests: a connect link sent to another clipper connects nothing and calls TikTok not at all; a finish with another tab's nonce is refused; a repeated callback still gets the same code, and the code works once; an unverified sign-up survives 23 hours and is discarded at 25 with its terms row, ledger account and user, then the email and phone sign up again; a verified clipper is never discarded; Google discards a pending profile and starts a sign-up; an approval that would shrink a ticket below its fee is refused and changes nothing. Production CORS preflight 204 for `/api/clipper/login`, `/api/clipper/oauth/google/exchange` (origin `clippers.pekangame.com`) and `/api/affiliate/login` (origin `reseller.pekangame.space`). Backend 4713/4713 with PR A (2 GB limit); reseller `tsc` + lint clean.
+
+**Gotcha.** The branch was first cut from `staging` and rebased onto PR A: both touch the same ADR addendum, PRD item and `TaskSchedule` block. `TaskScheduleTest` requires every named task in CRITICAL or ROUTINE.
+
+**After release (check with the founder).** Sign in on `reseller.pekangame.space` and on `clippers.pekangame.com` (Google) once each, since the login path moved from the server to the browser.
+
