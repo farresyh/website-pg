@@ -51,6 +51,7 @@ function SettingsForm({ settings, onSaved }: { settings: PekanClipSettings; onSa
   const [sample, setSample] = useState(String(settings.clip_review_sample_percent));
   const [earnings, setEarnings] = useState(rmText(settings.clip_review_earnings_sen));
   const [spike, setSpike] = useState(rmText(settings.clip_spike_hold_sen));
+  const [likePass, setLikePass] = useState((settings.clip_spike_like_pass_bp / 100).toFixed(2));
   const [minMy, setMinMy] = useState(rmText(settings.clip_payout_min_my_sen));
   const [minForeign, setMinForeign] = useState(rmText(settings.clip_payout_min_foreign_sen));
   const [ttFee, setTtFee] = useState(rmText(settings.clip_tt_fee_sen));
@@ -69,6 +70,7 @@ function SettingsForm({ settings, onSaved }: { settings: PekanClipSettings; onSa
         clip_review_sample_percent: Number(sample),
         clip_review_earnings_sen: toSen(earnings) ?? 0,
         clip_spike_hold_sen: toSen(spike) ?? 0,
+        clip_spike_like_pass_bp: Math.round(Number(likePass) * 100),
         clip_payout_min_my_sen: toSen(minMy) ?? 0,
         clip_payout_min_foreign_sen: toSen(minForeign) ?? 0,
         clip_tt_fee_sen: toSen(ttFee) ?? 0,
@@ -92,7 +94,7 @@ function SettingsForm({ settings, onSaved }: { settings: PekanClipSettings; onSa
         </div>
       </ReportCard>
 
-      <ReportCard title="Review" subtitle="Each clipper's first clips are always reviewed, then a random share. A clip is also reviewed once past the earnings amount, and held when one check would credit more than the spike amount.">
+      <ReportCard title="Review" subtitle="Each clipper's first clips are always reviewed, then a random share. A clip is also reviewed once past the earnings amount, and held when one check would credit more than the spike amount, unless its likes per view (TikTok) reach the pass rate.">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <div>
             <Label htmlFor="cr-first">First clips reviewed (per clipper)</Label>
@@ -109,6 +111,10 @@ function SettingsForm({ settings, onSaved }: { settings: PekanClipSettings; onSa
           <div>
             <Label htmlFor="cr-spike">Hold if one check credits over (RM)</Label>
             <Input id="cr-spike" inputMode="decimal" value={spike} onChange={(e) => setSpike(e.target.value)} required />
+          </div>
+          <div>
+            <Label htmlFor="cr-like-pass">…unless likes per view reach (%)</Label>
+            <Input id="cr-like-pass" inputMode="decimal" value={likePass} onChange={(e) => setLikePass(e.target.value)} required />
           </div>
         </div>
       </ReportCard>

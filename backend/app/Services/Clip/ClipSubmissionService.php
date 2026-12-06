@@ -142,6 +142,8 @@ final class ClipSubmissionService
             'status' => ClipStatus::Tracking,
             'submitted_at' => $now,
             'tracking_ends_at' => $now->addDays(self::TRACKING_DAYS),
+            // TikTok's grant: one query per 12 hours. The ownership check above was one.
+            'last_checked_at' => $now,
             'declared_at' => $now,
         ]);
         $clip->save();

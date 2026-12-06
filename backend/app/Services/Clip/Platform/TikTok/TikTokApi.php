@@ -13,8 +13,10 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * ADR-148 PR 7: the TikTok Login Kit and Display API calls PekanClip makes, and nothing else.
- * Consent addendum C2/C3: scopes `user.info.basic` + `video.list`; from videos only `view_count`
- * and the caption (`video_description`); from the user only `open_id`, `display_name`, `avatar_url`.
+ * Consent addendum C2/C3: scopes `user.info.basic` + `video.list`; from videos only `view_count`,
+ * the caption (`video_description`) and, since TikTok's 2026-12-06 grant, `like_count` and
+ * `comment_count` in the same call (risk signals only); from the user only `open_id`,
+ * `display_name`, `avatar_url`.
  *
  * Errors: TikTok answering with a refusal (a 4xx, or an `error` it names) is TikTokRefused; a
  * timeout, a 5xx or a 429 is ClipPlatformUnavailable (try later, change nothing).
@@ -89,13 +91,18 @@ final class TikTokApi
     public function queryVideos(string $accessToken, array $videoIds): array
     {
         $videos = $this->api(fn () => Http::withToken($accessToken)->timeout(15)->asJson()
-            ->withQueryParameters(['fields' => 'id,view_count,video_description'])
+            ->withQueryParameters(['fields' => 'id,view_count,like_count,comment_count,video_description'])
             ->post(self::API.'/video/query/', ['filters' => ['video_ids' => array_values($videoIds)]]))['data']['videos'] ?? [];
 
         $out = [];
         foreach ($videos as $video) {
             if (isset($video['id'])) {
-                $out[(string) $video['id']] = new VideoStats((int) ($video['view_count'] ?? 0), (string) ($video['video_description'] ?? ''));
+                $out[(string) $video['id']] = new VideoStats(
+                    (int) ($video['view_count'] ?? 0),
+                    (string) ($video['video_description'] ?? ''),
+                    isset($video['like_count']) ? (int) $video['like_count'] : null,
+                    isset($video['comment_count']) ? (int) $video['comment_count'] : null,
+                );
             }
         }
 

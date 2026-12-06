@@ -818,7 +818,7 @@ Status: 🟢 built and in use · 🟡 built, not fully in use (the row says what
 | Storefront (checkout flow) | 🟢 Catalog, checkout, player validation, track order. Complete per-brand themes with CI contrast checks (ADR-150). Per-game How to Buy and a delivery badge; ID fields follow the game's contract; a login form for login games. Step 2 can be browsed before the ID is checked. Redis read cache behind a stale-while-revalidate proxy. Support links open the CS number with a brand prefill. A mobile bottom bar with a centre Menu; a recent-purchases ticker (a switch); the promo field; payment copy that names no gateway. | ADR-062–065, ADR-071, ADR-077–079, ADR-089, ADR-097, ADR-109, ADR-116, ADR-118, ADR-125, ADR-150 |
 | Reseller Price List (`/price-list`) | 🟢 Browse by game, then region, with search and an "Apply to become a reseller" button. Grouping comes from `games.family` / `games.region_label`. | ADR-091 |
 | Game ID Checker | 🟢 `/check-id` with Turnstile, per-IP limits and a provider budget, sharing the MLBB chain with checkout. Only Mobile Legends is listed while the other families' check is off (§16 item 186). A new affiliate domain must be added to the Turnstile widget by hand (§16 item 108). | ADR-123 |
-| PekanClip, campaign clippers | 🟡 Built and released, not launched. Includes: clipper accounts and the `clippers.` site (ms/id/en); campaign clip terms; submission and review; view tracking and credits; payouts through the shared payout seam; TikTok Login Kit (Sandbox only) and Google sign-in; the `/pekanclip` admin panel. Sign-ups are closed (`clipper_signups_open` off, checked 2026-12-06) and there are no production TikTok credentials. Launch checklist: §16 item 203. Security review pending (`foundation-security.md` §5a). | ADR-148 |
+| PekanClip, campaign clippers | 🟡 Built and released, not launched. Includes: clipper accounts and the `clippers.` site (ms/id/en); campaign clip terms; submission and review; view tracking and credits; payouts through the shared payout seam; TikTok Login Kit (Sandbox only) and Google sign-in; the `/pekanclip` admin panel. The site is public at `clippers.pekangame.com` with sign-ups closed (`clipper_signups_open` off), no clippers, and no production TikTok credentials (checked 2026-12-06). YouTube is not built. Launch checklist and the security review's open fixes: §16 item 203. | ADR-148 |
 | Customer Login (Login Top-up) | 🟢 The customer's game login is kept in encrypted `order_credentials`, left out of DB dumps, and wiped by a 15-minute sweep within per-game ceilings. A super_admin reveals or replaces it behind step-up, with an audit row. The identifier is masked everywhere. The supplier gets a short link `/s/<token>`. | ADR-124, ADR-125, ADR-126 |
 | Joki MLBB | 🟡 Built, not on sale: the global switch is off (§14). Rank boosting from Epic up through the one checkout, an assignment pool of penjoki, progress updates, Admin → Joki, the `/joki` calculator. | ADR-126 |
 | Partner portal UI | 🟢 On the ADR-104 tokens and the admin's generated `components/ui` kit. Grouped nav shell, dashboards, orders, Purchase Balance, earnings, withdrawal, settings, forgot password. | ADR-104, ADR-112, ADR-128, ADR-131 |
@@ -863,7 +863,7 @@ before building.
 - **150** Promote Membership and Night Market to buyers: an order-status-page banner first, then a receipt line once the founder has asked the lawyer. Details below.
 
 **C. Founder actions (no code)**
-- **203** PekanClip launch ([ADR-148](./adr/ADR-148-campaign-clippers.md)): all eight build PRs are released; launch waits on TikTok App Review, the YouTube audit, the accountant's answers, DNS and the launch checklist, and a security review against `foundation-security.md` §5a. Details below.
+- **203** PekanClip launch ([ADR-148](./adr/ADR-148-campaign-clippers.md)): all eight build PRs are released and the site is public with sign-ups closed; launch waits on the security review's fixes (PR A, PR B), TikTok App Review, a YouTube build and its audit, and the accountant's answers. Details below.
 - **85** Membership WhatsApp reminder: released with its switch off; the founder switches it on and opts in from a real member, then a release drops `night_market_alerts`. Details below.
 - **158** Grade the CS assistant's drafts; PR 4 (Live) is built once a category meets the Live gate ([ADR-136](./adr/ADR-136-customer-support-assistant.md)). Details below.
 - **206** Ask the outside accountant about invoices / e-Invoice for reseller top-ups and affiliate commission. Details below.
@@ -1248,15 +1248,15 @@ before building.
      admin like-rate check, calibrated on @pekangame's own Studio data.
      **State (2026-12-06):** all eight build PRs are released (last via
      #955), inert on prod: sign-ups closed, no production TikTok
-     credentials. Build history: build-log 2026-12-01 to 2026-12-04.
-     **Launch checklist** (ADR-148 hardening addendum):
-     - [ ] TikTok's answer to the like/comment-count request (C6, sent 2026-12-02)
-     - [ ] TikTok App Review
-     - [ ] the YouTube API Compliance Audit (needs the site public)
+     credentials. Build history: build-log 2026-12-01 to 2026-12-06.
+     **Launch checklist** (ADR-148 hardening and 2026-12-06 addenda):
+     - [x] TikTok's answer to C6: granted 2026-12-06, as review signals (built in PR A)
+     - [x] DNS and a Vercel domain for `clippers.pekangame.com`; `CLIPPERS_URL` on the backend `.env` (Turnstile already covers `pekangame.com` subdomains)
+     - [x] the payout envelope: Marketing Budget
+     - [ ] security review against `foundation-security.md` §5a: done 2026-12-06; PR A (consent and data fixes: 12-hour rule, account closure, pruning, screenshots, token refresh, Privacy) on its way; PR B (shared Vercel IP on clipper and portal login, TikTok connect CSRF, stale pending sign-ups, TT fee re-check) next
+     - [ ] TikTok App Review, after PR A and PR B are released
+     - [ ] YouTube: the provider and channel connect are not built; build them, then the YouTube API Compliance Audit
      - [ ] the accountant's answers (decision 15, S21), before the first payout
-     - [ ] DNS and a Vercel domain for `clippers.pekangame.com`; `CLIPPERS_URL` on the backend `.env`; the Turnstile hostname
-     - [ ] the payout envelope chosen in PekanClip → Settings
-     - [ ] a security review against `foundation-security.md` §5a
      - [ ] then the founder opens sign-ups (PekanClip → Settings)
 
 217. **Order payment receipt by email** ([ADR-116](./adr/ADR-116-customer-order-notifications-over-whatsapp.md)

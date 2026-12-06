@@ -1002,6 +1002,8 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::patch('/settings', [PekanClipController::class, 'updateSettings']);
         Route::post('/clippers/{clipper}/suspend', [PekanClipController::class, 'suspend']);
         Route::post('/clippers/{clipper}/reactivate', [PekanClipController::class, 'reactivate']);
+        // ADR-148 2026-12-06 addendum: close on the clipper's request (Terms §9).
+        Route::post('/clippers/{clipper}/close', [PekanClipController::class, 'close']);
         // Decision 34, S12, K7, K8: restore an unavailable clip; spot-check any live clip.
         Route::post('/clips/{clip}/restore', [PekanClipController::class, 'restore']);
         Route::post('/clips/{clip}/send-to-review', [PekanClipController::class, 'sendToReview']);

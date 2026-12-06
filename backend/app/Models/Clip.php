@@ -6,6 +6,7 @@ use App\Services\Clip\ClipStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * ADR-148 decision 30, F4: a clip submitted to a campaign. Created only by
@@ -67,6 +68,11 @@ class Clip extends Model
     public function snapshots(): HasMany
     {
         return $this->hasMany(ClipSnapshot::class)->orderBy('id');
+    }
+
+    public function latestSnapshot(): HasOne
+    {
+        return $this->hasOne(ClipSnapshot::class)->latestOfMany();
     }
 
     public function awaitsReview(): bool

@@ -179,7 +179,7 @@ export const en = {
     confirm: "Yes, disconnect",
     cancel: "Cancel",
     seeTitle: "What we can see",
-    see: "Your display name and profile picture; the view count and caption of the clips you submit.",
+    see: "Your display name and profile picture; the view, like and comment counts and the caption of the clips you submit.",
     youtubeSoon: "YouTube connections open once YouTube approves our access.",
     justConnected: "TikTok connected.",
     disconnected: "Account disconnected.",

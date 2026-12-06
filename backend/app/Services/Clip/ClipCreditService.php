@@ -62,19 +62,21 @@ final class ClipCreditService
     }
 
     /**
-     * One 12-hour check of a tracking clip (decisions 32–34, C5). `$views` is null when the
-     * platform did not return the clip; `$hashtagPresent` is null then too.
+     * One 12-hour check of a tracking clip (decisions 32–34, C5, C6). `$views` is null when the
+     * platform did not return the clip; `$hashtagPresent` is null then too. `$likes` and
+     * `$comments` are risk signals only (TikTok's 2026-12-06 grant): kept on the snapshot for
+     * the reviewer, never part of what is owed.
      */
-    public function applyCheck(int $clipId, ?int $views, ?bool $hashtagPresent): void
+    public function applyCheck(int $clipId, ?int $views, ?bool $hashtagPresent, ?int $likes = null, ?int $comments = null): void
     {
         $campaignId = self::campaignIdOf($clipId);
-        DB::transaction(function () use ($campaignId, $clipId, $views, $hashtagPresent) {
+        DB::transaction(function () use ($campaignId, $clipId, $views, $hashtagPresent, $likes, $comments) {
             [$terms, $clip] = $this->lock($campaignId, $clipId);
             if ($clip->status !== ClipStatus::Tracking || now()->gte($clip->tracking_ends_at)) {
                 return;
             }
 
-            $snapshot = (new ClipSnapshot)->forceFill(['clip_id' => $clip->id, 'checked_at' => now(), 'views' => $views, 'hashtag_present' => $hashtagPresent]);
+            $snapshot = (new ClipSnapshot)->forceFill(['clip_id' => $clip->id, 'checked_at' => now(), 'views' => $views, 'likes' => $likes, 'comments' => $comments, 'hashtag_present' => $hashtagPresent]);
             $snapshot->save();
             $clip->forceFill(['last_checked_at' => now()]);
 
@@ -96,7 +98,7 @@ final class ClipCreditService
             $growthSen = intdiv($clip->counted_views * $clip->rate_per_1k_sen, 1000) - intdiv($before * $clip->rate_per_1k_sen, 1000);
             $owed = $this->owedSen($clip);
             if ($owed > 0 && $clip->held_at === null) {
-                if ($growthSen > PlatformSettings::current()->clip_spike_hold_sen) {
+                if ($growthSen > PlatformSettings::current()->clip_spike_hold_sen && ! self::likeRatePasses($views, $likes)) {
                     $clip->forceFill(['held_at' => now()])->save();
                     ClipReviewQueue::open($clip, ClipReviewReason::Spike);
                 } else {
@@ -206,6 +208,17 @@ final class ClipCreditService
         $clip = Clip::query()->lockForUpdate()->findOrFail($clipId);
 
         return [$terms, $clip];
+    }
+
+    /**
+     * C6: a spike whose like rate at this check reaches the panel line is organic enough to
+     * credit. Below it, or with no like count, the spike is held for a person (C5): a low rate
+     * is a signal for review, never a rejection on its own (TikTok's grant, condition 3).
+     */
+    private static function likeRatePasses(int $views, ?int $likes): bool
+    {
+        return $likes !== null && $views > 0
+            && $likes * 10_000 >= $views * PlatformSettings::current()->clip_spike_like_pass_bp;
     }
 
     /** S9: what the clip is owed now, before the budget cap. */

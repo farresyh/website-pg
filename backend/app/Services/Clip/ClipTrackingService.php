@@ -8,23 +8,21 @@ use App\Models\ClipSnapshot;
 use App\Services\Clip\Platform\ClipPlatformRegistry;
 use App\Services\Clip\Platform\ClipPlatformUnavailable;
 use App\Services\Clipper\ClipperStatus;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
  * ADR-148 decision 32, consent addendum C3/C4: the 12-hour check. Runs hourly and checks each
- * tracking clip once its last check is 12 hours old, plus once in its final hour, grouped by
- * connected account (the
- * provider batches 20 IDs per TikTok call). Never checks a clip after its 30 days: those
- * become final. Each clip's result is applied in its own transaction (ClipCreditService), so
- * one failure never undoes another clip's credit.
+ * tracking clip whose last query is at least 12 hours old, grouped by connected account (the
+ * provider batches 20 IDs per TikTok call). TikTok's grant says "no more frequently than once
+ * every 12 hours", so the submit's own ownership query counts as the first (it sets
+ * `last_checked_at`), there is no slack and no extra final-hour check. The cost: views gained
+ * after a clip's last check before day 30 are not counted. Never checks a clip after its 30
+ * days: those become final. Each clip's result is applied in its own transaction
+ * (ClipCreditService), so one failure never undoes another clip's credit.
  */
 final class ClipTrackingService
 {
     public const CHECK_EVERY_HOURS = 12;
-
-    /** An hourly run picks a clip a little early rather than an hour late. */
-    private const SLACK_MINUTES = 15;
 
     public const SNAPSHOT_RETENTION_DAYS = 30;
 
@@ -42,11 +40,8 @@ final class ClipTrackingService
         $due = Clip::query()
             ->where('status', ClipStatus::Tracking->value)
             ->where('tracking_ends_at', '>', now())
-            ->where(fn ($q) => $q->whereNull('last_checked_at')
-                ->orWhere('last_checked_at', '<=', now()->subHours(self::CHECK_EVERY_HOURS)->addMinutes(self::SLACK_MINUTES))
-                // The last check falls in the final hour, so views up to day 30 count.
-                ->orWhere(fn ($q) => $q->where('tracking_ends_at', '<=', now()->addHour())
-                    ->whereRaw('last_checked_at < '.$this->hoursBefore('tracking_ends_at', 2))))
+            // ponytail: an hourly run means a 12–13 hour cadence (about 55 checks in 30 days, not 60).
+            ->where('last_checked_at', '<=', now()->subHours(self::CHECK_EVERY_HOURS))
             // An account waiting for a reconnect pauses its clips, like a suspended clipper (PR 7, M3).
             ->whereHas('platformAccount', fn ($q) => $q->usable())
             // A suspended clipper's clips pause (S5); they resume if the clipper is reactivated.
@@ -81,6 +76,8 @@ final class ClipTrackingService
                     $clip->id,
                     $video?->views,
                     $video === null ? null : ClipHashtag::allPresent($video->caption, $clip->campaign->clipTerms?->hashtags ?? []),
+                    $video?->likes,
+                    $video?->comments,
                 );
                 $checked++;
             }
@@ -89,15 +86,7 @@ final class ClipTrackingService
         return ['checked' => $checked, 'finalised' => $finalised, 'skipped_accounts' => $skipped];
     }
 
-    /** `$column` minus `$hours`, in the connection's SQL (the test suite runs sqlite). */
-    private function hoursBefore(string $column, int $hours): string
-    {
-        return DB::connection()->getDriverName() === 'sqlite'
-            ? "datetime({$column}, '-{$hours} hours')"
-            : "DATE_SUB({$column}, INTERVAL {$hours} HOUR)";
-    }
-
-    /** Decision 43: raw platform statistics are kept 30 days. */
+    /** Decision 43, TikTok's grant: raw platform statistics are kept no more than 30 days (run hourly). */
     public function pruneSnapshots(): int
     {
         return ClipSnapshot::query()->where('checked_at', '<', now()->subDays(self::SNAPSHOT_RETENTION_DAYS))->delete();
