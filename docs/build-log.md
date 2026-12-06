@@ -2248,3 +2248,11 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 **Verified.** `OrderPaymentReceiptTest` (11) and a voucher full-cover test in `CheckoutServiceTest`: one row and one job per order (a repeat answer adds none), amount-only after a failure, nothing out of scope or with the switch off, the sum test on four price shapes, the sent request (subject, brand sender, idempotency key, MYT time, method label, member label, promo line, track link, CS link, seller block), 409 = sent, give-up = failed, third-party collector line and the voucher full-cover wording, Markdown in a player id staying text, the sweep, the admin payload and the switch. Backend 4697/4697; the Paid-path concurrency tests on MySQL; admin `tsc`, lint, tests. A receipt rendered from a real dev-DB order through the real template and screenshotted; it showed the trailing-two-space line breaks had been stripped (Order and Paid on one line), fixed with Markdown backslash breaks.
 
 **Gotcha.** Locally the full backend suite now exhausts `phpunit.xml`'s 512 MB at `GalleryImageControllerTest` on `staging` too (checked on a clean worktree), so it is the suite's size, not this change; with a 2 GB limit everything passes. CI is the gate.
+
+## 2026-12-06 — Release #985 (`staging` → `main`): order payment receipt (off), HitPay charge-event fix, docs audit
+
+**Released (founder asked).** Merge `9b18fd04`; CI on `main` green apart from `docs-check` (the §14 release line, fixed by this entry's PR); the `deploy` job ran; box release `84963644`. Contents: #972 (HitPay `charge` event matched by payment id), #974 (Popular Picks "View All" removed), #983 and #984 (item 217 PR 1 and PR 2), docs #971, #973, #975–#982.
+
+**Prod checks (read-only).** Migration `2026_12_06_100000_create_order_payment_receipts_table` ran (batch 96); `order_payment_receipts` is empty and `payment_receipt_email_enabled` is false; `schedule:list` shows `app:redispatch-order-payment-receipts` every 10 minutes; `/api/health` 200.
+
+**Next (founder).** Turn on Settings → Platform → "Order payment receipt email", check one real receipt in the database and an inbox, then turn off CHIP's "Notify customers about successful payments".

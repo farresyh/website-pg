@@ -738,7 +738,7 @@ account; PekanGame's own sales stay supported, and the founder confirmed with
 CHIP that PajoStore may collect payments (2026-11-11). A reseller only buys
 stock through a Purchase Balance top-up. Switch history: build-log.
 
-**Latest release 2026-12-05 (`staging`→`main`, PR #970, founder asked).** Merge `4ce386ad`, box release `84931229`, no migration: CS knowledge rows and item 212 PR 3a and PR 5 (one `POST /api/webhooks/{gateway}`). Earlier the same day: #964 (item 212 PR 4) and #960 (item 212 PR 1a, 1b, 2: HitPay Touch 'n Go). Details and prod checks: `build-log.md`.
+**Latest release 2026-12-06 (`staging`→`main`, PR #985, founder asked).** Merge `9b18fd04`, box release `84963644`, one migration (`order_payment_receipts`, the receipt switch): item 217 PR 1 and PR 2 (the order payment receipt email, switched off), the HitPay charge-event fix (#972), Popular Picks "View All" removed (#974), and the docs audit. Before it: #970 (2026-12-05). Details and prod checks: `build-log.md`.
 
 **Not yet seen on prod:**
 - the first rebate month and claim (ADR-139, from 2026-12-01);
@@ -802,9 +802,9 @@ Status: 🟢 built and in use · 🟡 built, not fully in use (the row says what
 | Vouchers (VCH-1..6) | 🟢 Store credit, used at checkout (partial or full cover). Typed expiry, a double-submit key, merge. Super Admin only at RM 500 and above (VCH-6). Only an admin-issued voucher debits the platform ledger. `vouchers.source` splits customer cash from gift credit: customer cash can be paid out by bank transfer (super_admin, step-up) and never revoked; gift credit can be revoked, with a reason. | ADR-004, ADR-024, ADR-035, ADR-036 |
 | Marketing Campaigns — KOL promo codes | 🟢 Percentage-off promo codes per campaign: one discount per customer per brand, a margin floor, and `?promo=` links. Monthly fees, fixed and/or a share of sales, with a frozen statement each month. The campaign scorecard is in Admin → Customers → Campaigns. Running campaigns: §14. | ADR-118 |
 | Customer Analytics (ANL-1..5) | 🟢 `/admin/customer-analytics`: customers grouped by email, with segments, a server-paged list and a detail page with order history and profit. | ADR-049, ADR-050, ADR-102 |
-| Membership (VIP, per-brand) | 🟢 Per-brand VIP with 2 fixed tiers: email-OTP identity, member pricing and quota, self-serve subscribe through the payment gateway, renewal reminder emails. Every customer email (OTP, receipt, reminder, Night Market) goes out in the brand's name; a queued one is retried, then alerted on Email (on `staging`). The WhatsApp reminder is built and switched off (§16 item 85). Switch state: §14. | ADR-027, ADR-055, ADR-068, ADR-080 |
+| Membership (VIP, per-brand) | 🟢 Per-brand VIP with 2 fixed tiers: email-OTP identity, member pricing and quota, self-serve subscribe through the payment gateway, renewal reminder emails. Every customer email (OTP, receipt, reminder, Night Market) goes out in the brand's name; a queued one is retried, then alerted on Email. The WhatsApp reminder is built and switched off (§16 item 85). Switch state: §14. | ADR-027, ADR-055, ADR-068, ADR-080 |
 | Night Market | 🟢 Weekly cards dealt from a customer's purchase history cut part of the markup (never below cost + 1.5%): one card per player account per package per week. The `/night-market` page, the Friday banner and opt-in messages; admin price labels and loss reporting. On for PekanGame and OhahaStore (§14). Six-week review: §16 item 187. | ADR-141 |
-| Customer notifications (WhatsApp) | 🟢 Sent from the OpenWA `customer-support` session: voucher codes, Delivered receipts to opted-in numbers, status cards and not-found replies, STOP/START. `@lid` chats are tied to their checkout phone. One outbox with idempotency, a reply lane, retries, health checks and alerts (Middleware → WhatsApp). One order message goes by email instead: the order payment receipt at Paid, in the brand's name, on every gateway and a voucher full cover, with its status on the admin order page; built and switched off (Settings → Platform), on `staging`. | ADR-075, ADR-116 |
+| Customer notifications (WhatsApp) | 🟢 Sent from the OpenWA `customer-support` session: voucher codes, Delivered receipts to opted-in numbers, status cards and not-found replies, STOP/START. `@lid` chats are tied to their checkout phone. One outbox with idempotency, a reply lane, retries, health checks and alerts (Middleware → WhatsApp). One order message goes by email instead: the order payment receipt at Paid, in the brand's name, on every gateway and a voucher full cover, with its status on the admin order page; released and switched off (Settings → Platform). | ADR-075, ADR-116 |
 | Customer-support assistant (CS WhatsApp) | 🟡 Shadow only: it drafts and never sends. Chats are kept masked in `cs_messages`; there is a knowledge book with nightly suggestions (`/admin/cs-knowledge`). `CsAnswerer` (Claude Haiku 5.5) drafts, and the drafts are graded nightly. Live (PR 4) is not built; it waits for a category to meet the Live gate (§16 item 158). | ADR-136 |
 | Reviews (REV-1..5) | 🟢 Guest review after Delivered, admin moderation, shown on the homepage marquee and each game page (brand-scoped). | ADR-053, ADR-082 |
 | Server patching | 🟢 The daily `server-patch-check` emails when PHP is behind its branch's latest release or the box waits for a reboot. PHP comes from packages.sury.org. | ADR-114, ADR-145 |
@@ -870,7 +870,7 @@ before building.
 - **11** Sentry (error tracking) is still not set up. Details below.
 
 **D. Waiting on a trigger: don't build early**
-- **212** HitPay payout sync (PR 3b, [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md)): trigger is HitPay's first real payout (RM5 minimum, expected about 2026-12-08 to 12-09). The charge-event 404 fix (#972) is on `staging`, not yet released. Details below.
+- **212** HitPay payout sync (PR 3b, [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md)): trigger is HitPay's first real payout (RM5 minimum, expected about 2026-12-08 to 12-09). The charge-event 404 fix (#972) was released in #985. Details below.
 - **202** Supplier cutoff and Price Sync revamp ([ADR-147](./adr/ADR-147-supplier-cutoff-and-price-sync-revamp.md)): the flap-churn review ran 2026-12-06 (no change needed); open only for the first real rc 58 hold. Details below.
 - **178** SEO Search Console checks on 2026-12-09 and 2027-01-06 ([ADR-140](./adr/ADR-140-seo-meta-strategy-and-game-content.md)). Details below.
 - **187** Night Market's six-week success check (ADR-141 decision 29), due about 2027-01-09. Details below.
@@ -1262,13 +1262,13 @@ before building.
 217. **Order payment receipt by email** ([ADR-116](./adr/ADR-116-customer-order-notifications-over-whatsapp.md)
      2026-12-06 addendum and its second addendum, after a second stress
      test, hold every decision). One PR each into `staging`:
-     1. **The seam — built, on `staging`:** customer emails in the brand's
+     1. **The seam — released (#985):** customer emails in the brand's
         name (`PlunkMailer`, sender name cleaned), one retry-and-alert
         trait for queued customer email (`RetriesCustomerEmail`),
         `BrandIdentity::orderStatusUrlAt()` as the one order-status link
         builder, `Order::publicProductName()` read by the track-order page
         and the WhatsApp order card.
-     2. **The receipt — built, on `staging`, switched off:** the row written
+     2. **The receipt — released (#985), switched off:** the row written
         inside both Paid transactions, dispatch after commit, the 10-minute
         sweep, the job with Plunk's idempotency key, the template, the sum
         test, the admin order page's receipt card, the Settings → Platform
@@ -1277,8 +1277,8 @@ before building.
      (founder), a DMARC record for `pekangame.com` (`p=none`, build-log),
      resellers told about portal Add Balance (founder). Then switch on,
      check one real receipt in the database and an inbox, then turn CHIP's
-     "Notify customers about successful payments" off. Open: release, then
-     those switch-on steps (founder).
+     "Notify customers about successful payments" off. Open: those switch-on
+     steps (founder).
 
 212. **Touch 'n Go through HitPay, and gateway-neutral payment and settlement seams**
      ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-04 addendum, Accepted). HitPay's
@@ -1288,8 +1288,8 @@ before building.
      brand; reseller top-ups stay on CHIP.
      **State (2026-12-06):** PR 1a, 1b and 2 released via #960, PR 4 via
      #964, PR 3a and PR 5 via #970; Touch 'n Go live on HitPay since
-     2026-12-05 (build-log 2026-12-05). The charge-event 404 fix (#972) is on
-     `staging`, not yet released.
+     2026-12-05 (build-log 2026-12-05). The charge-event 404 fix (#972) was
+     released in #985.
      **Open: PR 3b** (ADR-022 last 2026-12-05 addendum): the HitPay payout
      sync, HitPay's late-settlement coverage and unmatched-charge alert, the
      month close waiting for the sync, and a FinancialScenario flow. It waits
