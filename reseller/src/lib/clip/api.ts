@@ -78,18 +78,23 @@ export const setPassword = (body: { token: string; email: string; password: stri
 export const forgotPassword = (email: string) => request<{ message: string }>("/forgot-password", { method: "POST", body: { email } });
 export const getMe = (token: string) => request<{ clipper: ClipperProfile }>("/me", { token });
 
-/** Sign-in goes through the app's own route handler, which also sets the presence cookie. */
+/**
+ * Security review 2026-12-06: the browser signs in against Laravel directly, so its rate limits,
+ * Turnstile and the terms-acceptance record see the clipper's own IP (Laravel trusts Cloudflare's
+ * forwarded IP, never Vercel's). Then the app's route sets the presence-only cookie, as the
+ * admin's does (ADR-121). The cookie is a redirect gate, not a security boundary.
+ */
+async function markSignedIn(): Promise<void> {
+  await fetch("/api/clip-login", { method: "POST" });
+}
+
 export async function login(email: string, password: string): Promise<ClipSession> {
-  const response = await fetch("/api/clip-login", {
-    method: "POST",
-    headers: { Accept: "application/json", "Content-Type": "application/json" },
-    body: JSON.stringify({ email, password }),
+  const session = await request<ClipSession>("/login", { method: "POST", body: { email, password } }).catch((error: unknown) => {
+    if (error instanceof ClipApiError && error.errors?.email?.[0]) error.message = error.errors.email[0];
+    throw error;
   });
-  const payload = await response.json().catch(() => null);
-  if (!response.ok) {
-    throw new ClipApiError(response.status, payload?.errors?.email?.[0] ?? payload?.message ?? "Sign-in failed.", undefined, payload?.errors);
-  }
-  return { token: payload.token, clipper: payload.clipper };
+  await markSignedIn();
+  return { token: session.token, clipper: session.clipper };
 }
 
 /**
@@ -133,22 +138,21 @@ export function setPendingGoogleSignup(signup: GoogleSignup | null): void {
 }
 
 /**
- * Through the app's own route handler, which sets the presence cookie when a session comes back:
- * `exchange` trades the callback's code; `register` finishes a Google sign-up.
+ * Straight to Laravel (see `login`): `exchange` trades the callback's code; `register` finishes a
+ * Google sign-up. The presence cookie is set when a session comes back.
  */
 export async function googleSession(
   body: { action: "exchange"; code: string; nonce: string } | ({ action: "register" } & SignUpAnswers),
 ): Promise<ClipSession | { signup: GoogleSignup }> {
-  const response = await fetch("/api/clip-google", {
-    method: "POST",
-    headers: { Accept: "application/json", "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const payload = await response.json().catch(() => null);
-  if (!response.ok) {
-    throw new ClipApiError(response.status, payload?.message ?? "Sign-in failed.", payload?.reason, payload?.errors);
-  }
-  return payload?.signup ? { signup: payload.signup } : { token: payload.token, clipper: payload.clipper };
+  const { action, ...rest } = body;
+  const payload = await request<{ token?: string; clipper?: ClipperProfile; signup?: GoogleSignup }>(
+    action === "exchange" ? "/oauth/google/exchange" : "/register",
+    { method: "POST", body: rest },
+  );
+  if (payload.signup) return { signup: payload.signup };
+  if (typeof payload.token !== "string" || !payload.clipper) throw new ClipApiError(500, "Sign-in failed.");
+  await markSignedIn();
+  return { token: payload.token, clipper: payload.clipper };
 }
 
 /** ADR-148 PR 7 (F11): connected platform accounts. */
@@ -162,7 +166,25 @@ export interface ConnectedAccount {
 }
 
 export const getAccounts = (token: string) => request<{ accounts: ConnectedAccount[]; max_per_platform: number }>("/accounts", { token });
-export const connectTikTok = (token: string) => request<{ url: string }>("/accounts/tiktok/connect", { method: "POST", token });
+/**
+ * Security review 2026-12-06 (connect CSRF): like Google sign-in, a TikTok connect is tied to this
+ * tab's nonce. TikTok's callback hands back a one-time code, and only this tab, signed in as the
+ * same clipper, can finish it.
+ */
+const TIKTOK_NONCE_KEY = "pekanclip_tiktok_nonce";
+
+export async function connectTikTok(token: string): Promise<{ url: string }> {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const nonce = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  window.sessionStorage.setItem(TIKTOK_NONCE_KEY, nonce);
+  return request<{ url: string }>("/accounts/tiktok/connect", { method: "POST", token, body: { nonce } });
+}
+
+export async function finishTikTokConnect(token: string, code: string): Promise<void> {
+  const nonce = window.sessionStorage.getItem(TIKTOK_NONCE_KEY) ?? "";
+  window.sessionStorage.removeItem(TIKTOK_NONCE_KEY);
+  await request<{ connected: string }>("/accounts/tiktok/finish", { method: "POST", token, body: { code, nonce } });
+}
 export const disconnectAccount = (token: string, id: number) => request<{ message: string }>(`/accounts/${id}`, { method: "DELETE", token });
 
 /* ADR-148 PR 8 (G1, G2, G4, G6): the clipper site's reads and writes. */
