@@ -2315,3 +2315,11 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 
 **Gotcha.** The name `ClipStatus` already meant a clip's status; the site status type is `ClipSiteStatus`.
 
+## 2026-12-07 — Release #993 (`staging` → `main`): the PekanClip set
+
+**Released (founder asked).** Merge `80fba996`; CI on `main` green apart from `docs-check` (the §14 release line, fixed by this entry's PR); the `deploy` job ran; box release `84985001`. Contents: #990, #991, #992; docs #989.
+
+**Prod checks (read-only).** Migrations `2026_12_06_300000_add_clip_like_counts` and `2026_12_06_400000_add_clipper_launched_at` ran (batch 98); `schedule:list` shows `clip:track`, `clipper:discard-unverified` and `clip:prune-snapshots` hourly; `clip_spike_like_pass_bp` 300, sign-ups closed, `clipper_launched_at` null; `/api/health` 200; `/api/clipper/status` returns `launched: false`. `clippers.pekangame.com`: `/`, `/id`, `/en/terms` 200, `/id` renders `lang="id"`, "RM1–RM5" with no `{min}`, `noindex`, canonical `/id`; `robots.txt` `Allow: /` with no sitemap; `llms.txt` 404; the share card (`/api/clip-og?lang=id`) and the PC favicon serve PNG. `reseller.pekangame.space/robots.txt` now answers `Allow: /` (was a 307 to `/login`).
+
+**Next (founder).** Sign in once on `reseller.pekangame.space` and on `clippers.pekangame.com` (the sign-in moved to the browser). Then TikTok App Review.
+

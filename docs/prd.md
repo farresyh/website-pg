@@ -738,7 +738,7 @@ account; PekanGame's own sales stay supported, and the founder confirmed with
 CHIP that PajoStore may collect payments (2026-11-11). A reseller only buys
 stock through a Purchase Balance top-up. Switch history: build-log.
 
-**Latest release 2026-12-06 (`staging`→`main`, PR #988, founder asked).** Merge `efd5af1b`, box release `84967165`, one migration (`affiliate_branding.email_logo_path`): customer emails show the brand logo as a PNG on a white circle, and the order payment receipt sets its own inbox preview line (#987). The receipt is switched on (founder). Before it: #985 (2026-12-06, the order payment receipt, HitPay charge-event fix). Details and prod checks: `build-log.md`.
+**Latest release 2026-12-07 (`staging`→`main`, PR #993, founder asked).** Merge `80fba996`, box release `84985001`, two migrations (`clip_snapshots` like/comment counts and the like-rate setting; `platform_settings.clipper_launched_at`): the PekanClip set. #990: TikTok like/comment counts as review signals, TikTok queried at most every 12 hours, account closure, Privacy update. #991: clipper and partner sign-in straight to Laravel (real client IPs), TikTok connect bound to its tab, unverified sign-ups expire, TT fee re-check. #992: PekanClip SEO/GEO (language URLs, server-rendered figures, share card, robots/sitemap/llms.txt, indexed from launch) and an interim favicon. PekanClip stays unlaunched (sign-ups closed). Before it: #988 (2026-12-06, email logo on a white circle). Details and prod checks: `build-log.md`.
 
 **Not yet seen on prod:**
 - the first rebate month and claim (ADR-139, from 2026-12-01);
@@ -863,7 +863,7 @@ before building.
 - **150** Promote Membership and Night Market to buyers: an order-status-page banner first, then a receipt line once the founder has asked the lawyer. Details below.
 
 **C. Founder actions (no code)**
-- **203** PekanClip launch ([ADR-148](./adr/ADR-148-campaign-clippers.md)): all eight build PRs are released and the site is public with sign-ups closed; launch waits on the security review's fixes (PR A, PR B), TikTok App Review, a YouTube build and its audit, and the accountant's answers. Details below.
+- **203** PekanClip launch ([ADR-148](./adr/ADR-148-campaign-clippers.md)): all eight build PRs are released and the site is public with sign-ups closed; launch waits on TikTok App Review, a YouTube build and its audit, Search Console, and the accountant's answers (security review and SEO/GEO released in #993). Details below.
 - **85** Membership WhatsApp reminder: released with its switch off; the founder switches it on and opts in from a real member, then a release drops `night_market_alerts`. Details below.
 - **158** Grade the CS assistant's drafts; PR 4 (Live) is built once a category meets the Live gate ([ADR-136](./adr/ADR-136-customer-support-assistant.md)). Details below.
 - **206** Ask the outside accountant about invoices / e-Invoice for reseller top-ups and affiliate commission. Details below.
@@ -1253,9 +1253,10 @@ before building.
      - [x] TikTok's answer to C6: granted 2026-12-06, as review signals (built in PR A)
      - [x] DNS and a Vercel domain for `clippers.pekangame.com`; `CLIPPERS_URL` on the backend `.env` (Turnstile already covers `pekangame.com` subdomains)
      - [x] the payout envelope: Marketing Budget
-     - [ ] security review against `foundation-security.md` §5a: done 2026-12-06, every finding fixed in PR A (consent and data) and PR B (auth, TT fee); ticked once both are released
-     - [ ] SEO/GEO (ADR-148 SEO/GEO addendum): built, released with PR A and PR B; then Search Console for `pekangame.com` (which Google account owns it, or a Domain property via a Cloudflare TXT record)
-     - [ ] TikTok App Review, after PR A, PR B and SEO/GEO are released (forms use `/en/terms`, `/en/privacy`)
+     - [x] security review against `foundation-security.md` §5a: done 2026-12-06, every finding fixed in #990 and #991, released in #993
+     - [x] SEO/GEO (ADR-148 SEO/GEO addendum): released in #993
+     - [ ] Search Console for `pekangame.com` (which Google account owns it, or a Domain property via a Cloudflare TXT record)
+     - [ ] TikTok App Review (forms use `/en/terms`, `/en/privacy`)
      - [ ] YouTube: the provider and channel connect are not built; build them, then the YouTube API Compliance Audit
      - [ ] the accountant's answers (decision 15, S21), before the first payout
      - [ ] then the founder opens sign-ups (PekanClip → Settings): this is the launch, from which the public pages are indexed and pekangame.com's footer links to PekanClip
