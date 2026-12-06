@@ -74,12 +74,18 @@ final class PlunkMailer
      * `$fromName`: a customer email passes its brand's name (ADR-116
      * 2026-12-06 addendum, decision 7); partner and admin email leave it
      * null and go out as the configured "PekanGame".
+     *
+     * `$idempotencyKey`: Plunk sends a request carrying a key at most once
+     * per 24 hours and answers a reuse with 409, even when its own first
+     * answer was a 5xx. So with a key, 409 means "already accepted" and is
+     * not a failure (ADR-116 2026-12-06 second addendum, A).
      */
-    public function send(string $to, string $subject, string $body, ?string $fromName = null): void
+    public function send(string $to, string $subject, string $body, ?string $fromName = null, ?string $idempotencyKey = null): void
     {
         try {
             $response = Http::baseUrl($this->baseUrl)
                 ->withToken($this->apiKey)
+                ->withHeaders($idempotencyKey === null ? [] : ['Idempotency-Key' => $idempotencyKey])
                 ->timeout($this->timeoutSeconds)
                 ->connectTimeout($this->connectTimeoutSeconds)
                 ->post('/v1/send', [
@@ -95,6 +101,10 @@ final class PlunkMailer
             throw new PlunkSendException("Plunk send failed: {$e->getMessage()}", previous: $e);
         }
 
+        if ($idempotencyKey !== null && $response->status() === 409) {
+            return;
+        }
+
         if (! $response->successful()) {
             throw new PlunkSendException("Plunk send failed: HTTP {$response->status()} {$response->body()}");
         }
@@ -104,11 +114,11 @@ final class PlunkMailer
      * Send an HTML email generated from a Laravel Markdown view.
      * Uses the default mail theme without needing a full Mailable class.
      */
-    public function sendView(string $to, string $subject, string $view, array $data = [], ?string $fromName = null): void
+    public function sendView(string $to, string $subject, string $view, array $data = [], ?string $fromName = null, ?string $idempotencyKey = null): void
     {
         $body = app(Markdown::class)->render($view, $data)->toHtml();
 
-        $this->send($to, $subject, $body, $fromName);
+        $this->send($to, $subject, $body, $fromName, $idempotencyKey);
     }
 
     /**

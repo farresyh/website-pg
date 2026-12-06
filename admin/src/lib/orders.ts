@@ -113,6 +113,18 @@ export interface OrderDeliveryLeg {
   supplier: { id: number; name: string } | null;
 }
 
+export interface OrderPaymentReceipt {
+  id: number;
+  email: string;
+  // Paid after the order failed: the receipt shows the amount only.
+  after_failure: boolean;
+  status: "queued" | "sent" | "failed";
+  attempts: number;
+  error: string | null;
+  sent_at: string | null;
+  created_at: string;
+}
+
 export interface CustomerNotification {
   id: number;
   event: "voucher_issued" | "voucher_restored" | "delivered_receipt" | "status_card" | "optin_reply" | "supplier_order_post" | "supplier_sla_reminder" | string;
@@ -201,6 +213,8 @@ export interface OrderDetail extends OrderListItem {
   is_combo: boolean;
   // ADR-116 decision 9 — WhatsApp messages sent (or skipped) to the customer.
   customer_notifications: CustomerNotification[];
+  // ADR-116 2026-12-06 addendum, decision 12 — the payment receipt email; null when none was written.
+  payment_receipt: OrderPaymentReceipt | null;
   // ADR-094 decision 30 — failed or partially_delivered, and not yet
   // compensated: gates Issue Voucher / Refund to Wallet.
   compensable: boolean;

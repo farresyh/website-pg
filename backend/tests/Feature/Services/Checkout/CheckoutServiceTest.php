@@ -3,12 +3,15 @@
 namespace Tests\Feature\Services\Checkout;
 
 use App\Jobs\FulfillOrderJob;
+use App\Jobs\SendOrderPaymentReceiptJob;
 use App\Models\Game;
 use App\Models\Membership;
 use App\Models\MembershipPlan;
 use App\Models\MembershipQuotaDebit;
 use App\Models\Order;
+use App\Models\OrderPaymentReceipt;
 use App\Models\Package;
+use App\Models\PlatformSettings;
 use App\Models\Supplier;
 use App\Models\Voucher;
 use App\Models\VoucherRedemption;
@@ -20,6 +23,7 @@ use App\Services\Checkout\CheckoutService;
 use App\Services\Checkout\DuplicateCheckoutAttemptException;
 use App\Services\Ledger\LedgerService;
 use App\Services\Membership\MembershipQuotaService;
+use App\Services\Notification\CustomerNotificationService;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\OrderFactory;
 use App\Services\Order\OrderNumberService;
@@ -56,6 +60,7 @@ class CheckoutServiceTest extends TestCase
             new MembershipQuotaService,
             new StorefrontBrand,
             new CampaignService,
+            app(CustomerNotificationService::class),
         );
     }
 
@@ -431,6 +436,19 @@ class CheckoutServiceTest extends TestCase
         $this->assertSame(0, $full->final_amount);
         $this->assertSame('voucher', $full->payment_method);
         $this->assertSame('duitnow', $partial->payment_method);
+    }
+
+    /** ADR-116 2026-12-06 addendum, decision 11: a voucher full cover is the second place an order becomes Paid, so it writes the receipt too. */
+    public function test_a_full_cover_order_writes_its_payment_receipt(): void
+    {
+        Queue::fake();
+        PlatformSettings::current()->update(['payment_receipt_email_enabled' => true]);
+        $this->voucher(5000);
+
+        $full = $this->service()->initiate($this->request(['voucherCode' => 'KRS-RACE']), $this->fakePaymentGateway(true));
+
+        $this->assertSame('queued', OrderPaymentReceipt::query()->where('order_id', $full->id)->sole()->status);
+        Queue::assertPushed(SendOrderPaymentReceiptJob::class, 1);
     }
 
     /** Decision 6: a replay of a Failed order never gets a link. */

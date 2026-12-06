@@ -899,6 +899,8 @@ class OrderController extends Controller
             // ADR-116 decision 9: every WhatsApp message sent (or not) to the
             // customer about this order, so the admin knows when to step in.
             'customerNotifications' => fn ($query) => $query->select(['id', 'order_id', 'session', 'event', 'phone', 'chat_id', 'status', 'attempts', 'error', 'sent_at', 'created_at'])->oldest(),
+            // ADR-116 2026-12-06 addendum, decision 12 (Q21): the payment receipt email's status.
+            'paymentReceipt:id,order_id,email,after_failure,status,attempts,error,sent_at,created_at',
         ]);
 
         // §16 item 84: the Refund cards show `display_status` (expiry is `expires_at` alone).

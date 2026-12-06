@@ -41,6 +41,7 @@ import { Wallet } from "@primeicons/react/wallet";
 import { Reply } from "@primeicons/react/reply";
 import { ExclamationTriangle } from "@primeicons/react/exclamation-triangle";
 import { Whatsapp } from "@primeicons/react/whatsapp";
+import { Envelope } from "@primeicons/react/envelope";
 import { Tag } from "@/components/ui/tag";
 import type { OrderDetail } from "@/lib/orders";
 import type { ComponentType, ReactNode } from "react";
@@ -165,6 +166,7 @@ export default function RefundInformationCards({ order }: { order: OrderDetail }
     Number(!!order.wallet_refund) +
     Number(order.has_voucher_restored) +
     Number(order.profit_reconciled_flagged) +
+    Number(!!order.payment_receipt) +
     order.customer_notifications.length;
 
   if (cardCount === 0) return null;
@@ -222,6 +224,26 @@ export default function RefundInformationCards({ order }: { order: OrderDetail }
             { label: "Voucher Code", value: order.paid_with_voucher?.code ?? "—" },
             { label: "Amount Restored", value: order.voucher_redemption?.restored_amount != null ? formatRm(order.voucher_redemption.restored_amount) : "—" },
             { label: "Status", value: order.paid_with_voucher?.display_status ?? "—" },
+          ]}
+        />
+      )}
+      {/* ADR-116 2026-12-06 addendum, decision 12 — failed means the customer has no receipt email: send one by hand if they ask. */}
+      {order.payment_receipt && (
+        <CompensationCard
+          icon={Envelope}
+          title="Payment Receipt"
+          badge="Email"
+          tone="refund"
+          fields={[
+            { label: "Status", value: <Tag severity={NOTIFICATION_STATUS_SEVERITY[order.payment_receipt.status]}>{order.payment_receipt.status}</Tag> },
+            { label: "Email", value: order.payment_receipt.email },
+            {
+              label: order.payment_receipt.status === "sent" ? "Sent" : "Note",
+              value:
+                order.payment_receipt.status === "sent" && order.payment_receipt.sent_at
+                  ? new Date(order.payment_receipt.sent_at).toLocaleString()
+                  : (order.payment_receipt.error ?? "Waiting to send"),
+            },
           ]}
         />
       )}

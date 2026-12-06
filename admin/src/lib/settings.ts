@@ -36,6 +36,8 @@ export interface PlatformSettings {
   maintenance_message: string | null;
   membership_enabled: boolean;
   whatsapp_notifications_enabled: boolean;
+  // ADR-116 2026-12-06 addendum, decision 16 — the order payment receipt email.
+  payment_receipt_email_enabled: boolean;
   // ADR-116 second 2026-11-26 addendum, decision 6.
   opt_in_checkout_on_order_message: boolean;
   membership_whatsapp_reminders_enabled: boolean;
@@ -110,7 +112,7 @@ export type UpdatePlatformValues = Pick<
   | "vip_spend_threshold_sen"
   | "whatsapp_notifications_enabled"
 > &
-  Partial<Pick<PlatformSettings, "company_legal_name" | "company_reg_no" | "company_address" | "delivery_estimate" | "support_hours" | "opt_in_checkout_on_order_message" | "membership_whatsapp_reminders_enabled" | "recent_purchases_ticker_enabled">>;
+  Partial<Pick<PlatformSettings, "company_legal_name" | "company_reg_no" | "company_address" | "delivery_estimate" | "support_hours" | "opt_in_checkout_on_order_message" | "membership_whatsapp_reminders_enabled" | "recent_purchases_ticker_enabled" | "payment_receipt_email_enabled">>;
 
 export type UpdatePurchaseBalancePolicyValues = Pick<
   PlatformSettings,

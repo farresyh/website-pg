@@ -33,6 +33,8 @@ class UpdatePlatformSettingsRequest extends FormRequest
             // ADR-116 second 2026-11-26 addendum, decision 6: the brake on opting in a checkout number someone asked about.
             'opt_in_checkout_on_order_message' => ['sometimes', 'boolean'],
             'membership_whatsapp_reminders_enabled' => ['sometimes', 'boolean'],
+            // ADR-116 2026-12-06 addendum, decision 16: the order payment receipt email.
+            'payment_receipt_email_enabled' => ['sometimes', 'boolean'],
             // ADR-131 decision 11 — the seller details a Purchase Balance receipt prints.
             'company_legal_name' => ['sometimes', 'nullable', 'string', 'max:191'],
             'company_reg_no' => ['sometimes', 'nullable', 'string', 'max:64'],

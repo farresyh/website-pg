@@ -67,8 +67,10 @@ Laravel-specific, loaded only when working inside `backend/`.
   NeedsReview (ADR-102 + its 2026-09-29 addendum). Never mint a new
   reference for an order that may already have reached the supplier (M-1).
 - **Customer messages go only through `CustomerNotificationService`**
-  (ADR-116): WhatsApp from the OpenWA `customer-support` session, never
-  email, never a direct `OpenWaClient` call. It owns scope, the master
+  (ADR-116): WhatsApp from the OpenWA `customer-support` session, never a
+  direct `OpenWaClient` call. One order message goes by email: the order
+  payment receipt (`orderPaymentReceipt()`, called inside the Paid
+  transaction, ADR-116 2026-12-06 addendum). It owns scope, the master
   switch, opt-in, de-duplication (`customer_notifications.dedupe_key`),
   per-brand wording and pacing (the one-worker `whatsapp` lane). A new
   customer-facing event is a new method there. A recipient is a
@@ -76,9 +78,11 @@ Laravel-specific, loaded only when working inside `backend/`.
   number (ADR-116 2026-11-01 addendum); receipt-class recipients come only
   from `receiptRecipients()`. Compare or send a phone
   number only through `App\Support\PhoneNumber`, since stored
-  `customer_phone` is raw customer input and is never rewritten. The one
-  email exception is membership (OTP, receipt, renewal reminder): a member
-  is identified by email, so those go through `PlunkMailer`. Both channels
+  `customer_phone` is raw customer input and is never rewritten. Membership
+  (OTP, receipt, renewal reminder) and Night Market's opening email also
+  go by email, since a member is identified by email. Every customer email
+  goes through `PlunkMailer` in the brand's name, and a queued one uses
+  `RetriesCustomerEmail`. Both channels
   take the brand from `App\Support\BrandIdentity`. A manual supplier's
   WhatsApp group is told only through `SupplierGroupNotifier` (bot session,
   ADR-125). Both go through the one persisted queue, `WhatsAppOutbox`; never

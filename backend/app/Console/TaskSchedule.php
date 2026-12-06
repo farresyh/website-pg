@@ -89,6 +89,7 @@ class TaskSchedule
         'digiflazz-seller-optimizer',
         'digiflazz-seller-optimizer-requested',
         'clip-snapshot-pruning',
+        'order-payment-receipt-sweep',
     ];
 
     public static function isCritical(string $name): bool
@@ -175,6 +176,13 @@ class TaskSchedule
         $schedule->command('app:alert-whatsapp-outbox')
             ->everyMinute()
             ->name('whatsapp-outbox-alert')
+            ->withoutOverlapping($overlap);
+
+        // ADR-116 2026-12-06 second addendum, B: an order payment receipt
+        // whose dispatch was lost is queued again.
+        $schedule->command('app:redispatch-order-payment-receipts')
+            ->everyTenMinutes()
+            ->name('order-payment-receipt-sweep')
             ->withoutOverlapping($overlap);
 
         // ADR-111 2026-11-15 addendum: yesterday's (Malaysia) loss-making
