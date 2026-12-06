@@ -46,7 +46,10 @@ class ClipperAuthController extends Controller
     public function status(): JsonResponse
     {
         // F8, G3: every rule the site shows comes from here.
-        return response()->json(['open' => PlatformSettings::current()->clipper_signups_open, 'terms_version' => ClipperTerms::VERSION, 'rules' => ClipperRules::current()]);
+        $settings = PlatformSettings::current();
+
+        // SEO/GEO addendum G3: `launched` drives indexing; `open` only whether sign-up is offered.
+        return response()->json(['open' => $settings->clipper_signups_open, 'launched' => $settings->pekanClipLaunched(), 'terms_version' => ClipperTerms::VERSION, 'rules' => ClipperRules::current()]);
     }
 
     public function register(ClipperRegisterRequest $request, TurnstileVerifier $turnstile): JsonResponse

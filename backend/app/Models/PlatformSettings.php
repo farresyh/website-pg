@@ -92,6 +92,7 @@ class PlatformSettings extends Model
         'bot_command_max_age_minutes' => 'integer',
         'partner_applications_open' => 'boolean',
         'clipper_signups_open' => 'boolean',
+        'clipper_launched_at' => 'datetime',
         'clip_review_first_n' => 'integer',
         'clip_review_sample_percent' => 'integer',
         'clip_review_earnings_sen' => 'integer',
@@ -129,6 +130,24 @@ class PlatformSettings extends Model
     public function sellerBlock(): array
     {
         return ['name' => $this->company_legal_name, 'reg_no' => $this->company_reg_no, 'address' => $this->company_address];
+    }
+
+    /**
+     * ADR-148 SEO/GEO addendum G3: the first opening of PekanClip sign-ups is its launch, set
+     * here so every writer of the switch records it, and never cleared (not fillable).
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (self $settings) {
+            if ($settings->clipper_signups_open && $settings->clipper_launched_at === null) {
+                $settings->clipper_launched_at = now();
+            }
+        });
+    }
+
+    public function pekanClipLaunched(): bool
+    {
+        return $this->clipper_launched_at !== null;
     }
 
     public static function current(): self

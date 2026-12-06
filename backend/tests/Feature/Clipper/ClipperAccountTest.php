@@ -203,6 +203,23 @@ class ClipperAccountTest extends TestCase
         $this->getJson('/api/clipper/status')->assertOk()->assertJsonPath('open', false);
     }
 
+    /** ADR-148 SEO/GEO addendum G3: the first opening of sign-ups is the launch, recorded once. */
+    public function test_the_launch_is_the_first_opening_of_sign_ups_and_is_never_cleared(): void
+    {
+        PlatformSettings::current()->forceFill(['clipper_signups_open' => false, 'clipper_launched_at' => null])->save();
+        $this->getJson('/api/clipper/status')->assertJsonPath('launched', false);
+
+        PlatformSettings::current()->update(['clipper_signups_open' => true]);
+        $launched = PlatformSettings::current()->clipper_launched_at;
+        $this->assertNotNull($launched);
+
+        $this->travel(3)->days();
+        PlatformSettings::current()->update(['clipper_signups_open' => false]);
+        PlatformSettings::current()->update(['clipper_signups_open' => true]);
+        $this->assertEquals($launched, PlatformSettings::current()->clipper_launched_at);
+        $this->getJson('/api/clipper/status')->assertJsonPath('launched', true);
+    }
+
     public function test_sign_up_is_refused_while_closed_without_turnstile_or_under_18(): void
     {
         PlatformSettings::current()->update(['clipper_signups_open' => false]);
