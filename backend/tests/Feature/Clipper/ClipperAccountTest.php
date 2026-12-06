@@ -153,6 +153,39 @@ class ClipperAccountTest extends TestCase
         $this->assertCount(2, $this->mails());
     }
 
+    /**
+     * Security review 2026-12-06: anyone can type someone else's email and phone into the form.
+     * A sign-up nobody verifies within the link's 24 hours is discarded, so it holds neither.
+     */
+    public function test_an_unverified_sign_up_is_discarded_after_its_link_expires(): void
+    {
+        $this->postJson('/api/clipper/register', $this->signUp())->assertStatus(202);
+        $pending = Clipper::query()->sole();
+
+        $this->travel(23)->hours();
+        $this->artisan('clipper:discard-unverified')->assertSuccessful();
+        $this->assertSame(1, Clipper::query()->count());
+
+        $this->travel(2)->hours();
+        $this->artisan('clipper:discard-unverified')->assertSuccessful();
+        $this->assertSame(0, Clipper::query()->count());
+        $this->assertSame(0, AffiliateUser::query()->count());
+        $this->assertDatabaseMissing('clipper_terms_acceptances', ['clipper_id' => $pending->id]);
+        $this->assertDatabaseMissing('ledger_accounts', ['owner_type' => 'clipper', 'owner_id' => $pending->id]);
+
+        // The email and phone are free again, for their owner.
+        $this->postJson('/api/clipper/register', $this->signUp(['display_name' => 'The Real Aina']))->assertStatus(202);
+        $this->assertSame('The Real Aina', Clipper::query()->sole()->display_name);
+    }
+
+    public function test_a_verified_clipper_is_never_discarded(): void
+    {
+        $this->verifiedClipper();
+        $this->travel(30)->days();
+        $this->artisan('clipper:discard-unverified')->assertSuccessful();
+        $this->assertSame(1, Clipper::query()->count());
+    }
+
     public function test_a_verified_clipper_signing_up_again_gets_the_generic_answer_and_no_mail(): void
     {
         $this->verifiedClipper();

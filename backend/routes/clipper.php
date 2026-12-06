@@ -47,5 +47,6 @@ Route::middleware(['auth:affiliate', 'account.type:clipper'])->group(function ()
     // ADR-148 PR 7 (F11): connected accounts; TikTok through Login Kit.
     Route::get('/accounts', [ClipperAccountsController::class, 'index']);
     Route::post('/accounts/tiktok/connect', [ClipperAccountsController::class, 'connectTikTok'])->middleware('throttle:10,1,clipper-connect');
+    Route::post('/accounts/tiktok/finish', [ClipperAccountsController::class, 'finishTikTok'])->middleware('throttle:10,1,clipper-connect-finish');
     Route::delete('/accounts/{account}', [ClipperAccountsController::class, 'disconnect'])->whereNumber('account')->middleware('throttle:10,1,clipper-disconnect');
 });

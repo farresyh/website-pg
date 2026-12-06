@@ -1,17 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { shortDate } from "@/components/clip/blocks";
 import { useClip } from "@/components/clip/ClipLocale";
 import { Badge, Button, Card, Eyebrow, Loading, Mono, Notice, PageTitle } from "@/components/clip/kit";
 import { useClipSession } from "@/components/clip/useClipSession";
-import { ClipApiError, connectTikTok, disconnectAccount, getAccounts, type ConnectedAccount } from "@/lib/clip/api";
+import { ClipApiError, connectTikTok, disconnectAccount, finishTikTokConnect, getAccounts, type ConnectedAccount } from "@/lib/clip/api";
 import { fill } from "@/lib/clip/i18n";
 
 /**
  * ADR-148 F11, PR 7, G9 (FigCraft v2 "05 Connected accounts"). TikTok connects through Login Kit
- * (Sandbox until App Review); TikTok's own screen sends the clipper back here with `connected` or
- * an `error` code. Removing warns first (2026-11-26 decision 5). YouTube opens after its audit (B2).
+ * (Sandbox until App Review); TikTok's own screen sends the clipper back here with a one-time
+ * `tiktok` code, which this tab finishes with its nonce (security review 2026-12-06), or an
+ * `error` code. Removing warns first (2026-11-26 decision 5). YouTube opens after its audit (B2).
  */
 export default function ClipAccountsPage() {
   const { locale, t } = useClip();
@@ -37,16 +38,27 @@ export default function ClipAccountsPage() {
     }
   }, [token, t]);
 
+  const finishing = useRef(false);
   useEffect(() => {
+    if (!token || finishing.current) return;
+    finishing.current = true;
     (async () => {
       const params = new URLSearchParams(window.location.search);
       const code = params.get("error");
+      const connect = params.get("tiktok");
+      if (code || connect) window.history.replaceState(null, "", "/accounts");
       if (code) setError(errors[code] ?? a.errors.connect_failed);
-      if (params.get("connected") === "tiktok") setNotice(a.justConnected);
-      if (code || params.has("connected")) window.history.replaceState(null, "", "/accounts");
+      if (!connect) return;
+      try {
+        await finishTikTokConnect(token, connect);
+        setNotice(a.justConnected);
+        await load();
+      } catch (err) {
+        setError(err instanceof ClipApiError && err.reason ? (errors[err.reason] ?? a.errors.connect_failed) : t.common.networkError);
+      }
     })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- read the return codes once
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read the return codes once, once signed in
+  }, [token]);
 
   useEffect(() => {
     (async () => {

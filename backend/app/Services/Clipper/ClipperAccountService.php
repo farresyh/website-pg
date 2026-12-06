@@ -6,6 +6,8 @@ use App\Models\AffiliateUser;
 use App\Models\Clipper;
 use App\Models\ClipperPlatformAccount;
 use App\Models\ClipperTermsAcceptance;
+use App\Models\LedgerAccount;
+use App\Models\LedgerEntry;
 use App\Services\Auth\AccountOwnerType;
 use App\Services\Clip\ClipperPlatformAccountService;
 use App\Services\Clip\ClipRefused;
@@ -198,6 +200,48 @@ final class ClipperAccountService
         }
 
         return $clipper;
+    }
+
+    /** The set-password link's life (the `affiliate_users` broker's 24 hours). */
+    public const PENDING_HOURS = 24;
+
+    /**
+     * Security review 2026-12-06: anyone can sign up with someone else's email and phone, so a
+     * sign-up nobody verified holds them only while its link lives. After that it is discarded,
+     * with its terms record, empty ledger account and reset token (nothing else can exist: an
+     * unverified clipper cannot sign in). Also called when the mailbox owner signs in with
+     * Google, who then signs up with their own answers (revises S2).
+     */
+    public function discardPending(Clipper $clipper): bool
+    {
+        return DB::transaction(function () use ($clipper) {
+            $locked = Clipper::query()->lockForUpdate()->find($clipper->id);
+            if ($locked === null || $locked->email_verified_at !== null) {
+                return false;
+            }
+            $account = LedgerAccount::query()->where('owner_type', LedgerOwnerType::Clipper->value)->where('owner_id', $locked->id);
+            if (LedgerEntry::query()->where('owner_type', LedgerOwnerType::Clipper->value)->where('owner_id', $locked->id)->exists()) {
+                return false; // never happens for an unverified clipper; money is never deleted
+            }
+            $user = $locked->login;
+            if ($user !== null) {
+                DB::table('affiliate_password_reset_tokens')->where('email', $user->email)->delete();
+                $user->tokens()->delete();
+                $user->delete();
+            }
+            ClipperTermsAcceptance::query()->where('clipper_id', $locked->id)->delete();
+            $account->delete();
+            $locked->delete();
+
+            return true;
+        });
+    }
+
+    /** @return int how many expired, unverified sign-ups were discarded */
+    public function discardExpiredPending(): int
+    {
+        return Clipper::query()->whereNull('email_verified_at')->where('created_at', '<', now()->subHours(self::PENDING_HOURS))
+            ->get()->filter(fn (Clipper $c) => $this->discardPending($c))->count();
     }
 
     /** S5: suspension ends every session at once; EnsureAccountType and login refuse it from then. */

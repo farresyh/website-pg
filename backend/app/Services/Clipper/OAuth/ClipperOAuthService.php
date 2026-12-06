@@ -10,6 +10,7 @@ use App\Services\Clip\ClipRefused;
 use App\Services\Clip\Platform\ClipPlatformUnavailable;
 use App\Services\Clip\Platform\TikTok\TikTokApi;
 use App\Services\Clip\Platform\TikTok\TikTokRefused;
+use App\Services\Clipper\ClipperAccountService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -24,7 +25,11 @@ use RuntimeException;
  *   its hash is stored. The callback never puts a bearer token in a URL: it hands the page a
  *   one-time code (60 s) that is exchanged with the same nonce, so a callback URL replayed into
  *   someone else's browser signs nobody in (login CSRF).
- * - TikTok: the state is bound to the signed-in clipper who asked for it.
+ * - TikTok: the same pattern (security review 2026-12-06, connect CSRF). The state is bound to
+ *   the signed-in clipper who asked for it and to a nonce from their tab. The callback exchanges
+ *   nothing: it hands the page a one-time connect code, and only the tab that started (its
+ *   nonce, and the same clipper's bearer token) can finish. A connect link sent to someone else
+ *   therefore lands in their browser and connects nobody's TikTok to anybody.
  */
 final class ClipperOAuthService
 {
@@ -38,6 +43,7 @@ final class ClipperOAuthService
         private readonly GoogleSignIn $google,
         private readonly TikTokApi $tiktok,
         private readonly ClipperPlatformAccountService $accounts,
+        private readonly ClipperAccountService $clipperAccounts,
     ) {}
 
     public function startGoogle(string $nonce): string
@@ -85,12 +91,12 @@ final class ClipperOAuthService
             if (! $clipper->isActive() || ! $user->is_active) {
                 return self::site('/login', ['error' => 'suspended']);
             }
-            // S2: Google has proven the mailbox, so a pending sign-up is verified now.
-            if ($clipper->email_verified_at === null) {
-                $clipper->forceFill(['email_verified_at' => now()])->save();
+            // Revises S2 (security review 2026-12-06): a pending sign-up was typed by someone who
+            // never proved the mailbox; its owner does not inherit that profile. It is discarded
+            // and the owner signs up below with their own answers.
+            if ($clipper->email_verified_at !== null || ! $this->clipperAccounts->discardPending($clipper)) {
+                return self::site('/auth/google', ['code' => $this->put('code', ['nonce' => $saved['nonce'], 'user_id' => $user->id], self::CODE_TTL)]);
             }
-
-            return self::site('/auth/google', ['code' => $this->put('code', ['nonce' => $saved['nonce'], 'user_id' => $user->id], self::CODE_TTL)]);
         }
 
         if (! PlatformSettings::current()->clipper_signups_open) {
@@ -132,37 +138,48 @@ final class ClipperOAuthService
         return $saved !== null && hash_equals($saved['nonce'], self::hash($nonce)) ? $saved['email'] : null;
     }
 
-    public function startTikTok(Clipper $clipper): string
+    public function startTikTok(Clipper $clipper, string $nonce): string
     {
-        return $this->tiktok->authorizeUrl($this->put('state', ['purpose' => 'tiktok', 'clipper_id' => $clipper->id], self::STATE_TTL));
+        return $this->tiktok->authorizeUrl($this->put('state', ['purpose' => 'tiktok', 'clipper_id' => $clipper->id, 'nonce' => self::hash($nonce)], self::STATE_TTL));
     }
 
-    /** @return string the clippers-site accounts page, with `connected` or an `error` code */
+    /** @return string the clippers-site accounts page, with a one-time `tiktok` code or an `error` code */
     public function tiktokCallback(?string $code, ?string $state, ?string $error): string
     {
-        return $this->once($state, fn () => $this->finishTikTok($code, $state, $error));
+        return $this->once($state, function () use ($code, $state, $error) {
+            $saved = $this->take('state', $state);
+            if (($saved['purpose'] ?? null) !== 'tiktok') {
+                return self::site('/accounts', ['error' => 'connect_expired']);
+            }
+            if ($error !== null || $code === null) {
+                return self::site('/accounts', ['error' => 'connect_cancelled']);
+            }
+
+            return self::site('/accounts', ['tiktok' => $this->put('connect', [...$saved, 'code' => $code], self::CODE_TTL)]);
+        });
     }
 
-    private function finishTikTok(?string $code, ?string $state, ?string $error): string
+    /**
+     * The tab that started the connect finishes it, as the same clipper (see the class comment).
+     *
+     * @throws ClipRefused with the accounts page's error code
+     */
+    public function finishTikTok(Clipper $clipper, string $connectCode, string $nonce): void
     {
-        $saved = $this->take('state', $state);
-        if (($saved['purpose'] ?? null) !== 'tiktok') {
-            return self::site('/accounts', ['error' => 'connect_expired']);
+        $saved = $this->take('connect', $connectCode);
+        if ($saved === null || $saved['clipper_id'] !== $clipper->id || ! hash_equals($saved['nonce'], self::hash($nonce))) {
+            throw new ClipRefused('connect_expired', 'This connection expired. Start again.');
         }
-        if ($error !== null || $code === null) {
-            return self::site('/accounts', ['error' => 'connect_cancelled']);
-        }
-        $clipper = Clipper::query()->find($saved['clipper_id']);
-        if ($clipper === null || ! $clipper->isActive()) {
-            return self::site('/accounts', ['error' => 'suspended']);
+        if (! $clipper->isActive()) {
+            throw new ClipRefused('suspended', 'This account is not active.');
         }
 
         try {
-            $granted = $this->tiktok->exchangeCode($code);
+            $granted = $this->tiktok->exchangeCode($saved['code']);
         } catch (TikTokRefused|ClipPlatformUnavailable $e) {
             Log::warning('TikTok connect: code exchange failed', ['clipper_id' => $clipper->id, 'error' => $e->getMessage()]);
 
-            return self::site('/accounts', ['error' => 'connect_failed']);
+            throw new ClipRefused('connect_failed', 'TikTok did not complete the connection. Try again.');
         }
         $tokens = $granted['tokens'];
 
@@ -170,7 +187,7 @@ final class ClipperOAuthService
         if (array_diff(TikTokApi::SCOPES, $tokens->scopes) !== []) {
             $this->tiktok->revoke($tokens->accessToken);
 
-            return self::site('/accounts', ['error' => 'scope_missing']);
+            throw new ClipRefused('scope_missing', 'Allow both permissions on TikTok\'s screen, then try again.');
         }
 
         try {
@@ -179,15 +196,13 @@ final class ClipperOAuthService
         } catch (ClipRefused $e) {
             $this->tiktok->revoke($tokens->accessToken);
 
-            return self::site('/accounts', ['error' => $e->reason]);
+            throw $e;
         } catch (TikTokRefused|ClipPlatformUnavailable $e) {
             Log::warning('TikTok connect: profile read failed', ['clipper_id' => $clipper->id, 'error' => $e->getMessage()]);
             $this->tiktok->revoke($tokens->accessToken);
 
-            return self::site('/accounts', ['error' => 'connect_failed']);
+            throw new ClipRefused('connect_failed', 'TikTok did not complete the connection. Try again.');
         }
-
-        return self::site('/accounts', ['connected' => 'tiktok']);
     }
 
     /**
