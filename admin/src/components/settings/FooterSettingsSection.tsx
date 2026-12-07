@@ -8,6 +8,7 @@ import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
 import { updateFooterSettings, type FooterSettings } from "@/lib/settings";
 import { listGames, type Game } from "@/lib/games";
+import { Textarea } from "@/components/ui/textarea";
 
 const MAX_FOOTER_GAMES = 4;
 
@@ -32,17 +33,17 @@ function LegalField({
   return (
     <div>
       <Label>
-        {label} <span className="ml-1 rounded bg-gray-100 px-1.5 py-0.5 text-theme-xs text-gray-500 dark:bg-white/[0.05] dark:text-gray-400">{route}</span>
+        {label} <span className="ml-1 rounded bg-subtle px-1.5 py-0.5 text-theme-xs text-ink-muted">{route}</span>
       </Label>
       <RichTextEditor value={value} onChange={onChange} />
-      <div className="mt-1.5 flex items-start gap-1.5 text-theme-xs text-gray-500 dark:text-gray-400">
+      <div className="mt-1.5 flex items-start gap-1.5 text-theme-xs text-ink-muted">
         <span>
-          Use <code className="rounded bg-brand-50 px-1 py-0.5 text-brand-600 dark:bg-brand-500/[0.15] dark:text-brand-400">{"{store_name}"}</code> to
+          Use <code className="rounded bg-info-surface px-1 py-0.5 text-cyan-ink">{"{store_name}"}</code> to
           auto-insert the store name — resolved live on the storefront, not saved as fixed text.
         </span>
       </div>
       {value && (
-        <div className="mt-2 rounded-lg border border-dashed border-gray-200 bg-gray-50 px-3 py-2 text-theme-xs text-gray-500 dark:border-gray-700 dark:bg-white/[0.02] dark:text-gray-400">
+        <div className="mt-2 rounded-lg border border-dashed border-border bg-subtle px-3 py-2 text-theme-xs text-ink-muted">
           <span className="font-medium">Preview:</span>{" "}
           <span dangerouslySetInnerHTML={{ __html: resolveStoreName(value, storeName) }} />
         </div>
@@ -104,16 +105,15 @@ export default function FooterSettingsSection({
   }
 
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
+    <div className="rounded-lg border border-border bg-surface shadow-xs p-5">
 
       <div className="mb-6">
         <Label htmlFor="footer_text">Footer text</Label>
-        <textarea
+        <Textarea
           id="footer_text"
           value={footerText}
           onChange={(e) => setFooterText(e.target.value)}
           rows={2}
-          className="w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
           placeholder="© 2026 PekanGame. All rights reserved."
         />
       </div>
@@ -127,7 +127,7 @@ export default function FooterSettingsSection({
       </div>
 
       <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-ink-subtle">Footer games</h2>
-      <p className="mb-3 text-theme-xs text-gray-500 dark:text-gray-400">
+      <p className="mb-3 text-theme-xs text-ink-muted">
         Pick up to {MAX_FOOTER_GAMES} active games to feature in the storefront footer&apos;s &quot;Top Up Games&quot; section.
       </p>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
@@ -139,22 +139,22 @@ export default function FooterSettingsSection({
               key={game.id}
               className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm ${
                 checked
-                  ? "border-brand-300 bg-brand-50 text-brand-700 dark:border-brand-800 dark:bg-brand-500/[0.15] dark:text-brand-400"
-                  : "border-gray-300 text-gray-700 dark:border-gray-700 dark:text-gray-300"
+                  ? "border-cyan-ink bg-info-surface text-cyan-ink"
+                  : "border-border-control text-ink"
               } ${disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"}`}
             >
-              <input type="checkbox" checked={checked} disabled={disabled} onChange={() => toggleGame(game.id)} className="accent-brand-500" />
+              <input type="checkbox" checked={checked} disabled={disabled} onChange={() => toggleGame(game.id)} className="accent-cyan-600" />
               {game.name}
             </label>
           );
         })}
       </div>
-      <p className="mt-2 text-theme-xs text-gray-500 dark:text-gray-400">
-        <span className="font-medium text-gray-700 dark:text-gray-300">{gameIds.length} / {MAX_FOOTER_GAMES}</span> selected
+      <p className="mt-2 text-theme-xs text-ink-muted">
+        <span className="font-medium text-ink">{gameIds.length} / {MAX_FOOTER_GAMES}</span> selected
         {gameIds.length >= MAX_FOOTER_GAMES ? " — uncheck one to pick another" : ""}
       </p>
 
-      <div className="mt-6 flex justify-end gap-3 border-t border-gray-100 pt-5 dark:border-gray-800">
+      <div className="mt-6 flex justify-end gap-3 border-t border-border pt-5">
         <Button type="button" onClick={handleSave} disabled={saving}>
           {saving ? "Saving…" : "Save Footer Settings"}
         </Button>

@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { ImageUrlInput } from "@/components/gallery/ImageUrlInput";
 import type { HeroSlide, SaveHeroSlideValues } from "@/lib/hero-slides";
 import { isoToKlInput, klInputToIso } from "@/lib/date-range";
+import { Textarea } from "@/components/ui/textarea";
 
 interface HeroSlideModalProps {
   isOpen: boolean;
@@ -31,8 +32,6 @@ interface HeroSlideModalProps {
   nextSortOrder: number;
 }
 
-const textareaClasses =
-  "w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30 dark:focus:border-brand-800";
 
 /** RM string (what admin types) <-> integer sen (what the backend stores, ORD-9 convention). */
 function rmToSen(rm: string): number | null {
@@ -111,14 +110,14 @@ function HeroSlideFields({
   return (
     <>
       {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">
+        <p className="mb-4 rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">
           {error}
         </p>
       )}
 
       {confirmingDelete ? (
         <div className="space-y-4">
-          <p className="text-sm text-gray-700 dark:text-gray-300">
+          <p className="text-sm text-ink">
             Delete <span className="font-medium">{slide?.title || "this asset-only slide"}</span>? This cannot be undone.
           </p>
           <div className="flex items-center justify-end gap-3">
@@ -139,31 +138,30 @@ function HeroSlideFields({
           <div>
             <Label htmlFor="slide_title">Title (optional)</Label>
             <Input id="slide_title" value={title} onChange={(e) => setTitle(e.target.value)} />
-            <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+            <p className="mt-1.5 text-xs text-ink-muted">
               Leave blank for an asset-only banner (all copy baked into the image) — an image or a title is required, not both.
             </p>
           </div>
           <div>
             <Label htmlFor="slide_description">Description (optional)</Label>
-            <textarea
+            <Textarea
               id="slide_description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               rows={3}
-              className={textareaClasses}
             />
           </div>
           <div>
             <Label htmlFor="slide_image_url">Image URL (optional)</Label>
             <ImageUrlInput id="slide_image_url" value={imageUrl} onChange={setImageUrl} placeholder="Paste a hosted image URL" />
-            <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+            <p className="mt-1.5 text-xs text-ink-muted">
               Recommended 1600×800px (2:1) — the hero slider displays at exactly this ratio on every screen size,
               so an off-ratio image gets cropped to fit. No banner falls back to the storefront&apos;s default gradient treatment.
             </p>
           </div>
           <div>
             <Label htmlFor="slide_price_from">&quot;Starting at RM&quot; (optional display copy)</Label>
-            <input
+            <Input
               id="slide_price_from"
               type="number"
               step="0.01"
@@ -171,15 +169,14 @@ function HeroSlideFields({
               value={priceFromRm}
               onChange={(e) => setPriceFromRm(e.target.value)}
               placeholder="e.g. 4.00"
-              className="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:focus:border-brand-800"
             />
-            <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+            <p className="mt-1.5 text-xs text-ink-muted">
               Marketing copy only — not linked to any real package price.
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-4 border-t border-gray-100 pt-4 dark:border-gray-800">
-            <p className="col-span-2 -mt-1 text-xs text-gray-500 dark:text-gray-400">
+          <div className="grid grid-cols-2 gap-4 border-t border-border pt-4">
+            <p className="col-span-2 -mt-1 text-xs text-ink-muted">
               Both optional, but fill both or neither — a label with no link (or a link with no label) is rejected.
             </p>
             <div>
@@ -200,40 +197,37 @@ function HeroSlideFields({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4 border-t border-gray-100 pt-4 dark:border-gray-800">
+          <div className="grid grid-cols-2 gap-4 border-t border-border pt-4">
             <div>
               <Label htmlFor="slide_sort_order">Sort order</Label>
-              <input
+              <Input
                 id="slide_sort_order"
                 type="number"
                 min="0"
                 value={sortOrder}
                 onChange={(e) => setSortOrder(e.target.value)}
-                className="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:focus:border-brand-800"
               />
             </div>
-            <label className="flex items-center gap-2 self-end pb-2.5 text-sm text-gray-700 dark:text-gray-300">
-              <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
+            <label className="flex items-center gap-2 self-end pb-2.5 text-sm text-ink">
+              <input type="checkbox" className="accent-cyan-600" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
               Active
             </label>
             <div>
               <Label htmlFor="slide_starts_at">Starts at, Malaysia time (optional)</Label>
-              <input
+              <Input
                 id="slide_starts_at"
                 type="datetime-local"
                 value={startsAt}
                 onChange={(e) => setStartsAt(e.target.value)}
-                className="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:focus:border-brand-800"
               />
             </div>
             <div>
               <Label htmlFor="slide_ends_at">Ends at, Malaysia time (optional)</Label>
-              <input
+              <Input
                 id="slide_ends_at"
                 type="datetime-local"
                 value={endsAt}
                 onChange={(e) => setEndsAt(e.target.value)}
-                className="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:focus:border-brand-800"
               />
             </div>
           </div>

@@ -49,9 +49,15 @@ import {
   bulkApproveReviews,
 } from "@/lib/reviews";
 import { type Game, listGames } from "@/lib/games";
+import { OptionSelect } from "@/components/ui/option-select";
 
-const inputClasses =
-  "h-9 rounded-lg border border-gray-300 px-3 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-white/90";
+const STATUS_OPTIONS = [
+  { label: "All statuses", value: "" },
+  { label: "Pending", value: "pending" },
+  { label: "Approved", value: "approved" },
+  { label: "Rejected", value: "rejected" },
+];
+const RATING_OPTIONS = [{ label: "All ratings", value: "" }, ...[5, 4, 3, 2, 1].map((r) => ({ label: `${r} star${r > 1 ? "s" : ""}`, value: String(r) }))];
 
 const STATUS_SEVERITY: Record<ReviewStatus, "warn" | "success" | "danger"> = {
   pending: "warn",
@@ -153,8 +159,8 @@ function ReviewsPageInner() {
     <div>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-xl font-semibold text-gray-800 dark:text-white/90">Reviews</h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+          <h1 className="text-xl font-semibold text-ink">Reviews</h1>
+          <p className="mt-1 text-sm text-ink-muted">
             Guest-submitted, order-linked reviews (ADR-053) — moderation only, no public display exists.
           </p>
         </div>
@@ -164,7 +170,7 @@ function ReviewsPageInner() {
       </div>
 
       {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">
+        <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">
           {error}
         </p>
       )}
@@ -178,52 +184,43 @@ function ReviewsPageInner() {
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <select
+        <OptionSelect
+          ariaLabel="Status"
+          className="w-40"
           value={status}
-          onChange={(e) => {
-            setStatus(e.target.value);
+          options={STATUS_OPTIONS}
+          placeholder="All statuses"
+          onChange={(v) => {
+            setStatus(v);
             setPage(1);
           }}
-          className={inputClasses}
-        >
-          <option value="">All statuses</option>
-          <option value="pending">Pending</option>
-          <option value="approved">Approved</option>
-          <option value="rejected">Rejected</option>
-        </select>
-        <select
+        />
+        <OptionSelect
+          ariaLabel="Rating"
+          className="w-36"
           value={rating}
-          onChange={(e) => {
-            setRating(e.target.value);
+          options={RATING_OPTIONS}
+          placeholder="All ratings"
+          onChange={(v) => {
+            setRating(v);
             setPage(1);
           }}
-          className={inputClasses}
-        >
-          <option value="">All ratings</option>
-          {[5, 4, 3, 2, 1].map((r) => (
-            <option key={r} value={r}>
-              {r} star{r > 1 ? "s" : ""}
-            </option>
-          ))}
-        </select>
-        <select
+        />
+        <OptionSelect
+          ariaLabel="Game"
+          className="w-48"
           value={gameId}
-          onChange={(e) => {
-            setGameId(e.target.value);
+          options={[{ label: "All games", value: "" }, ...games.map((g) => ({ label: g.name, value: String(g.id) }))]}
+          placeholder="All games"
+          onChange={(v) => {
+            setGameId(v);
             setPage(1);
           }}
-          className={inputClasses}
-        >
-          <option value="">All games</option>
-          {games.map((g) => (
-            <option key={g.id} value={g.id}>
-              {g.name}
-            </option>
-          ))}
-        </select>
-        <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-300">
+        />
+        <label className="flex items-center gap-2 text-sm text-ink-muted">
           <input
             type="checkbox"
+            className="accent-cyan-600"
             checked={withCommentOnly}
             onChange={(e) => {
               setWithCommentOnly(e.target.checked);
@@ -234,45 +231,45 @@ function ReviewsPageInner() {
         </label>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
+      <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
         <div className="max-w-full overflow-x-auto">
           <DataTable data={data?.reviews.data ?? []} dataKey="id" loading={reviews.loading}>
             <DataTableTableContainer>
               <DataTableTable>
-                <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
+                <DataTableTHead className="border-b border-border">
                   <DataTableTHeadRow>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Rating</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Comment</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Customer</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Game</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Package</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Status</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Date</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Actions</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Rating</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Comment</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Customer</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Game</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Package</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Status</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Date</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Actions</DataTableTHeadCell>
                   </DataTableTHeadRow>
                 </DataTableTHead>
-                <DataTableTBody className="divide-y divide-gray-100 dark:divide-gray-800">
+                <DataTableTBody className="divide-y divide-border">
                   {({ item }) => {
                     const review = item as unknown as Review;
 
                     return (
                       <DataTableRow key={review.id}>
-                        <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-gray-800 dark:text-white/90">
+                        <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-ink">
                           {"★".repeat(review.rating)}
                           {"☆".repeat(5 - review.rating)}
                         </DataTableCell>
-                        <DataTableCell className="max-w-[16rem] truncate px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">
+                        <DataTableCell className="max-w-[16rem] truncate px-5 py-4 text-theme-sm text-ink-muted">
                           {review.comment ?? "—"}
                         </DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">{review.order.customer_email}</DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">{review.order.game?.name ?? "—"}</DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">{review.order.package?.name ?? "—"}</DataTableCell>
+                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{review.order.customer_email}</DataTableCell>
+                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{review.order.game?.name ?? "—"}</DataTableCell>
+                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{review.order.package?.name ?? "—"}</DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm">
                           <Tag severity={STATUS_SEVERITY[review.status]}>
                             {review.status}
                           </Tag>
                         </DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">
+                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">
                           {new Date(review.created_at).toLocaleDateString()}
                         </DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm">
@@ -298,13 +295,13 @@ function ReviewsPageInner() {
           </DataTable>
 
           {data?.reviews.data.length === 0 && (
-            <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">No reviews yet.</p>
+            <p className="p-6 text-center text-sm text-ink-muted">No reviews yet.</p>
           )}
         </div>
       </div>
 
       {data && data.reviews.last_page > 1 && (
-        <div className="mt-4 flex items-center justify-between text-sm text-gray-500 dark:text-gray-400">
+        <div className="mt-4 flex items-center justify-between text-sm text-ink-muted">
           <span>
             Page {data.reviews.current_page} of {data.reviews.last_page} ({data.reviews.total} total)
           </span>
@@ -338,7 +335,7 @@ function ReviewsPageInner() {
                 </DialogHeaderActions>
               </DialogHeader>
               <DialogContent>
-                <p className="text-sm text-gray-500 dark:text-gray-400">
+                <p className="text-sm text-ink-muted">
                   Approve all {data?.stats.pending ?? 0} pending review{data?.stats.pending === 1 ? "" : "s"}?
                 </p>
               </DialogContent>
@@ -358,9 +355,9 @@ function ReviewsPageInner() {
 
 function StatCard({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/[0.03]">
-      <p className="text-theme-xs text-gray-500 dark:text-gray-400">{label}</p>
-      <p className="mt-1 text-lg font-semibold text-gray-800 dark:text-white/90">{value}</p>
+    <div className="rounded-lg border border-border bg-surface shadow-xs p-4">
+      <p className="text-theme-xs text-ink-muted">{label}</p>
+      <p className="mt-1 text-lg font-semibold text-ink">{value}</p>
     </div>
   );
 }

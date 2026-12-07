@@ -52,51 +52,51 @@ function BlacklistHitsContent({ entryId }: { entryId: number }) {
 
   return (
     <>
-      <p className="mb-5 text-sm text-gray-500 dark:text-gray-400">
+      <p className="mb-5 text-sm text-ink-muted">
         Every checkout attempt{detail ? ` blocked by ${detail.value}` : " this entry blocked"} before payment or
         supplier submission.
       </p>
 
       {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">
+        <p className="mb-4 rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">
           {error}
         </p>
       )}
 
       {detail === null && !error && (
-        <p className="text-sm text-gray-500 dark:text-gray-400">Loading…</p>
+        <p className="text-sm text-ink-muted">Loading…</p>
       )}
 
       {detail && detail.hits.length === 0 && (
-        <p className="text-sm text-gray-500 dark:text-gray-400">No blocked attempts recorded yet.</p>
+        <p className="text-sm text-ink-muted">No blocked attempts recorded yet.</p>
       )}
 
       {detail && detail.hits.length > 0 && (
-        <div className="overflow-hidden rounded-2xl border border-gray-200 dark:border-gray-800">
+        <div className="overflow-hidden rounded-lg border border-border">
           <div className="max-w-full overflow-x-auto">
             <DataTable data={detail.hits} dataKey="id">
               <DataTableTableContainer>
                 <DataTableTable>
-                  <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
+                  <DataTableTHead className="border-b border-border">
                     <DataTableTHeadRow>
-                      <DataTableTHeadCell className="px-4 py-2 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Player ID</DataTableTHeadCell>
-                      <DataTableTHeadCell className="px-4 py-2 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Email</DataTableTHeadCell>
-                      <DataTableTHeadCell className="px-4 py-2 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Phone</DataTableTHeadCell>
-                      <DataTableTHeadCell className="px-4 py-2 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">IP</DataTableTHeadCell>
-                      <DataTableTHeadCell className="px-4 py-2 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">When</DataTableTHeadCell>
+                      <DataTableTHeadCell className="px-4 py-2 text-start text-theme-xs font-medium text-ink-muted">Player ID</DataTableTHeadCell>
+                      <DataTableTHeadCell className="px-4 py-2 text-start text-theme-xs font-medium text-ink-muted">Email</DataTableTHeadCell>
+                      <DataTableTHeadCell className="px-4 py-2 text-start text-theme-xs font-medium text-ink-muted">Phone</DataTableTHeadCell>
+                      <DataTableTHeadCell className="px-4 py-2 text-start text-theme-xs font-medium text-ink-muted">IP</DataTableTHeadCell>
+                      <DataTableTHeadCell className="px-4 py-2 text-start text-theme-xs font-medium text-ink-muted">When</DataTableTHeadCell>
                     </DataTableTHeadRow>
                   </DataTableTHead>
-                  <DataTableTBody className="divide-y divide-gray-100 dark:divide-gray-800">
+                  <DataTableTBody className="divide-y divide-border">
                     {({ item }) => {
                       const hit = item as unknown as (typeof detail.hits)[number];
 
                       return (
                         <DataTableRow key={hit.id}>
-                          <DataTableCell className="px-4 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{hit.player_id ?? "—"}</DataTableCell>
-                          <DataTableCell className="px-4 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{hit.customer_email ?? "—"}</DataTableCell>
-                          <DataTableCell className="px-4 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{hit.customer_phone ?? "—"}</DataTableCell>
-                          <DataTableCell className="px-4 py-3 text-theme-sm text-gray-700 dark:text-gray-300">{hit.ip ?? "—"}</DataTableCell>
-                          <DataTableCell className="px-4 py-3 text-theme-sm text-gray-500 dark:text-gray-400">{new Date(hit.created_at).toLocaleString()}</DataTableCell>
+                          <DataTableCell className="px-4 py-3 text-theme-sm text-ink">{hit.player_id ?? "—"}</DataTableCell>
+                          <DataTableCell className="px-4 py-3 text-theme-sm text-ink">{hit.customer_email ?? "—"}</DataTableCell>
+                          <DataTableCell className="px-4 py-3 text-theme-sm text-ink">{hit.customer_phone ?? "—"}</DataTableCell>
+                          <DataTableCell className="px-4 py-3 text-theme-sm text-ink">{hit.ip ?? "—"}</DataTableCell>
+                          <DataTableCell className="px-4 py-3 text-theme-sm text-ink-muted">{new Date(hit.created_at).toLocaleString()}</DataTableCell>
                         </DataTableRow>
                       );
                     }}

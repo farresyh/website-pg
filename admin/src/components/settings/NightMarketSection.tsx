@@ -17,8 +17,8 @@ import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
 import { updateNightMarketPolicy, type PlatformSettings } from "@/lib/settings";
 
-const CARD = "rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]";
-const HELP = "mt-1 text-theme-xs text-gray-500 dark:text-gray-400";
+const CARD = "rounded-lg border border-border bg-surface shadow-xs p-5";
+const HELP = "mt-1 text-theme-xs text-ink-muted";
 
 const pct = (permille: number) => String(permille / 10);
 const rm = (sen: number) => (sen / 100).toFixed(2);
@@ -80,14 +80,14 @@ export default function NightMarketSection({ platform, onSaved }: { platform: Pl
   return (
     <div className="space-y-5">
       {error && (
-        <p className="rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
+        <p className="rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{error}</p>
       )}
 
       <div className={CARD}>
         <div className="mb-4 flex items-start justify-between gap-4">
           <div>
-            <h3 className="mb-1 text-sm font-semibold text-gray-800 dark:text-white/90">Night Market</h3>
-            <p className="text-theme-xs text-gray-500 dark:text-gray-400">
+            <h3 className="mb-1 text-sm font-semibold text-ink">Night Market</h3>
+            <p className="text-theme-xs text-ink-muted">
               Every Friday 8 pm to Sunday 11:59 pm, a verified customer of an owned brand gets four cards that cut part of a
               package&apos;s markup. Turning this off stops new card checkouts at once; cards already paid for still deliver.
             </p>

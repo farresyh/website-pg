@@ -53,13 +53,13 @@ export default function UserDropdown() {
 
   return (
     <div className="relative">
-      <button ref={setTriggerEl} onClick={toggleDropdown} className="flex items-center text-gray-700 dark:text-gray-400">
-        <span className="mr-3 flex h-11 w-11 items-center justify-center rounded-full bg-brand-50 text-sm font-semibold text-brand-600 dark:bg-brand-500/15 dark:text-brand-400">
+      <button ref={setTriggerEl} onClick={toggleDropdown} className="flex items-center text-ink">
+        <span className="mr-3 flex h-11 w-11 items-center justify-center rounded-full bg-info-surface text-sm font-semibold text-cyan-ink">
           {session?.name ? session.name.charAt(0).toUpperCase() : "?"}
         </span>
         <span className="block mr-1 font-medium text-theme-sm">{session?.name ?? "Account"}</span>
         <svg
-          className={`stroke-gray-500 dark:stroke-gray-400 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
+          className={`stroke-ink-muted transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
           width="18"
           height="20"
           viewBox="0 0 18 20"
@@ -74,9 +74,9 @@ export default function UserDropdown() {
         <PopoverPortal>
           <PopoverPositioner side="bottom" align="end" sideOffset={17}>
             <PopoverPopup className="w-[260px] p-3">
-              <PopoverHeader className="border-b border-gray-200 dark:border-gray-800">
-                <span className="block font-medium text-gray-700 text-theme-sm dark:text-gray-400">{session?.name}</span>
-                <span className="mt-0.5 block text-theme-xs text-gray-500 dark:text-gray-400">{session?.email}</span>
+              <PopoverHeader className="border-b border-border">
+                <span className="block font-medium text-ink text-theme-sm">{session?.name}</span>
+                <span className="mt-0.5 block text-theme-xs text-ink-muted">{session?.email}</span>
               </PopoverHeader>
               <PopoverContent>
                 <ul className="flex flex-col gap-1">
@@ -84,7 +84,7 @@ export default function UserDropdown() {
                     <li>
                       <PopoverClose
                         onClick={() => void handleNewRecoveryCodes()}
-                        className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-theme-sm font-medium text-gray-700 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-300"
+                        className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-theme-sm font-medium text-ink hover:bg-subtle hover:text-ink"
                       >
                         New recovery codes
                       </PopoverClose>
@@ -93,7 +93,7 @@ export default function UserDropdown() {
                   <li>
                     <PopoverClose
                       onClick={() => void handleLogout()}
-                      className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-theme-sm font-medium text-gray-700 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-300"
+                      className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-theme-sm font-medium text-ink hover:bg-subtle hover:text-ink"
                     >
                       Sign out
                     </PopoverClose>

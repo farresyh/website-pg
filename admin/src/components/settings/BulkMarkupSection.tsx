@@ -37,9 +37,9 @@ export default function BulkMarkupSection() {
   }
 
   return (
-      <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
-        <h3 className="mb-1 text-sm font-semibold text-gray-800 dark:text-white/90">Bulk markup update</h3>
-        <p className="mb-3 text-theme-xs text-gray-500 dark:text-gray-400">
+      <div className="rounded-lg border border-border bg-surface shadow-xs p-5">
+        <h3 className="mb-1 text-sm font-semibold text-ink">Bulk markup update</h3>
+        <p className="mb-3 text-theme-xs text-ink-muted">
           Applies a markup % to every package&apos;s (active or inactive) <code>markup_percent</code>, recomputing{" "}
           <code>standard_selling_price</code> for each. Combo packages follow along via their Sum of Components price —
           a combo with a Custom Markup % or Custom Price override keeps that override untouched.
@@ -53,7 +53,7 @@ export default function BulkMarkupSection() {
             {applyingMarkup ? "Applying…" : "Apply to All Packages"}
           </Button>
         </div>
-        {markupResult && <p className="mt-2 text-theme-xs text-success-600">{markupResult}</p>}
+        {markupResult && <p className="mt-2 text-theme-xs text-success-ink">{markupResult}</p>}
       </div>
   );
 }

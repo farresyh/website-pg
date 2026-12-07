@@ -15,8 +15,8 @@ import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
 import { updateResellerDormancyPolicy, type PlatformSettings } from "@/lib/settings";
 
-const CARD = "rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]";
-const HELP = "mt-1 text-theme-xs text-gray-500 dark:text-gray-400";
+const CARD = "rounded-lg border border-border bg-surface shadow-xs p-5";
+const HELP = "mt-1 text-theme-xs text-ink-muted";
 
 export default function ResellerInactivitySection({ platform, onSaved }: { platform: PlatformSettings; onSaved: () => void }) {
   const [enabled, setEnabled] = useState(platform.reseller_dormancy_enabled);
@@ -59,14 +59,14 @@ export default function ResellerInactivitySection({ platform, onSaved }: { platf
   return (
     <div className="space-y-5">
       {error && (
-        <p className="rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
+        <p className="rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{error}</p>
       )}
 
       <div className={CARD}>
         <div className="mb-4 flex items-start justify-between gap-4">
           <div>
-            <h3 className="mb-1 text-sm font-semibold text-gray-800 dark:text-white/90">Deactivate inactive resellers</h3>
-            <p className="text-theme-xs text-gray-500 dark:text-gray-400">
+            <h3 className="mb-1 text-sm font-semibold text-ink">Deactivate inactive resellers</h3>
+            <p className="text-theme-xs text-ink-muted">
               A reseller with no order and no added balance for the period is warned by email and in its bot group, then
               deactivated: no portal login, no order or top-up by bot or API. Its Purchase Balance is kept. Reactivate it
               from Resellers when it asks. Test and internal accounts are never deactivated.
@@ -75,7 +75,7 @@ export default function ResellerInactivitySection({ platform, onSaved }: { platf
           <Switch checked={enabled} onChange={setEnabled} ariaLabel="Deactivate inactive resellers" />
         </div>
         {enabled && !platform.reseller_dormancy_enabled && (
-          <p className="mb-4 rounded-lg bg-warning-50 px-3 py-2 text-theme-xs text-warning-600 dark:bg-warning-500/15 dark:text-warning-400">
+          <p className="mb-4 rounded-lg bg-warning-surface px-3 py-2 text-theme-xs text-warning-ink">
             Every reseller&apos;s count starts from the moment you save this, so no one is deactivated for the days before.
           </p>
         )}
