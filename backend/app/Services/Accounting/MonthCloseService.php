@@ -9,6 +9,7 @@ use App\Services\Backup\BackupFailureAlerter;
 use App\Services\Campaign\CampaignFeeSchedule;
 use App\Services\Fulfillment\LateFailureReopenService;
 use App\Services\Rebate\RebateMonthService;
+use App\Services\Voucher\MarketingVoucherCost;
 use App\Support\MalaysiaTime;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -41,12 +42,17 @@ final class MonthCloseService
         private readonly CampaignFeeSchedule $campaignFees,
         private readonly AccountingEvidenceService $evidence,
         private readonly MonthEndPackService $packs,
+        private readonly MarketingVoucherCost $marketingVouchers,
     ) {}
 
     /** @return array<string, mixed> */
     public function preview(int $year, int $month): array
     {
         $close = $this->activeClose($year, $month);
+        // ADR-153 decision 6: before anything is read, so the preview and the close see the same position.
+        if ($close === null) {
+            $this->marketingVouchers->sweepExpired();
+        }
         $lines = $this->summary->forPeriod($year, $month);
         // Decision 3 of the 2026-11-25 Monthly Summary speed addendum: stored figures, not a recompute per earlier month.
         [$prior, $priorCheckedAt] = $close === null ? $this->priorAdjustment($year, $month, live: false) : [$close->prior_adjustment_sen, null];
@@ -103,6 +109,9 @@ final class MonthCloseService
      */
     public function close(int $year, int $month, array $allocationLines, array $cashBalances, ?string $gapNote, int $adminUserId): AccountingPeriodClose
     {
+        // ADR-153 decision 6: outside the close's envelope lock, which must never be held while a voucher is locked.
+        $this->marketingVouchers->sweepExpired();
+
         return DB::transaction(function () use ($year, $month, $allocationLines, $cashBalances, $gapNote, $adminUserId) {
             // Serialises with every envelope posting, so a double-clicked close can't pass the checks twice.
             BudgetEnvelope::query()->lockForUpdate()->get();
@@ -223,6 +232,11 @@ final class MonthCloseService
         $previous = Carbon::create($year, $month, 1)->subMonthNoOverflow();
         if ($previous->toDateString() >= self::FIRST_PERIOD && $this->activeClose($previous->year, $previous->month) === null) {
             return 'Close '.self::label($previous->year, $previous->month).' first.';
+        }
+
+        // ADR-153 decision 6: every marketing voucher charged, every expired one's balance returned.
+        if (($vouchers = $this->marketingVouchers->closeBlocker($year, $month)) !== null) {
+            return $vouchers;
         }
 
         // ADR-139 decision 23: the month's rebate figures must be final before it closes.

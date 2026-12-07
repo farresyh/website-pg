@@ -6,6 +6,7 @@ use App\Models\Affiliate;
 use App\Models\AffiliateGame;
 use App\Models\Order;
 use App\Models\Package;
+use App\Models\PlatformSettings;
 use Illuminate\Support\Collection;
 
 /**
@@ -42,6 +43,31 @@ final class MembershipPricingService
         $effectiveMarkupPercent = $this->effectiveMarkupPercent($packageMarkupPercent, $discountPercent);
 
         return (int) round($costPriceSen * (1 + $effectiveMarkupPercent / 100));
+    }
+
+    /**
+     * ADR-027 2026-12-07 addendum, decisions 1–2: the one place a member
+     * price meets the quota. Quota is member-price sen (decision 7). Enough
+     * quota: the member price, debiting it. Less: the saving on the quota's
+     * share only, floored (rounding stays with the platform), debiting all
+     * that is left; never below the member price. No saving: null, a plain
+     * Standard order.
+     *
+     * @return array{price_sen: int, quota_sen: int}|null
+     */
+    public function priceWithinQuota(int $standardSen, int $memberSen, int $quotaRemainingSen): ?array
+    {
+        if ($memberSen >= $standardSen || $memberSen <= 0) {
+            return null;
+        }
+
+        if ($memberSen <= $quotaRemainingSen) {
+            return ['price_sen' => $memberSen, 'quota_sen' => $memberSen];
+        }
+
+        $savingSen = $quotaRemainingSen > 0 ? intdiv(($standardSen - $memberSen) * $quotaRemainingSen, $memberSen) : 0;
+
+        return $savingSen > 0 ? ['price_sen' => $standardSen - $savingSen, 'quota_sen' => $quotaRemainingSen] : null;
     }
 
     /**
@@ -101,6 +127,45 @@ final class MembershipPricingService
             $package->standard_selling_price,
             Affiliate::primary()->storefrontPriceTerms()['markup'],
         )->sellingPrice;
+    }
+
+    /**
+     * The v3.1 /membership comparison says a saving is "≈ N free diamonds":
+     * the reference game's plain "{N} {unit}" packages (no passes, bundles
+     * or first-top-up offers), one per amount at its lowest regular price,
+     * dearest first. Null when no game is set, or it is off or hidden here.
+     *
+     * @return array{unit: string, packages: list<array{amount: int, regular_sen: int}>}|null
+     */
+    public function rewardPackages(int $brandId): ?array
+    {
+        $gameId = PlatformSettings::current()->membership_reward_game_id;
+        if ($gameId === null || in_array($gameId, AffiliateGame::hiddenGameIdsFor($brandId), true)) {
+            return null;
+        }
+
+        $unit = null;
+        $packages = Package::query()
+            ->where('game_id', $gameId)
+            ->where('is_active', true)
+            ->whereHas('game', fn ($q) => $q->where('is_active', true))
+            ->get()
+            ->map(function (Package $package) use (&$unit) {
+                if (preg_match('/^(\d[\d,]*)\s+(\p{L}[\p{L} ]*)$/u', trim($package->name), $m) !== 1) {
+                    return null;
+                }
+                $unit ??= $m[2];
+
+                return ['amount' => (int) str_replace(',', '', $m[1]), 'regular_sen' => $this->regularPriceSen($package)];
+            })
+            ->filter()
+            ->groupBy('amount')
+            ->map(fn ($same) => $same->sortBy('regular_sen')->first())
+            ->sortByDesc('amount')
+            ->values()
+            ->all();
+
+        return $packages === [] ? null : ['unit' => $unit, 'packages' => $packages];
     }
 
     /**

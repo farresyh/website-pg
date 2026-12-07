@@ -196,8 +196,9 @@ export default function OrderDetailCards({ order }: { order: OrderDetail }) {
                 <span>Normal Price (Non-Member)</span>
                 <span className="line-through text-ink-muted">{formatRm(order.normal_selling_price)}</span>
               </div>
+              {/* ADR-027 2026-12-07 addendum, decision 5: the tier's cut of the markup, not the price saving (the row below). */}
               <div className="flex justify-between text-info-ink font-medium">
-                <span>Member Discount</span>
+                <span>Tier discount on markup</span>
                 <span>-{order.member_discount_percent}%</span>
               </div>
               <div className="flex justify-between text-info-ink font-medium">

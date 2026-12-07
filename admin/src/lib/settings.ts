@@ -35,6 +35,7 @@ export interface PlatformSettings {
   maintenance_mode: boolean;
   maintenance_message: string | null;
   membership_enabled: boolean;
+  membership_reward_game_id: number | null;
   whatsapp_notifications_enabled: boolean;
   // ADR-116 2026-12-06 addendum, decision 16 — the order payment receipt email.
   payment_receipt_email_enabled: boolean;

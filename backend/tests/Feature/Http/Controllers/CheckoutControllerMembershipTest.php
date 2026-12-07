@@ -86,6 +86,7 @@ class CheckoutControllerMembershipTest extends TestCase
         $this->assertSame(1200, $order->normal_selling_price);
         $this->assertSame(1040, $order->selling_price);
         $this->assertSame(40, $order->platform_profit); // 1040 - 1000
+        $this->assertSame(1040, $order->member_quota_sen);
         $this->assertSame(0, $order->affiliate_profit);
 
         $this->assertSame(960, $membership->fresh()->quota_remaining_sen); // 2000 - 1040
@@ -210,13 +211,48 @@ class CheckoutControllerMembershipTest extends TestCase
     }
 
     /**
-     * ADR-027 Phase 6's confirmed fallback: insufficient quota never
-     * blocks checkout — this order simply charges the standard price,
-     * exactly as if no membership token had been sent, and the
-     * member's quota is left untouched for their other orders this
-     * cycle.
+     * ADR-027 2026-12-07 addendum, decision 1: a member whose remaining quota
+     * is below the member price gets the discount on that share only, and the
+     * order debits the whole remaining quota (member 1040, standard 1200,
+     * quota 500: 160 × 500 ÷ 1040 = 76 saved).
      */
-    public function test_a_member_with_insufficient_quota_falls_back_to_the_standard_price(): void
+    public function test_a_member_with_short_quota_gets_the_discount_on_the_quota_share_only(): void
+    {
+        $this->bindGateway();
+        ['game' => $game, 'package' => $package] = $this->memberPackage();
+        PlatformSettings::current()->update(['membership_enabled' => true]);
+        $plan = MembershipPlan::query()->where('name', 'Tier 2')->firstOrFail();
+        $membership = Membership::query()->create([
+            'affiliate_id' => $this->primaryAffiliate()->id,
+            'email' => 'short-member@example.com',
+            'membership_plan_id' => $plan->id,
+            'status' => 'active',
+            'cycle_started_at' => now(),
+            'quota_remaining_sen' => 500,
+            'expires_at' => now()->addDays(20),
+        ]);
+        $token = $this->membershipToken('short-member@example.com');
+
+        $this->postJson(
+            '/api/checkout',
+            $this->payload($game, $package, ['customer_email' => 'short-member@example.com']),
+            ['Authorization' => "Bearer {$token}"],
+        )->assertCreated();
+
+        $order = Order::query()->firstOrFail();
+        $this->assertSame('member', $order->pricing_basis->value);
+        $this->assertSame($membership->id, $order->membership_id);
+        $this->assertSame(1200, $order->normal_selling_price);
+        $this->assertSame(1124, $order->selling_price);
+        $this->assertSame(124, $order->platform_profit); // 1124 - 1000
+        $this->assertSame(500, $order->member_quota_sen);
+
+        $this->assertSame(0, $membership->fresh()->quota_remaining_sen);
+        $this->assertSame(500, MembershipQuotaDebit::query()->where('order_id', $order->id)->sole()->amount_sen);
+    }
+
+    /** Decision 1: nothing left (or a saving that rounds to nothing) is a plain Standard order, quota untouched. */
+    public function test_a_member_with_no_quota_left_pays_the_standard_price(): void
     {
         $this->bindGateway();
         ['game' => $game, 'package' => $package] = $this->memberPackage();
@@ -228,28 +264,24 @@ class CheckoutControllerMembershipTest extends TestCase
             'membership_plan_id' => $plan->id,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => 500, // < the 1040 member price
+            'quota_remaining_sen' => 6, // 160 × 6 ÷ 1040 rounds to 0
             'expires_at' => now()->addDays(20),
         ]);
         $token = $this->membershipToken('poor-member@example.com');
 
-        $response = $this->postJson(
+        $this->postJson(
             '/api/checkout',
             $this->payload($game, $package, ['customer_email' => 'poor-member@example.com']),
             ['Authorization' => "Bearer {$token}"],
-        );
-
-        $response->assertCreated();
+        )->assertCreated();
 
         $order = Order::query()->firstOrFail();
         $this->assertSame('standard', $order->pricing_basis->value);
         $this->assertNull($order->membership_id);
-        $this->assertNull($order->member_discount_percent);
         $this->assertNull($order->normal_selling_price);
+        $this->assertNull($order->member_quota_sen);
         $this->assertSame(1200, $order->selling_price);
-        $this->assertSame(200, $order->platform_profit); // 1200 - 1000
-
-        $this->assertSame(500, $membership->fresh()->quota_remaining_sen); // untouched
+        $this->assertSame(6, $membership->fresh()->quota_remaining_sen);
         $this->assertSame(0, MembershipQuotaDebit::query()->count());
     }
 

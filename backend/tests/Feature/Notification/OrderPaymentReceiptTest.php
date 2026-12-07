@@ -137,7 +137,7 @@ class OrderPaymentReceiptTest extends TestCase
     {
         Http::fake(['*/v1/send' => Http::response(['success' => true], 200)]);
         PaymentMethod::query()->updateOrCreate(['channel_code' => 'tng_a'], ['method_key' => 'tng', 'label' => "Touch 'n Go eWallet", 'category' => 'ewallet', 'gateway' => 'hitpay', 'is_active' => true]);
-        $order = $this->order(['payment_status' => PaymentStatus::Paid->value, 'paid_at' => '2026-12-06 13:42:00', 'member_discount_percent' => 5]);
+        $order = $this->order(['payment_status' => PaymentStatus::Paid->value, 'paid_at' => '2026-12-06 13:42:00', 'member_discount_percent' => 70, 'normal_selling_price' => 2100]);
         $receipt = OrderPaymentReceipt::query()->create(['order_id' => $order->id, 'email' => 'buyer@example.com', 'status' => 'queued']);
 
         $brand = BrandIdentity::of($order->affiliate_id)->name;
@@ -153,7 +153,9 @@ class OrderPaymentReceiptTest extends TestCase
                 && str_contains($body, '257 Diamonds')
                 && str_contains($body, '6 Dec 2026, 9:42 PM (MYT)')
                 && str_contains(html_entity_decode($body, ENT_QUOTES), "Touch 'n Go eWallet")
-                && str_contains($body, 'Member price (5% off)')
+                // ADR-027 2026-12-07 addendum, decision 5: the saving, never the tier's cut of the markup (70%).
+                && str_contains($body, 'Member price (you saved RM1.50)')
+                && ! str_contains($body, '70%')
                 && str_contains($body, '−RM1.00')
                 && str_contains($body, "/order/status/{$order->order_number}")
                 && str_contains($body, 'https://wa.me/601143013150?text=')

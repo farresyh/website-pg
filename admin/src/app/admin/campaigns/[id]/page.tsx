@@ -57,7 +57,7 @@ function ScoreGrid({ s }: { s: Scorecard }) {
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <KpiCard lead label="Qualified new customers" value={s.qualified_new_customers.toLocaleString()} sub={`${s.new_customers} new · ${s.clicks} clicks`} />
-      <KpiCard lead label="CAC" value={rm(s.cac_sen)} sub={`${rm(s.fees_accrued_sen)} fees ÷ qualified`} />
+      <KpiCard lead label="CAC" value={rm(s.cac_sen)} sub={`(${rm(s.fees_accrued_sen)} fees + ${rm(s.voucher_cost_sen)} vouchers) ÷ qualified`} />
       <KpiCard label="Profit" value={rm(profit)} sub={`Redeemed ${rm(s.redeemed.profit_sen)} · later ${rm(s.attributed_only.profit_sen)}`} />
       <KpiCard label="Net (profit − fees)" value={rm(s.net_sen)} sub={`Discount given ${rm(s.discount_sen)}`} />
       <KpiCard label="Sales" value={rm(s.redeemed.sales_sen + s.attributed_only.sales_sen)} sub={`${s.redeemed.orders} redeemed · ${s.attributed_only.orders} later orders`} />

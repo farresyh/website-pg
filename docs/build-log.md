@@ -2349,3 +2349,52 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 **Verified.** `ClipperAccountTest::test_a_clipper_session_lasts_thirty_days_and_a_partner_session_twelve_hours` (red first: the clipper token died at 13 hours); clipper, Google sign-in, partner auth and impersonation suites 57/57; reseller tsc, lint, 31 unit tests. Local browser (`clippers.localhost:3002`): signed in, closed the tab, a new tab opened the dashboard signed in; signing out in a second tab sent the first to `/login` and deleted the token.
 
 **Gotcha.** Sanctum's `expiration` is checked against `created_at` before any callback and before a token's own `expires_at` can matter, so a per-token 30 days alone still died at 12 hours.
+
+## 2026-12-07 — Release #997 (`staging` → `main`): PekanClip logo kit and 30-day clipper sign-in
+
+**Released (founder asked).** Merge `40c8e409`; box release `85018226`. CI on `main` green apart from `docs-check` (the §14 release line, fixed by this entry's PR). Contents: #994 (the #993 release record), #995 (logo kit), #996 (30-day clipper sign-in).
+
+**Prod checks (read-only).** `config('sanctum.expiration')` is `null` and `sanctum.default_token_minutes` 720. On `clippers.pekangame.com`: `/images/clip/favicon.ico`, `site.webmanifest`, `pekanclip-horizontal.svg` and `/api/clip-og?lang=en` answer 200 with the right types; the page head declares the kit icons. Clipper tokens created before this release still end at 12 hours (no `expires_at`); the test clipper signs in again for a 30-day one.
+
+## 2026-12-07 — Marketing vouchers charged to an envelope (ADR-153, closes PRD §16 item 83)
+
+**Why.** The founder gave three RM43 vouchers for a KOL's room tour and asked why they did not come out of the Marketing Budget the way a KOL fee or a PekanClip payout does. Grilled (S1–S7) and stress-tested into ADR-153 (#999).
+
+**Built (`feature/adr-153-marketing-vouchers`).** One seam, `MarketingVoucherCost`, writes the envelope (new `marketing_voucher` posting type, system-only, never voided) and the platform ledger together: the face at issue, the unspent part back on revoke, on expiry (balance at `expires_at`, dated that day) and on a restore after expiry, each once under its own key. Revoke refuses an expired voucher (fixes double-counted breakage). Operating profit no longer subtracts admin-issued vouchers and their breakage; the Monthly Summary shows "Marketing vouchers (Envelope), net" as information. The month close sweeps first, outside its lock, and refuses while a marketing voucher is uncharged or an expired one has not returned its balance. An envelope a voucher can still return to cannot be archived. Create form: owned brands only, expiry required (default today + the panel's months), an optional campaign of the same brand; a Super Admin card on the Vouchers page sets the envelope and the months. Campaigns: what a marketing voucher paid is not a KOL's sales (revenue share, statement lines, qualified customers, median first order, return test); the scorecard gains "Voucher cost", counted in CAC and net. Commands: `app:return-expired-marketing-vouchers` (daily, ROUTINE) and `app:charge-marketing-vouchers` (one-off, `--dry-run`).
+
+**Verified.** Backend 4740/4740 (run with a 4 GB limit: the suite's own 512 MB in `phpunit.xml` ran out locally in an upload test; CI runs the stock config); `MarketingVoucherCostTest` 15, `MarketingVoucherAccountingTest` 7, a scorecard test; concurrency on MySQL: two real sweeps of one expired voucher return once (plus the existing voucher concurrency tests, 6/6). Dev DB migrated with plain `migrate` after checking no `llm_report_*` view reads the altered tables (gotcha 10). Admin `tsc`, lint, tests, build. In a browser against a throwaway seeded backend: the settings card saved the envelope, the create form defaulted to 3 months ahead (2027-03-07), and the voucher's charge posting was −RM43 to Marketing Budget with key `marketing-voucher:1:charge`.
+
+**Gotchas.** Nine test fixtures built `new VoucherService(new LedgerService)`; they now resolve it from the container. `balanceAsOf(now)` misses a redemption made in the same second, so a revoke returns `remaining` (revoke refuses an open redemption) and only an expiry uses the balance at `expires_at`.
+
+**After release (founder).** In Vouchers → Marketing voucher settings choose Marketing Budget (expiry 3 months). Then on the box run `php artisan app:charge-marketing-vouchers --dry-run`, then without `--dry-run` (vouchers 46, 47 and 50, −RM43 each, dated their issue day), before closing December. Tell the accountant with the December pack: the statutory figures are unchanged, only the internal allocation moved.
+
+## 2026-12-07 — Member discount stops at the remaining quota (ADR-027 2026-12-07 addendum)
+
+**Why.** A customer subscribed to buy a RM700 package, then learnt no order above the quota (RM605) gets a member price. The catalog had shown every package's full member saving, including 89 of 1,215 member-priced packages above the top quota, while `OrderPricingResolver::resolveMember()` dropped such an order to the standard price.
+
+**Built (`feature/membership-partial-quota`).**
+- `MembershipPricingService::priceWithinQuota()`: the one function; short quota saves `floor((S − M) × Q ÷ M)` and debits all of `Q`. Used by the resolver (checkout, voucher and promo preview) and the catalog.
+- `orders.member_quota_sen` stores the debit; `CheckoutService::reserveAll()` reserves it instead of `selling_price`. The migration backfills member orders with `selling_price` (what they debited). Restore paths read the debit row, unchanged.
+- Catalog: the full member price stays cached; the quota (visitor: best tier's full quota; member: their remaining one) is applied per request. No saving left drops `member_price_sen`.
+- `/api/membership/me` returns `quota_resets_at`. Storefront: the card's red "exceeds quota" note is gone; a member with no quota left sees "used up · resets {date}" under the quota strip; the review modal says where a partial discount stops.
+- Pre-existing bug fixed: the payment receipt said "Member price (70% off)", printing the tier's cut of the markup; it now shows "you saved RMx". The admin order card's row is relabelled "Tier discount on markup" (its "Margin Given Up" row already showed the RM).
+
+**Verified.** Red first (unit, checkout, catalog, `/me`, receipt), then `php artisan test` 4746/4746, MySQL `CheckoutReservationRace` + `MembershipQuota` concurrency 3/3, storefront and admin `tsc` + `lint`, dev DB migrated (backup taken first).
+
+**Deviation from the agreed card states.** The "quota used up · resets" note sits once under the quota strip, not on each card: with no quota left the catalog sends no member price, so a card can't tell a game with member pricing from one without.
+
+## 2026-12-07 — Signed-out `/membership` rebuilt to the v3.1 design (English)
+
+**Why.** Visitors did not understand membership: too much text, the fee hidden in a sentence, a calculator that asked them to think. The founder's v3.1 handoff (FigCraft, 2026-12-07) explains it in one look.
+
+**Built (`feature/membership-page-v3-1`, stacked on the partial-quota branch).** `MembershipLanding` follows the handoff's section order: hero ("Under N sen a day", from the cheapest pass's fee; three tiles), the comparison (RM100 / RM300 / RM600 chips plus "Work it out yourself" for any amount; a column per pass beside "No pass"; best column = cheapest month, else "No pass"), 3 steps, 3 fact cards, the FAQ folded behind its link, the final call to action and the mobile sticky bar. Every number comes from `/api/membership/offer`; pass names are the plans' own names. `MembershipCalculator.tsx`, the price table and the hero sample receipt are gone; `lib/membership-calculator.ts` keeps the existing quota-aware estimate (it already matched ADR-027's 2026-12-07 partial rule), now with `lib/membership-calculator.test.ts`. Each pass column states its quota ("Member price on up to RM605 of top-ups"), the fix for the customer who learnt of it only after paying.
+
+**Deviations from the handoff, on purpose.**
+- The designer's formula caps the regular-price spend at the quota; the page uses the system's (quota in member-price RM, ADR-027 decision 7), so RM600 on the cheaper pass reads a few ringgit differently from the PNG.
+- "≈ N free diamonds" is counted in a **reference game** set in `/admin/membership` ("Savings shown as free items from", `platform_settings.membership_reward_game_id`; the migration sets Mobile Legends Malaysia by slug, the founder's choice). `/api/membership/offer` sends that game's plain "{N} {unit}" packages (passes, bundles and first-top-up offers left out), one per amount at the lowest regular price; the page fills the saving greedily, dearest first. None set, or the game is hidden on the brand: the line reads "on top of the pass".
+- The fact cards' cyan heading fails contrast on `nav` in four themes (1.0–1.4:1), so the tick uses `warning` (an already-tested pair) and the heading `on-nav`.
+- The pale-yellow box's small text is `on-surface`: `on-surface-variant` on 25% warning fell to 4.23–4.30:1 in three dark themes.
+- No new hero art: the existing mascot, on PekanGame only.
+
+**Verified.** `php artisan test` 4749/4749 (three new offer/setting tests); admin and storefront `tsc` + `lint`; storefront `npm test` (106 pass); Playwright on the dev server at 1440 and 390 wide: RM100 / RM300 / RM600 states against the PNGs, the custom amount, the sticky bar over the steps, "Choose" opening the subscribe step with that pass; no page errors.
+

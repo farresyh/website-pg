@@ -1,6 +1,6 @@
 import { mock, test } from "node:test";
 import assert from "node:assert/strict";
-import { compareModeFor, isoToKlInput, klInputToIso, resolveDateRange } from "./date-range.ts";
+import { addMonthsToDateString, compareModeFor, isoToKlInput, klInputToIso, resolveDateRange } from "./date-range.ts";
 
 test("a datetime-local value is Malaysia time, whatever the browser's timezone", () => {
   assert.equal(klInputToIso("2026-10-13T10:00"), "2026-10-13T02:00:00.000Z");
@@ -30,4 +30,10 @@ test("Last month is the whole calendar month before today's, in Malaysia time", 
     mock.timers.reset();
   }
   assert.equal(compareModeFor("last_month"), "month_to_date");
+});
+
+test("a default voucher expiry keeps the day, clamps to a shorter month, and crosses the year (ADR-153)", () => {
+  assert.equal(addMonthsToDateString("2026-12-07", 3), "2027-03-07");
+  assert.equal(addMonthsToDateString("2026-11-30", 3), "2027-02-28");
+  assert.equal(addMonthsToDateString("2027-11-30", 3), "2028-02-29");
 });

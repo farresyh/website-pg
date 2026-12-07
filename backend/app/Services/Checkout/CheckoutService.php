@@ -470,7 +470,7 @@ final class CheckoutService
         }
 
         if ($order->membership_id !== null
-            && ! $this->membershipQuota->decrement($order->membership_id, $order->id, $order->selling_price)) {
+            && ! $this->membershipQuota->decrement($order->membership_id, $order->id, $order->member_quota_sen)) {
             $this->vouchers->restore($order->id);
 
             return false;

@@ -21,7 +21,6 @@ use App\Services\Checkout\CheckoutFailedException;
 use App\Services\Checkout\CheckoutRequest;
 use App\Services\Checkout\CheckoutService;
 use App\Services\Checkout\DuplicateCheckoutAttemptException;
-use App\Services\Ledger\LedgerService;
 use App\Services\Membership\MembershipQuotaService;
 use App\Services\Notification\CustomerNotificationService;
 use App\Services\Order\DeliveryStatus;
@@ -56,7 +55,7 @@ class CheckoutServiceTest extends TestCase
             new OrderPricingResolver(new PricingService, new MembershipPricingService(new PricingService)),
             new CheckoutTotalService,
             new OrderFactory(new OrderNumberService),
-            new VoucherService(new LedgerService),
+            app(VoucherService::class),
             new MembershipQuotaService,
             new StorefrontBrand,
             new CampaignService,

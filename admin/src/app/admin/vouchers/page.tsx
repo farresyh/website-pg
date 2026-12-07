@@ -47,6 +47,7 @@ import CreateVoucherModal, { type VoucherBrandOption } from "@/components/vouche
 import MergeVouchersModal from "@/components/vouchers/MergeVouchersModal";
 import VoucherRevokeModal from "@/components/vouchers/VoucherRevokeModal";
 import VoucherCashRefundModal from "@/components/vouchers/VoucherCashRefundModal";
+import MarketingVoucherSettingsCard from "@/components/vouchers/MarketingVoucherSettingsCard";
 
 const STAT_CARDS: { key: keyof VoucherIndexResponse["stats"]; label: string }[] = [
   { key: "active", label: "Active" },
@@ -124,12 +125,12 @@ export default function VouchersPage() {
     }
 
     // ADR-060 PR-4d: brand list for the Create-Voucher picker. Only
-    // active, non-deleted brands are scopable targets.
+    // active, non-deleted brands are scopable targets; ADR-153: our own brands only.
     listAffiliates()
       .then((res) => {
         setBrands(
           res.affiliates
-            .filter((a) => a.status === "active" && a.deleted_at === null)
+            .filter((a) => a.status === "active" && a.deleted_at === null && a.is_owned)
             .map((a) => ({ id: a.id, business_name: a.business_name, is_primary: a.is_primary })),
         );
       })
@@ -472,6 +473,12 @@ export default function VouchersPage() {
         </p>
       )}
 
+      {isSuperAdmin && data?.marketing && (
+        <div className="mb-6">
+          <MarketingVoucherSettingsCard key={JSON.stringify(data.marketing)} settings={data.marketing} onSaved={refresh} />
+        </div>
+      )}
+
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {STAT_CARDS.map(({ key, label }) => (
           <div key={key} className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/[0.03]">
@@ -569,7 +576,7 @@ export default function VouchersPage() {
       </div>
 
       {revokeModal}
-      <CreateVoucherModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} onSubmit={handleCreate} brands={brands} />
+      <CreateVoucherModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} onSubmit={handleCreate} brands={brands} marketing={data?.marketing ?? null} />
       <MergeVouchersModal
         isOpen={isMergeModalOpen}
         vouchers={data?.vouchers.filter((v) => selectedIds.includes(v.id)) ?? []}

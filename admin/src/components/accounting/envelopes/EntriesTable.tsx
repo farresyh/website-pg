@@ -91,6 +91,12 @@ export function EntriesTable({ entries, onChanged, onError }: Props) {
                         {entry.amount_sen > 0 === !isReversal ? "loan in from the director" : "expense out"}
                       </span>
                     )}
+                    {/* ADR-153: written by the voucher itself; a charge is negative, a return positive. */}
+                    {entry.type === "marketing_voucher" && (
+                      <span className="block text-theme-xs text-ink-subtle">
+                        {entry.amount_sen < 0 ? "charged when issued" : "unspent part returned"}
+                      </span>
+                    )}
                     {entry.is_voided && <Tag severity="danger" className="ml-2">Voided</Tag>}
                     {isReversal && <Tag severity="warn" className="ml-2">Void reversal</Tag>}
                   </td>
@@ -109,7 +115,7 @@ export function EntriesTable({ entries, onChanged, onError }: Props) {
                           {downloading === entry.posting_id ? "…" : "Receipt"}
                         </Button>
                       )}
-                      {!entry.is_voided && !isReversal && (
+                      {!entry.is_voided && !isReversal && entry.type !== "marketing_voucher" && (
                         <Button type="button" size="small" variant="outlined" onClick={() => { setVoidingId(voidingId === entry.posting_id ? null : entry.posting_id); setVoidReason(""); }}>
                           {voidingId === entry.posting_id ? "Cancel" : "Void…"}
                         </Button>

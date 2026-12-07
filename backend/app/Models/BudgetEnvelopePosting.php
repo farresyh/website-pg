@@ -32,6 +32,8 @@ class BudgetEnvelopePosting extends Model
         'expense_category',
         'campaign_id',
         'withdrawal_id',
+        'voucher_id',
+        'idempotency_key',
         'reference_no',
         'receipt_path',
         'reverses_posting_id',
@@ -48,6 +50,7 @@ class BudgetEnvelopePosting extends Model
         'expense_category' => ExpenseCategory::class,
         'campaign_id' => 'integer',
         'withdrawal_id' => 'integer',
+        'voucher_id' => 'integer',
     ];
 
     protected static function booted(): void

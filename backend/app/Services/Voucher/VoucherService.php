@@ -41,7 +41,10 @@ use Illuminate\Validation\ValidationException;
  */
 final class VoucherService
 {
-    public function __construct(private readonly LedgerService $ledger) {}
+    public function __construct(
+        private readonly LedgerService $ledger,
+        private readonly MarketingVoucherCost $marketingCost,
+    ) {}
 
     /**
      * The Voucher row and its ledger debit are two separate writes —
@@ -64,8 +67,9 @@ final class VoucherService
         ?int $orderId = null,
         ?string $customerPhone = null,
         ?string $idempotencyKey = null,
+        ?int $campaignId = null,
     ): Voucher {
-        return DB::transaction(function () use ($customerEmail, $customerPhone, $amount, $reason, $expiresAt, $createdBy, $approvedBy, $affiliateId, $orderId, $idempotencyKey) {
+        return DB::transaction(function () use ($customerEmail, $customerPhone, $amount, $reason, $expiresAt, $createdBy, $approvedBy, $affiliateId, $orderId, $idempotencyKey, $campaignId) {
             $voucher = Voucher::query()->create([
                 'order_id' => $orderId,
                 // ADR-004 2026-11-12 addendum, decision 2: a sandbox order moved no real money.
@@ -84,6 +88,7 @@ final class VoucherService
                 'reason' => $reason,
                 'created_by' => $createdBy,
                 'approved_by' => $approvedBy,
+                'campaign_id' => $campaignId,
             ]);
 
             // ADR-024 2026-10-12 addendum (§16 item 79): only an admin-issued
@@ -92,6 +97,8 @@ final class VoucherService
             // cash already held, so it never debits the platform ledger.
             if ($orderId === null) {
                 $this->ledger->credit(LedgerOwnerType::Platform, null, -$amount, 'voucher_issued', 'voucher', $voucher->id, $createdBy);
+                // ADR-153 decision 4: a marketing voucher's face comes out of its envelope at once.
+                $this->marketingCost->charge($voucher, $createdBy);
             }
 
             return $voucher;
@@ -162,6 +169,22 @@ final class VoucherService
             // customer's own money, and a merge must not put a date on it.
             if ($expiresAt !== null && $vouchers->contains(fn (Voucher $voucher) => $voucher->expires_at === null)) {
                 throw new InvalidVoucherException('These vouchers include credit with no expiry date, so the merged voucher can\'t have one.');
+            }
+
+            // ADR-153 decision 1: a marketing voucher merges only with marketing vouchers charged to the same envelope.
+            $marketing = $vouchers->map(fn (Voucher $v) => $v->isMarketing())->unique();
+            if ($marketing->count() > 1) {
+                throw new InvalidVoucherException('A marketing voucher can only be merged with other marketing vouchers.');
+            }
+            if ($marketing->sole()) {
+                $envelopes = $vouchers->map(fn (Voucher $v) => $this->marketingCost->chargeEnvelopeId($v))->unique();
+                if ($envelopes->count() !== 1 || $envelopes->first() === null) {
+                    throw new InvalidVoucherException('These marketing vouchers were charged to different envelopes (or not charged yet), so they can\'t be merged.');
+                }
+                // ADR-153 decision 3: marketing credit always ends, unless a source never did.
+                if ($expiresAt === null && ! $vouchers->contains(fn (Voucher $v) => $v->expires_at === null)) {
+                    throw new InvalidVoucherException('A merged marketing voucher needs an expiry date.');
+                }
             }
 
             $reference = $vouchers->first();
@@ -322,7 +345,15 @@ final class VoucherService
                 throw ValidationException::withMessages(['status' => ["Voucher {$locked->code} is a failed order's refund, the customer's own money, so it can't be revoked. Leave it for the customer to spend, or refund it in cash."]]);
             }
 
+            // ADR-153 decision 8: its balance already became breakage (or came back) at expiry.
+            if ($locked->isExpired()) {
+                throw ValidationException::withMessages(['status' => ["Voucher {$locked->code} has already expired, so there is nothing left to revoke."]]);
+            }
+
             $this->assertNoOpenRedemption($locked);
+
+            // ADR-153 decision 5: before the revoke is saved, so the balance is still the customer's.
+            $this->marketingCost->closeOut($locked, null, $adminUserId);
 
             $locked->update(['status' => 'revoked', 'revoked_at' => now(), 'revoked_reason' => $reason, 'revoked_by' => $adminUserId]);
 
@@ -538,6 +569,9 @@ final class VoucherService
             $voucher->save();
 
             $redemption->update(['status' => 'restored', 'restored_amount' => $restoredAmount, 'restored_at' => now()]);
+
+            // ADR-153 decision 5: after expiry nobody can spend it, so a marketing voucher's share comes back.
+            $this->marketingCost->returnRestored($redemption, $voucher, $restoredAmount);
         });
     }
 

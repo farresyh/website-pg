@@ -2,15 +2,17 @@ import { memo, useState } from "react";
 import { CaretDown } from "@phosphor-icons/react/dist/ssr";
 import type { GamePackage } from "@/lib/catalog";
 import { calculateSavings, formatSavingsBadge } from "@/lib/membership-savings";
+import { DISPLAY_TIME_ZONE } from "@/lib/display-time";
 
 interface PackageGridProps {
   packages: GamePackage[];
   selectedId: number | null;
   onSelect: (id: number) => void;
-  /** 2026-09-20: a member's remaining monthly quota — shown as a strip
-   * and used to flag a package that would fall back to standard price
-   * (quota transparency, before checkout rather than as a surprise). */
+  /** 2026-09-20: a member's remaining monthly quota, shown as a strip.
+   * Since ADR-027's 2026-12-07 addendum the catalog's `memberPriceRm`
+   * already stops at it, so a card never needs its own quota note. */
   quotaRemainingRm?: number | null;
+  quotaResetsAt?: string | null;
 }
 
 // A popular game can have 60+ packages. Show a first screen, then a
@@ -28,7 +30,7 @@ const COLLAPSED_COUNT = 12;
  */
 type TabType = "all" | "direct" | "pass";
 
-function PackageGrid({ packages, selectedId, onSelect, quotaRemainingRm = null }: PackageGridProps) {
+function PackageGrid({ packages, selectedId, onSelect, quotaRemainingRm = null, quotaResetsAt = null }: PackageGridProps) {
   const [activeTab, setActiveTab] = useState<TabType>("all");
   const [expanded, setExpanded] = useState(false);
 
@@ -65,6 +67,14 @@ function PackageGrid({ packages, selectedId, onSelect, quotaRemainingRm = null }
       {quotaRemainingRm != null && (
         <p className="mb-3 rounded-md border-2 border-ink bg-secondary-fixed-dim px-3 py-2 font-display text-[12px] font-bold uppercase tracking-wide text-on-secondary-fixed-dim">
           Member quota left this cycle: RM{quotaRemainingRm.toFixed(2)}
+        </p>
+      )}
+      {quotaRemainingRm != null && quotaRemainingRm < 0.01 && (
+        <p className="-mt-1 mb-3 text-[12px] text-on-surface-variant">
+          Member quota used up — standard prices apply
+          {quotaResetsAt
+            ? ` · resets ${new Date(quotaResetsAt).toLocaleDateString("en-MY", { day: "numeric", month: "short", timeZone: DISPLAY_TIME_ZONE })}`
+            : ""}
         </p>
       )}
       {tabs.length > 2 && (
@@ -113,11 +123,6 @@ function PackageGrid({ packages, selectedId, onSelect, quotaRemainingRm = null }
           // price as the primary number, with the member price shown
           // only as a comparison/upsell line — never swapped in.
           const isMemberPrice = pkg.memberPricePersonalized === true;
-          const exceedsQuota =
-            isMemberPrice &&
-            quotaRemainingRm != null &&
-            pkg.memberPriceRm != null &&
-            pkg.memberPriceRm > quotaRemainingRm;
 
           return (
             <button
@@ -150,11 +155,6 @@ function PackageGrid({ packages, selectedId, onSelect, quotaRemainingRm = null }
               {!isMemberPrice && pkg.memberPriceRm != null && (
                 <span className="font-mono text-[11px] font-semibold text-primary-on-surface">
                   Member: RM{pkg.memberPriceRm.toFixed(2)}
-                </span>
-              )}
-              {exceedsQuota && (
-                <span className="font-display text-[10px] font-bold uppercase text-danger">
-                  Exceeds quota — standard price applies
                 </span>
               )}
             </button>

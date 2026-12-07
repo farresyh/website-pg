@@ -738,7 +738,7 @@ account; PekanGame's own sales stay supported, and the founder confirmed with
 CHIP that PajoStore may collect payments (2026-11-11). A reseller only buys
 stock through a Purchase Balance top-up. Switch history: build-log.
 
-**Latest release 2026-12-07 (`staging`→`main`, PR #993, founder asked).** Merge `80fba996`, box release `84985001`, two migrations (`clip_snapshots` like/comment counts and the like-rate setting; `platform_settings.clipper_launched_at`): the PekanClip set. #990: TikTok like/comment counts as review signals, TikTok queried at most every 12 hours, account closure, Privacy update. #991: clipper and partner sign-in straight to Laravel (real client IPs), TikTok connect bound to its tab, unverified sign-ups expire, TT fee re-check. #992: PekanClip SEO/GEO (language URLs, server-rendered figures, share card, robots/sitemap/llms.txt, indexed from launch) and an interim favicon. PekanClip stays unlaunched (sign-ups closed). Before it: #988 (2026-12-06, email logo on a white circle). Details and prod checks: `build-log.md`.
+**Latest release 2026-12-07 (`staging`→`main`, PR #997, founder asked).** Merge `40c8e409`, box release `85018226`, no migrations: #995, the PekanClip official logo kit (favicons, manifest, header logo, share card in the kit layout); #996, a clipper stays signed in for 30 days across tabs (Sanctum's blanket expiration off, tokens without their own expiry keep 12 hours); #994, the #993 release record. PekanClip stays unlaunched (sign-ups closed). Before it: #993 (2026-12-07, the PekanClip set). Details and prod checks: `build-log.md`.
 
 **Not yet seen on prod:**
 - the first rebate month and claim (ADR-139, from 2026-12-01);
@@ -799,10 +799,10 @@ Status: 🟢 built and in use · 🟡 built, not fully in use (the row says what
 | Orders Management (ORD-1..11) | 🟢 Checkout and fulfilment, Resend (one seam), ORD-10 reconciliation, manual Check from Supplier/Gateway, one compensation guard. KPI cards, toolbar and Excel export; Processing = processing + pending, with a Payment filter. A manual queue handles manual-supplier orders. A late supplier result is kept, emailed and shown, and every reference sent is registered. A super admin can reopen a delivered order or combo leg that the supplier failed late. A daily email lists deliveries at a loss. | ADR-017, ADR-024, ADR-026, ADR-092, ADR-096, ADR-102, ADR-103, ADR-105, ADR-106, ADR-108, ADR-111, ADR-125 |
 | Reports (RPT-1..4) | 🟢 7 tabs: paid sales with a Bridge to Accounting; ledger profit filed by recognition; Compare on every tab; channels, including API vs Bot; failed and compensated; the rebate line; best sellers by product snapshot. An affiliate's figures are its storefront orders only. LLM assistant at `/admin/reports/assistant` (super_admin). | ADR-086, ADR-087, ADR-088, ADR-104, ADR-127 |
 | Withdrawals (WTH-1..6) | 🟢 The platform opens one payout ticket per affiliate each Malaysia month (ADR-132). Maker-checker at RM 2,000. A payout is recorded with bank proof, transfer day and reference behind step-up, through one writer. A monthly Commission Statement (PDF and CSV) per affiliate (ADR-152). PekanClip payouts share the payout seam. | ADR-059, ADR-083, ADR-132, ADR-152 |
-| Vouchers (VCH-1..6) | 🟢 Store credit, used at checkout (partial or full cover). Typed expiry, a double-submit key, merge. Super Admin only at RM 500 and above (VCH-6). Only an admin-issued voucher debits the platform ledger. `vouchers.source` splits customer cash from gift credit: customer cash can be paid out by bank transfer (super_admin, step-up) and never revoked; gift credit can be revoked, with a reason. | ADR-004, ADR-024, ADR-035, ADR-036 |
-| Marketing Campaigns — KOL promo codes | 🟢 Percentage-off promo codes per campaign: one discount per customer per brand, a margin floor, and `?promo=` links. Monthly fees, fixed and/or a share of sales, with a frozen statement each month. The campaign scorecard is in Admin → Customers → Campaigns. Running campaigns: §14. | ADR-118 |
+| Vouchers (VCH-1..6) | 🟢 Store credit, used at checkout (partial or full cover). Typed expiry, a double-submit key, merge. Super Admin only at RM 500 and above (VCH-6). An admin-issued (marketing) voucher is for an owned brand only, needs an expiry (default from a panel setting) and may name a KOL campaign; it is charged to the marketing voucher envelope when issued, and its unspent part returns to that envelope and the platform ledger on revoke or expiry (daily task, and before every month close). Compensation vouchers touch neither. `vouchers.source` splits customer cash from gift credit: customer cash can be paid out by bank transfer (super_admin, step-up) and never revoked; gift credit can be revoked, with a reason. | ADR-004, ADR-024, ADR-035, ADR-036, ADR-153 |
+| Marketing Campaigns — KOL promo codes | 🟢 Percentage-off promo codes per campaign: one discount per customer per brand, a margin floor, and `?promo=` links. Monthly fees, fixed and/or a share of sales, with a frozen statement each month. What a marketing voucher paid is not the KOL's sales, and a voucher given for a campaign counts in its CAC. The campaign scorecard is in Admin → Customers → Campaigns. Running campaigns: §14. | ADR-118, ADR-153 |
 | Customer Analytics (ANL-1..5) | 🟢 `/admin/customer-analytics`: customers grouped by email, with segments, a server-paged list and a detail page with order history and profit. | ADR-049, ADR-050, ADR-102 |
-| Membership (VIP, per-brand) | 🟢 Per-brand VIP with 2 fixed tiers: email-OTP identity, member pricing and quota, self-serve subscribe through the payment gateway, renewal reminder emails. Every customer email (OTP, receipt, reminder, Night Market) goes out in the brand's name; a queued one is retried, then alerted on Email. The WhatsApp reminder is built and switched off (§16 item 85). Switch state: §14. | ADR-027, ADR-055, ADR-068, ADR-080 |
+| Membership (VIP, per-brand) | 🟢 Per-brand VIP with 2 fixed tiers: email-OTP identity, member pricing and quota (an order above the remaining quota gets the discount on the quota's share only; the catalog shows that same price), self-serve subscribe through the payment gateway, renewal reminder emails. Every customer email (OTP, receipt, reminder, Night Market) goes out in the brand's name; a queued one is retried, then alerted on Email. The WhatsApp reminder is built and switched off (§16 item 85). Switch state: §14. | ADR-027, ADR-055, ADR-068, ADR-080 |
 | Night Market | 🟢 Weekly cards dealt from a customer's purchase history cut part of the markup (never below cost + 1.5%): one card per player account per package per week. The `/night-market` page, the Friday banner and opt-in messages; admin price labels and loss reporting. On for PekanGame and OhahaStore (§14). Six-week review: §16 item 187. | ADR-141 |
 | Customer notifications (WhatsApp) | 🟢 Sent from the OpenWA `customer-support` session: voucher codes, Delivered receipts to opted-in numbers, status cards and not-found replies, STOP/START. `@lid` chats are tied to their checkout phone. One outbox with idempotency, a reply lane, retries, health checks and alerts (Middleware → WhatsApp). One order message goes by email instead: the order payment receipt at Paid, in the brand's name, on every gateway and a voucher full cover, with its status on the admin order page; released and switched off (Settings → Platform). | ADR-075, ADR-116 |
 | Customer-support assistant (CS WhatsApp) | 🟡 Shadow only: it drafts and never sends. Chats are kept masked in `cs_messages`; there is a knowledge book with nightly suggestions (`/admin/cs-knowledge`). `CsAnswerer` (Claude Haiku 5.5) drafts, and the drafts are graded nightly. Live (PR 4) is not built; it waits for a category to meet the Live gate (§16 item 158). | ADR-136 |
@@ -857,7 +857,7 @@ feature.** Every open item, sorted by what it needs to finish. Re-verify
 before building.
 
 **A. Buildable now: code, no new design**
-- Nothing at the moment (2026-12-06): every open item waits on a founder action (C), a grill (B) or a trigger (D).
+- None open.
 
 **B. Needs a short grill / ADR addendum first**
 - **150** Promote Membership and Night Market to buyers: an order-status-page banner first, then a receipt line once the founder has asked the lawyer. Details below.
@@ -867,6 +867,7 @@ before building.
 - **85** Membership WhatsApp reminder: released with its switch off; the founder switches it on and opts in from a real member, then a release drops `night_market_alerts`. Details below.
 - **158** Grade the CS assistant's drafts; PR 4 (Live) is built once a category meets the Live gate ([ADR-136](./adr/ADR-136-customer-support-assistant.md)). Details below.
 - **206** Ask the outside accountant about invoices / e-Invoice for reseller top-ups and affiliate commission. Details below.
+- **217** Order payment receipt by email: released and switched on (2026-12-06); the founder turns off CHIP's "Notify customers about successful payments" toggle. Details below.
 - **11** Sentry (error tracking) is still not set up. Details below.
 
 **D. Waiting on a trigger: don't build early**
@@ -885,7 +886,6 @@ before building.
 - **139** FPX bank-down status on the bank grid (ADR-130 decision 9), only if real payments show customers failing at a down bank; advisory and fail-open.
 - **4** Bot-host resize, when capacity calls for it.
 - **59** OpenWA engine switch, with item 4.
-- **83** Give back an admin voucher's ledger debit on revoke/expiry, with the first admin-issued voucher. Details below.
 - **111** Turnstile on the admin and portal logins (ADR-019 2026-10-17 addendum), at the first "Account locked" alert that isn't the founder.
 - **192** Reactivating an affiliate gives the primary flag to its first domain to go active ([ADR-058](./adr/ADR-058-reseller-authentication-admin-reseller.md) 2026-11-16 addendum), when an affiliate with several custom domains is reactivated.
 - **171** Campaign promos beyond new PekanGame customers (needs an [ADR-118](./adr/ADR-118-marketing-campaigns.md) addendum; money-critical), when the founder wants one.
@@ -893,7 +893,6 @@ before building.
 **E. New features: after the backlog** (each needs its own ADR + grill; the founder decides when)
 - **184** Send every Delivered receipt without opt-in (founder, 2026-11-14). Reopens ADR-116 decision 5 and its cold-reachout rationale; needs an addendum with opt-in and volume data first. The narrower 2026-11-26 ask (opt in the checkout number on an order-number message) is built: ADR-116 second 2026-11-26 addendum, PR #875. Details below.
 - **214** Domestic cards through a gateway's hosted or embedded card form (Curlec Checkout or HitPay drop-in; no PCI DSS), founder, 2026-12-04 ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) second 2026-12-04 addendum, decision 4). Its own grill: third-party script and CSP (ADR-101), fee per gateway (Curlec 2.4%, HitPay 1.2% + RM1), chargebacks, card fraud. After item 212. Curlec (approved 2026-12-03, not built) would also need its FPX and wallet server-to-server codes enabled.
-- **217** Order payment receipt by email at Paid, in every storefront brand, replacing CHIP's portal email ([ADR-116](./adr/ADR-116-customer-order-notifications-over-whatsapp.md) 2026-12-06 addendum, Accepted after a grill Q1–Q30 and a three-layer stress test, founder, 2026-12-06). The founder chose to build it next; the design is settled. Details below.
 - **216** Hashed email and phone in the server purchase events to Meta and TikTok (founder, 2026-12-05). Meta's Event Match Quality for Purchase is 4.4/10 and TikTok flags "no email or phone" on its Purchase event (EMQ 38), because ADR-151 sends neither and parks Meta Advanced Matching. Revising that needs an [ADR-151](./adr/ADR-151-storefront-tracking-redesign.md) addendum and grill, the Privacy Policy naming the hashed contact sent to each vendor, and possibly the lawyer. Trigger: the founder starts paid ads on Meta or TikTok (TikTok reports a 13% lower CPA on average with both).
 - **213** Let a customer cancel a pending payment or change method on the order status page (founder, 2026-12-04, [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-04 addendum decision 29). Money-critical for CHIP too: held promos and vouchers (ADR-118), one `payment_ref` per order, a cancel racing a payment, and HitPay's wallet link outliving the request. Its own grill.
 - **104** Reseller wallet top-up KPIs (how often, how much). Its trigger (item 28) has fallen.
@@ -1040,14 +1039,6 @@ before building.
     resize. Before any switch, check whether OpenWA can set the engine per session
     (`ENGINE_TYPE` is global, so a switch would also move `customer-support`), and
     plan the QR re-pairing of both numbers.
-
-83. **An admin-issued voucher's ledger debit is never given back — waiting on
-    the first admin-issued voucher** (ADR-024 2026-10-12 addendum, founder's
-    call). A revoked or expired admin voucher keeps its full `voucher_issued`
-    debit, so the platform ledger understates by its unspent part. No screen
-    reads that balance, and the Monthly Summary already carries breakage.
-    Production had 0 admin-issued vouchers on 2026-10-12. Grill revoke and
-    expiry together (expiry needs a scheduled job) when one exists.
 
 85. **Membership renewal reminder on WhatsApp** ([ADR-068](./adr/ADR-068-self-serve-membership-subscription-payment.md)
     2026-11-29 addendum, which replaces decisions 15–19 of its 2026-10-13
@@ -1256,7 +1247,7 @@ before building.
      - [x] security review against `foundation-security.md` §5a: done 2026-12-06, every finding fixed in #990 and #991, released in #993
      - [x] SEO/GEO (ADR-148 SEO/GEO addendum): released in #993
      - [ ] Search Console for `pekangame.com` (which Google account owns it, or a Domain property via a Cloudflare TXT record)
-     - [ ] TikTok App Review (forms use `/en/terms`, `/en/privacy`). Prepared 2026-12-07: `pekangame.com` verified, prod redirect URI and Sandbox keys set, a test clipper and the demo campaign "PekanGame (Demo)" (#13, closed). The demo recording waits on the 30-day sign-in fix's release
+     - [ ] TikTok App Review (forms use `/en/terms`, `/en/privacy`). Prepared 2026-12-07: `pekangame.com` verified, prod redirect URI and Sandbox keys set, a test clipper and the demo campaign "PekanGame (Demo)" (#13, closed). The 30-day sign-in fix is released (#997); the demo recording is next
      - [ ] YouTube: the provider and channel connect are not built; build them, then the YouTube API Compliance Audit
      - [ ] the accountant's answers (decision 15, S21), before the first payout
      - [ ] then the founder opens sign-ups (PekanClip → Settings): this is the launch, from which the public pages are indexed and pekangame.com's footer links to PekanClip

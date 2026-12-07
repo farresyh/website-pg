@@ -64,6 +64,7 @@ class Order extends Model
         'night_market_card_id',
         'membership_id',
         'member_discount_percent',
+        'member_quota_sen',
         'markup_percent',
         'normal_selling_price',
         'cost_price',
@@ -101,6 +102,7 @@ class Order extends Model
         'is_test' => 'boolean',
         'pricing_basis' => PricingBasis::class,
         'member_discount_percent' => 'decimal:2',
+        'member_quota_sen' => 'integer',
         'markup_percent' => 'decimal:2',
         'normal_selling_price' => 'integer',
         'cost_price' => 'integer',
@@ -1014,6 +1016,20 @@ class Order extends Model
     public function voucherRedemption(): HasOne
     {
         return $this->hasOne(VoucherRedemption::class);
+    }
+
+    /**
+     * ADR-153 decision 11: what a marketing voucher finally paid for this
+     * order (less any give-back). Not a KOL's sales: the KOL revenue base,
+     * statement lines and scorecard read `selling − this`.
+     */
+    public function marketingVoucherPaidSen(): int
+    {
+        $redemption = $this->voucherRedemption;
+
+        return $redemption !== null && $redemption->voucher->isMarketing()
+            ? max(0, $redemption->amount - (int) $redemption->restored_amount)
+            : 0;
     }
 
     /** ADR-118 V1–V20: the KOL code redeemed on this order, if any. */

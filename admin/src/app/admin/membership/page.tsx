@@ -15,7 +15,9 @@ import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
 import { ApiError } from "@/lib/api-client";
 import { getSettings } from "@/lib/settings";
-import { getMembershipPlans, updateMembershipEnabled, type MembershipPlan } from "@/lib/membership";
+import { getMembershipPlans, updateMembershipEnabled, updateMembershipRewardGame, type MembershipPlan } from "@/lib/membership";
+import { listGames } from "@/lib/games";
+import { OptionSelect } from "@/components/ui/option-select";
 import TierCard from "@/components/membership/TierCard";
 import MembersSection from "@/components/membership/MembersSection";
 import { Switch } from "@/components/ui/switch";
@@ -27,12 +29,17 @@ export default function MembershipPage() {
   const [enabled, setEnabled] = useState(false);
   const [togglingEnabled, setTogglingEnabled] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [rewardGameId, setRewardGameId] = useState("");
+  const [games, setGames] = useState<{ label: string; value: string }[]>([]);
+  const [rewardSaving, setRewardSaving] = useState(false);
 
   function refresh() {
-    return Promise.all([getMembershipPlans(), getSettings()])
-      .then(([plansResponse, settingsResponse]) => {
+    return Promise.all([getMembershipPlans(), getSettings(), listGames({ status: "active" })])
+      .then(([plansResponse, settingsResponse, gamesResponse]) => {
         setPlans(plansResponse);
         setEnabled(settingsResponse.platform.membership_enabled);
+        setRewardGameId(String(settingsResponse.platform.membership_reward_game_id ?? ""));
+        setGames([{ label: "None (show the RM saving only)", value: "" }, ...gamesResponse.map((g) => ({ label: g.name, value: String(g.id) }))]);
       })
       .catch((err: unknown) => {
         setError(err instanceof ApiError ? err.message : "Could not load membership settings.");
@@ -60,6 +67,19 @@ export default function MembershipPage() {
       setError(err instanceof ApiError ? err.message : "Could not update the membership feature toggle.");
     } finally {
       setTogglingEnabled(false);
+    }
+  }
+
+  async function handleRewardGame(next: string) {
+    setRewardSaving(true);
+    setError(null);
+    try {
+      await updateMembershipRewardGame(next === "" ? null : Number(next));
+      setRewardGameId(next);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not save the reference game.");
+    } finally {
+      setRewardSaving(false);
     }
   }
 
@@ -93,6 +113,17 @@ export default function MembershipPage() {
           <Switch checked={enabled} onChange={handleToggleEnabled} />
         </div>
         {togglingEnabled && <p className="mt-2 text-theme-xs text-gray-500 dark:text-gray-400">Saving…</p>}
+      </div>
+
+      <div className="mb-5 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
+        <label htmlFor="membership_reward_game" className="text-sm font-semibold text-gray-800 dark:text-white/90">
+          Savings shown as free items from
+        </label>
+        <p className="mb-3 text-theme-xs text-gray-500 dark:text-gray-400">
+          The /membership comparison turns each saving into this game&apos;s own packages, for example &quot;≈ 140 free diamonds&quot;. Only
+          plain packages named like &quot;140 Diamonds&quot; count, at the regular price.
+        </p>
+        <OptionSelect id="membership_reward_game" value={rewardGameId} options={games} onChange={handleRewardGame} disabled={rewardSaving} className="max-w-sm" />
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">

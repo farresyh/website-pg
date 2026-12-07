@@ -80,6 +80,12 @@ const MembershipOfferWireSchema = z.object({
     }),
   ),
   is_primary_brand: z.boolean(),
+  // Optional for deploy skew: a backend without it shows the RM saving only.
+  reward: z
+    .object({ unit: z.string(), packages: z.array(z.object({ amount: z.number(), regular_sen: z.number() })) })
+    .nullable()
+    .optional()
+    .default(null),
 });
 
 export interface MembershipOfferPlan {
@@ -105,6 +111,13 @@ export interface MembershipOffer {
   examples: MembershipExample[];
   /** The mascot is PekanGame's: another brand never shows it. */
   isPrimaryBrand: boolean;
+  /** The reference game's plain packages ("140 Diamonds"), dearest first; null = show the RM saving only. */
+  reward: MembershipReward | null;
+}
+
+export interface MembershipReward {
+  unit: string;
+  packages: { amount: number; regularRm: number }[];
 }
 
 /** Null on a backend blip: the page then falls back to the plain email form. */
@@ -132,6 +145,10 @@ export async function getMembershipOffer(): Promise<MembershipOffer | null> {
           memberRm: example.member_sen.map((sen) => sen / 100),
         })),
         isPrimaryBrand: wire.is_primary_brand,
+        reward: wire.reward && {
+          unit: wire.reward.unit,
+          packages: wire.reward.packages.map((p) => ({ amount: p.amount, regularRm: p.regular_sen / 100 })),
+        },
       };
     },
     null,
@@ -150,6 +167,8 @@ const MembershipWireSchema = z.object({
   expires_at: z.string(),
   cycle_started_at: z.string(),
   quota_remaining_sen: z.number(),
+  // ADR-027 2026-12-07 addendum; optional for deploy skew.
+  quota_resets_at: z.string().nullable().optional().default(null),
   // Optional so a storefront deployed before the backend still parses /me (deploy skew).
   whatsapp_reminder: z
     .object({ available: z.boolean(), on: z.boolean(), opt_in_code: z.string().nullable() })
@@ -179,6 +198,8 @@ export interface MembershipDashboard {
   expiresAt: string;
   cycleStartedAt: string;
   quotaRemainingRm: number;
+  /** When the cycle reset refills the quota. */
+  quotaResetsAt: string | null;
   whatsappReminder: MembershipWhatsAppReminderState;
 }
 
@@ -231,6 +252,7 @@ export async function getMe(token: string): Promise<MembershipMe> {
             expiresAt: wire.membership.expires_at,
             cycleStartedAt: wire.membership.cycle_started_at,
             quotaRemainingRm: wire.membership.quota_remaining_sen / 100,
+            quotaResetsAt: wire.membership.quota_resets_at,
             whatsappReminder: {
               available: wire.membership.whatsapp_reminder.available,
               on: wire.membership.whatsapp_reminder.on,

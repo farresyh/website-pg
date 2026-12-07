@@ -177,4 +177,54 @@ class MembershipOfferTest extends TestCase
     {
         $this->getJson('/api/membership/offer')->assertOk()->assertJsonPath('is_primary_brand', true);
     }
+
+    /**
+     * v3.1 "≈ N free diamonds": the reference game set in /admin/membership
+     * sends its plain "{N} {unit}" packages, one per amount at the lowest
+     * regular price; passes and bundles are left out.
+     */
+    public function test_it_sends_the_reference_games_plain_amount_packages(): void
+    {
+        $seventy = $this->package('70 Diamonds', 480);
+        $game = $seventy->game;
+        $this->package('ignored', 1, [], ['game_id' => $game->id, 'name' => '70 Diamonds', 'cost_price' => 490, 'standard_selling_price' => 539]);
+        $this->package('ignored', 1, [], ['game_id' => $game->id, 'name' => '140 Diamonds', 'cost_price' => 960, 'standard_selling_price' => 1056]);
+        $this->package('ignored', 1, [], ['game_id' => $game->id, 'name' => 'Weekly Diamond Pass', 'cost_price' => 800]);
+        $this->package('ignored', 1, [], ['game_id' => $game->id, 'name' => 'First Topup 50 + 50 Diamonds', 'cost_price' => 380]);
+        $this->package('ignored', 1, [], ['game_id' => $game->id, 'name' => '1,000 Diamonds', 'cost_price' => 6000, 'is_active' => false]);
+        PlatformSettings::current()->update(['membership_reward_game_id' => $game->id]);
+
+        $regular = fn (string $name) => app(MembershipPricingService::class)->regularPriceSen(Package::query()->where('game_id', $game->id)->where('name', $name)->orderBy('cost_price')->first());
+
+        $this->getJson('/api/membership/offer')->assertOk()->assertJsonPath('reward', [
+            'unit' => 'Diamonds',
+            'packages' => [
+                ['amount' => 140, 'regular_sen' => $regular('140 Diamonds')],
+                ['amount' => 70, 'regular_sen' => $regular('70 Diamonds')],
+            ],
+        ]);
+    }
+
+    public function test_no_reference_game_or_a_hidden_one_sends_no_reward(): void
+    {
+        $this->getJson('/api/membership/offer')->assertJsonPath('reward', null);
+
+        $package = $this->package('70 Diamonds', 480);
+        PlatformSettings::current()->update(['membership_reward_game_id' => $package->game_id]);
+        AffiliateGame::query()->create(['affiliate_id' => $this->primaryAffiliate()->id, 'game_id' => $package->game_id, 'is_visible' => false]);
+        \Illuminate\Support\Facades\Cache::store(config('cache.catalog_packages_store'))->tags(['catalog.packages'])->flush();
+
+        $this->getJson('/api/membership/offer')->assertJsonPath('reward', null);
+    }
+
+    public function test_a_super_admin_sets_the_reference_game(): void
+    {
+        $game = $this->package('70 Diamonds', 480)->game;
+        \Laravel\Sanctum\Sanctum::actingAs(\App\Models\AdminUser::factory()->create(['role' => 'super_admin']));
+
+        $this->patchJson('/api/membership-plans/reward-game', ['membership_reward_game_id' => 999999])->assertJsonValidationErrors('membership_reward_game_id');
+        $this->patchJson('/api/membership-plans/reward-game', ['membership_reward_game_id' => $game->id])->assertOk();
+        $this->assertSame($game->id, PlatformSettings::current()->membership_reward_game_id);
+        $this->getJson('/api/membership/offer')->assertJsonPath('reward.packages.0.amount', 70);
+    }
 }

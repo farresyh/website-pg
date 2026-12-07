@@ -31,7 +31,7 @@ final class BudgetEnvelopeService
         array $lines,
         string $transactionDate,
         string $description,
-        int $adminUserId,
+        ?int $adminUserId,
         ?PaidFrom $counterparty = null,
         ?FundType $fundType = null,
         ?ExpenseCategory $expenseCategory = null,
@@ -41,6 +41,9 @@ final class BudgetEnvelopeService
         ?int $campaignId = null,
         // ADR-148 decision 41, S15: a clipper payout's expense names its withdrawal, never a campaign.
         ?int $withdrawalId = null,
+        // ADR-153 decision 5: a marketing voucher posting names its voucher and is written at most once per key.
+        ?int $voucherId = null,
+        ?string $idempotencyKey = null,
     ): BudgetEnvelopePosting {
         $lines = array_map(fn (array $l) => ['budget_envelope_id' => (int) $l['budget_envelope_id'], 'amount_sen' => (int) $l['amount_sen']], $lines);
         $this->assertHeader($type, $counterparty, $fundType, $expenseCategory);
@@ -48,13 +51,21 @@ final class BudgetEnvelopeService
         if ($withdrawalId !== null && ($type !== EnvelopePostingType::Expense || $expenseCategory !== ExpenseCategory::Advertising || $campaignId !== null)) {
             $this->reject('withdrawal_id', 'A payout is an Advertising expense with no campaign.');
         }
+        if (($type === EnvelopePostingType::MarketingVoucher) !== ($voucherId !== null && $idempotencyKey !== null)) {
+            $this->reject('type', 'A marketing voucher posting is written by the voucher itself, with its voucher and key.');
+        }
         $this->assertLines($type, $lines);
         // A month close posts its own allocation while the month is still open, so this never blocks it.
         AccountingPeriod::assertOpen($transactionDate, 'transaction_date');
 
         return AccountingFileStore::storeThen($receipt, config('filesystems.accounting_disk'), 'accounting/budget-envelopes', $transactionDate,
-            fn (?string $receiptPath) => DB::transaction(function () use ($type, $lines, $transactionDate, $description, $adminUserId, $counterparty, $fundType, $expenseCategory, $referenceNo, $receiptPath, $campaignId, $withdrawalId) {
+            fn (?string $receiptPath) => DB::transaction(function () use ($type, $lines, $transactionDate, $description, $adminUserId, $counterparty, $fundType, $expenseCategory, $referenceNo, $receiptPath, $campaignId, $withdrawalId, $voucherId, $idempotencyKey) {
                 $envelopes = $this->lockEnvelopes();
+
+                // Under the global envelope lock, so a retry or a racing sweep finds the first write.
+                if ($idempotencyKey !== null && ($existing = BudgetEnvelopePosting::query()->where('idempotency_key', $idempotencyKey)->first()) !== null) {
+                    return $existing->load('lines');
+                }
 
                 foreach ($lines as $line) {
                     if (! ($envelopes->get($line['budget_envelope_id'])?->is_active ?? false)) {
@@ -71,7 +82,7 @@ final class BudgetEnvelopeService
                     }
                 }
 
-                return $this->write($type, $amount, $lines, $transactionDate, $description, $adminUserId, $counterparty, $fundType, $expenseCategory, $referenceNo, $receiptPath, campaignId: $campaignId, withdrawalId: $withdrawalId);
+                return $this->write($type, $amount, $lines, $transactionDate, $description, $adminUserId, $counterparty, $fundType, $expenseCategory, $referenceNo, $receiptPath, campaignId: $campaignId, withdrawalId: $withdrawalId, voucherId: $voucherId, idempotencyKey: $idempotencyKey);
             }));
     }
 
@@ -91,6 +102,11 @@ final class BudgetEnvelopeService
 
             if ($locked->type === EnvelopePostingType::ProfitAllocation && ! $reopeningClose) {
                 $this->reject('posting', 'A profit allocation belongs to its month close — reopen that month on the Monthly Summary instead.');
+            }
+
+            // ADR-153 decision 4: the voucher's own record; it moves only with the voucher.
+            if ($locked->type === EnvelopePostingType::MarketingVoucher) {
+                $this->reject('posting', "This posting belongs to voucher #{$locked->voucher_id} and moves only with it; it cannot be voided.");
             }
 
             // ADR-148 S19: voiding it would leave a Completed payout with no cash record.
@@ -223,7 +239,8 @@ final class BudgetEnvelopeService
 
     /**
      * The header's own size: what came in, moved, or went out. Signed only
-     * for a profit allocation (a loss month allocates negatively, PR-2).
+     * for a profit allocation (a loss month allocates negatively, PR-2) and a
+     * marketing voucher posting (− a charge, + a return, ADR-153 decision 4).
      *
      * @param  list<array{budget_envelope_id: int, amount_sen: int}>  $lines
      */
@@ -232,7 +249,7 @@ final class BudgetEnvelopeService
         $amounts = array_column($lines, 'amount_sen');
 
         return match ($type) {
-            EnvelopePostingType::Funding, EnvelopePostingType::ProfitAllocation => array_sum($amounts),
+            EnvelopePostingType::Funding, EnvelopePostingType::ProfitAllocation, EnvelopePostingType::MarketingVoucher => array_sum($amounts),
             EnvelopePostingType::Transfer, EnvelopePostingType::DirectorPaidExpense => array_sum(array_filter($amounts, fn (int $a) => $a > 0)),
             EnvelopePostingType::Expense, EnvelopePostingType::Repayment, EnvelopePostingType::Distribution => -$amounts[0],
         };
@@ -301,6 +318,7 @@ final class BudgetEnvelopeService
         $ok = match ($type) {
             EnvelopePostingType::Funding => count($negative) === 0,
             EnvelopePostingType::ProfitAllocation => true,
+            EnvelopePostingType::MarketingVoucher => count($lines) === 1,
             EnvelopePostingType::Transfer => count($lines) >= 2 && $positive !== [] && $negative !== [] && array_sum($amounts) === 0,
             EnvelopePostingType::Expense, EnvelopePostingType::Repayment, EnvelopePostingType::Distribution => count($lines) === 1 && $negative !== [],
             EnvelopePostingType::DirectorPaidExpense => count($lines) === 2
@@ -313,6 +331,7 @@ final class BudgetEnvelopeService
             $this->reject('lines', match ($type) {
                 EnvelopePostingType::Funding => 'Funding only adds money to envelopes.',
                 EnvelopePostingType::ProfitAllocation => '',
+                EnvelopePostingType::MarketingVoucher => 'A marketing voucher posting moves exactly one envelope.',
                 EnvelopePostingType::Transfer => 'A transfer takes money out of at least one envelope and puts the same total into another.',
                 EnvelopePostingType::DirectorPaidExpense => 'A director-paid expense is one envelope, the same amount in (the loan) and out (the expense).',
                 default => "A {$type->label()} takes money out of exactly one envelope.",
@@ -342,7 +361,7 @@ final class BudgetEnvelopeService
         array $lines,
         string $transactionDate,
         string $description,
-        int $adminUserId,
+        ?int $adminUserId,
         ?PaidFrom $counterparty,
         ?FundType $fundType,
         ?ExpenseCategory $expenseCategory,
@@ -352,6 +371,8 @@ final class BudgetEnvelopeService
         ?string $voidReason = null,
         ?int $campaignId = null,
         ?int $withdrawalId = null,
+        ?int $voucherId = null,
+        ?string $idempotencyKey = null,
     ): BudgetEnvelopePosting {
         $posting = BudgetEnvelopePosting::query()->create([
             'type' => $type->value,
@@ -363,6 +384,8 @@ final class BudgetEnvelopeService
             'expense_category' => $expenseCategory?->value,
             'campaign_id' => $campaignId,
             'withdrawal_id' => $withdrawalId,
+            'voucher_id' => $voucherId,
+            'idempotency_key' => $idempotencyKey,
             'reference_no' => $referenceNo,
             'receipt_path' => $receiptPath,
             'reverses_posting_id' => $reversesPostingId,

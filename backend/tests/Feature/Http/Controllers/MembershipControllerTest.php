@@ -84,6 +84,8 @@ class MembershipControllerTest extends TestCase
         $response->assertJsonPath('membership.tier_name', 'Tier 2');
         $response->assertJsonPath('membership.status', 'active');
         $response->assertJsonPath('membership.quota_remaining_sen', 15000);
+        // ADR-027 2026-12-07 addendum, decision 4: when an empty quota refills.
+        $response->assertJsonPath('membership.quota_resets_at', $membership->cycle_started_at->copy()->addDays(30)->toISOString());
         $this->assertNotNull($response->json('membership.expires_at'));
         $this->assertSame($membership->id, $membership->id);
     }
