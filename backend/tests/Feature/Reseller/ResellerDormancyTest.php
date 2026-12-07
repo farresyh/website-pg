@@ -54,8 +54,8 @@ class ResellerDormancyTest extends TestCase
             'reseller_dormancy_enabled_at' => $enabledAt ?? self::day(-30),
             'reseller_dormancy_days' => $days,
             'reseller_dormancy_warning_days' => $lead,
-            'reseller_support_whatsapp' => '+60123456789',
         ]);
+        $this->primaryBrandSupportPhone('+60123456789');
     }
 
     /** @return array{warned: list<Reseller>, deactivated: list<Reseller>} */

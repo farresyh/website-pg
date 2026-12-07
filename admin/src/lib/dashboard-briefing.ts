@@ -56,7 +56,7 @@ export function describeAttention(item: AttentionItem): { badge: string | null; 
     case "payments_not_settled":
       return { badge: "Not settled", tone: "warning", text: `${n} ${n === 1 ? "payment" : "payments"} past the gateway's settlement days`, href: "/admin/accounting/settlements" };
     case "customer_whatsapp_disconnected":
-      return { badge: "Disconnected", tone: "warning", text: "Customer WhatsApp", href: "/admin/settings" };
+      return { badge: "Disconnected", tone: "warning", text: "Customer WhatsApp", href: "/admin/settings?tab=customers" };
     case "payments_off":
       return { badge: null, tone: null, text: "Storefront payments are off", href: "/middleware/payment-methods" };
     case "reviews_pending":

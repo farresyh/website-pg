@@ -724,7 +724,7 @@ WhatsApp group, ADR-125) and the joki assignment pool (ADR-126).
 - **Reseller dormancy** (ADR-142) is on since 2026-11-17: a reseller with no transaction is warned on day 4 and deactivated on day 7.
 - **The reseller rebate** (ADR-139): the first ladder is in effect since 2026-12-01.
 - **Storefront tracking** (ADR-151): PekanGame has GA4, Meta, TikTok and Clarity; no other brand has IDs (§16 item 209).
-- **Storefront facts** (ADR-140, Settings → Platform): delivery "Average delivery: 1–5 minutes", WhatsApp support "11 am - 2 am daily".
+- **Storefront facts** (ADR-140, Settings → Customers & orders): delivery "Average delivery: 1–5 minutes", WhatsApp support "11 am - 2 am daily".
 
 **KOL campaigns** (ADR-118): 11 running (checked 2026-12-06): 2ez4Jepv, Mik4ca, KLuq, KuruKuru, Achai, AIM, iNaoki, Smooth, CACEIS, Syuki and CIWING. Codes, fees and statements: Admin → Customers → Campaigns. Scorecard settings: target CAC RM15, 2-month trial.
 
@@ -811,7 +811,7 @@ Status: 🟢 built and in use · 🟡 built, not fully in use (the row says what
 | Backups (BAK-1..5) | 🟢 Nightly encrypted DB dump to private R2 (`pekangame-backups`): fail-closed, with a structure-only companion for the excluded tables. OpenWA data is backed up nightly. A nightly restore test runs; `app:restore-backup` restores into an empty database only. | ADR-039, ADR-095, ADR-117, ADR-144 |
 | Image Gallery (IMG-1..2) | 🟢 On R2 (`cdn.pekangame.space`): upload with WebP conversion, search, copy URL, and delete with a usage warning. The in-form picker is `ImageUrlInput`. | ADR-095 |
 | SEO (SEO-1..7) | 🟢 Per-brand settings, meta templates, redirects, crawler rules, JSON-LD, robots/sitemap/`llms.txt`, per-brand canonical and OG image. A per-page meta registry and per-game content (ADR-140). `BrandCapabilities` keeps other brands from naming PekanGame. Tracking (ADR-151): one module, a server-side purchase event for owned brands, and Clarity; which vendor IDs are set: §16 item 209. Google crawl of the game pages: §16 item 178. | ADR-029, ADR-042, ADR-120, ADR-140, ADR-151 |
-| Settings (SET-1..11) | 🟢 `/admin/settings`: branding, footer, platform, legal pages (including Refund Policy), Purchase Balance limits and receipt details, logo and favicon upload, maintenance mode. Payment methods (SET-7/11) are in the Payment Methods tool. SET-9 dropped. | ADR-028, ADR-089, ADR-131 |
+| Settings (SET-1..11) | 🟢 `/admin/settings`, four tabs by who a setting affects (`?tab=` opens one): **Store** (branding, logo and favicon, footer, legal pages including Refund Policy, the company details on receipts), **Customers & orders** (storefront facts, maintenance mode, receipt email, customer WhatsApp, login wipe policy), **Resellers** (Purchase Balance limits, inactivity), **Pricing** (bulk markup, Night Market). One support WhatsApp number per brand, also the one a deactivated reseller is told to message. Payment methods (SET-7/11) are in the Payment Methods tool. SET-9 dropped. | ADR-028, ADR-089, ADR-131 |
 | Developer Tools (DEV-1..2) | 🟢 `/middleware/developer-tools`: all 5 adapter methods, typed-DTO editor, dry run by default. | ADR-054 |
 | Blacklist / Fraud (FRAUD-1..4) | 🟢 `BlacklistService` and `CheckoutVelocityGuard` in checkout; `/admin/blacklist`. | ADR-007 |
 | Middleware Panel (MID-1..13, MUI-1..11) | 🟢 Product Manager, price sync and FX, request logs, credentials, test orders, Developer Tools, manual suppliers, seller optimizer, tracking, payment gateways, WhatsApp outbox. Player validation: the MLBB chain is isan → UniPlay → Synostore. The check is off for Free Fire, Genshin, HSR and ZZZ because RedxGame refuses our server (§16 item 186). MUI-4 dropped. | ADR-005, ADR-051, ADR-052 |
@@ -1056,7 +1056,7 @@ before building.
     the Settings switch (off), the admin view. One release; then a later
     release drops `night_market_alerts`. Built 2026-11-29: PR 1 = #909, PR 2 =
     #910 (build-log 2026-11-29); released 2026-11-29 via #911 (switch off).
-    Open: founder switches it on (Settings → Platform) and opts in from a
+    Open: founder switches it on (Settings → Customers & orders) and opts in from a
     real member account; then a release that re-copies stragglers and drops
     `night_market_alerts`.
 
@@ -1265,8 +1265,8 @@ before building.
      2. **The receipt — released (#985), switched off:** the row written
         inside both Paid transactions, dispatch after commit, the 10-minute
         sweep, the job with Plunk's idempotency key, the template, the sum
-        test, the admin order page's receipt card, the Settings → Platform
-        switch.
+        test, the admin order page's receipt card, the Settings → Customers &
+        orders switch.
      Before the switch, all done on 2026-12-06: Plunk off the free tier
      (founder), a DMARC record for `pekangame.com` (`p=none`, build-log),
      resellers told about portal Add Balance (founder). Then switch on,

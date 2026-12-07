@@ -47,7 +47,8 @@ class ResellerAccountStatusTest extends TestCase
 
     private function dormant(Reseller $reseller): void
     {
-        PlatformSettings::current()->update(['reseller_dormancy_days' => 7, 'reseller_support_whatsapp' => '+60123456789']);
+        PlatformSettings::current()->update(['reseller_dormancy_days' => 7]);
+        $this->primaryBrandSupportPhone('+60123456789');
         $this->seam()->deactivate($reseller, ResellerDeactivationReason::Dormant, null);
     }
 
@@ -183,7 +184,7 @@ class ResellerAccountStatusTest extends TestCase
     {
         $admin = AdminUser::factory()->superAdmin()->create();
         $this->actingAsSteppedUp($admin);
-        $body = ['reseller_dormancy_enabled' => true, 'reseller_dormancy_days' => 7, 'reseller_dormancy_warning_days' => 3, 'reseller_support_whatsapp' => '+60 12-345 6789'];
+        $body = ['reseller_dormancy_enabled' => true, 'reseller_dormancy_days' => 7, 'reseller_dormancy_warning_days' => 3];
 
         $this->putJson('/api/settings/reseller-dormancy-policy', $body)->assertOk();
         $first = PlatformSettings::current()->reseller_dormancy_enabled_at;

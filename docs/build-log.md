@@ -2426,3 +2426,14 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 
 **What.** The Campaigns table header has the Reports `SegmentedControl` (Active, default / Ended, each with a count); ended = `ended_at` has arrived, the rule of `Campaign::hasEnded()`. The KPI cards still sum every campaign in the range. The row's "· Ended" mark follows the same rule (a future end date used to show it). Checked in a local browser with one campaign of each kind.
 
+## 2026-12-07 — Settings in four tabs; one support WhatsApp number
+
+**Why.** The founder asked whether Settings' seven tabs could be combined, and confirmed the two WhatsApp numbers (Store's support number, Reseller inactivity's reactivation number) are the same.
+
+**What.**
+- Four tabs (ADR-028 2026-12-07 addendum): Store, Customers & orders, Resellers, Pricing, on the kit's `Tabs` and the page header on design tokens. Bulk markup and Company details became their own section components; every section keeps its endpoint and Save. `?tab=` opens a tab; the Resellers page's dormancy link and the dashboard's "Customer WhatsApp" alert now use it.
+- The reactivation number reads the primary brand's support number (ADR-142 2026-12-07 addendum); `platform_settings.reseller_support_whatsapp` dropped by migration. Production, read-only, before: both `+601143013150`.
+
+**Not done.** The sections' own cards still use the older TailAdmin classes (`gray-*`, `brand-*`); a restyle onto the ADR-104 tokens is separate work.
+
+**Verified.** Tests first (red: the reactivation message lacked the number), then `php artisan test` 4746/4746; admin `tsc`, `lint`, `npm test`; local browser: every tab's sections, `?tab=resellers`, no page errors; local dev DB migrated.

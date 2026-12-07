@@ -25,7 +25,6 @@ class UpdateResellerDormancyPolicyRequest extends FormRequest
             'reseller_dormancy_enabled' => ['required', 'boolean'],
             'reseller_dormancy_days' => ['required', 'integer', 'min:2', 'max:365'],
             'reseller_dormancy_warning_days' => ['required', 'integer', 'min:1', 'lt:reseller_dormancy_days'],
-            'reseller_support_whatsapp' => ['nullable', 'string', 'regex:/^\+?[0-9 -]{8,20}$/'],
         ];
     }
 }

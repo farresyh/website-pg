@@ -65,7 +65,6 @@ class PlatformSettings extends Model
         'reseller_dormancy_enabled_at',
         'reseller_dormancy_days',
         'reseller_dormancy_warning_days',
-        'reseller_support_whatsapp',
         'delivery_estimate',
         'support_hours',
         'opt_in_checkout_on_order_message',

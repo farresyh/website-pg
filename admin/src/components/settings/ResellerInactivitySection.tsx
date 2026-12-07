@@ -22,7 +22,6 @@ export default function ResellerInactivitySection({ platform, onSaved }: { platf
   const [enabled, setEnabled] = useState(platform.reseller_dormancy_enabled);
   const [days, setDays] = useState(String(platform.reseller_dormancy_days));
   const [warningDays, setWarningDays] = useState(String(platform.reseller_dormancy_warning_days));
-  const [whatsapp, setWhatsapp] = useState(platform.reseller_support_whatsapp ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,7 +46,6 @@ export default function ResellerInactivitySection({ platform, onSaved }: { platf
         reseller_dormancy_enabled: enabled,
         reseller_dormancy_days: daysN,
         reseller_dormancy_warning_days: warningN,
-        reseller_support_whatsapp: whatsapp.trim() || null,
       });
       notify.success("Reseller inactivity settings saved");
       onSaved();
@@ -95,11 +93,9 @@ export default function ResellerInactivitySection({ platform, onSaved }: { platf
               A reseller is never deactivated without a warning at least this long before.
             </p>
           </div>
-          <div className="sm:col-span-2">
-            <Label htmlFor="support_whatsapp">WhatsApp number for reactivation</Label>
-            <Input id="support_whatsapp" inputMode="tel" placeholder="+60 12-345 6789" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} />
-            <p className={HELP}>Shown to a deactivated reseller at login, in the bot and in the API error.</p>
-          </div>
+          <p className={`${HELP} sm:col-span-2`}>
+            A deactivated reseller is told to WhatsApp the Support WhatsApp number in the Store tab (at login, in the bot and in the API error).
+          </p>
         </div>
         <div className="mt-4 flex justify-end">
           <Button type="button" onClick={handleSave} disabled={saving}>

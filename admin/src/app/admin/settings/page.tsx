@@ -1,12 +1,9 @@
 "use client";
 
 /**
- * ADR-028 + its 2026-08-22 addendum. Split into one component per tab
- * (StoreBrandingSection/FooterSettingsSection/PlatformSettingsSection,
- * plus ADR-124's CustomerLoginPolicySection and ADR-131's PurchaseBalanceSection)
- * rather than inlined here, same reasoning PendingPriceChangeSection
- * was already extracted for — keeps this file well under the
- * project's ~500-line guideline.
+ * ADR-028 + its 2026-08-22 addendum: one component per section, kept out
+ * of this file. Four tabs by who a setting affects (2026-12-07): the store
+ * itself, customers and their orders, resellers, and pricing.
  */
 
 import { useEffect, useState } from "react";
@@ -15,32 +12,36 @@ import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
 import { ApiError } from "@/lib/api-client";
 import { getSettings, type SettingsIndexResponse } from "@/lib/settings";
+import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsPanels, TabsTab } from "@/components/ui/tabs";
 import StoreBrandingSection from "@/components/settings/StoreBrandingSection";
 import FooterSettingsSection from "@/components/settings/FooterSettingsSection";
+import CompanyDetailsSection from "@/components/settings/CompanyDetailsSection";
 import PlatformSettingsSection from "@/components/settings/PlatformSettingsSection";
 import CustomerLoginPolicySection from "@/components/settings/CustomerLoginPolicySection";
 import PurchaseBalanceSection from "@/components/settings/PurchaseBalanceSection";
 import ResellerInactivitySection from "@/components/settings/ResellerInactivitySection";
+import BulkMarkupSection from "@/components/settings/BulkMarkupSection";
 import NightMarketSection from "@/components/settings/NightMarketSection";
 
-type Tab = "branding" | "footer" | "platform" | "customer-login" | "purchase-balance" | "reseller-inactivity" | "night-market";
-
-const TABS: { key: Tab; label: string }[] = [
-  { key: "branding", label: "Store Branding" },
-  { key: "footer", label: "Footer Settings" },
-  { key: "platform", label: "Platform Settings" },
-  { key: "customer-login", label: "Customer Login Policy" },
-  { key: "purchase-balance", label: "Purchase Balance" },
-  { key: "reseller-inactivity", label: "Reseller Inactivity" },
-  { key: "night-market", label: "Night Market" },
-];
+const TABS = [
+  { key: "store", label: "Store" },
+  { key: "customers", label: "Customers & orders" },
+  { key: "resellers", label: "Resellers" },
+  { key: "pricing", label: "Pricing" },
+] as const;
+type Tab = (typeof TABS)[number]["key"];
 
 export default function SettingsPage() {
   const router = useRouter();
   const session = useClientSession();
   const [data, setData] = useState<SettingsIndexResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>("branding");
+  // A link elsewhere in the admin can open one tab: /admin/settings?tab=resellers. The tabs render
+  // only after the client fetch, so reading the URL here never mismatches the server render.
+  const [tab, setTab] = useState<Tab>(() => {
+    const asked = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("tab");
+    return TABS.find((t) => t.key === asked)?.key ?? "store";
+  });
 
   function refresh() {
     return getSettings()
@@ -61,62 +62,59 @@ export default function SettingsPage() {
   }, []);
 
   if (error) {
-    return <p className="rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>;
+    return <p className="rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{error}</p>;
   }
 
   if (!session || !data) {
-    return <p className="text-sm text-gray-500 dark:text-gray-400">Loading…</p>;
+    return <p className="text-sm text-ink-muted">Loading…</p>;
   }
+
+  const saved = () => refresh();
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-xl font-semibold text-gray-800 dark:text-white/90">Settings</h1>
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          Store branding, footer content, and platform-wide configuration — edited here instead of hardcoded.
-        </p>
+      <div className="mb-5">
+        <h1 className="text-page-title font-semibold tracking-tight text-ink">Settings</h1>
+        <p className="mt-1 text-theme-sm text-ink-muted">Platform-wide configuration, edited here instead of hardcoded.</p>
       </div>
 
-      <div className="mb-6 flex gap-6 border-b border-gray-200 dark:border-gray-800">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            onClick={() => setTab(t.key)}
-            className={`-mb-px border-b-2 px-1 pb-3 text-sm font-medium ${
-              tab === t.key
-                ? "border-brand-500 text-brand-600 dark:text-brand-400"
-                : "border-transparent text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {tab === "branding" && (
-        <StoreBrandingSection branding={data.branding} onSaved={() => refresh()} />
-      )}
-      {tab === "footer" && (
-        <FooterSettingsSection
-          footer={data.footer}
-          storeName={data.branding.store_name}
-          onSaved={() => refresh()}
-        />
-      )}
-      {tab === "platform" && (
-        <PlatformSettingsSection platform={data.platform} onSaved={() => refresh()} />
-      )}
-      {tab === "customer-login" && (
-        <CustomerLoginPolicySection platform={data.platform} onSaved={() => refresh()} />
-      )}
-      {tab === "purchase-balance" && (
-        <PurchaseBalanceSection platform={data.platform} paymentMethods={data.payment_methods} onSaved={() => refresh()} />
-      )}
-      {tab === "reseller-inactivity" && (
-        <ResellerInactivitySection platform={data.platform} onSaved={() => refresh()} />
-      )}
-      {tab === "night-market" && <NightMarketSection platform={data.platform} onSaved={() => refresh()} />}
+      <Tabs value={tab} onValueChange={(e) => setTab(e.value as Tab)}>
+        <TabsList>
+          {TABS.map((t) => (
+            <TabsTab key={t.key} value={t.key}>
+              {t.label}
+            </TabsTab>
+          ))}
+          <TabsIndicator />
+        </TabsList>
+        <TabsPanels>
+          <TabsPanel value="store">
+            <div className="space-y-5">
+              <StoreBrandingSection branding={data.branding} onSaved={saved} />
+              <FooterSettingsSection footer={data.footer} storeName={data.branding.store_name} onSaved={saved} />
+              <CompanyDetailsSection platform={data.platform} onSaved={saved} />
+            </div>
+          </TabsPanel>
+          <TabsPanel value="customers">
+            <div className="space-y-5">
+              <PlatformSettingsSection platform={data.platform} onSaved={saved} />
+              <CustomerLoginPolicySection platform={data.platform} onSaved={saved} />
+            </div>
+          </TabsPanel>
+          <TabsPanel value="resellers">
+            <div className="space-y-5">
+              <PurchaseBalanceSection platform={data.platform} paymentMethods={data.payment_methods} onSaved={saved} />
+              <ResellerInactivitySection platform={data.platform} onSaved={saved} />
+            </div>
+          </TabsPanel>
+          <TabsPanel value="pricing">
+            <div className="space-y-5">
+              <BulkMarkupSection />
+              <NightMarketSection platform={data.platform} onSaved={saved} />
+            </div>
+          </TabsPanel>
+        </TabsPanels>
+      </Tabs>
     </div>
   );
 }
