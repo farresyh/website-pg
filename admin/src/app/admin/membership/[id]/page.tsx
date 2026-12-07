@@ -66,16 +66,16 @@ const reminderKind = {
 const whatsappState = { on: "On", stopped: "Stopped", none: "Not opted in" } as const;
 
 const BACK = (
-  <Link href="/admin/membership" className="text-theme-sm text-brand-500 hover:underline">
+  <Link href="/admin/membership" className="text-theme-sm text-cyan-ink hover:underline">
     ← Back to Membership
   </Link>
 );
 
 function StatCard({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/[0.03]">
-      <p className="text-theme-xs text-gray-500 dark:text-gray-400">{label}</p>
-      <div className="mt-1 text-sm font-medium text-gray-800 dark:text-white/90">{children}</div>
+    <div className="rounded-lg border border-border bg-surface shadow-xs p-4">
+      <p className="text-theme-xs text-ink-muted">{label}</p>
+      <div className="mt-1 text-sm font-medium text-ink">{children}</div>
     </div>
   );
 }
@@ -112,7 +112,7 @@ export default function MemberDetailPage() {
     return (
       <div>
         {BACK}
-        <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">That member no longer exists.</p>
+        <p className="mt-4 text-sm text-ink-muted">That member no longer exists.</p>
       </div>
     );
   }
@@ -121,7 +121,7 @@ export default function MemberDetailPage() {
     return (
       <div>
         {BACK}
-        <p className="mt-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">
+        <p className="mt-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">
           {error}
         </p>
       </div>
@@ -132,7 +132,7 @@ export default function MemberDetailPage() {
     return (
       <div>
         {BACK}
-        <p className="mt-4 text-sm text-gray-500 dark:text-gray-400">Loading…</p>
+        <p className="mt-4 text-sm text-ink-muted">Loading…</p>
       </div>
     );
   }
@@ -145,8 +145,8 @@ export default function MemberDetailPage() {
 
       <div className="mt-2 mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-gray-800 dark:text-white/90">{member.email}</h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+          <h1 className="text-xl font-semibold text-ink">{member.email}</h1>
+          <p className="mt-1 text-sm text-ink-muted">
             {member.brand_name ?? `brand #${member.affiliate_id}`} · member since {formatMemberDate(member.member_since)}
           </p>
         </div>
@@ -166,36 +166,36 @@ export default function MemberDetailPage() {
 
       {/* Fee Payments */}
       <section className="mb-6">
-        <h2 className="mb-1 text-base font-semibold text-gray-800 dark:text-white/90">Fee Payments</h2>
-        <p className="mb-3 text-theme-xs text-gray-500 dark:text-gray-400">
+        <h2 className="mb-1 text-base font-semibold text-ink">Fee Payments</h2>
+        <p className="mb-3 text-theme-xs text-ink-muted">
           Every membership fee booked for this member — admin-recorded and self-serve alike. Each links to its
-          <code className="mx-1 rounded bg-gray-100 px-1 py-0.5 dark:bg-white/10">ledger_entries</code> row.
+          <code className="mx-1 rounded bg-subtle px-1 py-0.5">ledger_entries</code> row.
         </p>
-        <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
+        <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
           <div className="max-w-full overflow-x-auto">
             <DataTable data={fee_payments} dataKey="id">
               <DataTableTableContainer>
                 <DataTableTable>
-                  <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
+                  <DataTableTHead className="border-b border-border">
                     <DataTableTHeadRow>
-                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Date</DataTableTHeadCell>
-                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Tier</DataTableTHeadCell>
-                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Amount</DataTableTHeadCell>
-                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Source</DataTableTHeadCell>
-                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Reason</DataTableTHeadCell>
-                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Ledger #</DataTableTHeadCell>
+                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Date</DataTableTHeadCell>
+                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Tier</DataTableTHeadCell>
+                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Amount</DataTableTHeadCell>
+                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Source</DataTableTHeadCell>
+                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Reason</DataTableTHeadCell>
+                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Ledger #</DataTableTHeadCell>
                     </DataTableTHeadRow>
                   </DataTableTHead>
-                  <DataTableTBody className="divide-y divide-gray-100 dark:divide-gray-800">
+                  <DataTableTBody className="divide-y divide-border">
                     {({ item }) => {
                       const f = item as unknown as MembershipDetail["fee_payments"][number];
                       return (
                         <DataTableRow key={f.id}>
-                          <DataTableCell className="px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">{formatMemberDate(f.date)}</DataTableCell>
-                          <DataTableCell className="px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">{f.plan_name ?? "—"}</DataTableCell>
-                          <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-gray-800 dark:text-white/90">{formatMemberRm(f.amount_sen)}</DataTableCell>
-                          <DataTableCell className="px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">{f.source}</DataTableCell>
-                          <DataTableCell className="px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">{f.reason ?? "—"}</DataTableCell>
+                          <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{formatMemberDate(f.date)}</DataTableCell>
+                          <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{f.plan_name ?? "—"}</DataTableCell>
+                          <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-ink">{formatMemberRm(f.amount_sen)}</DataTableCell>
+                          <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{f.source}</DataTableCell>
+                          <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{f.reason ?? "—"}</DataTableCell>
                           <DataTableCell className="px-5 py-4 text-theme-sm text-ink-subtle">{f.ledger_entry_id ?? "—"}</DataTableCell>
                         </DataTableRow>
                       );
@@ -205,7 +205,7 @@ export default function MemberDetailPage() {
               </DataTableTableContainer>
             </DataTable>
             {fee_payments.length === 0 && (
-              <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">No fee payments recorded.</p>
+              <p className="p-6 text-center text-sm text-ink-muted">No fee payments recorded.</p>
             )}
           </div>
         </div>
@@ -213,42 +213,42 @@ export default function MemberDetailPage() {
 
       {/* Checkout Attempts */}
       <section className="mb-6">
-        <h2 className="mb-1 text-base font-semibold text-gray-800 dark:text-white/90">Self-Serve Checkout Attempts</h2>
-        <p className="mb-3 text-theme-xs text-gray-500 dark:text-gray-400">
+        <h2 className="mb-1 text-base font-semibold text-ink">Self-Serve Checkout Attempts</h2>
+        <p className="mb-3 text-theme-xs text-ink-muted">
           Every self-serve subscription this member started — including <span className="font-medium">pending</span>,{" "}
           <span className="font-medium">failed</span> and <span className="font-medium">expired</span> ones. Use this to
           answer &ldquo;I paid but I&apos;m not active&rdquo;.
         </p>
-        <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
+        <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
           <div className="max-w-full overflow-x-auto">
             <DataTable data={checkout_attempts} dataKey="id">
               <DataTableTableContainer>
                 <DataTableTable>
-                  <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
+                  <DataTableTHead className="border-b border-border">
                     <DataTableTHeadRow>
-                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Date</DataTableTHeadCell>
-                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Ref</DataTableTHeadCell>
-                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Tier</DataTableTHeadCell>
-                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Status</DataTableTHeadCell>
-                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Fee</DataTableTHeadCell>
-                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Charged</DataTableTHeadCell>
-                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Channel</DataTableTHeadCell>
+                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Date</DataTableTHeadCell>
+                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Ref</DataTableTHeadCell>
+                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Tier</DataTableTHeadCell>
+                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Status</DataTableTHeadCell>
+                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Fee</DataTableTHeadCell>
+                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Charged</DataTableTHeadCell>
+                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Channel</DataTableTHeadCell>
                     </DataTableTHeadRow>
                   </DataTableTHead>
-                  <DataTableTBody className="divide-y divide-gray-100 dark:divide-gray-800">
+                  <DataTableTBody className="divide-y divide-border">
                     {({ item }) => {
                       const a = item as unknown as MembershipDetail["checkout_attempts"][number];
                       return (
                         <DataTableRow key={a.id}>
-                          <DataTableCell className="px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">{formatMemberDate(a.date)}</DataTableCell>
-                          <DataTableCell className="px-5 py-4 font-mono text-theme-xs text-gray-500 dark:text-gray-400">{a.subscription_number}</DataTableCell>
-                          <DataTableCell className="px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">{a.plan_name ?? "—"}</DataTableCell>
+                          <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{formatMemberDate(a.date)}</DataTableCell>
+                          <DataTableCell className="px-5 py-4 font-mono text-theme-xs text-ink-muted">{a.subscription_number}</DataTableCell>
+                          <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{a.plan_name ?? "—"}</DataTableCell>
                           <DataTableCell className="px-5 py-4 text-theme-sm">
                             <Tag severity={attemptSeverity[a.status]}>{a.status}</Tag>
                           </DataTableCell>
-                          <DataTableCell className="px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">{formatMemberRm(a.fee_sen)}</DataTableCell>
-                          <DataTableCell className="px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">{formatMemberRm(a.total_charged_sen)}</DataTableCell>
-                          <DataTableCell className="px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">{a.channel_code}</DataTableCell>
+                          <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{formatMemberRm(a.fee_sen)}</DataTableCell>
+                          <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{formatMemberRm(a.total_charged_sen)}</DataTableCell>
+                          <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{a.channel_code}</DataTableCell>
                         </DataTableRow>
                       );
                     }}
@@ -257,7 +257,7 @@ export default function MemberDetailPage() {
               </DataTableTableContainer>
             </DataTable>
             {checkout_attempts.length === 0 && (
-              <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">No self-serve attempts.</p>
+              <p className="p-6 text-center text-sm text-ink-muted">No self-serve attempts.</p>
             )}
           </div>
         </div>
@@ -265,38 +265,38 @@ export default function MemberDetailPage() {
 
       {/* Renewal Reminders */}
       <section className="mb-6">
-        <h2 className="mb-1 text-base font-semibold text-gray-800 dark:text-white/90">Renewal Reminders</h2>
-        <p className="mb-3 text-theme-xs text-gray-500 dark:text-gray-400">
+        <h2 className="mb-1 text-base font-semibold text-ink">Renewal Reminders</h2>
+        <p className="mb-3 text-theme-xs text-ink-muted">
           Emails sent 3 days before and 1 day after each period ends, and one WhatsApp message the day before to a
           member who opted in (Malaysia dates). <span className="font-medium">Skipped</span> means the member renewed
           first, stopped messages, or reminders were switched off.
         </p>
-        <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
+        <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
           <div className="max-w-full overflow-x-auto">
             <DataTable data={reminders} dataKey="id">
               <DataTableTableContainer>
                 <DataTableTable>
-                  <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
+                  <DataTableTHead className="border-b border-border">
                     <DataTableTHeadRow>
-                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Reminder</DataTableTHeadCell>
-                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Period ends</DataTableTHeadCell>
-                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Status</DataTableTHeadCell>
-                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Sent</DataTableTHeadCell>
-                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Error</DataTableTHeadCell>
+                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Reminder</DataTableTHeadCell>
+                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Period ends</DataTableTHeadCell>
+                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Status</DataTableTHeadCell>
+                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Sent</DataTableTHeadCell>
+                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Error</DataTableTHeadCell>
                     </DataTableTHeadRow>
                   </DataTableTHead>
-                  <DataTableTBody className="divide-y divide-gray-100 dark:divide-gray-800">
+                  <DataTableTBody className="divide-y divide-border">
                     {({ item }) => {
                       const r = item as unknown as MembershipDetail["reminders"][number];
                       return (
                         <DataTableRow key={r.id}>
-                          <DataTableCell className="px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">{reminderKind[r.kind]}</DataTableCell>
-                          <DataTableCell className="px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">{formatMemberDate(r.period_ends_at)}</DataTableCell>
+                          <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{reminderKind[r.kind]}</DataTableCell>
+                          <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{formatMemberDate(r.period_ends_at)}</DataTableCell>
                           <DataTableCell className="px-5 py-4 text-theme-sm">
                             <Tag severity={reminderSeverity[r.status]}>{r.status}</Tag>
                           </DataTableCell>
-                          <DataTableCell className="px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">{formatMemberDate(r.sent_at)}</DataTableCell>
-                          <DataTableCell className="px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">{r.error ?? "—"}</DataTableCell>
+                          <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{formatMemberDate(r.sent_at)}</DataTableCell>
+                          <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{r.error ?? "—"}</DataTableCell>
                         </DataTableRow>
                       );
                     }}
@@ -305,7 +305,7 @@ export default function MemberDetailPage() {
               </DataTableTableContainer>
             </DataTable>
             {reminders.length === 0 && (
-              <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">No reminders sent yet.</p>
+              <p className="p-6 text-center text-sm text-ink-muted">No reminders sent yet.</p>
             )}
           </div>
         </div>
@@ -314,10 +314,10 @@ export default function MemberDetailPage() {
       {/* Member Orders summary */}
       <section>
         <div className="mb-3 flex items-center justify-between gap-3">
-          <h2 className="text-base font-semibold text-gray-800 dark:text-white/90">Member Orders</h2>
+          <h2 className="text-base font-semibold text-ink">Member Orders</h2>
           <Link
             href={`/admin/orders?search=${encodeURIComponent(member.email)}`}
-            className="text-theme-sm text-brand-500 hover:underline"
+            className="text-theme-sm text-cyan-ink hover:underline"
           >
             View orders →
           </Link>

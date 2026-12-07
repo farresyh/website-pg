@@ -79,7 +79,7 @@ function LoginGameFields({
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       {error && (
-        <p className="rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
+        <p className="rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{error}</p>
       )}
 
       {mode.kind === "create" && (
@@ -95,27 +95,27 @@ function LoginGameFields({
           <div>
             <Label htmlFor="login_game_subtext">Delivery Subtext</Label>
             <Input id="login_game_subtext" value={deliverySubtext} onChange={(e) => setDeliverySubtext(e.target.value)} required />
-            <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+            <p className="mt-1.5 text-xs text-ink-muted">
               Shown beside the &quot;Manual Processing&quot; badge. Required: the default promises 1–3 minutes.
             </p>
           </div>
-          <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-            <input type="checkbox" checked={memberPricing} onChange={(e) => setMemberPricing(e.target.checked)} />
+          <label className="flex items-center gap-2 text-sm text-ink">
+            <input type="checkbox" className="accent-cyan-600" checked={memberPricing} onChange={(e) => setMemberPricing(e.target.checked)} />
             Member pricing (members get their discount on this game)
           </label>
         </>
       )}
 
-      <div className={mode.kind === "create" ? "border-t border-gray-100 pt-4 dark:border-gray-800" : ""}>
+      <div className={mode.kind === "create" ? "border-t border-border pt-4" : ""}>
         <Label>Login form</Label>
-        <p className="mb-3 text-xs text-gray-500 dark:text-gray-400">
+        <p className="mb-3 text-xs text-ink-muted">
           What the customer fills in at checkout. Secret fields are encrypted and wiped after the order closes; only a
           Super Admin can reveal them.
         </p>
         <CredentialSchemaEditor fields={fields} onChange={setFields} />
       </div>
 
-      <div className="flex justify-end gap-3 border-t border-gray-100 pt-4 dark:border-gray-800">
+      <div className="flex justify-end gap-3 border-t border-border pt-4">
         <Button type="button" variant="outlined" onClick={onClose} disabled={submitting}>
           Cancel
         </Button>

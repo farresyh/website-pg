@@ -68,8 +68,8 @@ export default function ReorderGamesView({
     <div>
       <div className="mb-4 flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-gray-800 dark:text-white/90">Reorder Games</h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+          <h1 className="text-xl font-semibold text-ink">Reorder Games</h1>
+          <p className="mt-1 text-sm text-ink-muted">
             Drag games to reorder. This is also the order Quick Top-Up picks its tiles from.
           </p>
         </div>
@@ -84,16 +84,16 @@ export default function ReorderGamesView({
       </div>
 
       {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">
+        <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">
           {error}
         </p>
       )}
 
-      <div className="mb-4 rounded-lg bg-brand-50 px-4 py-3 text-sm text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">
+      <div className="mb-4 rounded-lg bg-info-surface px-4 py-3 text-sm text-cyan-ink">
         Drag the grip handle to reorder. Click &quot;Save Order&quot; when done — nothing is saved until then.
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
+      <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
         <div className="max-w-full overflow-x-auto">
           <DataTable
             data={order}
@@ -103,14 +103,14 @@ export default function ReorderGamesView({
           >
             <DataTableTableContainer>
               <DataTableTable>
-                <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
+                <DataTableTHead className="border-b border-border">
                   <DataTableTHeadRow>
                     <DataTableTHeadCell className="w-10 px-3 py-3" />
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Name</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Category</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Name</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Category</DataTableTHeadCell>
                   </DataTableTHeadRow>
                 </DataTableTHead>
-                <DataTableTBody className="divide-y divide-gray-100 dark:divide-gray-800">
+                <DataTableTBody className="divide-y divide-border">
                   {({ item, index }) => {
                     const game = item as unknown as Game;
 
@@ -121,8 +121,8 @@ export default function ReorderGamesView({
                             <GripIcon />
                           </DataTableRowReorder>
                         </DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-gray-800 dark:text-white/90">{game.name}</DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">{game.category ?? "—"}</DataTableCell>
+                        <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-ink">{game.name}</DataTableCell>
+                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{game.category ?? "—"}</DataTableCell>
                       </DataTableRow>
                     );
                   }}
@@ -131,7 +131,7 @@ export default function ReorderGamesView({
             </DataTableTableContainer>
           </DataTable>
           {order.length === 0 && (
-            <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">No games to reorder.</p>
+            <p className="p-6 text-center text-sm text-ink-muted">No games to reorder.</p>
           )}
         </div>
       </div>

@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import type { GamePackage, CreateComboPackageValues } from "@/lib/games";
+import { OptionSelect } from "@/components/ui/option-select";
 
 const MAX_TOTAL_LEGS = 5; // StoreComboPackageRequest::MAX_TOTAL_LEGS — client mirror, server is the real cap.
 
@@ -93,14 +94,14 @@ function CreateComboFields({ onClose, onSubmit, packages }: Omit<CreateComboModa
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <p className="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-500 dark:bg-white/5 dark:text-gray-400">
+      <p className="rounded-lg bg-subtle px-3 py-2 text-xs text-ink-muted">
         Assembles several existing packages into one checkout above this game&apos;s native denomination — the
         customer/reseller pays one CHIP FPX fee instead of several. Components must share the same supplier; the
         combo is fully opaque to the customer and reseller (ADR-094).
       </p>
 
       {error && (
-        <p className="rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">
+        <p className="rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">
           {error}
         </p>
       )}
@@ -113,7 +114,7 @@ function CreateComboFields({ onClose, onSubmit, packages }: Omit<CreateComboModa
       <div>
         <div className="mb-2 flex items-center justify-between">
           <Label>Components</Label>
-          <span className={`text-theme-xs ${totalLegs > MAX_TOTAL_LEGS ? "text-error-600 dark:text-error-400" : "text-ink-subtle"}`}>
+          <span className={`text-theme-xs ${totalLegs > MAX_TOTAL_LEGS ? "text-danger-ink" : "text-ink-subtle"}`}>
             {totalLegs}/{MAX_TOTAL_LEGS} legs
           </span>
         </div>
@@ -125,30 +126,26 @@ function CreateComboFields({ onClose, onSubmit, packages }: Omit<CreateComboModa
 
             return (
               <div key={index} className="flex items-center gap-2">
-                <select
-                  value={row.packageId}
-                  onChange={(e) => updateRow(index, { packageId: Number(e.target.value) })}
-                  className="h-9 flex-1 rounded-lg border border-gray-300 bg-transparent px-2 text-sm dark:border-gray-700 dark:text-white/90"
-                >
-                  {pickable.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} ({p.denomination}) — {p.supplier_package_ref}
-                    </option>
-                  ))}
-                </select>
+                <OptionSelect
+                  ariaLabel={`Component ${index + 1}`}
+                  className="min-w-0 flex-1"
+                  value={String(row.packageId)}
+                  options={pickable.map((p) => ({ label: `${p.name} (${p.denomination}) — ${p.supplier_package_ref}`, value: String(p.id) }))}
+                  onChange={(v) => updateRow(index, { packageId: Number(v) })}
+                />
                 <input
                   type="number"
                   min={1}
                   max={MAX_TOTAL_LEGS}
                   value={row.quantity}
                   onChange={(e) => updateRow(index, { quantity: Math.max(1, parseInt(e.target.value, 10) || 1) })}
-                  className="h-9 w-16 rounded-lg border border-gray-300 px-2 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+                  className="h-9 w-16 rounded-lg border border-border-control px-2 text-sm bg-surface text-ink focus:outline-2 focus:outline-offset-[-1px] focus:outline-focus-ring"
                 />
                 <Button type="button" size="small" severity="danger" variant="outlined" onClick={() => removeRow(index)}>
                   Remove
                 </Button>
                 {pkg === undefined && (
-                  <span className="text-theme-xs text-error-600 dark:text-error-400">no longer eligible</span>
+                  <span className="text-theme-xs text-danger-ink">no longer eligible</span>
                 )}
               </div>
             );
