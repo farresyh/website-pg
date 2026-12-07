@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\Membership\SubscribeRequest;
+use App\Console\Commands\Membership\ResetMembershipCyclesCommand;
 use App\Models\Membership;
 use App\Models\MembershipCheckoutAttempt;
 use App\Models\MembershipPlan;
@@ -350,6 +351,8 @@ class MembershipController extends Controller
             'expires_at' => $membership->expires_at->toISOString(),
             'cycle_started_at' => $membership->cycle_started_at->toISOString(),
             'quota_remaining_sen' => $membership->quota_remaining_sen,
+            // ADR-027 2026-12-07 addendum, decision 4: when the quota refills (the daily cycle reset).
+            'quota_resets_at' => $membership->cycle_started_at->copy()->addDays(ResetMembershipCyclesCommand::CYCLE_DAYS)->toISOString(),
             'whatsapp_reminder' => $this->whatsAppReminder($membership),
         ];
     }

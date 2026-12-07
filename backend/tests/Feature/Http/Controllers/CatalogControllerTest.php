@@ -615,6 +615,48 @@ class CatalogControllerTest extends TestCase
     }
 
     /**
+     * ADR-027 2026-12-07 addendum, decision 4: the card shows what checkout
+     * charges. A visitor sees the best tier's saving within that tier's
+     * full quota; a member sees it within their own remaining quota, and
+     * nothing once it is used up. Standard 1150, Tier 2 member 1030.
+     */
+    public function test_the_member_price_stops_at_the_quota_for_visitors_and_members(): void
+    {
+        $supplier = $this->makeSupplier();
+        $game = Game::query()->create(['name' => 'Free Fire Global', 'slug' => 'free-fire-global', 'is_active' => true]);
+        Package::query()->create([
+            'game_id' => $game->id, 'name' => '50 Diamonds', 'cost_price' => 1000, 'standard_selling_price' => 1150,
+            'markup_percent' => 15, 'supplier_id' => $supplier->id, 'supplier_package_ref' => 'A', 'is_active' => true,
+        ]);
+        Sanctum::actingAs(AdminUser::factory()->create(['role' => 'super_admin']));
+        $this->patchJson('/api/membership-plans/enabled', ['membership_enabled' => true])->assertOk();
+        $tier2 = MembershipPlan::query()->where('name', 'Tier 2')->firstOrFail();
+        $tier2->update(['quota_sen' => 500]);
+        $member = function (string $email, int $quota) use ($tier2): string {
+            Membership::query()->create([
+                'affiliate_id' => $this->primaryAffiliate()->id, 'email' => $email, 'membership_plan_id' => $tier2->id,
+                'status' => 'active', 'cycle_started_at' => now(), 'quota_remaining_sen' => $quota, 'expires_at' => now()->addDays(20),
+            ]);
+
+            return app(MembershipSessionTokenService::class)->issue($this->primaryAffiliate()->id, $email);
+        };
+
+        // 120 × 500 ÷ 1030 = 58.25 → 58 saved.
+        $this->getJson('/api/catalog/games/free-fire-global/packages')->assertJsonPath('0.member_price_sen', 1092);
+
+        $short = $member('short@example.com', 200); // 120 × 200 ÷ 1030 = 23.3 → 23
+        $this->getJson('/api/catalog/games/free-fire-global/packages', ['Authorization' => "Bearer {$short}"])
+            ->assertJsonPath('0.member_price_sen', 1127)->assertJsonPath('0.member_price_personalized', true);
+
+        $empty = $member('empty@example.com', 0);
+        $none = $this->getJson('/api/catalog/games/free-fire-global/packages', ['Authorization' => "Bearer {$empty}"])->json()[0];
+        $this->assertArrayNotHasKey('member_price_sen', $none);
+
+        $full = $member('full@example.com', 5000);
+        $this->getJson('/api/catalog/games/free-fire-global/packages', ['Authorization' => "Bearer {$full}"])->assertJsonPath('0.member_price_sen', 1030);
+    }
+
+    /**
      * Decision 18: a tier edit (or the kill switch, tested separately
      * below) must invalidate every game's packages cache at once, not
      * just the one the admin happened to load most recently — proven

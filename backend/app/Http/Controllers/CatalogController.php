@@ -121,7 +121,12 @@ class CatalogController extends Controller
         // computes. A missing/unresolvable/lapsed token falls back to
         // null, same silent fallback CheckoutController::
         // resolveMembershipId() already uses — not an error.
-        $memberPlan = $membershipEnabled ? $this->resolveMemberPlan($request, $affiliate->id) : null;
+        $membership = $membershipEnabled ? $this->resolveMembership($request, $affiliate->id) : null;
+        $memberPlan = $membership?->membershipPlan;
+        // ADR-027 2026-12-07 addendum, decision 4: the visitor's anchor is the
+        // best tier within its full quota; a member's is their own remaining quota.
+        $anchorPlan = $memberPlan ?? ($membershipEnabled ? MembershipPlan::query()->orderByDesc('discount_percent')->first() : null);
+        $quotaSen = $membership?->quota_remaining_sen ?? $anchorPlan?->quota_sen;
 
         $packages = Cache::store(config('cache.catalog_packages_store'))
             // ADR-060 PR-6: the per-brand tag lets an affiliate's markup
@@ -131,16 +136,12 @@ class CatalogController extends Controller
             ->remember(
                 self::packagesCacheKey($game->id, $memberPlan?->id, $affiliate->id),
                 self::CACHE_TTL_SECONDS,
-                function () use ($game, $membershipEnabled, $memberPlan) {
-                    // The caller's own tier when this request carried a
-                    // valid membership session token; otherwise the
-                    // same anonymous "best tier" anchor as before
-                    // (ADR-027's 2026-08-29 addendum, decision 21) —
-                    // never a mix of the two within one cached entry.
-                    $anchorPlan = $memberPlan ?? ($membershipEnabled
-                        ? MembershipPlan::query()->orderByDesc('discount_percent')->first()
-                        : null);
-
+                // The caller's own tier when this request carried a valid
+                // membership session token; otherwise the anonymous "best
+                // tier" anchor (ADR-027's 2026-08-29 addendum, decision 21) —
+                // never a mix of the two within one cached entry. The
+                // full member price is cached; the quota is applied below.
+                function () use ($game, $anchorPlan, $memberPlan) {
                     return $this->dedupByDenomination(
                         $game->packages()
                             ->where('is_active', true)
@@ -151,7 +152,31 @@ class CatalogController extends Controller
                 },
             );
 
-        return response()->json($packages);
+        return response()->json(array_map(fn (array $package) => $this->withinQuota($package, $quotaSen), $packages));
+    }
+
+    /**
+     * ADR-027 2026-12-07 addendum, decision 4: the card shows what checkout
+     * charges (`MembershipPricingService::priceWithinQuota()`, the same
+     * function `OrderPricingResolver` uses); nothing when no saving is left.
+     *
+     * @param  array<string, mixed>  $package
+     * @return array<string, mixed>
+     */
+    private function withinQuota(array $package, ?int $quotaSen): array
+    {
+        if (! isset($package['member_price_sen'])) {
+            return $package;
+        }
+
+        $quote = $this->membershipPricing->priceWithinQuota($package['selling_price_sen'], $package['member_price_sen'], (int) $quotaSen);
+        if ($quote === null) {
+            unset($package['member_price_sen'], $package['member_price_personalized']);
+
+            return $package;
+        }
+
+        return ['member_price_sen' => $quote['price_sen']] + $package;
     }
 
     /**
@@ -164,7 +189,7 @@ class CatalogController extends Controller
      * price pre-payment, even though CheckoutService already charged
      * them correctly at Tier 1 (docs/adr.md ADR-027).
      */
-    private function resolveMemberPlan(Request $request, int $affiliateId): ?MembershipPlan
+    private function resolveMembership(Request $request, int $affiliateId): ?Membership
     {
         $token = $request->bearerToken();
 
@@ -187,8 +212,7 @@ class CatalogController extends Controller
             ->where('status', MembershipStatus::Active)
             ->where('expires_at', '>=', now())
             ->with('membershipPlan')
-            ->first()
-            ?->membershipPlan;
+            ->first();
     }
 
     private function findActiveGame(string $slug): ?Game
