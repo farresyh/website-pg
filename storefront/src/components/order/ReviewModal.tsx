@@ -44,7 +44,7 @@ interface ReviewModalProps {
   topTierMemberPriceRm?: number | null;
   /** 2026-09-20 quota transparency: true once we know this visitor is a signed-in member (any tier). */
   isMember?: boolean;
-  /** The member's remaining monthly quota, RM — used to warn before "Confirm & Pay" when this package will fall back to standard price. */
+  /** The member's remaining monthly quota, RM — says before "Confirm & Pay" where a partial member discount stops. */
   quotaRemainingRm?: number | null;
   /** ADR-126: a joki order's climb — the voucher preview prices it like checkout. */
   joki?: JokiSelection;
