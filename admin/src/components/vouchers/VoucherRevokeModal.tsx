@@ -62,13 +62,13 @@ function Content({ voucher, onRevoked }: { voucher: Voucher; onRevoked: () => vo
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <p className="text-sm text-gray-600 dark:text-gray-300">
+      <p className="text-sm text-ink-muted">
         <span className="font-medium">{voucher.code}</span> ({voucher.customer_email}) still has{" "}
         <span className="font-medium">{formatRm(voucher.remaining)}</span>. Revoking it cancels that balance for good, and the books count it as
         this month&apos;s income. This cannot be undone.
       </p>
       {error && (
-        <p className="rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
+        <p className="rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{error}</p>
       )}
       <div>
         <Label htmlFor="revoke_reason">Reason</Label>

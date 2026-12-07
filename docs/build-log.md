@@ -2479,3 +2479,13 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 **Verified.** Guard red then green; admin `tsc`, `lint`, `npm test`. Local browser on a throwaway sqlite backend: the seven pages in light and dark, at 1280 and 390 px (no horizontal scroll, no white card in dark), and the Add Hero Slide modal.
 
 **Next.** Vouchers, Withdrawals, Affiliates, Resellers and their modals; then Games and Membership; Customer Analytics and SEO; CS knowledge, Joki and the middleware panel, after which the guard covers the whole admin.
+
+## 2026-12-08 — Vouchers, Withdrawals, Affiliates, Resellers off TailAdmin (ADR-104)
+
+**Why.** The second remaining TailAdmin restyle PR: Vouchers, Withdrawals, Affiliates, Resellers (with the rebate page), their modals and the WhatsApp group linker still carried 797 TailAdmin colour classes, `bg-white` cards and native textareas.
+
+**What shipped.** Every colour in those folders is an ADR-104 token; cards are `rounded-lg … bg-surface shadow-xs`; the notes and allowed-IP textareas are the kit's `Textarea`; checkboxes use `accent-cyan-600`. The admin's `color-tokens.test.ts` covers the new folders (red before the restyle). Purely visual: no logic, request or money change.
+
+**Verified.** Guard red then green; admin `tsc`, `lint`, `npm test`. Local browser on a throwaway sqlite backend: the five pages in light and dark at 1280 and 390 px (no horizontal scroll) and the Affiliate Manage modal in dark (no white surface).
+
+**Next.** Games and Membership; Customer Analytics and SEO; CS knowledge, Joki and the middleware panel.

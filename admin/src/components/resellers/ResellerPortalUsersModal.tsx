@@ -84,20 +84,20 @@ function Content({ reseller }: Omit<Props, "isOpen" | "onClose">) {
   return (
     <div className="space-y-4">
       {error && (
-        <p className="rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
+        <p className="rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{error}</p>
       )}
 
-      <p className="text-theme-xs text-gray-500 dark:text-gray-400">
+      <p className="text-theme-xs text-ink-muted">
         A portal user can log into the shared reseller portal to check the wallet balance, top up via CHIP, view
         order history, and manage their own API keys — never to place an order (that stays the API/Bot channels).
       </p>
 
-      <ul className="divide-y divide-gray-100 dark:divide-gray-800">
+      <ul className="divide-y divide-border">
         {(users ?? []).map((u) => (
           <li key={u.id} className="flex items-center justify-between py-2 text-theme-sm">
             <div>
-              <p className="font-medium text-gray-800 dark:text-white/90">{u.name}</p>
-              <p className="text-theme-xs text-gray-500 dark:text-gray-400">
+              <p className="font-medium text-ink">{u.name}</p>
+              <p className="text-theme-xs text-ink-muted">
                 {u.email} · last login {formatDate(u.last_login_at)}
               </p>
             </div>
@@ -127,7 +127,7 @@ function Content({ reseller }: Omit<Props, "isOpen" | "onClose">) {
         )}
       </ul>
 
-      <div className="flex flex-wrap items-end gap-3 border-t border-gray-100 pt-4 dark:border-gray-800">
+      <div className="flex flex-wrap items-end gap-3 border-t border-border pt-4">
         <div className="min-w-40 flex-1">
           <Label htmlFor="new_reseller_user_name">Name</Label>
           <Input id="new_reseller_user_name" value={newUserName} onChange={(e) => setNewUserName(e.target.value)} />

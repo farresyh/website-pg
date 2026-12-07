@@ -64,7 +64,7 @@ function Fields({ onClose, onSubmit, editing }: Omit<Props, "isOpen">) {
   return (
     <>
       {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">
+        <p className="mb-4 rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">
           {error}
         </p>
       )}
@@ -78,7 +78,7 @@ function Fields({ onClose, onSubmit, editing }: Omit<Props, "isOpen">) {
             <Label htmlFor="tier_markup">Markup % over cost</Label>
             <Input id="tier_markup" value={markup} onChange={(e) => setMarkup(e.target.value)} placeholder="5" disabled={editing !== null} />
             {editing && (
-              <p className="mt-1 text-theme-xs text-gray-500 dark:text-gray-400">
+              <p className="mt-1 text-theme-xs text-ink-muted">
                 Fixed once a tier exists. For a different markup, add a new tier and move resellers to it.
               </p>
             )}
@@ -88,19 +88,20 @@ function Fields({ onClose, onSubmit, editing }: Omit<Props, "isOpen">) {
             <Input id="tier_sort" value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} />
           </div>
         </div>
-        <label className="flex items-center gap-2 text-theme-sm text-gray-700 dark:text-gray-300">
-          <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
+        <label className="flex items-center gap-2 text-theme-sm text-ink">
+          <input type="checkbox" className="accent-cyan-600" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
           Active (assignable to resellers)
         </label>
-        <label className="flex items-center gap-2 text-theme-sm text-gray-700 dark:text-gray-300">
+        <label className="flex items-center gap-2 text-theme-sm text-ink">
           <input
             type="checkbox"
+            className="accent-cyan-600"
             checked={showOnPriceList}
             onChange={(e) => setShowOnPriceList(e.target.checked)}
           />
           Show on the public Reseller Price List
         </label>
-        <p className="-mt-2 text-theme-xs text-gray-500 dark:text-gray-400">
+        <p className="-mt-2 text-theme-xs text-ink-muted">
           Up to 3 tiers can be shown at once. Column order follows Sort order above.
         </p>
 

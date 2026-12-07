@@ -72,8 +72,8 @@ function formatRm(sen: number): string {
   return `RM ${(sen / 100).toFixed(2)}`;
 }
 
-const TH = "px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400";
-const TD = "px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400";
+const TH = "px-5 py-3 text-start text-theme-xs font-medium text-ink-muted";
+const TD = "px-5 py-4 text-theme-sm text-ink-muted";
 
 export default function AffiliatesPage() {
   const router = useRouter();
@@ -163,11 +163,11 @@ export default function AffiliatesPage() {
   }
 
   if (error && !affiliates) {
-    return <p className="rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>;
+    return <p className="rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{error}</p>;
   }
 
   if (!session || !affiliates) {
-    return <p className="text-sm text-gray-500 dark:text-gray-400">Loading…</p>;
+    return <p className="text-sm text-ink-muted">Loading…</p>;
   }
 
   const activeSessions = sessions.filter((s) => s.active);
@@ -176,8 +176,8 @@ export default function AffiliatesPage() {
     <div>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-gray-800 dark:text-white/90">Affiliates</h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+          <h1 className="text-xl font-semibold text-ink">Affiliates</h1>
+          <p className="mt-1 text-sm text-ink-muted">
             Branded-storefront owners. The primary storefront is the first row and can&apos;t be deleted.
           </p>
         </div>
@@ -188,15 +188,15 @@ export default function AffiliatesPage() {
       </div>
 
       {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
+        <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{error}</p>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
+      <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
         <div className="max-w-full overflow-x-auto">
           <DataTable data={affiliates} dataKey="id">
             <DataTableTableContainer>
               <DataTableTable>
-                <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
+                <DataTableTHead className="border-b border-border">
                   <DataTableTHeadRow>
                     <DataTableTHeadCell className={TH}>Business</DataTableTHeadCell>
                     <DataTableTHeadCell className={TH}>Tier</DataTableTHeadCell>
@@ -207,19 +207,19 @@ export default function AffiliatesPage() {
                     <DataTableTHeadCell className={TH}>Actions</DataTableTHeadCell>
                   </DataTableTHeadRow>
                 </DataTableTHead>
-                <DataTableTBody className="divide-y divide-gray-100 dark:divide-gray-800">
+                <DataTableTBody className="divide-y divide-border">
                   {({ item }) => {
                     const r = item as unknown as AffiliateRow;
                     return (
                       <DataTableRow key={r.id}>
-                        <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-gray-800 dark:text-white/90">
+                        <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-ink">
                           {r.business_name}
                           {r.is_primary && <span className="ml-2 text-theme-xs text-ink-subtle">(primary)</span>}
                           {r.is_owned && !r.is_primary && <span className="ml-2 text-theme-xs text-ink-subtle">(our brand)</span>}
-                          {r.membership_enabled && <span className="ml-2 text-theme-xs text-brand-500">membership</span>}
-                          {r.joki_enabled && <span className="ml-2 text-theme-xs text-brand-500">joki</span>}
-                          {r.night_market_enabled && <span className="ml-2 text-theme-xs text-brand-500">night market</span>}
-                          {r.contact_name && <p className="text-theme-xs font-normal text-gray-500 dark:text-gray-400">{r.contact_name}</p>}
+                          {r.membership_enabled && <span className="ml-2 text-theme-xs text-cyan-ink">membership</span>}
+                          {r.joki_enabled && <span className="ml-2 text-theme-xs text-cyan-ink">joki</span>}
+                          {r.night_market_enabled && <span className="ml-2 text-theme-xs text-cyan-ink">night market</span>}
+                          {r.contact_name && <p className="text-theme-xs font-normal text-ink-muted">{r.contact_name}</p>}
                         </DataTableCell>
                         <DataTableCell className={TD}>
                           {r.subscription ? (
@@ -285,8 +285,8 @@ export default function AffiliatesPage() {
       <div className="mt-10">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold text-gray-800 dark:text-white/90">Affiliate Tiers</h2>
-            <p className="text-theme-xs text-gray-500 dark:text-gray-400">
+            <h2 className="text-base font-semibold text-ink">Affiliate Tiers</h2>
+            <p className="text-theme-xs text-ink-muted">
               Paid monthly subscription tiers (ADR-056). Markup % is applied over supplier cost price. Fee is
               collected from the affiliate&apos;s earnings balance.
             </p>
@@ -297,12 +297,12 @@ export default function AffiliatesPage() {
           </Button>
         </div>
 
-        <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
+        <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
           <div className="max-w-full overflow-x-auto">
             <DataTable data={tiers} dataKey="id">
               <DataTableTableContainer>
                 <DataTableTable>
-                  <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
+                  <DataTableTHead className="border-b border-border">
                     <DataTableTHeadRow>
                       <DataTableTHeadCell className={TH}>Name</DataTableTHeadCell>
                       <DataTableTHeadCell className={TH}>Monthly fee</DataTableTHeadCell>
@@ -312,12 +312,12 @@ export default function AffiliatesPage() {
                       <DataTableTHeadCell className={TH}>Actions</DataTableTHeadCell>
                     </DataTableTHeadRow>
                   </DataTableTHead>
-                  <DataTableTBody className="divide-y divide-gray-100 dark:divide-gray-800">
+                  <DataTableTBody className="divide-y divide-border">
                     {({ item }) => {
                       const t = item as unknown as AffiliateTier;
                       return (
                         <DataTableRow key={t.id}>
-                          <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-gray-800 dark:text-white/90">{t.name}</DataTableCell>
+                          <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-ink">{t.name}</DataTableCell>
                           <DataTableCell className={TD}>{formatRm(t.monthly_fee_sen)}</DataTableCell>
                           <DataTableCell className={TD}>{t.markup_percent}%</DataTableCell>
                           <DataTableCell className={TD}>{t.subscriptions_count}</DataTableCell>
@@ -342,22 +342,22 @@ export default function AffiliatesPage() {
               </DataTableTableContainer>
             </DataTable>
           </div>
-          {tiers.length === 0 && <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">No tiers yet.</p>}
+          {tiers.length === 0 && <p className="p-6 text-center text-sm text-ink-muted">No tiers yet.</p>}
         </div>
       </div>
 
       {/* Impersonation log */}
       <div className="mt-10">
-        <h2 className="mb-1 text-base font-semibold text-gray-800 dark:text-white/90">Impersonation sessions</h2>
-        <p className="mb-4 text-theme-xs text-gray-500 dark:text-gray-400">
+        <h2 className="mb-1 text-base font-semibold text-ink">Impersonation sessions</h2>
+        <p className="mb-4 text-theme-xs text-ink-muted">
           {activeSessions.length} active. Every session is audited with the acting admin&apos;s identity (RES-4).
         </p>
-        <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
+        <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
           <div className="max-w-full overflow-x-auto">
             <DataTable data={sessions} dataKey="id">
               <DataTableTableContainer>
                 <DataTableTable>
-                  <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
+                  <DataTableTHead className="border-b border-border">
                     <DataTableTHeadRow>
                       <DataTableTHeadCell className={TH}>Affiliate</DataTableTHeadCell>
                       <DataTableTHeadCell className={TH}>Admin</DataTableTHeadCell>
@@ -367,12 +367,12 @@ export default function AffiliatesPage() {
                       <DataTableTHeadCell className={TH}>Actions</DataTableTHeadCell>
                     </DataTableTHeadRow>
                   </DataTableTHead>
-                  <DataTableTBody className="divide-y divide-gray-100 dark:divide-gray-800">
+                  <DataTableTBody className="divide-y divide-border">
                     {({ item }) => {
                       const s = item as unknown as ImpersonationSessionRow;
                       return (
                         <DataTableRow key={s.id}>
-                          <DataTableCell className="px-5 py-4 text-theme-sm text-gray-800 dark:text-white/90">{s.affiliate ?? "—"}</DataTableCell>
+                          <DataTableCell className="px-5 py-4 text-theme-sm text-ink">{s.affiliate ?? "—"}</DataTableCell>
                           <DataTableCell className={TD}>{s.admin ?? "—"}</DataTableCell>
                           <DataTableCell className={TD}>{s.acting_as ?? "—"}</DataTableCell>
                           <DataTableCell className={TD}>{new Date(s.started_at).toLocaleString("en-MY")}</DataTableCell>
@@ -404,7 +404,7 @@ export default function AffiliatesPage() {
               </DataTableTableContainer>
             </DataTable>
           </div>
-          {sessions.length === 0 && <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">No impersonation sessions yet.</p>}
+          {sessions.length === 0 && <p className="p-6 text-center text-sm text-ink-muted">No impersonation sessions yet.</p>}
         </div>
       </div>
 
@@ -458,7 +458,7 @@ export default function AffiliatesPage() {
                 <DialogTitle>Deactivate {statusTarget?.business_name}?</DialogTitle>
               </DialogHeader>
               <DialogContent>
-                <p className="text-sm text-gray-600 dark:text-gray-300">
+                <p className="text-sm text-ink-muted">
                   Their branded storefront shows &quot;store unavailable&quot; and takes no new orders, their partner portal
                   turns read-only, and any live impersonation session ends. Existing earnings stay withdrawable.
                 </p>
@@ -495,7 +495,7 @@ export default function AffiliatesPage() {
                 <DialogTitle>Delete {deleteTarget?.business_name}?</DialogTitle>
               </DialogHeader>
               <DialogContent>
-                <p className="text-sm text-gray-600 dark:text-gray-300">
+                <p className="text-sm text-ink-muted">
                   Soft-delete — order history is kept. Only allowed when the earnings balance is exactly zero and no
                   withdrawal is pending or approved.
                 </p>
@@ -532,7 +532,7 @@ export default function AffiliatesPage() {
                 <DialogTitle>Delete tier {deleteTierTarget?.name}?</DialogTitle>
               </DialogHeader>
               <DialogContent>
-                <p className="text-sm text-gray-600 dark:text-gray-300">
+                <p className="text-sm text-ink-muted">
                   Soft-delete. Blocked if any affiliate has an active or grace subscription on this tier.
                 </p>
               </DialogContent>
