@@ -2499,3 +2499,13 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 **Verified.** Guard red then green; admin `tsc`, `lint`, `npm test`. Local browser on a throwaway sqlite backend (E2E seed plus one membership): Games, a game's packages, Membership and a member's page in light and dark at 1280 and 390 px (no horizontal scroll, no white surface in dark); Edit Game and Create Combo modals in dark. The combo component select was not seen: the seed has no eligible package.
 
 **Next.** Customer Analytics and SEO; CS knowledge, Joki and the middleware panel.
+
+## 2026-12-08 — Customer Analytics and SEO off TailAdmin (ADR-104)
+
+**Why.** The fourth remaining TailAdmin restyle PR: Customer Analytics (the list and a customer's page) and the SEO section (overview, crawler, FAQ, games and a game's SEO page, redirects, settings, templates, and their modals) still carried 605 TailAdmin colour classes, native form fields and `bg-white` cards.
+
+**What shipped.** Every colour in those folders is an ADR-104 token; the customer page's three profit tiles drop their blue, green and purple fills for `bg-subtle`, and its monthly spending bars use `bg-chart-1`; the SEO textareas and number inputs are the kit's `Textarea` / `Input` (robots paths keep `font-mono`); checkboxes use `accent-cyan-600`. The admin's `color-tokens.test.ts` covers the new folders (red before). Purely visual: no logic, request or money change.
+
+**Verified.** Guard red then green; admin `tsc`, `lint`, `npm test`. Local browser on a throwaway sqlite backend (E2E seed plus one paid order): the ten pages in light and dark at 1280 and 390 px (no horizontal scroll, no white surface in dark), the customer page with real data.
+
+**Next.** CS knowledge, Joki and the middleware panel, then the guard covers the whole admin.
