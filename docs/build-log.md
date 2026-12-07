@@ -2315,3 +2315,20 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 
 **Gotcha.** The name `ClipStatus` already meant a clip's status; the site status type is `ClipSiteStatus`.
 
+
+## 2026-12-07 — TikTok App Review preparation on production; a clipper stays signed in for 30 days (ADR-148 2026-12-07 addendum)
+
+**Production writes (each approved by the founder in chat).**
+- Cloudflare, `pekangame.com` zone: TXT `tiktok-developers-site-verification=…` added; TikTok's URL properties show `pekangame.com` verified (Domain property).
+- TikTok developer portal, "PekanClip Sandbox": redirect URI `https://api.pekangame.space/api/clipper/oauth/tiktok/callback` added beside the `.test` one.
+- `.env` at the site root (the founder pasted the keys): `CLIP_TIKTOK_DRIVER=tiktok`, the Sandbox `TIKTOK_CLIENT_KEY` / `TIKTOK_CLIENT_SECRET`, `TIKTOK_REDIRECT_URI`. Forge's save rebuilt the config cache (03:57 UTC); `php artisan horizon:terminate` at 04:02 UTC so the workers read it.
+- A test clipper through `ClipperAccountService::register()` (clipper 1, affiliate user 13, "PekanClip Demo", a `+pekanclip` alias of the founder's mailbox, verified, one empty ledger account); the founder set the password from the emailed link.
+- Admin: campaign 13 "PekanGame (Demo)", RM 0 fee, December 2026 only; the founder uploaded the written OK; clip terms TikTok only, `#PekanGame`, budget RM 5, RM 1 per 1,000 views. Opened 05:44 UTC, closed again the same hour; `opened_at` stays, so a video posted after it still qualifies.
+
+**Bug found while recording the demo.** Closing the tab signed the clipper out: the token was in `sessionStorage` (cleared with the tab) while the presence cookie lived on, so a new tab went to the dashboard and was sent back to sign in. Recording stopped until the fix is released.
+
+**Built (`fix/pekanclip-persistent-signin`).** Clipper tokens are created with a 30-day `expires_at`; Sanctum's blanket `expiration` is `null` and the existing token callback applies the 12-hour default only to tokens without their own expiry (`sanctum.default_token_minutes`, same env var). The clipper session moved to `localStorage`, the presence cookie got a 30-day `maxAge`, and the app shell re-checks the session when another tab signs out.
+
+**Verified.** `ClipperAccountTest::test_a_clipper_session_lasts_thirty_days_and_a_partner_session_twelve_hours` (red first: the clipper token died at 13 hours); clipper, Google sign-in, partner auth and impersonation suites 57/57; reseller tsc, lint, 31 unit tests. Local browser (`clippers.localhost:3002`): signed in, closed the tab, a new tab opened the dashboard signed in; signing out in a second tab sent the first to `/login` and deleted the token.
+
+**Gotcha.** Sanctum's `expiration` is checked against `created_at` before any callback and before a token's own `expires_at` can matter, so a per-token 30 days alone still died at 12 hours.
