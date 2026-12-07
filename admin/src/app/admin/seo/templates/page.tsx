@@ -18,6 +18,7 @@ import { useClientSession } from "@/hooks/useClientSession";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
 import { getSeoSettings, updateSeoSettings, type SeoSettings } from "@/lib/seo";
+import { Textarea } from "@/components/ui/textarea";
 
 export default function SeoTemplatesPage() {
   const router = useRouter();
@@ -56,24 +57,24 @@ export default function SeoTemplatesPage() {
   }
 
   if (!session || !settings) {
-    return <p className="text-sm text-gray-500 dark:text-gray-400">{error ?? "Loading…"}</p>;
+    return <p className="text-sm text-ink-muted">{error ?? "Loading…"}</p>;
   }
 
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-xl font-semibold text-gray-800 dark:text-white/90">Meta Templates</h1>
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+        <h1 className="text-xl font-semibold text-ink">Meta Templates</h1>
+        <p className="mt-1 text-sm text-ink-muted">
           Pattern used for every game page&apos;s meta title/description. Supported tokens: <code>{"{game_name}"}</code>, <code>{"{store_name}"}</code> — any other brace sequence is left as-is.
         </p>
         <SharedTextNote className="mt-3" />
       </div>
 
       {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
+        <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{error}</p>
       )}
 
-      <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
+      <div className="rounded-lg border border-border bg-surface shadow-xs p-5">
         <div className="space-y-4">
           <div>
             <Label htmlFor="title_template">Meta title template</Label>
@@ -86,19 +87,18 @@ export default function SeoTemplatesPage() {
           </div>
           <div>
             <Label htmlFor="description_template">Meta description template</Label>
-            <textarea
+            <Textarea
               id="description_template"
               rows={3}
               placeholder="Top up {game_name} instantly at {store_name}. Fast, secure, guest checkout."
               value={settings.meta_description_template ?? ""}
               onChange={(e) => setSettings({ ...settings, meta_description_template: e.target.value })}
-              className="w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
             />
           </div>
         </div>
       </div>
 
-      <div className="mt-6 flex justify-end gap-3 border-t border-gray-100 pt-5 dark:border-gray-800">
+      <div className="mt-6 flex justify-end gap-3 border-t border-border pt-5">
         <Button type="button" onClick={handleSave} disabled={saving}>
           {saving ? "Saving…" : "Save Templates"}
         </Button>

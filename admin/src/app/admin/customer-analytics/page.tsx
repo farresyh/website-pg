@@ -199,8 +199,8 @@ export default function CustomerAnalyticsPage() {
     <div>
       <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-gray-800 dark:text-white/90">Customer Analytics</h1>
-          <p className="mt-1 max-w-2xl text-sm text-gray-500 dark:text-gray-400">
+          <h1 className="text-xl font-semibold text-ink">Customer Analytics</h1>
+          <p className="mt-1 max-w-2xl text-sm text-ink-muted">
             &quot;Customer&quot; is derived from <code>customer_email</code> — no accounts exist (guest checkout).
             A segment always reflects a customer&apos;s full order history; the filters below only narrow the
             orders/spend figures shown and the CSV export.
@@ -212,36 +212,36 @@ export default function CustomerAnalyticsPage() {
       </div>
 
       {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">
+        <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">
           {error}
         </p>
       )}
 
       {/* ANL-1: stat cards */}
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/[0.03]">
-          <p className="text-theme-xs text-gray-500 dark:text-gray-400">Total Customers</p>
-          <p className="mt-1 text-lg font-semibold text-gray-800 dark:text-white/90">{summary?.total_customers ?? "—"}</p>
+        <div className="rounded-lg border border-border bg-surface shadow-xs p-4">
+          <p className="text-theme-xs text-ink-muted">Total Customers</p>
+          <p className="mt-1 text-lg font-semibold text-ink">{summary?.total_customers ?? "—"}</p>
         </div>
-        <div className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/[0.03]">
-          <p className="text-theme-xs text-gray-500 dark:text-gray-400">Avg Order Value</p>
-          <p className="mt-1 text-lg font-semibold text-gray-800 dark:text-white/90">
+        <div className="rounded-lg border border-border bg-surface shadow-xs p-4">
+          <p className="text-theme-xs text-ink-muted">Avg Order Value</p>
+          <p className="mt-1 text-lg font-semibold text-ink">
             {summary ? formatRm(summary.avg_order_value) : "—"}
           </p>
         </div>
-        <div className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/[0.03]">
-          <p className="text-theme-xs text-gray-500 dark:text-gray-400">Repeat Rate</p>
-          <p className="mt-1 text-lg font-semibold text-gray-800 dark:text-white/90">
+        <div className="rounded-lg border border-border bg-surface shadow-xs p-4">
+          <p className="text-theme-xs text-ink-muted">Repeat Rate</p>
+          <p className="mt-1 text-lg font-semibold text-ink">
             {summary ? `${summary.repeat_rate_pct}%` : "—"}
           </p>
         </div>
-        <div className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/[0.03]">
-          <p className="text-theme-xs text-gray-500 dark:text-gray-400">Top Spender</p>
-          <p className="mt-1 truncate text-sm font-medium text-gray-800 dark:text-white/90">
+        <div className="rounded-lg border border-border bg-surface shadow-xs p-4">
+          <p className="text-theme-xs text-ink-muted">Top Spender</p>
+          <p className="mt-1 truncate text-sm font-medium text-ink">
             {summary?.top_spender ? summary.top_spender.customer_email : "—"}
           </p>
           {summary?.top_spender && (
-            <p className="text-theme-xs text-gray-500 dark:text-gray-400">{formatRm(summary.top_spender.total_spent)}</p>
+            <p className="text-theme-xs text-ink-muted">{formatRm(summary.top_spender.total_spent)}</p>
           )}
         </div>
       </div>
@@ -252,7 +252,7 @@ export default function CustomerAnalyticsPage() {
         {rangePreset === "custom" && (
           <div className="flex items-center gap-2">
             <Input type="date" aria-label="From" value={customFrom} onChange={(e) => onFilter(setCustomFrom)(e.target.value)} className="w-[9.5rem]" />
-            <span className="text-theme-xs text-gray-500 dark:text-gray-400">to</span>
+            <span className="text-theme-xs text-ink-muted">to</span>
             <Input type="date" aria-label="To" value={customTo} onChange={(e) => onFilter(setCustomTo)(e.target.value)} className="w-[9.5rem]" />
           </div>
         )}
@@ -271,20 +271,20 @@ export default function CustomerAnalyticsPage() {
       </div>
 
       {/* ANL-3: customer table */}
-      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
+      <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
         <div className="max-w-full overflow-x-auto">
           <DataTable data={page?.data ?? []} dataKey="customer_email" loading={customers.loading}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead>
                   <DataTableTHeadRow>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Email</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Name</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Source</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Segment</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Orders</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Total Spent</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Last Order</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Email</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Name</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Source</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Segment</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Orders</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Total Spent</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Last Order</DataTableTHeadCell>
                   </DataTableTHeadRow>
                 </DataTableTHead>
                 <DataTableTBody>
@@ -294,32 +294,32 @@ export default function CustomerAnalyticsPage() {
                     return (
                       <DataTableRow
                         key={row.customer_email}
-                        className="cursor-pointer hover:bg-gray-50 dark:hover:bg-white/[0.02]"
+                        className="cursor-pointer hover:bg-subtle"
                         onClick={() => router.push(`/admin/customer-analytics/${encodeURIComponent(row.customer_email)}`)}
                       >
-                        <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-gray-800 dark:text-white/90">
+                        <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-ink">
                           {row.customer_email}
                         </DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">
+                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">
                           {row.customer_name ?? "—"}
                         </DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm">
                           {row.has_reseller_orders ? (
                             <Tag severity="info">{row.source_label}</Tag>
                           ) : (
-                            <span className="text-gray-500 dark:text-gray-400">{row.source_label}</span>
+                            <span className="text-ink-muted">{row.source_label}</span>
                           )}
                         </DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm">
                           {row.segment ? <Tag severity={segmentSeverity[row.segment]}>{row.segment_label}</Tag> : "—"}
                         </DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">
+                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">
                           {row.orders_count}
                         </DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">
+                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">
                           {formatRm(row.total_spent)}
                         </DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">
+                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">
                           {formatDate(row.last_order_at)}
                         </DataTableCell>
                       </DataTableRow>
@@ -330,13 +330,13 @@ export default function CustomerAnalyticsPage() {
             </DataTableTableContainer>
           </DataTable>
           {page?.data.length === 0 && (
-            <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">No customers found.</p>
+            <p className="p-6 text-center text-sm text-ink-muted">No customers found.</p>
           )}
         </div>
       </div>
 
       {page && page.total > 0 && (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-gray-500 dark:text-gray-400">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-ink-muted">
           <span>
             Page {page.current_page} of {page.last_page} ({page.total} customers)
           </span>
@@ -370,7 +370,7 @@ function FilterSelect({
 }) {
   return (
     <div className="flex items-center gap-2">
-      <span className="text-theme-xs text-gray-500 dark:text-gray-400">{label}</span>
+      <span className="text-theme-xs text-ink-muted">{label}</span>
       <Select
         value={value}
         options={options}

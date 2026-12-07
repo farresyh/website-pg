@@ -19,6 +19,7 @@ import SharedTextNote from "@/components/seo/SharedTextNote";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import type { Faq, SaveFaqValues } from "@/lib/seo";
+import { Textarea } from "@/components/ui/textarea";
 
 interface Props {
   isOpen: boolean;
@@ -53,13 +54,13 @@ function Fields({ faq, nextSortOrder, onClose, onSubmit }: Omit<Props, "isOpen">
 
   return (
     <>
-      <p className="mb-5 text-sm text-gray-500 dark:text-gray-400">
+      <p className="mb-5 text-sm text-ink-muted">
         Plain text. <code>{"{store_name}"}</code> becomes each brand&apos;s own store name.
       </p>
       <SharedTextNote className="mb-5" />
 
       {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
+        <p className="mb-4 rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{error}</p>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -69,22 +70,21 @@ function Fields({ faq, nextSortOrder, onClose, onSubmit }: Omit<Props, "isOpen">
         </div>
         <div>
           <Label htmlFor="faq_answer">Answer ({answer.length}/2000)</Label>
-          <textarea
+          <Textarea
             id="faq_answer"
             rows={5}
             maxLength={2000}
             value={answer}
             onChange={(e) => setAnswer(e.target.value)}
             required
-            className="w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
           />
         </div>
         <div>
           <Label htmlFor="faq_sort_order">Position (lower shows first)</Label>
           <Input id="faq_sort_order" type="number" min={0} max={65535} value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} required />
         </div>
-        <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-          <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
+        <label className="flex items-center gap-2 text-sm text-ink">
+          <input type="checkbox" className="accent-cyan-600" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
           Shown on the storefront
         </label>
 
