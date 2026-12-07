@@ -1,0 +1,13 @@
+{
+  "name": "PekanClip",
+  "short_name": "PekanClip",
+  "start_url": "/",
+  "icons": [
+    { "src": "/images/clip/icon-192x192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/images/clip/icon-512x512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/images/clip/icon-512x512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "theme_color": "#19192F",
+  "background_color": "#F7F4EC",
+  "display": "standalone"
+}

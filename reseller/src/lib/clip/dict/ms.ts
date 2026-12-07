@@ -31,8 +31,10 @@ export const ms: Dictionary = {
     description: "Clip kreator PekanGame, siarkan di TikTok atau YouTube Shorts anda sendiri, dan dapat {min}–{max} bagi setiap 1,000 view yang disahkan. Untuk Malaysia dan Indonesia, dibayar setiap bulan ke bank anda.",
     descriptionPlain: "Clip kreator PekanGame, siarkan di TikTok atau YouTube Shorts anda sendiri, dan dibayar bagi setiap 1,000 view yang disahkan. Untuk Malaysia dan Indonesia.",
     ogTitle: "Clip kreator kami. Dibayar untuk setiap view.",
+    ogAccent: "Dibayar",
     ogRate: "{min}–{max} setiap 1,000 view disahkan",
-    ogFooter: "TikTok + Shorts · Malaysia & Indonesia",
+    ogKicker: "Oleh PekanGame · Malaysia & Indonesia",
+    ogLine: "Edit klip kreator PekanGame, siar di TikTok atau Shorts, dibayar setiap 1,000 view yang disahkan.",
   },
   landing: {
     eyebrow: "Oleh PekanGame · Malaysia dan Indonesia",

@@ -666,6 +666,19 @@ Grilled with the founder the same day (Q1–Q5).
 
 **Consequence to track.** TikTok App Review forms use the `/en/terms` and `/en/privacy` URLs. `llms.txt` and the landing describe YouTube Shorts, which is not built yet; the YouTube build lands before the launch. Content pages for search ("how to become a clipper") are not built; the URL scheme leaves room. A country part in the URL is added only when pay or rules differ by country.
 
+### 2026-12-07 addendum — the official logo kit; the share card follows its design (revises G6)
+
+**Context.** The founder delivered the PekanClip logo kit v1.0 (mark "F3 Clapperboard PC": violet clapper board, "PC" with cyan counter and play, striped arm; ink `#19192F`, paper `#F7F4EC`, violet `#6B38D4`, cyan `#57DFFE`). Its README is written for a plain static site: files at the site root and a `<head>` snippet. Here one Next.js app serves three hosts, and the root `/favicon.ico` is the partner portal's.
+
+**Decision.**
+- The kit's web files live under `reseller/public/images/clip/` and the PekanClip layout declares them (`icons`, `manifest`), so only the clippers host gets them; the snippet is not pasted. The interim "PC" icons are removed. The `.ico` is rebuilt to hold 16, 32 and 48 px (the kit's held 16 and 32).
+- The header logo (`ClipLogo`) is the kit's `pekanclip-horizontal.svg`, never redrawn in CSS; 48 px tall, 44 px when compact (the kit's 140 px minimum width).
+- **G6 revised:** the share card is drawn in the layout of the kit's `og/pekanclip-og-default` (logo, kicker, headline with the accent word in violet, one line, domain pill), per language, since the kit's PNG is Malay only. It states no rate, so it cannot go stale; the rate range stays in `llms.txt` and on the pages. The mascot card (placeholder art) and the per-campaign template are not used until there is creator art and a campaign page to share.
+
+**Rationale.** One drawing serves three languages; files in the repo, no upload system (the 2026-12-06 decision).
+
+**Consequence to track.** The card says "TikTok or Shorts": YouTube must ship before the launch, or the line changes. The kit's TikTok avatar and 1024 px app icon are used outside the repo (TikTok App Review, TikTok profile); the 120 px icon is for Google's OAuth consent screen.
+
 ### 2026-12-07 addendum — a clipper stays signed in for 30 days, across tabs
 
 **Context.** Preparing the TikTok App Review demo, the founder signed in, closed the tab, opened a new one and was signed out. The clipper token lived in `sessionStorage` like the partner portal's (ADR-009), which the browser clears when the tab closes, while the presence cookie stayed: the new tab looked signed in to `proxy.ts`, then the shell found no token and sent the clipper to sign in. On a phone, TikTok's consent can also return in another tab. Clippers move no money themselves (payouts are platform-opened tickets, a bank change alerts the admin), so the portal's per-tab rule costs them more than it protects.

@@ -28,9 +28,11 @@ export const en = {
     title: "PekanClip: get paid to clip TikTok and YouTube Shorts",
     description: "Clip PekanGame creators, post on your own TikTok or YouTube Shorts, and earn {min}–{max} per 1,000 verified views. For Malaysia and Indonesia, paid monthly to your bank.",
     descriptionPlain: "Clip PekanGame creators, post on your own TikTok or YouTube Shorts, and get paid per 1,000 verified views. For Malaysia and Indonesia.",
-    ogTitle: "Clip our creators. Get paid for every view.",
+    ogTitle: "Clip our creators. Get paid per view.",
+    ogAccent: "Get paid",
     ogRate: "{min}–{max} per 1,000 verified views",
-    ogFooter: "TikTok + Shorts · Malaysia & Indonesia",
+    ogKicker: "By PekanGame · Malaysia & Indonesia",
+    ogLine: "Edit PekanGame creator clips, post them on TikTok or Shorts, get paid for every 1,000 verified views.",
   },
   landing: {
     eyebrow: "By PekanGame · Malaysia and Indonesia",

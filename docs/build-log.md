@@ -2315,6 +2315,23 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 
 **Gotcha.** The name `ClipStatus` already meant a clip's status; the site status type is `ClipSiteStatus`.
 
+## 2026-12-07 — Release #993 (`staging` → `main`): the PekanClip set
+
+**Released (founder asked).** Merge `80fba996`; CI on `main` green apart from `docs-check` (the §14 release line, fixed by this entry's PR); the `deploy` job ran; box release `84985001`. Contents: #990, #991, #992; docs #989.
+
+**Prod checks (read-only).** Migrations `2026_12_06_300000_add_clip_like_counts` and `2026_12_06_400000_add_clipper_launched_at` ran (batch 98); `schedule:list` shows `clip:track`, `clipper:discard-unverified` and `clip:prune-snapshots` hourly; `clip_spike_like_pass_bp` 300, sign-ups closed, `clipper_launched_at` null; `/api/health` 200; `/api/clipper/status` returns `launched: false`. `clippers.pekangame.com`: `/`, `/id`, `/en/terms` 200, `/id` renders `lang="id"`, "RM1–RM5" with no `{min}`, `noindex`, canonical `/id`; `robots.txt` `Allow: /` with no sitemap; `llms.txt` 404; the share card (`/api/clip-og?lang=id`) and the PC favicon serve PNG. `reseller.pekangame.space/robots.txt` now answers `Allow: /` (was a 307 to `/login`).
+
+**Next (founder).** Sign in once on `reseller.pekangame.space` and on `clippers.pekangame.com` (the sign-in moved to the browser). Then TikTok App Review.
+
+## 2026-12-07 — PekanClip official logo kit (ADR-148 2026-12-07 addendum)
+
+**Why.** The founder delivered `pekanclip-logo-kit-v1.0`; it replaces the interim "PC" favicon, the typed header mark and the share card's layout.
+
+**Built (`feature/pekanclip-logo`).** Kit web files in `reseller/public/images/clip/` (favicon `.ico`/`.svg`/16/32, apple-touch 180, 192/512/maskable, `site.webmanifest` with `/images/clip/` paths and `start_url`), declared in the PekanClip layout; `ClipLogo` renders `pekanclip-horizontal.svg`; `/api/clip-og` redrawn in the kit's default-card layout with three new dictionary keys (`ogAccent`, `ogKicker`, `ogLine`; `ogFooter` removed); JetBrains Mono 700 TTF instance added for the kicker and domain pill; the mascot PNG and interim icons removed.
+
+**Verified.** Share card rendered in ms/id/en and compared by eye with the kit PNG (the English headline shortened to "Clip our creators. Get paid per view." to avoid a one-word last line). In Chrome on `clippers.localhost:3002`: header logo 152×48 inside the pill on desktop, fits at 375 px; `<head>` lists the kit icons and manifest (all 200); the portal host still serves its own `/favicon.ico`. Reseller tests 31/31, `tsc`, lint.
+
+**Gotcha.** Pillow sits in the user site-packages, so `python3 -I` cannot import it; the `.ico` was built from the kit's 16/32/48 PNGs with `append_images` so each size keeps its own drawing.
 
 ## 2026-12-07 — TikTok App Review preparation on production; a clipper stays signed in for 30 days (ADR-148 2026-12-07 addendum)
 
