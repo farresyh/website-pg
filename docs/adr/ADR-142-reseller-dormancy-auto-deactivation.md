@@ -72,3 +72,7 @@ A 7-day rule would have deactivated all three at some point, #3 before its first
 - With a 7-day period, resellers #1 and #2 would be warned four days after the switch is turned on and deactivated three days later. Re-check the period after the first month against how many reactivation requests come in.
 - An email to a reseller is a new kind of message from the platform (until now only invites, password resets and partner-application mail). Watch Plunk bounces.
 - If a per-reseller exemption is asked for, it is a column read by decision 21's candidate query, not a second switch.
+
+### 2026-12-07 addendum: one support number
+
+**Decision (founder, 2026-12-07).** Decision 25's reactivation WhatsApp number is dropped: a deactivated reseller is told the primary brand's Support WhatsApp number (Admin → Settings → Store, `affiliate_branding.support_phone`), read by `ResellerAccountStatus::denial()`. Both held the same number on production; two fields for one number would drift. `platform_settings.reseller_support_whatsapp` is dropped.
