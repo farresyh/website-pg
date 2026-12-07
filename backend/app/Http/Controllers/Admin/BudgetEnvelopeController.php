@@ -50,9 +50,7 @@ class BudgetEnvelopeController extends Controller
             'directors' => $options(PaidFrom::directors()),
             'fund_types' => $options(FundType::cases()),
             'expense_categories' => $options(ExpenseCategory::cases()),
-            'loan_balances' => collect($this->envelopes->loanBalances())
-                ->map(fn (int $balance, string $director) => ['counterparty' => $director, 'label' => PaidFrom::from($director)->label(), 'balance_sen' => $balance])
-                ->values(),
+            'loan_balances' => $this->envelopes->loanBalanceRows(),
             // ADR-118 V12: the KOL campaigns an Advertising payment can be tagged to.
             'campaigns' => Campaign::query()->with('fees')->orderByDesc('id')->get()->map(fn (Campaign $c) => [
                 'id' => $c->id,

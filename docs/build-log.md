@@ -2437,3 +2437,17 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 **Not done.** The sections' own cards still use the older TailAdmin classes (`gray-*`, `brand-*`); a restyle onto the ADR-104 tokens is separate work.
 
 **Verified.** Tests first (red: the reactivation message lacked the number), then `php artisan test` 4746/4746; admin `tsc`, `lint`, `npm test`; local browser: every tab's sections, `?tab=resellers`, no page errors; local dev DB migrated.
+
+## 2026-12-07 — Accounting Overview, the Monthly Summary in sections, the month close as steps (ADR-083 2026-12-07 addendum)
+
+**Why.** The founder found Accounting hard to read and wants a fellow director to understand each page. The Summary was one flat table of 29 lines mixing profit and loss with capital movements and balances, and Accounting had no landing page. Decisions (founder, then a stress test against the code) are in the ADR addendum.
+
+**What shipped.**
+- `MonthlyAccountingSummaryService::PROFIT_TERMS`, `SECTIONS`, `DETAIL_OF` and `revenueSen()`. `operatingProfit()` now sums `PROFIT_TERMS`, so the sections a page draws and the profit the close allocates are one list. The month close preview returns them, plus `revenue_sen` and `warnings`.
+- The preview catches the marketing-voucher sweep's `ValidationException` and returns it as a warning; the close still sweeps and refuses (`closeBlocker()`). Before, one uncharged voucher (dev DB: VC-WP4CMA18) turned the whole Summary into an error. Production had none (read-only, 2026-12-07).
+- `GET /api/accounting/overview` (`AccountingOverviewService`, Super Admin): the month from the preview; a six-month trend from closes' stored `profit_lines` and `operating_profit_sen`; the money position from the latest close's stored equation (labels from `MonthEndPackLabels::position()`); envelopes with the month's change; director loans (`BudgetEnvelopeService::loanBalanceRows()`, now shared with the Envelope Ledger); settlement counts by gateway and status. A comparison only between two closed months.
+- Admin: `/admin/accounting` (new Overview, first in the menu); the Monthly Summary rebuilt (KPI cards, "Explained" sections with a note under each line and lines at RM 0.00 folded, a "Bukku lines" view with Copy all); the month close as five numbered `<details>` steps (proof, bank balances, profit shared out, do the records agree, the accountant's pack), the proof list showing five at a time. The month is in the URL (`?year=&month=`). `CashEquationTable`, `ProofGapsList` and `MonthEndPackPanel` moved onto the ADR-104 tokens.
+
+**Verified.** Tests first (red: missing constants, 404 on the route, 422 on the preview), then `MonthlySummarySectionsTest` and `AccountingOverviewControllerTest`; admin `tsc`, `lint`, `npm test`. Local browser against the dev DB: Overview for December (open, the voucher warning) and September (closed), the Summary for September (closed) and October (open, blocked by the voucher; the open-month form checked with the blocker removed from the response in the browser, no DB write), dark mode, 390 px with no horizontal scroll, no page errors.
+
+**Not done.** Supplier Funding, Payment Settlements, the Transaction Register, their detail pages and the Envelope Ledger still use TailAdmin classes; the next PR restyles them and adds the Accounting folders to the admin's colour-class test.
