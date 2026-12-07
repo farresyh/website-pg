@@ -857,10 +857,9 @@ feature.** Every open item, sorted by what it needs to finish. Re-verify
 before building.
 
 **A. Buildable now: code, no new design**
-- Nothing at the moment (2026-12-06): every open item waits on a founder action (C), a grill (B) or a trigger (D).
+- **83** Marketing vouchers charged to the Marketing Budget envelope ([ADR-153](./adr/ADR-153-marketing-vouchers-charged-to-an-envelope.md), Accepted 2026-12-07 after a grill S1–S7 and a code-trace stress test). Money-critical, test-first. Details below.
 
 **B. Needs a short grill / ADR addendum first**
-- **83** Admin-issued (marketing) vouchers: the trigger fired on 2026-12-02 (three RM43 "Room UC - KLUQ" gift vouchers). Grill revoke/expiry give-back together with how a marketing voucher's cost reaches the Marketing Budget envelope and its KOL campaign. Details below.
 - **150** Promote Membership and Night Market to buyers: an order-status-page banner first, then a receipt line once the founder has asked the lawyer. Details below.
 
 **C. Founder actions (no code)**
@@ -1057,6 +1056,19 @@ before building.
     such a voucher posts nothing to the Marketing Budget envelope (its cost
     reduces operating profit before the month-close allocation) and is not
     linked to its campaign.
+    **Designed 2026-12-07:** [ADR-153](./adr/ADR-153-marketing-vouchers-charged-to-an-envelope.md)
+    (grill S1–S7 with the founder, then a code-trace and production stress
+    test). Build, test-first: the `MarketingVoucherCost` seam (charge at
+    issue, return on revoke, expiry and restore after expiry, envelope and
+    platform ledger together, idempotent), the `marketing_voucher` posting
+    type and its readers (operating profit, profit bridge, envelope
+    identity, evidence gate, month-end pack, summary page), the expiry
+    sweep (daily task and month close), revoke refusing an expired voucher,
+    owned brands only and a required expiry (default 3 months, panel
+    setting), `vouchers.campaign_id` and the campaign readers (customer-paid
+    sales, qualified customers, voucher cost, CAC), a concurrency proof, and
+    the one-off command that charges vouchers 46, 47 and 50 in December
+    before it is closed.
 
 85. **Membership renewal reminder on WhatsApp** ([ADR-068](./adr/ADR-068-self-serve-membership-subscription-payment.md)
     2026-11-29 addendum, which replaces decisions 15–19 of its 2026-10-13
