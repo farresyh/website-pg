@@ -25,25 +25,24 @@ export default function MembershipLanding({ offer, onSignIn }: { offer: Membersh
   const compareRef = useRef<HTMLElement>(null);
   const finalCtaRef = useRef<HTMLElement>(null);
   const [heroGone, setHeroGone] = useState(false);
-  const [inView, setInView] = useState({ compare: false, final: false });
+  const [compareInView, setCompareInView] = useState(false);
+  const [reachedEnd, setReachedEnd] = useState(false);
 
   // Mobile sticky bar: once the hero's button has scrolled up out of view,
-  // and not while the comparison or the final call to action is on screen.
+  // not while the comparison is on screen, and never from the final call to
+  // action on (its huge top margin counts "scrolled past" as reached).
   useEffect(() => {
     const hero = new IntersectionObserver(([e]) => setHeroGone(!e.isIntersecting && e.boundingClientRect.top < 0));
-    const sections = new IntersectionObserver((entries) =>
-      setInView((now) => {
-        const next = { ...now };
-        for (const e of entries) next[e.target === compareRef.current ? "compare" : "final"] = e.isIntersecting;
-        return next;
-      }),
-    );
+    // The comparison counts only while it crosses the middle of the screen, not its last line at the top.
+    const compare = new IntersectionObserver(([e]) => setCompareInView(e.isIntersecting), { rootMargin: "-40% 0px -40% 0px" });
+    const end = new IntersectionObserver(([e]) => setReachedEnd(e.isIntersecting), { rootMargin: "100000px 0px 0px 0px" });
     if (heroCtaRef.current) hero.observe(heroCtaRef.current);
-    if (compareRef.current) sections.observe(compareRef.current);
-    if (finalCtaRef.current) sections.observe(finalCtaRef.current);
+    if (compareRef.current) compare.observe(compareRef.current);
+    if (finalCtaRef.current) end.observe(finalCtaRef.current);
     return () => {
       hero.disconnect();
-      sections.disconnect();
+      compare.disconnect();
+      end.disconnect();
     };
   }, []);
 
@@ -247,7 +246,7 @@ export default function MembershipLanding({ offer, onSignIn }: { offer: Membersh
         </a>
       </section>
 
-      {heroGone && !inView.compare && !inView.final && (
+      {heroGone && !compareInView && !reachedEnd && (
         <div className="fixed inset-x-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-40 lg:hidden">
           <Button href="#compare" className="w-full justify-center">
             Choose a pass · from RM{cheapest.feeRm.toFixed(2)}
