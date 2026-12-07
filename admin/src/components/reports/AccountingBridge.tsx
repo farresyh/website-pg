@@ -52,7 +52,6 @@ export function ProfitBridge({ bridge }: { bridge: ReportProfitBridge }) {
     line("Bank transfer fees", bridge.bank_transfer_fees),
     line("Affiliate tier fees", bridge.affiliate_tier_fees),
     line("Voucher breakage", bridge.voucher_breakage, "Unspent balance of expired or revoked vouchers"),
-    line("Admin-issued vouchers", bridge.admin_issued_vouchers),
     line("Supplier manual adjustments", bridge.supplier_manual_adjustments),
     line("Reseller rebates", bridge.reseller_rebates, "Milestone rebates earned in this range, less rewards that lapsed unclaimed (a revenue reduction)"),
     line("Reseller rebate breakage", bridge.reseller_rebate_breakage, "Rebate credit forfeited when a reseller account was closed"),

@@ -23,7 +23,6 @@ export interface MonthlyAccountingSummary {
   affiliate_commission_expense_sen: number;
   affiliate_tier_fees_sen: number;
   voucher_breakage_sen: number;
-  admin_issued_vouchers_sen: number;
   supplier_manual_adjustments_sen: number;
   failed_order_credit_issued_sen: number;
   /** ADR-004 2026-11-12 addendum: information only, a liability settled with cash. */
@@ -36,6 +35,8 @@ export interface MonthlyAccountingSummary {
   reseller_wallet_balance_sen: number;
   /** Information only: already taken out of their envelopes, never subtracted from operating profit. */
   envelope_manual_expenses_sen: number;
+  /** ADR-153 decision 9: marketing voucher charges less returns this month; information only. */
+  marketing_vouchers_envelope_sen: number;
   /** ADR-118 V12/V13: journal lines only, never in operating profit (the payment already left its envelope). */
   kol_fees_accrued_sen: number;
   kol_fees_paid_sen: number;

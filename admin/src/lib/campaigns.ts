@@ -37,6 +37,8 @@ export interface Scorecard {
   attributed_only: OrderBucket;
   discount_sen: number;
   fees_accrued_sen: number;
+  /** ADR-153: charges less returns of the marketing vouchers given for this campaign. */
+  voucher_cost_sen: number;
   cac_sen: number | null;
   net_sen: number;
   codes: CodeScore[];

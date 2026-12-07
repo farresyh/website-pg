@@ -44,6 +44,19 @@ export interface VoucherIndexResponse {
     expired: VoucherStat;
   };
   vouchers: Voucher[];
+  marketing: MarketingVoucherSettings;
+}
+
+/** ADR-153: the envelope admin-issued vouchers are charged to, and the create form's default expiry. */
+export interface MarketingVoucherSettings {
+  envelope_id: number | null;
+  expiry_months: number;
+  envelopes: { id: number; name: string }[];
+  campaigns: { id: number; name: string; affiliate_id: number }[];
+}
+
+export function saveMarketingVoucherSettings(values: { marketing_voucher_envelope_id?: number; marketing_voucher_expiry_months?: number }) {
+  return apiFetch<MarketingVoucherSettings>("/api/vouchers/marketing-settings", { method: "PATCH", body: values });
 }
 
 export type VoucherRedemptionStatus = "reserved" | "committed" | "restored";
@@ -125,10 +138,13 @@ export interface CreateVoucherValues {
   customer_phone?: string | null;
   amount: number;
   reason: string;
-  expires_at?: string | null;
+  // ADR-153 decision 3: required, so the unspent part comes back to the envelope.
+  expires_at: string;
   idempotency_key: string;
-  // ADR-060 PR-4d: required — the brand this voucher is redeemable on.
+  // ADR-060 PR-4d: required — the brand this voucher is redeemable on (ADR-153: our own brands only).
   affiliate_id: number;
+  // ADR-153 decision 12: the KOL campaign it was given for, if any.
+  campaign_id?: number | null;
 }
 
 export function listVouchers() {
