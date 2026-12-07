@@ -2398,3 +2398,9 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 
 **Verified.** `php artisan test` 4749/4749 (three new offer/setting tests); admin and storefront `tsc` + `lint`; storefront `npm test` (106 pass); Playwright on the dev server at 1440 and 390 wide: RM100 / RM300 / RM600 states against the PNGs, the custom amount, the sticky bar over the steps, "Choose" opening the subscribe step with that pass; no page errors.
 
+## 2026-12-07 — Release #1003 (`staging` → `main`): marketing vouchers, partial member quota, membership page v3.1
+
+**Released (founder asked).** Merge `4f38fded`; box release `85044260`. CI on `main` green apart from `docs-check` (the §14 release line, fixed by this entry's PR). Contents: #998 (the #997 release record), #999/#1000 (ADR-153), #1001 (partial member quota), #1002 (membership page v3.1).
+
+**Prod checks (read-only).** The three migrations ran (`add_marketing_voucher_cost`, `add_member_quota_sen_to_orders`, `add_membership_reward_game_to_platform_settings`). All 42 member orders have `member_quota_sen` backfilled. `membership_reward_game_id` = 1 (Mobile Legends Malaysia). `marketing_voucher_envelope_id` is still null and expiry months 3: the founder sets the envelope in Vouchers → Marketing voucher settings. Three marketing vouchers issued before ADR-153 are uncharged (46, 47, 50, RM43 each), for `app:charge-marketing-vouchers` once the envelope is set. Plans are still named Tier 1 / Tier 2.
+
