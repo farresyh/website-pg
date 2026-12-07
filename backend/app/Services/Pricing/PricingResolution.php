@@ -57,5 +57,7 @@ final readonly class PricingResolution
         public ?float $wholesaleMarkupPct = null,
         public ?float $markupPercent = null,
         public ?int $nightMarketCardId = null,
+        // ADR-027 2026-12-07 addendum, decision 3: what a Member order debits from the quota.
+        public ?int $memberQuotaSen = null,
     ) {}
 }

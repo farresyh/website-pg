@@ -45,6 +45,31 @@ final class MembershipPricingService
     }
 
     /**
+     * ADR-027 2026-12-07 addendum, decisions 1–2: the one place a member
+     * price meets the quota. Quota is member-price sen (decision 7). Enough
+     * quota: the member price, debiting it. Less: the saving on the quota's
+     * share only, floored (rounding stays with the platform), debiting all
+     * that is left; never below the member price. No saving: null, a plain
+     * Standard order.
+     *
+     * @return array{price_sen: int, quota_sen: int}|null
+     */
+    public function priceWithinQuota(int $standardSen, int $memberSen, int $quotaRemainingSen): ?array
+    {
+        if ($memberSen >= $standardSen || $memberSen <= 0) {
+            return null;
+        }
+
+        if ($memberSen <= $quotaRemainingSen) {
+            return ['price_sen' => $memberSen, 'quota_sen' => $memberSen];
+        }
+
+        $savingSen = $quotaRemainingSen > 0 ? intdiv(($standardSen - $memberSen) * $quotaRemainingSen, $memberSen) : 0;
+
+        return $savingSen > 0 ? ['price_sen' => $standardSen - $savingSen, 'quota_sen' => $quotaRemainingSen] : null;
+    }
+
+    /**
      * 2026-09-20 addendum — the one representative package a hypothetical
      * discount_percent is evaluated against, both for the admin preview
      * (`MembershipPlanController::preview()`, extracted here so it's no

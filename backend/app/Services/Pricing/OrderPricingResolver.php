@@ -83,7 +83,7 @@ final class OrderPricingResolver
             $affiliateMarkupPct,
         );
 
-        $member = $this->resolveMember($membershipId, $costPriceSen, $packageMarkupPercent);
+        $member = $this->resolveMember($membershipId, $costPriceSen, $packageMarkupPercent, $breakdown->sellingPrice);
 
         // ADR-141 decision 14: the lower of the member price (or Standard) and the card wins.
         // A tie keeps the member/Standard price, so the card stays unused.
@@ -113,6 +113,7 @@ final class OrderPricingResolver
                 normalSellingPriceSen: $breakdown->sellingPrice,
                 membershipId: $member['membershipId'],
                 memberDiscountPercent: $member['discountPercent'],
+                memberQuotaSen: $member['quotaSen'],
                 // ADR-105 decision 3 — freeze the package's own
                 // markup_percent at this moment, so a later resend
                 // reconciles against what this order was actually priced
@@ -189,15 +190,16 @@ final class OrderPricingResolver
     }
 
     /**
-     * Ported verbatim from CheckoutService::resolveMemberPricingFor().
      * Returns null (standard pricing applies) for three reasons treated
-     * identically — no membership, plan missing (defensive only), or
-     * quota insufficient for this order (the confirmed 2026-08-29
-     * fallback; checkout is never blocked over it).
+     * identically — no membership, plan missing (defensive only), or no
+     * saving left within the quota. Short quota prices the order with the
+     * saving on the quota's share only (ADR-027 2026-12-07 addendum,
+     * replacing the 2026-09-20 all-or-nothing fallback); checkout is never
+     * blocked over it.
      *
-     * @return array{membershipId: int, memberPriceSen: int, discountPercent: float}|null
+     * @return array{membershipId: int, memberPriceSen: int, discountPercent: float, quotaSen: int}|null
      */
-    private function resolveMember(?int $membershipId, int $costPriceSen, float $packageMarkupPercent): ?array
+    private function resolveMember(?int $membershipId, int $costPriceSen, float $packageMarkupPercent, int $standardPriceSen): ?array
     {
         if ($membershipId === null) {
             return null;
@@ -216,14 +218,13 @@ final class OrderPricingResolver
             $discountPercent,
         );
 
-        if ($memberPriceSen > $membership->quota_remaining_sen) {
-            return null;
-        }
+        $quote = $this->membershipPricing->priceWithinQuota($standardPriceSen, $memberPriceSen, $membership->quota_remaining_sen);
 
-        return [
+        return $quote === null ? null : [
             'membershipId' => $membership->id,
-            'memberPriceSen' => $memberPriceSen,
+            'memberPriceSen' => $quote['price_sen'],
             'discountPercent' => $discountPercent,
+            'quotaSen' => $quote['quota_sen'],
         ];
     }
 }

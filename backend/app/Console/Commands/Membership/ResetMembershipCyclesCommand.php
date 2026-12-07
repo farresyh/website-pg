@@ -35,7 +35,7 @@ use Illuminate\Support\Facades\Log;
 #[Description('Flip expired memberships to Expired, then refill quota_remaining_sen and advance cycle_started_at for every active membership whose 30-day cycle has elapsed.')]
 class ResetMembershipCyclesCommand extends Command
 {
-    private const CYCLE_DAYS = 30;
+    public const CYCLE_DAYS = 30;
 
     public function handle(): int
     {

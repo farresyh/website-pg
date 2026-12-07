@@ -109,6 +109,7 @@ final class OrderFactory
                 'pricing_basis' => $draft->pricing->basis->value,
                 'membership_id' => $draft->pricing->membershipId,
                 'member_discount_percent' => $draft->pricing->memberDiscountPercent,
+                'member_quota_sen' => $draft->pricing->memberQuotaSen,
                 'markup_percent' => $draft->pricing->markupPercent,
                 'normal_selling_price' => $draft->pricing->normalSellingPriceSen,
                 'night_market_card_id' => $draft->pricing->nightMarketCardId,

@@ -319,6 +319,7 @@ final class CampaignService
             normalSellingPriceSen: $pricing->normalSellingPriceSen,
             membershipId: $pricing->membershipId,
             memberDiscountPercent: $pricing->memberDiscountPercent,
+            memberQuotaSen: $pricing->memberQuotaSen,
             wholesaleMarkupPct: $pricing->wholesaleMarkupPct,
             markupPercent: $pricing->markupPercent,
         ));

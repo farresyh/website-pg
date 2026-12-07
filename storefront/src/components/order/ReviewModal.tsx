@@ -333,7 +333,8 @@ export default function ReviewModal({
   // Quota transparency (2026-09-20): the real, authoritative signal that
   // this order fell back to standard price — `member_discount_percent`
   // is null whenever `OrderPricingResolver::resolveMember()` returned
-  // null, which for a signed-in member means quota was insufficient
+  // null, which for a signed-in member means no quota is left (ADR-027
+  // 2026-12-07 addendum: a short quota still gets its share)
   // (the only other null-cause, "not a member", can't apply here since
   // `isMember` is already true). Only shown once `preview` has actually
   // loaded, so it never flashes based on stale/fallback pricing.
@@ -345,6 +346,11 @@ export default function ReviewModal({
   // charged at member price, so the "Member Price" row/strikethrough
   // never mislabels a quota-exceeded order that fell back to standard.
   const chargedAsMember = preview ? preview.member_discount_percent !== null : isMemberPrice;
+  // ADR-027 2026-12-07 addendum: a member price above the remaining quota is
+  // a partial one (a full one never exceeds it), so say where it stops.
+  const memberPriceStopsAtQuota =
+    chargedAsMember && promoCode === null && preview !== null && quotaRemainingRm != null
+      && preview.selling_price_sen / 100 > quotaRemainingRm;
   const voucherDiscountRm = preview ? preview.voucher_discount_sen / 100 : fallbackDiscountRm;
   // ADR-118 V4: the customer sees the RM saved, never the percentage.
   const promoSavedRm = preview && promoCode ? preview.promo_discount_sen / 100 : 0;
@@ -621,10 +627,13 @@ export default function ReviewModal({
         </div>
 
         {quotaFellBackToStandard && (
-          <p className="mx-6 mb-4 rounded-md border-2 border-danger bg-danger-container px-3 py-2 text-[12.5px] leading-relaxed text-on-danger-container">
-            {quotaRemainingRm != null
-              ? `Your remaining member quota (RM${quotaRemainingRm.toFixed(2)}) isn't enough for this package — it's charged at the standard price.`
-              : "This package exceeds your remaining member quota — it's charged at the standard price."}
+          <p className="mx-6 mb-4 rounded-md border-2 border-ink bg-surface-container px-3 py-2 text-[12.5px] leading-relaxed text-on-surface-variant">
+            Your member quota for this cycle is used up, so this order is at the standard price.
+          </p>
+        )}
+        {memberPriceStopsAtQuota && (
+          <p className="mx-6 mb-4 rounded-md border-2 border-ink bg-surface-container px-3 py-2 text-[12.5px] leading-relaxed text-on-surface-variant">
+            Your member discount covers the first RM{quotaRemainingRm!.toFixed(2)} of this order, the quota you have left this cycle.
           </p>
         )}
 

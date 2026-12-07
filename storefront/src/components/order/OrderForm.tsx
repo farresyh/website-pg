@@ -49,7 +49,7 @@ interface OrderFormProps {
    * `null` for a guest.
    */
   memberPackages?: GamePackage[] | null;
-  memberSession?: { tierName: string | null; email: string | null; quotaRemainingRm: number | null } | null;
+  memberSession?: { tierName: string | null; email: string | null; quotaRemainingRm: number | null; quotaResetsAt: string | null } | null;
   ssrMembershipToken?: string | null;
   /** ADR-131 decision 20: false on a branded domain not yet approved for payments. */
   paymentsEnabled?: boolean;
@@ -102,6 +102,7 @@ export default function OrderForm({
     tierName: string | null;
     email: string | null;
     quotaRemainingRm: number | null;
+    quotaResetsAt: string | null;
   } | null>(
     ssrMembershipToken
       ? {
@@ -109,6 +110,7 @@ export default function OrderForm({
           tierName: ssrMemberSession?.tierName ?? null,
           email: ssrMemberSession?.email ?? null,
           quotaRemainingRm: ssrMemberSession?.quotaRemainingRm ?? null,
+          quotaResetsAt: ssrMemberSession?.quotaResetsAt ?? null,
         }
       : null,
   );
@@ -119,6 +121,7 @@ export default function OrderForm({
   // so a member sees a package will fall back to standard price BEFORE
   // checkout, not as a surprise after paying.
   const quotaRemainingRm = activeSession?.quotaRemainingRm ?? null;
+  const quotaResetsAt = activeSession?.quotaResetsAt ?? null;
 
   useEffect(() => {
     if (!membershipToken) return;
@@ -146,11 +149,12 @@ export default function OrderForm({
             tierName: me.membership?.tierName ?? null,
             email: me.email,
             quotaRemainingRm: me.membership?.quotaRemainingRm ?? null,
+            quotaResetsAt: me.membership?.quotaResetsAt ?? null,
           });
         }
       })
       .catch(() => {
-        if (!cancelled) setMemberSession({ token: membershipToken, tierName: null, email: null, quotaRemainingRm: null });
+        if (!cancelled) setMemberSession({ token: membershipToken, tierName: null, email: null, quotaRemainingRm: null, quotaResetsAt: null });
       });
     return () => {
       cancelled = true;
@@ -646,6 +650,7 @@ export default function OrderForm({
             selectedId={selectedPackageId}
             onSelect={handleSelectPackage}
             quotaRemainingRm={quotaRemainingRm}
+            quotaResetsAt={quotaResetsAt}
           />
           {packages.length === 0 && <p className="text-sm text-on-surface-variant">No packages available for this game yet.</p>}
         </StepCard>

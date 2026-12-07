@@ -33,9 +33,11 @@ final class OrderPaymentReceiptMessage
 
         $lines = [['Price', $order->selling_price + $order->promo_discount_sen]];
 
-        // Decision 8: a label only; neither saving is stored on the order.
-        if ((float) $order->member_discount_percent > 0) {
-            $lines[] = ['Member price ('.rtrim(rtrim((string) $order->member_discount_percent, '0'), '.').'% off)', null];
+        // Decision 8: a label only, so the lines still sum to the total. The
+        // saving is normal − selling (ADR-027 2026-12-07 addendum, decision 5):
+        // `member_discount_percent` is the tier's cut of the markup, not a price saving.
+        if ((float) $order->member_discount_percent > 0 && $order->normal_selling_price > $order->selling_price) {
+            $lines[] = ['Member price (you saved '.self::rm($order->normal_selling_price - $order->selling_price).')', null];
         } elseif ($order->night_market_card_id !== null) {
             $lines[] = ['Night Market card', null];
         }
