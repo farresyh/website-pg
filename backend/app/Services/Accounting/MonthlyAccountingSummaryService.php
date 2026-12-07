@@ -161,17 +161,70 @@ final class MonthlyAccountingSummaryService
      */
     public static function operatingProfit(array $lines): int
     {
-        return $lines['sales_revenue_sen']
-            + $lines['membership_revenue_sen']
-            - $lines['cogs_sen']
-            + $lines['payment_processing_gain_loss_sen']
-            - $lines['bank_transfer_fees_sen']
-            - $lines['affiliate_commission_expense_sen']
-            + $lines['affiliate_tier_fees_sen']
-            + $lines['voucher_breakage_sen']
-            + $lines['supplier_manual_adjustments_sen']
-            - $lines['reseller_rebates_sen']
-            + $lines['reseller_rebate_breakage_sen'];
+        $sum = 0;
+        foreach (self::PROFIT_TERMS as $key => $sign) {
+            $sum += $sign * $lines[$key];
+        }
+
+        return $sum;
+    }
+
+    /**
+     * ADR-083 2026-12-07 addendum, decision 5: what operating profit adds (+1)
+     * or subtracts (−1). The one list `operatingProfit()` sums and the
+     * Monthly Summary draws its profit-and-loss signs from.
+     */
+    public const PROFIT_TERMS = [
+        'sales_revenue_sen' => 1,
+        'membership_revenue_sen' => 1,
+        'cogs_sen' => -1,
+        'payment_processing_gain_loss_sen' => 1,
+        'bank_transfer_fees_sen' => -1,
+        'affiliate_commission_expense_sen' => -1,
+        'affiliate_tier_fees_sen' => 1,
+        'voucher_breakage_sen' => 1,
+        'supplier_manual_adjustments_sen' => 1,
+        'reseller_rebates_sen' => -1,
+        'reseller_rebate_breakage_sen' => 1,
+    ];
+
+    /**
+     * The same decision: every line the Summary shows, in display order, by
+     * section. Only `profit` lines can be profit terms; a new line above
+     * must be placed here too (MonthlySummarySectionsTest).
+     */
+    public const SECTIONS = [
+        'profit' => [
+            // A detail line follows the term it explains (DETAIL_OF).
+            'sales_revenue_sen', 'gross_sales_sen', 'promo_discounts_sen', 'membership_revenue_sen',
+            'cogs_sen', 'cogs_at_order_cost_sen', 'cogs_funding_difference_sen',
+            'payment_processing_gain_loss_sen', 'bank_transfer_fees_sen', 'affiliate_commission_expense_sen',
+            'affiliate_tier_fees_sen', 'voucher_breakage_sen', 'supplier_manual_adjustments_sen',
+            'reseller_rebates_sen', 'reseller_rebate_breakage_sen',
+        ],
+        'moved' => [
+            'supplier_prepaid_topup_sen', 'pay_after_supplier_payments_sen', 'failed_order_credit_issued_sen',
+            'failed_order_credit_refunded_sen', 'drawdowns_not_in_cogs_sen',
+        ],
+        'envelopes' => [
+            'envelope_manual_expenses_sen', 'marketing_vouchers_envelope_sen', 'kol_fees_accrued_sen',
+            'kol_fees_paid_sen', 'clip_fees_accrued_sen', 'clip_fees_paid_sen',
+        ],
+        'balances' => ['reseller_wallet_balance_sen', 'kol_prepaid_balance_sen', 'clip_fees_payable_sen'],
+    ];
+
+    /** Lines that explain a profit term, drawn under it without a sign of their own. */
+    public const DETAIL_OF = [
+        'gross_sales_sen' => 'sales_revenue_sen',
+        'promo_discounts_sen' => 'sales_revenue_sen',
+        'cogs_at_order_cost_sen' => 'cogs_sen',
+        'cogs_funding_difference_sen' => 'cogs_sen',
+    ];
+
+    /** @param  array<string, int>  $lines  a month's lines, live or a close's stored `profit_lines` */
+    public static function revenueSen(array $lines): int
+    {
+        return $lines['sales_revenue_sen'] + $lines['membership_revenue_sen'];
     }
 
     /**

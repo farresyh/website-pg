@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AccountingEvidenceController;
+use App\Http\Controllers\Admin\AccountingOverviewController;
 use App\Http\Controllers\Admin\AdminUserController;
 use App\Http\Controllers\Admin\AffiliateController;
 use App\Http\Controllers\Admin\AffiliateImpersonationController;
@@ -1066,6 +1067,8 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         // ADR-083 2026-11-25 addendum, decision 6: late proof or a written reason, allowed on a closed month.
         Route::post('/evidence', [AccountingEvidenceController::class, 'store']);
         Route::get('/evidence/{evidence}/file', [AccountingEvidenceController::class, 'download']);
+        // ADR-083 2026-12-07 addendum: the Accounting Overview, the section's landing page.
+        Route::get('/overview', [AccountingOverviewController::class, 'show']);
         Route::get('/month-close', [MonthCloseController::class, 'show']);
         Route::post('/month-close', [MonthCloseController::class, 'store']);
         Route::post('/month-close/{close}/reopen', [MonthCloseController::class, 'reopen']);

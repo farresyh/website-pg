@@ -13,6 +13,7 @@ use App\Services\Voucher\MarketingVoucherCost;
 use App\Support\MalaysiaTime;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -50,8 +51,16 @@ final class MonthCloseService
     {
         $close = $this->activeClose($year, $month);
         // ADR-153 decision 6: before anything is read, so the preview and the close see the same position.
+        // ADR-083 2026-12-07 addendum, decision 9: a voucher the sweep can't return is a warning here, never a
+        // broken page; the close sweeps again and refuses (closeBlocker()).
+        $warnings = [];
         if ($close === null) {
-            $this->marketingVouchers->sweepExpired();
+            try {
+                $this->marketingVouchers->sweepExpired();
+            } catch (ValidationException $e) {
+                $warnings[] = collect($e->errors())->flatten()->first() ?? $e->getMessage();
+                Log::warning('Month close preview: marketing voucher sweep failed', ['period' => sprintf('%04d-%02d', $year, $month), 'error' => $e->getMessage()]);
+            }
         }
         $lines = $this->summary->forPeriod($year, $month);
         // Decision 3 of the 2026-11-25 Monthly Summary speed addendum: stored figures, not a recompute per earlier month.
@@ -67,6 +76,12 @@ final class MonthCloseService
             'label' => self::label($year, $month),
             // One forPeriod() per page: the journal lines travel with the close.
             'lines' => $lines,
+            // ADR-083 2026-12-07 addendum, decisions 5 and 10: the page draws these; it adds nothing up itself.
+            'line_sections' => MonthlyAccountingSummaryService::SECTIONS,
+            'profit_terms' => MonthlyAccountingSummaryService::PROFIT_TERMS,
+            'detail_of' => MonthlyAccountingSummaryService::DETAIL_OF,
+            'revenue_sen' => MonthlyAccountingSummaryService::revenueSen($lines),
+            'warnings' => $warnings,
             'blocked_reason' => $close === null ? $this->blockedReason($year, $month, $proofGaps) : null,
             'proof_gaps' => $proofGaps,
             'operating_profit_sen' => $lines['operating_profit_sen'],
