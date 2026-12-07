@@ -2367,3 +2367,19 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 **Gotchas.** Nine test fixtures built `new VoucherService(new LedgerService)`; they now resolve it from the container. `balanceAsOf(now)` misses a redemption made in the same second, so a revoke returns `remaining` (revoke refuses an open redemption) and only an expiry uses the balance at `expires_at`.
 
 **After release (founder).** In Vouchers → Marketing voucher settings choose Marketing Budget (expiry 3 months). Then on the box run `php artisan app:charge-marketing-vouchers --dry-run`, then without `--dry-run` (vouchers 46, 47 and 50, −RM43 each, dated their issue day), before closing December. Tell the accountant with the December pack: the statutory figures are unchanged, only the internal allocation moved.
+
+## 2026-12-07 — Member discount stops at the remaining quota (ADR-027 2026-12-07 addendum)
+
+**Why.** A customer subscribed to buy a RM700 package, then learnt no order above the quota (RM605) gets a member price. The catalog had shown every package's full member saving, including 89 of 1,215 member-priced packages above the top quota, while `OrderPricingResolver::resolveMember()` dropped such an order to the standard price.
+
+**Built (`feature/membership-partial-quota`).**
+- `MembershipPricingService::priceWithinQuota()`: the one function; short quota saves `floor((S − M) × Q ÷ M)` and debits all of `Q`. Used by the resolver (checkout, voucher and promo preview) and the catalog.
+- `orders.member_quota_sen` stores the debit; `CheckoutService::reserveAll()` reserves it instead of `selling_price`. The migration backfills member orders with `selling_price` (what they debited). Restore paths read the debit row, unchanged.
+- Catalog: the full member price stays cached; the quota (visitor: best tier's full quota; member: their remaining one) is applied per request. No saving left drops `member_price_sen`.
+- `/api/membership/me` returns `quota_resets_at`. Storefront: the card's red "exceeds quota" note is gone; a member with no quota left sees "used up · resets {date}" under the quota strip; the review modal says where a partial discount stops.
+- Pre-existing bug fixed: the payment receipt said "Member price (70% off)", printing the tier's cut of the markup; it now shows "you saved RMx". The admin order card's row is relabelled "Tier discount on markup" (its "Margin Given Up" row already showed the RM).
+
+**Verified.** Red first (unit, checkout, catalog, `/me`, receipt), then `php artisan test` 4746/4746, MySQL `CheckoutReservationRace` + `MembershipQuota` concurrency 3/3, storefront and admin `tsc` + `lint`, dev DB migrated (backup taken first).
+
+**Deviation from the agreed card states.** The "quota used up · resets" note sits once under the quota strip, not on each card: with no quota left the catalog sends no member price, so a card can't tell a game with member pricing from one without.
+
