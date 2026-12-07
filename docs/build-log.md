@@ -2489,3 +2489,13 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 **Verified.** Guard red then green; admin `tsc`, `lint`, `npm test`. Local browser on a throwaway sqlite backend: the five pages in light and dark at 1280 and 390 px (no horizontal scroll) and the Affiliate Manage modal in dark (no white surface).
 
 **Next.** Games and Membership; Customer Analytics and SEO; CS knowledge, Joki and the middleware panel.
+
+## 2026-12-08 — Games and Membership off TailAdmin (ADR-104)
+
+**Why.** The third remaining TailAdmin restyle PR: Games & Packages (with its edit, combo, reorder, login-game and manual-package modals) and Membership (the list, a member's page, tiers, members, Record Payment) still carried 527 TailAdmin colour classes, a native `<select>`, hand-made toggle buttons and `bg-white` cards.
+
+**What shipped.** Every colour in those folders is an ADR-104 token; the game status filter and the combo pricing mode are the Reports `SegmentedControl`; the games search is the kit's `Input`; a combo component is picked with `OptionSelect`; the small inline inputs in the packages table (markup %, denomination, catalog code) and the combo quantity keep their compact size on the token surface and focus ring; checkboxes and radios use `accent-cyan-600`. The admin's `color-tokens.test.ts` covers the new folders (red before). Purely visual: no logic, request or money change.
+
+**Verified.** Guard red then green; admin `tsc`, `lint`, `npm test`. Local browser on a throwaway sqlite backend (E2E seed plus one membership): Games, a game's packages, Membership and a member's page in light and dark at 1280 and 390 px (no horizontal scroll, no white surface in dark); Edit Game and Create Combo modals in dark. The combo component select was not seen: the seed has no eligible package.
+
+**Next.** Customer Analytics and SEO; CS knowledge, Joki and the middleware panel.
