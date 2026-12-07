@@ -2315,3 +2315,13 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 
 **Gotcha.** The name `ClipStatus` already meant a clip's status; the site status type is `ClipSiteStatus`.
 
+
+## 2026-12-07 — PekanClip official logo kit (ADR-148 2026-12-07 addendum)
+
+**Why.** The founder delivered `pekanclip-logo-kit-v1.0`; it replaces the interim "PC" favicon, the typed header mark and the share card's layout.
+
+**Built (`feature/pekanclip-logo`).** Kit web files in `reseller/public/images/clip/` (favicon `.ico`/`.svg`/16/32, apple-touch 180, 192/512/maskable, `site.webmanifest` with `/images/clip/` paths and `start_url`), declared in the PekanClip layout; `ClipLogo` renders `pekanclip-horizontal.svg`; `/api/clip-og` redrawn in the kit's default-card layout with three new dictionary keys (`ogAccent`, `ogKicker`, `ogLine`; `ogFooter` removed); JetBrains Mono 700 TTF instance added for the kicker and domain pill; the mascot PNG and interim icons removed.
+
+**Verified.** Share card rendered in ms/id/en and compared by eye with the kit PNG (the English headline shortened to "Clip our creators. Get paid per view." to avoid a one-word last line). In Chrome on `clippers.localhost:3002`: header logo 152×48 inside the pill on desktop, fits at 375 px; `<head>` lists the kit icons and manifest (all 200); the portal host still serves its own `/favicon.ico`. Reseller tests 31/31, `tsc`, lint.
+
+**Gotcha.** Pillow sits in the user site-packages, so `python3 -I` cannot import it; the `.ico` was built from the kit's 16/32/48 PNGs with `append_images` so each size keeps its own drawing.
