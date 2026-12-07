@@ -33,18 +33,18 @@ export default function SeoOverviewPage() {
   }, []);
 
   if (error) {
-    return <p className="rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>;
+    return <p className="rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{error}</p>;
   }
 
   if (!session || !data) {
-    return <p className="text-sm text-gray-500 dark:text-gray-400">Loading…</p>;
+    return <p className="text-sm text-ink-muted">Loading…</p>;
   }
 
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-xl font-semibold text-gray-800 dark:text-white/90">SEO Overview</h1>
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+        <h1 className="text-xl font-semibold text-ink">SEO Overview</h1>
+        <p className="mt-1 text-sm text-ink-muted">
           Coverage checklist across the catalog and storefront — not a scored grade.
         </p>
       </div>
@@ -53,29 +53,29 @@ export default function SeoOverviewPage() {
         <StatCard label="Tracked Games" value={data.games.total} />
         <StatCard label="Content Published" value={`${data.games.published} / ${data.games.total}`} />
         <StatCard label="Redirects" value={data.redirects.total} />
-        <div className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/[0.03]">
-          <p className="text-theme-xs text-gray-500 dark:text-gray-400">Sitemap ({data.sitemap_url_count} URLs)</p>
-          <a href={data.sitemap_url} target="_blank" rel="noreferrer" className="mt-1 block text-sm font-medium text-brand-500 hover:underline">
+        <div className="rounded-lg border border-border bg-surface shadow-xs p-4">
+          <p className="text-theme-xs text-ink-muted">Sitemap ({data.sitemap_url_count} URLs)</p>
+          <a href={data.sitemap_url} target="_blank" rel="noreferrer" className="mt-1 block text-sm font-medium text-cyan-ink hover:underline">
             View /sitemap.xml
           </a>
         </div>
       </div>
 
-      <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
-        <h2 className="mb-4 text-sm font-semibold text-gray-800 dark:text-white/90">Recommendations</h2>
+      <div className="rounded-lg border border-border bg-surface shadow-xs p-5">
+        <h2 className="mb-4 text-sm font-semibold text-ink">Recommendations</h2>
         {data.recommendations.length === 0 ? (
-          <p className="text-sm text-gray-500 dark:text-gray-400">Nothing outstanding — every tracked game has published page content.</p>
+          <p className="text-sm text-ink-muted">Nothing outstanding — every tracked game has published page content.</p>
         ) : (
           <ul className="space-y-3">
             {data.recommendations.map((rec, i) => (
-              <li key={i} className="flex items-center justify-between gap-4 rounded-lg border border-gray-100 px-4 py-3 dark:border-gray-800">
+              <li key={i} className="flex items-center justify-between gap-4 rounded-lg border border-border px-4 py-3">
                 <div className="flex items-center gap-3">
                   <Tag severity={rec.severity === "warning" ? "warn" : "info"}>
                     {rec.severity === "warning" ? "Warning" : "Info"}
                   </Tag>
-                  <span className="text-sm text-gray-700 dark:text-gray-300">{rec.message}</span>
+                  <span className="text-sm text-ink">{rec.message}</span>
                 </div>
-                <Link href={rec.link} className="text-sm font-medium text-brand-500 hover:underline">
+                <Link href={rec.link} className="text-sm font-medium text-cyan-ink hover:underline">
                   Fix Now
                 </Link>
               </li>
@@ -89,9 +89,9 @@ export default function SeoOverviewPage() {
 
 function StatCard({ label, value }: { label: string; value: number | string }) {
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/[0.03]">
-      <p className="text-theme-xs text-gray-500 dark:text-gray-400">{label}</p>
-      <p className="mt-1 text-lg font-semibold text-gray-800 dark:text-white/90">{value}</p>
+    <div className="rounded-lg border border-border bg-surface shadow-xs p-4">
+      <p className="text-theme-xs text-ink-muted">{label}</p>
+      <p className="mt-1 text-lg font-semibold text-ink">{value}</p>
     </div>
   );
 }

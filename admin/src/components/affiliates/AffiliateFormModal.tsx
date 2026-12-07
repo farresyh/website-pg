@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { SimpleSelect } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import type { AffiliateRow, AffiliateTier } from "@/lib/affiliates";
+import { Textarea } from "@/components/ui/textarea";
 
 export interface AffiliateFormSubmitValues {
   business_name: string;
@@ -141,7 +142,7 @@ function Fields({ onClose, onSubmit, editing, tiers }: Omit<Props, "isOpen">) {
   return (
     <>
       {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">
+        <p className="mb-4 rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">
           {error}
         </p>
       )}
@@ -165,7 +166,7 @@ function Fields({ onClose, onSubmit, editing, tiers }: Omit<Props, "isOpen">) {
             <Input id="phone" value={phone} onChange={(e) => setPhone(e.target.value)} />
           </div>
           {isOwned ? (
-            <p className="text-theme-xs text-gray-500 dark:text-gray-400 sm:col-span-2">
+            <p className="text-theme-xs text-ink-muted sm:col-span-2">
               An owned brand prices as the platform: no tier and no markup of its own, so every margin is platform profit.
             </p>
           ) : (
@@ -184,19 +185,19 @@ function Fields({ onClose, onSubmit, editing, tiers }: Omit<Props, "isOpen">) {
 
         <div>
           <Label htmlFor="notes">Notes</Label>
-          <textarea
+          <Textarea
             id="notes"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             rows={2}
-            className="w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 text-sm dark:border-gray-700"
           />
         </div>
 
-        <div className="rounded-lg border border-gray-200 p-4 dark:border-gray-800">
-          <label className="flex items-center gap-2 text-theme-sm font-medium text-gray-700 dark:text-gray-300">
+        <div className="rounded-lg border border-border p-4">
+          <label className="flex items-center gap-2 text-theme-sm font-medium text-ink">
             <input
               type="checkbox"
+              className="accent-cyan-600"
               checked={isOwned}
               onChange={(e) => {
                 const next = e.target.checked;
@@ -213,42 +214,42 @@ function Fields({ onClose, onSubmit, editing, tiers }: Omit<Props, "isOpen">) {
             />
             Our own brand
           </label>
-          <p className="mt-1 text-theme-xs text-gray-500 dark:text-gray-400">
+          <p className="mt-1 text-theme-xs text-ink-muted">
             An internal storefront — its margin books as our own money, and it may run consumer Membership. Leave off for a third-party affiliate.
           </p>
           {isOwned && (
-            <label className="mt-3 flex items-center gap-2 text-theme-sm text-gray-700 dark:text-gray-300">
-              <input type="checkbox" checked={membershipEnabled} onChange={(e) => setMembershipEnabled(e.target.checked)} />
+            <label className="mt-3 flex items-center gap-2 text-theme-sm text-ink">
+              <input type="checkbox" className="accent-cyan-600" checked={membershipEnabled} onChange={(e) => setMembershipEnabled(e.target.checked)} />
               Enable consumer Membership on this storefront
               <span className="text-theme-xs text-ink-subtle">(also needs the global membership switch on)</span>
             </label>
           )}
           {isOwned && (
-            <label className="mt-3 flex items-center gap-2 text-theme-sm text-gray-700 dark:text-gray-300">
-              <input type="checkbox" checked={jokiEnabled} onChange={(e) => setJokiEnabled(e.target.checked)} />
+            <label className="mt-3 flex items-center gap-2 text-theme-sm text-ink">
+              <input type="checkbox" className="accent-cyan-600" checked={jokiEnabled} onChange={(e) => setJokiEnabled(e.target.checked)} />
               Sell Joki on this storefront
               <span className="text-theme-xs text-ink-subtle">(also needs the Joki switch on, Admin → Joki → Settings)</span>
             </label>
           )}
           {isOwned && (
-            <label className="mt-3 flex items-center gap-2 text-theme-sm text-gray-700 dark:text-gray-300">
-              <input type="checkbox" checked={nightMarketEnabled} onChange={(e) => setNightMarketEnabled(e.target.checked)} />
+            <label className="mt-3 flex items-center gap-2 text-theme-sm text-ink">
+              <input type="checkbox" className="accent-cyan-600" checked={nightMarketEnabled} onChange={(e) => setNightMarketEnabled(e.target.checked)} />
               Run Night Market on this storefront
               <span className="text-theme-xs text-ink-subtle">(also needs the Night Market switch on, Settings → Night Market)</span>
             </label>
           )}
           {isOwned && !membershipEnabled && (
-            <p className="mt-2 rounded-lg bg-warning-50 px-3 py-2 text-theme-xs text-warning-600 dark:bg-warning-500/15 dark:text-warning-400">
+            <p className="mt-2 rounded-lg bg-warning-surface px-3 py-2 text-theme-xs text-warning-ink">
               Until you tick the box above, this storefront shows standard pricing only — member prices and the <code>/membership</code> section stay hidden, even with the global membership switch on (ADR-061 makes Membership a per-brand opt-in).
             </p>
           )}
           {willDisableMembershipWithMembers && (
-            <div className="mt-3 rounded-lg bg-error-50 px-3 py-2 text-theme-xs text-error-600 dark:bg-error-500/15 dark:text-error-400">
+            <div className="mt-3 rounded-lg bg-danger-surface px-3 py-2 text-theme-xs text-danger-ink">
               <p>
                 <strong>{activeMemberCount} active member{activeMemberCount === 1 ? "" : "s"}</strong> {activeMemberCount === 1 ? "belongs" : "belong"} to this brand. Turning Membership off stops them renewing and removes member pricing; once their session lapses they can no longer sign in to <code>/membership</code>. Existing memberships are left to expire — there is no automatic refund. Handle any refund manually.
               </p>
               <label className="mt-2 flex items-center gap-2 font-medium">
-                <input type="checkbox" checked={acknowledgeDisable} onChange={(e) => setAcknowledgeDisable(e.target.checked)} />
+                <input type="checkbox" className="accent-cyan-600" checked={acknowledgeDisable} onChange={(e) => setAcknowledgeDisable(e.target.checked)} />
                 I understand — turn Membership off for this brand
               </label>
             </div>
@@ -256,8 +257,8 @@ function Fields({ onClose, onSubmit, editing, tiers }: Omit<Props, "isOpen">) {
         </div>
 
         {!isEditing && (
-          <div className="rounded-lg border border-gray-200 p-4 dark:border-gray-800">
-            <p className="mb-3 text-theme-xs font-medium text-gray-600 dark:text-gray-400">
+          <div className="rounded-lg border border-border p-4">
+            <p className="mb-3 text-theme-xs font-medium text-ink-muted">
               Initial affiliate tier + first portal login (they receive a set-password invite by email).
             </p>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

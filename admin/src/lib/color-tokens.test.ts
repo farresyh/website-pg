@@ -65,3 +65,29 @@ test("no low-contrast text-gray-400 / text-error-500 as a base text colour", () 
   );
   assert.deepEqual(hits, [], "Use text-ink-subtle or text-danger-ink.");
 });
+
+/**
+ * ADR-104: the admin is off TailAdmin (Accounting first, ADR-083 2026-12-07
+ * addendum decision 12; every other area by 2026-12-08). Screens use the
+ * semantic tokens (ink, surface, border, *-surface / *-ink, chart-*), which
+ * carry their own dark values. So: no TailAdmin palette shade (gray-500,
+ * brand-600, success-50 …) and no stock Tailwind one (red-600, blue-50 …),
+ * only ADR-104's own numbered tokens (cyan, purple, nude); no dark: colour
+ * override; and no bg-white (it stays white in dark mode once its dark: pair
+ * is gone). The switch's thumb and the MFA QR code (it must scan) are the
+ * two white surfaces on purpose.
+ */
+test("no palette shades, dark: colour overrides or bg-white anywhere in the admin", () => {
+  const ADR104_SHADES = /-(?:cyan-(?:50|600|700)|purple-(?:50|200|600)|nude-100)(?:\/[\w.[\]]+)?$/;
+  const ALLOWED = new Set(["components/ui/switch.tsx bg-white", "app/login/page.tsx bg-white"]);
+  const LEGACY = /(?<![\w-])(?:[a-z-]+:)*(?:text|bg|border|ring|outline|divide|placeholder|fill|stroke|from|via|to)-[a-z]+(?:-[a-z]+)*-\d{2,3}(?:\/[\w.[\]]+)?(?![\w-])|(?<![\w-])dark:(?:[a-z-]+:)*(?:text|bg|border|ring|outline|divide|placeholder)-[\w/[\].-]+|(?<![\w-])(?:[a-z-]+:)*bg-white(?![\w-])/g;
+  const hits = sourceFiles(SRC).flatMap((file) => {
+    const rel = file.slice(SRC.length + 1);
+    return [...readFileSync(file, "utf8").matchAll(LEGACY)]
+      .map((m) => m[0])
+      .filter((cls) => cls.startsWith("dark:") || !ADR104_SHADES.test(cls))
+      .filter((cls) => !ALLOWED.has(`${rel} ${cls}`))
+      .map((cls) => `${cls} (${rel})`);
+  });
+  assert.deepEqual(hits, [], "Use the semantic tokens (ink, ink-muted, surface, subtle, border, success-ink …).");
+});

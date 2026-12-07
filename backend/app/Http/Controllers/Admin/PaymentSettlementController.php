@@ -5,8 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UpdatePaymentSettlementRequest;
 use App\Http\Requests\Admin\UploadPaymentSettlementRequest;
-use App\Models\SettledTransaction;
 use App\Models\PaymentSettlement;
+use App\Models\SettledTransaction;
 use App\Services\Accounting\SettlementRecheckService;
 use App\Services\Accounting\SettlementReconciliationService;
 use App\Services\Payment\PaymentGatewayFactory;
@@ -25,21 +25,32 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class PaymentSettlementController extends Controller
 {
+    /** A settlement's computed status (ADR-110): never edited by hand. */
+    private const STATUSES = ['pending', 'matched', 'variance'];
+
     public function __construct(private readonly SettlementReconciliationService $reconciliation) {}
 
     public function index(Request $request): JsonResponse
     {
+        $request->validate(['status' => ['nullable', 'in:'.implode(',', self::STATUSES)]]);
         $perPage = (int) $request->query('per_page', 25);
+        $gateway = fn ($q) => $q->when($request->filled('gateway'), fn ($q) => $q->where('gateway', $request->query('gateway')));
 
         // ADR-022 2026-12-05 review, decision 1: one page, a tab per gateway.
+        // ADR-083 2026-12-07 addendum: the strip counts the whole gateway; `status` narrows only the list.
+        $counts = PaymentSettlement::query()->tap($gateway)->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status');
+
         return response()->json([
             ...PaymentSettlement::query()
-                ->when($request->filled('gateway'), fn ($q) => $q->where('gateway', $request->query('gateway')))
+                ->tap($gateway)
+                ->when($request->filled('status'), fn ($q) => $q->where('status', $request->query('status')))
                 ->orderByDesc('date_from')
                 ->paginate($perPage)
                 ->withQueryString()
                 ->toArray(),
             'gateways' => app(PaymentGatewayFactory::class)->settlementGateways(),
+            'status_counts' => collect(self::STATUSES)->mapWithKeys(fn (string $s) => [$s => (int) ($counts[$s] ?? 0)])->all(),
+            'latest_to' => PaymentSettlement::query()->tap($gateway)->max('date_to'),
         ]);
     }
 

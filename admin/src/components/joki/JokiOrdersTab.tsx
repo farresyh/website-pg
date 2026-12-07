@@ -118,7 +118,7 @@ export function JokiOrdersTab({ initialFilter, reloadKey }: { initialFilter: Jok
 
   return (
     <div>
-      {error && <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>}
+      {error && <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{error}</p>}
 
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {CARDS.map((card) => {
@@ -130,12 +130,12 @@ export function JokiOrdersTab({ initialFilter, reloadKey }: { initialFilter: Jok
               key={card.value}
               type="button"
               onClick={() => select(card.value)}
-              className={`relative rounded-2xl border p-4 text-left transition-colors ${
+              className={`relative rounded-lg border p-4 text-left transition-colors ${
                 isWaiting
                   ? "border-purple-200 bg-purple-50"
                   : active
-                    ? "border-cyan-600 bg-cyan-50 dark:border-cyan-600"
-                    : "border-gray-200 bg-surface hover:border-gray-300 dark:border-gray-800 dark:hover:border-gray-700"
+                    ? "border-cyan-ink bg-cyan-50"
+                    : "border-border bg-surface hover:border-border-control"
               }`}
             >
               {isWaiting && <span aria-hidden="true" className="absolute right-4 top-4 h-2 w-2 rounded-full bg-purple-600" />}
@@ -157,16 +157,16 @@ export function JokiOrdersTab({ initialFilter, reloadKey }: { initialFilter: Jok
           placeholder="Search order # or email…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="h-11 w-full max-w-sm rounded-lg border border-gray-300 px-4 py-2.5 text-sm shadow-theme-xs focus:border-cyan-600 focus:outline-hidden focus:ring-3 focus:ring-focus-ring/10 dark:border-gray-700 dark:bg-gray-900 dark:text-ink"
+          className="h-11 w-full max-w-sm rounded-lg border border-border-control px-4 py-2.5 text-sm shadow-theme-xs focus:border-cyan-ink focus:outline-hidden focus:ring-3 focus:ring-focus-ring/10"
         />
-        <div className="flex gap-1 overflow-x-auto border-b border-gray-200 dark:border-gray-800">
+        <div className="flex gap-1 overflow-x-auto border-b border-border">
           {FILTERS.map((f) => (
             <button
               key={f}
               type="button"
               onClick={() => select(f)}
               className={`shrink-0 border-b-2 px-3 py-1.5 text-sm font-medium ${
-                filter === f ? "border-cyan-600 text-cyan-ink" : "border-transparent text-ink-muted hover:text-ink"
+                filter === f ? "border-cyan-ink text-cyan-ink" : "border-transparent text-ink-muted hover:text-ink"
               }`}
             >
               {f === "all" ? "All" : JOKI_FILTER_LABELS[f]}
@@ -193,12 +193,12 @@ export function JokiOrdersTab({ initialFilter, reloadKey }: { initialFilter: Jok
         )}
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-surface dark:border-gray-800">
+      <div className="overflow-hidden rounded-lg border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
           <DataTable data={page?.data ?? []} dataKey="id" loading={board.loading}>
             <DataTableTableContainer>
               <DataTableTable>
-                <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
+                <DataTableTHead className="border-b border-border">
                   <DataTableTHeadRow>
                     <DataTableTHeadCell className={TH}>Order #</DataTableTHeadCell>
                     <DataTableTHeadCell className={TH}>Climb</DataTableTHeadCell>
@@ -209,7 +209,7 @@ export function JokiOrdersTab({ initialFilter, reloadKey }: { initialFilter: Jok
                     <DataTableTHeadCell className={TH}>Actions</DataTableTHeadCell>
                   </DataTableTHeadRow>
                 </DataTableTHead>
-                <DataTableTBody className="divide-y divide-gray-100 dark:divide-gray-800">
+                <DataTableTBody className="divide-y divide-border">
                   {({ item }) => {
                     const row = item as unknown as JokiBoardRow;
                     const pending = row.delivery_status === "pending";

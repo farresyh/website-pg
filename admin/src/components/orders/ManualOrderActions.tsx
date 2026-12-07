@@ -86,8 +86,8 @@ function ActionForm({ order, action, onClose, onDone }: { order: ManualOrder; ac
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      {error && <p className="rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>}
-      <p className="text-sm text-gray-700 dark:text-gray-300">
+      {error && <p className="rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{error}</p>}
+      <p className="text-sm text-ink">
         Order <span className="font-medium">{order.order_number}</span>
         {action === "delivered" && " — the supplier confirmed the top-up."}
         {action === "failed" && " — the supplier could not top up. The customer gets nothing back automatically; Retry, Resend or Issue Voucher next."}
@@ -97,7 +97,7 @@ function ActionForm({ order, action, onClose, onDone }: { order: ManualOrder; ac
         <div>
           <Label htmlFor="manual_real_cost">Real cost paid to the supplier (RM)</Label>
           <Input id="manual_real_cost" inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} required />
-          <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">Agreed cost: RM {agreed}. Change it only if the supplier charged differently.</p>
+          <p className="mt-1.5 text-xs text-ink-muted">Agreed cost: RM {agreed}. Change it only if the supplier charged differently.</p>
         </div>
       )}
       <div>

@@ -290,23 +290,23 @@ export default function PriceSyncPage() {
 
       {/* ADR-016 decision #1: stat cards */}
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-6">
-        <div className="rounded-2xl border border-border bg-surface p-4">
+        <div className="rounded-lg border border-border bg-surface p-4">
           <p className="text-theme-xs text-ink-muted">Total Games</p>
           <p className="mt-1 text-lg font-semibold text-ink">{stats?.total_games ?? "—"}</p>
         </div>
-        <div className="rounded-2xl border border-border bg-surface p-4">
+        <div className="rounded-lg border border-border bg-surface p-4">
           <p className="text-theme-xs text-ink-muted">Active Packages</p>
           <p className="mt-1 text-lg font-semibold text-ink">{stats?.active_packages ?? "—"}</p>
         </div>
-        <div className="rounded-2xl border border-border bg-surface p-4">
+        <div className="rounded-lg border border-border bg-surface p-4">
           <p className="text-theme-xs text-ink-muted">Off at Supplier</p>
           <p className="mt-1 text-lg font-semibold text-ink">{stats?.off_at_supplier_count ?? "—"}</p>
         </div>
-        <div className="rounded-2xl border border-border bg-surface p-4">
+        <div className="rounded-lg border border-border bg-surface p-4">
           <p className="text-theme-xs text-ink-muted">Held Price Changes</p>
           <p className="mt-1 text-lg font-semibold text-ink">{stats?.pending_price_change_count ?? "—"}</p>
         </div>
-        <div className="rounded-2xl border border-border bg-surface p-4">
+        <div className="rounded-lg border border-border bg-surface p-4">
           <p className="text-theme-xs text-ink-muted">Last Sync Status</p>
           <p className="mt-1 text-lg font-semibold text-ink">
             {stats?.last_sync_status ? (
@@ -316,7 +316,7 @@ export default function PriceSyncPage() {
             )}
           </p>
         </div>
-        <div className="rounded-2xl border border-border bg-surface p-4">
+        <div className="rounded-lg border border-border bg-surface p-4">
           <p className="text-theme-xs text-ink-muted">Last Sync</p>
           <p className="mt-1 text-sm font-medium text-ink">{formatDateTime(stats?.last_sync_at ?? null)}</p>
         </div>
@@ -324,7 +324,7 @@ export default function PriceSyncPage() {
 
       {/* Last Sync Details — a freshly-triggered run this session takes priority (live status), otherwise the newest Sync History row. */}
       {(run || lastHistoryRun) && (
-        <div className="mb-6 rounded-2xl border border-border bg-surface p-5">
+        <div className="mb-6 rounded-lg border border-border bg-surface p-5">
           <h2 className="mb-2 text-sm font-semibold text-ink">Last Sync Details</h2>
           {(() => {
             const shown = run ?? lastHistoryRun!;
@@ -394,7 +394,7 @@ export default function PriceSyncPage() {
 
       {/* Manually Dismissed Packages (ADR-016 decision #3) */}
       <h2 className="mb-3 text-section-title font-semibold text-ink">Manually Dismissed Packages</h2>
-      <div className="mb-8 overflow-hidden rounded-2xl border border-border bg-surface">
+      <div className="mb-8 overflow-hidden rounded-lg border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
           <DataTable data={dismissedPage?.data ?? []} dataKey="id" loading={dismissed.loading}>
             <DataTableTableContainer>
@@ -459,7 +459,7 @@ export default function PriceSyncPage() {
 
       {/* Sync History (ADR-016 decision #1) */}
       <h2 className="mb-3 text-section-title font-semibold text-ink">Sync History</h2>
-      <div className="overflow-hidden rounded-2xl border border-border bg-surface">
+      <div className="overflow-hidden rounded-lg border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
           <DataTable data={historyPage?.data ?? []} dataKey="id" loading={history.loading}>
             <DataTableTableContainer>

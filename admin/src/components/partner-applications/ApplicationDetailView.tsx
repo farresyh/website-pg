@@ -57,7 +57,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 function Card({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-2xl border border-gray-200 bg-surface p-6 dark:border-gray-800">
+    <div className="rounded-lg border border-border bg-surface p-6">
       <h2 className="mb-4 flex items-center gap-2 text-section-title font-semibold text-ink">
         {icon}
         {title}
@@ -201,7 +201,7 @@ export default function ApplicationDetailView({
           {a.documents.length === 0 ? (
             <p className="text-sm text-ink-muted">No documents yet.</p>
           ) : (
-            <ul className="divide-y divide-gray-100 rounded-lg border border-gray-200 dark:divide-gray-800 dark:border-gray-800">
+            <ul className="divide-y divide-border rounded-lg border border-border">
               {a.documents.map((d) => (
                 <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5">
                   <div className="min-w-0 text-sm">

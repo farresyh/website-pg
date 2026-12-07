@@ -65,14 +65,14 @@ export default function ShadowPanel() {
     }
   }
 
-  if (error) return <p className="rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>;
+  if (error) return <p className="rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{error}</p>;
 
   return (
     <div className="space-y-6">
-      <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-surface dark:border-gray-800">
+      <div className="overflow-x-auto rounded-lg border border-border bg-surface">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-gray-100 text-theme-xs text-ink-muted dark:border-gray-800">
+            <tr className="border-b border-border text-theme-xs text-ink-muted">
               {["Category", "Graded drafts", "Right", "Accuracy", "Should have handed over (recent · all-time)", "Blocked by guard (recent)", "Knowledge gaps", "Ready for Live"].map((h) => (
                 <th key={h} className="px-5 py-3 text-start font-medium">
                   {h}
@@ -80,7 +80,7 @@ export default function ShadowPanel() {
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+          <tbody className="divide-y divide-border">
             {(accuracy ?? []).map((r) => (
               <tr key={r.category}>
                 <td className="px-5 py-3 text-ink">{categoryLabel(r.category)}</td>
@@ -128,7 +128,7 @@ export default function ShadowPanel() {
 
       <div className="space-y-3">
         {(drafts ?? []).map((d) => (
-          <div key={d.id} className="rounded-2xl border border-gray-200 bg-surface p-4 dark:border-gray-800">
+          <div key={d.id} className="rounded-lg border border-border bg-surface p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-theme-xs text-ink-muted">
               <span>
                 {new Date(d.asked_at).toLocaleString()} · {d.brand ?? "Unknown brand"} · {d.category ? categoryLabel(d.category) : "No category"}
@@ -147,11 +147,11 @@ export default function ShadowPanel() {
               <div>
                 <p className="mb-1 text-theme-xs font-medium text-ink-muted">Assistant&apos;s draft (not sent)</p>
                 {d.action === "handover" && (
-                  <p className="mb-1 text-theme-xs text-warning-600 dark:text-warning-400">Handed over: {d.handover_reason}</p>
+                  <p className="mb-1 text-theme-xs text-warning-ink">Handed over: {d.handover_reason}</p>
                 )}
                 <p className="text-theme-sm whitespace-pre-line text-ink">{d.reply ?? "—"}</p>
-                {d.violations?.length ? <p className="mt-1 text-theme-xs text-error-600 dark:text-error-400">Blocked: {d.violations.join(", ")}</p> : null}
-                {d.error && <p className="mt-1 text-theme-xs text-error-600 dark:text-error-400">{d.error}</p>}
+                {d.violations?.length ? <p className="mt-1 text-theme-xs text-danger-ink">Blocked: {d.violations.join(", ")}</p> : null}
+                {d.error && <p className="mt-1 text-theme-xs text-danger-ink">{d.error}</p>}
               </div>
               <div>
                 <p className="mb-1 text-theme-xs font-medium text-ink-muted">Staff replied</p>
@@ -159,7 +159,7 @@ export default function ShadowPanel() {
               </div>
             </div>
             {(d.grade_note || d.judged_at) && (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-3 dark:border-gray-800">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
                 <p className="text-theme-xs text-ink-muted">{d.grade_note ? `Judge: ${d.grade_note}` : ""}</p>
                 <div className="w-full sm:w-56">
                   <SimpleSelect
@@ -173,7 +173,7 @@ export default function ShadowPanel() {
           </div>
         ))}
         {drafts !== null && drafts.length === 0 && (
-          <p className="rounded-2xl border border-gray-200 bg-surface p-6 text-center text-sm text-ink-muted dark:border-gray-800">
+          <p className="rounded-lg border border-border bg-surface p-6 text-center text-sm text-ink-muted">
             No drafts here. Switch the assistant to Shadow in Settings, and drafts appear as customers write in.
           </p>
         )}

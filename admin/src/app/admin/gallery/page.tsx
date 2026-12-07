@@ -11,6 +11,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -141,8 +142,8 @@ export default function GalleryPage() {
     <div>
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-gray-800 dark:text-white/90">Image Gallery</h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+          <h1 className="text-xl font-semibold text-ink">Image Gallery</h1>
+          <p className="mt-1 text-sm text-ink-muted">
             Upload game covers and hero-banner images here, then copy the URL into Games & Packages or Hero Banner.
           </p>
         </div>
@@ -160,7 +161,7 @@ export default function GalleryPage() {
       </div>
 
       {(error ?? listError) && (
-        <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">
+        <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">
           {error ?? listError}
         </p>
       )}
@@ -176,36 +177,32 @@ export default function GalleryPage() {
           setIsDragging(false);
           handleFiles(e.dataTransfer.files);
         }}
-        className={`mb-6 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-10 text-center transition-colors ${
+        className={`mb-6 flex flex-col items-center justify-center rounded-lg border-2 border-dashed px-6 py-10 text-center transition-colors ${
           isDragging
-            ? "border-brand-500 bg-brand-50 dark:bg-brand-500/10"
-            : "border-gray-300 dark:border-gray-700"
+            ? "border-cyan-ink bg-info-surface"
+            : "border-border-control"
         }`}
       >
-        <p className="text-sm text-gray-500 dark:text-gray-400">
+        <p className="text-sm text-ink-muted">
           Drag and drop images here, or use the &quot;Upload Image&quot; button above.
         </p>
         <p className="mt-1 text-theme-xs text-ink-subtle">JPG, PNG, WEBP, or GIF — up to 5MB each.</p>
       </div>
 
-      <input
-        type="search"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        placeholder="Search by filename…"
-        className="mb-6 w-full max-w-sm rounded-lg border border-gray-300 px-4 py-2 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-white"
-      />
+      <div className="mb-6 max-w-sm">
+        <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by filename…" aria-label="Search images" />
+      </div>
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
         {page?.data.map((image) => (
           <div
             key={image.id}
-            className="group relative overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]"
+            className="group relative overflow-hidden rounded-xl border border-border bg-surface"
           >
             {/* eslint-disable-next-line @next/next/no-img-element -- externally-hosted local disk URL, not an optimizable static asset */}
             <img src={image.url} alt={image.original_name} className="aspect-square w-full object-cover" />
             <div className="p-2">
-              <p className="truncate text-theme-xs font-medium text-gray-700 dark:text-gray-300" title={image.original_name}>
+              <p className="truncate text-theme-xs font-medium text-ink" title={image.original_name}>
                 {image.original_name}
               </p>
               <p className="text-theme-xs text-ink-subtle">{formatSize(image.size_bytes)}</p>
@@ -223,14 +220,14 @@ export default function GalleryPage() {
       </div>
 
       {page?.data.length === 0 && (
-        <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">
+        <p className="p-6 text-center text-sm text-ink-muted">
           {search ? "No images match your search." : "No images uploaded yet."}
         </p>
       )}
-      {page === null && list.loading && <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">Loading…</p>}
+      {page === null && list.loading && <p className="p-6 text-center text-sm text-ink-muted">Loading…</p>}
 
       {page && page.last_page > 1 && (
-        <div className="mt-6 flex items-center justify-between text-theme-sm text-gray-500 dark:text-gray-400">
+        <div className="mt-6 flex items-center justify-between text-theme-sm text-ink-muted">
           <span>
             Page {page.current_page} of {page.last_page} ({page.total} total)
           </span>
@@ -247,29 +244,29 @@ export default function GalleryPage() {
 
       {deletingImage && (
         <div
-          className="fixed inset-0 z-99999 flex items-center justify-center bg-gray-400/50 backdrop-blur-[8px]"
+          className="fixed inset-0 z-99999 flex items-center justify-center bg-black/50"
           onClick={() => {
             setDeletingImage(null);
             setDeletingReferences(null);
           }}
         >
           <div
-            className="w-full max-w-sm rounded-2xl bg-white p-6 dark:bg-gray-900"
+            className="w-full max-w-sm rounded-lg bg-surface p-6"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 className="text-lg font-semibold text-gray-800 dark:text-white/90">Delete image?</h2>
-            <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
+            <h2 className="text-lg font-semibold text-ink">Delete image?</h2>
+            <p className="mt-2 text-sm text-ink-muted">
               &quot;{deletingImage.original_name}&quot; will be permanently deleted.
             </p>
             {loadingReferences && (
               <p className="mt-3 text-theme-xs text-ink-subtle">Checking what still uses this image…</p>
             )}
             {!loadingReferences && deletingReferences && deletingReferences.length > 0 && (
-              <div className="mt-3 rounded-lg bg-warning-50 px-3 py-2 dark:bg-warning-500/15">
-                <p className="text-theme-xs font-medium text-warning-600 dark:text-warning-400">
+              <div className="mt-3 rounded-lg bg-warning-surface px-3 py-2">
+                <p className="text-theme-xs font-medium text-warning-ink">
                   Still in use — deleting will not update these, they&apos;ll be left pointing at a missing image:
                 </p>
-                <ul className="mt-1 list-inside list-disc text-theme-xs text-warning-600 dark:text-warning-400">
+                <ul className="mt-1 list-inside list-disc text-theme-xs text-warning-ink">
                   {deletingReferences.map((ref) => (
                     <li key={ref}>{ref}</li>
                   ))}

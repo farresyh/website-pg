@@ -98,3 +98,9 @@ Decision 4 listed `telegram_notifications_enabled`, `telegram_bot_token` and `te
 **Decision:** the three columns, their admin fields and their validation are removed. SET-9 is dropped, not deferred. Migration `2026_10_10_210000_drop_telegram_columns_from_platform_settings_table` drops them; its `down()` re-adds them empty. A read-only check of production on 2026-10-10 found no token, no chat id and no enabled flag, so nothing was lost.
 
 **Consequence to track:** `Branding.telegram_contact_link` (the customer-facing Telegram contact link, SET-5) is a different field and stays. ADR-039 decision 7's line "not gated on SET-9's Telegram sender, which isn't built yet" is now simply "there is no Telegram sender". If Telegram alerts are ever wanted, that is a new ADR with the token kept in `.env`, not in a settings row. For one deploy window, a new admin build talking to the old backend would get a 422 on Save Platform Settings (the old `telegram_notifications_enabled` rule is `required`); it clears once the backend deploys.
+
+### 2026-12-07 addendum: four Settings tabs
+
+**Context.** Admin → Settings had grown to seven tabs, some holding one card, and two cards sat where nobody would look (bulk markup inside "Platform Settings", the receipt's company details inside "Purchase Balance"). The founder asked which could be combined.
+
+**Decision (founder, 2026-12-07).** Four tabs, by who a setting affects: **Store** (branding, footer and legal pages, company details), **Customers & orders** (the old Platform Settings without bulk markup, plus Customer Login Policy), **Resellers** (Purchase Balance, inactivity), **Pricing** (bulk markup, Night Market). Each section keeps its own endpoint, step-up and Save button; only where it sits changed. `?tab=` opens a tab, for links from elsewhere in the admin. Settings that belong to one feature stay on that feature's page (Membership, Vouchers, Campaigns, Joki, SEO, CS Knowledge).

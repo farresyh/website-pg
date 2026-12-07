@@ -214,6 +214,19 @@ final class BudgetEnvelopeService
             ->all();
     }
 
+    /**
+     * What the company owes each director, labelled: the Envelope Ledger and the Accounting Overview.
+     *
+     * @return list<array{counterparty: string, label: string, balance_sen: int}>
+     */
+    public function loanBalanceRows(): array
+    {
+        return collect($this->loanBalances())
+            ->map(fn (int $balance, string $director) => ['counterparty' => $director, 'label' => PaidFrom::from($director)->label(), 'balance_sen' => $balance])
+            ->values()
+            ->all();
+    }
+
     public function downloadReceipt(BudgetEnvelopePosting $posting)
     {
         if ($posting->receipt_path === null) {

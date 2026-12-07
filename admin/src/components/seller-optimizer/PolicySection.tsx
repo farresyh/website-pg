@@ -125,7 +125,7 @@ export default function PolicySection({
           Auto takes the cheapest available seller. Trusted list takes the cheapest among the sellers you trust; an empty list is Manual. Manual is the default: Live never saves it, and each run reports what Auto would do.
         </p>
       </div>
-      <div className="mb-8 overflow-hidden rounded-2xl border border-border bg-surface">
+      <div className="mb-8 overflow-hidden rounded-lg border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
           <DataTable data={state.games} dataKey="id">
             <DataTableTableContainer>
@@ -178,7 +178,7 @@ export default function PolicySection({
         <h2 className="text-section-title font-semibold text-ink">SKU Pins</h2>
         <p className="text-theme-xs text-ink-subtle">A pinned SKU keeps the seller you chose by hand. Its pair code never takes that seller.</p>
       </div>
-      <div className="mb-8 rounded-2xl border border-border bg-surface p-5">
+      <div className="mb-8 rounded-lg border border-border bg-surface p-5">
         <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_2fr_auto]">
           <Input aria-label="SKU code" placeholder="SKU code, e.g. MLBB_MY_WDP_PG1" value={pinSku} onChange={(e) => setPinSku(e.target.value)} />
           <Input aria-label="Why it is pinned" placeholder="Why it is pinned" value={pinNote} onChange={(e) => setPinNote(e.target.value)} />

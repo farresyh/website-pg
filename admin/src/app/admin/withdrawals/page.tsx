@@ -123,10 +123,10 @@ export default function WithdrawalsPage() {
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-xl font-semibold text-gray-800 dark:text-white/90">Withdrawals</h1>
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+        <h1 className="text-xl font-semibold text-ink">Withdrawals</h1>
+        <p className="mt-1 text-sm text-ink-muted">
           Payout tickets are opened automatically on the 1st of each month; transfer them by the 7th. Paying a director back, or a dividend, is recorded in the{" "}
-          <Link href="/admin/accounting/envelopes" className="text-brand-500 hover:underline">
+          <Link href="/admin/accounting/envelopes" className="text-cyan-ink hover:underline">
             Envelope Ledger
           </Link>
           .
@@ -134,19 +134,19 @@ export default function WithdrawalsPage() {
       </div>
 
       {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">
+        <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">
           {error}
         </p>
       )}
 
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {STAT_CARDS.map(({ key, label }) => (
-          <div key={key} className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/[0.03]">
-            <p className="text-theme-xs text-gray-500 dark:text-gray-400">{label}</p>
-            <p className="mt-1 text-lg font-semibold text-gray-800 dark:text-white/90">
+          <div key={key} className="rounded-lg border border-border bg-surface shadow-xs p-4">
+            <p className="text-theme-xs text-ink-muted">{label}</p>
+            <p className="mt-1 text-lg font-semibold text-ink">
               {data?.stats[key]?.count ?? 0}
             </p>
-            <p className="text-theme-xs text-gray-500 dark:text-gray-400">
+            <p className="text-theme-xs text-ink-muted">
               {formatRm(data?.stats[key]?.total ?? 0)}
             </p>
           </div>
@@ -154,9 +154,9 @@ export default function WithdrawalsPage() {
       </div>
 
       {run && (run.skipped.length > 0 || run.stale_tickets.length > 0) && (
-        <div className="mb-6 rounded-2xl border border-warning-400 bg-warning-50 p-4 text-theme-sm dark:border-warning-500/30 dark:bg-warning-500/10">
-          <p className="mb-2 font-medium text-gray-800 dark:text-white/90">Needs attention ({run.period})</p>
-          <ul className="flex flex-col gap-1 text-gray-600 dark:text-gray-300">
+        <div className="mb-6 rounded-lg border border-warning-ink bg-warning-surface p-4 text-theme-sm">
+          <p className="mb-2 font-medium text-ink">Needs attention ({run.period})</p>
+          <ul className="flex flex-col gap-1 text-ink-muted">
             {run.stale_tickets.map((t) => (
               <li key={`t${t.id}`}>
                 <Tag severity="danger">Stale</Tag> {t.name ?? `Affiliate #${t.affiliate_id}`}: ticket #{t.id} ({formatRm(t.amount)}, {t.payout_period}) is still Pending past the 7th. Approve it, or reject it to roll the
@@ -179,38 +179,38 @@ export default function WithdrawalsPage() {
         </Button>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
+      <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
         <div className="max-w-full overflow-x-auto">
           <DataTable data={rows} dataKey="id" loading={list.loading}>
             <DataTableTableContainer>
               <DataTableTable>
-                <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
+                <DataTableTHead className="border-b border-border">
                   <DataTableTHeadRow>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Date</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Affiliate</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Amount</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Bank Details</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Status</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Actions</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Date</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Affiliate</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Amount</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Bank Details</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Status</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Actions</DataTableTHeadCell>
                   </DataTableTHeadRow>
                 </DataTableTHead>
-                <DataTableTBody className="divide-y divide-gray-100 dark:divide-gray-800">
+                <DataTableTBody className="divide-y divide-border">
                   {({ item }) => {
                     const w = item as unknown as Withdrawal;
 
                     return (
                       <DataTableRow key={w.id}>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">
+                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">
                           {new Date(w.created_at).toLocaleString()}
                         </DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-gray-800 dark:text-white/90">
+                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink">
                           {w.owner.name ?? "—"}
-                          {w.payout_period && <div className="text-theme-xs text-gray-500 dark:text-gray-400">{w.payout_period}</div>}
+                          {w.payout_period && <div className="text-theme-xs text-ink-muted">{w.payout_period}</div>}
                         </DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-gray-800 dark:text-white/90">
+                        <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-ink">
                           {formatRm(w.amount)}
                         </DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">
+                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">
                           {w.bank_name} — {w.bank_account_no}
                           <br />
                           {w.bank_account_holder}
@@ -243,7 +243,7 @@ export default function WithdrawalsPage() {
                               </Button>
                             )}
                             {w.status === "completed" && (
-                              <div className="text-theme-xs text-gray-500 dark:text-gray-400">
+                              <div className="text-theme-xs text-ink-muted">
                                 {w.transferred_on ? <>Paid {w.transferred_on}, ref {w.bank_reference}</> : "Paid"}
                                 {w.proof_path && (
                                   <div>
@@ -278,7 +278,7 @@ export default function WithdrawalsPage() {
           </DataTable>
 
           {rows.length === 0 && data !== null && (
-            <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">No payout tickets yet.</p>
+            <p className="p-6 text-center text-sm text-ink-muted">No payout tickets yet.</p>
           )}
         </div>
       </div>

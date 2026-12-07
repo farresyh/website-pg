@@ -82,8 +82,8 @@ function formatRm(sen: number): string {
   return `RM ${(sen / 100).toFixed(2)}`;
 }
 
-const TH = "px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400";
-const TD = "px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400";
+const TH = "px-5 py-3 text-start text-theme-xs font-medium text-ink-muted";
+const TD = "px-5 py-4 text-theme-sm text-ink-muted";
 
 type StatusFilter = "all" | "active" | "dormant" | "manual";
 
@@ -194,11 +194,11 @@ export default function ResellersPage() {
   }
 
   if (error && !resellers) {
-    return <p className="rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>;
+    return <p className="rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{error}</p>;
   }
 
   if (!session || !resellers) {
-    return <p className="text-sm text-gray-500 dark:text-gray-400">Loading…</p>;
+    return <p className="text-sm text-ink-muted">Loading…</p>;
   }
 
   const shown = resellers.filter((r) => matchesStatus(r, statusFilter));
@@ -207,8 +207,8 @@ export default function ResellersPage() {
     <div>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold text-gray-800 dark:text-white/90">Resellers</h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+          <h1 className="text-xl font-semibold text-ink">Resellers</h1>
+          <p className="mt-1 text-sm text-ink-muted">
             Prepaid-wallet wholesale buyers (Reseller API / Bot channels). Distinct from Affiliates — a reseller
             spends from a deposited balance, never earns.
           </p>
@@ -225,7 +225,7 @@ export default function ResellersPage() {
       </div>
 
       {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
+        <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{error}</p>
       )}
 
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -236,18 +236,18 @@ export default function ResellersPage() {
           className="w-60"
         />
         {dormancy && (
-          <Link href="/admin/settings" className="text-theme-xs text-ink-subtle hover:underline">
+          <Link href="/admin/settings?tab=resellers" className="text-theme-xs text-ink-subtle hover:underline">
             Auto-deactivate: {dormancy.enabled ? `On · ${dormancy.days} days with no transaction` : "Off"}
           </Link>
         )}
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
+      <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
         <div className="max-w-full overflow-x-auto">
           <DataTable data={shown} dataKey="id">
             <DataTableTableContainer>
               <DataTableTable>
-                <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
+                <DataTableTHead className="border-b border-border">
                   <DataTableTHeadRow>
                     <DataTableTHeadCell className={TH}>Business</DataTableTHeadCell>
                     <DataTableTHeadCell className={TH}>Tier</DataTableTHeadCell>
@@ -257,16 +257,16 @@ export default function ResellersPage() {
                     <DataTableTHeadCell className={TH}>Actions</DataTableTHeadCell>
                   </DataTableTHeadRow>
                 </DataTableTHead>
-                <DataTableTBody className="divide-y divide-gray-100 dark:divide-gray-800">
+                <DataTableTBody className="divide-y divide-border">
                   {({ item }) => {
                     const r = item as unknown as ResellerRow;
                     return (
                       <DataTableRow key={r.id}>
-                        <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-gray-800 dark:text-white/90">
+                        <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-ink">
                           {r.business_name}
-                          {r.contact_name && <p className="text-theme-xs font-normal text-gray-500 dark:text-gray-400">{r.contact_name}</p>}
+                          {r.contact_name && <p className="text-theme-xs font-normal text-ink-muted">{r.contact_name}</p>}
                           {r.kyc === "on_file" ? (
-                            <p className="text-theme-xs font-normal text-success-600 dark:text-success-400">KYC on file</p>
+                            <p className="text-theme-xs font-normal text-success-ink">KYC on file</p>
                           ) : r.kyc === "none" ? (
                             <span title={r.internal_reason ?? undefined}>
                               <Tag severity="warn" className="mt-1">Internal · No KYC on file</Tag>
@@ -358,15 +358,15 @@ export default function ResellersPage() {
             </DataTableTableContainer>
           </DataTable>
         </div>
-        {resellers.length === 0 && <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">No resellers yet.</p>}
+        {resellers.length === 0 && <p className="p-6 text-center text-sm text-ink-muted">No resellers yet.</p>}
       </div>
 
       {/* Wallet tiers */}
       <div className="mt-10">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-semibold text-gray-800 dark:text-white/90">Wallet tiers</h2>
-            <p className="text-theme-xs text-gray-500 dark:text-gray-400">
+            <h2 className="text-base font-semibold text-ink">Wallet tiers</h2>
+            <p className="text-theme-xs text-ink-muted">
               Fee-less prepaid-wallet tiers (ADR-073). Markup % is applied over supplier cost price on every wallet
               order. A tier&apos;s markup is fixed once it exists, and moving a reseller to another tier takes effect
               on the 1st (ADR-139).
@@ -378,12 +378,12 @@ export default function ResellersPage() {
           </Button>
         </div>
 
-        <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
+        <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
           <div className="max-w-full overflow-x-auto">
             <DataTable data={tiers} dataKey="id">
               <DataTableTableContainer>
                 <DataTableTable>
-                  <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
+                  <DataTableTHead className="border-b border-border">
                     <DataTableTHeadRow>
                       <DataTableTHeadCell className={TH}>Name</DataTableTHeadCell>
                       <DataTableTHeadCell className={TH}>Markup %</DataTableTHeadCell>
@@ -393,12 +393,12 @@ export default function ResellersPage() {
                       <DataTableTHeadCell className={TH}>Actions</DataTableTHeadCell>
                     </DataTableTHeadRow>
                   </DataTableTHead>
-                  <DataTableTBody className="divide-y divide-gray-100 dark:divide-gray-800">
+                  <DataTableTBody className="divide-y divide-border">
                     {({ item }) => {
                       const t = item as unknown as ResellerTier;
                       return (
                         <DataTableRow key={t.id}>
-                          <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-gray-800 dark:text-white/90">{t.name}</DataTableCell>
+                          <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-ink">{t.name}</DataTableCell>
                           <DataTableCell className={TD}>{t.markup_percent}%</DataTableCell>
                           <DataTableCell className={TD}>{t.resellers_count}</DataTableCell>
                           <DataTableCell className="px-5 py-4">
@@ -425,7 +425,7 @@ export default function ResellersPage() {
               </DataTableTableContainer>
             </DataTable>
           </div>
-          {tiers.length === 0 && <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">No tiers yet.</p>}
+          {tiers.length === 0 && <p className="p-6 text-center text-sm text-ink-muted">No tiers yet.</p>}
         </div>
       </div>
 
@@ -517,7 +517,7 @@ export default function ResellersPage() {
                 <DialogTitle>Deactivate {statusTarget?.business_name}?</DialogTitle>
               </DialogHeader>
               <DialogContent>
-                <p className="text-sm text-gray-600 dark:text-gray-300">
+                <p className="text-sm text-ink-muted">
                   This reseller can&apos;t place new orders on either channel. The wallet balance stays untouched and
                   refundable.
                 </p>
@@ -565,7 +565,7 @@ export default function ResellersPage() {
                   value={tierSelectValue}
                   onChange={setTierSelectValue}
                 />
-                <p className="mt-2 text-theme-xs text-gray-500 dark:text-gray-400">
+                <p className="mt-2 text-theme-xs text-ink-muted">
                   {tierTarget?.reseller_tier_id
                     ? `Takes effect on ${formatTierDate(nextFirstInKL())} (Malaysia time), so a month is priced and rewarded on one tier. Until then the current tier's prices apply. Choosing the current tier cancels a waiting change.`
                     : "Takes effect immediately on the reseller's next wallet order."}
@@ -626,7 +626,7 @@ export default function ResellersPage() {
                 <DialogTitle>Delete tier {deleteTierTarget?.name}?</DialogTitle>
               </DialogHeader>
               <DialogContent>
-                <p className="text-sm text-gray-600 dark:text-gray-300">
+                <p className="text-sm text-ink-muted">
                   Soft-delete. Blocked if any reseller is currently assigned to this tier.
                 </p>
               </DialogContent>

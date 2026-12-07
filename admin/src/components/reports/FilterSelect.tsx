@@ -44,7 +44,7 @@ export function FilterSelect({
     >
       <SelectTrigger
         aria-label={ariaLabel}
-        className="h-9 w-auto gap-2 rounded-md border-border-strong bg-surface px-3 py-0 text-[13px] font-medium text-ink shadow-none dark:border-border-strong dark:bg-surface dark:text-ink"
+        className="h-9 w-auto gap-2 rounded-md border-border-strong bg-surface px-3 py-0 text-[13px] font-medium text-ink shadow-none"
       >
         {icon && <span className="text-ink-muted">{icon}</span>}
         {label && <span className="font-normal text-ink-muted">{label}</span>}

@@ -132,7 +132,7 @@ function ApplicationsPageInner() {
         <div className="flex flex-wrap items-center gap-3">
           {updatedAt && (
             <span className="flex items-center gap-1.5 text-theme-xs text-ink-muted">
-              <span className="size-1.5 rounded-full bg-success-500" />
+              <span className="size-1.5 rounded-full bg-success-ink" />
               Updated {updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
             </span>
           )}
@@ -147,7 +147,7 @@ function ApplicationsPageInner() {
       </div>
 
       {open !== null && (
-        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-gray-200 bg-surface px-5 py-4 dark:border-gray-800">
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface px-5 py-4">
           <Switch checked={open} onChange={toggleOpen} ariaLabel="Public applications open" />
           <div className="text-sm">
             <p className="font-medium text-ink">Public applications {open ? "open" : "closed"}</p>
@@ -160,9 +160,9 @@ function ApplicationsPageInner() {
         </div>
       )}
 
-      {(error ?? listError) && <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error ?? listError}</p>}
+      {(error ?? listError) && <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{error ?? listError}</p>}
 
-      <div className="mb-4 flex flex-wrap gap-1 border-b border-gray-200 dark:border-gray-800">
+      <div className="mb-4 flex flex-wrap gap-1 border-b border-border">
         {TABS.map((tab) => {
           const count = tab.value === "all" ? null : page?.counts[tab.value];
           return (
@@ -172,7 +172,7 @@ function ApplicationsPageInner() {
                 setStatus(tab.value);
                 setPageNumber(1);
               }}
-              className={`border-b-2 px-3 py-1.5 text-sm font-medium ${status === tab.value ? "border-cyan-600 text-cyan-ink" : "border-transparent text-ink-muted hover:text-ink"}`}
+              className={`border-b-2 px-3 py-1.5 text-sm font-medium ${status === tab.value ? "border-cyan-ink text-cyan-ink" : "border-transparent text-ink-muted hover:text-ink"}`}
             >
               {tab.label}
               {count ? <span className="ml-1.5 text-theme-xs text-ink-subtle">{count}</span> : null}
@@ -181,12 +181,12 @@ function ApplicationsPageInner() {
         })}
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-surface dark:border-gray-800">
+      <div className="overflow-hidden rounded-lg border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
           <DataTable data={page?.data ?? []} dataKey="id" loading={applications.loading}>
             <DataTableTableContainer>
               <DataTableTable>
-                <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
+                <DataTableTHead className="border-b border-border">
                   <DataTableTHeadRow>
                     <DataTableTHeadCell className={TH}>Applicant</DataTableTHeadCell>
                     <DataTableTHeadCell className={TH}>Contact</DataTableTHeadCell>
@@ -197,7 +197,7 @@ function ApplicationsPageInner() {
                     <DataTableTHeadCell className={TH}>Actions</DataTableTHeadCell>
                   </DataTableTHeadRow>
                 </DataTableTHead>
-                <DataTableTBody className="divide-y divide-gray-100 dark:divide-gray-800">
+                <DataTableTBody className="divide-y divide-border">
                   {({ item }) => {
                     const a = item as unknown as ApplicationDetail;
                     return (

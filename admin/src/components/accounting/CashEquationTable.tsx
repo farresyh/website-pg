@@ -6,7 +6,7 @@
  * or has set aside. A gap near zero means the records agree.
  */
 
-import { formatRm } from "@/lib/budget-envelopes";
+import { rmAccounting as formatRm } from "@/components/accounting/summaryLines";
 import type { CashPosition } from "@/lib/accounting-summary";
 
 interface Props {
@@ -26,9 +26,9 @@ export function cashGapSen(position: CashPosition, cashAccountsSen: number): num
 
 function Row({ label, sen }: { label: string; sen: number }) {
   return (
-    <div className="flex justify-between gap-4 py-1 text-theme-sm text-gray-600 dark:text-gray-300">
+    <div className="flex justify-between gap-4 py-1 text-theme-sm text-ink-muted">
       <span>{label}</span>
-      <span className="font-mono text-gray-800 dark:text-white/90">{formatRm(sen)}</span>
+      <span className="whitespace-nowrap tabular-nums text-ink">{formatRm(sen)}</span>
     </div>
   );
 }
@@ -49,14 +49,14 @@ export function CashEquationTable({ position, assetLabels, cashAccountsSen }: Pr
     <div className="space-y-3">
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <div>
-          <p className="mb-1 text-theme-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">What the company holds</p>
+          <p className="mb-1 text-theme-xs font-medium uppercase tracking-wide text-ink-muted">What the company holds</p>
           <Row label="Cash accounts (as entered at the close)" sen={cashAccountsSen} />
           {Object.entries(assets).map(([key, sen]) => (
             <Row key={key} label={assetLabel(key)} sen={sen} />
           ))}
         </div>
         <div>
-          <p className="mb-1 text-theme-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">What it owes or has set aside</p>
+          <p className="mb-1 text-theme-xs font-medium uppercase tracking-wide text-ink-muted">What it owes or has set aside</p>
           <Row label="Envelopes (after this allocation)" sen={claims.envelopes_sen} />
           <Row label="Reseller wallet balances" sen={claims.reseller_wallets_sen} />
           <Row label="Affiliate earnings not withdrawn" sen={claims.affiliate_earnings_sen} />
@@ -75,7 +75,7 @@ export function CashEquationTable({ position, assetLabels, cashAccountsSen }: Pr
         }`}
       >
         <span>Gap (holds − owes)</span>
-        <span className="font-mono">{formatRm(gap)}</span>
+        <span className="tabular-nums">{formatRm(gap)}</span>
       </div>
       {identityOff && (
         <p className="rounded-lg bg-danger-surface px-3 py-2 text-theme-xs text-danger-ink">

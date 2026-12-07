@@ -94,7 +94,7 @@ export default function ClippersPage() {
             <Tag severity={STATUS[c.status].severity}>{STATUS[c.status].label}</Tag>
             {c.status_reason && <span className="block text-theme-xs text-ink-subtle">{c.status_reason}</span>}
           </span>],
-          [TD, c.clips > 0 ? <Link key="c" href={`/pekanclip/clips?clipper_id=${c.id}`} className="text-brand-600 hover:underline">{c.clips}</Link> : "0"],
+          [TD, c.clips > 0 ? <Link key="c" href={`/pekanclip/clips?clipper_id=${c.id}`} className="text-cyan-ink hover:underline">{c.clips}</Link> : "0"],
           [TD_STRONG, rm(c.balance_sen)],
           [TD, c.held_for_review_sen > 0 ? rm(c.held_for_review_sen) : "—"],
           [TD, c.bank_set ? `Set (${c.bank_country})` : <Tag key="b" severity="warn">Not set</Tag>],

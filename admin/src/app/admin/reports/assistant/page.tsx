@@ -79,23 +79,23 @@ export default function ReportAssistantPage() {
   return (
     <div className="mx-auto flex h-[calc(100vh-8rem)] max-w-3xl flex-col">
       <div className="mb-4">
-        <Link href="/admin/reports" className="text-theme-xs text-brand-500 hover:underline">
+        <Link href="/admin/reports" className="text-theme-xs text-cyan-ink hover:underline">
           ← Back to Reports
         </Link>
-        <h1 className="mt-1 text-xl font-semibold text-gray-800 dark:text-white/90">Report Assistant</h1>
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+        <h1 className="mt-1 text-xl font-semibold text-ink">Report Assistant</h1>
+        <p className="mt-1 text-sm text-ink-muted">
           Ask about sales, profit, games, or membership — grounded in the actual data, never guessed. Super Admin
           only. This chat isn&apos;t saved; every question and query is logged for 90 days.
         </p>
       </div>
 
       {error && (
-        <p className="mb-3 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">
+        <p className="mb-3 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">
           {error}
         </p>
       )}
 
-      <div className="flex-1 space-y-4 overflow-y-auto rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/[0.03]">
+      <div className="flex-1 space-y-4 overflow-y-auto rounded-lg border border-border bg-surface shadow-xs p-4">
         {messages.length === 0 && (
           <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
             <p className="text-sm text-ink-subtle">Try asking:</p>
@@ -104,7 +104,7 @@ export default function ReportAssistantPage() {
                 <button
                   key={s}
                   onClick={() => send(s)}
-                  className="rounded-full border border-gray-200 px-3 py-1.5 text-xs text-gray-600 hover:border-brand-300 hover:text-brand-500 dark:border-gray-700 dark:text-gray-300"
+                  className="rounded-full border border-border px-3 py-1.5 text-xs text-ink-muted hover:border-cyan-ink hover:text-cyan-ink"
                 >
                   {s}
                 </button>
@@ -116,10 +116,10 @@ export default function ReportAssistantPage() {
         {messages.map((m, i) => (
           <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
             <div
-              className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm whitespace-pre-wrap ${
+              className={`max-w-[85%] rounded-lg px-4 py-2.5 text-sm whitespace-pre-wrap ${
                 m.role === "user"
-                  ? "bg-brand-500 text-white"
-                  : "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-white/90"
+                  ? "bg-cyan-600 text-on-cyan"
+                  : "bg-subtle text-ink"
               }`}
             >
               {m.text}
@@ -135,7 +135,7 @@ export default function ReportAssistantPage() {
 
         {sending && (
           <div className="flex justify-start">
-            <div className="rounded-2xl bg-gray-100 px-4 py-2.5 text-sm text-ink-muted dark:bg-gray-800">
+            <div className="rounded-lg bg-subtle px-4 py-2.5 text-sm text-ink-muted">
               Thinking…
             </div>
           </div>
@@ -163,7 +163,7 @@ export default function ReportAssistantPage() {
           placeholder="Tanya apa-apa pasal jualan, profit, atau strategi…"
           rows={2}
           disabled={sending}
-          className="h-11 flex-1 resize-none rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30"
+          className="h-11 flex-1 resize-none rounded-lg border border-border-control bg-transparent px-4 py-2.5 text-sm text-ink placeholder:text-ink-subtle focus:outline-2 focus:outline-offset-[-1px] focus:outline-focus-ring disabled:cursor-not-allowed disabled:opacity-60"
         />
         <Button type="submit" disabled={sending || !question.trim()}>
           Send

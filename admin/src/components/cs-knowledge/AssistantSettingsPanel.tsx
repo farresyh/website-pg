@@ -78,7 +78,7 @@ export default function AssistantSettingsPanel() {
     }
   }
 
-  if (error) return <p className="rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>;
+  if (error) return <p className="rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{error}</p>;
   if (!res || !form) return <p className="p-6 text-center text-sm text-ink-muted">Loading…</p>;
 
   const models = res.models.map((m) => ({ value: m, label: m }));
@@ -86,17 +86,17 @@ export default function AssistantSettingsPanel() {
   return (
     <div className="max-w-3xl space-y-6">
       {res.data.cost_cap_tripped_at && res.data.mode === "off" && (
-        <p className="rounded-lg bg-warning-50 px-4 py-3 text-sm text-warning-600 dark:bg-warning-500/15 dark:text-warning-400">
+        <p className="rounded-lg bg-warning-surface px-4 py-3 text-sm text-warning-ink">
           The daily cost cap switched the assistant Off at {new Date(res.data.cost_cap_tripped_at).toLocaleString()}. Switch it back to Shadow to resume.
         </p>
       )}
       {res.missing_keys.length > 0 && (
-        <p className="rounded-lg bg-warning-50 px-4 py-3 text-sm text-warning-600 dark:bg-warning-500/15 dark:text-warning-400">
+        <p className="rounded-lg bg-warning-surface px-4 py-3 text-sm text-warning-ink">
           Not set on the server: {res.missing_keys.join(", ")}. Nothing is drafted or graded until it is.
         </p>
       )}
 
-      <div className="rounded-2xl border border-gray-200 bg-surface p-5 dark:border-gray-800">
+      <div className="rounded-lg border border-border bg-surface p-5">
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
             <Label htmlFor="cs-mode">Mode</Label>
@@ -126,7 +126,7 @@ export default function AssistantSettingsPanel() {
         </p>
       </div>
 
-      <div className="grid gap-4 rounded-2xl border border-gray-200 bg-surface p-5 sm:grid-cols-2 dark:border-gray-800">
+      <div className="grid gap-4 rounded-lg border border-border bg-surface p-5 sm:grid-cols-2">
         {NUMBERS.map(({ key, label, hint }) => (
           <div key={key}>
             <Label htmlFor={`cs-${key}`}>{label}</Label>

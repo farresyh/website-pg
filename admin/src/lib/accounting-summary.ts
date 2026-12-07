@@ -87,6 +87,9 @@ export interface CashBalance {
 }
 
 /** ADR-083 2026-10-10 addendum, decisions 9–14 — one month's close, or its preview. */
+export type SummarySection = "profit" | "moved" | "envelopes" | "balances";
+export type SummaryLineKey = Exclude<keyof MonthlyAccountingSummary, "operating_profit_sen" | "cogs_fallback_order_count">;
+
 export interface MonthClose {
   period: string;
   label: string;
@@ -94,6 +97,16 @@ export interface MonthClose {
   blocked_reason: string | null;
   /** The month's journal lines (ADR-083 2026-11-25 Monthly Summary speed addendum, decision 2). */
   lines: MonthlyAccountingSummary;
+  /** ADR-083 2026-12-07 addendum, decision 5: each line's section, in display order; the backend's one list. */
+  line_sections: Record<SummarySection, SummaryLineKey[]>;
+  /** What operating profit adds (+1) or subtracts (−1): the same list operatingProfit() sums. */
+  profit_terms: Partial<Record<SummaryLineKey, 1 | -1>>;
+  /** A line drawn under the profit term it explains, with no sign of its own. */
+  detail_of: Partial<Record<SummaryLineKey, SummaryLineKey>>;
+  /** Sales plus membership revenue (decision 10). */
+  revenue_sen: number;
+  /** Decision 9: e.g. a marketing voucher the expiry sweep could not return; the page still loads. */
+  warnings: string[];
   operating_profit_sen: number;
   prior_adjustment_sen: number;
   /** When the earlier closed months' figures were last checked (nightly); null when computed for this view. The close recomputes them. */
@@ -200,3 +213,48 @@ export function rebuildMonthEndPack(closeId: number) {
   return apiFetch<{ pack: MonthEndPack }>(`/api/accounting/month-close/${closeId}/pack`, { method: "POST" });
 }
 
+
+/** ADR-083 2026-12-07 addendum — the Accounting Overview, one month at a time. Every figure is the backend's. */
+export interface AccountingOverview {
+  period: string;
+  label: string;
+  is_closed: boolean;
+  /** The running month only: how far into it we are (decision 6). */
+  days_elapsed: number | null;
+  days_in_month: number;
+  revenue_sen: number | null;
+  operating_profit_sen: number | null;
+  /** The closed month before, only when this month is closed too (decision 6). */
+  previous: OverviewTrendMonth | null;
+  trend: OverviewTrendMonth[];
+  /** As of the latest close up to this month (decision 7); null before the first close. */
+  position: {
+    period: string;
+    label: string;
+    holds: { key: string; label: string; amount_sen: number }[];
+    owes: { key: string; label: string; amount_sen: number }[];
+    holds_sen: number;
+    owes_sen: number;
+    gap_sen: number;
+    gap_note: string | null;
+  } | null;
+  close: { closed_at: string; closed_by: string | null; pack: MonthEndPack | null } | null;
+  blocked_reason: string | null;
+  proof_gap_count: number;
+  warnings: string[];
+  envelopes: { id: number; name: string; balance_sen: number; month_change_sen: number }[];
+  loan_balances: { counterparty: string; label: string; balance_sen: number }[];
+  settlements: Record<string, { name: string; matched: number; variance: number; pending: number; latest_to: string | null }>;
+}
+
+export interface OverviewTrendMonth {
+  period: string;
+  label: string;
+  closed: boolean;
+  revenue_sen: number | null;
+  operating_profit_sen: number | null;
+}
+
+export function getAccountingOverview(year: number, month: number) {
+  return apiFetch<AccountingOverview>(`/api/accounting/overview?year=${year}&month=${month}`);
+}

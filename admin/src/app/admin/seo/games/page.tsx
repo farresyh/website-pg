@@ -40,7 +40,7 @@ const STATUS_TAG: Record<GameContentStatus, { severity: "success" | "warn" | "da
 
 export default function GameSeoListPage() {
   return (
-    <Suspense fallback={<p className="text-sm text-gray-500 dark:text-gray-400">Loading…</p>}>
+    <Suspense fallback={<p className="text-sm text-ink-muted">Loading…</p>}>
       <GameSeoListPageInner />
     </Suspense>
   );
@@ -67,14 +67,14 @@ function GameSeoListPageInner() {
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-xl font-semibold text-gray-800 dark:text-white/90">Game SEO</h1>
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+        <h1 className="text-xl font-semibold text-ink">Game SEO</h1>
+        <p className="mt-1 text-sm text-ink-muted">
           Per-game page content (summary, About, FAQ) and its status, plus the meta overrides: title, description, OG image, JSON-LD brand/category and noindex.
         </p>
       </div>
 
       {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
+        <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{error}</p>
       )}
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -86,28 +86,28 @@ function GameSeoListPageInner() {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
+      <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
         <div className="max-w-full overflow-x-auto">
           <DataTable data={games ?? []} dataKey="id" loading={list.loading}>
             <DataTableTableContainer>
               <DataTableTable>
-                <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
+                <DataTableTHead className="border-b border-border">
                   <DataTableTHeadRow>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Game</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Last published</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Status</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Noindex</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Actions</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Game</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Last published</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Status</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Noindex</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Actions</DataTableTHeadCell>
                   </DataTableTHeadRow>
                 </DataTableTHead>
-                <DataTableTBody className="divide-y divide-gray-100 dark:divide-gray-800">
+                <DataTableTBody className="divide-y divide-border">
                   {({ item }) => {
                     const game = item as unknown as GameSeoListItem;
 
                     return (
                       <DataTableRow key={game.id}>
-                        <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-gray-800 dark:text-white/90">{game.name}</DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">{game.content_published_at ? new Date(game.content_published_at).toLocaleDateString("en-GB") : "—"}</DataTableCell>
+                        <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-ink">{game.name}</DataTableCell>
+                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{game.content_published_at ? new Date(game.content_published_at).toLocaleDateString("en-GB") : "—"}</DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm">
                           <Tag severity={STATUS_TAG[game.content_status].severity}>{STATUS_TAG[game.content_status].label}</Tag>
                         </DataTableCell>
@@ -115,7 +115,7 @@ function GameSeoListPageInner() {
                           {game.no_index ? <Tag severity="secondary">Noindex</Tag> : <span className="text-ink-subtle">—</span>}
                         </DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm">
-                          <Link href={`/admin/seo/games/${game.id}`} className="text-brand-500 hover:underline">
+                          <Link href={`/admin/seo/games/${game.id}`} className="text-cyan-ink hover:underline">
                             Edit
                           </Link>
                         </DataTableCell>
@@ -127,7 +127,7 @@ function GameSeoListPageInner() {
             </DataTableTableContainer>
           </DataTable>
 
-          {games?.length === 0 && <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">No games match.</p>}
+          {games?.length === 0 && <p className="p-6 text-center text-sm text-ink-muted">No games match.</p>}
         </div>
       </div>
     </div>

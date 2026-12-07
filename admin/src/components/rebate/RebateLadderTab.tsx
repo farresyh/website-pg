@@ -83,7 +83,7 @@ export function RebateLadderTab({ reloadKey }: { reloadKey: number }) {
       {inForce ? (
         <VersionCard title="In force" ladder={inForce} data={data} />
       ) : (
-        <p className="mb-6 rounded-lg border border-dashed border-gray-300 px-5 py-6 text-center text-theme-sm text-ink-muted dark:border-gray-700">
+        <p className="mb-6 rounded-lg border border-dashed border-border-control px-5 py-6 text-center text-theme-sm text-ink-muted">
           No ladder is in force: the rebate is off. A saved version starts on {formatRebateDate(data.next_effective_from)}.
         </p>
       )}

@@ -2398,3 +2398,130 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 
 **Verified.** `php artisan test` 4749/4749 (three new offer/setting tests); admin and storefront `tsc` + `lint`; storefront `npm test` (106 pass); Playwright on the dev server at 1440 and 390 wide: RM100 / RM300 / RM600 states against the PNGs, the custom amount, the sticky bar over the steps, "Choose" opening the subscribe step with that pass; no page errors.
 
+## 2026-12-07 — Release #1003 (`staging` → `main`): marketing vouchers, partial member quota, membership page v3.1
+
+**Released (founder asked).** Merge `4f38fded`; box release `85044260`. CI on `main` green apart from `docs-check` (the §14 release line, fixed by this entry's PR). Contents: #998 (the #997 release record), #999/#1000 (ADR-153), #1001 (partial member quota), #1002 (membership page v3.1).
+
+**Prod checks (read-only).** The three migrations ran (`add_marketing_voucher_cost`, `add_member_quota_sen_to_orders`, `add_membership_reward_game_to_platform_settings`). All 42 member orders have `member_quota_sen` backfilled. `membership_reward_game_id` = 1 (Mobile Legends Malaysia). Three marketing vouchers issued before ADR-153 are uncharged (46, 47, 50, RM43 each), for `app:charge-marketing-vouchers` once the envelope is set. Plans are still named Tier 1 / Tier 2.
+
+**Prod write, founder's go-ahead (founder ran it).** The founder set the envelope to Marketing Budget (2), expiry 3 months. `app:charge-marketing-vouchers --dry-run` listed vouchers 46, 47, 50 (RM43 each); the real run charged 3, a second run charged 0. After: postings `marketing-voucher:{46,47}:charge` dated 2026-12-03 (issued 20:20 UTC on 2 Dec, the 3rd in Malaysia) and `marketing-voucher:50:charge` dated 2026-12-04, each −4300 on envelope 2; Marketing Budget balance RM19,145.05; `closeBlocker(2026, 12)` null. The founder renamed the plans to Pass Santai / Pass Sultan.
+
+## 2026-12-07 — Final check of release #1003: quota reset date, dead offer examples
+
+**Why.** The founder asked for a last pass over everything #1003 put on production, for maintainability and no patching.
+
+**Checked, no change needed.** Production, read-only: a signed-out visitor's MLBB Malaysia catalog caps the member saving at RM60.79 on every package above Pass Sultan's quota (10209 and 12024 Diamonds), and a package inside it keeps its full saving; the offer sends the plans as Pass Santai / Pass Sultan and the reward packages; `/membership` serves the v3.1 page. Code: `CheckoutService::reserveAll()` is the one quota debit writer, and both callers run in the checkout request that wrote `member_quota_sen`; combos price as ordinary packages through the same resolver; every reader of a member saving (reports, admin membership stats, Night Market alert, report assistant, receipt) uses `normal_selling_price − selling_price`.
+
+**Fixed (`fix/membership-quota-reset-date`).**
+- `quota_resets_at` gave `cycle_started_at + 30 days`, but the refill is the daily reset at 00:00 UTC (08:00 MYT) on or after that, and 20 of 22 active members started a cycle after 08:00 MYT, so the card said a day early. It is now the first reset run after 30 days, and null when the pass ends before it (it never refills).
+- The offer's best-selling `examples` (and `MembershipPricingService::examplePackages()`, a 90-day sales query on every cache miss) had no reader after v3.1; removed with their tests and the storefront type.
+- Two code comments still described the all-or-nothing rule.
+- ADR-055 2026-12-07 addendum records the v3.1 decisions (decision 5 retired, decision 10 revised by the founder's design).
+
+**Verified.** `php artisan test` 4746/4746 (4 example tests removed, 1 reset-date test added, red first); storefront `tsc`, `lint`, `npm test` 106.
+
+## 2026-12-07 — Campaigns table: Active / Ended pill
+
+**Why.** The founder wanted to see the running campaigns without the ended ones.
+
+**What.** The Campaigns table header has the Reports `SegmentedControl` (Active, default / Ended, each with a count); ended = `ended_at` has arrived, the rule of `Campaign::hasEnded()`. The KPI cards still sum every campaign in the range. The row's "· Ended" mark follows the same rule (a future end date used to show it). Checked in a local browser with one campaign of each kind.
+
+## 2026-12-07 — Settings in four tabs; one support WhatsApp number
+
+**Why.** The founder asked whether Settings' seven tabs could be combined, and confirmed the two WhatsApp numbers (Store's support number, Reseller inactivity's reactivation number) are the same.
+
+**What.**
+- Four tabs (ADR-028 2026-12-07 addendum): Store, Customers & orders, Resellers, Pricing, on the kit's `Tabs` and the page header on design tokens. Bulk markup and Company details became their own section components; every section keeps its endpoint and Save. `?tab=` opens a tab; the Resellers page's dormancy link and the dashboard's "Customer WhatsApp" alert now use it.
+- The reactivation number reads the primary brand's support number (ADR-142 2026-12-07 addendum); `platform_settings.reseller_support_whatsapp` dropped by migration. Production, read-only, before: both `+601143013150`.
+
+**Not done.** The sections' own cards still use the older TailAdmin classes (`gray-*`, `brand-*`); a restyle onto the ADR-104 tokens is separate work.
+
+**Verified.** Tests first (red: the reactivation message lacked the number), then `php artisan test` 4746/4746; admin `tsc`, `lint`, `npm test`; local browser: every tab's sections, `?tab=resellers`, no page errors; local dev DB migrated.
+
+## 2026-12-07 — Accounting Overview, the Monthly Summary in sections, the month close as steps (ADR-083 2026-12-07 addendum)
+
+**Why.** The founder found Accounting hard to read and wants a fellow director to understand each page. The Summary was one flat table of 29 lines mixing profit and loss with capital movements and balances, and Accounting had no landing page. Decisions (founder, then a stress test against the code) are in the ADR addendum.
+
+**What shipped.**
+- `MonthlyAccountingSummaryService::PROFIT_TERMS`, `SECTIONS`, `DETAIL_OF` and `revenueSen()`. `operatingProfit()` now sums `PROFIT_TERMS`, so the sections a page draws and the profit the close allocates are one list. The month close preview returns them, plus `revenue_sen` and `warnings`.
+- The preview catches the marketing-voucher sweep's `ValidationException` and returns it as a warning; the close still sweeps and refuses (`closeBlocker()`). Before, one uncharged voucher (dev DB: VC-WP4CMA18) turned the whole Summary into an error. Production had none (read-only, 2026-12-07).
+- `GET /api/accounting/overview` (`AccountingOverviewService`, Super Admin): the month from the preview; a six-month trend from closes' stored `profit_lines` and `operating_profit_sen`; the money position from the latest close's stored equation (labels from `MonthEndPackLabels::position()`); envelopes with the month's change; director loans (`BudgetEnvelopeService::loanBalanceRows()`, now shared with the Envelope Ledger); settlement counts by gateway and status. A comparison only between two closed months.
+- Admin: `/admin/accounting` (new Overview, first in the menu); the Monthly Summary rebuilt (KPI cards, "Explained" sections with a note under each line and lines at RM 0.00 folded, a "Bukku lines" view with Copy all); the month close as five numbered `<details>` steps (proof, bank balances, profit shared out, do the records agree, the accountant's pack), the proof list showing five at a time. The month is in the URL (`?year=&month=`). `CashEquationTable`, `ProofGapsList` and `MonthEndPackPanel` moved onto the ADR-104 tokens.
+
+**Verified.** Tests first (red: missing constants, 404 on the route, 422 on the preview), then `MonthlySummarySectionsTest` and `AccountingOverviewControllerTest`; admin `tsc`, `lint`, `npm test`. Local browser against the dev DB: Overview for December (open, the voucher warning) and September (closed), the Summary for September (closed) and October (open, blocked by the voucher; the open-month form checked with the blocker removed from the response in the browser, no DB write), dark mode, 390 px with no horizontal scroll, no page errors.
+
+**Not done.** Supplier Funding, Payment Settlements, the Transaction Register, their detail pages and the Envelope Ledger still use TailAdmin classes; the next PR restyles them and adds the Accounting folders to the admin's colour-class test.
+
+## 2026-12-08 — The rest of Accounting off TailAdmin; Payment Settlements gets a summary and a "With a difference" filter (ADR-083 2026-12-07 addendum, decision 12)
+
+**Why.** The second PR of the Accounting redesign: Supplier Funding (with its funding history and balance readings pages and the Funding Ledger modal), Payment Settlements and its detail page, the Transaction Register and the Envelope Ledger still used TailAdmin colours (543 classes), native `<select>`s and their own copies of the table classes and the pager.
+
+**What shipped.**
+- `GET /api/accounting/settlements` returns `status_counts` (pending, matched, variance) and `latest_to` for the whole gateway, and takes `status` to narrow the list only; an unknown status is a 422. Payment Settlements shows them as four cards and an All / With a difference filter; the "With a difference" card opens that filter.
+- `components/accounting/kit.tsx`: the table cell classes (money right-aligned, figures in columns), `TableCard`, `PageHeader` (with the back link), `ErrorNote` and `Pager`, used by every Accounting page. Every native `<select>` is `OptionSelect`; the transfer correction modes are a `SegmentedControl`; the gateway tabs are the kit's `Tabs`. Every Accounting amount uses one format, `rmAccounting()` (thousands separators, a negative in brackets). `SOURCE_CHANNELS` is shared by the Record Transfer form and Edit Details.
+- The admin's `color-tokens.test.ts` fails on any numbered palette shade or `dark:` colour override under `app/admin/accounting` and `components/accounting` (red with 543 hits before the restyle).
+- The sidebar marks the most specific link whose path is the page or a parent of it (the panel's home only on itself), so a detail page such as a supplier's funding history now marks its list. Before, only an exact path was marked, in all three panels.
+
+**Verified.** Tests first (red: no `status_counts`); backend suite; admin `tsc`, `lint`, `npm test`, `next build`. Local browser against the dev DB: the seven pages in light, dark and 390 px (no horizontal scroll, no page errors), the "With a difference" filter (1 row), the Funding Ledger modal, the posting form's selects and the correction modes.
+
+**Gotcha.** PrimeReact's Select shows nothing for an option whose value is `""`; such a select needs a `placeholder` naming that option (All, Not specified).
+
+## 2026-12-08 — Settings, the small admin pages, header and sidebar off TailAdmin (ADR-104)
+
+**Why.** The first of the remaining TailAdmin restyle PRs, by area (Accounting went first, #1008/#1009). Settings (all four tabs), Admin Users, Image Gallery, Hero Banner, Blacklist, Reviews, Partner Applications, the header, the user menu and the panel sidebar still carried 682 TailAdmin colour classes, native form controls and `bg-white` cards.
+
+**What shipped.**
+- Every colour in those folders is an ADR-104 token (`ink`, `ink-muted`, `surface`, `border`, `*-surface` / `*-ink`, `cyan-ink`); cards are `rounded-lg … bg-surface shadow-xs`; the mobile backdrop and the gallery's delete dialog use the kit's `bg-black/50`.
+- Native textareas and text, number and date inputs in Settings and the Hero Slide modal are the kit's `Textarea` / `Input`; the gallery search is `Input`; the Reviews filters are `OptionSelect` (with a `placeholder` for the "All …" option, the `""` gotcha). Checkboxes use `accent-cyan-600`.
+- The "Add Admin" and "Add Entry" buttons no longer wrap onto two lines.
+- The admin's `color-tokens.test.ts` covers the new folders (red with 682 hits before) and now also fails on `bg-white`: once a card's `dark:` pair is removed, `bg-white` stays white in dark mode.
+
+**Verified.** Guard red then green; admin `tsc`, `lint`, `npm test`. Local browser on a throwaway sqlite backend: the seven pages in light and dark, at 1280 and 390 px (no horizontal scroll, no white card in dark), and the Add Hero Slide modal.
+
+**Next.** Vouchers, Withdrawals, Affiliates, Resellers and their modals; then Games and Membership; Customer Analytics and SEO; CS knowledge, Joki and the middleware panel, after which the guard covers the whole admin.
+
+## 2026-12-08 — Vouchers, Withdrawals, Affiliates, Resellers off TailAdmin (ADR-104)
+
+**Why.** The second remaining TailAdmin restyle PR: Vouchers, Withdrawals, Affiliates, Resellers (with the rebate page), their modals and the WhatsApp group linker still carried 797 TailAdmin colour classes, `bg-white` cards and native textareas.
+
+**What shipped.** Every colour in those folders is an ADR-104 token; cards are `rounded-lg … bg-surface shadow-xs`; the notes and allowed-IP textareas are the kit's `Textarea`; checkboxes use `accent-cyan-600`. The admin's `color-tokens.test.ts` covers the new folders (red before the restyle). Purely visual: no logic, request or money change.
+
+**Verified.** Guard red then green; admin `tsc`, `lint`, `npm test`. Local browser on a throwaway sqlite backend: the five pages in light and dark at 1280 and 390 px (no horizontal scroll) and the Affiliate Manage modal in dark (no white surface).
+
+**Next.** Games and Membership; Customer Analytics and SEO; CS knowledge, Joki and the middleware panel.
+
+## 2026-12-08 — Games and Membership off TailAdmin (ADR-104)
+
+**Why.** The third remaining TailAdmin restyle PR: Games & Packages (with its edit, combo, reorder, login-game and manual-package modals) and Membership (the list, a member's page, tiers, members, Record Payment) still carried 527 TailAdmin colour classes, a native `<select>`, hand-made toggle buttons and `bg-white` cards.
+
+**What shipped.** Every colour in those folders is an ADR-104 token; the game status filter and the combo pricing mode are the Reports `SegmentedControl`; the games search is the kit's `Input`; a combo component is picked with `OptionSelect`; the small inline inputs in the packages table (markup %, denomination, catalog code) and the combo quantity keep their compact size on the token surface and focus ring; checkboxes and radios use `accent-cyan-600`. The admin's `color-tokens.test.ts` covers the new folders (red before). Purely visual: no logic, request or money change.
+
+**Verified.** Guard red then green; admin `tsc`, `lint`, `npm test`. Local browser on a throwaway sqlite backend (E2E seed plus one membership): Games, a game's packages, Membership and a member's page in light and dark at 1280 and 390 px (no horizontal scroll, no white surface in dark); Edit Game and Create Combo modals in dark. The combo component select was not seen: the seed has no eligible package.
+
+**Next.** Customer Analytics and SEO; CS knowledge, Joki and the middleware panel.
+
+## 2026-12-08 — Customer Analytics and SEO off TailAdmin (ADR-104)
+
+**Why.** The fourth remaining TailAdmin restyle PR: Customer Analytics (the list and a customer's page) and the SEO section (overview, crawler, FAQ, games and a game's SEO page, redirects, settings, templates, and their modals) still carried 605 TailAdmin colour classes, native form fields and `bg-white` cards.
+
+**What shipped.** Every colour in those folders is an ADR-104 token; the customer page's three profit tiles drop their blue, green and purple fills for `bg-subtle`, and its monthly spending bars use `bg-chart-1`; the SEO textareas and number inputs are the kit's `Textarea` / `Input` (robots paths keep `font-mono`); checkboxes use `accent-cyan-600`. The admin's `color-tokens.test.ts` covers the new folders (red before). Purely visual: no logic, request or money change.
+
+**Verified.** Guard red then green; admin `tsc`, `lint`, `npm test`. Local browser on a throwaway sqlite backend (E2E seed plus one paid order): the ten pages in light and dark at 1280 and 390 px (no horizontal scroll, no white surface in dark), the customer page with real data.
+
+**Next.** CS knowledge, Joki and the middleware panel, then the guard covers the whole admin.
+
+## 2026-12-08 — The rest of the admin off TailAdmin; the colour test covers the whole admin (ADR-104 2026-12-08 addendum)
+
+**Why.** This is the last TailAdmin restyle PR. After #1008–#1013, 510 TailAdmin colour classes were left in CS knowledge, Joki, the middleware panel, Orders, the Manual Queue, the Reports assistant, the Dashboard, PekanClip, the login page and a few shared components (`RichTextEditor`, `CardTable`, `ThemeToggleButton`).
+
+**What shipped.**
+- Every colour in `admin/src` is now an ADR-104 token. A few spots needed hand fixes:
+  - The login page moved off `border-black/10` onto the tokens. The MFA QR code keeps its white background so it still scans in dark mode.
+  - Resend Delivery's Success / Failure simulate toggles use the success and danger surface pairs. White on the light status inks would be unreadable in dark mode.
+  - The Reports assistant's active chip uses `text-on-cyan`.
+- `color-tokens.test.ts`: the per-folder list is replaced by all of `admin/src` (red with 556 hits before). The test allows only ADR-104's own numbered tokens, plus the switch thumb and the QR code as white surfaces.
+- `node scripts/sync-shared-files.mjs` also brought the portal's generated `lib/date-range.ts` up to date. The admin copy had gained `addMonthsToDateString` without a re-sync.
+
+**Verified.** Guard red then green. Admin `tsc`, `lint` and `npm test`; portal `tsc` and `npm test`. Local browser on a throwaway sqlite backend: Dashboard, Orders, Manual Queue, Reports assistant, CS knowledge, Joki, Suppliers, Product Manager, middleware Suppliers, Validators, Sandbox, PekanClip and Clips in light and dark (no horizontal scroll, no white surface in dark), and the login page in light and dark.
+
+**Next.** The legacy palette tokens in `tokens.css` have no admin user left; removing them waits on a check of the portal (ADR-104 2026-12-08 addendum).

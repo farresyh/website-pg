@@ -84,19 +84,19 @@ export default function WhatsAppGroupLinker({ loadGroups, link, setActive, owner
   return (
     <div className="space-y-6">
       {error && (
-        <p className="rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
+        <p className="rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{error}</p>
       )}
 
       <div>
-        <p className="mb-2 text-theme-xs font-medium text-gray-600 dark:text-gray-400">
+        <p className="mb-2 text-theme-xs font-medium text-ink-muted">
           This {ownerNoun}&apos;s linked groups
         </p>
-        <div className="overflow-hidden rounded-lg border border-gray-200 dark:border-gray-800">
+        <div className="overflow-hidden rounded-lg border border-border">
           <table className="w-full text-left text-theme-sm">
-            <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+            <tbody className="divide-y divide-border">
               {(groups ?? []).map((g) => (
                 <tr key={g.id}>
-                  <td className="px-4 py-2 text-gray-700 dark:text-gray-300">{g.whatsapp_group_id}</td>
+                  <td className="px-4 py-2 text-ink">{g.whatsapp_group_id}</td>
                   <td className="px-4 py-2">
                     <Tag severity={g.is_active ? "success" : "secondary"}>{g.is_active ? "active" : "unlinked"}</Tag>
                   </td>
@@ -125,17 +125,17 @@ export default function WhatsAppGroupLinker({ loadGroups, link, setActive, owner
       </div>
 
       <div>
-        <p className="mb-2 text-theme-xs font-medium text-gray-600 dark:text-gray-400">
+        <p className="mb-2 text-theme-xs font-medium text-ink-muted">
           Pending — add the bot + this {ownerNoun} into a shared WhatsApp group, then send any message. It shows up
           here within a few seconds.
         </p>
-        <div className="overflow-hidden rounded-lg border border-gray-200 dark:border-gray-800">
+        <div className="overflow-hidden rounded-lg border border-border">
           <table className="w-full text-left text-theme-sm">
-            <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+            <tbody className="divide-y divide-border">
               {linkablePending.map((p) => (
                 <tr key={p.whatsapp_group_id}>
-                  <td className="px-4 py-2 text-gray-700 dark:text-gray-300">{p.whatsapp_group_id}</td>
-                  <td className="px-4 py-2 text-gray-500 dark:text-gray-400">
+                  <td className="px-4 py-2 text-ink">{p.whatsapp_group_id}</td>
+                  <td className="px-4 py-2 text-ink-muted">
                     {p.last_message_at ? formatDate(p.last_message_at) : "—"}
                     {p.last_message_preview && (
                       <span className="ml-2 italic text-ink-subtle">&ldquo;{p.last_message_preview}&rdquo;</span>

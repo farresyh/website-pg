@@ -2,6 +2,8 @@
 
 namespace App\Services\Reseller;
 
+use App\Models\Affiliate;
+use App\Models\AffiliateBranding;
 use App\Models\AffiliateUser;
 use App\Models\LedgerAccount;
 use App\Models\PlatformSettings;
@@ -129,7 +131,10 @@ final class ResellerAccountStatus
 
         $reason = $reseller->trashed() ? ResellerDeactivationReason::Closed : ($reseller->deactivation_reason ?? ResellerDeactivationReason::Manual);
         $settings = PlatformSettings::current();
-        $number = $settings->reseller_support_whatsapp;
+        // The primary brand's support number (Admin → Settings → Store); one number, not a second field.
+        $number = AffiliateBranding::query()
+            ->whereIn('affiliate_id', Affiliate::query()->where('is_primary', true)->select('id'))
+            ->value('support_phone') ?: null;
 
         return match ($reason) {
             ResellerDeactivationReason::Dormant => new ResellerDenial(

@@ -724,7 +724,7 @@ WhatsApp group, ADR-125) and the joki assignment pool (ADR-126).
 - **Reseller dormancy** (ADR-142) is on since 2026-11-17: a reseller with no transaction is warned on day 4 and deactivated on day 7.
 - **The reseller rebate** (ADR-139): the first ladder is in effect since 2026-12-01.
 - **Storefront tracking** (ADR-151): PekanGame has GA4, Meta, TikTok and Clarity; no other brand has IDs (§16 item 209).
-- **Storefront facts** (ADR-140, Settings → Platform): delivery "Average delivery: 1–5 minutes", WhatsApp support "11 am - 2 am daily".
+- **Storefront facts** (ADR-140, Settings → Customers & orders): delivery "Average delivery: 1–5 minutes", WhatsApp support "11 am - 2 am daily".
 
 **KOL campaigns** (ADR-118): 11 running (checked 2026-12-06): 2ez4Jepv, Mik4ca, KLuq, KuruKuru, Achai, AIM, iNaoki, Smooth, CACEIS, Syuki and CIWING. Codes, fees and statements: Admin → Customers → Campaigns. Scorecard settings: target CAC RM15, 2-month trial.
 
@@ -738,7 +738,7 @@ account; PekanGame's own sales stay supported, and the founder confirmed with
 CHIP that PajoStore may collect payments (2026-11-11). A reseller only buys
 stock through a Purchase Balance top-up. Switch history: build-log.
 
-**Latest release 2026-12-07 (`staging`→`main`, PR #997, founder asked).** Merge `40c8e409`, box release `85018226`, no migrations: #995, the PekanClip official logo kit (favicons, manifest, header logo, share card in the kit layout); #996, a clipper stays signed in for 30 days across tabs (Sanctum's blanket expiration off, tokens without their own expiry keep 12 hours); #994, the #993 release record. PekanClip stays unlaunched (sign-ups closed). Before it: #993 (2026-12-07, the PekanClip set). Details and prod checks: `build-log.md`.
+**Latest release 2026-12-07 (`staging`→`main`, PR #1003, founder asked).** Merge `4f38fded`, box release `85044260`, three migrations: #999/#1000, marketing vouchers charged to a budget envelope (ADR-153); #1001, the member discount stops at the remaining quota and the receipt shows the real saving (ADR-027 2026-12-07 addendum); #1002, the signed-out `/membership` page v3.1 with savings as free MLBB Malaysia diamonds; #998, the #997 release record. Before it: #997 (2026-12-07, PekanClip logo kit and 30-day clipper sign-in). Details and prod checks: `build-log.md`.
 
 **Not yet seen on prod:**
 - the first rebate month and claim (ADR-139, from 2026-12-01);
@@ -800,7 +800,7 @@ Status: 🟢 built and in use · 🟡 built, not fully in use (the row says what
 | Reports (RPT-1..4) | 🟢 7 tabs: paid sales with a Bridge to Accounting; ledger profit filed by recognition; Compare on every tab; channels, including API vs Bot; failed and compensated; the rebate line; best sellers by product snapshot. An affiliate's figures are its storefront orders only. LLM assistant at `/admin/reports/assistant` (super_admin). | ADR-086, ADR-087, ADR-088, ADR-104, ADR-127 |
 | Withdrawals (WTH-1..6) | 🟢 The platform opens one payout ticket per affiliate each Malaysia month (ADR-132). Maker-checker at RM 2,000. A payout is recorded with bank proof, transfer day and reference behind step-up, through one writer. A monthly Commission Statement (PDF and CSV) per affiliate (ADR-152). PekanClip payouts share the payout seam. | ADR-059, ADR-083, ADR-132, ADR-152 |
 | Vouchers (VCH-1..6) | 🟢 Store credit, used at checkout (partial or full cover). Typed expiry, a double-submit key, merge. Super Admin only at RM 500 and above (VCH-6). An admin-issued (marketing) voucher is for an owned brand only, needs an expiry (default from a panel setting) and may name a KOL campaign; it is charged to the marketing voucher envelope when issued, and its unspent part returns to that envelope and the platform ledger on revoke or expiry (daily task, and before every month close). Compensation vouchers touch neither. `vouchers.source` splits customer cash from gift credit: customer cash can be paid out by bank transfer (super_admin, step-up) and never revoked; gift credit can be revoked, with a reason. | ADR-004, ADR-024, ADR-035, ADR-036, ADR-153 |
-| Marketing Campaigns — KOL promo codes | 🟢 Percentage-off promo codes per campaign: one discount per customer per brand, a margin floor, and `?promo=` links. Monthly fees, fixed and/or a share of sales, with a frozen statement each month. What a marketing voucher paid is not the KOL's sales, and a voucher given for a campaign counts in its CAC. The campaign scorecard is in Admin → Customers → Campaigns. Running campaigns: §14. | ADR-118, ADR-153 |
+| Marketing Campaigns — KOL promo codes | 🟢 Percentage-off promo codes per campaign: one discount per customer per brand, a margin floor, and `?promo=` links. Monthly fees, fixed and/or a share of sales, with a frozen statement each month. What a marketing voucher paid is not the KOL's sales, and a voucher given for a campaign counts in its CAC. The campaign scorecard is in Admin → Customers → Campaigns, its table split Active / Ended (active first). Running campaigns: §14. | ADR-118, ADR-153 |
 | Customer Analytics (ANL-1..5) | 🟢 `/admin/customer-analytics`: customers grouped by email, with segments, a server-paged list and a detail page with order history and profit. | ADR-049, ADR-050, ADR-102 |
 | Membership (VIP, per-brand) | 🟢 Per-brand VIP with 2 fixed tiers: email-OTP identity, member pricing and quota (an order above the remaining quota gets the discount on the quota's share only; the catalog shows that same price), self-serve subscribe through the payment gateway, renewal reminder emails. Every customer email (OTP, receipt, reminder, Night Market) goes out in the brand's name; a queued one is retried, then alerted on Email. The WhatsApp reminder is built and switched off (§16 item 85). Switch state: §14. | ADR-027, ADR-055, ADR-068, ADR-080 |
 | Night Market | 🟢 Weekly cards dealt from a customer's purchase history cut part of the markup (never below cost + 1.5%): one card per player account per package per week. The `/night-market` page, the Friday banner and opt-in messages; admin price labels and loss reporting. On for PekanGame and OhahaStore (§14). Six-week review: §16 item 187. | ADR-141 |
@@ -811,7 +811,7 @@ Status: 🟢 built and in use · 🟡 built, not fully in use (the row says what
 | Backups (BAK-1..5) | 🟢 Nightly encrypted DB dump to private R2 (`pekangame-backups`): fail-closed, with a structure-only companion for the excluded tables. OpenWA data is backed up nightly. A nightly restore test runs; `app:restore-backup` restores into an empty database only. | ADR-039, ADR-095, ADR-117, ADR-144 |
 | Image Gallery (IMG-1..2) | 🟢 On R2 (`cdn.pekangame.space`): upload with WebP conversion, search, copy URL, and delete with a usage warning. The in-form picker is `ImageUrlInput`. | ADR-095 |
 | SEO (SEO-1..7) | 🟢 Per-brand settings, meta templates, redirects, crawler rules, JSON-LD, robots/sitemap/`llms.txt`, per-brand canonical and OG image. A per-page meta registry and per-game content (ADR-140). `BrandCapabilities` keeps other brands from naming PekanGame. Tracking (ADR-151): one module, a server-side purchase event for owned brands, and Clarity; which vendor IDs are set: §16 item 209. Google crawl of the game pages: §16 item 178. | ADR-029, ADR-042, ADR-120, ADR-140, ADR-151 |
-| Settings (SET-1..11) | 🟢 `/admin/settings`: branding, footer, platform, legal pages (including Refund Policy), Purchase Balance limits and receipt details, logo and favicon upload, maintenance mode. Payment methods (SET-7/11) are in the Payment Methods tool. SET-9 dropped. | ADR-028, ADR-089, ADR-131 |
+| Settings (SET-1..11) | 🟢 `/admin/settings`, four tabs by who a setting affects (`?tab=` opens one): **Store** (branding, logo and favicon, footer, legal pages including Refund Policy, the company details on receipts), **Customers & orders** (storefront facts, maintenance mode, receipt email, customer WhatsApp, login wipe policy), **Resellers** (Purchase Balance limits, inactivity), **Pricing** (bulk markup, Night Market). One support WhatsApp number per brand, also the one a deactivated reseller is told to message. Payment methods (SET-7/11) are in the Payment Methods tool. SET-9 dropped. | ADR-028, ADR-089, ADR-131 |
 | Developer Tools (DEV-1..2) | 🟢 `/middleware/developer-tools`: all 5 adapter methods, typed-DTO editor, dry run by default. | ADR-054 |
 | Blacklist / Fraud (FRAUD-1..4) | 🟢 `BlacklistService` and `CheckoutVelocityGuard` in checkout; `/admin/blacklist`. | ADR-007 |
 | Middleware Panel (MID-1..13, MUI-1..11) | 🟢 Product Manager, price sync and FX, request logs, credentials, test orders, Developer Tools, manual suppliers, seller optimizer, tracking, payment gateways, WhatsApp outbox. Player validation: the MLBB chain is isan → UniPlay → Synostore. The check is off for Free Fire, Genshin, HSR and ZZZ because RedxGame refuses our server (§16 item 186). MUI-4 dropped. | ADR-005, ADR-051, ADR-052 |
@@ -823,16 +823,16 @@ Status: 🟢 built and in use · 🟡 built, not fully in use (the row says what
 | Joki MLBB | 🟡 Built, not on sale: the global switch is off (§14). Rank boosting from Epic up through the one checkout, an assignment pool of penjoki, progress updates, Admin → Joki, the `/joki` calculator. | ADR-126 |
 | Partner portal UI | 🟢 On the ADR-104 tokens and the admin's generated `components/ui` kit. Grouped nav shell, dashboards, orders, Purchase Balance, earnings, withdrawal, settings, forgot password. | ADR-104, ADR-112, ADR-128, ADR-131 |
 | Partner onboarding | 🟢 Public application on `onboarding.` (`/apply`, `/onboard/[token]`) with Turnstile and private KYC documents. Admin → Partners → Applications. Approval provisions the account through `ResellerProvisioningService`; a readiness checklist shows in the portal. Applications open: §14. | ADR-133 |
-| Internal Accounting (supplier ledger, settlements, month close) | 🟢 Supplier transfers and an append-only foreign-currency supplier ledger (moving-average cost), with supplier balance readings beside the ledger. Envelope Ledger postings; Transaction Register. The Monthly Summary has a month close: proof gate, frozen position, a month-end pack for the accountant, and a closed-month watch. The cash equation shows unsettled payments per gateway; KOL fees and PekanClip lines are included. Payment Settlements is one core with a tab per gateway: CHIP by upload; the HitPay sync is §16 item 212. Closed months: §14. | ADR-083, ADR-110, ADR-118, ADR-127, ADR-134, ADR-135, ADR-152 |
+| Internal Accounting (supplier ledger, settlements, month close) | 🟢 An Accounting Overview is the landing page: one month's revenue and operating profit (compared only between closed months), a six-month trend from closed months, a Needs attention list, where the money is as of the latest close, and the envelopes. The Monthly Summary draws its lines in the backend's four sections (profit and loss, money moved, spent from envelopes, balances), with a flat Bukku view, and the month close as numbered steps. Every Accounting page is on the ADR-104 tokens and the kit, and the admin's colour-class test keeps the old classes out of its folders. Supplier transfers and an append-only foreign-currency supplier ledger (moving-average cost), with supplier balance readings beside the ledger. Envelope Ledger postings; Transaction Register. The Monthly Summary has a month close: proof gate, frozen position, a month-end pack for the accountant, and a closed-month watch. The cash equation shows unsettled payments per gateway; KOL fees and PekanClip lines are included. Payment Settlements is one core with a tab per gateway, a count of settlements by status and an All / With a difference filter: CHIP by upload; the HitPay sync is §16 item 212. Closed months: §14. | ADR-083, ADR-110, ADR-118, ADR-127, ADR-134, ADR-135, ADR-152 |
 | Balance / Wallet Visibility | 🟢 `/admin/balance`: supplier balances (a manual supplier shows its funding-ledger balance) and every reseller's Purchase Balance, with the ADR-115 buffer rule. | ADR-046, ADR-073, ADR-115 |
 | Action feedback (toasts) | 🟢 One PrimeReact toaster with a `notify` facade, generated into the portal. A money-action failure is sticky; field validation stays inline. | ADR-129 |
 | Admin list loading | 🟢 Every admin list loads through `useListQuery`, with skeleton rows (`admin/src/lib/table-loading.test.ts`). | ADR-038, ADR-104 |
 
 **UI kit:** every admin and portal screen uses the PrimeReact `components/ui`
 kit (ADR-038, complete 2026-08-29; `RichTextEditor` is the one hand-rolled
-primitive). The ADR-104 visual redesign covers the tokens, the shell, Orders
-and Reports; other admin sections wait for the founder's mockups (ADR-104
-decision 7).
+primitive). Every admin screen is on the ADR-104 tokens; `admin/src/lib/color-tokens.test.ts`
+keeps TailAdmin palette shades, `dark:` colour overrides and `bg-white` out of
+the whole admin (ADR-104 2026-12-08 addendum).
 
 ---
 
@@ -1056,7 +1056,7 @@ before building.
     the Settings switch (off), the admin view. One release; then a later
     release drops `night_market_alerts`. Built 2026-11-29: PR 1 = #909, PR 2 =
     #910 (build-log 2026-11-29); released 2026-11-29 via #911 (switch off).
-    Open: founder switches it on (Settings → Platform) and opts in from a
+    Open: founder switches it on (Settings → Customers & orders) and opts in from a
     real member account; then a release that re-copies stragglers and drops
     `night_market_alerts`.
 
@@ -1265,8 +1265,8 @@ before building.
      2. **The receipt — released (#985), switched off:** the row written
         inside both Paid transactions, dispatch after commit, the 10-minute
         sweep, the job with Plunk's idempotency key, the template, the sum
-        test, the admin order page's receipt card, the Settings → Platform
-        switch.
+        test, the admin order page's receipt card, the Settings → Customers &
+        orders switch.
      Before the switch, all done on 2026-12-06: Plunk off the free tier
      (founder), a DMARC record for `pekangame.com` (`p=none`, build-log),
      resellers told about portal Add Balance (founder). Then switch on,

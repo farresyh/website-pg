@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Http\Controllers;
 
+use App\Models\AdminUser;
 use App\Models\AffiliateGame;
 use App\Models\Game;
 use App\Models\MembershipPlan;
@@ -12,6 +13,8 @@ use App\Models\PlatformSettings;
 use App\Models\Supplier;
 use App\Services\Pricing\MembershipPricingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /**
@@ -112,67 +115,6 @@ class MembershipOfferTest extends TestCase
         $this->getJson('/api/membership/offer')->assertOk()->assertJsonPath('plans.0.lowest_charge_sen', 790);
     }
 
-    public function test_examples_are_the_best_sellers_in_the_price_band_with_real_member_prices(): void
-    {
-        $second = $this->package('284 Diamonds', 2000);
-        $first = $this->package('660 UC', 3800);
-        $this->sold($second, 2);
-        $this->sold($first, 3);
-
-        $examples = $this->getJson('/api/membership/offer')->assertOk()->json('examples');
-
-        $this->assertSame(['660 UC', '284 Diamonds'], array_column($examples, 'package_name'));
-        $this->assertSame($first->game->name, $examples[0]['game_name']);
-        $this->assertSame($first->standard_selling_price, $examples[0]['regular_sen']);
-
-        $pricing = app(MembershipPricingService::class);
-        foreach (MembershipPlan::query()->orderBy('id')->get() as $index => $plan) {
-            $this->assertSame(
-                $pricing->calculateMemberPrice($first->cost_price, 10.0, (float) $plan->discount_percent),
-                $examples[0]['member_sen'][$index],
-            );
-        }
-    }
-
-    public function test_examples_skip_what_a_visitor_could_not_buy_at_a_member_price(): void
-    {
-        $this->sold($this->package('Cheap', 500), 9);
-        $this->sold($this->package('Too dear', 9000), 9);
-        $this->sold($this->package('First Topup 250 + 250 Diamonds', 2000), 9);
-        $this->sold($this->package('Switched off', 2000, attributes: ['is_active' => false]), 9);
-        $this->sold($this->package('Hidden game', 2000, ['is_active' => false]), 9);
-        $this->sold($this->package('No member price', 2000, ['member_pricing_enabled' => false]), 9);
-        $this->sold($this->package('Sandbox only', 2000), 9, ['is_test' => true]);
-        $this->sold($this->package('Long ago', 2000), 9, ['paid_at' => now()->subDays(91)]);
-        $this->sold($this->package('Good', 2000), 1);
-
-        $examples = $this->getJson('/api/membership/offer')->assertOk()->json('examples');
-
-        $this->assertSame(['Good'], array_column($examples, 'package_name'));
-    }
-
-    public function test_a_same_named_package_in_one_game_shows_once(): void
-    {
-        $one = $this->package('325 UC', 2000);
-        $two = $this->package('325 UC', 2010, attributes: ['game_id' => $one->game_id]);
-        $this->sold($one, 2);
-        $this->sold($two, 1);
-
-        $this->assertCount(1, $this->getJson('/api/membership/offer')->assertOk()->json('examples'));
-    }
-
-    public function test_a_game_this_brand_hides_is_never_an_example(): void
-    {
-        $hidden = $this->package('Hidden here', 2000);
-        $this->sold($hidden, 5);
-        $this->sold($this->package('Sold here', 2000), 1);
-        AffiliateGame::query()->create(['affiliate_id' => $this->primaryAffiliate()->id, 'game_id' => $hidden->game_id, 'is_visible' => false]);
-
-        $examples = $this->getJson('/api/membership/offer')->assertOk()->json('examples');
-
-        $this->assertSame(['Sold here'], array_column($examples, 'package_name'));
-    }
-
     public function test_only_the_primary_brand_is_flagged_for_its_mascot(): void
     {
         $this->getJson('/api/membership/offer')->assertOk()->assertJsonPath('is_primary_brand', true);
@@ -212,7 +154,7 @@ class MembershipOfferTest extends TestCase
         $package = $this->package('70 Diamonds', 480);
         PlatformSettings::current()->update(['membership_reward_game_id' => $package->game_id]);
         AffiliateGame::query()->create(['affiliate_id' => $this->primaryAffiliate()->id, 'game_id' => $package->game_id, 'is_visible' => false]);
-        \Illuminate\Support\Facades\Cache::store(config('cache.catalog_packages_store'))->tags(['catalog.packages'])->flush();
+        Cache::store(config('cache.catalog_packages_store'))->tags(['catalog.packages'])->flush();
 
         $this->getJson('/api/membership/offer')->assertJsonPath('reward', null);
     }
@@ -220,7 +162,7 @@ class MembershipOfferTest extends TestCase
     public function test_a_super_admin_sets_the_reference_game(): void
     {
         $game = $this->package('70 Diamonds', 480)->game;
-        \Laravel\Sanctum\Sanctum::actingAs(\App\Models\AdminUser::factory()->create(['role' => 'super_admin']));
+        Sanctum::actingAs(AdminUser::factory()->create(['role' => 'super_admin']));
 
         $this->patchJson('/api/membership-plans/reward-game', ['membership_reward_game_id' => 999999])->assertJsonValidationErrors('membership_reward_game_id');
         $this->patchJson('/api/membership-plans/reward-game', ['membership_reward_game_id' => $game->id])->assertOk();

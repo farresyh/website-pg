@@ -3,9 +3,9 @@
 namespace Tests\Feature\Http\Controllers\Admin;
 
 use App\Models\AdminUser;
-use App\Models\SettledTransaction;
 use App\Models\Order;
 use App\Models\PaymentSettlement;
+use App\Models\SettledTransaction;
 use App\Services\Order\PaymentStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -153,6 +153,28 @@ class PaymentSettlementControllerTest extends TestCase
             [['key' => 'chip', 'name' => 'CHIP', 'settlement_source' => 'upload'], ['key' => 'hitpay', 'name' => 'HitPay', 'settlement_source' => 'sync']],
             $response->json('gateways'),
         );
+    }
+
+    /** ADR-083 2026-12-07 addendum: the page's summary strip and its "With a difference" pill. */
+    public function test_index_counts_every_status_of_the_gateway_and_filters_by_status(): void
+    {
+        $this->actingAsAdmin();
+        PaymentSettlement::query()->create($this->settlementAttributes(['date_from' => '2026-09-01', 'date_to' => '2026-09-01', 'status' => 'matched']));
+        PaymentSettlement::query()->create($this->settlementAttributes(['date_from' => '2026-09-02', 'date_to' => '2026-09-02', 'status' => 'matched']));
+        PaymentSettlement::query()->create($this->settlementAttributes(['date_from' => '2026-09-03', 'date_to' => '2026-09-03', 'status' => 'variance']));
+        PaymentSettlement::query()->create($this->settlementAttributes(['gateway' => 'hitpay', 'status' => 'variance']));
+
+        $all = $this->getJson('/api/accounting/settlements?gateway=chip')->assertOk();
+        $this->assertSame(3, $all->json('total'));
+        $this->assertSame(['pending' => 0, 'matched' => 2, 'variance' => 1], $all->json('status_counts'));
+        $this->assertSame('2026-09-03', $all->json('latest_to'));
+
+        $variance = $this->getJson('/api/accounting/settlements?gateway=chip&status=variance')->assertOk();
+        $this->assertSame(['2026-09-03'], array_column($variance->json('data'), 'date_from'));
+        // The strip counts the whole gateway, whatever the pill shows.
+        $this->assertSame(['pending' => 0, 'matched' => 2, 'variance' => 1], $variance->json('status_counts'));
+
+        $this->getJson('/api/accounting/settlements?gateway=chip&status=nonsense')->assertUnprocessable();
     }
 
     public function test_index_paginates_at_25_per_page_by_default(): void

@@ -14,6 +14,7 @@ use App\Services\Membership\MembershipSessionTokenService;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 /**
@@ -84,8 +85,8 @@ class MembershipControllerTest extends TestCase
         $response->assertJsonPath('membership.tier_name', 'Tier 2');
         $response->assertJsonPath('membership.status', 'active');
         $response->assertJsonPath('membership.quota_remaining_sen', 15000);
-        // ADR-027 2026-12-07 addendum, decision 4: when an empty quota refills.
-        $response->assertJsonPath('membership.quota_resets_at', $membership->cycle_started_at->copy()->addDays(30)->toISOString());
+        // Ends in 20 days, before a 30-day refill (covered below).
+        $response->assertJsonPath('membership.quota_resets_at', null);
         $this->assertNotNull($response->json('membership.expires_at'));
         $this->assertSame($membership->id, $membership->id);
     }
@@ -292,5 +293,28 @@ class MembershipControllerTest extends TestCase
         $this->getJson('/api/membership/plans')
             ->assertOk()
             ->assertJsonPath('1.discount_percent', 99);
+    }
+
+    /**
+     * The refill is the daily cycle reset (00:00 UTC, 08:00 MYT) on or after
+     * 30 days, never sooner; a pass that ends first never refills.
+     */
+    public function test_quota_resets_at_is_the_reset_run_that_refills_and_null_if_the_pass_ends_first(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-01 06:30:00', 'UTC'));
+        $plan = MembershipPlan::query()->where('name', 'Tier 2')->firstOrFail();
+        $membership = Membership::query()->create([
+            'affiliate_id' => $this->primaryAffiliate()->id, 'email' => 'member@example.com', 'membership_plan_id' => $plan->id,
+            'status' => 'active', 'cycle_started_at' => now(), 'quota_remaining_sen' => 0, 'expires_at' => now()->addDays(60),
+        ]);
+        $token = $this->tokenFor('member@example.com');
+
+        // Started 14:30 MYT on 1 Dec: 30 days is 31 Dec 14:30 MYT, so the 08:00 MYT run on 1 Jan refills it.
+        $this->getJson('/api/membership/me', ['Authorization' => "Bearer {$token}"])
+            ->assertJsonPath('membership.quota_resets_at', '2027-01-01T00:00:00.000000Z');
+
+        $membership->update(['expires_at' => now()->addDays(30)]);
+        $this->getJson('/api/membership/me', ['Authorization' => "Bearer {$token}"])
+            ->assertJsonPath('membership.quota_resets_at', null);
     }
 }

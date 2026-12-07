@@ -101,7 +101,7 @@ export default function OffAtSupplierSection({
         )}
       </div>
 
-      <div className="mb-8 overflow-hidden rounded-2xl border border-border bg-surface">
+      <div className="mb-8 overflow-hidden rounded-lg border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
           <DataTable data={items ?? []} dataKey="id" loading={list.loading}>
             <DataTableTableContainer>

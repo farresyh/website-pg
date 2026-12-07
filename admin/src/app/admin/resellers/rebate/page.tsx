@@ -37,7 +37,7 @@ export default function ResellerRebatePage() {
         </div>
         <div className="flex items-center gap-3">
           <span className="flex items-center gap-1.5 text-theme-xs text-ink-muted">
-            <span className="size-1.5 rounded-full bg-success-500" />
+            <span className="size-1.5 rounded-full bg-success-ink" />
             Updated {updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
           </span>
           <Button size="small" variant="outlined" onClick={refresh}>Refresh</Button>

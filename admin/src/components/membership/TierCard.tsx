@@ -22,31 +22,31 @@ import {
 
 function PreviewCard({ preview }: { preview: MembershipPricingPreview }) {
   if (preview.package_name === null) {
-    return <p className="text-theme-xs text-gray-500 dark:text-gray-400">No active packages yet — nothing to preview against.</p>;
+    return <p className="text-theme-xs text-ink-muted">No active packages yet — nothing to preview against.</p>;
   }
 
   return (
-    <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 dark:border-gray-800 dark:bg-white/[0.02]">
-      <p className="text-theme-xs font-medium text-gray-700 dark:text-gray-300">{preview.package_name} (example package)</p>
+    <div className="rounded-lg border border-border bg-subtle p-3">
+      <p className="text-theme-xs font-medium text-ink">{preview.package_name} (example package)</p>
 
-      <div className="mt-2 flex items-center gap-1.5 text-theme-xs text-gray-500 dark:text-gray-400">
+      <div className="mt-2 flex items-center gap-1.5 text-theme-xs text-ink-muted">
         <span>Package markup {preview.package_markup_percent}%</span>
         <span>→</span>
         <span>your discount {preview.discount_percent}%</span>
         <span>→</span>
-        <span className="font-semibold text-gray-700 dark:text-gray-300">effective markup {preview.effective_markup_percent}%</span>
+        <span className="font-semibold text-ink">effective markup {preview.effective_markup_percent}%</span>
       </div>
 
       <div className="mt-3 flex items-center justify-between">
-        <p className="text-theme-xs text-gray-500 dark:text-gray-400">
+        <p className="text-theme-xs text-ink-muted">
           You give up RM{(preview.margin_forgone_sen / 100).toFixed(2)} margin per sale at this tier.
         </p>
         <div className="flex items-center gap-2">
-          <span className="rounded-full bg-success-50 px-2 py-0.5 text-theme-xs font-bold text-success-600 dark:bg-success-500/15 dark:text-success-400">
+          <span className="rounded-full bg-success-surface px-2 py-0.5 text-theme-xs font-bold text-success-ink">
             Save {preview.savings_percent}%
           </span>
           <div className="text-right">
-            <p className="text-sm font-bold text-success-600 dark:text-success-400">RM{(preview.member_price_sen / 100).toFixed(2)}</p>
+            <p className="text-sm font-bold text-success-ink">RM{(preview.member_price_sen / 100).toFixed(2)}</p>
             <p className="text-theme-xs text-ink-subtle line-through">RM{(preview.normal_price_sen / 100).toFixed(2)}</p>
           </div>
         </div>
@@ -145,11 +145,11 @@ export default function TierCard({ plan, onSaved }: { plan: MembershipPlan; onSa
   }
 
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
+    <div className="rounded-lg border border-border bg-surface shadow-xs p-5">
       <Input value={name} onChange={(e) => setName(e.target.value)} className="mb-4 font-semibold" />
 
       {error && (
-        <p className="mb-3 rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
+        <p className="mb-3 rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{error}</p>
       )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -167,7 +167,7 @@ export default function TierCard({ plan, onSaved }: { plan: MembershipPlan; onSa
         </div>
       </div>
 
-      <p className="mt-3 text-theme-xs text-gray-500 dark:text-gray-400">
+      <p className="mt-3 text-theme-xs text-ink-muted">
         Reduces each package&apos;s own markup % by this amount for members on this tier — never below cost price. Doesn&apos;t apply to
         a flat member-wide price.
       </p>
@@ -184,14 +184,14 @@ export default function TierCard({ plan, onSaved }: { plan: MembershipPlan; onSa
       </div>
 
       {previewError && (
-        <p className="mt-3 rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">
+        <p className="mt-3 rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">
           {previewError}
         </p>
       )}
 
       {preview !== null && (
-        <div className="mt-4 border-t border-gray-200 pt-4 dark:border-gray-800">
-          <p className="mb-2 text-theme-xs font-medium text-gray-600 dark:text-gray-400">
+        <div className="mt-4 border-t border-border pt-4">
+          <p className="mb-2 text-theme-xs font-medium text-ink-muted">
             How this discount breaks down against a real package right now — and what it costs you per sale:
           </p>
           <PreviewCard preview={preview} />

@@ -141,6 +141,15 @@ export function formatReadingTime(iso: string): string {
   return new Date(iso).toLocaleString("en-MY", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kuala_Lumpur" });
 }
 
+export type SourceChannel = "wise" | "airwallex" | "bank";
+
+/** How a transfer to a supplier was sent: the Record Transfer form and Edit Details. */
+export const SOURCE_CHANNELS: { value: SourceChannel; label: string }[] = [
+  { value: "wise", label: "Wise" },
+  { value: "airwallex", label: "Airwallex" },
+  { value: "bank", label: "Bank transfer" },
+];
+
 export interface SupplierFundingLedger {
   ledger_balance: string;
   currency: string;

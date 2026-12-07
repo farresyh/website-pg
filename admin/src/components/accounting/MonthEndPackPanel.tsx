@@ -36,16 +36,10 @@ export function MonthEndPackPanel({ closeId, period, pack, onChanged }: Props) {
   }
 
   return (
-    <div className="mt-5 rounded-xl border border-gray-200 p-4 dark:border-gray-800">
+    <div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="font-medium text-gray-800 dark:text-white/90">
-            Month-end pack for the accountant
-            {pack && <span className="ml-2 text-theme-xs text-gray-500 dark:text-gray-400">version {pack.version}</span>}
-          </p>
-          <p className="text-theme-xs text-gray-500 dark:text-gray-400">
-            Summary, register, ledgers, balance listings, payment gateway settlements, supplier balances, director accounts, KOL statements and every proof, in one ZIP.
-          </p>
+          {pack && <p className="text-theme-sm font-medium text-ink">Version {pack.version}</p>}
         </div>
         <div className="flex items-center gap-2">
           {pack?.status === "ready" && (
@@ -62,12 +56,12 @@ export function MonthEndPackPanel({ closeId, period, pack, onChanged }: Props) {
         </div>
       </div>
       {pack?.status === "failed" && (
-        <p className="mt-2 rounded-lg bg-error-50 px-3 py-2 text-theme-xs text-error-600 dark:bg-error-500/15 dark:text-error-400">
+        <p className="mt-2 rounded-lg bg-danger-surface px-3 py-2 text-theme-xs text-danger-ink">
           Version {pack.version} could not be built: {pack.error}
         </p>
       )}
       {pack?.status === "ready" && pack.reason !== "Month closed" && (
-        <p className="mt-2 text-theme-xs text-gray-500 dark:text-gray-400">This version: {pack.reason}.</p>
+        <p className="mt-2 text-theme-xs text-ink-muted">This version: {pack.reason}.</p>
       )}
     </div>
   );

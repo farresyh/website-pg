@@ -233,7 +233,7 @@ export default function ValidatorsPage() {
       </div>
 
       {validators?.length === 0 && (
-        <p className="rounded-2xl border border-border p-6 text-center text-sm text-ink-muted">
+        <p className="rounded-lg border border-border p-6 text-center text-sm text-ink-muted">
           No validators yet — create one above.
         </p>
       )}

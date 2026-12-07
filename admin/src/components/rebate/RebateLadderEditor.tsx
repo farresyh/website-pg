@@ -108,7 +108,7 @@ function Content({ data, onSaved }: Omit<Props, "isOpen" | "onClose">) {
   return (
     <form onSubmit={handleSave}>
       <div className="space-y-4">
-        <p className="rounded-lg bg-brand-50 px-3 py-2 text-theme-sm text-brand-600 dark:bg-brand-500/10 dark:text-brand-400">
+        <p className="rounded-lg bg-info-surface px-3 py-2 text-theme-sm text-cyan-ink">
           This version takes effect on <strong>{formatRebateDate(data.next_effective_from)}</strong> (the first 1st at least 7 days away) and
           never changes a month already running. Saving tells every eligible reseller on WhatsApp.
         </p>
@@ -119,9 +119,9 @@ function Content({ data, onSaved }: Omit<Props, "isOpen" | "onClose">) {
           <p className="mt-1 text-theme-xs text-ink-muted">At most {ceilingPct}%. Resellers never see this number.</p>
         </div>
 
-        <div className="max-w-full overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-800">
+        <div className="max-w-full overflow-x-auto rounded-lg border border-border">
           <table className="min-w-full text-theme-sm">
-            <thead className="border-b border-gray-100 dark:border-gray-800">
+            <thead className="border-b border-border">
               <tr>
                 <th className="px-3 py-2 text-start text-theme-xs font-medium text-ink-muted">Sales reached (RM)</th>
                 {tiers.map((t) => (
@@ -132,7 +132,7 @@ function Content({ data, onSaved }: Omit<Props, "isOpen" | "onClose">) {
                 <th className="px-3 py-2" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+            <tbody className="divide-y divide-border">
               {rows.map((r, i) => (
                 <tr key={i}>
                   <td className="px-3 py-2">
@@ -153,7 +153,7 @@ function Content({ data, onSaved }: Omit<Props, "isOpen" | "onClose">) {
                           error={over}
                           onChange={(e) => setCell(i, String(t.id), e.target.value)}
                         />
-                        {over && <p className="mt-1 text-theme-xs text-error-600">Above the {ceilingPct}% ceiling (max RM {(ceiling / 100).toFixed(2)})</p>}
+                        {over && <p className="mt-1 text-theme-xs text-danger-ink">Above the {ceilingPct}% ceiling (max RM {(ceiling / 100).toFixed(2)})</p>}
                       </td>
                     );
                   })}

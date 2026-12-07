@@ -107,12 +107,12 @@ function RecordPaymentFields({ onClose, plans, brands, presetAffiliateId, preset
 
   return (
     <>
-      <p className="mb-5 text-sm text-gray-500 dark:text-gray-400">
+      <p className="mb-5 text-sm text-ink-muted">
         Record a membership-fee payment received. Activates a new membership, or renews/reactivates an existing one.
       </p>
 
       {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">
+        <p className="mb-4 rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">
           {error}
         </p>
       )}
@@ -146,7 +146,7 @@ function RecordPaymentFields({ onClose, plans, brands, presetAffiliateId, preset
           <Label htmlFor="membership_amount">Amount (RM)</Label>
           <Input id="membership_amount" type="text" value={amountRm} onChange={(e) => setAmountRm(e.target.value)} placeholder="0.00" required />
           {selectedPlan && (
-            <p className="mt-1 text-theme-xs text-gray-500 dark:text-gray-400">
+            <p className="mt-1 text-theme-xs text-ink-muted">
               This tier&apos;s fee is RM{toRm(selectedPlan.fee_sen)} — adjust only for partial/promo/waived payments.
             </p>
           )}

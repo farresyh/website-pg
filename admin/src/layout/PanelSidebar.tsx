@@ -55,12 +55,19 @@ export default function PanelSidebar({ homeHref, brandLabel, shortLabel, section
   const { isExpanded, isMobileOpen, isHovered, setIsHovered } = useSidebar();
   const pathname = usePathname();
 
-  const isActive = (path: string) => path === pathname;
+  // The most specific link whose path is the page or a parent of it, so a
+  // detail page (/admin/accounting/suppliers/14/transfers) marks its list.
+  // The panel's home matches only itself: it is the parent of every page.
+  const hrefs = sections.flatMap((s) => s.items.flatMap((i) => (i.kind === "link" ? [i.href] : i.kind === "group" ? i.children.map((c) => c.href) : [])));
+  const activeHref = hrefs
+    .filter((h) => pathname === h || (h !== homeHref && pathname.startsWith(`${h}/`)))
+    .sort((a, b) => b.length - a.length)[0];
+  const isActive = (path: string) => path === activeHref;
   const showLabels = isExpanded || isHovered || isMobileOpen;
 
   return (
     <aside
-      className={`fixed left-0 top-0 z-50 mt-16 flex h-[calc(100dvh-4rem)] flex-col border-r border-gray-200 bg-surface px-5 text-ink transition-all duration-300 ease-in-out lg:mt-0 lg:h-screen lg:translate-x-0 dark:border-gray-800
+      className={`fixed left-0 top-0 z-50 mt-16 flex h-[calc(100dvh-4rem)] flex-col border-r border-border bg-surface px-5 text-ink transition-all duration-300 ease-in-out lg:mt-0 lg:h-screen lg:translate-x-0
         ${showLabels ? "w-[290px]" : "w-[90px]"}
         ${isMobileOpen ? "translate-x-0" : "-translate-x-full"}`}
       onMouseEnter={() => !isExpanded && setIsHovered(true)}
@@ -205,15 +212,15 @@ function PanelGroup({
         )}
       </button>
       {showLabels && open && (
-        <ul className="mt-2 ml-9 flex flex-col gap-3 border-l border-gray-200 pl-3 dark:border-gray-800">
+        <ul className="mt-2 ml-9 flex flex-col gap-3 border-l border-border pl-3">
           {item.children.map((child) => (
             <li key={child.href}>
               <Link
                 href={child.href}
                 className={`text-theme-sm ${
                   isActive(child.href)
-                    ? "font-medium text-brand-500"
-                    : "text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300"
+                    ? "font-medium text-cyan-ink"
+                    : "text-ink-muted hover:text-ink"
                 }`}
               >
                 {child.name}

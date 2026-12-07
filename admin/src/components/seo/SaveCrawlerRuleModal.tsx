@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import type { CrawlerRule, SaveCrawlerRuleValues } from "@/lib/seo";
+import { Textarea } from "@/components/ui/textarea";
 
 interface Props {
   isOpen: boolean;
@@ -59,10 +60,10 @@ function Fields({ rule, onClose, onSubmit }: Omit<Props, "isOpen">) {
 
   return (
     <>
-      <p className="mb-5 text-sm text-gray-500 dark:text-gray-400">Feeds the storefront&apos;s /robots.txt via app/robots.ts.</p>
+      <p className="mb-5 text-sm text-ink-muted">Feeds the storefront&apos;s /robots.txt via app/robots.ts.</p>
 
       {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
+        <p className="mb-4 rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{error}</p>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -74,39 +75,37 @@ function Fields({ rule, onClose, onSubmit }: Omit<Props, "isOpen">) {
           <Label htmlFor="user_agent">User-agent token</Label>
           <Input id="user_agent" placeholder="GPTBot" value={userAgent} onChange={(e) => setUserAgent(e.target.value)} required />
         </div>
-        <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-          <input type="checkbox" checked={isAllowed} onChange={(e) => setIsAllowed(e.target.checked)} />
+        <label className="flex items-center gap-2 text-sm text-ink">
+          <input type="checkbox" className="accent-cyan-600" checked={isAllowed} onChange={(e) => setIsAllowed(e.target.checked)} />
           Allowed to crawl
         </label>
         <div>
           <Label htmlFor="crawl_delay">Crawl delay (seconds, optional)</Label>
-          <input
+          <Input
             id="crawl_delay"
             type="number"
             value={crawlDelay}
             onChange={(e) => setCrawlDelay(e.target.value)}
-            className="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:focus:border-brand-800"
           />
         </div>
         <div>
           <Label htmlFor="disallow_paths">Disallow paths (one per line)</Label>
-          <textarea
+          <Textarea
             id="disallow_paths"
             rows={3}
             value={disallowPaths}
             onChange={(e) => setDisallowPaths(e.target.value)}
             placeholder="/admin&#10;/checkout"
-            className="w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 font-mono text-sm text-gray-800 shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+            className="font-mono"
           />
         </div>
         <div>
           <Label htmlFor="sort_order">Sort order</Label>
-          <input
+          <Input
             id="sort_order"
             type="number"
             value={sortOrder}
             onChange={(e) => setSortOrder(e.target.value)}
-            className="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:focus:border-brand-800"
           />
         </div>
 

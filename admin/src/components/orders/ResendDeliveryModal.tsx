@@ -357,14 +357,14 @@ function ResendDeliveryFields({ onClose, onResent, order, sandbox }: Omit<Resend
               <button
                 type="button"
                 onClick={() => setSimulateSuccess(true)}
-                className={`rounded-lg px-3 py-1.5 text-sm ${simulateSuccess ? "bg-success-500 text-white" : "bg-subtle text-ink-muted"}`}
+                className={`rounded-lg px-3 py-1.5 text-sm ${simulateSuccess ? "bg-success-surface text-success-ink" : "bg-subtle text-ink-muted"}`}
               >
                 Simulate Success
               </button>
               <button
                 type="button"
                 onClick={() => setSimulateSuccess(false)}
-                className={`rounded-lg px-3 py-1.5 text-sm ${!simulateSuccess ? "bg-error-500 text-white" : "bg-subtle text-ink-muted"}`}
+                className={`rounded-lg px-3 py-1.5 text-sm ${!simulateSuccess ? "bg-danger-surface text-danger-ink" : "bg-subtle text-ink-muted"}`}
               >
                 Simulate Failure
               </button>

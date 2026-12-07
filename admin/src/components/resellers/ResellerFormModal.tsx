@@ -88,7 +88,7 @@ function Fields({ onClose, onSubmit, editing, tiers, internal = false }: Omit<Pr
   return (
     <>
       {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">
+        <p className="mb-4 rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">
           {error}
         </p>
       )}
@@ -114,7 +114,7 @@ function Fields({ onClose, onSubmit, editing, tiers, internal = false }: Omit<Pr
         </div>
 
         {!isEditing && (
-          <p className="text-theme-xs text-gray-500 dark:text-gray-400">
+          <p className="text-theme-xs text-ink-muted">
             The contact name and email become the first portal login. A set-password email is sent to that address.
           </p>
         )}
@@ -123,7 +123,7 @@ function Fields({ onClose, onSubmit, editing, tiers, internal = false }: Omit<Pr
           <div>
             <Label htmlFor="reseller_tier_id">Wallet tier</Label>
             <SimpleSelect options={tierOptions} value={tierId} onChange={setTierId} />
-            <p className="mt-1 text-theme-xs text-gray-500 dark:text-gray-400">
+            <p className="mt-1 text-theme-xs text-ink-muted">
               Required. Markup % applied over cost price on every wallet order. Can be changed later.
             </p>
           </div>
@@ -142,7 +142,7 @@ function Fields({ onClose, onSubmit, editing, tiers, internal = false }: Omit<Pr
               required
               className="min-h-0"
             />
-            <p className="mt-1 text-theme-xs text-gray-500 dark:text-gray-400">
+            <p className="mt-1 text-theme-xs text-ink-muted">
               For test or internal accounts only. No KYC is on file for it; the reason is kept on the account and in the log.
             </p>
           </div>
@@ -150,12 +150,11 @@ function Fields({ onClose, onSubmit, editing, tiers, internal = false }: Omit<Pr
 
         <div>
           <Label htmlFor="notes">Notes</Label>
-          <textarea
+          <Textarea
             id="notes"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             rows={2}
-            className="w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 text-sm dark:border-gray-700"
           />
         </div>
 

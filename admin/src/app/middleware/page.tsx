@@ -87,7 +87,7 @@ export default function MiddlewareDashboardPage() {
         </p>
       )}
 
-      <div className="mb-6 rounded-2xl border border-border bg-surface p-5">
+      <div className="mb-6 rounded-lg border border-border bg-surface p-5">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-section-title font-semibold text-ink">Suppliers</h2>
           <Button size="small" variant="outlined" onClick={() => router.push("/middleware/suppliers")}>
@@ -120,7 +120,7 @@ export default function MiddlewareDashboardPage() {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-border bg-surface p-5">
+      <div className="rounded-lg border border-border bg-surface p-5">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-section-title font-semibold text-ink">Recent API Calls</h2>
           <Button size="small" variant="outlined" onClick={() => router.push("/middleware/request-logs")}>

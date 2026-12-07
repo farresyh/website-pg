@@ -156,24 +156,24 @@ function Content({ reseller, onCredited }: Omit<Props, "isOpen" | "onClose">) {
   }
 
   if (!wallet) {
-    return <p className="text-sm text-gray-500 dark:text-gray-400">{error ?? "Loading…"}</p>;
+    return <p className="text-sm text-ink-muted">{error ?? "Loading…"}</p>;
   }
 
   return (
     <div className="space-y-6">
-      <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-gray-800 dark:bg-white/[0.02]">
-        <p className="text-theme-xs text-gray-500 dark:text-gray-400">Wallet balance</p>
-        <p className="text-2xl font-semibold text-gray-800 dark:text-white/90">{formatRm(wallet.balance_sen)}</p>
+      <div className="rounded-lg border border-border bg-subtle p-4">
+        <p className="text-theme-xs text-ink-muted">Wallet balance</p>
+        <p className="text-2xl font-semibold text-ink">{formatRm(wallet.balance_sen)}</p>
       </div>
 
       {error && (
-        <p className="rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
+        <p className="rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{error}</p>
       )}
 
-      <div className="space-y-3 rounded-lg border border-gray-200 p-4 dark:border-gray-800">
-        <p className="text-theme-xs font-medium text-gray-600 dark:text-gray-400">
+      <div className="space-y-3 rounded-lg border border-border p-4">
+        <p className="text-theme-xs font-medium text-ink-muted">
           Balance cap — a top-up or manual credit that would take the balance above it is blocked. Currently{" "}
-          <span className="font-semibold text-gray-800 dark:text-white/90">{formatRm(cap.effective)}</span>
+          <span className="font-semibold text-ink">{formatRm(cap.effective)}</span>
           {cap.own === null ? " (platform default)." : " (set for this reseller)."}
         </p>
         <div className="flex flex-wrap items-end gap-3">
@@ -190,8 +190,8 @@ function Content({ reseller, onCredited }: Omit<Props, "isOpen" | "onClose">) {
         </div>
       </div>
 
-      <form onSubmit={handleCredit} className="space-y-3 rounded-lg border border-gray-200 p-4 dark:border-gray-800">
-        <p className="text-theme-xs font-medium text-gray-600 dark:text-gray-400">
+      <form onSubmit={handleCredit} className="space-y-3 rounded-lg border border-border p-4">
+        <p className="text-theme-xs font-medium text-ink-muted">
           Manual credit — for a top-up paid outside CHIP (e.g. direct bank transfer). Attach a receipt for audit.
         </p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -206,7 +206,7 @@ function Content({ reseller, onCredited }: Omit<Props, "isOpen" | "onClose">) {
               type="file"
               accept=".jpg,.jpeg,.png,.pdf"
               onChange={(e) => setReceipt(e.target.files?.[0] ?? null)}
-              className="block w-full text-theme-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-gray-100 file:px-3 file:py-2 file:text-theme-xs dark:text-gray-400 dark:file:bg-gray-800"
+              className="block w-full text-theme-sm text-ink-muted file:mr-3 file:rounded-lg file:border-0 file:bg-subtle file:px-3 file:py-2 file:text-theme-xs"
             />
           </div>
         </div>
@@ -222,29 +222,29 @@ function Content({ reseller, onCredited }: Omit<Props, "isOpen" | "onClose">) {
       </form>
 
       <div>
-        <p className="mb-2 text-theme-xs font-medium text-gray-600 dark:text-gray-400">Ledger history</p>
-        <div className="overflow-hidden rounded-lg border border-gray-200 dark:border-gray-800">
+        <p className="mb-2 text-theme-xs font-medium text-ink-muted">Ledger history</p>
+        <div className="overflow-hidden rounded-lg border border-border">
           <div className="max-h-72 overflow-y-auto">
             <table className="w-full text-left text-theme-sm">
-              <thead className="sticky top-0 bg-gray-50 dark:bg-gray-900">
+              <thead className="sticky top-0 bg-subtle">
                 <tr>
-                  <th className="px-4 py-2 text-theme-xs font-medium text-gray-500 dark:text-gray-400">Date</th>
-                  <th className="px-4 py-2 text-theme-xs font-medium text-gray-500 dark:text-gray-400">Type</th>
-                  <th className="px-4 py-2 text-theme-xs font-medium text-gray-500 dark:text-gray-400">Amount</th>
-                  <th className="px-4 py-2 text-theme-xs font-medium text-gray-500 dark:text-gray-400">Note / Receipt</th>
-                  <th className="px-4 py-2 text-theme-xs font-medium text-gray-500 dark:text-gray-400">Reference</th>
+                  <th className="px-4 py-2 text-theme-xs font-medium text-ink-muted">Date</th>
+                  <th className="px-4 py-2 text-theme-xs font-medium text-ink-muted">Type</th>
+                  <th className="px-4 py-2 text-theme-xs font-medium text-ink-muted">Amount</th>
+                  <th className="px-4 py-2 text-theme-xs font-medium text-ink-muted">Note / Receipt</th>
+                  <th className="px-4 py-2 text-theme-xs font-medium text-ink-muted">Reference</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+              <tbody className="divide-y divide-border">
                 {wallet.entries.data.map((entry) => (
                   <tr key={entry.id}>
-                    <td className="px-4 py-2 text-gray-500 dark:text-gray-400">{formatDate(entry.created_at)}</td>
-                    <td className="px-4 py-2 text-gray-700 dark:text-gray-300">{typeLabel[entry.type] ?? entry.type}</td>
-                    <td className={`px-4 py-2 font-medium ${entry.amount >= 0 ? "text-success-600" : "text-error-600"}`}>
+                    <td className="px-4 py-2 text-ink-muted">{formatDate(entry.created_at)}</td>
+                    <td className="px-4 py-2 text-ink">{typeLabel[entry.type] ?? entry.type}</td>
+                    <td className={`px-4 py-2 font-medium ${entry.amount >= 0 ? "text-success-ink" : "text-danger-ink"}`}>
                       {entry.amount >= 0 ? "+" : ""}
                       {formatRm(entry.amount)}
                     </td>
-                    <td className="px-4 py-2 text-gray-500 dark:text-gray-400">
+                    <td className="px-4 py-2 text-ink-muted">
                       {entry.reason ?? (entry.rebate ? rebateEntryLabel(entry.rebate) : "—")}
                       {entry.receipt_name && (
                         <Button
@@ -259,7 +259,7 @@ function Content({ reseller, onCredited }: Omit<Props, "isOpen" | "onClose">) {
                         </Button>
                       )}
                     </td>
-                    <td className="px-4 py-2 text-gray-500 dark:text-gray-400">{entry.order_number ?? "—"}</td>
+                    <td className="px-4 py-2 text-ink-muted">{entry.order_number ?? "—"}</td>
                   </tr>
                 ))}
                 {wallet.entries.data.length === 0 && (
@@ -272,7 +272,7 @@ function Content({ reseller, onCredited }: Omit<Props, "isOpen" | "onClose">) {
           </div>
         </div>
         {wallet.entries.last_page > 1 && (
-          <div className="mt-3 flex items-center justify-between text-theme-xs text-gray-500 dark:text-gray-400">
+          <div className="mt-3 flex items-center justify-between text-theme-xs text-ink-muted">
             <span>
               Page {wallet.entries.current_page} of {wallet.entries.last_page}
             </span>

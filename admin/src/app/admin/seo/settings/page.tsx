@@ -15,6 +15,7 @@ import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
 import { getSeoSettings, updateSeoSettings, type SeoSettings } from "@/lib/seo";
 import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 
 /** Same inline pattern as PlatformSettingsSection.tsx — no shared Switch component exists yet. */
 
@@ -62,49 +63,47 @@ export default function SeoGlobalSettingsPage() {
   }
 
   if (!session || !settings) {
-    return <p className="text-sm text-gray-500 dark:text-gray-400">{error ?? "Loading…"}</p>;
+    return <p className="text-sm text-ink-muted">{error ?? "Loading…"}</p>;
   }
 
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-xl font-semibold text-gray-800 dark:text-white/90">Global SEO Settings</h1>
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+        <h1 className="text-xl font-semibold text-ink">Global SEO Settings</h1>
+        <p className="mt-1 text-sm text-ink-muted">
           Storefront-wide defaults, tracking pixel IDs, and JSON-LD structured data toggles.
         </p>
       </div>
 
       {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
+        <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{error}</p>
       )}
 
       <div className="space-y-6">
-        <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
-          <h2 className="mb-4 text-sm font-semibold text-gray-800 dark:text-white/90">Default Meta (SEO-2)</h2>
-          <p className="mb-4 text-theme-xs text-gray-500 dark:text-gray-400">
+        <div className="rounded-lg border border-border bg-surface shadow-xs p-5">
+          <h2 className="mb-4 text-sm font-semibold text-ink">Default Meta (SEO-2)</h2>
+          <p className="mb-4 text-theme-xs text-ink-muted">
             Fallback used wherever a specific game&apos;s own SEO title/description is empty.
           </p>
           <SharedTextNote className="mb-4" />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <Label htmlFor="default_meta_title">Default meta title ({(settings.default_meta_title ?? "").length}/70)</Label>
-              <input
+              <Input
                 id="default_meta_title"
                 maxLength={70}
                 value={settings.default_meta_title ?? ""}
                 onChange={(e) => setSettings({ ...settings, default_meta_title: e.target.value })}
-                className="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:focus:border-brand-800"
               />
             </div>
             <div className="sm:col-span-2">
               <Label htmlFor="default_meta_description">Default meta description ({(settings.default_meta_description ?? "").length}/160)</Label>
-              <textarea
+              <Textarea
                 id="default_meta_description"
                 maxLength={160}
                 rows={3}
                 value={settings.default_meta_description ?? ""}
                 onChange={(e) => setSettings({ ...settings, default_meta_description: e.target.value })}
-                className="w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
               />
             </div>
             <div className="sm:col-span-2">
@@ -118,8 +117,8 @@ export default function SeoGlobalSettingsPage() {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
-          <h2 className="mb-4 text-sm font-semibold text-gray-800 dark:text-white/90">Tracking Pixels (SEO-7)</h2>
+        <div className="rounded-lg border border-border bg-surface shadow-xs p-5">
+          <h2 className="mb-4 text-sm font-semibold text-ink">Tracking Pixels (SEO-7)</h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
               <Label htmlFor="ga">Google Analytics Measurement ID</Label>
@@ -136,25 +135,25 @@ export default function SeoGlobalSettingsPage() {
           </div>
         </div>
 
-        <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
-          <h2 className="mb-4 text-sm font-semibold text-gray-800 dark:text-white/90">Structured Data (JSON-LD)</h2>
+        <div className="rounded-lg border border-border bg-surface shadow-xs p-5">
+          <h2 className="mb-4 text-sm font-semibold text-ink">Structured Data (JSON-LD)</h2>
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-sm text-gray-700 dark:text-gray-300">Organization schema</span>
+              <span className="text-sm text-ink">Organization schema</span>
               <Switch
                 checked={settings.schema_organization_enabled}
                 onChange={(checked) => setSettings({ ...settings, schema_organization_enabled: checked })}
               />
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-sm text-gray-700 dark:text-gray-300">Product schema (per game)</span>
+              <span className="text-sm text-ink">Product schema (per game)</span>
               <Switch
                 checked={settings.schema_product_enabled}
                 onChange={(checked) => setSettings({ ...settings, schema_product_enabled: checked })}
               />
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-sm text-gray-700 dark:text-gray-300">Breadcrumb schema</span>
+              <span className="text-sm text-ink">Breadcrumb schema</span>
               <Switch
                 checked={settings.schema_breadcrumb_enabled}
                 onChange={(checked) => setSettings({ ...settings, schema_breadcrumb_enabled: checked })}
@@ -164,7 +163,7 @@ export default function SeoGlobalSettingsPage() {
         </div>
       </div>
 
-      <div className="mt-6 flex justify-end gap-3 border-t border-gray-100 pt-5 dark:border-gray-800">
+      <div className="mt-6 flex justify-end gap-3 border-t border-border pt-5">
         <Button type="button" onClick={handleSave} disabled={saving}>
           {saving ? "Saving…" : "Save Settings"}
         </Button>

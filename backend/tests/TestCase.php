@@ -4,6 +4,7 @@ namespace Tests;
 
 use App\Models\AdminUser;
 use App\Models\Affiliate;
+use App\Models\AffiliateBranding;
 use App\Models\BudgetEnvelope;
 use App\Models\PlatformSettings;
 use App\Support\MalaysiaTime;
@@ -87,6 +88,15 @@ abstract class TestCase extends BaseTestCase
         PlatformSettings::current()->update(['marketing_voucher_envelope_id' => $envelope->id]);
 
         return $envelope;
+    }
+
+    /** The primary brand's support WhatsApp number, the one Admin → Settings → Store edits. */
+    protected function primaryBrandSupportPhone(?string $phone): void
+    {
+        AffiliateBranding::query()->updateOrCreate(
+            ['affiliate_id' => $this->primaryAffiliate()->id],
+            ['support_phone' => $phone, 'store_name' => 'PekanGame'],
+        );
     }
 
     protected function primaryAffiliate(array $attributes = []): Affiliate

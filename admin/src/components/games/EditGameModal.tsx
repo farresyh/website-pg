@@ -140,11 +140,11 @@ function EditGameFields({
     return (
       <div className="space-y-4">
         {error && (
-          <p className="rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">
+          <p className="rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">
             {error}
           </p>
         )}
-        <p className="text-sm text-gray-700 dark:text-gray-300">
+        <p className="text-sm text-ink">
           Delete <span className="font-medium">{game.name}</span> and all {game.packages_count ?? 0} of its packages?
           This cannot be undone.
         </p>
@@ -163,7 +163,7 @@ function EditGameFields({
   return (
     <>
       {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">
+        <p className="mb-4 rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">
           {error}
         </p>
       )}
@@ -200,7 +200,7 @@ function EditGameFields({
                     placeholder="e.g. MLMY"
                     maxLength={10}
                   />
-                  <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                  <p className="mt-1.5 text-xs text-ink-muted">
                     Uppercase letters only. The game segment of a Reseller API/Bot product code (e.g. <code>MLMY-14</code>). Leave
                     blank to keep this game out of the Reseller catalog.
                   </p>
@@ -232,7 +232,7 @@ function EditGameFields({
                       <option key={option} value={option} />
                     ))}
                   </datalist>
-                  <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                  <p className="mt-1.5 text-xs text-ink-muted">
                     Groups this game with its regions on the public Reseller Price List: pick an existing family or type a new one, then
                     the region tab. Leave both blank to show the game on its own.
                   </p>
@@ -244,21 +244,21 @@ function EditGameFields({
                 <div>
                   <Label htmlFor="game_image_url">Image URL (optional)</Label>
                   <ImageUrlInput id="game_image_url" value={imageUrl} onChange={setImageUrl} />
-                  <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                  <p className="mt-1.5 text-xs text-ink-muted">
                     Recommended 800×500px (16:10) — matches the product card&apos;s image ratio.
                   </p>
                 </div>
-                <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-                  <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
+                <label className="flex items-center gap-2 text-sm text-ink">
+                  <input type="checkbox" className="accent-cyan-600" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
                   Active (visible to customers once packages exist)
                 </label>
-                <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-                  <input type="checkbox" checked={memberPricing} onChange={(e) => setMemberPricing(e.target.checked)} />
+                <label className="flex items-center gap-2 text-sm text-ink">
+                  <input type="checkbox" className="accent-cyan-600" checked={memberPricing} onChange={(e) => setMemberPricing(e.target.checked)} />
                   Member pricing (members get their discount and use quota on this game)
                 </label>
 
                 {loginGame && (
-                <div className="border-t border-gray-100 pt-4 dark:border-gray-800">
+                <div className="border-t border-border pt-4">
                   <Label htmlFor="game_credential_max_days">Keep customer login at most (days, optional)</Label>
                   <Input
                     id="game_credential_max_days"
@@ -270,7 +270,7 @@ function EditGameFields({
                     onChange={(e) => setCredentialMaxDays(e.target.value)}
                     placeholder="Blank = Customer Login Policy"
                   />
-                  <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                  <p className="mt-1.5 text-xs text-ink-muted">
                     1 to 90. An open order&apos;s login is wiped after this many days, counted from when it was stored or
                     last replaced. Leave blank to use the Customer Login Policy&apos;s limit. A change also applies to
                     logins already held.
@@ -279,7 +279,7 @@ function EditGameFields({
                 )}
 
                 {!loginGame && (
-                <div className="border-t border-gray-100 pt-4 dark:border-gray-800">
+                <div className="border-t border-border pt-4">
                   <Label htmlFor="game_validator_profile">Player ID Validator (optional)</Label>
                   <SimpleSelect
                     id="game_validator_profile"
@@ -295,11 +295,12 @@ function EditGameFields({
                   />
                   <label
                     className={`mt-3 flex items-center gap-2 text-sm ${
-                      validatorProfileId ? "text-gray-700 dark:text-gray-300" : "text-ink-subtle"
+                      validatorProfileId ? "text-ink" : "text-ink-subtle"
                     }`}
                   >
                     <input
                       type="checkbox"
+                      className="accent-cyan-600"
                       checked={validatorEnabled}
                       disabled={!validatorProfileId}
                       onChange={(e) => setValidatorEnabled(e.target.checked)}
@@ -323,7 +324,7 @@ function EditGameFields({
                     className={textareaClass}
                     placeholder="What this product covers and how top-up works."
                   />
-                  <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                  <p className="mt-1.5 text-xs text-ink-muted">
                     Shown at the top of the &quot;How to Buy&quot; popup on the product page.
                   </p>
                 </div>
@@ -337,13 +338,13 @@ function EditGameFields({
                     className={textareaClass}
                     placeholder={"One note per line, e.g.\nOnly available 10:30 AM to 12:00 AM (MYT).\nProcessing may take longer during peak hours."}
                   />
-                  <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                  <p className="mt-1.5 text-xs text-ink-muted">
                     One line = one bullet in the popup. The popup only auto-opens on the product page when Description or
                     Important Notes has content.
                   </p>
                 </div>
 
-                <div className="border-t border-gray-100 pt-4 dark:border-gray-800">
+                <div className="border-t border-border pt-4">
                   <Label htmlFor="game_delivery_mode">Delivery Badge</Label>
                   <SimpleSelect
                     id="game_delivery_mode"
@@ -363,7 +364,7 @@ function EditGameFields({
                       onChange={(e) => setDeliverySubtext(e.target.value)}
                       placeholder="e.g. Average delivery: 1–3 minutes"
                     />
-                    <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                    <p className="mt-1.5 text-xs text-ink-muted">
                       Shown next to the badge on the product page. Leave blank to use &quot;Average delivery: 1–3
                       minutes&quot;.
                     </p>
@@ -374,7 +375,7 @@ function EditGameFields({
           </TabsPanels>
         </Tabs>
 
-        <div className="mt-6 flex items-center justify-between border-t border-gray-100 pt-4 dark:border-gray-800">
+        <div className="mt-6 flex items-center justify-between border-t border-border pt-4">
           <Button type="button" severity="danger" onClick={() => setConfirmingDelete(true)} disabled={submitting}>
             Delete Game
           </Button>

@@ -60,7 +60,7 @@ export default function CredentialSchemaEditor({
   return (
     <div className="space-y-3">
       {fields.map((field, index) => (
-        <div key={index} className="rounded-lg border border-gray-200 p-3 dark:border-gray-800">
+        <div key={index} className="rounded-lg border border-border p-3">
           <div className="grid gap-3 sm:grid-cols-[1fr_9rem_auto]">
             <Input
               aria-label="Field label"
@@ -99,10 +99,11 @@ export default function CredentialSchemaEditor({
             />
           )}
 
-          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-gray-700 dark:text-gray-300">
+          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-ink">
             <label className="flex items-center gap-2">
               <input
                 type="radio"
+                className="accent-cyan-600"
                 name="credential_identifier"
                 checked={field.is_identifier}
                 disabled={field.type === "password" || field.type === "select"}
@@ -113,6 +114,7 @@ export default function CredentialSchemaEditor({
             <label className="flex items-center gap-2">
               <input
                 type="checkbox"
+                className="accent-cyan-600"
                 checked={field.required}
                 disabled={field.is_identifier}
                 onChange={(e) => update(index, { required: e.target.checked })}
@@ -122,6 +124,7 @@ export default function CredentialSchemaEditor({
             <label className="flex items-center gap-2">
               <input
                 type="checkbox"
+                className="accent-cyan-600"
                 checked={field.secret}
                 disabled={field.is_identifier || field.type === "password"}
                 onChange={(e) => update(index, { secret: e.target.checked })}

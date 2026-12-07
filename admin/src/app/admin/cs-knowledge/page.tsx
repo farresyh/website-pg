@@ -194,9 +194,9 @@ export default function CsKnowledgePage() {
         </div>
       </div>
 
-      {error && <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>}
+      {error && <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{error}</p>}
 
-      <div className="mb-4 flex flex-wrap gap-1 border-b border-gray-200 dark:border-gray-800">
+      <div className="mb-4 flex flex-wrap gap-1 border-b border-border">
         {TABS.map(({ tab: t, label }) => {
           const count = t.kind === "suggestions" && t.status === "pending" ? counts.pending : undefined;
           return (
@@ -206,7 +206,7 @@ export default function CsKnowledgePage() {
                 setTab(t);
                 setPageNumber(1);
               }}
-              className={`border-b-2 px-3 py-1.5 text-sm font-medium ${sameTab(tab, t) ? "border-cyan-600 text-cyan-ink" : "border-transparent text-ink-muted hover:text-ink"}`}
+              className={`border-b-2 px-3 py-1.5 text-sm font-medium ${sameTab(tab, t) ? "border-cyan-ink text-cyan-ink" : "border-transparent text-ink-muted hover:text-ink"}`}
             >
               {label}
               {count ? <span className="ml-1.5 text-theme-xs text-ink-subtle">{count}</span> : null}
@@ -221,13 +221,13 @@ export default function CsKnowledgePage() {
       {tab.kind === "settings" && <AssistantSettingsPanel />}
 
       {(tab.kind === "suggestions" || tab.kind === "entries") && (
-      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-surface dark:border-gray-800">
+      <div className="overflow-hidden rounded-lg border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
           {tab.kind === "suggestions" ? (
             <DataTable data={rows} dataKey="id" loading={listed.loading}>
               <DataTableTableContainer>
                 <DataTableTable>
-                  <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
+                  <DataTableTHead className="border-b border-border">
                     <DataTableTHeadRow>
                       <DataTableTHeadCell className={TH}>Customer asked</DataTableTHeadCell>
                       <DataTableTHeadCell className={TH}>Staff answered</DataTableTHeadCell>
@@ -237,7 +237,7 @@ export default function CsKnowledgePage() {
                       <DataTableTHeadCell className={TH}>Actions</DataTableTHeadCell>
                     </DataTableTHeadRow>
                   </DataTableTHead>
-                  <DataTableTBody className="divide-y divide-gray-100 dark:divide-gray-800">
+                  <DataTableTBody className="divide-y divide-border">
                     {({ item }) => {
                       const s = item as unknown as Suggestion;
                       const busy = busyId === s.id;
@@ -307,7 +307,7 @@ export default function CsKnowledgePage() {
             <DataTable data={rows} dataKey="id" loading={listed.loading}>
               <DataTableTableContainer>
                 <DataTableTable>
-                  <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
+                  <DataTableTHead className="border-b border-border">
                     <DataTableTHeadRow>
                       <DataTableTHeadCell className={TH}>Category</DataTableTHeadCell>
                       <DataTableTHeadCell className={TH}>Questions</DataTableTHeadCell>
@@ -317,7 +317,7 @@ export default function CsKnowledgePage() {
                       <DataTableTHeadCell className={TH}>Actions</DataTableTHeadCell>
                     </DataTableTHeadRow>
                   </DataTableTHead>
-                  <DataTableTBody className="divide-y divide-gray-100 dark:divide-gray-800">
+                  <DataTableTBody className="divide-y divide-border">
                     {({ item }) => {
                       const e = item as unknown as Entry;
                       const expired = e.valid_until !== null && e.valid_until < new Date().toISOString().slice(0, 10);
@@ -350,14 +350,14 @@ export default function CsKnowledgePage() {
                           <DataTableCell className="min-w-[240px] max-w-sm px-5 py-4 align-top text-theme-sm whitespace-pre-line text-ink-muted">
                             <p className={open ? undefined : "line-clamp-4"}>{e.answer}</p>
                             {e.problems.length > 0 && (
-                              <p className="mt-2 text-theme-xs text-error-600 dark:text-error-400">Not used by the assistant: {e.problems.join(", ")}. Edit to fix.</p>
+                              <p className="mt-2 text-theme-xs text-danger-ink">Not used by the assistant: {e.problems.join(", ")}. Edit to fix.</p>
                             )}
                           </DataTableCell>
                           <DataTableCell className="px-5 py-4 align-top text-theme-sm text-ink-muted">
                             {e.affiliate?.business_name ?? "All brands"}
                             <p className="text-theme-xs text-ink-subtle">{e.game?.name ?? "All games"}</p>
                             {e.valid_until && (
-                              <p className={`text-theme-xs ${expired ? "text-error-600 dark:text-error-400" : "text-ink-subtle"}`}>
+                              <p className={`text-theme-xs ${expired ? "text-danger-ink" : "text-ink-subtle"}`}>
                                 {expired ? "Expired" : "Until"} {e.valid_until}
                               </p>
                             )}

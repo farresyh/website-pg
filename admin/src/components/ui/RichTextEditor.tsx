@@ -43,8 +43,8 @@ function ToolbarButton({
       type="button"
       title={title}
       onClick={onClick}
-      className={`flex h-7 w-7 items-center justify-center rounded-md text-sm font-semibold text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-white/[0.05] ${
-        active ? "bg-brand-50 text-brand-600 dark:bg-brand-500/[0.15] dark:text-brand-400" : ""
+      className={`flex h-7 w-7 items-center justify-center rounded-md text-sm font-semibold text-ink-muted hover:bg-subtle ${
+        active ? "bg-info-surface text-cyan-ink" : ""
       } ${className}`}
     >
       {children}
@@ -71,7 +71,7 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({ value, onChange }) => {
     editorProps: {
       attributes: {
         class:
-          "min-h-[100px] px-3.5 py-3 text-sm text-gray-800 dark:text-white/90 focus:outline-hidden prose-sm max-w-none [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5",
+          "min-h-[100px] px-3.5 py-3 text-sm text-ink focus:outline-hidden prose-sm max-w-none [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5",
       },
     },
   });
@@ -101,10 +101,10 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({ value, onChange }) => {
   }
 
   return (
-    <div className="overflow-hidden rounded-lg border border-gray-300 dark:border-gray-700">
-      <div className="flex flex-wrap items-center gap-0.5 border-b border-gray-200 bg-gray-50 px-2 py-1.5 dark:border-gray-800 dark:bg-white/[0.02]">
+    <div className="overflow-hidden rounded-lg border border-border-control">
+      <div className="flex flex-wrap items-center gap-0.5 border-b border-border bg-subtle px-2 py-1.5">
         <select
-          className="mr-1 rounded-md border border-gray-300 bg-white px-2 py-1 text-xs text-gray-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+          className="mr-1 rounded-md border border-border-control bg-surface px-2 py-1 text-xs text-ink-muted"
           value="normal"
           onChange={() => undefined}
         >
@@ -124,7 +124,7 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({ value, onChange }) => {
           <span className="line-through">S</span>
         </ToolbarButton>
 
-        <span className="mx-1 h-4.5 w-px bg-gray-300 dark:bg-gray-700" />
+        <span className="mx-1 h-4.5 w-px bg-border-strong" />
 
         <ToolbarButton
           title="Ordered list"
@@ -141,7 +141,7 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({ value, onChange }) => {
           •
         </ToolbarButton>
 
-        <span className="mx-1 h-4.5 w-px bg-gray-300 dark:bg-gray-700" />
+        <span className="mx-1 h-4.5 w-px bg-border-strong" />
 
         <ToolbarButton title="Link" active={editor.isActive("link")} onClick={setLink}>
           <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6">

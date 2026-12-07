@@ -22,7 +22,6 @@ import { notify } from "@/components/ui/toast";
 import {
   createBudgetEnvelope,
   downloadEnvelopeExport,
-  formatRm,
   getBudgetEnvelopeEntries,
   getBudgetEnvelopes,
   updateBudgetEnvelope,
@@ -30,8 +29,11 @@ import {
   type BudgetEnvelopeEntry,
   type BudgetEnvelopeIndex,
 } from "@/lib/budget-envelopes";
+import { rmAccounting as formatRm } from "@/components/accounting/summaryLines";
 import { PostingForm } from "@/components/accounting/envelopes/PostingForm";
 import { EntriesTable } from "@/components/accounting/envelopes/EntriesTable";
+import { ErrorNote, PageHeader } from "@/components/accounting/kit";
+import { Pending } from "@/components/reports/ReportKit";
 import Link from "next/link";
 
 export default function EnvelopeLedgerPage() {
@@ -135,33 +137,31 @@ export default function EnvelopeLedgerPage() {
   }
 
   if (!session || !index) {
-    return <p className="text-sm text-gray-500 dark:text-gray-400">{error ?? "Loading…"}</p>;
+    return <Pending error={error} />;
   }
 
   const owedTotal = index.loan_balances.reduce((sum, b) => sum + b.balance_sen, 0);
 
   return (
     <div>
-      <div className="mb-6 flex items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-gray-800 dark:text-white/90">Envelope Ledger</h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            What the company&apos;s money is set aside for. Supplier top-ups and payment gateway payouts move money between places, not between envelopes, so they are never recorded here.
-            Profit comes in once a month, from the{" "}
-            <Link href="/admin/accounting/summary" className="text-brand-500 hover:underline">
-              month close
-            </Link>
-            .
-          </p>
-        </div>
-        <button type="button" onClick={() => void handleExport()} className="whitespace-nowrap text-theme-sm text-brand-500 hover:underline">
-          Export CSV →
-        </button>
-      </div>
+      <PageHeader
+        title="Envelope Ledger"
+        back={{ href: "/admin/accounting", label: "Accounting" }}
+        actions={
+          <Button size="small" variant="outlined" onClick={() => void handleExport()}>
+            Export CSV
+          </Button>
+        }
+      >
+        What the company&apos;s money is set aside for. Supplier top-ups and payment gateway payouts move money between
+        places, not between envelopes, so they are never recorded here. Profit comes in once a month, from the{" "}
+        <Link href="/admin/accounting/summary" className="font-medium text-cyan-ink hover:underline">
+          month close
+        </Link>
+        .
+      </PageHeader>
 
-      {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
-      )}
+      {error && <ErrorNote className="mb-4">{error}</ErrorNote>}
 
       <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {envelopes.filter((e) => e.is_active).map((envelope) => (
@@ -169,29 +169,29 @@ export default function EnvelopeLedgerPage() {
             key={envelope.id}
             type="button"
             onClick={() => setSelectedId(envelope.id)}
-            className={`rounded-2xl border p-4 text-left transition ${
+            className={`rounded-lg border p-4 text-left shadow-xs transition ${
               selectedId === envelope.id
-                ? "border-brand-500 bg-brand-50 dark:border-brand-400 dark:bg-brand-500/10"
-                : "border-gray-200 bg-white hover:border-gray-300 dark:border-gray-800 dark:bg-white/[0.03]"
+                ? "border-cyan-ink bg-info-surface"
+                : "border-border bg-surface hover:border-border-strong"
             }`}
           >
-            <p className="text-theme-xs text-gray-500 dark:text-gray-400">{envelope.name}</p>
-            <p className={`mt-1 text-xl font-semibold ${envelope.balance_sen < 0 ? "text-error-600 dark:text-error-400" : "text-gray-800 dark:text-white/90"}`}>
+            <p className="text-theme-xs text-ink-muted">{envelope.name}</p>
+            <p className={`mt-1 text-xl font-semibold tabular-nums ${envelope.balance_sen < 0 ? "text-danger-ink" : "text-ink"}`}>
               {formatRm(envelope.balance_sen)}
             </p>
-            {envelope.balance_sen < 0 && <p className="mt-1 text-theme-xs text-error-600 dark:text-error-400">Over budget — transfer money in.</p>}
+            {envelope.balance_sen < 0 && <p className="mt-1 text-theme-xs text-danger-ink">Over budget — transfer money in.</p>}
           </button>
         ))}
       </div>
 
-      <div className="mb-6 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/[0.03]">
-        <p className="text-theme-xs font-medium text-gray-600 dark:text-gray-400">
-          Owed to directors (loans, and expenses they paid themselves) — <span className="font-mono">{formatRm(owedTotal)}</span>
+      <div className="mb-6 rounded-lg border border-border bg-surface p-4 shadow-xs">
+        <p className="text-theme-xs font-medium text-ink-muted">
+          Owed to directors (loans, and expenses they paid themselves) — <span className="tabular-nums text-ink">{formatRm(owedTotal)}</span>
         </p>
         <div className="mt-2 flex flex-wrap gap-x-8 gap-y-1 text-theme-sm">
           {index.loan_balances.map((b) => (
-            <span key={b.counterparty} className="text-gray-700 dark:text-gray-300">
-              {b.label}: <span className="font-mono font-medium">{formatRm(b.balance_sen)}</span>
+            <span key={b.counterparty} className="text-ink">
+              {b.label}: <span className="font-medium tabular-nums">{formatRm(b.balance_sen)}</span>
             </span>
           ))}
         </div>
@@ -199,7 +199,7 @@ export default function EnvelopeLedgerPage() {
 
       <div className="mb-6 flex items-center gap-4">
         {!showNewEnvelope ? (
-          <button type="button" onClick={() => setShowNewEnvelope(true)} className="text-theme-sm text-brand-500 hover:underline">
+          <button type="button" onClick={() => setShowNewEnvelope(true)} className="text-theme-sm text-cyan-ink hover:underline">
             + New envelope
           </button>
         ) : (
@@ -213,7 +213,7 @@ export default function EnvelopeLedgerPage() {
           </form>
         )}
         {envelopes.some((e) => !e.is_active) && (
-          <button type="button" onClick={() => setShowArchived((v) => !v)} className="text-theme-sm text-ink-subtle hover:underline">
+          <button type="button" onClick={() => setShowArchived((v) => !v)} className="text-theme-sm text-ink-muted hover:underline">
             {showArchived ? "Hide" : "Show"} archived ({envelopes.filter((e) => !e.is_active).length})
           </button>
         )}
@@ -222,8 +222,8 @@ export default function EnvelopeLedgerPage() {
       {showArchived && (
         <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {envelopes.filter((e) => !e.is_active).map((envelope) => (
-            <div key={envelope.id} className="flex items-center justify-between rounded-lg border border-dashed border-gray-200 p-3 text-theme-sm dark:border-gray-800">
-              <button type="button" onClick={() => setSelectedId(envelope.id)} className="text-left text-gray-500 hover:underline dark:text-gray-400">
+            <div key={envelope.id} className="flex items-center justify-between rounded-lg border border-dashed border-border p-3 text-theme-sm">
+              <button type="button" onClick={() => setSelectedId(envelope.id)} className="text-left text-ink-muted hover:underline">
                 {envelope.name} — {formatRm(envelope.balance_sen)}
               </button>
               <Button type="button" size="small" variant="outlined" onClick={() => handleToggleArchive(envelope)}>Reactivate</Button>
@@ -237,16 +237,16 @@ export default function EnvelopeLedgerPage() {
           <div className="mb-4 flex items-center justify-between">
             {!renaming ? (
               <span className="flex items-center gap-2">
-                <h2 className="text-base font-semibold text-gray-800 dark:text-white/90">{selectedEnvelope.name}</h2>
+                <h2 className="text-base font-semibold text-ink">{selectedEnvelope.name}</h2>
                 {!selectedEnvelope.is_active && <Tag severity="secondary">Archived</Tag>}
                 <button
                   type="button"
                   onClick={() => { setRenaming(true); setRenameValue(selectedEnvelope.name); }}
-                  className="text-theme-xs text-ink-subtle hover:underline"
+                  className="text-theme-xs text-ink-muted hover:underline"
                 >
                   Rename
                 </button>
-                <button type="button" onClick={() => handleToggleArchive(selectedEnvelope)} className="text-theme-xs text-ink-subtle hover:underline">
+                <button type="button" onClick={() => handleToggleArchive(selectedEnvelope)} className="text-theme-xs text-ink-muted hover:underline">
                   {selectedEnvelope.is_active ? "Archive" : "Reactivate"}
                 </button>
               </span>

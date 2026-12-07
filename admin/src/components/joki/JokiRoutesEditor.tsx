@@ -55,10 +55,10 @@ export function JokiRoutesEditor({ tiers, routes, onSaved }: { tiers: JokiTier[]
       <h2 className={JOKI_CARD_TITLE}>Route packages</h2>
       <p className={JOKI_CARD_HINT}>Promo prices for a fixed climb, separate from the calculator. The calculator points customers to a cheaper route for the same climb.</p>
 
-      <div className="mt-5 overflow-hidden rounded-xl border border-gray-100 dark:border-gray-800">
+      <div className="mt-5 overflow-hidden rounded-xl border border-border">
         <div className="max-w-full overflow-x-auto">
           <table className="min-w-full">
-            <thead className="border-b border-gray-100 dark:border-gray-800">
+            <thead className="border-b border-border">
               <tr>
                 <th className={JOKI_TH}>Route</th>
                 <th className={JOKI_TH}>Climb</th>
@@ -67,7 +67,7 @@ export function JokiRoutesEditor({ tiers, routes, onSaved }: { tiers: JokiTier[]
                 <th className={JOKI_TH}>Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+            <tbody className="divide-y divide-border">
               {routes.length === 0 && (
                 <tr><td colSpan={5} className="p-6 text-center text-sm text-ink-muted">No route packages yet.</td></tr>
               )}
@@ -102,7 +102,7 @@ export function JokiRoutesEditor({ tiers, routes, onSaved }: { tiers: JokiTier[]
         </div>
       </div>
 
-      <div className="mt-6 border-t border-gray-100 pt-6 dark:border-gray-800">
+      <div className="mt-6 border-t border-border pt-6">
         <h3 className="mb-4 text-sm font-semibold text-ink">Add a route package</h3>
         <div className="grid gap-5">
           <div>

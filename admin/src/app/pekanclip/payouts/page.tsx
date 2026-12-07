@@ -97,7 +97,7 @@ export default function PekanClipPayoutsPage() {
       {error && <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{error}</p>}
 
       {run && (run.skipped.length > 0 || run.stale_tickets.length > 0 || run.below_min.count > 0) && (
-        <div className="mb-6 rounded-2xl border border-border bg-surface p-4 text-sm">
+        <div className="mb-6 rounded-lg border border-border bg-surface p-4 text-sm">
           <p className="mb-2 font-medium text-ink">This month ({run.period})</p>
           <ul className="flex flex-col gap-1 text-ink-muted">
             {run.stale_tickets.map((t) => (
@@ -123,7 +123,7 @@ export default function PekanClipPayoutsPage() {
 
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {(["pending", "approved", "completed", "rejected"] as const).map((key) => (
-          <div key={key} className="rounded-2xl border border-border bg-surface p-4">
+          <div key={key} className="rounded-lg border border-border bg-surface p-4">
             <p className="text-theme-xs capitalize text-ink-muted">{key}</p>
             <p className="mt-1 text-lg font-semibold text-ink">{data?.stats[key]?.count ?? 0}</p>
             <p className="text-theme-xs text-ink-muted">{rm(data?.stats[key]?.total ?? 0)}</p>

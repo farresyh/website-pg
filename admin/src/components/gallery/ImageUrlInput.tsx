@@ -104,7 +104,7 @@ function GalleryGrid({ selectedUrl, onPick }: { selectedUrl: string; onPick: (ur
     <div>
       <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by filename…" className="mb-4 max-w-sm" />
 
-      {error && <p className="mb-3 text-sm text-error-600 dark:text-error-400">{error}</p>}
+      {error && <p className="mb-3 text-sm text-danger-ink">{error}</p>}
 
       <div className="grid max-h-[60vh] grid-cols-2 gap-3 overflow-y-auto sm:grid-cols-3 lg:grid-cols-4">
         {page?.data.map((image) => (
@@ -113,13 +113,13 @@ function GalleryGrid({ selectedUrl, onPick }: { selectedUrl: string; onPick: (ur
             type="button"
             onClick={() => onPick(image.url)}
             aria-pressed={image.url === selectedUrl}
-            className={`overflow-hidden rounded-xl border bg-white text-left transition hover:border-brand-400 dark:bg-white/[0.03] ${
-              image.url === selectedUrl ? "border-brand-500 ring-2 ring-brand-500/30" : "border-gray-200 dark:border-gray-800"
+            className={`overflow-hidden rounded-xl border bg-surface text-left transition hover:border-cyan-ink ${
+              image.url === selectedUrl ? "border-cyan-ink ring-2 ring-focus-ring" : "border-border"
             }`}
           >
             {/* eslint-disable-next-line @next/next/no-img-element -- R2-hosted gallery URL, not an optimizable static asset */}
             <img src={image.url} alt={image.original_name} className="aspect-square w-full object-cover" />
-            <p className="truncate p-2 text-theme-xs font-medium text-gray-700 dark:text-gray-300" title={image.original_name}>
+            <p className="truncate p-2 text-theme-xs font-medium text-ink" title={image.original_name}>
               {image.original_name}
             </p>
           </button>
@@ -127,14 +127,14 @@ function GalleryGrid({ selectedUrl, onPick }: { selectedUrl: string; onPick: (ur
       </div>
 
       {page?.data.length === 0 && (
-        <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">
+        <p className="p-6 text-center text-sm text-ink-muted">
           {debouncedSearch ? "No images match your search." : "No images uploaded yet — upload one in Image Gallery first."}
         </p>
       )}
-      {page === null && list.loading && <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">Loading…</p>}
+      {page === null && list.loading && <p className="p-6 text-center text-sm text-ink-muted">Loading…</p>}
 
       {page && page.last_page > 1 && (
-        <div className="mt-4 flex items-center justify-between text-theme-sm text-gray-500 dark:text-gray-400">
+        <div className="mt-4 flex items-center justify-between text-theme-sm text-ink-muted">
           <span>
             Page {page.current_page} of {page.last_page}
           </span>

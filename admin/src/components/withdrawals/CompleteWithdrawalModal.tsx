@@ -87,15 +87,15 @@ function Content({ withdrawal, onCompleted }: { withdrawal: Withdrawal; onComple
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-gray-800 dark:bg-white/[0.02]">
-        <p className="text-theme-xs text-gray-500 dark:text-gray-400">Amount to send</p>
-        <p className="text-2xl font-semibold text-gray-800 dark:text-white/90">{formatRm(sendSen)}</p>
+      <div className="rounded-lg border border-border bg-subtle p-4">
+        <p className="text-theme-xs text-ink-muted">Amount to send</p>
+        <p className="text-2xl font-semibold text-ink">{formatRm(sendSen)}</p>
         {foreign && (
-          <p className="text-theme-xs text-gray-500 dark:text-gray-400">
+          <p className="text-theme-xs text-ink-muted">
             {formatRm(withdrawal.amount)} earned − {formatRm(feeValid ? feeSen : 0)} TT fee borne by the clipper
           </p>
         )}
-        <p className="mt-1 text-theme-sm text-gray-600 dark:text-gray-300">
+        <p className="mt-1 text-theme-sm text-ink-muted">
           {withdrawal.bank_name} — {withdrawal.bank_account_no}
           <br />
           {withdrawal.bank_account_holder}
@@ -104,12 +104,12 @@ function Content({ withdrawal, onCompleted }: { withdrawal: Withdrawal; onComple
         </p>
       </div>
 
-      <p className="text-sm text-gray-600 dark:text-gray-300">
+      <p className="text-sm text-ink-muted">
         Send {formatRm(sendSen)} to this account by bank transfer FIRST, then record it here with the bank&apos;s proof. This cannot be undone.
       </p>
 
       {error && (
-        <p className="rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
+        <p className="rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{error}</p>
       )}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -135,7 +135,7 @@ function Content({ withdrawal, onCompleted }: { withdrawal: Withdrawal; onComple
             accept=".jpg,.jpeg,.png,.pdf"
             required
             onChange={(e) => setProof(e.target.files?.[0] ?? null)}
-            className="block w-full text-theme-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-gray-100 file:px-3 file:py-2 file:text-theme-xs dark:text-gray-400 dark:file:bg-gray-800"
+            className="block w-full text-theme-sm text-ink-muted file:mr-3 file:rounded-lg file:border-0 file:bg-subtle file:px-3 file:py-2 file:text-theme-xs"
           />
         </div>
       </div>
