@@ -321,7 +321,6 @@ class MonthlyAccountingSummaryServiceTest extends TestCase
         $summary = $this->service()->forPeriod(2026, 9);
 
         $this->assertSame(1000, $summary['failed_order_credit_issued_sen']);
-        $this->assertSame(400, $summary['admin_issued_vouchers_sen']);
     }
 
     public function test_affiliate_commission_expense_is_ledger_sourced_not_the_order_column(): void
@@ -407,18 +406,24 @@ class MonthlyAccountingSummaryServiceTest extends TestCase
         $this->assertSame(300, $this->service()->forPeriod(2026, 9)['voucher_breakage_sen']);
     }
 
-    /** ADR-127 P1: a revoke is a dated fact — the unspent balance is income of the revoke month, and stops being owed from then on. */
-    public function test_a_revoked_vouchers_balance_leaves_the_claims_and_is_income_of_the_revoke_month(): void
+    /**
+     * ADR-127 P1: a revoke is a dated fact — the balance stops being owed from then on.
+     * ADR-153: a revoked marketing voucher's balance goes back to its envelope in the revoke month, never breakage.
+     */
+    public function test_a_revoked_vouchers_balance_leaves_the_claims_and_returns_to_its_envelope_in_the_revoke_month(): void
     {
-        // Gift credit: ADR-004 2026-11-12 addendum, a customer's own money can't be revoked.
-        $voucher = $this->voucher(['amount' => 1000, 'remaining' => 1000, 'source' => Voucher::SOURCE_GIFT]);
+        $this->marketingVoucherEnvelope();
+        $admin = AdminUser::factory()->create()->id;
+        $this->travelTo('2026-09-10 04:00:00');
+        $voucher = app(VoucherService::class)->issue('a@example.com', 1000, 'KOL giveaway', null, $admin, null, $this->primaryAffiliate()->id);
         $this->travelTo('2026-10-05 04:00:00');
 
-        app(VoucherService::class)->revoke($voucher, AdminUser::factory()->create()->id, 'Issued by mistake');
+        app(VoucherService::class)->revoke($voucher, $admin, 'Issued by mistake');
 
         $this->assertNotNull($voucher->fresh()->revoked_at);
-        $this->assertSame(0, $this->service()->forPeriod(2026, 9)['voucher_breakage_sen']);
-        $this->assertSame(1000, $this->service()->forPeriod(2026, 10)['voucher_breakage_sen']);
+        $this->assertSame(0, $this->service()->forPeriod(2026, 10)['voucher_breakage_sen']);
+        $this->assertSame(1000, $this->service()->forPeriod(2026, 9)['marketing_vouchers_envelope_sen']);
+        $this->assertSame(-1000, $this->service()->forPeriod(2026, 10)['marketing_vouchers_envelope_sen']);
         $this->assertSame(1000, app(CashPositionService::class)->asOf(2026, 9)['claims']['vouchers_outstanding_sen']);
         $this->assertSame(0, app(CashPositionService::class)->asOf(2026, 10)['claims']['vouchers_outstanding_sen']);
     }
@@ -435,19 +440,6 @@ class MonthlyAccountingSummaryServiceTest extends TestCase
 
         $this->assertSame(700, $this->service()->forPeriod(2026, 9)['voucher_breakage_sen']);
         $this->assertSame(300, $this->service()->forPeriod(2026, 10)['voucher_breakage_sen']);
-    }
-
-    public function test_admin_issued_vouchers_are_path_a_only_never_compensation_or_a_merge_result(): void
-    {
-        $this->voucher(['amount' => 200]); // Path A
-        $order = Order::factory()->create();
-        $this->voucher(['order_id' => $order->id, 'amount' => 3000]); // Path B — a liability, not an expense
-        $source = $this->voucher(['amount' => 400, 'remaining' => 0, 'status' => 'merged']);
-        $target = $this->voucher(['amount' => 400]);
-        VoucherMerge::query()->create(['source_voucher_id' => $source->id, 'target_voucher_id' => $target->id, 'reason' => 'merge']);
-
-        // The merge source was itself Path A when issued.
-        $this->assertSame(200 + 400, $this->service()->forPeriod(2026, 9)['admin_issued_vouchers_sen']);
     }
 
     public function test_supplier_manual_adjustments_convert_at_the_month_end_rate_and_skip_voided_transfers(): void
@@ -478,7 +470,6 @@ class MonthlyAccountingSummaryServiceTest extends TestCase
         ]);
         $failed = Order::factory()->create(['paid_at' => '2026-09-15 10:00:00', 'delivery_status' => DeliveryStatus::Failed]);
         $this->voucher(['order_id' => $failed->id, 'amount' => 3000]); // Path B
-        $this->voucher(['amount' => 200]); // admin-issued
         $this->voucher(['amount' => 50, 'remaining' => 50, 'expires_at' => '2026-09-20 00:00:00'], '2026-08-01 00:00:00'); // breakage
         LedgerEntry::query()->forceCreate([
             'owner_type' => LedgerOwnerType::Affiliate->value, 'owner_id' => 1, 'type' => 'affiliate_tier_fee',
@@ -488,7 +479,7 @@ class MonthlyAccountingSummaryServiceTest extends TestCase
         $summary = $this->service()->forPeriod(2026, 9);
 
         // The drawdown costs exactly cost_price at the blended rate.
-        $this->assertSame(10000 - 9000 + 70 + 50 - 200, $summary['operating_profit_sen']);
+        $this->assertSame(10000 - 9000 + 70 + 50, $summary['operating_profit_sen']);
         $this->assertSame(3000, $summary['failed_order_credit_issued_sen']);
     }
 

@@ -4,10 +4,10 @@ namespace App\Services\Accounting;
 
 use App\Models\BudgetEnvelopePosting;
 use App\Models\Campaign;
-use App\Models\SettledTransaction;
 use App\Models\LedgerEntry;
 use App\Models\Order;
 use App\Models\PaymentSettlement;
+use App\Models\SettledTransaction;
 use App\Models\SupplierLedgerEntry;
 use App\Models\SupplierTransfer;
 use App\Models\Voucher;
@@ -67,6 +67,8 @@ final class MonthlyAccountingSummaryService
             ...$profitLines,
             'reseller_wallet_balance_sen' => $this->resellerWalletBalance($toExclusive),
             'envelope_manual_expenses_sen' => array_sum($this->envelopeExpensesByCategory($year, $month)),
+            // ADR-153 decision 9: information only, like the line above — the envelope already bore it.
+            'marketing_vouchers_envelope_sen' => AccountingLine::sum($this->marketingVoucherLines($year, $month)),
             ...$this->kolFeeLines($year, $month),
             ...$this->clipFeeLines($from, $toExclusive),
         ];
@@ -91,7 +93,7 @@ final class MonthlyAccountingSummaryService
             'affiliate_commission_expense_sen' => $this->affiliateCommissionLines($from, $toExclusive),
             'affiliate_tier_fees_sen' => $this->affiliateTierFeeLines($from, $toExclusive),
             'voucher_breakage_sen' => $this->voucherBreakageLines($from, $toExclusive),
-            'admin_issued_vouchers_sen' => $this->adminIssuedVoucherLines($from, $toExclusive),
+            'marketing_vouchers_envelope_sen' => $this->marketingVoucherLines($year, $month),
             'reseller_rebates_sen' => $rebates->reductionLines($from, $toExclusive),
             'reseller_rebate_breakage_sen' => $rebates->breakageLines($from, $toExclusive),
             'clip_fees_payable_sen' => $this->clipPayableLines($toExclusive),
@@ -131,7 +133,6 @@ final class MonthlyAccountingSummaryService
             'affiliate_commission_expense_sen' => $this->affiliateCommissionExpense($from, $toExclusive),
             'affiliate_tier_fees_sen' => $this->affiliateTierFees($from, $toExclusive),
             'voucher_breakage_sen' => $this->voucherBreakage($from, $toExclusive),
-            'admin_issued_vouchers_sen' => $this->adminIssuedVouchers($from, $toExclusive),
             'supplier_manual_adjustments_sen' => $this->supplierManualAdjustments($from, $toExclusive),
             'failed_order_credit_issued_sen' => $this->failedOrderCreditIssued($from, $toExclusive),
             // ADR-004 2026-11-12 addendum, decision 7: information only, like the line above.
@@ -148,8 +149,9 @@ final class MonthlyAccountingSummaryService
      * COGS is at funded cost (2026-10-17 addendum), so no FX true-up is
      * added back; the COGS bridge lines and drawdowns not in COGS are
      * information only. Deliberately left out: compensation vouchers (a liability — the cash
-     * was received and kept) and envelope expenses (they already reduced
-     * their envelope; subtracting here again counts them twice). Capital
+     * was received and kept), envelope expenses (they already reduced
+     * their envelope; subtracting here again counts them twice) and, for the
+     * same reason, marketing vouchers and their breakage (ADR-153 decision 9). Capital
      * movements (supplier top-up, pay-after supplier payments, wallet
      * balance) are not P&L at all. ADR-139: the reseller rebate reduces
      * revenue (IFRS 15.70, consideration payable to a customer), so it is
@@ -167,7 +169,6 @@ final class MonthlyAccountingSummaryService
             - $lines['affiliate_commission_expense_sen']
             + $lines['affiliate_tier_fees_sen']
             + $lines['voucher_breakage_sen']
-            - $lines['admin_issued_vouchers_sen']
             + $lines['supplier_manual_adjustments_sen']
             - $lines['reseller_rebates_sen']
             + $lines['reseller_rebate_breakage_sen'];
@@ -313,11 +314,14 @@ final class MonthlyAccountingSummaryService
     private function voucherBreakageLines(Carbon $from, Carbon $toExclusive): array
     {
         $notSandbox = fn ($q) => $q->whereNull('order_id')->orWhereHas('sourceOrder', fn ($o) => $o->where('is_test', false));
+        // ADR-153 decision 9: a marketing voucher's unspent part goes back to its envelope instead.
+        $notMarketing = fn ($q) => $q->where('source', '!=', Voucher::SOURCE_GIFT)->orWhereNotNull('order_id');
 
         $atExpiry = Voucher::query()
             ->where('expires_at', '>=', $from)
             ->where('expires_at', '<', $toExclusive)
             ->where($notSandbox)
+            ->where($notMarketing)
             ->with(['redemptions', 'mergeAsSource', 'cashRefund'])
             ->get()
             ->map(fn (Voucher $v) => AccountingLine::make("Voucher {$v->code} expired", "voucher:{$v->id}", $v->balanceAsOf($v->expires_at)));
@@ -326,7 +330,7 @@ final class MonthlyAccountingSummaryService
             ->where('status', 'restored')
             ->where('restored_at', '>=', $from)
             ->where('restored_at', '<', $toExclusive)
-            ->whereHas('voucher', fn ($v) => $v->whereColumn('vouchers.expires_at', '<', 'voucher_redemptions.restored_at')->where($notSandbox))
+            ->whereHas('voucher', fn ($v) => $v->whereColumn('vouchers.expires_at', '<', 'voucher_redemptions.restored_at')->where($notSandbox)->where($notMarketing))
             ->with('voucher:id,code')
             ->get()
             ->map(fn (VoucherRedemption $r) => AccountingLine::make("Voucher {$r->voucher->code}: restored after it expired", "voucher_redemption:{$r->id}", (int) $r->restored_amount));
@@ -336,6 +340,7 @@ final class MonthlyAccountingSummaryService
             ->where('revoked_at', '>=', $from)
             ->where('revoked_at', '<', $toExclusive)
             ->where($notSandbox)
+            ->where($notMarketing)
             ->with(['redemptions', 'mergeAsSource', 'cashRefund'])
             ->get()
             ->map(fn (Voucher $v) => AccountingLine::make("Voucher {$v->code} revoked", "voucher:{$v->id}", $v->balanceAsOf($v->revoked_at)));
@@ -344,25 +349,19 @@ final class MonthlyAccountingSummaryService
     }
 
     /**
-     * Decision 11 — a voucher an admin issues with no source order
-     * (ADR-004 Path A) is an expense when issued. A merge target is not a new voucher: its sources
-     * were already counted when they were issued.
+     * ADR-153 decision 9: what marketing vouchers cost their envelope this
+     * month — charges less what came back — one row per posting, positive
+     * as a cost. Information only: never in operating profit.
      */
-    private function adminIssuedVouchers(Carbon $from, Carbon $toExclusive): int
+    private function marketingVoucherLines(int $year, int $month): array
     {
-        return AccountingLine::sum($this->adminIssuedVoucherLines($from, $toExclusive));
-    }
-
-    /** One row per voucher an admin issued in the range (not for an order, not a merge). */
-    private function adminIssuedVoucherLines(Carbon $from, Carbon $toExclusive): array
-    {
-        return Voucher::query()
-            ->whereNull('order_id')
-            ->whereDoesntHave('mergesAsTarget')
-            ->where('created_at', '>=', $from)
-            ->where('created_at', '<', $toExclusive)
-            ->orderBy('id')->get(['id', 'code', 'amount', 'reason'])
-            ->map(fn (Voucher $v) => AccountingLine::make("Voucher {$v->code}".($v->reason ? " — {$v->reason}" : ''), "voucher:{$v->id}", (int) $v->amount))
+        return BudgetEnvelopePosting::query()
+            ->where('type', EnvelopePostingType::MarketingVoucher->value)
+            ->whereDate('transaction_date', '>=', Carbon::create($year, $month, 1)->toDateString())
+            ->whereDate('transaction_date', '<=', Carbon::create($year, $month, 1)->endOfMonth()->toDateString())
+            ->orderBy('id')
+            ->get(['id', 'description', 'amount_sen', 'voucher_id'])
+            ->map(fn (BudgetEnvelopePosting $p) => AccountingLine::make($p->description, "voucher:{$p->voucher_id}", -$p->amount_sen))
             ->all();
     }
 
