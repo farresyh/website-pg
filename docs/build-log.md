@@ -2451,3 +2451,17 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 **Verified.** Tests first (red: missing constants, 404 on the route, 422 on the preview), then `MonthlySummarySectionsTest` and `AccountingOverviewControllerTest`; admin `tsc`, `lint`, `npm test`. Local browser against the dev DB: Overview for December (open, the voucher warning) and September (closed), the Summary for September (closed) and October (open, blocked by the voucher; the open-month form checked with the blocker removed from the response in the browser, no DB write), dark mode, 390 px with no horizontal scroll, no page errors.
 
 **Not done.** Supplier Funding, Payment Settlements, the Transaction Register, their detail pages and the Envelope Ledger still use TailAdmin classes; the next PR restyles them and adds the Accounting folders to the admin's colour-class test.
+
+## 2026-12-08 — The rest of Accounting off TailAdmin; Payment Settlements gets a summary and a "With a difference" filter (ADR-083 2026-12-07 addendum, decision 12)
+
+**Why.** The second PR of the Accounting redesign: Supplier Funding (with its funding history and balance readings pages and the Funding Ledger modal), Payment Settlements and its detail page, the Transaction Register and the Envelope Ledger still used TailAdmin colours (543 classes), native `<select>`s and their own copies of the table classes and the pager.
+
+**What shipped.**
+- `GET /api/accounting/settlements` returns `status_counts` (pending, matched, variance) and `latest_to` for the whole gateway, and takes `status` to narrow the list only; an unknown status is a 422. Payment Settlements shows them as four cards and an All / With a difference filter; the "With a difference" card opens that filter.
+- `components/accounting/kit.tsx`: the table cell classes (money right-aligned, figures in columns), `TableCard`, `PageHeader` (with the back link), `ErrorNote` and `Pager`, used by every Accounting page. Every native `<select>` is `OptionSelect`; the transfer correction modes are a `SegmentedControl`; the gateway tabs are the kit's `Tabs`. Every Accounting amount uses one format, `rmAccounting()` (thousands separators, a negative in brackets). `SOURCE_CHANNELS` is shared by the Record Transfer form and Edit Details.
+- The admin's `color-tokens.test.ts` fails on any numbered palette shade or `dark:` colour override under `app/admin/accounting` and `components/accounting` (red with 543 hits before the restyle).
+- The sidebar marks the most specific link whose path is the page or a parent of it (the panel's home only on itself), so a detail page such as a supplier's funding history now marks its list. Before, only an exact path was marked, in all three panels.
+
+**Verified.** Tests first (red: no `status_counts`); backend suite; admin `tsc`, `lint`, `npm test`, `next build`. Local browser against the dev DB: the seven pages in light, dark and 390 px (no horizontal scroll, no page errors), the "With a difference" filter (1 row), the Funding Ledger modal, the posting form's selects and the correction modes.
+
+**Gotcha.** PrimeReact's Select shows nothing for an option whose value is `""`; such a select needs a `placeholder` naming that option (All, Not specified).

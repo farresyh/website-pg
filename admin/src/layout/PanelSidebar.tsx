@@ -55,7 +55,14 @@ export default function PanelSidebar({ homeHref, brandLabel, shortLabel, section
   const { isExpanded, isMobileOpen, isHovered, setIsHovered } = useSidebar();
   const pathname = usePathname();
 
-  const isActive = (path: string) => path === pathname;
+  // The most specific link whose path is the page or a parent of it, so a
+  // detail page (/admin/accounting/suppliers/14/transfers) marks its list.
+  // The panel's home matches only itself: it is the parent of every page.
+  const hrefs = sections.flatMap((s) => s.items.flatMap((i) => (i.kind === "link" ? [i.href] : i.kind === "group" ? i.children.map((c) => c.href) : [])));
+  const activeHref = hrefs
+    .filter((h) => pathname === h || (h !== homeHref && pathname.startsWith(`${h}/`)))
+    .sort((a, b) => b.length - a.length)[0];
+  const isActive = (path: string) => path === activeHref;
   const showLabels = isExpanded || isHovered || isMobileOpen;
 
   return (

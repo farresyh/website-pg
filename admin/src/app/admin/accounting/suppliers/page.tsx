@@ -29,10 +29,9 @@ import { useClientSession } from "@/hooks/useClientSession";
 import { ApiError } from "@/lib/api-client";
 import { listSuppliers, supplierDisplayBalance, type Supplier } from "@/lib/suppliers";
 import { formatReadingTime, getLatestBalanceReadings, READING_OUTCOME_LABEL, type SupplierBalanceReading } from "@/lib/supplier-transfers";
+import { ErrorNote, PageHeader, TD, TD_NUM, TD_STRONG, TH, TH_NUM, TableCard } from "@/components/accounting/kit";
+import { Pending } from "@/components/reports/ReportKit";
 import SupplierTransferModal from "@/components/accounting/SupplierTransferModal";
-
-const TH = "px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400";
-const TD = "px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400";
 
 export default function AccountingSuppliersPage() {
   const router = useRouter();
@@ -60,59 +59,53 @@ export default function AccountingSuppliersPage() {
   }, []);
 
   if (error && !suppliers) {
-    return <p className="rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>;
+    return <ErrorNote>{error}</ErrorNote>;
   }
 
   if (!session || !suppliers) {
-    return <p className="text-sm text-gray-500 dark:text-gray-400">Loading…</p>;
+    return <Pending error={null} />;
   }
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-xl font-semibold text-gray-800 dark:text-white/90">Accounting — Supplier Funding</h1>
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          Record every capital transfer into a supplier&apos;s prepaid account and see its foreign-currency funding
-          ledger. Supplier credentials/config stay under Middleware → Suppliers.
-        </p>
-      </div>
+      <PageHeader title="Supplier Funding" back={{ href: "/admin/accounting", label: "Accounting" }}>
+        Every transfer into a supplier&apos;s prepaid account, and its funding ledger in the supplier&apos;s currency.
+        Supplier settings stay under Middleware → Suppliers.
+      </PageHeader>
 
       {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
+        <ErrorNote className="mb-4">{error}</ErrorNote>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
-        <div className="max-w-full overflow-x-auto">
+      <TableCard>
           <DataTable data={suppliers} dataKey="id">
             <DataTableTableContainer>
               <DataTableTable>
-                <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
+                <DataTableTHead className="border-b border-border">
                   <DataTableTHeadRow>
                     <DataTableTHeadCell className={TH}>Supplier</DataTableTHeadCell>
                     <DataTableTHeadCell className={TH}>Currency</DataTableTHeadCell>
-                    <DataTableTHeadCell className={TH}>Balance</DataTableTHeadCell>
+                    <DataTableTHeadCell className={TH_NUM}>Balance</DataTableTHeadCell>
                     <DataTableTHeadCell className={TH}>Last reading</DataTableTHeadCell>
                     <DataTableTHeadCell className={TH}>Status</DataTableTHeadCell>
                     <DataTableTHeadCell className={TH}>Actions</DataTableTHeadCell>
                   </DataTableTHeadRow>
                 </DataTableTHead>
-                <DataTableTBody className="divide-y divide-gray-100 dark:divide-gray-800">
+                <DataTableTBody className="divide-y divide-border">
                   {({ item }) => {
                     const s = item as unknown as Supplier;
                     return (
                       <DataTableRow key={s.id}>
-                        <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-gray-800 dark:text-white/90">
-                          {s.name}
-                        </DataTableCell>
+                        <DataTableCell className={TD_STRONG}>{s.name}</DataTableCell>
                         <DataTableCell className={TD}>{s.currency}</DataTableCell>
-                        <DataTableCell className={TD}>{supplierDisplayBalance(s)}</DataTableCell>
+                        <DataTableCell className={TD_NUM}>{supplierDisplayBalance(s)}</DataTableCell>
                         <DataTableCell className={TD}>
                           <LastReading reading={readings[String(s.id)]} currency={s.currency} isApiBacked={s.is_api_backed} />
                         </DataTableCell>
-                        <DataTableCell className="px-5 py-4">
+                        <DataTableCell className={TD}>
                           <Tag severity={s.is_active ? "success" : "secondary"}>{s.is_active ? "active" : "inactive"}</Tag>
                         </DataTableCell>
-                        <DataTableCell className="px-5 py-4">
+                        <DataTableCell className={TD}>
                           <div className="flex gap-2">
                             <Button size="small" variant="outlined" onClick={() => setLedgerTarget(s)}>
                               Funding Ledger
@@ -132,12 +125,11 @@ export default function AccountingSuppliersPage() {
             </DataTableTableContainer>
           </DataTable>
           {suppliers.length === 0 && (
-            <p className="px-5 py-6 text-center text-theme-sm text-ink-subtle">
+            <p className="px-5 py-6 text-center text-theme-sm text-ink-muted">
               No suppliers yet — add one under Middleware → Suppliers first.
             </p>
           )}
-        </div>
-      </div>
+      </TableCard>
 
       {ledgerTarget && (
         <SupplierTransferModal
@@ -158,19 +150,19 @@ function formatAmount(amount: string, currency: string): string {
 
 /** ADR-083 2026-12-04 addendum, decision 10: the supplier's balance and our ledger at the same instant. */
 function LastReading({ reading, currency, isApiBacked }: { reading: SupplierBalanceReading | undefined; currency: string; isApiBacked: boolean }) {
-  if (!isApiBacked) return <span className="text-ink-subtle">Ledger only</span>;
-  if (!reading) return <span className="text-ink-subtle">No reading yet</span>;
+  if (!isApiBacked) return <span className="text-ink-muted">Ledger only</span>;
+  if (!reading) return <span className="text-ink-muted">No reading yet</span>;
 
   return (
     <div>
       {reading.reported_balance !== null ? (
-        <span className="text-gray-700 dark:text-gray-300">
+        <span className="text-ink">
           {currency} {formatAmount(reading.reported_balance, currency)} vs ledger {formatAmount(reading.ledger_balance, currency)}
         </span>
       ) : (
-        <span className="text-gray-700 dark:text-gray-300">Could not read</span>
+        <span className="text-ink">Could not read</span>
       )}
-      <span className="block text-theme-xs text-ink-subtle">
+      <span className="block text-theme-xs text-ink-muted">
         {formatReadingTime(reading.taken_at)} · {READING_OUTCOME_LABEL[reading.outcome]}
         {reading.is_drifted && <Tag severity="warn" className="ml-2">Drift</Tag>}
       </span>

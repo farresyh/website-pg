@@ -11,13 +11,13 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { OptionSelect } from "@/components/ui/option-select";
 import { Input } from "@/components/ui/input";
 import { todayInKL } from "@/lib/date-range";
 import { ApiError } from "@/lib/api-client";
 import { termsLabel } from "@/lib/campaigns";
 import { notify } from "@/components/ui/toast";
 import {
-  formatRm,
   previewCampaignPayment,
   recordPosting,
   rmToSen,
@@ -27,9 +27,7 @@ import {
   type PostingLine,
   type PostingType,
 } from "@/lib/budget-envelopes";
-
-const SELECT_CLASS =
-  "h-11 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-theme-sm text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:text-white/90";
+import { rmAccounting as formatRm } from "@/components/accounting/summaryLines";
 
 const HINTS: Record<PostingType, string> = {
   funding: "Money a director lends the company, or pays in as share capital. Split it across envelopes in this one entry.",
@@ -167,40 +165,33 @@ export function PostingForm({ index, defaultEnvelopeId, onRecorded }: Props) {
   }
 
   const envelopeSelect = (id: string, value: number, onChange: (v: number) => void, envelopes: BudgetEnvelope[] = active) => (
-    <select id={id} value={value} onChange={(e) => onChange(Number(e.target.value))} className={SELECT_CLASS}>
-      {envelopes.map((env) => (
-        <option key={env.id} value={env.id}>{env.name} ({formatRm(env.balance_sen)})</option>
-      ))}
-    </select>
+    <OptionSelect
+      id={id}
+      className="w-full"
+      value={String(value)}
+      onChange={(v) => onChange(Number(v))}
+      options={envelopes.map((env) => ({ value: String(env.id), label: `${env.name} (${formatRm(env.balance_sen)})` }))}
+    />
   );
 
   return (
-    <form onSubmit={handleSubmit} className="mb-6 space-y-3 rounded-lg border border-gray-200 p-4 dark:border-gray-800">
+    <form onSubmit={handleSubmit} className="mb-6 space-y-3 rounded-lg border border-border bg-surface p-4 shadow-xs">
       {error && (
-        <p className="rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
+        <p className="rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{error}</p>
       )}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <Label htmlFor="posting_type">What happened?</Label>
-          <select id="posting_type" value={type} onChange={(e) => setType(e.target.value as PostingType)} className={SELECT_CLASS}>
-            {index.posting_types.map((t) => (
-              <option key={t.value} value={t.value}>{t.label}</option>
-            ))}
-          </select>
-          <span className="mt-1 block text-theme-xs text-ink-subtle">{HINTS[type]}</span>
+          <OptionSelect id="posting_type" className="w-full" value={type} onChange={(v) => setType(v as PostingType)} options={index.posting_types} />
+          <span className="mt-1 block text-theme-xs text-ink-muted">{HINTS[type]}</span>
         </div>
 
         {needsDirector && (
           <div>
             <Label htmlFor="posting_counterparty">{type === "distribution" ? "Paid to" : "Director"}</Label>
-            <select id="posting_counterparty" value={counterparty} onChange={(e) => setCounterparty(e.target.value)} className={SELECT_CLASS} required>
-              <option value="">Select a director</option>
-              {index.directors.map((d) => (
-                <option key={d.value} value={d.value}>{d.label}</option>
-              ))}
-            </select>
+            <OptionSelect id="posting_counterparty" className="w-full" value={counterparty} onChange={setCounterparty} options={index.directors} placeholder="Select a director" />
             {type === "repayment" && owed !== undefined && (
-              <span className="mt-1 block text-theme-xs text-ink-subtle">The company owes them {formatRm(owed)}.</span>
+              <span className="mt-1 block text-theme-xs text-ink-muted">The company owes them {formatRm(owed)}.</span>
             )}
           </div>
         )}
@@ -208,39 +199,29 @@ export function PostingForm({ index, defaultEnvelopeId, onRecorded }: Props) {
         {type === "funding" && (
           <div>
             <Label htmlFor="posting_fund_type">Kind of money</Label>
-            <select id="posting_fund_type" value={fundType} onChange={(e) => setFundType(e.target.value)} className={SELECT_CLASS}>
-              {index.fund_types.map((f) => (
-                <option key={f.value} value={f.value}>{f.label}</option>
-              ))}
-            </select>
+            <OptionSelect id="posting_fund_type" className="w-full" value={fundType} onChange={setFundType} options={index.fund_types} />
           </div>
         )}
 
         {needsCategory && (
           <div>
             <Label htmlFor="posting_category">Expense category</Label>
-            <select id="posting_category" value={expenseCategory} onChange={(e) => setExpenseCategory(e.target.value)} className={SELECT_CLASS} required>
-              <option value="">Select a category</option>
-              {index.expense_categories.map((c) => (
-                <option key={c.value} value={c.value}>{c.label}</option>
-              ))}
-            </select>
+            <OptionSelect id="posting_category" className="w-full" value={expenseCategory} onChange={setExpenseCategory} options={index.expense_categories} placeholder="Select a category" />
           </div>
         )}
 
         {canTagCampaign && (
           <div>
             <Label htmlFor="posting_campaign">KOL campaign</Label>
-            <select id="posting_campaign" value={campaignId} onChange={(e) => setCampaignId(Number(e.target.value))} className={SELECT_CLASS}>
-              <option value={0}>Not a KOL fee</option>
-              {index.campaigns.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} ({termsLabel(c.terms)})
-                </option>
-              ))}
-            </select>
+            <OptionSelect
+              id="posting_campaign"
+              className="w-full"
+              value={String(campaignId)}
+              onChange={(v) => setCampaignId(Number(v))}
+              options={[{ value: "0", label: "Not a KOL fee" }, ...index.campaigns.map((c) => ({ value: String(c.id), label: `${c.name} (${termsLabel(c.terms)})` }))]}
+            />
             {taggedCampaign && (
-              <span className="mt-1 block text-theme-xs text-ink-subtle">
+              <span className="mt-1 block text-theme-xs text-ink-muted">
                 {campaignPreview
                   ? `${balanceText(campaignPreview.balance_before_sen)} now → ${balanceText(campaignPreview.balance_after_sen)} after${campaignPreview.covers_until ? `, covers to ${monthLabel(campaignPreview.covers_until)}${(taggedCampaign.terms?.revenue_share_bp ?? 0) > 0 ? " by the fixed fee (a share is known only when the month closes)" : ""}` : ""}.`
                   : `${balanceText(taggedCampaign.balance_sen)} now. Expensed by its fee schedule, not by this date.`}
@@ -251,7 +232,7 @@ export function PostingForm({ index, defaultEnvelopeId, onRecorded }: Props) {
 
         {type === "funding" ? (
           <div className="space-y-2 sm:col-span-2">
-            <p className="text-theme-xs font-medium text-gray-600 dark:text-gray-400">Split across envelopes (RM)</p>
+            <p className="text-theme-xs font-medium text-ink-muted">Split across envelopes (RM)</p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {active.map((env) => (
                 <div key={env.id}>
@@ -265,8 +246,8 @@ export function PostingForm({ index, defaultEnvelopeId, onRecorded }: Props) {
                 </div>
               ))}
             </div>
-            <p className="text-theme-xs text-gray-500 dark:text-gray-400">
-              Total received: <span className="font-mono font-medium">{formatRm(splitTotal)}</span>
+            <p className="text-theme-xs text-ink-muted">
+              Total received: <span className="font-medium tabular-nums">{formatRm(splitTotal)}</span>
             </p>
           </div>
         ) : (
@@ -307,7 +288,7 @@ export function PostingForm({ index, defaultEnvelopeId, onRecorded }: Props) {
             type="file"
             accept=".jpg,.jpeg,.png,.pdf"
             onChange={(e) => setReceipt(e.target.files?.[0] ?? null)}
-            className="block w-full text-theme-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-gray-100 file:px-3 file:py-2 file:text-theme-xs dark:text-gray-400 dark:file:bg-gray-800"
+            className="block w-full text-theme-sm text-ink-muted file:mr-3 file:rounded-md file:border-0 file:bg-subtle file:px-3 file:py-2 file:text-theme-xs file:font-medium file:text-ink"
           />
         </div>
       </div>

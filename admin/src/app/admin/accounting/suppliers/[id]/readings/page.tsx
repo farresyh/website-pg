@@ -8,7 +8,6 @@
  */
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
   DataTable,
@@ -24,6 +23,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ErrorNote, PageHeader, Pager, TD, TH } from "@/components/accounting/kit";
 import { OptionSelect } from "@/components/ui/option-select";
 import { Tag } from "@/components/ui/tag";
 import { getClientSession } from "@/lib/session";
@@ -37,9 +37,6 @@ import {
   READING_SOURCE_LABEL,
   type SupplierBalanceReading,
 } from "@/lib/supplier-transfers";
-
-const TH = "px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400";
-const TD = "px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400";
 
 const OUTCOME_OPTIONS = [
   { label: "All", value: "" },
@@ -83,19 +80,13 @@ export default function SupplierBalanceReadingsPage() {
 
   return (
     <div>
-      <div className="mb-6">
-        <Link href="/admin/accounting/suppliers" className="text-theme-sm text-brand-500 hover:underline">
-          ← Back to Supplier Funding
-        </Link>
-        <h1 className="mt-2 text-xl font-semibold text-gray-800 dark:text-white/90">{page?.supplier.name ?? "Supplier"} — Balance Readings</h1>
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          Read every {page?.supplier.interval_minutes ?? 60} minutes and after every transfer you record. Each row is the supplier&apos;s balance and our
-          ledger at the same moment. Only a &quot;Compared&quot; reading is checked for drift, and drift needs the same difference on two compared
-          readings in a row.
-        </p>
-      </div>
+      <PageHeader title={`${page?.supplier.name ?? "Supplier"}: balance readings`} back={{ href: "/admin/accounting/suppliers", label: "Supplier Funding" }}>
+        Read every {page?.supplier.interval_minutes ?? 60} minutes and after every transfer you record. Each row is the supplier&apos;s balance and our
+        ledger at the same moment. Only a &quot;Compared&quot; reading is checked for drift, and drift needs the same difference on two compared
+        readings in a row.
+      </PageHeader>
 
-      <div className="mb-4 flex flex-wrap items-end gap-3 rounded-lg border border-gray-200 p-4 dark:border-gray-800">
+      <div className="mb-4 flex flex-wrap items-end gap-3 rounded-lg border border-border bg-surface p-4 shadow-xs">
         <div>
           <Label htmlFor="br_from">From</Label>
           <Input id="br_from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
@@ -111,14 +102,14 @@ export default function SupplierBalanceReadingsPage() {
         <Button size="small" onClick={() => setApplied({ from, to, outcome, page: 1 })}>Filter</Button>
       </div>
 
-      {errorText && <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{errorText}</p>}
+      {errorText && <ErrorNote className="mb-4">{errorText}</ErrorNote>}
 
-      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
+      <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
         <div className="max-w-full overflow-x-auto">
           <DataTable data={page?.data ?? []} dataKey="id" loading={loading}>
             <DataTableTableContainer>
               <DataTableTable>
-                <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
+                <DataTableTHead className="border-b border-border">
                   <DataTableTHeadRow>
                     <DataTableTHeadCell className={TH}>Time (MYT)</DataTableTHeadCell>
                     <DataTableTHeadCell className={TH}>Supplier ({currency})</DataTableTHeadCell>
@@ -127,14 +118,14 @@ export default function SupplierBalanceReadingsPage() {
                     <DataTableTHeadCell className={TH}>Outcome</DataTableTHeadCell>
                   </DataTableTHeadRow>
                 </DataTableTHead>
-                <DataTableTBody className="divide-y divide-gray-100 dark:divide-gray-800">
+                <DataTableTBody className="divide-y divide-border">
                   {({ item }) => {
                     const r = item as unknown as SupplierBalanceReading;
                     return (
                       <DataTableRow key={r.id}>
                         <DataTableCell className={TD}>
                           {formatReadingTime(r.taken_at)}
-                          <span className="block text-theme-xs text-ink-subtle">{READING_SOURCE_LABEL[r.source]}</span>
+                          <span className="block text-theme-xs text-ink-muted">{READING_SOURCE_LABEL[r.source]}</span>
                         </DataTableCell>
                         <DataTableCell className={TD}>{amount(r.reported_balance, currency)}</DataTableCell>
                         <DataTableCell className={TD}>{amount(r.ledger_balance, currency)}</DataTableCell>
@@ -144,8 +135,8 @@ export default function SupplierBalanceReadingsPage() {
                         </DataTableCell>
                         <DataTableCell className={TD}>
                           {READING_OUTCOME_LABEL[r.outcome]}
-                          {r.in_flight.length > 0 && <span className="block text-theme-xs text-ink-subtle">In flight: {r.in_flight.join(", ")}</span>}
-                          {r.note && <span className="block text-theme-xs text-ink-subtle">{r.note}</span>}
+                          {r.in_flight.length > 0 && <span className="block text-theme-xs text-ink-muted">In flight: {r.in_flight.join(", ")}</span>}
+                          {r.note && <span className="block text-theme-xs text-ink-muted">{r.note}</span>}
                         </DataTableCell>
                       </DataTableRow>
                     );
@@ -154,25 +145,11 @@ export default function SupplierBalanceReadingsPage() {
               </DataTableTable>
             </DataTableTableContainer>
           </DataTable>
-          {!loading && page?.data.length === 0 && <p className="px-5 py-6 text-center text-theme-sm text-ink-subtle">No readings in this range.</p>}
+          {!loading && page?.data.length === 0 && <p className="px-5 py-6 text-center text-theme-sm text-ink-muted">No readings in this range.</p>}
         </div>
       </div>
 
-      {page && page.last_page > 1 && (
-        <div className="mt-4 flex items-center justify-between text-theme-sm text-gray-500 dark:text-gray-400">
-          <span>
-            Page {page.current_page} of {page.last_page} ({page.total} total)
-          </span>
-          <div className="flex gap-2">
-            <Button size="small" variant="outlined" disabled={page.current_page <= 1} onClick={() => setApplied((a) => ({ ...a, page: page.current_page - 1 }))}>
-              Previous
-            </Button>
-            <Button size="small" variant="outlined" disabled={page.current_page >= page.last_page} onClick={() => setApplied((a) => ({ ...a, page: page.current_page + 1 }))}>
-              Next
-            </Button>
-          </div>
-        </div>
-      )}
+      {page && <Pager page={page.current_page} lastPage={page.last_page} total={page.total} onPage={(n) => setApplied((a) => ({ ...a, page: n }))} />}
     </div>
   );
 }

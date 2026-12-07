@@ -173,7 +173,7 @@ export function MonthClosePanel({ year, month, data, onChanged }: Props) {
                 <div key={acc.id}>
                   <div className="flex items-baseline justify-between">
                     <Label htmlFor={`cash_${acc.id}`}>{acc.name}</Label>
-                    <button type="button" onClick={() => void run(() => updateCashAccount(acc.id, { is_active: false }))} className="text-theme-xs text-ink-subtle hover:underline">
+                    <button type="button" onClick={() => void run(() => updateCashAccount(acc.id, { is_active: false }))} className="text-theme-xs text-ink-muted hover:underline">
                       Archive
                     </button>
                   </div>
