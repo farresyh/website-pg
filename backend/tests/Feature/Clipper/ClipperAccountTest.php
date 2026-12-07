@@ -122,6 +122,23 @@ class ClipperAccountTest extends TestCase
             ->assertOk()->assertJsonStructure(['token', 'clipper' => ['id', 'display_name', 'email', 'country', 'language']]);
     }
 
+    /** 2026-12-07 addendum: a clipper session lasts 30 days, past the 12-hour default; a partner's does not. */
+    public function test_a_clipper_session_lasts_thirty_days_and_a_partner_session_twelve_hours(): void
+    {
+        $this->verifiedClipper();
+        $clipper = $this->postJson('/api/clipper/login', ['email' => 'aina@example.test', 'password' => 'new-password-1'])->json('token');
+        $partner = $this->partner('siti@ohaha.test')->createToken('affiliate')->plainTextToken;
+
+        $this->travel(13)->hours();
+        $this->withToken($clipper)->getJson('/api/clipper/me')->assertOk();
+        $this->app['auth']->forgetGuards();
+        $this->withToken($partner)->getJson('/api/affiliate/me')->assertUnauthorized();
+
+        $this->travel(30)->days();
+        $this->app['auth']->forgetGuards();
+        $this->withToken($clipper)->getJson('/api/clipper/me')->assertUnauthorized();
+    }
+
     public function test_an_unverified_clipper_cannot_log_in(): void
     {
         $this->postJson('/api/clipper/register', $this->signUp())->assertStatus(202);

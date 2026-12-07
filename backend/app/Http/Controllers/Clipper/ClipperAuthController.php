@@ -38,6 +38,9 @@ class ClipperAuthController extends Controller
 {
     private const SENT = 'Check your email for a link to set your password.';
 
+    /** ADR-148 2026-12-07 addendum: a clipper stays signed in across tabs for 30 days, or until they sign out. */
+    private const SESSION_DAYS = 30;
+
     public function __construct(
         private readonly ClipperAccountService $accounts,
         private readonly ClipperOAuthService $oauth,
@@ -189,7 +192,7 @@ class ClipperAuthController extends Controller
     {
         $user->forceFill(['last_login_at' => now()])->save();
 
-        return ['token' => $user->createToken('clipper')->plainTextToken, 'clipper' => self::profile($user)];
+        return ['token' => $user->createToken('clipper', ['*'], now()->addDays(self::SESSION_DAYS))->plainTextToken, 'clipper' => self::profile($user)];
     }
 
     private static function param(Request $request, string $key): ?string
