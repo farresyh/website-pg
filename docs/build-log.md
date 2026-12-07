@@ -2509,3 +2509,19 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 **Verified.** Guard red then green; admin `tsc`, `lint`, `npm test`. Local browser on a throwaway sqlite backend (E2E seed plus one paid order): the ten pages in light and dark at 1280 and 390 px (no horizontal scroll, no white surface in dark), the customer page with real data.
 
 **Next.** CS knowledge, Joki and the middleware panel, then the guard covers the whole admin.
+
+## 2026-12-08 — The rest of the admin off TailAdmin; the colour test covers the whole admin (ADR-104 2026-12-08 addendum)
+
+**Why.** This is the last TailAdmin restyle PR. After #1008–#1013, 510 TailAdmin colour classes were left in CS knowledge, Joki, the middleware panel, Orders, the Manual Queue, the Reports assistant, the Dashboard, PekanClip, the login page and a few shared components (`RichTextEditor`, `CardTable`, `ThemeToggleButton`).
+
+**What shipped.**
+- Every colour in `admin/src` is now an ADR-104 token. A few spots needed hand fixes:
+  - The login page moved off `border-black/10` onto the tokens. The MFA QR code keeps its white background so it still scans in dark mode.
+  - Resend Delivery's Success / Failure simulate toggles use the success and danger surface pairs. White on the light status inks would be unreadable in dark mode.
+  - The Reports assistant's active chip uses `text-on-cyan`.
+- `color-tokens.test.ts`: the per-folder list is replaced by all of `admin/src` (red with 556 hits before). The test allows only ADR-104's own numbered tokens, plus the switch thumb and the QR code as white surfaces.
+- `node scripts/sync-shared-files.mjs` also brought the portal's generated `lib/date-range.ts` up to date. The admin copy had gained `addMonthsToDateString` without a re-sync.
+
+**Verified.** Guard red then green. Admin `tsc`, `lint` and `npm test`; portal `tsc` and `npm test`. Local browser on a throwaway sqlite backend: Dashboard, Orders, Manual Queue, Reports assistant, CS knowledge, Joki, Suppliers, Product Manager, middleware Suppliers, Validators, Sandbox, PekanClip and Clips in light and dark (no horizontal scroll, no white surface in dark), and the login page in light and dark.
+
+**Next.** The legacy palette tokens in `tokens.css` have no admin user left; removing them waits on a check of the portal (ADR-104 2026-12-08 addendum).

@@ -334,3 +334,14 @@ money definition is introduced.
 4. `useLatestRequest` and the per-page flags are removed. `table-loading.test.ts` fails when a file passes `loading` to a `DataTable` without `useListQuery`.
 
 **Consequence to track.** The partner portal is unchanged: its lists already guard stale responses and have their own skeletons.
+
+### 2026-12-08 addendum — the whole admin on the tokens, held by a test
+
+**Context.** Decision 7 scoped the reskin to Orders and Reports and left the other sections on TailAdmin's colour names until the founder had mockups for them. The middleware panel followed in November (PRD §16 item 164). An audit on 2026-12-07 still found about 3,580 TailAdmin classes in 144 admin files (`gray-*`, `brand-*`, `error-*`, `dark:` overrides). With nothing to stop them, new screens kept copying them.
+
+**Decision** (founder, 2026-12-07):
+1. Restyle every remaining admin area onto the tokens as a pure reskin, with no new mockups, one PR per area: Accounting (#1008/#1009), Settings and the small pages (#1010), Vouchers and partners (#1011), Games and Membership (#1012), Customer Analytics and SEO (#1013), then CS knowledge, Joki, the middleware panel and the rest.
+2. Native form controls become kit components where one fits (`Input`, `Textarea`, `OptionSelect`, the Reports `SegmentedControl`). Pages keep their layout and behaviour.
+3. `admin/src/lib/color-tokens.test.ts` now covers all of `admin/src`. It fails on a TailAdmin or stock Tailwind palette shade, on a `dark:` colour override, and on `bg-white`. Without its `dark:` pair, `bg-white` stays white in dark mode, which happened to every card during the first restyle. The test still allows ADR-104's own numbered tokens (`cyan-50/600/700`, `purple-50/200/600`, `nude-100`), and two white surfaces that must stay white: the switch thumb and the MFA QR code.
+
+**Consequence to track.** The legacy `gray-*` / `brand-*` / `error-*` / `success-*` / `warning-*` tokens in `tokens.css` have no user left in `admin/src`. Removing them is a separate cleanup: the portal's generated copy and its own test have to be checked first.

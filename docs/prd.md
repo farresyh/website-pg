@@ -830,9 +830,9 @@ Status: 🟢 built and in use · 🟡 built, not fully in use (the row says what
 
 **UI kit:** every admin and portal screen uses the PrimeReact `components/ui`
 kit (ADR-038, complete 2026-08-29; `RichTextEditor` is the one hand-rolled
-primitive). The ADR-104 visual redesign covers the tokens, the shell, Orders
-and Reports; other admin sections wait for the founder's mockups (ADR-104
-decision 7).
+primitive). Every admin screen is on the ADR-104 tokens; `admin/src/lib/color-tokens.test.ts`
+keeps TailAdmin palette shades, `dark:` colour overrides and `bg-white` out of
+the whole admin (ADR-104 2026-12-08 addendum).
 
 ---
 
