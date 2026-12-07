@@ -1,6 +1,6 @@
 # ADR-055: Membership upsell promo card — storefront Order Summary, Tier 2 teaser
 
-> **Standing (2026-10-09):** In force. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-07):** In force; the 2026-12-07 addendum replaces the 2026-11-07 page with the v3.1 comparison. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted (design) — 2026-08-30 (grilled with the founder via `/mattpocock-skills:grilling`, one question at a time, before any code touched). **Built 2026-08-30** — see the build addendum below; `docs/prd.md` §14/§15 updated same session.
 
@@ -77,4 +77,15 @@ So the card's CTA had nowhere real to send a customer to actually complete a sub
 10. **Below break-even the page leads with what a plan gives, and hides nothing (founder, 2026-11-07).** A big net loss figure tells a visitor not to buy, and membership earns on members who spend under break-even, as Costco earns on the ones who use it little. So no net loss figure appears. The headline is always the saving, one number that rises smoothly with the spend; a label that switched from saving to net made it fall from RM6.75 to RM0.23 at break-even. The cost sits under it, what is left appears once a plan pays for itself, and the break-even stays visible as a goal, with the count of top-ups it takes. Copy stays in the plainest words: "Membership costs", "left after paying for membership". The worry "I may not spend that much" is answered by what is true: one payment, 30 days, no auto-renewal. Spend picks start at RM100, and a plan can be chosen at any spend. The line not to cross: the fee, the break-even and the "Estimates" note stay on the page. Hiding any of them would make the saving misleading.
 
 **Consequence to track.** On production on 2026-11-07, only 4 of 37 buyers spent RM150 or more in 30 days, so most visitors will sit below break-even. Costco's profit from light users rests on automatic renewal, and we have none: a member who under-uses probably won't pay again, so check the real renewal rate before counting on repeat fees. Three dark presets (Red Giants, Emerald, Cobalt) pair a bright primary with white text at 1.9 to 3.4:1; the final band uses that pair, as do selected chips across the site, so it is a preset token issue, not this page's.
+
+### 2026-12-07 addendum: the v3.1 signed-out page
+
+**Context.** The founder's v3.1 design handoff (2026-12-07) replaced the 2026-11-07 page: visitors still did not understand membership. It shipped with ADR-027's 2026-12-07 addendum (the discount stops at the remaining quota).
+
+**Decision.**
+1. **One comparison replaces the calculator, the price table and the hero receipt.** RM100 / RM300 / RM600 chips plus any amount, a column per pass beside "No pass"; what each column pays includes the pass at its lowest charge; the cheapest month is "Best for you", and "No pass" when no pass beats the regular price. The estimate is decision 3's, unchanged.
+2. **Decision 5 is retired.** The best-selling examples are gone from the page and from `GET /api/membership/offer`.
+3. **A saving reads as free items from one reference game**, set in `/admin/membership` (`platform_settings.membership_reward_game_id`, Mobile Legends Malaysia by the founder's choice): the offer sends that game's plain "{N} {unit}" packages at the regular price, and the page fills the saving dearest first ("≈ 154 free diamonds"). None set, or hidden on the brand: the RM saving alone.
+4. **Decision 10 is revised by the founder's design.** A pass that costs more than it saves at the chosen amount shows "RMx more" and the spend where it pays off.
+5. **Decision 9's copy follows ADR-027's 2026-12-07 addendum:** an order above the remaining quota gets the discount on the quota's share; each pass column states its quota.
 

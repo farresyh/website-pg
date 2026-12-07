@@ -71,14 +71,6 @@ const MembershipOfferWireSchema = z.object({
       real_savings_percent: z.number().nullable(),
     }),
   ),
-  examples: z.array(
-    z.object({
-      game_name: z.string(),
-      package_name: z.string(),
-      regular_sen: z.number(),
-      member_sen: z.array(z.number()),
-    }),
-  ),
   is_primary_brand: z.boolean(),
   // Optional for deploy skew: a backend without it shows the RM saving only.
   reward: z
@@ -98,17 +90,8 @@ export interface MembershipOfferPlan {
   realSavingsPercent: number | null;
 }
 
-export interface MembershipExample {
-  gameName: string;
-  packageName: string;
-  regularRm: number;
-  /** One price per plan, in the same order as `plans`. */
-  memberRm: number[];
-}
-
 export interface MembershipOffer {
   plans: MembershipOfferPlan[];
-  examples: MembershipExample[];
   /** The mascot is PekanGame's: another brand never shows it. */
   isPrimaryBrand: boolean;
   /** The reference game's plain packages ("140 Diamonds"), dearest first; null = show the RM saving only. */
@@ -137,12 +120,6 @@ export async function getMembershipOffer(): Promise<MembershipOffer | null> {
           quotaRm: plan.quota_sen / 100,
           // A package priced under its own markup rule could read negative; a plan never adds to the price.
           realSavingsPercent: plan.real_savings_percent === null ? null : Math.max(0, plan.real_savings_percent),
-        })),
-        examples: wire.examples.map((example) => ({
-          gameName: example.game_name,
-          packageName: example.package_name,
-          regularRm: example.regular_sen / 100,
-          memberRm: example.member_sen.map((sen) => sen / 100),
         })),
         isPrimaryBrand: wire.is_primary_brand,
         reward: wire.reward && {

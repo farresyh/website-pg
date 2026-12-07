@@ -2406,3 +2406,17 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 
 **Prod write, founder's go-ahead (founder ran it).** The founder set the envelope to Marketing Budget (2), expiry 3 months. `app:charge-marketing-vouchers --dry-run` listed vouchers 46, 47, 50 (RM43 each); the real run charged 3, a second run charged 0. After: postings `marketing-voucher:{46,47}:charge` dated 2026-12-03 (issued 20:20 UTC on 2 Dec, the 3rd in Malaysia) and `marketing-voucher:50:charge` dated 2026-12-04, each −4300 on envelope 2; Marketing Budget balance RM19,145.05; `closeBlocker(2026, 12)` null. The founder renamed the plans to Pass Santai / Pass Sultan.
 
+## 2026-12-07 — Final check of release #1003: quota reset date, dead offer examples
+
+**Why.** The founder asked for a last pass over everything #1003 put on production, for maintainability and no patching.
+
+**Checked, no change needed.** Production, read-only: a signed-out visitor's MLBB Malaysia catalog caps the member saving at RM60.79 on every package above Pass Sultan's quota (10209 and 12024 Diamonds), and a package inside it keeps its full saving; the offer sends the plans as Pass Santai / Pass Sultan and the reward packages; `/membership` serves the v3.1 page. Code: `CheckoutService::reserveAll()` is the one quota debit writer, and both callers run in the checkout request that wrote `member_quota_sen`; combos price as ordinary packages through the same resolver; every reader of a member saving (reports, admin membership stats, Night Market alert, report assistant, receipt) uses `normal_selling_price − selling_price`.
+
+**Fixed (`fix/membership-quota-reset-date`).**
+- `quota_resets_at` gave `cycle_started_at + 30 days`, but the refill is the daily reset at 00:00 UTC (08:00 MYT) on or after that, and 20 of 22 active members started a cycle after 08:00 MYT, so the card said a day early. It is now the first reset run after 30 days, and null when the pass ends before it (it never refills).
+- The offer's best-selling `examples` (and `MembershipPricingService::examplePackages()`, a 90-day sales query on every cache miss) had no reader after v3.1; removed with their tests and the storefront type.
+- Two code comments still described the all-or-nothing rule.
+- ADR-055 2026-12-07 addendum records the v3.1 decisions (decision 5 retired, decision 10 revised by the founder's design).
+
+**Verified.** `php artisan test` 4746/4746 (4 example tests removed, 1 reset-date test added, red first); storefront `tsc`, `lint`, `npm test` 106.
+

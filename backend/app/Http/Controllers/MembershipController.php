@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\Membership\SubscribeRequest;
 use App\Console\Commands\Membership\ResetMembershipCyclesCommand;
+use App\Http\Requests\Membership\SubscribeRequest;
 use App\Models\Membership;
 use App\Models\MembershipCheckoutAttempt;
 use App\Models\MembershipPlan;
@@ -21,6 +21,7 @@ use App\Services\Pricing\MembershipPricingService;
 use App\Services\Tracking\PurchaseEvent;
 use App\Services\Tracking\TrackingContextRecorder;
 use App\Support\StorefrontBrand;
+use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -95,8 +96,8 @@ class MembershipController extends Controller
      * needs, kept apart from plans() because that one is read on every
      * page and stays narrow. Every figure comes from the seams checkout
      * and subscribe use. Prices need no brand terms: Membership only runs
-     * on our own brands, which add no markup (ADR-061). The examples do
-     * depend on the brand, which may hide a game (ADR-060 PR-6).
+     * on our own brands, which add no markup (ADR-061). The reward game
+     * ("≈ N free diamonds") does depend on the brand, which may hide it (ADR-060 PR-6).
      */
     public function offer(MembershipSubscriptionService $subscriptions): JsonResponse
     {
@@ -118,16 +119,6 @@ class MembershipController extends Controller
                         'real_savings_percent' => $representative !== null
                             ? $this->membershipPricing->realSavingsPercent($representative, (float) $plan->discount_percent)
                             : null,
-                    ])->all(),
-                    'examples' => $this->membershipPricing->examplePackages($brand->id)->map(fn (Package $package) => [
-                        'game_name' => $package->game->name,
-                        'package_name' => $package->name,
-                        'regular_sen' => $this->membershipPricing->regularPriceSen($package),
-                        'member_sen' => $plans->map(fn (MembershipPlan $plan) => $this->membershipPricing->calculateMemberPrice(
-                            $package->cost_price,
-                            (float) $package->markup_percent,
-                            (float) $plan->discount_percent,
-                        ))->all(),
                     ])->all(),
                     'reward' => $this->membershipPricing->rewardPackages($brand->id),
                 ];
@@ -352,10 +343,21 @@ class MembershipController extends Controller
             'expires_at' => $membership->expires_at->toISOString(),
             'cycle_started_at' => $membership->cycle_started_at->toISOString(),
             'quota_remaining_sen' => $membership->quota_remaining_sen,
-            // ADR-027 2026-12-07 addendum, decision 4: when the quota refills (the daily cycle reset).
-            'quota_resets_at' => $membership->cycle_started_at->copy()->addDays(ResetMembershipCyclesCommand::CYCLE_DAYS)->toISOString(),
+            'quota_resets_at' => $this->quotaResetsAt($membership)?->toISOString(),
             'whatsapp_reminder' => $this->whatsAppReminder($membership),
         ];
+    }
+
+    /**
+     * ADR-027 2026-12-07 addendum, decision 4: when an empty quota refills —
+     * the first daily cycle reset (`daily()`, 00:00 UTC) once CYCLE_DAYS have
+     * passed. Null when the pass ends before then: it never refills.
+     */
+    private function quotaResetsAt(Membership $membership): ?CarbonInterface
+    {
+        $resetsAt = $membership->cycle_started_at->copy()->utc()->addDays(ResetMembershipCyclesCommand::CYCLE_DAYS)->ceilDay();
+
+        return $resetsAt->lessThanOrEqualTo($membership->expires_at) ? $resetsAt : null;
     }
 
     /**

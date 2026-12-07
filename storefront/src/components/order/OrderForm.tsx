@@ -118,8 +118,8 @@ export default function OrderForm({
   const activeTierName = activeSession?.tierName ?? null;
   const memberEmail = activeSession?.email ?? null;
   // Quota transparency (2026-09-20): shown on PackageGrid + ReviewModal
-  // so a member sees a package will fall back to standard price BEFORE
-  // checkout, not as a surprise after paying.
+  // so a member sees, before paying, how much member price is left and
+  // where a partial discount stops (ADR-027 2026-12-07 addendum).
   const quotaRemainingRm = activeSession?.quotaRemainingRm ?? null;
   const quotaResetsAt = activeSession?.quotaResetsAt ?? null;
 
