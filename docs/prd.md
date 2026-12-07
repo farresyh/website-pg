@@ -738,7 +738,7 @@ account; PekanGame's own sales stay supported, and the founder confirmed with
 CHIP that PajoStore may collect payments (2026-11-11). A reseller only buys
 stock through a Purchase Balance top-up. Switch history: build-log.
 
-**Latest release 2026-12-07 (`staging`→`main`, PR #997, founder asked).** Merge `40c8e409`, box release `85018226`, no migrations: #995, the PekanClip official logo kit (favicons, manifest, header logo, share card in the kit layout); #996, a clipper stays signed in for 30 days across tabs (Sanctum's blanket expiration off, tokens without their own expiry keep 12 hours); #994, the #993 release record. PekanClip stays unlaunched (sign-ups closed). Before it: #993 (2026-12-07, the PekanClip set). Details and prod checks: `build-log.md`.
+**Latest release 2026-12-07 (`staging`→`main`, PR #1003, founder asked).** Merge `4f38fded`, box release `85044260`, three migrations: #999/#1000, marketing vouchers charged to a budget envelope (ADR-153); #1001, the member discount stops at the remaining quota and the receipt shows the real saving (ADR-027 2026-12-07 addendum); #1002, the signed-out `/membership` page v3.1 with savings as free MLBB Malaysia diamonds; #998, the #997 release record. Before it: #997 (2026-12-07, PekanClip logo kit and 30-day clipper sign-in). Details and prod checks: `build-log.md`.
 
 **Not yet seen on prod:**
 - the first rebate month and claim (ADR-139, from 2026-12-01);
