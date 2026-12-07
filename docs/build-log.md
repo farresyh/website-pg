@@ -2349,3 +2349,9 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 **Verified.** `ClipperAccountTest::test_a_clipper_session_lasts_thirty_days_and_a_partner_session_twelve_hours` (red first: the clipper token died at 13 hours); clipper, Google sign-in, partner auth and impersonation suites 57/57; reseller tsc, lint, 31 unit tests. Local browser (`clippers.localhost:3002`): signed in, closed the tab, a new tab opened the dashboard signed in; signing out in a second tab sent the first to `/login` and deleted the token.
 
 **Gotcha.** Sanctum's `expiration` is checked against `created_at` before any callback and before a token's own `expires_at` can matter, so a per-token 30 days alone still died at 12 hours.
+
+## 2026-12-07 — Release #997 (`staging` → `main`): PekanClip logo kit and 30-day clipper sign-in
+
+**Released (founder asked).** Merge `40c8e409`; box release `85018226`. CI on `main` green apart from `docs-check` (the §14 release line, fixed by this entry's PR). Contents: #994 (the #993 release record), #995 (logo kit), #996 (30-day clipper sign-in).
+
+**Prod checks (read-only).** `config('sanctum.expiration')` is `null` and `sanctum.default_token_minutes` 720. On `clippers.pekangame.com`: `/images/clip/favicon.ico`, `site.webmanifest`, `pekanclip-horizontal.svg` and `/api/clip-og?lang=en` answer 200 with the right types; the page head declares the kit icons. Clipper tokens created before this release still end at 12 hours (no `expires_at`); the test clipper signs in again for a 30-day one.

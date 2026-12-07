@@ -738,7 +738,7 @@ account; PekanGame's own sales stay supported, and the founder confirmed with
 CHIP that PajoStore may collect payments (2026-11-11). A reseller only buys
 stock through a Purchase Balance top-up. Switch history: build-log.
 
-**Latest release 2026-12-07 (`staging`→`main`, PR #993, founder asked).** Merge `80fba996`, box release `84985001`, two migrations (`clip_snapshots` like/comment counts and the like-rate setting; `platform_settings.clipper_launched_at`): the PekanClip set. #990: TikTok like/comment counts as review signals, TikTok queried at most every 12 hours, account closure, Privacy update. #991: clipper and partner sign-in straight to Laravel (real client IPs), TikTok connect bound to its tab, unverified sign-ups expire, TT fee re-check. #992: PekanClip SEO/GEO (language URLs, server-rendered figures, share card, robots/sitemap/llms.txt, indexed from launch) and an interim favicon. PekanClip stays unlaunched (sign-ups closed). Before it: #988 (2026-12-06, email logo on a white circle). Details and prod checks: `build-log.md`.
+**Latest release 2026-12-07 (`staging`→`main`, PR #997, founder asked).** Merge `40c8e409`, box release `85018226`, no migrations: #995, the PekanClip official logo kit (favicons, manifest, header logo, share card in the kit layout); #996, a clipper stays signed in for 30 days across tabs (Sanctum's blanket expiration off, tokens without their own expiry keep 12 hours); #994, the #993 release record. PekanClip stays unlaunched (sign-ups closed). Before it: #993 (2026-12-07, the PekanClip set). Details and prod checks: `build-log.md`.
 
 **Not yet seen on prod:**
 - the first rebate month and claim (ADR-139, from 2026-12-01);
@@ -1256,7 +1256,7 @@ before building.
      - [x] security review against `foundation-security.md` §5a: done 2026-12-06, every finding fixed in #990 and #991, released in #993
      - [x] SEO/GEO (ADR-148 SEO/GEO addendum): released in #993
      - [ ] Search Console for `pekangame.com` (which Google account owns it, or a Domain property via a Cloudflare TXT record)
-     - [ ] TikTok App Review (forms use `/en/terms`, `/en/privacy`). Prepared 2026-12-07: `pekangame.com` verified, prod redirect URI and Sandbox keys set, a test clipper and the demo campaign "PekanGame (Demo)" (#13, closed). The demo recording waits on the 30-day sign-in fix's release
+     - [ ] TikTok App Review (forms use `/en/terms`, `/en/privacy`). Prepared 2026-12-07: `pekangame.com` verified, prod redirect URI and Sandbox keys set, a test clipper and the demo campaign "PekanGame (Demo)" (#13, closed). The 30-day sign-in fix is released (#997); the demo recording is next
      - [ ] YouTube: the provider and channel connect are not built; build them, then the YouTube API Compliance Audit
      - [ ] the accountant's answers (decision 15, S21), before the first payout
      - [ ] then the founder opens sign-ups (PekanClip → Settings): this is the launch, from which the public pages are indexed and pekangame.com's footer links to PekanClip
