@@ -4,8 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowDown, ArrowRight, ArrowUp, CaretDown, Check, Diamond, Star } from "@phosphor-icons/react/dist/ssr";
-import type { MembershipExample, MembershipOffer, MembershipOfferPlan } from "@/lib/membership";
-import { comparePlans, formatRm, freePackage, perDayCeilingSen, SPEND_DEFAULT_RM, SPEND_PICKS_RM, type PlanEstimate } from "@/lib/membership-calculator";
+import type { MembershipOffer, MembershipOfferPlan, MembershipReward } from "@/lib/membership";
+import { comparePlans, formatRm, perDayCeilingSen, rewardAmount, SPEND_DEFAULT_RM, SPEND_PICKS_RM, type PlanEstimate } from "@/lib/membership-calculator";
 import Button from "@/components/ui/Button";
 
 /**
@@ -168,12 +168,12 @@ export default function MembershipLanding({ offer, onSignIn }: { offer: Membersh
             isBest={best === null}
           />
           {estimates.map((estimate) => (
-            <PlanColumn key={estimate.plan.id} estimate={estimate} spendRm={spendRm} isBest={estimate === best} examples={offer.examples} onChoose={() => onSignIn(estimate.plan.id)} />
+            <PlanColumn key={estimate.plan.id} estimate={estimate} spendRm={spendRm} isBest={estimate === best} reward={offer.reward} onChoose={() => onSignIn(estimate.plan.id)} />
           ))}
         </div>
 
         <div className="mt-4 flex flex-col gap-2 text-[13px] text-on-surface-variant lg:flex-row lg:items-start lg:justify-between lg:gap-8">
-          <p>Example only. Uses today&apos;s member prices and the lowest payment fee; a free package is one of our best sellers at the regular price. Your real total shows at checkout.</p>
+          <p>Example only. Uses today&apos;s member prices and the lowest payment fee; free items are counted in one game&apos;s own packages at the regular price. Your real total shows at checkout.</p>
           <button
             type="button"
             onClick={() => setOwnAmount(true)}
@@ -331,18 +331,18 @@ function PlanColumn({
   estimate,
   spendRm,
   isBest,
-  examples,
+  reward,
   onChoose,
 }: {
   estimate: PlanEstimate;
   spendRm: number;
   isBest: boolean;
-  examples: MembershipExample[];
+  reward: MembershipReward | null;
   onChoose: () => void;
 }) {
   const { plan, chargeRm, paidRm, breakEvenRm } = estimate;
   const savedRm = spendRm - paidRm;
-  const free = savedRm > 0 ? freePackage(examples, savedRm) : null;
+  const free = savedRm > 0 && reward ? rewardAmount(reward, savedRm) : 0;
 
   return (
     <Column
@@ -356,7 +356,7 @@ function PlanColumn({
         savedRm > 0 ? (
           <SavingBox
             label={`Save ${formatRm(savedRm)}`}
-            sub={free ? <span className="flex items-center gap-1.5"><Diamond size={13} weight="fill" /> ≈ a free {free.packageName}</span> : "on top of the pass"}
+            sub={free > 0 ? <span className="flex items-center gap-1.5"><Diamond size={13} weight="fill" /> ≈ {free.toLocaleString("en-MY")} free {reward!.unit.toLowerCase()}</span> : "on top of the pass"}
             highlight={isBest}
           />
         ) : (

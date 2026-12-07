@@ -2391,10 +2391,10 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 
 **Deviations from the handoff, on purpose.**
 - The designer's formula caps the regular-price spend at the quota; the page uses the system's (quota in member-price RM, ADR-027 decision 7), so RM600 on the cheaper pass reads a few ringgit differently from the PNG.
-- "≈ 140 free diamonds" became "≈ a free {package}": the dearest of the offer's best-selling example packages the saving covers, so no MLBB-specific list is hard-coded. Shown only when one fits.
+- "≈ N free diamonds" is counted in a **reference game** set in `/admin/membership` ("Savings shown as free items from", `platform_settings.membership_reward_game_id`; the migration sets Mobile Legends Malaysia by slug, the founder's choice). `/api/membership/offer` sends that game's plain "{N} {unit}" packages (passes, bundles and first-top-up offers left out), one per amount at the lowest regular price; the page fills the saving greedily, dearest first. None set, or the game is hidden on the brand: the line reads "on top of the pass".
 - The fact cards' cyan heading fails contrast on `nav` in four themes (1.0–1.4:1), so the tick uses `warning` (an already-tested pair) and the heading `on-nav`.
 - The pale-yellow box's small text is `on-surface`: `on-surface-variant` on 25% warning fell to 4.23–4.30:1 in three dark themes.
 - No new hero art: the existing mascot, on PekanGame only.
 
-**Verified.** Storefront `tsc`, `lint`, `npm test` (105 pass); Playwright on the dev server at 1440 and 390 wide: RM100 / RM300 / RM600 states against the PNGs, the custom amount, the sticky bar over the steps, "Choose" opening the subscribe step with that pass; no page errors.
+**Verified.** `php artisan test` 4749/4749 (three new offer/setting tests); admin and storefront `tsc` + `lint`; storefront `npm test` (106 pass); Playwright on the dev server at 1440 and 390 wide: RM100 / RM300 / RM600 states against the PNGs, the custom amount, the sticky bar over the steps, "Choose" opening the subscribe step with that pass; no page errors.
 

@@ -1,4 +1,4 @@
-import type { MembershipExample, MembershipOfferPlan } from "@/lib/membership";
+import type { MembershipOfferPlan, MembershipReward } from "@/lib/membership";
 
 /**
  * The signed-out /membership comparison (v3.1). Display only: the real price
@@ -49,9 +49,21 @@ export function perDayCeilingSen(feeRm: number): number {
   return Math.floor((feeRm * 100) / 30 / 5) * 5 + 5;
 }
 
-/** The dearest best-selling package the saving would pay for, at its regular price. */
-export function freePackage(examples: MembershipExample[], savingRm: number): MembershipExample | null {
-  return examples.filter((e) => e.regularRm <= savingRm).reduce<MembershipExample | null>((top, e) => (top === null || e.regularRm > top.regularRm ? e : top), null);
+/**
+ * "≈ N free diamonds": the saving spent on the reference game's packages at
+ * the regular price, dearest first, as many of each as fit. 0 when none fits.
+ */
+export function rewardAmount(reward: MembershipReward, savingRm: number): number {
+  let left = Math.round(savingRm * 100);
+  let amount = 0;
+  for (const p of reward.packages) {
+    const price = Math.round(p.regularRm * 100);
+    if (price <= 0) continue;
+    const n = Math.floor(left / price);
+    amount += n * p.amount;
+    left -= n * price;
+  }
+  return amount;
 }
 
 export function formatRm(amountRm: number): string {

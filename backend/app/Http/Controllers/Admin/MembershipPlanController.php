@@ -6,6 +6,7 @@ use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Membership\UpdateMembershipEnabledRequest;
 use App\Http\Requests\Membership\UpdateMembershipPlanRequest;
+use App\Http\Requests\Membership\UpdateMembershipRewardGameRequest;
 use App\Models\Affiliate;
 use App\Models\MembershipPlan;
 use App\Models\MembershipPlanChange;
@@ -144,5 +145,15 @@ class MembershipPlanController extends Controller
         CatalogController::forgetPackagesCacheForMembership();
 
         return response()->json($settings->only('membership_enabled'));
+    }
+
+    /** The /membership comparison's "≈ N free diamonds" game. */
+    public function updateRewardGame(UpdateMembershipRewardGameRequest $request): JsonResponse
+    {
+        $settings = PlatformSettings::current();
+        $settings->update($request->validated());
+        CatalogController::forgetPackagesCacheForMembership();
+
+        return response()->json($settings->only('membership_reward_game_id'));
     }
 }

@@ -948,6 +948,7 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::get('/preview', [MembershipPlanController::class, 'preview']);
         Route::put('/{membershipPlan}', [MembershipPlanController::class, 'update']);
         Route::patch('/enabled', [MembershipPlanController::class, 'updateEnabled']);
+        Route::patch('/reward-game', [MembershipPlanController::class, 'updateRewardGame']);
     });
 
     // ADR-027 continued addendum decision 15 / Phase 6.5 (grilled
