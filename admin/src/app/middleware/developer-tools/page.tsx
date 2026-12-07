@@ -228,7 +228,7 @@ export default function DeveloperToolsPage() {
           </div>
 
           <div className="grid grid-cols-[260px_1fr] gap-6">
-            <div className="h-fit rounded-2xl border border-border bg-surface p-3">
+            <div className="h-fit rounded-lg border border-border bg-surface p-3">
               <p className="mb-2 px-2 text-theme-xs font-semibold text-ink-muted">
                 {supplier.name} Endpoints
               </p>
@@ -255,7 +255,7 @@ export default function DeveloperToolsPage() {
             </div>
 
             <div className="space-y-6">
-              <div className="space-y-4 rounded-2xl border border-border bg-surface p-5">
+              <div className="space-y-4 rounded-lg border border-border bg-surface p-5">
                 <div>
                   <h2 className="text-theme-md font-semibold text-ink">{endpoint.label}</h2>
                   <p className="mt-1 text-theme-sm text-ink-muted">{endpoint.description}</p>
@@ -305,7 +305,7 @@ export default function DeveloperToolsPage() {
               </div>
 
               {result && (
-                <div className="space-y-3 rounded-2xl border border-border bg-surface p-5">
+                <div className="space-y-3 rounded-lg border border-border bg-surface p-5">
                   <div className="flex items-center gap-2">
                     <h3 className="text-theme-sm font-semibold text-ink">Raw Response</h3>
                     <Tag severity={result.dry_run ? "info" : result.success ? "success" : "danger"}>

@@ -218,7 +218,7 @@ export default function SuppliersPage() {
           return (
             <div
               key={supplier.id}
-              className="rounded-2xl border border-border bg-surface p-5"
+              className="rounded-lg border border-border bg-surface p-5"
             >
               <div className="mb-3 flex items-start justify-between">
                 <div className="flex items-center gap-3">

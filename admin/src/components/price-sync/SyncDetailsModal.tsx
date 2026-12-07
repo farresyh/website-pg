@@ -81,7 +81,7 @@ function SyncDetailsContent({ runId }: { runId: number }) {
           {details.games.map((entry) => (
             <div
               key={entry.game?.id ?? "unknown"}
-              className="mb-4 overflow-hidden rounded-2xl border border-border"
+              className="mb-4 overflow-hidden rounded-lg border border-border"
             >
               <div className="border-b border-border bg-subtle px-4 py-2 text-sm font-medium text-ink">
                 {entry.game?.name ?? "Unknown game"}

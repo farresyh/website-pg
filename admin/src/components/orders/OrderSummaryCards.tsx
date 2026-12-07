@@ -51,12 +51,12 @@ export default function OrderSummaryCards({
           <button
             key={card.value}
             onClick={() => onSelect(card.value)}
-            className={`relative rounded-2xl border p-4 text-left transition-colors ${
+            className={`relative rounded-lg border p-4 text-left transition-colors ${
               isNeedAction
                 ? "border-purple-200 bg-purple-50"
                 : active
-                  ? "border-cyan-600 bg-cyan-50 dark:border-cyan-600"
-                  : "border-gray-200 bg-surface hover:border-gray-300 dark:border-gray-800 dark:hover:border-gray-700"
+                  ? "border-cyan-ink bg-cyan-50"
+                  : "border-border bg-surface hover:border-border-control"
             }`}
           >
             {isNeedAction && <span aria-hidden="true" className="absolute right-4 top-4 h-2 w-2 rounded-full bg-purple-600" />}

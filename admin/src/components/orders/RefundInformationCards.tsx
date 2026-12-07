@@ -109,10 +109,10 @@ function CompensationCard({
 }) {
   const toneClasses =
     tone === "used"
-      ? "border-success-500/20 bg-success-50 dark:border-success-500/30 dark:bg-success-500/15"
-      : "border-gray-200 bg-subtle dark:border-gray-800";
-  const iconClasses = tone === "used" ? "text-success-600 dark:text-success-400" : "text-ink-muted";
-  const titleClasses = tone === "used" ? "text-success-600 dark:text-success-400" : "text-ink";
+      ? "border-success-ink/20 bg-success-surface"
+      : "border-border bg-subtle";
+  const iconClasses = tone === "used" ? "text-success-ink" : "text-ink-muted";
+  const titleClasses = tone === "used" ? "text-success-ink" : "text-ink";
 
   return (
     <div className={`rounded-lg border p-3 text-sm ${toneClasses}`}>
@@ -139,14 +139,14 @@ function CompensationCard({
 
 // ADR-107 decision 3 — the one card in this family that's a warning, not
 // a plain fact, so it uses the project's established error-tone surface
-// (matching middleware/*'s own `bg-error-50`/`text-error-600` pattern)
+// (matching middleware/*'s own `bg-danger-surface`/`text-danger-ink` pattern)
 // instead of a neutral one. Deliberately kept as prose, not the
 // table-row shell above — a different concept (internal profit flag,
 // not a customer-facing compensation fact).
 function WarningCard({ icon: Icon, title, children }: { icon: ComponentType<{ className?: string }>; title: string; children: ReactNode }) {
   return (
-    <div className="rounded-lg border border-error-500/20 bg-error-50 p-3 text-sm dark:border-error-500/30 dark:bg-error-500/15">
-      <p className="flex items-center gap-1.5 font-medium text-error-600 dark:text-error-400">
+    <div className="rounded-lg border border-danger-ink/20 bg-danger-surface p-3 text-sm">
+      <p className="flex items-center gap-1.5 font-medium text-danger-ink">
         <Icon className="h-3.5 w-3.5 shrink-0" />
         {title}
       </p>

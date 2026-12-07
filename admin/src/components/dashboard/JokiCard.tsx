@@ -19,7 +19,7 @@ export function JokiCard({ counts }: { counts: JokiCounts }) {
   if (ITEMS.every(({ key }) => counts[key] === 0)) return null;
 
   return (
-    <section aria-label="Joki" className="rounded-2xl border border-gray-200 bg-surface p-5 dark:border-gray-800">
+    <section aria-label="Joki" className="rounded-lg border border-border bg-surface p-5">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-section-title font-semibold text-ink">Joki</h2>
         <Link href="/admin/joki" className="text-theme-xs font-medium text-cyan-ink hover:underline">Open Joki →</Link>
@@ -31,8 +31,8 @@ export function JokiCard({ counts }: { counts: JokiCounts }) {
             <Link
               key={key}
               href={`/admin/joki?filter=${key}`}
-              className={`relative rounded-2xl border p-4 transition-colors ${
-                hot ? "border-purple-200 bg-purple-50" : "border-gray-200 bg-surface hover:border-gray-300 dark:border-gray-800 dark:hover:border-gray-700"
+              className={`relative rounded-lg border p-4 transition-colors ${
+                hot ? "border-purple-200 bg-purple-50" : "border-border bg-surface hover:border-border-control"
               }`}
             >
               {hot && <span aria-hidden="true" className="absolute right-4 top-4 h-2 w-2 rounded-full bg-purple-600" />}

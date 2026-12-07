@@ -19,7 +19,7 @@ type Screen =
   | { kind: "setup"; secret: string; qrSvg: string }
   | { kind: "recovery"; codes: string[] };
 
-const inputClass = "w-full rounded border border-black/10 px-3 py-2 text-sm dark:border-white/15";
+const inputClass = "w-full rounded border border-border-control bg-surface px-3 py-2 text-sm text-ink focus:outline-2 focus:outline-offset-[-1px] focus:outline-focus-ring";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -70,7 +70,7 @@ export default function LoginPage() {
     <main className="flex min-h-screen items-center justify-center p-8">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-sm space-y-4 rounded-lg border border-black/10 p-6 dark:border-white/15"
+        className="w-full max-w-sm space-y-4 rounded-lg border border-border bg-surface p-6 text-ink shadow-xs"
       >
         <h1 className="text-lg font-semibold">
           {screen.kind === "setup"
@@ -81,7 +81,7 @@ export default function LoginPage() {
         </h1>
 
         {error && (
-          <p role="alert" className="rounded bg-red-500/10 px-3 py-2 text-sm text-red-600 dark:text-red-400">
+          <p role="alert" className="rounded bg-danger-surface px-3 py-2 text-sm text-danger-ink">
             {error}
           </p>
         )}
@@ -130,7 +130,7 @@ export default function LoginPage() {
               height={200}
               className="mx-auto rounded bg-white p-2"
             />
-            <p className="text-xs text-black/60 dark:text-white/60">
+            <p className="text-xs text-ink-muted">
               Can&apos;t scan? Enter this key instead:{" "}
               <code className="break-all select-all font-mono">{screen.secret}</code>
             </p>
@@ -161,7 +161,7 @@ export default function LoginPage() {
               Each code signs you in once if you lose your phone. They are shown only now — store them somewhere safe,
               away from your phone.
             </p>
-            <ul className="grid grid-cols-2 gap-2 rounded border border-black/10 p-3 font-mono dark:border-white/15">
+            <ul className="grid grid-cols-2 gap-2 rounded border border-border p-3 font-mono">
               {screen.codes.map((c) => (
                 <li key={c} className="select-all">
                   {c}

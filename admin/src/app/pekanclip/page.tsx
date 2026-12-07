@@ -53,12 +53,12 @@ export default function ClipReviewPage() {
       {error && <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{error}</p>}
       {queue === null && !error && <p className="text-sm text-ink-muted">Loading…</p>}
       {queue?.data.length === 0 && (
-        <p className="rounded-2xl border border-border bg-surface p-6 text-center text-sm text-ink-muted">Nothing waiting.</p>
+        <p className="rounded-lg border border-border bg-surface p-6 text-center text-sm text-ink-muted">Nothing waiting.</p>
       )}
 
       <ul className="space-y-3">
         {queue?.data.map((item) => (
-          <li key={item.review_id} className="rounded-2xl border border-border bg-surface p-4">
+          <li key={item.review_id} className="rounded-lg border border-border bg-surface p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="space-y-1 text-sm">
                 <p className="font-medium text-ink">
@@ -76,7 +76,7 @@ export default function ClipReviewPage() {
                 </p>
                 <p className="text-ink-muted">
                   {item.video_url ? (
-                    <a href={item.video_url} target="_blank" rel="noopener noreferrer" className="text-brand-600 hover:underline">Open the clip ↗</a>
+                    <a href={item.video_url} target="_blank" rel="noopener noreferrer" className="text-cyan-ink hover:underline">Open the clip ↗</a>
                   ) : "—"}
                 </p>
                 <p className="text-ink-muted">

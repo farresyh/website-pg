@@ -54,7 +54,7 @@ export function JokiOrderCard({ orderId, joki, supplierId, supplierName, isPendi
   }
 
   return (
-    <div className="rounded-2xl border border-gray-200 bg-surface p-6 dark:border-gray-800">
+    <div className="rounded-lg border border-border bg-surface p-6">
       <h2 className="mb-4 flex items-center gap-2 text-section-title font-semibold text-ink">
         <Trophy className="h-4 w-4 text-ink-muted" />
         Joki
@@ -79,7 +79,7 @@ export function JokiOrderCard({ orderId, joki, supplierId, supplierName, isPendi
       </div>
 
       {isPending && (
-        <div className="mt-6 grid gap-6 border-t border-gray-100 pt-6 lg:grid-cols-2 dark:border-gray-800">
+        <div className="mt-6 grid gap-6 border-t border-border pt-6 lg:grid-cols-2">
           <div>
             <h3 className="mb-1 text-sm font-semibold text-ink">{joki.is_with_penjoki ? "Move to another penjoki" : "Assign a penjoki"}</h3>
             <p className="mb-3 text-theme-xs text-ink-muted">They get the order and a fresh login link in their WhatsApp group.</p>
@@ -99,7 +99,7 @@ export function JokiOrderCard({ orderId, joki, supplierId, supplierName, isPendi
         </div>
       )}
 
-      <div className="mt-6 grid gap-6 border-t border-gray-100 pt-6 text-sm lg:grid-cols-2 dark:border-gray-800">
+      <div className="mt-6 grid gap-6 border-t border-border pt-6 text-sm lg:grid-cols-2">
         <div>
           <h3 className="mb-2 text-sm font-semibold text-ink">Assignments</h3>
           {joki.assignments.length === 0 ? (

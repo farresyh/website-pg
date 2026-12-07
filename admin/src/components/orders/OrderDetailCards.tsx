@@ -73,7 +73,7 @@ export default function OrderDetailCards({ order }: { order: OrderDetail }) {
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-      <div className="rounded-2xl border border-border bg-surface p-6">
+      <div className="rounded-lg border border-border bg-surface p-6">
         <h2 className="mb-4 flex items-center gap-2 text-section-title font-semibold text-ink"><User className="h-4 w-4 text-ink-muted" />Customer Details</h2>
         {/* ADR-104 D1 fix: every <dd> here now carries an explicit
             `text-ink` color — unstyled, it silently inherited the
@@ -99,7 +99,7 @@ export default function OrderDetailCards({ order }: { order: OrderDetail }) {
           is newly surfaced here but derived from `wallet_reseller`
           (already fetched, already used elsewhere on this page to tell
           a Reseller-channel order apart from a Direct one) — no new data. */}
-      <div className="rounded-2xl border border-border bg-surface p-6">
+      <div className="rounded-lg border border-border bg-surface p-6">
         <h2 className="mb-4 flex items-center gap-2 text-section-title font-semibold text-ink"><Box className="h-4 w-4 text-ink-muted" />Game & fulfillment</h2>
         {/* ADR-104 D1 fix: same explicit `text-ink` addition as Customer
             Details above — same confirmed rgb(0,0,0)-on-dark-card bug. */}
@@ -122,7 +122,7 @@ export default function OrderDetailCards({ order }: { order: OrderDetail }) {
         </dl>
       </div>
 
-      <div className="rounded-2xl border border-border bg-surface p-6">
+      <div className="rounded-lg border border-border bg-surface p-6">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="flex items-center gap-2 text-section-title font-semibold text-ink"><TagIcon className="h-4 w-4 text-ink-muted" />Pricing Details</h2>
           <div className="flex items-center gap-1.5">
@@ -332,7 +332,7 @@ export default function OrderDetailCards({ order }: { order: OrderDetail }) {
           new data, just this card's own presentation of it instead of an
           always-open raw dump. The raw JSON itself is kept, just behind a
           native <details> disclosure instead of permanently visible. */}
-      <div className="rounded-2xl border border-border bg-surface p-6">
+      <div className="rounded-lg border border-border bg-surface p-6">
         <h2 className="mb-4 flex items-center gap-2 text-section-title font-semibold text-ink"><CreditCard className="h-4 w-4 text-ink-muted" />Payment & supplier</h2>
         {/* ADR-104 D1 fix: same explicit `text-ink` addition as the cards
             above — same confirmed rgb(0,0,0)-on-dark-card bug. */}

@@ -74,7 +74,7 @@ function Fields({ initial, source, brands, games, submitLabel, onClose, onSubmit
   return (
     <>
       {source && (
-        <div className="mb-5 space-y-3 rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm dark:border-gray-800 dark:bg-white/[0.03]">
+        <div className="mb-5 space-y-3 rounded-xl border border-border bg-subtle p-4 text-sm">
           <div>
             <p className="text-theme-xs font-medium text-ink-muted">Customer asked (masked)</p>
             <p className="mt-1 whitespace-pre-line text-ink">{source.question}</p>
@@ -91,7 +91,7 @@ function Fields({ initial, source, brands, games, submitLabel, onClose, onSubmit
       )}
 
       {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
+        <p className="mb-4 rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{error}</p>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">

@@ -124,7 +124,7 @@ export function JokiSettingsTab() {
           ))}
         </div>
 
-        <div className="mt-6 grid gap-5 border-t border-gray-100 pt-6 dark:border-gray-800">
+        <div className="mt-6 grid gap-5 border-t border-border pt-6">
           <div>
             <Label htmlFor="joki-roles">Roles</Label>
             <Input id="joki-roles" value={roles} onChange={(e) => setRoles(e.target.value)} />

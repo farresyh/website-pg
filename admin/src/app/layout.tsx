@@ -22,7 +22,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={`${figtree.className} dark:bg-gray-900`}>
+      <body className={`${figtree.className}`}>
         <PrimeProvider>
           <ToastProvider>
             <ThemeProvider>

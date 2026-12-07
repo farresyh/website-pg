@@ -185,7 +185,7 @@ function CheckoutInputEditor({
               value={zoneOptionsText}
               onChange={(e) => setZoneOptionsText(e.target.value)}
               placeholder="e.g. SouthEastAsia, MENA, Europe"
-              className="w-96 rounded-lg border border-border-control bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-subtle outline-none focus:border-cyan-600"
+              className="w-96 rounded-lg border border-border-control bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-subtle outline-none focus:border-cyan-ink"
             />
           </div>
           <p className="ml-[10.75rem] text-theme-xs text-ink-muted">
@@ -358,7 +358,7 @@ export default function ProductManagerPage() {
         )}
 
         {!selected.game ? (
-          <div className="rounded-2xl border border-border bg-surface p-8 text-center">
+          <div className="rounded-lg border border-border bg-surface p-8 text-center">
             <p className="text-sm text-ink-muted">
               Link this group to a Game before curating its {selected.total} item{selected.total === 1 ? "" : "s"}.
             </p>
@@ -368,26 +368,26 @@ export default function ProductManagerPage() {
             <div className="mb-4 flex gap-2 border-b border-border">
               <button
                 onClick={() => setTab("available")}
-                className={`px-4 py-2 text-sm font-medium ${tab === "available" ? "border-b-2 border-cyan-600 text-cyan-ink" : "text-ink-muted hover:text-ink"}`}
+                className={`px-4 py-2 text-sm font-medium ${tab === "available" ? "border-b-2 border-cyan-ink text-cyan-ink" : "text-ink-muted hover:text-ink"}`}
               >
                 Available Packages
               </button>
               <button
                 onClick={() => setTab("catalog")}
-                className={`px-4 py-2 text-sm font-medium ${tab === "catalog" ? "border-b-2 border-cyan-600 text-cyan-ink" : "text-ink-muted hover:text-ink"}`}
+                className={`px-4 py-2 text-sm font-medium ${tab === "catalog" ? "border-b-2 border-cyan-ink text-cyan-ink" : "text-ink-muted hover:text-ink"}`}
               >
                 Catalog ({catalogPackages?.length ?? 0})
               </button>
               <button
                 onClick={() => setTab("checkout_input")}
-                className={`px-4 py-2 text-sm font-medium ${tab === "checkout_input" ? "border-b-2 border-cyan-600 text-cyan-ink" : "text-ink-muted hover:text-ink"}`}
+                className={`px-4 py-2 text-sm font-medium ${tab === "checkout_input" ? "border-b-2 border-cyan-ink text-cyan-ink" : "text-ink-muted hover:text-ink"}`}
               >
                 Checkout Input
               </button>
             </div>
 
             {tab === "available" && (
-              <div className="overflow-hidden rounded-2xl border border-border bg-surface">
+              <div className="overflow-hidden rounded-lg border border-border bg-surface">
                 <div className="max-w-full overflow-x-auto">
                   <DataTable data={items ?? []} dataKey="id" loading={detail.loading}>
                     <DataTableTableContainer>
@@ -469,7 +469,7 @@ export default function ProductManagerPage() {
             )}
 
             {tab === "catalog" && (
-              <div className="overflow-hidden rounded-2xl border border-border bg-surface">
+              <div className="overflow-hidden rounded-lg border border-border bg-surface">
                 <div className="max-w-full overflow-x-auto">
                   <DataTable data={catalogPackages ?? []} dataKey="id" loading={detail.loading}>
                     <DataTableTableContainer>
@@ -517,7 +517,7 @@ export default function ProductManagerPage() {
             )}
 
             {tab === "checkout_input" && selected.game && (
-              <div className="rounded-2xl border border-border bg-surface p-6">
+              <div className="rounded-lg border border-border bg-surface p-6">
                 <p className="mb-4 text-sm text-ink-muted">
                   What the supplier needs beyond Player ID (UID) for orders in this group — the admin decides this,
                   not a supplier API (ADR-005 addendum). Applies to every package under{" "}
@@ -594,12 +594,12 @@ export default function ProductManagerPage() {
           placeholder="Search groups…"
           value={categorySearch}
           onChange={(e) => setCategorySearch(e.target.value)}
-          className="h-11 w-full max-w-sm rounded-lg border border-border-control bg-surface px-4 py-2.5 text-sm text-ink placeholder:text-ink-subtle focus:border-cyan-600 focus:outline-hidden focus:ring-3 focus:ring-focus-ring/10"
+          className="h-11 w-full max-w-sm rounded-lg border border-border-control bg-surface px-4 py-2.5 text-sm text-ink placeholder:text-ink-subtle focus:border-cyan-ink focus:outline-hidden focus:ring-3 focus:ring-focus-ring/10"
         />
         <SimpleSelect value={supplierFilter} onChange={setSupplierFilter} options={supplierOptions} className="w-48" />
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-border bg-surface">
+      <div className="overflow-hidden rounded-lg border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
           <DataTable data={visibleCategories} dataKey="_key" loading={categoryList.loading}>
             <DataTableTableContainer>

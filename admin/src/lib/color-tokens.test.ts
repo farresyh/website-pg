@@ -67,54 +67,27 @@ test("no low-contrast text-gray-400 / text-error-500 as a base text colour", () 
 });
 
 /**
- * ADR-083 2026-12-07 addendum, decision 12: Accounting is off TailAdmin. Its
- * screens use the semantic tokens only (ink, surface, border, *-surface /
- * *-ink, chart-*), which carry their own dark values: no numbered palette
- * shade (gray-500, brand-600, success-50 …), no dark: colour override, and
- * no bg-white (it stays white in dark mode once its dark: pair is gone).
- * Other folders join this list as they are restyled (2026-12-08: Settings,
- * the small pages, header and sidebar).
+ * ADR-104: the admin is off TailAdmin (Accounting first, ADR-083 2026-12-07
+ * addendum decision 12; every other area by 2026-12-08). Screens use the
+ * semantic tokens (ink, surface, border, *-surface / *-ink, chart-*), which
+ * carry their own dark values. So: no TailAdmin palette shade (gray-500,
+ * brand-600, success-50 …) and no stock Tailwind one (red-600, blue-50 …),
+ * only ADR-104's own numbered tokens (cyan, purple, nude); no dark: colour
+ * override; and no bg-white (it stays white in dark mode once its dark: pair
+ * is gone). The switch's thumb and the MFA QR code (it must scan) are the
+ * two white surfaces on purpose.
  */
-test("no palette shades or dark: colour overrides in restyled folders", () => {
-  const RESTYLED = [
-    "app/admin/accounting",
-    "components/accounting",
-    "app/admin/settings",
-    "components/settings",
-    "app/admin/users",
-    "components/admin-users",
-    "app/admin/gallery",
-    "components/gallery",
-    "app/admin/hero-slides",
-    "components/hero-slides",
-    "app/admin/blacklist",
-    "components/blacklist",
-    "app/admin/reviews",
-    "app/admin/applications",
-    "components/partner-applications",
-    "components/header",
-    "layout",
-    "app/admin/vouchers",
-    "components/vouchers",
-    "app/admin/withdrawals",
-    "components/withdrawals",
-    "app/admin/affiliates",
-    "components/affiliates",
-    "app/admin/resellers",
-    "components/resellers",
-    "components/rebate",
-    "components/whatsapp",
-    "app/admin/games",
-    "components/games",
-    "app/admin/membership",
-    "components/membership",
-    "app/admin/customer-analytics",
-    "app/admin/seo",
-    "components/seo",
-  ];
-  const LEGACY = /(?<![\w-])(?:[a-z-]+:)*(?:text|bg|border|ring|outline|divide|placeholder|fill|stroke|from|via|to)-[a-z]+(?:-[a-z]+)*-\d{2,3}(?:\/[\w.[\]]+)?(?![\w-])|(?<![\w-])dark:(?:text|bg|border|ring|outline|divide|placeholder)-[\w/[\].-]+|(?<![\w-])(?:[a-z-]+:)*bg-white(?![\w-])/g;
-  const hits = RESTYLED.flatMap((dir) => sourceFiles(join(SRC, dir))).flatMap((file) =>
-    [...readFileSync(file, "utf8").matchAll(LEGACY)].map((m) => `${m[0]} (${file.slice(SRC.length + 1)})`),
-  );
+test("no palette shades, dark: colour overrides or bg-white anywhere in the admin", () => {
+  const ADR104_SHADES = /-(?:cyan-(?:50|600|700)|purple-(?:50|200|600)|nude-100)(?:\/[\w.[\]]+)?$/;
+  const ALLOWED = new Set(["components/ui/switch.tsx bg-white", "app/login/page.tsx bg-white"]);
+  const LEGACY = /(?<![\w-])(?:[a-z-]+:)*(?:text|bg|border|ring|outline|divide|placeholder|fill|stroke|from|via|to)-[a-z]+(?:-[a-z]+)*-\d{2,3}(?:\/[\w.[\]]+)?(?![\w-])|(?<![\w-])dark:(?:[a-z-]+:)*(?:text|bg|border|ring|outline|divide|placeholder)-[\w/[\].-]+|(?<![\w-])(?:[a-z-]+:)*bg-white(?![\w-])/g;
+  const hits = sourceFiles(SRC).flatMap((file) => {
+    const rel = file.slice(SRC.length + 1);
+    return [...readFileSync(file, "utf8").matchAll(LEGACY)]
+      .map((m) => m[0])
+      .filter((cls) => cls.startsWith("dark:") || !ADR104_SHADES.test(cls))
+      .filter((cls) => !ALLOWED.has(`${rel} ${cls}`))
+      .map((cls) => `${cls} (${rel})`);
+  });
   assert.deepEqual(hits, [], "Use the semantic tokens (ink, ink-muted, surface, subtle, border, success-ink …).");
 });

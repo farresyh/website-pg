@@ -45,8 +45,8 @@ export default function ManualQueuePage() {
     <div>
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-gray-800 dark:text-white/90">Manual Queue</h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+          <h1 className="text-xl font-semibold text-ink">Manual Queue</h1>
+          <p className="mt-1 text-sm text-ink-muted">
             Login top-ups waiting for the supplier. The supplier usually closes them in its WhatsApp group; confirm here
             only if it tells you another way.
           </p>
@@ -54,29 +54,29 @@ export default function ManualQueuePage() {
         <Button size="small" variant="outlined" onClick={refresh}>Refresh</Button>
       </div>
 
-      {error && <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>}
-      {items === null && !error && <p className="text-sm text-gray-500 dark:text-gray-400">Loading…</p>}
+      {error && <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{error}</p>}
+      {items === null && !error && <p className="text-sm text-ink-muted">Loading…</p>}
       {items?.length === 0 && (
-        <p className="rounded-2xl border border-gray-200 bg-white p-6 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-white/[0.03] dark:text-gray-400">
+        <p className="rounded-lg border border-border bg-surface shadow-xs p-6 text-center text-sm text-ink-muted">
           Nothing waiting.
         </p>
       )}
 
       <ul className="space-y-3">
         {items?.map((item) => (
-          <li key={item.id} className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-white/[0.03]">
+          <li key={item.id} className="rounded-lg border border-border bg-surface shadow-xs p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="space-y-1 text-sm">
-                <p className="font-medium text-gray-800 dark:text-white/90">
+                <p className="font-medium text-ink">
                   <Link href={`/admin/orders?order=${item.id}`} className="hover:underline">{item.order_number}</Link>{" "}
                   {item.delivery_status === "needs_review" && <Tag severity="warn">Needs review</Tag>}{" "}
                   {item.is_stale && <Tag severity="danger">Stale</Tag>}{" "}
                   {item.login_wiped && <Tag severity="danger">Login wiped</Tag>}
                 </p>
-                <p className="text-gray-600 dark:text-gray-400">
+                <p className="text-ink-muted">
                   {item.package ?? "—"} · {item.game ?? "—"} · {item.supplier ?? "—"}
                 </p>
-                <p className="text-gray-600 dark:text-gray-400">
+                <p className="text-ink-muted">
                   Login: <span className="font-mono">{item.player_id}</span> · Cost {rm(item.cost_price)} · Sold {rm(item.selling_price)}
                 </p>
                 <p className="text-theme-xs text-ink-subtle">Paid {item.paid_at ? new Date(item.paid_at).toLocaleString() : "—"}</p>

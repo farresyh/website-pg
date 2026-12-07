@@ -109,7 +109,7 @@ export default function TrackingPage() {
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         {brands?.map((brand) => (
-          <div key={brand.affiliate_id} className="rounded-2xl border border-border bg-surface p-5">
+          <div key={brand.affiliate_id} className="rounded-lg border border-border bg-surface p-5">
             <div className="mb-3 flex items-start justify-between gap-3">
               <p className="text-section-title font-semibold text-ink">{brand.brand_name}</p>
               <Tag severity={brand.last_24h.failed > 0 ? "danger" : "secondary"}>

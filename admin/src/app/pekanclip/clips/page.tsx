@@ -28,7 +28,7 @@ function Clips() {
           Views are the highest count read so far; earnings are net of reversals. A clip counts for 30 days from submission.
           {(campaignId || clipperId) && (
             <>
-              {" "}Showing {campaignId ? "one campaign" : "one clipper"} · <Link href="/pekanclip/clips" className="text-brand-600 hover:underline">show all</Link>
+              {" "}Showing {campaignId ? "one campaign" : "one clipper"} · <Link href="/pekanclip/clips" className="text-cyan-ink hover:underline">show all</Link>
             </>
           )}
         </p>

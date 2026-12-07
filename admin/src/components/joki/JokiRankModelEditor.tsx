@@ -42,10 +42,10 @@ export function JokiRankModelEditor({ tiers, onSaved }: { tiers: JokiTier[]; onS
       <h2 className={JOKI_CARD_TITLE}>Rank model and rates</h2>
       <p className={JOKI_CARD_HINT}>RM per star, charged at the tier the star is won in. Orders keep the model they were priced with.</p>
 
-      <div className="mt-5 overflow-hidden rounded-xl border border-gray-100 dark:border-gray-800">
+      <div className="mt-5 overflow-hidden rounded-xl border border-border">
         <div className="max-w-full overflow-x-auto">
           <table className="min-w-full">
-            <thead className="border-b border-gray-100 dark:border-gray-800">
+            <thead className="border-b border-border">
               <tr>
                 <th className={JOKI_TH}>Tier</th>
                 <th className={JOKI_TH}>Shape</th>
@@ -54,7 +54,7 @@ export function JokiRankModelEditor({ tiers, onSaved }: { tiers: JokiTier[]; onS
                 <th className={JOKI_TH}>Icon</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+            <tbody className="divide-y divide-border">
               {rows.map((t) => (
                 <tr key={t.id}>
                   <td className={`${JOKI_TD} min-w-[12rem]`}><Input aria-label="Tier name" value={t.name} onChange={(e) => set(t.id, { name: e.target.value })} /></td>

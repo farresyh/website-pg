@@ -10,9 +10,9 @@ export default function CostVsCheckoutText({ figure }: { figure: CostVsCheckoutF
 
   const tone =
     figure.sen > 0
-      ? "font-medium text-error-600 dark:text-error-400"
+      ? "font-medium text-danger-ink"
       : figure.sen < 0
-        ? "font-medium text-success-600 dark:text-success-400"
+        ? "font-medium text-success-ink"
         : "text-ink-muted";
 
   return (

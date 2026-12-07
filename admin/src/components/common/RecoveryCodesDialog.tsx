@@ -26,7 +26,7 @@ export default function RecoveryCodesDialog({ codes, onClose }: { codes: string[
             </DialogHeader>
             <DialogContent className="space-y-4 text-sm">
               <p>Your old codes no longer work. Each of these signs you in once; they are shown only now.</p>
-              <ul className="grid grid-cols-2 gap-2 rounded border border-gray-200 p-3 font-mono dark:border-gray-800">
+              <ul className="grid grid-cols-2 gap-2 rounded border border-border p-3 font-mono">
                 {codes?.map((c) => (
                   <li key={c} className="select-all">
                     {c}

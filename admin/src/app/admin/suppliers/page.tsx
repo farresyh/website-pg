@@ -53,8 +53,8 @@ import {
   type PartnerSupplier,
 } from "@/lib/partner-suppliers";
 
-const TH = "px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400";
-const TD = "px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400";
+const TH = "px-5 py-3 text-start text-theme-xs font-medium text-ink-muted";
+const TD = "px-5 py-4 text-theme-sm text-ink-muted";
 
 export default function PartnerSuppliersPage() {
   const session = useClientSession();
@@ -88,23 +88,23 @@ export default function PartnerSuppliersPage() {
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-xl font-semibold text-gray-800 dark:text-white/90">Suppliers</h1>
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+        <h1 className="text-xl font-semibold text-ink">Suppliers</h1>
+        <p className="mt-1 text-sm text-ink-muted">
           Manual suppliers who top up login orders by hand. Each one gets its orders in its own WhatsApp group and
           replies there. Add a new one in <Link href="/middleware/suppliers" className="underline">Middleware → Suppliers</Link>.
         </p>
       </div>
 
       {(error ?? listError) && (
-        <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error ?? listError}</p>
+        <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{error ?? listError}</p>
       )}
       {(suppliers !== null || !listError) && (
-        <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
+        <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
           <div className="max-w-full overflow-x-auto">
             <DataTable data={suppliers ?? []} dataKey="id" loading={list.loading}>
               <DataTableTableContainer>
                 <DataTableTable>
-                  <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
+                  <DataTableTHead className="border-b border-border">
                     <DataTableTHeadRow>
                       <DataTableTHeadCell className={TH}>Supplier</DataTableTHeadCell>
                       <DataTableTHeadCell className={TH}>WhatsApp group</DataTableTHeadCell>
@@ -114,15 +114,15 @@ export default function PartnerSuppliersPage() {
                       <DataTableTHeadCell className={TH}>Actions</DataTableTHeadCell>
                     </DataTableTHeadRow>
                   </DataTableTHead>
-                  <DataTableTBody className="divide-y divide-gray-100 dark:divide-gray-800">
+                  <DataTableTBody className="divide-y divide-border">
                     {({ item }) => {
                       const s = item as unknown as PartnerSupplier;
                       const group = s.whatsapp_groups.find((g) => g.is_active) ?? null;
                       return (
                         <DataTableRow key={s.id}>
-                          <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-gray-800 dark:text-white/90">
+                          <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-ink">
                             {s.name}
-                            <p className="text-theme-xs font-normal text-gray-500 dark:text-gray-400">
+                            <p className="text-theme-xs font-normal text-ink-muted">
                               {s.funding_mode === "pay_after" ? "Pay after delivery" : "Prepaid"}
                             </p>
                           </DataTableCell>
@@ -181,7 +181,7 @@ export default function PartnerSuppliersPage() {
             </DataTable>
           </div>
           {suppliers?.length === 0 && (
-            <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">
+            <p className="p-6 text-center text-sm text-ink-muted">
               No manual suppliers yet. Add one in Middleware → Suppliers.
             </p>
           )}
@@ -203,7 +203,7 @@ export default function PartnerSuppliersPage() {
                 </DialogHeaderActions>
               </DialogHeader>
               <DialogContent>
-                <p className="mb-4 text-theme-xs text-gray-500 dark:text-gray-400">
+                <p className="mb-4 text-theme-xs text-ink-muted">
                   One active group per supplier. New orders, the login link and SLA reminders are posted there. To
                   unlink the group of an active supplier, deactivate the supplier first.
                 </p>
@@ -271,7 +271,7 @@ export default function PartnerSuppliersPage() {
                 <DialogTitle>Deactivate {offTarget?.name}?</DialogTitle>
               </DialogHeader>
               <DialogContent>
-                <p className="text-sm text-gray-600 dark:text-gray-300">
+                <p className="text-sm text-ink-muted">
                   Its packages go off sale at once. Orders already waiting stay with this supplier, and it can still
                   close them in its group. Activating it again puts back exactly the packages this switched off.
                 </p>

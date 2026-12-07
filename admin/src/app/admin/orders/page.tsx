@@ -719,7 +719,7 @@ function OrdersPageInner() {
               shown in the cards below (Customer Details / Game·Package /
               Pricing Details, plus created_at), just surfaced at a glance
               next to the header. No new data, no new fetch, no new field. */}
-          <div className="mt-4 grid grid-cols-2 gap-4 rounded-lg border border-gray-200 bg-subtle p-4 dark:border-gray-800 sm:grid-cols-5">
+          <div className="mt-4 grid grid-cols-2 gap-4 rounded-lg border border-border bg-subtle p-4 sm:grid-cols-5">
             <div>
               <p className="text-theme-xs text-ink-muted">Customer</p>
               <p className="text-theme-sm font-medium text-ink">{selected.customer_email}</p>
@@ -764,7 +764,7 @@ function OrdersPageInner() {
 
           {/* ADR-026 addendum (2026-09-16), renamed by ADR-102 decision 3/5 — server-computed from the persisted error_code (ADR-098's own rc table), never a second hand-copied list here. Text only now — its Retry/Resend button moved into the header action-bar above (PR-2b). */}
           {selected.delivery_retry_unsafe_with_same_reference && (
-            <p className="mt-3 text-sm text-warning-600 dark:text-orange-400">
+            <p className="mt-3 text-sm text-warning-ink">
               Resending is unlikely to change this outcome — the supplier already recorded a final result for this reference. A package swap does not escape this either.
             </p>
           )}
@@ -854,7 +854,7 @@ function OrdersPageInner() {
         <div className="flex items-center gap-3">
           {lastUpdatedAt && (
             <span className="flex items-center gap-1.5 text-theme-xs text-ink-muted">
-              <span className="size-1.5 rounded-full bg-success-500" />
+              <span className="size-1.5 rounded-full bg-success-ink" />
               Updated {lastUpdatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
             </span>
           )}
@@ -868,7 +868,7 @@ function OrdersPageInner() {
       </div>
 
       {(error ?? listError) && (
-        <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">
+        <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">
           {error ?? listError}
         </p>
       )}
@@ -889,20 +889,20 @@ function OrdersPageInner() {
           placeholder="Search order #, email or game…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="h-11 w-full max-w-sm rounded-lg border border-gray-300 px-4 py-2.5 text-sm shadow-theme-xs focus:border-cyan-600 focus:outline-hidden focus:ring-3 focus:ring-focus-ring/10 dark:border-gray-700 dark:bg-gray-900 dark:text-ink"
+          className="h-11 w-full max-w-sm rounded-lg border border-border-control px-4 py-2.5 text-sm shadow-theme-xs focus:border-cyan-ink focus:outline-hidden focus:ring-3 focus:ring-focus-ring/10"
         />
         {/* ADR-104: underline-tab style, not a filled pill — same values/
             labels/onClick as before, matching the artifact's FilterBar.
             Scrolls inside its own row: nine tabs are wider than a phone, and
             on desktop than the main column, and pushed the whole page sideways. */}
-        <div className="flex max-w-full gap-1 overflow-x-auto border-b border-gray-200 dark:border-gray-800">
+        <div className="flex max-w-full gap-1 overflow-x-auto border-b border-border">
           {STATUS_FILTERS.map((f) => (
             <button
               key={f.value}
               onClick={() => setStatus(f.value)}
               className={`shrink-0 whitespace-nowrap border-b-2 px-3 py-1.5 text-sm font-medium ${
                 status === f.value
-                  ? "border-cyan-600 text-cyan-ink"
+                  ? "border-cyan-ink text-cyan-ink"
                   : "border-transparent text-ink-muted hover:text-ink"
               }`}
             >
@@ -1061,7 +1061,7 @@ function OrdersPageInner() {
                         type="checkbox"
                         checked={!hiddenColumns.has(col.key)}
                         onChange={() => toggleColumn(col.key)}
-                        className="size-3.5 rounded border-gray-300 dark:border-gray-700"
+                        className="size-3.5 rounded border-border-control"
                       />
                       {col.label}
                     </label>
@@ -1073,12 +1073,12 @@ function OrdersPageInner() {
         </Popover>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-surface dark:border-gray-800">
+      <div className="overflow-hidden rounded-lg border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
           <DataTable data={page?.data ?? []} dataKey="id" loading={orders.loading}>
             <DataTableTableContainer>
               <DataTableTable>
-                <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
+                <DataTableTHead className="border-b border-border">
                   <DataTableTHeadRow>
                     <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Order #</DataTableTHeadCell>
                     {!hiddenColumns.has("customer") && <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Customer</DataTableTHeadCell>}
@@ -1091,7 +1091,7 @@ function OrdersPageInner() {
                     <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Actions</DataTableTHeadCell>
                   </DataTableTHeadRow>
                 </DataTableTHead>
-                <DataTableTBody className="divide-y divide-gray-100 dark:divide-gray-800">
+                <DataTableTBody className="divide-y divide-border">
                   {({ item }) => {
                     const order = item as unknown as OrderListItem;
 

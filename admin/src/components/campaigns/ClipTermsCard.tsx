@@ -158,7 +158,7 @@ export default function ClipTermsCard({ campaignId, campaignName }: { campaignId
             <ul className="mt-2 space-y-1 text-sm">
               {data.kol_oks.map((ok, i) => (
                 <li key={ok.id} className="flex flex-wrap items-center gap-2">
-                  <button type="button" className="text-brand-600 hover:underline" onClick={() => downloadKolOk(campaignId, ok)}>{ok.original_name}</button>
+                  <button type="button" className="text-cyan-ink hover:underline" onClick={() => downloadKolOk(campaignId, ok)}>{ok.original_name}</button>
                   <span className="text-ink-muted">OK given {ok.ok_on}{ok.uploaded_by ? ` · uploaded by ${ok.uploaded_by}` : ""}</span>
                   {i === 0 && <Tag severity="info">In force</Tag>}
                 </li>

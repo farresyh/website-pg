@@ -343,7 +343,7 @@ export function ToolbarButton({
   ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & { dashed?: boolean; active?: boolean }) {
   const tone = active
-    ? "border-cyan-600 bg-cyan-50 text-cyan-ink"
+    ? "border-cyan-ink bg-cyan-50 text-cyan-ink"
     : dashed
       ? "border-dashed border-border-control bg-transparent text-ink-muted hover:text-ink"
       : "border-border-strong bg-surface text-ink hover:bg-subtle";
