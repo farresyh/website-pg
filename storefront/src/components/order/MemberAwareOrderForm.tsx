@@ -49,6 +49,7 @@ export default async function MemberAwareOrderForm({ game, packages, paymentChan
         tierName: memberInfo.membership?.tierName ?? null,
         email: memberInfo.email,
         quotaRemainingRm: memberInfo.membership?.quotaRemainingRm ?? null,
+        quotaResetsAt: memberInfo.membership?.quotaResetsAt ?? null,
       }
     : null;
 
