@@ -9,8 +9,9 @@ import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
 import { updatePlatformSettings, type PlatformSettings } from "@/lib/settings";
+import { Textarea } from "@/components/ui/textarea";
 
-const CARD = "rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]";
+const CARD = "rounded-lg border border-border bg-surface shadow-xs p-5";
 
 export default function CompanyDetailsSection({ platform, onSaved }: { platform: PlatformSettings; onSaved: () => void }) {
   const [legalName, setLegalName] = useState(platform.company_legal_name ?? "");
@@ -42,8 +43,8 @@ export default function CompanyDetailsSection({ platform, onSaved }: { platform:
 
   return (
     <div className={CARD}>
-        <h3 className="mb-1 text-sm font-semibold text-gray-800 dark:text-white/90">Company details (shown on receipts)</h3>
-        <p className="mb-4 text-theme-xs text-gray-500 dark:text-gray-400">
+        <h3 className="mb-1 text-sm font-semibold text-ink">Company details (shown on receipts)</h3>
+        <p className="mb-4 text-theme-xs text-ink-muted">
           The seller on every Payment Receipt. A receipt is built when it is opened, so a change here also changes how
           earlier receipts print.
         </p>
@@ -59,13 +60,12 @@ export default function CompanyDetailsSection({ platform, onSaved }: { platform:
         </div>
         <div className="mt-4">
           <Label htmlFor="company_address">Registered address</Label>
-          <textarea
+          <Textarea
             id="company_address"
             value={address}
             onChange={(e) => setAddress(e.target.value)}
             rows={3}
             maxLength={500}
-            className="w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
           />
         </div>
         <div className="mt-4 flex justify-end">

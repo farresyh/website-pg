@@ -16,8 +16,8 @@ import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
 import { updatePurchaseBalancePolicy, type PaymentMethodChoice, type PlatformSettings } from "@/lib/settings";
 
-const CARD = "rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]";
-const HELP = "mt-1 text-theme-xs text-gray-500 dark:text-gray-400";
+const CARD = "rounded-lg border border-border bg-surface shadow-xs p-5";
+const HELP = "mt-1 text-theme-xs text-ink-muted";
 
 export default function PurchaseBalanceSection({
   platform,
@@ -77,12 +77,12 @@ export default function PurchaseBalanceSection({
   return (
     <div className="space-y-5">
       {error && (
-        <p className="rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
+        <p className="rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{error}</p>
       )}
 
       <div className={CARD}>
-        <h3 className="mb-1 text-sm font-semibold text-gray-800 dark:text-white/90">Purchase Balance limits</h3>
-        <p className="mb-4 text-theme-xs text-gray-500 dark:text-gray-400">
+        <h3 className="mb-1 text-sm font-semibold text-ink">Purchase Balance limits</h3>
+        <p className="mb-4 text-theme-xs text-ink-muted">
           Top-ups above the maximum, and any top-up that would take a balance above its cap, are blocked. A payment
           already made is never rejected. A single reseller&apos;s cap can be changed from its Wallet screen.
         </p>
@@ -112,7 +112,7 @@ export default function PurchaseBalanceSection({
               className="w-full"
             />
             {botMethod && !offeredForTopup(botMethod) ? (
-              <p className="mt-1 rounded-lg bg-warning-50 px-3 py-2 text-theme-xs text-warning-600 dark:bg-warning-500/15 dark:text-warning-400">
+              <p className="mt-1 rounded-lg bg-warning-surface px-3 py-2 text-theme-xs text-warning-ink">
                 {botMethod.label} is {botMethod.is_active ? "not offered for top-ups" : "switched off"}, so the bot uses {firstOffered ? firstOffered.label : "nothing (no method is on)"} until it is back on. The reply always names the method.
               </p>
             ) : (

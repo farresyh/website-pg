@@ -70,12 +70,32 @@ test("no low-contrast text-gray-400 / text-error-500 as a base text colour", () 
  * ADR-083 2026-12-07 addendum, decision 12: Accounting is off TailAdmin. Its
  * screens use the semantic tokens only (ink, surface, border, *-surface /
  * *-ink, chart-*), which carry their own dark values: no numbered palette
- * shade (gray-500, brand-600, success-50 …) and no dark: colour override.
- * Other folders join this list as they are restyled.
+ * shade (gray-500, brand-600, success-50 …), no dark: colour override, and
+ * no bg-white (it stays white in dark mode once its dark: pair is gone).
+ * Other folders join this list as they are restyled (2026-12-08: Settings,
+ * the small pages, header and sidebar).
  */
 test("no palette shades or dark: colour overrides in restyled folders", () => {
-  const RESTYLED = ["app/admin/accounting", "components/accounting"];
-  const LEGACY = /(?<![\w-])(?:[a-z-]+:)*(?:text|bg|border|ring|outline|divide|placeholder|fill|stroke|from|via|to)-[a-z]+(?:-[a-z]+)*-\d{2,3}(?:\/[\w.[\]]+)?(?![\w-])|(?<![\w-])dark:(?:text|bg|border|ring|outline|divide|placeholder)-[\w/[\].-]+/g;
+  const RESTYLED = [
+    "app/admin/accounting",
+    "components/accounting",
+    "app/admin/settings",
+    "components/settings",
+    "app/admin/users",
+    "components/admin-users",
+    "app/admin/gallery",
+    "components/gallery",
+    "app/admin/hero-slides",
+    "components/hero-slides",
+    "app/admin/blacklist",
+    "components/blacklist",
+    "app/admin/reviews",
+    "app/admin/applications",
+    "components/partner-applications",
+    "components/header",
+    "layout",
+  ];
+  const LEGACY = /(?<![\w-])(?:[a-z-]+:)*(?:text|bg|border|ring|outline|divide|placeholder|fill|stroke|from|via|to)-[a-z]+(?:-[a-z]+)*-\d{2,3}(?:\/[\w.[\]]+)?(?![\w-])|(?<![\w-])dark:(?:text|bg|border|ring|outline|divide|placeholder)-[\w/[\].-]+|(?<![\w-])(?:[a-z-]+:)*bg-white(?![\w-])/g;
   const hits = RESTYLED.flatMap((dir) => sourceFiles(join(SRC, dir))).flatMap((file) =>
     [...readFileSync(file, "utf8").matchAll(LEGACY)].map((m) => `${m[0]} (${file.slice(SRC.length + 1)})`),
   );

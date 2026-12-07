@@ -14,6 +14,7 @@ import {
   uploadBrandingLogo,
   type Branding,
 } from "@/lib/settings";
+import { Textarea } from "@/components/ui/textarea";
 
 /** ADR-089: primary brand's own Logo + Favicon upload — was previously only available to affiliates via the reseller portal's Branding tab. */
 function LogoAndFaviconPanel({ branding, onSaved }: { branding: Branding; onSaved: () => void }) {
@@ -76,10 +77,10 @@ function LogoAndFaviconPanel({ branding, onSaved }: { branding: Branding; onSave
   }
 
   return (
-    <div className="mb-6 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
+    <div className="mb-6 rounded-lg border border-border bg-surface shadow-xs p-5">
       <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
         <div className="flex flex-wrap items-center gap-4">
-          <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-900">
+          <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-lg border border-border bg-subtle">
             {branding.logo_url ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={branding.logo_url} alt="" className="h-full w-full object-contain" />
@@ -95,11 +96,11 @@ function LogoAndFaviconPanel({ branding, onSaved }: { branding: Branding; onSave
               accept="image/jpeg,image/png,image/webp"
               disabled={busy === "logo"}
               onChange={(e) => e.target.files?.[0] && handleLogo(e.target.files[0])}
-              className="block text-theme-xs text-gray-600 file:mr-3 file:rounded-md file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-theme-xs file:font-medium file:text-brand-600 disabled:opacity-50 dark:text-gray-400 dark:file:bg-brand-500/15 dark:file:text-brand-400"
+              className="block text-theme-xs text-ink-muted file:mr-3 file:rounded-md file:border-0 file:bg-info-surface file:px-3 file:py-1.5 file:text-theme-xs file:font-medium file:text-cyan-ink disabled:opacity-50"
             />
-            <p className="text-theme-xs text-gray-500 dark:text-gray-400">PNG, JPG or WebP, up to 2&nbsp;MB. Shown in the header + footer — a wide logo/wordmark works fine, it&apos;s no longer cropped to a square.</p>
+            <p className="text-theme-xs text-ink-muted">PNG, JPG or WebP, up to 2&nbsp;MB. Shown in the header + footer — a wide logo/wordmark works fine, it&apos;s no longer cropped to a square.</p>
             {branding.logo_url && (
-              <button type="button" onClick={removeLogo} disabled={busy === "logo"} className="text-theme-xs text-error-600 hover:underline disabled:opacity-50 dark:text-error-400">
+              <button type="button" onClick={removeLogo} disabled={busy === "logo"} className="text-theme-xs text-danger-ink hover:underline disabled:opacity-50">
                 Remove logo
               </button>
             )}
@@ -107,7 +108,7 @@ function LogoAndFaviconPanel({ branding, onSaved }: { branding: Branding; onSave
         </div>
 
         <div className="flex flex-wrap items-center gap-4">
-          <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-gray-900">
+          <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-lg border border-border bg-subtle">
             {branding.favicon_url ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={branding.favicon_url} alt="" className="h-full w-full object-contain" />
@@ -123,13 +124,13 @@ function LogoAndFaviconPanel({ branding, onSaved }: { branding: Branding; onSave
               accept="image/jpeg,image/png,image/webp"
               disabled={busy === "favicon"}
               onChange={(e) => e.target.files?.[0] && handleFavicon(e.target.files[0])}
-              className="block text-theme-xs text-gray-600 file:mr-3 file:rounded-md file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-theme-xs file:font-medium file:text-brand-600 disabled:opacity-50 dark:text-gray-400 dark:file:bg-brand-500/15 dark:file:text-brand-400"
+              className="block text-theme-xs text-ink-muted file:mr-3 file:rounded-md file:border-0 file:bg-info-surface file:px-3 file:py-1.5 file:text-theme-xs file:font-medium file:text-cyan-ink disabled:opacity-50"
             />
-            <p className="text-theme-xs text-gray-500 dark:text-gray-400">
+            <p className="text-theme-xs text-ink-muted">
               Recommended: 512×512px square, PNG, transparent background — this becomes your browser tab icon. A separate asset from the logo above.
             </p>
             {branding.favicon_url && (
-              <button type="button" onClick={removeFavicon} disabled={busy === "favicon"} className="text-theme-xs text-error-600 hover:underline disabled:opacity-50 dark:text-error-400">
+              <button type="button" onClick={removeFavicon} disabled={busy === "favicon"} className="text-theme-xs text-danger-ink hover:underline disabled:opacity-50">
                 Remove favicon
               </button>
             )}
@@ -188,7 +189,7 @@ export default function StoreBrandingSection({
     <div>
       <LogoAndFaviconPanel branding={branding} onSaved={onSaved} />
 
-      <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
+      <div className="rounded-lg border border-border bg-surface shadow-xs p-5">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <Label htmlFor="store_name">Store name</Label>
@@ -197,16 +198,15 @@ export default function StoreBrandingSection({
         <div>
           <Label htmlFor="support_phone">Support WhatsApp number</Label>
           <Input id="support_phone" value={supportPhone} onChange={(e) => setSupportPhone(e.target.value)} placeholder="+60 1X-XXX XXXX" />
-          <p className="mt-1 text-theme-xs text-gray-500 dark:text-gray-400">Replaces the placeholder number previously hardcoded in the storefront.</p>
+          <p className="mt-1 text-theme-xs text-ink-muted">Replaces the placeholder number previously hardcoded in the storefront.</p>
         </div>
         <div className="sm:col-span-2">
           <Label htmlFor="description">Store description</Label>
-          <textarea
+          <Textarea
             id="description"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             rows={3}
-            className="w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs placeholder:text-gray-400 focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
             placeholder="Short description shown in the footer and SEO tags"
           />
         </div>
@@ -233,11 +233,11 @@ export default function StoreBrandingSection({
         <div>
           <Label htmlFor="whatsapp">WhatsApp URL</Label>
           <Input id="whatsapp" value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} placeholder="https://wa.me/60…" />
-          <p className="mt-1 text-theme-xs text-gray-500 dark:text-gray-400">A shareable link (wa.me/community), not the support number above.</p>
+          <p className="mt-1 text-theme-xs text-ink-muted">A shareable link (wa.me/community), not the support number above.</p>
         </div>
       </div>
 
-      <div className="mt-6 flex justify-end gap-3 border-t border-gray-100 pt-5 dark:border-gray-800">
+      <div className="mt-6 flex justify-end gap-3 border-t border-border pt-5">
         <Button type="button" onClick={handleSave} disabled={saving}>
           {saving ? "Saving…" : "Save Branding"}
         </Button>
