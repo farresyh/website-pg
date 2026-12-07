@@ -87,7 +87,7 @@ export default function StepUpDialog() {
                   This action needs a code from your authenticator app. It stays unlocked for 5 minutes.
                 </p>
                 {error && (
-                  <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+                  <p role="alert" className="text-sm text-danger-ink">
                     {error}
                   </p>
                 )}

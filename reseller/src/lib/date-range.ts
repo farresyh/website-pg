@@ -55,6 +55,13 @@ function addDaysToDateString(date: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** The same day `months` later, clamped to that month's last day (31 Jan + 1 → 28/29 Feb). Same UTC-only arithmetic as above. */
+export function addMonthsToDateString(date: string, months: number): string {
+  const [y, m, d] = date.split("-").map(Number);
+  const lastDay = new Date(Date.UTC(y, m - 1 + months + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 1 + months, Math.min(d, lastDay))).toISOString().slice(0, 10);
+}
+
 /**
  * Resolves a preset (+ custom `from`/`to` when preset is "custom") into
  * the {from, to} pair every Reports fetch sends. Both undefined means

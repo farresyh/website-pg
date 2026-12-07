@@ -92,7 +92,7 @@ export default function CustomerLoginCard({
   }
 
   return (
-    <div className="rounded-2xl border border-gray-200 bg-surface p-6 dark:border-gray-800">
+    <div className="rounded-lg border border-border bg-surface p-6">
       <h2 className="mb-1 flex items-center gap-2 text-section-title font-semibold text-ink">
         <Lock className="h-4 w-4 text-ink-muted" />
         Customer Login
@@ -104,7 +104,7 @@ export default function CustomerLoginCard({
       </p>
 
       {error && (
-        <p className="mb-3 rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
+        <p className="mb-3 rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{error}</p>
       )}
 
       <dl className="space-y-3 text-sm">
@@ -167,7 +167,7 @@ export default function CustomerLoginCard({
         })}
       </dl>
 
-      <p className="mt-4 border-t border-gray-200 pt-3 text-theme-xs text-ink-muted dark:border-gray-800">
+      <p className="mt-4 border-t border-border pt-3 text-theme-xs text-ink-muted">
         Customer agreed {formatWhen(current.consented_at)}: &ldquo;{current.consent_text}&rdquo;
       </p>
     </div>

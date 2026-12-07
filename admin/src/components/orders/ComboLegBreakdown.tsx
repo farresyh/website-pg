@@ -64,8 +64,8 @@ export default function ComboLegBreakdown({
   const costByAttempt = costVsCheckoutByAttempt(costVsCheckout);
 
   return (
-    <div className="mt-6 overflow-hidden rounded-2xl border border-gray-200 bg-surface dark:border-gray-800">
-      <div className="border-b border-gray-100 p-6 pb-4 dark:border-gray-800">
+    <div className="mt-6 overflow-hidden rounded-lg border border-border bg-surface">
+      <div className="border-b border-border p-6 pb-4">
         <h2 className="text-section-title font-semibold text-ink">Combo Delivery Legs</h2>
         <p className="mt-1 text-xs text-ink-muted">
           This order is a combo package — one real supplier call per component.
@@ -76,7 +76,7 @@ export default function ComboLegBreakdown({
         <DataTable data={legs} dataKey="id">
           <DataTableTableContainer>
             <DataTableTable>
-              <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
+              <DataTableTHead className="border-b border-border">
                 <DataTableTHeadRow>
                   <DataTableTHeadCell className="px-3 py-2 text-start text-theme-xs font-medium text-ink-muted">Leg</DataTableTHeadCell>
                   <DataTableTHeadCell className="px-3 py-2 text-start text-theme-xs font-medium text-ink-muted">Component</DataTableTHeadCell>
@@ -86,7 +86,7 @@ export default function ComboLegBreakdown({
                   <DataTableTHeadCell className="px-3 py-2 text-start text-theme-xs font-medium text-ink-muted">Failure Reason</DataTableTHeadCell>
                 </DataTableTHeadRow>
               </DataTableTHead>
-              <DataTableTBody className="divide-y divide-gray-100 dark:divide-gray-800">
+              <DataTableTBody className="divide-y divide-border">
                 {({ item }) => {
                   const leg = item as unknown as OrderDeliveryLeg;
 
@@ -121,14 +121,14 @@ export default function ComboLegBreakdown({
       </div>
 
       {/* Each leg's own attempts (ADR-106 addendum 2026-09-21), oldest first. A leg that needs attention opens by default. */}
-      <div className="space-y-2 border-t border-gray-100 p-6 pt-4 dark:border-gray-800">
+      <div className="space-y-2 border-t border-border p-6 pt-4">
         <h3 className="text-theme-sm font-medium text-ink">Attempt history per leg</h3>
         {legs.map((leg) => {
           const list = byLeg.get(leg.id) ?? [];
           const needsAttention = leg.status === "failed" || leg.status === "needs_review";
 
           return (
-            <details key={leg.id} open={needsAttention} className="rounded-lg border border-gray-100 px-3 py-2 dark:border-gray-800">
+            <details key={leg.id} open={needsAttention} className="rounded-lg border border-border px-3 py-2">
               <summary className="cursor-pointer text-theme-sm text-ink">
                 Leg #{leg.leg_number} · {leg.component_package?.name ?? "—"} · {list.length === 0 ? "no attempts recorded" : `${list.length} attempt${list.length === 1 ? "" : "s"}`}
               </summary>

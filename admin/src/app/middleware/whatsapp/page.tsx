@@ -128,7 +128,7 @@ export default function WhatsAppOutboxPage() {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-border bg-surface">
+      <div className="overflow-hidden rounded-lg border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
           <DataTable data={page?.data ?? []} dataKey="id" loading={outbox.loading}>
             <DataTableTableContainer>

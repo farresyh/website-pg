@@ -34,20 +34,20 @@ interface Props<T extends { id: number | string }> {
 
 export function CardTable<T extends { id: number | string }>({ title, headers, rows, empty, cells }: Props<T>) {
   return (
-    <section className="mb-6 overflow-hidden rounded-2xl border border-gray-200 bg-surface dark:border-gray-800">
-      {title && <div className="border-b border-gray-100 px-5 py-3.5 dark:border-gray-800">{title}</div>}
+    <section className="mb-6 overflow-hidden rounded-lg border border-border bg-surface">
+      {title && <div className="border-b border-border px-5 py-3.5">{title}</div>}
       <div className="max-w-full overflow-x-auto">
         <DataTable data={rows as unknown as Record<string, unknown>[]} dataKey="id">
           <DataTableTableContainer>
             <DataTableTable>
-              <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
+              <DataTableTHead className="border-b border-border">
                 <DataTableTHeadRow>
                   {headers.map((h, i) => (
                     <DataTableTHeadCell key={i} className={TH}>{h}</DataTableTHeadCell>
                   ))}
                 </DataTableTHeadRow>
               </DataTableTHead>
-              <DataTableTBody className="divide-y divide-gray-100 dark:divide-gray-800">
+              <DataTableTBody className="divide-y divide-border">
                 {({ item }) => {
                   const row = item as unknown as T;
                   return (

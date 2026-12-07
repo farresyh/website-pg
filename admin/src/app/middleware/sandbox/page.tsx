@@ -283,11 +283,11 @@ export default function SandboxOrdersPage() {
           placeholder="Search order #…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="h-11 w-full max-w-sm rounded-lg border border-border-control bg-surface px-4 py-2.5 text-sm text-ink placeholder:text-ink-subtle focus:border-cyan-600 focus:outline-hidden focus:ring-3 focus:ring-focus-ring/10"
+          className="h-11 w-full max-w-sm rounded-lg border border-border-control bg-surface px-4 py-2.5 text-sm text-ink placeholder:text-ink-subtle focus:border-cyan-ink focus:outline-hidden focus:ring-3 focus:ring-focus-ring/10"
         />
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-border bg-surface">
+      <div className="overflow-hidden rounded-lg border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
           <DataTable data={page?.data ?? []} dataKey="id" loading={list.loading}>
             <DataTableTableContainer>

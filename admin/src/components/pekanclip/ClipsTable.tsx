@@ -74,8 +74,8 @@ export default function ClipsTable({ campaignId, clipperId }: { campaignId?: num
         empty={clips === null ? "Loading…" : "No clips yet."}
         cells={(c) => [
           [TD_STRONG, <>{c.clipper.display_name} <span className="font-normal text-ink-subtle">({c.clipper.country})</span></>],
-          [TD, <Link key="c" href={`/admin/campaigns/${c.campaign.id}`} className="text-brand-600 hover:underline">{c.campaign.title ?? `Campaign #${c.campaign.id}`}</Link>],
-          [TD, c.video_url ? <a href={c.video_url} target="_blank" rel="noopener noreferrer" className="text-brand-600 hover:underline">{PLATFORM_LABEL[c.platform]} ↗</a> : PLATFORM_LABEL[c.platform]],
+          [TD, <Link key="c" href={`/admin/campaigns/${c.campaign.id}`} className="text-cyan-ink hover:underline">{c.campaign.title ?? `Campaign #${c.campaign.id}`}</Link>],
+          [TD, c.video_url ? <a href={c.video_url} target="_blank" rel="noopener noreferrer" className="text-cyan-ink hover:underline">{PLATFORM_LABEL[c.platform]} ↗</a> : PLATFORM_LABEL[c.platform]],
           [TD, <span key="s">
             <Tag severity={STATUS[c.status].severity}>{STATUS[c.status].label}</Tag>
             {c.counting_day !== null && <span className="ml-2 text-theme-xs text-ink-subtle">day {c.counting_day} of 30</span>}

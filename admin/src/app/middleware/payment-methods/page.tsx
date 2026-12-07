@@ -211,7 +211,7 @@ export default function PaymentMethodsPage() {
         ))}
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-border bg-surface">
+      <div className="overflow-hidden rounded-lg border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
           <DataTable data={methods ?? []} dataKey="id" loading={list.loading}>
             <DataTableTableContainer>

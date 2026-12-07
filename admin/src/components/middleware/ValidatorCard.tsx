@@ -111,7 +111,7 @@ function AddMappingRow({
     return (
       <button
         onClick={() => setOpen(true)}
-        className="rounded-lg border border-dashed border-border-strong px-3 py-1.5 text-sm text-ink-muted hover:border-cyan-600 hover:text-cyan-ink"
+        className="rounded-lg border border-dashed border-border-strong px-3 py-1.5 text-sm text-ink-muted hover:border-cyan-ink hover:text-cyan-ink"
       >
         + Add Country
       </button>
@@ -372,7 +372,7 @@ export default function ValidatorCard({
   }
 
   return (
-    <div className="rounded-2xl border border-border bg-surface p-5">
+    <div className="rounded-lg border border-border bg-surface p-5">
       <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           {renaming ? (

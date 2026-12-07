@@ -240,11 +240,11 @@ export default function BackupsPage() {
 
       {/* BAK-1: stat cards */}
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="rounded-2xl border border-border bg-surface p-4">
+        <div className="rounded-lg border border-border bg-surface p-4">
           <p className="text-theme-xs text-ink-muted">Total Backups</p>
           <p className="mt-1 text-lg font-semibold text-ink">{stats?.total_count ?? "—"}</p>
         </div>
-        <div className="rounded-2xl border border-border bg-surface p-4">
+        <div className="rounded-lg border border-border bg-surface p-4">
           <p className="text-theme-xs text-ink-muted">Total Size</p>
           <p className="mt-1 text-lg font-semibold text-ink">
             {stats ? formatBytes(stats.total_size_bytes) : "—"}
@@ -254,7 +254,7 @@ export default function BackupsPage() {
           const last = stats?.last_runs[source] ?? null;
 
           return (
-            <div key={source} className="rounded-2xl border border-border bg-surface p-4">
+            <div key={source} className="rounded-lg border border-border bg-surface p-4">
               <p className="text-theme-xs text-ink-muted">{sourceLabel[source]} — Last Run</p>
               <p className="mt-1 text-lg font-semibold text-ink">
                 {last ? <Tag severity={statusSeverity[last.status]}>{last.status}</Tag> : "—"}
@@ -280,7 +280,7 @@ export default function BackupsPage() {
       </div>
 
       {/* BAK-2: unified run history */}
-      <div className="overflow-hidden rounded-2xl border border-border bg-surface">
+      <div className="overflow-hidden rounded-lg border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
           <DataTable data={historyPage?.data ?? []} dataKey="id" loading={history.loading}>
             <DataTableTableContainer>

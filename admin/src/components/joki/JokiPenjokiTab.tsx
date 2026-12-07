@@ -41,14 +41,14 @@ export function JokiPenjokiTab({ canRecordPayment, reloadKey }: { canRecordPayme
         Add a penjoki in <Link href="/middleware/suppliers" className="font-medium text-cyan-ink hover:underline">Middleware → Suppliers</Link>: type Manual, paid after delivery, tick &quot;A penjoki&quot;. Then link their WhatsApp group and switch them on there.
       </p>
 
-      {error && <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>}
+      {error && <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{error}</p>}
 
-      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-surface dark:border-gray-800">
+      <div className="overflow-hidden rounded-lg border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
           <DataTable data={rows ?? []} dataKey="id" loading={list.loading}>
             <DataTableTableContainer>
               <DataTableTable>
-                <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
+                <DataTableTHead className="border-b border-border">
                   <DataTableTHeadRow>
                     <DataTableTHeadCell className={TH}>Penjoki</DataTableTHeadCell>
                     <DataTableTHeadCell className={TH}>Status</DataTableTHeadCell>
@@ -58,7 +58,7 @@ export function JokiPenjokiTab({ canRecordPayment, reloadKey }: { canRecordPayme
                     <DataTableTHeadCell className={TH}>Actions</DataTableTHeadCell>
                   </DataTableTHeadRow>
                 </DataTableTHead>
-                <DataTableTBody className="divide-y divide-gray-100 dark:divide-gray-800">
+                <DataTableTBody className="divide-y divide-border">
                   {({ item }) => {
                     const p = item as unknown as Penjoki;
 

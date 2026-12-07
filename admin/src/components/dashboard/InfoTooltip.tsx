@@ -66,7 +66,7 @@ export function InfoTooltip({ definition }: { definition: string }) {
         }}
         onBlur={() => setOpen(false)}
         aria-label="What does this metric mean?"
-        className="flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold text-ink-subtle ring-1 ring-inset ring-gray-300 hover:text-gray-600 dark:ring-gray-600 dark:hover:text-gray-300"
+        className="flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold text-ink-subtle ring-1 ring-inset ring-border-strong hover:text-ink-muted"
       >
         i
       </button>
@@ -76,7 +76,7 @@ export function InfoTooltip({ definition }: { definition: string }) {
             ref={popover}
             role="tooltip"
             style={{ position: "fixed", width: WIDTH, left: pos?.left ?? 0, top: pos?.top ?? 0, visibility: pos ? "visible" : "hidden" }}
-            className="z-[100000] rounded-lg border border-gray-200 bg-white p-2.5 text-[11.5px] leading-snug text-gray-600 shadow-lg dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+            className="z-[100000] rounded-lg border border-border bg-surface p-2.5 text-[11.5px] leading-snug text-ink-muted shadow-lg"
           >
             {definition}
           </span>,

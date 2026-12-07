@@ -7,5 +7,5 @@ export default function ReadinessCell({ readiness }: { readiness: Readiness | nu
   if (readiness.ready) return <Tag severity="success">Ready</Tag>;
   if (readiness.waiting_on_us) return <Tag severity="warn">Awaiting your approval</Tag>;
 
-  return <span className="text-theme-sm text-gray-600 dark:text-gray-300">Needs: {readiness.needs.map(needLabel).join(", ")}</span>;
+  return <span className="text-theme-sm text-ink-muted">Needs: {readiness.needs.map(needLabel).join(", ")}</span>;
 }

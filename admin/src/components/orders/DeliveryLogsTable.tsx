@@ -88,7 +88,7 @@ export default function DeliveryLogsTable({ order, attempts = [] }: DeliveryLogs
 
   return (
     <>
-      <div className="mt-6 overflow-hidden rounded-2xl border border-border bg-surface">
+      <div className="mt-6 overflow-hidden rounded-lg border border-border bg-surface">
         <div className="border-b border-border p-6 pb-4">
           <h2 className="text-section-title font-semibold text-ink">Delivery & Activity Logs</h2>
           <p className="mt-1 text-xs text-ink-muted">
@@ -131,11 +131,11 @@ export default function DeliveryLogsTable({ order, attempts = [] }: DeliveryLogs
                           <DataTableCell className="px-3 py-3 text-theme-sm">
                             <div className="flex items-center gap-1.5 font-medium text-ink">
                               {entry.type === "initial" ? (
-                                <Send className="w-3.5 h-3.5 text-primary-500 shrink-0" />
+                                <Send className="w-3.5 h-3.5 text-cyan-ink shrink-0" />
                               ) : entry.type === "manual_confirm" ? (
-                                <Verified className="w-3.5 h-3.5 text-success-500 shrink-0" />
+                                <Verified className="w-3.5 h-3.5 text-success-ink shrink-0" />
                               ) : (
-                                <Refresh className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                                <Refresh className="w-3.5 h-3.5 text-warning-ink shrink-0" />
                               )}
                               <span>{entry.typeLabel}</span>
                             </div>

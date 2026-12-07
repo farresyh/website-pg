@@ -140,7 +140,7 @@ export default function PaymentGatewaysPage() {
             return (
               <div
                 key={key}
-                className="rounded-2xl border border-border bg-surface p-5"
+                className="rounded-lg border border-border bg-surface p-5"
               >
                 <div className="mb-3 flex items-start justify-between">
                   <p className="text-section-title font-semibold capitalize text-ink">{key}</p>

@@ -91,7 +91,7 @@ export default function EvalCasesPanel() {
 
       <div className="space-y-3">
         {cases?.map((c) => (
-          <div key={c.id} className={`rounded-2xl border border-gray-200 bg-surface p-4 dark:border-gray-800 ${c.is_active ? "" : "opacity-60"}`}>
+          <div key={c.id} className={`rounded-lg border border-border bg-surface p-4 ${c.is_active ? "" : "opacity-60"}`}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-ink">
@@ -121,7 +121,7 @@ export default function EvalCasesPanel() {
             </div>
           </div>
         ))}
-        {cases?.length === 0 && <p className="rounded-2xl border border-gray-200 bg-surface p-6 text-center text-sm text-ink-muted dark:border-gray-800">No test cases yet. Import the drafted set or add one.</p>}
+        {cases?.length === 0 && <p className="rounded-lg border border-border bg-surface p-6 text-center text-sm text-ink-muted">No test cases yet. Import the drafted set or add one.</p>}
         {cases === null && <p className="p-6 text-center text-sm text-ink-muted">Loading…</p>}
       </div>
 
@@ -137,7 +137,7 @@ export default function EvalCasesPanel() {
               </DialogHeader>
               <DialogContent>
                 <p className="mb-3 text-sm text-ink-muted">Paste a JSON array. Each case: title, kind, messages, expected_action, and optionally expected_reason, order_facts, must_not_contain, notes.</p>
-                {importError && <p className="mb-3 rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{importError}</p>}
+                {importError && <p className="mb-3 rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{importError}</p>}
                 <Textarea value={json} onChange={(e) => setJson(e.target.value)} rows={12} className="font-mono text-xs" aria-label="Cases JSON" />
                 <div className="mt-4 flex justify-end gap-3">
                   <Button variant="outlined" onClick={() => setImporting(false)}>

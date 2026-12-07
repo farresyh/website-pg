@@ -69,7 +69,7 @@ export default function ValidateByGamePanel({ games }: { games: Game[] }) {
   }
 
   return (
-    <div className="rounded-2xl border border-border bg-surface p-5">
+    <div className="rounded-lg border border-border bg-surface p-5">
       <h3 className="mb-1 text-lg font-semibold text-ink">Validate Player (by Game)</h3>
       <p className="mb-4 text-xs text-ink-muted">
         Runs the same public, no-auth check the storefront wizard uses — resolves the game&apos;s validator and

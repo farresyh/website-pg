@@ -337,7 +337,7 @@ export default function CampaignDetailPage() {
         {/* ADR-148 W10: the clips themselves are worked in the PekanClip panel. */}
         <p className="text-sm text-ink-muted">
           This campaign&apos;s clips, reviews and payouts are in the{" "}
-          <Link href={`/pekanclip/clips?campaign_id=${campaign.id}`} className="text-brand-600 hover:underline">PekanClip panel →</Link>
+          <Link href={`/pekanclip/clips?campaign_id=${campaign.id}`} className="text-cyan-ink hover:underline">PekanClip panel →</Link>
         </p>
 
         <ReportCard title="Customers" subtitle="All time, from their first KOL order. Sales match the scorecard." flush>

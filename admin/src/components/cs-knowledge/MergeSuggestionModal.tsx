@@ -60,7 +60,7 @@ function Fields({ suggestion, entries, onClose, onSubmit }: Props & { suggestion
 
   return (
     <>
-      <div className="mb-5 rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm dark:border-gray-800 dark:bg-white/[0.03]">
+      <div className="mb-5 rounded-xl border border-border bg-subtle p-4 text-sm">
         <p className="text-theme-xs font-medium text-ink-muted">Customer asked (masked)</p>
         <p className="mt-1 whitespace-pre-line text-ink">{suggestion.question}</p>
         <p className="mt-3 text-theme-xs font-medium text-ink-muted">Staff answered (masked)</p>
@@ -68,7 +68,7 @@ function Fields({ suggestion, entries, onClose, onSubmit }: Props & { suggestion
       </div>
 
       {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
+        <p className="mb-4 rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{error}</p>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">

@@ -81,7 +81,7 @@ function Fields({ initial, onClose, onSubmit }: { initial: EvalCase | null; onCl
 
   return (
     <>
-      {error && <p className="mb-4 rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>}
+      {error && <p className="mb-4 rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{error}</p>}
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="sm:col-span-2">
@@ -113,7 +113,7 @@ function Fields({ initial, onClose, onSubmit }: { initial: EvalCase | null; onCl
           <Label htmlFor="ev-forbidden">The reply must not contain (one per line)</Label>
           <Textarea id="ev-forbidden" value={forbidden} onChange={(e) => setForbidden(e.target.value)} rows={2} />
         </div>
-        <div className="rounded-xl border border-gray-200 p-4 dark:border-gray-800">
+        <div className="rounded-xl border border-border p-4">
           <div className="flex items-center gap-3">
             <Switch checked={hasOrder} onChange={setHasOrder} ariaLabel="Case has an order" />
             <span className="text-sm text-ink">The customer has an order (facts the system would look up)</span>

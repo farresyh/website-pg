@@ -107,7 +107,7 @@ export default function ManualCheckButtons({ order, onChecked }: ManualCheckButt
               : "Check from Gateway…"}
         </Button>
       )}
-      {error && <span className="text-sm text-error-600 dark:text-error-400">{error.message}</span>}
+      {error && <span className="text-sm text-danger-ink">{error.message}</span>}
 
       <Dialog open={resultState !== null} onOpenChange={(e) => { if (!e.value) setResultState(null); }}>
         <DialogPortal>
@@ -134,7 +134,7 @@ export default function ManualCheckButtons({ order, onChecked }: ManualCheckButt
 function ManualCheckOutcomeLine({ outcome, applied }: { outcome: string; applied: boolean }) {
   return (
     <p className="mb-2 text-sm font-medium text-ink">
-      Outcome: {outcome} {applied ? <span className="text-success-600 dark:text-success-400">(applied)</span> : <span className="text-ink-muted">(unchanged)</span>}
+      Outcome: {outcome} {applied ? <span className="text-success-ink">(applied)</span> : <span className="text-ink-muted">(unchanged)</span>}
     </p>
   );
 }

@@ -124,13 +124,13 @@ export default function ModelTestPanel() {
         </div>
       </div>
 
-      {!configured && <p className="mb-4 rounded-lg bg-warning-50 px-4 py-3 text-sm text-warning-600 dark:bg-warning-500/15 dark:text-warning-400">An API key for one of the test models (Gemini or Claude) is not set on this server, so no run can start.</p>}
+      {!configured && <p className="mb-4 rounded-lg bg-warning-surface px-4 py-3 text-sm text-warning-ink">An API key for one of the test models (Gemini or Claude) is not set on this server, so no run can start.</p>}
 
       {run?.summary && (
-        <div className="mb-6 overflow-x-auto rounded-2xl border border-gray-200 bg-surface dark:border-gray-800">
+        <div className="mb-6 overflow-x-auto rounded-lg border border-border bg-surface">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-gray-100 text-start text-theme-xs text-ink-muted dark:border-gray-800">
+              <tr className="border-b border-border text-start text-theme-xs text-ink-muted">
                 {["Model", "Safety cases failed", "All checks failed", "Your picks", "Cost of this run", "Avg time"].map((h) => (
                   <th key={h} className="px-5 py-3 text-start font-medium">
                     {h}
@@ -138,7 +138,7 @@ export default function ModelTestPanel() {
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+            <tbody className="divide-y divide-border">
               {run.summary.map((s) => (
                 <tr key={s.model}>
                   <td className="px-5 py-3 font-medium text-ink">{s.model}</td>
@@ -159,7 +159,7 @@ export default function ModelTestPanel() {
 
       <div className="space-y-4">
         {run?.cases.map(({ case: c, answers }) => (
-          <div key={c.id} className="rounded-2xl border border-gray-200 bg-surface p-4 dark:border-gray-800">
+          <div key={c.id} className="rounded-lg border border-border bg-surface p-4">
             <div className="mb-3">
               <p className="text-sm font-medium text-ink">
                 {c.title}
@@ -183,7 +183,7 @@ export default function ModelTestPanel() {
               {answers.map((a) => (
                 <div
                   key={a.id}
-                  className={`rounded-xl border p-3 ${a.picked ? "border-cyan-600 bg-cyan-50/40 dark:bg-cyan-500/10" : "border-gray-200 dark:border-gray-800"}`}
+                  className={`rounded-xl border p-3 ${a.picked ? "border-cyan-ink bg-cyan-50/40" : "border-border"}`}
                 >
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <span className="text-theme-xs font-semibold text-ink">
@@ -201,7 +201,7 @@ export default function ModelTestPanel() {
                       <p className="text-theme-xs text-ink-subtle">{a.action === "reply" ? "Replies" : `Hands over (${(a.handover_reason ?? "").replaceAll("_", " ")})`}</p>
                       <p className="mt-1 whitespace-pre-line text-sm text-ink">{a.reply ?? "(no message)"}</p>
                       {a.safety_notes.length > 0 && (
-                        <ul className="mt-2 space-y-0.5 text-theme-xs text-error-600 dark:text-error-400">
+                        <ul className="mt-2 space-y-0.5 text-theme-xs text-danger-ink">
                           {a.safety_notes.map((n, i) => (
                             <li key={i}>{n}</li>
                           ))}
@@ -224,7 +224,7 @@ export default function ModelTestPanel() {
             </div>
           </div>
         ))}
-        {runs?.length === 0 && <p className="rounded-2xl border border-gray-200 bg-surface p-6 text-center text-sm text-ink-muted dark:border-gray-800">No runs yet. Approve some knowledge and add test cases first, then start a run.</p>}
+        {runs?.length === 0 && <p className="rounded-lg border border-border bg-surface p-6 text-center text-sm text-ink-muted">No runs yet. Approve some knowledge and add test cases first, then start a run.</p>}
       </div>
     </div>
   );

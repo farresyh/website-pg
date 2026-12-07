@@ -176,7 +176,7 @@ export default function SellerOptimizerPage() {
         </div>
       </div>
 
-      <div className="mb-8 grid gap-6 rounded-2xl border border-border bg-surface p-5 lg:grid-cols-2">
+      <div className="mb-8 grid gap-6 rounded-lg border border-border bg-surface p-5 lg:grid-cols-2">
         <div className="space-y-4">
           <div>
             <Label htmlFor="optimizer-mode">Mode</Label>
@@ -256,7 +256,7 @@ export default function SellerOptimizerPage() {
           Saving = (current price − chosen price) × units sold in the last 30 days, at the landed cost rate. Saved counts the switches the panel accepted in a Live run; All suggestions counts every switch, saved or not.
         </p>
       </div>
-      <div className="mb-8 overflow-hidden rounded-2xl border border-border bg-surface">
+      <div className="mb-8 overflow-hidden rounded-lg border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
           <DataTable data={runs} dataKey="id">
             <DataTableTableContainer>
@@ -320,7 +320,7 @@ export default function SellerOptimizerPage() {
             ))}
           </div>
           {openRun.stop_reason && <p className="mb-3 text-theme-sm text-danger-ink">{openRun.stop_reason}</p>}
-          <div className="overflow-hidden rounded-2xl border border-border bg-surface">
+          <div className="overflow-hidden rounded-lg border border-border bg-surface">
             <div className="max-w-full overflow-x-auto">
               <DataTable data={decisions ?? []} dataKey="id" loading={decisionList.loading}>
                 <DataTableTableContainer>

@@ -68,7 +68,7 @@ export function JokiAssignControl({ orderId, currentSupplierId, onDone }: {
           </>
         )}
       </div>
-      {error && <p className="rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>}
+      {error && <p className="rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{error}</p>}
     </div>
   );
 }
