@@ -36,6 +36,7 @@ class Voucher extends Model
         'reason',
         'created_by',
         'approved_by',
+        'campaign_id',
     ];
 
     protected $casts = [
@@ -43,6 +44,7 @@ class Voucher extends Model
         'remaining' => 'integer',
         'expires_at' => 'datetime',
         'revoked_at' => 'datetime',
+        'campaign_id' => 'integer',
     ];
 
     /**
@@ -124,6 +126,36 @@ class Voucher extends Model
     public function isCustomerCash(): bool
     {
         return $this->source === self::SOURCE_CUSTOMER_CASH;
+    }
+
+    /**
+     * ADR-153 decision 1 (2026-12-07 build addendum): a marketing voucher is
+     * gift credit an admin issued with no order — or a merge of such
+     * vouchers, which `merge()` never mixes with anything else. A sandbox
+     * order's gift voucher has an `order_id`, so it is never one. Its cost
+     * sits on an envelope (`MarketingVoucherCost`), not in operating profit.
+     */
+    public function isMarketing(): bool
+    {
+        return $this->source === self::SOURCE_GIFT && $this->order_id === null;
+    }
+
+    /** The SQL twin of isMarketing(), for the Monthly Summary and the scorecard. */
+    public function scopeMarketing(Builder $query): Builder
+    {
+        return $query->where('vouchers.source', self::SOURCE_GIFT)->whereNull('vouchers.order_id');
+    }
+
+    /** ADR-153 decision 12: the KOL campaign a marketing voucher was given for. */
+    public function campaign(): BelongsTo
+    {
+        return $this->belongsTo(Campaign::class);
+    }
+
+    /** ADR-153: the `marketing_voucher` postings that charged this voucher or returned its unspent part. */
+    public function envelopePostings(): HasMany
+    {
+        return $this->hasMany(BudgetEnvelopePosting::class);
     }
 
     public function revokedBy(): BelongsTo

@@ -3,10 +3,11 @@
 namespace Tests\Feature\Http\Controllers\Admin;
 
 use App\Models\AdminUser;
+use App\Models\BudgetEnvelopePosting;
 use App\Models\CustomerNotification;
 use App\Models\PlatformSettings;
 use App\Models\Voucher;
-use App\Services\Accounting\MonthlyAccountingSummaryService;
+use App\Services\Voucher\MarketingVoucherCost;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Queue;
@@ -27,6 +28,7 @@ class VoucherExpiryTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->marketingVoucherEnvelope();
         Queue::fake();
         $this->travelToMyt('2026-10-13 10:00:00');
         Sanctum::actingAs(AdminUser::factory()->create(['role' => 'admin']));
@@ -113,15 +115,15 @@ class VoucherExpiryTest extends TestCase
         $this->assertStringContainsString('Valid until: 1 Nov 2026', CustomerNotification::query()->sole()->message);
     }
 
-    public function test_a_voucher_typed_for_the_last_day_of_a_month_is_that_months_breakage(): void
+    /** ADR-153: an expired marketing voucher's balance returns to its envelope, dated the typed day. */
+    public function test_a_voucher_typed_for_the_last_day_of_a_month_returns_in_that_month(): void
     {
         $this->create('2026-10-31')->assertCreated();
         $this->create('2026-11-01')->assertCreated();
 
         $this->travelToMyt('2026-12-01 10:00:00');
-        $summary = app(MonthlyAccountingSummaryService::class);
+        app(MarketingVoucherCost::class)->sweepExpired();
 
-        $this->assertSame(1_000, $summary->forPeriod(2026, 10)['voucher_breakage_sen']);
-        $this->assertSame(1_000, $summary->forPeriod(2026, 11)['voucher_breakage_sen']);
+        $this->assertSame(['2026-10-31', '2026-11-01'], BudgetEnvelopePosting::query()->where('amount_sen', '>', 0)->orderBy('id')->get()->map(fn ($p) => $p->transaction_date->toDateString())->all());
     }
 }

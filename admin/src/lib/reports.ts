@@ -97,7 +97,6 @@ export interface ReportProfitBridge {
   bank_transfer_fees: number;
   affiliate_tier_fees: number;
   voucher_breakage: number;
-  admin_issued_vouchers: number;
   supplier_manual_adjustments: number;
   /** ADR-139: negative, a revenue reduction. */
   reseller_rebates: number;

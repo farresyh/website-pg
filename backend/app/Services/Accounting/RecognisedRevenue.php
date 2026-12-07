@@ -149,13 +149,15 @@ final class RecognisedRevenue
         $orders = $this->inRange(Order::query(), $from, $toExclusive)
             ->where('delivery_status', DeliveryStatus::Delivered->value)
             ->whereNotNull('attributed_promo_code_id')
-            ->with(['game:id,name', 'package:id,name'])
+            ->with(['game:id,name', 'package:id,name', 'voucherRedemption.voucher'])
             ->get(['id', 'order_number', 'recognised_at', 'game_id', 'package_id', 'player_id', 'selling_price', 'platform_profit', 'attributed_promo_code_id'])
             ->map(fn (Order $o) => ['order' => $o, 'sales_sen' => (int) $o->selling_price])
             ->concat($this->settledPartialOrders($from, $toExclusive)
                 ->whereNotNull('attributed_promo_code_id')
-                ->load(['game:id,name', 'package:id,name'])
-                ->map(fn (Order $o) => ['order' => $o, 'sales_sen' => $this->keptSen($o)]));
+                ->load(['game:id,name', 'package:id,name', 'voucherRedemption.voucher'])
+                ->map(fn (Order $o) => ['order' => $o, 'sales_sen' => $this->keptSen($o)]))
+            // ADR-153 decision 11: what a marketing voucher paid is not the KOL's sales.
+            ->map(fn (array $row) => [...$row, 'sales_sen' => max(0, $row['sales_sen'] - $row['order']->marketingVoucherPaidSen())]);
 
         if ($orders->isEmpty()) {
             return collect();

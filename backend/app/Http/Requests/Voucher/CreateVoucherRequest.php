@@ -2,8 +2,11 @@
 
 namespace App\Http\Requests\Voucher;
 
+use App\Models\Affiliate;
+use App\Models\Campaign;
 use App\Support\MalaysiaTime;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /**
  * VCH-3 Path A — standalone voucher creation from the Vouchers page.
@@ -30,7 +33,8 @@ class CreateVoucherRequest extends FormRequest
             // ADR-060 PR-4d, decision 5: a promo voucher is scoped to one
             // storefront brand and redeemable only there. Required — the
             // CreateVoucherModal picker defaults it to the primary brand.
-            'affiliate_id' => ['required', 'integer', 'exists:affiliates,id'],
+            // ADR-153 decision 3: our own brands only — a marketing voucher is our cost.
+            'affiliate_id' => ['required', 'integer', Rule::exists(Affiliate::class, 'id')->where('is_owned', true)],
             // Ceiling added 2026-08-14 (fresh audit) — a Super Admin fat-
             // fingering an extra digit had no floor/ceiling sanity check
             // the way markup_percent already got one; RM 10,000 comfortably
@@ -39,7 +43,8 @@ class CreateVoucherRequest extends FormRequest
             'reason' => ['required', 'string', 'max:1000'],
             // ADR-024 2026-10-13 addendum: a date, valid through that Malaysia
             // day (VoucherService); today in Malaysia is the earliest.
-            'expires_at' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:'.now(MalaysiaTime::TIMEZONE)->toDateString()],
+            // ADR-153 decision 3: required, so its unspent part always comes back.
+            'expires_at' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.now(MalaysiaTime::TIMEZONE)->toDateString()],
             // ADR-035: client-generated once per CreateVoucherModal open
             // (CreateVoucherModal.tsx), unchanged across a resubmit of
             // that same attempt — mirrors CreateCheckoutRequest's own
@@ -49,6 +54,8 @@ class CreateVoucherRequest extends FormRequest
             // the controller's own lookup + the DB unique constraint on
             // vouchers.idempotency_key are what give it meaning.
             'idempotency_key' => ['required', 'string', 'min:8', 'max:100'],
+            // ADR-153 decision 12: the KOL campaign it was given for, on the same brand.
+            'campaign_id' => ['nullable', 'integer', Rule::exists(Campaign::class, 'id')->where('affiliate_id', $this->integer('affiliate_id'))],
         ];
     }
 }

@@ -167,7 +167,8 @@ final class CashPositionService
             ->whereDate('transaction_date', '<=', $lastDay)
             ->get(['type', 'amount_sen'])
             ->sum(fn (BudgetEnvelopePosting $p) => match ($p->type) {
-                EnvelopePostingType::Funding, EnvelopePostingType::ProfitAllocation => $p->amount_sen,
+                // ADR-153: signed already — a charge is negative, a return positive.
+                EnvelopePostingType::Funding, EnvelopePostingType::ProfitAllocation, EnvelopePostingType::MarketingVoucher => $p->amount_sen,
                 EnvelopePostingType::Expense, EnvelopePostingType::Repayment, EnvelopePostingType::Distribution => -$p->amount_sen,
                 EnvelopePostingType::Transfer, EnvelopePostingType::DirectorPaidExpense => 0,
             });

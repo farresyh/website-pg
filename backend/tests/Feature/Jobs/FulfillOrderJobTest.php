@@ -74,7 +74,7 @@ class FulfillOrderJobTest extends TestCase
             new ReferenceNumberService,
             $this->app->make(SupplierAdapterFactory::class),
             new LedgerService,
-            new VoucherService(new LedgerService),
+            app(VoucherService::class),
             new SupplierFundingService,
             app(LandedCostRate::class),
         );

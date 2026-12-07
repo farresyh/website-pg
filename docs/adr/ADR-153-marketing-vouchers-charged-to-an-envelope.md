@@ -70,3 +70,16 @@
 - The `pekangame-accounting` skill's admin map and month-close notes gain the marketing-voucher line once built.
 - PRD §16 item 83 is replaced by this build.
 - A brand later made not-owned keeps its issued marketing vouchers valid; decision 2 applies at issue only. A campaign cannot be deleted (no route), so `vouchers.campaign_id` needs no delete rule.
+
+### 2026-12-07 addendum: what the build settled
+
+Built on `feature/adr-153-marketing-vouchers` as designed. What the build settled:
+
+- **Decision 1 in fields.** A marketing voucher is `source = gift` with no `order_id` (`Voucher::isMarketing()`, `scopeMarketing()`). `source` alone is not enough: the four `customer_cash` merge targets on production also have a null `order_id`. A sandbox order's gift voucher has an `order_id` and is unreachable anyway (`storeFromOrder` answers 404 for a test order). `merge()` refuses to mix marketing and non-marketing vouchers, refuses sources charged to different envelopes or not charged yet, and a marketing merge needs an expiry unless a source has none.
+- **The seam.** `App\Services\Voucher\MarketingVoucherCost`: `charge()` (from `issue()`), `closeOut()` (revoke: `remaining`; expiry: the balance at `expires_at`, dated that day), `returnRestored()`, `sweepExpired()`, `closeBlocker()`, `envelopeHasOpenVouchers()`, `chargeEnvelopeId()` (a merge target's envelope comes from its sources). Each return writes the envelope posting and, only when that posting is new, the `voucher_returned` platform ledger credit, under one key.
+- **Decision 11's SQL twin is not needed.** The scorecard's sales already sum `Order::netSalesSql()` (`final_amount` less a wallet refund), which leaves out every voucher-paid part. Only the recognised-revenue side (`RecognisedRevenue::attributedSales()`, which feeds the revenue share and the statement lines) and the scorecard's qualified-customer test, median first order and "came back" test read the new `Order::marketingVoucherPaidSen()`. Coming back on a marketing voucher alone is not a return.
+- **Net per campaign.** Besides CAC, the scorecard's `net_sen` (profit − fees) also subtracts the campaign's voucher cost, so net and CAC agree on what the campaign cost.
+- **Commands.** `app:return-expired-marketing-vouchers` (daily 16:15 UTC, just after a Malaysia day ends; ROUTINE, since the close runs it too) and `app:charge-marketing-vouchers` (`--dry-run` lists; a merge target is never charged, its sources are).
+- **Settings.** `PATCH /api/vouchers/marketing-settings` (Super Admin): an active envelope and the default expiry in months (1–24). The Vouchers page shows them in a card; the create form defaults its date to today + that many months and lists only owned brands and the brand's open campaigns.
+- **Proof.** `MarketingVoucherCostTest` (15), `MarketingVoucherAccountingTest` (7), a scorecard test, and `MarketingVoucherReturnConcurrencyTest` (two real sweeps of one expired voucher return once, to both books).
+

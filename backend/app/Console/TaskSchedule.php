@@ -58,6 +58,7 @@ class TaskSchedule
 
     /** Stale → admin Dashboard only. */
     public const ROUTINE = [
+        'marketing-voucher-expiry',
         'closed-month-check',
         'late-settlement-check',
         'player-validation-pruning',
@@ -249,6 +250,13 @@ class TaskSchedule
         $schedule->command('app:expire-rebate-rewards')
             ->dailyAt('16:05')
             ->name('rebate-reward-expiry')
+            ->withoutOverlapping($overlap);
+
+        // ADR-153 decision 6: just after a Malaysia day ends (vouchers expire at its last second),
+        // return expired marketing vouchers' unspent part. ROUTINE: the month close runs it too.
+        $schedule->command('app:return-expired-marketing-vouchers')
+            ->dailyAt('16:15')
+            ->name('marketing-voucher-expiry')
             ->withoutOverlapping($overlap);
 
         $schedule->command('app:finalize-rebate-months')

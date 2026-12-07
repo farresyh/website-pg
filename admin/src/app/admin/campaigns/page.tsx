@@ -81,6 +81,7 @@ export default function CampaignsPage() {
     },
     { key: "profit", header: "Profit", align: "right", render: (c) => rm(profitOf(c.range)) },
     { key: "fees", header: "Fees accrued", align: "right", render: (c) => rm(c.range.fees_accrued_sen) },
+    { key: "voucher_cost", header: "Voucher cost", align: "right", render: (c) => rm(c.range.voucher_cost_sen) },
     { key: "cac", header: "CAC", align: "right", render: (c) => rm(c.range.cac_sen) },
     {
       key: "net",

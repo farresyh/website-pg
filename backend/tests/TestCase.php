@@ -4,6 +4,8 @@ namespace Tests;
 
 use App\Models\AdminUser;
 use App\Models\Affiliate;
+use App\Models\BudgetEnvelope;
+use App\Models\PlatformSettings;
 use App\Support\MalaysiaTime;
 use App\Support\OutboundUrlGuard;
 use Carbon\CarbonImmutable;
@@ -74,6 +76,19 @@ abstract class TestCase extends BaseTestCase
      * every pre-ADR-061 Membership test was written against. Tests that
      * exercise the per-brand half of the dual switch pass it explicitly.
      */
+    /**
+     * ADR-153 decision 4: an admin-issued (marketing) voucher is charged to an
+     * envelope at issue, and issuing is refused while none is set. A test that
+     * issues one names the envelope first.
+     */
+    protected function marketingVoucherEnvelope(): BudgetEnvelope
+    {
+        $envelope = BudgetEnvelope::query()->firstOrCreate(['name' => 'Marketing Budget']);
+        PlatformSettings::current()->update(['marketing_voucher_envelope_id' => $envelope->id]);
+
+        return $envelope;
+    }
+
     protected function primaryAffiliate(array $attributes = []): Affiliate
     {
         return Affiliate::query()->firstOrCreate(

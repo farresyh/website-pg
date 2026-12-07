@@ -3,6 +3,7 @@
 namespace App\Services\Report;
 
 use App\Models\Affiliate;
+use App\Models\BudgetEnvelopePosting;
 use App\Models\Campaign;
 use App\Models\Game;
 use App\Models\LedgerEntry;
@@ -12,6 +13,7 @@ use App\Models\PromoCodeClick;
 use App\Models\PromoCodeRedemption;
 use App\Models\Reseller;
 use App\Models\Voucher;
+use App\Services\Accounting\EnvelopePostingType;
 use App\Services\Accounting\MonthlyAccountingSummaryService;
 use App\Services\Accounting\RecognisedRevenue;
 use App\Services\Campaign\CampaignFeeSchedule;
@@ -77,7 +79,8 @@ final class ReportService
      *
      *   owner_profit
      *   + membership_revenue + payment_processing_gain_loss − bank_transfer_fees
-     *   + affiliate_tier_fees + voucher_breakage − admin_issued_vouchers
+     *   + affiliate_tier_fees + voucher_breakage (marketing vouchers sit on
+     *   their envelope instead, ADR-153)
      *   + supplier_manual_adjustments
      *   − cogs_funding_difference (funded cost above the order's own cost)
      *   + ledger_vs_order_figures (the accounts' order margin — revenue less
@@ -103,7 +106,6 @@ final class ReportService
             'bank_transfer_fees' => -$lines['bank_transfer_fees_sen'],
             'affiliate_tier_fees' => $lines['affiliate_tier_fees_sen'],
             'voucher_breakage' => $lines['voucher_breakage_sen'],
-            'admin_issued_vouchers' => -$lines['admin_issued_vouchers_sen'],
             'supplier_manual_adjustments' => $lines['supplier_manual_adjustments_sen'],
             'reseller_rebates' => -$lines['reseller_rebates_sen'],
             'reseller_rebate_breakage' => $lines['reseller_rebate_breakage_sen'],
@@ -1166,16 +1168,19 @@ final class ReportService
             ->whereHas('order', fn ($q) => $q->where('is_test', false)->whereNotNull('paid_at')
                 ->when($from, fn ($q) => $q->where('paid_at', '>=', $from))
                 ->when($toExclusive, fn ($q) => $q->where('paid_at', '<', $toExclusive)))
-            ->with('order.game:id,family')
+            ->with(['order.game:id,family', 'order.voucherRedemption.voucher'])
             ->get()
             ->groupBy('promo_code_id');
         // Every later order of a KOL customer, any date: "did they come back?"
         $laterOrders = Order::query()
             ->whereNotNull('attributed_promo_code_id')->whereNull('promo_code_id')
             ->where('is_test', false)->where('payment_status', PaymentStatus::Paid->value)
-            ->with('game:id,family')
-            ->get(['id', 'game_id', 'customer_email', 'customer_phone', 'player_id', 'server_id', 'paid_at', 'attributed_promo_code_id'])
+            ->with(['game:id,family', 'voucherRedemption.voucher'])
+            ->get(['id', 'game_id', 'customer_email', 'customer_phone', 'player_id', 'server_id', 'paid_at', 'attributed_promo_code_id', 'selling_price'])
+            // ADR-153 decision 11: coming back on a marketing voucher alone is not a return.
+            ->filter(fn (Order $o) => $o->selling_price - $o->marketingVoucherPaidSen() > 0)
             ->groupBy('attributed_promo_code_id');
+        $voucherCost = $this->campaignVoucherCost($from, $toExclusive);
 
         $settings = PlatformSettings::current();
         $fees = app(CampaignFeeSchedule::class);
@@ -1209,12 +1214,15 @@ final class ReportService
             }
 
             $sum = fn (string $field, string $sub) => array_sum(array_map(fn ($c) => $c[$field][$sub], $codes));
-            $firstValues = $firsts->map(fn ($f) => (int) $f['order']->selling_price)->sort()->values();
+            // ADR-153 decision 11: the customer's own spend, not what a marketing voucher paid.
+            $paid = fn (Order $o) => (int) $o->selling_price - $o->marketingVoucherPaidSen();
+            $firstValues = $firsts->map(fn ($f) => $paid($f['order']))->sort()->values();
             $returned = $firsts->map(fn ($f) => $f['later']
                 ->filter(fn (Order $o) => $o->paid_at > $f['order']->paid_at && PromoCustomer::forOrder($o)->sameAs($f['customer']))
                 ->min('paid_at'));
-            $qualified = $firsts->filter(fn ($f, $i) => $f['order']->selling_price >= $settings->campaign_qualified_min_sen || $returned[$i] !== null)->count();
+            $qualified = $firsts->filter(fn ($f, $i) => $paid($f['order']) >= $settings->campaign_qualified_min_sen || $returned[$i] !== null)->count();
             $feesSen = $this->campaignFeesIn($fees, $campaign, $from, $toExclusive);
+            $voucherSen = (int) ($voucherCost[$campaign->id] ?? 0);
             $profitSen = $sum('redeemed', 'profit_sen') + $sum('attributed_only', 'profit_sen');
 
             $rows[$campaign->id] = [
@@ -1229,13 +1237,35 @@ final class ReportService
                 'attributed_only' => ['sales_sen' => $sum('attributed_only', 'sales_sen'), 'profit_sen' => $sum('attributed_only', 'profit_sen'), 'orders' => $sum('attributed_only', 'orders')],
                 'discount_sen' => array_sum(array_column($codes, 'discount_sen')),
                 'fees_accrued_sen' => $feesSen,
-                'cac_sen' => $qualified > 0 ? intdiv($feesSen, $qualified) : null,
-                'net_sen' => $profitSen - $feesSen,
+                // ADR-153 decision 12: charges less returns of the marketing vouchers given for it.
+                'voucher_cost_sen' => $voucherSen,
+                'cac_sen' => $qualified > 0 ? intdiv($feesSen + $voucherSen, $qualified) : null,
+                'net_sen' => $profitSen - $feesSen - $voucherSen,
                 'codes' => $codes,
             ];
         }
 
         return $rows;
+    }
+
+    /**
+     * ADR-153 decision 12: per campaign, what its marketing vouchers cost
+     * their envelope in the range (charges less returns), by posting date.
+     *
+     * @return Collection<int, int>
+     */
+    private function campaignVoucherCost(?CarbonImmutable $from, ?CarbonImmutable $toExclusive): Collection
+    {
+        return BudgetEnvelopePosting::query()
+            ->join('vouchers', 'vouchers.id', '=', 'budget_envelope_postings.voucher_id')
+            ->whereNotNull('vouchers.campaign_id')
+            ->where('budget_envelope_postings.type', EnvelopePostingType::MarketingVoucher->value)
+            ->when($from, fn ($q) => $q->whereDate('budget_envelope_postings.transaction_date', '>=', $from->setTimezone(MalaysiaTime::TIMEZONE)->toDateString()))
+            ->when($toExclusive, fn ($q) => $q->whereDate('budget_envelope_postings.transaction_date', '<', $toExclusive->setTimezone(MalaysiaTime::TIMEZONE)->toDateString()))
+            ->groupBy('vouchers.campaign_id')
+            ->selectRaw('vouchers.campaign_id, -SUM(budget_envelope_postings.amount_sen) as cost')
+            ->pluck('cost', 'campaign_id')
+            ->map(fn ($sen) => (int) $sen);
     }
 
     /**

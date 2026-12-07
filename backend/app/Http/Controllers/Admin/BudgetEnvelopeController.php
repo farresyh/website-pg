@@ -18,6 +18,7 @@ use App\Services\Accounting\ExpenseCategory;
 use App\Services\Accounting\FundType;
 use App\Services\Accounting\PaidFrom;
 use App\Services\Campaign\CampaignFeeSchedule;
+use App\Services\Voucher\MarketingVoucherCost;
 use App\Support\MalaysiaTime;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -76,6 +77,13 @@ class BudgetEnvelopeController extends Controller
         if ($request->validated('is_active') === false && $budgetEnvelope->balanceSen() !== 0) {
             throw ValidationException::withMessages([
                 'is_active' => ['Move this envelope\'s balance out with a transfer before archiving it.'],
+            ]);
+        }
+
+        // ADR-153 decision 7: its vouchers' unspent parts must have somewhere to come back to.
+        if ($request->validated('is_active') === false && app(MarketingVoucherCost::class)->envelopeHasOpenVouchers($budgetEnvelope->id)) {
+            throw ValidationException::withMessages([
+                'is_active' => ['Marketing vouchers charged to this envelope can still give back their unspent part. Archive it after they expire or are revoked.'],
             ]);
         }
 

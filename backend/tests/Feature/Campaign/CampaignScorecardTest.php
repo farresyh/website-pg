@@ -11,7 +11,10 @@ use App\Models\PlatformSettings;
 use App\Models\PromoCode;
 use App\Models\PromoCodeClick;
 use App\Models\PromoCodeRedemption;
+use App\Models\VoucherRedemption;
+use App\Services\Accounting\RecognisedRevenue;
 use App\Services\Campaign\CampaignFeeSchedule;
+use App\Services\Voucher\VoucherService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Laravel\Sanctum\Sanctum;
@@ -124,6 +127,32 @@ class CampaignScorecardTest extends TestCase
 
         PlatformSettings::current()->update(['campaign_target_cac_sen' => 80_000]);
         $this->assertSame('worth_keeping', $this->row($this->getJson('/api/campaigns')->json('campaigns'), 'KOL 1')['verdict']['status']);
+    }
+
+    /**
+     * ADR-153 decisions 11 and 12: customer 3's RM15.00 order was paid by a
+     * marketing voucher given for this campaign. It is not the KOL's sales,
+     * it qualifies no one, and the voucher is part of what the customer cost.
+     */
+    public function test_a_marketing_voucher_paid_order_is_not_kol_sales_and_its_cost_joins_the_cac(): void
+    {
+        $this->marketingVoucherEnvelope();
+        $admin = AdminUser::query()->firstOrFail();
+        $voucher = app(VoucherService::class)->issue('three@example.com', 1500, 'Room UC', '2026-12-31', $admin->id, null, $this->primaryAffiliate()->id, campaignId: $this->campaign->id);
+        $three = Order::query()->where('customer_email', 'three@example.com')->sole();
+        VoucherRedemption::query()->forceCreate(['voucher_id' => $voucher->id, 'order_id' => $three->id, 'amount' => 1500, 'status' => 'committed']);
+
+        $row = $this->row($this->getJson('/api/campaigns?from=2026-11-01&to=2026-11-30')->assertOk()->json('campaigns'), 'KOL 1')['range'];
+
+        $this->assertSame(1, $row['qualified_new_customers']);
+        $this->assertSame(500, $row['median_first_order_sen']);
+        $this->assertSame(1500, $row['voucher_cost_sen']);
+        $this->assertSame(50_000 + 1500, $row['cac_sen']);
+        $this->assertSame(310 + 250 - 50_000 - 1500, $row['net_sen']);
+
+        $sales = app(RecognisedRevenue::class)->attributedSales(null, null)->keyBy(fn ($r) => $r['order']->id);
+        $this->assertSame(0, $sales[$three->id]['sales_sen']);
+        $this->assertSame(1900, $sales[Order::query()->where('customer_email', 'one@example.com')->orderBy('id')->value('id')]['sales_sen']);
     }
 
     private function row(array $campaigns, string $name): array

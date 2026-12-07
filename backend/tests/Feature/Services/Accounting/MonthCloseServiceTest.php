@@ -7,6 +7,7 @@ use App\Models\AdminUser;
 use App\Models\BudgetEnvelope;
 use App\Models\CashAccount;
 use App\Models\Order;
+use App\Models\PlatformSettings;
 use App\Models\Supplier;
 use App\Models\SupplierLedgerEntry;
 use App\Models\SupplierTransfer;
@@ -22,6 +23,7 @@ use App\Services\Accounting\PaidFrom;
 use App\Services\Accounting\SupplierLedgerEntryType;
 use App\Services\Backup\BackupFailureAlerter;
 use App\Services\Order\DeliveryStatus;
+use App\Services\Voucher\VoucherService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
@@ -132,22 +134,27 @@ class MonthCloseServiceTest extends TestCase
             'affiliate_id' => $failed->affiliate_id, 'code' => 'V'.uniqid(), 'customer_email' => 'a@example.com', 'status' => 'active', 'reason' => 'x', ...$attrs,
         ]))->forceFill(['created_at' => '2026-09-26 03:00:00'])->save();
         $voucher(['order_id' => $failed->id, 'amount' => 3000, 'remaining' => 3000]);
-        $voucher(['amount' => 200, 'remaining' => 200]); // admin-issued
+        // ADR-153: an admin-issued voucher is charged to the Marketing envelope when issued, not to operating profit.
+        PlatformSettings::current()->update(['marketing_voucher_envelope_id' => $this->marketing->id]);
+        $this->travelTo('2026-09-26 03:00:00');
+        app(VoucherService::class)->issue('a@example.com', 200, 'x', null, $this->admin->id, null, $failed->affiliate_id);
+        $this->travelTo('2026-11-05 10:00:00');
 
         $envelopes->post(EnvelopePostingType::Expense, [['budget_envelope_id' => $this->marketing->id, 'amount_sen' => -500]], '2026-09-28', 'ads', $this->admin->id, expenseCategory: ExpenseCategory::Advertising, receipt: $receipt());
 
         $preview = $this->closes()->preview(2026, 9);
-        // 10000 revenue − 9000 cost (the drawdown at the blended RM0.01 rate) − 200 admin-issued voucher.
-        $this->assertSame(800, $preview['operating_profit_sen']);
-        $this->assertSame(800, $preview['allocate_sen']);
+        // 10000 revenue − 9000 cost (the drawdown at the blended RM0.01 rate); the voucher is on its envelope.
+        $this->assertSame(1000, $preview['operating_profit_sen']);
+        $this->assertSame(1000, $preview['allocate_sen']);
 
         // Cash: 100000 loan in − 50000 to the supplier − 500 expense.
-        $close = $this->close(2026, 9, 800, cash: 49500, note: null);
+        $close = $this->close(2026, 9, 1000, cash: 49500, note: null);
 
         $equation = $close->equation;
         $this->assertSame(41000, $equation['assets']['supplier_prepaid_sen']); // 41,000 units left × RM0.01
         $this->assertSame(10100 + 2100 + 3100 - 3 * 100, $equation['assets']['chip_unsettled_net_sen']);
-        $this->assertSame(100000 - 500 + 800, $equation['claims']['envelopes_sen']);
+        // The same total as when the voucher lowered operating profit: only the envelope bearing it moved.
+        $this->assertSame(100000 - 500 - 200 + 1000, $equation['claims']['envelopes_sen']);
         $this->assertSame(2000, $equation['claims']['orders_undelivered_sen']);
         $this->assertSame(3000 + 200, $equation['claims']['vouchers_outstanding_sen']);
         $this->assertSame(0, $close->gap_sen);
@@ -164,7 +171,7 @@ class MonthCloseServiceTest extends TestCase
         $this->assertCount(3, $lines['chip_unsettled_net_sen']);
         $this->assertSame([2000], array_column($lines['orders_undelivered_sen'], 'amount_sen'));
         $this->assertEqualsCanonicalizing([3000, 200], array_column($lines['vouchers_outstanding_sen'], 'amount_sen'));
-        $this->assertEqualsCanonicalizing([100000 + 800, -500], array_column($lines['envelopes_sen'], 'amount_sen')); // Capital Rolling, Marketing
+        $this->assertEqualsCanonicalizing([100000 + 1000, -500 - 200], array_column($lines['envelopes_sen'], 'amount_sen')); // Capital Rolling, Marketing
     }
 
     public function test_close_allocates_exactly_the_operating_profit_dated_on_the_last_day(): void
@@ -189,8 +196,8 @@ class MonthCloseServiceTest extends TestCase
     /** Decision 10: a loss month allocates negatively. */
     public function test_a_loss_month_allocates_negatively(): void
     {
-        Voucher::query()->create(['affiliate_id' => $this->primaryAffiliate()->id, 'code' => 'GW1', 'customer_email' => 'a@example.com', 'amount' => 700, 'remaining' => 700, 'status' => 'active', 'reason' => 'goodwill'])
-            ->forceFill(['created_at' => '2026-09-10 00:00:00'])->save();
+        // Sold for RM10, cost RM17 (ADR-153: an admin voucher no longer makes a loss here; its envelope bears it).
+        $this->deliveredOrder(1000, '2026-09-10 02:00:00', ['cost_price' => 1700]);
 
         $close = $this->close(2026, 9, -700);
 

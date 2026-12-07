@@ -40,6 +40,7 @@ class OrderSettlementServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->marketingVoucherEnvelope();
         $this->adminId = AdminUser::factory()->create(['role' => 'admin'])->id;
     }
 

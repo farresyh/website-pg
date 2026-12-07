@@ -43,6 +43,7 @@ class CustomerWhatsAppNotificationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->marketingVoucherEnvelope();
 
         config([
             'services.openwa.base_url' => 'http://openwa.test',
@@ -247,7 +248,7 @@ class CustomerWhatsAppNotificationTest extends TestCase
     public function test_a_standalone_voucher_is_sent_only_when_the_admin_gave_a_phone(): void
     {
         Queue::fake();
-        $base = ['customer_email' => 'fan@example.com', 'affiliate_id' => $this->primaryAffiliate()->id, 'amount' => 500, 'reason' => 'Promo'];
+        $base = ['expires_at' => '2030-01-01', 'customer_email' => 'fan@example.com', 'affiliate_id' => $this->primaryAffiliate()->id, 'amount' => 500, 'reason' => 'Promo'];
 
         $this->postJson('/api/vouchers', $base + ['idempotency_key' => (string) Str::uuid()])->assertCreated();
         $this->assertSame(0, CustomerNotification::query()->count());
