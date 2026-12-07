@@ -64,7 +64,6 @@ export interface PlatformSettings {
   reseller_dormancy_enabled_at: string | null;
   reseller_dormancy_days: number;
   reseller_dormancy_warning_days: number;
-  reseller_support_whatsapp: string | null;
   // ADR-140 2026-11-22 addendum (2) — stated on every brand's storefront.
   delivery_estimate: string;
   support_hours: string | null;
@@ -122,7 +121,7 @@ export type UpdatePurchaseBalancePolicyValues = Pick<
 
 export type UpdateResellerDormancyPolicyValues = Pick<
   PlatformSettings,
-  "reseller_dormancy_enabled" | "reseller_dormancy_days" | "reseller_dormancy_warning_days" | "reseller_support_whatsapp"
+  "reseller_dormancy_enabled" | "reseller_dormancy_days" | "reseller_dormancy_warning_days"
 >;
 
 export type UpdateNightMarketPolicyValues = Pick<

@@ -236,7 +236,7 @@ export default function ResellersPage() {
           className="w-60"
         />
         {dormancy && (
-          <Link href="/admin/settings" className="text-theme-xs text-ink-subtle hover:underline">
+          <Link href="/admin/settings?tab=resellers" className="text-theme-xs text-ink-subtle hover:underline">
             Auto-deactivate: {dormancy.enabled ? `On · ${dormancy.days} days with no transaction` : "Off"}
           </Link>
         )}
