@@ -1,6 +1,6 @@
 # ADR-024: Voucher-at-Checkout — redemption timing, wallet model, and admin visibility
 
-> **Standing (2026-11-07):** In force; a percentage fee is grossed up to what the gateway takes (2026-11-01 addendum; HitPay the same way, ADR-022 2026-12-04); a restore and a revoke are dated facts and a revoke is locked ([ADR-127](./ADR-127-financial-truth-dated-facts.md), 2026-10-24 addendum); a voucher in use can't be revoked ([ADR-036](./ADR-036-voucher-merge.md) 2026-11-07 addendum). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-07):** In force; an admin-issued (marketing) voucher is charged to the Marketing Budget envelope and gives back its unspent part on revoke or expiry, revising the 2026-10-12 addendum decision 4 ([ADR-153](./ADR-153-marketing-vouchers-charged-to-an-envelope.md), 2026-12-07 addendum); a percentage fee is grossed up to what the gateway takes (2026-11-01 addendum; HitPay the same way, ADR-022 2026-12-04); a restore and a revoke are dated facts and a revoke is locked ([ADR-127](./ADR-127-financial-truth-dated-facts.md), 2026-10-24 addendum); a voucher in use can't be revoked ([ADR-036](./ADR-036-voucher-merge.md) 2026-11-07 addendum). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted (design) — 2026-08-13 (grilled with the founder one decision at a time via `/mattpocock-skills:grilling`, before any code touched)
 
@@ -194,3 +194,6 @@ Decision 4 took the transaction fee as `percentage × feeBase`. CHIP takes its p
 
 Decided in full in [ADR-036](./ADR-036-voucher-merge.md)'s 2026-11-07 addendum. `restore()` used to credit a revoked voucher for accounting correctness, but the books read a revoked voucher as 0 from its revoke, so that value reached neither the customer nor breakage. `revoke()` now refuses while an order holds a reservation, so a restore can't land on one. Restoring onto an expired voucher is unchanged.
 
+### 2026-12-07 addendum — a marketing voucher's unspent part comes back (revised by ADR-153)
+
+The 2026-10-12 addendum, decision 4, kept a revoked or expired admin-issued voucher's full `voucher_issued` debit until the first one existed (PRD §16 item 83). The first came on 2026-12-02. [ADR-153](./ADR-153-marketing-vouchers-charged-to-an-envelope.md) replaces decision 4: an admin-issued voucher (a "marketing voucher") is charged to an envelope at issue, and its unspent part comes back to that envelope and to the platform ledger (`voucher_returned`) on revoke, on expiry and on a restore after expiry, through one writer. It also requires an expiry, limits marketing vouchers to owned brands and refuses to revoke an expired voucher. Decisions 1–3 of the 2026-10-12 addendum stand.
