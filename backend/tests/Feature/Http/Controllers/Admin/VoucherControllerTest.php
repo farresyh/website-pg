@@ -4,6 +4,8 @@ namespace Tests\Feature\Http\Controllers\Admin;
 
 use App\Models\AdminUser;
 use App\Models\Affiliate;
+use App\Models\BudgetEnvelope;
+use App\Models\Campaign;
 use App\Models\Game;
 use App\Models\Order;
 use App\Models\OrderDeliveryLeg;
@@ -17,6 +19,7 @@ use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
+use App\Services\Voucher\MarketingVoucherCost;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
@@ -25,6 +28,12 @@ use Tests\TestCase;
 class VoucherControllerTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->marketingVoucherEnvelope();
+    }
 
     private function makeOrder(array $overrides = []): Order
     {
@@ -102,6 +111,7 @@ class VoucherControllerTest extends TestCase
 
         $response = $this->postJson('/api/vouchers', [
             'customer_email' => 'customer@example.com',
+            'expires_at' => '2030-01-01',
             'affiliate_id' => $this->primaryAffiliate()->id,
             'amount' => 5_000,
             'reason' => 'Goodwill credit',
@@ -122,10 +132,11 @@ class VoucherControllerTest extends TestCase
     public function test_create_requires_a_brand_and_scopes_the_voucher_to_it(): void
     {
         Sanctum::actingAs(AdminUser::factory()->create(['role' => 'admin']));
-        $brand = Affiliate::query()->create(['business_name' => 'Acme Resell', 'markup_pct' => 5, 'status' => 'active']);
+        $brand = Affiliate::query()->create(['business_name' => 'Acme Resell', 'markup_pct' => 5, 'status' => 'active', 'is_owned' => true]);
 
         $this->postJson('/api/vouchers', [
             'customer_email' => 'customer@example.com',
+            'expires_at' => '2030-01-01',
             'amount' => 1_000,
             'reason' => 'no brand',
             'idempotency_key' => (string) Str::uuid(),
@@ -133,6 +144,7 @@ class VoucherControllerTest extends TestCase
 
         $response = $this->postJson('/api/vouchers', [
             'customer_email' => 'customer@example.com',
+            'expires_at' => '2030-01-01',
             'affiliate_id' => $brand->id,
             'amount' => 1_000,
             'reason' => 'Goodwill credit',
@@ -161,6 +173,7 @@ class VoucherControllerTest extends TestCase
 
         $response = $this->postJson('/api/vouchers', [
             'customer_email' => 'customer@example.com',
+            'expires_at' => '2030-01-01',
             'affiliate_id' => $this->primaryAffiliate()->id,
             'amount' => 50_000,
             'reason' => 'Large goodwill credit',
@@ -177,6 +190,7 @@ class VoucherControllerTest extends TestCase
 
         $response = $this->postJson('/api/vouchers', [
             'customer_email' => 'customer@example.com',
+            'expires_at' => '2030-01-01',
             'affiliate_id' => $this->primaryAffiliate()->id,
             'amount' => 1_000_001,
             'reason' => 'Fat-fingered amount',
@@ -194,6 +208,7 @@ class VoucherControllerTest extends TestCase
 
         $response = $this->postJson('/api/vouchers', [
             'customer_email' => 'customer@example.com',
+            'expires_at' => '2030-01-01',
             'affiliate_id' => $this->primaryAffiliate()->id,
             'amount' => 50_000,
             'reason' => 'Large goodwill credit',
@@ -209,6 +224,7 @@ class VoucherControllerTest extends TestCase
         Sanctum::actingAs(AdminUser::factory()->create(['role' => 'admin']));
         $this->postJson('/api/vouchers', [
             'customer_email' => 'customer@example.com',
+            'expires_at' => '2030-01-01',
             'affiliate_id' => $this->primaryAffiliate()->id,
             'amount' => 1_000,
             'reason' => 'Test',
@@ -556,6 +572,7 @@ class VoucherControllerTest extends TestCase
             'status' => 'active',
             'reason' => 'Test',
         ]);
+        app(MarketingVoucherCost::class)->charge($voucher, null);
 
         $this->actingAsSteppedUp($admin);
         $response = $this->patchJson("/api/vouchers/{$voucher->id}/revoke", ['reason' => 'Issued by mistake']);
@@ -590,6 +607,7 @@ class VoucherControllerTest extends TestCase
 
         $response = $this->postJson('/api/vouchers', [
             'customer_email' => 'customer@example.com',
+            'expires_at' => '2030-01-01',
             'affiliate_id' => $this->primaryAffiliate()->id,
             'amount' => 1_000,
             'reason' => 'Goodwill credit',
@@ -612,6 +630,7 @@ class VoucherControllerTest extends TestCase
 
         $first = $this->postJson('/api/vouchers', [
             'customer_email' => 'customer@example.com',
+            'expires_at' => '2030-01-01',
             'affiliate_id' => $this->primaryAffiliate()->id,
             'amount' => 1_000,
             'reason' => 'Goodwill credit',
@@ -621,6 +640,7 @@ class VoucherControllerTest extends TestCase
 
         $second = $this->postJson('/api/vouchers', [
             'customer_email' => 'customer@example.com',
+            'expires_at' => '2030-01-01',
             'affiliate_id' => $this->primaryAffiliate()->id,
             'amount' => 1_000,
             'reason' => 'Goodwill credit',
@@ -639,6 +659,7 @@ class VoucherControllerTest extends TestCase
 
         $first = $this->postJson('/api/vouchers', [
             'customer_email' => 'customer@example.com',
+            'expires_at' => '2030-01-01',
             'affiliate_id' => $this->primaryAffiliate()->id,
             'amount' => 1_000,
             'reason' => 'Goodwill credit',
@@ -648,6 +669,7 @@ class VoucherControllerTest extends TestCase
 
         $second = $this->postJson('/api/vouchers', [
             'customer_email' => 'customer@example.com',
+            'expires_at' => '2030-01-01',
             'affiliate_id' => $this->primaryAffiliate()->id,
             'amount' => 1_000,
             'reason' => 'Goodwill credit (unrelated, same customer)',
@@ -676,6 +698,7 @@ class VoucherControllerTest extends TestCase
 
         $response = $this->postJson('/api/vouchers', [
             'customer_email' => 'customer@example.com',
+            'expires_at' => '2030-01-01',
             'affiliate_id' => $this->primaryAffiliate()->id,
             'amount' => 1_000,
             'reason' => 'Goodwill credit',
@@ -896,5 +919,38 @@ class VoucherControllerTest extends TestCase
         $this->postJson("/api/orders/{$order->id}/voucher")->assertNotFound();
 
         $this->assertSame(0, Voucher::query()->count());
+    }
+
+    /** ADR-153 decisions 3 and 12: our own brands only, an expiry, and a campaign of the same brand. */
+    public function test_a_marketing_voucher_needs_an_owned_brand_an_expiry_and_a_same_brand_campaign(): void
+    {
+        Sanctum::actingAs(AdminUser::factory()->create(['role' => 'admin']));
+        $partner = Affiliate::query()->create(['business_name' => 'Partner Store', 'markup_pct' => 5, 'status' => 'active']);
+        $theirs = Campaign::query()->create(['affiliate_id' => $partner->id, 'name' => 'Partner KOL']);
+        $ours = Campaign::query()->create(['affiliate_id' => $this->primaryAffiliate()->id, 'name' => 'Room UC']);
+        $body = fn (array $over) => ['customer_email' => 'fan@example.com', 'amount' => 500, 'reason' => 'Room UC', 'expires_at' => '2030-01-01',
+            'affiliate_id' => $this->primaryAffiliate()->id, 'idempotency_key' => (string) Str::uuid(), ...$over];
+
+        $this->postJson('/api/vouchers', $body(['affiliate_id' => $partner->id]))->assertJsonValidationErrors('affiliate_id');
+        $this->postJson('/api/vouchers', $body(['expires_at' => null]))->assertJsonValidationErrors('expires_at');
+        $this->postJson('/api/vouchers', $body(['campaign_id' => $theirs->id]))->assertJsonValidationErrors('campaign_id');
+
+        $this->postJson('/api/vouchers', $body(['campaign_id' => $ours->id]))->assertCreated()->assertJsonPath('campaign_id', $ours->id);
+    }
+
+    /** ADR-153 decision 4: Super Admin names the envelope; an archived one is refused. */
+    public function test_only_a_super_admin_sets_the_marketing_envelope_and_it_must_be_active(): void
+    {
+        $archived = BudgetEnvelope::query()->create(['name' => 'Old', 'is_active' => false]);
+        $other = BudgetEnvelope::query()->create(['name' => 'Growth']);
+
+        Sanctum::actingAs(AdminUser::factory()->create(['role' => 'admin']));
+        $this->patchJson('/api/vouchers/marketing-settings', ['marketing_voucher_envelope_id' => $other->id])->assertForbidden();
+
+        Sanctum::actingAs(AdminUser::factory()->superAdmin()->create());
+        $this->patchJson('/api/vouchers/marketing-settings', ['marketing_voucher_envelope_id' => $archived->id])->assertJsonValidationErrors('marketing_voucher_envelope_id');
+        $this->patchJson('/api/vouchers/marketing-settings', ['marketing_voucher_envelope_id' => $other->id, 'marketing_voucher_expiry_months' => 6])
+            ->assertOk()->assertJsonPath('envelope_id', $other->id)->assertJsonPath('expiry_months', 6);
+        $this->getJson('/api/vouchers')->assertJsonPath('marketing.envelope_id', $other->id);
     }
 }

@@ -8,7 +8,11 @@ use App\Http\Requests\Voucher\MergeVouchersRequest;
 use App\Http\Requests\Voucher\RefundVoucherInCashRequest;
 use App\Http\Requests\Voucher\RevokeVoucherRequest;
 use App\Http\Requests\Voucher\StoreVoucherFromOrderRequest;
+use App\Http\Requests\Voucher\UpdateMarketingVoucherSettingsRequest;
+use App\Models\BudgetEnvelope;
+use App\Models\Campaign;
 use App\Models\Order;
+use App\Models\PlatformSettings;
 use App\Models\Voucher;
 use App\Models\VoucherRedemption;
 use App\Services\Fulfillment\OrderFulfillmentException;
@@ -20,6 +24,7 @@ use App\Services\Voucher\VoucherService;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -88,7 +93,32 @@ class VoucherController extends Controller
                 ],
             ],
             'vouchers' => $vouchers,
+            // ADR-153: the create form's defaults and pickers.
+            'marketing' => $this->marketingSettings(),
         ]);
+    }
+
+    /** ADR-153 decisions 3 and 4: the envelope marketing vouchers are charged to, and the default expiry. Super Admin. */
+    public function updateMarketingSettings(UpdateMarketingVoucherSettingsRequest $request): JsonResponse
+    {
+        PlatformSettings::current()->update($request->validated());
+
+        Log::info('Marketing voucher settings updated', ['changes' => $request->validated(), 'admin_user_id' => $request->user()->id]);
+
+        return response()->json($this->marketingSettings());
+    }
+
+    /** @return array<string, mixed> */
+    private function marketingSettings(): array
+    {
+        $settings = PlatformSettings::current();
+
+        return [
+            'envelope_id' => $settings->marketing_voucher_envelope_id,
+            'expiry_months' => $settings->marketing_voucher_expiry_months,
+            'envelopes' => BudgetEnvelope::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']),
+            'campaigns' => Campaign::query()->whereNull('ended_at')->orderByDesc('id')->get(['id', 'name', 'affiliate_id']),
+        ];
     }
 
     /**
@@ -193,6 +223,7 @@ class VoucherController extends Controller
                 affiliateId: $data['affiliate_id'],
                 customerPhone: $data['customer_phone'] ?? null,
                 idempotencyKey: $data['idempotency_key'],
+                campaignId: $data['campaign_id'] ?? null,
             );
         } catch (UniqueConstraintViolationException) {
             // Lost a genuine race — a concurrent request with the same

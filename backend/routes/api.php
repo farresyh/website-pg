@@ -131,6 +131,7 @@ use App\Http\Controllers\Webhooks\GamevionWebhookController;
 use App\Http\Controllers\Webhooks\OpenWaWebhookController;
 use App\Http\Controllers\Webhooks\PaymentWebhookController;
 use App\Http\Middleware\EnsureResellerApiKey;
+use App\Services\Payment\PaymentGatewayFactory;
 use Illuminate\Support\Facades\Route;
 
 // ADR-019: the only mutating auth-adjacent route with no throttle,
@@ -619,6 +620,8 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
     // ADR-004 2026-11-12 addendum, decisions 6 and 8: money leaving the bank,
     // or gift credit turned into income — Super Admin, behind the step-up.
     Route::middleware('admin.role:super_admin')->prefix('vouchers')->group(function () {
+        // ADR-153: which envelope pays marketing vouchers, and their default expiry.
+        Route::patch('/marketing-settings', [VoucherController::class, 'updateMarketingSettings']);
         Route::patch('/{voucher}/revoke', [VoucherController::class, 'revoke'])->middleware('mfa.stepup');
         Route::post('/{voucher}/cash-refund', [VoucherController::class, 'refundInCash'])->middleware('mfa.stepup');
         Route::get('/{voucher}/cash-refund/proof', [VoucherController::class, 'downloadCashRefundProof']);
@@ -1389,7 +1392,7 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
 // ADR-022 multi-gateway review, decision 10: one route for every declared
 // gateway (`/webhooks/chip`, `/webhooks/hitpay`), so no URL changed.
 Route::post('/webhooks/{gateway}', [PaymentWebhookController::class, 'handle'])
-    ->whereIn('gateway', app(\App\Services\Payment\PaymentGatewayFactory::class)->keys())
+    ->whereIn('gateway', app(PaymentGatewayFactory::class)->keys())
     ->middleware('throttle:payment-webhook')
     ->name('webhooks.payment');
 
