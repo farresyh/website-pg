@@ -2465,3 +2465,17 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 **Verified.** Tests first (red: no `status_counts`); backend suite; admin `tsc`, `lint`, `npm test`, `next build`. Local browser against the dev DB: the seven pages in light, dark and 390 px (no horizontal scroll, no page errors), the "With a difference" filter (1 row), the Funding Ledger modal, the posting form's selects and the correction modes.
 
 **Gotcha.** PrimeReact's Select shows nothing for an option whose value is `""`; such a select needs a `placeholder` naming that option (All, Not specified).
+
+## 2026-12-08 — Settings, the small admin pages, header and sidebar off TailAdmin (ADR-104)
+
+**Why.** The first of the remaining TailAdmin restyle PRs, by area (Accounting went first, #1008/#1009). Settings (all four tabs), Admin Users, Image Gallery, Hero Banner, Blacklist, Reviews, Partner Applications, the header, the user menu and the panel sidebar still carried 682 TailAdmin colour classes, native form controls and `bg-white` cards.
+
+**What shipped.**
+- Every colour in those folders is an ADR-104 token (`ink`, `ink-muted`, `surface`, `border`, `*-surface` / `*-ink`, `cyan-ink`); cards are `rounded-lg … bg-surface shadow-xs`; the mobile backdrop and the gallery's delete dialog use the kit's `bg-black/50`.
+- Native textareas and text, number and date inputs in Settings and the Hero Slide modal are the kit's `Textarea` / `Input`; the gallery search is `Input`; the Reviews filters are `OptionSelect` (with a `placeholder` for the "All …" option, the `""` gotcha). Checkboxes use `accent-cyan-600`.
+- The "Add Admin" and "Add Entry" buttons no longer wrap onto two lines.
+- The admin's `color-tokens.test.ts` covers the new folders (red with 682 hits before) and now also fails on `bg-white`: once a card's `dark:` pair is removed, `bg-white` stays white in dark mode.
+
+**Verified.** Guard red then green; admin `tsc`, `lint`, `npm test`. Local browser on a throwaway sqlite backend: the seven pages in light and dark, at 1280 and 390 px (no horizontal scroll, no white card in dark), and the Add Hero Slide modal.
+
+**Next.** Vouchers, Withdrawals, Affiliates, Resellers and their modals; then Games and Membership; Customer Analytics and SEO; CS knowledge, Joki and the middleware panel, after which the guard covers the whole admin.
