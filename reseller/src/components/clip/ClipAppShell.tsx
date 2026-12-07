@@ -50,12 +50,13 @@ export default function ClipAppShell({ children }: { children: React.ReactNode }
   const rules = useClipRules();
   const [menu, setMenu] = useState(false);
 
-  // The cookie can outlive the tab's sessionStorage (a new tab): sign out cleanly instead of waiting.
+  // No stored session behind the cookie (signed out in another tab, or storage cleared): sign out
+  // cleanly instead of waiting. `session` re-runs this when another tab signs out.
   useEffect(() => {
     if (getClipSession() === null) {
       logout("").then(() => router.replace(`/login?next=${encodeURIComponent(pathname)}`));
     }
-  }, [router, pathname]);
+  }, [router, pathname, session]);
 
   async function signOut() {
     await logout(session?.token ?? "");

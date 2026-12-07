@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { CLIP_SESSION_COOKIE } from "@/lib/clip/session";
+import { CLIP_SESSION_COOKIE, CLIP_SESSION_DAYS } from "@/lib/clip/session";
 
 /**
  * ADR-148 (PekanClip): sets the presence-only cookie behind `proxy.ts`'s redirect gate, after the
@@ -15,6 +15,7 @@ export async function POST() {
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
+    maxAge: CLIP_SESSION_DAYS * 86_400,
   });
 
   return NextResponse.json({ ok: true });
