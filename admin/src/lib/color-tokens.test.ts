@@ -65,3 +65,19 @@ test("no low-contrast text-gray-400 / text-error-500 as a base text colour", () 
   );
   assert.deepEqual(hits, [], "Use text-ink-subtle or text-danger-ink.");
 });
+
+/**
+ * ADR-083 2026-12-07 addendum, decision 12: Accounting is off TailAdmin. Its
+ * screens use the semantic tokens only (ink, surface, border, *-surface /
+ * *-ink, chart-*), which carry their own dark values: no numbered palette
+ * shade (gray-500, brand-600, success-50 …) and no dark: colour override.
+ * Other folders join this list as they are restyled.
+ */
+test("no palette shades or dark: colour overrides in restyled folders", () => {
+  const RESTYLED = ["app/admin/accounting", "components/accounting"];
+  const LEGACY = /(?<![\w-])(?:[a-z-]+:)*(?:text|bg|border|ring|outline|divide|placeholder|fill|stroke|from|via|to)-[a-z]+(?:-[a-z]+)*-\d{2,3}(?:\/[\w.[\]]+)?(?![\w-])|(?<![\w-])dark:(?:text|bg|border|ring|outline|divide|placeholder)-[\w/[\].-]+/g;
+  const hits = RESTYLED.flatMap((dir) => sourceFiles(join(SRC, dir))).flatMap((file) =>
+    [...readFileSync(file, "utf8").matchAll(LEGACY)].map((m) => `${m[0]} (${file.slice(SRC.length + 1)})`),
+  );
+  assert.deepEqual(hits, [], "Use the semantic tokens (ink, ink-muted, surface, subtle, border, success-ink …).");
+});

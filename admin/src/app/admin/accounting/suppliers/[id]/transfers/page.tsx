@@ -10,11 +10,14 @@
  */
 
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { OptionSelect } from "@/components/ui/option-select";
+import { KpiCard, Pending, SegmentedControl } from "@/components/reports/ReportKit";
+import { rmAccounting } from "@/components/accounting/summaryLines";
+import { ErrorNote, PageHeader, Pager } from "@/components/accounting/kit";
 import { Tag } from "@/components/ui/tag";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
@@ -32,6 +35,8 @@ import {
   type SupplierFundingLedger,
   type SupplierTransfer,
   type CorrectSupplierTransferValues,
+  SOURCE_CHANNELS,
+  type SourceChannel,
 } from "@/lib/supplier-transfers";
 
 function formatForeign(amount: string, currency: string): string {
@@ -42,7 +47,7 @@ function formatForeign(amount: string, currency: string): string {
 }
 
 function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
+  return rmAccounting(sen);
 }
 
 function formatDate(iso: string): string {
@@ -235,29 +240,21 @@ export default function SupplierFundingHistoryPage() {
   }
 
   if (error && !ledger) {
-    return <p className="rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>;
+    return <ErrorNote>{error}</ErrorNote>;
   }
 
   if (!session || !ledger) {
-    return <p className="text-sm text-gray-500 dark:text-gray-400">Loading…</p>;
+    return <Pending error={null} />;
   }
 
   return (
     <div>
-      <div className="mb-6">
-        <Link href="/admin/accounting/suppliers" className="text-theme-sm text-brand-500 hover:underline">
-          ← Back to Supplier Funding
-        </Link>
-        <h1 className="mt-2 text-xl font-semibold text-gray-800 dark:text-white/90">
-          {supplier?.name ?? "Supplier"} — Funding History
-        </h1>
-        <div className="mt-3 rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-gray-800 dark:bg-white/[0.02]">
-          <p className="text-theme-xs text-gray-500 dark:text-gray-400">Funding ledger balance ({ledger.currency})</p>
-          <p className="text-2xl font-semibold text-gray-800 dark:text-white/90">{formatForeign(ledger.ledger_balance, ledger.currency)}</p>
-        </div>
+      <PageHeader title={`${supplier?.name ?? "Supplier"}: funding history`} back={{ href: "/admin/accounting/suppliers", label: "Supplier Funding" }} />
+      <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <KpiCard label={`Funding ledger balance (${ledger.currency})`} value={formatForeign(ledger.ledger_balance, ledger.currency)} sub="Our deposits less what orders used" />
       </div>
 
-      <div className="mb-4 flex flex-wrap items-end gap-3 rounded-lg border border-gray-200 p-4 dark:border-gray-800">
+      <div className="mb-4 flex flex-wrap items-end gap-3 rounded-lg border border-border bg-surface p-4 shadow-xs">
         <div>
           <Label htmlFor="fh_from">From</Label>
           <Input id="fh_from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
@@ -268,39 +265,37 @@ export default function SupplierFundingHistoryPage() {
         </div>
         <div>
           <Label htmlFor="fh_status">Status</Label>
-          <select
+          <OptionSelect
             id="fh_status"
+            className="min-w-[9rem]"
+            placeholder="All"
             value={status}
-            onChange={(e) => setStatus(e.target.value as "" | "active" | "voided")}
-            className="h-11 rounded-lg border border-gray-300 bg-transparent px-3 text-theme-sm text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:text-white/90"
-          >
-            <option value="">All</option>
-            <option value="active">Active</option>
-            <option value="voided">Voided</option>
-          </select>
+            onChange={(v) => setStatus(v as "" | "active" | "voided")}
+            options={[{ value: "", label: "All" }, { value: "active", label: "Active" }, { value: "voided", label: "Voided" }]}
+          />
         </div>
         <Button size="small" onClick={handleFilter}>Filter</Button>
       </div>
 
       {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
+        <ErrorNote className="mb-4">{error}</ErrorNote>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
+      <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
         <div className="max-w-full overflow-x-auto">
           <table className="w-full text-left text-theme-sm">
-            <thead className="bg-gray-50 dark:bg-gray-900">
+            <thead className="bg-subtle">
               <tr>
-                <th className="px-4 py-2 text-theme-xs font-medium text-gray-500 dark:text-gray-400">Date</th>
-                <th className="px-4 py-2 text-theme-xs font-medium text-gray-500 dark:text-gray-400">Via</th>
-                <th className="px-4 py-2 text-theme-xs font-medium text-gray-500 dark:text-gray-400">Sent (RM)</th>
-                <th className="px-4 py-2 text-theme-xs font-medium text-gray-500 dark:text-gray-400">Received (net)</th>
-                <th className="px-4 py-2 text-theme-xs font-medium text-gray-500 dark:text-gray-400">Rate</th>
-                <th className="px-4 py-2 text-theme-xs font-medium text-gray-500 dark:text-gray-400">Reference / Receipt</th>
-                <th className="px-4 py-2 text-theme-xs font-medium text-gray-500 dark:text-gray-400">Actions</th>
+                <th className="px-4 py-2 text-theme-xs font-medium text-ink-muted">Date</th>
+                <th className="px-4 py-2 text-theme-xs font-medium text-ink-muted">Via</th>
+                <th className="px-4 py-2 text-theme-xs font-medium text-ink-muted">Sent (RM)</th>
+                <th className="px-4 py-2 text-theme-xs font-medium text-ink-muted">Received (net)</th>
+                <th className="px-4 py-2 text-theme-xs font-medium text-ink-muted">Rate</th>
+                <th className="px-4 py-2 text-theme-xs font-medium text-ink-muted">Reference / Receipt</th>
+                <th className="px-4 py-2 text-theme-xs font-medium text-ink-muted">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+            <tbody className="divide-y divide-border">
               {ledger.transfers.data.map((transfer) => {
                 const isVoided = transfer.voided_at !== null;
                 const hasFee = transfer.supplier_fee !== null && Number(transfer.supplier_fee) > 0;
@@ -308,32 +303,32 @@ export default function SupplierFundingHistoryPage() {
                 return (
                   <React.Fragment key={transfer.id}>
                     <tr className={isVoided ? "opacity-60" : undefined}>
-                      <td className="px-4 py-2 text-gray-500 dark:text-gray-400">
+                      <td className="px-4 py-2 text-ink-muted">
                         {transfer.transferred_on}
-                        <span className="block text-theme-xs text-ink-subtle">recorded {formatDate(transfer.created_at)}</span>
+                        <span className="block text-theme-xs text-ink-muted">recorded {formatDate(transfer.created_at)}</span>
                       </td>
-                      <td className="px-4 py-2 text-gray-700 dark:text-gray-300">
+                      <td className="px-4 py-2 text-ink">
                         {sourceChannelLabel[transfer.source_channel] ?? transfer.source_channel}
                         {transfer.paid_by && (
-                          <span className="block text-theme-xs text-ink-subtle">
+                          <span className="block text-theme-xs text-ink-muted">
                             {ledger.paid_from_options.find((p) => p.value === transfer.paid_by)?.label ?? transfer.paid_by}
                           </span>
                         )}
                       </td>
-                      <td className={`px-4 py-2 text-gray-700 dark:text-gray-300 ${isVoided ? "line-through" : ""}`}>{formatRm(transfer.amount_myr_sent)}</td>
+                      <td className={`px-4 py-2 text-ink ${isVoided ? "line-through" : ""}`}>{formatRm(transfer.amount_myr_sent)}</td>
                       <td className="px-4 py-2">
-                        <span className={`font-medium ${isVoided ? "text-ink-subtle line-through" : "text-success-600"}`}>
+                        <span className={`font-medium ${isVoided ? "text-ink-muted line-through" : "text-success-ink"}`}>
                           {formatForeign(String(netForeign(transfer)), transfer.currency)}
                         </span>
                         {hasFee && !isVoided && (
-                          <div className="text-theme-xs text-ink-subtle">
+                          <div className="text-theme-xs text-ink-muted">
                             gross {formatForeign(transfer.amount_foreign_received, transfer.currency)} − fee {formatForeign(transfer.supplier_fee ?? "0", transfer.currency)}
                           </div>
                         )}
                         {isVoided && <Tag severity="danger">Voided</Tag>}
                       </td>
-                      <td className="px-4 py-2 text-gray-500 dark:text-gray-400">{transfer.effective_rate ?? "—"}</td>
-                      <td className="px-4 py-2 text-gray-500 dark:text-gray-400">
+                      <td className="px-4 py-2 text-ink-muted">{transfer.effective_rate ?? "—"}</td>
+                      <td className="px-4 py-2 text-ink-muted">
                         {transfer.reference_no ?? "—"}
                         {transfer.receipt_path && (
                           <Button
@@ -359,60 +354,58 @@ export default function SupplierFundingHistoryPage() {
 
                     {isVoided && transfer.void_reason && (
                       <tr>
-                        <td colSpan={7} className="px-4 pb-2 text-theme-xs text-error-600 dark:text-error-400">
+                        <td colSpan={7} className="px-4 pb-2 text-theme-xs text-danger-ink">
                           Voided: {transfer.void_reason}
                         </td>
                       </tr>
                     )}
 
                     {transfer.adjustments.map((adjustment) => (
-                      <tr key={`adj-${adjustment.id}`} className="bg-gray-50/50 dark:bg-white/[0.02]">
-                        <td colSpan={3} className="px-4 py-1.5 pl-8 text-theme-xs text-ink-subtle">
+                      <tr key={`adj-${adjustment.id}`} className="bg-subtle">
+                        <td colSpan={3} className="px-4 py-1.5 pl-8 text-theme-xs text-ink-muted">
                           ↳ {formatDate(adjustment.created_at)}
                         </td>
                         <td colSpan={4} className="px-4 py-1.5 text-theme-xs">
-                          <span className={Number(adjustment.amount) < 0 ? "text-error-600 dark:text-error-400" : "text-success-600 dark:text-success-400"}>
+                          <span className={Number(adjustment.amount) < 0 ? "text-danger-ink" : "text-success-ink"}>
                             {Number(adjustment.amount) > 0 ? "+" : ""}
                             {formatForeign(adjustment.amount, adjustment.currency)}
                           </span>
-                          <span className="ml-2 text-gray-500 dark:text-gray-400">{adjustment.reason}</span>
+                          <span className="ml-2 text-ink-muted">{adjustment.reason}</span>
                         </td>
                       </tr>
                     ))}
 
                     {transfer.corrections.map((correction) => (
-                      <tr key={`corr-${correction.id}`} className="bg-gray-50/50 dark:bg-white/[0.02]">
-                        <td colSpan={3} className="px-4 py-1.5 pl-8 text-theme-xs text-ink-subtle">
+                      <tr key={`corr-${correction.id}`} className="bg-subtle">
+                        <td colSpan={3} className="px-4 py-1.5 pl-8 text-theme-xs text-ink-muted">
                           ↳ {formatDate(correction.created_at)}
                         </td>
                         <td colSpan={4} className="px-4 py-1.5 text-theme-xs">
-                          <span className="text-warning-600 dark:text-warning-400">
+                          <span className="text-warning-ink">
                             Edited: {Object.entries(correction.changes).map(([field, [oldV, newV]]) => `${field} ${String(oldV)}→${String(newV)}`).join(", ")}
                           </span>
-                          <span className="ml-2 text-gray-500 dark:text-gray-400">{correction.reason}</span>
+                          <span className="ml-2 text-ink-muted">{correction.reason}</span>
                         </td>
                       </tr>
                     ))}
 
                     {correctingId === transfer.id && (
                       <tr>
-                        <td colSpan={7} className="bg-gray-50 px-4 py-3 dark:bg-white/[0.02]">
+                        <td colSpan={7} className="bg-subtle px-4 py-3">
                           <form onSubmit={(e) => handleCorrectionSubmit(e, transfer)} className="space-y-2">
-                            <div className="flex gap-2">
-                              {(["adjust", "edit", "void"] as const).map((mode) => (
-                                <button
-                                  key={mode}
-                                  type="button"
-                                  onClick={() => setCorrectionMode(mode)}
-                                  className={`rounded-lg px-3 py-1.5 text-theme-xs capitalize ${correctionMode === mode ? "bg-brand-500 text-white" : "bg-gray-100 text-gray-600 dark:bg-white/5 dark:text-gray-400"}`}
-                                >
-                                  {mode === "adjust" ? "Adjust" : mode === "edit" ? "Edit Details" : "Void Entirely"}
-                                </button>
-                              ))}
-                            </div>
+                            <SegmentedControl
+                              label="Kind of correction"
+                              value={correctionMode}
+                              onChange={setCorrectionMode}
+                              options={[
+                                { value: "adjust", label: "Adjust" },
+                                { value: "edit", label: "Edit Details" },
+                                { value: "void", label: "Void Entirely" },
+                              ]}
+                            />
 
                             {correctionError && (
-                              <p className="rounded-lg bg-error-50 px-3 py-2 text-theme-xs text-error-600 dark:bg-error-500/15 dark:text-error-400">{correctionError}</p>
+                              <p className="rounded-lg bg-danger-surface px-3 py-2 text-theme-xs text-danger-ink">{correctionError}</p>
                             )}
 
                             {correctionMode === "adjust" && (
@@ -428,14 +421,14 @@ export default function SupplierFundingHistoryPage() {
                             )}
 
                             {correctionMode === "void" && (
-                              <p className="text-theme-xs text-gray-500 dark:text-gray-400">
+                              <p className="text-theme-xs text-ink-muted">
                                 Reverses this transfer&apos;s full net credit ({formatForeign(String(netForeign(transfer)), transfer.currency)}) plus any prior adjustments — the money never reached {supplier?.name ?? "the supplier"} at all.
                               </p>
                             )}
 
                             {correctionMode === "edit" && (
                               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                <p className="text-theme-xs text-ink-subtle sm:col-span-2">
+                                <p className="text-theme-xs text-ink-muted sm:col-span-2">
                                   Corrects only how this transfer was recorded (date/RM sent/fee/channel/reference/receipt) — never the {transfer.currency} amount credited to the ledger. Only the fields you change are sent.
                                 </p>
                                 <div>
@@ -444,30 +437,11 @@ export default function SupplierFundingHistoryPage() {
                                 </div>
                                 <div>
                                   <Label htmlFor={`edit_channel_${transfer.id}`}>Sent via</Label>
-                                  <select
-                                    id={`edit_channel_${transfer.id}`}
-                                    value={editSourceChannel}
-                                    onChange={(e) => setEditSourceChannel(e.target.value as "wise" | "airwallex" | "bank")}
-                                    className="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-theme-sm text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:text-white/90"
-                                  >
-                                    <option value="wise">Wise</option>
-                                    <option value="airwallex">Airwallex</option>
-                                    <option value="bank">Bank transfer</option>
-                                  </select>
+                                  <OptionSelect id={`edit_channel_${transfer.id}`} className="w-full" value={editSourceChannel} onChange={(v) => setEditSourceChannel(v as SourceChannel)} options={SOURCE_CHANNELS} />
                                 </div>
                                 <div>
                                   <Label htmlFor={`edit_paid_by_${transfer.id}`}>Paid by</Label>
-                                  <select
-                                    id={`edit_paid_by_${transfer.id}`}
-                                    value={editPaidBy}
-                                    onChange={(e) => setEditPaidBy(e.target.value)}
-                                    className="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-theme-sm text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:text-white/90"
-                                  >
-                                    <option value="">Not specified</option>
-                                    {ledger.paid_from_options.map((p) => (
-                                      <option key={p.value} value={p.value}>{p.label}</option>
-                                    ))}
-                                  </select>
+                                  <OptionSelect id={`edit_paid_by_${transfer.id}`} className="w-full" value={editPaidBy} onChange={setEditPaidBy} placeholder="Not specified" options={[{ value: "", label: "Not specified" }, ...ledger.paid_from_options]} />
                                 </div>
                                 <div>
                                   <Label htmlFor={`edit_ref_${transfer.id}`}>Reference no.</Label>
@@ -488,7 +462,7 @@ export default function SupplierFundingHistoryPage() {
                                     type="file"
                                     accept=".jpg,.jpeg,.png,.pdf"
                                     onChange={(e) => setEditReceipt(e.target.files?.[0] ?? null)}
-                                    className="block w-full text-theme-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-gray-100 file:px-3 file:py-2 file:text-theme-xs dark:text-gray-400 dark:file:bg-gray-800"
+                                    className="block w-full text-theme-sm text-ink-muted file:mr-3 file:rounded-md file:border-0 file:bg-subtle file:px-3 file:py-2 file:text-theme-xs file:font-medium file:text-ink"
                                   />
                                 </div>
                               </div>
@@ -521,7 +495,7 @@ export default function SupplierFundingHistoryPage() {
               })}
               {ledger.transfers.data.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-6 text-center text-ink-subtle">No transfers recorded yet.</td>
+                  <td colSpan={7} className="px-4 py-6 text-center text-ink-muted">No transfers recorded yet.</td>
                 </tr>
               )}
             </tbody>
@@ -529,26 +503,7 @@ export default function SupplierFundingHistoryPage() {
         </div>
       </div>
 
-      {ledger.transfers.last_page > 1 && (
-        <div className="mt-4 flex items-center justify-between text-theme-sm text-gray-500 dark:text-gray-400">
-          <span>
-            Page {ledger.transfers.current_page} of {ledger.transfers.last_page} ({ledger.transfers.total} total)
-          </span>
-          <div className="flex gap-2">
-            <Button size="small" variant="outlined" disabled={page <= 1} onClick={() => handlePageChange(page - 1)}>
-              Previous
-            </Button>
-            <Button
-              size="small"
-              variant="outlined"
-              disabled={page >= ledger.transfers.last_page}
-              onClick={() => handlePageChange(page + 1)}
-            >
-              Next
-            </Button>
-          </div>
-        </div>
-      )}
+      <Pager page={page} lastPage={ledger.transfers.last_page} total={ledger.transfers.total} onPage={handlePageChange} />
     </div>
   );
 }

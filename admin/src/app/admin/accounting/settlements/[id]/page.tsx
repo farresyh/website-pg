@@ -3,7 +3,6 @@
 /** ADR-110 PR-B — one settlement batch's own matched/unmatched transactions, for whichever gateway paid it out. */
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
   DataTable,
@@ -22,6 +21,9 @@ import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
+import { KpiCard, Pending } from "@/components/reports/ReportKit";
+import { ErrorNote, PageHeader, Pager, TD, TD_NUM, TH, TH_NUM, TableCard } from "@/components/accounting/kit";
+import { rmAccounting } from "@/components/accounting/summaryLines";
 import {
   type PaymentSettlement,
   type SettledTransaction,
@@ -33,11 +35,8 @@ import {
   recheckSettledTransaction,
 } from "@/lib/payment-settlements";
 
-const TH = "px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400";
-const TD = "px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400";
-
 function rm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
+  return rmAccounting(sen);
 }
 
 export default function PaymentSettlementDetailPage() {
@@ -105,74 +104,74 @@ export default function PaymentSettlementDetailPage() {
   }
 
   if (error) {
-    return <p className="rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>;
+    return <ErrorNote>{error}</ErrorNote>;
   }
 
   if (!session || !settlement || !transactions) {
-    return <p className="text-sm text-gray-500 dark:text-gray-400">Loading…</p>;
+    return <Pending error={null} />;
   }
 
+  const STATUS = { pending: "Pending", matched: "Matched", variance: "Has a difference" } as const;
+
   return (
-    <div>
-      <div className="mb-6">
-        <Link href={`/admin/accounting/settlements?gateway=${settlement.gateway}`} className="text-theme-sm text-brand-500 hover:underline">
-          ← Back to {gatewayName} settlements
-        </Link>
-        <h1 className="mt-2 text-xl font-semibold text-gray-800 dark:text-white/90">
-          Settlement {settlement.date_from} → {settlement.date_to}
-        </h1>
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          From {settlement.original_filename}. Matched net {rm(settlement.matched_net_sen)}, {gatewayName}&apos;s own
-          figure is net {rm(settlement.file_net_sen)}.
-        </p>
-        <div className="mt-3 flex flex-wrap items-center gap-3 text-theme-sm">
-          {settlement.file_path ? (
+    <div className="space-y-5">
+      <PageHeader
+        title={`Settlement ${settlement.date_from} → ${settlement.date_to}`}
+        back={{ href: `/admin/accounting/settlements?gateway=${settlement.gateway}`, label: `${gatewayName} settlements` }}
+        actions={
+          settlement.file_path ? (
             <Button size="small" variant="outlined" onClick={() => downloadSettlementFile(settlement).catch(() => setFileError("Could not download the file."))}>
               Download original file
             </Button>
-          ) : (
-            <>
-              <span className="text-gray-500 dark:text-gray-400">
-                No original file kept (uploaded before files were stored). Attach {gatewayName}&apos;s original export: it is
-                accepted only if its dates and totals match this settlement.
-              </span>
-              <label className="cursor-pointer rounded-lg border border-gray-300 px-3 py-1.5 font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-white/[0.03]">
-                {attaching ? "Attaching…" : "Attach original file"}
-                <input
-                  type="file"
-                  accept=".xlsx"
-                  className="sr-only"
-                  disabled={attaching}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    e.target.value = "";
-                    if (file) void attach(file);
-                  }}
-                />
-              </label>
-            </>
-          )}
-        </div>
-        {fileError && (
-          <p className="mt-2 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{fileError}</p>
-        )}
+          ) : undefined
+        }
+      >
+        From {settlement.original_filename}.
+      </PageHeader>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <KpiCard label="Our records (net)" value={rm(settlement.matched_net_sen)} sub="The payments here it matched" />
+        <KpiCard label={`${gatewayName}'s file (net)`} value={rm(settlement.file_net_sen)} sub="What the gateway says it paid out" />
+        <KpiCard label="Status" value={STATUS[settlement.status]} sub={settlement.status === "variance" ? "The rows tagged in red below differ" : "Worked out on upload, never edited"} />
       </div>
 
+      {!settlement.file_path && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface p-4 text-theme-sm shadow-xs">
+          <span className="text-ink-muted">
+            No original file kept (uploaded before files were stored). Attach {gatewayName}&apos;s original export: it is
+            accepted only if its dates and totals match this settlement.
+          </span>
+          <label className="cursor-pointer rounded-md border border-border-strong px-3 py-1.5 font-medium text-ink hover:bg-subtle">
+            {attaching ? "Attaching…" : "Attach original file"}
+            <input
+              type="file"
+              accept=".xlsx"
+              className="sr-only"
+              disabled={attaching}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) void attach(file);
+              }}
+            />
+          </label>
+        </div>
+      )}
+      {fileError && <ErrorNote>{fileError}</ErrorNote>}
+
       {paidButNotSettled.length > 0 && (
-        <div className="mb-6 rounded-lg bg-warning-50 p-4 text-theme-sm dark:bg-warning-500/15">
-          <p className="font-medium text-warning-600 dark:text-warning-400">
-            {paidButNotSettled.length} paid-but-not-yet-settled — likely why Expected Net is higher than File/Bank
-          </p>
-          <p className="mt-1 text-warning-600 dark:text-warning-400">
-            {gatewayName} pays out a few days after a payment — these were charged inside this window but hadn&apos;t
-            yet appeared in a settlement when this one was recorded. Not a discrepancy: they should show up in a later
+        <div className="rounded-lg bg-warning-surface p-4 text-theme-sm text-warning-ink">
+          <p className="font-medium">{paidButNotSettled.length} paid here, not settled yet: likely why our figure is higher</p>
+          <p className="mt-1">
+            {gatewayName} pays out a few days after a payment. These were charged inside this window but hadn&apos;t yet
+            appeared in a settlement when this one was recorded. Not a discrepancy: they should show up in a later
             settlement once {gatewayName} pays them out.
           </p>
           <ul className="mt-2 space-y-1">
             {paidButNotSettled.map((row) => (
-              <li key={row.reference} className="flex justify-between text-warning-600 dark:text-warning-400">
+              <li key={row.reference} className="flex justify-between gap-4">
                 <span>{row.reference}</span>
-                <span>{rm(row.amount_sen)}</span>
+                <span className="tabular-nums">{rm(row.amount_sen)}</span>
               </li>
             ))}
           </ul>
@@ -180,43 +179,43 @@ export default function PaymentSettlementDetailPage() {
       )}
 
       {settledButUnpaid.length > 0 && (
-        <div className="mb-6 rounded-lg bg-error-50 p-4 text-theme-sm dark:bg-error-500/15">
-          <p className="font-medium text-error-600 dark:text-error-400">
+        <div className="rounded-lg bg-danger-surface p-4 text-theme-sm text-danger-ink">
+          <p className="font-medium">
             {settledButUnpaid.length} settled by {gatewayName} but not paid here
           </p>
-          <p className="mt-1 text-error-600 dark:text-error-400">
+          <p className="mt-1">
             {gatewayName} paid these out, but the order, membership or top-up here is not marked paid (usually a payment
             that arrived after it had ended, with its webhook lost). Use Re-check with {gatewayName} on each tagged row: it
-            records the payment the same way the webhook would. Don&apos;t credit the balance by hand, or a late
-            webhook would credit it twice.
+            records the payment the same way the webhook would. Don&apos;t credit the balance by hand, or a late webhook
+            would credit it twice.
           </p>
         </div>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
-        <div className="max-w-full overflow-x-auto">
+      <div>
+        <TableCard>
           <DataTable data={transactions.data} dataKey="id">
             <DataTableTableContainer>
               <DataTableTable>
-                <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
+                <DataTableTHead className="border-b border-border">
                   <DataTableTHeadRow>
                     <DataTableTHeadCell className={TH}>Transaction ID</DataTableTHeadCell>
-                    <DataTableTHeadCell className={TH}>Matched To</DataTableTHeadCell>
-                    <DataTableTHeadCell className={TH}>Amount</DataTableTHeadCell>
-                    <DataTableTHeadCell className={TH}>Fee</DataTableTHeadCell>
-                    <DataTableTHeadCell className={TH}>Net</DataTableTHeadCell>
+                    <DataTableTHeadCell className={TH}>Matched to</DataTableTHeadCell>
+                    <DataTableTHeadCell className={TH_NUM}>Amount</DataTableTHeadCell>
+                    <DataTableTHeadCell className={TH_NUM}>Fee</DataTableTHeadCell>
+                    <DataTableTHeadCell className={TH_NUM}>Net</DataTableTHeadCell>
                     <DataTableTHeadCell className={TH}>Acquirer</DataTableTHeadCell>
-                    <DataTableTHeadCell className={TH}>Settled On</DataTableTHeadCell>
+                    <DataTableTHeadCell className={TH}>Settled on</DataTableTHeadCell>
                   </DataTableTHeadRow>
                 </DataTableTHead>
-                <DataTableTBody className="divide-y divide-gray-100 dark:divide-gray-800">
+                <DataTableTBody className="divide-y divide-border">
                   {({ item }) => {
                     const t = item as unknown as SettledTransaction;
                     const grossMismatch = t.local_gross_sen !== null && t.local_gross_sen !== t.amount_sen;
                     return (
                       <DataTableRow key={t.id}>
-                        <DataTableCell className="px-5 py-4 font-mono text-theme-xs text-gray-800 dark:text-white/90">{t.transaction_id}</DataTableCell>
-                        <DataTableCell className="px-5 py-4">
+                        <DataTableCell className="px-5 py-3.5 font-mono text-theme-xs text-ink">{t.transaction_id}</DataTableCell>
+                        <DataTableCell className={TD}>
                           {t.matched_type === null ? (
                             <Tag severity="warn">unmatched</Tag>
                           ) : settledButUnpaid.includes(t.id) ? (
@@ -236,9 +235,9 @@ export default function PaymentSettlementDetailPage() {
                             <Tag severity="success">{t.matched_type.replace(/_/g, " ")} #{t.matched_id}</Tag>
                           )}
                         </DataTableCell>
-                        <DataTableCell className={TD}>{rm(t.amount_sen)}</DataTableCell>
-                        <DataTableCell className={TD}>{rm(t.fee_sen)}</DataTableCell>
-                        <DataTableCell className={TD}>{rm(t.net_amount_sen)}</DataTableCell>
+                        <DataTableCell className={TD_NUM}>{rm(t.amount_sen)}</DataTableCell>
+                        <DataTableCell className={TD_NUM}>{rm(t.fee_sen)}</DataTableCell>
+                        <DataTableCell className={TD_NUM}>{rm(t.net_amount_sen)}</DataTableCell>
                         <DataTableCell className={TD}>{t.acquirer}</DataTableCell>
                         <DataTableCell className={TD}>{t.settled_on}</DataTableCell>
                       </DataTableRow>
@@ -249,31 +248,11 @@ export default function PaymentSettlementDetailPage() {
             </DataTableTableContainer>
           </DataTable>
           {transactions.data.length === 0 && (
-            <p className="px-5 py-6 text-center text-theme-sm text-ink-subtle">No transactions recorded for this settlement.</p>
+            <p className="px-5 py-6 text-center text-theme-sm text-ink-muted">No transactions recorded for this settlement.</p>
           )}
-        </div>
+        </TableCard>
+        <Pager page={page} lastPage={transactions.last_page} total={transactions.total} onPage={setPage} />
       </div>
-
-      {transactions.last_page > 1 && (
-        <div className="mt-4 flex items-center justify-between text-theme-sm text-gray-500 dark:text-gray-400">
-          <span>
-            Page {transactions.current_page} of {transactions.last_page} ({transactions.total} total)
-          </span>
-          <div className="flex gap-2">
-            <Button size="small" variant="outlined" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-              Previous
-            </Button>
-            <Button
-              size="small"
-              variant="outlined"
-              disabled={page >= transactions.last_page}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              Next
-            </Button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

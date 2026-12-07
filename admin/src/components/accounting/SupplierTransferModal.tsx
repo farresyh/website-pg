@@ -28,10 +28,11 @@ import {
 import { Times as CloseIcon } from "@primeicons/react/times";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { OptionSelect } from "@/components/ui/option-select";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
-import { formatReadingTime, getSupplierTransfers, recordSupplierTransfer, spreadConfirmation, type SupplierFundingLedger } from "@/lib/supplier-transfers";
+import { formatReadingTime, getSupplierTransfers, recordSupplierTransfer, spreadConfirmation, type SupplierFundingLedger, SOURCE_CHANNELS, type SourceChannel } from "@/lib/supplier-transfers";
 import type { Supplier } from "@/lib/suppliers";
 import { todayInKL } from "@/lib/date-range";
 
@@ -126,25 +127,25 @@ function Content({ supplier }: Omit<Props, "isOpen" | "onClose">) {
   }
 
   if (!ledger) {
-    return <p className="text-sm text-gray-500 dark:text-gray-400">{error ?? "Loading…"}</p>;
+    return <p className="text-sm text-ink-muted">{error ?? "Loading…"}</p>;
   }
 
   return (
     <div className="space-y-6">
-      <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-gray-800 dark:bg-white/[0.02]">
+      <div className="rounded-lg border border-border bg-subtle p-4">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="text-theme-xs text-gray-500 dark:text-gray-400">Funding ledger balance ({ledger.currency})</p>
-            <p className="text-2xl font-semibold text-gray-800 dark:text-white/90">{formatForeign(ledger.ledger_balance, ledger.currency)}</p>
+            <p className="text-theme-xs text-ink-muted">Funding ledger balance ({ledger.currency})</p>
+            <p className="text-2xl font-semibold tabular-nums text-ink">{formatForeign(ledger.ledger_balance, ledger.currency)}</p>
             {/* ADR-125: a manual supplier has no API; its ledger is the balance. */}
             {/* ADR-083 2026-12-04 addendum, decision 10: the supplier's own figure only as a dated reading, beside our ledger at that moment. */}
             {supplier.is_api_backed && (
-              <p className="mt-1 text-theme-xs text-ink-subtle">
+              <p className="mt-1 text-theme-xs text-ink-muted">
                 {ledger.last_reading?.reported_balance != null ? (
                   <>
                     Supplier said {formatForeign(ledger.last_reading.reported_balance, ledger.currency)} at {formatReadingTime(ledger.last_reading.taken_at)}, when our ledger was{" "}
                     {formatForeign(ledger.last_reading.ledger_balance, ledger.currency)}.{" "}
-                    <Link href={`/admin/accounting/suppliers/${supplier.id}/readings`} className="text-brand-500 hover:underline">Readings →</Link>
+                    <Link href={`/admin/accounting/suppliers/${supplier.id}/readings`} className="text-cyan-ink hover:underline">Readings →</Link>
                   </>
                 ) : (
                   "No balance reading yet."
@@ -154,7 +155,7 @@ function Content({ supplier }: Omit<Props, "isOpen" | "onClose">) {
           </div>
           <Link
             href={`/admin/accounting/suppliers/${supplier.id}/transfers`}
-            className="whitespace-nowrap text-theme-sm text-brand-500 hover:underline"
+            className="whitespace-nowrap text-theme-sm text-cyan-ink hover:underline"
           >
             View full history →
           </Link>
@@ -162,11 +163,11 @@ function Content({ supplier }: Omit<Props, "isOpen" | "onClose">) {
       </div>
 
       {error && (
-        <p className="rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
+        <p className="rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{error}</p>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-3 rounded-lg border border-gray-200 p-4 dark:border-gray-800">
-        <p className="text-theme-xs font-medium text-gray-600 dark:text-gray-400">
+      <form onSubmit={handleSubmit} className="space-y-3 rounded-lg border border-border bg-surface p-4 shadow-xs">
+        <p className="text-theme-xs font-medium text-ink-muted">
           {/* ADR-125 decision 18: wording only — either way it is a capital movement, not P&L. */}
           {!supplier.is_api_backed && supplier.funding_mode === "pay_after"
             ? "Record a payment to this supplier for orders it has delivered — the actual amounts off the transfer receipt, not an estimate."
@@ -176,20 +177,11 @@ function Content({ supplier }: Omit<Props, "isOpen" | "onClose">) {
           <div>
             <Label htmlFor="transfer_date">Transfer date</Label>
             <Input id="transfer_date" type="date" value={transferredOn} onChange={(e) => setTransferredOn(e.target.value)} max={todayInKL()} required />
-            <p className="mt-1 text-theme-xs text-ink-subtle">The day the money left the bank, from the receipt — not today if you&apos;re recording it late.</p>
+            <p className="mt-1 text-theme-xs text-ink-muted">The day the money left the bank, from the receipt — not today if you&apos;re recording it late.</p>
           </div>
           <div>
             <Label htmlFor="transfer_channel">Sent via</Label>
-            <select
-              id="transfer_channel"
-              value={sourceChannel}
-              onChange={(e) => setSourceChannel(e.target.value as "wise" | "airwallex" | "bank")}
-              className="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-theme-sm text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:text-white/90"
-            >
-              <option value="wise">Wise</option>
-              <option value="airwallex">Airwallex</option>
-              <option value="bank">Bank transfer</option>
-            </select>
+            <OptionSelect id="transfer_channel" className="w-full" value={sourceChannel} onChange={(v) => setSourceChannel(v as SourceChannel)} options={SOURCE_CHANNELS} />
           </div>
           <div>
             <Label htmlFor="transfer_reference">Reference no. (optional)</Label>
@@ -197,17 +189,7 @@ function Content({ supplier }: Omit<Props, "isOpen" | "onClose">) {
           </div>
           <div>
             <Label htmlFor="transfer_paid_by">Paid by (optional)</Label>
-            <select
-              id="transfer_paid_by"
-              value={paidBy}
-              onChange={(e) => setPaidBy(e.target.value)}
-              className="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-theme-sm text-gray-800 focus:border-brand-300 focus:outline-hidden dark:border-gray-700 dark:text-white/90"
-            >
-              <option value="">Not specified</option>
-              {ledger.paid_from_options.map((p) => (
-                <option key={p.value} value={p.value}>{p.label}</option>
-              ))}
-            </select>
+            <OptionSelect id="transfer_paid_by" className="w-full" value={paidBy} onChange={setPaidBy} placeholder="Not specified" options={[{ value: "", label: "Not specified" }, ...ledger.paid_from_options]} />
           </div>
           <div>
             <Label htmlFor="transfer_amount_myr">Amount sent (RM)</Label>
@@ -226,7 +208,7 @@ function Content({ supplier }: Omit<Props, "isOpen" | "onClose">) {
               placeholder={supplier.currency === "IDR" ? "3700000" : "1000.00"}
               required
             />
-            <p className="mt-1 text-theme-xs text-ink-subtle">Gross — the literal &quot;total to supplier&quot; figure on the receipt, before the supplier&apos;s own fee below.</p>
+            <p className="mt-1 text-theme-xs text-ink-muted">Gross — the literal &quot;total to supplier&quot; figure on the receipt, before the supplier&apos;s own fee below.</p>
           </div>
           <div>
             <Label htmlFor="transfer_supplier_fee">Supplier&apos;s own fee ({supplier.currency}, optional)</Label>
@@ -236,7 +218,7 @@ function Content({ supplier }: Omit<Props, "isOpen" | "onClose">) {
               onChange={(e) => setSupplierFee(e.target.value)}
               placeholder={supplier.currency === "IDR" ? "15000" : "0.00"}
             />
-            <p className="mt-1 text-theme-xs text-ink-subtle">e.g. Digiflazz&apos;s own deposit-side cut — the ledger credits net (received − this fee), not the gross figure above.</p>
+            <p className="mt-1 text-theme-xs text-ink-muted">e.g. Digiflazz&apos;s own deposit-side cut — the ledger credits net (received − this fee), not the gross figure above.</p>
           </div>
           <div>
             <Label htmlFor="transfer_receipt">Receipt (optional)</Label>
@@ -245,7 +227,7 @@ function Content({ supplier }: Omit<Props, "isOpen" | "onClose">) {
               type="file"
               accept=".jpg,.jpeg,.png,.pdf"
               onChange={(e) => setReceipt(e.target.files?.[0] ?? null)}
-              className="block w-full text-theme-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-gray-100 file:px-3 file:py-2 file:text-theme-xs dark:text-gray-400 dark:file:bg-gray-800"
+              className="block w-full text-theme-sm text-ink-muted file:mr-3 file:rounded-md file:border-0 file:bg-subtle file:px-3 file:py-2 file:text-theme-xs file:font-medium file:text-ink"
             />
           </div>
         </div>

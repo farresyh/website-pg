@@ -38,6 +38,10 @@ import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
+import { Tabs, TabsIndicator, TabsList, TabsTab } from "@/components/ui/tabs";
+import { KpiCard, Pending, SegmentedControl } from "@/components/reports/ReportKit";
+import { ErrorNote, LINK, PageHeader, Pager, TD, TD_NUM, TD_STRONG, TH, TH_NUM, TableCard } from "@/components/accounting/kit";
+import { rmAccounting } from "@/components/accounting/summaryLines";
 import {
   type PaymentSettlement,
   type Paginated,
@@ -50,17 +54,14 @@ import {
   getSettlementTransactionsByDateRange,
 } from "@/lib/payment-settlements";
 
-const TH = "px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400";
-const TD = "px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400";
-
 function rm(sen: number | null): string {
-  return sen === null ? "—" : `RM ${(sen / 100).toFixed(2)}`;
+  return sen === null ? "—" : rmAccounting(sen);
 }
 
-const statusSeverity: Record<PaymentSettlement["status"], "secondary" | "success" | "danger"> = {
-  pending: "secondary",
-  matched: "success",
-  variance: "danger",
+const STATUS: Record<PaymentSettlement["status"], { label: string; severity: "secondary" | "success" | "danger" }> = {
+  pending: { label: "Pending", severity: "secondary" },
+  matched: { label: "Matched", severity: "success" },
+  variance: { label: "Difference", severity: "danger" },
 };
 
 function PaymentSettlements() {
@@ -73,8 +74,10 @@ function PaymentSettlements() {
   const current = gateways.find((g) => g.key === gateway);
 
   const [viewMode, setViewMode] = useState<"window" | "date">("window");
+  // ADR-083 2026-12-07 addendum: All, or only the settlements whose figures differ.
+  const [onlyDifferences, setOnlyDifferences] = useState(false);
 
-  const [settlements, setSettlements] = useState<Paginated<PaymentSettlement> | null>(null);
+  const [settlements, setSettlements] = useState<Awaited<ReturnType<typeof listPaymentSettlements>> | null>(null);
   const [page, setPage] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -90,13 +93,13 @@ function PaymentSettlements() {
   const [dateRangeError, setDateRangeError] = useState<string | null>(null);
 
   const refresh = useCallback((p: number) => {
-    listPaymentSettlements(gateway, p)
+    listPaymentSettlements(gateway, p, onlyDifferences ? "variance" : undefined)
       .then((res) => {
         setSettlements(res);
         setGateways(res.gateways);
       })
       .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Could not load settlements."));
-  }, [gateway]);
+  }, [gateway, onlyDifferences]);
 
   const refreshDateRange = useCallback((p: number) => {
     setDateRangeError(null);
@@ -113,7 +116,7 @@ function PaymentSettlements() {
     }
     refresh(page);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, gateway]);
+  }, [page, gateway, onlyDifferences]);
 
   function handleGatewayChange(key: string) {
     setGateway(key);
@@ -122,6 +125,7 @@ function PaymentSettlements() {
     setDateRangeData(null);
     setDateRangePage(1);
     setViewMode("window");
+    setOnlyDifferences(false);
     router.replace(`/admin/accounting/settlements?gateway=${key}`);
   }
 
@@ -192,200 +196,193 @@ function PaymentSettlements() {
     }
   }
 
-  if (error && !settlements) {
-    return <p className="rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>;
+  if (!session || !settlements) {
+    return <Pending error={error} />;
   }
 
-  if (!session || !settlements) {
-    return <p className="text-sm text-gray-500 dark:text-gray-400">Loading…</p>;
-  }
+  const counts = settlements.status_counts;
+  const settlementCount = counts.pending + counts.matched + counts.variance;
 
   return (
-    <div>
-      <div className="mb-6">
-        <h1 className="text-xl font-semibold text-gray-800 dark:text-white/90">Payment Settlements</h1>
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-          What each payment gateway paid out, matched payment by payment against the orders, memberships and top-ups
-          here. A payment is never counted twice, and a settlement with nothing new is refused.
-        </p>
-      </div>
+    <div className="space-y-5">
+      <PageHeader title="Payment Settlements" back={{ href: "/admin/accounting", label: "Accounting" }}>
+        What each payment gateway paid out, matched payment by payment against the orders, memberships and top-ups here.
+        A payment is never counted twice, and a settlement with nothing new is refused.
+      </PageHeader>
 
-      <div className="mb-4 flex flex-wrap gap-1 border-b border-gray-200 dark:border-gray-800">
-        {gateways.map((g) => (
-          <button
-            key={g.key}
-            type="button"
-            onClick={() => handleGatewayChange(g.key)}
-            className={`border-b-2 px-3 py-1.5 text-sm font-medium ${g.key === gateway ? "border-cyan-600 text-cyan-ink" : "border-transparent text-ink-muted hover:text-ink"}`}
-          >
-            {g.name}
-          </button>
-        ))}
+      <Tabs value={gateway} onValueChange={(e) => handleGatewayChange(String(e.value))}>
+        <TabsList>
+          {gateways.map((g) => (
+            <TabsTab key={g.key} value={g.key}>
+              {g.name}
+            </TabsTab>
+          ))}
+          <TabsIndicator />
+        </TabsList>
+      </Tabs>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <KpiCard label="Settlements" value={String(settlementCount)} sub={counts.pending > 0 ? `${counts.pending} pending` : `From ${current?.name ?? "this gateway"}`} />
+        <KpiCard label="Matched" value={String(counts.matched)} sub="Paid out exactly what our records say" />
+        <KpiCard
+          label="With a difference"
+          value={String(counts.variance)}
+          sub={counts.variance > 0 ? "Open one to see which payments differ" : "None"}
+          onClick={counts.variance > 0 ? () => { setOnlyDifferences(true); setViewMode("window"); setPage(1); } : undefined}
+        />
+        <KpiCard label="Covers up to" value={settlements.latest_to ?? "—"} sub="The latest day any settlement covers" />
       </div>
 
       {current?.settlement_source === "sync" && (
-        <p className="mb-6 rounded-lg border border-gray-200 p-4 text-theme-sm text-gray-600 dark:border-gray-800 dark:text-gray-400">
+        <p className="rounded-lg bg-info-surface px-4 py-3 text-theme-sm text-info-ink">
           {current.name}&apos;s payouts are read from its API, so there is no file to upload. They appear here once the
           payout sync is switched on.
         </p>
       )}
 
       {current?.settlement_source === "upload" && (
-      <div className="mb-6 rounded-lg border border-gray-200 p-4 dark:border-gray-800">
-        <p className="mb-3 text-theme-sm text-gray-500 dark:text-gray-400">
-          Upload {current.name}&apos;s own dashboard settlement export (.xlsx). The original file is kept with the
-          settlement. A file whose date range overlaps an earlier upload is safe.
-        </p>
-        <Label htmlFor="settlement_file">Upload settlement .xlsx</Label>
-        <input
-          id="settlement_file"
-          type="file"
-          accept=".xlsx"
-          disabled={uploading}
-          onChange={handleUpload}
-          className="block w-full text-theme-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-gray-100 file:px-3 file:py-2 file:text-theme-xs dark:text-gray-400 dark:file:bg-gray-800"
-        />
-        {uploading && <p className="mt-2 text-theme-xs text-ink-subtle">Uploading and reconciling…</p>}
-      </div>
+        <div className="rounded-lg border border-border bg-surface p-4 shadow-xs">
+          <Label htmlFor="settlement_file">Upload {current.name}&apos;s settlement (.xlsx)</Label>
+          <p className="mb-3 text-theme-xs text-ink-muted">
+            The export from {current.name}&apos;s own dashboard. The original file is kept with the settlement. A file whose
+            dates overlap an earlier upload is safe.
+          </p>
+          <input
+            id="settlement_file"
+            type="file"
+            accept=".xlsx"
+            disabled={uploading}
+            onChange={handleUpload}
+            className="block w-full text-theme-sm text-ink-muted file:mr-3 file:rounded-md file:border-0 file:bg-subtle file:px-3 file:py-2 file:text-theme-xs file:font-medium file:text-ink"
+          />
+          {uploading && <p className="mt-2 text-theme-xs text-ink-muted">Uploading and reconciling…</p>}
+        </div>
       )}
 
-      {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
-      )}
+      {error && <ErrorNote>{error}</ErrorNote>}
 
       {lastResult && (
-        <div className="mb-6 space-y-2 rounded-lg border border-gray-200 p-4 text-theme-sm dark:border-gray-800">
+        <div className="space-y-2 rounded-lg border border-border bg-surface p-4 text-theme-sm text-ink shadow-xs">
           <p>
             <strong>{lastResult.newly_matched_count}</strong> newly matched,{" "}
             <strong>{lastResult.newly_unmatched_count}</strong> settled but unmatched,{" "}
             <strong>{lastResult.already_reconciled_skipped_count}</strong> already reconciled (skipped).
           </p>
           {lastResult.unmatched_transaction_ids.length > 0 && (
-            <p className="text-warning-600 dark:text-warning-400">
-              Unmatched Transaction IDs: {lastResult.unmatched_transaction_ids.join(", ")}
-            </p>
+            <p className="text-warning-ink">Unmatched Transaction IDs: {lastResult.unmatched_transaction_ids.join(", ")}</p>
           )}
           {lastResult.paid_but_not_settled.length > 0 && (
-            <p className="text-warning-600 dark:text-warning-400">
+            <p className="text-warning-ink">
               Paid but not yet settled in any file: {lastResult.paid_but_not_settled.map((r) => r.reference).join(", ")}
             </p>
           )}
         </div>
       )}
 
-      <div className="mb-4 flex gap-2">
-        {(["window", "date"] as const).map((mode) => (
-          <button
-            key={mode}
-            type="button"
-            onClick={() => handleViewModeChange(mode)}
-            className={`rounded-lg px-3 py-1.5 text-theme-xs ${viewMode === mode ? "bg-brand-500 text-white" : "bg-gray-100 text-gray-600 dark:bg-white/5 dark:text-gray-400"}`}
-          >
-            {mode === "window" ? "View by: Upload Window" : "View by: Date Range"}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center gap-3">
+        <SegmentedControl
+          label="View by"
+          value={viewMode}
+          onChange={handleViewModeChange}
+          options={[
+            { value: "window", label: "By upload" },
+            { value: "date", label: "By date settled" },
+          ]}
+        />
+        {viewMode === "window" && (
+          <SegmentedControl
+            label="Which settlements"
+            value={onlyDifferences ? "variance" : "all"}
+            onChange={(v) => { setOnlyDifferences(v === "variance"); setPage(1); }}
+            options={[
+              { value: "all", label: "All" },
+              { value: "variance", label: `With a difference (${counts.variance})` },
+            ]}
+          />
+        )}
       </div>
 
       {viewMode === "window" ? (
-        <>
-          <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
-            <div className="max-w-full overflow-x-auto">
-              <DataTable data={settlements.data} dataKey="id">
-                <DataTableTableContainer>
-                  <DataTableTable>
-                    <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
-                      <DataTableTHeadRow>
-                        <DataTableTHeadCell className={TH}>Window</DataTableTHeadCell>
-                        <DataTableTHeadCell className={TH}>Matched Net</DataTableTHeadCell>
-                        <DataTableTHeadCell className={TH}>File Net</DataTableTHeadCell>
-                        <DataTableTHeadCell className={TH}>Bank Figure (optional)</DataTableTHeadCell>
-                        <DataTableTHeadCell className={TH}>Status</DataTableTHeadCell>
-                        <DataTableTHeadCell className={TH}></DataTableTHeadCell>
-                      </DataTableTHeadRow>
-                    </DataTableTHead>
-                    <DataTableTBody className="divide-y divide-gray-100 dark:divide-gray-800">
-                      {({ item }) => {
-                        const s = item as unknown as PaymentSettlement;
-                        const isEditing = editingBankFigure === s.id;
-                        return (
-                          <DataTableRow key={s.id}>
-                            <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-gray-800 dark:text-white/90">
-                              {s.date_from} → {s.date_to}
-                            </DataTableCell>
-                            <DataTableCell className={TD}>{rm(s.matched_net_sen)}</DataTableCell>
-                            <DataTableCell className={TD}>{rm(s.file_net_sen)}</DataTableCell>
-                            <DataTableCell className="px-5 py-4">
-                              {isEditing ? (
-                                <div className="flex items-center gap-2">
-                                  <Input
-                                    type="number"
-                                    step="0.01"
-                                    placeholder="0.00"
-                                    className="w-24"
-                                    value={bankFigures[s.id] ?? (s.actual_bank_amount_sen !== null ? (s.actual_bank_amount_sen / 100).toFixed(2) : "")}
-                                    onChange={(e) => setBankFigures((v) => ({ ...v, [s.id]: e.target.value }))}
-                                  />
-                                  <Button size="small" disabled={savingId === s.id} onClick={() => handleSaveBankFigure(s)}>
-                                    Save
-                                  </Button>
-                                  <Button size="small" variant="outlined" onClick={() => setEditingBankFigure(null)}>
-                                    Cancel
-                                  </Button>
-                                </div>
-                              ) : (
-                                <div className="flex items-center gap-2">
-                                  <span>{s.actual_bank_amount_sen !== null ? rm(s.actual_bank_amount_sen) : "—"}</span>
-                                  <Button size="small" variant="outlined" onClick={() => setEditingBankFigure(s.id)}>
-                                    {s.actual_bank_amount_sen !== null ? "Edit" : "Add"}
-                                  </Button>
-                                </div>
-                              )}
-                            </DataTableCell>
-                            <DataTableCell className="px-5 py-4">
-                              <Tag severity={statusSeverity[s.status]}>{s.status}</Tag>
-                            </DataTableCell>
-                            <DataTableCell className={TD}>
-                              <Link href={`/admin/accounting/settlements/${s.id}`} className="text-brand-500 hover:underline">
-                                View transactions
-                              </Link>
-                            </DataTableCell>
-                          </DataTableRow>
-                        );
-                      }}
-                    </DataTableTBody>
-                  </DataTableTable>
-                </DataTableTableContainer>
-              </DataTable>
-              {settlements.data.length === 0 && (
-                <p className="px-5 py-6 text-center text-theme-sm text-ink-subtle">No settlements uploaded yet.</p>
-              )}
-            </div>
-          </div>
-
-          {settlements.last_page > 1 && (
-            <div className="mt-4 flex items-center justify-between text-theme-sm text-gray-500 dark:text-gray-400">
-              <span>
-                Page {settlements.current_page} of {settlements.last_page} ({settlements.total} total)
-              </span>
-              <div className="flex gap-2">
-                <Button size="small" variant="outlined" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-                  Previous
-                </Button>
-                <Button
-                  size="small"
-                  variant="outlined"
-                  disabled={page >= settlements.last_page}
-                  onClick={() => setPage((p) => p + 1)}
-                >
-                  Next
-                </Button>
-              </div>
-            </div>
-          )}
-        </>
+        <div>
+          <TableCard>
+            <DataTable data={settlements.data} dataKey="id">
+              <DataTableTableContainer>
+                <DataTableTable>
+                  <DataTableTHead className="border-b border-border">
+                    <DataTableTHeadRow>
+                      <DataTableTHeadCell className={TH}>Dates covered</DataTableTHeadCell>
+                      <DataTableTHeadCell className={TH_NUM}>Our records (net)</DataTableTHeadCell>
+                      <DataTableTHeadCell className={TH_NUM}>Their file (net)</DataTableTHeadCell>
+                      <DataTableTHeadCell className={TH}>Bank figure (optional)</DataTableTHeadCell>
+                      <DataTableTHeadCell className={TH}>Status</DataTableTHeadCell>
+                      <DataTableTHeadCell className={TH}></DataTableTHeadCell>
+                    </DataTableTHeadRow>
+                  </DataTableTHead>
+                  <DataTableTBody className="divide-y divide-border">
+                    {({ item }) => {
+                      const s = item as unknown as PaymentSettlement;
+                      const isEditing = editingBankFigure === s.id;
+                      return (
+                        <DataTableRow key={s.id}>
+                          <DataTableCell className={TD_STRONG}>
+                            {s.date_from} → {s.date_to}
+                          </DataTableCell>
+                          <DataTableCell className={TD_NUM}>{rm(s.matched_net_sen)}</DataTableCell>
+                          <DataTableCell className={TD_NUM}>{rm(s.file_net_sen)}</DataTableCell>
+                          <DataTableCell className={TD}>
+                            {isEditing ? (
+                              <div className="flex items-center gap-2">
+                                <Input
+                                  type="number"
+                                  step="0.01"
+                                  placeholder="0.00"
+                                  aria-label="Bank figure (RM)"
+                                  className="w-28"
+                                  value={bankFigures[s.id] ?? (s.actual_bank_amount_sen !== null ? (s.actual_bank_amount_sen / 100).toFixed(2) : "")}
+                                  onChange={(e) => setBankFigures((v) => ({ ...v, [s.id]: e.target.value }))}
+                                />
+                                <Button size="small" disabled={savingId === s.id} onClick={() => handleSaveBankFigure(s)}>
+                                  Save
+                                </Button>
+                                <Button size="small" variant="outlined" onClick={() => setEditingBankFigure(null)}>
+                                  Cancel
+                                </Button>
+                              </div>
+                            ) : (
+                              <div className="flex items-center gap-2">
+                                <span className="tabular-nums text-ink">{rm(s.actual_bank_amount_sen)}</span>
+                                <Button size="small" variant="text" onClick={() => setEditingBankFigure(s.id)}>
+                                  {s.actual_bank_amount_sen !== null ? "Edit" : "Add"}
+                                </Button>
+                              </div>
+                            )}
+                          </DataTableCell>
+                          <DataTableCell className={TD}>
+                            <Tag severity={STATUS[s.status].severity}>{STATUS[s.status].label}</Tag>
+                          </DataTableCell>
+                          <DataTableCell className={TD}>
+                            <Link href={`/admin/accounting/settlements/${s.id}`} className={LINK}>
+                              View payments
+                            </Link>
+                          </DataTableCell>
+                        </DataTableRow>
+                      );
+                    }}
+                  </DataTableTBody>
+                </DataTableTable>
+              </DataTableTableContainer>
+            </DataTable>
+            {settlements.data.length === 0 && (
+              <p className="px-5 py-6 text-center text-theme-sm text-ink-muted">
+                {onlyDifferences ? "No settlement with a difference." : "No settlements uploaded yet."}
+              </p>
+            )}
+          </TableCard>
+          <Pager page={page} lastPage={settlements.last_page} total={settlements.total} onPage={setPage} />
+        </div>
       ) : (
-        <>
-          <div className="mb-4 flex flex-wrap items-end gap-3 rounded-lg border border-gray-200 p-4 dark:border-gray-800">
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-surface p-4 shadow-xs">
             <div>
               <Label htmlFor="settled_from">From</Label>
               <Input id="settled_from" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
@@ -394,100 +391,78 @@ function PaymentSettlements() {
               <Label htmlFor="settled_to">To</Label>
               <Input id="settled_to" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
             </div>
-            <Button size="small" onClick={handleDateRangeFilter}>Filter</Button>
+            <Button size="small" onClick={handleDateRangeFilter}>
+              Filter
+            </Button>
           </div>
 
-          {dateRangeError && (
-            <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{dateRangeError}</p>
-          )}
+          {dateRangeError && <ErrorNote>{dateRangeError}</ErrorNote>}
 
           {!dateRangeData ? (
-            <p className="text-sm text-gray-500 dark:text-gray-400">Loading…</p>
+            <Pending error={null} />
           ) : (
-            <>
-              <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
-                <div className="max-w-full overflow-x-auto">
-                  <table className="w-full text-left text-theme-sm">
-                    <thead className="bg-gray-50 dark:bg-gray-900">
-                      <tr>
-                        <th className={TH}>Transaction ID</th>
-                        <th className={TH}>Matched To</th>
-                        <th className={TH}>Amount</th>
-                        <th className={TH}>Fee</th>
-                        <th className={TH}>Net</th>
-                        <th className={TH}>Acquirer</th>
-                        <th className={TH}>Settled On</th>
-                        <th className={TH}>Window</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
-                      {dateRangeData.data.map((t) => {
-                        const grossMismatch = t.local_gross_sen !== null && t.local_gross_sen !== t.amount_sen;
-                        return (
-                          <tr key={t.id}>
-                            <td className="px-5 py-4 font-mono text-theme-xs text-gray-800 dark:text-white/90">{t.transaction_id}</td>
-                            <td className="px-5 py-4">
-                              {t.matched_type === null ? (
-                                <Tag severity="warn">unmatched</Tag>
-                              ) : grossMismatch ? (
-                                <Tag severity="danger">
-                                  {t.matched_type.replace(/_/g, " ")} #{t.matched_id} — gross {rm(t.local_gross_sen ?? 0)} vs file {rm(t.amount_sen)}
-                                </Tag>
-                              ) : (
-                                <Tag severity="success">{t.matched_type.replace(/_/g, " ")} #{t.matched_id}</Tag>
-                              )}
-                            </td>
-                            <td className={TD}>{rm(t.amount_sen)}</td>
-                            <td className={TD}>
-                              {rm(t.fee_sen)}
-                              {t.reported_fee_sen !== null && t.reported_fee_sen !== t.fee_sen && (
-                                <span className="ml-2"><Tag severity="warn">{rm(t.reported_fee_sen)} at payment</Tag></span>
-                              )}
-                            </td>
-                            <td className={TD}>{rm(t.net_amount_sen)}</td>
-                            <td className={TD}>{t.acquirer}</td>
-                            <td className={TD}>{t.settled_on}</td>
-                            <td className={TD}>
-                              <Link href={`/admin/accounting/settlements/${t.payment_settlement.id}`} className="text-brand-500 hover:underline">
-                                {t.payment_settlement.date_from} → {t.payment_settlement.date_to}
-                              </Link>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                      {dateRangeData.data.length === 0 && (
-                        <tr>
-                          <td colSpan={8} className="px-5 py-6 text-center text-theme-sm text-ink-subtle">No matched transactions in this range.</td>
+            <div>
+              <TableCard>
+                <table className="w-full text-left text-theme-sm">
+                  <thead className="border-b border-border">
+                    <tr>
+                      <th className={TH}>Transaction ID</th>
+                      <th className={TH}>Matched to</th>
+                      <th className={TH_NUM}>Amount</th>
+                      <th className={TH_NUM}>Fee</th>
+                      <th className={TH_NUM}>Net</th>
+                      <th className={TH}>Acquirer</th>
+                      <th className={TH}>Settled on</th>
+                      <th className={TH}>Settlement</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {dateRangeData.data.map((t) => {
+                      const grossMismatch = t.local_gross_sen !== null && t.local_gross_sen !== t.amount_sen;
+                      return (
+                        <tr key={t.id}>
+                          <td className="px-5 py-3.5 font-mono text-theme-xs text-ink">{t.transaction_id}</td>
+                          <td className={TD}>
+                            {t.matched_type === null ? (
+                              <Tag severity="warn">unmatched</Tag>
+                            ) : grossMismatch ? (
+                              <Tag severity="danger">
+                                {t.matched_type.replace(/_/g, " ")} #{t.matched_id} — gross {rm(t.local_gross_sen ?? 0)} vs file {rm(t.amount_sen)}
+                              </Tag>
+                            ) : (
+                              <Tag severity="success">{t.matched_type.replace(/_/g, " ")} #{t.matched_id}</Tag>
+                            )}
+                          </td>
+                          <td className={TD_NUM}>{rm(t.amount_sen)}</td>
+                          <td className={TD_NUM}>
+                            {rm(t.fee_sen)}
+                            {t.reported_fee_sen !== null && t.reported_fee_sen !== t.fee_sen && (
+                              <span className="ml-2"><Tag severity="warn">{rm(t.reported_fee_sen)} at payment</Tag></span>
+                            )}
+                          </td>
+                          <td className={TD_NUM}>{rm(t.net_amount_sen)}</td>
+                          <td className={TD}>{t.acquirer}</td>
+                          <td className={TD}>{t.settled_on}</td>
+                          <td className={TD}>
+                            <Link href={`/admin/accounting/settlements/${t.payment_settlement.id}`} className={LINK}>
+                              {t.payment_settlement.date_from} → {t.payment_settlement.date_to}
+                            </Link>
+                          </td>
                         </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-
-              {dateRangeData.last_page > 1 && (
-                <div className="mt-4 flex items-center justify-between text-theme-sm text-gray-500 dark:text-gray-400">
-                  <span>
-                    Page {dateRangeData.current_page} of {dateRangeData.last_page} ({dateRangeData.total} total)
-                  </span>
-                  <div className="flex gap-2">
-                    <Button size="small" variant="outlined" disabled={dateRangePage <= 1} onClick={() => handleDateRangePageChange(dateRangePage - 1)}>
-                      Previous
-                    </Button>
-                    <Button
-                      size="small"
-                      variant="outlined"
-                      disabled={dateRangePage >= dateRangeData.last_page}
-                      onClick={() => handleDateRangePageChange(dateRangePage + 1)}
-                    >
-                      Next
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </>
+                      );
+                    })}
+                    {dateRangeData.data.length === 0 && (
+                      <tr>
+                        <td colSpan={8} className="px-5 py-6 text-center text-theme-sm text-ink-muted">No matched transactions in this range.</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </TableCard>
+              <Pager page={dateRangePage} lastPage={dateRangeData.last_page} total={dateRangeData.total} onPage={handleDateRangePageChange} />
+            </div>
           )}
-        </>
+        </div>
       )}
     </div>
   );
@@ -495,7 +470,7 @@ function PaymentSettlements() {
 
 export default function PaymentSettlementsPage() {
   return (
-    <Suspense fallback={<p className="text-sm text-gray-500 dark:text-gray-400">Loading…</p>}>
+    <Suspense fallback={<Pending error={null} />}>
       <PaymentSettlements />
     </Suspense>
   );

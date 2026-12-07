@@ -77,10 +77,16 @@ export interface SettlementGateway {
   settlement_source: "upload" | "sync";
 }
 
-export function listPaymentSettlements(gateway: string, page = 1) {
-  return apiFetch<Paginated<PaymentSettlement> & { gateways: SettlementGateway[] }>(
-    `/api/accounting/settlements?gateway=${encodeURIComponent(gateway)}&page=${page}`,
-  );
+export function listPaymentSettlements(gateway: string, page = 1, status?: PaymentSettlement["status"]) {
+  return apiFetch<
+    Paginated<PaymentSettlement> & {
+      gateways: SettlementGateway[];
+      /** ADR-083 2026-12-07 addendum: every settlement of the gateway, whatever `status` narrows the list to. */
+      status_counts: Record<PaymentSettlement["status"], number>;
+      /** The latest day any of the gateway's settlements covers, or null before the first. */
+      latest_to: string | null;
+    }
+  >(`/api/accounting/settlements?gateway=${encodeURIComponent(gateway)}&page=${page}${status ? `&status=${status}` : ""}`);
 }
 
 export function getPaymentSettlement(id: number, transactionsPage = 1) {
