@@ -799,8 +799,8 @@ Status: 🟢 built and in use · 🟡 built, not fully in use (the row says what
 | Orders Management (ORD-1..11) | 🟢 Checkout and fulfilment, Resend (one seam), ORD-10 reconciliation, manual Check from Supplier/Gateway, one compensation guard. KPI cards, toolbar and Excel export; Processing = processing + pending, with a Payment filter. A manual queue handles manual-supplier orders. A late supplier result is kept, emailed and shown, and every reference sent is registered. A super admin can reopen a delivered order or combo leg that the supplier failed late. A daily email lists deliveries at a loss. | ADR-017, ADR-024, ADR-026, ADR-092, ADR-096, ADR-102, ADR-103, ADR-105, ADR-106, ADR-108, ADR-111, ADR-125 |
 | Reports (RPT-1..4) | 🟢 7 tabs: paid sales with a Bridge to Accounting; ledger profit filed by recognition; Compare on every tab; channels, including API vs Bot; failed and compensated; the rebate line; best sellers by product snapshot. An affiliate's figures are its storefront orders only. LLM assistant at `/admin/reports/assistant` (super_admin). | ADR-086, ADR-087, ADR-088, ADR-104, ADR-127 |
 | Withdrawals (WTH-1..6) | 🟢 The platform opens one payout ticket per affiliate each Malaysia month (ADR-132). Maker-checker at RM 2,000. A payout is recorded with bank proof, transfer day and reference behind step-up, through one writer. A monthly Commission Statement (PDF and CSV) per affiliate (ADR-152). PekanClip payouts share the payout seam. | ADR-059, ADR-083, ADR-132, ADR-152 |
-| Vouchers (VCH-1..6) | 🟢 Store credit, used at checkout (partial or full cover). Typed expiry, a double-submit key, merge. Super Admin only at RM 500 and above (VCH-6). Only an admin-issued voucher debits the platform ledger. `vouchers.source` splits customer cash from gift credit: customer cash can be paid out by bank transfer (super_admin, step-up) and never revoked; gift credit can be revoked, with a reason. | ADR-004, ADR-024, ADR-035, ADR-036 |
-| Marketing Campaigns — KOL promo codes | 🟢 Percentage-off promo codes per campaign: one discount per customer per brand, a margin floor, and `?promo=` links. Monthly fees, fixed and/or a share of sales, with a frozen statement each month. The campaign scorecard is in Admin → Customers → Campaigns. Running campaigns: §14. | ADR-118 |
+| Vouchers (VCH-1..6) | 🟢 Store credit, used at checkout (partial or full cover). Typed expiry, a double-submit key, merge. Super Admin only at RM 500 and above (VCH-6). An admin-issued (marketing) voucher is for an owned brand only, needs an expiry (default from a panel setting) and may name a KOL campaign; it is charged to the marketing voucher envelope when issued, and its unspent part returns to that envelope and the platform ledger on revoke or expiry (daily task, and before every month close). Compensation vouchers touch neither. `vouchers.source` splits customer cash from gift credit: customer cash can be paid out by bank transfer (super_admin, step-up) and never revoked; gift credit can be revoked, with a reason. | ADR-004, ADR-024, ADR-035, ADR-036, ADR-153 |
+| Marketing Campaigns — KOL promo codes | 🟢 Percentage-off promo codes per campaign: one discount per customer per brand, a margin floor, and `?promo=` links. Monthly fees, fixed and/or a share of sales, with a frozen statement each month. What a marketing voucher paid is not the KOL's sales, and a voucher given for a campaign counts in its CAC. The campaign scorecard is in Admin → Customers → Campaigns. Running campaigns: §14. | ADR-118, ADR-153 |
 | Customer Analytics (ANL-1..5) | 🟢 `/admin/customer-analytics`: customers grouped by email, with segments, a server-paged list and a detail page with order history and profit. | ADR-049, ADR-050, ADR-102 |
 | Membership (VIP, per-brand) | 🟢 Per-brand VIP with 2 fixed tiers: email-OTP identity, member pricing and quota, self-serve subscribe through the payment gateway, renewal reminder emails. Every customer email (OTP, receipt, reminder, Night Market) goes out in the brand's name; a queued one is retried, then alerted on Email. The WhatsApp reminder is built and switched off (§16 item 85). Switch state: §14. | ADR-027, ADR-055, ADR-068, ADR-080 |
 | Night Market | 🟢 Weekly cards dealt from a customer's purchase history cut part of the markup (never below cost + 1.5%): one card per player account per package per week. The `/night-market` page, the Friday banner and opt-in messages; admin price labels and loss reporting. On for PekanGame and OhahaStore (§14). Six-week review: §16 item 187. | ADR-141 |
@@ -857,7 +857,7 @@ feature.** Every open item, sorted by what it needs to finish. Re-verify
 before building.
 
 **A. Buildable now: code, no new design**
-- **83** Marketing vouchers charged to the Marketing Budget envelope ([ADR-153](./adr/ADR-153-marketing-vouchers-charged-to-an-envelope.md), Accepted 2026-12-07 after a grill S1–S7 and a code-trace stress test). Money-critical, test-first. Details below.
+- None open.
 
 **B. Needs a short grill / ADR addendum first**
 - **150** Promote Membership and Night Market to buyers: an order-status-page banner first, then a receipt line once the founder has asked the lawyer. Details below.
@@ -1039,36 +1039,6 @@ before building.
     resize. Before any switch, check whether OpenWA can set the engine per session
     (`ENGINE_TYPE` is global, so a switch would also move `customer-support`), and
     plan the QR re-pairing of both numbers.
-
-83. **An admin-issued voucher's ledger debit is never given back — waiting on
-    the first admin-issued voucher** (ADR-024 2026-10-12 addendum, founder's
-    call). A revoked or expired admin voucher keeps its full `voucher_issued`
-    debit, so the platform ledger understates by its unspent part. No screen
-    reads that balance, and the Monthly Summary already carries breakage.
-    Production had 0 admin-issued vouchers on 2026-10-12. Grill revoke and
-    expiry together (expiry needs a scheduled job) when one exists.
-    **Trigger fired 2026-12-02** (read-only on prod, 2026-12-07): three
-    `gift` vouchers of RM43 each, reason "Room UC - KLUQ" (ids 46, 47, 50;
-    PekanGame; no expiry date), each with a −RM43 `voucher_issued` debit.
-    All three were redeemed (orders 1715, 1716, 1887, Delivered), leaving
-    RM0.48, RM0.48 and RM1.02 unspent. The grill also covers what the
-    founder raised the same day: unlike a KOL fee or a PekanClip payout,
-    such a voucher posts nothing to the Marketing Budget envelope (its cost
-    reduces operating profit before the month-close allocation) and is not
-    linked to its campaign.
-    **Designed 2026-12-07:** [ADR-153](./adr/ADR-153-marketing-vouchers-charged-to-an-envelope.md)
-    (grill S1–S7 with the founder, then a code-trace and production stress
-    test). Build, test-first: the `MarketingVoucherCost` seam (charge at
-    issue, return on revoke, expiry and restore after expiry, envelope and
-    platform ledger together, idempotent), the `marketing_voucher` posting
-    type and its readers (operating profit, profit bridge, envelope
-    identity, evidence gate, month-end pack, summary page), the expiry
-    sweep (daily task and month close), revoke refusing an expired voucher,
-    owned brands only and a required expiry (default 3 months, panel
-    setting), `vouchers.campaign_id` and the campaign readers (customer-paid
-    sales, qualified customers, voucher cost, CAC), a concurrency proof, and
-    the one-off command that charges vouchers 46, 47 and 50 in December
-    before it is closed.
 
 85. **Membership renewal reminder on WhatsApp** ([ADR-068](./adr/ADR-068-self-serve-membership-subscription-payment.md)
     2026-11-29 addendum, which replaces decisions 15–19 of its 2026-10-13
