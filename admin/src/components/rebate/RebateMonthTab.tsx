@@ -59,11 +59,11 @@ export function RebateMonthTab({ reloadKey }: { reloadKey: number }) {
         <div className="flex items-end gap-3">
           <div>
             <Label htmlFor="rebate_year">Year</Label>
-            <input id="rebate_year" type="number" value={year} onChange={(e) => setYear(Number(e.target.value))} className="h-10 w-24 rounded-lg border border-gray-200 bg-surface px-3 text-theme-sm text-ink dark:border-gray-800" />
+            <input id="rebate_year" type="number" value={year} onChange={(e) => setYear(Number(e.target.value))} className="h-10 w-24 rounded-lg border border-border bg-surface px-3 text-theme-sm text-ink" />
           </div>
           <div>
             <Label htmlFor="rebate_month">Month</Label>
-            <select id="rebate_month" value={month} onChange={(e) => setMonth(Number(e.target.value))} className="h-10 rounded-lg border border-gray-200 bg-surface px-3 text-theme-sm text-ink dark:border-gray-800">
+            <select id="rebate_month" value={month} onChange={(e) => setMonth(Number(e.target.value))} className="h-10 rounded-lg border border-border bg-surface px-3 text-theme-sm text-ink">
               {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                 <option key={m} value={m}>{new Date(2000, m - 1, 1).toLocaleString("en-US", { month: "long" })}</option>
               ))}
@@ -92,7 +92,7 @@ export function RebateMonthTab({ reloadKey }: { reloadKey: number }) {
               ["Waiting to be claimed", totals.available, `Until ${new Date(data.claim_deadline).toLocaleDateString("en-MY", { day: "numeric", month: "long", year: "numeric" })} (KL), then it lapses`],
               ["Lapsed", totals.expired, "Not claimed in time"],
             ].map(([label, sen, note]) => (
-              <div key={label as string} className="rounded-2xl border border-gray-200 bg-surface p-5 dark:border-gray-800">
+              <div key={label as string} className="rounded-lg border border-border bg-surface p-5">
                 <p className="text-theme-sm text-ink-muted">{label}</p>
                 <p className="mt-2 text-2xl font-semibold text-ink">{rm(sen as number)}</p>
                 <p className="mt-1 text-theme-xs text-ink-muted">{note}</p>

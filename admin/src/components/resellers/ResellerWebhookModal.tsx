@@ -118,15 +118,15 @@ function Content({ reseller }: Omit<Props, "isOpen" | "onClose">) {
   return (
     <div className="space-y-6">
       {error && (
-        <p className="rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
+        <p className="rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{error}</p>
       )}
 
       {freshSecret && (
-        <div className="space-y-2 rounded-lg border border-warning-500/30 bg-warning-50 p-4 dark:border-warning-500/30 dark:bg-warning-500/10">
-          <p className="text-theme-xs font-medium text-warning-600 dark:text-warning-400">
+        <div className="space-y-2 rounded-lg border border-warning-ink/30 bg-warning-surface p-4">
+          <p className="text-theme-xs font-medium text-warning-ink">
             Copy this signing secret now — it will never be shown again. Hand it to the reseller over a secure channel.
           </p>
-          <code className="block break-all rounded-md bg-white px-3 py-2 text-theme-sm text-gray-800 dark:bg-gray-900 dark:text-white/90">
+          <code className="block break-all rounded-md bg-surface px-3 py-2 text-theme-sm text-ink">
             {freshSecret}
           </code>
           <Button type="button" size="small" variant="outlined" onClick={() => navigator.clipboard.writeText(freshSecret)}>
@@ -135,9 +135,9 @@ function Content({ reseller }: Omit<Props, "isOpen" | "onClose">) {
         </div>
       )}
 
-      <div className="space-y-3 rounded-lg border border-gray-200 p-4 dark:border-gray-800">
+      <div className="space-y-3 rounded-lg border border-border p-4">
         <div className="flex items-center justify-between">
-          <p className="text-theme-xs font-medium text-gray-600 dark:text-gray-400">
+          <p className="text-theme-xs font-medium text-ink-muted">
             Delivery webhook — <code>order.delivered</code> / <code>order.failed</code> / <code>order.refunded</code>, signed{" "}
             <code>X-Hub-Signature-256</code>.
           </p>
@@ -177,24 +177,24 @@ function Content({ reseller }: Omit<Props, "isOpen" | "onClose">) {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-gray-200 dark:border-gray-800">
+      <div className="overflow-hidden rounded-lg border border-border">
         <table className="w-full text-left text-theme-sm">
-          <thead className="bg-gray-50 dark:bg-gray-900">
+          <thead className="bg-subtle">
             <tr>
               {["Event", "Order", "Status", "Attempts", "Last code", "When"].map((h) => (
-                <th key={h} className="px-4 py-2 text-theme-xs font-medium text-gray-500 dark:text-gray-400">{h}</th>
+                <th key={h} className="px-4 py-2 text-theme-xs font-medium text-ink-muted">{h}</th>
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+          <tbody className="divide-y divide-border">
             {deliveries.map((d) => (
               <tr key={d.id}>
-                <td className="px-4 py-2 font-mono text-theme-xs text-gray-700 dark:text-gray-300">{d.event}</td>
-                <td className="px-4 py-2 text-gray-500 dark:text-gray-400">{d.order_number ?? "—"}</td>
+                <td className="px-4 py-2 font-mono text-theme-xs text-ink">{d.event}</td>
+                <td className="px-4 py-2 text-ink-muted">{d.order_number ?? "—"}</td>
                 <td className="px-4 py-2"><Tag severity={DELIVERY_SEVERITY[d.status]}>{d.status}</Tag></td>
-                <td className="px-4 py-2 text-gray-500 dark:text-gray-400">{d.attempts}</td>
-                <td className="px-4 py-2 text-gray-500 dark:text-gray-400">{d.last_response_code ?? "—"}</td>
-                <td className="px-4 py-2 text-gray-500 dark:text-gray-400">{formatDate(d.created_at)}</td>
+                <td className="px-4 py-2 text-ink-muted">{d.attempts}</td>
+                <td className="px-4 py-2 text-ink-muted">{d.last_response_code ?? "—"}</td>
+                <td className="px-4 py-2 text-ink-muted">{formatDate(d.created_at)}</td>
               </tr>
             ))}
             {deliveries.length === 0 && (

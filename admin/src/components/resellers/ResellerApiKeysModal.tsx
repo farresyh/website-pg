@@ -36,6 +36,7 @@ import {
   type ResellerRow,
   type ResellerApiKey,
 } from "@/lib/resellers";
+import { Textarea } from "@/components/ui/textarea";
 
 interface Props {
   isOpen: boolean;
@@ -129,15 +130,15 @@ function Content({ reseller }: Omit<Props, "isOpen" | "onClose">) {
   return (
     <div className="space-y-6">
       {error && (
-        <p className="rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
+        <p className="rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{error}</p>
       )}
 
       {freshPlainTextKey && (
-        <div className="space-y-2 rounded-lg border border-warning-500/30 bg-warning-50 p-4 dark:border-warning-500/30 dark:bg-warning-500/10">
-          <p className="text-theme-xs font-medium text-warning-600 dark:text-warning-400">
+        <div className="space-y-2 rounded-lg border border-warning-ink/30 bg-warning-surface p-4">
+          <p className="text-theme-xs font-medium text-warning-ink">
             Copy this key now — it will never be shown again.
           </p>
-          <code className="block break-all rounded-md bg-white px-3 py-2 text-theme-sm text-gray-800 dark:bg-gray-900 dark:text-white/90">
+          <code className="block break-all rounded-md bg-surface px-3 py-2 text-theme-sm text-ink">
             {freshPlainTextKey}
           </code>
           <Button type="button" size="small" variant="outlined" onClick={() => navigator.clipboard.writeText(freshPlainTextKey)}>
@@ -146,8 +147,8 @@ function Content({ reseller }: Omit<Props, "isOpen" | "onClose">) {
         </div>
       )}
 
-      <form onSubmit={handleIssue} className="space-y-3 rounded-lg border border-gray-200 p-4 dark:border-gray-800">
-        <p className="text-theme-xs font-medium text-gray-600 dark:text-gray-400">
+      <form onSubmit={handleIssue} className="space-y-3 rounded-lg border border-border p-4">
+        <p className="text-theme-xs font-medium text-ink-muted">
           Issue a new key — hand it to the reseller&apos;s own system as a Bearer token for the Reseller API.
         </p>
         <div className="flex items-end gap-3">
@@ -161,34 +162,34 @@ function Content({ reseller }: Omit<Props, "isOpen" | "onClose">) {
         </div>
       </form>
 
-      <div className="overflow-hidden rounded-lg border border-gray-200 dark:border-gray-800">
+      <div className="overflow-hidden rounded-lg border border-border">
         <table className="w-full text-left text-theme-sm">
-          <thead className="bg-gray-50 dark:bg-gray-900">
+          <thead className="bg-subtle">
             <tr>
-              <th className="px-4 py-2 text-theme-xs font-medium text-gray-500 dark:text-gray-400">Label</th>
-              <th className="px-4 py-2 text-theme-xs font-medium text-gray-500 dark:text-gray-400">Last used</th>
-              <th className="px-4 py-2 text-theme-xs font-medium text-gray-500 dark:text-gray-400">IP allowlist</th>
-              <th className="px-4 py-2 text-theme-xs font-medium text-gray-500 dark:text-gray-400">Status</th>
-              <th className="px-4 py-2 text-theme-xs font-medium text-gray-500 dark:text-gray-400" />
+              <th className="px-4 py-2 text-theme-xs font-medium text-ink-muted">Label</th>
+              <th className="px-4 py-2 text-theme-xs font-medium text-ink-muted">Last used</th>
+              <th className="px-4 py-2 text-theme-xs font-medium text-ink-muted">IP allowlist</th>
+              <th className="px-4 py-2 text-theme-xs font-medium text-ink-muted">Status</th>
+              <th className="px-4 py-2 text-theme-xs font-medium text-ink-muted" />
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+          <tbody className="divide-y divide-border">
             {(keys ?? []).map((key) => (
               <React.Fragment key={key.id}>
                 <tr>
-                  <td className="px-4 py-2 text-gray-700 dark:text-gray-300">{key.name}</td>
-                  <td className="px-4 py-2 text-gray-500 dark:text-gray-400">
+                  <td className="px-4 py-2 text-ink">{key.name}</td>
+                  <td className="px-4 py-2 text-ink-muted">
                     {key.last_used_at ? formatDate(key.last_used_at) : "Never"}
                     {key.last_used_ip && <span className="block text-theme-xs text-ink-subtle">from {key.last_used_ip}</span>}
                   </td>
-                  <td className="px-4 py-2 text-gray-500 dark:text-gray-400">
+                  <td className="px-4 py-2 text-ink-muted">
                     {key.revoked_at ? (
                       "—"
                     ) : (
                       <button
                         type="button"
                         onClick={() => openIpEditor(key)}
-                        className="text-theme-xs text-brand-500 hover:underline"
+                        className="text-theme-xs text-cyan-ink hover:underline"
                       >
                         {key.allowed_ips.length === 0 ? "Any IP — restrict" : `${key.allowed_ips.length} IP${key.allowed_ips.length > 1 ? "s" : ""} — edit`}
                       </button>
@@ -196,9 +197,9 @@ function Content({ reseller }: Omit<Props, "isOpen" | "onClose">) {
                   </td>
                   <td className="px-4 py-2">
                     {key.revoked_at ? (
-                      <span className="text-error-600 dark:text-error-400">Revoked {formatDate(key.revoked_at)}</span>
+                      <span className="text-danger-ink">Revoked {formatDate(key.revoked_at)}</span>
                     ) : (
-                      <span className="text-success-600 dark:text-success-400">Active</span>
+                      <span className="text-success-ink">Active</span>
                     )}
                   </td>
                   <td className="px-4 py-2 text-right">
@@ -210,18 +211,18 @@ function Content({ reseller }: Omit<Props, "isOpen" | "onClose">) {
                   </td>
                 </tr>
                 {ipEditId === key.id && (
-                  <tr className="bg-gray-50 dark:bg-white/[0.02]">
+                  <tr className="bg-subtle">
                     <td colSpan={5} className="px-4 py-3">
                       <div className="space-y-2">
-                        <p className="text-theme-xs text-gray-500 dark:text-gray-400">
+                        <p className="text-theme-xs text-ink-muted">
                           One IPv4/IPv6 address per line (or comma-separated). Empty = any IP. Exact match, no ranges.
                         </p>
-                        <textarea
+                        <Textarea
                           value={ipDraft}
                           onChange={(e) => setIpDraft(e.target.value)}
                           rows={4}
                           placeholder={"203.0.113.7\n198.51.100.24"}
-                          className="w-full rounded-lg border border-gray-300 px-3 py-2 font-mono text-theme-xs text-gray-800 outline-none focus:border-brand-400 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+                          className="font-mono text-theme-xs"
                         />
                         <div className="flex gap-2">
                           <Button type="button" size="small" disabled={savingIps} onClick={() => handleSaveIps(key)}>

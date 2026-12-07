@@ -104,7 +104,7 @@ function CreateVoucherFields({ onClose, onSubmit, brands, marketing }: Omit<Crea
 
   return (
     <>
-      <p className="mb-5 text-sm text-gray-500 dark:text-gray-400">
+      <p className="mb-5 text-sm text-ink-muted">
         Marketing voucher, charged to {envelopeName ?? "the marketing voucher envelope"} when created. Its unspent part goes
         back there when it expires or is revoked. Vouchers above the maker-checker threshold require a Super Admin.
       </p>
@@ -115,7 +115,7 @@ function CreateVoucherFields({ onClose, onSubmit, brands, marketing }: Omit<Crea
       )}
 
       {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">
+        <p className="mb-4 rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">
           {error}
         </p>
       )}
@@ -130,7 +130,7 @@ function CreateVoucherFields({ onClose, onSubmit, brands, marketing }: Omit<Crea
               value={affiliateId}
               onChange={(id) => { setAffiliateId(id); setCampaignId(""); }}
             />
-            <p className="mt-1 text-theme-xs text-gray-500 dark:text-gray-400">
+            <p className="mt-1 text-theme-xs text-ink-muted">
               The voucher is redeemable only on this brand&apos;s storefront.
             </p>
           </div>
@@ -142,7 +142,7 @@ function CreateVoucherFields({ onClose, onSubmit, brands, marketing }: Omit<Crea
         <div>
           <Label htmlFor="customer_phone">Customer Phone (optional)</Label>
           <Input id="customer_phone" type="tel" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="0123456789" />
-          <p className="mt-1 text-theme-xs text-gray-500 dark:text-gray-400">
+          <p className="mt-1 text-theme-xs text-ink-muted">
             If filled, the code is sent to this number on WhatsApp and the voucher can also be used with it.
           </p>
         </div>
@@ -168,7 +168,7 @@ function CreateVoucherFields({ onClose, onSubmit, brands, marketing }: Omit<Crea
               value={campaignId}
               onChange={setCampaignId}
             />
-            <p className="mt-1 text-theme-xs text-gray-500 dark:text-gray-400">
+            <p className="mt-1 text-theme-xs text-ink-muted">
               Its cost counts in that campaign&apos;s CAC.
             </p>
           </div>

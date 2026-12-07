@@ -65,19 +65,19 @@ function MergeVouchersFields({ vouchers, onClose, onSubmit }: Omit<MergeVouchers
 
   return (
     <>
-      <p className="mb-5 text-sm text-gray-500 dark:text-gray-400">
+      <p className="mb-5 text-sm text-ink-muted">
         Mints one new code worth the combined remaining balance; the {vouchers.length} selected vouchers
         are voided, not deleted. No new ledger liability is created.
       </p>
 
       {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">
+        <p className="mb-4 rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">
           {error}
         </p>
       )}
 
-      <div className="mb-4 rounded-lg bg-gray-50 px-3 py-2 dark:bg-white/[0.03]">
-        <ul className="space-y-1 text-theme-sm text-gray-700 dark:text-gray-300">
+      <div className="mb-4 rounded-lg bg-subtle px-3 py-2">
+        <ul className="space-y-1 text-theme-sm text-ink">
           {vouchers.map((v) => (
             <li key={v.id} className="flex items-center justify-between">
               <span>{v.code}</span>
@@ -85,7 +85,7 @@ function MergeVouchersFields({ vouchers, onClose, onSubmit }: Omit<MergeVouchers
             </li>
           ))}
         </ul>
-        <div className="mt-2 flex items-center justify-between border-t border-gray-200 pt-2 text-theme-sm font-semibold text-gray-800 dark:border-gray-700 dark:text-white/90">
+        <div className="mt-2 flex items-center justify-between border-t border-border pt-2 text-theme-sm font-semibold text-ink">
           <span>New voucher amount</span>
           <span>{formatRm(totalRemaining)}</span>
         </div>

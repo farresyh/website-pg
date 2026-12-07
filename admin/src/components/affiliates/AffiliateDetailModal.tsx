@@ -109,20 +109,20 @@ function Body({ detail, tiers, onChanged, onRefresh, onClose }: Omit<Props, "isO
     <div className="space-y-6">
       <div className="grid grid-cols-2 gap-3 text-theme-sm sm:grid-cols-4">
         <div>
-          <p className="text-theme-xs text-gray-500 dark:text-gray-400">Status</p>
+          <p className="text-theme-xs text-ink-muted">Status</p>
           <Tag severity={r.status === "active" ? "success" : "secondary"}>{r.status}</Tag>
         </div>
         <div>
-          <p className="text-theme-xs text-gray-500 dark:text-gray-400">Earnings balance</p>
-          <p className="font-semibold text-gray-800 dark:text-white/90">{formatRm(r.earnings_balance_sen)}</p>
+          <p className="text-theme-xs text-ink-muted">Earnings balance</p>
+          <p className="font-semibold text-ink">{formatRm(r.earnings_balance_sen)}</p>
         </div>
         <div>
-          <p className="text-theme-xs text-gray-500 dark:text-gray-400">Orders</p>
-          <p className="font-semibold text-gray-800 dark:text-white/90">{r.orders_count}</p>
+          <p className="text-theme-xs text-ink-muted">Orders</p>
+          <p className="font-semibold text-ink">{r.orders_count}</p>
         </div>
         <div>
-          <p className="text-theme-xs text-gray-500 dark:text-gray-400">Markup %</p>
-          <p className="font-semibold text-gray-800 dark:text-white/90">
+          <p className="text-theme-xs text-ink-muted">Markup %</p>
+          <p className="font-semibold text-ink">
             {r.is_owned ? "None (owned brand)" : r.markup_pct}
             {!r.is_owned && r.max_markup_pct ? ` / ${r.max_markup_pct} max` : ""}
           </p>
@@ -131,28 +131,28 @@ function Body({ detail, tiers, onChanged, onRefresh, onClose }: Omit<Props, "isO
 
       {/* Affiliate-tier subscription — an owned brand has none (ADR-061 2026-10-30 addendum) */}
       {r.is_owned ? (
-        <section className="rounded-lg border border-gray-200 p-4 dark:border-gray-800">
-          <h3 className="mb-2 text-sm font-semibold text-gray-800 dark:text-white/90">Pricing</h3>
-          <p className="text-theme-xs text-gray-500 dark:text-gray-400">
+        <section className="rounded-lg border border-border p-4">
+          <h3 className="mb-2 text-sm font-semibold text-ink">Pricing</h3>
+          <p className="text-theme-xs text-ink-muted">
             Our own brand: it prices as the platform, with no tier and no markup of its own. Every margin is platform profit.
           </p>
         </section>
       ) : (
-        <section className="rounded-lg border border-gray-200 p-4 dark:border-gray-800">
+        <section className="rounded-lg border border-border p-4">
           <div className="mb-3 flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-gray-800 dark:text-white/90">Affiliate tier</h3>
+            <h3 className="text-sm font-semibold text-ink">Affiliate tier</h3>
             {sub && <Tag severity={subStatusSeverity[sub.status]}>{sub.status}</Tag>}
           </div>
 
           {sub ? (
-            <div className="mb-3 grid grid-cols-2 gap-2 text-theme-xs text-gray-600 dark:text-gray-400 sm:grid-cols-4">
+            <div className="mb-3 grid grid-cols-2 gap-2 text-theme-xs text-ink-muted sm:grid-cols-4">
               <div><span className="text-ink-subtle">Tier</span><br />{sub.tier_name ?? "—"}</div>
               <div><span className="text-ink-subtle">Fee</span><br />{formatRm(sub.monthly_fee_sen)}/mo</div>
               <div><span className="text-ink-subtle">Next charge</span><br />{formatDate(sub.next_charge_at)}</div>
               <div><span className="text-ink-subtle">Grace until</span><br />{formatDate(sub.grace_until)}</div>
             </div>
           ) : (
-            <p className="mb-3 text-theme-xs text-gray-500 dark:text-gray-400">
+            <p className="mb-3 text-theme-xs text-ink-muted">
               No subscription — this affiliate pays the walk-in rate (standard selling price).
             </p>
           )}
@@ -227,14 +227,14 @@ function Body({ detail, tiers, onChanged, onRefresh, onClose }: Omit<Props, "isO
       )}
 
       {/* Portal users */}
-      <section className="rounded-lg border border-gray-200 p-4 dark:border-gray-800">
-        <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">Portal users</h3>
-        <ul className="mb-4 divide-y divide-gray-100 dark:divide-gray-800">
+      <section className="rounded-lg border border-border p-4">
+        <h3 className="mb-3 text-sm font-semibold text-ink">Portal users</h3>
+        <ul className="mb-4 divide-y divide-border">
           {detail.users.map((u) => (
             <li key={u.id} className="flex items-center justify-between py-2 text-theme-sm">
               <div>
-                <p className="font-medium text-gray-800 dark:text-white/90">{u.name}</p>
-                <p className="text-theme-xs text-gray-500 dark:text-gray-400">{u.email}</p>
+                <p className="font-medium text-ink">{u.name}</p>
+                <p className="text-theme-xs text-ink-muted">{u.email}</p>
               </div>
               <div className="flex items-center gap-2">
                 {u.invite_pending ? <Tag severity="warn">invite pending</Tag> : <Tag severity="success">active</Tag>}
@@ -288,25 +288,25 @@ function Body({ detail, tiers, onChanged, onRefresh, onClose }: Omit<Props, "isO
 
       {/* Custom domains — ADR-060 PR-5 break-glass. Read-only list + two
           actions; the affiliate self-serves adds from their own portal. */}
-      <section className="rounded-lg border border-gray-200 p-4 dark:border-gray-800">
-        <h3 className="mb-1 text-sm font-semibold text-gray-800 dark:text-white/90">Custom domains</h3>
-        <p className="mb-3 text-theme-xs text-gray-500 dark:text-gray-400">
+      <section className="rounded-lg border border-border p-4">
+        <h3 className="mb-1 text-sm font-semibold text-ink">Custom domains</h3>
+        <p className="mb-3 text-theme-xs text-ink-muted">
           Affiliates add and verify domains themselves in their portal. Use these controls only to
           unstick a domain or remove one on request.
         </p>
         {detail.domains.length === 0 ? (
-          <p className="text-theme-xs text-gray-500 dark:text-gray-400">No custom domains.</p>
+          <p className="text-theme-xs text-ink-muted">No custom domains.</p>
         ) : (
-          <ul className="divide-y divide-gray-100 dark:divide-gray-800">
+          <ul className="divide-y divide-border">
             {detail.domains.map((d) => (
               <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-theme-sm">
                 <div className="min-w-0">
-                  <p className="font-medium text-gray-800 dark:text-white/90">
+                  <p className="font-medium text-ink">
                     {d.hostname}
-                    {d.is_primary && <span className="ml-2 text-theme-xs text-brand-500">primary</span>}
-                    {d.redirects_to && <span className="ml-2 text-theme-xs text-gray-500 dark:text-gray-400">redirects to {d.redirects_to}</span>}
+                    {d.is_primary && <span className="ml-2 text-theme-xs text-cyan-ink">primary</span>}
+                    {d.redirects_to && <span className="ml-2 text-theme-xs text-ink-muted">redirects to {d.redirects_to}</span>}
                   </p>
-                  <p className="text-theme-xs text-gray-500 dark:text-gray-400">
+                  <p className="text-theme-xs text-ink-muted">
                     Checked {formatDate(d.last_checked_at)}
                     {d.last_error ? ` — ${d.last_error}` : ""}
                     {!d.provider_managed ? " — platform-managed (config)" : ""}
@@ -371,9 +371,9 @@ function Body({ detail, tiers, onChanged, onRefresh, onClose }: Omit<Props, "isO
       </section>
 
       {/* Impersonation */}
-      <section className="rounded-lg border border-gray-200 p-4 dark:border-gray-800">
-        <h3 className="mb-1 text-sm font-semibold text-gray-800 dark:text-white/90">Impersonate (RES-4)</h3>
-        <p className="mb-3 text-theme-xs text-gray-500 dark:text-gray-400">
+      <section className="rounded-lg border border-border p-4">
+        <h3 className="mb-1 text-sm font-semibold text-ink">Impersonate (RES-4)</h3>
+        <p className="mb-3 text-theme-xs text-ink-muted">
           Opens the affiliate portal in a new tab as one of their users, under a short-lived (60&nbsp;min) token.
           Audited with your identity; the portal shows a persistent &ldquo;impersonating&rdquo; banner. End the
           session from that banner, or from the list below.
@@ -412,9 +412,9 @@ function Body({ detail, tiers, onChanged, onRefresh, onClose }: Omit<Props, "isO
 
       {/* Tier change history */}
       {detail.tier_changes.length > 0 && (
-        <section className="rounded-lg border border-gray-200 p-4 dark:border-gray-800">
-          <h3 className="mb-3 text-sm font-semibold text-gray-800 dark:text-white/90">Tier change history</h3>
-          <ul className="space-y-2 text-theme-xs text-gray-600 dark:text-gray-400">
+        <section className="rounded-lg border border-border p-4">
+          <h3 className="mb-3 text-sm font-semibold text-ink">Tier change history</h3>
+          <ul className="space-y-2 text-theme-xs text-ink-muted">
             {detail.tier_changes.map((c) => (
               <li key={c.id}>
                 {formatDate(c.created_at)} — {c.from_tier ?? "none"} → {c.to_tier ?? "none"}
@@ -447,7 +447,7 @@ function Body({ detail, tiers, onChanged, onRefresh, onClose }: Omit<Props, "isO
                 </DialogHeaderActions>
               </DialogHeader>
               <DialogContent>
-                <p className="mb-4 text-theme-sm text-gray-600 dark:text-gray-400">
+                <p className="mb-4 text-theme-sm text-ink-muted">
                   {approval?.approved
                     ? `Only approve after CHIP has approved this domain in writing. Customers on ${approval.domain.hostname} can then pay.`
                     : `Customers on ${approval?.domain.hostname} will no longer be able to start a payment (a link already created stays payable until it expires).`}
