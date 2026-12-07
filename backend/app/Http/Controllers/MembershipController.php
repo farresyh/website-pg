@@ -129,6 +129,7 @@ class MembershipController extends Controller
                             (float) $plan->discount_percent,
                         ))->all(),
                     ])->all(),
+                    'reward' => $this->membershipPricing->rewardPackages($brand->id),
                 ];
             });
 

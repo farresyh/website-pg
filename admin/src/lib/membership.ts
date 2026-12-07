@@ -20,6 +20,14 @@ export function updateMembershipPlan(planId: number, values: UpdateMembershipPla
   return apiFetch<MembershipPlan>(`/api/membership-plans/${planId}`, { method: "PUT", body: values });
 }
 
+/** The /membership comparison's "≈ N free diamonds" game; null turns the line off. */
+export function updateMembershipRewardGame(gameId: number | null) {
+  return apiFetch<{ membership_reward_game_id: number | null }>("/api/membership-plans/reward-game", {
+    method: "PATCH",
+    body: { membership_reward_game_id: gameId },
+  });
+}
+
 export function updateMembershipEnabled(enabled: boolean) {
   return apiFetch<{ membership_enabled: boolean }>("/api/membership-plans/enabled", {
     method: "PATCH",
