@@ -25,6 +25,12 @@ class VoucherServiceTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->marketingVoucherEnvelope();
+    }
+
     private function voucher(array $overrides = []): Voucher
     {
         return Voucher::query()->create(array_merge([

@@ -16,6 +16,8 @@ enum EnvelopePostingType: string
     case DirectorPaidExpense = 'director_paid_expense';
     case Repayment = 'repayment';
     case Distribution = 'distribution';
+    /** ADR-153: system-written; −face when a marketing voucher is issued, + its unspent part when it closes. Signed header. */
+    case MarketingVoucher = 'marketing_voucher';
 
     public function label(): string
     {
@@ -27,6 +29,7 @@ enum EnvelopePostingType: string
             self::DirectorPaidExpense => 'Expense paid by a director',
             self::Repayment => 'Loan repayment to a director',
             self::Distribution => 'Dividend',
+            self::MarketingVoucher => 'Marketing voucher',
         };
     }
 
@@ -40,9 +43,9 @@ enum EnvelopePostingType: string
         return $this === self::Expense || $this === self::DirectorPaidExpense;
     }
 
-    /** Recorded by an admin on the Envelope Ledger; a profit allocation only comes from a month close (`MonthCloseService`). */
+    /** Recorded by an admin on the Envelope Ledger; a profit allocation only comes from a month close (`MonthCloseService`), a marketing voucher posting only from `MarketingVoucherCost`. */
     public function isManual(): bool
     {
-        return $this !== self::ProfitAllocation;
+        return $this !== self::ProfitAllocation && $this !== self::MarketingVoucher;
     }
 }

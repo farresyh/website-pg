@@ -36,6 +36,7 @@ class VoucherCashRefundTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->marketingVoucherEnvelope();
         Storage::fake(config('filesystems.accounting_disk'));
         $this->travelTo(now('Asia/Kuala_Lumpur')->startOfMonth()->addDays(14)->setTime(12, 0));
         $this->admin = AdminUser::factory()->superAdmin()->create();

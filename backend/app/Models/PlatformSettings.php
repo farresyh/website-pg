@@ -53,6 +53,9 @@ class PlatformSettings extends Model
         'clip_payout_min_foreign_sen',
         'clip_tt_fee_sen',
         'clip_payout_envelope_id',
+        // ADR-153 decisions 3-4: where a marketing voucher is charged, and its default expiry.
+        'marketing_voucher_envelope_id',
+        'marketing_voucher_expiry_months',
         'campaign_min_margin_percent',
         'campaign_qualified_min_sen',
         'campaign_target_cac_sen',
@@ -102,6 +105,8 @@ class PlatformSettings extends Model
         'clip_payout_min_foreign_sen' => 'integer',
         'clip_tt_fee_sen' => 'integer',
         'clip_payout_envelope_id' => 'integer',
+        'marketing_voucher_envelope_id' => 'integer',
+        'marketing_voucher_expiry_months' => 'integer',
         'campaign_min_margin_percent' => 'decimal:2',
         'campaign_qualified_min_sen' => 'integer',
         'campaign_target_cac_sen' => 'integer',
@@ -170,6 +175,7 @@ class PlatformSettings extends Model
             'credential_reveal_limit_per_hour' => 20,
             'credential_consent_text' => self::DEFAULT_CREDENTIAL_CONSENT_TEXT,
             'topup_max_sen' => 1_000_000,
+            'marketing_voucher_expiry_months' => 3,
             'balance_cap_default_sen' => 10_000_000,
             'partner_applications_open' => false,
             // ADR-148 S6: PekanClip sign-ups stay closed until the founder opens them.

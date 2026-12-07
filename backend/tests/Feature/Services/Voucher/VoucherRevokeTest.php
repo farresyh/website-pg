@@ -27,6 +27,7 @@ class VoucherRevokeTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->marketingVoucherEnvelope();
         $this->admin = AdminUser::factory()->superAdmin()->create();
         $this->actingAsSteppedUp($this->admin);
     }
