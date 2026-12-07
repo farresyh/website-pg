@@ -317,7 +317,7 @@ function faqs(plans: MembershipOfferPlan[]): { question: string; answer: React.R
     },
     {
       question: "What happens when I reach my limit?",
-      answer: "You can still top up, at the regular price. If an order costs more than what's left of your limit, the whole order is at the regular price. Member prices come back when your limit fills up again.",
+      answer: "An order bigger than what's left of your limit gets the member discount on that part, and the rest is at the regular price. Once the limit is used up, you top up at the regular price until it fills up again.",
     },
     {
       question: "Does it work on every game?",
