@@ -104,11 +104,11 @@ function CreateFields({ onClose, onSubmit }: { onClose: () => void; onSubmit: (v
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      {error && <p className="rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>}
+      {error && <p className="rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{error}</p>}
       <div>
         <Label htmlFor="manual_supplier">Manual supplier</Label>
         {suppliers?.length === 0 ? (
-          <p className="text-sm text-gray-500 dark:text-gray-400">No active manual supplier yet. A Super Admin adds one in Middleware → Suppliers.</p>
+          <p className="text-sm text-ink-muted">No active manual supplier yet. A Super Admin adds one in Middleware → Suppliers.</p>
         ) : (
           <SimpleSelect
             id="manual_supplier"
@@ -132,8 +132,8 @@ function CreateFields({ onClose, onSubmit }: { onClose: () => void; onSubmit: (v
           <Input id="manual_markup" inputMode="decimal" value={markup} onChange={(e) => setMarkup(e.target.value)} required />
         </div>
       </div>
-      <p className="text-sm text-gray-600 dark:text-gray-400">
-        Selling price: <span className="font-medium text-gray-800 dark:text-white/90">{sellingSen !== null ? rm(sellingSen) : "—"}</span>
+      <p className="text-sm text-ink-muted">
+        Selling price: <span className="font-medium text-ink">{sellingSen !== null ? rm(sellingSen) : "—"}</span>
       </p>
       <div className="flex justify-end gap-3 pt-2">
         <Button type="button" variant="outlined" onClick={onClose} disabled={submitting}>Cancel</Button>
@@ -175,11 +175,11 @@ function CostFields({ pkg, onClose, onSubmit }: { pkg: GamePackage; onClose: () 
   return (
     <div className="space-y-5">
       <form onSubmit={handleSubmit} className="space-y-4">
-        {error && <p className="rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>}
+        {error && <p className="rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{error}</p>}
         <div>
           <Label htmlFor="manual_cost_edit">Agreed cost (RM)</Label>
           <Input id="manual_cost_edit" inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} required />
-          <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+          <p className="mt-1.5 text-xs text-ink-muted">
             The selling price is recomputed from the markup ({pkg.markup_percent}%). Orders already placed keep their own cost.
           </p>
         </div>
@@ -189,11 +189,11 @@ function CostFields({ pkg, onClose, onSubmit }: { pkg: GamePackage; onClose: () 
         </div>
       </form>
 
-      <div className="border-t border-gray-100 pt-4 dark:border-gray-800">
-        <p className="mb-2 text-sm font-medium text-gray-800 dark:text-white/90">Price history</p>
-        {history === null && <p className="text-sm text-gray-500">Loading…</p>}
-        {history?.length === 0 && <p className="text-sm text-gray-500 dark:text-gray-400">No changes yet.</p>}
-        <ul className="space-y-1.5 text-sm text-gray-600 dark:text-gray-400">
+      <div className="border-t border-border pt-4">
+        <p className="mb-2 text-sm font-medium text-ink">Price history</p>
+        {history === null && <p className="text-sm text-ink-muted">Loading…</p>}
+        {history?.length === 0 && <p className="text-sm text-ink-muted">No changes yet.</p>}
+        <ul className="space-y-1.5 text-sm text-ink-muted">
           {history?.map((h) => (
             <li key={h.id}>
               {new Date(h.created_at).toLocaleString()} — cost {rm(h.old_cost_price)} → {rm(h.new_cost_price)}, price{" "}

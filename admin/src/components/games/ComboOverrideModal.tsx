@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import type { GamePackage, UpdateComboOverrideValues } from "@/lib/games";
+import { SegmentedControl } from "@/components/reports/ReportKit";
 
 function formatRm(sen: number): string {
   return `RM ${(sen / 100).toFixed(2)}`;
@@ -83,31 +84,31 @@ function ComboOverrideFields({
 
   return (
     <>
-      <div className="mb-4 rounded-lg bg-gray-50 px-3 py-2 text-sm dark:bg-white/5">
-        <p className="mb-1.5 text-xs text-gray-500 dark:text-gray-400">Composition (fixed at creation):</p>
-        <ul className="space-y-1 text-sm text-gray-700 dark:text-gray-300">
+      <div className="mb-4 rounded-lg bg-subtle px-3 py-2 text-sm">
+        <p className="mb-1.5 text-xs text-ink-muted">Composition (fixed at creation):</p>
+        <ul className="space-y-1 text-sm text-ink">
           {pkg.components.map((c) => (
             <li key={c.id} className="flex justify-between">
               <span>
                 {c.name} {c.quantity > 1 ? `×${c.quantity}` : ""}
-                {!c.is_active && <span className="ml-1 text-theme-xs text-error-600 dark:text-error-400">(inactive)</span>}
-                <span className="block font-mono text-theme-xs text-gray-500 dark:text-gray-400">{c.supplier_package_ref}</span>
+                {!c.is_active && <span className="ml-1 text-theme-xs text-danger-ink">(inactive)</span>}
+                <span className="block font-mono text-theme-xs text-ink-muted">{c.supplier_package_ref}</span>
               </span>
-              <span className="text-gray-500 dark:text-gray-400">{formatRm(c.standard_selling_price * c.quantity)}</span>
+              <span className="text-ink-muted">{formatRm(c.standard_selling_price * c.quantity)}</span>
             </li>
           ))}
         </ul>
       </div>
 
       {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">
+        <p className="mb-4 rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">
           {error}
         </p>
       )}
 
       {confirmingDelete ? (
         <div className="space-y-4">
-          <p className="text-sm text-gray-700 dark:text-gray-300">
+          <p className="text-sm text-ink">
             Delete <span className="font-medium">{pkg.name}</span> from the catalog? This cannot be undone.
           </p>
           <div className="flex items-center justify-end gap-3">
@@ -123,17 +124,17 @@ function ComboOverrideFields({
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <Label>Pricing</Label>
-            <div className="mb-2 flex gap-2">
-              {(["default", "markup", "price"] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => setMode(m)}
-                  className={`rounded-lg px-3 py-1.5 text-sm capitalize ${mode === m ? "bg-brand-500 text-white" : "bg-gray-100 text-gray-600 dark:bg-white/5 dark:text-gray-400"}`}
-                >
-                  {m === "default" ? "Sum of components" : m === "markup" ? "Custom markup %" : "Custom price"}
-                </button>
-              ))}
+            <div className="mb-2">
+              <SegmentedControl
+                label="Pricing"
+                value={mode}
+                onChange={setMode}
+                options={[
+                  { value: "default", label: "Sum of components" },
+                  { value: "markup", label: "Custom markup %" },
+                  { value: "price", label: "Custom price" },
+                ]}
+              />
             </div>
 
             {mode === "markup" && (
@@ -154,7 +155,7 @@ function ComboOverrideFields({
           </div>
 
           <p className="text-theme-xs text-ink-subtle">
-            Current selling price: <span className="font-medium text-gray-700 dark:text-gray-300">{formatRm(pkg.standard_selling_price)}</span>
+            Current selling price: <span className="font-medium text-ink">{formatRm(pkg.standard_selling_price)}</span>
           </p>
 
           <div className="flex items-center justify-between pt-2">

@@ -84,42 +84,42 @@ export default function MembershipPage() {
   }
 
   if (error) {
-    return <p className="rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>;
+    return <p className="rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{error}</p>;
   }
 
   if (!session || !plans) {
-    return <p className="text-sm text-gray-500 dark:text-gray-400">Loading…</p>;
+    return <p className="text-sm text-ink-muted">Loading…</p>;
   }
 
   return (
     <div>
       <div className="mb-6">
-        <h1 className="text-xl font-semibold text-gray-800 dark:text-white/90">Membership</h1>
-        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+        <h1 className="text-xl font-semibold text-ink">Membership</h1>
+        <p className="mt-1 text-sm text-ink-muted">
           Two fixed tiers (ADR-027) — fee, monthly quota, and discount % are editable here. Adding or removing a tier isn&apos;t
           supported from this screen; the anchor/decoy pricing this feature relies on needs exactly two tiers live together.
         </p>
       </div>
 
-      <div className="mb-5 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
+      <div className="mb-5 rounded-lg border border-border bg-surface shadow-xs p-5">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-semibold text-gray-800 dark:text-white/90">Membership feature</h3>
-            <p className="text-theme-xs text-gray-500 dark:text-gray-400">
+            <h3 className="text-sm font-semibold text-ink">Membership feature</h3>
+            <p className="text-theme-xs text-ink-muted">
               Gates the storefront member-price badge and the checkout verify prompt. Keep this off until real numbers and the
               email OTP vendor are ready.
             </p>
           </div>
           <Switch checked={enabled} onChange={handleToggleEnabled} />
         </div>
-        {togglingEnabled && <p className="mt-2 text-theme-xs text-gray-500 dark:text-gray-400">Saving…</p>}
+        {togglingEnabled && <p className="mt-2 text-theme-xs text-ink-muted">Saving…</p>}
       </div>
 
-      <div className="mb-5 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
-        <label htmlFor="membership_reward_game" className="text-sm font-semibold text-gray-800 dark:text-white/90">
+      <div className="mb-5 rounded-lg border border-border bg-surface shadow-xs p-5">
+        <label htmlFor="membership_reward_game" className="text-sm font-semibold text-ink">
           Savings shown as free items from
         </label>
-        <p className="mb-3 text-theme-xs text-gray-500 dark:text-gray-400">
+        <p className="mb-3 text-theme-xs text-ink-muted">
           The /membership comparison turns each saving into this game&apos;s own packages, for example &quot;≈ 140 free diamonds&quot;. Only
           plain packages named like &quot;140 Diamonds&quot; count, at the regular price.
         </p>

@@ -72,20 +72,20 @@ function EditPackageFields({
 
   return (
     <>
-      <div className="mb-4 rounded-lg bg-gray-50 px-3 py-2 text-sm dark:bg-white/5">
-        <span className="text-gray-500 dark:text-gray-400">Supplier Cost (from Gamevion, not editable): </span>
-        <span className="font-medium text-gray-800 dark:text-white/90">RM {(pkg.cost_price / 100).toFixed(2)}</span>
+      <div className="mb-4 rounded-lg bg-subtle px-3 py-2 text-sm">
+        <span className="text-ink-muted">Supplier Cost (from Gamevion, not editable): </span>
+        <span className="font-medium text-ink">RM {(pkg.cost_price / 100).toFixed(2)}</span>
       </div>
 
       {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">
+        <p className="mb-4 rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">
           {error}
         </p>
       )}
 
       {confirmingDelete ? (
         <div className="space-y-4">
-          <p className="text-sm text-gray-700 dark:text-gray-300">
+          <p className="text-sm text-ink">
             Delete <span className="font-medium">{pkg.name}</span> from the catalog? This cannot be undone.
           </p>
           <div className="flex items-center justify-end gap-3">

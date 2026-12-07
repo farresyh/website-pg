@@ -87,6 +87,8 @@ import {
 } from "@/components/ui/dialog";
 import { Times as CloseIcon } from "@primeicons/react/times";
 import { Switch } from "@/components/ui/switch";
+import { Input } from "@/components/ui/input";
+import { SegmentedControl } from "@/components/reports/ReportKit";
 
 /**
  * ADR-094 decision 13: the deactivate-cascade confirm — shown only
@@ -132,11 +134,11 @@ function DeactivateCascadeDialog({
             <DialogContent>
               {pkg && (
                 <div className="space-y-4">
-                  <p className="text-sm text-gray-700 dark:text-gray-300">
+                  <p className="text-sm text-ink">
                     <span className="font-medium">{pkg.active_combo_dependents.length}</span> active combo(s) use{" "}
                     <span className="font-medium">{pkg.name}</span> — deactivating it will deactivate them too:
                   </p>
-                  <ul className="list-inside list-disc text-sm text-gray-600 dark:text-gray-400">
+                  <ul className="list-inside list-disc text-sm text-ink-muted">
                     {pkg.active_combo_dependents.map((c) => (
                       <li key={c.id}>{c.name}</li>
                     ))}
@@ -193,7 +195,7 @@ function MarkupCell({ pkg, onUpdate }: { pkg: GamePackage; onUpdate: (markupPerc
           type="text"
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          className="h-9 w-20 rounded-lg border border-gray-300 px-2 pr-5 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+          className="h-9 w-20 rounded-lg border border-border-control px-2 pr-5 text-sm bg-surface text-ink focus:outline-2 focus:outline-offset-[-1px] focus:outline-focus-ring"
         />
         <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-ink-subtle">%</span>
       </div>
@@ -234,7 +236,7 @@ function DenominationCell({ pkg, onUpdate }: { pkg: GamePackage; onUpdate: (deno
         value={value}
         onChange={(e) => setValue(e.target.value)}
         placeholder="—"
-        className="h-9 w-16 rounded-lg border border-gray-300 px-2 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+        className="h-9 w-16 rounded-lg border border-border-control px-2 text-sm bg-surface text-ink focus:outline-2 focus:outline-offset-[-1px] focus:outline-focus-ring"
       />
       <Button size="small" disabled={saving} onClick={handleUpdate}>
         {saving ? "…" : "Update"}
@@ -270,7 +272,7 @@ function CatalogCodeCell({ pkg, onUpdate }: { pkg: GamePackage; onUpdate: (catal
         value={value}
         onChange={(e) => setValue(e.target.value.toUpperCase())}
         placeholder="—"
-        className="h-9 w-16 rounded-lg border border-gray-300 px-2 text-sm dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
+        className="h-9 w-16 rounded-lg border border-border-control px-2 text-sm bg-surface text-ink focus:outline-2 focus:outline-offset-[-1px] focus:outline-focus-ring"
       />
       <Button size="small" disabled={saving} onClick={handleUpdate}>
         {saving ? "…" : "Update"}
@@ -570,15 +572,15 @@ export default function GamesPage() {
       <div>
         <button
           onClick={() => setSelected(null)}
-          className="mb-4 text-sm text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white"
+          className="mb-4 text-sm text-ink-muted hover:text-ink"
         >
           ← Back to games
         </button>
 
         <div className="mb-6 flex items-center justify-between">
           <div>
-            <h1 className="text-xl font-semibold text-gray-800 dark:text-white/90">{selected.name}</h1>
-            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            <h1 className="text-xl font-semibold text-ink">{selected.name}</h1>
+            <p className="mt-1 text-sm text-ink-muted">
               {selected.category ?? "Uncategorized"} — {selected.is_active ? "Active" : "Inactive"}
               {isLoginGame(selected) && " — Login game (manual supplier)"}
             </p>
@@ -599,29 +601,29 @@ export default function GamesPage() {
         </div>
 
         {(error ?? listError) && (
-          <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">
+          <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">
             {error ?? listError}
           </p>
         )}
 
-        <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
+        <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
           <div className="max-w-full overflow-x-auto">
             <DataTable data={packages ?? []} dataKey="id" loading={packageList.loading}>
               <DataTableTableContainer>
                 <DataTableTable>
-                  <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
+                  <DataTableTHead className="border-b border-border">
                     <DataTableTHeadRow>
-                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Status</DataTableTHeadCell>
-                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Package</DataTableTHeadCell>
-                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Denomination</DataTableTHeadCell>
-                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Catalog Code</DataTableTHeadCell>
-                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Cost Price</DataTableTHeadCell>
-                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Markup %</DataTableTHeadCell>
-                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Affiliate Price</DataTableTHeadCell>
-                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Actions</DataTableTHeadCell>
+                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Status</DataTableTHeadCell>
+                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Package</DataTableTHeadCell>
+                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Denomination</DataTableTHeadCell>
+                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Catalog Code</DataTableTHeadCell>
+                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Cost Price</DataTableTHeadCell>
+                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Markup %</DataTableTHeadCell>
+                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Affiliate Price</DataTableTHeadCell>
+                      <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Actions</DataTableTHeadCell>
                     </DataTableTHeadRow>
                   </DataTableTHead>
-                  <DataTableTBody className="divide-y divide-gray-100 dark:divide-gray-800">
+                  <DataTableTBody className="divide-y divide-border">
                     {({ item }) => {
                       const pkg = item as unknown as GamePackage;
 
@@ -631,7 +633,7 @@ export default function GamesPage() {
                             <Switch checked={pkg.is_active} onChange={() => handleToggleStatus(pkg)} />
                           </DataTableCell>
                           <DataTableCell className="px-5 py-4 text-theme-sm">
-                            <span className="font-medium text-gray-800 dark:text-white/90">{pkg.name}</span>
+                            <span className="font-medium text-ink">{pkg.name}</span>
                             {pkg.is_combo && <Tag severity="info">Combo</Tag>}
                             {!pkg.is_combo && !pkg.supplier_active && (
                               <Tag severity="warn">Non-Active</Tag>
@@ -644,7 +646,7 @@ export default function GamesPage() {
                             {pkg.active_combo_dependents.length > 0 && (
                               <>
                                 <br />
-                                <span className="text-theme-xs text-amber-600 dark:text-amber-400">
+                                <span className="text-theme-xs text-warning-ink">
                                   Used by {pkg.active_combo_dependents.length} combo(s)
                                 </span>
                               </>
@@ -664,12 +666,12 @@ export default function GamesPage() {
                               onUpdate={(catalogCode) => handleUpdateCatalogCode(pkg, catalogCode)}
                             />
                           </DataTableCell>
-                          <DataTableCell className="px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">
+                          <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">
                             {formatRm(pkg.cost_price)}
                             {isLoginGame(selected) && !pkg.is_combo && (
                               <>
                                 <br />
-                                <button type="button" className="text-theme-xs text-brand-500 hover:underline" onClick={() => setEditingCost(pkg)}>
+                                <button type="button" className="text-theme-xs text-cyan-ink hover:underline" onClick={() => setEditingCost(pkg)}>
                                   Edit cost
                                 </button>
                               </>
@@ -678,7 +680,7 @@ export default function GamesPage() {
                           <DataTableCell className="px-5 py-4 text-theme-sm">
                             {/* A combo is priced from its components or its override (Edit Combo), never a typed markup. */}
                             {pkg.is_combo ? (
-                              <span className="text-gray-500 dark:text-gray-400">{pkg.markup_percent}%</span>
+                              <span className="text-ink-muted">{pkg.markup_percent}%</span>
                             ) : (
                               <MarkupCell
                                 key={`${pkg.id}-${pkg.markup_percent}`}
@@ -687,7 +689,7 @@ export default function GamesPage() {
                               />
                             )}
                           </DataTableCell>
-                          <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-gray-800 dark:text-white/90">
+                          <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-ink">
                             {formatRm(pkg.standard_selling_price)}
                           </DataTableCell>
                           <DataTableCell className="px-5 py-4 text-theme-sm">
@@ -707,7 +709,7 @@ export default function GamesPage() {
               </DataTableTableContainer>
             </DataTable>
             {packages?.length === 0 && (
-              <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">
+              <p className="p-6 text-center text-sm text-ink-muted">
                 {isLoginGame(selected)
                   ? "No packages yet — use Add Package."
                   : "No packages yet — add some via Product Manager (/middleware/product-manager)."}
@@ -761,8 +763,8 @@ export default function GamesPage() {
     <div>
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-gray-800 dark:text-white/90">Games & Packages</h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+          <h1 className="text-xl font-semibold text-ink">Games & Packages</h1>
+          <p className="mt-1 text-sm text-ink-muted">
             Review, edit, and manage what&apos;s promoted from Product Manager.
           </p>
         </div>
@@ -777,59 +779,54 @@ export default function GamesPage() {
       </div>
 
       {(error ?? listError) && (
-        <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">
+        <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">
           {error ?? listError}
         </p>
       )}
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <input
-          type="text"
-          placeholder="Search games…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="h-11 w-full max-w-sm rounded-lg border border-gray-300 px-4 py-2.5 text-sm shadow-theme-xs focus:border-brand-300 focus:outline-hidden focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
-        />
-        <div className="flex gap-2">
-          {(["all", "active", "inactive"] as const).map((s) => (
-            <button
-              key={s}
-              onClick={() => setStatus(s)}
-              className={`rounded-lg px-3 py-1.5 text-sm capitalize ${status === s ? "bg-brand-500 text-white" : "bg-gray-100 text-gray-600 dark:bg-white/5 dark:text-gray-400"}`}
-            >
-              {s}
-            </button>
-          ))}
+        <div className="w-full max-w-sm">
+          <Input type="search" placeholder="Search games…" aria-label="Search games" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
+        <SegmentedControl
+          label="Status"
+          value={status}
+          onChange={setStatus}
+          options={[
+            { value: "all", label: "All" },
+            { value: "active", label: "Active" },
+            { value: "inactive", label: "Inactive" },
+          ]}
+        />
       </div>
 
       <LoginGameModal mode={loginGameMode} onClose={() => setLoginGameMode(null)} onCreate={handleCreateLoginGame} onSaveSchema={handleSaveSchema} />
 
-      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
+      <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
         <div className="max-w-full overflow-x-auto">
           <DataTable data={games ?? []} dataKey="id" loading={gameList.loading}>
             <DataTableTableContainer>
               <DataTableTable>
-                <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
+                <DataTableTHead className="border-b border-border">
                   <DataTableTHeadRow>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Name</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Category</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Packages</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Status</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Actions</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Name</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Category</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Packages</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Status</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Actions</DataTableTHeadCell>
                   </DataTableTHeadRow>
                 </DataTableTHead>
-                <DataTableTBody className="divide-y divide-gray-100 dark:divide-gray-800">
+                <DataTableTBody className="divide-y divide-border">
                   {({ item }) => {
                     const game = item as unknown as Game;
 
                     return (
                       <DataTableRow key={game.id}>
-                        <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-gray-800 dark:text-white/90">
+                        <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-ink">
                           {game.name} {isLoginGame(game) && <Tag severity="info">Login</Tag>}
                         </DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">{game.category ?? "—"}</DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">{game.packages_count ?? 0}</DataTableCell>
+                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{game.category ?? "—"}</DataTableCell>
+                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{game.packages_count ?? 0}</DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm">
                           <Tag severity={game.is_active ? "success" : "secondary"}>
                             {game.is_active ? "Active" : "Inactive"}
@@ -848,7 +845,7 @@ export default function GamesPage() {
             </DataTableTableContainer>
           </DataTable>
           {games?.length === 0 && (
-            <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">No games found.</p>
+            <p className="p-6 text-center text-sm text-ink-muted">No games found.</p>
           )}
         </div>
       </div>
