@@ -15,7 +15,7 @@ import { Plus } from "@primeicons/react/plus";
 import { Button } from "@/components/ui/button";
 import { Tag } from "@/components/ui/tag";
 import { notify } from "@/components/ui/toast";
-import { KpiCard, Pending, ReportCard, ReportTable, type ReportColumn } from "@/components/reports/ReportKit";
+import { KpiCard, Pending, ReportCard, ReportTable, SegmentedControl, type ReportColumn } from "@/components/reports/ReportKit";
 import CampaignSettingsCard from "@/components/campaigns/CampaignSettingsCard";
 import { FeeForm, FormDialog } from "@/components/campaigns/CampaignForms";
 import { useRange } from "@/components/campaigns/RangeFilter";
@@ -24,6 +24,8 @@ import { ApiError } from "@/lib/api-client";
 import { createCampaign, listCampaigns, rm, termsLabel, verdictLabel, type CampaignSettings, type CampaignSummary } from "@/lib/campaigns";
 
 const profitOf = (s: CampaignSummary["range"]) => s.redeemed.profit_sen + s.attributed_only.profit_sen;
+// Same rule as Campaign::hasEnded(): an end date that has arrived.
+const hasEnded = (c: CampaignSummary) => c.ended_at !== null && new Date(c.ended_at) <= new Date();
 
 export default function CampaignsPage() {
   const router = useRouter();
@@ -32,6 +34,8 @@ export default function CampaignsPage() {
   const [settings, setSettings] = useState<CampaignSettings | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  // The table's own view; the KPI cards above still count every campaign in the range.
+  const [view, setView] = useState<"active" | "ended">("active");
 
   const load = useCallback(() => {
     listCampaigns(range).then(
@@ -54,6 +58,8 @@ export default function CampaignsPage() {
 
   const total = (pick: (c: CampaignSummary) => number) => (campaigns ?? []).reduce((sum, c) => sum + pick(c), 0);
   const scope = isAllTime ? "All time" : "In this range";
+  const ended = (campaigns ?? []).filter(hasEnded);
+  const active = (campaigns ?? []).filter((c) => !hasEnded(c));
 
   const columns: ReportColumn<CampaignSummary>[] = [
     {
@@ -66,7 +72,7 @@ export default function CampaignsPage() {
           </Link>
           <p className="text-theme-xs text-ink-muted">
             {c.codes.length > 0 ? c.codes.join(", ") : "No codes yet"}
-            {c.ended_at && <span> · Ended</span>}
+            {hasEnded(c) && <span> · Ended</span>}
           </p>
         </div>
       ),
@@ -130,8 +136,28 @@ export default function CampaignsPage() {
             <KpiCard label="Link clicks" value={total((c) => c.range.clicks).toLocaleString()} sub={`${total((c) => c.range.redemptions)} codes redeemed`} />
           </div>
 
-          <ReportCard title="All campaigns" subtitle={`${scope}. Net and verdict are all time.`} flush>
-            <ReportTable columns={columns} rows={campaigns} rowKey={(c) => c.id} empty="No campaigns yet. Create one for each KOL you pay." />
+          <ReportCard
+            title="Campaigns"
+            subtitle={`${scope}. Net and verdict are all time.`}
+            actions={
+              <SegmentedControl
+                label="Campaign status"
+                value={view}
+                onChange={setView}
+                options={[
+                  { value: "active", label: `Active (${active.length})` },
+                  { value: "ended", label: `Ended (${ended.length})` },
+                ]}
+              />
+            }
+            flush
+          >
+            <ReportTable
+              columns={columns}
+              rows={view === "active" ? active : ended}
+              rowKey={(c) => c.id}
+              empty={view === "active" ? "No active campaigns. Create one for each KOL you pay." : "No campaign has ended."}
+            />
           </ReportCard>
 
           {settings && <CampaignSettingsCard key={JSON.stringify(settings)} settings={settings} onSaved={(s) => { setSettings(s); load(); }} />}

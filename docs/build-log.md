@@ -2420,6 +2420,12 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 
 **Verified.** `php artisan test` 4746/4746 (4 example tests removed, 1 reset-date test added, red first); storefront `tsc`, `lint`, `npm test` 106.
 
+## 2026-12-07 — Campaigns table: Active / Ended pill
+
+**Why.** The founder wanted to see the running campaigns without the ended ones.
+
+**What.** The Campaigns table header has the Reports `SegmentedControl` (Active, default / Ended, each with a count); ended = `ended_at` has arrived, the rule of `Campaign::hasEnded()`. The KPI cards still sum every campaign in the range. The row's "· Ended" mark follows the same rule (a future end date used to show it). Checked in a local browser with one campaign of each kind.
+
 ## 2026-12-07 — Settings in four tabs; one support WhatsApp number
 
 **Why.** The founder asked whether Settings' seven tabs could be combined, and confirmed the two WhatsApp numbers (Store's support number, Reseller inactivity's reactivation number) are the same.
