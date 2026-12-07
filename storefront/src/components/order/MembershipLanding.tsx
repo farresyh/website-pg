@@ -3,154 +3,202 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowDown, ArrowRight, CaretDown, Check } from "@phosphor-icons/react/dist/ssr";
+import { ArrowDown, ArrowRight, ArrowUp, CaretDown, Check, Diamond, Star } from "@phosphor-icons/react/dist/ssr";
 import type { MembershipExample, MembershipOffer, MembershipOfferPlan } from "@/lib/membership";
-import { comparePlans, formatRm, SPEND_DEFAULT_RM } from "@/lib/membership-calculator";
+import { comparePlans, formatRm, freePackage, perDayCeilingSen, SPEND_DEFAULT_RM, SPEND_PICKS_RM, type PlanEstimate } from "@/lib/membership-calculator";
 import Button from "@/components/ui/Button";
-import MembershipCalculator from "@/components/order/MembershipCalculator";
 
 /**
- * The signed-out /membership page (ADR-055 2026-11-07 addendum). Mobile
- * first, because most customers are on a phone: the offer and one real
- * price come first, the email only after a plan is chosen. Every number
- * comes from the offer endpoint; the copy states the real rules (ADR-027,
- * ADR-068): 30 days paid once, no auto-renewal, quota spent at member
- * prices, and an order over the remaining quota pays the regular price.
+ * The signed-out /membership page, v3.1 (2026-12-07 design handoff). One
+ * look: a per-day price, three facts, one comparison with a column per
+ * pass, then the steps. Every number comes from the offer endpoint; the
+ * copy states the real rules (ADR-027, ADR-068): 30 days paid once, no
+ * auto-renewal, and the member price on up to each pass's quota.
  */
 export default function MembershipLanding({ offer, onSignIn }: { offer: MembershipOffer; onSignIn: (planId: number | null) => void }) {
   const [spendRm, setSpendRm] = useState(SPEND_DEFAULT_RM);
-  const { best, featured, estimates } = useMemo(() => comparePlans(offer.plans, spendRm), [offer.plans, spendRm]);
+  const [ownAmount, setOwnAmount] = useState(false);
+  const { estimates, best } = useMemo(() => comparePlans(offer.plans, spendRm), [offer.plans, spendRm]);
+  const cheapest = offer.plans.reduce<MembershipOfferPlan | null>((low, plan) => (low === null || plan.feeRm < low.feeRm ? plan : low), null);
 
-  const calculatorRef = useRef<HTMLElement>(null);
+  const heroCtaRef = useRef<HTMLAnchorElement>(null);
+  const compareRef = useRef<HTMLElement>(null);
   const finalCtaRef = useRef<HTMLElement>(null);
-  const [pastCalculator, setPastCalculator] = useState(false);
-  const [atEnd, setAtEnd] = useState(false);
+  const [heroGone, setHeroGone] = useState(false);
+  const [inView, setInView] = useState({ compare: false, final: false });
 
-  // The sticky button appears once the calculator's own button has gone up
-  // behind the header, and leaves when the final call to action arrives.
-  // The huge margins make "above the viewport" count as intersecting, so a
-  // jump straight past a section still fires.
+  // Mobile sticky bar: once the hero's button has scrolled up out of view,
+  // and not while the comparison or the final call to action is on screen.
   useEffect(() => {
-    const past = new IntersectionObserver(([entry]) => setPastCalculator(!entry.isIntersecting), { rootMargin: "-120px 0px 100000px 0px" });
-    const end = new IntersectionObserver(([entry]) => setAtEnd(entry.isIntersecting), { rootMargin: "100000px 0px 0px 0px" });
-    if (calculatorRef.current) past.observe(calculatorRef.current);
-    if (finalCtaRef.current) end.observe(finalCtaRef.current);
+    const hero = new IntersectionObserver(([e]) => setHeroGone(!e.isIntersecting && e.boundingClientRect.top < 0));
+    const sections = new IntersectionObserver((entries) =>
+      setInView((now) => {
+        const next = { ...now };
+        for (const e of entries) next[e.target === compareRef.current ? "compare" : "final"] = e.isIntersecting;
+        return next;
+      }),
+    );
+    if (heroCtaRef.current) hero.observe(heroCtaRef.current);
+    if (compareRef.current) sections.observe(compareRef.current);
+    if (finalCtaRef.current) sections.observe(finalCtaRef.current);
     return () => {
-      past.disconnect();
-      end.disconnect();
+      hero.disconnect();
+      sections.disconnect();
     };
   }, []);
 
-  const example = offer.examples[0] ?? null;
-  const cheapest = offer.plans.reduce<MembershipOfferPlan | null>((low, plan) => (low === null || plan.feeRm < low.feeRm ? plan : low), null);
-  // The hero's example shows the deepest saving; the fee line stays the entry price.
-  const topPlan = offer.plans.reduce<MembershipOfferPlan | null>(
-    (top, plan) => (top === null || (plan.realSavingsPercent ?? 0) > (top.realSavingsPercent ?? 0) ? plan : top),
-    null,
-  );
-  const topPlanIndex = topPlan ? offer.plans.indexOf(topPlan) : 0;
+  if (cheapest === null) return null;
+  const perDaySen = Math.round((cheapest.feeRm * 100) / 30);
 
   return (
-    <div className="mx-auto flex max-w-[1200px] flex-col gap-12 px-4 py-6 lg:gap-20 lg:py-14">
-      <section className="grid gap-8 lg:grid-cols-[1fr_520px] lg:items-center">
-        <div className="flex flex-col items-start gap-4">
+    <div className="mx-auto flex max-w-[1200px] flex-col gap-14 px-4 py-6 lg:gap-24 lg:py-14">
+      <section className="grid gap-8 lg:grid-cols-[1fr_490px] lg:items-center lg:gap-14">
+        <div className="flex flex-col items-start gap-5">
           <span className="rounded-md border-2 border-ink bg-warning px-3 py-1 font-display text-xs font-bold uppercase tracking-[0.08em] text-on-warning">
-            Membership
+            Pekan Pass · Membership
           </span>
-          <h1 className="font-display text-[38px] font-bold uppercase leading-[1.05] tracking-tight lg:text-[56px]">
-            Pay less on every <span className="whitespace-nowrap">top-up.</span>
+          <h1 className="font-display text-[36px] font-bold uppercase leading-[1.05] tracking-tight lg:text-[52px]">
+            Under {perDayCeilingSen(cheapest.feeRm)} sen a day. Every top-up costs less.
           </h1>
-          <p className="text-[15px] leading-normal text-on-surface-variant lg:text-lg">
-            Become a member and pay less for your top-ups.
-            {cheapest && (
-              <>
-                {" "}
-                <span className="font-semibold text-on-surface">From RM{cheapest.feeRm.toFixed(2)} for 30 days</span>, plus a small payment fee.
-              </>
-            )}
+          <p className="max-w-[540px] text-[15px] leading-normal text-on-surface-variant lg:text-lg">
+            Pay once and member prices show up at checkout. Like a Weekly Pass in your game, but for all your top-ups.
           </p>
 
-          {example && topPlan && (
-            <div className="w-full lg:hidden">
-              <SampleReceipt example={example} plan={topPlan} planIndex={topPlanIndex} />
-            </div>
-          )}
+          <ol className="grid w-full grid-cols-3 gap-2 lg:flex lg:items-center lg:gap-3">
+            <HeroTile step="1 · Pay once" value={`RM${cheapest.feeRm.toFixed(2)}`} note={`+ ~${Math.round((cheapest.lowestChargeRm - cheapest.feeRm) * 100)} sen fee`} />
+            <ArrowRight size={20} weight="bold" aria-hidden className="hidden shrink-0 lg:block" />
+            <HeroTile step="2 · Active" value="30 DAYS" note="No auto-renew" />
+            <ArrowRight size={20} weight="bold" aria-hidden className="hidden shrink-0 lg:block" />
+            <HeroTile step="3 · Every top-up" value={`-${cheapest.realSavingsPercent ?? 0}%`} note="Member price" highlight />
+          </ol>
 
-          <a
-            href="#calculator"
-            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-md border-2 border-ink bg-primary px-6 py-3 font-display text-[15px] font-bold uppercase tracking-wide text-on-primary neo neo-hover transition-all lg:w-auto"
-          >
-            See how much you save <ArrowDown size={16} weight="bold" />
-          </a>
-
-          <button
-            type="button"
-            onClick={() => onSignIn(null)}
-            className="min-h-11 text-sm font-semibold text-on-surface underline underline-offset-2"
-          >
-            Already a member? Sign in
-          </button>
-
-          <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-medium text-on-surface-variant">
-            {["No password", "No auto-renewal", "Secure payment"].map((item) => (
-              <li key={item} className="flex items-center gap-1">
-                <Check size={14} weight="bold" className="text-success" /> {item}
-              </li>
-            ))}
-          </ul>
+          <div className="flex w-full flex-col items-center gap-3 lg:flex-row lg:gap-6">
+            <a
+              ref={heroCtaRef}
+              href="#compare"
+              className="flex min-h-12 w-full items-center justify-center gap-2 rounded-md border-2 border-ink bg-primary px-6 py-3 font-display text-[15px] font-bold uppercase tracking-wide text-on-primary neo neo-hover transition-all lg:w-auto"
+            >
+              See how much you save <ArrowDown size={16} weight="bold" />
+            </a>
+            <button type="button" onClick={() => onSignIn(null)} className="min-h-11 text-sm font-semibold text-on-surface underline underline-offset-2">
+              Already a member? Sign in
+            </button>
+          </div>
         </div>
 
-        {example && topPlan &&
-          (offer.isPrimaryBrand ? (
-            <div className="relative hidden h-[440px] overflow-hidden rounded-lg border-2 border-ink bg-warning neo-lg lg:block">
-              <Image src="/images/membership/mascot-pointing.png" alt="" width={397} height={760} priority className="absolute -bottom-3 left-6 h-[430px] w-auto" />
-              <p className={`absolute right-6 top-8 w-[230px] ${BUBBLE_CLASS}`}>
-                You could be paying less.
-                <span aria-hidden className="absolute -left-[9px] top-8 size-4 rotate-45 border-b-2 border-l-2 border-ink bg-surface-container-lowest" />
-              </p>
-              <div className="absolute bottom-7 right-6 w-[268px]">
-                <SampleReceipt example={example} plan={topPlan} planIndex={topPlanIndex} />
-              </div>
-            </div>
-          ) : (
-            // Another brand's panel: its own theme tint, and no PekanGame mascot.
-            <div className="hidden h-[440px] flex-col justify-center gap-5 rounded-lg border-2 border-ink bg-primary-fixed px-14 neo-lg lg:flex">
-              <p className={BUBBLE_CLASS}>You could be paying less.</p>
-              <SampleReceipt example={example} plan={topPlan} planIndex={topPlanIndex} />
-            </div>
+        <div className="relative hidden h-[440px] overflow-hidden rounded-lg border-2 border-ink bg-primary-fixed neo-lg lg:block">
+          {offer.isPrimaryBrand && (
+            <Image src="/images/membership/mascot-pointing.png" alt="" width={397} height={760} priority className="absolute -bottom-3 left-10 h-[430px] w-auto" />
+          )}
+          <p className="absolute right-6 top-6 flex size-28 rotate-12 items-center justify-center rounded-full border-2 border-ink bg-warning text-center font-display text-base font-bold uppercase leading-tight text-on-warning neo-sm">
+            30-day
+            <br />
+            pass
+          </p>
+          <div className="absolute bottom-6 right-6 w-[230px] rounded-lg border-2 border-ink bg-surface-container-lowest p-3.5 text-sm neo-sm">
+            <p className="font-display text-[11px] font-bold uppercase tracking-wide">{cheapest.name}, per day</p>
+            <p className="mt-1.5 flex justify-between text-on-surface-variant">
+              Pay once <span className="font-mono">RM{cheapest.feeRm.toFixed(2)}</span>
+            </p>
+            <p className="flex justify-between font-semibold">
+              Active <span className="font-mono text-primary-on-surface">30 days</span>
+            </p>
+            <p className="mt-2 inline-block rounded-full bg-tertiary px-2.5 py-0.5 font-display text-[11px] font-bold uppercase text-on-tertiary">≈ {perDaySen} sen a day</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="compare" ref={compareRef} className="scroll-mt-32">
+        <h2 className="font-display text-[28px] font-bold uppercase leading-tight tracking-tight lg:text-[40px]">How much do you save?</h2>
+
+        <div className="mt-5 flex flex-wrap items-center gap-2.5">
+          <span className="w-full text-[15px] font-semibold lg:mr-2 lg:w-auto">I top up per month:</span>
+          {SPEND_PICKS_RM.map((pick) => (
+            <button
+              key={pick}
+              type="button"
+              aria-pressed={!ownAmount && pick === spendRm}
+              onClick={() => {
+                setOwnAmount(false);
+                setSpendRm(pick);
+              }}
+              className={`min-h-11 min-w-24 rounded-md border-2 border-ink px-4 font-mono text-lg font-bold ${
+                !ownAmount && pick === spendRm ? "bg-nav text-on-nav neo-sm" : "bg-surface-container-lowest text-on-surface"
+              }`}
+            >
+              RM{pick}
+            </button>
           ))}
-      </section>
+          {ownAmount && (
+            <label className="flex min-h-11 items-center gap-1 rounded-md border-2 border-ink bg-surface-container-lowest px-3 font-mono text-lg font-bold neo-sm">
+              RM
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={10000}
+                autoFocus
+                value={spendRm}
+                onChange={(e) => setSpendRm(Math.min(10000, Math.max(0, Number(e.target.value) || 0)))}
+                aria-label="Your monthly top-up in RM"
+                className="w-24 bg-transparent outline-none"
+              />
+            </label>
+          )}
+        </div>
 
-      <section id="calculator" ref={calculatorRef} className="scroll-mt-32">
-        <Heading title="How much will you save?" subtitle="Pick how much you top up in a month." />
-        <MembershipCalculator spendRm={spendRm} onSpendChange={setSpendRm} best={best} estimates={estimates} example={example} onChoosePlan={onSignIn} />
-        <p className="mt-3 text-[13px] text-on-surface-variant">
-          These are estimates. What you save depends on what you buy. Membership cost uses the lowest payment fee.
+        <p className="mt-4 inline-block rounded-md border-2 border-ink bg-warning/25 px-4 py-2 text-[15px] font-semibold">
+          {best ? `Top up RM${spendRm} a month? ${best.plan.name} saves the most.` : `Top up RM${spendRm} a month? You don't need a pass yet.`}
         </p>
-      </section>
 
-      {offer.examples.length > 0 && (
-        <section>
-          <Heading title="See the difference" subtitle="Same top-up, lower price. Popular packages today, with and without a membership." />
-          <PriceComparison examples={offer.examples} plans={offer.plans} />
-        </section>
-      )}
+        <div className="mt-6 grid gap-5 lg:grid-cols-3">
+          <Column
+            title="No pass"
+            description="Regular price"
+            paidRm={spendRm}
+            note="No pass fee"
+            saving={
+              best === null ? <SavingBox label="RM0 pass fee" sub="Top up as usual for now" highlight /> : <SavingBox label="Save RM0.00" sub="Regular price every time" muted />
+            }
+            action={
+              <Button href="/" variant={best === null ? "primary" : "outline"} className="w-full justify-center">
+                Continue without a pass
+              </Button>
+            }
+            isBest={best === null}
+          />
+          {estimates.map((estimate) => (
+            <PlanColumn key={estimate.plan.id} estimate={estimate} spendRm={spendRm} isBest={estimate === best} examples={offer.examples} onChoose={() => onSignIn(estimate.plan.id)} />
+          ))}
+        </div>
+
+        <div className="mt-4 flex flex-col gap-2 text-[13px] text-on-surface-variant lg:flex-row lg:items-start lg:justify-between lg:gap-8">
+          <p>Example only. Uses today&apos;s member prices and the lowest payment fee; a free package is one of our best sellers at the regular price. Your real total shows at checkout.</p>
+          <button
+            type="button"
+            onClick={() => setOwnAmount(true)}
+            className="min-h-11 shrink-0 self-start text-left font-semibold text-primary-on-surface underline underline-offset-2 lg:min-h-0"
+          >
+            Work it out yourself →
+          </button>
+        </div>
+      </section>
 
       <section>
-        <Heading title="How it works" />
-        <ol className="grid gap-3 lg:grid-cols-3 lg:gap-6">
+        <h2 className="font-display text-[28px] font-bold uppercase leading-tight tracking-tight lg:text-[40px]">Get it in 3 steps</h2>
+        <ol className="mt-5 grid gap-4 lg:grid-cols-3 lg:gap-6">
           {[
-            ["Pick a plan", "The calculator above shows which one suits you."],
-            ["Check your email", "We send you a code. No password to remember."],
-            ["Pay once, then pay less", "One payment covers 30 days. Sign in with your email and member prices show up at checkout."],
+            ["Choose a pass", offer.plans.map((plan) => plan.name).join(" or ") + "."],
+            ["Sign in with email", "We send you a code. No password."],
+            ["Pay once, save right away", "Member prices show up at checkout."],
           ].map(([title, body], index) => (
-            <li key={title} className="flex gap-3 rounded-lg border-2 border-ink bg-surface-container-lowest p-4 neo lg:flex-col lg:p-6">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-secondary-container font-display font-bold text-on-secondary-container">
+            <li key={title} className="flex items-center gap-4 rounded-lg border-2 border-ink bg-surface-container-lowest p-5">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-ink bg-secondary-container font-display text-lg font-bold text-on-secondary-container">
                 {index + 1}
               </span>
               <div>
                 <p className="font-display text-[17px] font-bold">{title}</p>
-                <p className="mt-1 text-sm leading-normal text-on-surface-variant">{body}</p>
+                <p className="text-sm leading-normal text-on-surface-variant">{body}</p>
               </div>
             </li>
           ))}
@@ -158,38 +206,51 @@ export default function MembershipLanding({ offer, onSignIn }: { offer: Membersh
       </section>
 
       <section>
-        <Heading title="Membership questions" />
-        <div className="flex flex-col gap-3">
-          {faqs(offer.plans).map(({ question, answer }, index) => (
-            <details key={question} open={index === 0} className="group rounded-lg border-2 border-ink bg-surface-container-lowest neo">
-              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 p-4 font-display text-[15px] font-bold lg:p-5">
-                {question}
-                <CaretDown size={18} weight="bold" className="shrink-0 transition-transform group-open:rotate-180" />
-              </summary>
-              <p className="px-4 pb-4 text-sm leading-relaxed text-on-surface-variant lg:px-5 lg:pb-5">{answer}</p>
-            </details>
+        <ul className="grid gap-4 lg:grid-cols-3 lg:gap-6">
+          {[
+            ["Pay once only", "No hidden monthly charges."],
+            ["No auto-renew", "After 30 days, you decide whether to renew."],
+            ["No password", "Sign in with a code we email you."],
+          ].map(([title, body]) => (
+            <li key={title} className="rounded-lg border-2 border-ink bg-nav p-6 text-on-nav neo">
+              <p className="flex items-center gap-2 font-display text-xl font-bold uppercase">
+                <Check size={20} weight="bold" className="text-warning" /> {title}
+              </p>
+              <p className="mt-1 text-[15px]">{body}</p>
+            </li>
           ))}
-        </div>
+        </ul>
+
+        <details id="faq" className="group mt-5">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1 text-[15px] font-semibold text-primary-on-surface underline underline-offset-2">
+            More questions? Refunds, which games, when the limit runs out
+            <CaretDown size={14} weight="bold" className="shrink-0 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="mt-3 flex flex-col gap-3">
+            {faqs(offer.plans).map(({ question, answer }) => (
+              <div key={question} className="rounded-lg border-2 border-ink bg-surface-container-lowest p-4 lg:p-5">
+                <p className="font-display text-[15px] font-bold">{question}</p>
+                <p className="mt-1.5 text-sm leading-relaxed text-on-surface-variant">{answer}</p>
+              </div>
+            ))}
+          </div>
+        </details>
       </section>
 
       <section ref={finalCtaRef} className="flex flex-col gap-5 rounded-lg border-2 border-ink bg-primary p-6 text-on-primary neo lg:flex-row lg:items-center lg:justify-between lg:p-10">
         <div>
-          <p className="font-display text-[32px] font-bold uppercase leading-tight tracking-tight">{best ? "Ready to pay less?" : "Not sure yet?"}</p>
-          <p className="mt-1 text-[15px]">
-            {best
-              ? `With ${best.plan.name}, you'd have about ${formatRm(best.netRm)} left after paying for membership.`
-              : `Try ${featured.plan.name} for 30 days, from ${formatRm(featured.chargeRm)}. You pay once, and it never renews by itself.`}
-          </p>
+          <p className="font-display text-[32px] font-bold uppercase leading-tight tracking-tight lg:text-[40px]">Ready to pay less?</p>
+          <p className="mt-1 text-[15px] lg:text-lg">Pay once, save on every top-up for 30 days.</p>
         </div>
-        <button type="button" onClick={() => onSignIn(featured.plan.id)} className={FINAL_BUTTON_CLASS}>
-          {best ? "Subscribe to" : "Try"} {featured.plan.name} <ArrowRight size={16} weight="bold" />
-        </button>
+        <a href="#compare" className={FINAL_BUTTON_CLASS}>
+          Choose a pass <ArrowUp size={16} weight="bold" />
+        </a>
       </section>
 
-      {pastCalculator && !atEnd && (
+      {heroGone && !inView.compare && !inView.final && (
         <div className="fixed inset-x-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-40 lg:hidden">
-          <Button onClick={() => onSignIn(featured.plan.id)} className="w-full justify-center">
-            {best ? `Subscribe to ${best.plan.name}` : `Try ${featured.plan.name} for 30 days`} <ArrowRight size={16} weight="bold" />
+          <Button href="#compare" className="w-full justify-center">
+            Choose a pass · from RM{cheapest.feeRm.toFixed(2)}
           </Button>
         </div>
       )}
@@ -197,105 +258,118 @@ export default function MembershipLanding({ offer, onSignIn }: { offer: Membersh
   );
 }
 
-const BUBBLE_CLASS =
-  "rounded-lg border-2 border-ink bg-surface-container-lowest px-5 py-4 font-display text-[22px] font-bold uppercase leading-tight text-on-surface neo-sm";
-
 const FINAL_BUTTON_CLASS =
-  "flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-md border-2 border-ink bg-warning px-6 py-3 font-display text-[15px] font-bold uppercase tracking-wide text-on-warning neo-sm";
+  "flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-md border-2 border-ink bg-warning px-7 py-3 font-display text-[15px] font-bold uppercase tracking-wide text-on-warning neo-sm";
 
-function Heading({ title, subtitle }: { title: string; subtitle?: string }) {
+function HeroTile({ step, value, note, highlight = false }: { step: string; value: string; note: string; highlight?: boolean }) {
   return (
-    <div className="mb-5 border-b-2 border-ink pb-3">
-      <h2 className="font-display text-[26px] font-bold uppercase leading-tight tracking-tight lg:text-headline-lg">{title}</h2>
-      {subtitle && <p className="mt-1.5 text-[15px] text-on-surface-variant">{subtitle}</p>}
+    <li className={`flex flex-col rounded-lg border-2 border-ink p-2.5 neo-sm lg:min-w-[150px] lg:p-3.5 ${highlight ? "bg-warning text-on-warning" : "bg-surface-container-lowest"}`}>
+      <span className="font-display text-[10px] font-bold uppercase tracking-wide">{step}</span>
+      <span className="mt-0.5 font-mono text-xl font-bold lg:text-[28px]">{value}</span>
+      <span className={`text-[11px] lg:text-xs ${highlight ? "" : "text-on-surface-variant"}`}>{note}</span>
+    </li>
+  );
+}
+
+function SavingBox({ label, sub, muted = false, highlight = false }: { label: string; sub: React.ReactNode; muted?: boolean; highlight?: boolean }) {
+  return (
+    <div className={`rounded-md border-2 border-ink px-4 py-3 ${highlight ? "bg-warning/25" : "bg-surface-container"}`}>
+      <p className={`font-display text-[26px] font-bold uppercase leading-tight ${muted ? "text-on-surface-variant" : ""}`}>{label}</p>
+      <p className={`text-sm font-semibold ${highlight ? "text-on-surface" : "text-on-surface-variant"}`}>{sub}</p>
     </div>
   );
 }
 
-function SampleReceipt({ example, plan, planIndex }: { example: MembershipExample; plan: MembershipOfferPlan; planIndex: number }) {
-  const memberRm = example.memberRm[planIndex];
-
+function Column({
+  title,
+  description,
+  quota,
+  regularRm,
+  paidRm,
+  note,
+  saving,
+  action,
+  isBest,
+}: {
+  title: string;
+  description: string;
+  quota?: string;
+  regularRm?: number;
+  paidRm: number;
+  note: string;
+  saving: React.ReactNode;
+  action: React.ReactNode;
+  isBest: boolean;
+}) {
   return (
-    <div className="rounded-lg border-2 border-ink bg-surface-container-lowest p-3.5 neo-sm">
-      <p className="font-display text-xs font-bold uppercase tracking-wide">
-        {example.gameName} · {example.packageName}
+    <div
+      className={`relative flex flex-col gap-1 rounded-lg bg-surface-container-lowest p-6 ${
+        isBest ? "border-[3px] border-ink shadow-[6px_6px_0_var(--color-primary)]" : "border-2 border-ink neo"
+      }`}
+    >
+      {isBest && (
+        <span className="absolute -top-3.5 left-5 flex items-center gap-1 rounded-sm border-2 border-ink bg-warning px-2 py-0.5 font-display text-[11px] font-bold uppercase tracking-wide text-on-warning">
+          <Star size={11} weight="fill" /> Best for you
+        </span>
+      )}
+      <p className="font-display text-xl font-bold uppercase">{title}</p>
+      <p className="text-[15px] text-on-surface-variant">{description}</p>
+      {quota && <p className="text-[13px] text-on-surface-variant">{quota}</p>}
+      <p className="mt-2 font-display text-xs font-bold uppercase tracking-[0.08em] text-on-surface-variant">You pay</p>
+      <p className="flex items-baseline gap-2.5">
+        {regularRm !== undefined && <span className="font-mono text-base font-bold text-on-surface-variant line-through">RM{regularRm}</span>}
+        <span className="font-mono text-[38px] font-bold leading-tight">{formatRm(paidRm)}</span>
       </p>
-      <div className="mt-2 flex items-center justify-between gap-3 text-sm text-on-surface-variant">
-        Regular <span className="font-mono line-through">{formatRm(example.regularRm)}</span>
-      </div>
-      <div className="flex items-center justify-between gap-3 text-sm font-semibold">
-        {plan.name} member <span className="font-mono text-lg font-bold text-primary-on-surface">{formatRm(memberRm)}</span>
-      </div>
-      <p className="mt-1.5 inline-block rounded-full border border-ink bg-warning px-2.5 py-0.5 font-display text-[11px] font-bold uppercase tracking-wide text-on-warning">
-        You save {formatRm(example.regularRm - memberRm)}
-      </p>
+      <p className="mb-3 text-[13px] text-on-surface-variant">{note}</p>
+      {saving}
+      <div className="mt-auto pt-3">{action}</div>
     </div>
   );
 }
 
-function savedLabel(regularRm: number, memberRm: number): string {
-  return `-${((1 - memberRm / regularRm) * 100).toFixed(1)}%`;
-}
+function PlanColumn({
+  estimate,
+  spendRm,
+  isBest,
+  examples,
+  onChoose,
+}: {
+  estimate: PlanEstimate;
+  spendRm: number;
+  isBest: boolean;
+  examples: MembershipExample[];
+  onChoose: () => void;
+}) {
+  const { plan, chargeRm, paidRm, breakEvenRm } = estimate;
+  const savedRm = spendRm - paidRm;
+  const free = savedRm > 0 ? freePackage(examples, savedRm) : null;
 
-function PriceComparison({ examples, plans }: { examples: MembershipExample[]; plans: MembershipOfferPlan[] }) {
   return (
-    <>
-      <div className="flex flex-col gap-3 lg:hidden">
-        {examples.slice(0, 3).map((example) => (
-          <div key={`${example.gameName}-${example.packageName}`} className="rounded-lg border-2 border-ink bg-surface-container-lowest p-4 neo">
-            <p className="font-display text-[15px] font-bold">
-              {example.gameName} · {example.packageName}
-            </p>
-            <dl className="mt-3 grid grid-cols-3 gap-2">
-              <div>
-                <dt className="font-display text-[11px] font-bold uppercase tracking-wide text-on-surface-variant">Regular</dt>
-                <dd className="font-mono text-[15px] text-on-surface-variant">{formatRm(example.regularRm)}</dd>
-              </div>
-              {plans.map((plan, index) => (
-                <div key={plan.id}>
-                  <dt className="font-display text-[11px] font-bold uppercase tracking-wide">
-                    {plan.name} <span className="text-on-surface-variant">{savedLabel(example.regularRm, example.memberRm[index])}</span>
-                  </dt>
-                  <dd className="font-mono text-[15px] font-bold text-primary-on-surface">{formatRm(example.memberRm[index])}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        ))}
-      </div>
-
-      <div className="hidden overflow-hidden rounded-lg border-2 border-ink bg-surface-container-lowest neo lg:block">
-        <table className="w-full border-collapse text-left">
-          <thead>
-            <tr className="border-b-2 border-ink bg-surface-container-high font-display text-xs font-bold uppercase tracking-wide">
-              <th className="p-4">Package</th>
-              <th className="p-4">Regular price</th>
-              {plans.map((plan) => (
-                <th key={plan.id} className="p-4">
-                  {plan.name} member
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-ink/15">
-            {examples.map((example) => (
-              <tr key={`${example.gameName}-${example.packageName}`}>
-                <td className="p-4 font-medium">
-                  {example.gameName} · {example.packageName}
-                </td>
-                <td className="p-4 font-mono text-on-surface-variant">{formatRm(example.regularRm)}</td>
-                {plans.map((plan, index) => (
-                  <td key={plan.id} className="p-4 font-mono font-bold">
-                    {formatRm(example.memberRm[index])}{" "}
-                    <span className="text-xs font-semibold text-on-surface-variant">{savedLabel(example.regularRm, example.memberRm[index])}</span>
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </>
+    <Column
+      title={plan.name}
+      description={`RM${plan.feeRm.toFixed(2)} · 30 days · -${plan.realSavingsPercent ?? 0}%`}
+      quota={`Member price on up to RM${plan.quotaRm.toFixed(0)} of top-ups`}
+      regularRm={savedRm > 0 ? spendRm : undefined}
+      paidRm={paidRm}
+      note={`Includes the ${formatRm(chargeRm)} pass`}
+      saving={
+        savedRm > 0 ? (
+          <SavingBox
+            label={`Save ${formatRm(savedRm)}`}
+            sub={free ? <span className="flex items-center gap-1.5"><Diamond size={13} weight="fill" /> ≈ a free {free.packageName}</span> : "on top of the pass"}
+            highlight={isBest}
+          />
+        ) : (
+          <SavingBox label={`${formatRm(-savedRm)} more`} sub={breakEvenRm !== null ? `Pays off above RM${breakEvenRm} a month` : "Not worth it at this amount"} muted />
+        )
+      }
+      action={
+        <Button onClick={onChoose} variant={isBest ? "primary" : "outline"} className="w-full justify-center">
+          Choose {plan.name}
+        </Button>
+      }
+      isBest={isBest}
+    />
   );
 }
 
@@ -304,8 +378,8 @@ function faqs(plans: MembershipOfferPlan[]): { question: string; answer: React.R
 
   return [
     {
-      question: "How long does membership last?",
-      answer: `30 days from the day you join. In that time you get member prices on up to ${limits}. Your limit fills up again every 30 days while you're a member.`,
+      question: "How long does a pass last?",
+      answer: `30 days from the day you join. In that time you get member prices on up to ${limits} of top-ups.`,
     },
     {
       question: "Will it charge me again?",

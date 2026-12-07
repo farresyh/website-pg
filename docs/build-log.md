@@ -2383,3 +2383,18 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 
 **Deviation from the agreed card states.** The "quota used up · resets" note sits once under the quota strip, not on each card: with no quota left the catalog sends no member price, so a card can't tell a game with member pricing from one without.
 
+## 2026-12-07 — Signed-out `/membership` rebuilt to the v3.1 design (English)
+
+**Why.** Visitors did not understand membership: too much text, the fee hidden in a sentence, a calculator that asked them to think. The founder's v3.1 handoff (FigCraft, 2026-12-07) explains it in one look.
+
+**Built (`feature/membership-page-v3-1`, stacked on the partial-quota branch).** `MembershipLanding` follows the handoff's section order: hero ("Under N sen a day", from the cheapest pass's fee; three tiles), the comparison (RM100 / RM300 / RM600 chips plus "Work it out yourself" for any amount; a column per pass beside "No pass"; best column = cheapest month, else "No pass"), 3 steps, 3 fact cards, the FAQ folded behind its link, the final call to action and the mobile sticky bar. Every number comes from `/api/membership/offer`; pass names are the plans' own names. `MembershipCalculator.tsx`, the price table and the hero sample receipt are gone; `lib/membership-calculator.ts` keeps the existing quota-aware estimate (it already matched ADR-027's 2026-12-07 partial rule), now with `lib/membership-calculator.test.ts`. Each pass column states its quota ("Member price on up to RM605 of top-ups"), the fix for the customer who learnt of it only after paying.
+
+**Deviations from the handoff, on purpose.**
+- The designer's formula caps the regular-price spend at the quota; the page uses the system's (quota in member-price RM, ADR-027 decision 7), so RM600 on the cheaper pass reads a few ringgit differently from the PNG.
+- "≈ 140 free diamonds" became "≈ a free {package}": the dearest of the offer's best-selling example packages the saving covers, so no MLBB-specific list is hard-coded. Shown only when one fits.
+- The fact cards' cyan heading fails contrast on `nav` in four themes (1.0–1.4:1), so the tick uses `warning` (an already-tested pair) and the heading `on-nav`.
+- The pale-yellow box's small text is `on-surface`: `on-surface-variant` on 25% warning fell to 4.23–4.30:1 in three dark themes.
+- No new hero art: the existing mascot, on PekanGame only.
+
+**Verified.** Storefront `tsc`, `lint`, `npm test` (105 pass); Playwright on the dev server at 1440 and 390 wide: RM100 / RM300 / RM600 states against the PNGs, the custom amount, the sticky bar over the steps, "Choose" opening the subscribe step with that pass; no page errors.
+

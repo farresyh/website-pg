@@ -1,61 +1,57 @@
-import type { MembershipOfferPlan } from "@/lib/membership";
+import type { MembershipExample, MembershipOfferPlan } from "@/lib/membership";
 
 /**
- * The signed-out /membership page's estimate (ADR-055 2026-11-07
- * addendum). Display only: the real price is always computed server-side
- * at checkout. A plan's quota is spent in member prices (ADR-027 decision
- * 7), so the spend is converted before the cap is applied, and the fee is
- * the least the customer can really pay, payment fee included. The fee is
- * always shown beside the saving, and the break-even stays visible: the
- * page leads with what a plan gives, it never hides what it costs.
+ * The signed-out /membership comparison (v3.1). Display only: the real price
+ * is always computed server-side at checkout. A plan's quota is spent in
+ * member prices (ADR-027 decision 7) and an order past it gets the discount
+ * on the quota's share (ADR-027 2026-12-07 addendum), so the spend is
+ * converted before the cap. The pass costs its lowest real charge, payment
+ * fee included, and is counted inside what the customer pays.
  */
-export const SPEND_MIN_RM = 100;
-export const SPEND_MAX_RM = 1000;
+export const SPEND_PICKS_RM = [100, 300, 600];
 export const SPEND_DEFAULT_RM = 300;
-export const SPEND_PICKS_RM = [100, 200, 300, 600];
 
 export interface PlanEstimate {
   plan: MembershipOfferPlan;
   savingRm: number;
   chargeRm: number;
-  netRm: number;
-  /** The monthly spend where the saving covers the fee; null if the plan's cap comes first. */
+  /** The month's top-ups at member price, plus the pass. */
+  paidRm: number;
+  /** The monthly spend where the saving covers the pass; null if the cap comes first. */
   breakEvenRm: number | null;
 }
 
 export function estimatePlan(plan: MembershipOfferPlan, spendRm: number): PlanEstimate {
   const rate = (plan.realSavingsPercent ?? 0) / 100;
   const chargeRm = plan.lowestChargeRm;
-  const memberSpendRm = spendRm * (1 - rate);
-  const savingRm = (Math.min(memberSpendRm, plan.quotaRm) * rate) / (1 - rate);
+  const savingRm = rate >= 1 ? 0 : (Math.min(spendRm * (1 - rate), plan.quotaRm) * rate) / (1 - rate);
   const breakEvenRm = rate > 0 ? chargeRm / rate : null;
 
   return {
     plan,
     savingRm,
     chargeRm,
-    netRm: savingRm - chargeRm,
-    breakEvenRm: breakEvenRm !== null && breakEvenRm * (1 - rate) <= plan.quotaRm ? Math.round(breakEvenRm) : null,
+    paidRm: spendRm - savingRm + chargeRm,
+    breakEvenRm: breakEvenRm !== null && breakEvenRm * (1 - rate) <= plan.quotaRm ? Math.ceil(breakEvenRm) : null,
   };
 }
 
-export interface PlanComparison {
-  /** The plan that leaves the most after its fee, when one pays for itself at this spend. */
-  best: PlanEstimate | null;
-  /** The plan the page leads with: `best`, else the one that pays for itself soonest. */
-  featured: PlanEstimate;
-  /** Featured plan first. */
-  estimates: PlanEstimate[];
+/** One column per plan; `best` is the cheapest month, or null when no pass beats paying the regular price. */
+export function comparePlans(plans: MembershipOfferPlan[], spendRm: number): { estimates: PlanEstimate[]; best: PlanEstimate | null } {
+  const estimates = plans.map((plan) => estimatePlan(plan, spendRm));
+  const cheapest = estimates.reduce<PlanEstimate | null>((low, e) => (low === null || e.paidRm < low.paidRm ? e : low), null);
+
+  return { estimates, best: cheapest !== null && cheapest.paidRm < spendRm ? cheapest : null };
 }
 
-export function comparePlans(plans: MembershipOfferPlan[], spendRm: number): PlanComparison {
-  const estimates = plans.map((plan) => estimatePlan(plan, spendRm));
-  const byNet = [...estimates].sort((a, b) => b.netRm - a.netRm);
-  const best = byNet[0].netRm > 0 ? byNet[0] : null;
-  const soonest = [...estimates].sort((a, b) => (a.breakEvenRm ?? Infinity) - (b.breakEvenRm ?? Infinity))[0];
-  const featured = best ?? soonest;
+/** The hero's "Under N sen a day": the next 5 sen above the cheapest pass's daily fee. */
+export function perDayCeilingSen(feeRm: number): number {
+  return Math.floor((feeRm * 100) / 30 / 5) * 5 + 5;
+}
 
-  return { best, featured, estimates: [featured, ...estimates.filter((estimate) => estimate !== featured)] };
+/** The dearest best-selling package the saving would pay for, at its regular price. */
+export function freePackage(examples: MembershipExample[], savingRm: number): MembershipExample | null {
+  return examples.filter((e) => e.regularRm <= savingRm).reduce<MembershipExample | null>((top, e) => (top === null || e.regularRm > top.regularRm ? e : top), null);
 }
 
 export function formatRm(amountRm: number): string {
