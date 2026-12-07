@@ -678,3 +678,14 @@ Grilled with the founder the same day (Q1–Q5).
 **Rationale.** One drawing serves three languages; files in the repo, no upload system (the 2026-12-06 decision).
 
 **Consequence to track.** The card says "TikTok or Shorts": YouTube must ship before the launch, or the line changes. The kit's TikTok avatar and 1024 px app icon are used outside the repo (TikTok App Review, TikTok profile); the 120 px icon is for Google's OAuth consent screen.
+
+### 2026-12-07 addendum — a clipper stays signed in for 30 days, across tabs
+
+**Context.** Preparing the TikTok App Review demo, the founder signed in, closed the tab, opened a new one and was signed out. The clipper token lived in `sessionStorage` like the partner portal's (ADR-009), which the browser clears when the tab closes, while the presence cookie stayed: the new tab looked signed in to `proxy.ts`, then the shell found no token and sent the clipper to sign in. On a phone, TikTok's consent can also return in another tab. Clippers move no money themselves (payouts are platform-opened tickets, a bank change alerts the admin), so the portal's per-tab rule costs them more than it protects.
+
+**Decision (founder, 2026-12-07: 30 days).**
+- **H1. The clipper token lives in `localStorage`** (`lib/clip/session.ts`): every tab of the clippers host shares it and it survives a restart. A sign-out in one tab reaches the others by the `storage` event. The partner portal keeps `sessionStorage` (ADR-009). The Google and TikTok nonces stay per tab (M5, E2).
+- **H2. A clipper token carries its own expiry, 30 days** (`ClipperAuthController::SESSION_DAYS`), and the presence cookie lasts as long (`CLIP_SESSION_DAYS`). Signing out deletes the token at once; suspension and closure delete every token as before.
+- **H3. Token lifetime is one rule in one place.** Sanctum's blanket `expiration` is off (`null`); the token callback in `AppServiceProvider` judges a token with its own `expires_at` by that (Sanctum already checks it), and every other token by `sanctum.default_token_minutes` (12 hours, the old value). Partner tokens therefore keep their 12 hours; an impersonation token keeps its hour; admins still never authenticate by token (ADR-121).
+
+**Consequence to track.** A clipper who signs in on someone else's device stays signed in there for up to 30 days unless they sign out. Any new kind of token without its own expiry gets the 12-hour default.

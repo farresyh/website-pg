@@ -59,7 +59,13 @@ return [
     // session and redirecting to /login instead of every page growing its
     // own handling. Since ADR-121 admins don't use tokens at all (cookie
     // session); this now bounds affiliate/reseller-portal tokens.
-    'expiration' => env('SANCTUM_TOKEN_EXPIRATION_MINUTES', 720),
+    // ADR-148 2026-12-07 addendum: Sanctum's own blanket check is off (null) so a token that
+    // carries its own `expires_at` (a clipper's 30 days) is judged by that alone. The 12 hours
+    // still bound every token without one: AppServiceProvider's token callback applies
+    // `default_token_minutes` below.
+    'expiration' => null,
+
+    'default_token_minutes' => (int) env('SANCTUM_TOKEN_EXPIRATION_MINUTES', 720),
 
     /*
     |--------------------------------------------------------------------------

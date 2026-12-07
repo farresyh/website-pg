@@ -497,9 +497,14 @@ class AppServiceProvider extends ServiceProvider
     {
         // ADR-121: an admin is authenticated by the `web` cookie session
         // only, never a bearer token, so a leftover or stolen admin token
-        // can't skip MFA. Affiliate tokens are unaffected.
+        // can't skip MFA. ADR-148 2026-12-07 addendum: a token without its
+        // own `expires_at` lives `sanctum.default_token_minutes` (12 h); one
+        // with it (a clipper's 30 days, an impersonation's hour) is judged
+        // by it, which Sanctum's `$isValid` already checks.
         Sanctum::authenticateAccessTokensUsing(
-            fn ($token, bool $isValid) => $isValid && ! $token->tokenable instanceof AdminUser,
+            fn ($token, bool $isValid) => $isValid
+                && ! $token->tokenable instanceof AdminUser
+                && ($token->expires_at !== null || $token->created_at->gt(now()->subMinutes(config('sanctum.default_token_minutes')))),
         );
 
         // ADR-039 decision 7: listens to spatie/laravel-backup's own raw
