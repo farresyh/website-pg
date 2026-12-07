@@ -78,8 +78,8 @@ export default function RedirectsPage() {
     <div>
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-gray-800 dark:text-white/90">Redirects</h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Exact-path 301/302 redirects, tracked by hit count.</p>
+          <h1 className="text-xl font-semibold text-ink">Redirects</h1>
+          <p className="mt-1 text-sm text-ink-muted">Exact-path 301/302 redirects, tracked by hit count.</p>
         </div>
         <Button size="small" onClick={() => { setEditing(null); setModalOpen(true); }}>
           <PlusIcon />
@@ -88,36 +88,36 @@ export default function RedirectsPage() {
       </div>
 
       {listError && (
-        <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{listError}</p>
+        <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{listError}</p>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
+      <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
         <div className="max-w-full overflow-x-auto">
           <DataTable data={redirects ?? []} dataKey="id" loading={list.loading}>
             <DataTableTableContainer>
               <DataTableTable>
-                <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
+                <DataTableTHead className="border-b border-border">
                   <DataTableTHeadRow>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">From</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">To</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Status</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Hits</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Actions</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">From</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">To</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Status</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Hits</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Actions</DataTableTHeadCell>
                   </DataTableTHeadRow>
                 </DataTableTHead>
-                <DataTableTBody className="divide-y divide-gray-100 dark:divide-gray-800">
+                <DataTableTBody className="divide-y divide-border">
                   {({ item }) => {
                     const r = item as unknown as Redirect;
 
                     return (
                       <DataTableRow key={r.id}>
-                        <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-gray-800 dark:text-white/90">{r.from_path}</DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">{r.to_path}</DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">{r.status_code}</DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">{r.hit_count}</DataTableCell>
+                        <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-ink">{r.from_path}</DataTableCell>
+                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{r.to_path}</DataTableCell>
+                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{r.status_code}</DataTableCell>
+                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{r.hit_count}</DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm">
                           <div className="flex gap-3">
-                            <button type="button" className="text-brand-500 hover:underline" onClick={() => { setEditing(r); setModalOpen(true); }}>Edit</button>
+                            <button type="button" className="text-cyan-ink hover:underline" onClick={() => { setEditing(r); setModalOpen(true); }}>Edit</button>
                             <button type="button" className="text-danger-ink hover:underline" disabled={deletingId === r.id} onClick={() => handleDelete(r)}>Delete</button>
                           </div>
                         </DataTableCell>
@@ -129,7 +129,7 @@ export default function RedirectsPage() {
             </DataTableTableContainer>
           </DataTable>
 
-          {redirects?.length === 0 && <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">No redirects yet.</p>}
+          {redirects?.length === 0 && <p className="p-6 text-center text-sm text-ink-muted">No redirects yet.</p>}
         </div>
       </div>
 

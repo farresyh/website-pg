@@ -78,8 +78,8 @@ export default function FaqPage() {
     <div>
       <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-gray-800 dark:text-white/90">FAQ</h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+          <h1 className="text-xl font-semibold text-ink">FAQ</h1>
+          <p className="mt-1 text-sm text-ink-muted">
             Shown on the homepage and order status page of every brand, and read by search engines and AI assistants. Use <code>{"{store_name}"}</code> for the store name.
           </p>
         </div>
@@ -90,37 +90,37 @@ export default function FaqPage() {
       </div>
 
       {listError && (
-        <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{listError}</p>
+        <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{listError}</p>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
+      <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
         <div className="max-w-full overflow-x-auto">
           <DataTable data={faqs ?? []} dataKey="id" loading={list.loading}>
             <DataTableTableContainer>
               <DataTableTable>
-                <DataTableTHead className="border-b border-gray-100 dark:border-gray-800">
+                <DataTableTHead className="border-b border-border">
                   <DataTableTHeadRow>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">#</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Question</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Status</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-gray-500 dark:text-gray-400">Actions</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">#</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Question</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Status</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Actions</DataTableTHeadCell>
                   </DataTableTHeadRow>
                 </DataTableTHead>
-                <DataTableTBody className="divide-y divide-gray-100 dark:divide-gray-800">
+                <DataTableTBody className="divide-y divide-border">
                   {({ item }) => {
                     const f = item as unknown as Faq;
 
                     return (
                       <DataTableRow key={f.id}>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">{f.sort_order}</DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-gray-800 dark:text-white/90">
+                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{f.sort_order}</DataTableCell>
+                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink">
                           <p className="font-medium">{f.question}</p>
-                          <p className="mt-1 line-clamp-2 text-gray-500 dark:text-gray-400">{f.answer}</p>
+                          <p className="mt-1 line-clamp-2 text-ink-muted">{f.answer}</p>
                         </DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-gray-500 dark:text-gray-400">{f.is_active ? "Shown" : "Hidden"}</DataTableCell>
+                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{f.is_active ? "Shown" : "Hidden"}</DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm">
                           <div className="flex gap-3">
-                            <button type="button" className="text-brand-500 hover:underline" onClick={() => { setEditing(f); setModalOpen(true); }}>Edit</button>
+                            <button type="button" className="text-cyan-ink hover:underline" onClick={() => { setEditing(f); setModalOpen(true); }}>Edit</button>
                             <button type="button" className="text-danger-ink hover:underline" disabled={deletingId === f.id} onClick={() => handleDelete(f)}>Delete</button>
                           </div>
                         </DataTableCell>
@@ -132,7 +132,7 @@ export default function FaqPage() {
             </DataTableTableContainer>
           </DataTable>
 
-          {faqs?.length === 0 && <p className="p-6 text-center text-sm text-gray-500 dark:text-gray-400">No questions yet — the FAQ section is hidden on the storefront.</p>}
+          {faqs?.length === 0 && <p className="p-6 text-center text-sm text-ink-muted">No questions yet — the FAQ section is hidden on the storefront.</p>}
         </div>
       </div>
 

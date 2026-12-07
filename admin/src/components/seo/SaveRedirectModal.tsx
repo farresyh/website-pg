@@ -55,10 +55,10 @@ function Fields({ redirect, onClose, onSubmit }: Omit<Props, "isOpen">) {
 
   return (
     <>
-      <p className="mb-5 text-sm text-gray-500 dark:text-gray-400">Exact-path matching only — no regex.</p>
+      <p className="mb-5 text-sm text-ink-muted">Exact-path matching only — no regex.</p>
 
       {error && (
-        <p className="mb-4 rounded-lg bg-error-50 px-3 py-2 text-sm text-error-600 dark:bg-error-500/15 dark:text-error-400">{error}</p>
+        <p className="mb-4 rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{error}</p>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4">

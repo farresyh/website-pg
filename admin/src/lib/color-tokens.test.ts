@@ -108,6 +108,9 @@ test("no palette shades or dark: colour overrides in restyled folders", () => {
     "components/games",
     "app/admin/membership",
     "components/membership",
+    "app/admin/customer-analytics",
+    "app/admin/seo",
+    "components/seo",
   ];
   const LEGACY = /(?<![\w-])(?:[a-z-]+:)*(?:text|bg|border|ring|outline|divide|placeholder|fill|stroke|from|via|to)-[a-z]+(?:-[a-z]+)*-\d{2,3}(?:\/[\w.[\]]+)?(?![\w-])|(?<![\w-])dark:(?:text|bg|border|ring|outline|divide|placeholder)-[\w/[\].-]+|(?<![\w-])(?:[a-z-]+:)*bg-white(?![\w-])/g;
   const hits = RESTYLED.flatMap((dir) => sourceFiles(join(SRC, dir))).flatMap((file) =>

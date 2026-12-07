@@ -43,7 +43,7 @@ const STATUS_TAG: Record<GameContentStatus, { severity: "success" | "warn" | "da
   empty: { severity: "danger", label: "Empty" },
 };
 
-const CARD = "rounded-2xl border border-border bg-surface p-5";
+const CARD = "rounded-lg border border-border bg-surface p-5";
 
 interface ContentForm {
   summary: string;
@@ -144,7 +144,7 @@ export default function GameSeoEditPage() {
   return (
     <div>
       <div className="mb-6">
-        <Link href="/admin/seo/games" className="text-sm text-brand-500 hover:underline">← Back to Game SEO</Link>
+        <Link href="/admin/seo/games" className="text-sm text-cyan-ink hover:underline">← Back to Game SEO</Link>
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <h1 className="text-xl font-semibold text-ink">{game.name}</h1>
           <Tag severity={status.severity}>{status.label}</Tag>
@@ -154,7 +154,7 @@ export default function GameSeoEditPage() {
         </div>
       </div>
 
-      {error && <p className="mb-4 rounded-lg bg-error-50 px-4 py-3 text-sm text-error-600">{error}</p>}
+      {error && <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{error}</p>}
 
       <div className="space-y-6">
         <div className={CARD}>
