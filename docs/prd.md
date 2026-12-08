@@ -619,7 +619,7 @@ Unscheduled ideas, not on the backlog:
 **Still open:**
 
 - Blacklist data source: internal chargeback history only, or also manually curated from known fraud reports? Needs a policy for false-positive appeal.
-- Multi-region payment routing (other countries → their own gateway). Malaysia now runs on two gateways per method (CHIP, HitPay; ADR-022). Curlec is approved but not built; region plans: §16 item 117.
+- Multi-region payment routing (other countries → their own gateway). Malaysia now runs on two gateways per method (CHIP, HitPay; ADR-022). Curlec is approved but not built; regions: ADR-154, §16 item 117.
 
 ---
 
@@ -871,7 +871,7 @@ before building.
 - **11** Sentry (error tracking) is still not set up. Details below.
 
 **D. Waiting on a trigger: don't build early**
-- **212** HitPay payout sync (PR 3b, [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md)): trigger is HitPay's first real payout (RM5 minimum, expected about 2026-12-08 to 12-09). The charge-event 404 fix (#972) was released in #985. Details below.
+- **212** HitPay payout sync (PR 3b, [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md)): trigger is HitPay's first real payout (RM5 minimum, expected about 2026-12-08 to 12-09). The charge-event 404 fix (#972) was released in #985. Its grill also takes ADR-154 decision 15 (settlement currency and amount, the FX line). Details below.
 - **202** Supplier cutoff and Price Sync revamp ([ADR-147](./adr/ADR-147-supplier-cutoff-and-price-sync-revamp.md)): the flap-churn review ran 2026-12-06 (no change needed); open only for the first real rc 58 hold. Details below.
 - **178** SEO Search Console checks on 2026-12-09 and 2027-01-06 ([ADR-140](./adr/ADR-140-seo-meta-strategy-and-game-content.md)). Details below.
 - **187** Night Market's six-week success check (ADR-141 decision 29), due about 2027-01-09. Details below.
@@ -898,9 +898,21 @@ before building.
 - **104** Reseller wallet top-up KPIs (how often, how much). Its trigger (item 28) has fallen.
 - **151** A partner sandbox (test-type reseller API key), its own money-critical ADR. Its trigger (item 146) has fallen.
 - **152** Refresh the admin sandbox (`/middleware/sandbox`) for wallet and combo orders; do it with item 151, which shares `FakeSupplierAdapter`.
+- **117** Multi-region storefront ([ADR-154](./adr/ADR-154-multi-region-storefront.md), Accepted 2026-12-08, founder): Singapore (SGD, PayNow) and the Philippines (PHP, QR Ph, GCash) through HitPay, per brand, owned brands first. Build after item 212, which carries the settlement-currency fields and the FX line (ADR-154 decision 15). Before opening: the founder sets PHP membership prices from a simulation, the lawyer checks the region clauses, and a trusted payer in Singapore makes the first payment. Phase 2 (USD by card) waits on Curlec's answers and item 214. Details below.
 - **194** Leader and agents on a Telegram bot ([ADR-143](./adr/ADR-143-leader-agent-telegram-bot.md), Proposed, founder, 2026-11-18): a reseller becomes a leader with their own agents (agent balances, leader markup, top-ups paid to the leader). Gated on the founder confirming demand with resellers. Details below.
 
 ## Details
+
+117. **Multi-region storefront (founder, 2026-10-17; reopened 2026-12-08).**
+     Design: [ADR-154](./adr/ADR-154-multi-region-storefront.md), grilled in
+     seven rounds and stress-tested by four code-trace forks (build-log
+     2026-12-08). Open before or at the build:
+     - [ ] item 212's grill includes `settlement_currency` / `settlement_amount_minor` and the FX line
+     - [ ] Curlec's answers (international cards, USD, PayPal fees, 3D Secure, chargebacks) for phase 2; the founder sends the email
+     - [ ] PHP (and SGD) membership prices: simulate on real data, then the founder sets them
+     - [ ] lawyer: region clauses in Terms, Privacy and Refund Policy
+     - [ ] HitPay: cross-border methods switched on under Settings → Payment Methods and enabled for the API integration
+     - [ ] first real SGD payment by the founder's trusted payer; record `exchange_rate`, `home_currency_amount` and the FX difference
 
 206. **Invoices for resellers (founder, 2026-11-26).** A reseller may ask for
     an invoice for their own books and tax. ADR-131 decision 8 issues a
@@ -1346,18 +1358,6 @@ before building.
 - **Older closed items** (closed before 2026-11-06): moved verbatim to `docs/build-log-archive.md`, in the sections "PRD narrative moved 2026-10-12", "PRD §16 closed items moved 2026-10-16", "PRD §16 closed items moved 2026-11-26" and "PRD §16 closed items moved 2026-12-06". Item numbers stay stable; search the archive by number.
 
 ## Parked by founder decision — not scheduled
-
-- **117 Storefront in more languages and currencies** (founder, 2026-10-17;
-  parked 2026-11-01). The storefront is English-only and prices are MYR-only
-  (CHIP and HitPay, per method; a region would add its own gateway through
-  `PaymentGatewayFactory`, ADR-022). Wanted when the business expands abroad, not soon. Needs its
-  own ADR and grill: display vs charge currency, FX source, gateway per
-  region, per-brand language, and how ledger and reports stay in MYR.
-  **2026-11-29 (founder):** include a region suggestion like Codashop's: read
-  the visitor's country from Vercel's `x-vercel-ip-country` header (never
-  stored) and offer a popup to switch region, not a forced redirect (a
-  forced IP redirect hides the other regions from Googlebot). ADR-151's
-  `currency` follows the region then.
 
 - **66 Combo edit-composition.** A combo is never edited: to change one,
   create a new combo and deactivate the old one (the founder's workflow
