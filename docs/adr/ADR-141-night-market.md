@@ -222,3 +222,7 @@ Decided with item 85 ([ADR-068](./ADR-068-self-serve-membership-subscription-pay
 - The button goes to the OpenWA number only, through one shared storefront helper, hidden when that number is unset.
 - `nm_open` is re-checked at send time: a STOP or opt-out after queueing is not sent.
 - The STOP footer is the shared one: "Reply STOP to stop all messages from us."
+
+### 2026-12-08 addendum — Night Market shown to Standard-price buyers
+
+The order status page and both receipts now point a Standard-price buyer to Night Market (opening time, or open now). The decision and its rules are in [ADR-055](./ADR-055-membership-upsell-promo-card.md)'s 2026-12-08 addendum; nothing about the cards or their prices changes here.
