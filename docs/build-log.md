@@ -2579,3 +2579,10 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 - **Locally, outside the suite:** `GalleryImageControllerTest::test_store_rejects_a_file_over_the_dimension_limit` runs out of its 512 MB process limit (`phpunit.xml`), so it was excluded from the local run. It is unrelated to this change.
 
 **Next.** Release with the next batch. The switches default on, so the card and the email line go live on release, and the WhatsApp line goes live once the master WhatsApp switch is on, as it is now. Four weeks after release, compare the 30-day join and opt-in rate of Standard buyers, by email, with the rate before.
+## 2026-12-08 — Customer emails in solid black, for every brand
+
+**Why.** The founder saw the receipt's promo panel (item 150) in teal and asked whether the colour follows the brand. It does not. The mail theme's links, header name, primary button and panel border were all `#17879a`, a cyan set when the theme was first published (build-log-archive). Every brand's email carried it, and PekanGame's storefront is purple. The founder chose one solid black for every brand as more formal, over a per-brand colour.
+
+**Built (`fix/email-theme-black`).** `resources/views/vendor/mail/html/themes/default.css`: the eight `#17879a` uses are now `#18181b`, the theme's own heading colour. Links stay underlined, so they still read as links. This covers every customer email: order payment receipt, Membership OTP, receipt and reminder, and the Night Market opening email. Brand name, logo and domain still differ per brand.
+
+**Verified.** Mail and notification suites pass. A render of the payment receipt shows the button, links and panel border in black.
