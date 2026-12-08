@@ -539,7 +539,7 @@ final class CustomerNotificationService
         $promo = PlatformSettings::current()->buyer_promo_whatsapp_enabled
             ? app(BuyerPromo::class)->receiptLine($order, $brand['origin'])
             : null;
-        $card = OrderStatusCard::render($order, $brand).($promo === null ? '' : "\n\n{$promo['text']} {$promo['url']}");
+        $card = OrderStatusCard::render($order, $brand).($promo === null ? '' : "\n\n*{$promo['title']}*\n{$promo['text']}\n{$promo['url']}");
 
         DB::transaction(function () use ($order, $to, $card) {
             $unexplained = $to->phone === null ? null : WhatsappContact::query()

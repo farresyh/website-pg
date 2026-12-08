@@ -57,10 +57,11 @@ final class BuyerPromo
 
     /**
      * One line for a receipt: this order's saving when it clears the
-     * threshold, else Night Market, else the typical saving. Text and link
-     * apart, so the email can link the text and WhatsApp can append the URL.
+     * threshold, else Night Market, else the typical saving. A short title,
+     * the sentence and the link apart: the email sets them as a panel that
+     * names the brand's domain; WhatsApp puts each on its own line.
      *
-     * @return array{text: string, url: string}|null
+     * @return array{title: string, text: string, url: string}|null
      */
     public function receiptLine(Order $order, string $origin): ?array
     {
@@ -74,15 +75,15 @@ final class BuyerPromo
         $member = $promo['membership'];
 
         if ($member !== null && $member['saving_sen'] !== null) {
-            return ['text' => "A {$member['plan_name']} member pays ".self::rm($member['member_price_sen']).' for this order, saving '.self::rm($member['saving_sen']).'.', 'url' => "{$origin}/membership"];
+            return ['title' => 'Membership', 'text' => "A {$member['plan_name']} member pays ".self::rm($member['member_price_sen']).' for this order, saving '.self::rm($member['saving_sen']).'.', 'url' => "{$origin}/membership"];
         }
 
         if ($promo['night_market'] !== null) {
-            return ['text' => 'Night Market: discount cards picked for you, every Friday 8pm to Sunday.', 'url' => "{$origin}/night-market"];
+            return ['title' => 'Night Market', 'text' => 'Discount cards picked for you, every Friday 8pm to Sunday.', 'url' => "{$origin}/night-market"];
         }
 
         if ($member !== null && $member['typical_saving_percent'] !== null) {
-            return ['text' => "Members save about {$member['typical_saving_percent']}% on a typical top-up.", 'url' => "{$origin}/membership"];
+            return ['title' => 'Membership', 'text' => "Members save about {$member['typical_saving_percent']}% on a typical top-up.", 'url' => "{$origin}/membership"];
         }
 
         return null;

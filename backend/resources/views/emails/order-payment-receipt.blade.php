@@ -29,7 +29,13 @@ Track your order
 </x-mail::button>
 
 @if ($promoLine)
-[{{ $promoLine['text'] }}]({{ $promoLine['url'] }})
+<x-mail::panel>
+**{{ $promoLine['title'] }}**
+
+{{ $promoLine['text'] }}
+
+[See {{ $promoLine['title'] }} on {{ parse_url($promoLine['url'], PHP_URL_HOST) }} →]({{ $promoLine['url'] }})
+</x-mail::panel>
 
 @endif
 @if ($supportUrl)

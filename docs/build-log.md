@@ -2563,7 +2563,7 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 
 **Built (`feature/buyer-promo`).**
 - **`BuyerPromo`** decides eligibility and the saving: member price from the order's cost and the package markup, capped by the plan's quota, compared with what was paid after a promo.
-- **Readers:** `customerSafePayload()` (`buyer_promo`), the payment receipt email (a linked line), and the WhatsApp delivered receipt (`queueReceipt` only).
+- **Readers:** `customerSafePayload()` (`buyer_promo`), the payment receipt email (a panel: title, sentence, and a link naming the brand's domain, chosen by the founder over a linked sentence and a second button), and the WhatsApp delivered receipt (`queueReceipt` only).
 - **Settings:** three `platform_settings` columns, `buyer_promo_enabled`, `buyer_promo_whatsapp_enabled` and `buyer_promo_min_saving_sen`, set in admin Settings → Customers & orders.
 - **Storefront:** a `BuyerPromoCard` on the status page once delivered.
 

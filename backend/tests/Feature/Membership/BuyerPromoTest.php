@@ -170,19 +170,19 @@ class BuyerPromoTest extends TestCase
         $order = $this->order();
 
         $this->assertSame(
-            ['text' => 'A Pass Sultan member pays RM20.90 for this order, saving RM2.10.', 'url' => 'https://pekangame.space/membership'],
+            ['title' => 'Membership', 'text' => 'A Pass Sultan member pays RM20.90 for this order, saving RM2.10.', 'url' => 'https://pekangame.space/membership'],
             $promo->receiptLine($order->fresh(), 'https://pekangame.space/'),
         );
 
         PlatformSettings::current()->update(['buyer_promo_min_saving_sen' => 300]);
         $this->assertSame(
-            ['text' => 'Night Market: discount cards picked for you, every Friday 8pm to Sunday.', 'url' => 'https://pekangame.space/night-market'],
+            ['title' => 'Night Market', 'text' => 'Discount cards picked for you, every Friday 8pm to Sunday.', 'url' => 'https://pekangame.space/night-market'],
             $promo->receiptLine($order->fresh(), 'https://pekangame.space'),
         );
 
         PlatformSettings::current()->update(['night_market_enabled' => false]);
         $this->assertSame(
-            ['text' => 'Members save about 9.1% on a typical top-up.', 'url' => 'https://pekangame.space/membership'],
+            ['title' => 'Membership', 'text' => 'Members save about 9.1% on a typical top-up.', 'url' => 'https://pekangame.space/membership'],
             $promo->receiptLine($order->fresh(), 'https://pekangame.space'),
         );
     }
@@ -203,6 +203,9 @@ class BuyerPromoTest extends TestCase
         $html = app(Markdown::class)->render('emails.order-payment-receipt', $data)->toHtml();
 
         $this->assertStringContainsString('href="https://pekangame.space/membership"', $html);
+        // Option A (founder, 2026-12-08): a panel whose link names the brand's own domain.
+        $this->assertStringContainsString('See Membership on pekangame.space', $html);
+        $this->assertStringContainsString('class="panel"', $html);
         $this->assertStringContainsString('saving RM2.10', $html);
     }
 
@@ -218,8 +221,7 @@ class BuyerPromoTest extends TestCase
         $service->orderStatusCard($order->fresh(), WhatsAppRecipient::phone('60123456789'), 'm-1');
 
         $rows = CustomerNotification::query()->get()->keyBy('event');
-        $this->assertStringContainsString('saving RM2.10. ', $rows['delivered_receipt']->message);
-        $this->assertStringContainsString('/membership', $rows['delivered_receipt']->message);
+        $this->assertStringContainsString("*Membership*\nA Pass Sultan member pays RM20.90 for this order, saving RM2.10.\n".config('services.storefront.url'), $rows['delivered_receipt']->message);
         $this->assertStringEndsWith(CustomerNotificationService::STOP_FOOTER, $rows['delivered_receipt']->message);
         $this->assertStringNotContainsString('/membership', $rows['status_card']->message);
     }
