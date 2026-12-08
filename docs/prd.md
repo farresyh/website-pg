@@ -1247,7 +1247,7 @@ before building.
      - [x] security review against `foundation-security.md` §5a: done 2026-12-06, every finding fixed in #990 and #991, released in #993
      - [x] SEO/GEO (ADR-148 SEO/GEO addendum): released in #993
      - [ ] Search Console for `pekangame.com` (which Google account owns it, or a Domain property via a Cloudflare TXT record)
-     - [ ] TikTok App Review (forms use `/en/terms`, `/en/privacy`). Prepared 2026-12-07: `pekangame.com` verified, prod redirect URI and Sandbox keys set, a test clipper and the demo campaign "PekanGame (Demo)" (#13, closed). The 30-day sign-in fix is released (#997); the demo recording is next
+     - [ ] TikTok App Review: submitted 2026-12-08 (Production draft: Login Kit, `user.info.basic` + `video.list`, prod redirect URI, Sandbox demo video), in review. Demo data stays until TikTok answers: clipper 1, its connected TikTok account, demo campaign #13 (open) and clip #1. After the answer: reject the clip, end campaign 13, close clipper 1
      - [ ] YouTube: the provider and channel connect are not built; build them, then the YouTube API Compliance Audit
      - [ ] the accountant's answers (decision 15, S21), before the first payout
      - [ ] then the founder opens sign-ups (PekanClip → Settings): this is the launch, from which the public pages are indexed and pekangame.com's footer links to PekanClip
