@@ -2525,3 +2525,13 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 **Verified.** Guard red then green. Admin `tsc`, `lint` and `npm test`; portal `tsc` and `npm test`. Local browser on a throwaway sqlite backend: Dashboard, Orders, Manual Queue, Reports assistant, CS knowledge, Joki, Suppliers, Product Manager, middleware Suppliers, Validators, Sandbox, PekanClip and Clips in light and dark (no horizontal scroll, no white surface in dark), and the login page in light and dark.
 
 **Next.** The legacy palette tokens in `tokens.css` have no admin user left; removing them waits on a check of the portal (ADR-104 2026-12-08 addendum).
+
+## 2026-12-08 — Release #1015 (`staging` → `main`): Accounting Overview, Settings tabs, the admin off TailAdmin
+
+**Released (founder asked).** Merge `59c1ea31`; box release `85094199`. Contents: #1004 (the #1003 release record), #1005 (quota reset date), #1006 (campaigns pill), #1007 (Settings tabs, reactivation number), #1008/#1009 (Accounting Overview and restyle), #1010–#1014 (rest of the admin restyle, whole-admin colour test). The release PR's CI was green.
+
+**Deploy gap.** GitHub created no `push` workflow run (and recorded no push event) for the merge into `main`, although Actions was enabled and reported operational, so the CI `deploy` job never ran. The four Vercel frontends deployed on their own, so for a few minutes the new admin talked to the old backend (Accounting Overview's endpoint did not exist yet). The founder ran Deploy Now in Forge. Same tree as the release PR's green run. If a merge into `main` shows no CI run within a few minutes, check `gh api repos/farresyh/website-pg/actions/runs?head_sha=<sha>`; a hand deploy from Forge is the fallback.
+
+**Prod checks (read-only, after the deploy).** `current` → `releases/85094199` at `59c1ea3`. The migration `drop_reseller_support_whatsapp_from_platform_settings` ran, and the column is gone. Its value before the release was `+601143013150`, the same as the primary brand's `support_phone`, which the reactivation message now reads, so nothing was lost. `/api/health` 200, `/api/accounting/overview` 401 when signed out (the route exists), Horizon running, no new errors in `laravel.log`.
+
+**Not checked.** `main`'s own CI has not run on this release, so `docs-check` on `main` has not rerun since the §14 update. The next push to `main` runs it.

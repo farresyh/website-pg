@@ -738,7 +738,7 @@ account; PekanGame's own sales stay supported, and the founder confirmed with
 CHIP that PajoStore may collect payments (2026-11-11). A reseller only buys
 stock through a Purchase Balance top-up. Switch history: build-log.
 
-**Latest release 2026-12-07 (`staging`→`main`, PR #1003, founder asked).** Merge `4f38fded`, box release `85044260`, three migrations: #999/#1000, marketing vouchers charged to a budget envelope (ADR-153); #1001, the member discount stops at the remaining quota and the receipt shows the real saving (ADR-027 2026-12-07 addendum); #1002, the signed-out `/membership` page v3.1 with savings as free MLBB Malaysia diamonds; #998, the #997 release record. Before it: #997 (2026-12-07, PekanClip logo kit and 30-day clipper sign-in). Details and prod checks: `build-log.md`.
+**Latest release 2026-12-08 (`staging`→`main`, PR #1015, founder asked).** Merge `59c1ea31`, box release `85094199` (deployed by hand from Forge: GitHub created no `push` run for the merge), one migration: #1008/#1009, the Accounting Overview, the Monthly Summary in sections and the month close as steps, with settlement counts and a "With a difference" filter (ADR-083 2026-12-07 addendum); #1007, Settings in four tabs, and the reseller reactivation number is now the brand's support WhatsApp number (column dropped); #1006, the campaigns Active / Ended pill; #1005, the membership quota reset date; #1010–#1014, the whole admin off TailAdmin onto the tokens, held by a test (ADR-104 2026-12-08 addendum); #1004, the #1003 release record. Before it: #1003 (2026-12-07, marketing vouchers, partial member quota, membership page v3.1). Details and prod checks: `build-log.md`.
 
 **Not yet seen on prod:**
 - the first rebate month and claim (ADR-139, from 2026-12-01);
