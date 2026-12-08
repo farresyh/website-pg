@@ -69,8 +69,8 @@ export default function ClipCampaignPage() {
         ← {c.back}
       </Link>
 
-      <div className="grid gap-6 md:grid-cols-[270px_minmax(0,1fr)]">
-        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[8px] border-2 border-pc-ink bg-pc-on-fixed shadow-pc-4 md:aspect-[9/16] md:max-h-[480px] md:max-w-[270px]">
+      <div className="grid gap-6 md:grid-cols-[360px_minmax(0,1fr)]">
+        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[8px] border-2 border-pc-ink bg-pc-on-fixed shadow-pc-4 md:max-w-[360px]">
           {campaign.cover_image_url && (
             // eslint-disable-next-line @next/next/no-img-element -- an admin-set cover URL
             <img src={campaign.cover_image_url} alt="" className="absolute inset-0 size-full object-cover" />

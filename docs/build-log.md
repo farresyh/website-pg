@@ -2547,3 +2547,10 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 - `screencapture -v` discards the recording when stopped early; `ffmpeg -f avfoundation` keeps it.
 
 **Next.** Wait for TikTok. Then set the production client key and secret on the box (`CLIP_TIKTOK_DRIVER` stays `tiktok`), and clear the demo data (reject clip 1, end campaign 13, close clipper 1).
+## 2026-12-08 — PekanClip campaign covers are 4:3 everywhere; clip rows show the cover
+
+**Why.** The founder asked why the campaign boxes were empty and what size a cover should be. The demo campaign had no `cover_image_url`, and the admin field gave no size. The boxes also disagreed: the card was 4:3, the landing 16:10 (and stretched on desktop), the brief page 9:16 on desktop, so one image was cropped hard in at least one place. The clip row's box never showed an image.
+
+**Built (`feature/pekanclip-cover-4x3`).** Every cover box is 4:3 (card, landing featured campaign, brief page; the brief page's column is 360 px). `ClipRow::present()` (the one clip-row shape) adds `campaign.cover_image_url`; the row shows it in a small 4:3 box, purple when there is none. The admin Clip terms field now says: landscape 4:3, 1200 × 900 px, keep faces and text off the edges, and use a Gallery link (`cdn.pekangame.space`), since the portal's CSP `img-src` blocks other hosts.
+
+**Verified.** `ClipSubmissionTest::test_a_clip_row_carries_its_campaign_cover` (red first); clip suites 21/21. Portal and admin `tsc`, lint, unit tests (31 each). Local browser, landing: the cover box measured 456 × 344 (4:3) with a cover in place. The signed-in pages (brief page, clip rows) were not opened in a browser.

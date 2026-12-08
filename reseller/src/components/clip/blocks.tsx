@@ -310,8 +310,13 @@ export function ClipRow({
       <div className="grid grid-cols-[auto_1fr] items-center gap-4 px-3 py-3 @2xl:grid-cols-[auto_minmax(0,1fr)_120px_120px_130px] @2xl:px-4">
         <span
           aria-hidden
-          className="h-16 w-10 rounded-[4px] border-2 border-pc-ink bg-pc-on-fixed @2xl:h-20 @2xl:w-12"
-        />
+          className="relative aspect-[4/3] w-16 overflow-hidden rounded-[4px] border-2 border-pc-ink bg-pc-on-fixed @2xl:w-20"
+        >
+          {clip.campaign.cover_image_url && (
+            // eslint-disable-next-line @next/next/no-img-element -- the campaign's admin-set cover URL
+            <img src={clip.campaign.cover_image_url} alt="" className="absolute inset-0 size-full object-cover" />
+          )}
+        </span>
         <div className="min-w-0">
           <p className="truncate font-semibold">{clip.campaign.title ?? "—"}</p>
           <div className="mt-1 flex flex-wrap items-center gap-2 font-pc-mono text-xs text-pc-muted">
