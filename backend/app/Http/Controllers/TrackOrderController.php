@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Order;
 use App\Models\PlatformSettings;
+use App\Services\Membership\BuyerPromo;
 use App\Services\Order\PaymentStatus;
 use App\Services\Payment\PaymentReconciliationService;
 use App\Support\ContactMask;
@@ -149,6 +150,10 @@ class TrackOrderController extends Controller
                 'current_at' => $order->jokiOrder->current_rank_at?->toISOString(),
                 'is_express' => $order->jokiOrder->is_express,
             ] : null,
+            // ADR-055 2026-12-08 addendum: in this shared shape, not only in
+            // show(), because the live update replaces the whole order and
+            // would drop the card at the moment it is delivered. Savings only.
+            'buyer_promo' => app(BuyerPromo::class)->forOrder($order),
         ];
     }
 }
