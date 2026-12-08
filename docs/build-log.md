@@ -2535,3 +2535,15 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 **Prod checks (read-only, after the deploy).** `current` → `releases/85094199` at `59c1ea3`. The migration `drop_reseller_support_whatsapp_from_platform_settings` ran, and the column is gone. Its value before the release was `+601143013150`, the same as the primary brand's `support_phone`, which the reactivation message now reads, so nothing was lost. `/api/health` 200, `/api/accounting/overview` 401 when signed out (the route exists), Horizon running, no new errors in `laravel.log`.
 
 **Not checked.** `main`'s own CI has not run on this release, so `docs-check` on `main` has not rerun since the §14 update. The next push to `main` runs it.
+
+## 2026-12-08 — TikTok App Review submitted (PRD §16 item 203)
+
+**Demo recorded on production.** Clipper 1 signed in on `clippers.pekangame.com`, connected TikTok (Sandbox app, account PekanGamecom; TikTok's consent screen showed both scopes) and submitted `7716435311592606997` to demo campaign #13, which the founder reopened for the recording. Database after: `clipper_platform_accounts` #1 (tiktok, 03:37 UTC), `clips` #1 (status `tracking`, first-clip review open, 0 counted views at submit). The video was recorded with `ffmpeg` (avfoundation screen capture) and trimmed to 2 min 12 s to cut the terminal at both ends.
+
+**Submitted (founder clicked Submit, Claude filled the draft in the founder's browser).** Production draft: app icon (PekanClip "PC" mark, 1024 px from `reseller/public/images/clip/favicon.svg`), category Business, web URL `https://clippers.pekangame.com`, `/en/terms`, `/en/privacy`, Login Kit with redirect URI `https://api.pekangame.space/api/clipper/oauth/tiktok/callback`, scopes `user.info.basic` and `video.list`, the review text (scopes as used in `TikTokApi`, including like/comment counts as review signals), the demo video. Status: In review.
+
+**Gotchas.**
+- TikTok's "Verify it's really you" step after Continue hit "Maximum number of attempts reached" on the first code (email and phone) on two tries; it is TikTok account security, not our integration (the consent screen had already rendered). Logging in to TikTok with the QR code from the phone avoided it.
+- `screencapture -v` discards the recording when stopped early; `ffmpeg -f avfoundation` keeps it.
+
+**Next.** Wait for TikTok. Then set the production client key and secret on the box (`CLIP_TIKTOK_DRIVER` stays `tiktok`), and clear the demo data (reject clip 1, end campaign 13, close clipper 1).
