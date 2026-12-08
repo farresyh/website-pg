@@ -223,7 +223,7 @@ export interface CampaignDetail extends CampaignCard {
 
 export interface ClipRowData {
   id: number;
-  campaign: { id: number; title: string | null };
+  campaign: { id: number; title: string | null; cover_image_url: string | null };
   platform: string;
   account: string | null;
   video_url: string | null;
