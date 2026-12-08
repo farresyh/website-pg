@@ -2554,3 +2554,11 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 **Built (`feature/pekanclip-cover-4x3`).** Every cover box is 4:3 (card, landing featured campaign, brief page; the brief page's column is 360 px). `ClipRow::present()` (the one clip-row shape) adds `campaign.cover_image_url`; the row shows it in a small 4:3 box, purple when there is none. The admin Clip terms field now says: landscape 4:3, 1200 × 900 px, keep faces and text off the edges, and use a Gallery link (`cdn.pekangame.space`), since the portal's CSP `img-src` blocks other hosts.
 
 **Verified.** `ClipSubmissionTest::test_a_clip_row_carries_its_campaign_cover` (red first); clip suites 21/21. Portal and admin `tsc`, lint, unit tests (31 each). Local browser, landing: the cover box measured 456 × 344 (4:3) with a cover in place. The signed-in pages (brief page, clip rows) were not opened in a browser.
+
+## 2026-12-08 — Customer emails in solid black, for every brand
+
+**Why.** The founder saw the receipt's promo panel (item 150) in teal and asked whether the colour follows the brand. It does not. The mail theme's links, header name, primary button and panel border were all `#17879a`, a cyan set when the theme was first published (build-log-archive). Every brand's email carried it, and PekanGame's storefront is purple. The founder chose one solid black for every brand as more formal, over a per-brand colour.
+
+**Built (`fix/email-theme-black`).** `resources/views/vendor/mail/html/themes/default.css`: the eight `#17879a` uses are now `#18181b`, the theme's own heading colour. Links stay underlined, so they still read as links. This covers every customer email: order payment receipt, Membership OTP, receipt and reminder, and the Night Market opening email. Brand name, logo and domain still differ per brand.
+
+**Verified.** Mail and notification suites pass. A render of the payment receipt shows the button, links and panel border in black.
