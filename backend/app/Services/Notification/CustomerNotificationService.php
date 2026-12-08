@@ -15,6 +15,7 @@ use App\Models\Voucher;
 use App\Models\VoucherRedemption;
 use App\Models\WhatsappContact;
 use App\Services\Fulfillment\LateFailureReopenService;
+use App\Services\Membership\BuyerPromo;
 use App\Services\Membership\MembershipReminderService;
 use App\Services\Order\DeliveryStatus;
 use App\Support\BrandIdentity;
@@ -531,7 +532,16 @@ final class CustomerNotificationService
      */
     private function queueReceipt(Order $order, WhatsAppRecipient $to): void
     {
-        DB::transaction(function () use ($order, $to) {
+        $brand = $this->brand($order->affiliate_id);
+        // ADR-055 2026-12-08 addendum: one promo line in the receipt only,
+        // never in OrderStatusCard::render(), which also answers a
+        // customer's own question about their order.
+        $promo = PlatformSettings::current()->buyer_promo_whatsapp_enabled
+            ? app(BuyerPromo::class)->receiptLine($order, $brand['origin'])
+            : null;
+        $card = OrderStatusCard::render($order, $brand).($promo === null ? '' : "\n\n*{$promo['title']}*\n{$promo['text']}\n{$promo['url']}");
+
+        DB::transaction(function () use ($order, $to, $card) {
             $unexplained = $to->phone === null ? null : WhatsappContact::query()
                 ->with('askedOrder:id,order_number')
                 ->where('phone', $to->phone)
@@ -550,7 +560,7 @@ final class CustomerNotificationService
                 event: self::EVENT_DELIVERED_RECEIPT,
                 dedupeKey: self::EVENT_DELIVERED_RECEIPT.':order:'.$order->id.$this->recipientSuffix($order, $to).$this->reopenSuffix($order),
                 to: $to,
-                message: OrderStatusCard::render($order, $this->brand($order->affiliate_id))."\n\n".$footer,
+                message: $card."\n\n".$footer,
                 orderId: $order->id,
                 voucherId: null,
             );

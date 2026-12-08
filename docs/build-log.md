@@ -2555,6 +2555,30 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 
 **Verified.** `ClipSubmissionTest::test_a_clip_row_carries_its_campaign_cover` (red first); clip suites 21/21. Portal and admin `tsc`, lint, unit tests (31 each). Local browser, landing: the cover box measured 456 × 344 (4:3) with a cover in place. The signed-in pages (brief page, clip rows) were not opened in a browser.
 
+## 2026-12-08 — Membership and Night Market shown to buyers (PRD §16 item 150)
+
+**Why.** The founder's rule is to clear the backlog first, and item 150 was the only group B item; its trigger (12 active members) had fired on 2026-11-29. Production, 30 days to 2026-12-08: 641 Standard orders on owned brands for games with member pricing, from 351 customers (128 bought more than once). As a Pass Sultan member they would have saved RM1.94 per order at the median and RM9.70 at p90 (Pass Santai: RM1.38 / RM6.90). Night Market had 11 opt-ins, and 21 people had opened cards.
+
+**Decided.** Grill Q1–Q8 and Q1a–c, then a stress test against the code (S1–S7): [ADR-055](./adr/ADR-055-membership-upsell-promo-card.md) 2026-12-08 addendum, with a pointer in ADR-141. The founder's lawyer confirmed on 2026-12-08 that a promotional line in a transactional receipt is allowed without a separate opt-in. The founder approved a mockup of the status-page card first, injected into their own delivered order on production in a local browser only.
+
+**Built (`feature/buyer-promo`).**
+- **`BuyerPromo`** decides eligibility and the saving: member price from the order's cost and the package markup, capped by the plan's quota, compared with what was paid after a promo.
+- **Readers:** `customerSafePayload()` (`buyer_promo`), the payment receipt email (a panel: title, sentence, and a link naming the brand's domain, chosen by the founder over a linked sentence and a second button), and the WhatsApp delivered receipt (`queueReceipt` only).
+- **Settings:** three `platform_settings` columns, `buyer_promo_enabled`, `buyer_promo_whatsapp_enabled` and `buyer_promo_min_saving_sen`, set in admin Settings → Customers & orders.
+- **Storefront:** a `BuyerPromoCard` on the status page once delivered.
+
+**Gotchas.**
+- **Partial eager loads.** The receipt builder loads `affiliate:id,is_owned`, `game:id,name` and `package:id,name`. Read through the order, the brand's switches and the markup look like "off" and "none", and the email silently loses the line. `BuyerPromo` reads all three itself, and `test_the_payment_receipt_email_links_the_line` covers it.
+- **The markup snapshot is Member-only.** `orders.markup_percent` is filled only on the Member basis, so a Standard order uses the package's markup, as checkout does.
+- **Shared renderer.** `OrderStatusCard::render()` also answers a customer's own order question, so the line lives in the receipt only.
+
+**Verified.**
+- `BuyerPromoTest` covers the saving, the threshold fallback, a promo, the quota cap, the Night Market window, the gates, third-party brands, the receipt-line order, the payload, the email, the WhatsApp receipt versus the status-card reply, and the WhatsApp switch: 13 tests, 30 assertions.
+- Storefront and admin `tsc` and lint are clean.
+- **Real browser:** a local storefront against the production API, with the track-order response given a `buyer_promo`. It was checked at 390 px and 1440 px in three variants (saving, typical + open, Night Market only). The card's computed background is `rgb(87, 223, 254)` (secondary-container), the same as the ADR-055 promo card. Console errors were local-only (SSR brand not recognised on `localhost`, CSP for the Vercel script and websocket).
+- **Locally, outside the suite:** `GalleryImageControllerTest::test_store_rejects_a_file_over_the_dimension_limit` runs out of its 512 MB process limit (`phpunit.xml`), so it was excluded from the local run. It is unrelated to this change.
+
+**Next.** Release with the next batch. The switches default on, so the card and the email line go live on release, and the WhatsApp line goes live once the master WhatsApp switch is on, as it is now. Four weeks after release, compare the 30-day join and opt-in rate of Standard buyers, by email, with the rate before.
 ## 2026-12-08 — Customer emails in solid black, for every brand
 
 **Why.** The founder saw the receipt's promo panel (item 150) in teal and asked whether the colour follows the brand. It does not. The mail theme's links, header name, primary button and panel border were all `#17879a`, a cyan set when the theme was first published (build-log-archive). Every brand's email carried it, and PekanGame's storefront is purple. The founder chose one solid black for every brand as more formal, over a per-brand colour.

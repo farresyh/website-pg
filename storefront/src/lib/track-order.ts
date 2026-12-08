@@ -66,7 +66,26 @@ export const TrackedOrderSchema = z.object({
     })
     .nullable()
     .optional(),
+  // ADR-055 2026-12-08 addendum (item 150): savings only, never cost or
+  // margin. Optional so a push from an older backend still parses.
+  buyer_promo: z
+    .object({
+      membership: z
+        .object({
+          plan_name: z.string(),
+          fee_from_sen: z.number(),
+          member_price_sen: z.number().nullable(),
+          saving_sen: z.number().nullable(),
+          typical_saving_percent: z.number().nullable(),
+        })
+        .nullable(),
+      night_market: z.object({ open: z.boolean(), opens_at: z.string().nullable() }).nullable(),
+    })
+    .nullable()
+    .optional(),
 });
+
+export type BuyerPromo = NonNullable<z.infer<typeof TrackedOrderSchema>["buyer_promo"]>;
 
 export type TrackedOrder = z.infer<typeof TrackedOrderSchema>;
 
