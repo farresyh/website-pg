@@ -2586,3 +2586,8 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 **Built (`fix/email-theme-black`).** `resources/views/vendor/mail/html/themes/default.css`: the eight `#17879a` uses are now `#18181b`, the theme's own heading colour. Links stay underlined, so they still read as links. This covers every customer email: order payment receipt, Membership OTP, receipt and reminder, and the Night Market opening email. Brand name, logo and domain still differ per brand.
 
 **Verified.** Mail and notification suites pass. A render of the payment receipt shows the button, links and panel border in black.
+
+## 2026-12-09 — e-Invoicing: the accountant's answer recorded (PRD §16 item 206)
+
+The founder brought back the accountant's answer to item 206's questions: LWF is exempt from e-Invoicing below RM3M annual turnover (LHDN raised the threshold from RM1M, General Guideline v4.8, from about 1 September 2026; checked against several third-party sources, which differ on the exact date). Item 206 moves from founder actions (C) to waiting on a trigger (D): turnover nearing RM3M, or the first reseller asking for an invoice. The accountant's suggested receipt line "an invoice is issued when orders are placed" was not adopted, because the system issues no per-order invoice (ADR-131). Docs only.
+
