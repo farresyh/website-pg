@@ -4,7 +4,6 @@ namespace Database\Seeders\FinancialScenario;
 
 use App\Models\AffiliateUser;
 use App\Models\BudgetEnvelope;
-use App\Models\SettledTransaction;
 use App\Models\Clipper;
 use App\Models\CurrencyRate;
 use App\Models\Membership;
@@ -12,11 +11,13 @@ use App\Models\MembershipCheckoutAttempt;
 use App\Models\MembershipPlan;
 use App\Models\Order;
 use App\Models\PlatformSettings;
+use App\Models\SettledTransaction;
 use App\Models\Supplier;
 use App\Models\WalletTopupAttempt;
 use App\Models\Withdrawal;
 use App\Services\Accounting\BudgetEnvelopeService;
 use App\Services\Accounting\EnvelopePostingType;
+use App\Services\Accounting\ExpenseCategory;
 use App\Services\Accounting\FundType;
 use App\Services\Accounting\PaidFrom;
 use App\Services\Accounting\SettlementReconciliationService;
@@ -60,6 +61,30 @@ trait MoneyFlows
     private function bank(int $sen): void
     {
         $this->bankFlows[] = [now('Asia/Kuala_Lumpur')->toDateString(), $sen];
+    }
+
+    /**
+     * ADR-083 2026-12-09 addendum: an envelope posting through the real
+     * service, on the first active envelope. The bank moves with it, except
+     * for an expense a director paid personally.
+     */
+    public function postEnvelope(EnvelopePostingType $type, int $sen, ?PaidFrom $director = null, ?FundType $fund = null, ?ExpenseCategory $category = null, ?int $campaignId = null): void
+    {
+        $envelope = BudgetEnvelope::query()->where('is_active', true)->orderBy('id')->value('id');
+        $lines = match ($type) {
+            EnvelopePostingType::Funding => [['budget_envelope_id' => $envelope, 'amount_sen' => $sen]],
+            EnvelopePostingType::DirectorPaidExpense => [['budget_envelope_id' => $envelope, 'amount_sen' => $sen], ['budget_envelope_id' => $envelope, 'amount_sen' => -$sen]],
+            default => [['budget_envelope_id' => $envelope, 'amount_sen' => -$sen]],
+        };
+        app(BudgetEnvelopeService::class)->post(
+            $type, $lines, now('Asia/Kuala_Lumpur')->toDateString(), "Scenario: {$type->value}", $this->admin->id,
+            $director, $fund, $category, receipt: UploadedFile::fake()->create('receipt.pdf', 10, 'application/pdf'), campaignId: $campaignId,
+        );
+        $this->bank(match ($type) {
+            EnvelopePostingType::Funding => $sen,
+            EnvelopePostingType::DirectorPaidExpense => 0,
+            default => -$sen,
+        });
     }
 
     /** What CHIP keeps from a payment: about RM1, a few sen either way, so the processing gain or loss is never trivially 0. */

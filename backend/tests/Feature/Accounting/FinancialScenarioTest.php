@@ -17,15 +17,22 @@ use App\Models\SupplierLedgerEntry;
 use App\Models\SupplierTransfer;
 use App\Models\Voucher;
 use App\Models\Withdrawal;
+use App\Services\Accounting\BudgetEnvelopeService;
 use App\Services\Accounting\CashPositionService;
+use App\Services\Accounting\ChartOfAccounts;
+use App\Services\Accounting\CloseJournal;
 use App\Services\Accounting\EnvelopePostingType;
+use App\Services\Accounting\ExpenseCategory;
+use App\Services\Accounting\FundType;
 use App\Services\Accounting\MonthCloseService;
 use App\Services\Accounting\MonthlyAccountingSummaryService;
+use App\Services\Accounting\PaidFrom;
 use App\Services\Accounting\RecognisedRevenue;
 use App\Services\Accounting\SupplierFundingService;
 use App\Services\Accounting\TransactionRegisterService;
 use App\Services\Affiliate\AffiliateEarningsService;
 use App\Services\Auth\AccountOwnerType;
+use App\Services\Campaign\CampaignFeeSchedule;
 use App\Services\CustomerAnalytics\CustomerAnalyticsService;
 use App\Services\CustomerAnalytics\CustomerFilters;
 use App\Services\Dashboard\DashboardService;
@@ -282,6 +289,91 @@ class FinancialScenarioTest extends TestCase
         $this->assertSame(0, $october->gap_sen, json_encode($october->equation));
         $this->assertSame(0, $november->gap_sen, json_encode($november->equation));
         $this->assertLessThan(0, $november->profit_lines['supplier_manual_adjustments_sen']);
+    }
+
+    /**
+     * ADR-083 2026-12-09 addendum, decisions 4–7, 18, 24, 28: each close
+     * freezes a balanced journal; its profit and loss is the month's net
+     * result; summed from September, every balance-sheet account equals the
+     * balance it stands for; a close made before the journal is built on
+     * read to the same lines.
+     */
+    public function test_the_close_journal_balances_and_carries_every_balance(): void
+    {
+        $s = $this->scenario;
+        $fees = app(CampaignFeeSchedule::class);
+        $prepaid = $fees->createCampaign('KOL Prepaid', 20_000, '2026-10', null, $s->admin->id);
+        $accrued = $fees->createCampaign('KOL Accrued', 15_000, '2026-10', null, $s->admin->id);
+        $s->at('2026-10-21 09:00')->postEnvelope(EnvelopePostingType::Funding, 50_000, PaidFrom::Lokman, FundType::Loan);
+        $s->at('2026-10-22 09:00')->postEnvelope(EnvelopePostingType::Expense, 3_000, category: ExpenseCategory::Software);
+        $s->at('2026-10-23 09:00')->postEnvelope(EnvelopePostingType::DirectorPaidExpense, 1_200, PaidFrom::Wheng, category: ExpenseCategory::ProfessionalFees);
+        $s->at('2026-10-24 09:00')->postEnvelope(EnvelopePostingType::Expense, 30_000, category: ExpenseCategory::Advertising, campaignId: $prepaid->id);
+        $s->at('2026-10-27 12:00')->settleChip();
+        $october = $s->at('2026-11-05 10:00')->closeMonth(2026, 10);
+        $s->at('2026-11-06 09:00')->postEnvelope(EnvelopePostingType::Repayment, 10_000, PaidFrom::Lokman);
+        $s->at('2026-11-07 09:00')->postEnvelope(EnvelopePostingType::Distribution, 5_000, PaidFrom::Farres);
+        $s->at('2026-11-24 12:00')->settleChip();
+        $november = $s->at('2026-12-03 10:00')->closeMonth(2026, 11);
+
+        $previousGap = 0;
+        $balances = [];
+        foreach ([$this->septemberClose, $october, $november] as $close) {
+            $journal = $close->fresh()->journal;
+            $this->assertNotNull($journal);
+            $this->assertSame(array_sum(array_column($journal, 'debit_sen')), array_sum(array_column($journal, 'credit_sen')));
+            $net = fn (callable $keep) => array_sum(array_map(fn (array $r) => $keep($r['account']) ? $r['credit_sen'] - $r['debit_sen'] : 0, $journal));
+            $this->assertSame($close->gap_sen - $previousGap, $net(fn (string $a) => $a === 'reconciliation_difference'));
+
+            $p = $close->profit_lines;
+            $netResult = $p['operating_profit_sen'] - $p['envelope_manual_expenses_sen'] - $p['kol_fees_accrued_sen'] - $p['clip_fees_accrued_sen'] - $p['marketing_vouchers_envelope_sen'];
+            $this->assertSame($netResult, $net(fn (string $a) => ! ChartOfAccounts::isBalanceSheet($a) && $a !== 'reconciliation_difference'));
+
+            foreach ($journal as $r) {
+                $key = $r['account'].($r['ref'] === null ? '' : "|{$r['ref']}");
+                $balances[$key] = ($balances[$key] ?? 0) + $r['debit_sen'] - $r['credit_sen'];
+            }
+            $previousGap = $close->gap_sen;
+        }
+
+        $bank = collect($november->cash_balances)->firstWhere('name', 'Scenario Bank');
+        $this->assertSame($bank['balance_sen'], $balances["bank.{$bank['cash_account_id']}"]);
+        $envelopes = app(BudgetEnvelopeService::class);
+        $this->assertSame(-$envelopes->loanBalanceSen(PaidFrom::Lokman), $balances['director_loan.lokman']);
+        $this->assertSame(-40_000, $balances['director_loan.lokman']);
+        $this->assertSame(-1_200, $balances['director_loan.wheng']);
+        $this->assertSame(-2_000_000, $balances['share_capital']);
+        $this->assertSame(5_000, $balances['distributions']);
+        // Decision 18: October's RM100 prepaid became RM100 owed, per campaign, never netted with the other KOL.
+        $this->assertSame(0, $balances["prepaid_kol_fees|campaign:{$prepaid->id}"]);
+        $this->assertSame(-10_000, $balances["kol_fees_payable|campaign:{$prepaid->id}"]);
+        $this->assertSame(-30_000, $balances["kol_fees_payable|campaign:{$accrued->id}"]);
+        $sumOf = fn (string $account) => array_sum(array_filter($balances, fn (string $k) => str_starts_with($k, $account), ARRAY_FILTER_USE_KEY));
+        $this->assertSame($november->equation['assets']['supplier_prepaid_sen'], $sumOf('supplier_prepaid'));
+        $this->assertSame(-$november->equation['claims']['vouchers_outstanding_sen'], $sumOf('customer_vouchers'));
+
+        // Decision 7: a close made before the journal existed is built on read, to the same lines.
+        AccountingPeriodClose::query()->whereKey([$this->septemberClose->id, $october->id])->update(['journal' => null]);
+        $retro = app(CloseJournal::class)->for($october->fresh());
+        $this->assertTrue($retro['retro']);
+        $this->assertNull($retro['warning']);
+        $this->assertSame($october->journal, $retro['lines']);
+    }
+
+    /** Decision 28: a figure the journal misses moves its residual and not the gap, and the close is refused. */
+    public function test_a_close_whose_journal_misses_a_figure_is_refused(): void
+    {
+        $s = $this->scenario;
+        $s->at('2026-10-22 09:00')->postEnvelope(EnvelopePostingType::Expense, 3_000, category: ExpenseCategory::Software);
+        // Dated into closed September behind the guard's back, so no month's profit and loss carries it.
+        BudgetEnvelopePosting::query()->latest('id')->firstOrFail()->forceFill(['transaction_date' => '2026-09-15'])->saveQuietly();
+
+        try {
+            $s->at('2026-11-05 10:00')->closeMonth(2026, 10);
+            $this->fail('The close should be refused.');
+        } catch (ValidationException $e) {
+            $this->assertStringContainsString('out by RM30.00', $e->errors()['journal'][0]);
+        }
+        $this->assertSame(1, AccountingPeriodClose::query()->active()->count());
     }
 
     /**
