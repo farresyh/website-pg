@@ -77,6 +77,9 @@ class PlatformSettings extends Model
         'night_market_min_profit_bps',
         'night_market_min_saving_sen',
         'night_market_alert_saving_sen',
+        'buyer_promo_enabled',
+        'buyer_promo_whatsapp_enabled',
+        'buyer_promo_min_saving_sen',
     ];
 
     protected $casts = [
@@ -86,6 +89,9 @@ class PlatformSettings extends Model
         'membership_reward_game_id' => 'integer',
         'whatsapp_notifications_enabled' => 'boolean',
         'payment_receipt_email_enabled' => 'boolean',
+        'buyer_promo_enabled' => 'boolean',
+        'buyer_promo_whatsapp_enabled' => 'boolean',
+        'buyer_promo_min_saving_sen' => 'integer',
         'credential_close_grace_hours' => 'integer',
         'credential_unpaid_hours' => 'integer',
         'credential_max_days' => 'integer',
@@ -170,6 +176,10 @@ class PlatformSettings extends Model
             'membership_enabled' => false,
             'whatsapp_notifications_enabled' => false,
             'payment_receipt_email_enabled' => false,
+            // ADR-055 2026-12-08 addendum (item 150).
+            'buyer_promo_enabled' => true,
+            'buyer_promo_whatsapp_enabled' => true,
+            'buyer_promo_min_saving_sen' => 200,
             'credential_close_grace_hours' => 24,
             'credential_unpaid_hours' => 24,
             'credential_max_days' => 14,

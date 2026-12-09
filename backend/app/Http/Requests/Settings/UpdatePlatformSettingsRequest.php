@@ -35,6 +35,10 @@ class UpdatePlatformSettingsRequest extends FormRequest
             'membership_whatsapp_reminders_enabled' => ['sometimes', 'boolean'],
             // ADR-116 2026-12-06 addendum, decision 16: the order payment receipt email.
             'payment_receipt_email_enabled' => ['sometimes', 'boolean'],
+            // ADR-055 2026-12-08 addendum (item 150): the buyer promo.
+            'buyer_promo_enabled' => ['sometimes', 'boolean'],
+            'buyer_promo_whatsapp_enabled' => ['sometimes', 'boolean'],
+            'buyer_promo_min_saving_sen' => ['sometimes', 'integer', 'min:1', 'max:100000'],
             // ADR-131 decision 11 — the seller details a Purchase Balance receipt prints.
             'company_legal_name' => ['sometimes', 'nullable', 'string', 'max:191'],
             'company_reg_no' => ['sometimes', 'nullable', 'string', 'max:64'],

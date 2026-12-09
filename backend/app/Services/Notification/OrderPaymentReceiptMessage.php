@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\OrderPaymentReceipt;
 use App\Models\PaymentMethod;
 use App\Models\PlatformSettings;
+use App\Services\Membership\BuyerPromo;
 use App\Support\BrandIdentity;
 use App\Support\MalaysiaTime;
 
@@ -87,6 +88,8 @@ final class OrderPaymentReceiptMessage
                     : (($order->channel_code !== null ? PaymentMethod::query()->forChannel($order->channel_code)->value('label') : null) ?? 'Online payment'),
                 'trackUrl' => BrandIdentity::orderStatusUrlAt($branding['storeUrl'], $order->order_number),
                 'supportUrl' => self::supportUrl($order, $brandName),
+                // ADR-055 2026-12-08 addendum: one promo line (lawyer-cleared 2026-12-08).
+                'promoLine' => app(BuyerPromo::class)->receiptLine($order, $branding['storeUrl']),
                 // Decision 8 (Q25): the full seller block on an owned brand; a
                 // third-party affiliate's receipt names only the collector.
                 'seller' => $order->affiliate?->is_owned && $settings->company_legal_name !== null ? $settings->sellerBlock() : null,
