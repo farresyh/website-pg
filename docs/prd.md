@@ -738,7 +738,13 @@ account; PekanGame's own sales stay supported, and the founder confirmed with
 CHIP that PajoStore may collect payments (2026-11-11). A reseller only buys
 stock through a Purchase Balance top-up. Switch history: build-log.
 
-**Latest release 2026-12-08 (`staging`→`main`, PR #1015, founder asked).** Merge `59c1ea31`, box release `85094199` (deployed by hand from Forge: GitHub created no `push` run for the merge), one migration: #1008/#1009, the Accounting Overview, the Monthly Summary in sections and the month close as steps, with settlement counts and a "With a difference" filter (ADR-083 2026-12-07 addendum); #1007, Settings in four tabs, and the reseller reactivation number is now the brand's support WhatsApp number (column dropped); #1006, the campaigns Active / Ended pill; #1005, the membership quota reset date; #1010–#1014, the whole admin off TailAdmin onto the tokens, held by a test (ADR-104 2026-12-08 addendum); #1004, the #1003 release record. Before it: #1003 (2026-12-07, marketing vouchers, partial member quota, membership page v3.1). Details and prod checks: `build-log.md`.
+**Latest release 2026-12-09 (`staging`→`main`, PR #1031, founder asked).** Merge `687e8cbd`, box release `85275361`, four additive migrations. It shipped:
+- #1026–#1030: item 218, the accountant's books. Each close freezes a summary journal, there is a Chart of accounts tab, and the month-end pack gains `00-for-the-accountant/` (README, journal, trial balance, profit and loss, balance sheet, cash flow, bank reconciliation).
+- #1021: item 150, Membership and Night Market shown to Standard-price buyers, switched on.
+- #1022: customer emails in black.
+- #1018: PekanClip 4:3 covers.
+
+Before it: #1015 (2026-12-08, Accounting Overview, Settings tabs, the admin off TailAdmin). Details and prod checks: `build-log.md`.
 
 **Not yet seen on prod:**
 - the first rebate month and claim (ADR-139, from 2026-12-01);
@@ -1283,12 +1289,11 @@ before building.
      frozen journal, trial balance, profit and loss and balance sheet, the
      chart-of-accounts tab, the close guard and the unmapped-key test. The
      journal seam may land with PR 2, which reads it.
-     **State (2026-12-09):** PR 3 and PR 2 are on `staging` (#1026–#1029:
-     journal seam, Chart of accounts tab, trial balance, profit and loss,
-     balance sheet, cash flow statement, bank reconciliation; not
-     released). PR 1, the README, is built on `feature/accountant-readme`
-     and its text was approved by the founder (decision 35)
-     (build-log 2026-12-09).
+     **State (2026-12-09):** all three PRs built and released in #1031
+     (#1026–#1030; the README's text approved by the founder, decision
+     35). Open: the founder's questions above, and item 212's HitPay
+     payouts recorded before the December close (decision 33) (build-log
+     2026-12-09).
 
 
 212. **Touch 'n Go through HitPay, and gateway-neutral payment and settlement seams**
@@ -1329,7 +1334,7 @@ before building.
 - **217** 2026-12-08: order payment receipt by email ([ADR-116](./adr/ADR-116-customer-order-notifications-over-whatsapp.md)): released #985 and #988, switched on 2026-12-06; the founder turned CHIP's "Notify customers about successful payments" off on 2026-12-08. Details: build-log 2026-12-06 and 2026-12-08.
 - **200** 2026-12-08: seller optimizer rollout ([ADR-146](./adr/ADR-146-digiflazz-seller-optimizer.md)): the founder retired the PC script and relies on the optimizer; 12 games on Auto, and the founder is switching on the 25 Digiflazz games without a policy. Rapid Reloads (@csrapidreloads) holds no SKU since 2026-12-01; PUBG in December 339 delivered, 1 failed. Details: build-log 2026-12-08.
 - **108** 2026-12-08: Turnstile hostnames for affiliate domains ([ADR-123](./adr/ADR-123-public-game-id-checker.md)): not built, by the founder's decision; a new affiliate custom domain is still added to the widget ("PekanGame Game ID Checker", 5 of 10 hostnames) by hand in Cloudflare, or the ID checker on that domain fails closed (checkout unaffected). Details: build-log 2026-12-08.
-- **150** 2026-12-08: Membership and Night Market shown to Standard-price buyers ([ADR-055](./adr/ADR-055-membership-upsell-promo-card.md) 2026-12-08 addendum, grilled and stress-tested). A card on the order status page once delivered, and one line in the payment receipt email and the WhatsApp delivered receipt (lawyer confirmed, no separate opt-in), all from `BuyerPromo`. Review the join and opt-in rate four weeks after release. Details: build-log 2026-12-08.
+- **150** 2026-12-08: Membership and Night Market shown to Standard-price buyers ([ADR-055](./adr/ADR-055-membership-upsell-promo-card.md) 2026-12-08 addendum, grilled and stress-tested). A card on the order status page once delivered, and one line in the payment receipt email and the WhatsApp delivered receipt (lawyer confirmed, no separate opt-in), all from `BuyerPromo`. Released in #1031 (2026-12-09); review the join and opt-in rate four weeks after, about 2027-01-06. Details: build-log 2026-12-08.
 - **195** 2026-12-06: managed MySQL resized from 1 GiB to 2 GiB by the founder (ADR-144 2026-12-06 addendum): trigger (c) fired at the check; buffer pool 32 MB → 256 MB; about 8 s of refused connections during the switch, no order or job affected. Details: build-log 2026-12-06.
 - **189** 2026-12-06: second payment gateway prerequisites, closed in the docs audit. HitPay was chosen and is live for Touch 'n Go (item 212); `method_key` is the real method (#947); Curlec is approved but not built (ADR-022 2026-12-03 and second 2026-12-04 addenda); cards are item 214; multi-region stays parked item 117.
 - **215** 2026-12-05: the supplier's balance read at one instant, beside our ledger ([ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-04 addendum, grilled Q1–Q16 with a stress test). Stored readings (hourly, after a transfer change, at month end), the webhook stops writing the balance, drift only at a reading, Accounting → Suppliers Readings page. Built #954, released #955; first prod reading compared at 0 difference (build-log 2026-12-05).

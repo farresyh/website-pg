@@ -2814,3 +2814,34 @@ The pack's company line is now "name, registration number", because the registra
 The founder approved the README text on 2026-12-09, with two changes:
 - the company is stated as not registered for sales and service tax, and the question about it is removed;
 - the section 65 note says no ratifying resolution has been passed yet, and asks the accountant whether one is needed.
+
+## 2026-12-09 — Release #1031 (`staging` → `main`): the accountant's books, buyer promo, black customer emails
+
+The founder asked for the release. Merge `687e8cbd` was deployed by the CI `deploy` job to box release `85275361`. All four Vercel frontends built.
+
+The `docs-check` job failed on `main` as expected: §14 still named #1015. That is fixed here.
+
+**Shipped:**
+- #1026–#1030 (item 218);
+- #1021 (item 150);
+- #1022 (black customer emails);
+- #1018 (PekanClip 4:3 covers);
+- docs PRs #1016, #1017, #1019, #1020 and #1023–#1025.
+
+**Prod checks after the deploy (read-only):**
+- **Migrations:** all four ran in batch 101.
+- **Health:** `/api/health` returned 200 and Horizon was running. No ERROR or CRITICAL entries in `laravel.log` since the deploy. The storefront and the admin return 200.
+- **Statements on the deployed code:** each close is built on read (retro), with no warnings. Each journal balances, and the balance sheet check is 0.00 for every month. These match the pre-release dry runs.
+
+  | Month | Journal (Dr = Cr) | Profit before tax | Cash at start + change = cash at end | Gap |
+  | --- | --- | --- | --- | --- |
+  | Sep | RM1,026.79 | −198.60 | 0.00 + 80.43 = 80.43 | −10.94 |
+  | Oct | RM32,647.89 | −128.68 | 80.43 + 24,449.01 = 24,529.44 | −10.95 |
+  | Nov | RM95,007.82 | 2,374.01 | 24,529.44 + 28,866.02 = 53,395.46 | −10.94 |
+
+- **Settings:**
+  - first financial year end 2026-12-31;
+  - buyer promo on, with WhatsApp on and a minimum saving of RM2.00;
+  - no account-code overrides; 41 accounts.
+- **November pack:** built into a temp file on the box (63 files, 19 s), then deleted. It holds all seven `00-for-the-accountant/` files.
+- **Buyer promo:** shown on 21 of the last 40 delivered orders. The example PG-QLUA15JXVBCK showed Pass Sultan RM43.03, saving RM4.33, with Night Market opening 2026-12-11 12:00 UTC. The receipt line rendered.
