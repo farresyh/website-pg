@@ -1,4 +1,4 @@
-@props(['orderNumber', 'paidAt', 'product', 'player', 'lines', 'total', 'opening', 'method', 'reviewNote' => null, 'preheader' => null, 'trackUrl', 'supportUrl' => null, 'seller' => null, 'collectorLine' => null, 'storeName' => 'PekanGame', 'logoUrl' => null, 'storeUrl' => null])
+@props(['orderNumber', 'paidAt', 'product', 'player', 'lines', 'total', 'opening', 'method', 'reviewNote' => null, 'preheader' => null, 'trackUrl', 'supportUrl' => null, 'promoLine' => null, 'seller' => null, 'collectorLine' => null, 'storeName' => 'PekanGame', 'logoUrl' => null, 'storeUrl' => null])
 <x-mail::message :storeName="$storeName" :logoUrl="$logoUrl" :storeUrl="$storeUrl" :preheader="$preheader">
 # Payment received
 
@@ -28,6 +28,16 @@ Thanks for your order. {!! $opening !!}
 Track your order
 </x-mail::button>
 
+@if ($promoLine)
+<x-mail::panel>
+**{{ $promoLine['title'] }}**
+
+{{ $promoLine['text'] }}
+
+[See {{ $promoLine['title'] }} on {{ parse_url($promoLine['url'], PHP_URL_HOST) }} →]({{ $promoLine['url'] }})
+</x-mail::panel>
+
+@endif
 @if ($supportUrl)
 Need help? [Chat with us on WhatsApp]({{ $supportUrl }}) and quote your order number.
 @endif

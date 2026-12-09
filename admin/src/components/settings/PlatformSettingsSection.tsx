@@ -22,6 +22,9 @@ export default function PlatformSettingsSection({
   const [maintenanceMessage, setMaintenanceMessage] = useState(platform.maintenance_message ?? "");
   const [whatsappEnabled, setWhatsappEnabled] = useState(platform.whatsapp_notifications_enabled);
   const [receiptEmail, setReceiptEmail] = useState(platform.payment_receipt_email_enabled);
+  const [buyerPromo, setBuyerPromo] = useState(platform.buyer_promo_enabled);
+  const [buyerPromoWhatsapp, setBuyerPromoWhatsapp] = useState(platform.buyer_promo_whatsapp_enabled);
+  const [minSavingRm, setMinSavingRm] = useState(String(platform.buyer_promo_min_saving_sen / 100));
   const [optInCheckout, setOptInCheckout] = useState(platform.opt_in_checkout_on_order_message);
   const [memberReminders, setMemberReminders] = useState(platform.membership_whatsapp_reminders_enabled);
   const [deliveryEstimate, setDeliveryEstimate] = useState(platform.delivery_estimate);
@@ -41,6 +44,12 @@ export default function PlatformSettingsSection({
       return;
     }
 
+    const minSavingSen = Math.round(parseFloat(minSavingRm) * 100);
+    if (!Number.isFinite(minSavingSen) || minSavingSen < 1) {
+      setError("Enter a minimum saving of at least RM0.01.");
+      return;
+    }
+
     setSaving(true);
     try {
       await updatePlatformSettings({
@@ -49,6 +58,9 @@ export default function PlatformSettingsSection({
         vip_spend_threshold_sen: vipThresholdSen,
         whatsapp_notifications_enabled: whatsappEnabled,
         payment_receipt_email_enabled: receiptEmail,
+        buyer_promo_enabled: buyerPromo,
+        buyer_promo_whatsapp_enabled: buyerPromoWhatsapp,
+        buyer_promo_min_saving_sen: minSavingSen,
         opt_in_checkout_on_order_message: optInCheckout,
         membership_whatsapp_reminders_enabled: memberReminders,
         delivery_estimate: deliveryEstimate.trim(),
@@ -167,6 +179,39 @@ export default function PlatformSettingsSection({
             </p>
           </div>
           <Switch checked={receiptEmail} onChange={setReceiptEmail} />
+        </div>
+      </div>
+
+      <div className="rounded-lg border border-border bg-surface shadow-xs p-5">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <h3 className="text-sm font-semibold text-ink">Membership and Night Market to buyers</h3>
+            <p className="text-theme-xs text-ink-muted">
+              On an owned brand, a buyer who paid the normal price sees what a top-tier member would have paid for that order, and
+              when Night Market opens: a card on the order status page once delivered, and one line in the payment receipt email.
+              Only the saving is shown, never cost or margin.
+            </p>
+          </div>
+          <Switch checked={buyerPromo} onChange={setBuyerPromo} />
+        </div>
+        <div className="mt-4 grid grid-cols-1 gap-4 border-t border-border pt-4 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="buyer_promo_min_saving">Show this order&apos;s saving from (RM)</Label>
+            <Input id="buyer_promo_min_saving" value={minSavingRm} onChange={(e) => setMinSavingRm(e.target.value)} placeholder="2.00" />
+            <p className="mt-1 text-theme-xs text-ink-muted">
+              Below it, the card says what members save on a typical top-up instead, and the receipt line points to Night Market.
+            </p>
+          </div>
+        </div>
+        <div className="mt-4 flex items-center justify-between gap-4 border-t border-border pt-4">
+          <div>
+            <h4 className="text-sm font-medium text-ink">Also in the WhatsApp receipt</h4>
+            <p className="text-theme-xs text-ink-muted">
+              Adds the same line to the delivered receipt on WhatsApp (opted-in numbers only), never to a reply about an order. Turn
+              off at once if customers start reporting the number.
+            </p>
+          </div>
+          <Switch checked={buyerPromoWhatsapp} onChange={setBuyerPromoWhatsapp} />
         </div>
       </div>
 

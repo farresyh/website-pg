@@ -2566,3 +2566,64 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 **Item 200 closed.** The founder no longer runs the PC script. Live optimizer runs switch 217–423 of 1,261 SKUs each; Rapid Reloads (@csrapidreloads) was picked twice, last on 2026-12-01, and holds no SKU now; PUBG in December: 339 delivered, 1 failed. All 12 games with a policy are on Auto; 25 Digiflazz games have no policy yet, and the founder is switching them on.
 
 **Item 108 closed, not built (founder).** New affiliate domains stay a manual step in Cloudflare's Turnstile widget.
+
+## 2026-12-08 — Membership and Night Market shown to buyers (PRD §16 item 150)
+
+**Why.** The founder's rule is to clear the backlog first, and item 150 was the only group B item; its trigger (12 active members) had fired on 2026-11-29. Production, 30 days to 2026-12-08: 641 Standard orders on owned brands for games with member pricing, from 351 customers (128 bought more than once). As a Pass Sultan member they would have saved RM1.94 per order at the median and RM9.70 at p90 (Pass Santai: RM1.38 / RM6.90). Night Market had 11 opt-ins, and 21 people had opened cards.
+
+**Decided.** Grill Q1–Q8 and Q1a–c, then a stress test against the code (S1–S7): [ADR-055](./adr/ADR-055-membership-upsell-promo-card.md) 2026-12-08 addendum, with a pointer in ADR-141. The founder's lawyer confirmed on 2026-12-08 that a promotional line in a transactional receipt is allowed without a separate opt-in. The founder approved a mockup of the status-page card first, injected into their own delivered order on production in a local browser only.
+
+**Built (`feature/buyer-promo`).**
+- **`BuyerPromo`** decides eligibility and the saving: member price from the order's cost and the package markup, capped by the plan's quota, compared with what was paid after a promo.
+- **Readers:** `customerSafePayload()` (`buyer_promo`), the payment receipt email (a panel: title, sentence, and a link naming the brand's domain, chosen by the founder over a linked sentence and a second button), and the WhatsApp delivered receipt (`queueReceipt` only).
+- **Settings:** three `platform_settings` columns, `buyer_promo_enabled`, `buyer_promo_whatsapp_enabled` and `buyer_promo_min_saving_sen`, set in admin Settings → Customers & orders.
+- **Storefront:** a `BuyerPromoCard` on the status page once delivered.
+
+**Gotchas.**
+- **Partial eager loads.** The receipt builder loads `affiliate:id,is_owned`, `game:id,name` and `package:id,name`. Read through the order, the brand's switches and the markup look like "off" and "none", and the email silently loses the line. `BuyerPromo` reads all three itself, and `test_the_payment_receipt_email_links_the_line` covers it.
+- **The markup snapshot is Member-only.** `orders.markup_percent` is filled only on the Member basis, so a Standard order uses the package's markup, as checkout does.
+- **Shared renderer.** `OrderStatusCard::render()` also answers a customer's own order question, so the line lives in the receipt only.
+
+**Verified.**
+- `BuyerPromoTest` covers the saving, the threshold fallback, a promo, the quota cap, the Night Market window, the gates, third-party brands, the receipt-line order, the payload, the email, the WhatsApp receipt versus the status-card reply, and the WhatsApp switch: 13 tests, 30 assertions.
+- Storefront and admin `tsc` and lint are clean.
+- **Real browser:** a local storefront against the production API, with the track-order response given a `buyer_promo`. It was checked at 390 px and 1440 px in three variants (saving, typical + open, Night Market only). The card's computed background is `rgb(87, 223, 254)` (secondary-container), the same as the ADR-055 promo card. Console errors were local-only (SSR brand not recognised on `localhost`, CSP for the Vercel script and websocket).
+- **Locally, outside the suite:** `GalleryImageControllerTest::test_store_rejects_a_file_over_the_dimension_limit` runs out of its 512 MB process limit (`phpunit.xml`), so it was excluded from the local run. It is unrelated to this change.
+
+**Next.** Release with the next batch. The switches default on, so the card and the email line go live on release, and the WhatsApp line goes live once the master WhatsApp switch is on, as it is now. Four weeks after release, compare the 30-day join and opt-in rate of Standard buyers, by email, with the rate before.
+## 2026-12-08 — Customer emails in solid black, for every brand
+
+**Why.** The founder saw the receipt's promo panel (item 150) in teal and asked whether the colour follows the brand. It does not. The mail theme's links, header name, primary button and panel border were all `#17879a`, a cyan set when the theme was first published (build-log-archive). Every brand's email carried it, and PekanGame's storefront is purple. The founder chose one solid black for every brand as more formal, over a per-brand colour.
+
+**Built (`fix/email-theme-black`).** `resources/views/vendor/mail/html/themes/default.css`: the eight `#17879a` uses are now `#18181b`, the theme's own heading colour. Links stay underlined, so they still read as links. This covers every customer email: order payment receipt, Membership OTP, receipt and reminder, and the Night Market opening email. Brand name, logo and domain still differ per brand.
+
+**Verified.** Mail and notification suites pass. A render of the payment receipt shows the button, links and panel border in black.
+
+## 2026-12-09 — e-Invoicing: the accountant's answer recorded (PRD §16 item 206)
+
+The founder brought back the accountant's answer to item 206's questions: LWF is exempt from e-Invoicing below RM3M annual turnover (LHDN raised the threshold from RM1M, General Guideline v4.8, from about 1 September 2026; checked against several third-party sources, which differ on the exact date). Item 206 moves from founder actions (C) to waiting on a trigger (D): turnover nearing RM3M, or the first reseller asking for an invoice. The accountant's suggested receipt line "an invoice is issued when orders are placed" was not adopted, because the system issues no per-order invoice (ADR-131). Docs only.
+
+
+## 2026-12-09 — Production data: RM1,000 reclassified from Lokman loan to share capital (ADR-083 2026-12-09 addendum, decision 31)
+
+**Why.** Envelope posting #35 (19 Oct 2026, Maybank ref 688755896M, RM1,000) was recorded as a Lokman director loan. The founder confirmed it was LWF's share capital: Lokman 400, Wheng 400, Farres 200 as in the SSM register, paid in one transfer by Lokman for all three, the settlement between directors being outside the company's books. Funding posted in a closed month can only change by reopening, so October and November were reopened and re-closed with the same figures. Founder go-ahead given in session before any write.
+
+**What ran (admin panel, founder's Chrome, Super Admin).**
+1. Reopened November (close #5 voided; allocation reversal posting #74), then October (close #4 voided; reversal #75).
+2. Voided #35 (reversal #76, dated 19 Oct).
+3. Recorded three share-capital fundings into Capital Rolling, dated 19 Oct, ref 688755896M: #77 Lokman RM400, #78 Wheng RM400, #79 Farres RM200. Each got a written-reason proof pointing to the receipt on #35.
+4. Re-closed October (close #6, allocation #80: Company Savings RM129.22) and November (close #7, allocation #81: 1,261.58 / 841.05 / 1,261.58 / 841.06) with the original cash balances and gap notes, plus one sentence on the reclass.
+
+**Before → after (read from production).**
+
+| | Before | After |
+| --- | --- | --- |
+| October close | #4: profit 12,922 sen, gap −1,095 | #6: 12,922, −1,095 |
+| November close | #5: profit 420,527 sen, gap −1,094 | #7: 420,527, −1,094 |
+| Envelopes | Capital Rolling 51,007.45 · Marketing 19,145.05 · Maintenance 1,653.19 · Savings 974.92 | the same |
+| Owed to Lokman | RM70,500.00 | RM69,500.00 |
+| Share capital | none | Lokman 400 · Wheng 400 · Farres 200 |
+| November KOL statements | 9 rows on close #5 | 9 rows on close #7, same payable each |
+| Month-end packs | #4, #5 (voided with their closes) | #6 (Oct) and #7 (Nov) ready |
+
+The Capital Rolling total is unchanged because the same RM1,000 moved from loan to share capital within it. Not touched: the RM10.94 September CHIP cutover gap (the founder settles it by transfer, no posting).
