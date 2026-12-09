@@ -891,6 +891,7 @@ before building.
 - **171** Campaign promos beyond new PekanGame customers (needs an [ADR-118](./adr/ADR-118-marketing-campaigns.md) addendum; money-critical), when the founder wants one.
 
 **E. New features: after the backlog** (each needs its own ADR + grill; the founder decides when)
+- **218** The accountant's books in the month-end pack ([ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-09 addendum, designed and stress-tested): one frozen summary journal per close, with the profit and loss, balance sheet, cash flow and bank reconciliation drawn from it, a README, and a chart-of-accounts tab. Founder steps come first: the share-capital fix and the RM10.94 transfer before the December close, then item 212. Details below.
 - **184** Send every Delivered receipt without opt-in (founder, 2026-11-14). Reopens ADR-116 decision 5 and its cold-reachout rationale; needs an addendum with opt-in and volume data first. The narrower 2026-11-26 ask (opt in the checkout number on an order-number message) is built: ADR-116 second 2026-11-26 addendum, PR #875. Details below.
 - **214** Domestic cards through a gateway's hosted or embedded card form (Curlec Checkout or HitPay drop-in; no PCI DSS), founder, 2026-12-04 ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) second 2026-12-04 addendum, decision 4). Its own grill: third-party script and CSP (ADR-101), fee per gateway (Curlec 2.4%, HitPay 1.2% + RM1), chargebacks, card fraud. After item 212. Curlec (approved 2026-12-03, not built) would also need its FPX and wallet server-to-server codes enabled.
 - **216** Hashed email and phone in the server purchase events to Meta and TikTok (founder, 2026-12-05). Meta's Event Match Quality for Purchase is 4.4/10 and TikTok flags "no email or phone" on its Purchase event (EMQ 38), because ADR-151 sends neither and parks Meta Advanced Matching. Revising that needs an [ADR-151](./adr/ADR-151-storefront-tracking-redesign.md) addendum and grill, the Privacy Policy naming the hashed contact sent to each vendor, and possibly the lawyer. Trigger: the founder starts paid ads on Meta or TikTok (TikTok reports a 13% lower CPA on average with both).
@@ -1251,6 +1252,28 @@ before building.
      - [ ] the accountant's answers (decision 15, S21), before the first payout
      - [ ] then the founder opens sign-ups (PekanClip → Settings): this is the launch, from which the public pages are indexed and pekangame.com's footer links to PekanClip
      - [ ] optional: the founder buys `pekanclip.com`; a Cloudflare 301 to `clippers.pekangame.com`
+
+218. **The accountant's books in the month-end pack** ([ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md)
+     2026-12-09 addendum, decisions 1–35; grilled Q1–Q50 with the founder,
+     dry-run on production for September to November, stress-tested by
+     three forks). Before the build, by the founder:
+     - [ ] Share capital: reopen November and October, void envelope posting
+       #35, record three share-capital fundings dated 19 Oct 2026 (Lokman
+       RM400, Wheng RM400, Farres RM200), close both months again with the
+       same figures (decision 31). Before the December close.
+     - [ ] Transfer RM10.94 to Maybank LWF with no envelope posting
+       (decision 32). December.
+     - [ ] Item 212 (HitPay payouts) before the December close (decision 33).
+     - [ ] Ask the company secretary: the financial year end (an
+       18-month first period is allowed), a board resolution adopting the
+       pre-incorporation transactions, and the share issue date
+       (decisions 25, 26, 31).
+     - [ ] Can the Digiflazz deposit be withdrawn as cash? (decision 15)
+     Build, one PR each into `staging` (decision 2): (1) the README;
+     (2) the cash flow statement and the bank reconciliation; (3) the
+     frozen journal, trial balance, profit and loss and balance sheet, the
+     chart-of-accounts tab, the close guard and the unmapped-key test. The
+     journal seam may land with PR 2, which reads it.
 
 217. **Order payment receipt by email** ([ADR-116](./adr/ADR-116-customer-order-notifications-over-whatsapp.md)
      2026-12-06 addendum and its second addendum, after a second stress
