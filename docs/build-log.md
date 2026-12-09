@@ -2742,3 +2742,54 @@ The journal seam (#1026) was merged to `staging`.
 | Nov | RM127,694.94 | RM2,374.01 (year to date RM2,046.73) | 0.00 at both dates |
 
   Profit before tax includes the reconciliation difference as an expense: Dr RM10.94 in September, ±RM0.01 in October and November. So the year to date is the dry run's retained earnings (RM2,057.67) less RM10.94. December's RM10.94 transfer clears it.
+
+## 2026-12-09 — The cash flow statement and the bank reconciliation (PRD §16 item 218, PR 2; ADR-083 2026-12-09 addendum, decisions 14, 16, 17, 32, 33)
+
+#1028 (the trial balance, profit and loss and balance sheet) was merged to `staging`.
+
+**Built (`feature/accountant-cash-flow`).**
+
+`AccountantStatements::CASH_FLOW` gives every account except Bank a cash flow line. The statement sums the journal's non-Bank lines with the sign flipped (a credit is cash in), so it adds up to the change in the bank balances by construction. The lines:
+- Operating:
+  - received from customers, net of payment processing: revenue, the contras, payments in transit, customer liabilities and Purchase Balance;
+  - paid to suppliers;
+  - paid to affiliates;
+  - paid for marketing: KOL, PekanClip and other advertising, with their prepaid and payable;
+  - paid for other expenses;
+  - prior-period adjustments;
+  - the unexplained difference.
+- Investing: none (no account).
+- Financing: share capital, director loans net of repayments, dividends.
+
+The statement shows this month, last month and the year to date, with cash at the start and at the end.
+
+An expense a director paid personally moved no cash (IAS 7.43). It is taken out of its expense line and out of the director loans, and listed in a non-cash note with the month's marketing vouchers and the affiliate tier fees taken from earnings. Those two net to zero within their own line.
+
+The bank reconciliation PDF shows:
+- each bank account's start and end balance, as typed at the two closes;
+- the cash the system expects: every claim, less the supplier prepaid and the money in transit;
+- the difference, which is the close's gap, with the gap note;
+- the reconciliation difference account's balance since the books began, which is the gap with its sign turned;
+- each gateway's payouts settled in the month, to tick against the bank statement.
+
+Both PDFs are added to `00-for-the-accountant/`.
+
+**Verified.**
+- `CloseJournalMapTest`: every account but Bank has a cash flow line.
+- `FinancialScenarioTest`:
+  - for October and November, end − start = change in the month, last month and year-to-date columns;
+  - October's director loans line is RM500, the loan only;
+  - the RM12 director-paid expense is the only non-cash item;
+  - November's line is −RM100, the repayment;
+  - in the bank reconciliation, expected + gap = cash, and the reconciliation balance = −gap.
+- `MonthEndPackTest`: both files are in the pack.
+- Backend 4783/4783 with the 1 GB limit. Both PDFs were rendered from the scenario and read.
+- **Production (read-only)**, evaluated in tinker as before:
+
+| | Cash at start | Change | Cash at end | Non-cash (director-paid) |
+| --- | --- | --- | --- | --- |
+| Sep | 0.00 | +80.43 | 80.43 | — |
+| Oct | 80.43 | +24,449.01 | 24,529.44 | RM120.67 |
+| Nov | 24,529.44 | +28,866.02 | 53,395.46 | RM231.27 |
+
+  November's expense lines are 0. All of its RM231.27 of expenses were paid by directors, which matches the addendum's decision 17. Expected cash − bank = the gap every month (−10.94, −10.95, −10.94), and the reconciliation balance mirrors it.

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Services\Accounting;
 
+use App\Services\Accounting\AccountantStatements;
 use App\Services\Accounting\CashPositionService;
 use App\Services\Accounting\ChartOfAccounts;
 use App\Services\Accounting\CloseJournal;
@@ -69,6 +70,15 @@ class CloseJournalMapTest extends TestCase
         ];
         foreach ($named as $account) {
             $this->assertArrayHasKey($account, ChartOfAccounts::ACCOUNTS);
+        }
+    }
+
+    /** Decision 17: every account but Bank has a cash flow line, so the statement adds up to the change in cash. */
+    public function test_every_account_but_bank_has_a_cash_flow_line(): void
+    {
+        $this->assertEqualsCanonicalizing(array_values(array_diff(array_keys(ChartOfAccounts::ACCOUNTS), ['bank'])), array_keys(AccountantStatements::CASH_FLOW));
+        foreach (AccountantStatements::CASH_FLOW as $line) {
+            $this->assertArrayHasKey($line, AccountantStatements::CASH_FLOW_LINES);
         }
     }
 }

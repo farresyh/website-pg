@@ -110,9 +110,9 @@ final class MonthEndPackBuilder
                 ['', 'Total', '', Csv::rm(array_sum(array_column($books['trial_balance'], 'debit_sen'))), Csv::rm(array_sum(array_column($books['trial_balance'], 'credit_sen')))],
             ],
         ), "Every account's balance at the month end; profit and loss accounts for the year to date from {$books['year_start']}");
-        foreach (['profit_and_loss' => 'profit-and-loss', 'balance_sheet' => 'balance-sheet'] as $kind => $file) {
+        foreach (['profit_and_loss' => 'profit-and-loss', 'balance_sheet' => 'balance-sheet', 'cash_flow' => 'cash-flow'] as $kind => $file) {
             $add("00-for-the-accountant/{$file}-{$prefix}.pdf", Pdf::loadView('accounting.accountant-statement', ['kind' => $kind, 's' => $books, 'company' => $company])->output(),
-                $kind === 'profit_and_loss' ? 'Profit and loss: this month, last month and the year to date' : 'Balance sheet at this month end and last month end');
+                ['profit_and_loss' => 'Profit and loss: this month, last month and the year to date', 'balance_sheet' => 'Balance sheet at this month end and last month end', 'cash_flow' => 'Cash flow statement (direct method): this month, last month and the year to date'][$kind]);
         }
 
         $add("01-summary-{$prefix}.pdf", Pdf::loadView('accounting.month-end-pack', [
@@ -139,9 +139,11 @@ final class MonthEndPackBuilder
         }
 
         // ADR-022 2026-12-04 addendum, decision 24: one folder per gateway (CHIP's keeps its name, 06-chip).
+        $payouts = [];
         foreach ($this->gateways->keys() as $gateway) {
             $report = $this->chip->forMonth($year, $month, $gateway);
             $name = MonthEndPackLabels::gatewayName($gateway);
+            $payouts[$name] = $report['payouts'];
             $add("06-{$gateway}/transactions-settled-{$prefix}.csv", Csv::toString(
                 ['Transaction', 'Settled on', 'Settlement', 'Matched to', 'Reference', 'Gross (RM)', "{$name} fee (RM)", 'Our fee (RM)', 'Net (RM)', 'Gross mismatch'],
                 array_map(fn (array $t) => [$t['transaction_id'], $t['settled_on'], $t['settlement_id'], $t['matched_type'], $t['matched_reference'] ?? '', Csv::rm($t['gross_sen']), Csv::rm($t['chip_fee_sen']), Csv::rm($t['our_fee_sen']), Csv::rm($t['net_sen']), $t['gross_mismatch'] ? 'YES' : ''], $report['transactions']),
@@ -155,6 +157,7 @@ final class MonthEndPackBuilder
             }
         }
 
+        $add("00-for-the-accountant/bank-reconciliation-{$prefix}.pdf", Pdf::loadView('accounting.accountant-statement', ['kind' => 'bank_reconciliation', 's' => $books, 'company' => $company, 'payouts' => $payouts])->output(), 'Bank reconciliation: the bank balances against the cash the system expects, and the gateway payouts to tick');
         $add("07-supplier-balances-{$prefix}.csv", Csv::toString(
             ['Supplier', 'Currency', 'Supplier says', 'Our ledger', 'Difference', 'Taken at (Kuala Lumpur)', 'Source', 'Orders in flight', 'Note'],
             array_map(fn (array $s) => [$s['supplier'], $s['currency'], $s['reported'] ?? 'not recorded', $s['ledger'], $s['difference'] ?? '', $s['taken_at'] ?? '', $s['source'], implode(' ', $s['in_flight']), $s['note'] ?? ''], $suppliers),

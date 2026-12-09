@@ -353,6 +353,25 @@ class FinancialScenarioTest extends TestCase
         $this->assertSame($november->equation['assets']['supplier_prepaid_sen'], $sumOf('supplier_prepaid'));
         $this->assertSame(-$november->equation['claims']['vouchers_outstanding_sen'], $sumOf('customer_vouchers'));
 
+        // Decision 17: the cash flow adds up to the change in the bank, in every column; the director-paid
+        // expense moved no cash, so it is a non-cash item and not in the director loans.
+        foreach ([$october, $november] as $close) {
+            $cf = app(AccountantStatements::class)->for($close)['cash_flow'];
+            foreach (['month', 'previous', 'ytd'] as $col) {
+                $this->assertSame($cf['cash_end'][$col] - $cf['cash_start'][$col], $cf['change'][$col], "{$close->period_month->format('Y-m')} {$col}");
+            }
+        }
+        $cf = app(AccountantStatements::class)->for($october)['cash_flow'];
+        $this->assertSame(50_000, collect($cf['lines'])->firstWhere('label', AccountantStatements::CASH_FLOW_LINES['director_loans'][1])['month']);
+        $this->assertSame([['label' => 'Expenses paid personally by directors, added to their loans', 'month' => 1_200]], $cf['non_cash']);
+        $this->assertSame(-10_000, collect(app(AccountantStatements::class)->for($november)['cash_flow']['lines'])->firstWhere('label', AccountantStatements::CASH_FLOW_LINES['director_loans'][1])['month']);
+
+        // The bank reconciliation: expected cash + the gap is the bank, and the reconciliation account mirrors the gap.
+        $rec = app(AccountantStatements::class)->for($november)['bank_reconciliation'];
+        $this->assertSame($rec['cash'], $rec['expected'] + $rec['gap']);
+        $this->assertSame(-$november->gap_sen, $rec['reconciliation_balance']);
+        $this->assertSame(collect($october->cash_balances)->sum('balance_sen'), array_sum(array_column($rec['accounts'], 'start')));
+
         // Decision 7: a close made before the journal existed is built on read, to the same lines.
         AccountingPeriodClose::query()->whereKey([$this->septemberClose->id, $october->id])->update(['journal' => null]);
         $retro = app(CloseJournal::class)->for($october->fresh());
