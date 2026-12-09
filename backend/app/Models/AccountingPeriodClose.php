@@ -25,6 +25,7 @@ class AccountingPeriodClose extends Model
         'cash_balances',
         'equation',
         'position_lines',
+        'journal',
         'gap_sen',
         'gap_note',
         'closed_by',
@@ -44,6 +45,7 @@ class AccountingPeriodClose extends Model
         'cash_balances' => 'array',
         'equation' => 'array',
         'position_lines' => 'array',
+        'journal' => 'array',
         'gap_sen' => 'integer',
         'voided_at' => 'datetime',
     ];

@@ -189,7 +189,10 @@ export default function ClipTermsCard({ campaignId, campaignName }: { campaignId
           </div>
           <div className="md:col-span-2">
             <Label htmlFor="ct-cover">Cover image URL (from the Gallery, optional)</Label>
-            <Input id="ct-cover" type="url" value={form.cover_image_url} onChange={(e) => set("cover_image_url", e.target.value)} placeholder="https://…" />
+            <Input id="ct-cover" type="url" value={form.cover_image_url} onChange={(e) => set("cover_image_url", e.target.value)} placeholder="https://…" aria-describedby="ct-cover-hint" />
+            <p id="ct-cover-hint" className="mt-1 text-xs text-ink-muted">
+              Landscape 4:3, 1200 × 900 px (JPG, PNG or WebP). Every PekanClip cover box is 4:3 and crops to fill, so keep faces and text away from the edges. Use a Gallery link (cdn.pekangame.space): the PekanClip site blocks images from other hosts.
+            </p>
           </div>
           <div className="md:col-span-2">
             <Label htmlFor="ct-brief">Brief: what to clip</Label>

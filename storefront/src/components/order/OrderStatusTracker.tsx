@@ -14,6 +14,7 @@ import StatusBadge from "@/components/order/StatusBadge";
 import { formatDisplayTime } from "@/lib/display-time";
 import { CHANNEL_GROUPS } from "@/components/payment/PaymentMarks";
 import RateOrderModal from "@/components/order/RateOrderModal";
+import BuyerPromoCard from "@/components/order/BuyerPromoCard";
 
 // ADR-047 decision 1/4: Reverb push (subscribed below) is the primary
 // path once it's deployed; this poll is the fallback for when the
@@ -418,6 +419,9 @@ export default function OrderStatusTracker({ orderNumber }: { orderNumber: strin
             ))}
           </div>
         </div>
+
+        {/* ADR-055 2026-12-08 addendum: only once delivered, never while paying, delivering or after a failure. */}
+        {order.delivery_status === "delivered" && order.buyer_promo && <BuyerPromoCard promo={order.buyer_promo} />}
 
         {/* Bento: Game & Package / Customer Info / Payment Details */}
         <div className="grid gap-4 md:grid-cols-2">

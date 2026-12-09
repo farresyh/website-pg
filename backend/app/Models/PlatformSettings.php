@@ -57,6 +57,7 @@ class PlatformSettings extends Model
         // ADR-153 decisions 3-4: where a marketing voucher is charged, and its default expiry.
         'marketing_voucher_envelope_id',
         'marketing_voucher_expiry_months',
+        'first_financial_year_end',
         'campaign_min_margin_percent',
         'campaign_qualified_min_sen',
         'campaign_target_cac_sen',
@@ -77,6 +78,9 @@ class PlatformSettings extends Model
         'night_market_min_profit_bps',
         'night_market_min_saving_sen',
         'night_market_alert_saving_sen',
+        'buyer_promo_enabled',
+        'buyer_promo_whatsapp_enabled',
+        'buyer_promo_min_saving_sen',
     ];
 
     protected $casts = [
@@ -86,6 +90,9 @@ class PlatformSettings extends Model
         'membership_reward_game_id' => 'integer',
         'whatsapp_notifications_enabled' => 'boolean',
         'payment_receipt_email_enabled' => 'boolean',
+        'buyer_promo_enabled' => 'boolean',
+        'buyer_promo_whatsapp_enabled' => 'boolean',
+        'buyer_promo_min_saving_sen' => 'integer',
         'credential_close_grace_hours' => 'integer',
         'credential_unpaid_hours' => 'integer',
         'credential_max_days' => 'integer',
@@ -108,6 +115,7 @@ class PlatformSettings extends Model
         'clip_payout_envelope_id' => 'integer',
         'marketing_voucher_envelope_id' => 'integer',
         'marketing_voucher_expiry_months' => 'integer',
+        'first_financial_year_end' => 'date:Y-m-d',
         'campaign_min_margin_percent' => 'decimal:2',
         'campaign_qualified_min_sen' => 'integer',
         'campaign_target_cac_sen' => 'integer',
@@ -170,6 +178,10 @@ class PlatformSettings extends Model
             'membership_enabled' => false,
             'whatsapp_notifications_enabled' => false,
             'payment_receipt_email_enabled' => false,
+            // ADR-055 2026-12-08 addendum (item 150).
+            'buyer_promo_enabled' => true,
+            'buyer_promo_whatsapp_enabled' => true,
+            'buyer_promo_min_saving_sen' => 200,
             'credential_close_grace_hours' => 24,
             'credential_unpaid_hours' => 24,
             'credential_max_days' => 14,
@@ -177,6 +189,8 @@ class PlatformSettings extends Model
             'credential_consent_text' => self::DEFAULT_CREDENTIAL_CONSENT_TEXT,
             'topup_max_sen' => 1_000_000,
             'marketing_voucher_expiry_months' => 3,
+            // ADR-083 2026-12-09 addendum, decision 25: 31 December 2026 until the company secretary confirms.
+            'first_financial_year_end' => '2026-12-31',
             'balance_cap_default_sen' => 10_000_000,
             'partner_applications_open' => false,
             // ADR-148 S6: PekanClip sign-ups stay closed until the founder opens them.

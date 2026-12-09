@@ -76,9 +76,9 @@ function FeaturedCampaign({ campaign }: { campaign: CampaignCard }) {
   const s = t.site.campaigns;
   return (
     <article className="mt-8 grid overflow-hidden rounded-[8px] border-2 border-pc-ink bg-pc-card shadow-pc-4 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-      <div className="relative aspect-[16/10] border-b-2 border-pc-ink bg-pc-on-fixed md:aspect-auto md:min-h-[280px] md:border-b-0 md:border-r-2">
+      <div className="relative aspect-[4/3] self-start border-b-2 border-pc-ink bg-pc-on-fixed md:border-b-0 md:border-r-2">
         {campaign.cover_image_url && (
-          // eslint-disable-next-line @next/next/no-img-element -- an admin-set cover URL
+          // eslint-disable-next-line @next/next/no-img-element -- an admin-set cover URL (4:3, every cover box is 4:3)
           <img src={campaign.cover_image_url} alt="" className="absolute inset-0 size-full object-cover" />
         )}
         <CropMarks />

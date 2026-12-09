@@ -2525,3 +2525,292 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 **Verified.** Guard red then green. Admin `tsc`, `lint` and `npm test`; portal `tsc` and `npm test`. Local browser on a throwaway sqlite backend: Dashboard, Orders, Manual Queue, Reports assistant, CS knowledge, Joki, Suppliers, Product Manager, middleware Suppliers, Validators, Sandbox, PekanClip and Clips in light and dark (no horizontal scroll, no white surface in dark), and the login page in light and dark.
 
 **Next.** The legacy palette tokens in `tokens.css` have no admin user left; removing them waits on a check of the portal (ADR-104 2026-12-08 addendum).
+
+## 2026-12-08 — Release #1015 (`staging` → `main`): Accounting Overview, Settings tabs, the admin off TailAdmin
+
+**Released (founder asked).** Merge `59c1ea31`; box release `85094199`. Contents: #1004 (the #1003 release record), #1005 (quota reset date), #1006 (campaigns pill), #1007 (Settings tabs, reactivation number), #1008/#1009 (Accounting Overview and restyle), #1010–#1014 (rest of the admin restyle, whole-admin colour test). The release PR's CI was green.
+
+**Deploy gap.** GitHub created no `push` workflow run (and recorded no push event) for the merge into `main`, although Actions was enabled and reported operational, so the CI `deploy` job never ran. The four Vercel frontends deployed on their own, so for a few minutes the new admin talked to the old backend (Accounting Overview's endpoint did not exist yet). The founder ran Deploy Now in Forge. Same tree as the release PR's green run. If a merge into `main` shows no CI run within a few minutes, check `gh api repos/farresyh/website-pg/actions/runs?head_sha=<sha>`; a hand deploy from Forge is the fallback.
+
+**Prod checks (read-only, after the deploy).** `current` → `releases/85094199` at `59c1ea3`. The migration `drop_reseller_support_whatsapp_from_platform_settings` ran, and the column is gone. Its value before the release was `+601143013150`, the same as the primary brand's `support_phone`, which the reactivation message now reads, so nothing was lost. `/api/health` 200, `/api/accounting/overview` 401 when signed out (the route exists), Horizon running, no new errors in `laravel.log`.
+
+**Not checked.** `main`'s own CI has not run on this release, so `docs-check` on `main` has not rerun since the §14 update. The next push to `main` runs it.
+
+## 2026-12-08 — TikTok App Review submitted (PRD §16 item 203)
+
+**Demo recorded on production.** Clipper 1 signed in on `clippers.pekangame.com`, connected TikTok (Sandbox app, account PekanGamecom; TikTok's consent screen showed both scopes) and submitted `7716435311592606997` to demo campaign #13, which the founder reopened for the recording. Database after: `clipper_platform_accounts` #1 (tiktok, 03:37 UTC), `clips` #1 (status `tracking`, first-clip review open, 0 counted views at submit). The video was recorded with `ffmpeg` (avfoundation screen capture) and trimmed to 2 min 12 s to cut the terminal at both ends.
+
+**Submitted (founder clicked Submit, Claude filled the draft in the founder's browser).** Production draft: app icon (PekanClip "PC" mark, 1024 px from `reseller/public/images/clip/favicon.svg`), category Business, web URL `https://clippers.pekangame.com`, `/en/terms`, `/en/privacy`, Login Kit with redirect URI `https://api.pekangame.space/api/clipper/oauth/tiktok/callback`, scopes `user.info.basic` and `video.list`, the review text (scopes as used in `TikTokApi`, including like/comment counts as review signals), the demo video. Status: In review.
+
+**Gotchas.**
+- TikTok's "Verify it's really you" step after Continue hit "Maximum number of attempts reached" on the first code (email and phone) on two tries; it is TikTok account security, not our integration (the consent screen had already rendered). Logging in to TikTok with the QR code from the phone avoided it.
+- `screencapture -v` discards the recording when stopped early; `ffmpeg -f avfoundation` keeps it.
+
+**Next.** Wait for TikTok. Then set the production client key and secret on the box (`CLIP_TIKTOK_DRIVER` stays `tiktok`), and clear the demo data (reject clip 1, end campaign 13, close clipper 1).
+## 2026-12-08 — PekanClip campaign covers are 4:3 everywhere; clip rows show the cover
+
+**Why.** The founder asked why the campaign boxes were empty and what size a cover should be. The demo campaign had no `cover_image_url`, and the admin field gave no size. The boxes also disagreed: the card was 4:3, the landing 16:10 (and stretched on desktop), the brief page 9:16 on desktop, so one image was cropped hard in at least one place. The clip row's box never showed an image.
+
+**Built (`feature/pekanclip-cover-4x3`).** Every cover box is 4:3 (card, landing featured campaign, brief page; the brief page's column is 360 px). `ClipRow::present()` (the one clip-row shape) adds `campaign.cover_image_url`; the row shows it in a small 4:3 box, purple when there is none. The admin Clip terms field now says: landscape 4:3, 1200 × 900 px, keep faces and text off the edges, and use a Gallery link (`cdn.pekangame.space`), since the portal's CSP `img-src` blocks other hosts.
+
+**Verified.** `ClipSubmissionTest::test_a_clip_row_carries_its_campaign_cover` (red first); clip suites 21/21. Portal and admin `tsc`, lint, unit tests (31 each). Local browser, landing: the cover box measured 456 × 344 (4:3) with a cover in place. The signed-in pages (brief page, clip rows) were not opened in a browser.
+
+## 2026-12-08 — Multi-region designed: ADR-154 (PRD §16 item 117 reopened)
+
+**What.** The founder reopened item 117 (parked 2026-11-01). Design only, no code: [ADR-154](./adr/ADR-154-multi-region-storefront.md), Singapore (SGD, PayNow) and the Philippines (PHP, QR Ph, GCash) through HitPay, priced from MYR through one daily quote, books in MYR with a named FX line. Item 117 moves from Parked to §16 group E; the build waits for item 212.
+
+**How it was decided.** Seven grill rounds in Malay (Q1–Q31), then a stress test and code trace by four read-only forks (checkout and pricing; ledger, vouchers, membership and settlement; downstream readers; architecture and abuse). The stress test changed the plan in three places: the conversion point moved before quota, voucher and fee; an order keeps a second money set in the charge currency; the FX difference is a named term in the month-close cash equation, not only a display line.
+
+**Facts gathered (read-only).**
+- Production: `payment_methods` has 4 rows, all MYR (FPX and DuitNow QR on CHIP, Touch 'n Go on HitPay); `orders` has no currency column; the HitPay balance is one MYR wallet, and its two payouts carry `source_currency` / `source_amount`.
+- Curlec `/v1/methods` (run by the founder): cards Visa and Mastercard, FPX all banks, Touch 'n Go, Boost, GrabPay; no DuitNow, PayNow, Amex. The Curlec dashboard locks Payment Links to MYR, and International payments offers only PayPal (no international-card switch). Viewed only; the Payment Link form was cancelled.
+- HitPay's email reply to the founder (2026-12-08): SGD and PHP payment requests allowed on our Malaysian account; mid-market + 1% to MYR, daily 06:00 SGT, fixed on the charge (`exchange_rate`, `home_currency_amount`); no foreign balance; fees per method; QRIS not for Malaysian accounts. A standalone test charge was rejected (it would sit unmatched in the books); the first real SGD payment by a trusted payer verifies the rate.
+- open.er-api against the ECB reference: SGD, PHP and USD within 0.02% (it is the mid rate). Landed IDR rate +0.14% over market.
+- 51 of 1,291 active packages sell below S$0.50, PayNow's minimum. Median paid retail order RM26.48.
+
+**Gotcha found.** `PhoneNumber::normalize()` is Malaysia-only: an 8-digit Singapore number reads as India (+91) and a Philippine or Indonesian `0…` number becomes `60…`. It already affects PekanClip's Indonesian sign-up (no clipper yet, sign-ups closed). ADR-154 decision 24 fixes it at one seam.
+
+## 2026-12-08 — Backlog triggers checked: HitPay payouts read, items 217, 200 and 108 closed
+
+**Checked (read-only, production).** Item 202: no rc 58 hold yet (`order_resend_attempts` type `hold` = 0). Item 169: no delivered order at a loss in December. Item 111: no "Account locked" in `laravel.log`.
+
+**Item 212, HitPay payouts (GET `/v1/payouts`, `/v1/payouts/{id}/charges`, `/v1/balances` from the box).** Two payouts to Maybank, both `request_pending`: RM424.51 (arrival 2026-12-08; 10 orders and the 2026-12-04 RM1 probe) and RM1,697.15 (arrival 2026-12-09; 25 orders, equal to the charges' net). Reserve 0, pending RM1,873.12. Every charge matched an order by `order_reference_number`; each fee (`discount_fee`, `fixed_fee` 0) equals our `gateway_fee_sen`. Charges carry no `payout_id`, `all_inclusive_fee` or `refunded_amount`, which ADR-022's PR 3b design reads; the list pages at 25. The first payout is RM0.85 above its charges' net: HitPay waived the fee on the first five transactions (the founder; those five fees sum to exactly RM0.85), so the stored fees of PG-TQ5NCD1RT9R7, PG-AYUKHL3M6MCX, PG-ZB5G7MZRZTBB and PG-I0LWGW8BV95A are high by RM0.84 in total. Next: see the arrived status on 2026-12-09, then an ADR-022 addendum and a grill before PR 3b.
+
+**Item 217 closed.** The founder turned CHIP's "Notify customers about successful payments" off.
+
+**Item 200 closed.** The founder no longer runs the PC script. Live optimizer runs switch 217–423 of 1,261 SKUs each; Rapid Reloads (@csrapidreloads) was picked twice, last on 2026-12-01, and holds no SKU now; PUBG in December: 339 delivered, 1 failed. All 12 games with a policy are on Auto; 25 Digiflazz games have no policy yet, and the founder is switching them on.
+
+**Item 108 closed, not built (founder).** New affiliate domains stay a manual step in Cloudflare's Turnstile widget.
+
+## 2026-12-08 — Membership and Night Market shown to buyers (PRD §16 item 150)
+
+**Why.** The founder's rule is to clear the backlog first, and item 150 was the only group B item; its trigger (12 active members) had fired on 2026-11-29. Production, 30 days to 2026-12-08: 641 Standard orders on owned brands for games with member pricing, from 351 customers (128 bought more than once). As a Pass Sultan member they would have saved RM1.94 per order at the median and RM9.70 at p90 (Pass Santai: RM1.38 / RM6.90). Night Market had 11 opt-ins, and 21 people had opened cards.
+
+**Decided.** Grill Q1–Q8 and Q1a–c, then a stress test against the code (S1–S7): [ADR-055](./adr/ADR-055-membership-upsell-promo-card.md) 2026-12-08 addendum, with a pointer in ADR-141. The founder's lawyer confirmed on 2026-12-08 that a promotional line in a transactional receipt is allowed without a separate opt-in. The founder approved a mockup of the status-page card first, injected into their own delivered order on production in a local browser only.
+
+**Built (`feature/buyer-promo`).**
+- **`BuyerPromo`** decides eligibility and the saving: member price from the order's cost and the package markup, capped by the plan's quota, compared with what was paid after a promo.
+- **Readers:** `customerSafePayload()` (`buyer_promo`), the payment receipt email (a panel: title, sentence, and a link naming the brand's domain, chosen by the founder over a linked sentence and a second button), and the WhatsApp delivered receipt (`queueReceipt` only).
+- **Settings:** three `platform_settings` columns, `buyer_promo_enabled`, `buyer_promo_whatsapp_enabled` and `buyer_promo_min_saving_sen`, set in admin Settings → Customers & orders.
+- **Storefront:** a `BuyerPromoCard` on the status page once delivered.
+
+**Gotchas.**
+- **Partial eager loads.** The receipt builder loads `affiliate:id,is_owned`, `game:id,name` and `package:id,name`. Read through the order, the brand's switches and the markup look like "off" and "none", and the email silently loses the line. `BuyerPromo` reads all three itself, and `test_the_payment_receipt_email_links_the_line` covers it.
+- **The markup snapshot is Member-only.** `orders.markup_percent` is filled only on the Member basis, so a Standard order uses the package's markup, as checkout does.
+- **Shared renderer.** `OrderStatusCard::render()` also answers a customer's own order question, so the line lives in the receipt only.
+
+**Verified.**
+- `BuyerPromoTest` covers the saving, the threshold fallback, a promo, the quota cap, the Night Market window, the gates, third-party brands, the receipt-line order, the payload, the email, the WhatsApp receipt versus the status-card reply, and the WhatsApp switch: 13 tests, 30 assertions.
+- Storefront and admin `tsc` and lint are clean.
+- **Real browser:** a local storefront against the production API, with the track-order response given a `buyer_promo`. It was checked at 390 px and 1440 px in three variants (saving, typical + open, Night Market only). The card's computed background is `rgb(87, 223, 254)` (secondary-container), the same as the ADR-055 promo card. Console errors were local-only (SSR brand not recognised on `localhost`, CSP for the Vercel script and websocket).
+- **Locally, outside the suite:** `GalleryImageControllerTest::test_store_rejects_a_file_over_the_dimension_limit` runs out of its 512 MB process limit (`phpunit.xml`), so it was excluded from the local run. It is unrelated to this change.
+
+**Next.** Release with the next batch. The switches default on, so the card and the email line go live on release, and the WhatsApp line goes live once the master WhatsApp switch is on, as it is now. Four weeks after release, compare the 30-day join and opt-in rate of Standard buyers, by email, with the rate before.
+## 2026-12-08 — Customer emails in solid black, for every brand
+
+**Why.** The founder saw the receipt's promo panel (item 150) in teal and asked whether the colour follows the brand. It does not. The mail theme's links, header name, primary button and panel border were all `#17879a`, a cyan set when the theme was first published (build-log-archive). Every brand's email carried it, and PekanGame's storefront is purple. The founder chose one solid black for every brand as more formal, over a per-brand colour.
+
+**Built (`fix/email-theme-black`).** `resources/views/vendor/mail/html/themes/default.css`: the eight `#17879a` uses are now `#18181b`, the theme's own heading colour. Links stay underlined, so they still read as links. This covers every customer email: order payment receipt, Membership OTP, receipt and reminder, and the Night Market opening email. Brand name, logo and domain still differ per brand.
+
+**Verified.** Mail and notification suites pass. A render of the payment receipt shows the button, links and panel border in black.
+
+## 2026-12-09 — e-Invoicing: the accountant's answer recorded (PRD §16 item 206)
+
+The founder brought back the accountant's answer to item 206's questions: LWF is exempt from e-Invoicing below RM3M annual turnover (LHDN raised the threshold from RM1M, General Guideline v4.8, from about 1 September 2026; checked against several third-party sources, which differ on the exact date). Item 206 moves from founder actions (C) to waiting on a trigger (D): turnover nearing RM3M, or the first reseller asking for an invoice. The accountant's suggested receipt line "an invoice is issued when orders are placed" was not adopted, because the system issues no per-order invoice (ADR-131). Docs only.
+
+
+## 2026-12-09 — Production data: RM1,000 reclassified from Lokman loan to share capital (ADR-083 2026-12-09 addendum, decision 31)
+
+**Why.** Envelope posting #35 (19 Oct 2026, Maybank ref 688755896M, RM1,000) was recorded as a Lokman director loan. The founder confirmed it was LWF's share capital: Lokman 400, Wheng 400, Farres 200 as in the SSM register, paid in one transfer by Lokman for all three, the settlement between directors being outside the company's books. Funding posted in a closed month can only change by reopening, so October and November were reopened and re-closed with the same figures. Founder go-ahead given in session before any write.
+
+**What ran (admin panel, founder's Chrome, Super Admin).**
+1. Reopened November (close #5 voided; allocation reversal posting #74), then October (close #4 voided; reversal #75).
+2. Voided #35 (reversal #76, dated 19 Oct).
+3. Recorded three share-capital fundings into Capital Rolling, dated 19 Oct, ref 688755896M: #77 Lokman RM400, #78 Wheng RM400, #79 Farres RM200. Each got a written-reason proof pointing to the receipt on #35.
+4. Re-closed October (close #6, allocation #80: Company Savings RM129.22) and November (close #7, allocation #81: 1,261.58 / 841.05 / 1,261.58 / 841.06) with the original cash balances and gap notes, plus one sentence on the reclass.
+
+**Before → after (read from production).**
+
+| | Before | After |
+| --- | --- | --- |
+| October close | #4: profit 12,922 sen, gap −1,095 | #6: 12,922, −1,095 |
+| November close | #5: profit 420,527 sen, gap −1,094 | #7: 420,527, −1,094 |
+| Envelopes | Capital Rolling 51,007.45 · Marketing 19,145.05 · Maintenance 1,653.19 · Savings 974.92 | the same |
+| Owed to Lokman | RM70,500.00 | RM69,500.00 |
+| Share capital | none | Lokman 400 · Wheng 400 · Farres 200 |
+| November KOL statements | 9 rows on close #5 | 9 rows on close #7, same payable each |
+| Month-end packs | #4, #5 (voided with their closes) | #6 (Oct) and #7 (Nov) ready |
+
+The Capital Rolling total is unchanged because the same RM1,000 moved from loan to share capital within it. Not touched: the RM10.94 September CHIP cutover gap (the founder settles it by transfer, no posting).
+
+## 2026-12-09 — The accountant's journal: the seam (PRD §16 item 218, ADR-083 2026-12-09 addendum)
+
+**Built (`feature/accountant-journal`).** The first part of PR 3: the journal every later statement reads.
+- `ChartOfAccounts`: the decision 9 accounts with their type and default name, fixed in code. `bank.{cash_account_id}` and `director_loan.{director}` are one account per instance. Codes and the panel tab are still to come.
+- `CloseJournal`: reads only the close's frozen `profit_lines`, `equation`, `cash_balances` and `position_lines`, plus figures a closed month can no longer change (`envelopeExpensesByCategory()`, `directorAccounts()`, `CampaignFeeSchedule::balanceSen()`, the clipper balances, share capital and dividends to the month end). A balance-sheet account posts its balance at the close minus the sum of every earlier journal's lines for it. A profit-and-loss account posts the month's figure. A prior-period adjustment goes to retained earnings. What is left goes to the reconciliation difference.
+- A row is `account, ref, memo, debit_sen, credit_sen`. `ref` is one field more than decision 5 lists: it tracks the movement per supplier, KOL campaign, clipper and gateway inside one account, so a KOL campaign that goes from prepaid to owed moves between the two accounts (decision 18).
+- Migration `2026_12_09_120000`: `accounting_period_closes.journal` (JSON, nullable). `MonthCloseService::close()` calls `CloseJournal::freeze()` in the close's transaction. It refuses the close, with no override, when the residual is not this close's gap minus the previous close's gap (decision 28).
+- A close made before the column existed is built on read and marked retro, with a warning instead of a refusal (decision 7). A close whose `equation` has no assets or claims reads them as none. September 2026 has no `position_lines`, so its supplier prepaid is one total line rather than one per supplier.
+
+**Verified.**
+- `CloseJournalMapTest` (decision 29): every `profit_lines` key the summary stores, and every `SECTIONS` and `PROFIT_TERMS` key, is posted or information-only exactly once. Every position asset and claim, every `ExpenseCategory` and every `EnvelopePostingType` has a rule. Every account the maps name exists.
+- `FinancialScenarioTest`, two new tests:
+  - Three closes with a director loan, a plain expense, a director-paid expense, two KOL campaigns (one prepaid that turns into owed), a repayment and a dividend. Each journal balances. Its profit and loss equals the month's net result. Its reconciliation difference equals the change in the gap. Summed from September, the Bank, director loans, share capital, dividends, KOL accounts per campaign, supplier prepaid and customer vouchers equal what they stand for. A retro build of October gives the frozen lines.
+  - A Software expense backdated into closed September behind the guard: the October close is refused ("out by RM30.00"), and nothing is closed.
+- Backend: 4775/4775 with a 1 GB memory limit. With `phpunit.xml`'s 512M, the local full run dies in `GalleryImageControllerTest` from memory exhaustion. It does the same on clean `staging`; the file passes on its own.
+- **Production (read-only):** the seam was evaluated in tinker against the live closes.
+
+| | Rows | Debits = credits | Net profit | Reconciliation difference | Warning |
+| --- | --- | --- | --- | --- | --- |
+| Sep | 15 | RM1,026.79 | −RM187.66 | Dr RM10.94 | none |
+| Oct | 18 | RM32,647.89 | −RM128.67 | Dr RM0.01 | none |
+| Nov | 27 | RM95,007.82 | RM2,374.00 | Cr RM0.01 | none |
+
+  At 30 November: Bank Maybank RM53,395.46, retained earnings RM2,057.67. These match the dry run. November's debit total is higher than the dry run's RM94,918.08 because the journal posts KOL and supplier lines per counterparty rather than netted. Lokman's loan in the journal is RM68,700 at 30 November. The RM69,500 in the share-capital entry above includes the RM800 loan dated 1 December (posting #61).
+
+## 2026-12-09 — The Chart of accounts tab (PRD §16 item 218, ADR-083 2026-12-09 addendum, decisions 8 and 25)
+
+The journal seam (#1026) was merged to `staging`.
+
+**Built (`feature/accountant-chart-of-accounts`).**
+- `ChartOfAccounts::ACCOUNTS` now carries a default code for each account. The codes are plain numbers by type: 1xxx assets, 2xxx liabilities, 3xxx equity, 4xxx income, 5xxx cost of sales, 6xxx expenses. The accountant replaces them with their SQL Account codes.
+- The instance accounts get derived defaults:
+  - a Bank per cash account, inactive ones included because an earlier journal may hold them: `1000-{id}`, "Bank – {name}";
+  - a loan per director: `2900-LOK`, `2900-FAR`, `2900-WHE`.
+- `accounts()` lists each account with its code and name now and its defaults. `save()` checks every code: 1 to 10 characters, non-empty, and unique across all accounts ignoring case. Two accounts may swap codes in one save. It locks the overrides. An account set back to its defaults loses its override.
+- Migration `2026_12_09_140000`:
+  - new table `account_code_overrides` (`account_key` unique, `code`, `name`, `updated_by`);
+  - `platform_settings.financial_year_end_month`, default 12, until the company secretary answers.
+- `GET` / `PUT /api/accounting/chart-of-accounts` (Super Admin) with `UpdateChartOfAccountsRequest`. Each save is logged.
+- Admin page Accounting → Chart of accounts, in the sidebar and on the Overview. It has a year-end picker and one table per account type with code and name inputs, plus a "Use {default}" button on a changed row. Save sends only the changed rows.
+
+**Verified.**
+- `ChartOfAccountsControllerTest` (6 tests):
+  - a regular admin gets 403;
+  - the listing and defaults;
+  - a save, and a revert dropping its override;
+  - a duplicate code refused against another account's default code and against a saved code in another case, while a swap passes;
+  - a bad code, name, key or month refused;
+  - a rename leaves a frozen journal unchanged.
+- Backend 4781/4781 with the 1 GB limit. Admin `tsc`, lint and tests (31) pass.
+- Browser check: local `next dev` on :3000 against `php artisan serve` on :8000 with the dev DB, Playwright through the sidebar.
+  - Code 6990 on Sales was refused: "Code 6990 is used by more than one account: Sales (gross), Reconciliation difference."
+  - 500-000 was saved and kept after a reload.
+  - "Use 4000" restored the default, so the dev DB was left as it was.
+
+## 2026-12-09 — The accountant's statements in the month-end pack (PRD §16 item 218, ADR-083 2026-12-09 addendum, decisions 1, 4, 15, 25, 27)
+
+#1027 (the Chart of accounts tab) was merged to `staging`.
+
+**Changed in the year-end setting.** #1027 stored only the year end's month. That cannot express decision 25's 18-month first period (for example 31 December 2027).
+- Migration `2026_12_09_160000` replaces `financial_year_end_month` with `platform_settings.first_financial_year_end` (date, default 2026-12-31). The old column was never released.
+- `FinancialYear::firstYearEndChoices()` gives the allowed dates: every month end from September 2026 to 18 months after incorporation (23 Sep 2026), which is 30 Sep 2026 → 29 Feb 2028.
+- `FinancialYear::startOf()` gives a month's year start: September 2026 for the first year, then every 12 months after the first year end.
+- The tab now has a date picker.
+
+**Built (`feature/accountant-statements`).**
+- `AccountantStatements::for($close)` reads only the journals of every active close up to this one (frozen or retro). It gives the journal with codes and names resolved, the trial balance, the profit and loss and the balance sheet.
+  - Balance-sheet accounts carry from September 2026.
+  - Profit-and-loss accounts and dividends count from the start of the financial year. An earlier year's amounts are folded into retained earnings, as the accountant's year end would.
+  - The profit and loss shows this month, last month and the year to date, with gross profit and profit before tax.
+  - The balance sheet shows this month end and last month end. Equity shows retained earnings brought forward and "Profit for the year to date" apart, and the sheet prints assets − liabilities − equity.
+  - Rows follow the account code order.
+- The month-end pack gains `00-for-the-accountant/`:
+  - `journal-{Y-m}.csv`: date DD/MM/YYYY, journal `JV-{Y-m}`, code, account, reference, description, debit, credit, and a total row;
+  - `trial-balance-{Y-m}.csv`;
+  - `profit-and-loss-{Y-m}.pdf` and `balance-sheet-{Y-m}.pdf`, headed with the company's legal name and registration number from Settings.
+  - A retro journal is flagged, and every journal warning is printed.
+- Decision 15: the supplier prepaid label "month-end rate" became "historical cost".
+
+**Verified.**
+- `FinancialScenarioTest::test_the_accountant_statements_agree_with_the_journals_and_each_other`:
+  - the trial balance balances and the balance sheet nets to 0 at both dates;
+  - profit before tax is each month's net result, and the year to date is their sum;
+  - the Bank row equals the typed cash;
+  - with a first year end of 30 Sep 2026, October starts a new year, September's profit moves to retained earnings, and everything still balances.
+- `MonthEndPackTest`: the four files are in the pack, and the journal's and the trial balance's totals rows have debits = credits.
+- `ChartOfAccountsControllerTest` covers the date choices.
+- Backend 4782/4782 with the 1 GB limit. Admin `tsc` and tests pass.
+- The two PDFs, rendered from the scenario, read correctly.
+- Browser check: 31 December 2027 was saved and kept after a reload, then restored to 2026.
+- **Production (read-only):** the statements were evaluated in tinker on the live closes, with the overrides and the year end replaced by their defaults because those are not on production yet. No warning in any month.
+
+| | Trial balance (debits = credits) | Profit before tax | Balance sheet check |
+| --- | --- | --- | --- |
+| Sep | RM1,026.79 | −RM198.60 | 0.00 |
+| Oct | RM32,694.40 | −RM128.68 | 0.00 at both dates |
+| Nov | RM127,694.94 | RM2,374.01 (year to date RM2,046.73) | 0.00 at both dates |
+
+  Profit before tax includes the reconciliation difference as an expense: Dr RM10.94 in September, ±RM0.01 in October and November. So the year to date is the dry run's retained earnings (RM2,057.67) less RM10.94. December's RM10.94 transfer clears it.
+
+## 2026-12-09 — The cash flow statement and the bank reconciliation (PRD §16 item 218, PR 2; ADR-083 2026-12-09 addendum, decisions 14, 16, 17, 32, 33)
+
+#1028 (the trial balance, profit and loss and balance sheet) was merged to `staging`.
+
+**Built (`feature/accountant-cash-flow`).**
+
+`AccountantStatements::CASH_FLOW` gives every account except Bank a cash flow line. The statement sums the journal's non-Bank lines with the sign flipped (a credit is cash in), so it adds up to the change in the bank balances by construction. The lines:
+- Operating:
+  - received from customers, net of payment processing: revenue, the contras, payments in transit, customer liabilities and Purchase Balance;
+  - paid to suppliers;
+  - paid to affiliates;
+  - paid for marketing: KOL, PekanClip and other advertising, with their prepaid and payable;
+  - paid for other expenses;
+  - prior-period adjustments;
+  - the unexplained difference.
+- Investing: none (no account).
+- Financing: share capital, director loans net of repayments, dividends.
+
+The statement shows this month, last month and the year to date, with cash at the start and at the end.
+
+An expense a director paid personally moved no cash (IAS 7.43). It is taken out of its expense line and out of the director loans, and listed in a non-cash note with the month's marketing vouchers and the affiliate tier fees taken from earnings. Those two net to zero within their own line.
+
+The bank reconciliation PDF shows:
+- each bank account's start and end balance, as typed at the two closes;
+- the cash the system expects: every claim, less the supplier prepaid and the money in transit;
+- the difference, which is the close's gap, with the gap note;
+- the reconciliation difference account's balance since the books began, which is the gap with its sign turned;
+- each gateway's payouts settled in the month, to tick against the bank statement.
+
+Both PDFs are added to `00-for-the-accountant/`.
+
+**Verified.**
+- `CloseJournalMapTest`: every account but Bank has a cash flow line.
+- `FinancialScenarioTest`:
+  - for October and November, end − start = change in the month, last month and year-to-date columns;
+  - October's director loans line is RM500, the loan only;
+  - the RM12 director-paid expense is the only non-cash item;
+  - November's line is −RM100, the repayment;
+  - in the bank reconciliation, expected + gap = cash, and the reconciliation balance = −gap.
+- `MonthEndPackTest`: both files are in the pack.
+- Backend 4783/4783 with the 1 GB limit. Both PDFs were rendered from the scenario and read.
+- **Production (read-only)**, evaluated in tinker as before:
+
+| | Cash at start | Change | Cash at end | Non-cash (director-paid) |
+| --- | --- | --- | --- | --- |
+| Sep | 0.00 | +80.43 | 80.43 | — |
+| Oct | 80.43 | +24,449.01 | 24,529.44 | RM120.67 |
+| Nov | 24,529.44 | +28,866.02 | 53,395.46 | RM231.27 |
+
+  November's expense lines are 0. All of its RM231.27 of expenses were paid by directors, which matches the addendum's decision 17. Expected cash − bank = the gap every month (−10.94, −10.95, −10.94), and the reconciliation balance mirrors it.
+
+## 2026-12-09 — The accountant's README (PRD §16 item 218, PR 1; ADR-083 2026-12-09 addendum, decision 35)
+
+#1029 (cash flow and bank reconciliation) was merged to `staging`.
+
+**Built (`feature/accountant-readme`).** `00-for-the-accountant/00-README-{Y-m}.pdf` (`accounting.accountant-readme`). The policy text is fixed in the view and changes only by an ADR-083 addendum. The facts are read at build time: the company name and registration number, the first year end, the year-to-date start, the chart of accounts with its codes, the cash accounts, the gateways and the active suppliers. The retro flag and the journal warnings are shown at the top.
+
+Sections: what is in the folder, the company, how the books are kept (envelopes are not accounts), accounting policies (decisions 12–24), accounts, bank accounts, gateways and suppliers, around incorporation (s.65, share capital date, RM10.94), the founder's test purchases, and questions for the accountant.
+
+The pack's company line is now "name, registration number", because the registration number already carries parentheses.
+
+**Verified against production (read-only).**
+- The test purchases: envelope postings 14–24 in September (RM51.50 in total) and 27, 33, 34 and 39 in October. Posting 37 was reversed by 38 and replaced by 39. PG-12A9VRY5KLCE failed and was compensated, so it was never revenue.
+- The first delivered order and the first director loan (RM500, Lokman) are both on 15 September. 16 orders were delivered before incorporation.
+- The README was rendered with the production facts and read.
+
+`MonthEndPackTest` checks the file is in the pack. The accounting suites pass (194).
+
+The founder approved the README text on 2026-12-09, with two changes:
+- the company is stated as not registered for sales and service tax, and the question about it is removed;
+- the section 65 note says no ratifying resolution has been passed yet, and asks the accountant whether one is needed.

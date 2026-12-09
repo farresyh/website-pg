@@ -39,6 +39,10 @@ export interface PlatformSettings {
   whatsapp_notifications_enabled: boolean;
   // ADR-116 2026-12-06 addendum, decision 16 — the order payment receipt email.
   payment_receipt_email_enabled: boolean;
+  // ADR-055 2026-12-08 addendum (item 150) — Membership and Night Market shown to buyers.
+  buyer_promo_enabled: boolean;
+  buyer_promo_whatsapp_enabled: boolean;
+  buyer_promo_min_saving_sen: number;
   // ADR-116 second 2026-11-26 addendum, decision 6.
   opt_in_checkout_on_order_message: boolean;
   membership_whatsapp_reminders_enabled: boolean;
@@ -112,7 +116,7 @@ export type UpdatePlatformValues = Pick<
   | "vip_spend_threshold_sen"
   | "whatsapp_notifications_enabled"
 > &
-  Partial<Pick<PlatformSettings, "company_legal_name" | "company_reg_no" | "company_address" | "delivery_estimate" | "support_hours" | "opt_in_checkout_on_order_message" | "membership_whatsapp_reminders_enabled" | "recent_purchases_ticker_enabled" | "payment_receipt_email_enabled">>;
+  Partial<Pick<PlatformSettings, "company_legal_name" | "company_reg_no" | "company_address" | "delivery_estimate" | "support_hours" | "opt_in_checkout_on_order_message" | "membership_whatsapp_reminders_enabled" | "recent_purchases_ticker_enabled" | "payment_receipt_email_enabled" | "buyer_promo_enabled" | "buyer_promo_whatsapp_enabled" | "buyer_promo_min_saving_sen">>;
 
 export type UpdatePurchaseBalancePolicyValues = Pick<
   PlatformSettings,

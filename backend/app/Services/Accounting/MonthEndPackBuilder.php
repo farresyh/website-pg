@@ -5,7 +5,9 @@ namespace App\Services\Accounting;
 use App\Models\AccountingPeriodClose;
 use App\Models\Affiliate;
 use App\Models\CampaignMonthStatement;
+use App\Models\CashAccount;
 use App\Models\PaymentSettlement;
+use App\Models\PlatformSettings;
 use App\Models\Supplier;
 use App\Models\SupplierBalanceSnapshot;
 use App\Models\SupplierLedgerEntry;
@@ -46,6 +48,8 @@ final class MonthEndPackBuilder
         private readonly TransactionRegisterService $register,
         private readonly SupplierBalanceSnapshotService $supplierBalances,
         private readonly AffiliateStatementService $affiliateStatements,
+        private readonly AccountantStatements $accountant,
+        private readonly ChartOfAccounts $chart,
     ) {}
 
     /** @return string the path of a temporary ZIP the caller stores and deletes */
@@ -88,6 +92,41 @@ final class MonthEndPackBuilder
             $index[] = [$name, $what];
         };
 
+        // ADR-083 2026-12-09 addendum, decision 1: the accountant's books, all drawn from the closes' journals.
+        $books = $this->accountant->for($close);
+        $settings = PlatformSettings::current();
+        $company = trim((string) $settings->company_legal_name) !== '' ? trim((string) $settings->company_legal_name).(filled($settings->company_reg_no) ? ', '.trim((string) $settings->company_reg_no) : '') : 'PekanGame';
+        // Decision 35: fixed policy text, with facts read from the system.
+        $add("00-for-the-accountant/00-README-{$prefix}.pdf", Pdf::loadView('accounting.accountant-readme', [
+            'label' => $label, 'company' => $company, 'version' => $version, 'builtAt' => now(MalaysiaTime::TIMEZONE),
+            'retro' => $books['retro'], 'warnings' => $books['warnings'],
+            'firstYearEnd' => $settings->first_financial_year_end, 'yearStart' => $books['year_start'],
+            'accounts' => $this->chart->accounts(),
+            'cashAccounts' => CashAccount::query()->orderBy('id')->get(['name', 'is_active'])->toArray(),
+            'gateways' => array_map(MonthEndPackLabels::gatewayName(...), $this->gateways->keys()),
+            'suppliers' => Supplier::query()->where('is_active', true)->orderBy('name')->get(['name', 'currency'])->toArray(),
+        ])->output(), 'Start here: what this folder holds, the accounting policies, the accounts and the questions for the accountant');
+        $journalDate = $close->period_month->copy()->endOfMonth()->format('d/m/Y');
+        $journalNo = 'JV-'.$prefix;
+        $add("00-for-the-accountant/journal-{$prefix}.csv", Csv::toString(
+            ['Date', 'Journal', 'Account code', 'Account', 'Reference', 'Description', 'Debit (RM)', 'Credit (RM)'],
+            [
+                ...array_map(fn (array $r) => [$journalDate, $journalNo, $r['code'], $r['account'], $r['ref'] ?? '', $r['memo'], Csv::rm($r['debit_sen']), Csv::rm($r['credit_sen'])], $books['journal']),
+                ['', '', '', 'Total', '', '', Csv::rm(array_sum(array_column($books['journal'], 'debit_sen'))), Csv::rm(array_sum(array_column($books['journal'], 'credit_sen')))],
+            ],
+        ), 'The month\'s summary journal: one line per account (per supplier, KOL or gateway inside one), debits equal credits'.($books['retro'] ? ' (built after the close)' : ' (frozen at the close)'));
+        $add("00-for-the-accountant/trial-balance-{$prefix}.csv", Csv::toString(
+            ['Account code', 'Account', 'Type', 'Debit (RM)', 'Credit (RM)'],
+            [
+                ...array_map(fn (array $r) => [$r['code'], $r['account'], $r['type'], Csv::rm($r['debit_sen']), Csv::rm($r['credit_sen'])], $books['trial_balance']),
+                ['', 'Total', '', Csv::rm(array_sum(array_column($books['trial_balance'], 'debit_sen'))), Csv::rm(array_sum(array_column($books['trial_balance'], 'credit_sen')))],
+            ],
+        ), "Every account's balance at the month end; profit and loss accounts for the year to date from {$books['year_start']}");
+        foreach (['profit_and_loss' => 'profit-and-loss', 'balance_sheet' => 'balance-sheet', 'cash_flow' => 'cash-flow'] as $kind => $file) {
+            $add("00-for-the-accountant/{$file}-{$prefix}.pdf", Pdf::loadView('accounting.accountant-statement', ['kind' => $kind, 's' => $books, 'company' => $company])->output(),
+                ['profit_and_loss' => 'Profit and loss: this month, last month and the year to date', 'balance_sheet' => 'Balance sheet at this month end and last month end', 'cash_flow' => 'Cash flow statement (direct method): this month, last month and the year to date'][$kind]);
+        }
+
         $add("01-summary-{$prefix}.pdf", Pdf::loadView('accounting.month-end-pack', [
             'label' => $label, 'close' => $close, 'version' => $version, 'retro' => $retro,
             'closedAt' => $close->created_at->copy()->setTimezone(MalaysiaTime::TIMEZONE),
@@ -112,9 +151,11 @@ final class MonthEndPackBuilder
         }
 
         // ADR-022 2026-12-04 addendum, decision 24: one folder per gateway (CHIP's keeps its name, 06-chip).
+        $payouts = [];
         foreach ($this->gateways->keys() as $gateway) {
             $report = $this->chip->forMonth($year, $month, $gateway);
             $name = MonthEndPackLabels::gatewayName($gateway);
+            $payouts[$name] = $report['payouts'];
             $add("06-{$gateway}/transactions-settled-{$prefix}.csv", Csv::toString(
                 ['Transaction', 'Settled on', 'Settlement', 'Matched to', 'Reference', 'Gross (RM)', "{$name} fee (RM)", 'Our fee (RM)', 'Net (RM)', 'Gross mismatch'],
                 array_map(fn (array $t) => [$t['transaction_id'], $t['settled_on'], $t['settlement_id'], $t['matched_type'], $t['matched_reference'] ?? '', Csv::rm($t['gross_sen']), Csv::rm($t['chip_fee_sen']), Csv::rm($t['our_fee_sen']), Csv::rm($t['net_sen']), $t['gross_mismatch'] ? 'YES' : ''], $report['transactions']),
@@ -128,6 +169,7 @@ final class MonthEndPackBuilder
             }
         }
 
+        $add("00-for-the-accountant/bank-reconciliation-{$prefix}.pdf", Pdf::loadView('accounting.accountant-statement', ['kind' => 'bank_reconciliation', 's' => $books, 'company' => $company, 'payouts' => $payouts])->output(), 'Bank reconciliation: the bank balances against the cash the system expects, and the gateway payouts to tick');
         $add("07-supplier-balances-{$prefix}.csv", Csv::toString(
             ['Supplier', 'Currency', 'Supplier says', 'Our ledger', 'Difference', 'Taken at (Kuala Lumpur)', 'Source', 'Orders in flight', 'Note'],
             array_map(fn (array $s) => [$s['supplier'], $s['currency'], $s['reported'] ?? 'not recorded', $s['ledger'], $s['difference'] ?? '', $s['taken_at'] ?? '', $s['source'], implode(' ', $s['in_flight']), $s['note'] ?? ''], $suppliers),

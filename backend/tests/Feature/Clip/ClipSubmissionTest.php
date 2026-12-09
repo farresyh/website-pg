@@ -237,6 +237,16 @@ class ClipSubmissionTest extends TestCase
         $this->getJson('/api/clipper/clips')->assertOk()->assertJsonCount(0, 'data');
     }
 
+    public function test_a_clip_row_carries_its_campaign_cover(): void
+    {
+        $campaign = $this->openCampaign(['cover_image_url' => 'https://cdn.example.com/cover.jpg']);
+        [, , $id] = $this->ready();
+        $this->postJson('/api/clipper/clips', $this->form($campaign->id, $this->tiktokLink($id)))
+            ->assertCreated()->assertJsonPath('clip.campaign.cover_image_url', 'https://cdn.example.com/cover.jpg');
+
+        $this->getJson('/api/clipper/clips')->assertOk()->assertJsonPath('data.0.campaign.cover_image_url', 'https://cdn.example.com/cover.jpg');
+    }
+
     public function test_a_platform_account_belongs_to_one_clipper_ever_and_three_per_platform(): void
     {
         $aina = $this->clipper();

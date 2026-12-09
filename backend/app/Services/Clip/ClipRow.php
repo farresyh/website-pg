@@ -11,7 +11,7 @@ use App\Models\Clip;
  */
 final class ClipRow
 {
-    public const WITH = ['campaign.clipTerms:id,campaign_id,title', 'platformAccount:id,display_name', 'reviews'];
+    public const WITH = ['campaign.clipTerms:id,campaign_id,title,cover_image_url', 'platformAccount:id,display_name', 'reviews'];
 
     /** @return array<string, mixed> */
     public static function present(Clip $clip, int $earnedSen): array
@@ -20,7 +20,7 @@ final class ClipRow
 
         return [
             'id' => $clip->id,
-            'campaign' => ['id' => $clip->campaign_id, 'title' => $clip->campaign->clipTerms?->title],
+            'campaign' => ['id' => $clip->campaign_id, 'title' => $clip->campaign->clipTerms?->title, 'cover_image_url' => $clip->campaign->clipTerms?->cover_image_url],
             'platform' => $clip->platform,
             'account' => $clip->platformAccount->display_name,
             'video_url' => $clip->video_url,
