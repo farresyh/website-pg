@@ -2810,3 +2810,7 @@ The pack's company line is now "name, registration number", because the registra
 - The README was rendered with the production facts and read.
 
 `MonthEndPackTest` checks the file is in the pack. The accounting suites pass (194).
+
+The founder approved the README text on 2026-12-09, with two changes:
+- the company is stated as not registered for sales and service tax, and the question about it is removed;
+- the section 65 note says no ratifying resolution has been passed yet, and asks the accountant whether one is needed.

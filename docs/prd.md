@@ -1287,7 +1287,7 @@ before building.
      journal seam, Chart of accounts tab, trial balance, profit and loss,
      balance sheet, cash flow statement, bank reconciliation; not
      released). PR 1, the README, is built on `feature/accountant-readme`
-     and waits for the founder's approval of its text (decision 35)
+     and its text was approved by the founder (decision 35)
      (build-log 2026-12-09).
 
 

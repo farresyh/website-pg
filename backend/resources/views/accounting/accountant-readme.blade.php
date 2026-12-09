@@ -55,7 +55,7 @@
     <tr><td>Books start</td><td>1 September 2026, from zero. The first order and the first director loan are on 15 September 2026.</td></tr>
     <tr><td>First financial year ends</td><td>{{ $firstYearEnd->format('j F Y') }}; each later year ends 12 months after. Year to date in these statements counts from {{ $yearStart }}.</td></tr>
     <tr><td>Currency</td><td>Ringgit Malaysia. Every figure is already in ringgit when it reaches the journal; a supplier paid in a foreign currency is converted by its own ledger.</td></tr>
-    <tr><td>Sales and service tax</td><td>Not registered. Please confirm this is right.</td></tr>
+    <tr><td>Sales and service tax</td><td>Not registered.</td></tr>
 </table>
 
 <h2>3. How the books are kept</h2>
@@ -129,7 +129,6 @@
 <h2>9. Questions for you</h2>
 <ul>
     <li>Do you agree the company is principal on affiliate storefront sales (section 4)? If not, the Affiliate commission account is the amount to net against sales.</li>
-    <li>Please confirm the company does not need to register for sales and service tax.</li>
     <li>Can the deposit with the supplier Digiflazz be withdrawn as cash? If it can, it may be a monetary asset rather than a prepayment for goods; the directors are checking with the supplier.</li>
     <li>Do you want payment processing split into fees received and fees paid?</li>
 </ul>
