@@ -2642,3 +2642,28 @@ The founder brought back the accountant's answer to item 206's questions: LWF is
 | Month-end packs | #4, #5 (voided with their closes) | #6 (Oct) and #7 (Nov) ready |
 
 The Capital Rolling total is unchanged because the same RM1,000 moved from loan to share capital within it. Not touched: the RM10.94 September CHIP cutover gap (the founder settles it by transfer, no posting).
+
+## 2026-12-09 — The accountant's journal: the seam (PRD §16 item 218, ADR-083 2026-12-09 addendum)
+
+**Built (`feature/accountant-journal`).** The first part of PR 3: the journal every later statement reads.
+- `ChartOfAccounts`: the decision 9 accounts with their type and default name, fixed in code. `bank.{cash_account_id}` and `director_loan.{director}` are one account per instance. Codes and the panel tab are still to come.
+- `CloseJournal`: reads only the close's frozen `profit_lines`, `equation`, `cash_balances` and `position_lines`, plus figures a closed month can no longer change (`envelopeExpensesByCategory()`, `directorAccounts()`, `CampaignFeeSchedule::balanceSen()`, the clipper balances, share capital and dividends to the month end). A balance-sheet account posts its balance at the close minus the sum of every earlier journal's lines for it. A profit-and-loss account posts the month's figure. A prior-period adjustment goes to retained earnings. What is left goes to the reconciliation difference.
+- A row is `account, ref, memo, debit_sen, credit_sen`. `ref` is one field more than decision 5 lists: it tracks the movement per supplier, KOL campaign, clipper and gateway inside one account, so a KOL campaign that goes from prepaid to owed moves between the two accounts (decision 18).
+- Migration `2026_12_09_120000`: `accounting_period_closes.journal` (JSON, nullable). `MonthCloseService::close()` calls `CloseJournal::freeze()` in the close's transaction. It refuses the close, with no override, when the residual is not this close's gap minus the previous close's gap (decision 28).
+- A close made before the column existed is built on read and marked retro, with a warning instead of a refusal (decision 7). A close whose `equation` has no assets or claims reads them as none. September 2026 has no `position_lines`, so its supplier prepaid is one total line rather than one per supplier.
+
+**Verified.**
+- `CloseJournalMapTest` (decision 29): every `profit_lines` key the summary stores, and every `SECTIONS` and `PROFIT_TERMS` key, is posted or information-only exactly once. Every position asset and claim, every `ExpenseCategory` and every `EnvelopePostingType` has a rule. Every account the maps name exists.
+- `FinancialScenarioTest`, two new tests:
+  - Three closes with a director loan, a plain expense, a director-paid expense, two KOL campaigns (one prepaid that turns into owed), a repayment and a dividend. Each journal balances. Its profit and loss equals the month's net result. Its reconciliation difference equals the change in the gap. Summed from September, the Bank, director loans, share capital, dividends, KOL accounts per campaign, supplier prepaid and customer vouchers equal what they stand for. A retro build of October gives the frozen lines.
+  - A Software expense backdated into closed September behind the guard: the October close is refused ("out by RM30.00"), and nothing is closed.
+- Backend: 4775/4775 with a 1 GB memory limit. With `phpunit.xml`'s 512M, the local full run dies in `GalleryImageControllerTest` from memory exhaustion. It does the same on clean `staging`; the file passes on its own.
+- **Production (read-only):** the seam was evaluated in tinker against the live closes.
+
+| | Rows | Debits = credits | Net profit | Reconciliation difference | Warning |
+| --- | --- | --- | --- | --- | --- |
+| Sep | 15 | RM1,026.79 | −RM187.66 | Dr RM10.94 | none |
+| Oct | 18 | RM32,647.89 | −RM128.67 | Dr RM0.01 | none |
+| Nov | 27 | RM95,007.82 | RM2,374.00 | Cr RM0.01 | none |
+
+  At 30 November: Bank Maybank RM53,395.46, retained earnings RM2,057.67. These match the dry run. November's debit total is higher than the dry run's RM94,918.08 because the journal posts KOL and supplier lines per counterparty rather than netted. Lokman's loan in the journal is RM68,700 at 30 November. The RM69,500 in the share-capital entry above includes the RM800 loan dated 1 December (posting #61).
