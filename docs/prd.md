@@ -823,7 +823,7 @@ Status: 🟢 built and in use · 🟡 built, not fully in use (the row says what
 | Joki MLBB | 🟡 Built, not on sale: the global switch is off (§14). Rank boosting from Epic up through the one checkout, an assignment pool of penjoki, progress updates, Admin → Joki, the `/joki` calculator. | ADR-126 |
 | Partner portal UI | 🟢 On the ADR-104 tokens and the admin's generated `components/ui` kit. Grouped nav shell, dashboards, orders, Purchase Balance, earnings, withdrawal, settings, forgot password. | ADR-104, ADR-112, ADR-128, ADR-131 |
 | Partner onboarding | 🟢 Public application on `onboarding.` (`/apply`, `/onboard/[token]`) with Turnstile and private KYC documents. Admin → Partners → Applications. Approval provisions the account through `ResellerProvisioningService`; a readiness checklist shows in the portal. Applications open: §14. | ADR-133 |
-| Internal Accounting (supplier ledger, settlements, month close) | 🟢 An Accounting Overview is the landing page: one month's revenue and operating profit (compared only between closed months), a six-month trend from closed months, a Needs attention list, where the money is as of the latest close, and the envelopes. The Monthly Summary draws its lines in the backend's four sections (profit and loss, money moved, spent from envelopes, balances), with a flat Bukku view, and the month close as numbered steps. Every Accounting page is on the ADR-104 tokens and the kit, and the admin's colour-class test keeps the old classes out of its folders. Supplier transfers and an append-only foreign-currency supplier ledger (moving-average cost), with supplier balance readings beside the ledger. Envelope Ledger postings; Transaction Register. The Monthly Summary has a month close: proof gate, frozen position, a frozen summary journal for the accountant (refused when it does not reconcile to the cash equation; its account codes, names and the financial year end are set on the Chart of accounts tab), a month-end pack for the accountant, and a closed-month watch. The cash equation shows unsettled payments per gateway; KOL fees and PekanClip lines are included. Payment Settlements is one core with a tab per gateway, a count of settlements by status and an All / With a difference filter: CHIP by upload; the HitPay sync is §16 item 212. Closed months: §14. | ADR-083, ADR-110, ADR-118, ADR-127, ADR-134, ADR-135, ADR-152 |
+| Internal Accounting (supplier ledger, settlements, month close) | 🟢 An Accounting Overview is the landing page: one month's revenue and operating profit (compared only between closed months), a six-month trend from closed months, a Needs attention list, where the money is as of the latest close, and the envelopes. The Monthly Summary draws its lines in the backend's four sections (profit and loss, money moved, spent from envelopes, balances), with a flat Bukku view, and the month close as numbered steps. Every Accounting page is on the ADR-104 tokens and the kit, and the admin's colour-class test keeps the old classes out of its folders. Supplier transfers and an append-only foreign-currency supplier ledger (moving-average cost), with supplier balance readings beside the ledger. Envelope Ledger postings; Transaction Register. The Monthly Summary has a month close: proof gate, frozen position, a frozen summary journal for the accountant (refused when it does not reconcile to the cash equation; its account codes, names and the first financial year end are set on the Chart of accounts tab; the pack carries the journal, trial balance, profit and loss and balance sheet drawn from it), a month-end pack for the accountant, and a closed-month watch. The cash equation shows unsettled payments per gateway; KOL fees and PekanClip lines are included. Payment Settlements is one core with a tab per gateway, a count of settlements by status and an All / With a difference filter: CHIP by upload; the HitPay sync is §16 item 212. Closed months: §14. | ADR-083, ADR-110, ADR-118, ADR-127, ADR-134, ADR-135, ADR-152 |
 | Balance / Wallet Visibility | 🟢 `/admin/balance`: supplier balances (a manual supplier shows its funding-ledger balance) and every reseller's Purchase Balance, with the ADR-115 buffer rule. | ADR-046, ADR-073, ADR-115 |
 | Action feedback (toasts) | 🟢 One PrimeReact toaster with a `notify` facade, generated into the portal. A money-action failure is sticky; field validation stays inline. | ADR-129 |
 | Admin list loading | 🟢 Every admin list loads through `useListQuery`, with skeleton rows (`admin/src/lib/table-loading.test.ts`). | ADR-038, ADR-104 |
@@ -1283,14 +1283,14 @@ before building.
      frozen journal, trial balance, profit and loss and balance sheet, the
      chart-of-accounts tab, the close guard and the unmapped-key test. The
      journal seam may land with PR 2, which reads it.
-     **State (2026-12-09):** the journal seam is on `staging` (#1026, not
-     released): `CloseJournal` freezes the journal on every new close and
-     refuses a close whose residual is not the change in the gap; September
-     to November build on read as retro and reproduce the dry run on
-     production. The Chart of accounts tab (codes, names, year end) is
-     built on `feature/accountant-chart-of-accounts` (not merged). Still to
-     build: the trial balance, profit and loss and balance sheet, and the
-     pack folder (rest of PR 3), then PR 2 and PR 1 (build-log 2026-12-09).
+     **State (2026-12-09):** PR 3 is on `staging` (#1026 the journal seam,
+     #1027 the Chart of accounts tab; not released) and the statements are
+     built on `feature/accountant-statements` (not merged): the month-end
+     pack gains `00-for-the-accountant/` with the journal and trial balance
+     (CSV) and the profit and loss and balance sheet (PDF), all from the
+     closes' journals; the year end is set as the first financial year's
+     end date. Still to build: PR 2 (cash flow, bank reconciliation) and
+     PR 1 (README) (build-log 2026-12-09).
 
 
 212. **Touch 'n Go through HitPay, and gateway-neutral payment and settlement seams**
