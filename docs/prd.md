@@ -1283,14 +1283,12 @@ before building.
      frozen journal, trial balance, profit and loss and balance sheet, the
      chart-of-accounts tab, the close guard and the unmapped-key test. The
      journal seam may land with PR 2, which reads it.
-     **State (2026-12-09):** PR 3 is on `staging` (#1026 journal seam,
-     #1027 Chart of accounts tab, #1028 trial balance, profit and loss,
-     balance sheet; not released). PR 2 is built on
-     `feature/accountant-cash-flow` (not merged): the cash flow statement
-     (direct method, non-cash items listed) and the bank reconciliation in
-     `00-for-the-accountant/`. Still to build: PR 1, the README, drafted by
-     the developer and approved by the founder (decision 35) (build-log
-     2026-12-09).
+     **State (2026-12-09):** PR 3 and PR 2 are on `staging` (#1026–#1029:
+     journal seam, Chart of accounts tab, trial balance, profit and loss,
+     balance sheet, cash flow statement, bank reconciliation; not
+     released). PR 1, the README, is built on `feature/accountant-readme`
+     and its text was approved by the founder (decision 35)
+     (build-log 2026-12-09).
 
 
 212. **Touch 'n Go through HitPay, and gateway-neutral payment and settlement seams**

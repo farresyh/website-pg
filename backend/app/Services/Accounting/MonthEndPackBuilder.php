@@ -5,6 +5,7 @@ namespace App\Services\Accounting;
 use App\Models\AccountingPeriodClose;
 use App\Models\Affiliate;
 use App\Models\CampaignMonthStatement;
+use App\Models\CashAccount;
 use App\Models\PaymentSettlement;
 use App\Models\PlatformSettings;
 use App\Models\Supplier;
@@ -48,6 +49,7 @@ final class MonthEndPackBuilder
         private readonly SupplierBalanceSnapshotService $supplierBalances,
         private readonly AffiliateStatementService $affiliateStatements,
         private readonly AccountantStatements $accountant,
+        private readonly ChartOfAccounts $chart,
     ) {}
 
     /** @return string the path of a temporary ZIP the caller stores and deletes */
@@ -93,7 +95,17 @@ final class MonthEndPackBuilder
         // ADR-083 2026-12-09 addendum, decision 1: the accountant's books, all drawn from the closes' journals.
         $books = $this->accountant->for($close);
         $settings = PlatformSettings::current();
-        $company = trim((string) $settings->company_legal_name) !== '' ? trim((string) $settings->company_legal_name).(filled($settings->company_reg_no) ? ' ('.trim((string) $settings->company_reg_no).')' : '') : 'PekanGame';
+        $company = trim((string) $settings->company_legal_name) !== '' ? trim((string) $settings->company_legal_name).(filled($settings->company_reg_no) ? ', '.trim((string) $settings->company_reg_no) : '') : 'PekanGame';
+        // Decision 35: fixed policy text, with facts read from the system.
+        $add("00-for-the-accountant/00-README-{$prefix}.pdf", Pdf::loadView('accounting.accountant-readme', [
+            'label' => $label, 'company' => $company, 'version' => $version, 'builtAt' => now(MalaysiaTime::TIMEZONE),
+            'retro' => $books['retro'], 'warnings' => $books['warnings'],
+            'firstYearEnd' => $settings->first_financial_year_end, 'yearStart' => $books['year_start'],
+            'accounts' => $this->chart->accounts(),
+            'cashAccounts' => CashAccount::query()->orderBy('id')->get(['name', 'is_active'])->toArray(),
+            'gateways' => array_map(MonthEndPackLabels::gatewayName(...), $this->gateways->keys()),
+            'suppliers' => Supplier::query()->where('is_active', true)->orderBy('name')->get(['name', 'currency'])->toArray(),
+        ])->output(), 'Start here: what this folder holds, the accounting policies, the accounts and the questions for the accountant');
         $journalDate = $close->period_month->copy()->endOfMonth()->format('d/m/Y');
         $journalNo = 'JV-'.$prefix;
         $add("00-for-the-accountant/journal-{$prefix}.csv", Csv::toString(

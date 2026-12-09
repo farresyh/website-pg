@@ -2793,3 +2793,24 @@ Both PDFs are added to `00-for-the-accountant/`.
 | Nov | 24,529.44 | +28,866.02 | 53,395.46 | RM231.27 |
 
   November's expense lines are 0. All of its RM231.27 of expenses were paid by directors, which matches the addendum's decision 17. Expected cash − bank = the gap every month (−10.94, −10.95, −10.94), and the reconciliation balance mirrors it.
+
+## 2026-12-09 — The accountant's README (PRD §16 item 218, PR 1; ADR-083 2026-12-09 addendum, decision 35)
+
+#1029 (cash flow and bank reconciliation) was merged to `staging`.
+
+**Built (`feature/accountant-readme`).** `00-for-the-accountant/00-README-{Y-m}.pdf` (`accounting.accountant-readme`). The policy text is fixed in the view and changes only by an ADR-083 addendum. The facts are read at build time: the company name and registration number, the first year end, the year-to-date start, the chart of accounts with its codes, the cash accounts, the gateways and the active suppliers. The retro flag and the journal warnings are shown at the top.
+
+Sections: what is in the folder, the company, how the books are kept (envelopes are not accounts), accounting policies (decisions 12–24), accounts, bank accounts, gateways and suppliers, around incorporation (s.65, share capital date, RM10.94), the founder's test purchases, and questions for the accountant.
+
+The pack's company line is now "name, registration number", because the registration number already carries parentheses.
+
+**Verified against production (read-only).**
+- The test purchases: envelope postings 14–24 in September (RM51.50 in total) and 27, 33, 34 and 39 in October. Posting 37 was reversed by 38 and replaced by 39. PG-12A9VRY5KLCE failed and was compensated, so it was never revenue.
+- The first delivered order and the first director loan (RM500, Lokman) are both on 15 September. 16 orders were delivered before incorporation.
+- The README was rendered with the production facts and read.
+
+`MonthEndPackTest` checks the file is in the pack. The accounting suites pass (194).
+
+The founder approved the README text on 2026-12-09, with two changes:
+- the company is stated as not registered for sales and service tax, and the question about it is removed;
+- the section 65 note says no ratifying resolution has been passed yet, and asks the accountant whether one is needed.
