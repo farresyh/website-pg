@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\AffiliateMembershipTierController;
 use App\Http\Controllers\Admin\BlacklistController;
 use App\Http\Controllers\Admin\BudgetEnvelopeController;
 use App\Http\Controllers\Admin\CampaignController;
+use App\Http\Controllers\Admin\ChartOfAccountsController;
 use App\Http\Controllers\Admin\ClipReviewController;
 use App\Http\Controllers\Admin\ClipTermsController;
 use App\Http\Controllers\Admin\CrawlerRuleController;
@@ -1075,6 +1076,9 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         // ADR-083 2026-11-25 addendum, decision 1: the accountant's pack (Super Admin, like the rest of accounting).
         Route::post('/month-close/{close}/pack', [MonthCloseController::class, 'rebuildPack']);
         Route::get('/month-end-packs/{pack}/download', [MonthCloseController::class, 'downloadPack']);
+        // ADR-083 2026-12-09 addendum, decisions 8 and 25: the accountant's codes and names, and the year end.
+        Route::get('/chart-of-accounts', [ChartOfAccountsController::class, 'show']);
+        Route::put('/chart-of-accounts', [ChartOfAccountsController::class, 'update']);
         Route::post('/cash-accounts', [MonthCloseController::class, 'storeCashAccount']);
         Route::patch('/cash-accounts/{cashAccount}', [MonthCloseController::class, 'updateCashAccount']);
 

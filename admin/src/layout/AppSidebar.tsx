@@ -59,6 +59,7 @@ const sections: PanelNavSection[] = [
           { name: "Supplier Funding", href: "/admin/accounting/suppliers" },
           { name: "Transaction Register", href: "/admin/accounting/transactions" },
           { name: "Payment Settlements", href: "/admin/accounting/settlements" },
+          { name: "Chart of accounts", href: "/admin/accounting/chart-of-accounts" },
         ],
       },
     ],

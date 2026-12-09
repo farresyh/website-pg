@@ -38,6 +38,7 @@ const PAGES = [
   { href: "/admin/accounting/suppliers", title: "Supplier Funding", text: "Deposits sent to suppliers and their balances." },
   { href: "/admin/accounting/settlements", title: "Payment Settlements", text: "CHIP and HitPay payouts matched to orders." },
   { href: "/admin/accounting/transactions", title: "Transaction Register", text: "Every money record, for the accountant." },
+  { href: "/admin/accounting/chart-of-accounts", title: "Chart of accounts", text: "The accountant's codes and names, and the financial year end." },
 ];
 
 export default function AccountingOverviewPage() {

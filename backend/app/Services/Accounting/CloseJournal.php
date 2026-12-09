@@ -276,7 +276,7 @@ final class CloseJournal
         $lines = $close->position_lines[$key] ?? null;
         $total = (int) ($close->equation['assets'][$key] ?? $close->equation['claims'][$key]);
         if (! in_array($key, ['supplier_prepaid_sen', 'supplier_payable_sen'], true) || $lines === null) {
-            $add(null, ChartOfAccounts::ACCOUNTS[self::ASSET_ACCOUNTS[$key] ?? self::CLAIM_ACCOUNTS[$key]][1], $total);
+            $add(null, ChartOfAccounts::ACCOUNTS[self::ASSET_ACCOUNTS[$key] ?? self::CLAIM_ACCOUNTS[$key]][2], $total);
 
             return;
         }
@@ -316,7 +316,7 @@ final class CloseJournal
         $out = [];
         foreach (self::PROFIT_LINE_ACCOUNTS as $key => $postings) {
             foreach ($postings as [$account, $side]) {
-                $out[] = [$account, ChartOfAccounts::ACCOUNTS[$account][1], $side * (int) ($lines[$key] ?? 0)];
+                $out[] = [$account, ChartOfAccounts::ACCOUNTS[$account][2], $side * (int) ($lines[$key] ?? 0)];
             }
         }
         foreach ($this->summary->envelopeExpensesByCategory($year, $month) as $category => $sen) {
