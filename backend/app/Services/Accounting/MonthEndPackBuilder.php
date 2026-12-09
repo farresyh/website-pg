@@ -6,6 +6,7 @@ use App\Models\AccountingPeriodClose;
 use App\Models\Affiliate;
 use App\Models\CampaignMonthStatement;
 use App\Models\PaymentSettlement;
+use App\Models\PlatformSettings;
 use App\Models\Supplier;
 use App\Models\SupplierBalanceSnapshot;
 use App\Models\SupplierLedgerEntry;
@@ -46,6 +47,7 @@ final class MonthEndPackBuilder
         private readonly TransactionRegisterService $register,
         private readonly SupplierBalanceSnapshotService $supplierBalances,
         private readonly AffiliateStatementService $affiliateStatements,
+        private readonly AccountantStatements $accountant,
     ) {}
 
     /** @return string the path of a temporary ZIP the caller stores and deletes */
@@ -87,6 +89,31 @@ final class MonthEndPackBuilder
             $zip->addFromString($name, $bytes);
             $index[] = [$name, $what];
         };
+
+        // ADR-083 2026-12-09 addendum, decision 1: the accountant's books, all drawn from the closes' journals.
+        $books = $this->accountant->for($close);
+        $settings = PlatformSettings::current();
+        $company = trim((string) $settings->company_legal_name) !== '' ? trim((string) $settings->company_legal_name).(filled($settings->company_reg_no) ? ' ('.trim((string) $settings->company_reg_no).')' : '') : 'PekanGame';
+        $journalDate = $close->period_month->copy()->endOfMonth()->format('d/m/Y');
+        $journalNo = 'JV-'.$prefix;
+        $add("00-for-the-accountant/journal-{$prefix}.csv", Csv::toString(
+            ['Date', 'Journal', 'Account code', 'Account', 'Reference', 'Description', 'Debit (RM)', 'Credit (RM)'],
+            [
+                ...array_map(fn (array $r) => [$journalDate, $journalNo, $r['code'], $r['account'], $r['ref'] ?? '', $r['memo'], Csv::rm($r['debit_sen']), Csv::rm($r['credit_sen'])], $books['journal']),
+                ['', '', '', 'Total', '', '', Csv::rm(array_sum(array_column($books['journal'], 'debit_sen'))), Csv::rm(array_sum(array_column($books['journal'], 'credit_sen')))],
+            ],
+        ), 'The month\'s summary journal: one line per account (per supplier, KOL or gateway inside one), debits equal credits'.($books['retro'] ? ' (built after the close)' : ' (frozen at the close)'));
+        $add("00-for-the-accountant/trial-balance-{$prefix}.csv", Csv::toString(
+            ['Account code', 'Account', 'Type', 'Debit (RM)', 'Credit (RM)'],
+            [
+                ...array_map(fn (array $r) => [$r['code'], $r['account'], $r['type'], Csv::rm($r['debit_sen']), Csv::rm($r['credit_sen'])], $books['trial_balance']),
+                ['', 'Total', '', Csv::rm(array_sum(array_column($books['trial_balance'], 'debit_sen'))), Csv::rm(array_sum(array_column($books['trial_balance'], 'credit_sen')))],
+            ],
+        ), "Every account's balance at the month end; profit and loss accounts for the year to date from {$books['year_start']}");
+        foreach (['profit_and_loss' => 'profit-and-loss', 'balance_sheet' => 'balance-sheet'] as $kind => $file) {
+            $add("00-for-the-accountant/{$file}-{$prefix}.pdf", Pdf::loadView('accounting.accountant-statement', ['kind' => $kind, 's' => $books, 'company' => $company])->output(),
+                $kind === 'profit_and_loss' ? 'Profit and loss: this month, last month and the year to date' : 'Balance sheet at this month end and last month end');
+        }
 
         $add("01-summary-{$prefix}.pdf", Pdf::loadView('accounting.month-end-pack', [
             'label' => $label, 'close' => $close, 'version' => $version, 'retro' => $retro,

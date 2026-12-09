@@ -64,7 +64,7 @@ class MonthCloseControllerTest extends TestCase
             ->assertJsonPath('close', null)
             // ADR-022 2026-12-04 addendum, decision 24: the table renders these assets with these labels.
             ->assertJsonPath('asset_labels', [
-                'supplier_prepaid_sen' => 'Supplier prepaid balance (month-end rate)',
+                'supplier_prepaid_sen' => 'Supplier prepaid balance (historical cost)',
                 'chip_unsettled_net_sen' => 'CHIP paid, not settled yet (less the fee each customer paid)',
                 'hitpay_unsettled_net_sen' => 'HitPay paid, not settled yet (less the fee each customer paid)',
             ])

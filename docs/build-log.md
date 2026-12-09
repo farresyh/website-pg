@@ -2697,3 +2697,48 @@ The journal seam (#1026) was merged to `staging`.
   - Code 6990 on Sales was refused: "Code 6990 is used by more than one account: Sales (gross), Reconciliation difference."
   - 500-000 was saved and kept after a reload.
   - "Use 4000" restored the default, so the dev DB was left as it was.
+
+## 2026-12-09 — The accountant's statements in the month-end pack (PRD §16 item 218, ADR-083 2026-12-09 addendum, decisions 1, 4, 15, 25, 27)
+
+#1027 (the Chart of accounts tab) was merged to `staging`.
+
+**Changed in the year-end setting.** #1027 stored only the year end's month. That cannot express decision 25's 18-month first period (for example 31 December 2027).
+- Migration `2026_12_09_160000` replaces `financial_year_end_month` with `platform_settings.first_financial_year_end` (date, default 2026-12-31). The old column was never released.
+- `FinancialYear::firstYearEndChoices()` gives the allowed dates: every month end from September 2026 to 18 months after incorporation (23 Sep 2026), which is 30 Sep 2026 → 29 Feb 2028.
+- `FinancialYear::startOf()` gives a month's year start: September 2026 for the first year, then every 12 months after the first year end.
+- The tab now has a date picker.
+
+**Built (`feature/accountant-statements`).**
+- `AccountantStatements::for($close)` reads only the journals of every active close up to this one (frozen or retro). It gives the journal with codes and names resolved, the trial balance, the profit and loss and the balance sheet.
+  - Balance-sheet accounts carry from September 2026.
+  - Profit-and-loss accounts and dividends count from the start of the financial year. An earlier year's amounts are folded into retained earnings, as the accountant's year end would.
+  - The profit and loss shows this month, last month and the year to date, with gross profit and profit before tax.
+  - The balance sheet shows this month end and last month end. Equity shows retained earnings brought forward and "Profit for the year to date" apart, and the sheet prints assets − liabilities − equity.
+  - Rows follow the account code order.
+- The month-end pack gains `00-for-the-accountant/`:
+  - `journal-{Y-m}.csv`: date DD/MM/YYYY, journal `JV-{Y-m}`, code, account, reference, description, debit, credit, and a total row;
+  - `trial-balance-{Y-m}.csv`;
+  - `profit-and-loss-{Y-m}.pdf` and `balance-sheet-{Y-m}.pdf`, headed with the company's legal name and registration number from Settings.
+  - A retro journal is flagged, and every journal warning is printed.
+- Decision 15: the supplier prepaid label "month-end rate" became "historical cost".
+
+**Verified.**
+- `FinancialScenarioTest::test_the_accountant_statements_agree_with_the_journals_and_each_other`:
+  - the trial balance balances and the balance sheet nets to 0 at both dates;
+  - profit before tax is each month's net result, and the year to date is their sum;
+  - the Bank row equals the typed cash;
+  - with a first year end of 30 Sep 2026, October starts a new year, September's profit moves to retained earnings, and everything still balances.
+- `MonthEndPackTest`: the four files are in the pack, and the journal's and the trial balance's totals rows have debits = credits.
+- `ChartOfAccountsControllerTest` covers the date choices.
+- Backend 4782/4782 with the 1 GB limit. Admin `tsc` and tests pass.
+- The two PDFs, rendered from the scenario, read correctly.
+- Browser check: 31 December 2027 was saved and kept after a reload, then restored to 2026.
+- **Production (read-only):** the statements were evaluated in tinker on the live closes, with the overrides and the year end replaced by their defaults because those are not on production yet. No warning in any month.
+
+| | Trial balance (debits = credits) | Profit before tax | Balance sheet check |
+| --- | --- | --- | --- |
+| Sep | RM1,026.79 | −RM198.60 | 0.00 |
+| Oct | RM32,694.40 | −RM128.68 | 0.00 at both dates |
+| Nov | RM127,694.94 | RM2,374.01 (year to date RM2,046.73) | 0.00 at both dates |
+
+  Profit before tax includes the reconciliation difference as an expense: Dr RM10.94 in September, ±RM0.01 in October and November. So the year to date is the dry run's retained earnings (RM2,057.67) less RM10.94. December's RM10.94 transfer clears it.

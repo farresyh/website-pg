@@ -42,7 +42,10 @@ class ChartOfAccountsControllerTest extends TestCase
         $response = $this->getJson('/api/accounting/chart-of-accounts')->assertOk();
         $accounts = collect($response->json('accounts'))->keyBy('key');
 
-        $this->assertSame(12, $response->json('financial_year_end_month'));
+        $this->assertSame('2026-12-31', $response->json('first_financial_year_end'));
+        // Decision 25: September 2026 to 18 months from incorporation on 23 September 2026.
+        $this->assertSame('2026-09-30', $response->json('first_financial_year_end_choices.0'));
+        $this->assertSame('2028-02-29', last($response->json('first_financial_year_end_choices')));
         $this->assertSame(['key' => 'sales', 'type' => 'income', 'code' => '4000', 'name' => 'Sales (gross)', 'default_code' => '4000', 'default_name' => 'Sales (gross)'], $accounts['sales']);
         $this->assertSame('1000-'.$this->maybank->id, $accounts["bank.{$this->maybank->id}"]['code']);
         $this->assertSame('Bank – Maybank LWF', $accounts["bank.{$this->maybank->id}"]['name']);
@@ -60,18 +63,18 @@ class ChartOfAccountsControllerTest extends TestCase
                 ['key' => 'sales', 'code' => ' 500-000 ', 'name' => 'Sales'],
                 ['key' => "bank.{$this->maybank->id}", 'code' => '310-001', 'name' => 'Maybank Current'],
             ],
-            'financial_year_end_month' => 6,
-        ])->assertOk()->assertJsonPath('financial_year_end_month', 6);
+            'first_financial_year_end' => '2027-12-31',
+        ])->assertOk()->assertJsonPath('first_financial_year_end', '2027-12-31');
 
         $accounts = collect(app(ChartOfAccounts::class)->accounts())->keyBy('key');
         $this->assertSame(['500-000', 'Sales'], [$accounts['sales']['code'], $accounts['sales']['name']]);
         $this->assertSame('310-001', $accounts["bank.{$this->maybank->id}"]['code']);
-        $this->assertSame(6, PlatformSettings::current()->financial_year_end_month);
+        $this->assertSame('2027-12-31', PlatformSettings::current()->first_financial_year_end->toDateString());
         $this->assertSame(2, AccountCodeOverride::query()->count());
 
         $this->putJson('/api/accounting/chart-of-accounts', [
             'accounts' => [['key' => 'sales', 'code' => '4000', 'name' => 'Sales (gross)']],
-            'financial_year_end_month' => 12,
+            'first_financial_year_end' => '2026-12-31',
         ])->assertOk();
         $this->assertSame(['bank.'.$this->maybank->id], AccountCodeOverride::query()->pluck('account_key')->all());
     }
@@ -81,27 +84,28 @@ class ChartOfAccountsControllerTest extends TestCase
         AccountCodeOverride::query()->create(['account_key' => 'software', 'code' => 'ABC', 'name' => 'Software and tools']);
 
         // Against another account's default code.
-        $this->putJson('/api/accounting/chart-of-accounts', ['accounts' => [['key' => 'sales', 'code' => '6990', 'name' => 'Sales']], 'financial_year_end_month' => 12])
+        $this->putJson('/api/accounting/chart-of-accounts', ['accounts' => [['key' => 'sales', 'code' => '6990', 'name' => 'Sales']], 'first_financial_year_end' => '2026-12-31'])
             ->assertUnprocessable()->assertJsonValidationErrors('accounts.0.code');
         // Against another account's saved code, in another case.
-        $this->putJson('/api/accounting/chart-of-accounts', ['accounts' => [['key' => 'sales', 'code' => 'abc', 'name' => 'Sales']], 'financial_year_end_month' => 12])
+        $this->putJson('/api/accounting/chart-of-accounts', ['accounts' => [['key' => 'sales', 'code' => 'abc', 'name' => 'Sales']], 'first_financial_year_end' => '2026-12-31'])
             ->assertUnprocessable()->assertJsonValidationErrors('accounts.0.code');
         // Two changes swapping codes are fine.
         $this->putJson('/api/accounting/chart-of-accounts', ['accounts' => [
             ['key' => 'sales', 'code' => '6990', 'name' => 'Sales (gross)'],
             ['key' => 'reconciliation_difference', 'code' => '4000', 'name' => 'Reconciliation difference'],
-        ], 'financial_year_end_month' => 12])->assertOk();
+        ], 'first_financial_year_end' => '2026-12-31'])->assertOk();
     }
 
     public function test_it_refuses_a_bad_code_name_key_or_month(): void
     {
-        $put = fn (array $account, int $month = 12) => $this->putJson('/api/accounting/chart-of-accounts', ['accounts' => [$account], 'financial_year_end_month' => $month]);
+        $put = fn (array $account, string $end = '2026-12-31') => $this->putJson('/api/accounting/chart-of-accounts', ['accounts' => [$account], 'first_financial_year_end' => $end]);
 
         $put(['key' => 'sales', 'code' => '12345678901', 'name' => 'Sales'])->assertJsonValidationErrors('accounts.0.code');
         $put(['key' => 'sales', 'code' => '   ', 'name' => 'Sales'])->assertJsonValidationErrors('accounts.0.code');
         $put(['key' => 'sales', 'code' => '4000', 'name' => ' '])->assertJsonValidationErrors('accounts.0.name');
         $put(['key' => 'bank', 'code' => '1', 'name' => 'Bank'])->assertJsonValidationErrors('accounts.0.key');
-        $put(['key' => 'sales', 'code' => '4000', 'name' => 'Sales'], 13)->assertJsonValidationErrors('financial_year_end_month');
+        $put(['key' => 'sales', 'code' => '4000', 'name' => 'Sales'], '2028-03-31')->assertJsonValidationErrors('first_financial_year_end');
+        $put(['key' => 'sales', 'code' => '4000', 'name' => 'Sales'], '2027-12-30')->assertJsonValidationErrors('first_financial_year_end');
         $this->assertSame(0, AccountCodeOverride::query()->count());
     }
 
@@ -113,7 +117,7 @@ class ChartOfAccountsControllerTest extends TestCase
             'profit_lines' => [], 'cash_balances' => [], 'equation' => [], 'gap_sen' => 0, 'closed_by' => $this->admin->id, 'journal' => $journal,
         ]);
 
-        $this->putJson('/api/accounting/chart-of-accounts', ['accounts' => [['key' => 'sales', 'code' => '500-000', 'name' => 'Revenue']], 'financial_year_end_month' => 12])->assertOk();
+        $this->putJson('/api/accounting/chart-of-accounts', ['accounts' => [['key' => 'sales', 'code' => '500-000', 'name' => 'Revenue']], 'first_financial_year_end' => '2026-12-31'])->assertOk();
 
         $this->assertSame($journal, $close->fresh()->journal);
     }
