@@ -44,6 +44,7 @@ final class MonthCloseService
         private readonly AccountingEvidenceService $evidence,
         private readonly MonthEndPackService $packs,
         private readonly MarketingVoucherCost $marketingVouchers,
+        private readonly CloseJournal $journal,
     ) {}
 
     /** @return array<string, mixed> */
@@ -187,6 +188,9 @@ final class MonthCloseService
                 'gap_note' => $gapNote,
                 'closed_by' => $adminUserId,
             ]);
+
+            // ADR-083 2026-12-09 addendum, decisions 5 and 28: the accountant's journal, frozen with the close; refuses it when the journal misses a figure.
+            $this->journal->freeze($close);
 
             // ADR-118 V30: the KOL statements are frozen with the close, from the same figures `profit_lines` just read.
             $this->campaignFees->freezeMonth($close);
