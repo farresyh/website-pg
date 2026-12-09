@@ -866,21 +866,18 @@ before building.
 - **203** PekanClip launch ([ADR-148](./adr/ADR-148-campaign-clippers.md)): all eight build PRs are released and the site is public with sign-ups closed; launch waits on TikTok App Review, a YouTube build and its audit, Search Console, and the accountant's answers (security review and SEO/GEO released in #993). Details below.
 - **85** Membership WhatsApp reminder: released with its switch off; the founder switches it on and opts in from a real member, then a release drops `night_market_alerts`. Details below.
 - **158** Grade the CS assistant's drafts; PR 4 (Live) is built once a category meets the Live gate ([ADR-136](./adr/ADR-136-customer-support-assistant.md)). Details below.
-- **217** Order payment receipt by email: released and switched on (2026-12-06); the founder turns off CHIP's "Notify customers about successful payments" toggle. Details below.
 - **11** Sentry (error tracking) is still not set up. Details below.
 
 **D. Waiting on a trigger: don't build early**
 - **206** e-Invoicing: exempt below RM3M a year (accountant, 2026-12-09); revisit as annual turnover nears RM3M or when a reseller asks for an invoice. Details below.
-- **212** HitPay payout sync (PR 3b, [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md)): trigger is HitPay's first real payout (RM5 minimum, expected about 2026-12-08 to 12-09). The charge-event 404 fix (#972) was released in #985. Details below.
+- **212** HitPay payout sync (PR 3b, [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md)): the first two payouts exist (read 2026-12-08); their real fields differ from the design, so PR 3b needs an ADR-022 addendum and a grill first, after the 2026-12-09 payout shows its arrived status. Details below.
 - **202** Supplier cutoff and Price Sync revamp ([ADR-147](./adr/ADR-147-supplier-cutoff-and-price-sync-revamp.md)): the flap-churn review ran 2026-12-06 (no change needed); open only for the first real rc 58 hold. Details below.
 - **178** SEO Search Console checks on 2026-12-09 and 2027-01-06 ([ADR-140](./adr/ADR-140-seo-meta-strategy-and-game-content.md)). Details below.
 - **187** Night Market's six-week success check (ADR-141 decision 29), due about 2027-01-09. Details below.
-- **200** Seller optimizer ([ADR-146](./adr/ADR-146-digiflazz-seller-optimizer.md)): watch failures on cheaper sellers (Trusted list if they fail; the PG1 seller @csrapidreloads failed two orders late, 2026-12-01 and 12-02, so review it), then move the other games to Auto one by one and retire the founder's PC script.
 - **209** Tracking pixels for OhahaStore and SabiqMarket, only when they run their own ads ([ADR-151](./adr/ADR-151-storefront-tracking-redesign.md)). Details below.
 - **186** Player-ID check for Free Fire, Genshin, HSR and ZZZ stays off until RedxGame or another official checker gives access. Details below.
 - **162** Gamevion v2 API, when the founder decides to use Gamevion ([ADR-137](./adr/ADR-137-gamevion-v2-api.md)); needs a new API key and item 177 first. Details below.
 - **177** Gamevion's price sync no longer fits its 300 s job; fix before Gamevion is switched back on. Details below.
-- **108** Add affiliate custom domains to the Turnstile widget automatically ([ADR-123](./adr/ADR-123-public-game-id-checker.md)). Its trigger (about 5 active domains, or a missed domain) has arguably fired (two missed domains, 2026-10-31 and 2026-11-11): the founder restates the trigger or schedules the grill. Details below.
 - **169** Send `max_price` to suppliers for reseller-wallet orders only ([ADR-137](./adr/ADR-137-gamevion-v2-api.md) 2026-11-07 and 2026-11-15 addenda): losses over RM20 in a Malaysia month or over RM5 on one order; the daily loss email says when.
 - **160** An admin editor for an affiliate's default OG image (ADR-060 2026-11-03 addendum), when an affiliate asks.
 - **139** FPX bank-down status on the bank grid (ADR-130 decision 9), only if real payments show customers failing at a down bank; advisory and fail-open.
@@ -891,7 +888,7 @@ before building.
 - **171** Campaign promos beyond new PekanGame customers (needs an [ADR-118](./adr/ADR-118-marketing-campaigns.md) addendum; money-critical), when the founder wants one.
 
 **E. New features: after the backlog** (each needs its own ADR + grill; the founder decides when)
-- **218** The accountant's books in the month-end pack ([ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-09 addendum, designed and stress-tested): one frozen summary journal per close, with the profit and loss, balance sheet, cash flow and bank reconciliation drawn from it, a README, and a chart-of-accounts tab. Founder steps come first: the share-capital fix and the RM10.94 transfer before the December close, then item 212. Details below.
+- **218** The accountant's books in the month-end pack ([ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-09 addendum, designed and stress-tested): one frozen summary journal per close, with the profit and loss, balance sheet, cash flow and bank reconciliation drawn from it, a README, and a chart-of-accounts tab. The share-capital fix and the RM10.94 transfer are done; item 212 comes before the December close. Details below.
 - **184** Send every Delivered receipt without opt-in (founder, 2026-11-14). Reopens ADR-116 decision 5 and its cold-reachout rationale; needs an addendum with opt-in and volume data first. The narrower 2026-11-26 ask (opt in the checkout number on an order-number message) is built: ADR-116 second 2026-11-26 addendum, PR #875. Details below.
 - **214** Domestic cards through a gateway's hosted or embedded card form (Curlec Checkout or HitPay drop-in; no PCI DSS), founder, 2026-12-04 ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) second 2026-12-04 addendum, decision 4). Its own grill: third-party script and CSP (ADR-101), fee per gateway (Curlec 2.4%, HitPay 1.2% + RM1), chargebacks, card fraud. After item 212. Curlec (approved 2026-12-03, not built) would also need its FPX and wallet server-to-server codes enabled.
 - **216** Hashed email and phone in the server purchase events to Meta and TikTok (founder, 2026-12-05). Meta's Event Match Quality for Purchase is 4.4/10 and TikTok flags "no email or phone" on its Purchase event (EMQ 38), because ADR-151 sends neither and parks Meta Advanced Matching. Revising that needs an [ADR-151](./adr/ADR-151-storefront-tracking-redesign.md) addendum and grill, the Privacy Policy naming the hashed contact sent to each vendor, and possibly the lawyer. Trigger: the founder starts paid ads on Meta or TikTok (TikTok reports a 13% lower CPA on average with both).
@@ -1100,29 +1097,6 @@ before building.
     item 28 (two weeks after launch). That trigger fell when item 28 shipped
     (2026-11-05, #699), so the item waits on the founder and its own grill.
 
-108. **Turnstile widget hostnames follow affiliate domains — waiting on a
-    trigger (founder, 2026-10-16).** The Game ID Checker's Cloudflare
-    Turnstile widget ("PekanGame Game ID Checker", site key
-    `0x4AAAAAAFYZZNQMJTpU31qh`) only renders on hostnames listed on it. On
-    2026-10-16 it lists 3 of its 10: `pekangame.com`, `pekangame.space`,
-    `fixfastapp.com` (the one active affiliate domain); subdomains are
-    covered. **Update 2026-11-01:** the widget now also needs `ohahastore.com`
-    (miss found 2026-10-31, error 110200; added by the founder, checker works),
-    so 4 hostnames of 10. `pajostore.com` (payment-approved 2026-11-09) was added by the
-    founder on 2026-11-11, after the docs audit flagged it: 5 of 10. Until this is built, a new affiliate custom domain must be
-    added to the widget by hand in the Cloudflare dashboard, or the checker
-    on that domain shows a Turnstile error (fails closed; checkout is
-    unaffected).
-    - **Trigger:** about 5 active affiliate domains, or the first time one
-      is missed.
-    - **For the grill:** update the widget's domains through Cloudflare's
-      Turnstile widget API from the affiliate custom-domain attach and
-      detach flow (ADR-060), with a token scoped to Turnstile only; what
-      happens when the API call fails (retry, admin alert). Re-check the
-      10-hostname limit and the Enterprise "any hostname" option against
-      current Cloudflare docs before designing past 10 (several widgets
-      would need a per-host site key on the storefront).
-
 111. **Turnstile on the login forms — parked 2026-10-17 (founder), waiting
     on a trigger.** Why it waits (ADR-019 2026-10-17 addendum): 1 admin with
     MFA, 3 invite-only portal accounts, no attack in the logs, and per-IP +
@@ -1279,12 +1253,12 @@ before building.
      2026-12-09 addendum, decisions 1–35; grilled Q1–Q50 with the founder,
      dry-run on production for September to November, stress-tested by
      three forks). Before the build, by the founder:
-     - [ ] Share capital: reopen November and October, void envelope posting
+     - [x] Share capital (done 2026-12-09, build-log): reopen November and October, void envelope posting
        #35, record three share-capital fundings dated 19 Oct 2026 (Lokman
        RM400, Wheng RM400, Farres RM200), close both months again with the
        same figures (decision 31). Before the December close.
-     - [ ] Transfer RM10.94 to Maybank LWF with no envelope posting
-       (decision 32). December.
+     - [x] Transfer RM10.94 to Maybank LWF with no envelope posting
+       (decision 32). Done by the founder on 2026-12-05.
      - [ ] Item 212 (HitPay payouts) before the December close (decision 33).
      - [ ] Ask the company secretary: the financial year end (an
        18-month first period is allowed), a board resolution adopting the
@@ -1297,28 +1271,6 @@ before building.
      chart-of-accounts tab, the close guard and the unmapped-key test. The
      journal seam may land with PR 2, which reads it.
 
-217. **Order payment receipt by email** ([ADR-116](./adr/ADR-116-customer-order-notifications-over-whatsapp.md)
-     2026-12-06 addendum and its second addendum, after a second stress
-     test, hold every decision). One PR each into `staging`:
-     1. **The seam — released (#985):** customer emails in the brand's
-        name (`PlunkMailer`, sender name cleaned), one retry-and-alert
-        trait for queued customer email (`RetriesCustomerEmail`),
-        `BrandIdentity::orderStatusUrlAt()` as the one order-status link
-        builder, `Order::publicProductName()` read by the track-order page
-        and the WhatsApp order card.
-     2. **The receipt — released (#985), switched off:** the row written
-        inside both Paid transactions, dispatch after commit, the 10-minute
-        sweep, the job with Plunk's idempotency key, the template, the sum
-        test, the admin order page's receipt card, the Settings → Customers &
-        orders switch.
-     Before the switch, all done on 2026-12-06: Plunk off the free tier
-     (founder), a DMARC record for `pekangame.com` (`p=none`, build-log),
-     resellers told about portal Add Balance (founder). Then switch on,
-     check one real receipt in the database and an inbox, then turn CHIP's
-     "Notify customers about successful payments" off. Switched on and
-     checked by the founder on 2026-12-06; the email logo and preview-line
-     fix (ADR-116 fourth addendum) released in #988. Open: CHIP's toggle
-     off (founder).
 
 212. **Touch 'n Go through HitPay, and gateway-neutral payment and settlement seams**
      ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-04 addendum, Accepted). HitPay's
@@ -1339,9 +1291,25 @@ before building.
      that no Reserve is held on the account (they notify if that changes).
      Before PR 3b the founder ticks the Payout Created event on the HitPay
      webhook.
+     **Read 2026-12-08 (read-only API, build-log 2026-12-08):** two payouts,
+     RM424.51 (arrival 2026-12-08, 11 charges including the RM1 test) and
+     RM1,697.15 (arrival 2026-12-09, 25 charges), both `request_pending`
+     ("In transit" on the dashboard); Reserve 0. Every charge matches an
+     order by `order_reference_number`, and its fee equals the stored
+     `gateway_fee_sen`. What the design assumed and the data does not hold:
+     a charge has no `payout_id`, `all_inclusive_fee` or `refunded_amount`
+     (it has `fixed_fee`, `discount_fee`, `net_amount`, `admin_fee`); the
+     arrived status is not yet seen; the charges list pages at 25. The first
+     payout is RM0.85 above its charges' net: HitPay waived the fee on the
+     account's first five transactions (founder; the five fees sum to
+     exactly RM0.85), so four orders' stored fees are high by RM0.84 in
+     total, a variance the import must show, not correct.
 
 ## Recently closed (full detail in `docs/build-log.md` or, before 2026-11-20, `docs/build-log-archive.md`; why in `docs/adr.md`)
 
+- **217** 2026-12-08: order payment receipt by email ([ADR-116](./adr/ADR-116-customer-order-notifications-over-whatsapp.md)): released #985 and #988, switched on 2026-12-06; the founder turned CHIP's "Notify customers about successful payments" off on 2026-12-08. Details: build-log 2026-12-06 and 2026-12-08.
+- **200** 2026-12-08: seller optimizer rollout ([ADR-146](./adr/ADR-146-digiflazz-seller-optimizer.md)): the founder retired the PC script and relies on the optimizer; 12 games on Auto, and the founder is switching on the 25 Digiflazz games without a policy. Rapid Reloads (@csrapidreloads) holds no SKU since 2026-12-01; PUBG in December 339 delivered, 1 failed. Details: build-log 2026-12-08.
+- **108** 2026-12-08: Turnstile hostnames for affiliate domains ([ADR-123](./adr/ADR-123-public-game-id-checker.md)): not built, by the founder's decision; a new affiliate custom domain is still added to the widget ("PekanGame Game ID Checker", 5 of 10 hostnames) by hand in Cloudflare, or the ID checker on that domain fails closed (checkout unaffected). Details: build-log 2026-12-08.
 - **150** 2026-12-08: Membership and Night Market shown to Standard-price buyers ([ADR-055](./adr/ADR-055-membership-upsell-promo-card.md) 2026-12-08 addendum, grilled and stress-tested). A card on the order status page once delivered, and one line in the payment receipt email and the WhatsApp delivered receipt (lawyer confirmed, no separate opt-in), all from `BuyerPromo`. Review the join and opt-in rate four weeks after release. Details: build-log 2026-12-08.
 - **195** 2026-12-06: managed MySQL resized from 1 GiB to 2 GiB by the founder (ADR-144 2026-12-06 addendum): trigger (c) fired at the check; buffer pool 32 MB → 256 MB; about 8 s of refused connections during the switch, no order or job affected. Details: build-log 2026-12-06.
 - **189** 2026-12-06: second payment gateway prerequisites, closed in the docs audit. HitPay was chosen and is live for Touch 'n Go (item 212); `method_key` is the real method (#947); Curlec is approved but not built (ADR-022 2026-12-03 and second 2026-12-04 addenda); cards are item 214; multi-region stays parked item 117.

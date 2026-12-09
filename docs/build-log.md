@@ -2555,6 +2555,18 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 
 **Verified.** `ClipSubmissionTest::test_a_clip_row_carries_its_campaign_cover` (red first); clip suites 21/21. Portal and admin `tsc`, lint, unit tests (31 each). Local browser, landing: the cover box measured 456 × 344 (4:3) with a cover in place. The signed-in pages (brief page, clip rows) were not opened in a browser.
 
+## 2026-12-08 — Backlog triggers checked: HitPay payouts read, items 217, 200 and 108 closed
+
+**Checked (read-only, production).** Item 202: no rc 58 hold yet (`order_resend_attempts` type `hold` = 0). Item 169: no delivered order at a loss in December. Item 111: no "Account locked" in `laravel.log`.
+
+**Item 212, HitPay payouts (GET `/v1/payouts`, `/v1/payouts/{id}/charges`, `/v1/balances` from the box).** Two payouts to Maybank, both `request_pending`: RM424.51 (arrival 2026-12-08; 10 orders and the 2026-12-04 RM1 probe) and RM1,697.15 (arrival 2026-12-09; 25 orders, equal to the charges' net). Reserve 0, pending RM1,873.12. Every charge matched an order by `order_reference_number`; each fee (`discount_fee`, `fixed_fee` 0) equals our `gateway_fee_sen`. Charges carry no `payout_id`, `all_inclusive_fee` or `refunded_amount`, which ADR-022's PR 3b design reads; the list pages at 25. The first payout is RM0.85 above its charges' net: HitPay waived the fee on the first five transactions (the founder; those five fees sum to exactly RM0.85), so the stored fees of PG-TQ5NCD1RT9R7, PG-AYUKHL3M6MCX, PG-ZB5G7MZRZTBB and PG-I0LWGW8BV95A are high by RM0.84 in total. Next: see the arrived status on 2026-12-09, then an ADR-022 addendum and a grill before PR 3b.
+
+**Item 217 closed.** The founder turned CHIP's "Notify customers about successful payments" off.
+
+**Item 200 closed.** The founder no longer runs the PC script. Live optimizer runs switch 217–423 of 1,261 SKUs each; Rapid Reloads (@csrapidreloads) was picked twice, last on 2026-12-01, and holds no SKU now; PUBG in December: 339 delivered, 1 failed. All 12 games with a policy are on Auto; 25 Digiflazz games have no policy yet, and the founder is switching them on.
+
+**Item 108 closed, not built (founder).** New affiliate domains stay a manual step in Cloudflare's Turnstile widget.
+
 ## 2026-12-08 — Membership and Night Market shown to buyers (PRD §16 item 150)
 
 **Why.** The founder's rule is to clear the backlog first, and item 150 was the only group B item; its trigger (12 active members) had fired on 2026-11-29. Production, 30 days to 2026-12-08: 641 Standard orders on owned brands for games with member pricing, from 351 customers (128 bought more than once). As a Pass Sultan member they would have saved RM1.94 per order at the median and RM9.70 at p90 (Pass Santai: RM1.38 / RM6.90). Night Market had 11 opt-ins, and 21 people had opened cards.
