@@ -2591,3 +2591,27 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 
 The founder brought back the accountant's answer to item 206's questions: LWF is exempt from e-Invoicing below RM3M annual turnover (LHDN raised the threshold from RM1M, General Guideline v4.8, from about 1 September 2026; checked against several third-party sources, which differ on the exact date). Item 206 moves from founder actions (C) to waiting on a trigger (D): turnover nearing RM3M, or the first reseller asking for an invoice. The accountant's suggested receipt line "an invoice is issued when orders are placed" was not adopted, because the system issues no per-order invoice (ADR-131). Docs only.
 
+
+## 2026-12-09 — Production data: RM1,000 reclassified from Lokman loan to share capital (ADR-083 2026-12-09 addendum, decision 31)
+
+**Why.** Envelope posting #35 (19 Oct 2026, Maybank ref 688755896M, RM1,000) was recorded as a Lokman director loan. The founder confirmed it was LWF's share capital: Lokman 400, Wheng 400, Farres 200 as in the SSM register, paid in one transfer by Lokman for all three, the settlement between directors being outside the company's books. Funding posted in a closed month can only change by reopening, so October and November were reopened and re-closed with the same figures. Founder go-ahead given in session before any write.
+
+**What ran (admin panel, founder's Chrome, Super Admin).**
+1. Reopened November (close #5 voided; allocation reversal posting #74), then October (close #4 voided; reversal #75).
+2. Voided #35 (reversal #76, dated 19 Oct).
+3. Recorded three share-capital fundings into Capital Rolling, dated 19 Oct, ref 688755896M: #77 Lokman RM400, #78 Wheng RM400, #79 Farres RM200. Each got a written-reason proof pointing to the receipt on #35.
+4. Re-closed October (close #6, allocation #80: Company Savings RM129.22) and November (close #7, allocation #81: 1,261.58 / 841.05 / 1,261.58 / 841.06) with the original cash balances and gap notes, plus one sentence on the reclass.
+
+**Before → after (read from production).**
+
+| | Before | After |
+| --- | --- | --- |
+| October close | #4: profit 12,922 sen, gap −1,095 | #6: 12,922, −1,095 |
+| November close | #5: profit 420,527 sen, gap −1,094 | #7: 420,527, −1,094 |
+| Envelopes | Capital Rolling 51,007.45 · Marketing 19,145.05 · Maintenance 1,653.19 · Savings 974.92 | the same |
+| Owed to Lokman | RM70,500.00 | RM69,500.00 |
+| Share capital | none | Lokman 400 · Wheng 400 · Farres 200 |
+| November KOL statements | 9 rows on close #5 | 9 rows on close #7, same payable each |
+| Month-end packs | #4, #5 (voided with their closes) | #6 (Oct) and #7 (Nov) ready |
+
+The Capital Rolling total is unchanged because the same RM1,000 moved from loan to share capital within it. Not touched: the RM10.94 September CHIP cutover gap (the founder settles it by transfer, no posting).
