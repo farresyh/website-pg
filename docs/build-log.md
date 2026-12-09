@@ -2667,3 +2667,33 @@ The Capital Rolling total is unchanged because the same RM1,000 moved from loan 
 | Nov | 27 | RM95,007.82 | RM2,374.00 | Cr RM0.01 | none |
 
   At 30 November: Bank Maybank RM53,395.46, retained earnings RM2,057.67. These match the dry run. November's debit total is higher than the dry run's RM94,918.08 because the journal posts KOL and supplier lines per counterparty rather than netted. Lokman's loan in the journal is RM68,700 at 30 November. The RM69,500 in the share-capital entry above includes the RM800 loan dated 1 December (posting #61).
+
+## 2026-12-09 — The Chart of accounts tab (PRD §16 item 218, ADR-083 2026-12-09 addendum, decisions 8 and 25)
+
+The journal seam (#1026) was merged to `staging`.
+
+**Built (`feature/accountant-chart-of-accounts`).**
+- `ChartOfAccounts::ACCOUNTS` now carries a default code for each account. The codes are plain numbers by type: 1xxx assets, 2xxx liabilities, 3xxx equity, 4xxx income, 5xxx cost of sales, 6xxx expenses. The accountant replaces them with their SQL Account codes.
+- The instance accounts get derived defaults:
+  - a Bank per cash account, inactive ones included because an earlier journal may hold them: `1000-{id}`, "Bank – {name}";
+  - a loan per director: `2900-LOK`, `2900-FAR`, `2900-WHE`.
+- `accounts()` lists each account with its code and name now and its defaults. `save()` checks every code: 1 to 10 characters, non-empty, and unique across all accounts ignoring case. Two accounts may swap codes in one save. It locks the overrides. An account set back to its defaults loses its override.
+- Migration `2026_12_09_140000`:
+  - new table `account_code_overrides` (`account_key` unique, `code`, `name`, `updated_by`);
+  - `platform_settings.financial_year_end_month`, default 12, until the company secretary answers.
+- `GET` / `PUT /api/accounting/chart-of-accounts` (Super Admin) with `UpdateChartOfAccountsRequest`. Each save is logged.
+- Admin page Accounting → Chart of accounts, in the sidebar and on the Overview. It has a year-end picker and one table per account type with code and name inputs, plus a "Use {default}" button on a changed row. Save sends only the changed rows.
+
+**Verified.**
+- `ChartOfAccountsControllerTest` (6 tests):
+  - a regular admin gets 403;
+  - the listing and defaults;
+  - a save, and a revert dropping its override;
+  - a duplicate code refused against another account's default code and against a saved code in another case, while a swap passes;
+  - a bad code, name, key or month refused;
+  - a rename leaves a frozen journal unchanged.
+- Backend 4781/4781 with the 1 GB limit. Admin `tsc`, lint and tests (31) pass.
+- Browser check: local `next dev` on :3000 against `php artisan serve` on :8000 with the dev DB, Playwright through the sidebar.
+  - Code 6990 on Sales was refused: "Code 6990 is used by more than one account: Sales (gross), Reconciliation difference."
+  - 500-000 was saved and kept after a reload.
+  - "Use 4000" restored the default, so the dev DB was left as it was.
