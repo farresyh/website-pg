@@ -2906,3 +2906,23 @@ All read-only unless marked as a production write.
   - After (`dig` @1.1.1.1 and @8.8.8.8): `v=DMARC1; p=quarantine; rua=mailto:bd1c10ff88c54f25b4f1f530d987907e@dmarc-reports.cloudflare.net`.
   - The policy stays `quarantine`; SPF is unchanged (`v=spf1 include:amazonses.com -all`).
   - Reports for days before the change may still reach the Gmail for a day or two.
+
+## 2026-12-10 — Item 85: drop `night_market_alerts` (the contract step, ADR-068 2026-11-29 addendum decision 11)
+
+**Why.** `message_subscriptions` has held every Night Market opt-in since #911 (2026-11-29). The old table was kept as the expand–contract safety net. The founder asked to finish it.
+
+**Checked first** (read-only on prod, 2026-12-10):
+- **Readers and writers:** nothing in `app/`, seeders, routes or the frontends reads or writes `night_market_alerts`. Only its two migrations and the copy migration's test name it.
+- **Rows:** all 5 are in `message_subscriptions` with the same ids, purpose and channel, and opt-out is null on both sides. The newest `updated_at` is 2026-11-28 09:06 UTC, before the copy, so no straggler was written after it and nothing needs re-copying.
+- **New sign-ups:** 8 Night Market opt-ins since the release exist only in the new table.
+
+**Built.**
+- Migration `2026_12_10_100000_drop_night_market_alerts_table`: `dropIfExists`. Its `down()` recreates the empty table from the original migration.
+- `MessageSubscriptionsMigrationTest` recreates the old table before replaying the copy, and asserts that the table is gone.
+
+**Verified.**
+- Local dev DB migrated.
+- `tests/Unit` 360/360 and `tests/Feature` 4,424/4,424, run by directory. The whole suite in one process runs out of memory locally at phpunit.xml's 512 MB, with or without this change; CI runs it whole.
+- One Notification test failed once and passed on rerun (flaky, unrelated).
+
+**Item 85 still open:** the first real opt-in. On 2026-12-10, none of 24 active members has opted in, and the founder has no active membership to test with. The switch is on.

@@ -870,7 +870,7 @@ before building.
 
 **C. Founder actions (no code)**
 - **203** PekanClip launch ([ADR-148](./adr/ADR-148-campaign-clippers.md)): all eight build PRs are released and the site is public with sign-ups closed; launch waits on TikTok App Review, a YouTube build and its audit, Search Console, and the accountant's answers (security review and SEO/GEO released in #993). Details below.
-- **85** Membership WhatsApp reminder: released with its switch off; the founder switches it on and opts in from a real member, then a release drops `night_market_alerts`. Details below.
+- **85** Membership WhatsApp reminder: released, switch on; the drop of `night_market_alerts` is on staging. Open: the first real member's opt-in and reminder, checked in the database. Details below.
 - **158** Grade the CS assistant's drafts; PR 4 (Live) is built once a category meets the Live gate ([ADR-136](./adr/ADR-136-customer-support-assistant.md)). Details below.
 - **11** Sentry (error tracking) is still not set up. Details below.
 
@@ -1096,9 +1096,12 @@ before building.
     the Settings switch (off), the admin view. One release; then a later
     release drops `night_market_alerts`. Built 2026-11-29: PR 1 = #909, PR 2 =
     #910 (build-log 2026-11-29); released 2026-11-29 via #911 (switch off).
-    Open: founder switches it on (Settings → Customers & orders) and opts in from a
-    real member account; then a release that re-copies stragglers and drops
-    `night_market_alerts`.
+    The switch is on (checked 2026-12-09). The contract step is on staging
+    (build-log 2026-12-10): `night_market_alerts` is dropped; its 5 rows were
+    already in `message_subscriptions` with the same ids, unchanged since the
+    copy, so nothing was re-copied. Open: the first real opt-in (none of 24
+    active members by 2026-12-10; the founder has no active membership to test
+    with) and its reminder, checked in the database; then the item closes.
 
 104. **Reseller wallet top-up KPIs (founder, 2026-10-15) — design not started.**
     Nothing shows how often or how much Resellers top up their wallets. Today
