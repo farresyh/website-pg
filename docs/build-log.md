@@ -2845,3 +2845,60 @@ The `docs-check` job failed on `main` as expected: §14 still named #1015. That 
   - no account-code overrides; 41 accounts.
 - **November pack:** built into a temp file on the box (63 files, 19 s), then deleted. It holds all seven `00-for-the-accountant/` files.
 - **Buyer promo:** shown on 21 of the last 40 delivered orders. The example PG-QLUA15JXVBCK showed Pass Sultan RM43.03, saving RM4.33, with Night Market opening 2026-12-11 12:00 UTC. The receipt line rendered.
+
+## 2026-12-09 — Checks: HitPay payout timing (item 212), seller optimizer blocked by Cloudflare (item 219), Search Console +4 weeks (item 178), DMARC reports
+
+All read-only unless marked as a production write.
+
+**HitPay payouts (item 212).** Read through the API (the stored `payment_gateways` key, via `tinker` on the box), about 21:00 MYT.
+
+| Payout | Charges (`closed_at`, MYT) | Created | `arrival_date` | In the bank | Status |
+| --- | --- | --- | --- | --- | --- |
+| a366847d, RM424.51 | 11, 2026-12-04 12:41 to 12-05 21:49 | 12-07 09:30 | 12-08 | 12-08 18:37, Maybank, by IBG, exactly RM424.51 (founder) | `paid` since 12-09 15:06 (`updated_at`) |
+| a3688770, RM1,697.15 | 25, 2026-12-06 01:18 to 22:31 | 12-08 09:30 | 12-09 | not by 21:00 | `request_pending` |
+| a36a8a6d, RM1,622.42 | — | 12-09 09:30 | 12-10 | — | `request_pending` |
+
+- **Pattern so far** (one payout seen settling): sales on day D, payout created on D+2 at 09:30, `arrival_date` D+3, money in the bank the same evening, status `paid` about 20 hours after the money. `reference` stays null even when paid.
+- **For the grill:**
+  - the arrived status is literally `paid`;
+  - it lags the bank credit by about a day, so the date it flips is not the settlement date;
+  - `arrival_date` matches the bank. This favours Q6 = `arrival_date`.
+  - Payout 2 is still to confirm the pattern.
+
+**Seller optimizer stopped by a Cloudflare challenge (item 219).**
+- **Symptom:** runs 61 (11:00 UTC) and 62 (15:00 UTC) stopped in about a second, `stop_reason` "Unexpected Digiflazz panel response at product page: HTTP 403", with 0 SKUs read and nothing saved. Run 60 (12-08 22:00 UTC) was the last to complete: 1,261 SKUs read, 82 switches.
+- **Cause:** `GET https://member.digiflazz.com/buyer-area/product` answers 403 with `cf-mitigated: challenge` ("Just a moment...") from the box and from the founder's own connection. The founder's Chrome passes it normally. It is not the stored session.
+- **Scope:** the IP whitelist under Atur Koneksi → API (`159.223.39.16` for Development and Production, seen in the founder's Chrome) governs `api.digiflazz.com` only, which is unaffected: 15 orders delivered in the 6 hours before the check.
+- **Not done:** getting past the challenge (browser headers, a copied `cf_clearance`). It would break Digiflazz's terms, the same line as item 186.
+- **Next:** the founder asked Digiflazz support on 12-09 to let `159.223.39.16` through or to name an official seller-selection API.
+- **Meanwhile:**
+  - each SKU keeps the seller chosen by run 60;
+  - the "stopped" alert goes out once per Malaysia day (`SellerOptimizerAlerts`), so later runs that day log nothing new.
+
+**Search Console, +4 weeks (item 178).** Read in the founder's Chrome, for `pekangame.com`.
+
+| Metric | 2026-11-11 | 2026-11-26 | 2026-12-09 |
+| --- | --- | --- | --- |
+| Indexed (report updated 4 Dec) | 10 | 10 | 15 |
+| Discovered – currently not indexed | 41 | 39 | 35 |
+| Other not indexed | — | 2 crawled | 2 crawled, 3 redirect, 1 noindex |
+| Game pages indexed | none | MLBB Malaysia | MLBB Malaysia (crawled 5 Dec), MLBB Indonesia (4 Dec), PUBG Mobile Global (28 Nov) |
+| Crawl Stats: Discovery / HTML | 2% / 9% | 7% / 11% | 10% / 14% (404 at 3%) |
+| External links | 0 | 5 | 5, the same sites, still none to a game page |
+| Web search clicks (3-month view) | 177 | 1,479 | 3,890 (10.5k impressions, CTR 37%, average position 3.4) |
+
+- The other indexed pages are `/`, `/check-id` and five `/check-id/*` pages, `/price-list`, `/about-us`, `/track-order`, `/membership` and `/refund-policy`.
+- **Read:**
+  - The queries are almost all the brand ("game pekan", "pekan game", "pekangame", "geng pekan game").
+  - Over three months, game pages took 9 clicks (MLBB Malaysia) and 1 (PUBG Mobile Global).
+  - Indexing moves the right way. Backlinks to game pages (item 178 (1)) are still the lever.
+- **Last check:** 2027-01-06.
+
+**DMARC reports.**
+- **Production write, 2026-12-08** (founder's go-ahead in chat): DMARC reports for `pekangame.com` moved to Cloudflare DMARC Management. Enabled it (Email → DMARC Management), then edited the `_dmarc` TXT to drop business@.
+  - Before: `v=DMARC1; p=none; rua=mailto:business@pekangame.com`.
+  - After (`dig` @1.1.1.1 and @8.8.8.8, re-checked 2026-12-09): `v=DMARC1; p=none; rua=mailto:ad30fa4043e14a979642ad82d2516c02@dmarc-reports.cloudflare.net`.
+  - The five reports of 12-06 to 12-08 (Google, Yahoo, Zoho) all passed DMARC: Plunk/SES through aligned DKIM (SPF unaligned, envelope `amazonses.com`), Zoho through SPF and DKIM, no unknown senders.
+  - Plan: `p=quarantine` around 2026-12-22.
+- **Report still in business@ on 12-09** (founder asked; seen in Zoho Mail): Google's report for `pekangame.com` arrived at 20:44 MYT. Its attachment covers 2026-12-08 00:00–23:59 UTC, the day the record changed, so Google used the old `rua`. Reports from 12-09 on should go to Cloudflare.
+- **`pekangame.space` was never moved.** Its record is `v=DMARC1; p=quarantine; rua=mailto:<the founder's Gmail>`, on the same Cloudflare account. Moving it the same way is a production write awaiting the founder's go-ahead.
