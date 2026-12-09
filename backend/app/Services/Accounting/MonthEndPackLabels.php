@@ -46,7 +46,7 @@ final class MonthEndPackLabels
     ];
 
     public const POSITION = [
-        'supplier_prepaid_sen' => 'Supplier prepaid balance (month-end rate)',
+        'supplier_prepaid_sen' => 'Supplier prepaid balance (historical cost)',
         'chip_unsettled_net_sen' => 'CHIP paid, not settled yet (less the fee each customer paid)',
         'envelopes_sen' => 'Envelopes (after this allocation)',
         'reseller_wallets_sen' => 'Reseller wallet balances',

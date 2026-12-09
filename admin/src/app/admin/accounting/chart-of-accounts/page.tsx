@@ -43,20 +43,14 @@ import {
 } from "@/components/accounting/kit";
 import { Pending } from "@/components/reports/ReportKit";
 
-const MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
+/** "2027-12-31" → "31 December 2027". */
+function longDate(ymd: string): string {
+  return new Date(`${ymd}T00:00:00`).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
 
 type Draft = Record<string, { code: string; name: string }>;
 
@@ -64,7 +58,7 @@ export default function ChartOfAccountsPage() {
   const router = useRouter();
   const [chart, setChart] = useState<ChartOfAccounts | null>(null);
   const [draft, setDraft] = useState<Draft>({});
-  const [yearEnd, setYearEnd] = useState(12);
+  const [yearEnd, setYearEnd] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -75,7 +69,7 @@ export default function ChartOfAccountsPage() {
         data.accounts.map((a) => [a.key, { code: a.code, name: a.name }]),
       ),
     );
-    setYearEnd(data.financial_year_end_month);
+    setYearEnd(data.first_financial_year_end);
   }
 
   useEffect(() => {
@@ -105,7 +99,7 @@ export default function ChartOfAccountsPage() {
   );
   const dirty =
     changed.length > 0 ||
-    (chart !== null && yearEnd !== chart.financial_year_end_month);
+    (chart !== null && yearEnd !== chart.first_financial_year_end);
 
   async function save() {
     setSaving(true);
@@ -160,22 +154,21 @@ export default function ChartOfAccountsPage() {
           htmlFor="year-end"
           className="block text-theme-sm font-medium text-ink"
         >
-          Financial year end
+          First financial year end
         </label>
         <p className="mb-2 text-theme-xs text-ink-muted">
-          The last day of this month. Ask the company secretary before changing
-          it.
+          The first period may run up to 18 months from incorporation (23
+          September 2026); each later year ends 12 months after. Ask the company
+          secretary before changing it.
         </p>
         <div className="max-w-xs">
           <SimpleSelect
             id="year-end"
-            value={String(yearEnd)}
-            onChange={(v) => setYearEnd(Number(v))}
-            options={MONTHS.map((m, i) => ({
-              value: String(i + 1),
-              label: `31 ${m}`
-                .replace(/^31 (February)$/, "28/29 $1")
-                .replace(/^31 (April|June|September|November)$/, "30 $1"),
+            value={yearEnd}
+            onChange={setYearEnd}
+            options={chart.first_financial_year_end_choices.map((d) => ({
+              value: d,
+              label: longDate(d),
             }))}
             className="w-full"
           />

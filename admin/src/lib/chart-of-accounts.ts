@@ -24,8 +24,10 @@ export interface LedgerAccount {
 
 export interface ChartOfAccounts {
   accounts: LedgerAccount[];
-  /** 1–12: the financial year ends on this month's last day (decision 25). */
-  financial_year_end_month: number;
+  /** Y-m-d: the first financial year's last day; each later year ends 12 months after (decision 25). */
+  first_financial_year_end: string;
+  /** Every month end allowed: from September 2026 to 18 months after incorporation. */
+  first_financial_year_end_choices: string[];
 }
 
 /** SQL Account's limit, mirrored from `ChartOfAccounts::CODE_MAX`. */
@@ -35,9 +37,12 @@ export function getChartOfAccounts(): Promise<ChartOfAccounts> {
   return apiFetch<ChartOfAccounts>("/api/accounting/chart-of-accounts");
 }
 
-export function saveChartOfAccounts(accounts: Pick<LedgerAccount, "key" | "code" | "name">[], financialYearEndMonth: number): Promise<ChartOfAccounts> {
+export function saveChartOfAccounts(
+  accounts: Pick<LedgerAccount, "key" | "code" | "name">[],
+  firstFinancialYearEnd: string,
+): Promise<ChartOfAccounts> {
   return apiFetch<ChartOfAccounts>("/api/accounting/chart-of-accounts", {
     method: "PUT",
-    body: { accounts, financial_year_end_month: financialYearEndMonth },
+    body: { accounts, first_financial_year_end: firstFinancialYearEnd },
   });
 }

@@ -10,6 +10,7 @@ use App\Models\BudgetEnvelopePosting;
 use App\Models\LedgerEntry;
 use App\Models\MembershipPlan;
 use App\Models\Order;
+use App\Models\PlatformSettings;
 use App\Models\ResellerRebateLadder;
 use App\Models\ResellerWalletTierChange;
 use App\Models\Supplier;
@@ -17,6 +18,7 @@ use App\Models\SupplierLedgerEntry;
 use App\Models\SupplierTransfer;
 use App\Models\Voucher;
 use App\Models\Withdrawal;
+use App\Services\Accounting\AccountantStatements;
 use App\Services\Accounting\BudgetEnvelopeService;
 use App\Services\Accounting\CashPositionService;
 use App\Services\Accounting\ChartOfAccounts;
@@ -357,6 +359,45 @@ class FinancialScenarioTest extends TestCase
         $this->assertTrue($retro['retro']);
         $this->assertNull($retro['warning']);
         $this->assertSame($october->journal, $retro['lines']);
+    }
+
+    /**
+     * ADR-083 2026-12-09 addendum, decisions 4, 25, 27: the trial balance,
+     * profit and loss and balance sheet come from the journals and agree:
+     * the trial balance balances, the balance sheet balances at both dates,
+     * the profit is the month's net result, and a year end folds the earlier
+     * year's profit into retained earnings.
+     */
+    public function test_the_accountant_statements_agree_with_the_journals_and_each_other(): void
+    {
+        $s = $this->scenario;
+        $s->at('2026-10-22 09:00')->postEnvelope(EnvelopePostingType::Expense, 3_000, category: ExpenseCategory::Software);
+        $s->at('2026-10-27 12:00')->settleChip();
+        $october = $s->at('2026-11-05 10:00')->closeMonth(2026, 10);
+        $netResult = fn (AccountingPeriodClose $c) => $c->profit_lines['operating_profit_sen'] - $c->profit_lines['envelope_manual_expenses_sen'] - $c->profit_lines['kol_fees_accrued_sen'] - $c->profit_lines['clip_fees_accrued_sen'] - $c->profit_lines['marketing_vouchers_envelope_sen'];
+        $september = $this->septemberClose;
+
+        $books = app(AccountantStatements::class)->for($october);
+        $this->assertSame(array_sum(array_column($books['trial_balance'], 'debit_sen')), array_sum(array_column($books['trial_balance'], 'credit_sen')));
+        $this->assertSame(['now' => 0, 'previous' => 0], $books['balance_sheet']['check']);
+        $pbt = $books['profit_and_loss']['profit_before_tax'];
+        // Gaps are 0 in the scenario, so the reconciliation difference adds nothing.
+        $this->assertSame([$netResult($october), $netResult($september), $netResult($september) + $netResult($october)], [$pbt['month'], $pbt['previous'], $pbt['ytd']]);
+        $this->assertSame('1 September 2026', $books['year_start']);
+        $this->assertNotSame([], $books['profit_and_loss']['sections'][0]['rows']);
+        $bank = collect($books['balance_sheet']['sections'][0]['rows'])->firstWhere('account', 'Bank – Scenario Bank');
+        $this->assertSame(collect($october->cash_balances)->firstWhere('name', 'Scenario Bank')['balance_sen'], $bank['now']);
+
+        // Decision 25: with a first year ending 30 September 2026, October starts a new year.
+        PlatformSettings::current()->update(['first_financial_year_end' => '2026-09-30']);
+        $books = app(AccountantStatements::class)->for($october);
+        $this->assertSame('1 October 2026', $books['year_start']);
+        $this->assertSame($netResult($october), $books['profit_and_loss']['profit_before_tax']['ytd']);
+        $this->assertSame(['now' => 0, 'previous' => 0], $books['balance_sheet']['check']);
+        $equity = collect($books['balance_sheet']['sections'][2]['rows'])->keyBy('account');
+        $this->assertSame($netResult($september), $equity['Retained earnings']['now']);
+        $this->assertSame($netResult($october), $equity['Profit for the year to date']['now']);
+        $this->assertSame(array_sum(array_column($books['trial_balance'], 'debit_sen')), array_sum(array_column($books['trial_balance'], 'credit_sen')));
     }
 
     /** Decision 28: a figure the journal misses moves its residual and not the gap, and the close is refused. */

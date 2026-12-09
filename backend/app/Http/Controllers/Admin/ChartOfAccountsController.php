@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UpdateChartOfAccountsRequest;
 use App\Models\PlatformSettings;
 use App\Services\Accounting\ChartOfAccounts;
+use App\Services\Accounting\FinancialYear;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -17,7 +18,8 @@ class ChartOfAccountsController extends Controller
     {
         return response()->json([
             'accounts' => $chart->accounts(),
-            'financial_year_end_month' => PlatformSettings::current()->financial_year_end_month,
+            'first_financial_year_end' => PlatformSettings::current()->first_financial_year_end->toDateString(),
+            'first_financial_year_end_choices' => FinancialYear::firstYearEndChoices(),
         ]);
     }
 
@@ -25,7 +27,7 @@ class ChartOfAccountsController extends Controller
     {
         DB::transaction(function () use ($request, $chart) {
             $chart->save($request->validated('accounts'), $request->user()->id);
-            PlatformSettings::current()->update(['financial_year_end_month' => $request->validated('financial_year_end_month')]);
+            PlatformSettings::current()->update(['first_financial_year_end' => $request->validated('first_financial_year_end')]);
         });
         Log::info('Chart of accounts updated', ['changes' => $request->validated(), 'admin_user_id' => $request->user()->id]);
 
