@@ -110,7 +110,7 @@
 
 <h2>7. Before and around incorporation</h2>
 <ul>
-    <li><b>Pre-incorporation period.</b> Between 15 and 22 September 2026, before the company was incorporated on 23 September, there were sales, a RM500 director loan received into a director's personal account, and test payment fees. They are in the books from 1 September. The company secretary is preparing a board resolution adopting them (Companies Act 2016, section 65).</li>
+    <li><b>Pre-incorporation period.</b> Between 15 and 22 September 2026, before the company was incorporated on 23 September, there were sales, a RM500 director loan received into a director's personal account, and test payment fees. They are in the company's books from 1 September, on the basis that the company adopts them. Under the Companies Act 2016, section 65, the company is bound by a transaction made before incorporation once it ratifies it; no board resolution ratifying them has been passed yet. Please advise whether one is needed.</li>
     <li><b>Share capital.</b> RM1,000 was paid on 19 October 2026: Lokman RM400, Wheng RM400, Farres RM200, all transferred by Lokman (the directors settle between themselves). If the share register shows the shares issued earlier, on 23 September, the September balance sheet has an amount due from shareholders of RM1,000 that this journal does not post.</li>
     <li><b>The RM10.94 difference.</b> Two payment gateway payouts made before the company's account was opened (RM0.94 for order PG-PYAYMRYNUYV0 and RM10.00 for WT-AS8XRZN3LX) reached a director's personal account before the books began. It shows as Reconciliation difference from September. The director returned RM10.94 to the company's Maybank account on 5 December 2026, which clears it in December.</li>
 </ul>
