@@ -4,6 +4,7 @@ namespace Tests\Feature\NightMarket;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
 /**
@@ -16,10 +17,17 @@ class MessageSubscriptionsMigrationTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_the_old_table_is_gone(): void
+    {
+        $this->assertFalse(Schema::hasTable('night_market_alerts'));
+    }
+
     public function test_night_market_opt_ins_move_with_their_ids_and_contacts(): void
     {
         $migration = require database_path('migrations/2026_11_30_100000_create_message_subscriptions_table.php');
         $migration->down();
+        // The table was dropped in 2026_12_10 (the contract step); recreate it to replay the copy.
+        (require database_path('migrations/2026_11_29_120000_create_night_market_alerts_table.php'))->up();
 
         $brand = $this->primaryAffiliate()->id;
         $contact = DB::table('whatsapp_contacts')->insertGetId(['phone' => '60123456789', 'opted_in_at' => '2026-11-28 12:00:00', 'opt_in_source' => 'message', 'created_at' => now(), 'updated_at' => now()]);
