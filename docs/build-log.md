@@ -2901,4 +2901,8 @@ All read-only unless marked as a production write.
   - The five reports of 12-06 to 12-08 (Google, Yahoo, Zoho) all passed DMARC: Plunk/SES through aligned DKIM (SPF unaligned, envelope `amazonses.com`), Zoho through SPF and DKIM, no unknown senders.
   - Plan: `p=quarantine` around 2026-12-22.
 - **Report still in business@ on 12-09** (founder asked; seen in Zoho Mail): Google's report for `pekangame.com` arrived at 20:44 MYT. Its attachment covers 2026-12-08 00:00–23:59 UTC, the day the record changed, so Google used the old `rua`. Reports from 12-09 on should go to Cloudflare.
-- **`pekangame.space` was never moved.** Its record is `v=DMARC1; p=quarantine; rua=mailto:<the founder's Gmail>`, on the same Cloudflare account. Moving it the same way is a production write awaiting the founder's go-ahead.
+- **Production write, 2026-12-09** (founder's go-ahead in chat): `pekangame.space` had never been moved. In Cloudflare, DMARC Management was enabled for the zone (it appended its own `rua`), then the `_dmarc` TXT was edited to drop the founder's Gmail.
+  - Before: `v=DMARC1; p=quarantine; rua=mailto:<the founder's Gmail>`.
+  - After (`dig` @1.1.1.1 and @8.8.8.8): `v=DMARC1; p=quarantine; rua=mailto:bd1c10ff88c54f25b4f1f530d987907e@dmarc-reports.cloudflare.net`.
+  - The policy stays `quarantine`; SPF is unchanged (`v=spf1 include:amazonses.com -all`).
+  - Reports for days before the change may still reach the Gmail for a day or two.
