@@ -3,6 +3,7 @@
 namespace App\Services\Accounting;
 
 use App\Models\AccountingPeriodClose;
+use App\Models\BudgetEnvelopePosting;
 use Illuminate\Support\Collection;
 
 /**
@@ -17,6 +18,40 @@ use Illuminate\Support\Collection;
  */
 final class AccountantStatements
 {
+    /**
+     * Decision 17: the cash flow line each account's movement belongs to
+     * (direct method). Every account but Bank has one; the statement is the
+     * journal's non-cash lines, so it adds up to the change in cash by
+     * construction. Investing has no account yet (no fixed assets).
+     */
+    public const CASH_FLOW = [
+        'sales' => 'customers', 'kol_promo_discounts' => 'customers', 'marketing_voucher_incentives' => 'customers',
+        'reseller_rebates' => 'customers', 'membership_revenue' => 'customers', 'breakage' => 'customers',
+        'payments_in_transit' => 'customers', 'orders_paid_undelivered' => 'customers', 'customer_vouchers' => 'customers',
+        'reseller_purchase_balance' => 'customers', 'reseller_rebates_payable' => 'customers', 'payment_processing' => 'customers',
+        'supplier_cost' => 'suppliers', 'supplier_balance_corrections' => 'suppliers', 'supplier_prepaid' => 'suppliers', 'supplier_payable' => 'suppliers',
+        'affiliate_commission' => 'affiliates', 'affiliate_tier_fees' => 'affiliates', 'affiliate_earnings_payable' => 'affiliates', 'affiliate_withdrawals_unpaid' => 'affiliates',
+        'advertising_kol' => 'marketing', 'advertising_pekanclip' => 'marketing', 'advertising_other' => 'marketing',
+        'prepaid_kol_fees' => 'marketing', 'kol_fees_payable' => 'marketing', 'pekanclip_receivable' => 'marketing', 'pekanclip_fees_payable' => 'marketing',
+        'bank_charges' => 'expenses', 'software' => 'expenses', 'professional_fees' => 'expenses', 'salary' => 'expenses', 'other_expenses' => 'expenses',
+        'retained_earnings' => 'prior_period', 'reconciliation_difference' => 'unexplained',
+        'share_capital' => 'share_capital', 'director_loan' => 'director_loans', 'distributions' => 'dividends',
+    ];
+
+    /** [section, label] per cash flow line, in the order printed. */
+    public const CASH_FLOW_LINES = [
+        'customers' => ['operating', 'Received from customers, net of payment processing'],
+        'suppliers' => ['operating', 'Paid to suppliers'],
+        'affiliates' => ['operating', 'Paid to affiliates'],
+        'marketing' => ['operating', 'Paid for marketing (KOL, PekanClip, other advertising)'],
+        'expenses' => ['operating', 'Paid for other expenses'],
+        'prior_period' => ['operating', 'Prior-period adjustments'],
+        'unexplained' => ['operating', 'Unexplained difference (see the bank reconciliation)'],
+        'share_capital' => ['financing', 'Share capital received'],
+        'director_loans' => ['financing', 'Director loans received, net of repayments'],
+        'dividends' => ['financing', 'Dividends paid'],
+    ];
+
     /** @var array<int, array<string, int>> close id => account => debit-positive month amount */
     private array $months = [];
 
@@ -75,6 +110,8 @@ final class AccountantStatements
             'trial_balance' => $trial,
             'profit_and_loss' => $this->profitAndLoss($close, $previous, $closes, $labels, $label),
             'balance_sheet' => $this->balanceSheet($closes, $previous, $labels, $label),
+            'cash_flow' => $this->cashFlow($close, $previous, $closes),
+            'bank_reconciliation' => $this->bankReconciliation($close, $previous, $closes),
         ];
     }
 
@@ -213,6 +250,140 @@ final class AccountantStatements
         }
 
         return $out;
+    }
+
+    /**
+     * Decision 17, direct method: each journal line but Bank, sign flipped (a
+     * credit is cash in), summed by its cash flow line. An expense a director
+     * paid personally moved no cash, so it is taken out of both its expense
+     * line and the director loans and listed as a non-cash item (IAS 7.43).
+     * Marketing vouchers and tier fees taken from earnings net to nothing
+     * within their own line, and are listed too.
+     *
+     * @param  Collection<int, AccountingPeriodClose>  $closes
+     * @return array{lines: list<array{section: string, label: string, month: int, previous: ?int, ytd: int}>, sections: array<string, array{month: int, previous: ?int, ytd: int}>, change: array{month: int, previous: ?int, ytd: int}, cash_start: array{month: int, previous: ?int, ytd: int}, cash_end: array{month: int, previous: ?int, ytd: int}, non_cash: list<array{label: string, month: int}>}
+     */
+    private function cashFlow(AccountingPeriodClose $close, ?AccountingPeriodClose $previous, Collection $closes): array
+    {
+        $yearStart = FinancialYear::startOf($close->period_month)->toDateString();
+        $inYear = $closes->filter(fn (AccountingPeriodClose $c) => $c->period_month->toDateString() >= $yearStart)->values();
+        $month = $this->flows($close);
+        $before = $previous === null ? null : $this->flows($previous);
+        $ytd = [];
+        foreach ($inYear as $c) {
+            foreach ($this->flows($c) as $line => $sen) {
+                $ytd[$line] = ($ytd[$line] ?? 0) + $sen;
+            }
+        }
+
+        $lines = [];
+        foreach (self::CASH_FLOW_LINES as $key => [$section, $label]) {
+            $row = ['section' => $section, 'label' => $label, 'month' => $month[$key] ?? 0, 'previous' => $before === null ? null : ($before[$key] ?? 0), 'ytd' => $ytd[$key] ?? 0];
+            if ($row['month'] !== 0 || $row['ytd'] !== 0 || ($row['previous'] ?? 0) !== 0 || in_array($key, ['customers', 'suppliers'], true)) {
+                $lines[] = $row;
+            }
+        }
+        $sum = fn (array $rows) => self::sumColumns($rows, ['month', 'previous', 'ytd'], $before !== null);
+        $sections = [];
+        foreach (['operating', 'investing', 'financing'] as $section) {
+            $sections[$section] = $sum(array_values(array_filter($lines, fn (array $l) => $l['section'] === $section)));
+        }
+        $cash = fn (Collection $upTo) => array_sum(array_filter($upTo->isEmpty() ? [] : $this->balances($upTo), fn (string $k) => str_starts_with($k, 'bank.'), ARRAY_FILTER_USE_KEY));
+        $index = $closes->search(fn (AccountingPeriodClose $c) => $c->id === $close->id);
+        $firstOfYear = $closes->search(fn (AccountingPeriodClose $c) => $c->id === $inYear->first()->id);
+
+        return [
+            'lines' => $lines,
+            'sections' => $sections,
+            'change' => $sum($lines),
+            'cash_start' => ['month' => $cash($closes->slice(0, $index)), 'previous' => $before === null ? null : $cash($closes->slice(0, $index - 1)), 'ytd' => $cash($closes->slice(0, $firstOfYear))],
+            'cash_end' => ['month' => $cash($closes->slice(0, $index + 1)), 'previous' => $before === null ? null : $cash($closes->slice(0, $index)), 'ytd' => $cash($closes->slice(0, $index + 1))],
+            'non_cash' => $this->nonCash($close),
+        ];
+    }
+
+    /** @return array<string, int> one close's cash flow by line, cash in positive */
+    private function flows(AccountingPeriodClose $close): array
+    {
+        $out = [];
+        foreach ($this->month($close) as $key => $sen) {
+            $base = ChartOfAccounts::base($key);
+            if ($base !== 'bank') {
+                $line = self::CASH_FLOW[$base];
+                $out[$line] = ($out[$line] ?? 0) - $sen;
+            }
+        }
+        foreach ($this->directorPaid($close) as $line => $sen) {
+            $out[$line] = ($out[$line] ?? 0) + $sen;
+            $out['director_loans'] = ($out['director_loans'] ?? 0) - $sen;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Expenses directors paid personally in the month, by the cash flow line
+     * their expense falls in. A closed month's postings can't change.
+     *
+     * @return array<string, int>
+     */
+    private function directorPaid(AccountingPeriodClose $close): array
+    {
+        $out = [];
+        BudgetEnvelopePosting::query()
+            ->where('type', EnvelopePostingType::DirectorPaidExpense->value)
+            ->whereDate('transaction_date', '>=', $close->period_month->toDateString())
+            ->whereDate('transaction_date', '<=', $close->period_month->copy()->endOfMonth()->toDateString())
+            ->get(['expense_category', 'amount_sen', 'campaign_id', 'withdrawal_id'])
+            ->each(function (BudgetEnvelopePosting $p) use (&$out) {
+                $line = $p->campaign_id !== null || $p->withdrawal_id !== null ? 'marketing' : self::CASH_FLOW[CloseJournal::EXPENSE_CATEGORY_ACCOUNTS[$p->expense_category->value]];
+                $out[$line] = ($out[$line] ?? 0) + (int) $p->amount_sen;
+            });
+
+        return $out;
+    }
+
+    /** @return list<array{label: string, month: int}> IAS 7.43: what moved no cash this month */
+    private function nonCash(AccountingPeriodClose $close): array
+    {
+        $lines = $close->profit_lines;
+
+        return array_values(array_filter([
+            ['label' => 'Expenses paid personally by directors, added to their loans', 'month' => array_sum($this->directorPaid($close))],
+            ['label' => 'Marketing vouchers issued to customers, net of balances returned', 'month' => (int) ($lines['marketing_vouchers_envelope_sen'] ?? 0)],
+            ['label' => 'Affiliate tier fees taken from affiliate earnings', 'month' => (int) ($lines['affiliate_tier_fees_sen'] ?? 0)],
+        ], fn (array $l) => $l['month'] !== 0));
+    }
+
+    /**
+     * The bank balances typed at this close and the last, and the cash the
+     * system expects (every claim less every non-cash asset): the difference
+     * is the close's gap, explained by its note. The reconciliation
+     * difference account carries the same amount with the sign turned
+     * (decisions 28, 32, 33).
+     *
+     * @param  Collection<int, AccountingPeriodClose>  $closes
+     * @return array{accounts: list<array{name: string, start: int, end: int}>, cash: int, assets: array<string, int>, claims: array<string, int>, expected: int, gap: int, gap_note: ?string, reconciliation_balance: int}
+     */
+    private function bankReconciliation(AccountingPeriodClose $close, ?AccountingPeriodClose $previous, Collection $closes): array
+    {
+        $start = collect($previous?->cash_balances ?? [])->keyBy('cash_account_id');
+        $accounts = array_map(fn (array $b) => ['name' => $b['name'], 'start' => (int) ($start[$b['cash_account_id']]['balance_sen'] ?? 0), 'end' => (int) $b['balance_sen']], $close->cash_balances);
+        $assets = array_map('intval', $close->equation['assets'] ?? []);
+        $claims = array_map('intval', $close->equation['claims'] ?? []);
+        $cash = array_sum(array_column($close->cash_balances, 'balance_sen'));
+
+        return [
+            'accounts' => $accounts,
+            'cash' => $cash,
+            'assets' => $assets,
+            'claims' => $claims,
+            'expected' => array_sum($claims) - array_sum($assets),
+            'gap' => $close->gap_sen,
+            'gap_note' => $close->gap_note,
+            // Since the books began, not folded at a year end like the trial balance.
+            'reconciliation_balance' => (int) $closes->sum(fn (AccountingPeriodClose $c) => $this->month($c)['reconciliation_difference'] ?? 0),
+        ];
     }
 
     /**

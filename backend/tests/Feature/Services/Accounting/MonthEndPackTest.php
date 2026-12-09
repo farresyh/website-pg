@@ -118,7 +118,7 @@ class MonthEndPackTest extends TestCase
         $this->assertSame('accounting/month-end-packs/2026/09/month-end-pack-2026-09-v1.zip', $pack->path);
 
         $files = $this->unzip($pack);
-        foreach (['00-for-the-accountant/journal-2026-09.csv', '00-for-the-accountant/trial-balance-2026-09.csv', '00-for-the-accountant/profit-and-loss-2026-09.pdf', '00-for-the-accountant/balance-sheet-2026-09.pdf', '01-summary-2026-09.pdf', '02-transaction-register-2026-09.csv', '03-envelope-ledger-2026-09.csv', '06-chip/payouts-2026-09.csv', '07-supplier-balances-2026-09.csv', '08-director-accounts-2026-09.csv', '10-proofs/index.csv', 'CHECKLIST.txt', 'INDEX.csv'] as $name) {
+        foreach (['00-for-the-accountant/journal-2026-09.csv', '00-for-the-accountant/trial-balance-2026-09.csv', '00-for-the-accountant/profit-and-loss-2026-09.pdf', '00-for-the-accountant/balance-sheet-2026-09.pdf', '00-for-the-accountant/cash-flow-2026-09.pdf', '00-for-the-accountant/bank-reconciliation-2026-09.pdf', '01-summary-2026-09.pdf', '02-transaction-register-2026-09.csv', '03-envelope-ledger-2026-09.csv', '06-chip/payouts-2026-09.csv', '07-supplier-balances-2026-09.csv', '08-director-accounts-2026-09.csv', '10-proofs/index.csv', 'CHECKLIST.txt', 'INDEX.csv'] as $name) {
             $this->assertArrayHasKey($name, $files, "{$name} is in the pack");
         }
         foreach (['assets', 'claims'] as $side) {
