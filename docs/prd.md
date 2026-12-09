@@ -866,11 +866,11 @@ before building.
 - **203** PekanClip launch ([ADR-148](./adr/ADR-148-campaign-clippers.md)): all eight build PRs are released and the site is public with sign-ups closed; launch waits on TikTok App Review, a YouTube build and its audit, Search Console, and the accountant's answers (security review and SEO/GEO released in #993). Details below.
 - **85** Membership WhatsApp reminder: released with its switch off; the founder switches it on and opts in from a real member, then a release drops `night_market_alerts`. Details below.
 - **158** Grade the CS assistant's drafts; PR 4 (Live) is built once a category meets the Live gate ([ADR-136](./adr/ADR-136-customer-support-assistant.md)). Details below.
-- **206** Ask the outside accountant about invoices / e-Invoice for reseller top-ups and affiliate commission. Details below.
 - **217** Order payment receipt by email: released and switched on (2026-12-06); the founder turns off CHIP's "Notify customers about successful payments" toggle. Details below.
 - **11** Sentry (error tracking) is still not set up. Details below.
 
 **D. Waiting on a trigger: don't build early**
+- **206** e-Invoicing: exempt below RM3M a year (accountant, 2026-12-09); revisit as annual turnover nears RM3M or when a reseller asks for an invoice. Details below.
 - **212** HitPay payout sync (PR 3b, [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md)): trigger is HitPay's first real payout (RM5 minimum, expected about 2026-12-08 to 12-09). The charge-event 404 fix (#972) was released in #985. Details below.
 - **202** Supplier cutoff and Price Sync revamp ([ADR-147](./adr/ADR-147-supplier-cutoff-and-price-sync-revamp.md)): the flap-churn review ran 2026-12-06 (no change needed); open only for the first real rc 58 hold. Details below.
 - **178** SEO Search Console checks on 2026-12-09 and 2027-01-06 ([ADR-140](./adr/ADR-140-seo-meta-strategy-and-game-content.md)). Details below.
@@ -902,22 +902,44 @@ before building.
 
 ## Details
 
-206. **Invoices for resellers (founder, 2026-11-26).** A reseller may ask for
-    an invoice for their own books and tax. ADR-131 decision 8 issues a
-    Payment Receipt for a top-up, not an invoice: the balance is a liability
-    and revenue is recognised at the order (ADR-127), and e-Invoicing stays
-    in the accounting SaaS, not our code (ADR-083 decision 6). The company's
-    e-Invoicing phase is in force since 2026-01-01 (ADR-083), so a business
-    buyer's request may oblige one. Questions for the accountant: (1) for a
-    prepaid top-up, is the e-Invoice due at the top-up, per order, or as a
-    monthly statement of the orders paid from it; (2) does the accounting
-    SaaS issue it from data we export, and which; (3) does the receipt's
-    title or wording change. The Billing tab (ADR-131 2026-11-26 addendum)
-    already holds the per-payment data either answer needs. (4) Added 2026-12-01 (ADR-152 decision 11): LHDN's
-    guideline lists commission paid to agents and dealers as a self-billed
-    e-Invoice case. Does an Affiliate's monthly commission need one, and
-    does the Commission Statement's title or wording change? The statement
-    never calls itself an invoice.
+206. **Invoices and e-Invoices for resellers and affiliates (founder,
+    2026-11-26; answered 2026-12-09).** A reseller may ask for an invoice
+    for their own books. ADR-131 decision 8 issues a Payment Receipt for a
+    top-up, not an invoice (the balance is a liability; revenue is
+    recognised at the order, ADR-127), and e-Invoicing stays in the
+    accounting software, not our code (ADR-083 decision 6).
+    **The accountant's answer (via the founder, 2026-12-09):**
+    - **LWF is exempt from e-Invoicing for now.** LHDN raised the exemption
+      threshold from RM1M to RM3M annual turnover (e-Invoice General
+      Guideline v4.8, from about 1 September 2026; the exact date differs
+      between sources). It does not apply if a non-individual shareholder,
+      holding, related company or joint venture turns over RM3M or more;
+      LWF's three shareholders are individuals. The company secretary or
+      tax agent confirms. ADR-083's context line "Phase 4 … effective
+      1 Jan 2026" (2026-09) predates this.
+    - **When e-Invoicing applies:** a refundable Purchase Balance deposit
+      needs no e-Invoice; invoice the orders (per order, or one monthly
+      e-Invoice per reseller). A consolidated e-Invoice is only for buyers
+      who don't ask; a buyer who asks gets their own, and any single sale
+      over RM10,000 needs its own. The software (SQL Account, Xero, Bukku)
+      issues it; it needs each reseller's company name, TIN, SSM number,
+      address, email and phone, and each order's date, description,
+      quantity and amount.
+    - **Until then:** a reseller who asks gets a normal invoice or monthly
+      statement of their orders. The Payment Receipt stays as it is. The
+      accountant's suggested extra line ("An invoice is issued when orders
+      are placed") is not added: the system issues no per-order invoice
+      (ADR-131's 2026-11-26 correction).
+    - **Open:** whether SST applies to game credits (tax agent).
+    - **Affiliate commission (question 4, ADR-152 decision 11):** not
+      answered separately; under the exemption no self-billed e-Invoice is
+      due. Re-ask with the trigger below.
+    **Trigger to revisit:** annual turnover approaching RM3M (December 2026
+    is running at about RM170k a month, about RM2M a year), or the first
+    reseller asking for an invoice (then decide: the founder issues it from
+    the accounting software, or a monthly order statement like the
+    affiliate Commission Statement, its own small design). Collecting
+    resellers' TIN and SSM number at onboarding waits for the same trigger.
 
 202. **Supplier cutoff and Price Sync revamp (ADR-147, Accepted, 2026-11-22).**
     Build order (ADR-147 decision 23), each its own PR into `staging`:
