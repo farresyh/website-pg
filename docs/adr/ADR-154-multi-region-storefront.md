@@ -1,0 +1,89 @@
+# ADR-154: Multi-region storefront — Singapore and the Philippines in their own currency, priced from MYR through one daily quote, with the books in MYR
+
+> **Standing (2026-12-08):** In force. Revises [ADR-022](./ADR-022-multi-gateway-payment-strategy.md) decision 15 of the 2026-12-04 addendum (HitPay amounts are no longer MYR-only), [ADR-116](./ADR-116-customer-order-notifications-over-whatsapp.md) decision 8 (a phone number is canonicalised once, with the order's region) and [ADR-068](./ADR-068-self-serve-membership-subscription-payment.md) (a membership plan has a price per currency). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+
+**Status:** Accepted (design), 2026-12-08. Grilled with the founder in Malay in seven rounds (Q1–Q31), then stress-tested and code-traced by four read-only forks (checkout and pricing; ledger, vouchers, membership and settlement; downstream readers; architecture and abuse). Their findings are folded in below. Opens PRD §16 item 117, parked on 2026-11-01. Build waits for item 212 (HitPay payout sync), which must carry the settlement-currency fields of decision 15.
+
+## Context
+
+The founder wants PekanGame to sell abroad the way Codashop does: a region per country, priced in the customer's currency, paid with the customer's own methods (item 117; the region popup was settled on 2026-11-29). Facts checked on 2026-12-08:
+
+- **Everything is MYR and Malaysia today.** `orders` has no currency column; `CheckoutService`, `MembershipSubscriptionService` and `ResellerWalletTopupService` hard-code `country: 'MY'`; `HitPayGateway` refuses any currency but MYR (ADR-022 decision 15). The storefront has no i18n and formats "RM" inline in about 22 components.
+- **Supply is already multi-region.** Active games for Indonesia (2, 273 packages), the Philippines (3, 72), Singapore (3, 124) and Global (3, 171) sit beside Malaysia's (6, 196). Their IDR cost is converted at the landed cost rate (ADR-134; +0.14% over market on 2026-12-08).
+- **Gateways.** CHIP and Curlec take MYR only (Curlec's dashboard locks Payment Links to MYR and offers only "PayPal" under International payments; no international-card switch). DOKU needs an Indonesian bank account; Xendit has not approved us; QRIS is for Indonesian-registered businesses only. **HitPay** answered the founder by email on 2026-12-08: our Malaysian account can create API payment requests in **SGD** (PayNow `paynow_online`, S$0.50–S$5,000; cards) and **PHP** (QR Ph `qrph_netbank`, ₱20–₱65,000; GCash `gcash`; cards) at an amount we set; conversion to MYR is at the mid-market rate plus a 1% FX markup, refreshed daily at 06:00 SGT and **fixed on each charge when paid**, shown as `exchange_rate` and `home_currency_amount` on `GET /v1/charges/{id}`; no SGD/PHP balance can be held; fees for us: PayNow 0.9% (min S$0.20) below S$100 and 0.65% + S$0.30 from S$100, QR Ph 1% or ₱20 whichever is higher, GCash 2.3%, international cards 3% + RM1 plus 2% in a foreign currency.
+- **The market rate is the mid rate.** open.er-api against the ECB reference on 2026-12-08: SGD −0.02%, PHP −0.02%, USD −0.01%. Selling at it would repeat ADR-134's lesson in reverse: HitPay pays us mid − 1%, so a price at mid loses at least 1% on every foreign order.
+- **Phone numbers are Malaysian by construction.** `PhoneNumber::normalize()` turns a leading `0` into `60` and keeps anything else as if it carried a country code: a Singapore `91234567` reads as India (91), a Philippine `0917…` becomes `60917…`. It feeds WhatsApp sends, opt-in matching, voucher ownership and the KOL one-per-customer rule (15 call sites). The same fault reaches PekanClip's Indonesian sign-up (`0812…` → `60812…`).
+
+## Decision
+
+### Scope
+
+1. **Phase 1 is Singapore (SGD) and the Philippines (PHP), through HitPay**: PayNow for SGD, QR Ph and GCash for PHP. All three are push payments, so phase 1 has no chargeback. **Phase 2 is a USD region by card** (Curlec, PayPal through Curlec, or HitPay cards), after Curlec's answers and the card grill (item 214); it ends the chargeback-free assumption and needs ADR-022's `charged_back` handling. **Indonesia waits** for a local IDR gateway (Q1, Q7).
+2. **A region is switched on per brand by an admin** (`affiliates.regions`), owned brands first (PekanGame, OhahaStore, SabiqMarket). An affiliate may be switched on by an admin later; an affiliate never switches itself. Affiliate earnings stay MYR (Q2, Q8).
+3. **English only** in every region for now; more languages follow PekanClip's pattern when Indonesia opens (Q5).
+4. **Every game in every region**, in the order set in `/admin/games`; Joki and login top-up are hidden outside Malaysia, by product type (Q4, Q29).
+5. **Resellers (portal, API, bot) and wallet top-ups stay MYR and Malaysia.** A wallet order can never carry a non-MYR currency (guard).
+
+### A region and its quote
+
+6. **`Region` is a code enum** (MY, SG, PH): currency, minor-unit exponent, phone country, rounding step. Facts that never change are not a table. What the founder tunes is panel config: `region_settings` (enabled, buffer in basis points, intraday breaker %).
+7. **One daily FX quote per currency, published, never improvised.** A CRITICAL `TaskSchedule` task publishes an `fx_quotes` row (currency, mid, selling rate, buffer, source, fetched_at, published_at) at about 06:05 SGT, after HitPay's own refresh. It reads the live rate only, never `CurrencyRateService`'s silent fallback to an old stored rate. Catalog, preview and checkout all read the current quote, and the order stores its quote id. Publishing purges the catalog cache.
+8. **The selling price formula** (Q10, Q11): `local = round_up_to_step( myr_sen ÷ (mid × 0.99) × (1 + buffer) )`. 0.99 is HitPay's 1% FX markup; the buffer (default 0.5%, per currency in Middleware) covers the gap to HitPay's own 06:00 snapshot. Steps: SGD 0.01, PHP ₱1. Rounding is always up.
+9. **Foreign checkout closes rather than guess** (Q20, Q31): if the current quote is older than 48 hours, or today's live mid has moved more than 2% (panel setting) from the quote, SG and PH checkout show "temporarily unavailable" and the admin is emailed. Malaysia is unaffected. A customer mid-checkout when a new quote publishes keeps the previous quote for 30 minutes (looked up on the server, never sent by the client).
+
+### Where conversion happens
+
+10. **Prices are computed in MYR exactly as today, then converted once, then the customer's own money is applied in the local currency** (Q9, revised by the stress test): MYR candidates (Standard, Member, affiliate tier, Night Market, combo) from `OrderPricingResolver` → the KOL promo in MYR (`CampaignService::priced()`, cap and budget in MYR, Q16) → **convert** (one `Presentment` service, the only conversion in the app) → membership quota → voucher → payment fee, all in local minor units through the existing `CheckoutTotalService`, which is plain integer arithmetic. `previewTotal()` and `initiate()` use the same path, so the catalog, the preview and the order agree.
+11. **Margins hold per basis.** Realised MYR ≈ price × (1 + buffer) × (HitPay mid ÷ our mid). With a 0.5% buffer and a 1% stale move, the thinnest bases keep about 1% (Night Market floor, cost + 1.5%) and 3.7% (Member 70%); a move over 2% closes checkout (decision 9). A property test proves `convert(p) × mid × 0.99 ≥ p` for every basis.
+
+### The order's money
+
+12. **Two sets of money on an order.** The existing MYR columns (`selling_price`, `voucher_discount`, `promo_discount_sen`, `transaction_fee`, `final_amount`) keep their meaning; 74 files read `selling_price` alone. A foreign order adds `region`, `currency`, `fx_quote_id`, `fx_rate`, and the customer's lines in local minor units: `charge_selling_minor`, `charge_promo_minor`, `charge_voucher_minor`, `charge_fee_minor`, `charge_amount_minor`, with a sum invariant like the MYR one. Every customer surface (receipt email, track page, WhatsApp status card, order page) reads the charge set; every book reads MYR.
+13. **The MYR book is the local amount at the quote's mid** (Q26; MPERS 30.7 / IAS 21.21, the spot rate on the transaction date): each MYR column = round(local × mid), through one function, so the MYR identity `final_amount = selling_price − voucher − promo + fee` still holds to the sen. A campaign's budget is charged the booked promo, so budget and books agree. The buffer and the rounding are real revenue; HitPay's 1% and any rate drift are a cost of conversion, not of the order. Per-order profit therefore reads slightly above a Malaysian order's; the FX line (decision 15) carries the conversion cost.
+14. **Payment confirmation compares in the charge currency.** `PaymentResponse` and `PaymentWebhookEvent` carry `(currency, amount_minor)`; `HitPayGateway` returns it for SGD and PHP; every comparer (`OrderPaymentOutcomeService::applyPaid()`, `PaymentEventRouter` for membership attempts, `PaymentReconciliationService`, the settlement match) checks it against one accessor, `Order::expectedCharge()` / `MembershipCheckoutAttempt::expectedCharge()`. No comparer branches on currency. `createPaymentFor()` sends the order's charge money and country.
+15. **What HitPay really paid in MYR is recorded, and the difference is a named term.** `home_currency_amount` from `GET /v1/charges/{id}` is stored per charge in the settlement record as `settlement_currency` + `settlement_amount_minor` (not "home = MYR": an IDR region may one day settle in IDR). The FX difference (settled MYR − booked MYR) is a per-gateway **FX gain/loss** line built beside `paymentProcessingGainLoss`, dated by settlement like it (closed months untouched), and a named term in `CashPositionService` and the month-close proof, so a month with foreign orders closes with no gap note (Q23). This belongs to item 212's design.
+16. **New money columns are `*_minor` with the currency's exponent**, never `*_sen` (IDR has no minor unit).
+
+### Fees and limits
+
+17. **A payment method row is per method and currency** (`paynow_online` SGD, `qrph_netbank` PHP, `gcash` PHP), with `currency`, fee **bands** (`from_minor`, percent, flat, minimum fee) and the method's `min_amount_minor` / `max_amount_minor`. The customer pays the fee, as today. The duplicate-active guard keys on (method_key, currency) (Q12, Q28).
+18. **Limits are enforced on the server.** `initiate()` rejects a charge outside the method's range before an order row exists; the storefront hides such a method and, with none left, shows "minimum S$0.50" and disables Buy (51 of 1,291 active packages are below S$0.50 on 2026-12-08). A full voucher cover (total 0) never reaches a gateway and is exempt (Q21).
+19. **The fee of each method is shown at selection**, so a small Philippine order picks GCash (2.3%) over QR Ph (₱20 minimum: about 5% on a median order, 10% at the 25th percentile) (Q28).
+
+### Membership
+
+20. **A membership plan has a listed price per currency** (`membership_plan_prices`: plan, currency, fee_minor, quota_minor), set by the founder in the admin, not converted: purchasing power, not the rate (Q13; e.g. Pass Sultan SG S$19.90 with an S$605 quota). Discount percent stays one per plan. PHP figures are set from a simulation on real data first. The admin form warns when a region's fee-to-quota ratio is below Malaysia's (Q30).
+21. **Quota is held and spent in the membership's currency** (`memberships.quota_currency`, `membership_quota_debits` with currency). It is applied after conversion (decision 10), so no daily conversion moves it.
+22. **A membership works only in the region it was bought in** (Q17), and one email holds one membership per brand (`unique(affiliate_id, email)` stays, Q27).
+
+### Vouchers
+
+23. **A voucher has a currency and is redeemed only in that currency** (Q14, Q18): a failed SGD order gives an SGD voucher of what was paid less the fee; an admin choosing a gift or marketing voucher picks its currency (ADR-153's envelope charge is in MYR at the quote's mid). Vouchers carry `currency` and `fx_rate`; every accounting reader takes the MYR value through one `Voucher::myrSen()`. Guards sit at the existing seams: `merge()` refuses mixed currencies, `redeem()` and `preview()` refuse a currency other than the order's, `refundInCash()` refuses non-MYR, so a customer abroad is compensated by voucher only (the Refund Policy says so). The difference between a voucher's issue rate and its redeeming order's rate posts to the FX line.
+
+### Contacts, messages, tracking, storefront
+
+24. **A phone number is canonicalised once, when written, with the region's country** (Q22): a new `customer_phone_msisdn` beside the raw `customer_phone` (kept, as ADR-116 decision 8 requires). Sends, opt-in matching, voucher ownership and promo customer matching read the canonical column. The checkout's phone field defaults to the region's country code. PekanClip passes the clipper's country.
+25. **Money is formatted at one seam per layer.** The API returns `{minor, currency, display}`; the storefront uses one `formatMoney()` (a lint blocks new "RM" literals); customer messages use one `Money::format`; admin, accounting and partner screens stay MYR.
+26. **Purchase tracking reports the region's currency and value** through `PurchaseEvent` (ADR-151 already says the currency follows the region).
+27. **One storefront route tree.** `proxy.ts` rewrites `/sg/*` and `/ph/*` to the same routes and carries the region the way it carries the brand; Malaysia stays at the root (Q15). One `RegionLink` (lint on `next/link`) keeps the prefix; a region the brand hasn't switched on 404s; canonical, `hreflang` and the sitemap are per enabled region and brand. An order page always shows the order's currency, never the URL's. The region popup reads `x-vercel-ip-country` (never stored) and never redirects.
+28. **Reports stay MYR**, with a region and currency filter on Reports, Orders and the export, and the foreign lines on admin order detail. The Report Assistant's view gains `region`, `currency` and the FX difference (Q23).
+29. **Legal pages** (Terms, Privacy, Refund Policy) stay one English set under Malaysian law, with region clauses (local-currency prices, voucher-only refunds abroad, HitPay as processor), checked by the lawyer (Q25).
+
+### Proof and rollout
+
+30. **Tests, red first:** conversion property test per pricing basis and combo; catalog and checkout parity per region; an SGD order paid with the exact SGD amount becomes Paid, while the same digits in MYR or one cent off is a mismatch; the charge-set and MYR-set sum invariants; quota spent and restored round-trips in local units and never goes negative; a compensated SGD order's voucher equals its booked MYR to the sen; the month's FX line equals settled MYR minus booked MYR across a month end; SG and PH phone formats canonicalise correctly and an 8-digit SG number never becomes a +91 number.
+31. **Rollout:** item 212 first; then build behind the per-brand switch, PekanGame SG first. The first real SGD payment is made by a trusted person in Singapore, and its `exchange_rate`, `home_currency_amount` and FX difference are recorded in the build-log (Q19). No standalone test charge: it would sit unmatched in the books (Q10).
+
+## Rationale
+
+ADR-134 fixed the cost side by pricing at what the company really pays for a unit; this applies the same rule to the revenue side: price at what the company really receives for a foreign unit (mid − 1%), with a buffer the founder tunes from data. Computing in MYR and converting once keeps every existing price rule, margin guard, ledger identity and report untouched; the stress test moved the conversion point one step earlier, before the customer's own money (quota, voucher, fee), because those live in the customer's currency. Two money sets per order (charge and book) keep the customer's receipt exact and the books in the company's functional currency, with every difference named in one FX line instead of hidden in profit or in a month-close gap. Each new concern has one seam (the quote, the conversion, the expected charge, the canonical phone, the formatter, the route), so a later region or gateway is data, not branches.
+
+## Consequence to track
+
+- **Item 212 must carry decision 15**: settlement currency and amount, and the FX line, in its own grill.
+- **Indonesia** needs a local IDR gateway (and likely an Indonesian account) before it can open; decision 15's settlement currency is shaped for it.
+- **Phase 2 (USD by card)** needs Curlec's answers (international cards, USD, PayPal fees, 3D Secure, chargeback liability) and item 214's grill; it adds the `charged_back` webhook.
+- **PHP membership prices** need a simulation on real data before the founder sets them.
+- **The FX line** should sit near HitPay's 1% minus the buffer; a persistent loss means raising the buffer from the panel.
+- **PekanClip's Indonesian sign-up** has the phone fault today (no clipper yet: sign-ups are closed); decision 24's fix covers it.
+- **The lawyer** reviews the region clauses before a region opens.

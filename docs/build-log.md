@@ -2555,6 +2555,21 @@ Done in the admin panel's own requests (approve, merge, reject, entry edit) from
 
 **Verified.** `ClipSubmissionTest::test_a_clip_row_carries_its_campaign_cover` (red first); clip suites 21/21. Portal and admin `tsc`, lint, unit tests (31 each). Local browser, landing: the cover box measured 456 × 344 (4:3) with a cover in place. The signed-in pages (brief page, clip rows) were not opened in a browser.
 
+## 2026-12-08 — Multi-region designed: ADR-154 (PRD §16 item 117 reopened)
+
+**What.** The founder reopened item 117 (parked 2026-11-01). Design only, no code: [ADR-154](./adr/ADR-154-multi-region-storefront.md), Singapore (SGD, PayNow) and the Philippines (PHP, QR Ph, GCash) through HitPay, priced from MYR through one daily quote, books in MYR with a named FX line. Item 117 moves from Parked to §16 group E; the build waits for item 212.
+
+**How it was decided.** Seven grill rounds in Malay (Q1–Q31), then a stress test and code trace by four read-only forks (checkout and pricing; ledger, vouchers, membership and settlement; downstream readers; architecture and abuse). The stress test changed the plan in three places: the conversion point moved before quota, voucher and fee; an order keeps a second money set in the charge currency; the FX difference is a named term in the month-close cash equation, not only a display line.
+
+**Facts gathered (read-only).**
+- Production: `payment_methods` has 4 rows, all MYR (FPX and DuitNow QR on CHIP, Touch 'n Go on HitPay); `orders` has no currency column; the HitPay balance is one MYR wallet, and its two payouts carry `source_currency` / `source_amount`.
+- Curlec `/v1/methods` (run by the founder): cards Visa and Mastercard, FPX all banks, Touch 'n Go, Boost, GrabPay; no DuitNow, PayNow, Amex. The Curlec dashboard locks Payment Links to MYR, and International payments offers only PayPal (no international-card switch). Viewed only; the Payment Link form was cancelled.
+- HitPay's email reply to the founder (2026-12-08): SGD and PHP payment requests allowed on our Malaysian account; mid-market + 1% to MYR, daily 06:00 SGT, fixed on the charge (`exchange_rate`, `home_currency_amount`); no foreign balance; fees per method; QRIS not for Malaysian accounts. A standalone test charge was rejected (it would sit unmatched in the books); the first real SGD payment by a trusted payer verifies the rate.
+- open.er-api against the ECB reference: SGD, PHP and USD within 0.02% (it is the mid rate). Landed IDR rate +0.14% over market.
+- 51 of 1,291 active packages sell below S$0.50, PayNow's minimum. Median paid retail order RM26.48.
+
+**Gotcha found.** `PhoneNumber::normalize()` is Malaysia-only: an 8-digit Singapore number reads as India (+91) and a Philippine or Indonesian `0…` number becomes `60…`. It already affects PekanClip's Indonesian sign-up (no clipper yet, sign-ups closed). ADR-154 decision 24 fixes it at one seam.
+
 ## 2026-12-08 — Backlog triggers checked: HitPay payouts read, items 217, 200 and 108 closed
 
 **Checked (read-only, production).** Item 202: no rc 58 hold yet (`order_resend_attempts` type `hold` = 0). Item 169: no delivered order at a loss in December. Item 111: no "Account locked" in `laravel.log`.
