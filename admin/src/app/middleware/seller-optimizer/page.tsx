@@ -1,10 +1,9 @@
 "use client";
 
 /**
- * ADR-146 decision 24: the Digiflazz seller optimizer. Phase 1 reads the
- * buyer panel on a schedule and reports what it would switch; it saves
- * nothing at Digiflazz and changes no price. Status and settings, recent
- * runs with a per-SKU drill-down, then per-game policy and SKU pins.
+ * ADR-146 decision 24: the Digiflazz seller optimizer. Status and settings,
+ * the Chromes that relay its panel calls (2026-12-10 addendum), recent runs
+ * with a per-SKU drill-down, then per-game policy and SKU pins.
  */
 
 import { useEffect, useState } from "react";
@@ -25,10 +24,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { OptionSelect } from "@/components/ui/option-select";
 import { Tag } from "@/components/ui/tag";
-import { Textarea } from "@/components/ui/textarea";
 import { notify } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api-client";
 import PolicySection from "@/components/seller-optimizer/PolicySection";
+import RelayDevicesSection from "@/components/seller-optimizer/RelayDevicesSection";
 import {
   type DecisionAction,
   type OptimizerDecision,
@@ -50,11 +49,11 @@ const HEAD = "px-5 py-3 text-start text-theme-xs font-medium text-ink-muted";
 const CELL = "px-5 py-3 text-theme-sm";
 
 const STATUS: Record<OptimizerRun["status"], { label: string; severity: "success" | "warn" | "danger" | "info" }> = {
-  queued: { label: "Starting…", severity: "info" },
+  queued: { label: "Waiting for Chrome", severity: "info" },
   completed: { label: "Completed", severity: "success" },
   running: { label: "Running", severity: "info" },
   stopped: { label: "Stopped", severity: "danger" },
-  session_expired: { label: "Session expired", severity: "warn" },
+  session_expired: { label: "Chrome needs you", severity: "warn" },
 };
 
 const TABS: { action: DecisionAction; label: string; count: (r: OptimizerRun) => number }[] = [
@@ -74,7 +73,6 @@ export default function SellerOptimizerPage() {
   const [runs, setRuns] = useState<OptimizerRun[]>([]);
   const [mode, setMode] = useState<OptimizerMode>("off");
   const [riseCap, setRiseCap] = useState("30");
-  const [cookie, setCookie] = useState("");
   const [saving, setSaving] = useState(false);
   const [openRun, setOpenRun] = useState<OptimizerRun | null>(null);
   const [tab, setTab] = useState<DecisionAction>("switch");
@@ -128,7 +126,7 @@ export default function SellerOptimizerPage() {
   async function startRun() {
     try {
       await runNow();
-      notify.success(state?.mode === "live" ? "Live run queued" : "Dry run queued", "It starts within a minute and takes 10–20 minutes.");
+      notify.success(state?.mode === "live" ? "Live run queued" : "Dry run queued", "It starts once a Chrome is ready and takes 20–40 minutes.");
       await load();
     } catch (err) {
       notify.error(errorText(err, "Could not start a run."));
@@ -143,8 +141,7 @@ export default function SellerOptimizerPage() {
   async function saveSettings() {
     setSaving(true);
     try {
-      applyState(await saveOptimizerSettings({ mode, rise_cap_pct: Number(riseCap), cookie }));
-      setCookie("");
+      applyState(await saveOptimizerSettings({ mode, rise_cap_pct: Number(riseCap) }));
       notify.success("Settings saved");
     } catch (err) {
       notify.error(errorText(err, "Could not save the settings."));
@@ -163,14 +160,14 @@ export default function SellerOptimizerPage() {
           <p className="mt-1 text-sm text-ink-muted">
             Picks each Digiflazz SKU&apos;s seller in the buyer panel: the cheapest available, PG1 and PG2 on two different sellers (ADR-146). Dry run reads the panel and reports
             what it would change. Live also saves the switches of Auto and Trusted-list games, checks the panel afterwards and starts a price sync; Manual games are only reported.
-            Run now runs in the current mode (a Dry run when Off).
+            Every run goes through Chrome on your computer (Chrome Devices below). Run now runs in the current mode (a Dry run when Off).
           </p>
         </div>
         <div className="flex shrink-0 gap-2">
           <Button variant="outlined" onClick={load}>
             Refresh
           </Button>
-          <Button disabled={busy || !state.has_cookie} onClick={startRun}>
+          <Button disabled={busy} onClick={startRun}>
             {busy ? "Run in progress" : "Run now"}
           </Button>
         </div>
@@ -207,19 +204,6 @@ export default function SellerOptimizerPage() {
               hint="When the current seller can't serve, a replacement dearer than this is not taken; the SKU is reported instead."
             />
           </div>
-          <div>
-            <Label htmlFor="optimizer-cookie">Panel session cookie</Label>
-            <Textarea
-              id="optimizer-cookie"
-              rows={3}
-              placeholder={state.has_cookie ? "A cookie is stored. Paste a new one only to replace it." : "Paste the Cookie header from the buyer panel (DevTools → Network → any /api request)."}
-              value={cookie}
-              onChange={(e) => setCookie(e.target.value)}
-            />
-            <p className="mt-1.5 text-xs text-ink-subtle">
-              Log in from a separate Chrome profile so logging out of your own browser doesn&apos;t end this session. The Google Authenticator code is never stored.
-            </p>
-          </div>
           <Button disabled={saving} onClick={saveSettings}>
             Save Settings
           </Button>
@@ -231,8 +215,10 @@ export default function SellerOptimizerPage() {
             <dd className="text-ink">{state.schedule}</dd>
           </div>
           <div>
-            <dt className="text-ink-muted">Session cookie</dt>
-            <dd>{state.has_cookie ? <Tag severity="success">Stored</Tag> : <Tag severity="warn">Not set</Tag>}</dd>
+            <dt className="text-ink-muted">Chrome</dt>
+            <dd>
+              {state.devices.some((d) => d.online && d.state === "ready") ? <Tag severity="success">Ready</Tag> : <Tag severity="warn">No ready Chrome</Tag>}
+            </dd>
           </div>
           <div>
             <dt className="text-ink-muted">Last run</dt>
@@ -249,6 +235,8 @@ export default function SellerOptimizerPage() {
           </div>
         </dl>
       </div>
+
+      <RelayDevicesSection state={state} onState={applyState} onError={(m) => notify.error(m)} />
 
       <div className="mb-3">
         <h2 className="text-section-title font-semibold text-ink">Recent Runs</h2>
@@ -305,7 +293,7 @@ export default function SellerOptimizerPage() {
               </DataTableTable>
             </DataTableTableContainer>
           </DataTable>
-          {runs.length === 0 && <p className="px-5 py-4 text-theme-sm text-ink-subtle">No runs yet. Set the mode to Dry run or Live and paste a cookie; the next scheduled run fills this in.</p>}
+          {runs.length === 0 && <p className="px-5 py-4 text-theme-sm text-ink-subtle">No runs yet. Add a Chrome below and set the mode to Dry run or Live; the next scheduled run fills this in.</p>}
         </div>
       </div>
 
