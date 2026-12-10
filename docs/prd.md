@@ -912,7 +912,7 @@ before building.
      seven rounds and stress-tested by four code-trace forks (build-log
      2026-12-08). Open before or at the build:
      - [x] item 212's grill decided `settlement_currency` / `settlement_amount_minor` and the FX line are built with this item, where the first foreign charge exists (ADR-022 2026-12-10 addendum, decision 9); item 212 adds only a MYR `currency` column
-     - [ ] Curlec's answers (international cards, USD, PayPal fees, 3D Secure, chargebacks) for phase 2; the founder sends the email
+     - [ ] Curlec's answers for phase 2. Answered 2026-12-08: international cards 3.3% + SST, **MYR only** (no USD/SGD/PHP charging; the card bank does FX), PayPal at card pricing with separate enablement. So Curlec cannot charge a USD region. Still pending from Curlec: international-card requirements, 3D Secure, chargeback liability (build-log 2026-12-10)
      - [ ] PHP (and SGD) membership prices: simulate on real data, then the founder sets them
      - [ ] lawyer: region clauses in Terms, Privacy and Refund Policy
      - [ ] HitPay: cross-border methods switched on under Settings → Payment Methods and enabled for the API integration
