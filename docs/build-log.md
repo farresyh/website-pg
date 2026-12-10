@@ -2814,3 +2814,212 @@ The pack's company line is now "name, registration number", because the registra
 The founder approved the README text on 2026-12-09, with two changes:
 - the company is stated as not registered for sales and service tax, and the question about it is removed;
 - the section 65 note says no ratifying resolution has been passed yet, and asks the accountant whether one is needed.
+
+## 2026-12-09 — Release #1031 (`staging` → `main`): the accountant's books, buyer promo, black customer emails
+
+The founder asked for the release. Merge `687e8cbd` was deployed by the CI `deploy` job to box release `85275361`. All four Vercel frontends built.
+
+The `docs-check` job failed on `main` as expected: §14 still named #1015. That is fixed here.
+
+**Shipped:**
+- #1026–#1030 (item 218);
+- #1021 (item 150);
+- #1022 (black customer emails);
+- #1018 (PekanClip 4:3 covers);
+- docs PRs #1016, #1017, #1019, #1020 and #1023–#1025.
+
+**Prod checks after the deploy (read-only):**
+- **Migrations:** all four ran in batch 101.
+- **Health:** `/api/health` returned 200 and Horizon was running. No ERROR or CRITICAL entries in `laravel.log` since the deploy. The storefront and the admin return 200.
+- **Statements on the deployed code:** each close is built on read (retro), with no warnings. Each journal balances, and the balance sheet check is 0.00 for every month. These match the pre-release dry runs.
+
+  | Month | Journal (Dr = Cr) | Profit before tax | Cash at start + change = cash at end | Gap |
+  | --- | --- | --- | --- | --- |
+  | Sep | RM1,026.79 | −198.60 | 0.00 + 80.43 = 80.43 | −10.94 |
+  | Oct | RM32,647.89 | −128.68 | 80.43 + 24,449.01 = 24,529.44 | −10.95 |
+  | Nov | RM95,007.82 | 2,374.01 | 24,529.44 + 28,866.02 = 53,395.46 | −10.94 |
+
+- **Settings:**
+  - first financial year end 2026-12-31;
+  - buyer promo on, with WhatsApp on and a minimum saving of RM2.00;
+  - no account-code overrides; 41 accounts.
+- **November pack:** built into a temp file on the box (63 files, 19 s), then deleted. It holds all seven `00-for-the-accountant/` files.
+- **Buyer promo:** shown on 21 of the last 40 delivered orders. The example PG-QLUA15JXVBCK showed Pass Sultan RM43.03, saving RM4.33, with Night Market opening 2026-12-11 12:00 UTC. The receipt line rendered.
+
+## 2026-12-09 — Checks: HitPay payout timing (item 212), seller optimizer blocked by Cloudflare (item 219), Search Console +4 weeks (item 178), DMARC reports
+
+All read-only unless marked as a production write.
+
+**HitPay payouts (item 212).** Read through the API (the stored `payment_gateways` key, via `tinker` on the box), about 21:00 MYT.
+
+| Payout | Charges (`closed_at`, MYT) | Created | `arrival_date` | In the bank | Status |
+| --- | --- | --- | --- | --- | --- |
+| a366847d, RM424.51 | 11, 2026-12-04 12:41 to 12-05 21:49 | 12-07 09:30 | 12-08 | 12-08 18:37, Maybank, by IBG, exactly RM424.51 (founder) | `paid` since 12-09 15:06 (`updated_at`) |
+| a3688770, RM1,697.15 | 25, 2026-12-06 01:18 to 22:31 | 12-08 09:30 | 12-09 | not by 21:00 | `request_pending` |
+| a36a8a6d, RM1,622.42 | — | 12-09 09:30 | 12-10 | — | `request_pending` |
+
+- **Pattern so far** (one payout seen settling): sales on day D, payout created on D+2 at 09:30, `arrival_date` D+3, money in the bank the same evening, status `paid` about 20 hours after the money. `reference` stays null even when paid.
+- **For the grill:**
+  - the arrived status is literally `paid`;
+  - it lags the bank credit by about a day, so the date it flips is not the settlement date;
+  - `arrival_date` matches the bank. This favours Q6 = `arrival_date`.
+  - Payout 2 is still to confirm the pattern.
+
+**Seller optimizer stopped by a Cloudflare challenge (item 219).**
+- **Symptom:** runs 61 (11:00 UTC) and 62 (15:00 UTC) stopped in about a second, `stop_reason` "Unexpected Digiflazz panel response at product page: HTTP 403", with 0 SKUs read and nothing saved. Run 60 (12-08 22:00 UTC) was the last to complete: 1,261 SKUs read, 82 switches.
+- **Cause:** `GET https://member.digiflazz.com/buyer-area/product` answers 403 with `cf-mitigated: challenge` ("Just a moment...") from the box and from the founder's own connection. The founder's Chrome passes it normally. It is not the stored session.
+- **Scope:** the IP whitelist under Atur Koneksi → API (`159.223.39.16` for Development and Production, seen in the founder's Chrome) governs `api.digiflazz.com` only, which is unaffected: 15 orders delivered in the 6 hours before the check.
+- **Not done:** getting past the challenge (browser headers, a copied `cf_clearance`). It would break Digiflazz's terms, the same line as item 186.
+- **Next:** the founder asked Digiflazz support on 12-09 to let `159.223.39.16` through or to name an official seller-selection API.
+- **Meanwhile:**
+  - each SKU keeps the seller chosen by run 60;
+  - the "stopped" alert goes out once per Malaysia day (`SellerOptimizerAlerts`), so later runs that day log nothing new.
+
+**Search Console, +4 weeks (item 178).** Read in the founder's Chrome, for `pekangame.com`.
+
+| Metric | 2026-11-11 | 2026-11-26 | 2026-12-09 |
+| --- | --- | --- | --- |
+| Indexed (report updated 4 Dec) | 10 | 10 | 15 |
+| Discovered – currently not indexed | 41 | 39 | 35 |
+| Other not indexed | — | 2 crawled | 2 crawled, 3 redirect, 1 noindex |
+| Game pages indexed | none | MLBB Malaysia | MLBB Malaysia (crawled 5 Dec), MLBB Indonesia (4 Dec), PUBG Mobile Global (28 Nov) |
+| Crawl Stats: Discovery / HTML | 2% / 9% | 7% / 11% | 10% / 14% (404 at 3%) |
+| External links | 0 | 5 | 5, the same sites, still none to a game page |
+| Web search clicks (3-month view) | 177 | 1,479 | 3,890 (10.5k impressions, CTR 37%, average position 3.4) |
+
+- The other indexed pages are `/`, `/check-id` and five `/check-id/*` pages, `/price-list`, `/about-us`, `/track-order`, `/membership` and `/refund-policy`.
+- **Read:**
+  - The queries are almost all the brand ("game pekan", "pekan game", "pekangame", "geng pekan game").
+  - Over three months, game pages took 9 clicks (MLBB Malaysia) and 1 (PUBG Mobile Global).
+  - Indexing moves the right way. Backlinks to game pages (item 178 (1)) are still the lever.
+- **Last check:** 2027-01-06.
+
+**DMARC reports.**
+- **Production write, 2026-12-08** (founder's go-ahead in chat): DMARC reports for `pekangame.com` moved to Cloudflare DMARC Management. Enabled it (Email → DMARC Management), then edited the `_dmarc` TXT to drop business@.
+  - Before: `v=DMARC1; p=none; rua=mailto:business@pekangame.com`.
+  - After (`dig` @1.1.1.1 and @8.8.8.8, re-checked 2026-12-09): `v=DMARC1; p=none; rua=mailto:ad30fa4043e14a979642ad82d2516c02@dmarc-reports.cloudflare.net`.
+  - The five reports of 12-06 to 12-08 (Google, Yahoo, Zoho) all passed DMARC: Plunk/SES through aligned DKIM (SPF unaligned, envelope `amazonses.com`), Zoho through SPF and DKIM, no unknown senders.
+  - Plan: `p=quarantine` around 2026-12-22.
+- **Report still in business@ on 12-09** (founder asked; seen in Zoho Mail): Google's report for `pekangame.com` arrived at 20:44 MYT. Its attachment covers 2026-12-08 00:00–23:59 UTC, the day the record changed, so Google used the old `rua`. Reports from 12-09 on should go to Cloudflare.
+- **Production write, 2026-12-09** (founder's go-ahead in chat): `pekangame.space` had never been moved. In Cloudflare, DMARC Management was enabled for the zone (it appended its own `rua`), then the `_dmarc` TXT was edited to drop the founder's Gmail.
+  - Before: `v=DMARC1; p=quarantine; rua=mailto:<the founder's Gmail>`.
+  - After (`dig` @1.1.1.1 and @8.8.8.8): `v=DMARC1; p=quarantine; rua=mailto:bd1c10ff88c54f25b4f1f530d987907e@dmarc-reports.cloudflare.net`.
+  - The policy stays `quarantine`; SPF is unchanged (`v=spf1 include:amazonses.com -all`).
+  - Reports for days before the change may still reach the Gmail for a day or two.
+
+## 2026-12-10 — Item 85: drop `night_market_alerts` (the contract step, ADR-068 2026-11-29 addendum decision 11)
+
+**Why.** `message_subscriptions` has held every Night Market opt-in since #911 (2026-11-29). The old table was kept as the expand–contract safety net. The founder asked to finish it.
+
+**Checked first** (read-only on prod, 2026-12-10):
+- **Readers and writers:** nothing in `app/`, seeders, routes or the frontends reads or writes `night_market_alerts`. Only its two migrations and the copy migration's test name it.
+- **Rows:** all 5 are in `message_subscriptions` with the same ids, purpose and channel, and opt-out is null on both sides. The newest `updated_at` is 2026-11-28 09:06 UTC, before the copy, so no straggler was written after it and nothing needs re-copying.
+- **New sign-ups:** 8 Night Market opt-ins since the release exist only in the new table.
+
+**Built.**
+- Migration `2026_12_10_100000_drop_night_market_alerts_table`: `dropIfExists`. Its `down()` recreates the empty table from the original migration.
+- `MessageSubscriptionsMigrationTest` recreates the old table before replaying the copy, and asserts that the table is gone.
+
+**Verified.**
+- Local dev DB migrated.
+- `tests/Unit` 360/360 and `tests/Feature` 4,424/4,424, run by directory. The whole suite in one process runs out of memory locally at phpunit.xml's 512 MB, with or without this change; CI runs it whole.
+- One Notification test failed once and passed on rerun (flaky, unrelated).
+
+**Item 85 still open:** the first real opt-in. On 2026-12-10, none of 24 active members has opted in, and the founder has no active membership to test with. The switch is on.
+
+## 2026-12-10 — Item 219: the seller optimizer goes through the founder's Chrome (ADR-146 2026-12-10 addendum)
+
+**What Digiflazz said.** No API for seller choice yet, and the server's IP cannot be whitelisted for `member.digiflazz.com`. Support suggested using Chrome. The founder told support plainly that the access is an automated seller-selection script on our server.
+
+**Production write: headless Chrome test** (founder's go-ahead in chat).
+- As `forge`: `npx @puppeteer/browsers install chrome-headless-shell@stable` into `~/chrome-test` (v160.0.8195.19, 291 MB). `ldd` listed 9 missing libraries.
+- The founder installed them as root over SSH: `libatk1.0-0t64 libatk-bridge2.0-0t64 libatspi2.0-0t64 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64` (Ubuntu 24.04). A first try from Forge Commands failed: it runs as `forge`, not root. The libraries stay; nothing uses them now.
+- One page load of `/buyer-area/product`, no session, no disguise: the title was `Just a moment...`, with `challenge-platform` and Turnstile. So headless Chrome on the box does not pass.
+- `~/chrome-test` and `~/.cache/puppeteer` were deleted afterwards (disk 15 GB → 14 GB used).
+
+**Mode set to `off`** by the founder on `/middleware/seller-optimizer`, so the stopped runs stop alerting. Prod before: `live`, runs 61–63 `stopped` (HTTP 403).
+
+**Designed.** Grilled with the founder (Q1–Q16) and stress-tested (S1–S12); recorded in the ADR-146 2026-12-10 addendum. The server still decides; a Chrome extension in the founder's own browser relays the panel calls.
+
+**Built** (`feature/seller-optimizer-chrome-relay`).
+- **Server side:**
+  - `PanelRelay` puts one call in the cache and waits up to 120 s for Chrome's answer. `PanelClient` sends every call through it. Its cookie jar is gone.
+  - `SellerRelayController` (`POST /api/seller-relay/poll`) is the extension's one endpoint. It takes a per-device bearer token, hashed in the new table `digiflazz_relay_devices`.
+  - `digiflazz_seller_runs.relay_device_id` records which Chrome served each run.
+  - The migration removes `panel_session_cookie` from the Digiflazz supplier's `api_config`.
+- **Queue:**
+  - The schedule now only queues a run (`SellerOptimizer::queueScheduled()`).
+  - The per-minute task starts the oldest queued run once a Chrome is online and `ready`.
+  - A run still queued after 3 hours is closed; a run still running after 60 minutes is closed as before.
+- **Alerts:** three new kinds (no Chrome online, Chrome needs you, Chrome disconnected), each at most once a Malaysia day. A 403 with `cf-mitigated` ends the run as `session_expired` (`PanelException::challenge()`).
+- **Admin:**
+  - `/middleware/seller-optimizer` drops the cookie field and adds Chrome Devices: add (token shown once), remove, online/state, and "outdated" against `SellerOptimizerController::EXTENSION_VERSION`.
+  - A queued run shows "Waiting for Chrome".
+- **Extension** (`seller-relay-extension/`):
+  - Manifest V3, plain JS, version 1.0.0.
+  - It fetches only `allowlist.json`'s three calls, inside a pinned panel tab, with `redirect: 'manual'`. On a Cloudflare check it reloads the tab once, then reports.
+  - Setup steps (Chrome profile, token, Windows wake timers) are in its README.
+- **Tests:**
+  - The optimizer tests run through `Tests\Support\HttpPanelRelay`, which also refuses any call not on the extension's allowlist. A new `PanelClient` call the extension would refuse therefore fails CI.
+  - `SellerRelayTest` covers the poll, the hand-off to the right Chrome, the 120 s give-up, the 3-hour wait, the alerts, and the manifest version.
+  - The cookie-renewal tests were deleted with the code they covered.
+
+**Verified.**
+- Local dev DB migrated.
+- Backend `tests/Unit` and `tests/Feature` run by directory.
+- Admin `tsc`, ESLint and unit tests pass.
+- Not yet run in a real Chrome. The first Dry run after release is the check.
+
+**Next:** release, then the founder installs the extension and a Dry run is compared with run #60.
+
+## 2026-12-10 — Item 212: HitPay payouts 2 and 3 settled; PR 3b designed (ADR-022 2026-12-10 addendum)
+
+Read-only (HitPay API through `tinker` on the box, with the stored `payment_gateways` key), about 12:00 to 14:00 MYT. Docs only.
+
+**Payouts.** Payout a3688770 (RM1,697.15, `arrival_date` 12-09) and a36a8a6d (RM1,622.42, `arrival_date` 12-10) are both on the Maybank statement on 2026-12-09 at 21:51, as two separate IBG lines for their exact amounts (founder). The founder saw neither in the app up to 00:00 on 12-10 and next opened it at 12:00. Both turned `paid` on 12-10 at 12:56 and 12:59. So payout 3 was on the statement a day before its `arrival_date`. A fourth payout, a36c8d68 (RM1,016.21, `arrival_date` 12-11), is `request_pending`; pending balance RM1,843.64.
+
+**Stress test.**
+- Each payout is one Malaysia sales day (payout 1: 12-04 and 12-05), and equals its charges' gross less fee to the sen, except payout 1's RM0.85 fee waiver, which the charges' `net_amount` does not show. All 75 order charges match an order; the RM1 probe is the one unmatched charge.
+- A payout has no bank or paid date; `remark` names its creation day; `reference` stays null.
+- `GET /v1/payouts/{id}/charges` ignores `page` and pages only by `meta.next_cursor` (`per_page=10`: 10 + 10 + 5; `page=2` returned page 1 again). A sync on `page` would loop on page 1 once a day has more than 99 charges.
+- CHIP's `Settled On` matches the Maybank statement date (founder).
+
+**Decided** (ADR-022 2026-12-10 addendum; the founder left the boundary rule to Claude): record a payout when `paid`; book it on the statement's date, which is `arrival_date` unless the founder confirms another for a payout within three days of a month end; the close waits for both; daily job and Sync now only (the Payout Created webhook is dropped); the FX settlement fields move to item 117 (ADR-154 2026-12-10 addendum). Next: build PR 3b before the December close.
+
+**Stress test, same day** (founder asked before merging). Three read-only reviews, one per layer, then checked by hand. The addendum was rewritten: a boundary payout is recorded only at the founder's Confirm (no date moved after recording); the close runs the sync itself and is refused while a payout created in the month is unrecorded or a settlement is an unaccepted variance; accepted adjustments enter `paymentProcessingGainLoss()`; the late alert counts from the last successful sync; gain/loss is dated by row `settled_on`. Production (read-only): 12 CHIP settlements, all `matched`; two CHIP files cross a month end (#7: 1 sen in October booked in November; #11: 0 sen).
+
+## 2026-12-10 — Item 212 PR 3b-1: HitPay payout sync, backend and books (ADR-022 2026-12-10 addenda)
+
+**Why.** HitPay payouts have reached Maybank since 2026-12-08 and nothing records them; December is the first close with HitPay. The founder split PR 3b in two: this backend half, then the admin screens.
+
+**What shipped (branch `feature/item212-hitpay-payout-sync`).**
+- `gateway_payouts` (one row per payout as HitPay last reported it), `HitPayPayoutSource` (payouts, charges and balance, by cursor), and `GatewayPayoutSyncService`: a paid payout outside the month-end window is recorded through the settlement core on its `arrival_date`; a payout in the window waits for the founder's Confirm with the bank statement's date, paid or not. Daily at 18:00 KL (`gateway-payout-sync`, ROUTINE), Sync now, and the month close, all under one lock.
+- `payment_settlements` gains `currency`, `adjustment_sen`, `arrival_date`, `bank_credited_on` and the Accept fields; Accept and its Super Admin undo (`SettlementAcceptService`).
+- Payment-processing gain/loss by each row's `settled_on`, with an unmatched row's whole net and each settlement's adjustment.
+- The month close syncs first, then refuses while a payout created by the month end is unrecorded or a settlement dated in the month is an unaccepted variance; its preview lists the payouts (`payouts_to_record`).
+- The late alert measures a synced gateway from its last sync, and adds payout lines (stuck after arrival, left `paid`, unrecordable).
+- The pack's payouts CSV and the bank reconciliation show the payout's own amount, both dates, the adjustment and the Accept note.
+- The literal guard test now covers `'hitpay'` too.
+
+**Verified.**
+- New tests: 12 for the sync (cursor paging with HitPay's real page sizes, the waived fee, an unmatched charge, the reference fallback, the window, the early-statement Confirm, a foreign currency, a closed month, an API failure, the alerts), 4 for Accept and the close guard, and a FinancialScenario flow: Touch 'n Go payouts in October, one on the statement a day before `arrival_date` and before `paid`; the close is refused until it is confirmed, then closes with no gap.
+- **Read-only on production:** `HitPayPayoutSource` copied to `/tmp` on the box and run against the real API (GETs only; removed after). It read all four payouts: 76 charges, 75 matched to orders, payout 1 +RM0.85, the others exact.
+
+**Gotchas.**
+- The payouts list rejects `per_page=99` with a 422 (it takes 5, 10, 20, 25, 50, 100 or 1000); only the dry run on production showed it, since the first test fake accepted anything. The fake now enforces each list's real sizes.
+- A charge's `payment_method` is an object, not a string.
+- HitPay's `available` balance is 0 right after each payout, so the RM5 condition reads available plus pending.
+
+**Production change at release:** the migration adds the table and columns (CHIP settlements' `adjustment_sen` backfilled from their own totals, 0 on all 12). The first daily sync records the paid payouts on their `arrival_date` (none of December's so far is in the month-end window); payout 1 is a variance for the founder to accept.
+
+## 2026-12-10 — Item 212 PR 3b-2: HitPay payout admin screens (ADR-022 2026-12-10 addenda)
+
+**Why.** PR 3b-1 (#1037) put the sync, Confirm and Accept behind API endpoints; the founder needs the screens to accept payout 1's difference and confirm any month-end payout before the December close.
+
+**What shipped (branch `feature/item212-payout-admin-screens`).**
+- Payment Settlements, HitPay tab: `GatewayPayoutsPanel` lists the payouts as HitPay last reported them (created, amount, arrival date, HitPay's status, and here: Recorded with a link, Confirm bank date, "Recorded once paid", or why it can't be recorded), the last sync time and Sync now. Confirm opens a dialog for the date printed on the bank statement.
+- The settlement page: an Accept block for a difference (note required) and its undo for a Super Admin; a synced payout shows its dates, the payout's own amount with the adjustment spelled out, and no "attach original file" block (the detail endpoint now returns `settlement_source`).
+- The month close's "Can't close yet" lists `payouts_to_record`, each linked to the HitPay tab.
+- `accepted` counts in the tab's settlement total.
+
+**Verified.** Admin `tsc`, lint, build and node tests; one backend test for `settlement_source`. A browser run on a throwaway sqlite backend with the real payouts' figures: the panel, the dialog (a payout HitPay doesn't know is refused with HitPay's 404 shown, nothing recorded), Accept then Undo, and December's close listing two payouts.

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Http\Controllers\Middleware;
 
 use App\Models\AdminUser;
+use App\Models\DigiflazzRelayDevice;
 use App\Models\DigiflazzSellerDecision;
 use App\Models\DigiflazzSellerRun;
 use App\Models\Game;
@@ -32,28 +33,38 @@ class SellerOptimizerControllerTest extends TestCase
     }
 
     /** 2026-11-29 addendum Q13: a game with no policy is Manual, so Live saves nothing the founder hasn't chosen. */
-    public function test_it_starts_off_with_every_game_on_manual_and_no_cookie(): void
+    public function test_it_starts_off_with_every_game_on_manual_and_no_chrome(): void
     {
         $this->getJson('/api/middleware/seller-optimizer')->assertOk()
             ->assertJsonPath('mode', 'off')
-            ->assertJsonPath('has_cookie', false)
+            ->assertJsonPath('devices', [])
             ->assertJsonPath('rise_cap_pct', 30)
             ->assertJsonPath('games.0.name', 'Heartopia')
             ->assertJsonPath('games.0.policy', 'manual')
             ->assertJsonPath('games.0.skus', 1);
     }
 
-    public function test_settings_store_the_cookie_write_only_and_keep_the_other_supplier_keys(): void
+    public function test_settings_keep_the_other_supplier_keys(): void
     {
-        $this->putJson('/api/middleware/seller-optimizer/settings', ['mode' => 'dry_run', 'rise_cap_pct' => 25, 'cookie' => " laravel_session=abc \n"])
-            ->assertOk()->assertJsonPath('mode', 'dry_run')->assertJsonPath('has_cookie', true)->assertJsonMissing(['laravel_session=abc']);
-
-        // Blank keeps the stored cookie.
-        $this->putJson('/api/middleware/seller-optimizer/settings', ['mode' => 'dry_run', 'rise_cap_pct' => 25, 'cookie' => ''])->assertOk();
+        $this->putJson('/api/middleware/seller-optimizer/settings', ['mode' => 'dry_run', 'rise_cap_pct' => 25])->assertOk()->assertJsonPath('mode', 'dry_run');
 
         $config = $this->supplier->fresh()->api_config;
-        $this->assertSame(['k', 'laravel_session=abc', 'dry_run'], [$config['api_key'], $config[SellerOptimizer::COOKIE_KEY], $config[SellerOptimizer::MODE_KEY]]);
+        $this->assertSame(['k', 'dry_run'], [$config['api_key'], $config[SellerOptimizer::MODE_KEY]]);
         $this->assertEquals(25, $config[SellerOptimizer::RISE_CAP_KEY]);
+    }
+
+    /** 2026-12-10 addendum Q7: a Chrome's token is shown once and only its hash is kept. */
+    public function test_a_chrome_is_registered_with_a_token_shown_once_and_removed(): void
+    {
+        $token = $this->postJson('/api/middleware/seller-optimizer/devices', ['name' => 'Home PC'])->assertCreated()->json('token');
+
+        $device = DigiflazzRelayDevice::query()->sole();
+        $this->assertSame(hash('sha256', $token), $device->token_hash);
+        $this->getJson('/api/middleware/seller-optimizer')->assertOk()
+            ->assertJsonPath('devices.0.name', 'Home PC')->assertJsonPath('devices.0.online', false)->assertJsonMissing(['token_hash' => $device->token_hash])
+            ->assertJsonPath('extension_version', '1.0.0');
+
+        $this->deleteJson("/api/middleware/seller-optimizer/devices/{$device->id}")->assertOk()->assertJsonPath('devices', []);
     }
 
     public function test_live_is_a_mode_and_an_unknown_one_is_refused(): void
@@ -64,11 +75,11 @@ class SellerOptimizerControllerTest extends TestCase
 
     public function test_run_now_in_live_queues_a_live_run_and_off_a_dry_run(): void
     {
-        $this->supplier->update(['api_config' => ['api_key' => 'k', SellerOptimizer::COOKIE_KEY => 'c', SellerOptimizer::MODE_KEY => SellerOptimizer::MODE_LIVE]]);
+        $this->supplier->update(['api_config' => ['api_key' => 'k', SellerOptimizer::MODE_KEY => SellerOptimizer::MODE_LIVE]]);
         $this->postJson('/api/middleware/seller-optimizer/runs')->assertCreated()->assertJsonPath('mode', 'live');
 
         DigiflazzSellerRun::query()->delete();
-        $this->supplier->update(['api_config' => ['api_key' => 'k', SellerOptimizer::COOKIE_KEY => 'c']]);
+        $this->supplier->update(['api_config' => ['api_key' => 'k']]);
         $this->postJson('/api/middleware/seller-optimizer/runs')->assertCreated()->assertJsonPath('mode', 'dry_run');
     }
 
@@ -114,22 +125,23 @@ class SellerOptimizerControllerTest extends TestCase
         $this->getJson('/api/middleware/seller-optimizer')->assertForbidden();
     }
 
-    public function test_run_now_queues_one_run_and_needs_a_cookie(): void
+    public function test_run_now_queues_one_run(): void
     {
-        $this->postJson('/api/middleware/seller-optimizer/runs')->assertUnprocessable();
-
-        $this->supplier->update(['api_config' => ['api_key' => 'k', SellerOptimizer::COOKIE_KEY => 'laravel_session=abc']]);
         $this->postJson('/api/middleware/seller-optimizer/runs')->assertCreated()->assertJsonPath('status', 'queued')->assertJsonPath('trigger', 'admin');
         $this->postJson('/api/middleware/seller-optimizer/runs')->assertStatus(409);
 
-        // A run left running or queued for over an hour died; it is closed with a reason and no longer blocks Run now.
+        // A run left running for over an hour died; it is closed with a reason and no longer blocks Run now.
         $dead = DigiflazzSellerRun::query()->sole();
         $dead->update(['status' => 'running', 'started_at' => now()->subMinutes(61)]);
         $this->postJson('/api/middleware/seller-optimizer/runs')->assertCreated();
         $this->assertSame(['stopped', 'Did not finish within 60 minutes.'], [$dead->fresh()->status, $dead->fresh()->stop_reason]);
 
-        DigiflazzSellerRun::query()->where('status', 'queued')->update(['started_at' => now()->subMinutes(61)]);
+        // Q6: a queued run waits up to 3 hours for a Chrome, then is closed.
+        $queued = DigiflazzSellerRun::query()->where('status', 'queued')->sole();
+        $queued->update(['started_at' => now()->subMinutes(61)]);
+        $this->postJson('/api/middleware/seller-optimizer/runs')->assertStatus(409);
+        $queued->update(['started_at' => now()->subHours(3)->subMinute()]);
         $this->postJson('/api/middleware/seller-optimizer/runs')->assertCreated();
-        $this->assertSame(1, DigiflazzSellerRun::query()->where('status', 'queued')->count());
+        $this->assertSame(['stopped', 'No Chrome came online within 3 hours.'], [$queued->fresh()->status, $queued->fresh()->stop_reason]);
     }
 }

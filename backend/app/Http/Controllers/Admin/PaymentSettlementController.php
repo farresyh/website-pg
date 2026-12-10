@@ -25,8 +25,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class PaymentSettlementController extends Controller
 {
-    /** A settlement's computed status (ADR-110): never edited by hand. */
-    private const STATUSES = ['pending', 'matched', 'variance'];
+    /** A settlement's computed status (ADR-110), plus `accepted`, the founder's Accept of a variance (ADR-022 2026-12-10 addendum). */
+    private const STATUSES = ['pending', 'matched', 'variance', 'accepted'];
 
     public function __construct(private readonly SettlementReconciliationService $reconciliation) {}
 
@@ -67,6 +67,8 @@ class PaymentSettlementController extends Controller
         return response()->json([
             'settlement' => $settlement,
             'gateway_name' => app(PaymentGatewayFactory::class)->displayName($settlement->gateway),
+            // ADR-022 2026-12-10 addendum: an uploaded file, or a payout read from the gateway (no file to attach).
+            'settlement_source' => collect(app(PaymentGatewayFactory::class)->settlementGateways())->firstWhere('key', $settlement->gateway)['settlement_source'] ?? 'upload',
             'transactions' => $settlement->transactions()->orderByDesc('settled_on')->paginate($perPage)->withQueryString(),
             'paid_but_not_settled' => $this->reconciliation->paidButNotSettled($settlement->date_from, $settlement->date_to, $settlement->gateway),
             'settled_but_unpaid' => $this->reconciliation->settledButUnpaid($settlement),

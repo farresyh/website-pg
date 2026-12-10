@@ -123,6 +123,8 @@ class RouteAccessTest extends TestCase
             'POST api/orders/{orderNumber}/review',
             'POST api/player-check/{slug}',
             'POST api/promo-clicks',
+            // ADR-146 2026-12-10 addendum: the seller relay extension; its device token is the auth.
+            'POST api/seller-relay/poll',
             'POST api/track-order/{orderNumber}/check-payment',
             'POST api/vouchers/preview',
             'POST api/webhooks/digiflazz',

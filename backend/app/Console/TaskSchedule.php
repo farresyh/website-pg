@@ -61,6 +61,7 @@ class TaskSchedule
         'marketing-voucher-expiry',
         'closed-month-check',
         'late-settlement-check',
+        'gateway-payout-sync',
         'player-validation-pruning',
         'tracking-context-pruning',
         'tracking-failure-alert',
@@ -212,19 +213,18 @@ class TaskSchedule
             ->name('server-patch-check')
             ->withoutOverlapping($overlap);
 
-        // ADR-146 decision 5: 06:00, 19:00 and 23:00 MYT. A run reads about
-        // 1,200 seller lists at a paced rate (10-20 minutes), so it runs in
-        // the background, off every queue lane: the one-worker price-sync
-        // lane has a 300 s timeout (2026-11-23 addendum).
+        // ADR-146 decision 5: 06:00, 19:00 and 23:00 MYT. Since the Chrome
+        // relay (2026-12-10 addendum) this only queues a run; the task below
+        // starts it once a Chrome is online.
         $schedule->command('app:optimize-digiflazz-sellers')
             ->cron('0 11,15,22 * * *')
             ->name('digiflazz-seller-optimizer')
-            ->withoutOverlapping($overlap)
-            ->runInBackground();
+            ->withoutOverlapping($overlap);
 
-        // Run now: picks up a run an admin queued, within a minute. Does
-        // nothing when none is queued; a lock keeps it from overlapping the
-        // scheduled run.
+        // Starts a queued run (scheduled or Run now) once a Chrome is ready,
+        // within a minute. A run reads about 1,200 seller lists at a paced
+        // rate (20-40 minutes), so it runs in the background, off every
+        // queue lane (2026-11-23 addendum); a lock keeps runs from overlapping.
         $schedule->command('app:optimize-digiflazz-sellers --requested')
             ->everyMinute()
             ->name('digiflazz-seller-optimizer-requested')
@@ -513,6 +513,13 @@ class TaskSchedule
             ->dailyAt('03:30')
             ->timezone(MalaysiaTime::TIMEZONE)
             ->name('closed-month-check')
+            ->withoutOverlapping($overlap);
+
+        // ADR-022 2026-12-10 addendum, decision 5: payouts turn paid in the early afternoon, the day after they reach the bank.
+        $schedule->command('app:sync-gateway-payouts')
+            ->dailyAt('18:00')
+            ->timezone(MalaysiaTime::TIMEZONE)
+            ->name('gateway-payout-sync')
             ->withoutOverlapping($overlap);
 
         // ADR-022 2026-12-04 addendum, decision 25: a payment past its gateway's settlement days.

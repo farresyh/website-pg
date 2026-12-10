@@ -10,6 +10,8 @@
  */
 
 import { useState } from "react";
+import Link from "next/link";
+import { LINK } from "@/components/accounting/kit";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -162,9 +164,23 @@ export function MonthClosePanel({ year, month, data, onChanged }: Props) {
           )}
         </>
       ) : data.blocked_reason ? (
-        <p className="rounded-lg bg-subtle px-4 py-3 text-theme-sm text-ink-muted">
-          <span className="font-medium text-ink">Can&apos;t close yet.</span> {data.blocked_reason}
-        </p>
+        <div className="space-y-2 rounded-lg bg-subtle px-4 py-3 text-theme-sm text-ink-muted">
+          <p>
+            <span className="font-medium text-ink">Can&apos;t close yet.</span> {data.blocked_reason}
+          </p>
+          {data.payouts_to_record.length > 0 && (
+            <ul className="space-y-1">
+              {data.payouts_to_record.map((p) => (
+                <li key={p.id} className="flex flex-wrap justify-between gap-2">
+                  <span className="text-ink">{p.label}</span>
+                  <Link href={`/admin/accounting/settlements?gateway=${p.gateway}`} className={LINK}>
+                    {p.unrecordable_reason ?? (p.needs_bank_date ? "Confirm bank date" : "Waits for the payout to be paid")}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       ) : (
         <form onSubmit={handleClose} className="space-y-3">
           <Step n={2} title="Bank balances at month end" sub={`Company money in each account on the last day of ${data.label} (RM).`} status={allBalancesTyped ? done("Entered") : todo("To enter")} open>

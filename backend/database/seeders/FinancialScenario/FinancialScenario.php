@@ -36,6 +36,7 @@ use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
 use App\Services\Order\PaymentStatus;
 use App\Services\Payment\Fake\FakePaymentGateway;
+use App\Services\Payment\HitPay\HitPayGateway;
 use App\Services\Payment\PaymentGateway;
 use App\Services\Reseller\ResellerApiKeyService;
 use App\Services\Reseller\ResellerClosureService;
@@ -70,6 +71,7 @@ use RuntimeException;
  */
 final class FinancialScenario
 {
+    use HitPayFlows;
     use MoneyFlows;
 
     public readonly ScriptedSupplierAdapter $supplierAdapter;
@@ -130,6 +132,15 @@ final class FinancialScenario
             ['name' => 'Scenario API Supplier', 'driver' => 'scenario-api', 'funding_mode' => Supplier::FUNDING_PREPAID, 'api_config' => [], 'currency' => 'MYR', 'is_active' => true],
         );
         app()->instance('supplier-adapter.scenario-api', $this->supplierAdapter);
+
+        // ADR-022 2026-12-10 addendum: Touch 'n Go on HitPay, its payouts scripted in memory.
+        app()->instance('payment-gateway.'.HitPayGateway::KEY, $gateway);
+        $this->hitPayPayouts = new ScenarioPayoutSource;
+        app()->instance('payout-source.'.HitPayGateway::KEY, $this->hitPayPayouts);
+        PaymentMethod::query()->firstOrCreate(
+            ['channel_code' => 'TNG_SCN'],
+            ['label' => 'Scenario Touch n Go', 'category' => 'ewallet', 'gateway' => HitPayGateway::KEY, 'is_active' => true, 'percentage_rate' => 1.9, 'flat_fee_sen' => 0],
+        );
 
         PaymentMethod::query()->firstOrCreate(
             ['channel_code' => 'FPX_SCN'],
@@ -198,7 +209,7 @@ final class FinancialScenario
     }
 
     /** A guest checkout on the platform brand, or on the affiliate's own domain. */
-    public function storefrontOrder(Package $package, bool $onAffiliateBrand = false, ?int $customer = null, ?string $voucherCode = null, bool $asMember = false): Order
+    public function storefrontOrder(Package $package, bool $onAffiliateBrand = false, ?int $customer = null, ?string $voucherCode = null, bool $asMember = false, string $channel = 'FPX_SCN'): Order
     {
         $n = ++$this->sequence;
         $c = $customer ?? $n;
@@ -215,7 +226,7 @@ final class FinancialScenario
             'customer_name' => "Buyer {$c}",
             'customer_phone' => '60123'.str_pad((string) $c, 6, '0', STR_PAD_LEFT),
             'player_id' => (string) (100000000 + $c),
-            'channel_code' => 'FPX_SCN',
+            'channel_code' => $channel,
             'idempotency_key' => (string) Str::uuid(),
             'voucher_code' => $voucherCode,
         ]), $headers);

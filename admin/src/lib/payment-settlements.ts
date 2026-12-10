@@ -30,8 +30,16 @@ export interface PaymentSettlement {
   file_fee_sen: number;
   file_net_sen: number;
   actual_bank_amount_sen: number | null;
-  status: "pending" | "matched" | "variance";
+  /** `accepted`: a difference the founder accepted with a note (ADR-022 2026-12-10 addendum, decision 8). */
+  status: "pending" | "matched" | "variance" | "accepted";
   variance_note: string | null;
+  /** What the gateway paid beyond its rows' net (a waived fee, a payment we don't hold); booked as gain/loss. */
+  adjustment_sen: number;
+  /** A synced payout's own dates: the gateway's `arrival_date`, and the bank statement's date when the founder confirmed it. */
+  arrival_date: string | null;
+  bank_credited_on: string | null;
+  accepted_at: string | null;
+  accept_note: string | null;
   original_filename: string;
   /** §16 item 120: the kept original .xlsx — null only on a settlement uploaded before files were kept, until its original is attached. */
   file_path: string | null;
@@ -94,6 +102,8 @@ export function getPaymentSettlement(id: number, transactionsPage = 1) {
     settlement: PaymentSettlement;
     /** ADR-022 2026-12-05 review, decision 7: the gateway's name for people. */
     gateway_name: string;
+    /** ADR-022 2026-12-10 addendum: `sync` payouts are read from the gateway, so there is no file to attach. */
+    settlement_source: SettlementGateway["settlement_source"];
     transactions: Paginated<SettledTransaction>;
     paid_but_not_settled: PaidButNotSettledRow[];
     /** ADR-135 decision 12: ids of this settlement's transactions whose record here is not paid, worked out live. */
@@ -172,4 +182,43 @@ export function getSettlementTransactionsByDateRange(filters: SettlementDateRang
   const qs = params.toString();
 
   return apiFetch<Paginated<SettledTransactionWithWindow>>(`/api/accounting/settlements/transactions${qs ? `?${qs}` : ""}`);
+}
+
+/** ADR-022 2026-12-10 addendum, decisions 3, 11 and 12: one payout as the gateway last reported it. */
+export interface GatewayPayout {
+  id: number;
+  external_id: string;
+  currency: string;
+  amount_sen: number | null;
+  status: string;
+  arrival_date: string | null;
+  created_at: string | null;
+  /** Set once the payout is recorded as a settlement. */
+  payment_settlement_id: number | null;
+  /** In the month-end window: recorded only when the founder confirms the bank statement's date. */
+  needs_bank_date: boolean;
+  unrecordable_reason: string | null;
+}
+
+export function listGatewayPayouts(gateway: string) {
+  return apiFetch<{ last_synced_at: string | null; payouts: GatewayPayout[] }>(`/api/accounting/settlements/payouts?gateway=${encodeURIComponent(gateway)}`);
+}
+
+export function syncGatewayPayouts(gateway: string) {
+  return apiFetch<unknown>("/api/accounting/settlements/payouts/sync", { method: "POST", body: { gateway } });
+}
+
+/** Decision 3: records the payout on the date it is on the bank statement. */
+export function confirmPayoutBankDate(payoutId: number, bankDate: string) {
+  return apiFetch<unknown>(`/api/accounting/settlements/payouts/${payoutId}/confirm`, { method: "POST", body: { bank_date: bankDate } });
+}
+
+/** Decision 8: accept a difference, with a note; refused in a closed month. */
+export function acceptPaymentSettlement(id: number, note: string) {
+  return apiFetch<PaymentSettlement>(`/api/accounting/settlements/${id}/accept`, { method: "POST", body: { note } });
+}
+
+/** Decision 8: Super Admin only, in an open month. */
+export function undoAcceptPaymentSettlement(id: number, reason: string) {
+  return apiFetch<PaymentSettlement>(`/api/accounting/settlements/${id}/undo-accept`, { method: "POST", body: { reason } });
 }

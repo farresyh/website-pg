@@ -8,6 +8,7 @@ use Closure;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -42,6 +43,30 @@ final class AccountingFileStore
             if ($path !== null) {
                 rescue(fn () => Storage::disk($disk)->delete($path), report: false);
             }
+
+            throw $e;
+        }
+    }
+
+    /**
+     * The same, for a file the app itself produced (the HitPay payout sync's
+     * raw JSON, ADR-022 2026-12-10 addendum, decision 6).
+     *
+     * @template T
+     *
+     * @param  Closure(string): T  $write  receives the stored path
+     * @return T
+     */
+    public static function storeContentThen(string $content, string $filename, string $disk, string $category, CarbonInterface|string $accountingDate, Closure $write): mixed
+    {
+        // A unique name, so a losing concurrent write never deletes the winner's file.
+        $path = self::folder($category, $accountingDate).'/'.Str::random(8).'-'.$filename;
+        Storage::disk($disk)->put($path, $content);
+
+        try {
+            return $write($path);
+        } catch (Throwable $e) {
+            rescue(fn () => Storage::disk($disk)->delete($path), report: false);
 
             throw $e;
         }

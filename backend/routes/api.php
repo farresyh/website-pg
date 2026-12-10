@@ -22,6 +22,7 @@ use App\Http\Controllers\Admin\FaqController;
 use App\Http\Controllers\Admin\GalleryImageController;
 use App\Http\Controllers\Admin\GameContentController;
 use App\Http\Controllers\Admin\GameSeoController;
+use App\Http\Controllers\Admin\GatewayPayoutController;
 use App\Http\Controllers\Admin\HeroSlideController as AdminHeroSlideController;
 use App\Http\Controllers\Admin\JokiAdminController;
 use App\Http\Controllers\Admin\JokiAssignmentController;
@@ -125,6 +126,7 @@ use App\Http\Controllers\ResellerPortal\WalletReceiptController as ResellerPorta
 use App\Http\Controllers\ResellerPortal\WebhookController as ResellerPortalWebhookController;
 use App\Http\Controllers\ReviewCatalogController;
 use App\Http\Controllers\ReviewController;
+use App\Http\Controllers\SellerRelay\SellerRelayController;
 use App\Http\Controllers\SeoController;
 use App\Http\Controllers\TrackOrderController;
 use App\Http\Controllers\VoucherPreviewController;
@@ -873,7 +875,7 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::post('/{supplier_product}/repoint', [SupplierProductController::class, 'repoint']);
     });
 
-    // ADR-146: Digiflazz seller optimizer (Phase 1: Off / Dry run). Super Admin only.
+    // ADR-146: Digiflazz seller optimizer. Super Admin only.
     Route::middleware('admin.role:super_admin')->prefix('middleware/seller-optimizer')->group(function () {
         Route::get('/', [SellerOptimizerController::class, 'show']);
         Route::put('/settings', [SellerOptimizerController::class, 'updateSettings']);
@@ -884,6 +886,9 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::post('/runs', [SellerOptimizerController::class, 'runNow']);
         Route::get('/runs', [SellerOptimizerController::class, 'runs']);
         Route::get('/runs/{run}/decisions', [SellerOptimizerController::class, 'decisions']);
+        // 2026-12-10 addendum: the Chromes that relay its panel calls.
+        Route::post('/devices', [SellerOptimizerController::class, 'storeDevice']);
+        Route::delete('/devices/{device}', [SellerOptimizerController::class, 'destroyDevice']);
     });
 
     // ADR-015/ADR-016 — Price Sync: manual trigger + status polling,
@@ -1057,6 +1062,12 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::get('/settlements/transactions', [PaymentSettlementController::class, 'transactions']);
         // ADR-135 decision 13 — Re-check with CHIP for a settled payment not paid here.
         Route::post('/settlements/transactions/{chipSettledTransaction}/recheck', [PaymentSettlementController::class, 'recheck'])->middleware('mfa.stepup');
+        // ADR-022 2026-12-10 addendum: a synced gateway's payouts; above {settlement} for the same reason.
+        Route::get('/settlements/payouts', [GatewayPayoutController::class, 'index']);
+        Route::post('/settlements/payouts/sync', [GatewayPayoutController::class, 'sync']);
+        Route::post('/settlements/payouts/{gatewayPayout}/confirm', [GatewayPayoutController::class, 'confirm']);
+        Route::post('/settlements/{settlement}/accept', [GatewayPayoutController::class, 'accept']);
+        Route::post('/settlements/{settlement}/undo-accept', [GatewayPayoutController::class, 'undoAccept'])->middleware('admin.role:super_admin');
         Route::get('/settlements/{settlement}', [PaymentSettlementController::class, 'show']);
         Route::patch('/settlements/{settlement}', [PaymentSettlementController::class, 'update']);
         // §16 item 120 — the kept original .xlsx; attach is only for a settlement uploaded before files were kept.
@@ -1414,6 +1425,14 @@ Route::post('/webhooks/{gateway}', [PaymentWebhookController::class, 'handle'])
 Route::post('/webhooks/digiflazz', [DigiflazzWebhookController::class, 'handle'])
     ->middleware('throttle:600,1,webhook-digiflazz')
     ->name('webhooks.digiflazz');
+
+// ADR-146 2026-12-10 addendum — the seller optimizer's Chrome extension.
+// Not behind auth:sanctum: the device's bearer token (hashed in
+// digiflazz_relay_devices) is the auth. During a run it polls about once a
+// panel call (~75 a minute).
+Route::post('/seller-relay/poll', [SellerRelayController::class, 'poll'])
+    ->middleware('throttle:300,1,seller-relay')
+    ->name('seller-relay.poll');
 
 // ADR-137 decision 9 — Gamevion's `order.updated` webhook. Not behind
 // auth:sanctum: the X-Gamevion-Signature HMAC (with a 5-minute timestamp

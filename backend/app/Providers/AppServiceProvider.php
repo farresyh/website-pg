@@ -36,6 +36,7 @@ use App\Services\Payment\Chip\ChipGateway;
 use App\Services\Payment\Fake\FakePaymentGateway;
 use App\Services\Payment\HitPay\HitPayCredentials;
 use App\Services\Payment\HitPay\HitPayGateway;
+use App\Services\Payment\HitPay\HitPayPayoutSource;
 use App\Services\Payment\PaymentGateway;
 use App\Services\Payment\PaymentGatewayFactory;
 use App\Services\PlayerValidation\MlbbPlayerValidator;
@@ -291,6 +292,11 @@ class AppServiceProvider extends ServiceProvider
                 connectTimeoutSeconds: config('services.hitpay.connect_timeout'),
             );
         });
+
+        // ADR-022 2026-12-10 addendum: HitPay's payouts API, the settlement source of a "sync" gateway. Not in e2e (no network).
+        if (! $this->app->environment('e2e')) {
+            $this->app->bind('payout-source.hitpay', HitPayPayoutSource::class);
+        }
 
         $this->app->singleton(PaymentGatewayFactory::class);
         // ADR-022 2026-12-04 addendum, decision 18: each gateway's credential declaration.

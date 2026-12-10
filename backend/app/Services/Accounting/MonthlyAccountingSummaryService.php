@@ -486,11 +486,11 @@ final class MonthlyAccountingSummaryService
 
     /**
      * ADR-083 decision 7 — "Σ transaction_fee charged − Σ CHIP Fee
-     * actual", from every settlement batch whose window ends inside this
-     * month (a batch is typically weekly, per this ADR's own recommended
-     * cadence — several may fall inside one month). Keyed on `date_to`
-     * alone: requiring the whole window inside the month made a batch
-     * that crosses a month end count in neither month.
+     * actual", per settled row in the month of its `settled_on` (ADR-022
+     * 2026-12-10 addendum, decision 13; it was keyed on the batch's
+     * `date_to`, which put a file's rows across a month end in the later
+     * month), plus each settlement's accepted-or-not `adjustment_sen` by
+     * its date (decision 7).
      * Both sides come from the transactions each settlement itself
      * reconciled (`chip_settled_transactions`, one row per CHIP transaction
      * by its unique `transaction_id`), never from the file's own totals:
@@ -498,7 +498,8 @@ final class MonthlyAccountingSummaryService
      * belongs to the first upload only, and the later file's
      * `file_fee_sen` still includes it (ADR-110 2026-11-19 addendum; it
      * showed November 2026 at -RM14.81 for a real -RM0.03). An unmatched
-     * transaction has no fee of ours, so CHIP's fee on it counts as a loss.
+     * transaction was never held in transit, so its whole net is a gain
+     * (it used to count only its fee, as a loss, leaving its net as a gap).
      * Per gateway (ADR-022 2026-12-04 addendum, decision 24): every declared
      * gateway, plus any gateway a settled row carries, so the total never
      * drops a row.
@@ -507,20 +508,37 @@ final class MonthlyAccountingSummaryService
      */
     private function paymentProcessingGainLoss(Carbon $from, Carbon $toExclusive): array
     {
-        $settlementIds = PaymentSettlement::query()
-            // Settlement windows are KL calendar dates, so compare against
-            // the KL dates, not the UTC instants' dates.
-            ->where('date_to', '>=', $from->copy()->setTimezone(MalaysiaTime::TIMEZONE)->toDateString())
-            ->where('date_to', '<', $toExclusive->copy()->setTimezone(MalaysiaTime::TIMEZONE)->toDateString())
-            ->select('id');
+        // Settlement dates are KL calendar dates, so compare against the KL dates, not the UTC instants' dates.
+        $fromDay = $from->copy()->setTimezone(MalaysiaTime::TIMEZONE)->toDateString();
+        $toDay = $toExclusive->copy()->setTimezone(MalaysiaTime::TIMEZONE)->toDateString();
 
+        // ADR-022 2026-12-10 addendum, decision 13: each row in the month it settled (its `settled_on`, the bank
+        // statement's date), so a file across a month end puts each row's difference where the row left
+        // in-transit. Per row: what reached the bank (amount less the gateway's fee) less what the books held
+        // in transit for it (our gross less the fee the customer paid). A matched row at its own gross is
+        // `local_fee − fee`, as before; an unmatched row, which the books never held, is its whole net.
         $byGateway = SettledTransaction::query()
-            ->whereIn('payment_settlement_id', $settlementIds)
+            ->where('settled_on', '>=', $fromDay)
+            ->where('settled_on', '<', $toDay)
             ->groupBy('gateway')
-            ->selectRaw('gateway, COALESCE(SUM(local_fee_sen), 0) - COALESCE(SUM(fee_sen), 0) as gain')
+            ->selectRaw('gateway, SUM(amount_sen - fee_sen - COALESCE(local_gross_sen, 0) + COALESCE(local_fee_sen, 0)) as gain')
             ->pluck('gain', 'gateway');
 
-        $keys = array_values(array_unique([...app(PaymentGatewayFactory::class)->keys(), ...$byGateway->keys()->all()]));
+        // Decision 7: what a settlement paid beyond (or short of) its own gross less its fee (a waived fee, say),
+        // in the month of its date.
+        $adjustments = PaymentSettlement::query()
+            ->where('date_to', '>=', $fromDay)
+            ->where('date_to', '<', $toDay)
+            ->where('adjustment_sen', '!=', 0)
+            ->groupBy('gateway')
+            ->selectRaw('gateway, SUM(adjustment_sen) as adjustment')
+            ->pluck('adjustment', 'gateway');
+
+        $keys = array_values(array_unique([...app(PaymentGatewayFactory::class)->keys(), ...$byGateway->keys()->all(), ...$adjustments->keys()->all()]));
+        $byGateway = $byGateway->map(fn ($g) => (int) $g);
+        foreach ($adjustments as $gateway => $adjustment) {
+            $byGateway[$gateway] = ($byGateway[$gateway] ?? 0) + (int) $adjustment;
+        }
 
         return array_combine($keys, array_map(fn (string $g) => (int) ($byGateway[$g] ?? 0), $keys));
     }

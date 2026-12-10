@@ -294,6 +294,46 @@ class FinancialScenarioTest extends TestCase
     }
 
     /**
+     * ADR-022 2026-12-10 addendum, decisions 2–4 and 27: Touch 'n Go paid
+     * through HitPay, one payout booked on its arrival date and one on the
+     * bank's date a day early, before HitPay calls it paid (as payout 3 was
+     * on 2026-12-09). October cannot close until the founder records that
+     * one; then it closes with no gap, and November's statement never
+     * counts it twice.
+     */
+    public function test_hitpay_payouts_including_one_on_the_statement_a_day_early_leave_no_gap(): void
+    {
+        $s = $this->scenario;
+        [$small, $mid] = $s->packages;
+
+        $s->at('2026-10-20 10:00')->pay($s->storefrontOrder($small, channel: 'TNG_SCN'));
+        $s->at('2026-10-22 09:30')->hitPayPaysOut('2026-10-23', '2026-10-23');
+        $s->at('2026-10-23 18:00')->syncHitPay();
+        $s->at('2026-10-27 12:00')->settleChip();
+        $s->at('2026-10-29 10:00')->pay($s->storefrontOrder($mid, channel: 'TNG_SCN'));
+        $early = $s->at('2026-10-31 09:30')->hitPayPaysOut('2026-11-01', '2026-10-31', paid: false);
+        $s->at('2026-10-31 11:00')->pay($s->storefrontOrder($small, channel: 'TNG_SCN'));
+
+        try {
+            $s->at('2026-11-05 10:00')->closeMonth(2026, 10);
+            $this->fail('October closed with a payout on its statement still unrecorded.');
+        } catch (ValidationException $e) {
+            $this->assertStringContainsString('not recorded yet', collect($e->errors())->flatten()->first());
+        }
+
+        $s->at('2026-11-05 10:05')->confirmHitPayBankDate($early, '2026-10-31');
+        $october = $s->at('2026-11-05 10:10')->closeMonth(2026, 10);
+
+        $this->assertSame(2, $s->hitPaySettledCount());
+        $this->assertSame(0, $october->gap_sen, json_encode($october->equation));
+
+        // HitPay turns it paid a day later; the sync leaves the recorded payout alone.
+        $s->hitPayMarksPaid($early);
+        $s->at('2026-11-06 18:00')->syncHitPay();
+        $this->assertSame(2, $s->hitPaySettledCount());
+    }
+
+    /**
      * ADR-083 2026-12-09 addendum, decisions 4–7, 18, 24, 28: each close
      * freezes a balanced journal; its profit and loss is the month's net
      * result; summed from September, every balance-sheet account equals the

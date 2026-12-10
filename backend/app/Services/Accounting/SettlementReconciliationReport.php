@@ -2,10 +2,10 @@
 
 namespace App\Services\Accounting;
 
-use App\Models\SettledTransaction;
 use App\Models\MembershipCheckoutAttempt;
 use App\Models\Order;
 use App\Models\PaymentSettlement;
+use App\Models\SettledTransaction;
 use App\Models\WalletTopupAttempt;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -48,7 +48,7 @@ final class SettlementReconciliationReport
             'gross_mismatch' => $t->matched_type !== null && $t->local_gross_sen !== null && $t->local_gross_sen !== $t->amount_sen,
         ])->values()->all();
 
-        $settlements = PaymentSettlement::query()->whereIn('id', $transactions->pluck('payment_settlement_id')->unique())->get(['id', 'date_from', 'date_to', 'actual_bank_amount_sen'])->keyBy('id');
+        $settlements = PaymentSettlement::query()->whereIn('id', $transactions->pluck('payment_settlement_id')->unique())->get(['id', 'date_from', 'date_to', 'arrival_date', 'bank_credited_on', 'adjustment_sen', 'status', 'accept_note', 'actual_bank_amount_sen'])->keyBy('id');
         $payouts = $transactions->groupBy('payment_settlement_id')
             ->map(fn (Collection $group, $settlementId) => [
                 'settlement_id' => (int) $settlementId,
@@ -56,7 +56,14 @@ final class SettlementReconciliationReport
                 'transactions' => $group->count(),
                 'gross_sen' => (int) $group->sum('amount_sen'),
                 'fee_sen' => (int) $group->sum('fee_sen'),
-                'net_sen' => (int) $group->sum('net_amount_sen'),
+                // ADR-022 2026-12-10 addendum, decision 7: what reached the bank, the rows' net plus the
+                // settlement's own adjustment (a waived fee), so the line ticks against the statement.
+                'net_sen' => (int) $group->sum('net_amount_sen') + (int) ($s?->adjustment_sen ?? 0),
+                'adjustment_sen' => (int) ($s?->adjustment_sen ?? 0),
+                'arrival_date' => $s?->arrival_date?->toDateString(),
+                'bank_credited_on' => $s?->bank_credited_on?->toDateString(),
+                'status' => $s?->status,
+                'accept_note' => $s?->accept_note,
                 'bank_amount_recorded_sen' => $s?->actual_bank_amount_sen,
             ])->values()->all();
 

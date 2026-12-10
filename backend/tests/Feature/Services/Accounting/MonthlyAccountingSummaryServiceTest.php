@@ -65,7 +65,8 @@ class MonthlyAccountingSummaryServiceTest extends TestCase
 
         SettledTransaction::query()->create([
             'gateway' => 'chip', 'transaction_id' => "tx-{$from}-{$to}", 'payment_ref' => "tx-{$from}-{$to}",
-            'local_fee_sen' => $ourFee,
+            // A matched row always carries our gross (ADR-022 2026-12-10 addendum: gain/loss reads it).
+            'local_gross_sen' => 1000, 'local_fee_sen' => $ourFee,
             'amount_sen' => 1000, 'fee_sen' => $chipFee, 'net_amount_sen' => 1000 - $chipFee,
             'acquirer' => 'fpx', 'settled_on' => $to,
             'payment_settlement_id' => $settlement->id,

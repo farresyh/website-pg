@@ -5,6 +5,8 @@ namespace App\Services\Accounting;
 use App\Models\AccountingPeriodClose;
 use App\Models\BudgetEnvelope;
 use App\Models\CashAccount;
+use App\Models\GatewayPayout;
+use App\Models\PaymentSettlement;
 use App\Services\Backup\BackupFailureAlerter;
 use App\Services\Campaign\CampaignFeeSchedule;
 use App\Services\Fulfillment\LateFailureReopenService;
@@ -45,6 +47,7 @@ final class MonthCloseService
         private readonly MonthEndPackService $packs,
         private readonly MarketingVoucherCost $marketingVouchers,
         private readonly CloseJournal $journal,
+        private readonly GatewayPayoutSyncService $payouts,
     ) {}
 
     /** @return array<string, mixed> */
@@ -85,6 +88,8 @@ final class MonthCloseService
             'warnings' => $warnings,
             'blocked_reason' => $close === null ? $this->blockedReason($year, $month, $proofGaps) : null,
             'proof_gaps' => $proofGaps,
+            // ADR-022 2026-12-10 addendum, decision 12: the payouts the close waits for, each linked on the page.
+            'payouts_to_record' => $close === null ? $this->payoutsToRecord($year, $month) : [],
             'operating_profit_sen' => $lines['operating_profit_sen'],
             'prior_adjustment_sen' => $prior,
             // When the earlier months' figures were last checked; null when any was computed now.
@@ -127,6 +132,15 @@ final class MonthCloseService
     {
         // ADR-153 decision 6: outside the close's envelope lock, which must never be held while a voucher is locked.
         $this->marketingVouchers->sweepExpired();
+
+        // ADR-022 2026-12-10 addendum, decision 4: every synced gateway's payouts read now, not at the last
+        // daily run, so a forgotten Sync now or a silently failing job can't reach the books.
+        try {
+            $this->payouts->syncAll();
+        } catch (\Throwable $e) {
+            report($e);
+            $this->reject('period', 'The gateway payouts could not be read, so the month cannot close yet: '.$e->getMessage());
+        }
 
         return DB::transaction(function () use ($year, $month, $allocationLines, $cashBalances, $gapNote, $adminUserId) {
             // Serialises with every envelope posting, so a double-clicked close can't pass the checks twice.
@@ -270,6 +284,19 @@ final class MonthCloseService
             return 'Resend or compensate the reopened order'.($reopened->count() > 1 ? 's' : '').' first: '.$reopened->implode(', ').'.';
         }
 
+        // ADR-022 2026-12-10 addendum, decision 4a: every payout created in the month or before is recorded.
+        if (($payouts = $this->payoutsToRecord($year, $month)) !== []) {
+            return sprintf('%d gateway payout%s created by the end of %s %s not recorded yet: %s. Confirm the bank date of each near the month end, or see why it is waiting, in the list below.', count($payouts), count($payouts) === 1 ? '' : 's', self::label($year, $month), count($payouts) === 1 ? 'is' : 'are', implode(', ', array_map(fn (array $p) => $p['label'], $payouts)));
+        }
+
+        // Decision 4b: a settlement dated in the month that doesn't reconcile is accepted, with a note, first.
+        $monthStart = Carbon::create($year, $month, 1)->toDateString();
+        $monthEnd = Carbon::create($year, $month, 1)->endOfMonth()->toDateString();
+        $variances = PaymentSettlement::query()->where('status', 'variance')->where('date_from', '<=', $monthEnd)->where('date_to', '>=', $monthStart)->orderBy('id')->pluck('id');
+        if ($variances->isNotEmpty()) {
+            return 'Accept, with a note, each payment settlement that does not reconcile: '.$variances->map(fn (int $id) => "#{$id}")->implode(', ').'.';
+        }
+
         // ADR-083 2026-11-25 addendum, decision 5: every record that moved real money has its proof or a written reason.
         // No list given (the close itself): ask R2 for every file, not what the page remembered.
         $gaps = $proofGaps ?? $this->evidence->gapsFor($year, $month, fresh: true);
@@ -279,6 +306,28 @@ final class MonthCloseService
         $names = implode(', ', array_map(fn (array $g) => sprintf('%s #%d (%s)', $g['subject_label'], $g['subject_id'], $g['problem'] === 'file_missing' ? 'file missing' : 'no proof'), $gaps));
 
         return sprintf('%d money record%s in %s %s no proof: %s. Attach the receipt, or write why there is none, in the list below.', count($gaps), count($gaps) === 1 ? '' : 's', self::label($year, $month), count($gaps) === 1 ? 'has' : 'have', $names);
+    }
+
+    /**
+     * Decision 4a's list: payouts created by the month's end (KL) and not recorded.
+     *
+     * @return list<array{id: int, gateway: string, external_id: string, amount_sen: ?int, status: string, arrival_date: ?string, needs_bank_date: bool, unrecordable_reason: ?string, label: string}>
+     */
+    private function payoutsToRecord(int $year, int $month): array
+    {
+        $toExclusive = Carbon::create($year, $month, 1, 0, 0, 0, MalaysiaTime::TIMEZONE)->addMonthNoOverflow();
+
+        return $this->payouts->unrecordedBefore($toExclusive)->map(fn (GatewayPayout $p) => [
+            'id' => $p->id,
+            'gateway' => $p->gateway,
+            'external_id' => $p->external_id,
+            'amount_sen' => $p->amount_sen,
+            'status' => $p->status,
+            'arrival_date' => $p->arrival_date?->toDateString(),
+            'needs_bank_date' => GatewayPayoutSyncService::needsBankDate($p),
+            'unrecordable_reason' => $p->unrecordable_reason,
+            'label' => sprintf('%s RM%s (arrival %s)', MonthEndPackLabels::gatewayName($p->gateway), number_format(($p->amount_sen ?? 0) / 100, 2), $p->arrival_date?->toDateString() ?? 'unknown'),
+        ])->values()->all();
     }
 
     /**

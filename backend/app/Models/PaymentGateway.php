@@ -15,6 +15,8 @@ class PaymentGateway extends Model
         'gateway_key',
         'api_config',
         'settlement_alert_days',
+        'last_synced_at',
+        'last_sync_balance_sen',
     ];
 
     /** ADR-022 2026-12-04 addendum, decision 25: CHIP's agreed 3 days, until the panel says otherwise. */
@@ -27,6 +29,8 @@ class PaymentGateway extends Model
     protected $casts = [
         'api_config' => 'encrypted:array',
         'settlement_alert_days' => 'integer',
+        'last_synced_at' => 'datetime',
+        'last_sync_balance_sen' => 'integer',
     ];
 
     public static function settlementAlertDays(string $gatewayKey): int

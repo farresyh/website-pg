@@ -2,15 +2,15 @@
 
 namespace App\Services\Supplier\Digiflazz\Seller;
 
-use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
 
 /**
  * ADR-146 decision 12: the Digiflazz buyer panel's own JSON API, read with
- * the founder's pasted session cookie (decision 8). Shapes read live
+ * the founder's own Chrome session (2026-12-10 addendum: every call goes
+ * through PanelRelay to the extension, since Cloudflare blocks the
+ * server; the session and its cookies never leave Chrome). Shapes read live
  * 2026-11-23. Every call, GET included, needs the page's CSRF token, so the
  * client reads it from the product page first. Calls are paced; a 429 backs
  * off a bounded number of times; anything else unexpected throws
@@ -19,12 +19,8 @@ use Illuminate\Support\Sleep;
  * 2026-11-29): the product row as listed, its seller fields replaced by the
  * chosen seller SKU's row, POSTed to `update/multiple`. GET and POST share
  * one paced request path (S6), since Digiflazz allows automated use only
- * when it is not called too fast (S4).
- *
- * The panel renews its 48-hour session on every page with fresh cookies
- * (laravel_token, session, XSRF; checked live 2026-11-28). The client keeps
- * them like a browser does, and `cookie()` hands them back for the
- * optimizer to store, so the session lasts as long as the runs keep going.
+ * when it is not called too fast (S4). Every path called here must be on
+ * the extension's allowlist (PanelRelayAllowlistTest).
  */
 final class PanelClient
 {
@@ -40,25 +36,7 @@ final class PanelClient
 
     private ?string $csrf = null;
 
-    /** @var array<string, string> cookie name => value, in the order first seen */
-    private array $cookies = [];
-
-    public function __construct(string $cookie)
-    {
-        foreach (explode(';', $cookie) as $pair) {
-            [$name, $value] = array_pad(explode('=', trim($pair), 2), 2, '');
-
-            if ($name !== '') {
-                $this->cookies[$name] = $value;
-            }
-        }
-    }
-
-    /** The cookies as they stand now, renewals included, as a Cookie header. */
-    public function cookie(): string
-    {
-        return implode('; ', array_map(fn ($name, $value) => "{$name}={$value}", array_keys($this->cookies), $this->cookies));
-    }
+    public function __construct(private readonly PanelRelay $relay) {}
 
     /**
      * Every SKU in the panel's Games category (all our Digiflazz packages
@@ -202,8 +180,7 @@ final class PanelClient
         foreach ([...self::BACKOFF_SECONDS, null] as $backoff) {
             Sleep::for(self::PACE_MS)->milliseconds();
 
-            $request = $this->request()->withHeaders(['X-CSRF-TOKEN' => $this->csrf, 'Accept' => 'application/json', 'X-Requested-With' => 'XMLHttpRequest']);
-            $response = $method === 'post' ? $request->post(self::BASE_URL.$path, $data) : $request->get(self::BASE_URL.$path, $data);
+            $response = $this->relay->send($method, $path, $data, ['X-CSRF-TOKEN' => $this->csrf, 'Accept' => 'application/json', 'X-Requested-With' => 'XMLHttpRequest']);
 
             if ($response->status() !== 429 || $backoff === null) {
                 break;
@@ -213,8 +190,6 @@ final class PanelClient
         }
 
         if ($refuse !== null && $response->status() === $refuse) {
-            $this->keepCookies($response);
-
             return $response;
         }
 
@@ -225,7 +200,7 @@ final class PanelClient
 
     private function readCsrf(): string
     {
-        $response = $this->request()->get(self::BASE_URL.'/buyer-area/product');
+        $response = $this->relay->send('get', '/buyer-area/product');
         $this->guard($response, 'product page');
 
         // Attribute order is the page's choice.
@@ -238,7 +213,6 @@ final class PanelClient
 
     private function guard(Response $response, string $step): void
     {
-        $this->keepCookies($response);
         $status = $response->status();
 
         // Laravel answers an expired session with 401/419 on the API and a redirect to login on a page.
@@ -246,52 +220,13 @@ final class PanelClient
             throw PanelException::sessionExpired($status);
         }
 
+        // Cloudflare's check, which Chrome could not pass by itself (the extension reloads the tab once first).
+        if ($status === 403 && $response->header('cf-mitigated') !== '') {
+            throw PanelException::challenge();
+        }
+
         if (! $response->successful()) {
             throw PanelException::shape($step, "HTTP {$status}");
         }
-    }
-
-    /**
-     * ponytail: one host, every cookie on path `/`, so a name => value map is
-     * the whole jar. A cookie set to expire (Max-Age <= 0, or an Expires in
-     * the past) is dropped, as a browser would.
-     */
-    private function keepCookies(Response $response): void
-    {
-        foreach ($response->toPsrResponse()->getHeader('Set-Cookie') as $header) {
-            $parts = explode(';', $header);
-            [$name, $value] = array_pad(explode('=', trim(array_shift($parts)), 2), 2, '');
-
-            if ($name === '') {
-                continue;
-            }
-
-            $expired = false;
-
-            foreach ($parts as $attribute) {
-                [$key, $arg] = array_pad(explode('=', trim($attribute), 2), 2, '');
-                $key = strtolower($key);
-
-                if ($key === 'max-age') {
-                    $expired = (int) $arg <= 0;
-                    break; // Max-Age wins over Expires.
-                }
-
-                if ($key === 'expires' && ($at = strtotime($arg)) !== false) {
-                    $expired = $at <= time();
-                }
-            }
-
-            if ($expired) {
-                unset($this->cookies[$name]);
-            } else {
-                $this->cookies[$name] = $value;
-            }
-        }
-    }
-
-    private function request(): PendingRequest
-    {
-        return Http::withHeaders(['Cookie' => $this->cookie()])->withoutRedirecting()->timeout(30);
     }
 }

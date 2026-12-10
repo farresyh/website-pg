@@ -96,7 +96,9 @@ trait MoneyFlows
     /** CHIP's paid callback with its own paid time and fee (ADR-127 F1, F2), for an order, a membership or a wallet top-up. */
     private function chipPaid(string $paymentId, ?string $reference, int $totalSen): void
     {
-        $this->call('POST', '/api/webhooks/chip', [
+        // The order's own gateway (ADR-022 2026-12-10 addendum: Touch 'n Go pays through HitPay); the fake reads both alike.
+        $gateway = Order::query()->where('payment_ref', $paymentId)->value('payment_gateway') ?? 'chip';
+        $this->call('POST', "/api/webhooks/{$gateway}", [
             'event_type' => 'purchase.paid',
             'id' => $paymentId,
             'reference' => $reference,
@@ -131,7 +133,7 @@ trait MoneyFlows
     {
         $settled = SettledTransaction::query()->pluck('transaction_id')->all();
         $rows = [
-            ...Order::query()->where('payment_status', PaymentStatus::Paid->value)->where('is_test', false)
+            ...Order::query()->where('payment_gateway', 'chip')->where('payment_status', PaymentStatus::Paid->value)->where('is_test', false)
                 ->whereNotNull('payment_ref')->where('final_amount', '>', 0)->where('paid_at', '<=', now())->whereNotIn('payment_ref', $settled)
                 ->get()->map(fn (Order $o) => ['id' => $o->payment_ref, 'reference' => $o->reference_number, 'amount_sen' => $o->final_amount, 'fee_sen' => $o->gateway_fee_sen, 'paid' => $o->paid_at]),
             // A membership or a top-up is dated by its ledger fact (ADR-127 F5), as paidButNotSettled reads it.

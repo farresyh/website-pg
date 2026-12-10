@@ -720,7 +720,7 @@ WhatsApp group, ADR-125) and the joki assignment pool (ADR-126).
 - **The CS assistant** (ADR-136) runs in **Shadow** since 2026-11-04: it drafts and never sends, until a category meets the Live gate (§16 item 158).
 - **Joki MLBB** (ADR-126): PekanGame's own switch is on but the global switch is off, so no brand sells joki (checked 2026-11-22).
 - **PekanClip** (ADR-148): sign-ups closed (`clipper_signups_open` off); launch checklist §16 item 203.
-- **Digiflazz seller optimizer** (ADR-146): mode `live` since 2026-11-29 for MLBB Malaysia, MLBB Indonesia and PUBG Mobile Global; every other game is reported only (Manual) (§16 item 200).
+- **Digiflazz seller optimizer** (ADR-146): 37 games on Auto (prod, 2026-12-09). Mode `off` since 2026-12-10: Cloudflare blocks the server from the buyer panel, and the Chrome relay that replaces the server's direct calls is on staging (§16 item 219).
 - **Reseller dormancy** (ADR-142) is on since 2026-11-17: a reseller with no transaction is warned on day 4 and deactivated on day 7.
 - **The reseller rebate** (ADR-139): the first ladder is in effect since 2026-12-01.
 - **Storefront tracking** (ADR-151): PekanGame has GA4, Meta, TikTok and Clarity; no other brand has IDs (§16 item 209).
@@ -738,7 +738,13 @@ account; PekanGame's own sales stay supported, and the founder confirmed with
 CHIP that PajoStore may collect payments (2026-11-11). A reseller only buys
 stock through a Purchase Balance top-up. Switch history: build-log.
 
-**Latest release 2026-12-08 (`staging`→`main`, PR #1015, founder asked).** Merge `59c1ea31`, box release `85094199` (deployed by hand from Forge: GitHub created no `push` run for the merge), one migration: #1008/#1009, the Accounting Overview, the Monthly Summary in sections and the month close as steps, with settlement counts and a "With a difference" filter (ADR-083 2026-12-07 addendum); #1007, Settings in four tabs, and the reseller reactivation number is now the brand's support WhatsApp number (column dropped); #1006, the campaigns Active / Ended pill; #1005, the membership quota reset date; #1010–#1014, the whole admin off TailAdmin onto the tokens, held by a test (ADR-104 2026-12-08 addendum); #1004, the #1003 release record. Before it: #1003 (2026-12-07, marketing vouchers, partial member quota, membership page v3.1). Details and prod checks: `build-log.md`.
+**Latest release 2026-12-09 (`staging`→`main`, PR #1031, founder asked).** Merge `687e8cbd`, box release `85275361`, four additive migrations. It shipped:
+- #1026–#1030: item 218, the accountant's books. Each close freezes a summary journal, there is a Chart of accounts tab, and the month-end pack gains `00-for-the-accountant/` (README, journal, trial balance, profit and loss, balance sheet, cash flow, bank reconciliation).
+- #1021: item 150, Membership and Night Market shown to Standard-price buyers, switched on.
+- #1022: customer emails in black.
+- #1018: PekanClip 4:3 covers.
+
+Before it: #1015 (2026-12-08, Accounting Overview, Settings tabs, the admin off TailAdmin). Details and prod checks: `build-log.md`.
 
 **Not yet seen on prod:**
 - the first rebate month and claim (ADR-139, from 2026-12-01);
@@ -794,7 +800,7 @@ Status: 🟢 built and in use · 🟡 built, not fully in use (the row says what
 | Games & Packages (GAME-1..11) | 🟢 GAME-1..11 (GAME-12 dropped). A game or package with order history can't be deleted (ADR-119). Login games have manual packages at an agreed cost (ADR-125). | ADR-029, ADR-119, ADR-125 |
 | Combo Package | 🟢 Several packages sold as one SKU (up to 5 legs). The price is the sum of the legs or an override, never below cost. Each leg has its own references and attempts. A partial delivery is settled by voucher or wallet refund, with a real-cost residual. Combos follow their components on and off, and a component's markup reprices them. Editing a combo's legs is parked (§16). | ADR-028, ADR-046, ADR-094, ADR-106, ADR-107 |
 | Price Sync (SYNC-1..6) | 🟢 Raw sync, then promote to catalog. Price propagation and a sanity guard: floor, held drops, mass-change and status breakers. FX at the landed cost rate (ADR-134). A package goes on only through `PackageActivation`. Partial runs and a stale-supplier email; Product Manager relinks. Under ADR-147, one `PackageAvailability` seam ranks packages on every channel with the supplier cutoff as a preference, and a package resells at the first sync that sees it active. A confirmed seller-unavailable failure fails over once to a sibling; rc 58 holds an order up to 120 min. Failover has run on prod (8 times by 2026-12-06); a hold has not yet happened (§14). | ADR-015/016, ADR-025, ADR-033, ADR-034, ADR-067, ADR-134, ADR-138, ADR-147 |
-| Digiflazz Seller Optimizer | 🟢 Mode `live` since 2026-11-29. `app:optimize-digiflazz-sellers` reads the buyer panel at 06:00, 19:00 and 23:00 MYT and saves each SKU's cheapest available seller for games set to Auto or Trusted list; Manual games are reported only. Settings: `/middleware/seller-optimizer`. Which games are Auto: §14. Open work: §16 item 200. | ADR-146 |
+| Digiflazz Seller Optimizer | 🟡 Picks each SKU's cheapest available seller in the Digiflazz buyer panel at 06:00, 19:00 and 23:00 MYT and saves it for games set to Auto or Trusted list; Manual games are reported only. Settings: `/middleware/seller-optimizer`. Which games are Auto: §14. The panel sits behind a Cloudflare challenge the server can't pass, so every panel call goes through the PekanGame Seller Relay Chrome extension (`seller-relay-extension/`) in the founder's own Chrome: the schedule and Run now queue a run, which starts once a registered Chrome is ready and waits up to 3 hours for one. No panel cookie is stored on the server. Mode `off` until the extension is installed and a Dry run checks out (§16 item 219). | ADR-146 |
 | Supplier Management (SUPP-1..5) | 🟢 CRUD, encrypted credentials, balance refresh. One low-balance rule, `SupplierBufferService` (ADR-115), drives the chip, the Dashboard, `/admin/balance` and a daily email. Switching an API supplier off takes its packages and combos off sale. A manual supplier can be on only with an active WhatsApp group (`/admin/suppliers`). | ADR-046, ADR-069, ADR-115, ADR-125, ADR-138 |
 | Orders Management (ORD-1..11) | 🟢 Checkout and fulfilment, Resend (one seam), ORD-10 reconciliation, manual Check from Supplier/Gateway, one compensation guard. KPI cards, toolbar and Excel export; Processing = processing + pending, with a Payment filter. A manual queue handles manual-supplier orders. A late supplier result is kept, emailed and shown, and every reference sent is registered. A super admin can reopen a delivered order or combo leg that the supplier failed late. A daily email lists deliveries at a loss. | ADR-017, ADR-024, ADR-026, ADR-092, ADR-096, ADR-102, ADR-103, ADR-105, ADR-106, ADR-108, ADR-111, ADR-125 |
 | Reports (RPT-1..4) | 🟢 7 tabs: paid sales with a Bridge to Accounting; ledger profit filed by recognition; Compare on every tab; channels, including API vs Bot; failed and compensated; the rebate line; best sellers by product snapshot. An affiliate's figures are its storefront orders only. LLM assistant at `/admin/reports/assistant` (super_admin). | ADR-086, ADR-087, ADR-088, ADR-104, ADR-127 |
@@ -823,7 +829,7 @@ Status: 🟢 built and in use · 🟡 built, not fully in use (the row says what
 | Joki MLBB | 🟡 Built, not on sale: the global switch is off (§14). Rank boosting from Epic up through the one checkout, an assignment pool of penjoki, progress updates, Admin → Joki, the `/joki` calculator. | ADR-126 |
 | Partner portal UI | 🟢 On the ADR-104 tokens and the admin's generated `components/ui` kit. Grouped nav shell, dashboards, orders, Purchase Balance, earnings, withdrawal, settings, forgot password. | ADR-104, ADR-112, ADR-128, ADR-131 |
 | Partner onboarding | 🟢 Public application on `onboarding.` (`/apply`, `/onboard/[token]`) with Turnstile and private KYC documents. Admin → Partners → Applications. Approval provisions the account through `ResellerProvisioningService`; a readiness checklist shows in the portal. Applications open: §14. | ADR-133 |
-| Internal Accounting (supplier ledger, settlements, month close) | 🟢 An Accounting Overview is the landing page: one month's revenue and operating profit (compared only between closed months), a six-month trend from closed months, a Needs attention list, where the money is as of the latest close, and the envelopes. The Monthly Summary draws its lines in the backend's four sections (profit and loss, money moved, spent from envelopes, balances), with a flat Bukku view, and the month close as numbered steps. Every Accounting page is on the ADR-104 tokens and the kit, and the admin's colour-class test keeps the old classes out of its folders. Supplier transfers and an append-only foreign-currency supplier ledger (moving-average cost), with supplier balance readings beside the ledger. Envelope Ledger postings; Transaction Register. The Monthly Summary has a month close: proof gate, frozen position, a frozen summary journal for the accountant (refused when it does not reconcile to the cash equation; its account codes, names and the first financial year end are set on the Chart of accounts tab; the pack carries the journal, trial balance, profit and loss, balance sheet, cash flow statement and bank reconciliation drawn from it), a month-end pack for the accountant, and a closed-month watch. The cash equation shows unsettled payments per gateway; KOL fees and PekanClip lines are included. Payment Settlements is one core with a tab per gateway, a count of settlements by status and an All / With a difference filter: CHIP by upload; the HitPay sync is §16 item 212. Closed months: §14. | ADR-083, ADR-110, ADR-118, ADR-127, ADR-134, ADR-135, ADR-152 |
+| Internal Accounting (supplier ledger, settlements, month close) | 🟢 An Accounting Overview is the landing page: one month's revenue and operating profit (compared only between closed months), a six-month trend from closed months, a Needs attention list, where the money is as of the latest close, and the envelopes. The Monthly Summary draws its lines in the backend's four sections (profit and loss, money moved, spent from envelopes, balances), with a flat Bukku view, and the month close as numbered steps. Every Accounting page is on the ADR-104 tokens and the kit, and the admin's colour-class test keeps the old classes out of its folders. Supplier transfers and an append-only foreign-currency supplier ledger (moving-average cost), with supplier balance readings beside the ledger. Envelope Ledger postings; Transaction Register. The Monthly Summary has a month close: proof gate, frozen position, a frozen summary journal for the accountant (refused when it does not reconcile to the cash equation; its account codes, names and the first financial year end are set on the Chart of accounts tab; the pack carries the journal, trial balance, profit and loss, balance sheet, cash flow statement and bank reconciliation drawn from it), a month-end pack for the accountant, and a closed-month watch. The cash equation shows unsettled payments per gateway; KOL fees and PekanClip lines are included. Payment Settlements is one core with a tab per gateway, a count of settlements by status and an All / With a difference filter: CHIP by upload; HitPay by a daily payout sync (and Sync now) booked on the bank statement's date: its tab lists the payouts, and one in the month-end window is recorded when the founder confirms its bank date. A settlement that does not reconcile is accepted with a note (a Super Admin can undo it) before its month closes; the close lists the payouts it waits for. Closed months: §14. | ADR-083, ADR-110, ADR-118, ADR-127, ADR-134, ADR-135, ADR-152 |
 | Balance / Wallet Visibility | 🟢 `/admin/balance`: supplier balances (a manual supplier shows its funding-ledger balance) and every reseller's Purchase Balance, with the ADR-115 buffer rule. | ADR-046, ADR-073, ADR-115 |
 | Action feedback (toasts) | 🟢 One PrimeReact toaster with a `notify` facade, generated into the portal. A money-action failure is sticky; field validation stays inline. | ADR-129 |
 | Admin list loading | 🟢 Every admin list loads through `useListQuery`, with skeleton rows (`admin/src/lib/table-loading.test.ts`). | ADR-038, ADR-104 |
@@ -864,21 +870,22 @@ before building.
 
 **C. Founder actions (no code)**
 - **203** PekanClip launch ([ADR-148](./adr/ADR-148-campaign-clippers.md)): all eight build PRs are released and the site is public with sign-ups closed; launch waits on TikTok App Review, a YouTube build and its audit, Search Console, and the accountant's answers (security review and SEO/GEO released in #993). Details below.
-- **85** Membership WhatsApp reminder: released with its switch off; the founder switches it on and opts in from a real member, then a release drops `night_market_alerts`. Details below.
+- **85** Membership WhatsApp reminder: released, switch on; the drop of `night_market_alerts` is on staging. Open: the first real member's opt-in and reminder, checked in the database. Details below.
 - **158** Grade the CS assistant's drafts; PR 4 (Live) is built once a category meets the Live gate ([ADR-136](./adr/ADR-136-customer-support-assistant.md)). Details below.
 - **11** Sentry (error tracking) is still not set up. Details below.
 
 **D. Waiting on a trigger: don't build early**
 - **206** e-Invoicing: exempt below RM3M a year (accountant, 2026-12-09); revisit as annual turnover nears RM3M or when a reseller asks for an invoice. Details below.
-- **212** HitPay payout sync (PR 3b, [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md)): the first two payouts exist (read 2026-12-08); their real fields differ from the design, so PR 3b needs an ADR-022 addendum and a grill first, after the 2026-12-09 payout shows its arrived status. Details below.
+- **212** HitPay payout sync (PR 3b, [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-10 addenda): 3b-1 (backend and books) and 3b-2 (the admin screens) built, on staging; to release before the December close. Details below.
 - **202** Supplier cutoff and Price Sync revamp ([ADR-147](./adr/ADR-147-supplier-cutoff-and-price-sync-revamp.md)): the flap-churn review ran 2026-12-06 (no change needed); open only for the first real rc 58 hold. Details below.
-- **178** SEO Search Console checks on 2026-12-09 and 2027-01-06 ([ADR-140](./adr/ADR-140-seo-meta-strategy-and-game-content.md)). Details below.
+- **178** SEO Search Console: the last check is 2027-01-06 (the +4-week check ran 2026-12-09) ([ADR-140](./adr/ADR-140-seo-meta-strategy-and-game-content.md)). Details below.
 - **187** Night Market's six-week success check (ADR-141 decision 29), due about 2027-01-09. Details below.
 - **209** Tracking pixels for OhahaStore and SabiqMarket, only when they run their own ads ([ADR-151](./adr/ADR-151-storefront-tracking-redesign.md)). Details below.
 - **186** Player-ID check for Free Fire, Genshin, HSR and ZZZ stays off until RedxGame or another official checker gives access. Details below.
 - **162** Gamevion v2 API, when the founder decides to use Gamevion ([ADR-137](./adr/ADR-137-gamevion-v2-api.md)); needs a new API key and item 177 first. Details below.
 - **177** Gamevion's price sync no longer fits its 300 s job; fix before Gamevion is switched back on. Details below.
 - **169** Send `max_price` to suppliers for reseller-wallet orders only ([ADR-137](./adr/ADR-137-gamevion-v2-api.md) 2026-11-07 and 2026-11-15 addenda): losses over RM20 in a Malaysia month or over RM5 on one order; the daily loss email says when.
+- **219** Seller optimizer through the founder's Chrome ([ADR-146](./adr/ADR-146-digiflazz-seller-optimizer.md) 2026-12-10 addendum): Chrome relay on staging; next, install the extension, a Dry run with the founder watching, then Live. Details below.
 - **160** An admin editor for an affiliate's default OG image (ADR-060 2026-11-03 addendum), when an affiliate asks.
 - **139** FPX bank-down status on the bank grid (ADR-130 decision 9), only if real payments show customers failing at a down bank; advisory and fail-open.
 - **4** Bot-host resize, when capacity calls for it.
@@ -905,7 +912,7 @@ before building.
      Design: [ADR-154](./adr/ADR-154-multi-region-storefront.md), grilled in
      seven rounds and stress-tested by four code-trace forks (build-log
      2026-12-08). Open before or at the build:
-     - [ ] item 212's grill includes `settlement_currency` / `settlement_amount_minor` and the FX line
+     - [x] item 212's grill decided `settlement_currency` / `settlement_amount_minor` and the FX line are built with this item, where the first foreign charge exists (ADR-022 2026-12-10 addendum, decision 9); item 212 adds only a MYR `currency` column
      - [ ] Curlec's answers (international cards, USD, PayPal fees, 3D Secure, chargebacks) for phase 2; the founder sends the email
      - [ ] PHP (and SGD) membership prices: simulate on real data, then the founder sets them
      - [ ] lawyer: region clauses in Terms, Privacy and Refund Policy
@@ -1089,9 +1096,12 @@ before building.
     the Settings switch (off), the admin view. One release; then a later
     release drops `night_market_alerts`. Built 2026-11-29: PR 1 = #909, PR 2 =
     #910 (build-log 2026-11-29); released 2026-11-29 via #911 (switch off).
-    Open: founder switches it on (Settings → Customers & orders) and opts in from a
-    real member account; then a release that re-copies stragglers and drops
-    `night_market_alerts`.
+    The switch is on (checked 2026-12-09). The contract step is on staging
+    (build-log 2026-12-10): `night_market_alerts` is dropped; its 5 rows were
+    already in `message_subscriptions` with the same ids, unchanged since the
+    copy, so nothing was re-copied. Open: the first real opt-in (none of 24
+    active members by 2026-12-10; the founder has no active membership to test
+    with) and its reminder, checked in the database; then the item closes.
 
 104. **Reseller wallet top-up KPIs (founder, 2026-10-15) — design not started.**
     Nothing shows how often or how much Resellers top up their wallets. Today
@@ -1194,7 +1204,11 @@ before building.
      Discovery % rising, external links above 0. Closes after the +8-week check
      is in `docs/build-log.md`. The +2-week check ran 2026-11-26 (build-log):
      one game page indexed (MLBB Malaysia), Discovered 41→39, Discovery 7%,
-     5 external links but none to a game page.
+     5 external links but none to a game page. The +4-week check ran
+     2026-12-09 (build-log): 15 indexed, Discovered 35, three game pages
+     indexed (MLBB Malaysia, MLBB Indonesia, PUBG Mobile Global), Discovery
+     10%, the same 5 external links, none to a game page; clicks are almost
+     all brand queries.
 
 194. **Leader and agents on a Telegram bot** ([ADR-143](./adr/ADR-143-leader-agent-telegram-bot.md), Proposed,
      founder, 2026-11-18). A reseller with the Leader feature recruits agents
@@ -1283,12 +1297,11 @@ before building.
      frozen journal, trial balance, profit and loss and balance sheet, the
      chart-of-accounts tab, the close guard and the unmapped-key test. The
      journal seam may land with PR 2, which reads it.
-     **State (2026-12-09):** PR 3 and PR 2 are on `staging` (#1026–#1029:
-     journal seam, Chart of accounts tab, trial balance, profit and loss,
-     balance sheet, cash flow statement, bank reconciliation; not
-     released). PR 1, the README, is built on `feature/accountant-readme`
-     and its text was approved by the founder (decision 35)
-     (build-log 2026-12-09).
+     **State (2026-12-09):** all three PRs built and released in #1031
+     (#1026–#1030; the README's text approved by the founder, decision
+     35). Open: the founder's questions above, and item 212's HitPay
+     payouts recorded before the December close (decision 33) (build-log
+     2026-12-09).
 
 
 212. **Touch 'n Go through HitPay, and gateway-neutral payment and settlement seams**
@@ -1308,8 +1321,6 @@ before building.
      12-09), because real charges lack `payout_id`, `all_inclusive_fee` and
      `refunded_amount` until then. HitPay support confirmed on 2026-12-05
      that no Reserve is held on the account (they notify if that changes).
-     Before PR 3b the founder ticks the Payout Created event on the HitPay
-     webhook.
      **Read 2026-12-08 (read-only API, build-log 2026-12-08):** two payouts,
      RM424.51 (arrival 2026-12-08, 11 charges including the RM1 test) and
      RM1,697.15 (arrival 2026-12-09, 25 charges), both `request_pending`
@@ -1323,13 +1334,52 @@ before building.
      account's first five transactions (founder; the five fees sum to
      exactly RM0.85), so four orders' stored fees are high by RM0.84 in
      total, a variance the import must show, not correct.
+     **Read 2026-12-09 (build-log 2026-12-09):** payout a366847d reached
+     the bank on 2026-12-08 at 18:37 by IBG (exactly RM424.51, founder) and
+     turned `paid` on 12-09 at 15:06, about 20 hours later; `reference`
+     stays null. So far: sales on day D, payout created D+2 at 09:30,
+     `arrival_date` D+3, money the same evening, `paid` the day after. The
+     arrived status is `paid`, and `arrival_date`, not the status change,
+     matches the bank. Payout 2 (arrival 12-09) was not in the bank by
+     21:00 that day.
+     **Designed 2026-12-10** ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md)
+     2026-12-10 addendum, build-log 2026-12-10): payouts 2 and 3 are both on
+     the Maybank statement on 12-09 at 21:51, so payout 3 arrived a day
+     before its `arrival_date`; neither `arrival_date` nor the `paid` change
+     is the statement date. The book date is the statement's, confirmed only
+     near a month end; the Payout Created webhook is dropped (the founder
+     need not tick it); charges page by `next_cursor` only.
+     **3b-1 built (2026-12-10, build-log):** the daily sync, `gateway_payouts`,
+     Confirm bank date, Accept, the close guard, gain/loss by row, the
+     alerts, the pack's payout columns; the API endpoints are there, the
+     admin screens are 3b-2. Released together with 3b-2.
+     **3b-2 built (2026-12-10, build-log):** the HitPay tab's payout list,
+     Sync now and Confirm bank date; Accept / undo on the settlement page;
+     the close's list of payouts to record.
+
+219. **Seller optimizer through the founder's Chrome (found 2026-12-09, designed and built 2026-12-10).**
+     Since run 61 (2026-12-09 11:00 UTC), `member.digiflazz.com` answers
+     403 with `cf-mitigated: challenge` to the box. On 2026-12-10 Digiflazz
+     said it has no seller-selection API and cannot whitelist our IP for the
+     panel, and suggested Chrome; `chrome-headless-shell` on the box met a
+     Turnstile. The founder set the mode to `off` the same day. The
+     [ADR-146](./adr/ADR-146-digiflazz-seller-optimizer.md) 2026-12-10
+     addendum sends every panel call through a Chrome extension in the
+     founder's own browser (`seller-relay-extension/`); it never solves a
+     Cloudflare check. **Built, on staging.** Next, after release: the
+     founder adds a Chrome on `/middleware/seller-optimizer`, installs the
+     extension in a "PekanGame Bot" Chrome profile with Windows Task
+     Scheduler waking the PC before each run, then a Run now in Dry run is
+     compared with run #60 (1,261 SKUs), then Live with a first run in
+     daytime. Close when Live runs complete through Chrome for a week.
+     Evidence: build-log 2026-12-09 and 2026-12-10.
 
 ## Recently closed (full detail in `docs/build-log.md` or, before 2026-11-20, `docs/build-log-archive.md`; why in `docs/adr.md`)
 
 - **217** 2026-12-08: order payment receipt by email ([ADR-116](./adr/ADR-116-customer-order-notifications-over-whatsapp.md)): released #985 and #988, switched on 2026-12-06; the founder turned CHIP's "Notify customers about successful payments" off on 2026-12-08. Details: build-log 2026-12-06 and 2026-12-08.
 - **200** 2026-12-08: seller optimizer rollout ([ADR-146](./adr/ADR-146-digiflazz-seller-optimizer.md)): the founder retired the PC script and relies on the optimizer; 12 games on Auto, and the founder is switching on the 25 Digiflazz games without a policy. Rapid Reloads (@csrapidreloads) holds no SKU since 2026-12-01; PUBG in December 339 delivered, 1 failed. Details: build-log 2026-12-08.
 - **108** 2026-12-08: Turnstile hostnames for affiliate domains ([ADR-123](./adr/ADR-123-public-game-id-checker.md)): not built, by the founder's decision; a new affiliate custom domain is still added to the widget ("PekanGame Game ID Checker", 5 of 10 hostnames) by hand in Cloudflare, or the ID checker on that domain fails closed (checkout unaffected). Details: build-log 2026-12-08.
-- **150** 2026-12-08: Membership and Night Market shown to Standard-price buyers ([ADR-055](./adr/ADR-055-membership-upsell-promo-card.md) 2026-12-08 addendum, grilled and stress-tested). A card on the order status page once delivered, and one line in the payment receipt email and the WhatsApp delivered receipt (lawyer confirmed, no separate opt-in), all from `BuyerPromo`. Review the join and opt-in rate four weeks after release. Details: build-log 2026-12-08.
+- **150** 2026-12-08: Membership and Night Market shown to Standard-price buyers ([ADR-055](./adr/ADR-055-membership-upsell-promo-card.md) 2026-12-08 addendum, grilled and stress-tested). A card on the order status page once delivered, and one line in the payment receipt email and the WhatsApp delivered receipt (lawyer confirmed, no separate opt-in), all from `BuyerPromo`. Released in #1031 (2026-12-09); review the join and opt-in rate four weeks after, about 2027-01-06. Details: build-log 2026-12-08.
 - **195** 2026-12-06: managed MySQL resized from 1 GiB to 2 GiB by the founder (ADR-144 2026-12-06 addendum): trigger (c) fired at the check; buffer pool 32 MB → 256 MB; about 8 s of refused connections during the switch, no order or job affected. Details: build-log 2026-12-06.
 - **189** 2026-12-06: second payment gateway prerequisites, closed in the docs audit. HitPay was chosen and is live for Touch 'n Go (item 212); `method_key` is the real method (#947); Curlec is approved but not built (ADR-022 2026-12-03 and second 2026-12-04 addenda); cards are item 214; multi-region stays parked item 117.
 - **215** 2026-12-05: the supplier's balance read at one instant, beside our ledger ([ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-04 addendum, grilled Q1–Q16 with a stress test). Stored readings (hourly, after a transfer change, at month end), the webhook stops writing the balance, drift only at a reading, Accounting → Suppliers Readings page. Built #954, released #955; first prod reading compared at 0 difference (build-log 2026-12-05).

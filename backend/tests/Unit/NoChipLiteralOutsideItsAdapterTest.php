@@ -23,21 +23,36 @@ class NoChipLiteralOutsideItsAdapterTest extends TestCase
 
     public function test_no_quoted_chip_outside_the_allow_list(): void
     {
+        $this->assertSame([], $this->quoted('chip', self::ALLOWED), "Use the record's own gateway or ChipGateway::KEY, not 'chip'.");
+    }
+
+    /** ADR-022 2026-12-10 addendum: the same for HitPay, so its payout rules come from its declaration, never its name. */
+    public function test_no_quoted_hitpay_outside_its_adapter(): void
+    {
+        $this->assertSame([], $this->quoted('hitpay', ['app/Services/Payment/HitPay/']), "Use the record's own gateway or HitPayGateway::KEY, not 'hitpay'.");
+    }
+
+    /**
+     * @param  list<string>  $allowed
+     * @return list<string>
+     */
+    private function quoted(string $literal, array $allowed): array
+    {
         $root = dirname(__DIR__, 2);
         $found = [];
 
         foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator("{$root}/app")) as $file) {
             $path = substr($file->getPathname(), strlen($root) + 1);
-            if ($file->getExtension() !== 'php' || array_filter(self::ALLOWED, fn (string $a) => str_starts_with($path, $a))) {
+            if ($file->getExtension() !== 'php' || array_filter($allowed, fn (string $a) => str_starts_with($path, $a))) {
                 continue;
             }
             foreach (token_get_all(file_get_contents($file->getPathname())) as $token) {
-                if (is_array($token) && $token[0] === T_CONSTANT_ENCAPSED_STRING && trim($token[1], '\'"') === 'chip') {
+                if (is_array($token) && $token[0] === T_CONSTANT_ENCAPSED_STRING && trim($token[1], '\'"') === $literal) {
                     $found[] = "{$path}:{$token[2]}";
                 }
             }
         }
 
-        $this->assertSame([], $found, "Use the record's own gateway or ChipGateway::KEY, not 'chip'.");
+        return $found;
     }
 }

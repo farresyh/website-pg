@@ -161,8 +161,8 @@ final class MonthEndPackBuilder
                 array_map(fn (array $t) => [$t['transaction_id'], $t['settled_on'], $t['settlement_id'], $t['matched_type'], $t['matched_reference'] ?? '', Csv::rm($t['gross_sen']), Csv::rm($t['chip_fee_sen']), Csv::rm($t['our_fee_sen']), Csv::rm($t['net_sen']), $t['gross_mismatch'] ? 'YES' : ''], $report['transactions']),
             ), "{$name} transactions settled in the month, from the reconciled rows");
             $add("06-{$gateway}/payouts-{$prefix}.csv", Csv::toString(
-                ['Settlement', 'Period', 'Transactions', 'Gross (RM)', 'Fee (RM)', 'Net paid out (RM)', 'Bank amount recorded (RM)'],
-                array_map(fn (array $p) => [$p['settlement_id'], $p['period'] ?? '', $p['transactions'], Csv::rm($p['gross_sen']), Csv::rm($p['fee_sen']), Csv::rm($p['net_sen']), Csv::rm($p['bank_amount_recorded_sen'])], $report['payouts']),
+                ['Settlement', 'Period', 'Gateway arrival date', 'Bank date confirmed', 'Transactions', 'Gross (RM)', 'Fee (RM)', 'Adjustment (RM)', 'Net paid out (RM)', 'Status', 'Accept note', 'Bank amount recorded (RM)'],
+                array_map(fn (array $p) => [$p['settlement_id'], $p['period'] ?? '', $p['arrival_date'] ?? '', $p['bank_credited_on'] ?? '', $p['transactions'], Csv::rm($p['gross_sen']), Csv::rm($p['fee_sen']), Csv::rm($p['adjustment_sen']), Csv::rm($p['net_sen']), $p['status'] ?? '', $p['accept_note'] ?? '', Csv::rm($p['bank_amount_recorded_sen'])], $report['payouts']),
             ), "One line per {$name} payout: tick each against the bank statement");
             foreach (PaymentSettlement::query()->whereIn('id', array_column($report['payouts'], 'settlement_id'))->whereNotNull('file_path')->get() as $settlement) {
                 $this->addStoredFile($zip, $index, config('filesystems.accounting_disk'), $settlement->file_path, "06-{$gateway}/original-files/settlement-{$settlement->id}-".($settlement->original_filename ?? basename($settlement->file_path)), "{$name} settlement file as uploaded");
