@@ -3071,3 +3071,7 @@ The 3 sen come from orders 1944, 1938 and 1931, where the fee the customer paid 
 **The founder replied on 2026-12-10 in the 108151 thread.** The reply asks for S2S JSON v2 for e-wallets and FPX only, with no cards, and whether the `authenticate` URL goes straight to the wallet or bank. It says international cards wait for Curlec's requirements before a decision, and PayPal is not needed for now.
 
 **Effect.** Because Curlec charges in MYR only, it cannot serve [ADR-154](./adr/ADR-154-multi-region-storefront.md)'s phase 2 as a USD region. That leaves HitPay cards (or PayPal later) for a USD region. Wallets and FPX go through Curlec only once S2S is enabled (item 214 and ADR-022).
+
+**Live check, 2026-12-10 (the founder ran a read-only script that takes the live key from `backend/.env`).**
+- `GET /v1/methods` shows the same methods as 2026-12-03: cards (Visa and Mastercard, credit, debit and prepaid), FPX (all banks, retail and `_C` corporate), and Boost, GrabPay and Touch 'n Go wallets. **DuitNow QR is still not listed**, although Curlec's 2026-12-08 email said it was enabled. ShopeePay is still absent too.
+- `POST /v1/payments/create/json` with an empty body still answers "The requested URL was not found on the server." So **S2S is still off**.
