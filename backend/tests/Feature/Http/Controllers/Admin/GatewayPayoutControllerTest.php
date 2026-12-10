@@ -48,6 +48,17 @@ class GatewayPayoutControllerTest extends TestCase
         $this->assertStringContainsString('First five fees waived', $settlement->fresh()->accept_note);
     }
 
+    /** 3b-2: the detail page hides the upload-only "attach original" block for a synced payout. */
+    public function test_a_settlement_says_whether_it_was_uploaded_or_synced(): void
+    {
+        $this->admin();
+
+        $this->getJson("/api/accounting/settlements/{$this->settlement()->id}")->assertOk()->assertJsonPath('settlement_source', 'sync');
+        $chip = $this->settlement();
+        $chip->update(['gateway' => 'chip']);
+        $this->getJson("/api/accounting/settlements/{$chip->id}")->assertOk()->assertJsonPath('settlement_source', 'upload');
+    }
+
     public function test_only_a_variance_can_be_accepted(): void
     {
         $this->admin();
