@@ -217,6 +217,9 @@ export interface ReportProductRow {
 
 export interface ReportPaymentMethodRow {
   payment_method: string;
+  /** Set when the row is one method of its category (GrabPay, Touch 'n Go); null keeps the category row. */
+  channel_code: string | null;
+  channel_label: string | null;
   sales: number;
   orders_count: number;
   pct_of_sales: number;

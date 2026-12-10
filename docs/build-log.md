@@ -3023,3 +3023,106 @@ Read-only (HitPay API through `tinker` on the box, with the stored `payment_gate
 - `accepted` counts in the tab's settlement total.
 
 **Verified.** Admin `tsc`, lint, build and node tests; one backend test for `settlement_source`. A browser run on a throwaway sqlite backend with the real payouts' figures: the panel, the dialog (a payout HitPay doesn't know is refused with HitPay's 404 shown, nothing recorded), Accept then Undo, and December's close listing two payouts.
+
+## 2026-12-10 — Release #1039 (`staging` → `main`): HitPay payout sync, seller optimizer Chrome relay, `night_market_alerts` dropped
+
+The founder asked for the release. Merge `570c22b2` was deployed by the CI `deploy` job to box release `85351974`. `docs-check` failed on `main` as expected (§14 still named #1031); fixed here. The `gh pr merge` call returned a GitHub 504, but the PR had merged.
+
+**Shipped:**
+- #1037, #1038 (item 212);
+- #1035 (item 219, Chrome relay);
+- #1034 (item 85 contract step);
+- docs PRs #1032, #1033, #1036.
+
+**Prod checks after the deploy (read-only):**
+- **Migrations:** all three ran in batch 102. `night_market_alerts` is gone; `message_subscriptions` has 13 rows. `digiflazz_relay_devices` exists.
+- **Settlements:** the 12 CHIP settlements all have `adjustment_sen` 0. `gateway_payouts` is empty and HitPay's `last_synced_at` is null until the first sync.
+- **Health:** `/api/health` returned 200 and Horizon was running. No ERROR or CRITICAL in `laravel.log` after the deploy. The only earlier CRITICAL was the reboot notice (01:00 UTC).
+- **Schedule:** `app:sync-gateway-payouts` is listed at 10:00 UTC (18:00 KL).
+
+**Next:**
+- The first sync, or Sync now on the HitPay tab, records December's paid payouts.
+- The founder accepts payout 1's difference (+RM0.85) with a note.
+
+## 2026-12-10 — Item 212 fix: a payout's own amount shown with its adjustment added twice
+
+**Found.** The first sync ran at 18:00 KL and recorded payouts 1–3 (settlements 15, 14, 13). Payout 4 is still `request_pending`. The founder asked why settlement 15 showed "our records" at RM422.64 against a HitPay payout of RM425.36.
+
+HitPay paid RM424.51. The settlement page showed `file_net_sen + adjustment_sen`, but `file_net_sen` is already the payout's own amount. That added the 85 sen twice. `SettlementReconciliationReport`, the month-end pack and the processing gain/loss all read `adjustment_sen` once and were right; only the page was wrong.
+
+**Payout 1, from prod's settled-transaction rows (read-only):**
+
+| | RM |
+|---|---|
+| Our records: 10 orders, gross 430.82 less the customer-paid fees 8.18 | 422.64 |
+| HitPay charged 8.15 in fees on those orders, 3 sen less than the customers paid | +0.03 |
+| The RM1 probe of 2026-12-04, less its 1 sen fee (unmatched) | +0.99 |
+| The fee waiver, not on any charge (`adjustment_sen`) | +0.85 |
+| **HitPay payout** | **424.51** |
+
+The 3 sen come from orders 1944, 1938 and 1931, where the fee the customer paid rounded 1 sen above HitPay's. This is the usual processing gain, not a variance. The settlement is in variance only for the probe and the 85 sen, which the founder accepts with a note.
+
+**Fixed (branch `fix/item212-payout-kpi-double-count`).** The KPI shows `file_net_sen`. Its sub-line shows the payments' net as `file_net_sen − adjustment_sen`. Admin `tsc` and lint pass.
+
+## 2026-12-10 — Curlec ticket 108151: methods enabled, MYR only; founder's reply sent
+
+**What happened.** On 2026-12-08 at 18:19, Curlec enabled DuitNow QR, e-wallets, FPX and domestic cards on the account. They also answered on international cards (3.3% + SST, requirements still pending from their team), currency (**MYR only**: no USD, SGD or PHP charging; the card-issuing bank does any FX; settlement is in MYR) and PayPal (card pricing; separate enablement on request). Their ticketing system then sent two generic "please review our previous email" reminders for ticket 108151.
+
+**The founder replied on 2026-12-10 in the 108151 thread.** The reply asks for S2S JSON v2 for e-wallets and FPX only, with no cards, and whether the `authenticate` URL goes straight to the wallet or bank. It says international cards wait for Curlec's requirements before a decision, and PayPal is not needed for now.
+
+**Effect.** Because Curlec charges in MYR only, it cannot serve [ADR-154](./adr/ADR-154-multi-region-storefront.md)'s phase 2 as a USD region. That leaves HitPay cards (or PayPal later) for a USD region. Wallets and FPX go through Curlec only once S2S is enabled (item 214 and ADR-022).
+
+**Live check, 2026-12-10 (the founder ran a read-only script that takes the live key from `backend/.env`).**
+- `GET /v1/methods` shows the same methods as 2026-12-03: cards (Visa and Mastercard, credit, debit and prepaid), FPX (all banks, retail and `_C` corporate), and Boost, GrabPay and Touch 'n Go wallets. **DuitNow QR is still not listed**, although Curlec's 2026-12-08 email said it was enabled. ShopeePay is still absent too.
+- `POST /v1/payments/create/json` with an empty body still answers "The requested URL was not found on the server." So **S2S is still off**.
+
+## 2026-12-11 — HitPay method probe: GrabPay and Grab PayLater give a direct link; ShopeePay does not
+
+**Why.** The founder saw more wallets and pay-later options on HitPay and asked which ones we can integrate. HitPay has no API that lists the methods enabled on an account, so the founder ran a probe script that reads the key from `backend/.env`. For each method, the script did what the Middleware Test does: it created a RM10 request for that one method with `generate_direct_link`, printed only the link's host, and deleted the request at once (every delete returned HTTP 200). No charge was made and nothing was booked.
+
+| Method (HitPay code) | Result |
+|---|---|
+| `touch_n_go` | OK, direct link `m.tngdigital.com.my` (live today) |
+| `grabpay_direct` | **OK**, direct link `partner-api.grab.com` |
+| `grabpay_paylater` | **OK**, direct link `partner-api.grab.com` |
+| `shopee_pay` | Enabled, but "Specified method does not support direct link" (QR only) |
+| `duitnow`, `fpx`, `card` | "Specified method does not support direct link" |
+| `shopee_pay_later`, `atome`, `shopback` | Unavailable for our account |
+
+No method returned `direct_link_app_url` (the app deep link).
+
+**What this means against [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md).**
+- GrabPay fits the 2026-12-04 addendum's decision 1 ("one more method row after it is switched on and tested"). It needs no new design: one `HitPayGateway::METHODS` entry, a migration that adds the row switched off, and the storefront logo. HitPay's pricing page lists GrabPay at 2%.
+- ShopeePay is confirmed QR only through the API, so it stays "not planned".
+- Grab PayLater is buy-now-pay-later. It needs its own grill before it is built: its fee (not on the pricing page read on 2026-12-04), refunds and disputes, and the policy text.
+
+Docs sources (read 2026-12-11): `docs.hitpayapp.com/apis/guide/payment-methods-reference` (codes) and `.../embedded-qr-code-payments/domestic-qr` (direct-link support).
+
+## 2026-12-11 — GrabPay on HitPay, built and shipped off ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-11 addendum)
+
+**What shipped (branch `feature/hitpay-grabpay`).**
+- **`HitPayGateway::METHODS`:** `grab_a` → `grabpay_direct`, covered by a test.
+- **Migration:** adds the GrabPay `payment_methods` row in the same shape as Touch 'n Go's. It is off, 2%, on the storefront and Membership, and inserted only where methods already exist (production).
+- **Storefront:** shows GrabPay's own mark (`grabpay.svg`), cut from the e-wallet lockup.
+
+- **Admin Orders and Reports → Sales name the method that took the payment** (the addendum's decision 5):
+  - list, detail and the "Sales by payment method" card read `PaymentMethod::paidThroughLabel()`;
+  - the report splits a category only when it has more than one method;
+  - the Orders workbook's fee note no longer says "passed to CHIP".
+
+**Gotcha.** The generic e-wallet fallback (`ewallets.svg`) also carries Touch 'n Go, ShopeePay and "Pay with CHIP" artwork. Without its own mark, GrabPay would have shown CHIP branding.
+
+**Production check (read-only, 2026-12-11).** All paid orders were grouped with the new rule:
+- FPX 490, DuitNow QR 1,069 (one row, including the old `duitnow_qr` order), e-wallet 117, wallet 133, voucher 26;
+- the 26 voucher covers keep "voucher", although their channel is `fpx` or `dnqr`;
+- e-wallet splits into Touch 'n Go and GrabPay once the GrabPay row exists.
+
+**Verified.**
+- Backend suite: 4,813 passed. `GalleryImageControllerTest::test_store_rejects_a_file_over_the_dimension_limit` was left out because it runs out of memory in the full local run; it passes on its own, and the code it tests is unchanged.
+- Storefront `tsc`, lint and 106 node tests pass. Admin `tsc`, lint and 31 node tests pass.
+- Dev DB migrated.
+
+**Next.**
+1. Release.
+2. The founder switches GrabPay on in Middleware and presses Test.
+3. The first real payment is followed end to end, with the extra checks in the addendum's decision 2.
