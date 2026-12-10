@@ -142,8 +142,8 @@ export default function PaymentSettlementDetailPage() {
         <KpiCard label="Our records (net)" value={rm(settlement.matched_net_sen)} sub="The payments here it matched" />
         <KpiCard
           label={synced ? `${gatewayName}'s payout` : `${gatewayName}'s file (net)`}
-          value={rm(settlement.file_net_sen + settlement.adjustment_sen)}
-          sub={settlement.adjustment_sen !== 0 ? `Its payments' net ${rm(settlement.file_net_sen)}, plus ${rm(settlement.adjustment_sen)} it paid beyond them` : "What the gateway says it paid out"}
+          value={rm(settlement.file_net_sen)}
+          sub={settlement.adjustment_sen !== 0 ? `Its payments' net ${rm(settlement.file_net_sen - settlement.adjustment_sen)}, plus ${rm(settlement.adjustment_sen)} it paid beyond them` : "What the gateway says it paid out"}
         />
         <KpiCard label="Status" value={STATUS[settlement.status]} sub={
             settlement.status === "variance"

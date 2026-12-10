@@ -3043,3 +3043,23 @@ The founder asked for the release. Merge `570c22b2` was deployed by the CI `depl
 **Next:**
 - The first sync, or Sync now on the HitPay tab, records December's paid payouts.
 - The founder accepts payout 1's difference (+RM0.85) with a note.
+
+## 2026-12-10 — Item 212 fix: a payout's own amount shown with its adjustment added twice
+
+**Found.** The first sync ran at 18:00 KL and recorded payouts 1–3 (settlements 15, 14, 13). Payout 4 is still `request_pending`. The founder asked why settlement 15 showed "our records" at RM422.64 against a HitPay payout of RM425.36.
+
+HitPay paid RM424.51. The settlement page showed `file_net_sen + adjustment_sen`, but `file_net_sen` is already the payout's own amount. That added the 85 sen twice. `SettlementReconciliationReport`, the month-end pack and the processing gain/loss all read `adjustment_sen` once and were right; only the page was wrong.
+
+**Payout 1, from prod's settled-transaction rows (read-only):**
+
+| | RM |
+|---|---|
+| Our records: 10 orders, gross 430.82 less the customer-paid fees 8.18 | 422.64 |
+| HitPay charged 8.15 in fees on those orders, 3 sen less than the customers paid | +0.03 |
+| The RM1 probe of 2026-12-04, less its 1 sen fee (unmatched) | +0.99 |
+| The fee waiver, not on any charge (`adjustment_sen`) | +0.85 |
+| **HitPay payout** | **424.51** |
+
+The 3 sen come from orders 1944, 1938 and 1931, where the fee the customer paid rounded 1 sen above HitPay's. This is the usual processing gain, not a variance. The settlement is in variance only for the probe and the 85 sen, which the founder accepts with a note.
+
+**Fixed (branch `fix/item212-payout-kpi-double-count`).** The KPI shows `file_net_sen`. Its sub-line shows the payments' net as `file_net_sen − adjustment_sen`. Admin `tsc` and lint pass.
