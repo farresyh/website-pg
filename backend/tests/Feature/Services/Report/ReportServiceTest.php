@@ -5,6 +5,7 @@ namespace Tests\Feature\Services\Report;
 use App\Models\Affiliate;
 use App\Models\Game;
 use App\Models\Order;
+use App\Models\PaymentMethod;
 use App\Models\Reseller;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
@@ -323,6 +324,38 @@ class ReportServiceTest extends TestCase
         $this->assertSame(75.0, $rows[0]['pct_of_sales']);
         $this->assertSame('card', $rows[1]['payment_method']);
         $this->assertSame(25.0, $rows[1]['pct_of_sales']);
+    }
+
+    public function test_payment_method_breakdown_names_the_wallet_that_took_each_payment(): void
+    {
+        PaymentMethod::query()->create(['channel_code' => 'tng_a', 'label' => "Touch 'n Go eWallet", 'category' => 'ewallet', 'gateway' => 'hitpay']);
+        PaymentMethod::query()->create(['channel_code' => 'grab_a', 'label' => 'GrabPay', 'category' => 'ewallet', 'gateway' => 'hitpay']);
+        PaymentMethod::query()->create(['channel_code' => 'fpx', 'label' => 'Online Banking (FPX)', 'category' => 'fpx', 'gateway' => 'chip']);
+        $this->order(['payment_method' => 'ewallet', 'channel_code' => 'tng_a', 'final_amount' => 3000]);
+        $this->order(['payment_method' => 'ewallet', 'channel_code' => 'grab_a', 'final_amount' => 2000]);
+        $this->order(['payment_method' => 'ewallet', 'channel_code' => 'grab_a', 'final_amount' => 1000]);
+        // A full voucher cover keeps the channel picked at checkout: it stays a voucher row.
+        $this->order(['payment_method' => 'voucher', 'channel_code' => 'fpx', 'final_amount' => 500]);
+        // An order from before channel codes were stored keeps its category.
+        $this->order(['payment_method' => 'fpx', 'channel_code' => null, 'final_amount' => 400]);
+        // A category with one method stays one row, even with an old channel code beside the current one (prod: `duitnow_qr` + `dnqr`).
+        PaymentMethod::query()->create(['channel_code' => 'dnqr', 'label' => 'DuitNow QR', 'category' => 'duitnow_qr', 'gateway' => 'chip']);
+        $this->order(['payment_method' => 'duitnow_qr', 'channel_code' => 'dnqr', 'final_amount' => 700]);
+        $this->order(['payment_method' => 'duitnow_qr', 'channel_code' => 'duitnow_qr', 'final_amount' => 300]);
+
+        $rows = collect($this->reports->paymentMethodBreakdown(null, null, null))->keyBy(fn ($r) => $r['payment_method'].'|'.$r['channel_code']);
+
+        $this->assertSame(3000, $rows['ewallet|tng_a']['sales']);
+        $this->assertSame("Touch 'n Go eWallet", $rows['ewallet|tng_a']['channel_label']);
+        $this->assertSame(3000, $rows['ewallet|grab_a']['sales']);
+        $this->assertSame(2, $rows['ewallet|grab_a']['orders_count']);
+        $this->assertSame('GrabPay', $rows['ewallet|grab_a']['channel_label']);
+        $this->assertNull($rows['voucher|']['channel_label']);
+        $this->assertSame(500, $rows['voucher|']['sales']);
+        $this->assertNull($rows['fpx|']['channel_label']);
+        $this->assertSame(1000, $rows['duitnow_qr|']['sales']);
+        $this->assertSame(2, $rows['duitnow_qr|']['orders_count']);
+        $this->assertCount(5, $rows);
     }
 
     public function test_affiliate_breakdown_groups_by_affiliate(): void

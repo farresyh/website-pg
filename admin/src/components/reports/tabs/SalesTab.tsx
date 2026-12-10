@@ -15,7 +15,7 @@ import {
   getReportDailyBreakdown,
   getReportSummary,
 } from "@/lib/reports";
-import { paymentMethodLabel } from "@/lib/payment-methods";
+import { paidThroughLabel } from "@/lib/payment-methods";
 import { KpiCard, Pending, ReportCard, ReportTable, ShareBar, previousLabelOf, useReport, type ReportTabProps } from "../ReportKit";
 import { HorizontalBarList, TabLink } from "../HorizontalBarList";
 import { formatRm, formatRmValue, toRm } from "../format";
@@ -53,7 +53,7 @@ export function SalesTab(props: ReportTabProps) {
         <ReportCard title="Sales by payment method" className="self-start">
           {methodRows ? (
             <HorizontalBarList
-              items={methodRows.map((m) => ({ label: paymentMethodLabel(m.payment_method), value: toRm(m.sales), sublabel: `${m.pct_of_sales.toFixed(1)}% of sales`, meta: `${m.orders_count} orders` }))}
+              items={methodRows.map((m) => ({ label: paidThroughLabel(m.payment_method, m.channel_label), value: toRm(m.sales), sublabel: `${m.pct_of_sales.toFixed(1)}% of sales`, meta: `${m.orders_count} orders` }))}
               formatValue={formatRmValue}
               footer={<span>{methodRows.length} {methodRows.length === 1 ? "method" : "methods"} used</span>}
             />
@@ -86,9 +86,9 @@ export function SalesTab(props: ReportTabProps) {
           {methodRows && s ? (
             <ReportTable
               rows={methodRows}
-              rowKey={(r) => r.payment_method}
+              rowKey={(r) => `${r.payment_method}|${r.channel_code ?? ""}`}
               columns={[
-                { key: "method", header: "Payment method", render: (r) => <span className="font-medium">{paymentMethodLabel(r.payment_method)}</span>, total: "Total" },
+                { key: "method", header: "Payment method", render: (r) => <span className="font-medium">{paidThroughLabel(r.payment_method, r.channel_label)}</span>, total: "Total" },
                 { key: "sales", header: "Sales", align: "right", render: (r) => <span className="font-semibold">{formatRm(r.sales)}</span>, total: formatRm(s.total_sales) },
                 { key: "share", header: "% of sales", align: "right", render: (r) => <span className="inline-flex items-center gap-2"><ShareBar pct={r.pct_of_sales} />{r.pct_of_sales.toFixed(1)}%</span>, total: methodRows.length > 0 ? "100%" : "" },
                 { key: "orders", header: "Orders", align: "right", render: (r) => r.orders_count, total: s.orders_count },

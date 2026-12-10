@@ -25,6 +25,8 @@ export interface OrderListItem {
   payment_status: "pending" | "paid" | "failed";
   delivery_status: "not_started" | "processing" | "delivered" | "failed" | "needs_review" | "pending" | "partially_delivered";
   payment_method: string | null;
+  /** The method that took the payment ("GrabPay"); null for a voucher cover, a wallet order or an old order. */
+  payment_channel_label?: string | null;
   created_at: string;
   paid_at?: string | null;
   delivered_at?: string | null;

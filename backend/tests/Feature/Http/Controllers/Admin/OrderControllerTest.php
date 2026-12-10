@@ -6,6 +6,7 @@ use App\Models\Affiliate;
 use App\Models\Game;
 use App\Models\Order;
 use App\Models\Package;
+use App\Models\PaymentMethod;
 use App\Models\Reseller;
 use App\Models\Supplier;
 use App\Models\Voucher;
@@ -41,6 +42,20 @@ class OrderControllerTest extends TestCase
         $response->assertOk();
         $this->assertSame('Free Fire Global', $response->json('data.0.game.name'));
         $this->assertSame('100 Diamonds', $response->json('data.0.package.name'));
+    }
+
+    /** 2026-12-11: which e-wallet took the payment, on the list and the detail; a voucher cover keeps its category. */
+    public function test_orders_name_the_method_that_took_the_payment(): void
+    {
+        PaymentMethod::query()->create(['channel_code' => 'grab_a', 'label' => 'GrabPay', 'category' => 'ewallet', 'gateway' => 'hitpay']);
+        $grab = $this->order(['payment_method' => 'ewallet', 'channel_code' => 'grab_a']);
+        $this->order(['payment_method' => 'voucher', 'channel_code' => 'grab_a', 'created_at' => now()->subMinute()]);
+        $this->actingAsAdmin();
+
+        $list = $this->getJson('/api/orders')->assertOk();
+        $this->assertSame('GrabPay', $list->json('data.0.payment_channel_label'));
+        $this->assertNull($list->json('data.1.payment_channel_label'));
+        $this->assertSame('GrabPay', $this->getJson("/api/orders/{$grab->id}")->assertOk()->json('payment_channel_label'));
     }
 
     /** Founder-requested visibility: which brand's storefront this order came from. */
