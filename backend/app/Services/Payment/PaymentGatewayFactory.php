@@ -2,6 +2,7 @@
 
 namespace App\Services\Payment;
 
+use App\Services\Accounting\PayoutSource;
 use Illuminate\Contracts\Container\Container;
 
 /**
@@ -87,6 +88,14 @@ final class PaymentGatewayFactory
         usort($gateways, fn (array $a, array $b) => strcmp($a['key'], $b['key']));
 
         return $gateways;
+    }
+
+    /** ADR-022 2026-12-10 addendum: a "sync" gateway's payouts API, bound as `payout-source.{key}`; null for any other. */
+    public function payoutSource(string $gateway): ?PayoutSource
+    {
+        $key = "payout-source.{$gateway}";
+
+        return $this->container->bound($key) ? $this->container->make($key) : null;
     }
 
     public function keys(): array

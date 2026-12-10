@@ -486,3 +486,14 @@ PR 1b built decision 24 and the CHIP half of decision 25 of the 2026-12-04 adden
 - A payout late by more than about two days at a month end is outside decision 3's window; the close's cash equation would show it as a gap, and the window constant widens if that happens.
 - If HitPay adds a bank or paid date to the payout, decision 3 can read it instead.
 - A third gateway with a sync source gets decisions 3 and 4 from its declaration.
+
+### 2026-12-10 addendum — what building PR 3b-1 settled
+
+**Status: Accepted** (found while building the backend half of PR 3b, the founder having split it into 3b-1, backend and books, and 3b-2, the admin screens). It fills details of the previous addendum; no decision there is reversed.
+
+1. **The payouts are mirrored in `gateway_payouts`**, one row per payout as the gateway last reported it, unique `(gateway, external_id)`, linked to its settlement once, in the same transaction that records it (the row is locked, so two runs never record it twice). Pending payouts, the bank-date confirmations, the close guard and the alerts read this table, never the API on a page view. It replaces decision 6's `external_id` column on `payment_settlements`.
+2. **Gain/loss per row** (decision 13) is `(amount − fee) − (our gross − our fee)`: a matched row at its own gross is `our fee − gateway fee`, as before; an unmatched row, never held in transit, is its whole net (it used to count only its fee, as a loss, leaving its net as a gap); a gross mismatch is counted too. **`adjustment_sen` = net − (gross − fee) of the settlement's own totals** (decision 7), which for a CHIP file is unaffected by rows another file reconciled first. Both enter the books when recorded, accepted or not: decision 4b makes every settlement in a closed month accepted, so the Accept is the record of who looked and why, and the close's gate, never a switch on the figures.
+3. **The late alert's RM5 condition reads what HitPay holds, available plus pending.** `available` is 0 right after each daily payout (read on production), so "available ≥ RM5" would have kept the alert silent.
+4. **HitPay's page sizes differ per list** (production, 2026-12-10): payouts 5, 10, 20, 25, 50, 100 or 1000 (the sync uses 100); charges 10, 15, 20, 25, 40, 50, 75 or 99 (99). A charge's `payment_method` is an object; its `name` (`touch_n_go`) is the row's acquirer. The source was run read-only on production against the four real payouts: every charge read, every order charge matched, payout 1's +RM0.85 and the RM1 probe found.
+5. **Sync now runs in the request**, under the same cache lock as the daily task (18:00 KL, ROUTINE: payouts turn `paid` in the early afternoon); the close runs it too, before its checks. The preview reads the last sync.
+6. **A confirmed bank date** must fall between the payout's creation day and its `arrival_date` plus seven days.

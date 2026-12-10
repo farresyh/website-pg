@@ -166,13 +166,13 @@ class PaymentSettlementControllerTest extends TestCase
 
         $all = $this->getJson('/api/accounting/settlements?gateway=chip')->assertOk();
         $this->assertSame(3, $all->json('total'));
-        $this->assertSame(['pending' => 0, 'matched' => 2, 'variance' => 1], $all->json('status_counts'));
+        $this->assertSame(['pending' => 0, 'matched' => 2, 'variance' => 1, 'accepted' => 0], $all->json('status_counts'));
         $this->assertSame('2026-09-03', $all->json('latest_to'));
 
         $variance = $this->getJson('/api/accounting/settlements?gateway=chip&status=variance')->assertOk();
         $this->assertSame(['2026-09-03'], array_column($variance->json('data'), 'date_from'));
         // The strip counts the whole gateway, whatever the pill shows.
-        $this->assertSame(['pending' => 0, 'matched' => 2, 'variance' => 1], $variance->json('status_counts'));
+        $this->assertSame(['pending' => 0, 'matched' => 2, 'variance' => 1, 'accepted' => 0], $variance->json('status_counts'));
 
         $this->getJson('/api/accounting/settlements?gateway=chip&status=nonsense')->assertUnprocessable();
     }

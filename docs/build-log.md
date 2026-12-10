@@ -2987,3 +2987,27 @@ Read-only (HitPay API through `tinker` on the box, with the stored `payment_gate
 **Decided** (ADR-022 2026-12-10 addendum; the founder left the boundary rule to Claude): record a payout when `paid`; book it on the statement's date, which is `arrival_date` unless the founder confirms another for a payout within three days of a month end; the close waits for both; daily job and Sync now only (the Payout Created webhook is dropped); the FX settlement fields move to item 117 (ADR-154 2026-12-10 addendum). Next: build PR 3b before the December close.
 
 **Stress test, same day** (founder asked before merging). Three read-only reviews, one per layer, then checked by hand. The addendum was rewritten: a boundary payout is recorded only at the founder's Confirm (no date moved after recording); the close runs the sync itself and is refused while a payout created in the month is unrecorded or a settlement is an unaccepted variance; accepted adjustments enter `paymentProcessingGainLoss()`; the late alert counts from the last successful sync; gain/loss is dated by row `settled_on`. Production (read-only): 12 CHIP settlements, all `matched`; two CHIP files cross a month end (#7: 1 sen in October booked in November; #11: 0 sen).
+
+## 2026-12-10 — Item 212 PR 3b-1: HitPay payout sync, backend and books (ADR-022 2026-12-10 addenda)
+
+**Why.** HitPay payouts have reached Maybank since 2026-12-08 and nothing records them; December is the first close with HitPay. The founder split PR 3b in two: this backend half, then the admin screens.
+
+**What shipped (branch `feature/item212-hitpay-payout-sync`).**
+- `gateway_payouts` (one row per payout as HitPay last reported it), `HitPayPayoutSource` (payouts, charges and balance, by cursor), and `GatewayPayoutSyncService`: a paid payout outside the month-end window is recorded through the settlement core on its `arrival_date`; a payout in the window waits for the founder's Confirm with the bank statement's date, paid or not. Daily at 18:00 KL (`gateway-payout-sync`, ROUTINE), Sync now, and the month close, all under one lock.
+- `payment_settlements` gains `currency`, `adjustment_sen`, `arrival_date`, `bank_credited_on` and the Accept fields; Accept and its Super Admin undo (`SettlementAcceptService`).
+- Payment-processing gain/loss by each row's `settled_on`, with an unmatched row's whole net and each settlement's adjustment.
+- The month close syncs first, then refuses while a payout created by the month end is unrecorded or a settlement dated in the month is an unaccepted variance; its preview lists the payouts (`payouts_to_record`).
+- The late alert measures a synced gateway from its last sync, and adds payout lines (stuck after arrival, left `paid`, unrecordable).
+- The pack's payouts CSV and the bank reconciliation show the payout's own amount, both dates, the adjustment and the Accept note.
+- The literal guard test now covers `'hitpay'` too.
+
+**Verified.**
+- New tests: 12 for the sync (cursor paging with HitPay's real page sizes, the waived fee, an unmatched charge, the reference fallback, the window, the early-statement Confirm, a foreign currency, a closed month, an API failure, the alerts), 4 for Accept and the close guard, and a FinancialScenario flow: Touch 'n Go payouts in October, one on the statement a day before `arrival_date` and before `paid`; the close is refused until it is confirmed, then closes with no gap.
+- **Read-only on production:** `HitPayPayoutSource` copied to `/tmp` on the box and run against the real API (GETs only; removed after). It read all four payouts: 76 charges, 75 matched to orders, payout 1 +RM0.85, the others exact.
+
+**Gotchas.**
+- The payouts list rejects `per_page=99` with a 422 (it takes 5, 10, 20, 25, 50, 100 or 1000); only the dry run on production showed it, since the first test fake accepted anything. The fake now enforces each list's real sizes.
+- A charge's `payment_method` is an object, not a string.
+- HitPay's `available` balance is 0 right after each payout, so the RM5 condition reads available plus pending.
+
+**Production change at release:** the migration adds the table and columns (CHIP settlements' `adjustment_sen` backfilled from their own totals, 0 on all 12). The first daily sync records the paid payouts on their `arrival_date` (none of December's so far is in the month-end window); payout 1 is a variance for the founder to accept.

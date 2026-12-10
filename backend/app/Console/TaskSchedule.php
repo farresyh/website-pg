@@ -61,6 +61,7 @@ class TaskSchedule
         'marketing-voucher-expiry',
         'closed-month-check',
         'late-settlement-check',
+        'gateway-payout-sync',
         'player-validation-pruning',
         'tracking-context-pruning',
         'tracking-failure-alert',
@@ -512,6 +513,13 @@ class TaskSchedule
             ->dailyAt('03:30')
             ->timezone(MalaysiaTime::TIMEZONE)
             ->name('closed-month-check')
+            ->withoutOverlapping($overlap);
+
+        // ADR-022 2026-12-10 addendum, decision 5: payouts turn paid in the early afternoon, the day after they reach the bank.
+        $schedule->command('app:sync-gateway-payouts')
+            ->dailyAt('18:00')
+            ->timezone(MalaysiaTime::TIMEZONE)
+            ->name('gateway-payout-sync')
             ->withoutOverlapping($overlap);
 
         // ADR-022 2026-12-04 addendum, decision 25: a payment past its gateway's settlement days.

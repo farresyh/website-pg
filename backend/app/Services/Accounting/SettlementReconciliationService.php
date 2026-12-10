@@ -2,11 +2,11 @@
 
 namespace App\Services\Accounting;
 
-use App\Models\SettledTransaction;
 use App\Models\MembershipCheckoutAttempt;
 use App\Models\Order;
 use App\Models\PaymentGateway;
 use App\Models\PaymentSettlement;
+use App\Models\SettledTransaction;
 use App\Models\WalletTopupAttempt;
 use App\Services\Membership\MembershipCheckoutAttemptStatus;
 use App\Services\Order\PaymentStatus;
@@ -45,6 +45,9 @@ use RuntimeException;
  */
 final class SettlementReconciliationService
 {
+    /** HitPay pays out only from RM5 (HitPay support, 2026-12-05). */
+    private const SYNC_PAYOUT_MINIMUM_SEN = 500;
+
     public function __construct(private readonly SettlementFileParser $parser) {}
 
     /**
@@ -95,7 +98,11 @@ final class SettlementReconciliationService
      * `$evidence` is the source's own record of where the figures came from
      * (`original_filename`, `file_path`, `file_sha256`).
      *
-     * @param  array{original_filename: string, file_path?: ?string, file_sha256?: ?string}  $evidence
+     * The HitPay payout sync also passes the payout's `currency`, its
+     * `arrival_date` and the founder's `bank_credited_on` (ADR-022 2026-12-10
+     * addendum, decisions 3 and 9).
+     *
+     * @param  array{original_filename: string, file_path?: ?string, file_sha256?: ?string, currency?: string, arrival_date?: ?string, bank_credited_on?: ?string}  $evidence
      * @return array{settlement: PaymentSettlement, newly_matched: int, newly_unmatched: int, already_reconciled_skipped: int, unmatched_transaction_ids: list<string>}
      */
     public function record(string $gateway, ParsedSettlementFile $parsed, array $evidence, ?int $adminUserId): array
@@ -207,14 +214,19 @@ final class SettlementReconciliationService
     {
         $settlement = PaymentSettlement::query()->create([
             'gateway' => $gateway,
+            'currency' => $evidence['currency'] ?? 'MYR',
             'date_from' => $parsed->dateFrom->toDateString(),
             'date_to' => $parsed->dateTo->toDateString(),
+            'arrival_date' => $evidence['arrival_date'] ?? null,
+            'bank_credited_on' => $evidence['bank_credited_on'] ?? null,
             'matched_gross_sen' => 0,
             'matched_fee_sen' => 0,
             'matched_net_sen' => 0,
             'file_gross_sen' => $parsed->fileGrossSen,
             'file_fee_sen' => $parsed->fileFeeSen,
             'file_net_sen' => $parsed->fileNetSen,
+            // ADR-022 2026-12-10 addendum, decision 7: what the source paid beyond (or short of) its gross less its fee.
+            'adjustment_sen' => $parsed->fileNetSen - ($parsed->fileGrossSen - $parsed->fileFeeSen),
             'status' => 'pending',
             'original_filename' => $evidence['original_filename'],
             'file_path' => $evidence['file_path'] ?? null,
@@ -332,6 +344,22 @@ final class SettlementReconciliationService
         ]]);
     }
 
+    /**
+     * ADR-022 2026-12-05 correction 1: a charge without a request id is
+     * matched by our own reference, through the record's stored payment ref,
+     * so `unsettled()` sees it settled.
+     */
+    public function paymentRefForReference(string $gateway, string $reference): ?string
+    {
+        if ($reference === '') {
+            return null;
+        }
+
+        return Order::query()->where('payment_gateway', $gateway)->where('order_number', $reference)->value('payment_ref')
+            ?? MembershipCheckoutAttempt::query()->where('gateway', $gateway)->where('subscription_number', $reference)->whereNotNull('payment_ref')->latest('id')->value('payment_ref')
+            ?? WalletTopupAttempt::query()->where('gateway', $gateway)->where('reference', $reference)->value('chip_payment_ref');
+    }
+
     /** Decision 24: a payment matches only a record that started on the same gateway. */
     private function resolveMatch(string $gateway, string $paymentRef): ?array
     {
@@ -431,8 +459,9 @@ final class SettlementReconciliationService
     public function overdueByGateway(): array
     {
         $overdue = [];
+        $sources = collect(app(PaymentGatewayFactory::class)->settlementGateways())->pluck('settlement_source', 'key');
         foreach (app(PaymentGatewayFactory::class)->keys() as $gateway) {
-            $coveredThrough = PaymentSettlement::query()->where('gateway', $gateway)->max('date_to');
+            $coveredThrough = $sources[$gateway] === 'sync' ? $this->syncedThrough($gateway) : PaymentSettlement::query()->where('gateway', $gateway)->max('date_to');
             $overdue[$gateway] = $coveredThrough === null ? [] : $this->unsettled(
                 $gateway,
                 null,
@@ -442,6 +471,23 @@ final class SettlementReconciliationService
         }
 
         return $overdue;
+    }
+
+    /**
+     * ADR-022 2026-12-10 addendum, decision 10 (the 2026-12-05 review): a
+     * synced gateway is measured from its last successful sync, not its last
+     * settlement, so the alert doesn't go silent when the sync breaks; and
+     * only while what it holds for us is at least its payout minimum (HitPay
+     * pays out from RM5), below which money waits by design.
+     */
+    private function syncedThrough(string $gateway): ?string
+    {
+        $state = PaymentGateway::query()->where('gateway_key', $gateway)->first(['last_synced_at', 'last_sync_balance_sen']);
+        if ($state?->last_synced_at === null || ($state->last_sync_balance_sen ?? 0) < self::SYNC_PAYOUT_MINIMUM_SEN) {
+            return null;
+        }
+
+        return $state->last_synced_at->copy()->setTimezone(MalaysiaTime::TIMEZONE)->toDateString();
     }
 
     /**

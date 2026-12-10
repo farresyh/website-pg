@@ -22,6 +22,7 @@ use App\Http\Controllers\Admin\FaqController;
 use App\Http\Controllers\Admin\GalleryImageController;
 use App\Http\Controllers\Admin\GameContentController;
 use App\Http\Controllers\Admin\GameSeoController;
+use App\Http\Controllers\Admin\GatewayPayoutController;
 use App\Http\Controllers\Admin\HeroSlideController as AdminHeroSlideController;
 use App\Http\Controllers\Admin\JokiAdminController;
 use App\Http\Controllers\Admin\JokiAssignmentController;
@@ -1061,6 +1062,12 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::get('/settlements/transactions', [PaymentSettlementController::class, 'transactions']);
         // ADR-135 decision 13 — Re-check with CHIP for a settled payment not paid here.
         Route::post('/settlements/transactions/{chipSettledTransaction}/recheck', [PaymentSettlementController::class, 'recheck'])->middleware('mfa.stepup');
+        // ADR-022 2026-12-10 addendum: a synced gateway's payouts; above {settlement} for the same reason.
+        Route::get('/settlements/payouts', [GatewayPayoutController::class, 'index']);
+        Route::post('/settlements/payouts/sync', [GatewayPayoutController::class, 'sync']);
+        Route::post('/settlements/payouts/{gatewayPayout}/confirm', [GatewayPayoutController::class, 'confirm']);
+        Route::post('/settlements/{settlement}/accept', [GatewayPayoutController::class, 'accept']);
+        Route::post('/settlements/{settlement}/undo-accept', [GatewayPayoutController::class, 'undoAccept'])->middleware('admin.role:super_admin');
         Route::get('/settlements/{settlement}', [PaymentSettlementController::class, 'show']);
         Route::patch('/settlements/{settlement}', [PaymentSettlementController::class, 'update']);
         // §16 item 120 — the kept original .xlsx; attach is only for a settlement uploaded before files were kept.
