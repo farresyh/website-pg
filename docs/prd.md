@@ -720,7 +720,7 @@ WhatsApp group, ADR-125) and the joki assignment pool (ADR-126).
 - **The CS assistant** (ADR-136) runs in **Shadow** since 2026-11-04: it drafts and never sends, until a category meets the Live gate (§16 item 158).
 - **Joki MLBB** (ADR-126): PekanGame's own switch is on but the global switch is off, so no brand sells joki (checked 2026-11-22).
 - **PekanClip** (ADR-148): sign-ups closed (`clipper_signups_open` off); launch checklist §16 item 203.
-- **Digiflazz seller optimizer** (ADR-146): 37 games on Auto (prod, 2026-12-09). Mode `off` since 2026-12-10: Cloudflare blocks the server from the buyer panel, and the Chrome relay that replaces the server's direct calls is on staging (§16 item 219).
+- **Digiflazz seller optimizer** (ADR-146): 37 games on Auto (prod, 2026-12-09). Mode `off` since 2026-12-10: Cloudflare blocks the server from the buyer panel, and the Chrome relay that replaces the server's direct calls is released, not yet installed (§16 item 219).
 - **Reseller dormancy** (ADR-142) is on since 2026-11-17: a reseller with no transaction is warned on day 4 and deactivated on day 7.
 - **The reseller rebate** (ADR-139): the first ladder is in effect since 2026-12-01.
 - **Storefront tracking** (ADR-151): PekanGame has GA4, Meta, TikTok and Clarity; no other brand has IDs (§16 item 209).
@@ -738,13 +738,12 @@ account; PekanGame's own sales stay supported, and the founder confirmed with
 CHIP that PajoStore may collect payments (2026-11-11). A reseller only buys
 stock through a Purchase Balance top-up. Switch history: build-log.
 
-**Latest release 2026-12-09 (`staging`→`main`, PR #1031, founder asked).** Merge `687e8cbd`, box release `85275361`, four additive migrations. It shipped:
-- #1026–#1030: item 218, the accountant's books. Each close freezes a summary journal, there is a Chart of accounts tab, and the month-end pack gains `00-for-the-accountant/` (README, journal, trial balance, profit and loss, balance sheet, cash flow, bank reconciliation).
-- #1021: item 150, Membership and Night Market shown to Standard-price buyers, switched on.
-- #1022: customer emails in black.
-- #1018: PekanClip 4:3 covers.
+**Latest release 2026-12-10 (`staging`→`main`, PR #1039, founder asked).** Merge `570c22b2`, three migrations (one drops the emptied `night_market_alerts`). It shipped:
+- #1037, #1038: item 212, HitPay payout sync. A daily sync (18:00 KL) and Sync now record HitPay's payouts as settlements on the bank statement's date; a month-end payout is recorded when the founder confirms its bank date; a difference is accepted with a note; the month close waits for both.
+- #1035: the seller optimizer through the founder's Chrome (relay extension).
+- #1034: item 85's contract step, `night_market_alerts` dropped.
 
-Before it: #1015 (2026-12-08, Accounting Overview, Settings tabs, the admin off TailAdmin). Details and prod checks: `build-log.md`.
+Before it: #1031 (2026-12-09, the accountant's books, buyer promo, black customer emails). Details and prod checks: `build-log.md`.
 
 **Not yet seen on prod:**
 - the first rebate month and claim (ADR-139, from 2026-12-01);
@@ -870,13 +869,13 @@ before building.
 
 **C. Founder actions (no code)**
 - **203** PekanClip launch ([ADR-148](./adr/ADR-148-campaign-clippers.md)): all eight build PRs are released and the site is public with sign-ups closed; launch waits on TikTok App Review, a YouTube build and its audit, Search Console, and the accountant's answers (security review and SEO/GEO released in #993). Details below.
-- **85** Membership WhatsApp reminder: released, switch on; the drop of `night_market_alerts` is on staging. Open: the first real member's opt-in and reminder, checked in the database. Details below.
+- **85** Membership WhatsApp reminder: released, switch on; `night_market_alerts` dropped (released 2026-12-10). Open: the first real member's opt-in and reminder, checked in the database. Details below.
 - **158** Grade the CS assistant's drafts; PR 4 (Live) is built once a category meets the Live gate ([ADR-136](./adr/ADR-136-customer-support-assistant.md)). Details below.
 - **11** Sentry (error tracking) is still not set up. Details below.
 
 **D. Waiting on a trigger: don't build early**
 - **206** e-Invoicing: exempt below RM3M a year (accountant, 2026-12-09); revisit as annual turnover nears RM3M or when a reseller asks for an invoice. Details below.
-- **212** HitPay payout sync (PR 3b, [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-10 addenda): 3b-1 (backend and books) and 3b-2 (the admin screens) built, on staging; to release before the December close. Details below.
+- **212** HitPay payout sync (PR 3b, [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-10 addenda): 3b-1 (backend and books) and 3b-2 (the admin screens) released 2026-12-10 (#1039). Details below.
 - **202** Supplier cutoff and Price Sync revamp ([ADR-147](./adr/ADR-147-supplier-cutoff-and-price-sync-revamp.md)): the flap-churn review ran 2026-12-06 (no change needed); open only for the first real rc 58 hold. Details below.
 - **178** SEO Search Console: the last check is 2027-01-06 (the +4-week check ran 2026-12-09) ([ADR-140](./adr/ADR-140-seo-meta-strategy-and-game-content.md)). Details below.
 - **187** Night Market's six-week success check (ADR-141 decision 29), due about 2027-01-09. Details below.
@@ -885,7 +884,7 @@ before building.
 - **162** Gamevion v2 API, when the founder decides to use Gamevion ([ADR-137](./adr/ADR-137-gamevion-v2-api.md)); needs a new API key and item 177 first. Details below.
 - **177** Gamevion's price sync no longer fits its 300 s job; fix before Gamevion is switched back on. Details below.
 - **169** Send `max_price` to suppliers for reseller-wallet orders only ([ADR-137](./adr/ADR-137-gamevion-v2-api.md) 2026-11-07 and 2026-11-15 addenda): losses over RM20 in a Malaysia month or over RM5 on one order; the daily loss email says when.
-- **219** Seller optimizer through the founder's Chrome ([ADR-146](./adr/ADR-146-digiflazz-seller-optimizer.md) 2026-12-10 addendum): Chrome relay on staging; next, install the extension, a Dry run with the founder watching, then Live. Details below.
+- **219** Seller optimizer through the founder's Chrome ([ADR-146](./adr/ADR-146-digiflazz-seller-optimizer.md) 2026-12-10 addendum): Chrome relay released 2026-12-10 (#1039); next, install the extension, a Dry run with the founder watching, then Live. Details below.
 - **160** An admin editor for an affiliate's default OG image (ADR-060 2026-11-03 addendum), when an affiliate asks.
 - **139** FPX bank-down status on the bank grid (ADR-130 decision 9), only if real payments show customers failing at a down bank; advisory and fail-open.
 - **4** Bot-host resize, when capacity calls for it.
@@ -1096,8 +1095,8 @@ before building.
     the Settings switch (off), the admin view. One release; then a later
     release drops `night_market_alerts`. Built 2026-11-29: PR 1 = #909, PR 2 =
     #910 (build-log 2026-11-29); released 2026-11-29 via #911 (switch off).
-    The switch is on (checked 2026-12-09). The contract step is on staging
-    (build-log 2026-12-10): `night_market_alerts` is dropped; its 5 rows were
+    The switch is on (checked 2026-12-09). The contract step was released
+    2026-12-10 (#1039): `night_market_alerts` is dropped; its 5 rows were
     already in `message_subscriptions` with the same ids, unchanged since the
     copy, so nothing was re-copied. Open: the first real opt-in (none of 24
     active members by 2026-12-10; the founder has no active membership to test
@@ -1366,7 +1365,7 @@ before building.
      [ADR-146](./adr/ADR-146-digiflazz-seller-optimizer.md) 2026-12-10
      addendum sends every panel call through a Chrome extension in the
      founder's own browser (`seller-relay-extension/`); it never solves a
-     Cloudflare check. **Built, on staging.** Next, after release: the
+     Cloudflare check. **Released 2026-12-10 (#1039).** Next: the
      founder adds a Chrome on `/middleware/seller-optimizer`, installs the
      extension in a "PekanGame Bot" Chrome profile with Windows Task
      Scheduler waking the PC before each run, then a Run now in Dry run is
