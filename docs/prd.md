@@ -876,7 +876,7 @@ before building.
 
 **D. Waiting on a trigger: don't build early**
 - **206** e-Invoicing: exempt below RM3M a year (accountant, 2026-12-09); revisit as annual turnover nears RM3M or when a reseller asks for an invoice. Details below.
-- **212** HitPay payout sync (PR 3b, [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md)): the first payout reached the bank on its `arrival_date` (2026-12-08) and turned `paid` about 20 hours later (read 2026-12-09); its real fields differ from the design, so PR 3b needs an ADR-022 addendum and a grill first, once the second payout confirms the timing. Details below.
+- **212** HitPay payout sync (PR 3b, [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-10 addendum, designed): record a payout when `paid` on its `arrival_date`; near a month end the founder records it at the bank statement's date; the close runs the sync and waits for both; daily job + Sync now; stress-tested. Build next, before the December close. Details below.
 - **202** Supplier cutoff and Price Sync revamp ([ADR-147](./adr/ADR-147-supplier-cutoff-and-price-sync-revamp.md)): the flap-churn review ran 2026-12-06 (no change needed); open only for the first real rc 58 hold. Details below.
 - **178** SEO Search Console: the last check is 2027-01-06 (the +4-week check ran 2026-12-09) ([ADR-140](./adr/ADR-140-seo-meta-strategy-and-game-content.md)). Details below.
 - **187** Night Market's six-week success check (ADR-141 decision 29), due about 2027-01-09. Details below.
@@ -912,7 +912,7 @@ before building.
      Design: [ADR-154](./adr/ADR-154-multi-region-storefront.md), grilled in
      seven rounds and stress-tested by four code-trace forks (build-log
      2026-12-08). Open before or at the build:
-     - [ ] item 212's grill includes `settlement_currency` / `settlement_amount_minor` and the FX line
+     - [x] item 212's grill decided `settlement_currency` / `settlement_amount_minor` and the FX line are built with this item, where the first foreign charge exists (ADR-022 2026-12-10 addendum, decision 9); item 212 adds only a MYR `currency` column
      - [ ] Curlec's answers (international cards, USD, PayPal fees, 3D Secure, chargebacks) for phase 2; the founder sends the email
      - [ ] PHP (and SGD) membership prices: simulate on real data, then the founder sets them
      - [ ] lawyer: region clauses in Terms, Privacy and Refund Policy
@@ -1321,8 +1321,6 @@ before building.
      12-09), because real charges lack `payout_id`, `all_inclusive_fee` and
      `refunded_amount` until then. HitPay support confirmed on 2026-12-05
      that no Reserve is held on the account (they notify if that changes).
-     Before PR 3b the founder ticks the Payout Created event on the HitPay
-     webhook.
      **Read 2026-12-08 (read-only API, build-log 2026-12-08):** two payouts,
      RM424.51 (arrival 2026-12-08, 11 charges including the RM1 test) and
      RM1,697.15 (arrival 2026-12-09, 25 charges), both `request_pending`
@@ -1344,6 +1342,13 @@ before building.
      arrived status is `paid`, and `arrival_date`, not the status change,
      matches the bank. Payout 2 (arrival 12-09) was not in the bank by
      21:00 that day.
+     **Designed 2026-12-10** ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md)
+     2026-12-10 addendum, build-log 2026-12-10): payouts 2 and 3 are both on
+     the Maybank statement on 12-09 at 21:51, so payout 3 arrived a day
+     before its `arrival_date`; neither `arrival_date` nor the `paid` change
+     is the statement date. The book date is the statement's, confirmed only
+     near a month end; the Payout Created webhook is dropped (the founder
+     need not tick it); charges page by `next_cursor` only. Next: build PR 3b.
 
 219. **Seller optimizer through the founder's Chrome (found 2026-12-09, designed and built 2026-12-10).**
      Since run 61 (2026-12-09 11:00 UTC), `member.digiflazz.com` answers
