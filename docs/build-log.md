@@ -3075,3 +3075,25 @@ The 3 sen come from orders 1944, 1938 and 1931, where the fee the customer paid 
 **Live check, 2026-12-10 (the founder ran a read-only script that takes the live key from `backend/.env`).**
 - `GET /v1/methods` shows the same methods as 2026-12-03: cards (Visa and Mastercard, credit, debit and prepaid), FPX (all banks, retail and `_C` corporate), and Boost, GrabPay and Touch 'n Go wallets. **DuitNow QR is still not listed**, although Curlec's 2026-12-08 email said it was enabled. ShopeePay is still absent too.
 - `POST /v1/payments/create/json` with an empty body still answers "The requested URL was not found on the server." So **S2S is still off**.
+
+## 2026-12-11 — HitPay method probe: GrabPay and Grab PayLater give a direct link; ShopeePay does not
+
+**Why.** The founder saw more wallets and pay-later options on HitPay and asked which ones we can integrate. HitPay has no API that lists the methods enabled on an account, so the founder ran a probe script that reads the key from `backend/.env`. For each method, the script did what the Middleware Test does: it created a RM10 request for that one method with `generate_direct_link`, printed only the link's host, and deleted the request at once (every delete returned HTTP 200). No charge was made and nothing was booked.
+
+| Method (HitPay code) | Result |
+|---|---|
+| `touch_n_go` | OK, direct link `m.tngdigital.com.my` (live today) |
+| `grabpay_direct` | **OK**, direct link `partner-api.grab.com` |
+| `grabpay_paylater` | **OK**, direct link `partner-api.grab.com` |
+| `shopee_pay` | Enabled, but "Specified method does not support direct link" (QR only) |
+| `duitnow`, `fpx`, `card` | "Specified method does not support direct link" |
+| `shopee_pay_later`, `atome`, `shopback` | Unavailable for our account |
+
+No method returned `direct_link_app_url` (the app deep link).
+
+**What this means against [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md).**
+- GrabPay fits the 2026-12-04 addendum's decision 1 ("one more method row after it is switched on and tested"). It needs no new design: one `HitPayGateway::METHODS` entry, a migration that adds the row switched off, and the storefront logo. HitPay's pricing page lists GrabPay at 2%.
+- ShopeePay is confirmed QR only through the API, so it stays "not planned".
+- Grab PayLater is buy-now-pay-later. It needs its own grill before it is built: its fee (not on the pricing page read on 2026-12-04), refunds and disputes, and the policy text.
+
+Docs sources (read 2026-12-11): `docs.hitpayapp.com/apis/guide/payment-methods-reference` (codes) and `.../embedded-qr-code-payments/domestic-qr` (direct-link support).
