@@ -2926,3 +2926,48 @@ All read-only unless marked as a production write.
 - One Notification test failed once and passed on rerun (flaky, unrelated).
 
 **Item 85 still open:** the first real opt-in. On 2026-12-10, none of 24 active members has opted in, and the founder has no active membership to test with. The switch is on.
+
+## 2026-12-10 — Item 219: the seller optimizer goes through the founder's Chrome (ADR-146 2026-12-10 addendum)
+
+**What Digiflazz said.** No API for seller choice yet, and the server's IP cannot be whitelisted for `member.digiflazz.com`. Support suggested using Chrome. The founder told support plainly that the access is an automated seller-selection script on our server.
+
+**Production write: headless Chrome test** (founder's go-ahead in chat).
+- As `forge`: `npx @puppeteer/browsers install chrome-headless-shell@stable` into `~/chrome-test` (v160.0.8195.19, 291 MB). `ldd` listed 9 missing libraries.
+- The founder installed them as root over SSH: `libatk1.0-0t64 libatk-bridge2.0-0t64 libatspi2.0-0t64 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64` (Ubuntu 24.04). A first try from Forge Commands failed: it runs as `forge`, not root. The libraries stay; nothing uses them now.
+- One page load of `/buyer-area/product`, no session, no disguise: the title was `Just a moment...`, with `challenge-platform` and Turnstile. So headless Chrome on the box does not pass.
+- `~/chrome-test` and `~/.cache/puppeteer` were deleted afterwards (disk 15 GB → 14 GB used).
+
+**Mode set to `off`** by the founder on `/middleware/seller-optimizer`, so the stopped runs stop alerting. Prod before: `live`, runs 61–63 `stopped` (HTTP 403).
+
+**Designed.** Grilled with the founder (Q1–Q16) and stress-tested (S1–S12); recorded in the ADR-146 2026-12-10 addendum. The server still decides; a Chrome extension in the founder's own browser relays the panel calls.
+
+**Built** (`feature/seller-optimizer-chrome-relay`).
+- **Server side:**
+  - `PanelRelay` puts one call in the cache and waits up to 120 s for Chrome's answer. `PanelClient` sends every call through it. Its cookie jar is gone.
+  - `SellerRelayController` (`POST /api/seller-relay/poll`) is the extension's one endpoint. It takes a per-device bearer token, hashed in the new table `digiflazz_relay_devices`.
+  - `digiflazz_seller_runs.relay_device_id` records which Chrome served each run.
+  - The migration removes `panel_session_cookie` from the Digiflazz supplier's `api_config`.
+- **Queue:**
+  - The schedule now only queues a run (`SellerOptimizer::queueScheduled()`).
+  - The per-minute task starts the oldest queued run once a Chrome is online and `ready`.
+  - A run still queued after 3 hours is closed; a run still running after 60 minutes is closed as before.
+- **Alerts:** three new kinds (no Chrome online, Chrome needs you, Chrome disconnected), each at most once a Malaysia day. A 403 with `cf-mitigated` ends the run as `session_expired` (`PanelException::challenge()`).
+- **Admin:**
+  - `/middleware/seller-optimizer` drops the cookie field and adds Chrome Devices: add (token shown once), remove, online/state, and "outdated" against `SellerOptimizerController::EXTENSION_VERSION`.
+  - A queued run shows "Waiting for Chrome".
+- **Extension** (`seller-relay-extension/`):
+  - Manifest V3, plain JS, version 1.0.0.
+  - It fetches only `allowlist.json`'s three calls, inside a pinned panel tab, with `redirect: 'manual'`. On a Cloudflare check it reloads the tab once, then reports.
+  - Setup steps (Chrome profile, token, Windows wake timers) are in its README.
+- **Tests:**
+  - The optimizer tests run through `Tests\Support\HttpPanelRelay`, which also refuses any call not on the extension's allowlist. A new `PanelClient` call the extension would refuse therefore fails CI.
+  - `SellerRelayTest` covers the poll, the hand-off to the right Chrome, the 120 s give-up, the 3-hour wait, the alerts, and the manifest version.
+  - The cookie-renewal tests were deleted with the code they covered.
+
+**Verified.**
+- Local dev DB migrated.
+- Backend `tests/Unit` and `tests/Feature` run by directory.
+- Admin `tsc`, ESLint and unit tests pass.
+- Not yet run in a real Chrome. The first Dry run after release is the check.
+
+**Next:** release, then the founder installs the extension and a Dry run is compared with run #60.
