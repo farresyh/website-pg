@@ -876,7 +876,7 @@ before building.
 
 **D. Waiting on a trigger: don't build early**
 - **206** e-Invoicing: exempt below RM3M a year (accountant, 2026-12-09); revisit as annual turnover nears RM3M or when a reseller asks for an invoice. Details below.
-- **212** HitPay payout sync (PR 3b, [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-10 addendum, designed): record a payout when `paid`, book it on the bank statement's date (`arrival_date`, confirmed by the founder for payouts within three days of a month end), daily job + Sync now. Build next, before the December close. Details below.
+- **212** HitPay payout sync (PR 3b, [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-10 addendum, designed): record a payout when `paid` on its `arrival_date`; near a month end the founder records it at the bank statement's date; the close runs the sync and waits for both; daily job + Sync now; stress-tested. Build next, before the December close. Details below.
 - **202** Supplier cutoff and Price Sync revamp ([ADR-147](./adr/ADR-147-supplier-cutoff-and-price-sync-revamp.md)): the flap-churn review ran 2026-12-06 (no change needed); open only for the first real rc 58 hold. Details below.
 - **178** SEO Search Console: the last check is 2027-01-06 (the +4-week check ran 2026-12-09) ([ADR-140](./adr/ADR-140-seo-meta-strategy-and-game-content.md)). Details below.
 - **187** Night Market's six-week success check (ADR-141 decision 29), due about 2027-01-09. Details below.
