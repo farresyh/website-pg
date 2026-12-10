@@ -8,6 +8,7 @@ use App\Models\Campaign;
 use App\Models\Game;
 use App\Models\LedgerEntry;
 use App\Models\Order;
+use App\Models\PaymentMethod;
 use App\Models\PlatformSettings;
 use App\Models\PromoCodeClick;
 use App\Models\PromoCodeRedemption;
@@ -643,20 +644,28 @@ final class ReportService
      */
     public function paymentMethodBreakdown(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ?int $affiliateId): array
     {
-        $sales = $this->salesByGroup($this->scopedOrders($from, $toExclusive, $affiliateId), "COALESCE(payment_method, 'unknown')");
-        $totalSales = (int) $sales->sum('sales');
+        // Split a category by the method that took the payment (GrabPay vs Touch 'n Go, not one "e-wallet"
+        // row) only where the category has more than one method: a one-method category stays one row even
+        // with an old channel code in it (prod's `duitnow_qr` beside `dnqr`). A voucher cover, a wallet
+        // order or an old order stays on its category (PaymentMethod::paidThroughLabel()).
+        $groups = $this->scopedOrders($from, $toExclusive, $affiliateId)
+            ->selectRaw("COALESCE(payment_method, 'unknown') as method, channel_code, COALESCE(SUM(".Order::netSalesSql().'), 0) as sales, COUNT(*) as orders_count')
+            ->groupBy('method', 'channel_code')
+            ->get();
+        $index = PaymentMethod::channelIndex();
+        $methodsPerCategory = array_count_values(array_column($index, 'category'));
 
         $rows = [];
-
-        foreach ($sales as $method => $row) {
-            $rows[] = [
-                'payment_method' => $method,
-                'sales' => (int) $row->sales,
-                'orders_count' => (int) $row->orders_count,
-                'pct_of_sales' => $totalSales > 0 ? round($row->sales / $totalSales * 100, 2) : 0.0,
-            ];
+        foreach ($groups as $group) {
+            $label = ($methodsPerCategory[$group->method] ?? 0) > 1 ? PaymentMethod::paidThroughLabel($index, $group->channel_code, $group->method) : null;
+            $key = $group->method.'|'.($label === null ? '' : $group->channel_code);
+            $rows[$key] ??= ['payment_method' => $group->method, 'channel_code' => $label === null ? null : $group->channel_code, 'channel_label' => $label, 'sales' => 0, 'orders_count' => 0];
+            $rows[$key]['sales'] += (int) $group->sales;
+            $rows[$key]['orders_count'] += (int) $group->orders_count;
         }
 
+        $totalSales = array_sum(array_column($rows, 'sales'));
+        $rows = array_map(fn (array $row) => $row + ['pct_of_sales' => $totalSales > 0 ? round($row['sales'] / $totalSales * 100, 2) : 0.0], array_values($rows));
         usort($rows, fn (array $a, array $b) => $b['sales'] <=> $a['sales']);
 
         return $rows;

@@ -105,6 +105,19 @@ class HitPayGatewayTest extends TestCase
         $this->assertSame('no_direct_link', $response->errorCode);
     }
 
+    public function test_grabpay_channel_asks_hitpay_for_grabpay_direct(): void
+    {
+        // Live probe 2026-12-11: `grabpay_direct` returns a direct link on partner-api.grab.com.
+        Http::fake([self::BASE.'/v1/payment-requests' => Http::response($this->created([
+            'direct_link' => ['direct_link_url' => 'https://partner-api.grab.com/grabpay/partner/v2/charge?x=1', 'direct_link_app_url' => null, 'expiry_time' => null],
+        ]))]);
+
+        $response = $this->gateway()->createPayment($this->request(['channelCode' => 'grab_a']));
+
+        $this->assertTrue($response->success);
+        Http::assertSent(fn (HttpRequest $r) => $r['payment_methods'] === ['grabpay_direct'] && $r['generate_direct_link'] === 'true');
+    }
+
     public function test_an_unknown_channel_is_refused_before_any_call(): void
     {
         Http::fake();

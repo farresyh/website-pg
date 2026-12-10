@@ -48,6 +48,15 @@ const PAYMENT_METHOD_LABELS: Record<string, string> = {
   voucher: "Voucher (full cover)",
 };
 
+/**
+ * The method that took the payment, by its Middleware label ("GrabPay", not
+ * just "E-wallet"), when the backend names one (`payment_channel_label` /
+ * `channel_label`, PaymentMethod::paidThroughLabel()); otherwise the category.
+ */
+export function paidThroughLabel(method: string | null | undefined, channelLabel: string | null | undefined): string {
+  return channelLabel ?? paymentMethodLabel(method);
+}
+
 export function paymentMethodLabel(method: string | null | undefined): string {
   if (!method) return "—";
   return (

@@ -80,6 +80,36 @@ class PaymentMethod extends Model
         return $channelCodes === [] ? [] : static::query()->whereIn('channel_code', array_values(array_unique($channelCodes)))->pluck('label', 'channel_code')->all();
     }
 
+    /**
+     * Every method row's label and category, keyed by channel code: one
+     * query for a page of orders or a report (2026-12-11, ADR-022 GrabPay
+     * addendum), read through paidThroughLabel().
+     *
+     * @return array<string, array{label: string, category: string}>
+     */
+    public static function channelIndex(): array
+    {
+        return static::query()->get(['channel_code', 'label', 'category'])
+            ->mapWithKeys(fn (self $m) => [$m->channel_code => ['label' => $m->label, 'category' => $m->category]])
+            ->all();
+    }
+
+    /**
+     * The label of the method that took an order's payment (which e-wallet,
+     * not just "e-wallet"), or null to fall back to the stored category:
+     * only when the order's category is its channel's own. A full voucher
+     * cover keeps the channel picked at checkout, a reseller-wallet order
+     * has none, an old order may have none.
+     *
+     * @param  array<string, array{label: string, category: string}>  $index  from channelIndex()
+     */
+    public static function paidThroughLabel(array $index, ?string $channelCode, ?string $paymentMethod): ?string
+    {
+        $row = $channelCode === null ? null : ($index[$channelCode] ?? null);
+
+        return $row !== null && $row['category'] === $paymentMethod ? $row['label'] : null;
+    }
+
     /** The same lookup for a new charge: only a method active and offered on that surface may take one. */
     public function scopeChargeableForChannel(Builder $query, string $channelCode, PaymentSurface $surface): Builder
     {

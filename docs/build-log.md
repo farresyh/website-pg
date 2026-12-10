@@ -3097,3 +3097,32 @@ No method returned `direct_link_app_url` (the app deep link).
 - Grab PayLater is buy-now-pay-later. It needs its own grill before it is built: its fee (not on the pricing page read on 2026-12-04), refunds and disputes, and the policy text.
 
 Docs sources (read 2026-12-11): `docs.hitpayapp.com/apis/guide/payment-methods-reference` (codes) and `.../embedded-qr-code-payments/domestic-qr` (direct-link support).
+
+## 2026-12-11 — GrabPay on HitPay, built and shipped off ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-11 addendum)
+
+**What shipped (branch `feature/hitpay-grabpay`).**
+- **`HitPayGateway::METHODS`:** `grab_a` → `grabpay_direct`, covered by a test.
+- **Migration:** adds the GrabPay `payment_methods` row in the same shape as Touch 'n Go's. It is off, 2%, on the storefront and Membership, and inserted only where methods already exist (production).
+- **Storefront:** shows GrabPay's own mark (`grabpay.svg`), cut from the e-wallet lockup.
+
+- **Admin Orders and Reports → Sales name the method that took the payment** (the addendum's decision 5):
+  - list, detail and the "Sales by payment method" card read `PaymentMethod::paidThroughLabel()`;
+  - the report splits a category only when it has more than one method;
+  - the Orders workbook's fee note no longer says "passed to CHIP".
+
+**Gotcha.** The generic e-wallet fallback (`ewallets.svg`) also carries Touch 'n Go, ShopeePay and "Pay with CHIP" artwork. Without its own mark, GrabPay would have shown CHIP branding.
+
+**Production check (read-only, 2026-12-11).** All paid orders were grouped with the new rule:
+- FPX 490, DuitNow QR 1,069 (one row, including the old `duitnow_qr` order), e-wallet 117, wallet 133, voucher 26;
+- the 26 voucher covers keep "voucher", although their channel is `fpx` or `dnqr`;
+- e-wallet splits into Touch 'n Go and GrabPay once the GrabPay row exists.
+
+**Verified.**
+- Backend suite: 4,813 passed. `GalleryImageControllerTest::test_store_rejects_a_file_over_the_dimension_limit` was left out because it runs out of memory in the full local run; it passes on its own, and the code it tests is unchanged.
+- Storefront `tsc`, lint and 106 node tests pass. Admin `tsc`, lint and 31 node tests pass.
+- Dev DB migrated.
+
+**Next.**
+1. Release.
+2. The founder switches GrabPay on in Middleware and presses Test.
+3. The first real payment is followed end to end, with the extra checks in the addendum's decision 2.
