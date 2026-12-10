@@ -3023,3 +3023,23 @@ Read-only (HitPay API through `tinker` on the box, with the stored `payment_gate
 - `accepted` counts in the tab's settlement total.
 
 **Verified.** Admin `tsc`, lint, build and node tests; one backend test for `settlement_source`. A browser run on a throwaway sqlite backend with the real payouts' figures: the panel, the dialog (a payout HitPay doesn't know is refused with HitPay's 404 shown, nothing recorded), Accept then Undo, and December's close listing two payouts.
+
+## 2026-12-10 — Release #1039 (`staging` → `main`): HitPay payout sync, seller optimizer Chrome relay, `night_market_alerts` dropped
+
+The founder asked for the release. Merge `570c22b2` was deployed by the CI `deploy` job to box release `85351974`. `docs-check` failed on `main` as expected (§14 still named #1031); fixed here. The `gh pr merge` call returned a GitHub 504, but the PR had merged.
+
+**Shipped:**
+- #1037, #1038 (item 212);
+- #1035 (item 219, Chrome relay);
+- #1034 (item 85 contract step);
+- docs PRs #1032, #1033, #1036.
+
+**Prod checks after the deploy (read-only):**
+- **Migrations:** all three ran in batch 102. `night_market_alerts` is gone; `message_subscriptions` has 13 rows. `digiflazz_relay_devices` exists.
+- **Settlements:** the 12 CHIP settlements all have `adjustment_sen` 0. `gateway_payouts` is empty and HitPay's `last_synced_at` is null until the first sync.
+- **Health:** `/api/health` returned 200 and Horizon was running. No ERROR or CRITICAL in `laravel.log` after the deploy. The only earlier CRITICAL was the reboot notice (01:00 UTC).
+- **Schedule:** `app:sync-gateway-payouts` is listed at 10:00 UTC (18:00 KL).
+
+**Next:**
+- The first sync, or Sync now on the HitPay tab, records December's paid payouts.
+- The founder accepts payout 1's difference (+RM0.85) with a note.
