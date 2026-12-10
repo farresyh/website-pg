@@ -3063,3 +3063,22 @@ HitPay paid RM424.51. The settlement page showed `file_net_sen + adjustment_sen`
 The 3 sen come from orders 1944, 1938 and 1931, where the fee the customer paid rounded 1 sen above HitPay's. This is the usual processing gain, not a variance. The settlement is in variance only for the probe and the 85 sen, which the founder accepts with a note.
 
 **Fixed (branch `fix/item212-payout-kpi-double-count`).** The KPI shows `file_net_sen`. Its sub-line shows the payments' net as `file_net_sen − adjustment_sen`. Admin `tsc` and lint pass.
+
+## 2026-12-11 — GrabPay on HitPay, built and shipped off ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-11 addendum)
+
+**What shipped (branch `feature/hitpay-grabpay`).**
+- **`HitPayGateway::METHODS`:** `grab_a` → `grabpay_direct`, covered by a test.
+- **Migration:** adds the GrabPay `payment_methods` row in the same shape as Touch 'n Go's. It is off, 2%, on the storefront and Membership, and inserted only where methods already exist (production).
+- **Storefront:** shows GrabPay's own mark (`grabpay.svg`), cut from the e-wallet lockup.
+
+**Gotcha.** The generic e-wallet fallback (`ewallets.svg`) also carries Touch 'n Go, ShopeePay and "Pay with CHIP" artwork. Without its own mark, GrabPay would have shown CHIP branding.
+
+**Verified.**
+- Backend suite: 4,811 passed. `GalleryImageControllerTest::test_store_rejects_a_file_over_the_dimension_limit` was left out because it runs out of memory in the full local run; it passes on its own, and the code it tests is unchanged.
+- Storefront `tsc`, lint and 106 node tests pass.
+- Dev DB migrated.
+
+**Next.**
+1. Release.
+2. The founder switches GrabPay on in Middleware and presses Test.
+3. The first real payment is followed end to end, with the extra checks in the addendum's decision 2.

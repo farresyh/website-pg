@@ -497,3 +497,18 @@ PR 1b built decision 24 and the CHIP half of decision 25 of the 2026-12-04 adden
 4. **HitPay's page sizes differ per list** (production, 2026-12-10): payouts 5, 10, 20, 25, 50, 100 or 1000 (the sync uses 100); charges 10, 15, 20, 25, 40, 50, 75 or 99 (99). A charge's `payment_method` is an object; its `name` (`touch_n_go`) is the row's acquirer. The source was run read-only on production against the four real payouts: every charge read, every order charge matched, payout 1's +RM0.85 and the RM1 probe found.
 5. **Sync now runs in the request**, under the same cache lock as the daily task (18:00 KL, ROUTINE: payouts turn `paid` in the early afternoon); the close runs it too, before its checks. The preview reads the last sync.
 6. **A confirmed bank date** must fall between the payout's creation day and its `arrival_date` plus seven days.
+
+### 2026-12-11 addendum — GrabPay on HitPay, as the 2026-12-04 addendum's decision 1 foresaw
+
+**Context.** The founder asked to add GrabPay (2026-12-11). In the HitPay dashboard, GrabPay and ShopeePay are now switched on. A live probe the same day (build-log 2026-12-11) created and at once deleted an RM10 request for each method, with `generate_direct_link`. `grabpay_direct` returned a direct link on `partner-api.grab.com` with no app deep link. `shopee_pay` answered "Specified method does not support direct link". HitPay's Malaysia pricing page (read 2026-12-11, "Rates checked 1 Dec 2026") lists GrabPay at 2% online and "Paylater by Grab" at 6.5%. It does not mention SST.
+
+**Decisions (founder, 2026-12-11).**
+1. **GrabPay goes on HitPay with the same flow as Touch 'n Go.** Every decision of the 2026-12-04 addendum applies unchanged, since nothing in the adapter, webhook, router or settlement is specific to a method. The names follow decision 20: `channel_code = grab_a`, `method_key = grabpay`, `category = ewallet`, label "GrabPay", `percentage_rate` 2.00. It is offered on the storefront and Membership, never on reseller top-up. It ships off (decision 7).
+2. **The checks that do not carry over from Touch 'n Go** are made on the first real payment before the method stays on. Decision 7's end-to-end list applies, plus:
+   - the link on a phone (opens Grab?) and on a desktop (a QR page?);
+   - the customer's "back" path;
+   - whether a deleted request's Grab link still takes a payment (Touch 'n Go's test 5; cancel stays unsupported either way);
+   - the fee HitPay reports;
+   - the method name on the payout charge.
+3. **The storefront mark** is GrabPay's own green mark, cut from the existing e-wallet lockup. That lockup also carries Touch 'n Go, ShopeePay and "Pay with CHIP" artwork, so it must never stand for a single method.
+4. **ShopeePay stays not planned** (the API offers it as QR only, and decision 3 rules out a QR page or the HitPay page). **Paylater by Grab is not added:** at 6.5% the customer's fee is about RM1.72 on a median RM26.48 order. Revisiting it needs its own grill (fee, refunds and disputes, policy text).
