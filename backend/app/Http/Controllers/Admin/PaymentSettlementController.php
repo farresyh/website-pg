@@ -67,6 +67,8 @@ class PaymentSettlementController extends Controller
         return response()->json([
             'settlement' => $settlement,
             'gateway_name' => app(PaymentGatewayFactory::class)->displayName($settlement->gateway),
+            // ADR-022 2026-12-10 addendum: an uploaded file, or a payout read from the gateway (no file to attach).
+            'settlement_source' => collect(app(PaymentGatewayFactory::class)->settlementGateways())->firstWhere('key', $settlement->gateway)['settlement_source'] ?? 'upload',
             'transactions' => $settlement->transactions()->orderByDesc('settled_on')->paginate($perPage)->withQueryString(),
             'paid_but_not_settled' => $this->reconciliation->paidButNotSettled($settlement->date_from, $settlement->date_to, $settlement->gateway),
             'settled_but_unpaid' => $this->reconciliation->settledButUnpaid($settlement),

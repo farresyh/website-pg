@@ -140,6 +140,20 @@ export interface MonthClose {
   cash_accounts: { id: number; name: string }[];
   /** ADR-083 2026-11-25 addendum, decision 5: records that moved real money with no proof; the month can't close while any is listed. */
   proof_gaps: ProofGap[];
+  /** ADR-022 2026-12-10 addendum, decision 4a: payouts created by the month end and not recorded yet; the close waits for them. */
+  payouts_to_record: PayoutToRecord[];
+}
+
+export interface PayoutToRecord {
+  id: number;
+  gateway: string;
+  amount_sen: number | null;
+  status: string;
+  arrival_date: string | null;
+  /** In the month-end window: Confirm bank date on the Payment Settlements page. */
+  needs_bank_date: boolean;
+  unrecordable_reason: string | null;
+  label: string;
 }
 
 export type EvidenceSubjectType = "envelope_posting" | "supplier_transfer" | "wallet_manual_credit" | "wallet_closure_refund" | "voucher_cash_refund" | "withdrawal";

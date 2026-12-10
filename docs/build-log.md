@@ -3011,3 +3011,15 @@ Read-only (HitPay API through `tinker` on the box, with the stored `payment_gate
 - HitPay's `available` balance is 0 right after each payout, so the RM5 condition reads available plus pending.
 
 **Production change at release:** the migration adds the table and columns (CHIP settlements' `adjustment_sen` backfilled from their own totals, 0 on all 12). The first daily sync records the paid payouts on their `arrival_date` (none of December's so far is in the month-end window); payout 1 is a variance for the founder to accept.
+
+## 2026-12-10 — Item 212 PR 3b-2: HitPay payout admin screens (ADR-022 2026-12-10 addenda)
+
+**Why.** PR 3b-1 (#1037) put the sync, Confirm and Accept behind API endpoints; the founder needs the screens to accept payout 1's difference and confirm any month-end payout before the December close.
+
+**What shipped (branch `feature/item212-payout-admin-screens`).**
+- Payment Settlements, HitPay tab: `GatewayPayoutsPanel` lists the payouts as HitPay last reported them (created, amount, arrival date, HitPay's status, and here: Recorded with a link, Confirm bank date, "Recorded once paid", or why it can't be recorded), the last sync time and Sync now. Confirm opens a dialog for the date printed on the bank statement.
+- The settlement page: an Accept block for a difference (note required) and its undo for a Super Admin; a synced payout shows its dates, the payout's own amount with the adjustment spelled out, and no "attach original file" block (the detail endpoint now returns `settlement_source`).
+- The month close's "Can't close yet" lists `payouts_to_record`, each linked to the HitPay tab.
+- `accepted` counts in the tab's settlement total.
+
+**Verified.** Admin `tsc`, lint, build and node tests; one backend test for `settlement_source`. A browser run on a throwaway sqlite backend with the real payouts' figures: the panel, the dialog (a payout HitPay doesn't know is refused with HitPay's 404 shown, nothing recorded), Accept then Undo, and December's close listing two payouts.

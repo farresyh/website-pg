@@ -42,6 +42,7 @@ import { Tabs, TabsIndicator, TabsList, TabsTab } from "@/components/ui/tabs";
 import { KpiCard, Pending, SegmentedControl } from "@/components/reports/ReportKit";
 import { ErrorNote, LINK, PageHeader, Pager, TD, TD_NUM, TD_STRONG, TH, TH_NUM, TableCard } from "@/components/accounting/kit";
 import { rmAccounting } from "@/components/accounting/summaryLines";
+import { GatewayPayoutsPanel } from "@/components/accounting/GatewayPayoutsPanel";
 import {
   type PaymentSettlement,
   type Paginated,
@@ -62,6 +63,7 @@ const STATUS: Record<PaymentSettlement["status"], { label: string; severity: "se
   pending: { label: "Pending", severity: "secondary" },
   matched: { label: "Matched", severity: "success" },
   variance: { label: "Difference", severity: "danger" },
+  accepted: { label: "Accepted", severity: "secondary" },
 };
 
 function PaymentSettlements() {
@@ -201,7 +203,7 @@ function PaymentSettlements() {
   }
 
   const counts = settlements.status_counts;
-  const settlementCount = counts.pending + counts.matched + counts.variance;
+  const settlementCount = counts.pending + counts.matched + counts.variance + counts.accepted;
 
   return (
     <div className="space-y-5">
@@ -227,17 +229,14 @@ function PaymentSettlements() {
         <KpiCard
           label="With a difference"
           value={String(counts.variance)}
-          sub={counts.variance > 0 ? "Open one to see which payments differ" : "None"}
+          sub={counts.variance > 0 ? "Open one to see which payments differ, then accept it with a note" : counts.accepted > 0 ? `None open, ${counts.accepted} accepted` : "None"}
           onClick={counts.variance > 0 ? () => { setOnlyDifferences(true); setViewMode("window"); setPage(1); } : undefined}
         />
         <KpiCard label="Covers up to" value={settlements.latest_to ?? "—"} sub="The latest day any settlement covers" />
       </div>
 
       {current?.settlement_source === "sync" && (
-        <p className="rounded-lg bg-info-surface px-4 py-3 text-theme-sm text-info-ink">
-          {current.name}&apos;s payouts are read from its API, so there is no file to upload. They appear here once the
-          payout sync is switched on.
-        </p>
+        <GatewayPayoutsPanel key={current.key} gateway={current.key} name={current.name} onRecorded={() => refresh(page)} />
       )}
 
       {current?.settlement_source === "upload" && (
@@ -374,7 +373,7 @@ function PaymentSettlements() {
             </DataTable>
             {settlements.data.length === 0 && (
               <p className="px-5 py-6 text-center text-theme-sm text-ink-muted">
-                {onlyDifferences ? "No settlement with a difference." : "No settlements uploaded yet."}
+                {onlyDifferences ? "No settlement with a difference." : "No settlements yet."}
               </p>
             )}
           </TableCard>

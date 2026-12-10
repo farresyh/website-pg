@@ -17,6 +17,8 @@ import {
 } from "@/components/ui/datatable";
 import { Tag } from "@/components/ui/tag";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
 import { ApiError } from "@/lib/api-client";
@@ -33,6 +35,8 @@ import {
   downloadSettlementFile,
   attachSettlementFile,
   recheckSettledTransaction,
+  acceptPaymentSettlement,
+  undoAcceptPaymentSettlement,
 } from "@/lib/payment-settlements";
 
 function rm(sen: number): string {
@@ -47,6 +51,7 @@ export default function PaymentSettlementDetailPage() {
 
   const [settlement, setSettlement] = useState<PaymentSettlement | null>(null);
   const [gatewayName, setGatewayName] = useState("");
+  const [source, setSource] = useState<"upload" | "sync">("upload");
   const [transactions, setTransactions] = useState<Paginated<SettledTransaction> | null>(null);
   const [paidButNotSettled, setPaidButNotSettled] = useState<PaidButNotSettledRow[]>([]);
   const [settledButUnpaid, setSettledButUnpaid] = useState<number[]>([]);
@@ -67,6 +72,7 @@ export default function PaymentSettlementDetailPage() {
       .then((res) => {
         setSettlement(res.settlement);
         setGatewayName(res.gateway_name);
+        setSource(res.settlement_source);
         setTransactions(res.transactions);
         setPaidButNotSettled(res.paid_but_not_settled);
         setSettledButUnpaid(res.settled_but_unpaid);
@@ -111,7 +117,8 @@ export default function PaymentSettlementDetailPage() {
     return <Pending error={null} />;
   }
 
-  const STATUS = { pending: "Pending", matched: "Matched", variance: "Has a difference" } as const;
+  const STATUS = { pending: "Pending", matched: "Matched", variance: "Has a difference", accepted: "Difference accepted" } as const;
+  const synced = source === "sync";
 
   return (
     <div className="space-y-5">
@@ -121,21 +128,38 @@ export default function PaymentSettlementDetailPage() {
         actions={
           settlement.file_path ? (
             <Button size="small" variant="outlined" onClick={() => downloadSettlementFile(settlement).catch(() => setFileError("Could not download the file."))}>
-              Download original file
+              {synced ? `Download ${gatewayName}'s data` : "Download original file"}
             </Button>
           ) : undefined
         }
       >
-        From {settlement.original_filename}.
+        {synced
+          ? `A ${gatewayName} payout, read from its API. Arrival date ${settlement.arrival_date ?? "—"}${settlement.bank_credited_on ? `; on the bank statement ${settlement.bank_credited_on} (confirmed)` : ""}.`
+          : `From ${settlement.original_filename}.`}
       </PageHeader>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <KpiCard label="Our records (net)" value={rm(settlement.matched_net_sen)} sub="The payments here it matched" />
-        <KpiCard label={`${gatewayName}'s file (net)`} value={rm(settlement.file_net_sen)} sub="What the gateway says it paid out" />
-        <KpiCard label="Status" value={STATUS[settlement.status]} sub={settlement.status === "variance" ? "The rows tagged in red below differ" : "Worked out on upload, never edited"} />
+        <KpiCard
+          label={synced ? `${gatewayName}'s payout` : `${gatewayName}'s file (net)`}
+          value={rm(settlement.file_net_sen + settlement.adjustment_sen)}
+          sub={settlement.adjustment_sen !== 0 ? `Its payments' net ${rm(settlement.file_net_sen)}, plus ${rm(settlement.adjustment_sen)} it paid beyond them` : "What the gateway says it paid out"}
+        />
+        <KpiCard label="Status" value={STATUS[settlement.status]} sub={
+            settlement.status === "variance"
+              ? "See the rows in red below, and any amount the gateway paid beyond them"
+              : settlement.status === "accepted"
+                ? "Accepted with a note, below"
+                : `Worked out when it was ${synced ? "recorded" : "uploaded"}, never edited`
+          }
+        />
       </div>
 
-      {!settlement.file_path && (
+      {(settlement.status === "variance" || settlement.status === "accepted") && (
+        <AcceptBlock settlement={settlement} superAdmin={session.role === "super_admin"} onChanged={setSettlement} />
+      )}
+
+      {!synced && !settlement.file_path && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface p-4 text-theme-sm shadow-xs">
           <span className="text-ink-muted">
             No original file kept (uploaded before files were stored). Attach {gatewayName}&apos;s original export: it is
@@ -254,5 +278,76 @@ export default function PaymentSettlementDetailPage() {
         <Pager page={page} lastPage={transactions.last_page} total={transactions.total} onPage={setPage} />
       </div>
     </div>
+  );
+}
+
+/**
+ * ADR-022 2026-12-10 addendum, decision 8: a difference is accepted with
+ * a note before its month closes; a Super Admin can undo it while the
+ * month is open. The figures are booked either way; the Accept records
+ * who looked and why.
+ */
+function AcceptBlock({ settlement, superAdmin, onChanged }: { settlement: PaymentSettlement; superAdmin: boolean; onChanged: (s: PaymentSettlement) => void }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const accepted = settlement.status === "accepted";
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      onChanged(accepted ? await undoAcceptPaymentSettlement(settlement.id, text.trim()) : await acceptPaymentSettlement(settlement.id, text.trim()));
+      setText("");
+      notify.success(accepted ? "Accept undone" : "Difference accepted");
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Action failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (accepted && !superAdmin) {
+    return <AcceptedNote settlement={settlement} />;
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-3 rounded-lg border border-border bg-surface p-4 text-theme-sm shadow-xs">
+      {accepted ? (
+        <AcceptedNote settlement={settlement} />
+      ) : (
+        <p className="text-ink-muted">
+          This settlement doesn&apos;t match our records. Once you know why (the rows in red below, or an amount the gateway
+          added), accept it with a note. The month can&apos;t close while a difference dated in it is not accepted.
+        </p>
+      )}
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="min-w-64 flex-1">
+          <Label htmlFor="accept_text">{accepted ? "Undo the Accept — reason" : "Why the difference is right"}</Label>
+          <Input
+            id="accept_text"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={accepted ? "The note was wrong" : "HitPay waived 85 sen of fees; the RM1 test payment"}
+            required
+            minLength={3}
+          />
+        </div>
+        <Button type="submit" size="small" variant={accepted ? "outlined" : undefined} severity={accepted ? "danger" : undefined} disabled={busy || text.trim().length < 3}>
+          {accepted ? "Undo Accept" : "Accept difference"}
+        </Button>
+      </div>
+      {error && <ErrorNote>{error}</ErrorNote>}
+    </form>
+  );
+}
+
+function AcceptedNote({ settlement }: { settlement: PaymentSettlement }) {
+  return (
+    <p className="rounded-lg bg-subtle px-4 py-3 text-theme-sm text-ink-muted">
+      <span className="font-medium text-ink">Difference accepted</span>
+      {settlement.accepted_at && ` ${new Date(settlement.accepted_at).toLocaleDateString("en-MY", { day: "numeric", month: "short", year: "numeric" })}`}: {settlement.accept_note}
+    </p>
   );
 }
