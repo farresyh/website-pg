@@ -1,6 +1,6 @@
 # ADR-146: Digiflazz seller optimizer — the backend picks each SKU's seller in the Digiflazz buyer panel, cheapest first, on a schedule
 
-> **Standing (2026-11-29):** In force (Accepted after a grill and a money code trace, both 2026-11-21); reads cutoff through [ADR-147](./ADR-147-supplier-cutoff-and-price-sync-revamp.md). The 2026-11-23 addendum settles Phase 1 (a background command, not the price-sync lane). The 2026-11-28 addendum keeps the session cookie the panel renews (revises decision 8) and records that Digiflazz allows automated use (S4). The 2026-11-29 addendum accepts Phase 2 (Live): it revises decisions 2, 7, 11, 14 and 17, and withdraws the ADR-138 exemption (cost follows through the ordinary price sync).
+> **Standing (2026-12-10):** In force (Accepted after a grill and a money code trace, both 2026-11-21); reads cutoff through [ADR-147](./ADR-147-supplier-cutoff-and-price-sync-revamp.md). The 2026-11-23 addendum settles Phase 1 (a background command, not the price-sync lane). The 2026-11-28 addendum keeps the session cookie the panel renews (revises decision 8) and records that Digiflazz allows automated use (S4). The 2026-11-29 addendum accepts Phase 2 (Live): it revises decisions 2, 7, 11, 14 and 17, and withdraws the ADR-138 exemption (cost follows through the ordinary price sync). The 2026-12-10 addendum sends the panel calls through a Chrome extension in the founder's browser, since Cloudflare blocks the server; it revises decision 8 and the 2026-11-28 addendum (no stored cookie).
 
 **Status:** Accepted, 2026-11-21. PRD §16 item 200. Discussed with the founder in Malay, grilled the same day (three rounds, questions S1–S11), then stress-tested at the founder's request. The founder agreed every decision below. Decisions 15–24 come from the grill. The stress test revised decisions 5, 7 and 19 and added 25. The money code trace is recorded under its own heading.
 
@@ -188,3 +188,38 @@ Built on `feature/digiflazz-seller-optimizer-p1` (PRD §16 item 200). The panel 
 **Consequence to track.**
 - The first Live run: the read-back marks the saves `accepted`, and the sync after it brings the price list (and so package cost) to the new seller's price. If the price list lags the seller change, Q2 is revisited.
 - Whether a refused save leaves any trace in the panel's "Perubahan belum disimpan" state for the founder's own browser (the script's old problem).
+
+### 2026-12-10 addendum — the panel calls go through Chrome in the founder's browser (Chrome relay)
+
+**Status:** Accepted, 2026-12-10. Grilled with the founder in Malay (Q1–Q16), then stress-tested (S1–S12). PRD §16 item 219.
+
+**What changed.** Since 2026-12-09 `member.digiflazz.com` sits behind a Cloudflare challenge (`cf-mitigated: challenge`, HTTP 403). Runs 61–63 stopped at the product page with 0 SKUs read. The official API (`api.digiflazz.com`) is unaffected. Digiflazz support (2026-12-10) has no API for seller choice and cannot whitelist our server IP for the panel; they suggested using Chrome. A test the same day ran Google's `chrome-headless-shell` (v160) on the prod box, with no session and no disguise: the page was "Just a moment..." with a Turnstile widget. A real Chrome on the founder's home connection passes. Getting past the check by any other means (a solved Turnstile, a borrowed `cf_clearance`, a browser-imitating HTTP client) is not done.
+
+**Decision.**
+1. **Q1: the server still drives the run; a Chrome extension relays its panel calls.** `SellerOptimizer`, `SellerChoice` and `SellerSaver` are unchanged. `PanelClient` sends each call through `PanelRelay`; the extension (`seller-relay-extension/`, Manifest V3, plain JavaScript, no build step and no dependency, S5) fetches it inside a pinned `member.digiflazz.com` tab of the founder's own Chrome and posts the answer back. Pace and back-off stay in `PanelClient` (S4 of 2026-11-28 is unchanged).
+2. **Q2: the extension allows only the optimizer's calls**, written in its own code, never sent by the server: `GET /buyer-area/product`, `GET /api/v1/buyer/product/…` and `POST /api/v1/buyer/product/update/multiple`. Anything else is refused there. A test fails CI when a path `PanelClient` calls is missing from that list (S3).
+3. **Q3: Chrome runs on the founder's home PC, woken by Windows Task Scheduler for each run, and a laptop can stand in.** One extension per computer; a run is served by one Chrome only (the run records `relay_device_id`). If the PC misses runs, a small always-on machine at home replaces it.
+4. **Q6, Q12, S2: one path for every run.** The schedule (06:00, 19:00, 23:00 MYT, Q14) and Run now both only queue a run (`SellerOptimizer::queueRun()`). The per-minute task starts the oldest queued run when a Chrome is online and ready. A run still queued after 3 hours is closed (`stopped`, "No Chrome came online within 3 hours") and alerts. A running run past 60 minutes is closed as before. Revises the 2026-11-23 addendum's items 1 and 9: no long PHP process waits for Chrome.
+5. **Q7: each computer has its own token**, made on `/middleware/seller-optimizer`, shown once, stored as a SHA-256 hash (`digiflazz_relay_devices`), deletable there. The relay endpoint is rate-limited per IP.
+6. **Q8, S7: the tab, the session and Cloudflare.** The extension keeps its own pinned panel tab and reports its state (`ready`, `login`, `challenge`). Fetches use `redirect: 'manual'`, so a redirect to `/login` is still an expired session. A 403 with `cf-mitigated` reloads the tab once; if it is still challenged, the run stops as `session_expired` and the founder is told to open Chrome and pass the check by hand. The extension never solves a Turnstile.
+7. **Q9: the pasted cookie is removed.** The session lives in the founder's Chrome only. `panel_session_cookie`, the cookie field on the page, `PanelClient`'s cookie jar and the 2026-11-28 renewal store are deleted. There is no server-direct fallback: Cloudflare closed it. This revises decision 8 and the 2026-11-28 addendum's decisions 1–3.
+8. **Q11: Chrome gone mid-run.** The server waits up to 2 minutes for each answer, then stops the run ("Chrome stopped answering"). A half-finished swap is finished by the next run (Phase 2 S5).
+9. **Q13: a separate Chrome profile** ("PekanGame Bot") holds the extension and the panel login, as decision 8 always had it.
+10. **Q15, S4: status and alerts.** The page lists each Chrome: name, last seen, state and extension version, with "outdated" when the version is not the one the server expects. New alert kinds, each at most once per Malaysia day: no Chrome online (a queued run expired), Chrome needs a login or a click, Chrome disconnected. "Session expired" now says to log in inside Chrome.
+11. **Q16: rollout.** Install, then a Run now in Dry run with the founder watching, compared with run #60 (the last good run, 2026-12-08). Then Live, first run in daytime.
+
+**Stress test (S1–S12), recorded.**
+- S1: one seam: `PanelClient` takes the relay; tests swap in an HTTP-backed relay, so the existing `Http::fake` panel fakes keep working.
+- S6: a Manifest V3 service worker sleeps after 30 s idle. `chrome.alarms` polls every 30 s between runs; during a run the traffic keeps it awake; if it dies anyway, decision 8 catches it.
+- S8: the relay adds about 0.2–0.4 s per call, so the longest run (29 min) becomes about 37 min: inside the 45-minute save budget and the 60-minute lock. Measured on the first Dry run.
+- S9: Windows wake timers can be off; checked at setup and over the first days.
+- S10: no long poll holds a PHP-FPM worker between runs (one short request every 30 s); during a run at most one of the 20 workers waits a few seconds at a time.
+- S11: requests and answers live in the cache (Redis on prod) for minutes; devices in one small table, `last_seen_at` written at most once a minute.
+- S12: the Digiflazz session cookie is no longer stored on the server at all.
+
+**Money.** No money path changes: the relay changes how a call reaches the panel, not what is decided or saved. Package cost still has one writer, the price sync queued after a Live run (Phase 2 Q2).
+
+**Consequence to track.**
+- The first Dry run through Chrome reads as many SKUs as run #60 (1,261) and takes under 45 minutes.
+- Runs missed for "No Chrome came online" over the first two weeks: if more than a few, the always-on machine (decision 3).
+- Whether Cloudflare challenges the founder's Chrome during runs; if it does often, the relay is not workable and the optimizer is retired.

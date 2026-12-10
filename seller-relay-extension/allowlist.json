@@ -1,0 +1,5 @@
+[
+  { "method": "GET", "path": "/buyer-area/product", "exact": true },
+  { "method": "GET", "path": "/api/v1/buyer/product/" },
+  { "method": "POST", "path": "/api/v1/buyer/product/update/multiple", "exact": true }
+]

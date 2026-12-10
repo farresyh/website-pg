@@ -19,6 +19,17 @@ export interface OptimizerPin {
   created_at: string;
 }
 
+/** ADR-146 2026-12-10 addendum: a Chrome that relays the optimizer's panel calls. */
+export interface RelayDevice {
+  id: number;
+  name: string;
+  /** The pinned panel tab: ready, at the login page, or at a Cloudflare check. Null until it first checks in. */
+  state: "ready" | "login" | "challenge" | null;
+  extension_version: string | null;
+  last_seen_at: string | null;
+  online: boolean;
+}
+
 export interface OptimizerRun {
   id: number;
   mode: "dry_run" | "live";
@@ -41,8 +52,9 @@ export interface OptimizerRun {
 export interface OptimizerState {
   mode: OptimizerMode;
   rise_cap_pct: number;
-  /** The cookie itself is write-only. */
-  has_cookie: boolean;
+  /** The extension version this server expects; an older one shows as outdated. */
+  extension_version: string;
+  devices: RelayDevice[];
   schedule: string;
   last_run: Pick<OptimizerRun, "id" | "status" | "stop_reason" | "started_at" | "finished_at"> | null;
   games: OptimizerGame[];
@@ -84,7 +96,7 @@ const BASE = "/api/middleware/seller-optimizer";
 
 export const getOptimizer = () => apiFetch<OptimizerState>(BASE);
 
-export const saveOptimizerSettings = (body: { mode: OptimizerMode; rise_cap_pct: number; cookie: string }) =>
+export const saveOptimizerSettings = (body: { mode: OptimizerMode; rise_cap_pct: number }) =>
   apiFetch<OptimizerState>(`${BASE}/settings`, { method: "PUT", body });
 
 export const saveGamePolicy = (gameId: number, policy: SellerPolicy, trustedSellers: string[]) =>
@@ -96,9 +108,14 @@ export const addPin = (sku: string, note: string) => apiFetch<OptimizerState>(`$
 
 export const removePin = (pinId: number) => apiFetch<OptimizerState>(`${BASE}/pins/${pinId}`, { method: "DELETE" });
 
+/** The token is in this answer only; the server keeps its hash. */
+export const addDevice = (name: string) => apiFetch<{ id: number; name: string; token: string }>(`${BASE}/devices`, { method: "POST", body: { name } });
+
+export const removeDevice = (deviceId: number) => apiFetch<OptimizerState>(`${BASE}/devices/${deviceId}`, { method: "DELETE" });
+
 export const listRuns = () => apiFetch<OptimizerRun[]>(`${BASE}/runs`);
 
-/** Queues a run in the current mode (a Dry run when Off); the backend starts it within a minute. */
+/** Queues a run in the current mode (a Dry run when Off); the backend starts it once a Chrome is ready. */
 export const runNow = () => apiFetch<OptimizerRun>(`${BASE}/runs`, { method: "POST" });
 
 export const listDecisions = (runId: number, action: DecisionAction) =>

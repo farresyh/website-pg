@@ -125,6 +125,7 @@ use App\Http\Controllers\ResellerPortal\WalletReceiptController as ResellerPorta
 use App\Http\Controllers\ResellerPortal\WebhookController as ResellerPortalWebhookController;
 use App\Http\Controllers\ReviewCatalogController;
 use App\Http\Controllers\ReviewController;
+use App\Http\Controllers\SellerRelay\SellerRelayController;
 use App\Http\Controllers\SeoController;
 use App\Http\Controllers\TrackOrderController;
 use App\Http\Controllers\VoucherPreviewController;
@@ -873,7 +874,7 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::post('/{supplier_product}/repoint', [SupplierProductController::class, 'repoint']);
     });
 
-    // ADR-146: Digiflazz seller optimizer (Phase 1: Off / Dry run). Super Admin only.
+    // ADR-146: Digiflazz seller optimizer. Super Admin only.
     Route::middleware('admin.role:super_admin')->prefix('middleware/seller-optimizer')->group(function () {
         Route::get('/', [SellerOptimizerController::class, 'show']);
         Route::put('/settings', [SellerOptimizerController::class, 'updateSettings']);
@@ -884,6 +885,9 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::post('/runs', [SellerOptimizerController::class, 'runNow']);
         Route::get('/runs', [SellerOptimizerController::class, 'runs']);
         Route::get('/runs/{run}/decisions', [SellerOptimizerController::class, 'decisions']);
+        // 2026-12-10 addendum: the Chromes that relay its panel calls.
+        Route::post('/devices', [SellerOptimizerController::class, 'storeDevice']);
+        Route::delete('/devices/{device}', [SellerOptimizerController::class, 'destroyDevice']);
     });
 
     // ADR-015/ADR-016 — Price Sync: manual trigger + status polling,
@@ -1414,6 +1418,14 @@ Route::post('/webhooks/{gateway}', [PaymentWebhookController::class, 'handle'])
 Route::post('/webhooks/digiflazz', [DigiflazzWebhookController::class, 'handle'])
     ->middleware('throttle:600,1,webhook-digiflazz')
     ->name('webhooks.digiflazz');
+
+// ADR-146 2026-12-10 addendum — the seller optimizer's Chrome extension.
+// Not behind auth:sanctum: the device's bearer token (hashed in
+// digiflazz_relay_devices) is the auth. During a run it polls about once a
+// panel call (~75 a minute).
+Route::post('/seller-relay/poll', [SellerRelayController::class, 'poll'])
+    ->middleware('throttle:300,1,seller-relay')
+    ->name('seller-relay.poll');
 
 // ADR-137 decision 9 — Gamevion's `order.updated` webhook. Not behind
 // auth:sanctum: the X-Gamevion-Signature HMAC (with a 5-minute timestamp

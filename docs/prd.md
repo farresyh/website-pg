@@ -720,7 +720,7 @@ WhatsApp group, ADR-125) and the joki assignment pool (ADR-126).
 - **The CS assistant** (ADR-136) runs in **Shadow** since 2026-11-04: it drafts and never sends, until a category meets the Live gate (§16 item 158).
 - **Joki MLBB** (ADR-126): PekanGame's own switch is on but the global switch is off, so no brand sells joki (checked 2026-11-22).
 - **PekanClip** (ADR-148): sign-ups closed (`clipper_signups_open` off); launch checklist §16 item 203.
-- **Digiflazz seller optimizer** (ADR-146): mode `live` since 2026-11-29; 37 games on Auto (prod, 2026-12-09). Blocked since 2026-12-09 by a Cloudflare challenge on the buyer panel (§16 item 219).
+- **Digiflazz seller optimizer** (ADR-146): 37 games on Auto (prod, 2026-12-09). Mode `off` since 2026-12-10: Cloudflare blocks the server from the buyer panel, and the Chrome relay that replaces the server's direct calls is on staging (§16 item 219).
 - **Reseller dormancy** (ADR-142) is on since 2026-11-17: a reseller with no transaction is warned on day 4 and deactivated on day 7.
 - **The reseller rebate** (ADR-139): the first ladder is in effect since 2026-12-01.
 - **Storefront tracking** (ADR-151): PekanGame has GA4, Meta, TikTok and Clarity; no other brand has IDs (§16 item 209).
@@ -800,7 +800,7 @@ Status: 🟢 built and in use · 🟡 built, not fully in use (the row says what
 | Games & Packages (GAME-1..11) | 🟢 GAME-1..11 (GAME-12 dropped). A game or package with order history can't be deleted (ADR-119). Login games have manual packages at an agreed cost (ADR-125). | ADR-029, ADR-119, ADR-125 |
 | Combo Package | 🟢 Several packages sold as one SKU (up to 5 legs). The price is the sum of the legs or an override, never below cost. Each leg has its own references and attempts. A partial delivery is settled by voucher or wallet refund, with a real-cost residual. Combos follow their components on and off, and a component's markup reprices them. Editing a combo's legs is parked (§16). | ADR-028, ADR-046, ADR-094, ADR-106, ADR-107 |
 | Price Sync (SYNC-1..6) | 🟢 Raw sync, then promote to catalog. Price propagation and a sanity guard: floor, held drops, mass-change and status breakers. FX at the landed cost rate (ADR-134). A package goes on only through `PackageActivation`. Partial runs and a stale-supplier email; Product Manager relinks. Under ADR-147, one `PackageAvailability` seam ranks packages on every channel with the supplier cutoff as a preference, and a package resells at the first sync that sees it active. A confirmed seller-unavailable failure fails over once to a sibling; rc 58 holds an order up to 120 min. Failover has run on prod (8 times by 2026-12-06); a hold has not yet happened (§14). | ADR-015/016, ADR-025, ADR-033, ADR-034, ADR-067, ADR-134, ADR-138, ADR-147 |
-| Digiflazz Seller Optimizer | 🟡 Mode `live` since 2026-11-29. `app:optimize-digiflazz-sellers` reads the buyer panel at 06:00, 19:00 and 23:00 MYT and saves each SKU's cheapest available seller for games set to Auto or Trusted list; Manual games are reported only. Settings: `/middleware/seller-optimizer`. Which games are Auto: §14. Since 2026-12-09 11:00 UTC the buyer panel answers a Cloudflare challenge (HTTP 403) to the box, so every run stops before reading and each SKU keeps its last seller; orders through the API are unaffected. Open work: §16 item 219. | ADR-146 |
+| Digiflazz Seller Optimizer | 🟡 Picks each SKU's cheapest available seller in the Digiflazz buyer panel at 06:00, 19:00 and 23:00 MYT and saves it for games set to Auto or Trusted list; Manual games are reported only. Settings: `/middleware/seller-optimizer`. Which games are Auto: §14. The panel sits behind a Cloudflare challenge the server can't pass, so every panel call goes through the PekanGame Seller Relay Chrome extension (`seller-relay-extension/`) in the founder's own Chrome: the schedule and Run now queue a run, which starts once a registered Chrome is ready and waits up to 3 hours for one. No panel cookie is stored on the server. Mode `off` until the extension is installed and a Dry run checks out (§16 item 219). | ADR-146 |
 | Supplier Management (SUPP-1..5) | 🟢 CRUD, encrypted credentials, balance refresh. One low-balance rule, `SupplierBufferService` (ADR-115), drives the chip, the Dashboard, `/admin/balance` and a daily email. Switching an API supplier off takes its packages and combos off sale. A manual supplier can be on only with an active WhatsApp group (`/admin/suppliers`). | ADR-046, ADR-069, ADR-115, ADR-125, ADR-138 |
 | Orders Management (ORD-1..11) | 🟢 Checkout and fulfilment, Resend (one seam), ORD-10 reconciliation, manual Check from Supplier/Gateway, one compensation guard. KPI cards, toolbar and Excel export; Processing = processing + pending, with a Payment filter. A manual queue handles manual-supplier orders. A late supplier result is kept, emailed and shown, and every reference sent is registered. A super admin can reopen a delivered order or combo leg that the supplier failed late. A daily email lists deliveries at a loss. | ADR-017, ADR-024, ADR-026, ADR-092, ADR-096, ADR-102, ADR-103, ADR-105, ADR-106, ADR-108, ADR-111, ADR-125 |
 | Reports (RPT-1..4) | 🟢 7 tabs: paid sales with a Bridge to Accounting; ledger profit filed by recognition; Compare on every tab; channels, including API vs Bot; failed and compensated; the rebate line; best sellers by product snapshot. An affiliate's figures are its storefront orders only. LLM assistant at `/admin/reports/assistant` (super_admin). | ADR-086, ADR-087, ADR-088, ADR-104, ADR-127 |
@@ -885,7 +885,7 @@ before building.
 - **162** Gamevion v2 API, when the founder decides to use Gamevion ([ADR-137](./adr/ADR-137-gamevion-v2-api.md)); needs a new API key and item 177 first. Details below.
 - **177** Gamevion's price sync no longer fits its 300 s job; fix before Gamevion is switched back on. Details below.
 - **169** Send `max_price` to suppliers for reseller-wallet orders only ([ADR-137](./adr/ADR-137-gamevion-v2-api.md) 2026-11-07 and 2026-11-15 addenda): losses over RM20 in a Malaysia month or over RM5 on one order; the daily loss email says when.
-- **219** Seller optimizer blocked by a Cloudflare challenge on the Digiflazz buyer panel since 2026-12-09 ([ADR-146](./adr/ADR-146-digiflazz-seller-optimizer.md)): waiting on Digiflazz's answer (founder asked 2026-12-09). Details below.
+- **219** Seller optimizer through the founder's Chrome ([ADR-146](./adr/ADR-146-digiflazz-seller-optimizer.md) 2026-12-10 addendum): Chrome relay on staging; next, install the extension, a Dry run with the founder watching, then Live. Details below.
 - **160** An admin editor for an affiliate's default OG image (ADR-060 2026-11-03 addendum), when an affiliate asks.
 - **139** FPX bank-down status on the bank grid (ADR-130 decision 9), only if real payments show customers failing at a down bank; advisory and fail-open.
 - **4** Bot-host resize, when capacity calls for it.
@@ -1345,20 +1345,22 @@ before building.
      matches the bank. Payout 2 (arrival 12-09) was not in the bank by
      21:00 that day.
 
-219. **Seller optimizer blocked by a Cloudflare challenge (found 2026-12-09).**
-     Since run 61 (2026-12-09 11:00 UTC), `GET member.digiflazz.com/buyer-area/product`
-     answers 403 with `cf-mitigated: challenge` to the box and to any
-     non-browser client, so `PanelClient` stops before reading and nothing
-     is saved; each SKU keeps the seller run 60 chose. The founder's Chrome
-     passes the challenge, and the API whitelist (`159.223.39.16`) covers
-     `api.digiflazz.com` only, which still delivers orders. Getting past the
-     challenge (browser headers, a copied `cf_clearance`) is not an option,
-     the same line as item 186. **Waiting on Digiflazz** (founder asked
-     2026-12-09): let `159.223.39.16` through to the panel, or name an
-     official seller-selection API. If the block lifts, nothing to change.
-     If Digiflazz refuses: an ADR-146 addendum retires the optimizer, its
-     schedule is removed so it stops alerting, and sellers are picked by
-     hand in the panel again. Evidence: build-log 2026-12-09.
+219. **Seller optimizer through the founder's Chrome (found 2026-12-09, designed and built 2026-12-10).**
+     Since run 61 (2026-12-09 11:00 UTC), `member.digiflazz.com` answers
+     403 with `cf-mitigated: challenge` to the box. On 2026-12-10 Digiflazz
+     said it has no seller-selection API and cannot whitelist our IP for the
+     panel, and suggested Chrome; `chrome-headless-shell` on the box met a
+     Turnstile. The founder set the mode to `off` the same day. The
+     [ADR-146](./adr/ADR-146-digiflazz-seller-optimizer.md) 2026-12-10
+     addendum sends every panel call through a Chrome extension in the
+     founder's own browser (`seller-relay-extension/`); it never solves a
+     Cloudflare check. **Built, on staging.** Next, after release: the
+     founder adds a Chrome on `/middleware/seller-optimizer`, installs the
+     extension in a "PekanGame Bot" Chrome profile with Windows Task
+     Scheduler waking the PC before each run, then a Run now in Dry run is
+     compared with run #60 (1,261 SKUs), then Live with a first run in
+     daytime. Close when Live runs complete through Chrome for a week.
+     Evidence: build-log 2026-12-09 and 2026-12-10.
 
 ## Recently closed (full detail in `docs/build-log.md` or, before 2026-11-20, `docs/build-log-archive.md`; why in `docs/adr.md`)
 

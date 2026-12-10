@@ -5,21 +5,36 @@ namespace App\Console\Commands;
 use App\Services\Supplier\Digiflazz\Seller\SellerOptimizer;
 use Illuminate\Console\Command;
 
-/** ADR-146: one optimizer run, Dry run or Live. Off reads nothing. */
+/**
+ * ADR-146: the schedule queues a run; `--requested` (every minute) starts
+ * the oldest queued run once a Chrome is online and ready (2026-12-10
+ * addendum).
+ */
 class OptimizeDigiflazzSellersCommand extends Command
 {
-    protected $signature = 'app:optimize-digiflazz-sellers {--requested : Run only a run an admin queued with Run now}';
+    protected $signature = 'app:optimize-digiflazz-sellers {--requested : Start the oldest queued run when a Chrome is ready}';
 
-    protected $description = 'Read every Digiflazz seller for our SKUs, record what to switch, and in Live save it for Auto and Trusted-list games (ADR-146).';
+    protected $description = 'Queue a Digiflazz seller optimizer run, or start a queued one through the Chrome relay (ADR-146).';
 
     public function handle(SellerOptimizer $optimizer): int
     {
         $supplier = SellerOptimizer::supplier();
-        $requested = (bool) $this->option('requested');
-        $run = $supplier === null ? null : ($requested ? $optimizer->runRequested($supplier) : $optimizer->run($supplier));
+
+        if ($supplier === null) {
+            return self::SUCCESS;
+        }
+
+        if (! $this->option('requested')) {
+            $run = SellerOptimizer::queueScheduled($supplier);
+            $this->info($run === null ? 'Seller optimizer is Off, or a run is already queued or running.' : "Run #{$run->id} queued.");
+
+            return self::SUCCESS;
+        }
+
+        $run = $optimizer->runRequested($supplier);
 
         if ($run === null) {
-            $this->info($requested ? 'No run queued.' : 'Seller optimizer is Off, or a run is already going.');
+            $this->info('No run started.');
 
             return self::SUCCESS;
         }
@@ -30,7 +45,7 @@ class OptimizeDigiflazzSellersCommand extends Command
             $this->warn($run->stop_reason);
         }
 
-        // A stopped run is a recorded outcome on its page, not a failed task; an expired session is the founder's to renew.
+        // A stopped run is a recorded outcome on its page, not a failed task.
         return self::SUCCESS;
     }
 }

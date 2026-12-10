@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Sleep;
+use Tests\Support\HttpPanelRelay;
 use Tests\TestCase;
 
 /**
@@ -60,11 +61,12 @@ class SellerOptimizerLiveTest extends TestCase
     {
         parent::setUp();
         Sleep::fake();
+        HttpPanelRelay::use();
         Queue::fake([SyncSupplierPricesJob::class]);
 
         $this->supplier = Supplier::query()->create([
             'name' => 'Digiflazz', 'slug' => 'digiflazz', 'driver' => 'digiflazz', 'currency' => 'MYR',
-            'api_config' => [SellerOptimizer::MODE_KEY => SellerOptimizer::MODE_LIVE, SellerOptimizer::COOKIE_KEY => 'laravel_session=abc'],
+            'api_config' => [SellerOptimizer::MODE_KEY => SellerOptimizer::MODE_LIVE],
         ]);
         $this->game = Game::query()->create(['name' => 'Heartopia', 'slug' => 'heartopia']);
         DigiflazzSellerPolicy::query()->create(['game_id' => $this->game->id, 'policy' => SellerChoice::AUTO]);
@@ -141,7 +143,7 @@ class SellerOptimizerLiveTest extends TestCase
 
     private function optimize(): DigiflazzSellerRun
     {
-        return app(SellerOptimizer::class)->run($this->supplier);
+        return HttpPanelRelay::runOnce($this->supplier);
     }
 
     private function outcomes(DigiflazzSellerRun $run): array
@@ -213,6 +215,7 @@ class SellerOptimizerLiveTest extends TestCase
         $this->fakePanel();
         SellerOptimizer::queueRun();
         $this->supplier->update(['api_config' => [...$this->supplier->api_config, SellerOptimizer::MODE_KEY => SellerOptimizer::MODE_DRY_RUN]]);
+        HttpPanelRelay::readyChrome();
 
         $run = app(SellerOptimizer::class)->runRequested($this->supplier);
 
