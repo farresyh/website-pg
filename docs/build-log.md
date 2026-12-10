@@ -3126,3 +3126,38 @@ Docs sources (read 2026-12-11): `docs.hitpayapp.com/apis/guide/payment-methods-r
 1. Release.
 2. The founder switches GrabPay on in Middleware and presses Test.
 3. The first real payment is followed end to end, with the extra checks in the addendum's decision 2.
+
+## 2026-12-11 — ShopeePay through HitPay is QR only, on a phone too; HitPay's answers
+
+**HitPay's email reply (2026-12-11).**
+- **PayLater by Grab** supports `generate_direct_link` and uses the same flow, webhooks and T+2 as GrabPay; the fee is 6.5%. It comes with the GrabPay application ("GrabPay + Grab PayLater"), and our probe on 2026-12-11 already got a link for it. HitPay is still checking:
+  - whether a PayLater payment can sit pending while Grab approves the customer;
+  - settlement, default risk and disputes;
+  - whether game credits are allowed.
+- **ShopeePay** has no direct link. HitPay said its checkout page "opens the Shopee app on mobile" and passed our direct-link request to its product team.
+- **SPayLater** is switched on separately, after Shopee's risk review (about 30 days, Shariah-compliant). It is capped at RM100 a transaction, costs 2.2%, and has no direct link.
+
+**Founder's test of HitPay's ShopeePay page.** The founder opened a live RM1 request without paying, on an iPhone: first in Telegram's in-app browser, then in Safari with the Shopee app installed. In Safari the page asked for an email address, then showed a ShopeePay QR with a 3-minute timer, and it never opened the Shopee app.
+
+A `generate_qr` probe returned only an EMV payload of 173 characters (no URL, no `direct_link`). Both test requests were deleted with HTTP 200.
+
+**Result.** ShopeePay stays not planned ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-11 addendum, decision 4). The founder sends HitPay the screenshots and asks again.
+
+## 2026-12-11 — Release #1044 (`staging` → `main`): GrabPay on HitPay (shipped off), admin names the payment method, payout KPI fix
+
+On the founder's go-ahead: `staging` → `main`, merge `93b04b70`, carrying #1040–#1043. The deploy job succeeded. `docs-check` failed on `main` only because PRD §14 still named #1039; this entry's PR fixes it.
+
+**Prod checks after the deploy (read-only).**
+- **Release:** `current` is at `93b04b7`.
+- **Migration:** `add_hitpay_grabpay` ran in batch 103. Row `grab_a` is GrabPay, `ewallet`, `hitpay`, `is_active` 0, 2.00%, on the storefront and Membership, off for reseller top-up.
+- **Public catalog:** still lists DuitNow QR, Touch 'n Go and FPX, so customers see no change.
+- **Sales report** (`paymentMethodBreakdown`): DuitNow QR 1,069; "Online Banking (FPX)" 490; "Touch 'n Go eWallet" 119; wallet 133; voucher 26. E-wallet is now named by method, because the category holds two rows.
+- **Health:** `/api/health` returned 200. No ERROR or CRITICAL in `laravel.log` since the deploy.
+
+**Seen in the log before the deploy, not caused by this release.**
+- 2026-12-10 16:13 UTC: a supplier-balance CRITICAL. The DigiFlazz balance is expected to run out at the end of Monday 14 December.
+- 2026-12-10 19:30 UTC: "Closed month moved: October 2026, operating profit RM129.22 → RM129.21".
+
+**Next.**
+1. The founder switches GrabPay on in Middleware and presses Test.
+2. The first real payment is followed end to end (the addendum's decision 2).
