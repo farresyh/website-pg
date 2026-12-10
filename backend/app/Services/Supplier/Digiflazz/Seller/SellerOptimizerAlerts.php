@@ -2,6 +2,7 @@
 
 namespace App\Services\Supplier\Digiflazz\Seller;
 
+use App\Models\DigiflazzRelayDevice;
 use App\Models\DigiflazzSellerDecision;
 use App\Models\DigiflazzSellerRun;
 use App\Services\Backup\BackupFailureAlerter;
@@ -15,6 +16,10 @@ use Illuminate\Support\Facades\Cache;
  * stopped, a seller cost more, or a save didn't take. Each kind goes out at
  * most once per Malaysia day (an atomic cache claim), so three runs a day on
  * one problem send one email. The page holds every run's detail.
+ *
+ * The Chrome relay (2026-12-10 addendum, Q15) adds three kinds: no Chrome
+ * came online for a queued run, Chrome needs a login or a click, and Chrome
+ * stopped answering mid-run.
  */
 final class SellerOptimizerAlerts
 {
@@ -29,7 +34,11 @@ final class SellerOptimizerAlerts
         $page = ' Details: Middleware → Seller Optimizer, run #'.$run->id.'.';
 
         if ($run->status === 'session_expired') {
-            $this->once('session', 'Digiflazz panel session expired', 'The seller optimizer changed nothing. Log in to the Digiflazz panel and paste a new cookie.'.$page);
+            $this->once('session', 'Seller optimizer: Chrome needs you', $run->stop_reason.' The run changed nothing after that point.'.$page);
+        } elseif ($run->status === 'stopped' && str_starts_with((string) $run->stop_reason, 'No Chrome came online')) {
+            $this->once('offline', 'Seller optimizer: no Chrome online', 'A run waited '.SellerOptimizer::QUEUE_WAIT_HOURS.' hours for the PekanGame Bot Chrome and was skipped. Check that the PC woke up and Chrome is open.'.$page);
+        } elseif ($run->status === 'stopped' && str_starts_with((string) $run->stop_reason, PanelException::RELAY_LOST)) {
+            $this->once('disconnected', 'Seller optimizer: Chrome disconnected', 'Chrome stopped answering mid-run (the PC slept or Chrome closed). Every SKU not yet saved was left as it is; the next run carries on.'.$page);
         } elseif ($run->status === 'stopped') {
             $this->once('stopped', 'Seller optimizer stopped', 'Every SKU not yet saved was left as it is. Reason: '.$run->stop_reason.$page);
         }
@@ -51,6 +60,13 @@ final class SellerOptimizerAlerts
         if ($decisions->contains('outcome', DigiflazzSellerDecision::DEFERRED)) {
             $this->once('deferred', 'Seller optimizer ran out of time', 'It stopped saving after '.SellerOptimizer::SAVE_BUDGET_MINUTES.' minutes; the next run carries on.'.$page);
         }
+    }
+
+    /** Q15: a Live run is waiting, and the only Chrome online is at a login page or a Cloudflare check. */
+    public function chromeNeedsAttention(DigiflazzRelayDevice $device): void
+    {
+        $this->once('session', 'Seller optimizer: Chrome needs you', "The PekanGame Bot Chrome on \"{$device->name}\" is at "
+            .($device->state === 'challenge' ? 'a Cloudflare check' : 'the login page').'. Open the Digiflazz panel tab there; the waiting run starts once it is ready.');
     }
 
     private function once(string $kind, string $subject, string $message): void

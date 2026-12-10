@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
+use Tests\Support\HttpPanelRelay;
 use Tests\TestCase;
 
 /**
@@ -46,10 +47,11 @@ class SellerOptimizerTest extends TestCase
     {
         parent::setUp();
         Sleep::fake();
+        HttpPanelRelay::use();
 
         $this->supplier = Supplier::query()->create([
             'name' => 'Digiflazz', 'slug' => 'digiflazz', 'driver' => 'digiflazz', 'currency' => 'MYR',
-            'api_config' => [SellerOptimizer::MODE_KEY => SellerOptimizer::MODE_DRY_RUN, SellerOptimizer::COOKIE_KEY => 'laravel_session=abc'],
+            'api_config' => [SellerOptimizer::MODE_KEY => SellerOptimizer::MODE_DRY_RUN],
         ]);
         $this->game = Game::query()->create(['name' => 'Heartopia', 'slug' => 'heartopia']);
 
@@ -69,14 +71,6 @@ class SellerOptimizerTest extends TestCase
         ], $over);
     }
 
-    /** @var list<string> Set-Cookie headers the product page answers with */
-    private array $pageSetCookies = [];
-
-    private string $apiCookie = 'laravel_session=abc';
-
-    /** Runs when the product page is read: a paste landing while a run is going. */
-    private ?\Closure $onPageRead = null;
-
     private function fakePanel(int $apiStatus = 200): void
     {
         Http::fake(function (Request $request) use ($apiStatus) {
@@ -87,13 +81,10 @@ class SellerOptimizerTest extends TestCase
             }
 
             if ($path === '/buyer-area/product') {
-                $this->onPageRead && ($this->onPageRead)();
-
-                return Http::response('<html><head><meta content="tok123" name="csrf-token"></head></html>', 200, ['Set-Cookie' => $this->pageSetCookies]);
+                return Http::response('<html><head><meta content="tok123" name="csrf-token"></head></html>');
             }
 
             $this->assertSame('tok123', $request->header('X-CSRF-TOKEN')[0] ?? null);
-            $this->assertSame($this->apiCookie, $request->header('Cookie')[0] ?? null);
 
             if ($apiStatus !== 200) {
                 return Http::response(['message' => 'Unauthenticated.'], $apiStatus);
@@ -143,7 +134,7 @@ class SellerOptimizerTest extends TestCase
         Order::factory()->create(['package_id' => $pg1->id, 'delivered_at' => now()->subDays(40)]);
         $this->fakePanel();
 
-        $run = $this->optimizer()->run($this->supplier);
+        $run = HttpPanelRelay::runOnce($this->supplier);
 
         $this->assertSame('completed', $run->status);
         $this->assertSame([2, 1, 0, 1], [$run->skus_read, $run->switches, $run->skips, $run->price_mismatches]);
@@ -163,7 +154,7 @@ class SellerOptimizerTest extends TestCase
 
         // A second run with nothing changed writes no new snapshot rows; one changed price writes one.
         $this->sellers['P1'][0]['price'] = 8100;
-        $this->optimizer()->run($this->supplier);
+        HttpPanelRelay::runOnce($this->supplier);
         $this->assertSame(9, DB::table('digiflazz_seller_offers')->count());
     }
 
@@ -172,7 +163,7 @@ class SellerOptimizerTest extends TestCase
         $this->supplier->update(['api_config' => [SellerOptimizer::MODE_KEY => SellerOptimizer::MODE_OFF]]);
         Http::fake();
 
-        $this->assertNull($this->optimizer()->run($this->supplier));
+        $this->assertNull(HttpPanelRelay::runOnce($this->supplier));
         Http::assertNothingSent();
     }
 
@@ -183,7 +174,7 @@ class SellerOptimizerTest extends TestCase
         DigiflazzSellerPolicy::query()->create(['game_id' => $this->game->id, 'policy' => SellerChoice::MANUAL]);
         $this->fakePanel();
 
-        $run = $this->optimizer()->run($this->supplier);
+        $run = HttpPanelRelay::runOnce($this->supplier);
 
         $this->assertSame(['completed', 1, 1, 1], [$run->status, $run->skus_read, $this->sellerCalls, $run->switches]);
         $this->assertSame(['Cheap', 'dry_run'], [$run->decisions()->sole()->to_seller, $run->decisions()->sole()->outcome]);
@@ -194,68 +185,23 @@ class SellerOptimizerTest extends TestCase
         $this->package('HTP_GB_20_PG1', 8042);
         $this->fakePanel(419);
 
-        $run = $this->optimizer()->run($this->supplier);
+        $run = HttpPanelRelay::runOnce($this->supplier);
 
         $this->assertSame('session_expired', $run->status);
-        $this->assertStringContainsString('paste a new cookie', $run->stop_reason);
+        $this->assertStringContainsString('Log in to the panel', $run->stop_reason);
         $this->assertNull($run->estimated_monthly_saving_sen);
     }
 
-    /**
-     * The panel renews its 48-hour session on every page (fresh laravel_token,
-     * session and XSRF cookies, checked live 2026-11-28). The run carries the
-     * renewed cookies on and stores them, so the session never runs out while
-     * the runs keep going.
-     */
-    public function test_a_run_uses_and_stores_the_cookies_the_panel_renews(): void
-    {
-        $this->supplier->update(['api_config' => [...$this->supplier->api_config, SellerOptimizer::COOKIE_KEY => 'remember_web_x=r1; laravel_token=old; XSRF-TOKEN=x1; laravel_session=abc']]);
-        $this->package('HTP_GB_20_PG1', 8042);
-        $this->pageSetCookies = [
-            'laravel_token=new; expires=Mon, 30 Nov 2026 15:16:18 GMT; Max-Age=172800; path=/; domain=.digiflazz.com; secure; httponly',
-            'XSRF-TOKEN=x2; Max-Age=172800; path=/; domain=.digiflazz.com; secure',
-            'laravel_session=def; Max-Age=172800; path=/; httponly',
-            'gone=1; Max-Age=0; path=/',
-        ];
-        $this->apiCookie = 'remember_web_x=r1; laravel_token=new; XSRF-TOKEN=x2; laravel_session=def';
-        $this->fakePanel();
-
-        $this->assertSame('completed', $this->optimizer()->run($this->supplier)->status);
-        $this->assertSame($this->apiCookie, $this->supplier->fresh()->api_config[SellerOptimizer::COOKIE_KEY]);
-        $this->assertSame(SellerOptimizer::MODE_DRY_RUN, $this->supplier->fresh()->api_config[SellerOptimizer::MODE_KEY]);
-    }
-
-    public function test_a_cookie_pasted_while_a_run_is_going_is_not_overwritten(): void
+    /** 2026-12-10 addendum Q8: a Cloudflare check Chrome could not pass stops the run and asks for the founder. */
+    public function test_a_cloudflare_check_stops_the_run_as_needing_the_founder(): void
     {
         $this->package('HTP_GB_20_PG1', 8042);
-        $this->pageSetCookies = ['laravel_session=def; path=/'];
-        $this->apiCookie = 'laravel_session=def';
-        $this->onPageRead = fn () => $this->supplier->fresh()->update(['api_config' => [...$this->supplier->api_config, SellerOptimizer::COOKIE_KEY => 'laravel_session=pasted']]);
-        $this->fakePanel();
+        Http::fake(['*' => Http::response('<title>Just a moment...</title>', 403, ['cf-mitigated' => 'challenge'])]);
 
-        $this->optimizer()->run($this->supplier);
+        $run = HttpPanelRelay::runOnce($this->supplier);
 
-        $this->assertSame('laravel_session=pasted', $this->supplier->fresh()->api_config[SellerOptimizer::COOKIE_KEY]);
-    }
-
-    public function test_an_expired_session_keeps_the_stored_cookie(): void
-    {
-        $this->package('HTP_GB_20_PG1', 8042);
-        $this->pageSetCookies = ['laravel_session=def; path=/'];
-        $this->apiCookie = 'laravel_session=def';
-        $this->fakePanel(401);
-
-        $this->assertSame('session_expired', $this->optimizer()->run($this->supplier)->status);
-        $this->assertSame('laravel_session=abc', $this->supplier->fresh()->api_config[SellerOptimizer::COOKIE_KEY]);
-    }
-
-    public function test_no_cookie_is_reported_as_an_expired_session_without_calling_the_panel(): void
-    {
-        $this->supplier->update(['api_config' => [SellerOptimizer::MODE_KEY => SellerOptimizer::MODE_DRY_RUN]]);
-        Http::fake();
-
-        $this->assertSame('session_expired', $this->optimizer()->run($this->supplier)->status);
-        Http::assertNothingSent();
+        $this->assertSame('session_expired', $run->status);
+        $this->assertStringContainsString('Cloudflare', $run->stop_reason);
     }
 
     public function test_an_unexpected_seller_shape_stops_the_run(): void
@@ -264,7 +210,7 @@ class SellerOptimizerTest extends TestCase
         unset($this->sellers['P1'][1]['reviewAvg']);
         $this->fakePanel();
 
-        $run = $this->optimizer()->run($this->supplier);
+        $run = HttpPanelRelay::runOnce($this->supplier);
 
         $this->assertSame('stopped', $run->status);
         $this->assertStringContainsString('missing `reviewAvg`', $run->stop_reason);
@@ -272,12 +218,13 @@ class SellerOptimizerTest extends TestCase
 
     public function test_run_now_runs_the_queued_run_even_when_the_mode_is_off_and_only_once(): void
     {
-        $this->supplier->update(['api_config' => [SellerOptimizer::MODE_KEY => SellerOptimizer::MODE_OFF, SellerOptimizer::COOKIE_KEY => 'laravel_session=abc']]);
+        $this->supplier->update(['api_config' => [SellerOptimizer::MODE_KEY => SellerOptimizer::MODE_OFF]]);
         $this->package('HTP_GB_20_PG1', 8042);
         $queued = DigiflazzSellerRun::query()->create(['mode' => 'dry_run', 'trigger' => 'admin', 'status' => 'queued', 'started_at' => now()]);
         $this->fakePanel();
 
-        $this->assertNull($this->optimizer()->run($this->supplier), 'Off: no scheduled run');
+        $this->assertNull(SellerOptimizer::queueScheduled($this->supplier), 'Off: no scheduled run');
+        HttpPanelRelay::readyChrome();
         $run = $this->optimizer()->runRequested($this->supplier);
 
         $this->assertSame([$queued->id, 'completed', 'admin', 1], [$run->id, $run->status, $run->trigger, $run->skus_read]);
@@ -289,10 +236,11 @@ class SellerOptimizerTest extends TestCase
         $this->package('HTP_GB_20_PG1', 8042);
         DigiflazzSellerRun::query()->create(['mode' => 'dry_run', 'trigger' => 'admin', 'status' => 'queued', 'started_at' => now()]);
         $this->fakePanel();
+        HttpPanelRelay::readyChrome();
         $lock = Cache::lock('digiflazz-seller-optimizer', 60);
         $lock->get();
 
-        $this->assertNull($this->optimizer()->run($this->supplier));
+        $this->assertNull(SellerOptimizer::queueScheduled($this->supplier), 'one run queued is enough');
         $this->assertNull($this->optimizer()->runRequested($this->supplier));
         $this->assertSame(1, DigiflazzSellerRun::query()->count(), 'the queued run waits; the scheduled one is not recorded');
 
@@ -309,7 +257,7 @@ class SellerOptimizerTest extends TestCase
             default => Http::response(['data' => [['id' => 'P1', 'code' => 'HTP_GB_20_PG1', 'seller' => '-', 'price' => null]], 'meta' => ['last_page' => 1]]),
         });
 
-        $run = $this->optimizer()->run($this->supplier);
+        $run = HttpPanelRelay::runOnce($this->supplier);
 
         $this->assertSame('stopped', $run->status);
         $this->assertStringContainsString('product list', $run->stop_reason);
@@ -329,7 +277,7 @@ class SellerOptimizerTest extends TestCase
         $pg2->update(['is_active' => false, 'deactivated_reason' => 'supplier_sync', 'deactivated_at' => now()]);
         $this->fakePanel();
 
-        $run = $this->optimizer()->run($this->supplier);
+        $run = HttpPanelRelay::runOnce($this->supplier);
 
         $this->assertSame(2, $run->skus_read);
         $fix = DigiflazzSellerDecision::query()->where('sku', 'HTP_GB_20_PG2')->where('action', 'switch')->sole();
@@ -337,14 +285,14 @@ class SellerOptimizerTest extends TestCase
 
         // The founder switched the product off in the panel: Digiflazz lists it inactive for that, not for its seller.
         $this->pg2Enabled = false;
-        $run = $this->optimizer()->run($this->supplier);
+        $run = HttpPanelRelay::runOnce($this->supplier);
 
         $this->assertSame(1, $run->skus_read, 'a product switched off in the panel is not read');
         $this->assertFalse(DigiflazzSellerDecision::query()->where('run_id', $run->id)->where('sku', 'HTP_GB_20_PG2')->exists());
         $this->pg2Enabled = true;
 
         $pg2->update(['deactivated_reason' => 'admin']);
-        $run = $this->optimizer()->run($this->supplier);
+        $run = HttpPanelRelay::runOnce($this->supplier);
 
         $this->assertSame(1, $run->skus_read, 'an admin-off package is not read');
         $this->assertFalse(DigiflazzSellerDecision::query()->where('run_id', $run->id)->where('sku', 'HTP_GB_20_PG2')->exists());
@@ -370,7 +318,7 @@ class SellerOptimizerTest extends TestCase
             };
         });
 
-        $this->optimizer()->run($this->supplier);
+        HttpPanelRelay::runOnce($this->supplier);
 
         // As two singles, both take the cheapest seller; as one pair, PG2 would have kept AgenH2H.
         $this->assertSame(['Cheap', 'Cheap'], DigiflazzSellerDecision::query()->where('action', 'switch')->orderBy('sku')->pluck('to_seller')->all());
@@ -383,10 +331,10 @@ class SellerOptimizerTest extends TestCase
         $this->sellers['P1'][] = $this->seller('JAWA IMO', 9000, ['id' => 'sku-JAWA IMO-2']);
         $this->fakePanel();
 
-        $this->optimizer()->run($this->supplier);
+        HttpPanelRelay::runOnce($this->supplier);
         $this->assertSame(2, DB::table('digiflazz_seller_offers')->where('sku', 'HTP_GB_20_PG1')->where('seller', 'JAWA IMO')->count());
 
-        $this->optimizer()->run($this->supplier);
+        HttpPanelRelay::runOnce($this->supplier);
         $this->assertSame(5, DB::table('digiflazz_seller_offers')->where('sku', 'HTP_GB_20_PG1')->count());
     }
 }

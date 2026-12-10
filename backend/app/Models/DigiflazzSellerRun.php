@@ -10,7 +10,7 @@ class DigiflazzSellerRun extends Model
 {
     public $timestamps = false;
 
-    protected $fillable = ['mode', 'trigger', 'status', 'stop_reason', 'skus_read', 'switches', 'skips', 'price_mismatches', 'estimated_monthly_saving_sen', 'saved_monthly_saving_sen', 'started_at', 'finished_at'];
+    protected $fillable = ['mode', 'trigger', 'relay_device_id', 'status', 'stop_reason', 'skus_read', 'switches', 'skips', 'price_mismatches', 'estimated_monthly_saving_sen', 'saved_monthly_saving_sen', 'started_at', 'finished_at'];
 
     protected $attributes = ['skus_read' => 0, 'switches' => 0, 'skips' => 0, 'price_mismatches' => 0];
 

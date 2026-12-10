@@ -6,7 +6,7 @@ use App\Services\Supplier\Digiflazz\Seller\SellerOptimizer;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-/** ADR-146 decisions 8, 10, 22: mode, rise cap, and a newly pasted panel cookie (blank keeps the stored one). */
+/** ADR-146 decisions 10, 22: mode and rise cap. */
 class UpdateSellerOptimizerSettingsRequest extends FormRequest
 {
     public function authorize(): bool
@@ -20,7 +20,6 @@ class UpdateSellerOptimizerSettingsRequest extends FormRequest
         return [
             'mode' => ['required', Rule::in([SellerOptimizer::MODE_OFF, SellerOptimizer::MODE_DRY_RUN, SellerOptimizer::MODE_LIVE])],
             'rise_cap_pct' => ['required', 'numeric', 'min:0', 'max:100'],
-            'cookie' => ['nullable', 'string', 'max:8000'],
         ];
     }
 }

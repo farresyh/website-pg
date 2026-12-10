@@ -3,6 +3,7 @@
 namespace App\Services\Supplier\Digiflazz\Seller;
 
 use App\Jobs\SyncSupplierPricesJob;
+use App\Models\DigiflazzRelayDevice;
 use App\Models\DigiflazzSellerDecision;
 use App\Models\DigiflazzSellerPin;
 use App\Models\DigiflazzSellerPolicy;
@@ -32,8 +33,13 @@ use Throwable;
  * other game, and every game in Dry run, is reported and never saved. The
  * optimizer writes no money column: after a Live run that saved anything it
  * queues the ordinary full price sync, the one writer of package cost (Q2).
- * Its settings sit in the Digiflazz supplier's encrypted `api_config`
- * (decision 8), set only from the optimizer's own page.
+ * Its settings sit in the Digiflazz supplier's encrypted `api_config`,
+ * set only from the optimizer's own page.
+ *
+ * Every run reaches the panel through a Chrome extension in the founder's
+ * browser (2026-12-10 addendum). The schedule and Run now only queue a run;
+ * the per-minute task starts it once a Chrome is online and ready, and the
+ * run records which Chrome serves it.
  */
 final class SellerOptimizer
 {
@@ -50,8 +56,6 @@ final class SellerOptimizer
      */
     public const SAVE_BUDGET_MINUTES = 45;
 
-    public const COOKIE_KEY = 'panel_session_cookie';
-
     public const MODE_KEY = 'seller_optimizer_mode';
 
     public const RISE_CAP_KEY = 'seller_optimizer_rise_cap_pct';
@@ -60,7 +64,7 @@ final class SellerOptimizer
 
     public const SNAPSHOT_DAYS = 180;
 
-    /** @param  Closure(string): PanelClient|null  $clientFactory  tests swap the panel */
+    /** @param  Closure(): PanelClient|null  $clientFactory */
     public function __construct(
         private readonly LandedCostRate $landedCost,
         private readonly SellerOptimizerAlerts $alerts,
@@ -96,51 +100,75 @@ final class SellerOptimizer
     /** A run older than this still marked running died without finishing (the lock has expired too). */
     public const STALE_RUN_MINUTES = 60;
 
+    /** Q6: how long a queued run waits for a Chrome to come online. */
+    public const QUEUE_WAIT_HOURS = 3;
+
     private const LOCK = 'digiflazz-seller-optimizer';
 
-    /** A scheduled run. Null when the mode is Off, or another run holds the lock. */
-    public function run(Supplier $supplier): ?DigiflazzSellerRun
+    /** The schedule: queue a run in the current mode. Null when the mode is Off or a run is already queued or running. */
+    public static function queueScheduled(Supplier $supplier): ?DigiflazzSellerRun
     {
         if (self::mode($supplier) === self::MODE_OFF) {
             return null;
         }
 
-        return $this->locked(fn () => $this->execute($supplier, DigiflazzSellerRun::query()->create(['mode' => self::mode($supplier), 'trigger' => 'schedule', 'status' => 'running', 'started_at' => now()])));
+        try {
+            return self::queueRun('schedule');
+        } catch (\RuntimeException) {
+            return null;
+        }
     }
 
-    /** Run now: an admin queued a run; it saves only when it was queued in Live and the mode is still Live (Q9). */
+    /**
+     * The per-minute task: start the oldest queued run once a Chrome is
+     * online and ready (Q6). A Live run waiting on a Chrome that needs a
+     * login or a click tells the founder (Q15). A Live run saves only when
+     * the mode is still Live when it starts (Q9).
+     */
     public function runRequested(Supplier $supplier): ?DigiflazzSellerRun
     {
-        if (! DigiflazzSellerRun::query()->where('status', 'queued')->exists()) {
+        self::closeStale($this->alerts);
+
+        $queued = DigiflazzSellerRun::query()->where('status', 'queued')->oldest('id')->first();
+
+        if ($queued === null) {
             return null;
         }
 
-        return $this->locked(function () use ($supplier) {
+        $device = DigiflazzRelayDevice::readyOne();
+
+        if ($device === null) {
+            $waiting = DigiflazzRelayDevice::query()->get()->first(fn (DigiflazzRelayDevice $d) => $d->isOnline());
+
+            if ($waiting !== null && $queued->mode === self::MODE_LIVE) {
+                $this->alerts->chromeNeedsAttention($waiting);
+            }
+
+            return null;
+        }
+
+        return $this->locked(function () use ($supplier, $device) {
             $run = DigiflazzSellerRun::query()->where('status', 'queued')->oldest('id')->first();
 
             if ($run === null) {
                 return null;
             }
 
-            $run->update(['status' => 'running', 'started_at' => now()]);
+            $run->update(['status' => 'running', 'started_at' => now(), 'relay_device_id' => $device->id]);
 
             return $this->execute($supplier, $run);
         });
     }
 
     /**
-     * Run now: queue a run in the current mode (a Dry run when Off) for the
-     * per-minute task. A run left queued or
-     * running past STALE_RUN_MINUTES never finished (the scheduler or the
-     * process died; the lock has expired too), so it is closed first with
-     * that reason instead of blocking the button for good.
+     * Queue a run for the per-minute task: Run now (`admin`) or the schedule.
+     * Its mode is the current one, a Dry run when Off (Q9).
      *
      * @throws \RuntimeException when a run is already queued or running
      */
-    public static function queueRun(): DigiflazzSellerRun
+    public static function queueRun(string $trigger = 'admin'): DigiflazzSellerRun
     {
-        DigiflazzSellerRun::query()->whereIn('status', ['queued', 'running'])->where('started_at', '<', now()->subMinutes(self::STALE_RUN_MINUTES))
-            ->update(['status' => 'stopped', 'stop_reason' => 'Did not finish within '.self::STALE_RUN_MINUTES.' minutes.', 'finished_at' => now()]);
+        self::closeStale(app(SellerOptimizerAlerts::class));
 
         if (DigiflazzSellerRun::query()->whereIn('status', ['queued', 'running'])->exists()) {
             throw new \RuntimeException('A run is already queued or running.');
@@ -148,7 +176,24 @@ final class SellerOptimizer
 
         $mode = ($supplier = self::supplier()) !== null && self::mode($supplier) === self::MODE_LIVE ? self::MODE_LIVE : self::MODE_DRY_RUN;
 
-        return DigiflazzSellerRun::query()->create(['mode' => $mode, 'trigger' => 'admin', 'status' => 'queued', 'started_at' => now()]);
+        return DigiflazzSellerRun::query()->create(['mode' => $mode, 'trigger' => $trigger, 'status' => 'queued', 'started_at' => now()]);
+    }
+
+    /**
+     * A run queued past QUEUE_WAIT_HOURS found no Chrome (Q6); one running
+     * past STALE_RUN_MINUTES died without finishing (the process died; the
+     * lock has expired too). Both are closed so they never block the queue.
+     */
+    private static function closeStale(SellerOptimizerAlerts $alerts): void
+    {
+        DigiflazzSellerRun::query()->where('status', 'queued')->where('started_at', '<', now()->subHours(self::QUEUE_WAIT_HOURS))->get()
+            ->each(function (DigiflazzSellerRun $run) use ($alerts) {
+                $run->update(['status' => 'stopped', 'stop_reason' => 'No Chrome came online within '.self::QUEUE_WAIT_HOURS.' hours.', 'finished_at' => now()]);
+                $alerts->afterRun($run);
+            });
+
+        DigiflazzSellerRun::query()->where('status', 'running')->where('started_at', '<', now()->subMinutes(self::STALE_RUN_MINUTES))
+            ->update(['status' => 'stopped', 'stop_reason' => 'Did not finish within '.self::STALE_RUN_MINUTES.' minutes.', 'finished_at' => now()]);
     }
 
     private function locked(Closure $work): ?DigiflazzSellerRun
@@ -170,16 +215,8 @@ final class SellerOptimizer
     {
         DB::table('digiflazz_seller_offers')->where('seen_at', '<', now()->subDays(self::SNAPSHOT_DAYS))->delete();
 
-        $cookie = trim((string) ($supplier->api_config[self::COOKIE_KEY] ?? ''));
-
-        $client = null;
-
         try {
-            if ($cookie === '') {
-                throw PanelException::sessionExpired(0);
-            }
-
-            $client = ($this->clientFactory ?? fn (string $c) => new PanelClient($c))($cookie);
+            $client = ($this->clientFactory ?? fn () => new PanelClient(app(PanelRelay::class)))();
             $this->read($supplier, $run, $client);
             $run->status = 'completed';
         } catch (PanelException $e) {
@@ -191,38 +228,12 @@ final class SellerOptimizer
             $this->alerts->afterRun($this->finish($run));
 
             throw $e;
-        } finally {
-            // A stopped run still read pages that renewed the session; an expired one has nothing worth keeping.
-            if ($client !== null && $run->status !== 'session_expired') {
-                self::keepRenewedCookie($supplier, $cookie, $client->cookie());
-            }
         }
 
         $run = $this->finish($run);
         $this->alerts->afterRun($run);
 
         return $run;
-    }
-
-    /**
-     * Stores the cookies the panel renewed during a run, so the next run
-     * starts from a live session. Only while the stored cookie is still the
-     * one this run started with: a cookie the founder pasted meanwhile wins.
-     */
-    private static function keepRenewedCookie(Supplier $supplier, string $started, string $renewed): void
-    {
-        if ($renewed === $started) {
-            return;
-        }
-
-        DB::transaction(function () use ($supplier, $started, $renewed) {
-            $locked = Supplier::query()->lockForUpdate()->find($supplier->id);
-            $config = $locked?->api_config ?? [];
-
-            if (trim((string) ($config[self::COOKIE_KEY] ?? '')) === $started) {
-                $locked->update(['api_config' => [...$config, self::COOKIE_KEY => $renewed]]);
-            }
-        });
     }
 
     private function read(Supplier $supplier, DigiflazzSellerRun $run, PanelClient $client): void
