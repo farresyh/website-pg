@@ -3071,11 +3071,21 @@ The 3 sen come from orders 1944, 1938 and 1931, where the fee the customer paid 
 - **Migration:** adds the GrabPay `payment_methods` row in the same shape as Touch 'n Go's. It is off, 2%, on the storefront and Membership, and inserted only where methods already exist (production).
 - **Storefront:** shows GrabPay's own mark (`grabpay.svg`), cut from the e-wallet lockup.
 
+- **Admin Orders and Reports → Sales name the method that took the payment** (the addendum's decision 5):
+  - list, detail and the "Sales by payment method" card read `PaymentMethod::paidThroughLabel()`;
+  - the report splits a category only when it has more than one method;
+  - the Orders workbook's fee note no longer says "passed to CHIP".
+
 **Gotcha.** The generic e-wallet fallback (`ewallets.svg`) also carries Touch 'n Go, ShopeePay and "Pay with CHIP" artwork. Without its own mark, GrabPay would have shown CHIP branding.
 
+**Production check (read-only, 2026-12-11).** All paid orders were grouped with the new rule:
+- FPX 490, DuitNow QR 1,069 (one row, including the old `duitnow_qr` order), e-wallet 117, wallet 133, voucher 26;
+- the 26 voucher covers keep "voucher", although their channel is `fpx` or `dnqr`;
+- e-wallet splits into Touch 'n Go and GrabPay once the GrabPay row exists.
+
 **Verified.**
-- Backend suite: 4,811 passed. `GalleryImageControllerTest::test_store_rejects_a_file_over_the_dimension_limit` was left out because it runs out of memory in the full local run; it passes on its own, and the code it tests is unchanged.
-- Storefront `tsc`, lint and 106 node tests pass.
+- Backend suite: 4,813 passed. `GalleryImageControllerTest::test_store_rejects_a_file_over_the_dimension_limit` was left out because it runs out of memory in the full local run; it passes on its own, and the code it tests is unchanged.
+- Storefront `tsc`, lint and 106 node tests pass. Admin `tsc`, lint and 31 node tests pass.
 - Dev DB migrated.
 
 **Next.**

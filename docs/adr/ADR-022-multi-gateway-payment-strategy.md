@@ -512,3 +512,7 @@ PR 1b built decision 24 and the CHIP half of decision 25 of the 2026-12-04 adden
    - the method name on the payout charge.
 3. **The storefront mark** is GrabPay's own green mark, cut from the existing e-wallet lockup. That lockup also carries Touch 'n Go, ShopeePay and "Pay with CHIP" artwork, so it must never stand for a single method.
 4. **ShopeePay stays not planned** (the API offers it as QR only, and decision 3 rules out a QR page or the HitPay page). **Paylater by Grab is not added:** at 6.5% the customer's fee is about RM1.72 on a median RM26.48 order. Revisiting it needs its own grill (fee, refunds and disputes, policy text).
+5. **Admin Orders and the Sales report name the method that took the payment** (founder, 2026-12-11). Orders store only the category in `payment_method` (`ewallet`), so before this change Touch 'n Go and GrabPay would have read the same. Every order also stores its `channel_code`.
+   - **The rule lives in one place:** `PaymentMethod::paidThroughLabel()`. It returns the method row's Middleware label, but only when the order's category is that channel's own category. A full voucher cover keeps the channel picked at checkout and stays "voucher". A wallet order, or an order with no channel code, keeps its category.
+   - **The Sales report splits a category only when it has more than one method.** Production has one old DuitNow order with `channel_code = duitnow_qr` beside 1,315 `dnqr` orders, and it must stay in the same row.
+   - **No new column, and money is untouched.**
