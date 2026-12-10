@@ -2971,3 +2971,17 @@ All read-only unless marked as a production write.
 - Not yet run in a real Chrome. The first Dry run after release is the check.
 
 **Next:** release, then the founder installs the extension and a Dry run is compared with run #60.
+
+## 2026-12-10 — Item 212: HitPay payouts 2 and 3 settled; PR 3b designed (ADR-022 2026-12-10 addendum)
+
+Read-only (HitPay API through `tinker` on the box, with the stored `payment_gateways` key), about 12:00 to 14:00 MYT. Docs only.
+
+**Payouts.** Payout a3688770 (RM1,697.15, `arrival_date` 12-09) and a36a8a6d (RM1,622.42, `arrival_date` 12-10) are both on the Maybank statement on 2026-12-09 at 21:51, as two separate IBG lines for their exact amounts (founder). The founder saw neither in the app up to 00:00 on 12-10 and next opened it at 12:00. Both turned `paid` on 12-10 at 12:56 and 12:59. So payout 3 was on the statement a day before its `arrival_date`. A fourth payout, a36c8d68 (RM1,016.21, `arrival_date` 12-11), is `request_pending`; pending balance RM1,843.64.
+
+**Stress test.**
+- Each payout is one Malaysia sales day (payout 1: 12-04 and 12-05), and equals its charges' gross less fee to the sen, except payout 1's RM0.85 fee waiver, which the charges' `net_amount` does not show. All 75 order charges match an order; the RM1 probe is the one unmatched charge.
+- A payout has no bank or paid date; `remark` names its creation day; `reference` stays null.
+- `GET /v1/payouts/{id}/charges` ignores `page` and pages only by `meta.next_cursor` (`per_page=10`: 10 + 10 + 5; `page=2` returned page 1 again). A sync on `page` would loop on page 1 once a day has more than 99 charges.
+- CHIP's `Settled On` matches the Maybank statement date (founder).
+
+**Decided** (ADR-022 2026-12-10 addendum; the founder left the boundary rule to Claude): record a payout when `paid`; book it on the statement's date, which is `arrival_date` unless the founder confirms another for a payout within three days of a month end; the close waits for both; daily job and Sync now only (the Payout Created webhook is dropped); the FX settlement fields move to item 117 (ADR-154 2026-12-10 addendum). Next: build PR 3b before the December close.

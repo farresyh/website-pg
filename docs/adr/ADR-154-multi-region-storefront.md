@@ -1,6 +1,6 @@
 # ADR-154: Multi-region storefront — Singapore and the Philippines in their own currency, priced from MYR through one daily quote, with the books in MYR
 
-> **Standing (2026-12-08):** In force. Revises [ADR-022](./ADR-022-multi-gateway-payment-strategy.md) decision 15 of the 2026-12-04 addendum (HitPay amounts are no longer MYR-only), [ADR-116](./ADR-116-customer-order-notifications-over-whatsapp.md) decision 8 (a phone number is canonicalised once, with the order's region) and [ADR-068](./ADR-068-self-serve-membership-subscription-payment.md) (a membership plan has a price per currency). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-10):** In force. Revises [ADR-022](./ADR-022-multi-gateway-payment-strategy.md) decision 15 of the 2026-12-04 addendum (HitPay amounts are no longer MYR-only), [ADR-116](./ADR-116-customer-order-notifications-over-whatsapp.md) decision 8 (a phone number is canonicalised once, with the order's region) and [ADR-068](./ADR-068-self-serve-membership-subscription-payment.md) (a membership plan has a price per currency). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted (design), 2026-12-08. Grilled with the founder in Malay in seven rounds (Q1–Q31), then stress-tested and code-traced by four read-only forks (checkout and pricing; ledger, vouchers, membership and settlement; downstream readers; architecture and abuse). Their findings are folded in below. Opens PRD §16 item 117, parked on 2026-11-01. Build waits for item 212 (HitPay payout sync), which must carry the settlement-currency fields of decision 15.
 
@@ -87,3 +87,7 @@ ADR-134 fixed the cost side by pricing at what the company really pays for a uni
 - **The FX line** should sit near HitPay's 1% minus the buffer; a persistent loss means raising the buffer from the panel.
 - **PekanClip's Indonesian sign-up** has the phone fault today (no clipper yet: sign-ups are closed); decision 24's fix covers it.
 - **The lawyer** reviews the region clauses before a region opens.
+
+### 2026-12-10 addendum — decision 15's fields are built with this ADR, not item 212
+
+Item 212's grill (ADR-022 2026-12-10 addendum, decision 9) adds only a MYR `currency` column to the settlement and refuses any other currency with an alert. `settlement_currency`, `settlement_amount_minor` and the FX gain/loss line of decision 15 are built with this ADR's own build (item 117), where the first foreign charge exists to test them against. This replaces "Item 212 must carry decision 15" under Consequence to track; the build still waits for item 212.
