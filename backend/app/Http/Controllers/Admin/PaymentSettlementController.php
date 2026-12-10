@@ -25,8 +25,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class PaymentSettlementController extends Controller
 {
-    /** A settlement's computed status (ADR-110): never edited by hand. */
-    private const STATUSES = ['pending', 'matched', 'variance'];
+    /** A settlement's computed status (ADR-110), plus `accepted`, the founder's Accept of a variance (ADR-022 2026-12-10 addendum). */
+    private const STATUSES = ['pending', 'matched', 'variance', 'accepted'];
 
     public function __construct(private readonly SettlementReconciliationService $reconciliation) {}
 
