@@ -3212,3 +3212,7 @@ Each became a decision. The general ones (hand-off store, payout minimum per sou
 - Boost's site serves HTML for every asset path to a script, so no official Boost mark was fetched; Boost shows the generic e-wallet lockup until the founder supplies one.
 - The full suite runs out of PHP's 512M limit in one process locally (a gallery upload test, passes alone); run in parts, as CI does.
 
+## 2026-12-11 — Curlec: no SST on its fees; rows ship at 1.5%
+
+Curlec answered the SST question: it charges no GST or SST on transaction fees, so `tax` stays 0 and the fee is exactly 1.5%. The Curlec rows were not yet on prod (#1048 on staging, unreleased), so their migration now seeds 1.50% instead of 1.62%: no panel step and no expected payment-processing gain. The JSON-flow answer ("not completed on the customer's end") gave no cause; Redirect, which we use, is still being confirmed by Curlec. ADR-022 addendum of the same day.
+

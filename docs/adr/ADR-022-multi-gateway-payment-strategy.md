@@ -635,3 +635,12 @@ PR 1b built decision 24 and the CHIP half of decision 25 of the 2026-12-04 adden
 - **Decision 10's alert:** an `authorized` payment never captured stays Pending, and the daily 09:00 check now emails every order still Pending past `flag_after_hours` (any gateway; 0 on prod 2026-12-11). That email ("Payments need attention") also carries decision 15's lines.
 - **Decision 15:** each gateway keeps `last_paid_webhook_at`, stamped when a webhook's Paid is applied. A Malaysia day with paid orders and no stamp that day is "silent". A per-record "paid by webhook or poll" flag was not added: the stamp answers the same question without touching the money paths.
 - **Decision 13's dedupe:** no event-id table. A repeated delivery re-applies a Paid that is already applied, which changes nothing.
+
+### 2026-12-11 addendum — Curlec charges no SST: the rate is 1.5%
+
+**Status of this addendum: Accepted** (Curlec support, 2026-12-11 13:57).
+
+- Curlec: "Razorpay Curlec does not impose any GST or SST on our transaction fees". No 8% on top of 1.5%, and the payment's `tax` field stays 0.
+- Revises decision 16's 1.62%: the Curlec rows ship at **1.50%**, so the customer's fee equals Curlec's and no payment-processing gain is expected. The adapter is unchanged (it reads `fee` only).
+- Curlec's other answers that day: the S2S JSON payments failed because "the payment was not completed on the customer's end" (no cause given; JSON stays unused). Whether S2S Redirect is the supported route is still being checked by Curlec; it does not block.
+
