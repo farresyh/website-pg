@@ -2,6 +2,7 @@
 
 namespace App\Services\Payment\HitPay;
 
+use App\Models\PaymentHandoff;
 use App\Services\Http\TransientFailureRetryPolicy;
 use App\Services\Order\PaymentStatus;
 use App\Services\Payment\PaymentGateway;
@@ -21,7 +22,8 @@ use Illuminate\Support\Facades\Http;
  * - Straight to the wallet, never HitPay's page (decisions 3, 17): every
  *   request asks `generate_direct_link` for one method; no
  *   `direct_link.direct_link_url` in the answer fails the create. HitPay's
- *   `GET` has no direct link, so it is kept here (`hitpay_direct_links`)
+ *   `GET` has no direct link, so it is kept in the gateway-neutral
+ *   `PaymentHandoff` store (ADR-022 2026-12-11 Curlec addendum, decision 8)
  *   and returned by getPayment(), which the checkout response reads.
  * - Our `channel_code` is neutral (decision 20); METHODS maps it to
  *   HitPay's method code.
@@ -45,7 +47,8 @@ final class HitPayGateway implements PaymentGateway
     /** Our neutral channel code → HitPay's method code. */
     private const METHODS = ['tng_a' => 'touch_n_go', 'grab_a' => 'grabpay_direct'];
 
-    private const LINKS = 'hitpay_direct_links';
+    /** Before the neutral store: read only, for a link the previous release wrote during the deploy. Dropped later. */
+    private const LEGACY_LINKS = 'hitpay_direct_links';
 
     public function __construct(
         private readonly string $apiUrl,
@@ -98,7 +101,7 @@ final class HitPayGateway implements PaymentGateway
             return PaymentResponse::success($this->normalize($body, $link), $this->mapStatus($body['status'] ?? ''));
         }
 
-        DB::table(self::LINKS)->insertOrIgnore(['payment_request_id' => $id, 'direct_link_url' => $link, 'created_at' => now()]);
+        PaymentHandoff::remember(self::KEY, $id, PaymentHandoff::KIND_URL, $link);
 
         return PaymentResponse::success($this->normalize($body, $link), $this->mapStatus($body['status'] ?? ''));
     }
@@ -112,7 +115,8 @@ final class HitPayGateway implements PaymentGateway
         }
 
         $body = $response->json();
-        $link = DB::table(self::LINKS)->where('payment_request_id', $paymentRequestId)->value('direct_link_url');
+        $link = PaymentHandoff::for(self::KEY, $paymentRequestId)?->target
+            ?? DB::table(self::LEGACY_LINKS)->where('payment_request_id', $paymentRequestId)->value('direct_link_url');
 
         return PaymentResponse::success($this->normalize($body, $link), $this->mapStatus($body['status'] ?? ''));
     }
