@@ -3156,7 +3156,7 @@ On the founder's go-ahead: `staging` → `main`, merge `93b04b70`, carrying #104
 
 **Seen in the log before the deploy, not caused by this release.**
 - 2026-12-10 16:13 UTC: a supplier-balance CRITICAL. The DigiFlazz balance is expected to run out at the end of Monday 14 December.
-- 2026-12-10 19:30 UTC: "Closed month moved: October 2026, operating profit RM129.22 → RM129.21".
+- 2026-12-10 19:30 UTC: "Closed month moved". October RM129.22 → RM129.21, November RM4,205.27 → RM4,205.28. Release #1039's [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-10 addendum, decision 13, predicted this one-off move. It dates gain/loss by each row's `settled_on`, not by its file's `date_to`. CHIP file #7 (2026-10-31..11-01) holds one row settled 10-31 with a 1 sen fee difference, so that sen moved from November to October. File #11 (11-26..12-02) also crosses a month end, but its difference is 0 sen. Read-only on prod (2026-12-11): each month's only changed line is CHIP gain/loss (stored `profit_lines` vs live), and no October or November settlement row was written after the 12-09 closes. The net move is 0 and no data is patched. That night's check was the first run of the new code.
 
 **Next.**
 1. The founder switches GrabPay on in Middleware and presses Test.
