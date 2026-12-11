@@ -3251,3 +3251,10 @@ Released `staging`→`main` on the founder's go-ahead. Merge `74c868f`. Prod che
 - the server expects extension 1.0.1.
 
 The main CI's `docs-check` failed only on PRD §14's latest-release line, which this entry's PR updates. Next: the founder reloads the extension and runs a Dry run (item 219), then sets up Curlec (item 220).
+
+
+## 2026-12-11 — Curlec Test said "invalid_contact" with no keys saved; Boost gets its own mark
+
+The founder ran the Middleware Test on the Curlec rows and got `invalid_contact`. Prod has no `payment_gateways` row for Curlec yet (no keys saved), and the gateway checked the contact before the keys, so the message named the wrong cause. `CurlecGateway::createPayment()` now answers `not_configured` first, naming the Middleware page.
+
+The storefront showed Boost with the old e-wallet lockup, which is CHIP's "Pay with CHIP" artwork (Touch 'n Go, GrabPay, ShopeePay). No e-wallet goes through CHIP, so that lockup is removed. Boost now uses its app icon as Boost publishes it on Google Play (the same mark Curlec's checkout shows), with rounded corners to match Touch 'n Go. An e-wallet with no mark of its own now shows the neutral wallet glyph.

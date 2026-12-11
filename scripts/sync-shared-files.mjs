@@ -67,7 +67,7 @@ const copies = [
   })),
   // The portal's "Powered by CHIP" mark (top-ups stay on CHIP) is its own file
   // since the storefront dropped every CHIP mark (ADR-022 multi-gateway review addendum, decision 14).
-  ...["payments/fpx.png", "payments/duitnow-qr.svg", "payments/cards.svg", "payments/ewallets.svg"].map((image) => ({
+  ...["payments/fpx.png", "payments/duitnow-qr.svg", "payments/cards.svg"].map((image) => ({
     source: `storefront/public/images/${image}`,
     target: `reseller/public/images/${image}`,
     banner: null,
