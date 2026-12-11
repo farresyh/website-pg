@@ -39,7 +39,12 @@ class PanelRelay
 
         // Counted in steps, not by the clock, so a faked Sleep can't spin forever.
         for ($i = 0; $i < self::ANSWER_TIMEOUT_SECONDS * 1000 / self::POLL_MS; $i++) {
-            $answer = Cache::pull(self::answerKey($id));
+            // Not Cache::pull: it deletes after a miss too, wiping an answer stored in between (2026-12-12 addendum).
+            $answer = Cache::get(self::answerKey($id));
+
+            if ($answer !== null) {
+                Cache::forget(self::answerKey($id));
+            }
 
             // The extension answers 0 when it got nothing from the panel (no answer in time, a call it refused): its reason is the body.
             if (is_array($answer) && (int) $answer['status'] === 0) {
