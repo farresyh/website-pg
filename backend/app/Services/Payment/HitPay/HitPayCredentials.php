@@ -34,6 +34,11 @@ final class HitPayCredentials implements PaymentGatewayCredentials
         return true;
     }
 
+    public function webhookDisablesAfterFailures(): bool
+    {
+        return false;
+    }
+
     public function fields(): array
     {
         return [

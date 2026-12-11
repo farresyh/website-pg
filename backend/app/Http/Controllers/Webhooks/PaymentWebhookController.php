@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Webhooks;
 
 use App\Http\Controllers\Controller;
+use App\Models\PaymentGateway as PaymentGatewayRecord;
+use App\Services\Backup\BackupFailureAlerter;
 use App\Services\Order\PaymentStatus;
 use App\Services\Payment\PaymentEventRouter;
 use App\Services\Payment\PaymentGatewayFactory;
@@ -26,6 +28,7 @@ class PaymentWebhookController extends Controller
     public function __construct(
         private readonly PaymentGatewayFactory $gateways,
         private readonly PaymentEventRouter $router,
+        private readonly BackupFailureAlerter $alerter,
     ) {}
 
     public function handle(Request $request, string $gateway): JsonResponse
@@ -44,6 +47,27 @@ class PaymentWebhookController extends Controller
             return response()->json(['message' => 'ignored']);
         }
 
-        return $this->router->route($gateway, $event);
+        $response = $this->router->route($gateway, $event);
+
+        if ($event->status === PaymentStatus::Paid && $response->isSuccessful()) {
+            // ADR-022 2026-12-11 Curlec addendum, decision 15: the webhook-silence watch reads this.
+            // firstOrCreate, never updateOrCreate: an existing row's credentials are not touched.
+            PaymentGatewayRecord::query()->firstOrCreate(['gateway_key' => $gateway], ['api_config' => []])
+                ->update(['last_paid_webhook_at' => now()]);
+        }
+
+        // Decision 14: a gateway that switches its webhook off after failures never sees one
+        // for an event that was genuine but matched nothing (or not its amount): we alert instead.
+        if (! $response->isSuccessful() && $this->gateways->webhookDisablesAfterFailures($gateway)) {
+            $this->alerter->alert(
+                'Payment webhook not applied',
+                sprintf('A signed %s %s event was not applied (%s): our reference "%s", payment id "%s". Find it in the gateway dashboard: a Middleware Test payment, a payment we did not create, or an amount mismatch to review.', $this->gateways->displayName($gateway), $event->eventType, $response->getData(true)['message'] ?? $response->getStatusCode(), $event->referenceId, $event->paymentRequestId),
+                'Payments',
+            );
+
+            return response()->json(['message' => 'acknowledged, not applied']);
+        }
+
+        return $response;
     }
 }
