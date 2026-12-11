@@ -3242,3 +3242,12 @@ The founder asked for a full docs check before a new session. Each fact was re-r
 **Also corrected.** "The next run carries on" was wrong: a stopped run's successor reads every SKU again from the first. The stop message and the alert say so now.
 
 **Next.** Release, then **Reload** the extension (admin shows 1.0.0 as outdated), and run a Dry run to the end of the list.
+
+
+## 2026-12-11 — Release #1052: Curlec (rows off) and the seller relay fix
+
+Released `staging`→`main` on the founder's go-ahead. Merge `74c868f`. Prod checked (read-only) after the deploy:
+- the migration `2026_12_11_200200_add_curlec_wallets` ran, adding three Curlec rows, all off;
+- the server expects extension 1.0.1.
+
+The main CI's `docs-check` failed only on PRD §14's latest-release line, which this entry's PR updates. Next: the founder reloads the extension and runs a Dry run (item 219), then sets up Curlec (item 220).
