@@ -2,13 +2,16 @@
 
 namespace Tests\Feature\Services\Accounting;
 
-use App\Models\SettledTransaction;
 use App\Models\Order;
 use App\Models\PaymentGateway;
 use App\Models\PaymentSettlement;
+use App\Models\SettledTransaction;
+use App\Services\Accounting\PayoutCharges;
+use App\Services\Accounting\PayoutSource;
 use App\Services\Accounting\SettlementReconciliationService;
 use App\Services\Backup\BackupFailureAlerter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 /**
@@ -91,5 +94,51 @@ class LateSettlementAlertTest extends TestCase
             ->withArgs(fn (string $subject, string $body) => $subject === 'Payments not settled' && str_contains($body, $late->order_number));
 
         $this->artisan('app:check-late-settlements')->assertSuccessful();
+    }
+
+    /**
+     * ADR-022 2026-12-11 Curlec addendum, decision 18: a synced gateway's alert
+     * waits only below its own payout minimum, and a balance that could not be
+     * read is unknown, never 0.
+     */
+    public function test_a_synced_gateway_waits_below_its_own_minimum_and_never_on_an_unknown_balance(): void
+    {
+        $this->app->instance('payout-source.hitpay', new class implements PayoutSource
+        {
+            public function isConfigured(): bool
+            {
+                return true;
+            }
+
+            public function payoutMinimumSen(): int
+            {
+                return 500;
+            }
+
+            public function payouts(Carbon $since): array
+            {
+                return [];
+            }
+
+            public function balanceSen(): ?int
+            {
+                return null;
+            }
+
+            public function charges(string $externalId, Carbon $bookDate): PayoutCharges
+            {
+                throw new \RuntimeException('not used');
+            }
+        });
+        $late = $this->order('2026-11-01 10:00:00', ['payment_gateway' => 'hitpay']);
+        $state = PaymentGateway::query()->create(['gateway_key' => 'hitpay', 'api_config' => [], 'last_synced_at' => '2026-11-10 10:00:00', 'last_sync_balance_sen' => 100]);
+
+        $this->assertSame([], $this->overdue()['hitpay'], 'below RM5 HitPay holds the money by design');
+
+        $state->update(['last_sync_balance_sen' => null]);
+        $this->assertSame([$late->order_number], $this->overdue()['hitpay'], 'an unread balance must not silence the alert');
+
+        $state->update(['last_sync_balance_sen' => 600]);
+        $this->assertSame([$late->order_number], $this->overdue()['hitpay']);
     }
 }

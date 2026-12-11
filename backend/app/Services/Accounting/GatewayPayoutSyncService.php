@@ -141,6 +141,31 @@ final class GatewayPayoutSyncService
     }
 
     /**
+     * ADR-022 2026-12-11 Curlec addendum, decision 19: the "sync" gateways
+     * whose settlements nothing can record yet (no payout source bound, or
+     * none configured), each with its payments paid before `$toExclusive` and
+     * not settled. A month cannot close over them, and the daily check says so.
+     *
+     * @return array<string, int> gateway => count of those payments, only where there are some
+     */
+    public function unreadableBefore(Carbon $toExclusive): array
+    {
+        $readable = $this->syncedGateways();
+        $unreadable = [];
+        foreach ($this->gateways->settlementGateways() as $g) {
+            if ($g['settlement_source'] !== 'sync' || in_array($g['key'], $readable, true)) {
+                continue;
+            }
+            $count = count($this->settlements->paidButNotSettledBefore($toExclusive, $g['key']));
+            if ($count > 0) {
+                $unreadable[$g['key']] = $count;
+            }
+        }
+
+        return $unreadable;
+    }
+
+    /**
      * Decision 4a: payouts created before `$toExclusive` that are not recorded.
      *
      * @return Collection<int, GatewayPayout>
@@ -165,6 +190,9 @@ final class GatewayPayoutSyncService
     public function attentionLines(): array
     {
         $lines = [];
+        foreach ($this->unreadableBefore(now()) as $gateway => $count) {
+            $lines[] = sprintf('%s: %d paid payment(s) whose settlements cannot be read yet (no settlement sync for this gateway). A month with them cannot close.', MonthEndPackLabels::gatewayName($gateway), $count);
+        }
         $today = Carbon::now(MalaysiaTime::TIMEZONE)->toDateString();
         foreach (GatewayPayout::query()->whereIn('gateway', $this->syncedGateways())->orderBy('gateway_created_at')->get() as $payout) {
             $name = MonthEndPackLabels::gatewayName($payout->gateway).' payout '.$payout->external_id.' (RM'.number_format(($payout->amount_sen ?? 0) / 100, 2).')';

@@ -284,6 +284,13 @@ final class MonthCloseService
             return 'Resend or compensate the reopened order'.($reopened->count() > 1 ? 's' : '').' first: '.$reopened->implode(', ').'.';
         }
 
+        // ADR-022 2026-12-11 Curlec addendum, decision 19: a gateway that took payments by the month's end
+        // and whose settlements nothing can read yet would leave its money in transit while the bank has it.
+        $monthEndExclusive = Carbon::create($year, $month, 1, 0, 0, 0, MalaysiaTime::TIMEZONE)->addMonthNoOverflow()->utc();
+        if (($unreadable = $this->payouts->unreadableBefore($monthEndExclusive)) !== []) {
+            return implode(' ', array_map(fn (string $g, int $n) => sprintf('%s settlements cannot be read yet (%d paid payment%s by the end of %s): its settlement sync must be built and configured first.', MonthEndPackLabels::gatewayName($g), $n, $n === 1 ? '' : 's', self::label($year, $month)), array_keys($unreadable), $unreadable));
+        }
+
         // ADR-022 2026-12-10 addendum, decision 4a: every payout created in the month or before is recorded.
         if (($payouts = $this->payoutsToRecord($year, $month)) !== []) {
             return sprintf('%d gateway payout%s created by the end of %s %s not recorded yet: %s. Confirm the bank date of each near the month end, or see why it is waiting, in the list below.', count($payouts), count($payouts) === 1 ? '' : 's', self::label($year, $month), count($payouts) === 1 ? 'is' : 'are', implode(', ', array_map(fn (array $p) => $p['label'], $payouts)));
