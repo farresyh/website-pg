@@ -6,7 +6,7 @@ import { getClientSession } from "@/lib/session";
 import { ApiError } from "@/lib/api-client";
 import { getReport, type ReportResponse } from "@/lib/portal";
 import { DATE_RANGE_PRESETS, type DateRangePreset, compareModeFor, resolveDateRange } from "@/lib/date-range";
-import { formatDate, formatRm, humanize } from "@/lib/format";
+import { formatDate, formatRm } from "@/lib/format";
 import { CardHead, ErrorNote, Facts, PageHeader, Panel, Skeleton } from "@/components/composites";
 import { OptionSelect } from "@/components/ui/option-select";
 import { HorizontalBarList } from "@/components/reports/HorizontalBarList";
@@ -189,7 +189,7 @@ export default function ReportsPage() {
             <Panel>
               <CardHead title="How customers pay" />
               <div className="px-5 pb-5">
-                <HorizontalBarList formatValue={formatRm} items={data.payment_methods.map((m) => ({ label: humanize(m.payment_method), value: m.sales, sublabel: `${m.pct_of_sales}% of sales`, meta: `${m.orders} orders` }))} />
+                <HorizontalBarList formatValue={formatRm} items={data.payment_methods.map((m) => ({ label: m.payment_method_label, value: m.sales, sublabel: `${m.pct_of_sales}% of sales`, meta: `${m.orders} orders` }))} />
               </div>
             </Panel>
             <Panel>
