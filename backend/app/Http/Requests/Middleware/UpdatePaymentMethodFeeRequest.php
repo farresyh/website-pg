@@ -25,6 +25,8 @@ class UpdatePaymentMethodFeeRequest extends FormRequest
             // lt:100: the fee is grossed up over (100 − rate) (ADR-024 2026-11-01 addendum).
             'percentage_rate' => ['required', 'numeric', 'min:0', 'lt:100'],
             'flat_fee_sen' => ['required', 'integer', 'min:0'],
+            // ADR-022 2026-12-11 PayLater addendum, decision 6: the least fee base, in sen; 0 = none.
+            'min_order_sen' => ['required', 'integer', 'min:0', 'max:10000000'],
         ];
     }
 }

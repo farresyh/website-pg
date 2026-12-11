@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { PaymentChannelIcon } from "@/components/icons/PaymentIcons";
 import { groupChannels, SecurePaymentNote } from "@/components/payment/PaymentMarks";
+import { channelFits, rm } from "@/lib/payment-groups";
 import type { PaymentChannel } from "@/lib/payment-methods";
 import fpxBanks from "@/lib/fpx-banks.json";
 
@@ -74,12 +75,19 @@ export default function PaymentChannelPicker({
   selected,
   bankCode,
   onSelect,
+  feeBaseSen = null,
 }: {
   channels: PaymentChannel[];
   selected: string | null;
   /** FPX only: the bank picked on our page, null for "Other bank". */
   bankCode: string | null;
   onSelect: (channelCode: string, bankCode?: string | null) => void;
+  /**
+   * ADR-022 2026-12-11 PayLater addendum, decision 9: the order's fee base
+   * from the totals preview. A method whose minimum it misses is shown
+   * greyed with its minimum, never hidden; null while unknown.
+   */
+  feeBaseSen?: number | null;
 }) {
   return (
     <>
@@ -107,20 +115,26 @@ export default function PaymentChannelPicker({
               </div>
             )}
             <div className="flex flex-wrap gap-2">
-              {buttonChannels.map((channel) => (
+              {buttonChannels.map((channel) => {
+                const fits = channelFits(channel, feeBaseSen);
+                return (
                 <button
                   key={channel.channelCode}
                   type="button"
+                  disabled={!fits}
+                  aria-describedby={fits ? undefined : `${channel.channelCode}-min`}
                   onClick={() => onSelect(channel.channelCode)}
                   className={`inline-flex min-h-11 items-center gap-2.5 rounded-md border-2 px-3.5 py-2 text-[13px] font-semibold transition-all ${
-                    selected === channel.channelCode
-                      ? "border-primary bg-primary-fixed neo-sm"
-                      : "border-ink bg-surface-container-lowest hover:bg-surface-container-low"
+                    !fits
+                      ? "cursor-not-allowed border-ink/30 bg-surface-container opacity-60"
+                      : selected === channel.channelCode
+                        ? "border-primary bg-primary-fixed neo-sm"
+                        : "border-ink bg-surface-container-lowest hover:bg-surface-container-low"
                   }`}
                 >
                   <span className="flex shrink-0 items-center rounded-sm bg-white p-1">
                     <PaymentChannelIcon
-                      channelCode={channel.channelCode}
+                      methodKey={channel.methodKey}
                       category={channel.category}
                       className={
                         soloChannel
@@ -132,8 +146,14 @@ export default function PaymentChannelPicker({
                   <span className={soloChannel ? "sr-only" : undefined}>
                     {channel.label}
                   </span>
+                  {!fits && (
+                    <span id={`${channel.channelCode}-min`} className="text-[11px] font-medium text-on-surface-variant">
+                      Minimum {rm(channel.minOrderSen)}
+                    </span>
+                  )}
                 </button>
-              ))}
+                );
+              })}
             </div>
           </div>
         );

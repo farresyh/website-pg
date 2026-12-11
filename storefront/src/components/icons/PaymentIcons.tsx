@@ -23,27 +23,34 @@ const MARKS: Record<"fpx" | "duitnow" | "card" | "tng" | "grab" | "boost", Mark>
   boost: { src: "/images/payments/boost.png", width: 240, height: 240, alt: "Boost" },
 };
 
-function resolveMark(code: string, cat: string): Mark | null {
-  if (code.includes("fpx") || cat === "fpx") return MARKS.fpx;
-  if (code.includes("duitnow") || cat.includes("duitnow") || cat === "dnqr") return MARKS.duitnow;
-  if (code.includes("card") || cat === "card") return MARKS.card;
-  // Touch 'n Go's channel code is neutral (`tng_a`, ADR-022 2026-12-04 addendum, decision 20).
-  if (code.startsWith("tng") || code.includes("touchngo")) return MARKS.tng;
-  if (code.startsWith("grab")) return MARKS.grab;
-  if (code.startsWith("boost")) return MARKS.boost;
-  return null;
-}
+/**
+ * The mark for a method, by its `method_key` from the catalog (ADR-022
+ * 2026-12-11 PayLater addendum, decision 11), never guessed from the channel
+ * code. FPX, DuitNow QR and cards also match by category, as every FPX row
+ * shares PayNet's mark. A method with no official mark yet (Grab PayLater
+ * until HitPay's display terms) gets the neutral glyph below.
+ */
+const MARK_BY_METHOD: Record<string, Mark> = {
+  tng: MARKS.tng,
+  grabpay: MARKS.grab,
+  boost: MARKS.boost,
+};
+const MARK_BY_CATEGORY: Record<string, Mark> = {
+  fpx: MARKS.fpx,
+  duitnow_qr: MARKS.duitnow,
+  card: MARKS.card,
+};
 
 export function PaymentChannelIcon({
-  channelCode,
+  methodKey,
   category,
   className = "h-5 w-auto",
 }: {
-  channelCode?: string;
+  methodKey?: string | null;
   category?: string;
   className?: string;
 }) {
-  const mark = resolveMark((channelCode ?? "").toLowerCase(), (category ?? "").toLowerCase());
+  const mark = MARK_BY_METHOD[methodKey ?? ""] ?? MARK_BY_CATEGORY[category ?? ""] ?? null;
 
   if (mark) {
     return (
@@ -58,7 +65,7 @@ export function PaymentChannelIcon({
   }
 
   // Unknown method — a neutral glyph, never a fabricated brand mark.
-  if ((category ?? "").toLowerCase() === "ewallet") {
+  if (category === "ewallet" || category === "paylater") {
     return <Wallet size={20} className="text-secondary" weight="fill" />;
   }
   return <Bank size={20} className="text-primary-on-surface" weight="fill" />;

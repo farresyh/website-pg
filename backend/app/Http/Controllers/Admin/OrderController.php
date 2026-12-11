@@ -16,9 +16,9 @@ use App\Models\JokiTier;
 use App\Models\LateSupplierResult;
 use App\Models\LedgerEntry;
 use App\Models\Order;
-use App\Models\PaymentMethod;
 use App\Models\OrderCredential;
 use App\Models\Package;
+use App\Models\PaymentMethod;
 use App\Models\WhatsappContact;
 use App\Services\Checkout\CheckoutInputValidator;
 use App\Services\Fulfillment\LateFailureReopenService;
@@ -129,7 +129,7 @@ class OrderController extends Controller
         $channels = PaymentMethod::channelIndex();
         $page->getCollection()->each(function (Order $order) use ($walletRefundedOrderIds, $channels) {
             $order->setAttribute('has_wallet_refund', in_array($order->id, $walletRefundedOrderIds, true));
-            $order->setAttribute('payment_channel_label', PaymentMethod::paidThroughLabel($channels, $order->channel_code, $order->payment_method));
+            $order->setAttribute('payment_channel_label', PaymentMethod::paidThroughLabel($channels, $order->channel_code, $order->payment_method) ?? PaymentMethod::orderMethodLabel($order->payment_method));
         });
 
         return response()->json($page);
@@ -925,7 +925,7 @@ class OrderController extends Controller
             'wallet_refunded' => $order->isAlreadyRefundedToWallet(),
             // ADR-022 multi-gateway review addendum, decision 13: which gateway took the payment, by name.
             'payment_gateway_name' => $order->payment_gateway !== null ? app(PaymentGatewayFactory::class)->displayName($order->payment_gateway) : null,
-            'payment_channel_label' => PaymentMethod::paidThroughLabel(PaymentMethod::channelIndex(), $order->channel_code, $order->payment_method),
+            'payment_channel_label' => PaymentMethod::paidThroughLabel(PaymentMethod::channelIndex(), $order->channel_code, $order->payment_method) ?? PaymentMethod::orderMethodLabel($order->payment_method),
             // ADR-124: the customer's game login, never a secret value
             // (those come only from OrderCredentialController::reveal()).
             'customer_login' => OrderCredential::query()->where('order_id', $order->id)->first()?->adminSummary(),

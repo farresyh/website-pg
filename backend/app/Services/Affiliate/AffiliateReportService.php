@@ -3,6 +3,7 @@
 namespace App\Services\Affiliate;
 
 use App\Models\Affiliate;
+use App\Models\PaymentMethod;
 use App\Services\CustomerAnalytics\CustomerAnalyticsService;
 use App\Services\CustomerAnalytics\CustomerFilters;
 use App\Services\Report\ReportService;
@@ -72,12 +73,7 @@ final class AffiliateReportService
                 'orders' => $p['orders_count'],
                 'earnings' => $earnings($p),
             ], array_slice($this->reports->productBreakdown($from, $toExclusive, $id), 0, self::TOP)),
-            'payment_methods' => array_map(fn (array $m) => [
-                'payment_method' => $m['payment_method'],
-                'sales' => $m['sales'],
-                'orders' => $m['orders_count'],
-                'pct_of_sales' => $m['pct_of_sales'],
-            ], $this->reports->paymentMethodBreakdown($from, $toExclusive, $id)),
+            'payment_methods' => $this->paymentMethods($from, $toExclusive, $id),
             'customers' => [
                 ...$this->customers->segmentSplit($filters),
                 'top' => array_map(fn (array $c) => [
@@ -140,5 +136,27 @@ final class AffiliateReportService
         }
 
         return ['previous_range' => PeriodComparison::rangeLabel($prevFrom, $prevTo), 'changes' => $changes];
+    }
+
+    /**
+     * By category only, never which e-wallet or gateway (ADR-001): the admin
+     * breakdown's per-method rows of one category merge back into one row,
+     * named by the backend (ADR-022 2026-12-11 PayLater addendum, decision 10).
+     *
+     * @return list<array{payment_method: string, payment_method_label: string, sales: int, orders: int, pct_of_sales: float}>
+     */
+    private function paymentMethods(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, int $affiliateId): array
+    {
+        $rows = [];
+        foreach ($this->reports->paymentMethodBreakdown($from, $toExclusive, $affiliateId) as $m) {
+            $rows[$m['payment_method']] ??= ['payment_method' => $m['payment_method'], 'payment_method_label' => PaymentMethod::orderMethodLabel($m['payment_method']), 'sales' => 0, 'orders' => 0, 'pct_of_sales' => 0.0];
+            $rows[$m['payment_method']]['sales'] += $m['sales'];
+            $rows[$m['payment_method']]['orders'] += $m['orders_count'];
+            $rows[$m['payment_method']]['pct_of_sales'] = round($rows[$m['payment_method']]['pct_of_sales'] + $m['pct_of_sales'], 2);
+        }
+        $rows = array_values($rows);
+        usort($rows, fn (array $a, array $b) => $b['sales'] <=> $a['sales']);
+
+        return $rows;
     }
 }

@@ -26,6 +26,10 @@ final class CheckoutTotalService
         }
 
         $feeBase = $sellingPrice - $voucherDiscount;
+
+        if (! $fee->allowsAmount($feeBase)) {
+            throw new PaymentAmountBelowMinimumException($fee->minOrderSen);
+        }
         $transactionFee = $this->grossedUpFee($feeBase, $fee);
         $finalAmount = $feeBase + $transactionFee;
 

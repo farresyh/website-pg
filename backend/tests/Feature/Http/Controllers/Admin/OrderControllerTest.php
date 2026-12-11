@@ -54,7 +54,8 @@ class OrderControllerTest extends TestCase
 
         $list = $this->getJson('/api/orders')->assertOk();
         $this->assertSame('GrabPay', $list->json('data.0.payment_channel_label'));
-        $this->assertNull($list->json('data.1.payment_channel_label'));
+        // No method row names it: the backend names the stored category (ADR-022 2026-12-11 PayLater addendum, decision 10).
+        $this->assertSame('Voucher (full cover)', $list->json('data.1.payment_channel_label'));
         $this->assertSame('GrabPay', $this->getJson("/api/orders/{$grab->id}")->assertOk()->json('payment_channel_label'));
     }
 

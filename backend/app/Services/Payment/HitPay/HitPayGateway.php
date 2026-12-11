@@ -45,7 +45,7 @@ final class HitPayGateway implements PaymentGateway
     public const KEY = 'hitpay';
 
     /** Our neutral channel code → HitPay's method code. */
-    private const METHODS = ['tng_a' => 'touch_n_go', 'grab_a' => 'grabpay_direct'];
+    private const METHODS = ['tng_a' => 'touch_n_go', 'grab_a' => 'grabpay_direct', 'paylater_grab_a' => 'grabpay_paylater'];
 
     /** Before the neutral store: read only, for a link the previous release wrote during the deploy. Dropped later. */
     private const LEGACY_LINKS = 'hitpay_direct_links';

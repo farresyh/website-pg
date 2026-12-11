@@ -58,6 +58,7 @@ class OrderPaymentReceiptTest extends TestCase
             'platform_profit' => 150,
             'affiliate_profit' => 0,
             'channel_code' => 'tng_a',
+            'payment_method' => 'ewallet',
             'payment_ref' => 'pr-'.uniqid(),
             'payment_status' => PaymentStatus::Pending->value,
             'delivery_status' => DeliveryStatus::NotStarted->value,
