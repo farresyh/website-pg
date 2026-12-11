@@ -723,7 +723,7 @@ WhatsApp group, ADR-125) and the joki assignment pool (ADR-126).
 - **The CS assistant** (ADR-136) runs in **Shadow** since 2026-11-04: it drafts and never sends, until a category meets the Live gate (§16 item 158).
 - **Joki MLBB** (ADR-126): PekanGame's own switch is on but the global switch is off, so no brand sells joki (checked 2026-11-22).
 - **PekanClip** (ADR-148): sign-ups closed (`clipper_signups_open` off); launch checklist §16 item 203.
-- **Digiflazz seller optimizer** (ADR-146): 37 games on Auto (prod, 2026-12-09). Mode Dry run since 2026-12-11 (was `off` from 2026-12-10): Cloudflare blocks the server from the buyer panel, and the Chrome relay that replaces the server's direct calls is installed on the founder's Mac; its first Dry runs stopped part-way, fixed in extension 1.0.1 (released #1052) (§16 item 219).
+- **Digiflazz seller optimizer** (ADR-146): 37 games on Auto (prod, 2026-12-09). Mode Dry run since 2026-12-11 (was `off` from 2026-12-10): Cloudflare blocks the server from the buyer panel, and the Chrome relay that replaces the server's direct calls is installed on the founder's Mac; its Dry runs stopped part-way: a lost call was fixed in extension 1.0.1 (released #1052), and a wiped answer on the server is fixed on `staging` (§16 item 219).
 - **Reseller dormancy** (ADR-142) is on since 2026-11-17: a reseller with no transaction is warned on day 4 and deactivated on day 7.
 - **The reseller rebate** (ADR-139): the first ladder is in effect since 2026-12-01.
 - **Storefront tracking** (ADR-151): PekanGame has GA4, Meta, TikTok and Clarity; no other brand has IDs (§16 item 209).
@@ -891,7 +891,7 @@ before building.
 - **162** Gamevion v2 API, when the founder decides to use Gamevion ([ADR-137](./adr/ADR-137-gamevion-v2-api.md)); needs a new API key and item 177 first. Details below.
 - **177** Gamevion's price sync no longer fits its 300 s job; fix before Gamevion is switched back on. Details below.
 - **169** Send `max_price` to suppliers for reseller-wallet orders only ([ADR-137](./adr/ADR-137-gamevion-v2-api.md) 2026-11-07 and 2026-11-15 addenda): losses over RM20 in a Malaysia month or over RM5 on one order; the daily loss email says when.
-- **219** Seller optimizer through the founder's Chrome ([ADR-146](./adr/ADR-146-digiflazz-seller-optimizer.md) 2026-12-10 and 2026-12-11 addenda): installed on the founder's Mac; Dry runs stopped part-way, fixed in extension 1.0.1 (released #1052); next, Reload, a full Dry run, then Live. Details below.
+- **219** Seller optimizer through the founder's Chrome ([ADR-146](./adr/ADR-146-digiflazz-seller-optimizer.md) 2026-12-10 and 2026-12-11 addenda): installed on the founder's Mac, extension 1.0.1; Dry runs still stopped part-way: the server's wait wiped an answer stored mid-wait (2026-12-12 addendum, fix on `staging`); next, release, a full Dry run, then Live. Details below.
 - **160** An admin editor for an affiliate's default OG image (ADR-060 2026-11-03 addendum), when an affiliate asks.
 - **139** FPX bank-down status on the bank grid (ADR-130 decision 9), only if real payments show customers failing at a down bank; advisory and fail-open.
 - **4** Bot-host resize, when capacity calls for it.
@@ -1323,7 +1323,11 @@ before building.
      stopped after 15–150 SKUs with "Chrome stopped answering": a call the
      extension lost mid-way was never sent again. Fixed by the ADR-146
      2026-12-11 addendum (extension 1.0.1), released 2026-12-11 (#1052).
-     Next: **Reload** the extension, a Dry run compared with run #60 (1,261 SKUs),
+     Runs 70–73 on 1.0.1 still stopped after 0–216 SKUs: the run's wait
+     loop (`Cache::pull`) deleted an answer stored between its read and its
+     delete. Fixed by the ADR-146 2026-12-12 addendum (on `staging`; the
+     extension is unchanged).
+     Next: release, a Dry run compared with run #60 (1,261 SKUs),
      keep the Mac awake with Chrome open at the run times, then Live with a
      first run in daytime. Close when Live runs complete through Chrome for
      a week. Evidence: build-log 2026-12-09 to 2026-12-11.

@@ -1,6 +1,6 @@
 # ADR-146: Digiflazz seller optimizer — the backend picks each SKU's seller in the Digiflazz buyer panel, cheapest first, on a schedule
 
-> **Standing (2026-12-11):** In force (Accepted after a grill and a money code trace, both 2026-11-21); reads cutoff through [ADR-147](./ADR-147-supplier-cutoff-and-price-sync-revamp.md). The 2026-11-23 addendum settles Phase 1 (a background command, not the price-sync lane). The 2026-11-28 addendum keeps the session cookie the panel renews (revises decision 8) and records that Digiflazz allows automated use (S4). The 2026-11-29 addendum accepts Phase 2 (Live): it revises decisions 2, 7, 11, 14 and 17, and withdraws the ADR-138 exemption (cost follows through the ordinary price sync). The 2026-12-10 addendum sends the panel calls through a Chrome extension in the founder's browser, since Cloudflare blocks the server; it revises decision 8 and the 2026-11-28 addendum (no stored cookie). The 2026-12-11 addendum keeps a relayed call until it is answered, so a call Chrome lost mid-way is sent again.
+> **Standing (2026-12-12):** In force (Accepted after a grill and a money code trace, both 2026-11-21); reads cutoff through [ADR-147](./ADR-147-supplier-cutoff-and-price-sync-revamp.md). The 2026-11-23 addendum settles Phase 1 (a background command, not the price-sync lane). The 2026-11-28 addendum keeps the session cookie the panel renews (revises decision 8) and records that Digiflazz allows automated use (S4). The 2026-11-29 addendum accepts Phase 2 (Live): it revises decisions 2, 7, 11, 14 and 17, and withdraws the ADR-138 exemption (cost follows through the ordinary price sync). The 2026-12-10 addendum sends the panel calls through a Chrome extension in the founder's browser, since Cloudflare blocks the server; it revises decision 8 and the 2026-11-28 addendum (no stored cookie). The 2026-12-11 addendum keeps a relayed call until it is answered, so a call Chrome lost mid-way is sent again. The 2026-12-12 addendum makes the relay read an answer before deleting it, so an answer stored mid-wait is no longer wiped.
 
 **Status:** Accepted, 2026-11-21. PRD §16 item 200. Discussed with the founder in Malay, grilled the same day (three rounds, questions S1–S11), then stress-tested at the founder's request. The founder agreed every decision below. Decisions 15–24 come from the grill. The stress test revised decisions 5, 7 and 19 and added 25. The money code trace is recorded under its own heading.
 
@@ -243,3 +243,19 @@ Built on `feature/digiflazz-seller-optimizer-p1` (PRD §16 item 200). The panel 
 8. Extension 1.0.1; the server expects it, so a Chrome still on 1.0.0 shows as outdated until **Reload** is pressed in `chrome://extensions`.
 
 **Consequence to track.** The first Dry run on 1.0.1 reaches the end of the SKU list. If runs still stop, `lastError` on the extension's options page names the cause.
+
+### 2026-12-12 addendum — the relay reads an answer before deleting it
+
+**Status:** Accepted, 2026-12-12. Agreed with the founder in Malay after a live trace and a stress test. PRD §16 item 219.
+
+**What happened.** On extension 1.0.1, Dry runs 70–73 still stopped with "Chrome stopped answering for 120 seconds", after 0 to 216 SKUs. The extension's own status log showed it polling every 5 s with no call to take, so Chrome was awake and waiting. A capture of prod Redis during run 73 showed the cause: the poll stored the answer (`SETEX answer:7f343817…` at .399), and 3 ms later the run's wait loop deleted it (`DEL` at .402). The loop used `Cache::pull`, which is a read then a delete, and it deletes after a miss too. An answer stored between the two was wiped, and the run waited for it until the 120 s limit. The same answer reached Redis again after the run had stopped, re-sent by the extension.
+
+**Decision.**
+1. **`PanelRelay` deletes an answer only after it has read it** (`Cache::get`, then `Cache::forget` on a hit). Each answer key has one reader, the run waiting on that call's id, so nothing else can be lost between the read and the delete: the only other writer is a repeat of the same answer.
+2. **No atomic delete (`GETDEL`) and no new queue.** Either would bypass the Cache layer or reshape the relay for a race that the one-reader rule already closes.
+3. **The poll still stores every answer it is sent**, also a repeat of one already read. Storing only the answer to the current call would drop the retry of an answer whose first post died between withdrawing the call and storing the answer, and the run would stop. The cost is one stale answer key, refreshed by the extension's idle re-send of its last answer, about 30 KB.
+4. **A stopped run still reads every SKU again from the first** (2026-12-11 addendum, decision 7). Whether a stopped run should be retried at once or resume is decided only if runs still stop after this fix.
+
+**Evidence.** A stress test against Redis, 1,000 calls per version, Chrome answering in 0–250 ms with 10% of answers sent twice: `pull` lost 9 answers, read-then-delete lost none and paired none wrongly. A feature test stores the answer inside the read and fails on `pull`.
+
+**Consequence to track.** A full Dry run through Chrome reaches the end of the SKU list (run #60 read 1,261 SKUs).

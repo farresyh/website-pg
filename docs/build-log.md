@@ -3294,3 +3294,21 @@ The storefront showed Boost with the old e-wallet lockup, which is CHIP's "Pay w
 
 **Not done.** Switching PayLater on: §16 item 221.
 
+
+## 2026-12-12 — Seller relay: the run's wait wiped Chrome's answer (ADR-146 2026-12-12 addendum)
+
+**Symptom.** On extension 1.0.1 (confirmed on prod: `extension_version` 1.0.1, Chrome Ready), the scheduled Dry runs 70 (19:00 MYT) and 71 (23:00 MYT) on 2026-12-11 stopped with "Chrome stopped answering for 120 seconds" after 0 SKUs.
+
+**Trace (read-only, plus two Dry runs the founder approved: 72 stopped at 3:12 am, 73 after 216 SKUs).**
+- The extension's status history (its `chrome.storage.local`) showed it awake and polling every 5 s with `running: true` and no call to take, for the whole 2 minutes. So Chrome was not the one that stopped.
+- During run 72, the run process (`--requested`, pid alive) was polling `answer:8a83467b…`, while neither that answer nor any request was in Redis. The same answer appeared in Redis only after the run stopped, re-sent by the extension.
+- `redis-cli MONITOR` during run 73: `SETEX answer:7f343817…` from the poll at .399, then `DEL answer:7f343817…` from the run at .402. `Cache::pull` is a read then a delete, and it deletes after a miss, so an answer landing between the two was wiped.
+- Ruled out: Redis eviction (`evicted_keys:0`, 3.5 MB of 256 MB), answer size limits, Mac sleep, an outdated extension.
+
+**Fix.** `PanelRelay::send()` reads the answer and deletes it only on a hit. Test `test_an_answer_that_lands_between_read_and_delete_is_not_lost` stores the answer inside the read; it failed on `pull` with the production message and passes now.
+
+**Stress test (local Redis, outside the repo).** 1,000 relayed calls per version, the answer 0–250 ms after the call, 10% sent twice: `pull` lost 9, read-then-delete lost 0 and mispaired 0. A second profile (answers within 5 ms) lost none for either version, because the answer lands before the first read; it proves nothing either way.
+
+**Considered and dropped.** Storing only the answer to the current call (to stop the extension's idle re-send keeping one ~30 KB stale answer alive): it would drop the retry of an answer whose first post died between withdrawing the call and storing the answer. Kept as is (addendum decision 3).
+
+**Not done.** Resume or immediate retry of a stopped run: decided only if runs still stop after release.
