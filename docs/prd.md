@@ -738,12 +738,11 @@ account; PekanGame's own sales stay supported, and the founder confirmed with
 CHIP that PajoStore may collect payments (2026-11-11). A reseller only buys
 stock through a Purchase Balance top-up. Switch history: build-log.
 
-**Latest release 2026-12-10 (`staging`→`main`, PR #1039, founder asked).** Merge `570c22b2`, three migrations (one drops the emptied `night_market_alerts`). It shipped:
-- #1037, #1038: item 212, HitPay payout sync. A daily sync (18:00 KL) and Sync now record HitPay's payouts as settlements on the bank statement's date; a month-end payout is recorded when the founder confirms its bank date; a difference is accepted with a note; the month close waits for both.
-- #1035: the seller optimizer through the founder's Chrome (relay extension).
-- #1034: item 85's contract step, `night_market_alerts` dropped.
+**Latest release 2026-12-11 (`staging`→`main`, PR #1044, founder asked).** Merge `93b04b70`, one migration (inserts the GrabPay method row, off). It shipped:
+- #1043: GrabPay on HitPay, shipped off until the founder switches it on and the first real payment is followed end to end (ADR-022 2026-12-11 addendum). Admin Orders and Reports → Sales name the method that took the payment.
+- #1041: item 212 fix. The settlement page showed a payout's adjustment twice.
 
-Before it: #1031 (2026-12-09, the accountant's books, buyer promo, black customer emails). Details and prod checks: `build-log.md`.
+Before it: #1039 (2026-12-10, HitPay payout sync, the seller optimizer's Chrome relay). Details and prod checks: `build-log.md`.
 
 **Not yet seen on prod:**
 - the first rebate month and claim (ADR-139, from 2026-12-01);
