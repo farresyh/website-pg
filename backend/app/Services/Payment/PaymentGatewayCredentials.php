@@ -2,6 +2,8 @@
 
 namespace App\Services\Payment;
 
+use App\Services\Pricing\FeeRounding;
+
 /**
  * ADR-022 2026-12-04 addendum, decision 18: what a gateway's adapter
  * declares about its own credentials, so the Middleware controller only
@@ -38,6 +40,13 @@ interface PaymentGatewayCredentials
      * instead (ADR-022 2026-12-11 Curlec addendum, decision 14).
      */
     public function webhookDisablesAfterFailures(): bool;
+
+    /**
+     * How the gateway rounds its percentage cut to whole sen, so the
+     * customer's surcharge equals what the gateway takes (build-log
+     * 2026-12-11: CHIP half up, HitPay down, Curlec up).
+     */
+    public function feeRounding(): FeeRounding;
 
     /**
      * The fields stored in `payment_gateways.api_config`, in display order.

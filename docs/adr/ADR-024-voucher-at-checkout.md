@@ -1,6 +1,6 @@
 # ADR-024: Voucher-at-Checkout — redemption timing, wallet model, and admin visibility
 
-> **Standing (2026-12-07):** In force; an admin-issued (marketing) voucher is charged to the Marketing Budget envelope and gives back its unspent part on revoke or expiry, revising the 2026-10-12 addendum decision 4 ([ADR-153](./ADR-153-marketing-vouchers-charged-to-an-envelope.md), 2026-12-07 addendum); a percentage fee is grossed up to what the gateway takes (2026-11-01 addendum; HitPay the same way, ADR-022 2026-12-04); a restore and a revoke are dated facts and a revoke is locked ([ADR-127](./ADR-127-financial-truth-dated-facts.md), 2026-10-24 addendum); a voucher in use can't be revoked ([ADR-036](./ADR-036-voucher-merge.md) 2026-11-07 addendum). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-11):** In force; an admin-issued (marketing) voucher is charged to the Marketing Budget envelope and gives back its unspent part on revoke or expiry, revising the 2026-10-12 addendum decision 4 ([ADR-153](./ADR-153-marketing-vouchers-charged-to-an-envelope.md), 2026-12-07 addendum); a percentage fee is grossed up to what the gateway takes (2026-11-01 addendum; HitPay the same way, ADR-022 2026-12-04), rounded the way each gateway rounds its cut (2026-12-11 addendum); a restore and a revoke are dated facts and a revoke is locked ([ADR-127](./ADR-127-financial-truth-dated-facts.md), 2026-10-24 addendum); a voucher in use can't be revoked ([ADR-036](./ADR-036-voucher-merge.md) 2026-11-07 addendum). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted (design) — 2026-08-13 (grilled with the founder one decision at a time via `/mattpocock-skills:grilling`, before any code touched)
 
@@ -197,3 +197,15 @@ Decided in full in [ADR-036](./ADR-036-voucher-merge.md)'s 2026-11-07 addendum. 
 ### 2026-12-07 addendum — a marketing voucher's unspent part comes back (revised by ADR-153)
 
 The 2026-10-12 addendum, decision 4, kept a revoked or expired admin-issued voucher's full `voucher_issued` debit until the first one existed (PRD §16 item 83). The first came on 2026-12-02. [ADR-153](./ADR-153-marketing-vouchers-charged-to-an-envelope.md) replaces decision 4: an admin-issued voucher (a "marketing voucher") is charged to an envelope at issue, and its unspent part comes back to that envelope and to the platform ledger (`voucher_returned`) on revoke, on expiry and on a restore after expiry, through one writer. It also requires an expiry, limits marketing vouchers to owned brands and refuses to revoke an expired voucher. Decisions 1–3 of the 2026-10-12 addendum stand.
+
+### 2026-12-11 addendum — the grossed-up fee follows each gateway's own rounding
+
+The 2026-11-01 addendum fixed the fee to the gateway's cut of what the customer pays, rounded half up, because that is how CHIP rounds. HitPay and Curlec round differently. On prod (read-only, 2026-12-11), comparing each paid order's `gateway_fee_sen` with its rate on `final_amount`:
+- CHIP DuitNow (1%): half up on 840 of 840 orders; our surcharge equalled CHIP's fee on all of them.
+- HitPay Touch 'n Go (1.9%): **down** on 130 of 130. We charged the customer 1 sen more than HitPay took on 58 of them.
+- Curlec Touch 'n Go (1.5%): **up** on 4 of 4. We charged 1 sen less than Curlec took on 3 of them (RM86.98: 130 vs 131).
+
+**Decision (founder, 2026-12-11).** Each gateway declares how it rounds its cut (`PaymentGatewayCredentials::feeRounding()`: CHIP half up, HitPay down, Curlec up), `PaymentMethodFeeResolver` passes it in `PaymentMethodFeeConfig`, and `CheckoutTotalService::grossedUpFee()` finds the fee that equals the gateway's cut of base + fee, in integer arithmetic. Such a fee always exists, since the cut grows by at most a sen per sen of fee while the rate is below 100%. An undeclared gateway keeps half up. The customer still pays exactly the gateway's fee, no more and no less.
+
+**Checked.** CHIP's fee is unchanged on every base from 0 to RM2,000 at each rate tested (1.2 million cases against the old code). A test proves surcharge = the gateway's cut for each rounding at 1–6.5%, with and without a flat fee, on bases up to RM300. It is still one seam: checkout, its preview, Membership and wallet top-up all price the fee through `CheckoutTotalService`; stored `transaction_fee` values are read, never recomputed, so past orders are untouched.
+

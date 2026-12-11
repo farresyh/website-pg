@@ -4,6 +4,7 @@ namespace App\Services\Payment\Curlec;
 
 use App\Models\PaymentGateway;
 use App\Services\Payment\PaymentGatewayCredentials;
+use App\Services\Pricing\FeeRounding;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -39,6 +40,12 @@ final class CurlecCredentials implements PaymentGatewayCredentials
     public function webhookDisablesAfterFailures(): bool
     {
         return true;
+    }
+
+    /** Curlec: its first 4 Touch 'n Go fees on prod (2026-12-11) are 1.5% rounded up. */
+    public function feeRounding(): FeeRounding
+    {
+        return FeeRounding::Up;
     }
 
     public function fields(): array
