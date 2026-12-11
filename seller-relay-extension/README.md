@@ -34,6 +34,18 @@ ready Chrome.
    - Conditions: tick **Wake the computer to run this task**.
 3. Leave the PC asleep, not shut down.
 
+## Mac
+
+Keep the Mac awake and Chrome (the bot profile) open at the run times:
+System Settings → Battery (or Energy) → **Prevent automatic sleeping when
+the display is off** on power adapter. The extension keeps its panel tab
+from being discarded by Memory Saver.
+
+## When a run stops
+
+Open the extension's options. `lastError` holds the last error the
+extension hit, with its time; it is not overwritten by later polls.
+
 ## Updating
 
 Replace this folder with the new one, then click **Reload** on the

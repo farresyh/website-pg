@@ -33,7 +33,7 @@ final class PanelException extends RuntimeException
 
     public static function relayLost(): self
     {
-        return new self(self::RELAY_LOST.' for '.PanelRelay::ANSWER_TIMEOUT_SECONDS.' seconds. The next run carries on.');
+        return new self(self::RELAY_LOST.' for '.PanelRelay::ANSWER_TIMEOUT_SECONDS.' seconds. The next run reads every SKU again from the first; switches already saved stay.');
     }
 
     public static function shape(string $step, string $detail): self
