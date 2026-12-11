@@ -2,8 +2,9 @@
 
 namespace App\Services\Pricing;
 
-use App\Services\Payment\PaymentSurface;
 use App\Models\PaymentMethod;
+use App\Services\Payment\PaymentGatewayFactory;
+use App\Services\Payment\PaymentSurface;
 use RuntimeException;
 
 /**
@@ -18,6 +19,8 @@ use RuntimeException;
  */
 final class PaymentMethodFeeResolver
 {
+    public function __construct(private readonly PaymentGatewayFactory $gateways) {}
+
     public function resolve(string $channelCode, PaymentSurface $surface): PaymentMethodFeeConfig
     {
         $paymentMethod = PaymentMethod::chargeableForChannel($channelCode, $surface)
@@ -30,6 +33,7 @@ final class PaymentMethodFeeResolver
         return new PaymentMethodFeeConfig(
             percentageRate: (float) $paymentMethod->percentage_rate,
             flatFeeSen: (int) $paymentMethod->flat_fee_sen,
+            rounding: $this->gateways->feeRounding($paymentMethod->gateway),
         );
     }
 }
