@@ -4,6 +4,7 @@ namespace Tests\Unit\Services\Pricing;
 
 use App\Models\PaymentMethod;
 use App\Services\Payment\PaymentSurface;
+use App\Services\Pricing\FeeRounding;
 use App\Services\Pricing\PaymentMethodFeeResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -28,7 +29,7 @@ class PaymentMethodFeeResolverTest extends TestCase
     public function test_resolves_a_percentage_plus_flat_channel(): void
     {
         $this->paymentMethod();
-        $resolver = new PaymentMethodFeeResolver;
+        $resolver = app(PaymentMethodFeeResolver::class);
 
         $fee = $resolver->resolve('CARDS', PaymentSurface::Storefront);
 
@@ -45,7 +46,7 @@ class PaymentMethodFeeResolverTest extends TestCase
             'percentage_rate' => 0.0,
             'flat_fee_sen' => 210,
         ]);
-        $resolver = new PaymentMethodFeeResolver;
+        $resolver = app(PaymentMethodFeeResolver::class);
 
         $fee = $resolver->resolve('AMBANK_FPX', PaymentSurface::Storefront);
 
@@ -55,7 +56,7 @@ class PaymentMethodFeeResolverTest extends TestCase
 
     public function test_throws_for_an_unknown_channel(): void
     {
-        $resolver = new PaymentMethodFeeResolver;
+        $resolver = app(PaymentMethodFeeResolver::class);
 
         $this->expectException(\RuntimeException::class);
 
@@ -65,7 +66,7 @@ class PaymentMethodFeeResolverTest extends TestCase
     public function test_throws_for_an_inactive_channel(): void
     {
         $this->paymentMethod(['channel_code' => 'GRABPAY', 'category' => 'ewallet', 'is_active' => false]);
-        $resolver = new PaymentMethodFeeResolver;
+        $resolver = app(PaymentMethodFeeResolver::class);
 
         $this->expectException(\RuntimeException::class);
 
@@ -94,7 +95,7 @@ class PaymentMethodFeeResolverTest extends TestCase
         $this->assertNull(PaymentMethod::query()->offered(PaymentSurface::ResellerTopup)->first());
 
         $this->expectException(\RuntimeException::class);
-        (new PaymentMethodFeeResolver)->resolve('CARDS', PaymentSurface::ResellerTopup);
+        app(PaymentMethodFeeResolver::class)->resolve('CARDS', PaymentSurface::ResellerTopup);
     }
 
     /**
@@ -122,5 +123,18 @@ class PaymentMethodFeeResolverTest extends TestCase
         }
 
         $this->assertSame([], $offenders, 'Use PaymentMethod::forChannel()/chargeableForChannel(), ChargeablePaymentChannel, or the record\'s own gateway.');
+    }
+
+    /** Build-log 2026-12-11: each method takes its gateway's rounding. */
+    public function test_a_method_takes_its_gateways_fee_rounding(): void
+    {
+        $this->paymentMethod();
+        $this->paymentMethod(['channel_code' => 'tng_a', 'category' => 'ewallet', 'gateway' => 'hitpay', 'method_key' => 'tng']);
+        $this->paymentMethod(['channel_code' => 'tng_b', 'category' => 'ewallet', 'gateway' => 'curlec', 'method_key' => 'tng_curlec']);
+        $resolver = app(PaymentMethodFeeResolver::class);
+
+        $this->assertSame(FeeRounding::HalfUp, $resolver->resolve('CARDS', PaymentSurface::Storefront)->rounding);
+        $this->assertSame(FeeRounding::Down, $resolver->resolve('tng_a', PaymentSurface::Storefront)->rounding);
+        $this->assertSame(FeeRounding::Up, $resolver->resolve('tng_b', PaymentSurface::Storefront)->rounding);
     }
 }

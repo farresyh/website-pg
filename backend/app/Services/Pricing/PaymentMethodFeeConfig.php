@@ -13,5 +13,6 @@ final readonly class PaymentMethodFeeConfig
     public function __construct(
         public float $percentageRate,
         public int $flatFeeSen,
+        public FeeRounding $rounding = FeeRounding::HalfUp,
     ) {}
 }

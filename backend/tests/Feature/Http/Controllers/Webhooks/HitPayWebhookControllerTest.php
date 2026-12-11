@@ -293,6 +293,11 @@ class HitPayWebhookControllerTest extends TestCase
                 return true;
             }
 
+            public function feeRounding(): \App\Services\Pricing\FeeRounding
+            {
+                return $this->real->feeRounding();
+            }
+
             public function fields(): array
             {
                 return $this->real->fields();
