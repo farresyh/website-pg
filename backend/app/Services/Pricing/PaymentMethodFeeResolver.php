@@ -34,6 +34,7 @@ final class PaymentMethodFeeResolver
             percentageRate: (float) $paymentMethod->percentage_rate,
             flatFeeSen: (int) $paymentMethod->flat_fee_sen,
             rounding: $this->gateways->feeRounding($paymentMethod->gateway),
+            minOrderSen: (int) $paymentMethod->min_order_sen,
         );
     }
 }

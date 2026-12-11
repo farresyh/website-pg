@@ -3276,3 +3276,21 @@ The storefront showed Boost with the old e-wallet lockup, which is CHIP's "Pay w
 - ShopeePay: Malaysian accounts show the QR on every device, mobile included; opening the Shopee app from checkout is not available in Malaysia. App-to-app is added to the open request with HitPay's product team, no date. Stays not planned.
 - PayLater by Grab: RM0.50 minimum per payment, no practical maximum on HitPay's side (up to RM999,999); the customer's own Grab PayLater limit applies. Still being checked by HitPay: approval time and webhook, our store-credit policy, whether the 6.5% includes SST, required wording/logo/terms at checkout, and point 4 (settlement, default risk, disputes, game credits) for PayLater by Grab and SPayLater.
 - The founder wants Grab PayLater. ADR-022's 2026-12-11 GrabPay addendum (decision 4) says it is not added, so it needs an addendum and grill; the switch-on waits on HitPay's point 4 in writing (§16 item 221).
+
+## 2026-12-12 — Grab PayLater built (off); per-method minimum order; one category seam (ADR-022 2026-12-11 PayLater addendum)
+
+**What shipped (branch `feature/grab-paylater`, one PR with the addendum).**
+- `payment_methods.min_order_sen` (default 0) and the `paylater_grab_a` row: HitPay `grabpay_paylater`, 6.50%, minimum RM20, storefront only, **off**. The migration inserts the row only where payment methods already exist.
+- One predicate, `PaymentMethodFeeConfig::allowsAmount()`: the fee base (price after every discount, before the fee) must reach the minimum; a fee base of 0 (full voucher cover) always passes. `CheckoutTotalService` throws `PaymentAmountBelowMinimumException` (422 on `channel_code`), so checkout, Membership's cheapest-method price and the preview all route through it.
+- `POST /api/checkout/preview-totals`: `channel_code` is optional; the response adds `fee_base_sen` and `channel_allowed`. When the picked method misses its minimum, the preview answers without its fee instead of failing.
+- `PaymentCategory` enum: the one place for a category's name and checkout order (`orderSql()` sorts `PaymentMethod::offered()`, so storefront, portal and the reseller bot list methods in one order). The public catalog returns `category_label`, `method_key` and `min_order_sen`; the storefront groups by them (the hardcoded `CHANNEL_GROUPS` is gone) and picks a mark by `method_key`.
+- Labels from the backend everywhere: `PaymentMethod::customerLabel()` (WhatsApp status card, payment receipt, `payment_method_label` on track-order and its broadcast) and `orderMethodLabel()` (admin order list/detail, admin and affiliate reports). The admin's and the portal's own label maps are gone. Two old bugs closed with it: WhatsApp said "via EWALLET", and the admin Payment Methods filter had no DuitNow QR (its buttons now come from the data).
+- `/middleware/payment-methods`: a "Min RM" field beside the fee; saving it also clears the public catalog cache.
+- Storefront: a method below its minimum stays visible, greyed, with "Minimum RMxx"; when a voucher or promo lowers the total under the minimum of the picked method, the pick is cleared with a note.
+
+**Verified.** Backend: 2,859 tests in the payment, checkout, order, report, notification and reseller areas. Storefront, admin and portal: tsc, lint and node tests. Local browser (Playwright, PayLater switched on in the dev DB only with a RM100 minimum, then put back): an RM99 package shows the PayLater tile disabled with "Minimum RM100.00"; `preview-totals` answers `channel_allowed: false` with no fee.
+
+**Gotcha.** The reseller bot's "first method" test caught the catalog and `offered()` sorting differently once the catalog sorted in PHP; the order now lives in the one query.
+
+**Not done.** Switching PayLater on: §16 item 221.
+

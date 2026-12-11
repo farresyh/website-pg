@@ -20,5 +20,9 @@ final readonly class CheckoutTotalPreview
         public int $promoDiscountSen = 0,
         // ADR-141 decision 22: normal price − card price; 0 when no card priced the order.
         public int $nightMarketSavingSen = 0,
+        // ADR-022 2026-12-11 PayLater addendum, decisions 7 and 9: the amount a method's limit
+        // is compared with (after every discount, before the fee), and whether the chosen one allows it.
+        public int $feeBaseSen = 0,
+        public bool $channelAllowed = true,
     ) {}
 }

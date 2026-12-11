@@ -84,10 +84,8 @@ class PaymentMethodController extends Controller
             $paymentMethod->update(['is_active' => $isActive]);
         });
         Cache::forget(self::CACHE_KEY);
-        // This and updateSurfaces() are the actions that change what the
-        // public listing shows (label/channel_code/category never change
-        // here) — updateFee() and test() don't, so they don't invalidate
-        // the public cache.
+        // This, updateSurfaces() and updateFee() (the minimum order) change
+        // what the public listing shows; test() doesn't.
         PaymentMethodCatalogController::forgetCache();
 
         return response()->json($paymentMethod);
@@ -107,10 +105,12 @@ class PaymentMethodController extends Controller
         return response()->json($paymentMethod);
     }
 
+    /** The fee and the minimum order (ADR-022 2026-12-11 PayLater addendum, decision 12): the minimum is on the public listing, so its cache goes too. */
     public function updateFee(UpdatePaymentMethodFeeRequest $request, PaymentMethod $paymentMethod): JsonResponse
     {
         $paymentMethod->update($request->validated());
         Cache::forget(self::CACHE_KEY);
+        PaymentMethodCatalogController::forgetCache();
 
         return response()->json($paymentMethod);
     }

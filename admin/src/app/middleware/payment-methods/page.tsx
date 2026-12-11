@@ -40,38 +40,36 @@ import {
 } from "@/lib/payment-methods";
 import { Switch } from "@/components/ui/switch";
 
-const CATEGORY_LABELS: Record<string, string> = {
-  fpx: "FPX",
-  ewallet: "E-Wallet",
-  card: "Card",
-  virtual_account: "Virtual Account",
-};
-
 /**
  * Remounted via `key` (same fresh-mount-per-row reasoning as
  * /admin/games's MarkupCell) whenever the server-side rate changes, so
- * the two inputs always start from the latest saved value.
+ * the inputs always start from the latest saved value. The minimum order
+ * (ADR-022 2026-12-11 PayLater addendum, decision 6) is in RM, on the price
+ * after discounts and before the fee; 0 = none.
  */
 function FeeCell({
   method,
   onUpdate,
 }: {
   method: PaymentMethod;
-  onUpdate: (percentageRate: number, flatFeeSen: number) => Promise<void>;
+  onUpdate: (percentageRate: number, flatFeeSen: number, minOrderSen: number) => Promise<void>;
 }) {
   const [percentage, setPercentage] = useState(method.percentage_rate);
   const [flatSen, setFlatSen] = useState(String(method.flat_fee_sen));
+  const [minRm, setMinRm] = useState((method.min_order_sen / 100).toFixed(2));
   const [saving, setSaving] = useState(false);
 
   async function handleUpdate() {
     const percentageRate = parseFloat(percentage);
     const flatFeeSen = parseInt(flatSen, 10);
+    const minOrderSen = Math.round(parseFloat(minRm) * 100);
     if (!Number.isFinite(percentageRate) || percentageRate < 0) return;
     if (!Number.isFinite(flatFeeSen) || flatFeeSen < 0) return;
+    if (!Number.isFinite(minOrderSen) || minOrderSen < 0) return;
 
     setSaving(true);
     try {
-      await onUpdate(percentageRate, flatFeeSen);
+      await onUpdate(percentageRate, flatFeeSen, minOrderSen);
     } finally {
       setSaving(false);
     }
@@ -98,6 +96,17 @@ function FeeCell({
           className="h-9 w-16 rounded-lg border border-border-control bg-surface pl-4 pr-2 text-sm text-ink"
         />
       </div>
+      <label className="ml-2 flex items-center gap-1 text-xs text-ink-subtle" title="Minimum order, after discounts and before the fee. 0 = no minimum.">
+        Min RM
+        <input
+          type="text"
+          inputMode="decimal"
+          aria-label={`${method.label}: minimum order in RM`}
+          value={minRm}
+          onChange={(e) => setMinRm(e.target.value)}
+          className="h-9 w-16 rounded-lg border border-border-control bg-surface px-2 text-sm text-ink"
+        />
+      </label>
       <Button size="small" disabled={saving} onClick={handleUpdate}>
         {saving ? "…" : "Save"}
       </Button>
@@ -121,10 +130,12 @@ export default function PaymentMethodsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const list = useListQuery(session ? `methods:${category}` : null, () =>
-    listPaymentMethods({ category: category === "all" ? undefined : category }),
-  );
-  const methods = list.data;
+  // One list, filtered here: the category buttons come from the methods that exist, named by
+  // the backend (ADR-022 2026-12-11 PayLater addendum, decision 10), never a hardcoded list.
+  const list = useListQuery(session ? "methods" : null, () => listPaymentMethods());
+  const allMethods = list.data;
+  const methods = category === "all" ? allMethods : allMethods?.filter((m) => m.category === category);
+  const categories = [...new Map((allMethods ?? []).map((m) => [m.category, m.category_label])).entries()];
   const error = listErrorMessage(list.error, "Could not load payment methods.");
 
   async function handleToggleStatus(method: PaymentMethod) {
@@ -139,10 +150,10 @@ export default function PaymentMethodsPage() {
     }
   }
 
-  async function handleUpdateFee(method: PaymentMethod, percentageRate: number, flatFeeSen: number) {
+  async function handleUpdateFee(method: PaymentMethod, percentageRate: number, flatFeeSen: number, minOrderSen: number) {
     if (!session) return;
     try {
-      const updated = await updatePaymentMethodFee(method.id, percentageRate, flatFeeSen);
+      const updated = await updatePaymentMethodFee(method.id, percentageRate, flatFeeSen, minOrderSen);
       notify.success("Fee updated");
       list.mutate((prev) => prev.map((m) => (m.id === method.id ? { ...m, ...updated } : m)));
     } catch (err) {
@@ -182,8 +193,6 @@ export default function PaymentMethodsPage() {
     }
   }
 
-  const categories = ["all", "fpx", "ewallet", "card", "virtual_account"];
-
   return (
     <div>
       <div className="mb-6">
@@ -201,13 +210,13 @@ export default function PaymentMethodsPage() {
       )}
 
       <div className="mb-4 flex flex-wrap gap-2">
-        {categories.map((c) => (
+        {[["all", "All"], ...categories].map(([c, label]) => (
           <button
             key={c}
             onClick={() => setCategory(c)}
-            className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-sm capitalize ${category === c ? "bg-cyan-600 text-on-cyan" : "bg-subtle text-ink-muted"}`}
+            className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-sm ${category === c ? "bg-cyan-600 text-on-cyan" : "bg-subtle text-ink-muted"}`}
           >
-            {c === "all" ? "All" : (CATEGORY_LABELS[c] ?? c)}
+            {label}
           </button>
         ))}
       </div>
@@ -257,9 +266,9 @@ export default function PaymentMethodsPage() {
                         </DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm">
                           <FeeCell
-                            key={`${method.id}-${method.percentage_rate}-${method.flat_fee_sen}`}
+                            key={`${method.id}-${method.percentage_rate}-${method.flat_fee_sen}-${method.min_order_sen}`}
                             method={method}
-                            onUpdate={(percentageRate, flatFeeSen) => handleUpdateFee(method, percentageRate, flatFeeSen)}
+                            onUpdate={(percentageRate, flatFeeSen, minOrderSen) => handleUpdateFee(method, percentageRate, flatFeeSen, minOrderSen)}
                           />
                         </DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">

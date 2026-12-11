@@ -85,7 +85,7 @@ final class OrderPaymentReceiptMessage
                     : null,
                 'method' => $order->final_amount === 0
                     ? 'Voucher'
-                    : (($order->channel_code !== null ? PaymentMethod::query()->forChannel($order->channel_code)->value('label') : null) ?? 'Online payment'),
+                    : (PaymentMethod::customerLabel($order->channel_code, $order->payment_method) ?? 'Online payment'),
                 'trackUrl' => BrandIdentity::orderStatusUrlAt($branding['storeUrl'], $order->order_number),
                 'supportUrl' => self::supportUrl($order, $brandName),
                 // ADR-055 2026-12-08 addendum: one promo line (lawyer-cleared 2026-12-08).

@@ -5,6 +5,7 @@ namespace Tests\Unit\Services\Pricing;
 use App\Services\Pricing\CheckoutTotalService;
 use App\Services\Pricing\FeeRounding;
 use App\Services\Pricing\InvalidPricingConfigException;
+use App\Services\Pricing\PaymentAmountBelowMinimumException;
 use App\Services\Pricing\PaymentMethodFeeConfig;
 use PHPUnit\Framework\TestCase;
 
@@ -19,7 +20,7 @@ class CheckoutTotalServiceTest extends TestCase
      */
     public function test_calculates_final_amount_with_voucher_discount_applied_before_fee(): void
     {
-        $service = new CheckoutTotalService();
+        $service = new CheckoutTotalService;
         $cardFee = new PaymentMethodFeeConfig(percentageRate: 1.9, flatFeeSen: 90);
 
         $total = $service->calculate(
@@ -41,7 +42,7 @@ class CheckoutTotalServiceTest extends TestCase
      */
     public function test_calculates_final_amount_with_no_voucher(): void
     {
-        $service = new CheckoutTotalService();
+        $service = new CheckoutTotalService;
         $cardFee = new PaymentMethodFeeConfig(percentageRate: 1.9, flatFeeSen: 90);
 
         $total = $service->calculate(
@@ -61,7 +62,7 @@ class CheckoutTotalServiceTest extends TestCase
      */
     public function test_calculates_flat_only_fee_for_fpx_style_payment_method(): void
     {
-        $service = new CheckoutTotalService();
+        $service = new CheckoutTotalService;
         $fpxFee = new PaymentMethodFeeConfig(percentageRate: 0.0, flatFeeSen: 210);
 
         $total = $service->calculate(
@@ -81,7 +82,7 @@ class CheckoutTotalServiceTest extends TestCase
      */
     public function test_rejects_voucher_discount_exceeding_selling_price(): void
     {
-        $service = new CheckoutTotalService();
+        $service = new CheckoutTotalService;
         $cardFee = new PaymentMethodFeeConfig(percentageRate: 1.9, flatFeeSen: 90);
 
         $this->expectException(InvalidPricingConfigException::class);
@@ -100,7 +101,7 @@ class CheckoutTotalServiceTest extends TestCase
      */
     public function test_rejects_negative_voucher_discount(): void
     {
-        $service = new CheckoutTotalService();
+        $service = new CheckoutTotalService;
         $cardFee = new PaymentMethodFeeConfig(percentageRate: 1.9, flatFeeSen: 90);
 
         $this->expectException(InvalidPricingConfigException::class);
@@ -119,7 +120,7 @@ class CheckoutTotalServiceTest extends TestCase
      */
     public function test_rounds_fractional_sen_half_away_from_zero(): void
     {
-        $service = new CheckoutTotalService();
+        $service = new CheckoutTotalService;
         $fee = new PaymentMethodFeeConfig(percentageRate: 2.5, flatFeeSen: 0);
 
         $total = $service->calculate(
@@ -189,5 +190,20 @@ class CheckoutTotalServiceTest extends TestCase
             }
         }
         $this->addToAssertionCount(1);
+    }
+
+    /** ADR-022 2026-12-11 PayLater addendum, decisions 7–8: the limit is on the fee base; 0 (a full voucher cover) always passes. */
+    public function test_a_methods_minimum_is_checked_on_the_fee_base(): void
+    {
+        $payLater = new PaymentMethodFeeConfig(percentageRate: 6.5, flatFeeSen: 0, rounding: FeeRounding::Down, minOrderSen: 2000);
+        $service = new CheckoutTotalService;
+
+        $this->assertSame(2000, $service->calculate(sellingPrice: 2500, voucherDiscount: 500, fee: $payLater)->feeBase);
+        $this->assertSame(0, $service->calculate(sellingPrice: 2500, voucherDiscount: 2500, fee: $payLater)->feeBase);
+        $this->assertTrue($payLater->allowsAmount(0));
+        $this->assertFalse($payLater->allowsAmount(1999));
+
+        $this->expectException(PaymentAmountBelowMinimumException::class);
+        $service->calculate(sellingPrice: 2500, voucherDiscount: 501, fee: $payLater);
     }
 }

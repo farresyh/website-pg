@@ -208,7 +208,8 @@ export interface ReportResponse {
   };
   games: { game_name: string; image_url: string | null; sales: number; orders: number; earnings: number | null; pct_of_sales: number }[];
   products: { game_name: string; product_name: string; sales: number; orders: number; earnings: number | null }[];
-  payment_methods: { payment_method: string; sales: number; orders: number; pct_of_sales: number }[];
+  /** One row per category; the name comes from the backend (ADR-022 2026-12-11 PayLater addendum, decision 10). */
+  payment_methods: { payment_method: string; payment_method_label: string; sales: number; orders: number; pct_of_sales: number }[];
   customers: {
     segments: Record<CustomerSegmentKey, number>;
     new_customers: number;

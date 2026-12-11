@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Payment\PaymentCategory;
 use App\Services\Payment\PaymentGatewayFactory;
 use App\Services\Payment\PaymentSurface;
 use Illuminate\Database\Eloquent\Builder;
@@ -28,6 +29,7 @@ class PaymentMethod extends Model
         'is_active',
         'percentage_rate',
         'flat_fee_sen',
+        'min_order_sen',
         'requires_issuer',
         'last_tested_at',
         'last_test_result',
@@ -36,10 +38,14 @@ class PaymentMethod extends Model
         'offered_reseller_topup',
     ];
 
+    /** ADR-022 2026-12-11 PayLater addendum, decision 10: every reader gets the category's name from one place. */
+    protected $appends = ['category_label'];
+
     protected $casts = [
         'is_active' => 'boolean',
         'percentage_rate' => 'decimal:2',
         'flat_fee_sen' => 'integer',
+        'min_order_sen' => 'integer',
         'requires_issuer' => 'boolean',
         'last_tested_at' => 'datetime',
         'offered_storefront' => 'boolean',
@@ -56,7 +62,8 @@ class PaymentMethod extends Model
      */
     public function scopeOffered(Builder $query, PaymentSurface $surface): Builder
     {
-        return $query->where('is_active', true)->where($surface->column(), true)->orderBy('category')->orderBy('label');
+        // Groups in PaymentCategory's display order (ADR-022 2026-12-11 PayLater addendum, decision 10).
+        return $query->where('is_active', true)->where($surface->column(), true)->orderByRaw(PaymentCategory::orderSql())->orderBy('label');
     }
 
     /**
@@ -117,6 +124,42 @@ class PaymentMethod extends Model
         $row = $channelCode === null ? null : ($index[$channelCode] ?? null);
 
         return $row !== null && $row['category'] === $paymentMethod ? $row['label'] : null;
+    }
+
+    public function getCategoryLabelAttribute(): string
+    {
+        return PaymentCategory::labelFor($this->category);
+    }
+
+    /**
+     * The name of an order's stored `payment_method` when no method row names
+     * it: the category's name, a reseller-wallet order's "Wallet", a full
+     * voucher cover's "Voucher (full cover)". Admin and partner readers use it,
+     * so no frontend keeps its own map (ADR-022 2026-12-11 PayLater addendum, decision 10).
+     */
+    public static function orderMethodLabel(?string $paymentMethod): string
+    {
+        return match ($paymentMethod) {
+            null, '', 'unknown' => '—',
+            'voucher' => 'Voucher (full cover)',
+            default => PaymentCategory::labelFor($paymentMethod),
+        };
+    }
+
+    /**
+     * What a customer is told paid for an order (the track page, the WhatsApp
+     * status card, the email receipt): the method's own label, never the
+     * admin's gateway suffix; the category's name when the order's category
+     * is not its channel's own (a full voucher cover, an old order).
+     */
+    public static function customerLabel(?string $channelCode, ?string $paymentMethod): ?string
+    {
+        if ($paymentMethod === null || $paymentMethod === '') {
+            return null;
+        }
+        $row = $channelCode === null ? null : static::query()->forChannel($channelCode)->first(['label', 'category']);
+
+        return $row !== null && $row->category === $paymentMethod ? $row->label : PaymentCategory::labelFor($paymentMethod);
     }
 
     /** The same lookup for a new charge: only a method active and offered on that surface may take one. */

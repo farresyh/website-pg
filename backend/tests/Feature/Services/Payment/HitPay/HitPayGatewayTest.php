@@ -251,4 +251,17 @@ class HitPayGatewayTest extends TestCase
 
         $this->assertSame(['PG-ABC123', 'req-1', PaymentStatus::Paid, 100, 1], [$event->referenceId, $event->paymentRequestId, $event->status, $event->amountSen, $event->feeSen]);
     }
+
+    /** ADR-022 2026-12-11 PayLater addendum, decision 4: probe 2026-12-11, `grabpay_paylater` gives a direct link like GrabPay. */
+    public function test_paylater_channel_asks_hitpay_for_grabpay_paylater(): void
+    {
+        Http::fake([self::BASE.'/v1/payment-requests' => Http::response($this->created([
+            'direct_link' => ['direct_link_url' => 'https://partner-api.grab.com/grabpay/partner/v2/charge?x=2', 'direct_link_app_url' => null, 'expiry_time' => null],
+        ]))]);
+
+        $response = $this->gateway()->createPayment($this->request(['channelCode' => 'paylater_grab_a']));
+
+        $this->assertTrue($response->success);
+        Http::assertSent(fn (HttpRequest $r) => $r['payment_methods'] === ['grabpay_paylater'] && $r['generate_direct_link'] === 'true');
+    }
 }

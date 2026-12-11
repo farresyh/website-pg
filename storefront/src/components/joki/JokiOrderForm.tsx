@@ -14,6 +14,7 @@ import {
 import type { Game, GamePackage } from "@/lib/catalog";
 import { quoteJoki, type JokiCatalog, type JokiQuote, type JokiRank, type JokiSelection } from "@/lib/joki";
 import type { PaymentChannel } from "@/lib/payment-methods";
+import { belowMinimumNote } from "@/lib/payment-groups";
 import Button from "@/components/ui/Button";
 import Stepper, { type StepInfo } from "@/components/order/Stepper";
 import StepCard from "@/components/order/StepCard";
@@ -171,30 +172,48 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
     { label: "Payment Method", state: step3Complete && readyForReview ? "done" : step1Complete && step2Complete ? "active" : "pending" },
   ];
 
-  // The fee-inclusive total, from the same endpoint (and pricing) checkout uses.
+  // The fee-inclusive total, from the same endpoint (and pricing) checkout uses. Before a
+  // channel is picked it gives the fee base the picker greys methods against
+  // (ADR-022 2026-12-11 PayLater addendum, decision 9); the breakdown waits for a channel.
   const contactForVoucher = voucherCode ? [customerEmail, customerPhone] : [null, null];
-  const totalKey = purchase && channelCode
+  const totalKey = purchase
     ? JSON.stringify([purchase.packageId, mode === "calculator" ? [from, to, isExpress] : null, channelCode, voucherCode, ...contactForVoucher, checkoutAttempt])
     : null;
   const [totalState, setTotalState] = useState<{ key: string; result: CheckoutTotalPreview } | null>(null);
-  const preview = totalState && totalState.key === totalKey ? totalState.result : null;
+  const currentPreview = totalState && totalState.key === totalKey ? totalState.result : null;
+  const preview = channelCode ? currentPreview : null;
+  const [feeBase, setFeeBase] = useState<{ key: string; sen: number } | null>(null);
+  // Kept across a channel change (the fee base doesn't depend on it), reset when the purchase changes.
+  const purchaseKey = purchase ? JSON.stringify([purchase.packageId, mode === "calculator" ? [from, to, isExpress] : null]) : null;
+  const feeBaseSen = feeBase && feeBase.key === purchaseKey ? feeBase.sen : null;
+  const [channelNote, setChannelNote] = useState<string | null>(null);
 
   const purchasePackageId = purchase?.packageId ?? null;
   const gameId = catalog.game.id;
   useEffect(() => {
-    if (!totalKey || purchasePackageId === null || !channelCode) return;
+    if (!totalKey || purchasePackageId === null) return;
     let cancelled = false;
     const timer = setTimeout(() => {
       previewCheckoutTotal({
         game_id: gameId,
         package_id: purchasePackageId,
-        channel_code: channelCode,
+        channel_code: channelCode ?? undefined,
         voucher_code: voucherCode ?? undefined,
         customer_email: voucherCode ? customerEmail : undefined,
         customer_phone: voucherCode ? customerPhone : undefined,
         joki: mode === "calculator" && from && to ? { from, to, is_express: isExpress } : undefined,
       })
-        .then((result) => !cancelled && setTotalState({ key: totalKey, result }))
+        .then((result) => {
+          if (cancelled) return;
+          setTotalState({ key: totalKey, result });
+          if (purchaseKey) setFeeBase({ key: purchaseKey, sen: result.fee_base_sen });
+          // Decision 7: the total after discounts fell under the picked method's minimum.
+          const picked = paymentChannels.find((c) => c.channelCode === channelCode);
+          if (picked && !result.channel_allowed) {
+            setChannelCode(null);
+            setChannelNote(belowMinimumNote(picked));
+          }
+        })
         .catch(() => {
           // No breakdown shown; checkout still prices server-side (ORD-9).
         });
@@ -203,7 +222,7 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [totalKey, purchasePackageId, gameId, channelCode, voucherCode, customerEmail, customerPhone, mode, from, to, isExpress]);
+  }, [totalKey, purchaseKey, purchasePackageId, gameId, channelCode, voucherCode, customerEmail, customerPhone, mode, from, to, isExpress, paymentChannels]);
 
   // React Compiler memoizes these; no manual useCallback.
   function changeVoucher(code: string | null) {
@@ -443,11 +462,18 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
             channels={paymentChannels}
             selected={channelCode}
             bankCode={bankCode}
+            feeBaseSen={feeBaseSen}
             onSelect={(code, bank) => {
               setChannelCode(code);
               setBankCode(bank ?? null);
+              setChannelNote(null);
             }}
           />
+          {channelNote && (
+            <p role="status" className="mt-3 text-xs font-medium text-on-surface-variant">
+              {channelNote}
+            </p>
+          )}
         </StepCard>
       </div>
 

@@ -2,7 +2,6 @@
 
 namespace App\Services\Reseller;
 
-use App\Services\Payment\PaymentSurface;
 use App\Models\LedgerAccount;
 use App\Models\PaymentMethod;
 use App\Models\Reseller;
@@ -13,6 +12,7 @@ use App\Services\Payment\PaymentCustomer;
 use App\Services\Payment\PaymentGateway;
 use App\Services\Payment\PaymentGatewayFactory;
 use App\Services\Payment\PaymentRequest;
+use App\Services\Payment\PaymentSurface;
 use App\Services\Pricing\CheckoutTotalService;
 use App\Services\Pricing\PaymentMethodFeeResolver;
 use App\Support\MalaysiaTime;
@@ -80,8 +80,8 @@ final class ResellerWalletTopupService
         $paymentMethod = PaymentMethod::chargeableForChannel($channelCode, PaymentSurface::ResellerTopup)
             ->firstOrFail();
 
-        // S6-style channel fee — the same round-half-away-from-zero
-        // formula every order/membership charge uses, borne by the
+        // S6-style channel fee — through the same CheckoutTotalService
+        // every order/membership charge uses, borne by the
         // reseller on top of the amount actually credited (ADR-073
         // decision 3(a)).
         $feeConfig = $this->fees->resolve($channelCode, PaymentSurface::ResellerTopup);

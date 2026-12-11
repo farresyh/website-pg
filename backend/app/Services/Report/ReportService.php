@@ -659,7 +659,7 @@ final class ReportService
         foreach ($groups as $group) {
             $label = ($methodsPerCategory[$group->method] ?? 0) > 1 ? PaymentMethod::paidThroughLabel($index, $group->channel_code, $group->method) : null;
             $key = $group->method.'|'.($label === null ? '' : $group->channel_code);
-            $rows[$key] ??= ['payment_method' => $group->method, 'channel_code' => $label === null ? null : $group->channel_code, 'channel_label' => $label, 'sales' => 0, 'orders_count' => 0];
+            $rows[$key] ??= ['payment_method' => $group->method, 'channel_code' => $label === null ? null : $group->channel_code, 'channel_label' => $label ?? PaymentMethod::orderMethodLabel($group->method), 'sales' => 0, 'orders_count' => 0];
             $rows[$key]['sales'] += (int) $group->sales;
             $rows[$key]['orders_count'] += (int) $group->orders_count;
         }

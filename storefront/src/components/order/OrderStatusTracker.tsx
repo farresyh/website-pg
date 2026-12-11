@@ -12,7 +12,6 @@ import { withPrefill } from "@/lib/whatsapp";
 import Button from "@/components/ui/Button";
 import StatusBadge from "@/components/order/StatusBadge";
 import { formatDisplayTime } from "@/lib/display-time";
-import { CHANNEL_GROUPS } from "@/components/payment/PaymentMarks";
 import RateOrderModal from "@/components/order/RateOrderModal";
 import BuyerPromoCard from "@/components/order/BuyerPromoCard";
 
@@ -457,7 +456,7 @@ export default function OrderStatusTracker({ orderNumber }: { orderNumber: strin
             </div>
             <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
               <div className="flex-1">
-                {order.payment_method && <DetailRow k="Method" v={CHANNEL_GROUPS.find((g) => g.key === order.payment_method)?.label ?? order.payment_method} />}
+                {order.payment_method && <DetailRow k="Method" v={order.payment_method_label ?? order.payment_method} />}
                 {/* ADR-118: listed before the promo, as checkout showed it. */}
                 <DetailRow k="Package Price" v={rm(order.selling_price + order.promo_discount)} mono />
                 {order.promo_discount > 0 && <DetailRow k="Promo" v={`− ${rm(order.promo_discount)}`} mono />}
