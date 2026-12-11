@@ -14,8 +14,8 @@ use App\Services\Payment\PaymentRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 
 /**
  * SET-7/SET-11 — see the create_payment_methods_table migration's doc
@@ -72,11 +72,17 @@ class PaymentMethodController extends Controller
     {
         $isActive = $request->validated('is_active');
 
-        if ($isActive) {
-            $this->assertMethodKeyNotActiveElsewhere($paymentMethod);
-        }
-
-        $paymentMethod->update(['is_active' => $isActive]);
+        // ADR-022 2026-12-11 Curlec addendum, decision 3: switching a method on
+        // turns its other gateways' rows off in the same transaction, so checkout
+        // never shows the method twice and is never without it in between. A
+        // started payment keeps its own gateway (2026-11-14 addendum).
+        DB::transaction(function () use ($paymentMethod, $isActive) {
+            if ($isActive && $paymentMethod->method_key !== null) {
+                PaymentMethod::query()->where('method_key', $paymentMethod->method_key)->where('id', '!=', $paymentMethod->id)
+                    ->where('is_active', true)->update(['is_active' => false]);
+            }
+            $paymentMethod->update(['is_active' => $isActive]);
+        });
         Cache::forget(self::CACHE_KEY);
         // This and updateSurfaces() are the actions that change what the
         // public listing shows (label/channel_code/category never change
@@ -85,33 +91,6 @@ class PaymentMethodController extends Controller
         PaymentMethodCatalogController::forgetCache();
 
         return response()->json($paymentMethod);
-    }
-
-    /**
-     * ADR-022's newest addendum, decision 4: at most one row per
-     * `method_key` (the real-world payment method, independent of
-     * gateway) may be active at a time — otherwise a customer would
-     * see two visually-identical buttons for the same method routed
-     * through two different processors, unable to tell which is which.
-     * A null `method_key` opts a row out of this check entirely.
-     */
-    private function assertMethodKeyNotActiveElsewhere(PaymentMethod $paymentMethod): void
-    {
-        if ($paymentMethod->method_key === null) {
-            return;
-        }
-
-        $conflict = PaymentMethod::query()
-            ->where('method_key', $paymentMethod->method_key)
-            ->where('id', '!=', $paymentMethod->id)
-            ->where('is_active', true)
-            ->exists();
-
-        if ($conflict) {
-            throw ValidationException::withMessages([
-                'is_active' => ['Another gateway is already active for this payment method. Deactivate it first.'],
-            ]);
-        }
     }
 
     /**

@@ -130,9 +130,10 @@ export default function PaymentMethodsPage() {
   async function handleToggleStatus(method: PaymentMethod) {
     if (!session) return;
     try {
-      const updated = await updatePaymentMethodStatus(method.id, !method.is_active);
+      await updatePaymentMethodStatus(method.id, !method.is_active);
       notify.success(method.is_active ? "Payment method deactivated" : "Payment method activated");
-      list.mutate((prev) => prev.map((m) => (m.id === method.id ? { ...m, ...updated } : m)));
+      // Switching a method on turns its row on another gateway off (ADR-022 Curlec addendum, decision 3).
+      list.reload();
     } catch (err) {
       notify.error("Could not update status", err instanceof ApiError ? err.message : "Action failed.");
     }

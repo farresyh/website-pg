@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Payment\PaymentGatewayFactory;
 use App\Services\Payment\PaymentSurface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -89,9 +90,17 @@ class PaymentMethod extends Model
      */
     public static function channelIndex(): array
     {
-        return static::query()->get(['channel_code', 'label', 'category'])
-            ->mapWithKeys(fn (self $m) => [$m->channel_code => ['label' => $m->label, 'category' => $m->category]])
-            ->all();
+        $rows = static::query()->get(['channel_code', 'label', 'category', 'method_key', 'gateway']);
+        // ADR-022 2026-12-11 Curlec addendum, decision 4: where one method has rows on two gateways,
+        // admin labels name the gateway ("Touch 'n Go eWallet · Curlec"). Admin readers only: the
+        // affiliate report gets the category, never this label (ADR-001).
+        $gatewaysPerMethod = $rows->whereNotNull('method_key')->groupBy('method_key')->map(fn ($g) => $g->pluck('gateway')->unique()->count());
+        $gateways = app(PaymentGatewayFactory::class);
+
+        return $rows->mapWithKeys(fn (self $m) => [$m->channel_code => [
+            'label' => ($gatewaysPerMethod[$m->method_key] ?? 1) > 1 ? $m->label.' · '.$gateways->displayName($m->gateway) : $m->label,
+            'category' => $m->category,
+        ]])->all();
     }
 
     /**
