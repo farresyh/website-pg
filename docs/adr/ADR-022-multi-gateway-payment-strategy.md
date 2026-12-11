@@ -1,6 +1,6 @@
-# ADR-022: Multi-gateway payment strategy — each payment method names its gateway (CHIP, HitPay)
+# ADR-022: Multi-gateway payment strategy — each payment method names its gateway (CHIP, HitPay, Curlec)
 
-> **Standing (2026-12-10):** In force. Current decision: each payment method names its gateway, and every gateway plugs in through shared seams, with settlement per gateway (2026-12-04 addendum). CHIP takes FPX and DuitNow QR; HitPay takes Touch 'n Go, straight to the wallet (2026-12-04 and 2026-12-05 addenda). A started payment keeps its gateway (2026-11-14). A HitPay payout is recorded when `paid` and booked on the bank statement's date: `arrival_date`, or the date the founder confirms near a month end (2026-12-10 addendum). Curlec is approved but not chosen (2026-12-03 and second 2026-12-04 addenda). Reversed or superseded: the Xendit decisions (2026-09-01 addendum) and the payout framing ([ADR-059](./ADR-059-reseller-portal.md) decision 6). The original title said "CHIP for Malaysia-local, Xendit retained for international + split-payment". A HitPay request may be in SGD or PHP and its amount is read in that currency ([ADR-154](./ADR-154-multi-region-storefront.md), revising decision 15 of the 2026-12-04 addendum). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-11):** In force. Current decision: each payment method names its gateway, and every gateway plugs in through shared seams, with settlement per gateway (2026-12-04 addendum). CHIP takes FPX and DuitNow QR; HitPay takes Touch 'n Go, straight to the wallet (2026-12-04 and 2026-12-05 addenda). A started payment keeps its gateway (2026-11-14). A HitPay payout is recorded when `paid` and booked on the bank statement's date: `arrival_date`, or the date the founder confirms near a month end (2026-12-10 addendum). Curlec takes Touch 'n Go, GrabPay and Boost through S2S Redirect and our own hand-off, beside HitPay as the fallback (2026-12-11 Curlec addendum). Reversed or superseded: the Xendit decisions (2026-09-01 addendum) and the payout framing ([ADR-059](./ADR-059-reseller-portal.md) decision 6). The original title said "CHIP for Malaysia-local, Xendit retained for international + split-payment". A HitPay request may be in SGD or PHP and its amount is read in that currency ([ADR-154](./ADR-154-multi-region-storefront.md), revising decision 15 of the 2026-12-04 addendum). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted — 2026-07-30 (grilled with the founder one decision at a time via `/mattpocock-skills:grilling`, following primary-source research on CHIP and HitPay). **Superseded in part by this ADR's own 2026-09-01 addendum: decision 4 (retain Xendit) is reversed and decision 3 (CHIP scope) narrowed — the system is now CHIP-only, Xendit deleted. The seam and the rest of the 2026-08-03 addendum stand.** **Decision 2's "split-payment / payout API" framing is superseded by [ADR-059](./ADR-059-reseller-portal.md) decision 6:** reseller payout is a plain manual bank transfer (WTH-1..5), no CHIP Send / Disbursement integration.
 
@@ -516,3 +516,112 @@ PR 1b built decision 24 and the CHIP half of decision 25 of the 2026-12-04 adden
    - **The rule lives in one place:** `PaymentMethod::paidThroughLabel()`. It returns the method row's Middleware label, but only when the order's category is that channel's own category. A full voucher cover keeps the channel picked at checkout and stays "voucher". A wallet order, or an order with no channel code, keeps its category.
    - **The Sales report splits a category only when it has more than one method.** Production has one old DuitNow order with `channel_code = duitnow_qr` beside 1,315 `dnqr` orders, and it must stay in the same row.
    - **No new column, and money is untouched.**
+
+### 2026-12-11 addendum — Curlec takes Touch 'n Go, GrabPay and Boost through S2S Redirect
+
+**Status of this addendum: Accepted** (grilled with the founder Q1–Q22 in Malay, 2026-12-11; live-probed on the Curlec account for all three wallets, nothing paid; stress-tested by three reviewers, one per layer, whose top findings were re-checked in code). It reuses every decision of the 2026-12-04 HitPay addendum unless a decision below says otherwise. It revises the second 2026-12-04 addendum's decision 3: we never serve Curlec's HTML.
+
+**Context.**
+- **Account (2026-12-11).** Curlec enabled S2S. Doing so switched off cards at account level, and the founder chose S2S for FPX and wallets only (option 1). `GET /v1/methods?key_id=…`: FPX (42 banks), Boost, GrabPay and Touch 'n Go on; cards off; `duitnow_qr` false despite Curlec's email.
+- **Pricing (Basic plan, pricing page):** Touch 'n Go, GrabPay and Boost 1.5%. Fees "exclude SST" (Curlec, 2026-12-03); the rate is unconfirmed. Premium (TNG and Boost 1.30%, RM999 set-up) pays back only after about RM500,000 of those wallets.
+- **Live probes, nothing paid (build-log 2026-12-11).**
+  - `POST /v1/payments/create/json`: 200, then a `pg_router/…/authenticate` URL. That page showed "Payment failed" on iPhone and Mac, and the payment stayed `created` with no error. Asked of Curlec.
+  - `POST /v1/payments/create/redirect` (order first, then `method=wallet`, `wallet`, `email`, `contact`, `ip`, `user_agent`, `referer`): 200 with an HTML page, in one of two shapes.
+    - Touch 'n Go: a 0-second `meta refresh` to `m.tngdigital.com.my/s/cashier/…`. It opened TNG's cashier and app (merchant LWF GROUP SDN BHD, payment details = Curlec's payment id).
+    - GrabPay and Boost: one form, `POST` to `https://securepay.e-ghl.com/IPG/Payment.aspx`, hidden fields only (`Amount`, `CurrencyCode`, `HashValue`, `IssuingBank`, `MerchantReturnURL`, `MerchantCallBackURL`, `PaymentID`, `ServiceID` …), sent by `document.form1.submit()`. The script adds a risk token first only when `window.RazorpayShield` exists, and no page loads that script. GrabPay landed on Grab's own login (`weblogin.grab.com`), with no Curlec or e-GHL page.
+- **Docs (curlec.com/docs, read 2026-12-11):**
+  - Auto-capture is the account default.
+  - An unanswered payment turns `failed` after 10 minutes, but Curlec asks the bank for 3 days and may later mark it `authorized` ("late authorisation").
+  - No cancel API for a payment or an order. Orders do not expire.
+  - An order's `receipt` is unique and acts as an idempotency key. The docs disagree on whether an order takes more than one attempt.
+  - Webhooks: `payment.captured`, `payment.failed`, `order.paid`; `X-Razorpay-Signature` = HMAC-SHA256 of the raw body with the webhook secret; `x-razorpay-event-id`; at-least-once, in any order; a 5 s timeout; retried for 24 h, then the webhook is disabled.
+  - `callback_url` receives a `POST`, and Curlec says it is not a status source.
+  - `fee` includes `tax`, in sen.
+  - Settlement is T+2 working days, one `utr` per settlement. `GET /v1/settlements` and `/v1/settlements/recon/combined` list each item's `fee`, `tax`, `settlement_id` and `order_receipt`.
+
+**Decisions (founder, 2026-12-11).**
+
+*Routing and offer*
+1. **Rows.** Curlec gets one row each for Touch 'n Go, GrabPay and Boost (`tng_b`, `grab_b`, `boost_b`; `gateway = curlec`; `category = ewallet`; the same `method_key` as the HitPay rows). All ship off. Every channel code keeps its method prefix, because the storefront picks the icon by prefix; Boost gets its own mark. HitPay stays as the fallback. CHIP is untouched: FPX and DuitNow QR stay on it while it is the cheapest.
+2. **Surfaces:** storefront and Membership, never reseller top-up (2026-12-04 decisions 2 and 14).
+3. **Switching a method's gateway is one action** (Q17): "use this row for its method" turns the sibling rows off and this one on in one transaction, so checkout never lacks the method. It generalises the one-active-per-`method_key` guard. A started payment keeps its own gateway.
+4. **Admin labels name the gateway** (Q18): admin Orders and Reports → Sales show "Touch 'n Go eWallet · Curlec", so the founder can compare gateways. A customer, reseller, the bot and docs-site never see a gateway name (ADR-001).
+5. **Affiliate domains** (Q21): live as on CHIP and HitPay (merchant of record LWF GROUP). The founder asks Curlec whether payments from affiliate domains are allowed; a "no" gets its own per-brand rule.
+
+*Payment flow (`CurlecGateway`)*
+6. **Order, then S2S Redirect.** One Curlec order per payment attempt, then one `POST /v1/payments/create/redirect`. The JSON flow is not used.
+   - `receipt` is a per-attempt key (at most 40 characters). On "Duplicate request" the adapter fetches that order and carries on from it: it creates the payment if none exists, and returns the stored hand-off if one does. It never mints a second receipt for the same attempt.
+   - Our reference goes in `notes` on the order and on the payment; it is the webhook's routing key.
+   - **`payment_ref` = the Curlec order id**, everywhere: the record, `getPayment()` (`GET /v1/orders/{id}/payments`), the webhook's `paymentRequestId` (`payment.entity.order_id`), and the settlement row's `payment_ref`.
+7. **Required customer fields.**
+   - `PaymentRequest` gains nullable, gateway-neutral `clientIp` and `userAgent`. Checkout and Membership fill them from the customer's request (`$request->ip()` is the real IP behind Cloudflare's trusted proxies). The Middleware Test fills them from the admin's request. The Curlec adapter fails a create that lacks either.
+   - `contact`: checkout's phone, normalised through `App\Support\PhoneNumber`. Membership has no phone field, so it sends the company's fixed contact number (Q16); the wallet uses the customer's own login. An invalid contact fails the create clearly.
+8. **Straight to the wallet, through our own hand-off** (Q14).
+   - The adapter accepts only two shapes of Curlec's HTML:
+     - a `meta refresh` to an allow-listed wallet host (`m.tngdigital.com.my`);
+     - one `POST` form to an allow-listed host (`securepay.e-ghl.com`) with hidden inputs only.
+   - Anything else fails the create. There is no gateway page, ever (2026-12-04 decision 17), and Curlec says not to hardcode its responses, so a change of shape fails loudly instead of misrouting.
+   - **One gateway-neutral hand-off store** (Q19) replaces `hitpay_direct_links`. Each row holds: gateway, `payment_ref`, kind (`url` or `form`), target, fields, and when it expires. HitPay moves onto it in the same PR; its existing links are copied by the migration.
+   - The checkout and Membership get a `REDIRECT / WEB_URL` to one hand-off endpoint on the API (a random token of at least 128 bits, never the order number). It answers:
+     - a 302 for a URL target;
+     - for a form target, a page we render with only the hidden form, one submit and a `<noscript>` button. Curlec's scripts are never served. The page carries `Content-Security-Policy: default-src 'none'; form-action <that host>; script-src` with a hash, `frame-ancestors 'none'`, `Cache-Control: no-store`, `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex`. The API origin carries the admin session cookie; serving only our own markup is what keeps that safe.
+   - A hand-off is reusable (reload, back) until the payment is final. `getPayment()` returns the same hand-off URL every time.
+9. **Return** (Q8). `callback_url` = `/api/payments/curlec/return/{token}` on the API routes (not `web.php`, whose CSRF would answer 419). It accepts Curlec's `POST`, never reads the body, and answers 303 to the return URL stored with that token: the order's status page on its own brand, or Membership's return page. An unknown token goes to the platform home page.
+10. **Status (adapter only).**
+    - Payment `captured` or order `paid` → Paid.
+    - `authorized` → Pending (auto-capture follows). An `authorized` payment older than a few hours raises an alert, because then capture is broken; an uncaptured payment is refunded by Curlec after 3 days and must never be booked as paid.
+    - `created` or `failed` while the payment is younger than `payable_minutes` → Pending. Curlec turns a payment `failed` at 10 minutes, and the customer may still be in the wallet.
+    - `created` or `failed` once the payment is older than `payable_minutes` → Failed, with `failure_is_final` and `ended_by_expiry`. Curlec never reports an expiry, so the adapter decides it from the payment's `created_at`. Without this an abandoned attempt would stay Pending forever and never return a held voucher, promo or Night Market card.
+    - A capture after that (Curlec's late authorisation, up to 3 days) takes the existing Paid-after-Failed → NeedsReview path (2026-12-04 decision 28; ADR-135). The founder decides. Revenue is recognised only at delivery, so the risk is a discount given twice, not mis-booked revenue.
+    - Auto-capture stays on. Curlec never refunds on our behalf (ADR-004), and no refund is made in its dashboard (2026-12-04 decision 22).
+11. **No cancel** (2026-12-04 decision 9): Curlec has no cancel API. `cancelPayment` reports failure, and a held code comes back at the payable window.
+12. **Amounts:** integer sen, MYR only; any other currency reads as an amount mismatch (2026-12-04 decision 15).
+
+*Webhook*
+13. **`POST /api/webhooks/curlec`**, through the shared controller and `PaymentEventRouter`. Verification: `X-Razorpay-Signature` = HMAC-SHA256 of the raw body with the webhook secret (not the API key secret); `x-razorpay-event-id` dedupes. It acts on Paid only (`payment.captured`, `order.paid`); `payment.authorized` and `payment.failed` are left to the poll.
+14. **A gateway that disables its webhook after failures is always answered 2xx once the signature is valid** (Q15). Curlec retries any non-2xx for 24 hours, then switches the webhook off for the whole account. So for a gateway that declares this behaviour (Curlec), "no matching record" and "amount mismatch" answer 2xx and raise the existing unmatched-payment alert (2026-12-04 decision 25). Only an invalid signature answers non-2xx. CHIP and HitPay keep today's answers, because their retries cover a webhook that arrives before our commit. A secret rotation is done by adding the new secret before Curlec switches, since retries of older events still carry the old one.
+15. **Webhook silence is watched for every gateway** (Q22). Each Paid records whether it came from the webhook or the poll. A health line and an email fire when a gateway's Paid records for a Malaysia day all came from the poll.
+
+*Money and books*
+16. **Fee:** `percentage_rate` 1.62 (1.5% plus an assumed 8% SST), set in the panel. The gateway fee is read from Curlec's `fee` field only, which already includes `tax`; `tax` stays in the raw evidence, so SST is never counted twice. Whatever the customer paid above Curlec's real fee is payment-processing gain in the settlement's month (ADR-083 decision 7 as revised by the 2026-12-10 addendum). The first captured payment's `fee` and `tax`, or Curlec's answer, sets the panel rate; no code change.
+17. **Settlement** (`CurlecPayoutSource`, PR B) follows the 2026-12-10 addendum:
+    - a Curlec settlement (`status = processed`, one `utr`) is a payout;
+    - its date is the settlement's `created_at` as a Malaysia date, proven against the first 2–3 settlements watched reaching Maybank, with the same boundary confirmation near a month end;
+    - its rows come from `GET /v1/settlements/recon/combined`:
+      - `transaction_id` = the item's `entity_id`;
+      - `payment_ref` = its `order_id`, falling back to the record found by `order_receipt`;
+      - `fee` = its `fee`;
+    - a `refund`, `adjustment` or `transfer` item makes the payout unrecordable, which blocks the close until the founder looks.
+18. **The HitPay-shaped rules become per-source.** The RM5 payout minimum that mutes the late-settlement alert moves onto `PayoutSource` (HitPay 500 sen, Curlec 0). A balance that cannot be read means "unknown, alert normally", never 0.
+19. **The close guard is general** (Q20). A month cannot close while a gateway that took a Paid payment in it has no settlement source able to record its settlements ("Curlec settlements cannot be read yet"). A health line shows the same. This replaces "PR B before the December close" as a rule held in memory.
+
+*Operations*
+20. **Middleware:** Key ID, Key Secret and Webhook Secret, encrypted, with `.env` fallback (2026-12-04 decision 18). The Test creates a real RM1 Touch 'n Go order and payment, checks that the HTML parses to an allowed shape, writes no hand-off row, and leaves the payment to fail by itself after 10 minutes (there is no delete API). Decision 14 covers a paid Test.
+21. **Plan:** Basic. Premium is revisited when Touch 'n Go and Boost volume nears its payback (about RM500,000).
+22. **Hygiene.**
+    - The gateway-literal guard test loops over every gateway key and its adapter folder, so `'curlec'` is allowed only under `Services/Payment/Curlec/`.
+    - Under `APP_ENV=e2e` Curlec binds the existing fake gateway.
+    - `backend/AGENTS.md`, `foundation-security.md` §5 (signature, event-id dedupe) and PRD §15 name the new gateway.
+23. **Go live as HitPay did** (2026-12-04 decision 7): ship off; the founder registers the webhook in Curlec's dashboard and switches a method on; the first real payment is followed end to end (webhook, Paid, `fee` and `tax` read back, the return to the status page, settlement). The questions to Curlec (SST, the JSON failure, DuitNow QR, affiliate domains) do not block.
+
+**Build order.**
+- **PR A:** decisions 1–16 and 18–23. That covers the adapter, the neutral hand-off store with HitPay moved onto it, the return and webhook endpoints, the rows, the one-action switch, the admin labels, the webhook-silence watch, the general close guard and Middleware. Test-first for status, parsing and the webhook answers. HitPay's live Touch 'n Go and GrabPay links are re-checked after the hand-off move.
+- **PR B:** `CurlecPayoutSource` (decision 17), after 2–3 real settlements have been watched; decision 19 blocks a close until it exists.
+
+**Rationale.**
+- Curlec is 0.4–0.5 points cheaper than HitPay on these wallets, and it adds Boost.
+- Every wallet was proven to land straight in the wallet without a payment.
+- The stress test found that nearly every seam the HitPay build made gateway-neutral takes Curlec unchanged: router, surfaces, Re-check, cash position, pack, journal, register and `PayoutSource`. What is new is either genuinely Curlec's (two-step create, HTML shapes, POST return, webhook disabling, required IP and contact) or a HitPay-only rule made general now (hand-off store, payout minimum, close guard, webhook-silence watch, one-action switch), so a fourth gateway repeats none of it.
+- It also found where a literal reuse would have put money wrong silently:
+  - an attempt that never ends (holds never released);
+  - `authorized` read as paid;
+  - two different Curlec ids for the same payment (unsettled forever);
+  - `fee + tax` (SST twice);
+  - a 404 that switches Curlec's webhook off for every customer;
+  - a close that passes with Curlec money unrecorded.
+
+**Consequence to track.**
+- Curlec's answers: SST, why S2S JSON fails, `duitnow_qr` still false, affiliate domains.
+- The first real payment's `fee` and `tax` against 1.62%.
+- The gap between a settlement's `created_at` and its Maybank line (PR B).
+- Whether e-GHL or TNG change the HTML shape (the create fails loudly; HitPay is one action away).
