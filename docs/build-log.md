@@ -3176,3 +3176,20 @@ On the founder's go-ahead: `staging` → `main`, merge `93b04b70`, carrying #104
 - Curlec's S2S Redirect meets [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-03 decision 4: the customer goes straight to the wallet. Since the page is only a redirect, a backend can send the customer to the wallet URL itself, the way HitPay's `direct_link` works. The second 2026-12-04 addendum's decision 3 assumed we would have to serve Curlec's HTML from our own domain. Checked for Touch 'n Go only; FPX and other wallets may answer differently.
 - With cards off on Curlec, item 214 (domestic cards) has only HitPay's drop-in left.
 - The founder chose to build Curlec for Touch 'n Go and GrabPay (1.5%, against HitPay's 1.9% and 2.0%). The design grill started the same day.
+
+## 2026-12-11 — Curlec design accepted: Touch 'n Go, GrabPay and Boost through S2S Redirect (item 220)
+
+**What happened.** The founder chose Curlec for its cheaper wallets (1.5% against HitPay's 1.9% and 2.0%, plus Boost). The design was grilled with the founder (Q1–Q22) and is recorded in [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md)'s 2026-12-11 Curlec addendum. Design only; no code.
+
+**More probes, nothing paid.** GrabPay (`pay_UAb4eGsWjUuURy`) and Boost (`pay_UAb63FG7zIOCpD`) answer S2S Redirect with a form that posts itself to `securepay.e-ghl.com`, not a `meta refresh`. Opened on the Mac, GrabPay's form landed on Grab's own login (`weblogin.grab.com`), with no Curlec or e-GHL page. The page adds a risk token only when `window.RazorpayShield` exists, and no page loads that script. Hence the addendum's own hand-off page: a form we build ourselves, never Curlec's HTML.
+
+**Stress test.** Three reviewers ran in parallel: checkout and lifecycle; ledger and settlement; downstream readers and operations. Top findings, re-checked in code before they went to the founder:
+- the shared webhook answers 404 or 409 to a verified event it cannot match (`PaymentEventRouter.php:78`, `:147`), which would make Curlec switch off its webhook after 24 h;
+- a sync gateway with no payout source drops out of the close guard silently (`GatewayPayoutSyncService::syncedGateways()`);
+- HitPay's RM5 payout minimum is hard-coded for every sync gateway (`SettlementReconciliationService.php:49`);
+- Membership sends no phone, and Curlec requires `contact`;
+- a Curlec attempt never reaches a final state unless the adapter decides it at the payable window.
+
+Each became a decision. The general ones (hand-off store, payout minimum per source, close guard, webhook-silence watch, one-action gateway switch) cover CHIP and HitPay too.
+
+**Founder's question on the fee.** If Curlec charges no SST, the customer's 1.62% exceeds Curlec's fee. Sales exclude `transaction_fee`. The excess is payment-processing gain in the settlement's month, the same line CHIP and HitPay rounding uses, so the books are right either way. The founder kept 1.62% until the first payment's `fee` and `tax` or Curlec's answer.

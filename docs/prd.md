@@ -861,7 +861,7 @@ feature.** Every open item, sorted by what it needs to finish. Re-verify
 before building.
 
 **A. Buildable now: code, no new design**
-- None open.
+- **220** Curlec for Touch 'n Go, GrabPay and Boost ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-11 Curlec addendum, Accepted). PR A: the adapter, the neutral hand-off store with HitPay moved onto it, webhook and return endpoints, rows off, the one-action switch, admin gateway labels, the webhook-silence watch and the general close guard. PR B: `CurlecPayoutSource`, after 2–3 real settlements; the close guard blocks the first close with Curlec payments until it exists.
 
 **B. Needs a short grill / ADR addendum first**
 - None open.
