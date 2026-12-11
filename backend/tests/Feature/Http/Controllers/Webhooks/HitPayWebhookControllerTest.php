@@ -6,13 +6,18 @@ use App\Jobs\FulfillOrderJob;
 use App\Models\MembershipCheckoutAttempt;
 use App\Models\MembershipPlan;
 use App\Models\Order;
+use App\Models\PaymentGateway as PaymentGatewayRecord;
 use App\Models\Supplier;
+use App\Services\Backup\BackupFailureAlerter;
 use App\Services\Membership\MembershipCheckoutAttemptStatus;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
+use App\Services\Payment\HitPay\HitPayCredentials;
+use App\Services\Payment\PaymentGatewayCredentials;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
+use Mockery;
 use Tests\TestCase;
 
 /** ADR-022 2026-12-04 addendum, decisions 10, 12, 13: verify, parse, route by (hitpay, our reference); one controller for every gateway since the multi-gateway review's decision 10. */
@@ -202,5 +207,106 @@ class HitPayWebhookControllerTest extends TestCase
         ])->assertOk();
 
         $this->assertSame(MembershipCheckoutAttemptStatus::Paid, $attempt->fresh()->status);
+    }
+
+    /** Curlec addendum, decision 15: an applied paid event stamps the gateway, for the webhook-silence watch. */
+    public function test_an_applied_paid_event_stamps_the_gateway(): void
+    {
+        $this->order();
+
+        $this->deliver($this->completed())->assertOk();
+
+        $this->assertNotNull(PaymentGatewayRecord::query()->where('gateway_key', 'hitpay')->value('last_paid_webhook_at'));
+    }
+
+    public function test_the_stamp_never_touches_stored_credentials(): void
+    {
+        PaymentGatewayRecord::query()->create(['gateway_key' => 'hitpay', 'api_config' => ['api_key' => 'key-123', 'salt' => 'salt-abc']]);
+        $this->order();
+
+        $this->deliver($this->completed())->assertOk();
+
+        $this->assertSame(['api_key' => 'key-123', 'salt' => 'salt-abc'], PaymentGatewayRecord::query()->where('gateway_key', 'hitpay')->first()->api_config);
+    }
+
+    /** Decision 14: a gateway that keeps its webhook on after failures still gets today's answer. */
+    public function test_an_unmatched_event_is_still_a_404_for_a_gateway_that_retries(): void
+    {
+        $this->deliver($this->completed(['reference_number' => 'PG-NOPE', 'id' => 'req-9']))->assertNotFound();
+        $this->assertNull(PaymentGatewayRecord::query()->where('gateway_key', 'hitpay')->value('last_paid_webhook_at'));
+    }
+
+    /** Decision 14: a gateway that switches its webhook off after failures is answered 2xx, and we are alerted. */
+    public function test_an_unmatched_event_is_acknowledged_and_alerted_for_a_gateway_that_switches_its_webhook_off(): void
+    {
+        $this->declareHitPayDisablesWebhooks();
+        $alerts = [];
+        $alerter = Mockery::mock(BackupFailureAlerter::class);
+        $alerter->shouldReceive('alert')->andReturnUsing(function (string $context, string $message) use (&$alerts) {
+            $alerts[] = [$context, $message];
+        });
+        $this->app->instance(BackupFailureAlerter::class, $alerter);
+
+        $this->deliver($this->completed(['reference_number' => 'PG-NOPE', 'id' => 'req-9']))->assertOk()->assertJson(['message' => 'acknowledged, not applied']);
+
+        $this->assertCount(1, $alerts);
+        $this->assertSame('Payment webhook not applied', $alerts[0][0]);
+        $this->assertStringContainsString('PG-NOPE', $alerts[0][1]);
+    }
+
+    public function test_a_bad_signature_is_still_refused_for_a_gateway_that_switches_its_webhook_off(): void
+    {
+        $this->declareHitPayDisablesWebhooks();
+
+        $this->deliver($this->completed(), 'forged')->assertUnauthorized();
+    }
+
+    private function declareHitPayDisablesWebhooks(): void
+    {
+        $real = $this->app->make(HitPayCredentials::class);
+        $this->app->bind(HitPayCredentials::class, fn () => new class($real) implements PaymentGatewayCredentials
+        {
+            public function __construct(private readonly HitPayCredentials $real) {}
+
+            public function gatewayKey(): string
+            {
+                return $this->real->gatewayKey();
+            }
+
+            public function displayName(): string
+            {
+                return $this->real->displayName();
+            }
+
+            public function settlementSource(): string
+            {
+                return $this->real->settlementSource();
+            }
+
+            public function webhookActsOnPaidOnly(): bool
+            {
+                return true;
+            }
+
+            public function webhookDisablesAfterFailures(): bool
+            {
+                return true;
+            }
+
+            public function fields(): array
+            {
+                return $this->real->fields();
+            }
+
+            public function probe(array $apiConfig): array
+            {
+                return $this->real->probe($apiConfig);
+            }
+
+            public function resolve(?array $apiConfig = null): array
+            {
+                return $this->real->resolve($apiConfig);
+            }
+        });
     }
 }

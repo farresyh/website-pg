@@ -26,6 +26,7 @@ use App\Services\Accounting\CloseJournal;
 use App\Services\Accounting\EnvelopePostingType;
 use App\Services\Accounting\ExpenseCategory;
 use App\Services\Accounting\FundType;
+use App\Services\Accounting\GatewayPayoutSyncService;
 use App\Services\Accounting\MonthCloseService;
 use App\Services\Accounting\MonthlyAccountingSummaryService;
 use App\Services\Accounting\PaidFrom;
@@ -331,6 +332,30 @@ class FinancialScenarioTest extends TestCase
         $s->hitPayMarksPaid($early);
         $s->at('2026-11-06 18:00')->syncHitPay();
         $this->assertSame(2, $s->hitPaySettledCount());
+    }
+
+    /**
+     * ADR-022 2026-12-11 Curlec addendum, decision 19: a gateway that took a
+     * payment in the month but whose settlements nothing can read (no payout
+     * source, as Curlec before its sync) blocks the close, instead of leaving
+     * money in transit that the bank already has.
+     */
+    public function test_a_gateway_whose_settlements_cannot_be_read_blocks_the_close(): void
+    {
+        $s = $this->scenario;
+        [$small] = $s->packages;
+
+        $s->at('2026-10-20 10:00')->pay($s->storefrontOrder($small, channel: 'TNG_SCN'));
+        app()->offsetUnset('payout-source.hitpay');
+
+        try {
+            $s->at('2026-11-05 10:00')->closeMonth(2026, 10);
+            $this->fail('October closed while HitPay settlements could not be read.');
+        } catch (ValidationException $e) {
+            $this->assertStringContainsString('HitPay settlements cannot be read yet (1 paid payment by the end of October 2026)', collect($e->errors())->flatten()->first());
+        }
+
+        $this->assertStringContainsString('HitPay: 1 paid payment(s) whose settlements cannot be read yet', implode("\n", app(GatewayPayoutSyncService::class)->attentionLines()));
     }
 
     /**

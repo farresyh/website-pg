@@ -297,6 +297,8 @@ final class MembershipSubscriptionService
                 description: "{$this->storefrontBrand->displayName()} membership — {$locked->membershipPlan->name}",
                 customerReference: "{$this->storefrontBrand->displayName()} {$locked->subscription_number}",
                 returnUrl: $returnUrl,
+                clientIp: request()->ip(),
+                userAgent: request()->userAgent(),
                 customer: new PaymentCustomer(
                     referenceId: $locked->subscription_number,
                     givenNames: 'Member',

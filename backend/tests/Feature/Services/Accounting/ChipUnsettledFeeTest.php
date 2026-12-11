@@ -2,9 +2,9 @@
 
 namespace Tests\Feature\Services\Accounting;
 
-use App\Models\SettledTransaction;
 use App\Models\Order;
 use App\Models\PaymentSettlement;
+use App\Models\SettledTransaction;
 use App\Services\Accounting\CashPositionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -61,7 +61,7 @@ class ChipUnsettledFeeTest extends TestCase
     /** ADR-022 2026-12-04 addendum, decision 24: CHIP's frozen asset key stays; each declared gateway sits beside it. */
     public function test_chips_frozen_asset_key_stays_beside_each_gateways(): void
     {
-        $this->assertSame(['supplier_prepaid_sen', 'chip_unsettled_net_sen', 'hitpay_unsettled_net_sen'], array_keys(app(CashPositionService::class)->asOf(2026, 10)['assets']));
+        $this->assertSame(['supplier_prepaid_sen', 'chip_unsettled_net_sen', 'curlec_unsettled_net_sen', 'hitpay_unsettled_net_sen'], array_keys(app(CashPositionService::class)->asOf(2026, 10)['assets']));
     }
 
     /**
@@ -77,9 +77,9 @@ class ChipUnsettledFeeTest extends TestCase
 
         $position = app(CashPositionService::class)->asOf(2026, 10);
 
-        $this->assertSame(['supplier_prepaid_sen', 'chip_unsettled_net_sen', 'hitpay_unsettled_net_sen'], array_keys($position['assets']));
+        $this->assertSame(['supplier_prepaid_sen', 'chip_unsettled_net_sen', 'curlec_unsettled_net_sen', 'hitpay_unsettled_net_sen'], array_keys($position['assets']));
         $this->assertSame(1100 - 100, $position['assets']['chip_unsettled_net_sen']);
         $this->assertSame(2000 - 38, $position['assets']['hitpay_unsettled_net_sen']);
-        $this->assertSame(['chip' => 1, 'hitpay' => 1], $position['unsettled_counts']);
+        $this->assertSame(['chip' => 1, 'curlec' => 0, 'hitpay' => 1], $position['unsettled_counts']);
     }
 }

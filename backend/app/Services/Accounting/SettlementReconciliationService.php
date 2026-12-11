@@ -46,8 +46,6 @@ use RuntimeException;
 final class SettlementReconciliationService
 {
     /** HitPay pays out only from RM5 (HitPay support, 2026-12-05). */
-    private const SYNC_PAYOUT_MINIMUM_SEN = 500;
-
     public function __construct(private readonly SettlementFileParser $parser) {}
 
     /**
@@ -483,7 +481,9 @@ final class SettlementReconciliationService
     private function syncedThrough(string $gateway): ?string
     {
         $state = PaymentGateway::query()->where('gateway_key', $gateway)->first(['last_synced_at', 'last_sync_balance_sen']);
-        if ($state?->last_synced_at === null || ($state->last_sync_balance_sen ?? 0) < self::SYNC_PAYOUT_MINIMUM_SEN) {
+        // Curlec addendum, decision 18: the minimum is the source's own; a balance that couldn't be read is unknown, never 0.
+        $minimum = app(PaymentGatewayFactory::class)->payoutSource($gateway)?->payoutMinimumSen() ?? 0;
+        if ($state?->last_synced_at === null || ($state->last_sync_balance_sen !== null && $state->last_sync_balance_sen < $minimum)) {
             return null;
         }
 

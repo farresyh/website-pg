@@ -3193,3 +3193,22 @@ On the founder's go-ahead: `staging` → `main`, merge `93b04b70`, carrying #104
 Each became a decision. The general ones (hand-off store, payout minimum per source, close guard, webhook-silence watch, one-action gateway switch) cover CHIP and HitPay too.
 
 **Founder's question on the fee.** If Curlec charges no SST, the customer's 1.62% exceeds Curlec's fee. Sales exclude `transaction_fee`. The excess is payment-processing gain in the settlement's month, the same line CHIP and HitPay rounding uses, so the books are right either way. The founder kept 1.62% until the first payment's `fee` and `tax` or Curlec's answer.
+
+## 2026-12-11 — Curlec PR A built (item 220): adapter, hand-off store, webhook rules, close guard
+
+**What.** Branch `feature/curlec-gateway`, ADR-022 2026-12-11 Curlec addendum decisions 1–16 and 18–23:
+- `payment_handoffs` (gateway-neutral, `hitpay_direct_links` copied in and kept as a read fallback); `PaymentHandoffController` serves our own form page (CSP with a hashed script) and the `POST` return.
+- `PaymentRequest` carries the customer's IP and browser.
+- Webhook: a gateway that declares `webhookDisablesAfterFailures()` (Curlec) gets 2xx for any signed event, and an unapplied one is emailed. `payment_gateways.last_paid_webhook_at` feeds the daily silence line.
+- `PayoutSource::payoutMinimumSen()` (HitPay 500); an unread balance no longer silences the late-settlement alert. A month cannot close while a "sync" gateway with paid, unsettled payments has no payout source.
+- Switching a method on turns its other gateway's row off in one transaction (was a 422). Admin labels add "· Curlec" or "· HitPay" where a method has two gateways.
+- `CurlecGateway` + `CurlecCredentials`; rows `tng_b`, `grab_b`, `boost_b` off at 1.62%; the literal guard now loops over every adapter folder.
+
+**Found while building.**
+- The real GrabPay page has a second, action-less `form2`; "exactly one form" would have refused Curlec's own page. Only forms with an action count.
+- `RouteAccessTest` had not been told about the new public hand-off routes.
+- The first stamp used `updateOrCreate`, which failed on a missing `api_config`; it is now `firstOrCreate` then update, and a test proves stored credentials are untouched.
+- Checked on prod (read-only) that CHIP and HitPay webhooks arrive, so the silence line will not fire falsely. Nginx keeps only error logs, so the check used timing: of the last 7 days' paid orders (CHIP 268, HitPay 121), none was Paid 30+ minutes after creation, while the poll only looks after 30 minutes.
+- Boost's site serves HTML for every asset path to a script, so no official Boost mark was fetched; Boost shows the generic e-wallet lockup until the founder supplies one.
+- The full suite runs out of PHP's 512M limit in one process locally (a gallery upload test, passes alone); run in parts, as CI does.
+

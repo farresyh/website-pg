@@ -130,28 +130,34 @@ class PaymentMethodControllerTest extends TestCase
      * customer never sees two visually-identical buttons for the same
      * real method routed through two different processors.
      */
-    public function test_update_status_blocks_activating_a_channel_whose_method_key_is_already_active_elsewhere(): void
+    /** ADR-022 2026-12-11 Curlec addendum, decision 3: switching a method on moves it to this gateway in one step. */
+    public function test_update_status_moves_a_method_to_this_gateway_in_one_step(): void
     {
         $this->actingAsAdmin();
-        $this->paymentMethod([
-            'channel_code' => 'TOUCHNGO',
+        $hitPayTng = $this->paymentMethod([
+            'channel_code' => 'tng_a',
             'method_key' => 'tng',
-            'gateway' => 'chip',
+            'gateway' => 'hitpay',
             'is_active' => true,
         ]);
-        $chipTng = $this->paymentMethod([
-            'channel_code' => 'CHIP_TNG',
+        $otherTng = $this->paymentMethod([
+            'channel_code' => 'tng_b',
             'method_key' => 'tng',
             'gateway' => 'chip',
             'is_active' => false,
         ]);
-
-        $response = $this->patchJson("/api/middleware/payment-methods/{$chipTng->id}/status", [
+        $grab = $this->paymentMethod([
+            'channel_code' => 'grab_a',
+            'method_key' => 'grabpay',
+            'gateway' => 'hitpay',
             'is_active' => true,
         ]);
 
-        $response->assertStatus(422);
-        $this->assertFalse($chipTng->fresh()->is_active);
+        $this->patchJson("/api/middleware/payment-methods/{$otherTng->id}/status", ['is_active' => true])->assertOk();
+
+        $this->assertTrue($otherTng->fresh()->is_active);
+        $this->assertFalse($hitPayTng->fresh()->is_active);
+        $this->assertTrue($grab->fresh()->is_active, 'another method is never touched');
     }
 
     public function test_update_status_allows_activating_a_channel_whose_method_key_is_not_active_elsewhere(): void

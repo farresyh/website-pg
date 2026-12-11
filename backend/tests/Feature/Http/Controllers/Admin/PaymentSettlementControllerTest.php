@@ -150,7 +150,7 @@ class PaymentSettlementControllerTest extends TestCase
 
         $this->assertSame(['hitpay'], array_column($response->json('data'), 'gateway'));
         $this->assertSame(
-            [['key' => 'chip', 'name' => 'CHIP', 'settlement_source' => 'upload'], ['key' => 'hitpay', 'name' => 'HitPay', 'settlement_source' => 'sync']],
+            [['key' => 'chip', 'name' => 'CHIP', 'settlement_source' => 'upload'], ['key' => 'curlec', 'name' => 'Curlec', 'settlement_source' => 'sync'], ['key' => 'hitpay', 'name' => 'HitPay', 'settlement_source' => 'sync']],
             $response->json('gateways'),
         );
     }
