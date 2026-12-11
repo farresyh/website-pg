@@ -374,6 +374,8 @@ final class CheckoutService
             // ADR-022 2026-12-04 addendum, decision 6: what a wallet shows the customer.
             customerReference: "{$this->storefrontBrand->displayName()} {$order->order_number}",
             returnUrl: $orderStatusUrl,
+            clientIp: request()->ip(),
+            userAgent: request()->userAgent(),
             customer: new PaymentCustomer(
                 referenceId: $order->order_number,
                 givenNames: $order->customer_name,

@@ -30,5 +30,11 @@ final class PaymentRequest
         // customer comes back to, which asks the server what happened (never a
         // success page). CHIP uses it for both redirects, HitPay for its one.
         public readonly ?string $returnUrl = null,
+        // ADR-022 2026-12-11 Curlec addendum, decision 7: the customer's own
+        // IP and browser, which Curlec's S2S requires. Set from the request
+        // that starts the payment (behind Cloudflare's trusted proxies,
+        // `ip()` is the customer's); null where no customer is present.
+        public readonly ?string $clientIp = null,
+        public readonly ?string $userAgent = null,
     ) {}
 }

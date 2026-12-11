@@ -176,6 +176,8 @@ class PaymentMethodController extends Controller
                 email: 'channel-test@pekangame.space',
             ),
             verifyChannel: true,
+            clientIp: request()->ip(),
+            userAgent: request()->userAgent(),
         ));
 
         $paymentMethod->update([
