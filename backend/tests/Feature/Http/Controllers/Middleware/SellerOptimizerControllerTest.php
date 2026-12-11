@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Http\Controllers\Middleware;
 
+use App\Http\Controllers\Middleware\SellerOptimizerController;
 use App\Models\AdminUser;
 use App\Models\DigiflazzRelayDevice;
 use App\Models\DigiflazzSellerDecision;
@@ -62,7 +63,7 @@ class SellerOptimizerControllerTest extends TestCase
         $this->assertSame(hash('sha256', $token), $device->token_hash);
         $this->getJson('/api/middleware/seller-optimizer')->assertOk()
             ->assertJsonPath('devices.0.name', 'Home PC')->assertJsonPath('devices.0.online', false)->assertJsonMissing(['token_hash' => $device->token_hash])
-            ->assertJsonPath('extension_version', '1.0.0');
+            ->assertJsonPath('extension_version', SellerOptimizerController::EXTENSION_VERSION);
 
         $this->deleteJson("/api/middleware/seller-optimizer/devices/{$device->id}")->assertOk()->assertJsonPath('devices', []);
     }

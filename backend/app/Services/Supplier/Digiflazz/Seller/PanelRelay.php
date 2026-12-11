@@ -41,6 +41,11 @@ class PanelRelay
         for ($i = 0; $i < self::ANSWER_TIMEOUT_SECONDS * 1000 / self::POLL_MS; $i++) {
             $answer = Cache::pull(self::answerKey($id));
 
+            // The extension answers 0 when it got nothing from the panel (no answer in time, a call it refused): its reason is the body.
+            if (is_array($answer) && (int) $answer['status'] === 0) {
+                throw PanelException::shape($path, Str::limit((string) ($answer['body'] ?? ''), 300));
+            }
+
             if (is_array($answer)) {
                 return new Response(new Psr7Response((int) $answer['status'], $answer['headers'] ?? [], (string) ($answer['body'] ?? '')));
             }

@@ -38,7 +38,7 @@ final class SellerOptimizerAlerts
         } elseif ($run->status === 'stopped' && str_starts_with((string) $run->stop_reason, 'No Chrome came online')) {
             $this->once('offline', 'Seller optimizer: no Chrome online', 'A run waited '.SellerOptimizer::QUEUE_WAIT_HOURS.' hours for the PekanGame Bot Chrome and was skipped. Check that the PC woke up and Chrome is open.'.$page);
         } elseif ($run->status === 'stopped' && str_starts_with((string) $run->stop_reason, PanelException::RELAY_LOST)) {
-            $this->once('disconnected', 'Seller optimizer: Chrome disconnected', 'Chrome stopped answering mid-run (the PC slept or Chrome closed). Every SKU not yet saved was left as it is; the next run carries on.'.$page);
+            $this->once('disconnected', 'Seller optimizer: Chrome disconnected', 'Chrome stopped answering mid-run (the PC slept or Chrome closed). Every SKU not yet saved was left as it is; the next run reads every SKU again from the first.'.$page);
         } elseif ($run->status === 'stopped') {
             $this->once('stopped', 'Seller optimizer stopped', 'Every SKU not yet saved was left as it is. Reason: '.$run->stop_reason.$page);
         }
