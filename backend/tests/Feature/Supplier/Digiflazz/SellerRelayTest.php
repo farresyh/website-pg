@@ -10,6 +10,7 @@ use App\Services\Backup\BackupFailureAlerter;
 use App\Services\Supplier\Digiflazz\Seller\PanelException;
 use App\Services\Supplier\Digiflazz\Seller\PanelRelay;
 use App\Services\Supplier\Digiflazz\Seller\SellerOptimizer;
+use Illuminate\Cache\ArrayStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
@@ -107,6 +108,41 @@ class SellerRelayTest extends TestCase
         $response = (new PanelRelay)->send('get', '/buyer-area/product');
 
         $this->assertSame([403, 'challenge', 'x'], [$response->status(), $response->header('cf-mitigated'), $response->body()]);
+    }
+
+    /**
+     * 2026-12-12 addendum: an answer stored between the relay's read and its
+     * delete (the poll's write landing in that gap) must still be read. A
+     * delete after a miss once wiped it and stopped Dry runs 65-73.
+     */
+    public function test_an_answer_that_lands_between_read_and_delete_is_not_lost(): void
+    {
+        $store = new class extends ArrayStore
+        {
+            public bool $landed = false;
+
+            public function get($key): mixed
+            {
+                $value = parent::get($key);
+
+                if ($value === null && ! $this->landed && str_contains($key, 'seller-relay:answer:')) {
+                    $this->landed = true;
+                    $id = substr($key, strrpos($key, ':') + 1);
+                    $this->put($key, ['id' => $id, 'status' => 200, 'headers' => [], 'body' => 'ok'], 60);
+                }
+
+                return $value;
+            }
+        };
+        Cache::extend('racy', fn () => Cache::repository($store));
+        config(['cache.stores.racy' => ['driver' => 'racy'], 'cache.default' => 'racy']);
+        Cache::forgetDriver('racy');
+
+        $response = (new PanelRelay)->send('get', '/buyer-area/product');
+
+        $this->assertSame([200, 'ok'], [$response->status(), $response->body()]);
+        $this->assertTrue($store->landed);
+        $this->assertSame([], array_filter(array_keys((fn () => $this->storage)->call($store)), fn ($k) => str_contains($k, 'answer:')), 'a read answer is removed');
     }
 
     /** Q11: no answer within 2 minutes stops the run with a reason the alert recognises. */
