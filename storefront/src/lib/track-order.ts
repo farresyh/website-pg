@@ -32,6 +32,8 @@ export const TrackedOrderSchema = z.object({
   customer_phone_masked: z.string().nullable(),
   // ADR-065 — customer-facing payment breakdown, all integer sen.
   payment_method: z.string().nullable(),
+  // ADR-022 2026-12-11 PayLater addendum, decision 10: the method's name, as the receipt says it.
+  payment_method_label: z.string().nullable().optional(),
   selling_price: z.number(),
   voucher_discount: z.number(),
   // ADR-118 V18: the KOL promo, already taken off `selling_price`.
