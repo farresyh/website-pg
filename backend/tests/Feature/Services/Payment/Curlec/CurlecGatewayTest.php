@@ -181,6 +181,10 @@ HTML;
             'customer' => new PaymentCustomer(referenceId: 'M-1', givenNames: 'Member', email: 'm@example.com'),
         ]))->errorCode);
         $this->assertSame('unsupported_channel', $this->gateway()->createPayment($this->request(['channelCode' => 'tng_a']))->errorCode);
+        // No keys saved in Middleware: said first, not hidden behind the contact check.
+        $this->assertSame('not_configured', (new CurlecGateway(self::BASE, '', '', ''))->createPayment($this->request([
+            'customer' => new PaymentCustomer(referenceId: 'M-1', givenNames: 'Member', email: 'm@example.com'),
+        ]))->errorCode);
         Http::assertNothingSent();
     }
 

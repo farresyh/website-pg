@@ -868,7 +868,7 @@ feature.** Every open item, sorted by what it needs to finish. Re-verify
 before building.
 
 **A. Buildable now: code, no new design**
-- **220** Curlec for Touch 'n Go, GrabPay and Boost ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-11 Curlec addenda). PR A (#1048) and the 1.5% rate after Curlec confirmed no SST (#1049) released in #1052, rows off. Next, the founder sets the Middleware keys and the company contact, registers the webhook (`payment.captured`, `order.paid`), runs the Test and switches one method on; the first payment is followed end to end. Boost needs its official mark (it shows the generic e-wallet lockup). PR B: `CurlecPayoutSource`, after 2–3 real settlements; until then the close guard blocks a month with Curlec payments.
+- **220** Curlec for Touch 'n Go, GrabPay and Boost ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-11 Curlec addenda). PR A (#1048) and the 1.5% rate after Curlec confirmed no SST (#1049) released in #1052, rows off. Next, the founder sets the Middleware keys and the company contact, registers the webhook (`payment.captured`, `order.paid`), runs the Test and switches one method on; the first payment is followed end to end. PR B: `CurlecPayoutSource`, after 2–3 real settlements; until then the close guard blocks a month with Curlec payments.
 
 **B. Needs a short grill / ADR addendum first**
 - None open.

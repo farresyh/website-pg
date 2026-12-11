@@ -65,6 +65,9 @@ final class CurlecGateway implements PaymentGateway
 
     public function createPayment(PaymentRequest $request): PaymentResponse
     {
+        if ($this->keyId === '' || $this->keySecret === '') {
+            return PaymentResponse::failure('not_configured', 'Curlec keys are not set: save the Key ID, Key Secret, webhook secret and contact on Middleware → Payment Gateways → Curlec.');
+        }
         $wallet = self::WALLETS[$request->channelCode] ?? null;
         if ($wallet === null) {
             return PaymentResponse::failure('unsupported_channel', "Curlec has no wallet for channel '{$request->channelCode}'.");
