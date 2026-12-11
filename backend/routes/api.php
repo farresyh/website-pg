@@ -107,6 +107,7 @@ use App\Http\Controllers\NightMarketController;
 use App\Http\Controllers\Onboarding\PartnerApplicationController as OnboardingApplicationController;
 use App\Http\Controllers\PackageController;
 use App\Http\Controllers\PaymentMethodCatalogController;
+use App\Http\Controllers\Payments\PaymentHandoffController;
 use App\Http\Controllers\PlayerCheckController;
 use App\Http\Controllers\PlayerValidationController;
 use App\Http\Controllers\PromoCodeClickController;
@@ -1414,6 +1415,18 @@ Route::post('/webhooks/{gateway}', [PaymentWebhookController::class, 'handle'])
     ->whereIn('gateway', app(PaymentGatewayFactory::class)->keys())
     ->middleware('throttle:payment-webhook')
     ->name('webhooks.payment');
+
+// ADR-022 2026-12-11 Curlec addendum, decisions 8 and 9: where checkout sends
+// the customer to pay, and where the gateway sends them back (Curlec POSTs;
+// on the API routes so no CSRF check answers 419). The token is the only key.
+Route::get('/payments/handoff/{token}', [PaymentHandoffController::class, 'go'])
+    ->where('token', '[A-Za-z0-9]{43}')
+    ->middleware('throttle:60,1')
+    ->name('payments.handoff');
+Route::match(['get', 'post'], '/payments/return/{token}', [PaymentHandoffController::class, 'back'])
+    ->where('token', '[A-Za-z0-9]{43}')
+    ->middleware('throttle:60,1')
+    ->name('payments.return');
 
 // ADR-069 — Digiflazz async-delivery finalization (the ADR-032
 // decision 4 half, deferred through ADR-032's own build and ADR-067).

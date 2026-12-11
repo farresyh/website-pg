@@ -93,6 +93,16 @@ class HitPayGatewayTest extends TestCase
 
         $this->assertSame(html_entity_decode(self::LINK), $response->data['actions'][0]['value']);
         $this->assertSame(10190, $response->data['amount_sen']);
+        $this->assertDatabaseHas('payment_handoffs', ['gateway' => 'hitpay', 'payment_ref' => 'req-1', 'kind' => 'url']);
+    }
+
+    /** Curlec addendum, decision 8: a link the release before the neutral store wrote is still found. */
+    public function test_get_still_reads_a_link_written_before_the_neutral_store(): void
+    {
+        \DB::table('hitpay_direct_links')->insert(['payment_request_id' => 'req-1', 'direct_link_url' => 'https://m.tngdigital.com.my/s/cashier/old', 'created_at' => now()]);
+        Http::fake([self::BASE.'/v1/payment-requests/req-1' => Http::response($this->created(['direct_link' => null]))]);
+
+        $this->assertSame('https://m.tngdigital.com.my/s/cashier/old', $this->gateway()->getPayment('req-1')->data['actions'][0]['value']);
     }
 
     public function test_no_direct_link_fails_the_create(): void
@@ -136,7 +146,7 @@ class HitPayGatewayTest extends TestCase
         $this->assertTrue($this->gateway()->createPayment($this->request(['verifyChannel' => true]))->success);
 
         Http::assertSent(fn (HttpRequest $r) => $r->method() === 'DELETE' && str_ends_with($r->url(), '/v1/payment-requests/req-1'));
-        $this->assertDatabaseCount('hitpay_direct_links', 0);
+        $this->assertDatabaseCount('payment_handoffs', 0);
     }
 
     /** Decision 11. */

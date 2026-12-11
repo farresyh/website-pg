@@ -358,6 +358,23 @@ class ReportServiceTest extends TestCase
         $this->assertCount(5, $rows);
     }
 
+    /** ADR-022 2026-12-11 Curlec addendum, decision 4: one method on two gateways names the gateway on each row. */
+    public function test_payment_method_breakdown_names_the_gateway_where_a_method_has_two(): void
+    {
+        PaymentMethod::query()->create(['channel_code' => 'tng_a', 'method_key' => 'tng', 'label' => "Touch 'n Go eWallet", 'category' => 'ewallet', 'gateway' => 'hitpay']);
+        PaymentMethod::query()->create(['channel_code' => 'tng_b', 'method_key' => 'tng', 'label' => "Touch 'n Go eWallet", 'category' => 'ewallet', 'gateway' => 'chip']);
+        PaymentMethod::query()->create(['channel_code' => 'grab_a', 'method_key' => 'grabpay', 'label' => 'GrabPay', 'category' => 'ewallet', 'gateway' => 'hitpay']);
+        $this->order(['payment_method' => 'ewallet', 'channel_code' => 'tng_a', 'final_amount' => 3000]);
+        $this->order(['payment_method' => 'ewallet', 'channel_code' => 'tng_b', 'final_amount' => 2000]);
+        $this->order(['payment_method' => 'ewallet', 'channel_code' => 'grab_a', 'final_amount' => 1000]);
+
+        $rows = collect($this->reports->paymentMethodBreakdown(null, null, null))->keyBy('channel_code');
+
+        $this->assertSame("Touch 'n Go eWallet · HitPay", $rows['tng_a']['channel_label']);
+        $this->assertSame("Touch 'n Go eWallet · CHIP", $rows['tng_b']['channel_label']);
+        $this->assertSame('GrabPay', $rows['grab_a']['channel_label']);
+    }
+
     public function test_affiliate_breakdown_groups_by_affiliate(): void
     {
         $affiliateA = Affiliate::query()->create(['business_name' => 'Affiliate A', 'markup_pct' => 5]);

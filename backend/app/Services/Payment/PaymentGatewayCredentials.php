@@ -32,6 +32,14 @@ interface PaymentGatewayCredentials
     public function webhookActsOnPaidOnly(): bool;
 
     /**
+     * Whether the gateway switches its webhook off after failed deliveries
+     * (Curlec: any non-2xx for 24 hours). Such a gateway is answered 2xx once
+     * the signature is valid, and an event matching no record raises an alert
+     * instead (ADR-022 2026-12-11 Curlec addendum, decision 14).
+     */
+    public function webhookDisablesAfterFailures(): bool;
+
+    /**
      * The fields stored in `payment_gateways.api_config`, in display order.
      * A secret field is never sent back to the panel.
      *

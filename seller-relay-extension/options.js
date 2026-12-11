@@ -8,8 +8,8 @@ document.getElementById("save").addEventListener("click", async () => {
 });
 
 async function show() {
-  const { status } = await chrome.storage.local.get("status");
-  if (status) out.textContent = JSON.stringify(status, null, 2);
+  const { status, lastError } = await chrome.storage.local.get(["status", "lastError"]);
+  if (status) out.textContent = JSON.stringify({ ...status, lastError }, null, 2);
 }
 
 show();

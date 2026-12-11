@@ -3126,3 +3126,119 @@ Docs sources (read 2026-12-11): `docs.hitpayapp.com/apis/guide/payment-methods-r
 1. Release.
 2. The founder switches GrabPay on in Middleware and presses Test.
 3. The first real payment is followed end to end, with the extra checks in the addendum's decision 2.
+
+## 2026-12-11 — ShopeePay through HitPay is QR only, on a phone too; HitPay's answers
+
+**HitPay's email reply (2026-12-11).**
+- **PayLater by Grab** supports `generate_direct_link` and uses the same flow, webhooks and T+2 as GrabPay; the fee is 6.5%. It comes with the GrabPay application ("GrabPay + Grab PayLater"), and our probe on 2026-12-11 already got a link for it. HitPay is still checking:
+  - whether a PayLater payment can sit pending while Grab approves the customer;
+  - settlement, default risk and disputes;
+  - whether game credits are allowed.
+- **ShopeePay** has no direct link. HitPay said its checkout page "opens the Shopee app on mobile" and passed our direct-link request to its product team.
+- **SPayLater** is switched on separately, after Shopee's risk review (about 30 days, Shariah-compliant). It is capped at RM100 a transaction, costs 2.2%, and has no direct link.
+
+**Founder's test of HitPay's ShopeePay page.** The founder opened a live RM1 request without paying, on an iPhone: first in Telegram's in-app browser, then in Safari with the Shopee app installed. In Safari the page asked for an email address, then showed a ShopeePay QR with a 3-minute timer, and it never opened the Shopee app.
+
+A `generate_qr` probe returned only an EMV payload of 173 characters (no URL, no `direct_link`). Both test requests were deleted with HTTP 200.
+
+**Result.** ShopeePay stays not planned ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-11 addendum, decision 4). The founder sends HitPay the screenshots and asks again.
+
+## 2026-12-11 — Release #1044 (`staging` → `main`): GrabPay on HitPay (shipped off), admin names the payment method, payout KPI fix
+
+On the founder's go-ahead: `staging` → `main`, merge `93b04b70`, carrying #1040–#1043. The deploy job succeeded. `docs-check` failed on `main` only because PRD §14 still named #1039; this entry's PR fixes it.
+
+**Prod checks after the deploy (read-only).**
+- **Release:** `current` is at `93b04b7`.
+- **Migration:** `add_hitpay_grabpay` ran in batch 103. Row `grab_a` is GrabPay, `ewallet`, `hitpay`, `is_active` 0, 2.00%, on the storefront and Membership, off for reseller top-up.
+- **Public catalog:** still lists DuitNow QR, Touch 'n Go and FPX, so customers see no change.
+- **Sales report** (`paymentMethodBreakdown`): DuitNow QR 1,069; "Online Banking (FPX)" 490; "Touch 'n Go eWallet" 119; wallet 133; voucher 26. E-wallet is now named by method, because the category holds two rows.
+- **Health:** `/api/health` returned 200. No ERROR or CRITICAL in `laravel.log` since the deploy.
+
+**Seen in the log before the deploy, not caused by this release.**
+- 2026-12-10 16:13 UTC: a supplier-balance CRITICAL. The DigiFlazz balance is expected to run out at the end of Monday 14 December.
+- 2026-12-10 19:30 UTC: "Closed month moved". October RM129.22 → RM129.21, November RM4,205.27 → RM4,205.28. Release #1039's [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-10 addendum, decision 13, predicted this one-off move. It dates gain/loss by each row's `settled_on`, not by its file's `date_to`. CHIP file #7 (2026-10-31..11-01) holds one row settled 10-31 with a 1 sen fee difference, so that sen moved from November to October. File #11 (11-26..12-02) also crosses a month end, but its difference is 0 sen. Read-only on prod (2026-12-11): each month's only changed line is CHIP gain/loss (stored `profit_lines` vs live), and no October or November settlement row was written after the 12-09 closes. The net move is 0 and no data is patched. That night's check was the first run of the new code.
+
+**Next.**
+1. The founder switches GrabPay on in Middleware and presses Test.
+2. The first real payment is followed end to end (the addendum's decision 2).
+
+## 2026-12-11 — Curlec ticket 108151: S2S on, cards off; S2S Redirect reaches Touch 'n Go
+
+**Curlec's reply (2026-12-11).** S2S is enabled on the account. Enabling it switched off card payments at account level. Curlec offered three set-ups: (1) S2S for FPX and e-wallets, no cards; (2) no S2S, with cards, FPX and e-wallets on Standard Checkout; (3) S2S and cards together, which needs a PCI-DSS certificate. PayPal is noted as not needed. Whether the `authenticate` URL goes straight to the wallet or bank awaits their team. **The founder replied choosing option 1**, and asked again about the URL and why DuitNow QR is still unavailable.
+
+**Account, read 2026-12-11** (`GET /v1/methods?key_id=…`; the same call with Basic auth and the secret answers "Authentication failed"). Cards off (`card`, `credit_card`, `debit_card` false, every network 0). FPX on, 42 banks. Wallets Boost, GrabPay and Touch 'n Go on. `duitnow_qr` false. `paypal` absent.
+
+**Live test, nothing paid (founder ran a scratch script; every payment below expires unpaid).**
+- `POST /v1/payments/create/json` (order + `method=wallet`, `wallet=touchngo`, customer `ip`, `user_agent`, `referer`) answered 200 with one `next` action, a `pg_router/v1/payments/{id}/authenticate` URL. Opened on an iPhone and on the Mac, that page showed only "Payment failed", while the payment stayed `created` with no error fields. It failed for both `pay_UAahJCALGtZZqD` and `pay_UAajZlBgEzihuX` (the second with the founder's own number and the same network). Only Curlec can say why.
+- `POST /v1/payments/create/redirect` with the same body (`pay_UAakikdiElYfeM`, order `order_UAakiPsRUmsy9j`) answered 200 with an HTML page. Its only navigation is a 0-second `meta refresh` to `m.tngdigital.com.my/s/cashier/…`. Its scripts are Curlec analytics and a mobile-SDK bridge, and it has no form. In iPhone Safari that URL opened TNG's cashier (LWF GROUP SDN BHD, RM1.00, "Open TNG eWallet app"), and the app showed Confirm Payment for `UAakikdiElYfeM`. Not paid.
+
+**Effect.**
+- Curlec's S2S Redirect meets [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-03 decision 4: the customer goes straight to the wallet. Since the page is only a redirect, a backend can send the customer to the wallet URL itself, the way HitPay's `direct_link` works. The second 2026-12-04 addendum's decision 3 assumed we would have to serve Curlec's HTML from our own domain. Checked for Touch 'n Go only; FPX and other wallets may answer differently.
+- With cards off on Curlec, item 214 (domestic cards) has only HitPay's drop-in left.
+- The founder chose to build Curlec for Touch 'n Go and GrabPay (1.5%, against HitPay's 1.9% and 2.0%). The design grill started the same day.
+
+## 2026-12-11 — Curlec design accepted: Touch 'n Go, GrabPay and Boost through S2S Redirect (item 220)
+
+**What happened.** The founder chose Curlec for its cheaper wallets (1.5% against HitPay's 1.9% and 2.0%, plus Boost). The design was grilled with the founder (Q1–Q22) and is recorded in [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md)'s 2026-12-11 Curlec addendum. Design only; no code.
+
+**More probes, nothing paid.** GrabPay (`pay_UAb4eGsWjUuURy`) and Boost (`pay_UAb63FG7zIOCpD`) answer S2S Redirect with a form that posts itself to `securepay.e-ghl.com`, not a `meta refresh`. Opened on the Mac, GrabPay's form landed on Grab's own login (`weblogin.grab.com`), with no Curlec or e-GHL page. The page adds a risk token only when `window.RazorpayShield` exists, and no page loads that script. Hence the addendum's own hand-off page: a form we build ourselves, never Curlec's HTML.
+
+**Stress test.** Three reviewers ran in parallel: checkout and lifecycle; ledger and settlement; downstream readers and operations. Top findings, re-checked in code before they went to the founder:
+- the shared webhook answers 404 or 409 to a verified event it cannot match (`PaymentEventRouter.php:78`, `:147`), which would make Curlec switch off its webhook after 24 h;
+- a sync gateway with no payout source drops out of the close guard silently (`GatewayPayoutSyncService::syncedGateways()`);
+- HitPay's RM5 payout minimum is hard-coded for every sync gateway (`SettlementReconciliationService.php:49`);
+- Membership sends no phone, and Curlec requires `contact`;
+- a Curlec attempt never reaches a final state unless the adapter decides it at the payable window.
+
+Each became a decision. The general ones (hand-off store, payout minimum per source, close guard, webhook-silence watch, one-action gateway switch) cover CHIP and HitPay too.
+
+**Founder's question on the fee.** If Curlec charges no SST, the customer's 1.62% exceeds Curlec's fee. Sales exclude `transaction_fee`. The excess is payment-processing gain in the settlement's month, the same line CHIP and HitPay rounding uses, so the books are right either way. The founder kept 1.62% until the first payment's `fee` and `tax` or Curlec's answer.
+
+## 2026-12-11 — Curlec PR A built (item 220): adapter, hand-off store, webhook rules, close guard
+
+**What.** Branch `feature/curlec-gateway`, ADR-022 2026-12-11 Curlec addendum decisions 1–16 and 18–23:
+- `payment_handoffs` (gateway-neutral, `hitpay_direct_links` copied in and kept as a read fallback); `PaymentHandoffController` serves our own form page (CSP with a hashed script) and the `POST` return.
+- `PaymentRequest` carries the customer's IP and browser.
+- Webhook: a gateway that declares `webhookDisablesAfterFailures()` (Curlec) gets 2xx for any signed event, and an unapplied one is emailed. `payment_gateways.last_paid_webhook_at` feeds the daily silence line.
+- `PayoutSource::payoutMinimumSen()` (HitPay 500); an unread balance no longer silences the late-settlement alert. A month cannot close while a "sync" gateway with paid, unsettled payments has no payout source.
+- Switching a method on turns its other gateway's row off in one transaction (was a 422). Admin labels add "· Curlec" or "· HitPay" where a method has two gateways.
+- `CurlecGateway` + `CurlecCredentials`; rows `tng_b`, `grab_b`, `boost_b` off at 1.62%; the literal guard now loops over every adapter folder.
+
+**Found while building.**
+- The real GrabPay page has a second, action-less `form2`; "exactly one form" would have refused Curlec's own page. Only forms with an action count.
+- `RouteAccessTest` had not been told about the new public hand-off routes.
+- The first stamp used `updateOrCreate`, which failed on a missing `api_config`; it is now `firstOrCreate` then update, and a test proves stored credentials are untouched.
+- Checked on prod (read-only) that CHIP and HitPay webhooks arrive, so the silence line will not fire falsely. Nginx keeps only error logs, so the check used timing: of the last 7 days' paid orders (CHIP 268, HitPay 121), none was Paid 30+ minutes after creation, while the poll only looks after 30 minutes.
+- Boost's site serves HTML for every asset path to a script, so no official Boost mark was fetched; Boost shows the generic e-wallet lockup until the founder supplies one.
+- The full suite runs out of PHP's 512M limit in one process locally (a gallery upload test, passes alone); run in parts, as CI does.
+
+## 2026-12-11 — Curlec: no SST on its fees; rows ship at 1.5%
+
+Curlec answered the SST question: it charges no GST or SST on transaction fees, so `tax` stays 0 and the fee is exactly 1.5%. The Curlec rows were not yet on prod (#1048 on staging, unreleased), so their migration now seeds 1.50% instead of 1.62%: no panel step and no expected payment-processing gain. The JSON-flow answer ("not completed on the customer's end") gave no cause; Redirect, which we use, is still being confirmed by Curlec. ADR-022 addendum of the same day.
+
+
+## 2026-12-11 — Docs audit after #1049: PRD §14–§16 against prod
+
+The founder asked for a full docs check before a new session. Each fact was re-read from git or prod (read-only).
+
+**Found and corrected.**
+- **GrabPay is on.** The founder switched `grab_a` on at 11:14 MYT after a passing Middleware Test; §14, §10 and §15 still said off. Its only attempt (`PG-BV7WH8DMZB48`, RM21.92, 11:15 MYT) went unpaid and ended at the payable window (12:00). No GrabPay payment yet.
+- **Curlec was written as "built"** in §6, §10 and §12. It is on `staging` only (#1048, #1049), not released.
+- **Item 212 closed.** Its Details still said PR 3b waited for the first payout. In fact the sync was released in #1039 and its KPI fix in #1044. On prod the sync has recorded payouts 1–3 (settlements 15, 14, 13), payout 1's +RM0.85 is accepted, and payout 4 (RM1,016.21, arrival 2026-12-11) is `request_pending` as expected. Items 218, 214 and 117 no longer wait on it.
+- **New item 221:** GrabPay's first real payment to follow, plus ShopeePay and Grab PayLater, which wait on HitPay's written answers. The founder's ShopeePay follow-up with the iPhone screenshots is sent, with no reply yet. A second email with the remaining PayLater questions was drafted for the founder.
+- **§14 additions:** what is on `staging` but not released, and that the box still waits for a reboot. Unattended upgrades on 2026-12-09 installed a new kernel; it runs 6.8.0-151 and `/var/run/reboot-required` is present.
+
+**Unchanged, re-checked.** Item 219 has no Chrome registered (`digiflazz_relay_devices` empty). Item 85 has no Membership reminder opt-in yet (`message_subscriptions` holds only `night_market`, 14). Closed months are September to November. Paid orders by gateway, all time: CHIP 1,597, HitPay 129 (storefront), plus 134 wallet orders through the bot.
+
+
+## 2026-12-11 — Seller relay installed; Dry runs stopped part-way; a relayed call is now kept until answered (ADR-146 2026-12-11 addendum)
+
+**Installed.** The founder loaded `seller-relay-extension/` (1.0.0) in a "PekanGame Bot" Chrome profile on their MacBook and registered it on `/middleware/seller-optimizer` (device 1, "MacBook"). Run 64 stopped at once on a Cloudflare check, which the founder passed by hand in the panel tab. Mode set to Dry run.
+
+**Dry runs stopped part-way.** Runs 65, 66 and 67 stopped with "Chrome stopped answering for 120 seconds" after 150, 87 and 15 SKUs (baseline: run 60, 2026-12-08, 1,261 SKUs, about 18 minutes). Between runs 65 and 66 the founder kept the panel tab always active in Chrome's Memory Saver settings; run 67 ran with DevTools open on the extension's service worker. Both still stopped. The extension kept polling with `ready`, its console showed no error, and prod's Laravel and nginx error logs had nothing. The error that ended the extension's loop was lost because every poll rewrote its one status line.
+
+**Cause and fix.** The poll took the call out of the cache, so a call the extension lost between taking it and posting its answer was gone for good. The run then waited 120 s and stopped. The poll now leaves the call until its answer arrives. The extension keeps its last answer in session storage, re-sends it after any restart, and never fetches an answered call twice. It also retries a failed post (1–8 s), restarts at once mid-run, gives each panel call 60 s, keeps the panel tab from being discarded, and keeps `lastError` apart from its status. A status-0 answer (a timeout or a refused call) now stops the run with Chrome's reason; before, `PanelRelay` could not build a response from it. Extension 1.0.1.
+
+**Also corrected.** "The next run carries on" was wrong: a stopped run's successor reads every SKU again from the first. The stop message and the alert say so now.
+
+**Next.** Release, then **Reload** the extension (admin shows 1.0.0 as outdated), and run a Dry run to the end of the list.

@@ -73,6 +73,18 @@ final class PaymentGatewayFactory
         return false;
     }
 
+    /** Curlec addendum, decision 14: whether `$gateway` switches its webhook off after failures; false for an undeclared gateway. */
+    public function webhookDisablesAfterFailures(string $gateway): bool
+    {
+        foreach ($this->container->tagged('payment-gateway-credentials') as $declared) {
+            if ($declared->gatewayKey() === $gateway) {
+                return $declared->webhookDisablesAfterFailures();
+            }
+        }
+
+        return false;
+    }
+
     /**
      * Every declared gateway with its name and settlement source, sorted by
      * key: the settlements page's tabs.

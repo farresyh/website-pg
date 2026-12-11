@@ -23,6 +23,8 @@ class CheckoutControllerFpxBankTest extends TestCase
 
     private int $createCalls = 0;
 
+    private ?PaymentRequest $lastRequest = null;
+
     private function bindChipShapedGateway(): void
     {
         $test = $this;
@@ -68,8 +70,24 @@ class CheckoutControllerFpxBankTest extends TestCase
     public function recordCreate(PaymentRequest $request): void
     {
         $this->createCalls++;
+        $this->lastRequest = $request;
         // The bank is never sent to CHIP: nothing about it is on the purchase.
         $this->assertSame([], array_diff_key($request->channelProperties, ['success_return_url' => 1, 'failure_return_url' => 1]));
+    }
+
+    /** ADR-022 2026-12-11 Curlec addendum, decision 7: the customer's own IP and browser reach the gateway. */
+    public function test_the_customers_ip_and_browser_reach_the_gateway(): void
+    {
+        $this->bindChipShapedGateway();
+        ['game' => $game, 'package' => $package] = $this->gameAndPackage();
+
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.7'])
+            ->withHeader('User-Agent', 'Mozilla/5.0 (iPhone) Safari')
+            ->postJson('/api/checkout', $this->payload($game, $package, ['channel_code' => 'fpx']))
+            ->assertSuccessful();
+
+        $this->assertSame('203.0.113.7', $this->lastRequest?->clientIp);
+        $this->assertSame('Mozilla/5.0 (iPhone) Safari', $this->lastRequest?->userAgent);
     }
 
     public function test_a_chosen_bank_goes_straight_to_the_bank(): void

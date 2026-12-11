@@ -17,6 +17,7 @@ class PaymentGateway extends Model
         'settlement_alert_days',
         'last_synced_at',
         'last_sync_balance_sen',
+        'last_paid_webhook_at',
     ];
 
     /** ADR-022 2026-12-04 addendum, decision 25: CHIP's agreed 3 days, until the panel says otherwise. */
@@ -31,6 +32,7 @@ class PaymentGateway extends Model
         'settlement_alert_days' => 'integer',
         'last_synced_at' => 'datetime',
         'last_sync_balance_sen' => 'integer',
+        'last_paid_webhook_at' => 'datetime',
     ];
 
     public static function settlementAlertDays(string $gatewayKey): int

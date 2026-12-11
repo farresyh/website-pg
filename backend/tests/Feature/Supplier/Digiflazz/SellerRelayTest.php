@@ -66,10 +66,35 @@ class SellerRelayTest extends TestCase
 
         $this->poll($other)->assertOk()->assertJsonPath('request', null);
         $this->poll($token)->assertOk()->assertJsonPath('request.id', $call['id'])->assertJsonPath('poll_seconds', 0);
-        $this->assertNull(Cache::get(PanelRelay::REQUEST_KEY), 'a call is handed out once');
 
-        $this->poll($token, ['answer' => ['id' => $call['id'], 'status' => 200, 'headers' => ['content-type' => 'text/html'], 'body' => '<meta name="csrf-token" content="t">']])->assertOk();
+        $this->poll($token, ['answer' => ['id' => $call['id'], 'status' => 200, 'headers' => ['content-type' => 'text/html'], 'body' => '<meta name="csrf-token" content="t">']])
+            ->assertOk()->assertJsonPath('request', null);
         $this->assertSame(200, Cache::get(PanelRelay::answerKey($call['id']))['status']);
+        $this->assertNull(Cache::get(PanelRelay::REQUEST_KEY), 'an answered call is withdrawn');
+    }
+
+    /** 2026-12-11 addendum: a call stays until its answer arrives, so a Chrome that lost it mid-call gets it again. */
+    public function test_a_call_chrome_lost_before_answering_is_handed_out_again(): void
+    {
+        [$device, $token] = DigiflazzRelayDevice::register('Home PC');
+        DigiflazzSellerRun::query()->create(['mode' => 'live', 'trigger' => 'schedule', 'status' => 'running', 'started_at' => now(), 'relay_device_id' => $device->id]);
+        $call = ['id' => '9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d', 'method' => 'GET', 'path' => '/buyer-area/product', 'data' => [], 'headers' => []];
+        Cache::put(PanelRelay::REQUEST_KEY, $call, 60);
+
+        $this->poll($token)->assertJsonPath('request.id', $call['id']);
+        $this->poll($token)->assertJsonPath('request.id', $call['id']);
+    }
+
+    /** An answer sent twice (Chrome re-sends its last one after a failed post) leaves the next call alone. */
+    public function test_a_repeated_old_answer_does_not_withdraw_the_next_call(): void
+    {
+        [$device, $token] = DigiflazzRelayDevice::register('Home PC');
+        DigiflazzSellerRun::query()->create(['mode' => 'live', 'trigger' => 'schedule', 'status' => 'running', 'started_at' => now(), 'relay_device_id' => $device->id]);
+        $next = ['id' => '1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed', 'method' => 'GET', 'path' => '/buyer-area/product', 'data' => [], 'headers' => []];
+        Cache::put(PanelRelay::REQUEST_KEY, $next, 60);
+
+        $this->poll($token, ['answer' => ['id' => '9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d', 'status' => 200, 'body' => '']])
+            ->assertJsonPath('request.id', $next['id']);
     }
 
     public function test_the_server_returns_chromes_answer_as_a_response(): void
@@ -101,6 +126,20 @@ class SellerRelayTest extends TestCase
         $this->assertSame('stopped', $run->status);
         $this->assertStringStartsWith(PanelException::RELAY_LOST, $run->stop_reason);
         $this->assertSame(HttpPanelRelay::readyChrome()->id, $run->relay_device_id);
+    }
+
+    /** A call Chrome could not finish (no answer in 60 s, or refused) stops with Chrome's reason, not a crash on status 0. */
+    public function test_a_call_chrome_could_not_finish_stops_with_its_reason(): void
+    {
+        Sleep::whenFakingSleep(function () {
+            $call = Cache::get(PanelRelay::REQUEST_KEY);
+            Cache::put(PanelRelay::answerKey($call['id']), ['id' => $call['id'], 'status' => 0, 'headers' => [], 'body' => 'The panel did not answer in Chrome: no answer within 60 seconds'], 60);
+        });
+
+        $this->expectException(PanelException::class);
+        $this->expectExceptionMessage('no answer within 60 seconds');
+
+        (new PanelRelay)->send('get', '/buyer-area/product');
     }
 
     public function test_the_relay_gives_up_after_two_minutes_without_an_answer(): void

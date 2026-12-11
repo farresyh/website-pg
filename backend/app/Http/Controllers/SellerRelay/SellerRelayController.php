@@ -17,6 +17,12 @@ use Illuminate\Support\Sleep;
  * to the last call and takes the next one. Between runs it answers at once
  * (S10: no worker held); during a run it waits up to a few seconds for the
  * run's next call. Only the Chrome the run was given gets its calls.
+ *
+ * 2026-12-11 addendum: a call stays in the cache until its answer arrives,
+ * so a Chrome that lost it mid-call (its service worker stopped, the tab
+ * reloaded) is handed the same call again on its next poll. The extension
+ * answers one call at a time and re-sends an answer it could not post, so
+ * a call it is still working on is never handed out twice.
  */
 class SellerRelayController extends Controller
 {
@@ -34,6 +40,11 @@ class SellerRelayController extends Controller
 
         $answer = $request->validated('answer');
         if (is_array($answer)) {
+            // Withdrawn before the answer is stored: PanelRelay queues the next call only after
+            // reading this answer, so the call removed here is always the one answered.
+            if ((Cache::get(PanelRelay::REQUEST_KEY)['id'] ?? null) === $answer['id']) {
+                Cache::forget(PanelRelay::REQUEST_KEY);
+            }
             Cache::put(PanelRelay::answerKey($answer['id']), $answer, now()->addMinutes(5));
         }
 
@@ -44,7 +55,7 @@ class SellerRelayController extends Controller
         }
 
         for ($i = 0; $i < self::WAIT_STEPS; $i++) {
-            $call = Cache::pull(PanelRelay::REQUEST_KEY);
+            $call = Cache::get(PanelRelay::REQUEST_KEY);
 
             if (is_array($call)) {
                 return response()->json(['request' => $call, 'poll_seconds' => 0]);

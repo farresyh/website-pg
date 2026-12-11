@@ -30,7 +30,7 @@ class SellerOptimizerController extends Controller
     public const SCHEDULE = '06:00, 19:00 and 23:00 MYT';
 
     /** S4: the extension version this server expects; seller-relay-extension/manifest.json must match (PanelRelayAllowlistTest). */
-    public const EXTENSION_VERSION = '1.0.0';
+    public const EXTENSION_VERSION = '1.0.1';
 
     public function show(): JsonResponse
     {

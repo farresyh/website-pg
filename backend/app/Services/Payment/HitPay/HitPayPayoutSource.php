@@ -75,6 +75,12 @@ final class HitPayPayoutSource implements PayoutSource
         return $payouts;
     }
 
+    /** HitPay pays out only from RM5 (2026-12-05 addendum). */
+    public function payoutMinimumSen(): int
+    {
+        return 500;
+    }
+
     public function balanceSen(): ?int
     {
         $response = $this->client()->get('/v1/balances');

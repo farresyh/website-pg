@@ -44,6 +44,12 @@ final class ScenarioPayoutSource implements PayoutSource
         return array_values(array_filter($this->payouts, fn (ReportedPayout $p) => $p->createdAt->gte($since)));
     }
 
+    /** As HitPay's (RM5). */
+    public function payoutMinimumSen(): int
+    {
+        return 500;
+    }
+
     public function balanceSen(): ?int
     {
         return 0;

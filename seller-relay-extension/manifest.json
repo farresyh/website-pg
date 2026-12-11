@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PekanGame Seller Relay",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Relays the PekanGame seller optimizer's Digiflazz panel calls through this Chrome (ADR-146, 2026-12-10 addendum).",
   "permissions": ["alarms", "scripting", "storage", "tabs"],
   "host_permissions": ["https://member.digiflazz.com/*", "https://api.pekangame.space/*"],
