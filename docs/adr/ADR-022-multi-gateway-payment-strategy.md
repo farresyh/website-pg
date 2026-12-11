@@ -625,3 +625,13 @@ PR 1b built decision 24 and the CHIP half of decision 25 of the 2026-12-04 adden
 - The first real payment's `fee` and `tax` against 1.62%.
 - The gap between a settlement's `created_at` and its Maybank line (PR B).
 - Whether e-GHL or TNG change the HTML shape (the create fails loudly; HitPay is one action away).
+
+### 2026-12-11 addendum — Curlec PR A: how four decisions were built
+
+**Status of this addendum: Accepted** (build notes for the Curlec addendum above; no decision reversed).
+
+- **Decision 9:** the return route is gateway-neutral, `GET|POST /api/payments/return/{token}`, beside `/api/payments/handoff/{token}`. Any gateway with a hand-off can use it; the token is the hand-off's own, made before the payment so Curlec's `callback_url` can carry it.
+- **Decision 7:** Membership's and the Middleware Test's contact is a Middleware field on Curlec ("Contact for payments without a phone", `.env` `CURLEC_DEFAULT_CONTACT`), not a hardcoded number.
+- **Decision 10's alert:** an `authorized` payment never captured stays Pending, and the daily 09:00 check now emails every order still Pending past `flag_after_hours` (any gateway; 0 on prod 2026-12-11). That email ("Payments need attention") also carries decision 15's lines.
+- **Decision 15:** each gateway keeps `last_paid_webhook_at`, stamped when a webhook's Paid is applied. A Malaysia day with paid orders and no stamp that day is "silent". A per-record "paid by webhook or poll" flag was not added: the stamp answers the same question without touching the money paths.
+- **Decision 13's dedupe:** no event-id table. A repeated delivery re-applies a Paid that is already applied, which changes nothing.
