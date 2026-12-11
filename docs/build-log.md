@@ -3216,3 +3216,16 @@ Each became a decision. The general ones (hand-off store, payout minimum per sou
 
 Curlec answered the SST question: it charges no GST or SST on transaction fees, so `tax` stays 0 and the fee is exactly 1.5%. The Curlec rows were not yet on prod (#1048 on staging, unreleased), so their migration now seeds 1.50% instead of 1.62%: no panel step and no expected payment-processing gain. The JSON-flow answer ("not completed on the customer's end") gave no cause; Redirect, which we use, is still being confirmed by Curlec. ADR-022 addendum of the same day.
 
+
+## 2026-12-11 — Docs audit after #1049: PRD §14–§16 against prod
+
+The founder asked for a full docs check before a new session. Each fact was re-read from git or prod (read-only).
+
+**Found and corrected.**
+- **GrabPay is on.** The founder switched `grab_a` on at 11:14 MYT after a passing Middleware Test; §14, §10 and §15 still said off. Its only attempt (`PG-BV7WH8DMZB48`, RM21.92, 11:15 MYT) went unpaid and ended at the payable window (12:00). No GrabPay payment yet.
+- **Curlec was written as "built"** in §6, §10 and §12. It is on `staging` only (#1048, #1049), not released.
+- **Item 212 closed.** Its Details still said PR 3b waited for the first payout. In fact the sync was released in #1039 and its KPI fix in #1044. On prod the sync has recorded payouts 1–3 (settlements 15, 14, 13), payout 1's +RM0.85 is accepted, and payout 4 (RM1,016.21, arrival 2026-12-11) is `request_pending` as expected. Items 218, 214 and 117 no longer wait on it.
+- **New item 221:** GrabPay's first real payment to follow, plus ShopeePay and Grab PayLater, which wait on HitPay's written answers. The founder's ShopeePay follow-up with the iPhone screenshots is sent, with no reply yet. A second email with the remaining PayLater questions was drafted for the founder.
+- **§14 additions:** what is on `staging` but not released, and that the box still waits for a reboot. Unattended upgrades on 2026-12-09 installed a new kernel; it runs 6.8.0-151 and `/var/run/reboot-required` is present.
+
+**Unchanged, re-checked.** Item 219 has no Chrome registered (`digiflazz_relay_devices` empty). Item 85 has no Membership reminder opt-in yet (`message_subscriptions` holds only `night_market`, 14). Closed months are September to November. Paid orders by gateway, all time: CHIP 1,597, HitPay 129 (storefront), plus 134 wallet orders through the bot.

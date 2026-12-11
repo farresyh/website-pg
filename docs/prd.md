@@ -75,7 +75,7 @@ The proposed system is a **greenfield multi-tenant-ready game top-up platform** 
 - **Hosting:** the backend runs on a Laravel Forge-managed DigitalOcean droplet behind Cloudflare, and the four frontends on Vercel (ADR-066, ADR-114).
 - **Multi-tenant architecture**: schema tenant-aware (`affiliate_id`, `reseller_id` before ADR-072) from day 1 per ADR-003; the ORM global scope it promised was actually built in [ADR-057](./adr/ADR-057-tenant-isolation-mechanism.md) (2026-08-30). Every storefront — ours and third-party — is an `Affiliate` row ([ADR-061](./adr/ADR-061-every-storefront-is-a-reseller.md), superseding ADR-013's platform-owner special-case).
 - **Supplier APIs**: assumed RESTful/JSON, but **must not be assumed to have a uniform response shape, auth style, or validation capability.** Confirmed by direct research (Gamevion API, MLBB-validator sample store) that these vary per supplier and even per game. All supplier calls go through a normalizing Adapter layer (see 6.21) — no business logic touches raw supplier response shapes.
-- **Payment gateways: CHIP and HitPay, chosen per payment method** ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md), 2026-12-04 addendum: every gateway plugs in per method through `PaymentGatewayFactory`; Xendit was deleted by its 2026-09-01 addendum). CHIP takes FPX and DuitNow QR; HitPay takes Touch 'n Go (live since 2026-12-05); Curlec is built for Touch 'n Go, GrabPay and Boost, its rows off. Switching a method on turns its other gateway's row off in the same step. Which methods are switched on: §14. One company account per gateway; the platform collects 100% of every payment (including affiliate storefronts) and the ledger does the split. A branded affiliate domain takes no CHIP payment until an admin approves it (ADR-131 decisions 19–21, CHIP's condition 5). **xenPlatform dropped entirely** — not deferred ([ADR-059](./adr/ADR-059-reseller-portal.md) decision 6, superseding ADR-001's addendum).
+- **Payment gateways: CHIP and HitPay, chosen per payment method** ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md), 2026-12-04 addendum: every gateway plugs in per method through `PaymentGatewayFactory`; Xendit was deleted by its 2026-09-01 addendum). CHIP takes FPX and DuitNow QR; HitPay takes Touch 'n Go (live since 2026-12-05); Curlec (Touch 'n Go, GrabPay, Boost) is on `staging`, not released (§16 item 220). Switching a method on turns its other gateway's row off in the same step (on `staging`). Which methods are switched on: §14. One company account per gateway; the platform collects 100% of every payment (including affiliate storefronts) and the ledger does the split. A branded affiliate domain takes no CHIP payment until an admin approves it (ADR-131 decisions 19–21, CHIP's condition 5). **xenPlatform dropped entirely** — not deferred ([ADR-059](./adr/ADR-059-reseller-portal.md) decision 6, superseding ADR-001's addendum).
 - **Currency** assumed MYR as base, with dynamic exchange rate support for foreign-currency suppliers.
 - **Auth** Role middleware on the backend — frontend routing is convenience, not security. Admins use a Sanctum cookie session with opt-in MFA (AUTH-7, ADR-121); affiliate/reseller-portal users use bearer tokens.
 - **Refund policy**: no cash refunds (ADR-004). On 2026-10-22 the published Refund Policy (`/refund-policy`) was worded to offer a refund to the original payment method, for CHIP's merchant review; the founder withdrew that on 2026-11-01 (ADR-004 addendum): a failed storefront order resolves by retry-delivery or voucher only. The published text was changed to voucher-only on 2026-11-01 (§16 item 129, closed).
@@ -574,8 +574,8 @@ Not modelled here; each ADR holds its own schema: the reseller rebate tables ([A
 | Service | Function | Notes |
 | --- | --- | --- |
 | **CHIP** | Payment gateway for FPX, FPX Business `fpx_b2b1` and DuitNow QR (which are switched on: §14). Also membership subscription + reseller wallet top-up checkout | 🟢 **Integrated with live keys since 2026-09-03** (RM1.00 flat FPX fee) — real money proven end-to-end (order `PG-PYAYMRYNUYV0`). Per-purchase `success_callback` (not a portal webhook), RSA signature verification with key-rotation re-fetch. Resolved per method via `PaymentGatewayFactory`. `app:chip-smoke-test`. ADR-022, ADR-068. |
-| **HitPay** | Payment gateway for Touch 'n Go (`tng`) and GrabPay (`grabpay`, built, ships off until its first real payment is followed end to end; 2%), storefront and Membership, straight to the wallet with no gateway page | 🟢 **Live since 2026-12-05** (founder switched it on; real orders paid). 1.90% fee, read from `all_inclusive_fee`. Webhook `POST /api/webhooks/hitpay`: HMAC of the body with the webhook endpoint's own salt, header `Hitpay-Signature`. Payouts from RM5; settlement per gateway (§16 item 212). ADR-022 (2026-12-04 and 2026-12-05 addenda). |
-| **Curlec** | Payment gateway for Touch 'n Go (`tng_b`), GrabPay (`grab_b`) and Boost (`boost_b`) through S2S Redirect, storefront and Membership; 1.5% (Curlec charges no SST on its fees) | 🟡 **Built, rows ship off.** One Curlec order per attempt (`receipt` = our reference), `payment_ref` = the Curlec order id. Its HTML is reduced to a wallet URL or a form that our own hand-off page posts. The customer returns through `POST /api/payments/return/{token}` to the order's status page. Webhook `POST /api/webhooks/curlec`: HMAC of the body with the webhook secret, header `X-Razorpay-Signature`; always 2xx once signed. An attempt ends at the payable window (Curlec reports no expiry). Settlement sync is PR B; until it exists a month with Curlec payments cannot close. ADR-022 (2026-12-11 Curlec addendum). |
+| **HitPay** | Payment gateway for Touch 'n Go (`tng`) and GrabPay (`grabpay`, 2%, switched on 2026-12-11, not yet paid once), storefront and Membership, straight to the wallet with no gateway page | 🟢 **Live since 2026-12-05** (founder switched it on; real orders paid). 1.90% fee, read from `all_inclusive_fee`. Webhook `POST /api/webhooks/hitpay`: HMAC of the body with the webhook endpoint's own salt, header `Hitpay-Signature`. Payouts from RM5; settlement per gateway (§16 item 212). ADR-022 (2026-12-04 and 2026-12-05 addenda). |
+| **Curlec** | Payment gateway for Touch 'n Go (`tng_b`), GrabPay (`grab_b`) and Boost (`boost_b`) through S2S Redirect, storefront and Membership; 1.5% (Curlec charges no SST on its fees) | 🟡 **On `staging` (#1048, #1049), not released; rows ship off.** One Curlec order per attempt (`receipt` = our reference), `payment_ref` = the Curlec order id. Its HTML is reduced to a wallet URL or a form that our own hand-off page posts. The customer returns through `POST /api/payments/return/{token}` to the order's status page. Webhook `POST /api/webhooks/curlec`: HMAC of the body with the webhook secret, header `X-Razorpay-Signature`; always 2xx once signed. An attempt ends at the payable window (Curlec reports no expiry). Settlement sync is PR B; until it exists a month with Curlec payments cannot close. ADR-022 (2026-12-11 Curlec addendum). |
 | **~~Xendit~~** | ~~International payment processing~~ | **Removed entirely 2026-09-01** (ADR-022 addendum). Code archived to branch `archive/xendit-gateway` + tag `xendit-archive-2026-09-01`. International acceptance is gone, not dormant — its own grilled ADR if cross-border selling becomes real. xenPlatform was never adopted (ADR-059 decision 6 — the ledger splits partner money, not the gateway). |
 | **Gamevion** | Supplier — game credit catalog, price feed, order creation/fulfillment | The backup supplier, MYR-billed, on `gamevion.cloud` since release #705 (ADR-137; the old `api.gamevion.com` contract of ADR-040 is retired). One `gvk_` Bearer key from the IP `159.223.39.16`; references `{game}:{sku}`; our reference is its `client_ref` (a repeat never charges twice); delivery by a signed `order.updated` webhook or a read-first status check. Only the games ticked in `/middleware` sync. Unfunded (no deposit recorded, balance RM 0) and none of its packages on yet. ADR-006/137. |
 | **Digiflazz** | Second supplier — Indonesian H2H aggregator (game and data SKUs) | **The only live supplier.** Prod key wired 2026-09-02, **funded 2026-09-15**, delivering real orders. IDR→MYR at the landed cost rate, what the deposit actually cost (ADR-134, revising ADR-033). Inbound `POST /api/webhooks/digiflazz` (HMAC-SHA1 `X-Hub-Signature` + IP allowlist). Topup has no rate limit; the full price list is limited to 1 call per 5 min (`rc 83`), per Digiflazz CS on 2026-09-29. Same-`ref_id` re-submit replays the stored outcome, which ADR-102's 2026-09-29 addendum relies on. ADR-030/067/069. |
@@ -620,7 +620,7 @@ Unscheduled ideas, not on the backlog:
 **Still open:**
 
 - Blacklist data source: internal chargeback history only, or also manually curated from known fraud reports? Needs a policy for false-positive appeal.
-- Multi-region payment routing (other countries → their own gateway). Malaysia now runs on gateways chosen per method (CHIP, HitPay, and Curlec built with its rows off; ADR-022); regions: ADR-154, §16 item 117.
+- Multi-region payment routing (other countries → their own gateway). Malaysia now runs on gateways chosen per method (CHIP, HitPay; Curlec on `staging`; ADR-022); regions: ADR-154, §16 item 117.
 
 ---
 
@@ -697,8 +697,9 @@ changes, and put the history in `build-log.md`.
 
 The platform is live in production: storefront (plus every Affiliate whitelabel
 brand), admin panel, Affiliate/Reseller portal and the developer-docs site.
-Payments run on **CHIP** (FPX, DuitNow QR) and **HitPay** (Touch 'n Go, since
-2026-12-05), both proven with real money. **Digiflazz is the only live
+Payments run on **CHIP** (FPX, DuitNow QR) and **HitPay** (Touch 'n Go since
+2026-12-05; GrabPay switched on 2026-12-11, not yet paid once), both proven with
+real money. **Curlec** (Touch 'n Go, GrabPay, Boost) is on `staging`, not released. **Digiflazz is the only live
 supplier** (funded 2026-09-15). **Gamevion** (MYR-billed, the backup supplier)
 is on its new API at `gamevion.cloud` (ADR-137) but switched off since
 2026-11-16 (sync timeouts, §16 item 177), unfunded, not used by founder decision
@@ -731,9 +732,11 @@ WhatsApp group, ADR-125) and the joki assignment pool (ADR-126).
 
 **Accounting:** September, October and November 2026 are closed (November on 2026-12-04: operating profit RM4,205.27 allocated; the −RM10.94 gap is carried from September's cutover, no new gap).
 
-**Payment methods (checked read-only on prod 2026-12-06):** `fpx` on and
-`duitnow_qr` on (CHIP); `tng` (Touch 'n Go) on (HitPay, since 2026-12-05);
-`fpx_b2b1` off. On 2026-11-05 CHIP's compliance team declined further methods
+**Payment methods (checked read-only on prod 2026-12-11):** `fpx` and `dnqr`
+(DuitNow QR) on (CHIP); `tng_a` (Touch 'n Go, 1.9%, since 2026-12-05) and
+`grab_a` (GrabPay, 2%, switched on 2026-12-11 11:14 MYT after a passing
+Middleware Test) on (HitPay); `fpx_b2b1` off. GrabPay's only attempt so far
+(`PG-BV7WH8DMZB48`, RM21.92) went unpaid and ended at the payable window. On 2026-11-05 CHIP's compliance team declined further methods
 and said reseller or affiliate payment collection is not supported under our
 account; PekanGame's own sales stay supported, and the founder confirmed with
 CHIP that PajoStore may collect payments (2026-11-11). A reseller only buys
@@ -744,6 +747,8 @@ stock through a Purchase Balance top-up. Switch history: build-log.
 - #1041: item 212 fix. The settlement page showed a payout's adjustment twice.
 
 Before it: #1039 (2026-12-10, HitPay payout sync, the seller optimizer's Chrome relay). Details and prod checks: `build-log.md`.
+
+**On `staging`, not released (checked 2026-12-11):** #1048 (Curlec PR A, item 220: the adapter, the gateway-neutral hand-off store with HitPay moved onto it, the webhook and close-guard rules) and #1049 (Curlec rows at 1.5%), plus docs PRs #1045–#1047.
 
 **Not yet seen on prod:**
 - the first rebate month and claim (ADR-139, from 2026-12-01);
@@ -766,6 +771,7 @@ hosts 308-redirect to it since 2026-10-08). `api.`, `admin.`, `reseller.`,
 **Infrastructure:**
 - Backend runs on the `pekangame-prod-lwf` DigitalOcean droplet, with the
   managed MySQL cluster `topup-prod-mysql` (2 GiB since 2026-12-06, ADR-144) in the same DO team (ADR-114).
+- The box waits for a reboot (checked 2026-12-11): unattended upgrades on 2026-12-09 installed a new kernel, and it still runs 6.8.0-151. The founder does it in a patch window (ADR-145 runbook).
 - The 4 frontends are on Vercel in `sin1`.
 - Cloudflare sits in front of `api.`.
 
@@ -795,7 +801,7 @@ Status: 🟢 built and in use · 🟡 built, not fully in use (the row says what
 | Affiliates / whitelabel (RES-1..6) | 🟢 Each affiliate gets a branded storefront, resolved by `Host`, with Vercel custom domains (plus a `www` redirect twin). Wholesale tiers and subscription state; per-brand pricing, ledger split, Membership and vouchers. Owned brands (`is_owned`) price as the platform. A custom domain takes no payment until an admin approves it (ADR-131). A deactivated affiliate is read-only; bank-detail changes are audited and emailed. The portal has a Reports page (ADR-149). Brands on prod: §14. | ADR-056–061, ADR-078, ADR-112, ADR-131, ADR-149 |
 | Reseller (wallet) — portal, API and bot channels | 🟢 The prepaid **Purchase Balance** is funded by an admin manual credit or a self-serve gateway top-up (portal and `.topupbaki`): RM10,000 per top-up, RM100,000 default cap. One order contract (`ResellerOrderPlacementService`) serves the portal, the REST API `/v1` (keys, IP allowlist, delivery webhook, rate limits; docs on the docs-site) and the WhatsApp bot. The balance page has Overview, Billing and Activity tabs, with a receipt PDF per top-up. A Failed wallet order is refunded automatically within a minute. A monthly rebate ladder runs (ADR-139). Tier changes take effect on the next 1st. Dormancy (ADR-142) and one Close account action. | ADR-072–076, ADR-084, ADR-091, ADR-097, ADR-131, ADR-135, ADR-139, ADR-142 |
 | Supplier Adapter (ADAPT-1..4) | 🟢 Digiflazz is the only live, funded supplier. Gamevion is on its v2 API but switched off and unfunded (§14; §16 items 162, 177). Manual pay-after suppliers deliver Login Top-up and joki through a WhatsApp group (ADR-125). Per-supplier circuit breaker; `SupplierAdapterFactory` by `driver`; async delivery by webhook and poll; an ambiguous outcome goes to Pending (replay-safe supplier) or NeedsReview; a per-game player-input contract. | ADR-006, ADR-030–032, ADR-067, ADR-069, ADR-097, ADR-098, ADR-102, ADR-125, ADR-137 |
-| Payment Gateway (PAY-1..4) | 🟢 Two gateways, chosen per payment method. **CHIP** takes `fpx` (with the bank-direct grid) and `duitnow_qr` (code `dnqr`); `fpx_b2b1` is built but off. **HitPay** takes `tng` (Touch 'n Go) and `grabpay` (GrabPay, off until its first real payment) on the storefront and Membership. One webhook route, `POST /api/webhooks/{gateway}`. A failed attempt is final; an unpaid CHIP purchase closes after 30 min; the customer gets `check-payment` and "Try Again". Credentials are in the encrypted `payment_gateways` row (`/middleware/payment-gateways`). Which methods are on: §14. | ADR-022, ADR-110, ADR-130 |
+| Payment Gateway (PAY-1..4) | 🟢 Gateways chosen per payment method. **CHIP** takes `fpx` (with the bank-direct grid) and `duitnow_qr` (code `dnqr`); `fpx_b2b1` is built but off. **HitPay** takes `tng` (Touch 'n Go) and `grabpay` (GrabPay) on the storefront and Membership, straight to the wallet. **Curlec** (Touch 'n Go, GrabPay, Boost through S2S Redirect, 1.5%) is on `staging` with its rows off (item 220). One webhook route, `POST /api/webhooks/{gateway}`. A failed attempt is final; an unpaid CHIP purchase closes after 30 min; the customer gets `check-payment` and "Try Again". Credentials are in the encrypted `payment_gateways` row (`/middleware/payment-gateways`). Which methods are on: §14. | ADR-022, ADR-110, ADR-130 |
 | Games & Packages (GAME-1..11) | 🟢 GAME-1..11 (GAME-12 dropped). A game or package with order history can't be deleted (ADR-119). Login games have manual packages at an agreed cost (ADR-125). | ADR-029, ADR-119, ADR-125 |
 | Combo Package | 🟢 Several packages sold as one SKU (up to 5 legs). The price is the sum of the legs or an override, never below cost. Each leg has its own references and attempts. A partial delivery is settled by voucher or wallet refund, with a real-cost residual. Combos follow their components on and off, and a component's markup reprices them. Editing a combo's legs is parked (§16). | ADR-028, ADR-046, ADR-094, ADR-106, ADR-107 |
 | Price Sync (SYNC-1..6) | 🟢 Raw sync, then promote to catalog. Price propagation and a sanity guard: floor, held drops, mass-change and status breakers. FX at the landed cost rate (ADR-134). A package goes on only through `PackageActivation`. Partial runs and a stale-supplier email; Product Manager relinks. Under ADR-147, one `PackageAvailability` seam ranks packages on every channel with the supplier cutoff as a preference, and a package resells at the first sync that sees it active. A confirmed seller-unavailable failure fails over once to a sibling; rc 58 holds an order up to 120 min. Failover has run on prod (8 times by 2026-12-06); a hold has not yet happened (§14). | ADR-015/016, ADR-025, ADR-033, ADR-034, ADR-067, ADR-134, ADR-138, ADR-147 |
@@ -843,7 +849,7 @@ the whole admin (ADR-104 2026-12-08 addendum).
 
 # 16. Open Items & Backlog
 
-**Last full re-check: 2026-12-06, in the docs audit after release #970.** The
+**Last full re-check: 2026-12-11, in the docs audit after #1049.** The
 dated history of earlier re-checks is in `build-log-archive.md` ("PRD §16 text
 moved 2026-11-11") and in each `build-log.md` docs-audit entry. This list
 holds only **open** items. "Next up" is the one place they are sorted, one
@@ -862,7 +868,7 @@ feature.** Every open item, sorted by what it needs to finish. Re-verify
 before building.
 
 **A. Buildable now: code, no new design**
-- **220** Curlec for Touch 'n Go, GrabPay and Boost ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-11 Curlec addendum, Accepted). PR A (built on `feature/curlec-gateway`): the adapter, the neutral hand-off store with HitPay moved onto it, webhook and return endpoints, rows off, the one-action switch, admin gateway labels, the webhook-silence watch and the general close guard. Open before switching on: the founder registers the webhook, sets the Middleware keys and the company contact; Boost needs its official mark (none could be fetched; it shows the generic e-wallet lockup). PR B: `CurlecPayoutSource`, after 2–3 real settlements; the close guard blocks the first close with Curlec payments until it exists.
+- **220** Curlec for Touch 'n Go, GrabPay and Boost ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-11 Curlec addenda). PR A merged to `staging` (#1048, rows off) and the rate set to 1.5% after Curlec confirmed no SST (#1049); not released. After the release, the founder sets the Middleware keys and the company contact, registers the webhook (`payment.captured`, `order.paid`), runs the Test and switches one method on; the first payment is followed end to end. Boost needs its official mark (it shows the generic e-wallet lockup). PR B: `CurlecPayoutSource`, after 2–3 real settlements; until then the close guard blocks a month with Curlec payments.
 
 **B. Needs a short grill / ADR addendum first**
 - None open.
@@ -875,7 +881,7 @@ before building.
 
 **D. Waiting on a trigger: don't build early**
 - **206** e-Invoicing: exempt below RM3M a year (accountant, 2026-12-09); revisit as annual turnover nears RM3M or when a reseller asks for an invoice. Details below.
-- **212** HitPay payout sync (PR 3b, [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-10 addenda): 3b-1 (backend and books) and 3b-2 (the admin screens) released 2026-12-10 (#1039). Details below.
+- **221** HitPay wallets after GrabPay (founder, 2026-12-11): GrabPay is on since 2026-12-11 and not yet paid once; follow its first real payment end to end (ADR-022 2026-12-11 addendum, decision 2). ShopeePay (QR only through HitPay, not planned) and Grab PayLater (6.5%, not added) wait on HitPay's written answers (app-to-app ShopeePay; for PayLater: game credits allowed, approval time, default risk, disputes, refunds, fee and limits, display terms); then a short grill each (build-log 2026-12-11).
 - **202** Supplier cutoff and Price Sync revamp ([ADR-147](./adr/ADR-147-supplier-cutoff-and-price-sync-revamp.md)): the flap-churn review ran 2026-12-06 (no change needed); open only for the first real rc 58 hold. Details below.
 - **178** SEO Search Console: the last check is 2027-01-06 (the +4-week check ran 2026-12-09) ([ADR-140](./adr/ADR-140-seo-meta-strategy-and-game-content.md)). Details below.
 - **187** Night Market's six-week success check (ADR-141 decision 29), due about 2027-01-09. Details below.
@@ -894,15 +900,15 @@ before building.
 - **171** Campaign promos beyond new PekanGame customers (needs an [ADR-118](./adr/ADR-118-marketing-campaigns.md) addendum; money-critical), when the founder wants one.
 
 **E. New features: after the backlog** (each needs its own ADR + grill; the founder decides when)
-- **218** The accountant's books in the month-end pack ([ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-09 addendum, designed and stress-tested): one frozen summary journal per close, with the profit and loss, balance sheet, cash flow and bank reconciliation drawn from it, a README, and a chart-of-accounts tab. The share-capital fix and the RM10.94 transfer are done; item 212 comes before the December close. Details below.
+- **218** The accountant's books in the month-end pack ([ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-09 addendum, designed and stress-tested): one frozen summary journal per close, with the profit and loss, balance sheet, cash flow and bank reconciliation drawn from it, a README, and a chart-of-accounts tab. The share-capital fix, the RM10.94 transfer and item 212 are done; open: the company secretary's and the Digiflazz-deposit questions. Details below.
 - **184** Send every Delivered receipt without opt-in (founder, 2026-11-14). Reopens ADR-116 decision 5 and its cold-reachout rationale; needs an addendum with opt-in and volume data first. The narrower 2026-11-26 ask (opt in the checkout number on an order-number message) is built: ADR-116 second 2026-11-26 addendum, PR #875. Details below.
-- **214** Domestic cards through a gateway's hosted or embedded card form (Curlec Checkout or HitPay drop-in; no PCI DSS), founder, 2026-12-04 ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) second 2026-12-04 addendum, decision 4). Its own grill: third-party script and CSP (ADR-101), fee per gateway (Curlec 2.4%, HitPay 1.2% + RM1), chargebacks, card fraud. After item 212. Curlec's cards were switched off when S2S was enabled (2026-12-11, the founder chose S2S for FPX and wallets), so HitPay's drop-in is the remaining route.
+- **214** Domestic cards through a gateway's hosted or embedded card form (Curlec Checkout or HitPay drop-in; no PCI DSS), founder, 2026-12-04 ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) second 2026-12-04 addendum, decision 4). Its own grill: third-party script and CSP (ADR-101), fee per gateway (Curlec 2.4%, HitPay 1.2% + RM1), chargebacks, card fraud. Curlec's cards were switched off when S2S was enabled (2026-12-11, the founder chose S2S for FPX and wallets), so HitPay's drop-in is the remaining route.
 - **216** Hashed email and phone in the server purchase events to Meta and TikTok (founder, 2026-12-05). Meta's Event Match Quality for Purchase is 4.4/10 and TikTok flags "no email or phone" on its Purchase event (EMQ 38), because ADR-151 sends neither and parks Meta Advanced Matching. Revising that needs an [ADR-151](./adr/ADR-151-storefront-tracking-redesign.md) addendum and grill, the Privacy Policy naming the hashed contact sent to each vendor, and possibly the lawyer. Trigger: the founder starts paid ads on Meta or TikTok (TikTok reports a 13% lower CPA on average with both).
 - **213** Let a customer cancel a pending payment or change method on the order status page (founder, 2026-12-04, [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-04 addendum decision 29). Money-critical for CHIP too: held promos and vouchers (ADR-118), one `payment_ref` per order, a cancel racing a payment, and HitPay's wallet link outliving the request. Its own grill.
 - **104** Reseller wallet top-up KPIs (how often, how much). Its trigger (item 28) has fallen.
 - **151** A partner sandbox (test-type reseller API key), its own money-critical ADR. Its trigger (item 146) has fallen.
 - **152** Refresh the admin sandbox (`/middleware/sandbox`) for wallet and combo orders; do it with item 151, which shares `FakeSupplierAdapter`.
-- **117** Multi-region storefront ([ADR-154](./adr/ADR-154-multi-region-storefront.md), Accepted 2026-12-08, founder): Singapore (SGD, PayNow) and the Philippines (PHP, QR Ph, GCash) through HitPay, per brand, owned brands first. Build after item 212, which carries the settlement-currency fields and the FX line (ADR-154 decision 15). Before opening: the founder sets PHP membership prices from a simulation, the lawyer checks the region clauses, and a trusted payer in Singapore makes the first payment. Phase 2 (USD by card) waits on Curlec's answers and item 214. Details below.
+- **117** Multi-region storefront ([ADR-154](./adr/ADR-154-multi-region-storefront.md), Accepted 2026-12-08, founder): Singapore (SGD, PayNow) and the Philippines (PHP, QR Ph, GCash) through HitPay, per brand, owned brands first. Item 212 is done; the settlement-currency fields and the FX line are built with this item (ADR-154 decision 15). Before opening: the founder sets PHP membership prices from a simulation, the lawyer checks the region clauses, and a trusted payer in Singapore makes the first payment. Phase 2 (USD by card) waits on Curlec's answers and item 214. Details below.
 - **194** Leader and agents on a Telegram bot ([ADR-143](./adr/ADR-143-leader-agent-telegram-bot.md), Proposed, founder, 2026-11-18): a reseller becomes a leader with their own agents (agent balances, leader markup, top-ups paid to the leader). Gated on the founder confirming demand with resellers. Details below.
 
 ## Details
@@ -1285,7 +1291,7 @@ before building.
        same figures (decision 31). Before the December close.
      - [x] Transfer RM10.94 to Maybank LWF with no envelope posting
        (decision 32). Done by the founder on 2026-12-05.
-     - [ ] Item 212 (HitPay payouts) before the December close (decision 33).
+     - [x] Item 212 (HitPay payouts) before the December close (decision 33): released #1039, payouts 1–3 recorded by the sync (2026-12-10).
      - [ ] Ask the company secretary: the financial year end (an
        18-month first period is allowed), a board resolution adopting the
        pre-incorporation transactions, and the share issue date
@@ -1298,63 +1304,9 @@ before building.
      journal seam may land with PR 2, which reads it.
      **State (2026-12-09):** all three PRs built and released in #1031
      (#1026–#1030; the README's text approved by the founder, decision
-     35). Open: the founder's questions above, and item 212's HitPay
-     payouts recorded before the December close (decision 33) (build-log
+     35). Open: the founder's questions above (build-log
      2026-12-09).
 
-
-212. **Touch 'n Go through HitPay, and gateway-neutral payment and settlement seams**
-     ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-04 addendum, Accepted). HitPay's
-     direct link goes straight to Touch 'n Go (phone: the app's Confirm
-     Payment; desktop: Touch 'n Go's QR page), proven live 2026-12-04. The
-     customer pays 1.9% by the gross-up; storefront and Membership only, every
-     brand; reseller top-ups stay on CHIP.
-     **State (2026-12-06):** PR 1a, 1b and 2 released via #960, PR 4 via
-     #964, PR 3a and PR 5 via #970; Touch 'n Go live on HitPay since
-     2026-12-05 (build-log 2026-12-05). The charge-event 404 fix (#972) was
-     released in #985.
-     **Open: PR 3b** (ADR-022 last 2026-12-05 addendum): the HitPay payout
-     sync, HitPay's late-settlement coverage and unmatched-charge alert, the
-     month close waiting for the sync, and a FinancialScenario flow. It waits
-     for HitPay's first payout (RM5 minimum, expected about 2026-12-08 to
-     12-09), because real charges lack `payout_id`, `all_inclusive_fee` and
-     `refunded_amount` until then. HitPay support confirmed on 2026-12-05
-     that no Reserve is held on the account (they notify if that changes).
-     **Read 2026-12-08 (read-only API, build-log 2026-12-08):** two payouts,
-     RM424.51 (arrival 2026-12-08, 11 charges including the RM1 test) and
-     RM1,697.15 (arrival 2026-12-09, 25 charges), both `request_pending`
-     ("In transit" on the dashboard); Reserve 0. Every charge matches an
-     order by `order_reference_number`, and its fee equals the stored
-     `gateway_fee_sen`. What the design assumed and the data does not hold:
-     a charge has no `payout_id`, `all_inclusive_fee` or `refunded_amount`
-     (it has `fixed_fee`, `discount_fee`, `net_amount`, `admin_fee`); the
-     arrived status is not yet seen; the charges list pages at 25. The first
-     payout is RM0.85 above its charges' net: HitPay waived the fee on the
-     account's first five transactions (founder; the five fees sum to
-     exactly RM0.85), so four orders' stored fees are high by RM0.84 in
-     total, a variance the import must show, not correct.
-     **Read 2026-12-09 (build-log 2026-12-09):** payout a366847d reached
-     the bank on 2026-12-08 at 18:37 by IBG (exactly RM424.51, founder) and
-     turned `paid` on 12-09 at 15:06, about 20 hours later; `reference`
-     stays null. So far: sales on day D, payout created D+2 at 09:30,
-     `arrival_date` D+3, money the same evening, `paid` the day after. The
-     arrived status is `paid`, and `arrival_date`, not the status change,
-     matches the bank. Payout 2 (arrival 12-09) was not in the bank by
-     21:00 that day.
-     **Designed 2026-12-10** ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md)
-     2026-12-10 addendum, build-log 2026-12-10): payouts 2 and 3 are both on
-     the Maybank statement on 12-09 at 21:51, so payout 3 arrived a day
-     before its `arrival_date`; neither `arrival_date` nor the `paid` change
-     is the statement date. The book date is the statement's, confirmed only
-     near a month end; the Payout Created webhook is dropped (the founder
-     need not tick it); charges page by `next_cursor` only.
-     **3b-1 built (2026-12-10, build-log):** the daily sync, `gateway_payouts`,
-     Confirm bank date, Accept, the close guard, gain/loss by row, the
-     alerts, the pack's payout columns; the API endpoints are there, the
-     admin screens are 3b-2. Released together with 3b-2.
-     **3b-2 built (2026-12-10, build-log):** the HitPay tab's payout list,
-     Sync now and Confirm bank date; Accept / undo on the settlement page;
-     the close's list of payouts to record.
 
 219. **Seller optimizer through the founder's Chrome (found 2026-12-09, designed and built 2026-12-10).**
      Since run 61 (2026-12-09 11:00 UTC), `member.digiflazz.com` answers
@@ -1375,6 +1327,7 @@ before building.
 
 ## Recently closed (full detail in `docs/build-log.md` or, before 2026-11-20, `docs/build-log-archive.md`; why in `docs/adr.md`)
 
+- **212** 2026-12-11: Touch 'n Go through HitPay and the gateway-neutral payment and settlement seams ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-04, 2026-12-05 and 2026-12-10 addenda): live since 2026-12-05; the payout sync released #1039, its KPI fix #1044. Payouts 1–3 recorded on their bank dates, payout 1's +RM0.85 fee waiver accepted with a note. Details: build-log 2026-12-04 to 2026-12-10.
 - **217** 2026-12-08: order payment receipt by email ([ADR-116](./adr/ADR-116-customer-order-notifications-over-whatsapp.md)): released #985 and #988, switched on 2026-12-06; the founder turned CHIP's "Notify customers about successful payments" off on 2026-12-08. Details: build-log 2026-12-06 and 2026-12-08.
 - **200** 2026-12-08: seller optimizer rollout ([ADR-146](./adr/ADR-146-digiflazz-seller-optimizer.md)): the founder retired the PC script and relies on the optimizer; 12 games on Auto, and the founder is switching on the 25 Digiflazz games without a policy. Rapid Reloads (@csrapidreloads) holds no SKU since 2026-12-01; PUBG in December 339 delivered, 1 failed. Details: build-log 2026-12-08.
 - **108** 2026-12-08: Turnstile hostnames for affiliate domains ([ADR-123](./adr/ADR-123-public-game-id-checker.md)): not built, by the founder's decision; a new affiliate custom domain is still added to the widget ("PekanGame Game ID Checker", 5 of 10 hostnames) by hand in Cloudflare, or the ID checker on that domain fails closed (checkout unaffected). Details: build-log 2026-12-08.
