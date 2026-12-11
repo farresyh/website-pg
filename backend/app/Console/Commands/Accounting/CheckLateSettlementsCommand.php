@@ -2,10 +2,12 @@
 
 namespace App\Console\Commands\Accounting;
 
+use App\Models\Order;
 use App\Services\Accounting\GatewayPayoutSyncService;
 use App\Services\Accounting\MonthEndPackLabels;
 use App\Services\Accounting\SettlementReconciliationService;
 use App\Services\Backup\BackupFailureAlerter;
+use App\Services\Order\PaymentStatus;
 use App\Services\Payment\WebhookSilence;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -31,8 +33,16 @@ class CheckLateSettlementsCommand extends Command
         }
 
         // ADR-022 2026-12-11 Curlec addendum, decision 15: a gateway paid only through the poll yesterday.
-        if (($silent = $webhooks->lines()) !== []) {
-            $alerter->alert('Payment webhook silent', implode("\n", $silent), 'Payments');
+        $silent = $webhooks->lines();
+        // Decision 10: a payment the gateway never answered for good (Curlec: `authorized` but never captured).
+        $stuck = Order::query()->where('payment_status', PaymentStatus::Pending->value)->whereNotNull('payment_ref')
+            ->where('created_at', '<=', now()->subHours((int) config('services.payment_reconciliation.flag_after_hours')))
+            ->orderBy('created_at')->pluck('order_number');
+        if ($stuck->isNotEmpty()) {
+            $silent[] = sprintf('%d order(s) still pending after %d hours: %s. Check each in its gateway; an authorised payment that is never captured is refunded by the gateway.', $stuck->count(), config('services.payment_reconciliation.flag_after_hours'), $stuck->implode(', '));
+        }
+        if ($silent !== []) {
+            $alerter->alert('Payments need attention', implode("\n", $silent), 'Payments');
         }
 
         if ($lines !== []) {

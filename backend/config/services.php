@@ -149,6 +149,19 @@ return [
         'connect_timeout' => (int) env('HITPAY_CONNECT_TIMEOUT_SECONDS', 5),
     ],
 
+    // ADR-022 2026-12-11 Curlec addendum: Touch 'n Go, GrabPay and Boost through S2S Redirect.
+    // The Middleware row wins per field (decision 20); these fill the rest.
+    'curlec' => [
+        'api_url' => env('CURLEC_API_URL', 'https://api.razorpay.com'),
+        'key_id' => env('CURLEC_KEY_ID'),
+        'key_secret' => env('CURLEC_KEY_SECRET'),
+        'webhook_secret' => env('CURLEC_WEBHOOK_SECRET'),
+        // Decision 7: the contact sent when the customer gave no phone (Membership, the Middleware Test).
+        'default_contact' => env('CURLEC_DEFAULT_CONTACT'),
+        'timeout' => (int) env('CURLEC_TIMEOUT_SECONDS', 15),
+        'connect_timeout' => (int) env('CURLEC_CONNECT_TIMEOUT_SECONDS', 5),
+    ],
+
     /**
      * ADR-087 — Admin Reports LLM Assistant. Gemini REST API
      * (generativelanguage.googleapis.com), Flash tier per decision 4

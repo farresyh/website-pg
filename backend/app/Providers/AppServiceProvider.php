@@ -33,6 +33,8 @@ use App\Services\Membership\PlunkMailer;
 use App\Services\OpenWa\OpenWaClient;
 use App\Services\Payment\Chip\ChipCredentialResolver;
 use App\Services\Payment\Chip\ChipGateway;
+use App\Services\Payment\Curlec\CurlecCredentials;
+use App\Services\Payment\Curlec\CurlecGateway;
 use App\Services\Payment\Fake\FakePaymentGateway;
 use App\Services\Payment\HitPay\HitPayCredentials;
 use App\Services\Payment\HitPay\HitPayGateway;
@@ -293,6 +295,25 @@ class AppServiceProvider extends ServiceProvider
             );
         });
 
+        // ADR-022 2026-12-11 Curlec addendum: Touch 'n Go, GrabPay and Boost. Faked for e2e like the others (decision 22).
+        $this->app->bind('payment-gateway.'.CurlecGateway::KEY, function ($app) {
+            if ($app->environment('e2e')) {
+                return new FakePaymentGateway;
+            }
+
+            $credentials = $app->make(CurlecCredentials::class)->resolve();
+
+            return new CurlecGateway(
+                apiUrl: $credentials['api_url'],
+                keyId: $credentials['key_id'],
+                keySecret: $credentials['key_secret'],
+                webhookSecret: $credentials['webhook_secret'],
+                defaultContact: $credentials['default_contact'],
+                timeoutSeconds: config('services.curlec.timeout'),
+                connectTimeoutSeconds: config('services.curlec.connect_timeout'),
+            );
+        });
+
         // ADR-022 2026-12-10 addendum: HitPay's payouts API, the settlement source of a "sync" gateway. Not in e2e (no network).
         if (! $this->app->environment('e2e')) {
             $this->app->bind('payout-source.hitpay', HitPayPayoutSource::class);
@@ -300,7 +321,7 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->singleton(PaymentGatewayFactory::class);
         // ADR-022 2026-12-04 addendum, decision 18: each gateway's credential declaration.
-        $this->app->tag([ChipCredentialResolver::class, HitPayCredentials::class], 'payment-gateway-credentials');
+        $this->app->tag([ChipCredentialResolver::class, HitPayCredentials::class, CurlecCredentials::class], 'payment-gateway-credentials');
         // ADR-136 decision 33: one resolver, so a test's fake model sticks.
         $this->app->singleton(ChatModels::class);
 

@@ -33,8 +33,9 @@ class PaymentHandoff extends Model
 
     /**
      * @param  array<string, string>|null  $fields
+     * @param  string|null  $token  one made earlier by newToken(), when the gateway was already given its return URL
      */
-    public static function remember(string $gateway, string $paymentRef, string $kind, string $target, ?array $fields = null, ?string $returnUrl = null): self
+    public static function remember(string $gateway, string $paymentRef, string $kind, string $target, ?array $fields = null, ?string $returnUrl = null, ?string $token = null): self
     {
         if ($existing = self::for($gateway, $paymentRef)) {
             return $existing;
@@ -42,7 +43,7 @@ class PaymentHandoff extends Model
 
         try {
             return self::query()->create([
-                'token' => Str::random(43),
+                'token' => $token ?? self::newToken(),
                 'gateway' => $gateway,
                 'payment_ref' => $paymentRef,
                 'kind' => $kind,
@@ -54,6 +55,12 @@ class PaymentHandoff extends Model
             // A concurrent replay wrote it first: theirs wins.
             return self::for($gateway, $paymentRef);
         }
+    }
+
+    /** At least 128 bits (43 base-62 characters ≈ 256): never guessable, never the order number. */
+    public static function newToken(): string
+    {
+        return Str::random(43);
     }
 
     public static function for(string $gateway, string $paymentRef): ?self
