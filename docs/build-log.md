@@ -3161,3 +3161,18 @@ On the founder's go-ahead: `staging` → `main`, merge `93b04b70`, carrying #104
 **Next.**
 1. The founder switches GrabPay on in Middleware and presses Test.
 2. The first real payment is followed end to end (the addendum's decision 2).
+
+## 2026-12-11 — Curlec ticket 108151: S2S on, cards off; S2S Redirect reaches Touch 'n Go
+
+**Curlec's reply (2026-12-11).** S2S is enabled on the account. Enabling it switched off card payments at account level. Curlec offered three set-ups: (1) S2S for FPX and e-wallets, no cards; (2) no S2S, with cards, FPX and e-wallets on Standard Checkout; (3) S2S and cards together, which needs a PCI-DSS certificate. PayPal is noted as not needed. Whether the `authenticate` URL goes straight to the wallet or bank awaits their team. **The founder replied choosing option 1**, and asked again about the URL and why DuitNow QR is still unavailable.
+
+**Account, read 2026-12-11** (`GET /v1/methods?key_id=…`; the same call with Basic auth and the secret answers "Authentication failed"). Cards off (`card`, `credit_card`, `debit_card` false, every network 0). FPX on, 42 banks. Wallets Boost, GrabPay and Touch 'n Go on. `duitnow_qr` false. `paypal` absent.
+
+**Live test, nothing paid (founder ran a scratch script; every payment below expires unpaid).**
+- `POST /v1/payments/create/json` (order + `method=wallet`, `wallet=touchngo`, customer `ip`, `user_agent`, `referer`) answered 200 with one `next` action, a `pg_router/v1/payments/{id}/authenticate` URL. Opened on an iPhone and on the Mac, that page showed only "Payment failed", while the payment stayed `created` with no error fields. It failed for both `pay_UAahJCALGtZZqD` and `pay_UAajZlBgEzihuX` (the second with the founder's own number and the same network). Only Curlec can say why.
+- `POST /v1/payments/create/redirect` with the same body (`pay_UAakikdiElYfeM`, order `order_UAakiPsRUmsy9j`) answered 200 with an HTML page. Its only navigation is a 0-second `meta refresh` to `m.tngdigital.com.my/s/cashier/…`. Its scripts are Curlec analytics and a mobile-SDK bridge, and it has no form. In iPhone Safari that URL opened TNG's cashier (LWF GROUP SDN BHD, RM1.00, "Open TNG eWallet app"), and the app showed Confirm Payment for `UAakikdiElYfeM`. Not paid.
+
+**Effect.**
+- Curlec's S2S Redirect meets [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-03 decision 4: the customer goes straight to the wallet. Since the page is only a redirect, a backend can send the customer to the wallet URL itself, the way HitPay's `direct_link` works. The second 2026-12-04 addendum's decision 3 assumed we would have to serve Curlec's HTML from our own domain. Checked for Touch 'n Go only; FPX and other wallets may answer differently.
+- With cards off on Curlec, item 214 (domestic cards) has only HitPay's drop-in left.
+- The founder chose to build Curlec for Touch 'n Go and GrabPay (1.5%, against HitPay's 1.9% and 2.0%). The design grill started the same day.
