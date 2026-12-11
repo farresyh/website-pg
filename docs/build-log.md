@@ -3276,3 +3276,15 @@ The storefront showed Boost with the old e-wallet lockup, which is CHIP's "Pay w
 - ShopeePay: Malaysian accounts show the QR on every device, mobile included; opening the Shopee app from checkout is not available in Malaysia. App-to-app is added to the open request with HitPay's product team, no date. Stays not planned.
 - PayLater by Grab: RM0.50 minimum per payment, no practical maximum on HitPay's side (up to RM999,999); the customer's own Grab PayLater limit applies. Still being checked by HitPay: approval time and webhook, our store-credit policy, whether the 6.5% includes SST, required wording/logo/terms at checkout, and point 4 (settlement, default risk, disputes, game credits) for PayLater by Grab and SPayLater.
 - The founder wants Grab PayLater. ADR-022's 2026-12-11 GrabPay addendum (decision 4) says it is not added, so it needs an addendum and grill; the switch-on waits on HitPay's point 4 in writing (§16 item 221).
+
+
+## 2026-12-11 — The surcharge follows each gateway's own fee rounding (#1056, ADR-024 2026-12-11 addendum)
+
+The Curlec check above found Curlec taking 1 sen more than we charged on 3 of its first 4 orders. The founder asked whether every gateway rounds the same way. Prod (read-only, paid orders since 2026-11-15, `gateway_fee_sen` against the rate on `final_amount`):
+- CHIP DuitNow 1%: half up, 840 of 840; our surcharge equalled CHIP's fee on all.
+- HitPay Touch 'n Go 1.9%: **down**, 130 of 130; we charged 1 sen more than HitPay took on 58 (e.g. `PG-SACDNUW1155T`: 41 vs 40).
+- Curlec Touch 'n Go 1.5%: **up**, 4 of 4; 1 sen short on 3.
+
+**Fix.** Each gateway declares its rounding (`PaymentGatewayCredentials::feeRounding()`), `PaymentMethodFeeResolver` carries it, and `CheckoutTotalService::grossedUpFee()` finds the exact fixed point in integer arithmetic. CHIP's fee is identical to the old code on 1.2 million cases. A new invariant test checks surcharge = the gateway's cut for all three roundings. Past orders are untouched (stored fees are never recomputed).
+
+**Gotcha.** The full local backend suite hits the 512 MB memory limit in an unrelated gallery test; CI ran it green.

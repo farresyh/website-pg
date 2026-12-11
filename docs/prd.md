@@ -749,7 +749,7 @@ stock through a Purchase Balance top-up. Switch history: build-log.
 
 Before it: #1044 (2026-12-11, GrabPay on HitPay). Details and prod checks: `build-log.md`.
 
-**On `staging`, not released:** #1054 (Curlec says when its keys are missing; Boost's own mark).
+**On `staging`, not released:** #1054 (Curlec says when its keys are missing; Boost's own mark), #1056 (the surcharge follows each gateway's own fee rounding, ADR-024 2026-12-11 addendum).
 
 **Not yet seen on prod:**
 - the first rebate month and claim (ADR-139, from 2026-12-01);
@@ -869,7 +869,7 @@ feature.** Every open item, sorted by what it needs to finish. Re-verify
 before building.
 
 **A. Buildable now: code, no new design**
-- **220** Curlec for Touch 'n Go, GrabPay and Boost ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-11 Curlec addenda). Released in #1052; the founder set it up and switched Touch 'n Go and GrabPay on 2026-12-11 (HitPay's rows off). Touch 'n Go is paid end to end (4 orders, webhook received, fee read back). Open: the first GrabPay payment; Boost on (its mark is #1054, on staging); the fee rounding gap (Curlec rounds its fee up, our surcharge rounds to the nearest sen, build-log 2026-12-11). PR B: `CurlecPayoutSource`, after 2–3 real settlements; until then the close guard blocks a month with Curlec payments.
+- **220** Curlec for Touch 'n Go, GrabPay and Boost ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-11 Curlec addenda). Released in #1052; the founder set it up and switched Touch 'n Go and GrabPay on 2026-12-11 (HitPay's rows off). Touch 'n Go is paid end to end (4 orders, webhook received, fee read back). Open: the first GrabPay payment; Boost on (its mark is #1054, on staging). The surcharge now follows each gateway's rounding (#1056, on staging; Curlec up, HitPay down, CHIP half up). PR B: `CurlecPayoutSource`, after 2–3 real settlements; until then the close guard blocks a month with Curlec payments.
 
 **B. Needs a short grill / ADR addendum first**
 - None open.
