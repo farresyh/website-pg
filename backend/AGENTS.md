@@ -29,9 +29,9 @@ Laravel-specific, loaded only when working inside `backend/`.
   (`gamevion.cloud`, ADR-137) but is unfunded and has no package on;
   resolved per-order by `supplier_id` via `SupplierAdapterFactory`, ADR-031)
   and `PaymentGateway`
-  (`ChipGateway` for FPX and DuitNow QR, `HitPayGateway` for Touch 'n Go
-  since 2026-12-05, `CurlecGateway` for Touch 'n Go, GrabPay and Boost
-  (built, its rows ship off); each payment method names its gateway and
+  (`ChipGateway` for FPX and DuitNow QR, `CurlecGateway` for Touch 'n Go
+  and GrabPay since 2026-12-11 (Boost built, off), `HitPayGateway` for the
+  same wallets as the fallback (rows off); each payment method names its gateway and
   `PaymentGatewayFactory` resolves it, ADR-022 2026-12-04 and 2026-12-11
   Curlec addenda). A gateway whose page has to be posted is sent through
   our own hand-off (`PaymentHandoff`), never its HTML.

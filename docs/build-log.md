@@ -3258,3 +3258,21 @@ The main CI's `docs-check` failed only on PRD §14's latest-release line, which 
 The founder ran the Middleware Test on the Curlec rows and got `invalid_contact`. Prod has no `payment_gateways` row for Curlec yet (no keys saved), and the gateway checked the contact before the keys, so the message named the wrong cause. `CurlecGateway::createPayment()` now answers `not_configured` first, naming the Middleware page.
 
 The storefront showed Boost with the old e-wallet lockup, which is CHIP's "Pay with CHIP" artwork (Touch 'n Go, GrabPay, ShopeePay). No e-wallet goes through CHIP, so that lockup is removed. Boost now uses its app icon as Boost publishes it on Google Play (the same mark Curlec's checkout shows), with rounded corners to match Touch 'n Go. An e-wallet with no mark of its own now shows the neutral wallet glyph.
+
+
+## 2026-12-11 — Wallets move to Curlec; first Curlec payments; HitPay's PayLater answers
+
+**The switch (founder).** After saving the Curlec keys (18:27 MYT) and a passing Middleware Test, the founder switched `tng_b` and `grab_b` on at 18:28 MYT, which turned HitPay's `tng_a` and `grab_a` off in the same step (ADR-022 Curlec addendum, decision 3). `boost_b` stays off. Reason: Curlec's 1.5% is below HitPay's 1.9% (Touch 'n Go) and 2% (GrabPay). HitPay stays the fallback, one switch away. This is the founder's choice for now, not a retirement of HitPay.
+
+**First payments (prod, read-only, 22:30 MYT).**
+- Touch 'n Go: 4 paid (`PG-HEPOCC9D3EXA`, `PG-MPZY4HVLIY9Y`, `PG-F1KRXEIKNELB`, `PG-HYFONSYZRBCG`), 1 failed. The webhook arrived (`last_paid_webhook_at` 21:27 MYT), and the fee is read back from Curlec.
+- GrabPay: 1 attempt (`PG-ZUWEVXXRZ5YU`), failed. No GrabPay payment has succeeded yet on either gateway.
+- `PG-5BKBKZRDY89Y` (`tng_b`, 18:12 MYT) was created before the keys were saved, so it has no `payment_ref` and stays Pending. That is the existing "stuck at Pending, retryable" state of a failed gateway call; unpaid, no money moved, no patch. #1054 makes the Test name the missing keys.
+- **Fee is consistent with no SST.** Curlec's fee is 1.5% of the amount **rounded up**: 40.56 → 61 sen, 86.98 → 131, 4.87 → 8, 43.48 → 66.
+
+**Finding: a 1 sen gap on most Curlec orders.** `CheckoutTotalService::grossedUpFee()` rounds the customer's surcharge to the nearest sen, settled on CHIP's rounding (ADR-024 2026-11-01 addendum). Curlec rounds up, so the surcharge was 1 sen below Curlec's fee on 3 of the 4 orders (130 vs 131, 7 vs 8, 65 vs 66). The fix is a per-gateway rounding rule in that one seam; it is money-critical, so it waits for the founder's go-ahead.
+
+**HitPay's reply (2026-12-11).**
+- ShopeePay: Malaysian accounts show the QR on every device, mobile included; opening the Shopee app from checkout is not available in Malaysia. App-to-app is added to the open request with HitPay's product team, no date. Stays not planned.
+- PayLater by Grab: RM0.50 minimum per payment, no practical maximum on HitPay's side (up to RM999,999); the customer's own Grab PayLater limit applies. Still being checked by HitPay: approval time and webhook, our store-credit policy, whether the 6.5% includes SST, required wording/logo/terms at checkout, and point 4 (settlement, default risk, disputes, game credits) for PayLater by Grab and SPayLater.
+- The founder wants Grab PayLater. ADR-022's 2026-12-11 GrabPay addendum (decision 4) says it is not added, so it needs an addendum and grill; the switch-on waits on HitPay's point 4 in writing (§16 item 221).
