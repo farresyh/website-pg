@@ -3229,3 +3229,16 @@ The founder asked for a full docs check before a new session. Each fact was re-r
 - **§14 additions:** what is on `staging` but not released, and that the box still waits for a reboot. Unattended upgrades on 2026-12-09 installed a new kernel; it runs 6.8.0-151 and `/var/run/reboot-required` is present.
 
 **Unchanged, re-checked.** Item 219 has no Chrome registered (`digiflazz_relay_devices` empty). Item 85 has no Membership reminder opt-in yet (`message_subscriptions` holds only `night_market`, 14). Closed months are September to November. Paid orders by gateway, all time: CHIP 1,597, HitPay 129 (storefront), plus 134 wallet orders through the bot.
+
+
+## 2026-12-11 — Seller relay installed; Dry runs stopped part-way; a relayed call is now kept until answered (ADR-146 2026-12-11 addendum)
+
+**Installed.** The founder loaded `seller-relay-extension/` (1.0.0) in a "PekanGame Bot" Chrome profile on their MacBook and registered it on `/middleware/seller-optimizer` (device 1, "MacBook"). Run 64 stopped at once on a Cloudflare check, which the founder passed by hand in the panel tab. Mode set to Dry run.
+
+**Dry runs stopped part-way.** Runs 65, 66 and 67 stopped with "Chrome stopped answering for 120 seconds" after 150, 87 and 15 SKUs (baseline: run 60, 2026-12-08, 1,261 SKUs, about 18 minutes). Between runs 65 and 66 the founder kept the panel tab always active in Chrome's Memory Saver settings; run 67 ran with DevTools open on the extension's service worker. Both still stopped. The extension kept polling with `ready`, its console showed no error, and prod's Laravel and nginx error logs had nothing. The error that ended the extension's loop was lost because every poll rewrote its one status line.
+
+**Cause and fix.** The poll took the call out of the cache, so a call the extension lost between taking it and posting its answer was gone for good. The run then waited 120 s and stopped. The poll now leaves the call until its answer arrives. The extension keeps its last answer in session storage, re-sends it after any restart, and never fetches an answered call twice. It also retries a failed post (1–8 s), restarts at once mid-run, gives each panel call 60 s, keeps the panel tab from being discarded, and keeps `lastError` apart from its status. A status-0 answer (a timeout or a refused call) now stops the run with Chrome's reason; before, `PanelRelay` could not build a response from it. Extension 1.0.1.
+
+**Also corrected.** "The next run carries on" was wrong: a stopped run's successor reads every SKU again from the first. The stop message and the alert say so now.
+
+**Next.** Release, then **Reload** the extension (admin shows 1.0.0 as outdated), and run a Dry run to the end of the list.
