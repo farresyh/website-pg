@@ -5,6 +5,7 @@ namespace Tests\Feature\Http\Controllers\Affiliate;
 use App\Models\Affiliate;
 use App\Models\AffiliateUser;
 use App\Models\Order;
+use App\Models\PaymentMethod;
 use App\Services\Ledger\LedgerService;
 use App\Support\MalaysiaTime;
 use Carbon\CarbonImmutable;
@@ -218,5 +219,22 @@ class AffiliateReportsTest extends TestCase
         $this->assertSame($report->json('summary.sales'), $dashboard->json('this_month.sales'));
         $this->assertSame($report->json('summary.orders'), $dashboard->json('this_month.orders'));
         $this->assertSame(1, $dashboard->json('today.orders'));
+    }
+
+    /** ADR-001 + ADR-022 2026-12-11 PayLater addendum, decision 10: one row per category, named by the backend, never which e-wallet. */
+    public function test_payment_methods_are_one_row_per_category_named_by_the_backend(): void
+    {
+        PaymentMethod::query()->create(['channel_code' => 'tng_b', 'method_key' => 'tng', 'label' => "Touch 'n Go eWallet", 'category' => 'ewallet', 'gateway' => 'curlec']);
+        PaymentMethod::query()->create(['channel_code' => 'grab_b', 'method_key' => 'grabpay', 'label' => 'GrabPay', 'category' => 'ewallet', 'gateway' => 'curlec']);
+        $mine = $this->affiliate('Mine');
+        $this->sale($mine, 1000, 'a@x.test')->update(['payment_method' => 'ewallet', 'channel_code' => 'tng_b']);
+        $this->sale($mine, 3000, 'b@x.test')->update(['payment_method' => 'ewallet', 'channel_code' => 'grab_b']);
+
+        $methods = $this->report($mine)->assertOk()->json('payment_methods');
+
+        $this->assertCount(1, $methods);
+        $this->assertSame('e-Wallet', $methods[0]['payment_method_label']);
+        $this->assertSame(2, $methods[0]['orders']);
+        $this->assertStringNotContainsString('GrabPay', json_encode($methods));
     }
 }

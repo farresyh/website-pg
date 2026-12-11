@@ -22,6 +22,7 @@ use App\Services\Payment\PaymentRequest;
 use App\Services\Pricing\CheckoutTotal;
 use App\Services\Pricing\CheckoutTotalService;
 use App\Services\Pricing\OrderPricingResolver;
+use App\Services\Pricing\PaymentAmountBelowMinimumException;
 use App\Services\Pricing\PaymentMethodFeeConfig;
 use App\Services\Pricing\PricingBasis;
 use App\Services\Pricing\PricingResolution;
@@ -600,7 +601,8 @@ final class CheckoutService
         int $standardSellingPriceSen,
         float $packageMarkupPercent,
         float $affiliateMarkupPct,
-        PaymentMethodFeeConfig $paymentFeeConfig,
+        // Null before a method is chosen: the preview then has no fee (PayLater addendum, decision 9).
+        ?PaymentMethodFeeConfig $paymentFeeConfig,
         ?int $membershipId,
         ?string $voucherCode,
         string $customerEmail,
@@ -631,14 +633,16 @@ final class CheckoutService
             : null;
         $pricing = $promo?->pricing ?? $pricing;
 
-        [, $total, $fullyCoveredByVoucher] = $this->computeTotal(
-            $pricing->sellingPriceSen,
-            $voucherCode,
-            $customerEmail,
-            $customerPhone,
-            $paymentFeeConfig,
-            $affiliateId,
-        );
+        $noFee = new PaymentMethodFeeConfig(percentageRate: 0.0, flatFeeSen: 0);
+        $channelAllowed = true;
+        try {
+            [, $total, $fullyCoveredByVoucher] = $this->computeTotal($pricing->sellingPriceSen, $voucherCode, $customerEmail, $customerPhone, $paymentFeeConfig ?? $noFee, $affiliateId);
+        } catch (PaymentAmountBelowMinimumException) {
+            // Decision 9: a preview never errors on the limit; it says the method does not fit,
+            // priced without its fee, and the picker clears it. Checkout itself refuses.
+            $channelAllowed = false;
+            [, $total, $fullyCoveredByVoucher] = $this->computeTotal($pricing->sellingPriceSen, $voucherCode, $customerEmail, $customerPhone, $noFee, $affiliateId);
+        }
 
         return new CheckoutTotalPreview(
             // Before the promo, so the customer sees the price, then "Jimat RMx" (V4).
@@ -649,6 +653,8 @@ final class CheckoutService
             voucherDiscountSen: $total->voucherDiscount,
             transactionFeeSen: $fullyCoveredByVoucher ? 0 : $total->transactionFee,
             finalAmountSen: $fullyCoveredByVoucher ? 0 : $total->finalAmount,
+            feeBaseSen: $total->feeBase,
+            channelAllowed: $channelAllowed,
         );
     }
 }

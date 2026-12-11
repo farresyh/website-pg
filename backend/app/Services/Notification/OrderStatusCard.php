@@ -3,6 +3,7 @@
 namespace App\Services\Notification;
 
 use App\Models\Order;
+use App\Models\PaymentMethod;
 use App\Models\PlatformSettings;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
@@ -44,7 +45,8 @@ final class OrderStatusCard
     private static function timeline(Order $order, string $player): array
     {
         $amount = 'RM'.number_format($order->final_amount / 100, 2);
-        $method = strtoupper((string) ($order->payment_method ?: ''));
+        // The method's name for people, as the email receipt says it (ADR-022 2026-12-11 PayLater addendum, decision 10).
+        $method = PaymentMethod::customerLabel($order->channel_code, $order->payment_method) ?? '';
         $paid = $amount.($method !== '' ? " via {$method}" : '');
 
         if ($order->payment_status === PaymentStatus::Failed) {

@@ -7,6 +7,7 @@ use App\Models\MembershipPlan;
 use App\Models\Order;
 use App\Models\PlatformSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Tests\Support\CheckoutControllerFixtures;
 use Tests\TestCase;
 
@@ -43,6 +44,8 @@ class CheckoutControllerPreviewTotalsTest extends TestCase
             'transaction_fee_sen' => 210,
             'final_amount_sen' => 710,
             'night_market_saving_sen' => 0,
+            'fee_base_sen' => 500,
+            'channel_allowed' => true,
         ]);
 
         // Parity check against the real charge for the identical inputs.
@@ -76,6 +79,8 @@ class CheckoutControllerPreviewTotalsTest extends TestCase
             'transaction_fee_sen' => 210,
             'final_amount_sen' => 510,
             'night_market_saving_sen' => 0,
+            'fee_base_sen' => 300,
+            'channel_allowed' => true,
         ]);
     }
 
@@ -103,6 +108,8 @@ class CheckoutControllerPreviewTotalsTest extends TestCase
             'transaction_fee_sen' => 0,
             'final_amount_sen' => 0,
             'night_market_saving_sen' => 0,
+            'fee_base_sen' => 0,
+            'channel_allowed' => true,
         ]);
     }
 
@@ -138,6 +145,8 @@ class CheckoutControllerPreviewTotalsTest extends TestCase
             'transaction_fee_sen' => 210,
             'final_amount_sen' => 1250,
             'night_market_saving_sen' => 0,
+            'fee_base_sen' => 1040,
+            'channel_allowed' => true,
         ]);
     }
 
@@ -151,5 +160,54 @@ class CheckoutControllerPreviewTotalsTest extends TestCase
             'package_id' => $package->id,
             'channel_code' => 'FPX_ABMB',
         ])->assertStatus(422);
+    }
+
+    /** ADR-022 2026-12-11 PayLater addendum, decision 9: with no method chosen, the preview has no fee and gives the fee base. */
+    public function test_preview_totals_without_a_channel_gives_the_fee_base_and_no_fee(): void
+    {
+        $this->bindGateway();
+        ['game' => $game, 'package' => $package] = $this->gameAndPackage(); // selling_price = 500
+
+        $this->postJson('/api/checkout/preview-totals', ['game_id' => $game->id, 'package_id' => $package->id])
+            ->assertOk()
+            ->assertJson(['fee_base_sen' => 500, 'transaction_fee_sen' => 0, 'final_amount_sen' => 500, 'channel_allowed' => true]);
+    }
+
+    /** Decisions 7–9: a method whose minimum the fee base misses is priced without its fee and reported as not allowed. */
+    public function test_preview_totals_reports_a_method_below_its_minimum_without_erroring(): void
+    {
+        $this->bindGateway();
+        $this->activeChannel('PAYLATER', ['category' => 'paylater', 'percentage_rate' => 6.5, 'flat_fee_sen' => 0, 'min_order_sen' => 2000]);
+        ['game' => $game, 'package' => $package] = $this->gameAndPackage(); // selling_price = 500
+
+        $this->postJson('/api/checkout/preview-totals', ['game_id' => $game->id, 'package_id' => $package->id, 'channel_code' => 'PAYLATER'])
+            ->assertOk()
+            ->assertJson(['fee_base_sen' => 500, 'transaction_fee_sen' => 0, 'final_amount_sen' => 500, 'channel_allowed' => false]);
+    }
+
+    /** Decisions 7–8: checkout refuses a charge below the method's minimum, before any order exists. */
+    public function test_checkout_refuses_a_method_below_its_minimum_and_creates_nothing(): void
+    {
+        $this->bindGateway();
+        $this->activeChannel('PAYLATER', ['category' => 'paylater', 'percentage_rate' => 6.5, 'flat_fee_sen' => 0, 'min_order_sen' => 2000]);
+        ['game' => $game, 'package' => $package] = $this->gameAndPackage(); // selling_price = 500
+
+        $this->postJson('/api/checkout', $this->payload($game, $package, ['channel_code' => 'PAYLATER']))
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.channel_code.0', 'This payment method needs at least RM20.00 after discounts. Please choose another method.');
+        $this->assertSame(0, Order::query()->count());
+    }
+
+    /** Decision 7: a full voucher cover never reaches a gateway, so a method's minimum never refuses it. */
+    public function test_a_full_voucher_cover_passes_a_methods_minimum(): void
+    {
+        $this->bindGateway();
+        $this->activeChannel('PAYLATER', ['category' => 'paylater', 'percentage_rate' => 6.5, 'flat_fee_sen' => 0, 'min_order_sen' => 2000]);
+        ['game' => $game, 'package' => $package] = $this->gameAndPackage(); // selling_price = 500
+        $this->voucher(['remaining' => 1000]);
+        Queue::fake();
+
+        $this->postJson('/api/checkout', $this->payload($game, $package, ['channel_code' => 'PAYLATER', 'voucher_code' => 'KRS-CHECKOUT-TEST']))->assertCreated();
+        $this->assertSame(0, Order::query()->firstOrFail()->final_amount);
     }
 }

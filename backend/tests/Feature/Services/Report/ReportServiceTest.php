@@ -350,9 +350,9 @@ class ReportServiceTest extends TestCase
         $this->assertSame(3000, $rows['ewallet|grab_a']['sales']);
         $this->assertSame(2, $rows['ewallet|grab_a']['orders_count']);
         $this->assertSame('GrabPay', $rows['ewallet|grab_a']['channel_label']);
-        $this->assertNull($rows['voucher|']['channel_label']);
+        $this->assertSame('Voucher (full cover)', $rows['voucher|']['channel_label']);
         $this->assertSame(500, $rows['voucher|']['sales']);
-        $this->assertNull($rows['fpx|']['channel_label']);
+        $this->assertSame('Online Banking (FPX)', $rows['fpx|']['channel_label']);
         $this->assertSame(1000, $rows['duitnow_qr|']['sales']);
         $this->assertSame(2, $rows['duitnow_qr|']['orders_count']);
         $this->assertCount(5, $rows);

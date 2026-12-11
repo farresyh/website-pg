@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\Payment\PaymentSurface;
 use App\Http\Requests\Checkout\CreateCheckoutRequest;
 use App\Http\Requests\Checkout\PreviewCheckoutTotalRequest;
 use App\Models\Affiliate;
@@ -40,6 +39,7 @@ use App\Services\Payment\Chip\FpxBankRedirect;
 use App\Services\Payment\PaymentGateway;
 use App\Services\Payment\PaymentGatewayFactory;
 use App\Services\Payment\PaymentReconciliationService;
+use App\Services\Payment\PaymentSurface;
 use App\Services\Pricing\PaymentMethodFeeResolver;
 use App\Services\Tracking\PurchaseEvent;
 use App\Services\Tracking\TrackingContextRecorder;
@@ -294,7 +294,7 @@ class CheckoutController extends Controller
                 affiliateMarkupPct: $terms['markup'],
                 tierMarkupPct: $terms['tier'],
                 affiliateId: $affiliate->id,
-                paymentFeeConfig: $this->fees->resolve($data['channel_code'], PaymentSurface::Storefront),
+                paymentFeeConfig: filled($data['channel_code'] ?? null) ? $this->fees->resolve($data['channel_code'], PaymentSurface::Storefront) : null,
                 membershipId: $membershipId,
                 voucherCode: $data['voucher_code'] ?? null,
                 customerEmail: $data['customer_email'] ?? '',
@@ -325,6 +325,9 @@ class CheckoutController extends Controller
             'final_amount_sen' => $preview->finalAmountSen,
             // ADR-141 decision 22: the card's saving against the normal price, in RM (0 without a card).
             'night_market_saving_sen' => $preview->nightMarketSavingSen,
+            // ADR-022 2026-12-11 PayLater addendum, decision 9: what each method's limit is compared with.
+            'fee_base_sen' => $preview->feeBaseSen,
+            'channel_allowed' => $preview->channelAllowed,
         ]);
     }
 
