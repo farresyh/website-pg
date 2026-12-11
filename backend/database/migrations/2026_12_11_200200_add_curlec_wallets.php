@@ -9,8 +9,8 @@ return new class extends Migration
      * ADR-022 2026-12-11 Curlec addendum, decisions 1–2 and 16: Touch 'n Go,
      * GrabPay and Boost through Curlec. All ship off; the same `method_key` as
      * the HitPay rows, so switching one on turns HitPay's off (decision 3);
-     * storefront and Membership only; 1.62% (1.5% plus an assumed 8% SST,
-     * set again in the panel once the first payment's `fee` is read).
+     * storefront and Membership only; 1.5%, Curlec's Basic rate with no SST
+     * on its fees (Curlec, 2026-12-11).
      */
     private const ROWS = [
         ['channel_code' => 'tng_b', 'method_key' => 'tng', 'label' => "Touch 'n Go eWallet"],
@@ -33,7 +33,7 @@ return new class extends Migration
                 'category' => 'ewallet',
                 'gateway' => 'curlec',
                 'is_active' => false,
-                'percentage_rate' => 1.62,
+                'percentage_rate' => 1.50,
                 'flat_fee_sen' => 0,
                 'offered_storefront' => true,
                 'offered_membership' => true,
