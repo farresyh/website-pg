@@ -581,7 +581,7 @@ Not modelled here; each ADR holds its own schema: the reseller rebate tables ([A
 | **Digiflazz** | Second supplier — Indonesian H2H aggregator (game and data SKUs) | **The only live supplier.** Prod key wired 2026-09-02, **funded 2026-09-15**, delivering real orders. IDR→MYR at the landed cost rate, what the deposit actually cost (ADR-134, revising ADR-033). Inbound `POST /api/webhooks/digiflazz` (HMAC-SHA1 `X-Hub-Signature` + IP allowlist). Topup has no rate limit; the full price list is limited to 1 call per 5 min (`rc 83`), per Digiflazz CS on 2026-09-29. Same-`ref_id` re-submit replays the stored outcome, which ADR-102's 2026-09-29 addendum relies on. ADR-030/067/069. |
 | **Supplier API(s) — general** | The Adapter contract all suppliers implement | Confirmed to vary significantly per supplier (auth, response envelopes, validation availability per-game, idempotency). All access goes through the Adapter layer (§6.21), resolved per-order by `supplier_id` (`SupplierAdapterFactory`, ADR-031). Onboarding a new supplier = a new adapter, enforced from MVP (ADR-006). |
 | **OpenWA** | WhatsApp gateway, two sessions. `reseller-bot` runs the Reseller Bot channel (`.order` / `.baki` / `.listharga` / `.topupbaki`; `.batalbaki` from ADR-135) and, since ADR-125, supplier-group posts and commands (`.done` / `.gagal` / `.pending`). `customer-support` (+60 11-4301 3150) sends customer voucher codes and opted-in Delivered receipts, and receives opt-in/`STOP`; a sender shown only as a privacy id (`@lid`) is answered in its own chat (ADR-116, 2026-11-01 addendum); the CS assistant reads its inbound chats to draft answers (ADR-136) | Self-hosted on the prod box, v0.30.3 since 2026-11-20 (upgrade history: build-log; runs from `~/openwa-deploy/releases/<tag>` with `data/` and `.env` shared, `~/OpenWA` a symlink to the live release, upgraded with `scripts/openwa-upgrade.sh`, ADR-114 2026-11-02 addendum; daemon runs `node dist/main`, no rebuild on restart; `data/` + `.env` backed up nightly to R2, encrypted, ADR-039 2026-10-22 addendum; `MESSAGE_RETENTION_DAYS=90` since 2026-10-25), Baileys engine, `AUTO_START_SESSIONS=true` since 2026-10-14 (sessions come back by themselves after a restart), `BAILEYS_MARK_ONLINE_ON_CONNECT=false` since 2026-10-17 (the paired phones keep their notifications). `SEND_PACING` is on (warm-up and cold caps) and `SIMULATE_TYPING` is on. Inbound `OpenWaWebhookController` (HMAC `X-OpenWA-Signature`) routes by `sessionId`. The CS key also answers the phone → `@lid` lookup (`GET /contacts/{number}/lid`, v0.27.1+). ADR-075/076/114/116. |
-| **Resend** | Transactional email — the order payment receipt (ADR-116 2026-12-06 addendum), membership OTP, receipts and renewal reminders, Night Market opening, partner-portal invites, domain-status mails, and ops alerts (backup failure, Horizon long-wait, stale FX rate). Every other customer order message goes by WhatsApp (ADR-116). Customer emails go out in the storefront brand's name from `noreply@pekangame.com` | API-based (`RESEND_API_KEY`, sending access). `pekangame.com` verified in Resend (Tokyo region); click and open tracking off. Replaced Plunk after Plunk disabled the project on 2026-12-12 (ADR-027 2026-12-12 addendum). ADR-027/068. |
+| **Resend** | Transactional email — the order payment receipt (ADR-116 2026-12-06 addendum), membership OTP, receipts and renewal reminders, Night Market opening, partner-portal invites, domain-status mails, and ops alerts (backup failure, Horizon long-wait, stale FX rate). Every other customer order message goes by WhatsApp (ADR-116). Customer emails go out in the storefront brand's name from `noreply@pekangame.com` | API-based (`RESEND_API_KEY`, sending access), Free plan: 3,000 a month, 100 a day (§16 item 223). `pekangame.com` verified in Resend (Tokyo region); click and open tracking off. Replaced Plunk after Plunk disabled the project on 2026-12-12 (ADR-027 2026-12-12 addendum). ADR-027/068. |
 | **Laravel Reverb** | Realtime broadcasting — order-status push, replaces application-level polling on the customer buy-flow | Self-hosted WebSocket server + Echo client. ADR-047, ADR-071 PR4. |
 | **Vercel** | Custom-domain provisioning for Affiliate whitelabel storefronts | `AffiliateDomainProvider` seam (Vercel / no-op). `affiliate_domains` table, self-serve onboarding, provider opacity in the portal; a domain may bring a `www` redirect twin (`redirects_to_domain_id`, ADR-060 second 2026-10-30 addendum). ADR-060 (reverses decision 3's Cloudflare-for-SaaS), ADR-078. |
 | **Anthropic (Claude)** | CS assistant drafts on the CS WhatsApp number (Claude Haiku 5.5, chosen in run #3) | [ADR-136](./adr/ADR-136-customer-support-assistant.md); the answer and judge models are set in the panel; the API does not train on inputs. |
@@ -707,7 +707,9 @@ is on its new API at `gamevion.cloud` (ADR-137) but switched off since
 (§16 item 162), and its API key was refused on 2026-11-24, so it needs a new key
 first. No customer order has ever been routed to it. Two manual (`pay_after`)
 suppliers are on: **Gamevion Manual** (Login Top-ups for Roblox, from its
-WhatsApp group, ADR-125) and the joki assignment pool (ADR-126).
+WhatsApp group, ADR-125) and the joki assignment pool (ADR-126). **Email** goes
+through **Resend** since 2026-12-12 (Plunk disabled the project that day), on the
+Free plan: 100 emails a day (§16 item 223).
 
 **Customers.**
 - **Storefront brands:** PekanGame (the primary brand); **OhahaStore** (`ohahastore.com`, owned, payments approved 2026-10-30); **PajoStore** (`pajostore.com`, a third-party affiliate, payments approved 2026-11-09; the founder confirmed with CHIP that it may collect payments, 2026-11-11); **SabiqMarket** (`sabiqmarket.com`, owned, created and payments approved 2026-12-01).
@@ -723,7 +725,7 @@ WhatsApp group, ADR-125) and the joki assignment pool (ADR-126).
 - **The CS assistant** (ADR-136) runs in **Shadow** since 2026-11-04: it drafts and never sends, until a category meets the Live gate (§16 item 158).
 - **Joki MLBB** (ADR-126): PekanGame's own switch is on but the global switch is off, so no brand sells joki (checked 2026-11-22).
 - **PekanClip** (ADR-148): sign-ups closed (`clipper_signups_open` off); launch checklist §16 item 203.
-- **Digiflazz seller optimizer** (ADR-146): 37 games on Auto (prod, 2026-12-09). Mode Dry run since 2026-12-11 (was `off` from 2026-12-10): Cloudflare blocks the server from the buyer panel, and the Chrome relay that replaces the server's direct calls is installed on the founder's Mac; its Dry runs stopped part-way: a lost call was fixed in extension 1.0.1 (released #1052), and a wiped answer on the server is fixed on `staging` (§16 item 219).
+- **Digiflazz seller optimizer** (ADR-146): 37 games on Auto (prod, 2026-12-09). Mode Dry run since 2026-12-11 (was `off` from 2026-12-10): Cloudflare blocks the server from the buyer panel, and the Chrome relay that replaces the server's direct calls is installed on the founder's Mac; its Dry runs stopped part-way: a lost call was fixed in extension 1.0.1 (released #1052), and a wiped answer on the server is fixed (released #1063, §16 item 219).
 - **Reseller dormancy** (ADR-142) is on since 2026-11-17: a reseller with no transaction is warned on day 4 and deactivated on day 7.
 - **The reseller rebate** (ADR-139): the first ladder is in effect since 2026-12-01.
 - **Storefront tracking** (ADR-151): PekanGame has GA4, Meta, TikTok and Clarity; no other brand has IDs (§16 item 209).
@@ -739,25 +741,24 @@ WhatsApp group, ADR-125) and the joki assignment pool (ADR-126).
 off; `tng_a` and `grab_a` off (HitPay, the fallback); `paylater_grab_a` off
 (HitPay, held until the dispute recording, §16 items 221 and 222); `fpx_b2b1`
 off. Still the same on 2026-12-12. No GrabPay payment has succeeded yet on
-either gateway; Touch 'n Go on Curlec has 8 paid orders. On 2026-11-05 CHIP's compliance team declined further methods
+either gateway; Touch 'n Go on Curlec has 10 paid orders (checked 2026-12-12 evening). On 2026-11-05 CHIP's compliance team declined further methods
 and said reseller or affiliate payment collection is not supported under our
 account; PekanGame's own sales stay supported, and the founder confirmed with
 CHIP that PajoStore may collect payments (2026-11-11). A reseller only buys
 stock through a Purchase Balance top-up. Switch history: build-log.
 
-**Latest release 2026-12-11 (`staging`→`main`, PR #1052, founder asked).** Merge `74c868f`, one migration (inserts the Curlec rows `tng_b`, `grab_b`, `boost_b`, off). It shipped:
-- #1048, #1049: Curlec PR A, item 220: the adapter, the gateway-neutral hand-off store with HitPay moved onto it, the webhook and close-guard rules; rows at 1.5%.
-- #1051: the seller relay keeps a call until Chrome answers it; extension 1.0.1 (ADR-146 2026-12-11 addendum, item 219).
-
-Before it: #1044 (2026-12-11, GrabPay on HitPay). Details and prod checks: `build-log.md`.
-
-**On `staging`, not released** (checked 2026-12-12):
+**Latest release 2026-12-12 (`staging`→`main`, PR #1063, founder asked; urgent: email was down).** Merge `dc4d8d8`, one migration (`min_order_sen` per payment method; inserts `paylater_grab_a`, off). It shipped:
+- #1062: every email through Resend instead of Plunk (Plunk disabled the project on 2026-12-12); a third-party brand's payment receipt carries no link (ADR-027 and ADR-116 2026-12-12 addenda).
 - #1054: Curlec says when its keys are missing; Boost's own mark.
 - #1056: the surcharge follows each gateway's own fee rounding (CHIP half up, HitPay down, Curlec up; ADR-024 2026-12-11 addendum).
-- #1058: Grab PayLater on HitPay (built, off), a minimum order per payment method, one payment-category seam; one migration.
+- #1058: Grab PayLater on HitPay (built, off), a minimum order per payment method, one payment-category seam.
 - #1059: the seller relay no longer wipes Chrome's answer (ADR-146 2026-12-12 addendum, item 219).
 - #1060: a payout is late two working days after its arrival date.
-- Docs: #1053, #1055, #1060 and this audit.
+- Docs: #1053, #1055, #1061.
+
+Before it: #1052 (2026-12-11, Curlec). Details and prod checks: `build-log.md`.
+
+**On `staging`, not released:** nothing.
 
 **Not yet seen on prod:**
 - the first rebate month and claim (ADR-139, from 2026-12-01);
@@ -824,7 +825,7 @@ Status: 🟢 built and in use · 🟡 built, not fully in use (the row says what
 | Customer Analytics (ANL-1..5) | 🟢 `/admin/customer-analytics`: customers grouped by email, with segments, a server-paged list and a detail page with order history and profit. | ADR-049, ADR-050, ADR-102 |
 | Membership (VIP, per-brand) | 🟢 Per-brand VIP with 2 fixed tiers: email-OTP identity, member pricing and quota (an order above the remaining quota gets the discount on the quota's share only; the catalog shows that same price), self-serve subscribe through the payment gateway, renewal reminder emails. Every customer email (OTP, receipt, reminder, Night Market) goes out in the brand's name; a queued one is retried, then alerted on Email. The WhatsApp reminder is built and switched off (§16 item 85). A Standard-price buyer on an owned brand sees what the top tier would have paid for that order (or the typical saving below a panel threshold) on the order status page once delivered, and in one line of the payment receipt email and WhatsApp receipt, each with a switch. Switch state: §14. | ADR-027, ADR-055, ADR-068, ADR-080 |
 | Night Market | 🟢 Weekly cards dealt from a customer's purchase history cut part of the markup (never below cost + 1.5%): one card per player account per package per week. The `/night-market` page, the Friday banner and opt-in messages; admin price labels and loss reporting. On for PekanGame and OhahaStore (§14). The order status page and receipts point Standard-price buyers to it. Six-week review: §16 item 187. | ADR-141, ADR-055 |
-| Customer notifications (WhatsApp) | 🟢 Sent from the OpenWA `customer-support` session: voucher codes, Delivered receipts to opted-in numbers, status cards and not-found replies, STOP/START. `@lid` chats are tied to their checkout phone. One outbox with idempotency, a reply lane, retries, health checks and alerts (Middleware → WhatsApp). One order message goes by email instead: the order payment receipt at Paid, in the brand's name, on every gateway and a voucher full cover, with its status on the admin order page; released and switched on (Settings → Platform). A third-party brand's receipt carries no link, only the order number and the CS number as text (ADR-116 2026-12-12; not released). All email goes through Resend (ADR-027 2026-12-12; not released). | ADR-075, ADR-116 |
+| Customer notifications (WhatsApp) | 🟢 Sent from the OpenWA `customer-support` session: voucher codes, Delivered receipts to opted-in numbers, status cards and not-found replies, STOP/START. `@lid` chats are tied to their checkout phone. One outbox with idempotency, a reply lane, retries, health checks and alerts (Middleware → WhatsApp). One order message goes by email instead: the order payment receipt at Paid, in the brand's name, on every gateway and a voucher full cover, with its status on the admin order page; released and switched on (Settings → Platform). A third-party brand's receipt carries no link, only the order number and the CS number as text (ADR-116 2026-12-12). All email goes through Resend (ADR-027 2026-12-12). | ADR-075, ADR-116 |
 | Customer-support assistant (CS WhatsApp) | 🟡 Shadow only: it drafts and never sends. Chats are kept masked in `cs_messages`; there is a knowledge book with nightly suggestions (`/admin/cs-knowledge`). `CsAnswerer` (Claude Haiku 5.5) drafts, and the drafts are graded nightly. Live (PR 4) is not built; it waits for a category to meet the Live gate (§16 item 158). | ADR-136 |
 | Reviews (REV-1..5) | 🟢 Guest review after Delivered, admin moderation, shown on the homepage marquee and each game page (brand-scoped). | ADR-053, ADR-082 |
 | Server patching | 🟢 The daily `server-patch-check` emails when PHP is behind its branch's latest release or the box waits for a reboot. PHP comes from packages.sury.org. | ADR-114, ADR-145 |
@@ -877,7 +878,7 @@ feature.** Every open item, sorted by what it needs to finish. Re-verify
 before building.
 
 **A. Buildable now: code, no new design**
-- **220** Curlec for Touch 'n Go, GrabPay and Boost ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-11 Curlec addenda). Released in #1052; the founder set it up and switched Touch 'n Go and GrabPay on 2026-12-11 (HitPay's rows off). Touch 'n Go is paid end to end (4 orders, webhook received, fee read back). Open: the first GrabPay payment; Boost on (its mark is #1054, on staging). The fee rounding gap (Curlec rounds its fee up, our surcharge rounded to the nearest sen) is fixed on `staging` by #1056 (build-log 2026-12-11 and 2026-12-12). PR B: `CurlecPayoutSource`, after 2–3 real settlements (Curlec settles T+2 working days at 1 PM; the first is due 2026-12-15); until then the close guard blocks a month with Curlec payments and the daily email says so. Open: whether Curlec emails customers a confirmation as "LWF GROUP SDN BHD".
+- **220** Curlec for Touch 'n Go, GrabPay and Boost ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-11 Curlec addenda). Released in #1052; the founder set it up and switched Touch 'n Go and GrabPay on 2026-12-11 (HitPay's rows off). Touch 'n Go is paid end to end (4 orders, webhook received, fee read back). Open: the first GrabPay payment; Boost on (its mark is #1054, on staging). The fee rounding gap (Curlec rounds its fee up, our surcharge rounded to the nearest sen) is fixed by #1056 (released #1063) (build-log 2026-12-11 and 2026-12-12). PR B: `CurlecPayoutSource`, after 2–3 real settlements (Curlec settles T+2 working days at 1 PM; the first is due 2026-12-15); until then the close guard blocks a month with Curlec payments and the daily email says so. Open: whether Curlec emails customers a confirmation as "LWF GROUP SDN BHD".
 
 **B. Needs a short grill / ADR addendum first**
 - None open.
@@ -890,6 +891,8 @@ before building.
 
 **D. Waiting on a trigger: don't build early**
 - **206** e-Invoicing: exempt below RM3M a year (accountant, 2026-12-09); revisit as annual turnover nears RM3M or when a reseller asks for an invoice. Details below.
+- **223** Resend stays on the Free plan (founder, 2026-12-12; [ADR-027](./adr/ADR-027-vip-membership.md) 2026-12-12 second addendum): 3,000 a month and 100 a day, and over the cap every email fails until the next day (OTP first). Prod: about 60 a day (7–11 Dec), but 1 and 2 Dec would have been about 116 and 104. Trigger: a day near 80 emails, a 429 from Resend in the log, or a campaign → Pro ($20 a month, no daily cap, 10 domains, which also allows third-party brands to send from their own domain, ADR-116 2026-12-12). Also open: Plunk's answer on which email it flagged; `PLUNK_*` can be removed from the prod `.env`.
+- **224** Receipt links for owned brands on their own domain ([ADR-116](./adr/ADR-116-customer-order-notifications-over-whatsapp.md) 2026-12-12 second addendum): the no-link rule follows `is_owned`, so only PajoStore's receipts lost their links; OhahaStore's and SabiqMarket's still link to their own domains from `noreply@pekangame.com`. Founder decides: extend the rule to every brand not on `pekangame.com` (a few lines), or send each brand from its own domain (Resend Pro, item 223).
 - **222** Record a PayLater dispute ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-12 dispute addendum; grilled Q1–Q14 and stress-tested, not built). Record dispute by hand; a Payer-refunded order counts as compensated; an open dispute holds the order's store credit; refunded closes only that order's share; its own ledger reason; account 4040; the deduction offsets the HitPay payout; PayLater storefront-only in code. Trigger: early January 2027, after the December close.
 - **221** HitPay wallets beyond Touch 'n Go (founder, 2026-12-11). HitPay's GrabPay row is off since the wallets moved to Curlec; its first-payment checks wait until it is used. **Grab PayLater is built, off** (ADR-022 2026-12-11 PayLater and 2026-12-12 addenda; §15 Payment Gateway). HitPay answered in writing on 2026-12-12: no default risk for us; disputes are deducted from our HitPay balance; game credits are Grab's call (we go ahead and switch off if Grab objects through HitPay); PajoStore may take it. Fee 6.5% flat, no SST; no maximum order. PayLater is held through the December close: item 222 (dispute recording, designed 2026-12-12) in early January, then the brands' refund-policy pages and Grab's display terms, one real payment, and a 4-week pilot on PekanGame only before the affiliates (ADR-022 2026-12-12 dispute addendum). ShopeePay stays QR only for Malaysia (no app-to-app; on HitPay's product list, no date) (build-log 2026-12-11 and 2026-12-12).
 - **202** Supplier cutoff and Price Sync revamp ([ADR-147](./adr/ADR-147-supplier-cutoff-and-price-sync-revamp.md)): the flap-churn review ran 2026-12-06 (no change needed); open only for the first real rc 58 hold. Details below.
@@ -900,7 +903,7 @@ before building.
 - **162** Gamevion v2 API, when the founder decides to use Gamevion ([ADR-137](./adr/ADR-137-gamevion-v2-api.md)); needs a new API key and item 177 first. Details below.
 - **177** Gamevion's price sync no longer fits its 300 s job; fix before Gamevion is switched back on. Details below.
 - **169** Send `max_price` to suppliers for reseller-wallet orders only ([ADR-137](./adr/ADR-137-gamevion-v2-api.md) 2026-11-07 and 2026-11-15 addenda): losses over RM20 in a Malaysia month or over RM5 on one order; the daily loss email says when.
-- **219** Seller optimizer through the founder's Chrome ([ADR-146](./adr/ADR-146-digiflazz-seller-optimizer.md) 2026-12-10 and 2026-12-11 addenda): installed on the founder's Mac, extension 1.0.1; Dry runs still stopped part-way: the server's wait wiped an answer stored mid-wait (2026-12-12 addendum, fix on `staging`); next, release, a full Dry run, then Live. Details below.
+- **219** Seller optimizer through the founder's Chrome ([ADR-146](./adr/ADR-146-digiflazz-seller-optimizer.md) 2026-12-10 and 2026-12-11 addenda): installed on the founder's Mac, extension 1.0.1; Dry runs still stopped part-way: the server's wait wiped an answer stored mid-wait (2026-12-12 addendum, released #1063); next, a full Dry run, then Live. Details below.
 - **160** An admin editor for an affiliate's default OG image (ADR-060 2026-11-03 addendum), when an affiliate asks.
 - **139** FPX bank-down status on the bank grid (ADR-130 decision 9), only if real payments show customers failing at a down bank; advisory and fail-open.
 - **4** Bot-host resize, when capacity calls for it.
@@ -1334,9 +1337,9 @@ before building.
      2026-12-11 addendum (extension 1.0.1), released 2026-12-11 (#1052).
      Runs 70–73 on 1.0.1 still stopped after 0–216 SKUs: the run's wait
      loop (`Cache::pull`) deleted an answer stored between its read and its
-     delete. Fixed by the ADR-146 2026-12-12 addendum (on `staging`; the
+     delete. Fixed by the ADR-146 2026-12-12 addendum (released #1063; the
      extension is unchanged).
-     Next: release, a Dry run compared with run #60 (1,261 SKUs),
+     Next: a Dry run compared with run #60 (1,261 SKUs),
      keep the Mac awake with Chrome open at the run times, then Live with a
      first run in daytime. Close when Live runs complete through Chrome for
      a week. Evidence: build-log 2026-12-09 to 2026-12-11.
