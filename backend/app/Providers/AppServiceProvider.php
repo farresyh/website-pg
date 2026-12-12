@@ -29,7 +29,7 @@ use App\Services\Affiliate\Domain\VercelDomainProvider;
 use App\Services\CircuitBreaker\CircuitBreaker;
 use App\Services\Fraud\CheckoutVelocityGuard;
 use App\Services\Llm\ChatModels;
-use App\Services\Membership\PlunkMailer;
+use App\Services\Mail\TransactionalMailer;
 use App\Services\OpenWa\OpenWaClient;
 use App\Services\Payment\Chip\ChipCredentialResolver;
 use App\Services\Payment\Chip\ChipGateway;
@@ -332,10 +332,10 @@ class AppServiceProvider extends ServiceProvider
         // (not a string-keyed factory slot like the multi-gateway
         // pattern above, which exists because Payment/Supplier
         // genuinely have several swappable implementations).
-        $this->app->bind(PlunkMailer::class, function () {
-            $config = config('services.plunk');
+        $this->app->bind(TransactionalMailer::class, function () {
+            $config = config('services.resend');
 
-            return new PlunkMailer(
+            return new TransactionalMailer(
                 baseUrl: $config['base_url'],
                 apiKey: (string) $config['api_key'],
                 fromEmail: $config['from_email'],
@@ -346,7 +346,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         // ADR-087 decision 4 — same single-vendor direct-class-binding
-        // pattern as PlunkMailer above. Faked for testing/e2e: a
+        // pattern as TransactionalMailer above. Faked for testing/e2e: a
         // text-to-SQL model call can't be asserted against, and must
         // never make a real, billed API call from the test suite.
         $this->app->bind(GeminiClient::class, function ($app) {
@@ -540,7 +540,7 @@ class AppServiceProvider extends ServiceProvider
         // `admin_users` row rather than one static config address.
         Event::listen(BackupHasFailed::class, [LogAndAlertBackupFailure::class, 'handleBackupHasFailed']);
         Event::listen(CleanupHasFailed::class, [LogAndAlertBackupFailure::class, 'handleCleanupHasFailed']);
-        // ADR-048 addendum (2026-09-29): Horizon long-wait → Plunk alert,
+        // ADR-048 addendum (2026-09-29): Horizon long-wait → email alert,
         // since Horizon's own mail notification can't reach anyone in prod.
         Event::listen(LongWaitDetected::class, [AlertOnLongQueueWait::class, 'handle']);
         // ADR-076 decision 5 — message 2 of the Bot channel's two-stage

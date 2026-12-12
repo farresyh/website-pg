@@ -5,8 +5,8 @@ namespace App\Services\Affiliate;
 use App\Models\AffiliateDomain;
 use App\Models\AffiliateUser;
 use App\Services\Auth\AccountOwnerType;
-use App\Services\Membership\PlunkMailer;
-use App\Services\Membership\PlunkSendException;
+use App\Services\Mail\MailSendException;
+use App\Services\Mail\TransactionalMailer;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Log;
  */
 final class PaymentsApprovedNotice
 {
-    public function __construct(private readonly PlunkMailer $mailer) {}
+    public function __construct(private readonly TransactionalMailer $mailer) {}
 
     public function send(AffiliateDomain $domain): void
     {
@@ -38,7 +38,7 @@ final class PaymentsApprovedNotice
                     'emails.payments-approved',
                     ['hostname' => $domain->hostname, 'url' => 'https://'.$domain->hostname],
                 );
-            } catch (PlunkSendException $e) {
+            } catch (MailSendException $e) {
                 Log::warning('Payments-approved email failed', ['domain_id' => $domain->id, 'error' => $e->getMessage()]);
             }
         }

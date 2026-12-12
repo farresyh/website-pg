@@ -17,7 +17,7 @@ class SendMembershipReceiptJobTest extends TestCase
     public function test_the_receipt_shows_the_malaysia_end_date_and_links_to_the_brand_membership_page(): void
     {
         config(['services.storefront.url' => 'https://pekangame.com']);
-        Http::fake(['*/v1/send' => Http::response(['success' => true], 200)]);
+        Http::fake(['*/emails' => Http::response(['success' => true], 200)]);
         $plan = MembershipPlan::query()->where('name', 'Tier 1')->firstOrFail();
 
         // 17:00 UTC on the 23rd is 01:00 on the 24th in Malaysia (ADR-068 2026-10-13 addendum, decision 12).
@@ -33,7 +33,7 @@ class SendMembershipReceiptJobTest extends TestCase
 
         SendMembershipReceiptJob::dispatchSync($membership->id, 'renewal', 1990);
 
-        Http::assertSent(fn ($request) => str_contains($request['body'], 'Sat, Oct 24, 2026')
-            && str_contains($request['body'], 'https://pekangame.com/membership'));
+        Http::assertSent(fn ($request) => str_contains($request['html'], 'Sat, Oct 24, 2026')
+            && str_contains($request['html'], 'https://pekangame.com/membership'));
     }
 }

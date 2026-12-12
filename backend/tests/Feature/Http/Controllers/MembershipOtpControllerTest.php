@@ -32,7 +32,7 @@ class MembershipOtpControllerTest extends TestCase
         // defaults on via the TestCase helper).
         $this->primaryAffiliate();
         PlatformSettings::current()->update(['membership_enabled' => true]);
-        Http::fake(['next-api.useplunk.com/*' => Http::response(['success' => true], 200)]);
+        Http::fake(['api.resend.com/*' => Http::response(['success' => true], 200)]);
     }
 
     public function test_send_generates_and_emails_a_code(): void
@@ -40,7 +40,7 @@ class MembershipOtpControllerTest extends TestCase
         $this->postJson('/api/membership/otp/send', ['email' => 'member@example.com'])->assertOk();
 
         $this->assertDatabaseHas('membership_otp_codes', ['email' => 'member@example.com']);
-        Http::assertSent(fn ($request) => $request['to'] === 'member@example.com');
+        Http::assertSent(fn ($request) => $request['to'] === ['member@example.com']);
     }
 
     public function test_send_rejects_an_invalid_email(): void
@@ -90,8 +90,8 @@ class MembershipOtpControllerTest extends TestCase
 
         // The plain code isn't persisted anywhere (hashed only) —
         // recover it the same way the real email would carry it, from
-        // Plunk's own captured (faked) request body.
-        $sentBody = Http::recorded()[0][0]['body'];
+        // the mail API's own captured (faked) request body.
+        $sentBody = Http::recorded()[0][0]['html'];
         preg_match('/\d{6}/', $sentBody, $matches);
         $plainCode = $matches[0];
 

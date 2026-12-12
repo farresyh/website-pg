@@ -34,13 +34,13 @@ class AffiliateDomainWwwTwinTest extends TestCase
     {
         parent::setUp();
 
-        Http::fake(); // Plunk
+        Http::fake(); // Resend
         $this->primaryAffiliate();
         $this->provider = new FakeAffiliateDomainProvider;
         $this->app->instance(AffiliateDomainProvider::class, $this->provider);
         $this->service = $this->app->make(AffiliateDomainService::class);
         config()->set('services.vercel.stuck_pending_days', 14);
-        config()->set('services.plunk.api_key', 'sk_test');
+        config()->set('services.resend.api_key', 'sk_test');
     }
 
     private function affiliate(string $name = 'Acme'): Affiliate
@@ -261,6 +261,6 @@ class AffiliateDomainWwwTwinTest extends TestCase
 
         $this->artisan('app:sync-affiliate-domain-status')->assertSuccessful();
 
-        Http::assertNotSent(fn ($request) => str_contains($request->url(), 'useplunk'));
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), 'api.resend.com'));
     }
 }

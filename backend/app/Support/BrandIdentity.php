@@ -7,7 +7,7 @@ use App\Models\AffiliateBranding;
 
 /**
  * The brand a customer sees in a message — the one lookup shared by
- * membership email (`PlunkMailer`) and WhatsApp (`CustomerNotificationService`),
+ * membership email (`TransactionalMailer`) and WhatsApp (`CustomerNotificationService`),
  * which used to resolve name and link separately (ADR-068 2026-10-13
  * addendum, decision 13).
  *

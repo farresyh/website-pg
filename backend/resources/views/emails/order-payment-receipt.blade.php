@@ -1,5 +1,5 @@
-@props(['orderNumber', 'paidAt', 'product', 'player', 'lines', 'total', 'opening', 'method', 'reviewNote' => null, 'preheader' => null, 'trackUrl', 'supportUrl' => null, 'promoLine' => null, 'seller' => null, 'collectorLine' => null, 'storeName' => 'PekanGame', 'logoUrl' => null, 'storeUrl' => null])
-<x-mail::message :storeName="$storeName" :logoUrl="$logoUrl" :storeUrl="$storeUrl" :preheader="$preheader">
+@props(['orderNumber', 'paidAt', 'product', 'player', 'lines', 'total', 'opening', 'method', 'reviewNote' => null, 'preheader' => null, 'links' => true, 'trackUrl' => null, 'supportUrl' => null, 'supportPhone' => null, 'promoLine' => null, 'seller' => null, 'collectorLine' => null, 'storeName' => 'PekanGame', 'logoUrl' => null, 'storeUrl' => null])
+<x-mail::message :storeName="$storeName" :logoUrl="$logoUrl" :storeUrl="$storeUrl" :preheader="$preheader" :links="$links">
 # Payment received
 
 Thanks for your order. {!! $opening !!}
@@ -24,9 +24,13 @@ Thanks for your order. {!! $opening !!}
 | **Total paid** | **{{ $total }}** |
 </x-mail::table>
 
+@if ($trackUrl)
 <x-mail::button :url="$trackUrl">
 Track your order
 </x-mail::button>
+@else
+To check your order, open the {{ $storeName }} website, go to Track Order and enter {{ $orderNumber }}.
+@endif
 
 @if ($promoLine)
 <x-mail::panel>
@@ -40,6 +44,8 @@ Track your order
 @endif
 @if ($supportUrl)
 Need help? [Chat with us on WhatsApp]({{ $supportUrl }}) and quote your order number.
+@elseif ($supportPhone)
+Need help? WhatsApp us at {{ $supportPhone }} and quote your order number.
 @endif
 
 <x-slot:subcopy>

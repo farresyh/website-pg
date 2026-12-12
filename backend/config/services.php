@@ -223,28 +223,21 @@ return [
         'revalidate_timeout' => (int) env('NEXT_REVALIDATE_TIMEOUT_SECONDS', 8),
     ],
 
-    /**
-     * ADR-027's 2026-08-29 addendum, decisions 27/29 — email OTP
-     * delivery for membership verification (Meta/WhatsApp evaluated and
-     * rejected on cost per Decision 27). Base URL confirmed live against
-     * Plunk's own API reference (docs.useplunk.com/api-reference/overview,
-     * 2026-08-29) — a secret key (sk_*), Bearer auth. A live
-     * external dependency (the key and the verified sender domains are
-     * provisioned in production).
-     */
     // ADR-151 decision 8: Meta Conversions API. Graph versions expire about
     // two years after release; bump this when Meta announces the end date.
     'meta_capi' => [
         'graph_version' => env('META_CAPI_GRAPH_VERSION', 'v24.0'),
     ],
 
-    'plunk' => [
-        'base_url' => env('PLUNK_BASE_URL', 'https://next-api.useplunk.com'),
-        'api_key' => env('PLUNK_API_KEY'),
-        'from_email' => env('PLUNK_FROM_EMAIL', 'noreply@pekangame.space'),
-        'from_name' => env('PLUNK_FROM_NAME', 'PekanGame'),
-        'timeout' => (int) env('PLUNK_TIMEOUT_SECONDS', 10),
-        'connect_timeout' => (int) env('PLUNK_CONNECT_TIMEOUT_SECONDS', 5),
+    // TransactionalMailer (ADR-027 2026-12-12 addendum: Resend). The sender
+    // domain must be verified in Resend; pekangame.com is (2026-12-12).
+    'resend' => [
+        'base_url' => env('RESEND_BASE_URL', 'https://api.resend.com'),
+        'api_key' => env('RESEND_API_KEY'),
+        'from_email' => env('RESEND_FROM_EMAIL', 'noreply@pekangame.com'),
+        'from_name' => env('RESEND_FROM_NAME', 'PekanGame'),
+        'timeout' => (int) env('RESEND_TIMEOUT_SECONDS', 10),
+        'connect_timeout' => (int) env('RESEND_CONNECT_TIMEOUT_SECONDS', 5),
     ],
 
     // Unofficial third-party MLBB validators (ADR-005 and its 2026-10-16

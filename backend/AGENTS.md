@@ -84,7 +84,7 @@ Laravel-specific, loaded only when working inside `backend/`.
   `customer_phone` is raw customer input and is never rewritten. Membership
   (OTP, receipt, renewal reminder) and Night Market's opening email also
   go by email, since a member is identified by email. Every customer email
-  goes through `PlunkMailer` in the brand's name, and a queued one uses
+  goes through `TransactionalMailer` (Resend) in the brand's name, and a queued one uses
   `RetriesCustomerEmail`. Both channels
   take the brand from `App\Support\BrandIdentity`. A manual supplier's
   WhatsApp group is told only through `SupplierGroupNotifier` (bot session,
@@ -133,7 +133,7 @@ Laravel-specific, loaded only when working inside `backend/`.
 
 ## Build & Test
 
-**Tests never use live credentials.** `backend/.env` holds the real Plunk, CHIP, Gamevion, Gemini,
+**Tests never use live credentials.** `backend/.env` holds the real Resend, CHIP, Gamevion, Gemini,
 Anthropic and proxy settings for local work. `phpunit.xml` and `phpunit.concurrency.xml` force them blank
 (the state CI is in), and `Tests\TestCase` calls `Http::preventStrayRequests()`, so a test that
 forgets to fake an outbound call fails instead of reaching the network. Before that, local runs

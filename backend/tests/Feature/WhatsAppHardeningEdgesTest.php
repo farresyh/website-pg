@@ -138,17 +138,17 @@ class WhatsAppHardeningEdgesTest extends TestCase
 
     public function test_a_stuck_message_emails_the_admins_once_per_half_hour(): void
     {
-        config(['services.plunk.api_key' => 'plunk-key', 'services.plunk.base_url' => 'http://plunk.test']);
+        config(['services.resend.api_key' => 're_test_key', 'services.resend.base_url' => 'http://mail.test']);
         AdminUser::factory()->create(['email' => 'boss@example.test', 'is_active' => true]);
         app(WhatsAppOutbox::class)->reply(WhatsAppOutbox::EVENT_BOT_ORDER_UPDATE, 'bot_order:1:delivered:0', 'g1@g.us', 'berjaya');
-        Http::fake(['plunk.test/*' => Http::response(['success' => true])]);
+        Http::fake(['mail.test/*' => Http::response(['success' => true])]);
 
         $this->travel(6)->minutes();
         $this->artisan('app:alert-whatsapp-outbox')->assertSuccessful();
         $this->artisan('app:alert-whatsapp-outbox')->assertSuccessful();
 
         Http::assertSentCount(1);
-        Http::assertSent(fn ($request) => $request['to'] === 'boss@example.test' && str_contains($request['subject'], 'WhatsApp'));
+        Http::assertSent(fn ($request) => $request['to'] === ['boss@example.test'] && str_contains($request['subject'], 'WhatsApp'));
     }
 
     public function test_the_portal_banner_signal_is_a_boolean_for_the_bot_only(): void

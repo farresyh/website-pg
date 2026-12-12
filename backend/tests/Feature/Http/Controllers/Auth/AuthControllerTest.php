@@ -66,8 +66,8 @@ class AuthControllerTest extends TestCase
      */
     public function test_login_locks_an_account_after_10_failures_from_any_ips(): void
     {
-        // The lockout alert goes out through Plunk; never let a test reach the real API (it once sent real emails).
-        Http::fake(['next-api.useplunk.com/*' => Http::response(['success' => true], 200)]);
+        // The lockout alert goes out through Resend; never let a test reach the real API (it once sent real emails).
+        Http::fake(['api.resend.com/*' => Http::response(['success' => true], 200)]);
         $admin = AdminUser::factory()->create(['password' => 'secret-password']);
 
         for ($i = 1; $i <= 10; $i++) {
@@ -80,7 +80,7 @@ class AuthControllerTest extends TestCase
             ->postJson('/api/login', ['email' => $admin->email, 'password' => 'secret-password'])
             ->assertStatus(429);
 
-        Http::assertSent(fn ($request) => str_contains($request->url(), 'useplunk.com') && str_contains($request['subject'] ?? '', 'Account locked'));
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'api.resend.com') && str_contains($request['subject'] ?? '', 'Account locked'));
 
         $this->travel(16)->minutes();
 

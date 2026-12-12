@@ -21,8 +21,8 @@ class NightMarketWeeklyAlertCommandTest extends TestCase
     {
         parent::setUp();
 
-        config(['services.plunk.api_key' => 'plunk-key', 'services.plunk.base_url' => 'http://plunk.test']);
-        Http::fake(['plunk.test/*' => Http::response(['success' => true])]);
+        config(['services.resend.api_key' => 're_test_key', 'services.resend.base_url' => 'http://mail.test']);
+        Http::fake(['mail.test/*' => Http::response(['success' => true])]);
         AdminUser::factory()->create(['email' => 'boss@example.test', 'is_active' => true]);
         PlatformSettings::current()->update(['night_market_alert_saving_sen' => 1000]);
 
@@ -45,7 +45,7 @@ class NightMarketWeeklyAlertCommandTest extends TestCase
     {
         $bodies = [];
         Http::assertSent(function (Request $request) use (&$bodies) {
-            $bodies[] = (string) ($request['body'] ?? '').' '.(string) ($request['subject'] ?? '');
+            $bodies[] = (string) ($request['html'] ?? '').' '.(string) ($request['subject'] ?? '');
 
             return true;
         });

@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * ADR-027 decision 2/3, narrowed by its 2026-08-29 addendum decision
- * 27: identity is email-keyed (OTP delivery moved to Plunk email, off
+ * 27: identity is email-keyed (OTP delivery moved to email, off
  * WhatsApp/phone) — one row per email, ever. `cycle_started_at` is the
  * rolling-30-day quota anchor (decision 7); `expires_at` is the
  * fee-paid-through date. Order-history linkage (decision 3) matches

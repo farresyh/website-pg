@@ -28,7 +28,7 @@ use Illuminate\Support\Str;
  * Both are `message_subscriptions` rows of purpose `night_market` (ADR-068
  * 2026-11-29 addendum; ADR-141 2026-11-29 addendum).
  *
- * Every send goes through the existing seams: PlunkMailer (queued, one job
+ * Every send goes through the existing seams: TransactionalMailer (queued, one job
  * per email) and CustomerNotificationService → the paced WhatsAppOutbox,
  * never a burst.
  */

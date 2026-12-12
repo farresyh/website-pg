@@ -8,8 +8,8 @@ use App\Jobs\SendNightMarketOpenEmailJob;
 use App\Models\Membership;
 use App\Models\MembershipPlan;
 use App\Services\Backup\BackupFailureAlerter;
-use App\Services\Membership\PlunkMailer;
-use App\Services\Membership\PlunkSendException;
+use App\Services\Mail\MailSendException;
+use App\Services\Mail\TransactionalMailer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -35,7 +35,7 @@ class RetriesCustomerEmailTest extends TestCase
     /** It used to log and drop a failed send; now the queue sees the failure and retries it. */
     public function test_a_failed_membership_receipt_send_is_thrown_for_the_queue_to_retry(): void
     {
-        Http::fake(['*/v1/send' => Http::response(['error' => 'down'], 503)]);
+        Http::fake(['*/emails' => Http::response(['error' => 'down'], 503)]);
         $plan = MembershipPlan::query()->where('name', 'Tier 1')->firstOrFail();
         $membership = Membership::query()->create([
             'affiliate_id' => $this->primaryAffiliate()->id,
@@ -47,9 +47,9 @@ class RetriesCustomerEmailTest extends TestCase
             'expires_at' => now()->addDays(30),
         ]);
 
-        $this->expectException(PlunkSendException::class);
+        $this->expectException(MailSendException::class);
 
-        (new SendMembershipReceiptJob($membership->id, 'subscription', 1990))->handle(app(PlunkMailer::class));
+        (new SendMembershipReceiptJob($membership->id, 'subscription', 1990))->handle(app(TransactionalMailer::class));
     }
 
     public function test_giving_up_alerts_the_admins_once_an_hour_per_email_kind(): void
@@ -62,7 +62,7 @@ class RetriesCustomerEmailTest extends TestCase
                 && $area === 'Email');
 
         $job = new SendMembershipReceiptJob(1, 'subscription', 1990);
-        $job->failed(new RuntimeException('Plunk send failed: HTTP 503'));
-        $job->failed(new RuntimeException('Plunk send failed: HTTP 503'));
+        $job->failed(new RuntimeException('Email send failed: HTTP 503'));
+        $job->failed(new RuntimeException('Email send failed: HTTP 503'));
     }
 }

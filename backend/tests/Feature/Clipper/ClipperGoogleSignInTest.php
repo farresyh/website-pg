@@ -35,7 +35,7 @@ class ClipperGoogleSignInTest extends TestCase
             'services.google_signin' => ['client_id' => 'gid.apps.googleusercontent.com', 'client_secret' => 'gs', 'redirect_uri' => 'http://localhost:8000/api/clipper/oauth/google/callback'],
             'services.clippers.url' => 'https://clippers.test',
             'services.turnstile.secret_key' => 'ts',
-            'services.plunk.api_key' => 'sk_test',
+            'services.resend.api_key' => 'sk_test',
         ]);
         Http::fake(fn (HttpRequest $r) => match (true) {
             str_contains($r->url(), 'oauth2.googleapis.com/token') => Http::response(['access_token' => 'g', 'id_token' => self::jwt($this->claims)]),
@@ -157,7 +157,7 @@ class ClipperGoogleSignInTest extends TestCase
         $user = AffiliateUser::query()->where('email', 'new.clipper@gmail.com')->sole();
         $this->assertNotNull($user->clipperOwner()->email_verified_at);
         $this->assertNull($user->password);
-        Http::assertNotSent(fn (HttpRequest $r) => str_contains($r->url(), 'plunk'));
+        Http::assertNotSent(fn (HttpRequest $r) => str_contains($r->url(), 'api.resend.com'));
     }
 
     public function test_a_new_email_is_refused_while_sign_ups_are_closed(): void

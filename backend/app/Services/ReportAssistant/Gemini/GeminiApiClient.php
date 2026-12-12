@@ -13,7 +13,7 @@ use RuntimeException;
  * for this endpoint — no bearer-header option), the request body is
  * `{contents: [{role, parts: [{text}]}], systemInstruction, generationConfig}`,
  * and the reply text is `candidates[0].content.parts[0].text`. Same
- * short-timeout discipline as ChipGateway/PlunkMailer — never left to
+ * short-timeout discipline as ChipGateway/TransactionalMailer — never left to
  * hang on an admin-facing chat request.
  */
 final class GeminiApiClient implements GeminiClient

@@ -733,7 +733,7 @@ class DigiflazzWebhookControllerTest extends TestCase
     /** ADR-102 2026-11-15 addendum: a late Sukses on a Failed combo leg is kept, alerted once, and blocks compensation. */
     public function test_a_late_sukses_on_a_failed_combo_leg_is_recorded_and_alerted_once(): void
     {
-        $this->plunk();
+        $this->fakeMail();
         [$order, $leg, $component] = $this->comboOrderWithPendingLeg(['delivery_status' => DeliveryStatus::Failed->value]);
         $leg->update(['status' => DeliveryStatus::Failed->value]);
         $data = ['ref_id' => $leg->reference_number, 'buyer_sku_code' => $component->supplier_package_ref, 'status' => 'Sukses', 'rc' => '00', 'sn' => 'SN-LATE', 'price' => 16102];
@@ -746,12 +746,12 @@ class DigiflazzWebhookControllerTest extends TestCase
         $this->assertSame([$order->id, $leg->id, SupplierOutcome::Success, $leg->reference_number], [$result->order_id, $result->order_delivery_leg_id, $result->outcome, $result->supplier_reference]);
         $this->assertTrue(Order::query()->withLateSupplierResult()->whereKey($order->id)->exists());
         Http::assertSentCount(1);
-        Http::assertSent(fn ($r) => str_contains($r['subject'], 'Late supplier result') && str_contains($r['body'], 'leg 1') && str_contains($r['body'], '16,102'));
+        Http::assertSent(fn ($r) => str_contains($r['subject'], 'Late supplier result') && str_contains($r['html'], 'leg 1') && str_contains($r['html'], '16,102'));
     }
 
     public function test_a_late_gagal_on_a_delivered_combo_leg_is_recorded_and_alerted_without_blocking(): void
     {
-        $this->plunk();
+        $this->fakeMail();
         [$order, $leg, $component] = $this->comboOrderWithPendingLeg(['delivery_status' => DeliveryStatus::Delivered->value]);
         $leg->update(['status' => DeliveryStatus::Delivered->value]);
 
@@ -787,7 +787,7 @@ class DigiflazzWebhookControllerTest extends TestCase
 
     public function test_a_sukses_on_a_superseded_reference_of_a_delivered_order_is_kept_and_alerted_as_delivered_twice(): void
     {
-        $this->plunk();
+        $this->fakeMail();
         $order = $this->orderWithSupersededReference(DeliveryStatus::Delivered);
         $data = $this->suksesData($order, ['ref_id' => 'REF-OLD', 'price' => 16102]);
 
@@ -798,36 +798,36 @@ class DigiflazzWebhookControllerTest extends TestCase
         $result = LateSupplierResult::query()->sole();
         $this->assertSame([$order->id, null, SupplierOutcome::Success, 'REF-OLD'], [$result->order_id, $result->order_delivery_leg_id, $result->outcome, $result->supplier_reference]);
         Http::assertSentCount(1);
-        Http::assertSent(fn ($r) => str_contains($r['subject'], 'Late supplier result') && str_contains($r['body'], 'delivered twice') && str_contains($r['body'], '-16,102'));
+        Http::assertSent(fn ($r) => str_contains($r['subject'], 'Late supplier result') && str_contains($r['html'], 'delivered twice') && str_contains($r['html'], '-16,102'));
     }
 
     public function test_a_sukses_on_a_superseded_reference_of_a_failed_order_holds_its_refunds(): void
     {
-        $this->plunk();
+        $this->fakeMail();
         $order = $this->orderWithSupersededReference(DeliveryStatus::Failed);
 
         $this->sendWebhook($this->suksesData($order, ['ref_id' => 'REF-OLD']))->assertOk()->assertJson(['message' => 'superseded reference']);
 
         $this->assertSame(DeliveryStatus::Failed, $order->fresh()->delivery_status);
         $this->assertTrue(Order::query()->withLateSupplierResult()->whereKey($order->id)->exists());
-        Http::assertSent(fn ($r) => str_contains($r['body'], 'an earlier reference REF-OLD') && str_contains($r['body'], 'before any refund'));
+        Http::assertSent(fn ($r) => str_contains($r['html'], 'an earlier reference REF-OLD') && str_contains($r['html'], 'before any refund'));
     }
 
     public function test_a_sukses_on_a_superseded_reference_while_the_order_is_in_flight_is_alerted_at_once(): void
     {
-        $this->plunk();
+        $this->fakeMail();
         $order = $this->orderWithSupersededReference(DeliveryStatus::Pending);
 
         $this->sendWebhook($this->suksesData($order, ['ref_id' => 'REF-OLD']))->assertOk()->assertJson(['message' => 'superseded reference']);
 
         $this->assertSame(DeliveryStatus::Pending, $order->fresh()->delivery_status);
         $this->assertSame(1, LateSupplierResult::query()->count());
-        Http::assertSent(fn ($r) => str_contains($r['body'], 'No further automatic attempt will be sent'));
+        Http::assertSent(fn ($r) => str_contains($r['html'], 'No further automatic attempt will be sent'));
     }
 
     public function test_a_gagal_on_a_superseded_reference_is_acknowledged_without_evidence(): void
     {
-        $this->plunk();
+        $this->fakeMail();
         $order = $this->orderWithSupersededReference(DeliveryStatus::Delivered);
 
         $this->sendWebhook($this->suksesData($order, ['ref_id' => 'REF-OLD', 'status' => 'Gagal', 'rc' => '02', 'sn' => '']))
@@ -850,7 +850,7 @@ class DigiflazzWebhookControllerTest extends TestCase
 
     public function test_a_sukses_on_a_superseded_combo_leg_reference_is_kept_against_the_leg(): void
     {
-        $this->plunk();
+        $this->fakeMail();
         [$order, $leg, $component] = $this->comboOrderWithPendingLeg(['delivery_status' => DeliveryStatus::Delivered->value]);
         $leg->update(['status' => DeliveryStatus::Delivered->value, 'reference_number' => 'REF-DGF-COMBO-1-L1-NEW']);
         SupplierReference::register($leg->supplier_id, 'REF-DGF-COMBO-1-L1', $order->id, $leg->id, $component->supplier_package_ref);
@@ -861,13 +861,13 @@ class DigiflazzWebhookControllerTest extends TestCase
         $result = LateSupplierResult::query()->sole();
         $this->assertSame([$order->id, $leg->id, 'REF-DGF-COMBO-1-L1'], [$result->order_id, $result->order_delivery_leg_id, $result->supplier_reference]);
         $this->assertSame(DeliveryStatus::Delivered, $leg->fresh()->status);
-        Http::assertSent(fn ($r) => str_contains($r['body'], 'delivered twice') && str_contains($r['body'], 'leg 1'));
+        Http::assertSent(fn ($r) => str_contains($r['html'], 'delivered twice') && str_contains($r['html'], 'leg 1'));
     }
 
-    private function plunk(): void
+    private function fakeMail(): void
     {
-        config(['services.plunk.api_key' => 'plunk-key', 'services.plunk.base_url' => 'http://plunk.test']);
-        Http::fake(['plunk.test/*' => Http::response(['success' => true])]);
+        config(['services.resend.api_key' => 're_test_key', 'services.resend.base_url' => 'http://mail.test']);
+        Http::fake(['mail.test/*' => Http::response(['success' => true])]);
         AdminUser::factory()->create(['email' => 'boss@example.test', 'is_active' => true]);
     }
 }
