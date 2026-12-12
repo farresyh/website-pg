@@ -713,7 +713,7 @@ WhatsApp group, ADR-125) and the joki assignment pool (ADR-126).
 - **Storefront brands:** PekanGame (the primary brand); **OhahaStore** (`ohahastore.com`, owned, payments approved 2026-10-30); **PajoStore** (`pajostore.com`, a third-party affiliate, payments approved 2026-11-09; the founder confirmed with CHIP that it may collect payments, 2026-11-11); **SabiqMarket** (`sabiqmarket.com`, owned, created and payments approved 2026-12-01).
 - **Reseller wallet:** active: AyrisShop (orders the most), JA Gaming and FixFast (test). Deactivated as dormant (ADR-142): Naeem Industries (2026-11-24) and KZMartMY (2026-11-28).
 - **Test accounts:** **FixFast** (a reseller; its login was given to CHIP for its review) and **FixFast Demo** (an affiliate on `fixfastapp.com`, payments not approved). All-time counts include the founder's early tests.
-- **Snapshot (prod, 2026-12-06):** 1,407 paid retail orders from 713 customer emails (PajoStore 692, PekanGame 386, OhahaStore 245, SabiqMarket 80, FixFast Demo 4); 125 paid wallet orders; 19 active members; paid orders by gateway: CHIP 1,397, HitPay 10. These numbers live only here; refresh the line rather than restating them elsewhere.
+- **Snapshot (prod, 2026-12-12):** 1,766 paid retail orders from 869 customer emails (PajoStore 887, PekanGame 460, OhahaStore 271, SabiqMarket 144, FixFast Demo 4); 134 paid wallet orders; 24 active members; paid retail orders by gateway: CHIP 1,627, HitPay 130, Curlec 8 (one more is covered in full by a voucher). These numbers live only here; refresh the line rather than restating them elsewhere.
 
 **Switched on by the founder.**
 - **Membership** is on (PekanGame and OhahaStore, checked 2026-11-22; an affiliate never has it). Its WhatsApp reminder is off (§16 item 85).
@@ -729,15 +729,17 @@ WhatsApp group, ADR-125) and the joki assignment pool (ADR-126).
 - **Storefront tracking** (ADR-151): PekanGame has GA4, Meta, TikTok and Clarity; no other brand has IDs (§16 item 209).
 - **Storefront facts** (ADR-140, Settings → Customers & orders): delivery "Average delivery: 1–5 minutes", WhatsApp support "11 am - 2 am daily".
 
-**KOL campaigns** (ADR-118): 11 running (checked 2026-12-06): 2ez4Jepv, Mik4ca, KLuq, KuruKuru, Achai, AIM, iNaoki, Smooth, CACEIS, Syuki and CIWING. Codes, fees and statements: Admin → Customers → Campaigns. Scorecard settings: target CAC RM15, 2-month trial.
+**KOL campaigns** (ADR-118): 11 running (checked 2026-12-12): 2ez4Jepv, Mik4ca, KLuq, KuruKuru, Achai, AIM, iNaoki, Smooth, CACEIS, Syuki and CIWING, beside the not-ended "PekanGame (Demo)". Codes, fees and statements: Admin → Customers → Campaigns. Scorecard settings: target CAC RM15, 2-month trial.
 
 **Accounting:** September, October and November 2026 are closed (November on 2026-12-04: operating profit RM4,205.27 allocated; the −RM10.94 gap is carried from September's cutover, no new gap).
 
 **Payment methods (checked read-only on prod 2026-12-11 22:30 MYT):** `fpx` and
 `dnqr` (DuitNow QR) on (CHIP); `tng_b` (Touch 'n Go) and `grab_b` (GrabPay) on
 (Curlec, 1.5%, switched on 18:28 MYT after a passing Middleware Test); `boost_b`
-off; `tng_a` and `grab_a` off (HitPay, the fallback); `fpx_b2b1` off. No GrabPay
-payment has succeeded yet on either gateway (one unpaid attempt each). On 2026-11-05 CHIP's compliance team declined further methods
+off; `tng_a` and `grab_a` off (HitPay, the fallback); `paylater_grab_a` off
+(HitPay, held until the dispute recording, §16 items 221 and 222); `fpx_b2b1`
+off. Still the same on 2026-12-12. No GrabPay payment has succeeded yet on
+either gateway; Touch 'n Go on Curlec has 8 paid orders. On 2026-11-05 CHIP's compliance team declined further methods
 and said reseller or affiliate payment collection is not supported under our
 account; PekanGame's own sales stay supported, and the founder confirmed with
 CHIP that PajoStore may collect payments (2026-11-11). A reseller only buys
@@ -749,7 +751,13 @@ stock through a Purchase Balance top-up. Switch history: build-log.
 
 Before it: #1044 (2026-12-11, GrabPay on HitPay). Details and prod checks: `build-log.md`.
 
-**On `staging`, not released:** #1054 (Curlec says when its keys are missing; Boost's own mark).
+**On `staging`, not released** (checked 2026-12-12):
+- #1054: Curlec says when its keys are missing; Boost's own mark.
+- #1056: the surcharge follows each gateway's own fee rounding (CHIP half up, HitPay down, Curlec up; ADR-024 2026-12-11 addendum).
+- #1058: Grab PayLater on HitPay (built, off), a minimum order per payment method, one payment-category seam; one migration.
+- #1059: the seller relay no longer wipes Chrome's answer (ADR-146 2026-12-12 addendum, item 219).
+- #1060: a payout is late two working days after its arrival date.
+- Docs: #1053, #1055, #1060 and this audit.
 
 **Not yet seen on prod:**
 - the first rebate month and claim (ADR-139, from 2026-12-01);
@@ -772,7 +780,7 @@ hosts 308-redirect to it since 2026-10-08). `api.`, `admin.`, `reseller.`,
 **Infrastructure:**
 - Backend runs on the `pekangame-prod-lwf` DigitalOcean droplet, with the
   managed MySQL cluster `topup-prod-mysql` (2 GiB since 2026-12-06, ADR-144) in the same DO team (ADR-114).
-- The box waits for a reboot (checked 2026-12-11): unattended upgrades on 2026-12-09 installed a new kernel, and it still runs 6.8.0-151. The founder does it in a patch window (ADR-145 runbook).
+- The box waits for a reboot (checked 2026-12-12): unattended upgrades on 2026-12-09 installed a new kernel, and it still runs 6.8.0-151. The founder does it in a patch window (ADR-145 runbook).
 - The 4 frontends are on Vercel in `sin1`.
 - Cloudflare sits in front of `api.`.
 
@@ -850,7 +858,7 @@ the whole admin (ADR-104 2026-12-08 addendum).
 
 # 16. Open Items & Backlog
 
-**Last full re-check: 2026-12-11, in the docs audit after #1049.** The
+**Last full re-check: 2026-12-12, in the docs audit after #1060.** The
 dated history of earlier re-checks is in `build-log-archive.md` ("PRD §16 text
 moved 2026-11-11") and in each `build-log.md` docs-audit entry. This list
 holds only **open** items. "Next up" is the one place they are sorted, one
@@ -869,7 +877,7 @@ feature.** Every open item, sorted by what it needs to finish. Re-verify
 before building.
 
 **A. Buildable now: code, no new design**
-- **220** Curlec for Touch 'n Go, GrabPay and Boost ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-11 Curlec addenda). Released in #1052; the founder set it up and switched Touch 'n Go and GrabPay on 2026-12-11 (HitPay's rows off). Touch 'n Go is paid end to end (4 orders, webhook received, fee read back). Open: the first GrabPay payment; Boost on (its mark is #1054, on staging); the fee rounding gap (Curlec rounds its fee up, our surcharge rounds to the nearest sen, build-log 2026-12-11). PR B: `CurlecPayoutSource`, after 2–3 real settlements (Curlec settles T+2 working days at 1 PM; the first is due 2026-12-15); until then the close guard blocks a month with Curlec payments and the daily email says so. Open: whether Curlec emails customers a confirmation as "LWF GROUP SDN BHD".
+- **220** Curlec for Touch 'n Go, GrabPay and Boost ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-11 Curlec addenda). Released in #1052; the founder set it up and switched Touch 'n Go and GrabPay on 2026-12-11 (HitPay's rows off). Touch 'n Go is paid end to end (4 orders, webhook received, fee read back). Open: the first GrabPay payment; Boost on (its mark is #1054, on staging). The fee rounding gap (Curlec rounds its fee up, our surcharge rounded to the nearest sen) is fixed on `staging` by #1056 (build-log 2026-12-11 and 2026-12-12). PR B: `CurlecPayoutSource`, after 2–3 real settlements (Curlec settles T+2 working days at 1 PM; the first is due 2026-12-15); until then the close guard blocks a month with Curlec payments and the daily email says so. Open: whether Curlec emails customers a confirmation as "LWF GROUP SDN BHD".
 
 **B. Needs a short grill / ADR addendum first**
 - None open.
@@ -882,7 +890,8 @@ before building.
 
 **D. Waiting on a trigger: don't build early**
 - **206** e-Invoicing: exempt below RM3M a year (accountant, 2026-12-09); revisit as annual turnover nears RM3M or when a reseller asks for an invoice. Details below.
-- **221** HitPay wallets beyond Touch 'n Go (founder, 2026-12-11). HitPay's GrabPay row is off since the wallets moved to Curlec; its first-payment checks wait until it is used. **Grab PayLater is built, off** (ADR-022 2026-12-11 PayLater and 2026-12-12 addenda; §15 Payment Gateway). HitPay answered in writing on 2026-12-12: no default risk for us; disputes are deducted from our HitPay balance; game credits are Grab's call (we go ahead and switch off if Grab objects through HitPay); PajoStore may take it. Fee 6.5% flat, no SST; no maximum order. Before switching on: record a dispute (close the order's voucher, book the deduction; its own grill), the brands' refund-policy pages, Grab's display terms; then one real payment. ShopeePay stays QR only for Malaysia (no app-to-app; on HitPay's product list, no date) (build-log 2026-12-11 and 2026-12-12).
+- **222** Record a PayLater dispute ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-12 dispute addendum; grilled Q1–Q14 and stress-tested, not built). Record dispute by hand; a Payer-refunded order counts as compensated; an open dispute holds the order's store credit; refunded closes only that order's share; its own ledger reason; account 4040; the deduction offsets the HitPay payout; PayLater storefront-only in code. Trigger: early January 2027, after the December close.
+- **221** HitPay wallets beyond Touch 'n Go (founder, 2026-12-11). HitPay's GrabPay row is off since the wallets moved to Curlec; its first-payment checks wait until it is used. **Grab PayLater is built, off** (ADR-022 2026-12-11 PayLater and 2026-12-12 addenda; §15 Payment Gateway). HitPay answered in writing on 2026-12-12: no default risk for us; disputes are deducted from our HitPay balance; game credits are Grab's call (we go ahead and switch off if Grab objects through HitPay); PajoStore may take it. Fee 6.5% flat, no SST; no maximum order. PayLater is held through the December close: item 222 (dispute recording, designed 2026-12-12) in early January, then the brands' refund-policy pages and Grab's display terms, one real payment, and a 4-week pilot on PekanGame only before the affiliates (ADR-022 2026-12-12 dispute addendum). ShopeePay stays QR only for Malaysia (no app-to-app; on HitPay's product list, no date) (build-log 2026-12-11 and 2026-12-12).
 - **202** Supplier cutoff and Price Sync revamp ([ADR-147](./adr/ADR-147-supplier-cutoff-and-price-sync-revamp.md)): the flap-churn review ran 2026-12-06 (no change needed); open only for the first real rc 58 hold. Details below.
 - **178** SEO Search Console: the last check is 2027-01-06 (the +4-week check ran 2026-12-09) ([ADR-140](./adr/ADR-140-seo-meta-strategy-and-game-content.md)). Details below.
 - **187** Night Market's six-week success check (ADR-141 decision 29), due about 2027-01-09. Details below.
