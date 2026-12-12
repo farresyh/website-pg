@@ -3312,3 +3312,13 @@ The storefront showed Boost with the old e-wallet lockup, which is CHIP's "Pay w
 **Considered and dropped.** Storing only the answer to the current call (to stop the extension's idle re-send keeping one ~30 KB stale answer alive): it would drop the retry of an answer whose first post died between withdrawing the call and storing the answer. Kept as is (addendum decision 3).
 
 **Not done.** Resume or immediate retry of a stopped run: decided only if runs still stop after release.
+
+## 2026-12-12 — PayLater: HitPay's written answers and the founder's decisions; payout alerts count working days (ADR-022 2026-12-12 addendum)
+
+**HitPay (2026-12-12, email).** Default risk is Grab's or Shopee's. A dispute decided for the customer is deducted from our HitPay balance, and Grab may ask for a refund even when the customer was offered store credit. Game credits are reviewed case by case; Grab can switch PayLater off for cash-out or resale. Approval happens in the Grab app; `payment_request.completed` only on success; refunds from the dashboard or API about 2 days after payment. Affiliate storefronts on their own domains (PajoStore) may use it through our account. Display terms: HitPay is asking Grab.
+
+**Founder's decisions.** Go ahead on HitPay's switch-on and switch off if Grab objects; the 6.5% is flat with no SST; no maximum order (PayLater buyers spread larger purchases: 343 of 1,896 paid orders in the last 90 days were above RM100, the largest RM684). PayLater stays off until a dispute can be recorded: the realistic case is a failed order (66 of 1,896, 3.5%) whose buyer holds a store-credit voucher and still wins a refund from Grab, and a `customer_cash` voucher cannot be revoked today.
+
+**Payout alert.** HitPay payouts due Friday 2026-12-11 (Selangor holiday) and Saturday 2026-12-12 were still `request_pending` at the last sync. The "not paid two days after its arrival date" line counted calendar days and would have emailed a false alarm on Monday 2026-12-14. It now counts two working days (`addWeekdays(2)`); a weekday public holiday can still alert early. Test: a Friday-due payout is not late on Tuesday and is late on Wednesday.
+
+**Curlec (read from its dashboard).** Settlement T+2 working days at 1 PM, bank holidays excluded, so the first settlement is due Tuesday 2026-12-15. The daily "Payments not settled — Curlec: 8 paid payment(s) whose settlements cannot be read yet" email is the close guard and repeats until PR B (`CurlecPayoutSource`). The "Payment successful" emails to business@pekangame.com are Curlec's merchant notice, one per payment; the setting is only the recipient address. Open: whether Curlec also emails the customer under the brand "LWF GROUP SDN BHD".

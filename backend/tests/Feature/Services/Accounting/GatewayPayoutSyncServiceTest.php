@@ -294,4 +294,17 @@ class GatewayPayoutSyncServiceTest extends TestCase
         // The books are never reversed by the sync.
         $this->assertSame(1, PaymentSettlement::query()->count());
     }
+
+    /** Banks pay out on working days: a payout due on a Friday is late only after Tuesday (2026-12-12). */
+    public function test_a_payout_is_late_two_working_days_after_its_arrival_date(): void
+    {
+        $this->payout('friday', 5.00, '2026-12-10T09:30:00+08:00', '2026-12-11', 'request_pending');
+        $this->service()->sync('hitpay');
+
+        $this->travelTo(Carbon::parse('2026-12-15T09:00:00+08:00'));
+        $this->assertStringNotContainsString('friday', implode("\n", $this->service()->attentionLines()), 'Tuesday: not late yet');
+
+        $this->travelTo(Carbon::parse('2026-12-16T09:00:00+08:00'));
+        $this->assertStringContainsString('two working days after its arrival date 2026-12-11', implode("\n", $this->service()->attentionLines()));
+    }
 }

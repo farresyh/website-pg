@@ -182,7 +182,7 @@ final class GatewayPayoutSyncService
 
     /**
      * Decision 10's payout lines for the late-settlement email: a payout not
-     * paid two days after its arrival date, one recorded whose status has
+     * paid two working days after its arrival date, one recorded whose status has
      * since left paid (alert only, never reversed), one that can't be recorded.
      *
      * @return list<string>
@@ -200,8 +200,9 @@ final class GatewayPayoutSyncService
                 $lines[] = "{$name} can't be recorded: {$payout->unrecordable_reason}";
             } elseif ($payout->payment_settlement_id !== null && $payout->status !== 'paid') {
                 $lines[] = "{$name} is recorded but its status is now '{$payout->status}': check whether the bank returned it.";
-            } elseif ($payout->payment_settlement_id === null && $payout->status !== 'paid' && $payout->arrival_date !== null && $payout->arrival_date->copy()->addDays(2)->toDateString() < $today) {
-                $lines[] = "{$name} is still '{$payout->status}' two days after its arrival date {$payout->arrival_date->toDateString()}.";
+            } elseif ($payout->payment_settlement_id === null && $payout->status !== 'paid' && $payout->arrival_date !== null && $payout->arrival_date->copy()->addWeekdays(2)->toDateString() < $today) {
+                // Weekdays: banks pay out on working days (2026-12-12). A weekday public holiday can still alert early.
+                $lines[] = "{$name} is still '{$payout->status}' two working days after its arrival date {$payout->arrival_date->toDateString()}.";
             }
         }
 
