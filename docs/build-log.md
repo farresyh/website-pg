@@ -3322,3 +3322,33 @@ The storefront showed Boost with the old e-wallet lockup, which is CHIP's "Pay w
 **Payout alert.** HitPay payouts due Friday 2026-12-11 (Selangor holiday) and Saturday 2026-12-12 were still `request_pending` at the last sync. The "not paid two days after its arrival date" line counted calendar days and would have emailed a false alarm on Monday 2026-12-14. It now counts two working days (`addWeekdays(2)`); a weekday public holiday can still alert early. Test: a Friday-due payout is not late on Tuesday and is late on Wednesday.
 
 **Curlec (read from its dashboard).** Settlement T+2 working days at 1 PM, bank holidays excluded, so the first settlement is due Tuesday 2026-12-15. The daily "Payments not settled — Curlec: 8 paid payment(s) whose settlements cannot be read yet" email is the close guard and repeats until PR B (`CurlecPayoutSource`). The "Payment successful" emails to business@pekangame.com are Curlec's merchant notice, one per payment; the setting is only the recipient address. Open: whether Curlec also emails the customer under the brand "LWF GROUP SDN BHD".
+
+## 2026-12-12 — The surcharge follows each gateway's own fee rounding (ADR-024 2026-12-11 addendum, #1056)
+
+Merged to `staging` in #1056; not released. Its build-log entry waited for docs PR #1055, which edited the same lines.
+
+**Why.** The surcharge was always rounded half up, CHIP's rule. Read-only on prod: CHIP rounds half up (840 of 840 equal); HitPay rounds its 1.9% down (our surcharge 1 sen over on 58 of 130); Curlec rounds its 1.5% up (1 sen short on 3 of 4, the finding in the 2026-12-11 entry).
+
+**What.** `PaymentGatewayCredentials::feeRounding()` declares each gateway's rule (CHIP half up, HitPay down, Curlec up; an undeclared gateway keeps half up). `PaymentMethodFeeResolver` carries it in `PaymentMethodFeeConfig`, and `CheckoutTotalService::grossedUpFee()` finds the fixed point in integer arithmetic. One seam serves checkout, its preview, Membership and the wallet top-up. Stored fees are never recomputed.
+
+**Checks.** CHIP's fee is identical to the old code on 1.2M cases (bases 0–RM2,000, six rates). A new invariant test asserts surcharge = the gateway's cut for all three roundings, and real Curlec and HitPay orders are reproduced. CI green.
+
+## 2026-12-12 — PayLater dispute recording designed; hold, then a PekanGame pilot; docs audit (ADR-022 2026-12-12 dispute addendum)
+
+Docs only. Design, not built (PRD §16 item 222).
+
+**Grill.** Q1–Q14 with the founder in Malay. The dispute states got plain labels at the founder's request ("kalah/menang" was unclear): Disputed – under review, Refunded to payer by Grab (button Payer refunded), Dispute rejected – no refund.
+
+**Stress test.** Three read-only forks, one per layer (checkout and pricing; ledger, fulfilment and compensation; reports and accounting). Eight gaps, all folded into the addendum:
+1. A refunded order was not "compensated", so resend, retry or a late paid webhook could pay out twice: it joins `Order::isAlreadyCompensated()` and its mirrors.
+2. A failed order's store credit stayed spendable during a dispute: a hold derived from `sourceOrderIds()`, checked in `assertUsable()`, `merge()` and `refundInCash()`.
+3. Closing the whole voucher would take merged credit from other orders: only `min(remaining, that order's compensation)`, and `balanceAsOf()` follows it.
+4. A late supplier result needed the same guard as `refundInCash()`.
+5. The reopen ledger reason was hardcoded: the reason becomes a parameter.
+6. No account for the refund: 4040, wired like 4030.
+7. The HitPay deduction would show as a processing loss or block the close: a negative in-transit row, offset when matched to a payout.
+8. PayLater storefront-only rested on a Middleware switch alone: enforced in code.
+
+**Launch call (the founder delegated it).** Prod, 90 days to 2026-12-12: margin 8.55%, orders above RM100 18% of orders and 58% of profit, 3.5% failed or part-failed, 44 `customer_cash` vouchers, largest order RM684. Hold through the December close (Curlec PR B first), build item 222 in early January, then a 4-week PekanGame-only pilot with stop criteria, then the affiliates.
+
+**Docs audit.** PRD §14: the staging list now names #1053–#1060 (it named only #1054), the snapshot refreshed (1,766 paid retail orders, 869 emails, 134 wallet orders, 24 members, CHIP 1,627 / HitPay 130 / Curlec 8), payment methods and KOL campaigns re-checked (unchanged; GrabPay still unpaid on both gateways), the reboot still pending (kernel 6.8.0-151). §16: item 220's rounding gap marked fixed on staging, item 221 points to the hold and pilot, item 222 added, the re-check date moved. Build-log: the #1056 entry above.
