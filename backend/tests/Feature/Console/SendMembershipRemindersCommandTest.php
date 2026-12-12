@@ -8,7 +8,7 @@ use App\Models\Membership;
 use App\Models\MembershipPlan;
 use App\Models\MembershipReminder;
 use App\Models\PlatformSettings;
-use App\Services\Membership\PlunkSendException;
+use App\Services\Mail\MailSendException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -22,7 +22,7 @@ class SendMembershipRemindersCommandTest extends TestCase
 {
     use RefreshDatabase;
 
-    private int $plunkStatus = 200;
+    private int $mailStatus = 200;
 
     protected function setUp(): void
     {
@@ -30,7 +30,7 @@ class SendMembershipRemindersCommandTest extends TestCase
 
         config(['services.storefront.url' => 'https://pekangame.com']);
         PlatformSettings::current()->update(['membership_enabled' => true]);
-        Http::fake(['*/v1/send' => fn () => Http::response(['success' => $this->plunkStatus === 200], $this->plunkStatus)]);
+        Http::fake(['*/emails' => fn () => Http::response(['success' => $this->mailStatus === 200], $this->mailStatus)]);
     }
 
     /** "Now" as a Malaysia wall-clock time. */
@@ -67,10 +67,10 @@ class SendMembershipRemindersCommandTest extends TestCase
         $this->artisan('app:send-membership-reminders')->assertSuccessful();
 
         Http::assertSentCount(1);
-        Http::assertSent(fn ($request) => $request['to'] === 'member@example.com'
+        Http::assertSent(fn ($request) => $request['to'] === ['member@example.com']
             && $request['subject'] === 'Your Tier 1 membership ends on Sat, Oct 24, 2026'
-            && str_contains($request['body'], 'https://pekangame.com/membership')
-            && str_contains($request['body'], 'RM'.number_format($membership->membershipPlan->fee_sen / 100, 2)));
+            && str_contains($request['html'], 'https://pekangame.com/membership')
+            && str_contains($request['html'], 'RM'.number_format($membership->membershipPlan->fee_sen / 100, 2)));
 
         $reminder = MembershipReminder::query()->sole();
         $this->assertSame(MembershipReminder::KIND_BEFORE, $reminder->kind);
@@ -199,9 +199,9 @@ class SendMembershipRemindersCommandTest extends TestCase
         $this->assertSame(MembershipReminder::STATUS_SKIPPED, $reminder->fresh()->status);
     }
 
-    public function test_a_plunk_failure_is_retried_then_recorded_as_failed(): void
+    public function test_a_mail_api_failure_is_retried_then_recorded_as_failed(): void
     {
-        $this->plunkStatus = 500;
+        $this->mailStatus = 500;
         $membership = $this->member('2026-10-23 17:00:00');
         $this->travelToMyt('2026-10-21 10:00');
         $reminder = MembershipReminder::query()->create([
@@ -215,12 +215,12 @@ class SendMembershipRemindersCommandTest extends TestCase
         try {
             app()->call([$job, 'handle']);
             $this->fail('expected the send to throw so the queue retries it');
-        } catch (PlunkSendException) {
+        } catch (MailSendException) {
         }
         $this->assertSame(MembershipReminder::STATUS_QUEUED, $reminder->fresh()->status);
         $this->assertSame(1, $reminder->fresh()->attempts);
 
-        $job->failed(new PlunkSendException('down'));
+        $job->failed(new MailSendException('down'));
 
         $this->assertSame(MembershipReminder::STATUS_FAILED, $reminder->fresh()->status);
         $this->assertNotNull($reminder->fresh()->error);

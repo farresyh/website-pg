@@ -27,7 +27,7 @@ class PortalPasswordResetTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['services.plunk.api_key' => 'test-key', 'services.reseller_portal.url' => 'https://partner.example.test']);
+        config(['services.resend.api_key' => 'test-key', 'services.reseller_portal.url' => 'https://partner.example.test']);
         Http::fake();
     }
 
@@ -51,7 +51,7 @@ class PortalPasswordResetTest extends TestCase
         ]);
     }
 
-    /** @return list<array<string, mixed>> the Plunk sends, decoded */
+    /** @return list<array<string, mixed>> the email sends, decoded */
     private function sentMails(): array
     {
         return Http::recorded()->map(fn (array $pair) => json_decode($pair[0]->body(), true))->all();
@@ -59,7 +59,7 @@ class PortalPasswordResetTest extends TestCase
 
     private function resetLinkFrom(array $mail): string
     {
-        preg_match('#https://partner\.example\.test/set-password\?[^"\s<]+#', html_entity_decode((string) ($mail['body'] ?? '')), $m);
+        preg_match('#https://partner\.example\.test/set-password\?[^"\s<]+#', html_entity_decode((string) ($mail['html'] ?? '')), $m);
 
         return $m[0] ?? '';
     }

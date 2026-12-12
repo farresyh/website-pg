@@ -8,8 +8,8 @@ use App\Models\AffiliateImpersonationSession;
 use App\Models\AffiliateUser;
 use App\Services\Auth\AccountOwnerType;
 use App\Services\Backup\BackupFailureAlerter;
-use App\Services\Membership\PlunkMailer;
-use App\Services\Membership\PlunkSendException;
+use App\Services\Mail\MailSendException;
+use App\Services\Mail\TransactionalMailer;
 use App\Support\ContactMask;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -30,7 +30,7 @@ final class AffiliateBankDetailsService
     public const FIELDS = ['bank_name', 'bank_account_no', 'bank_account_holder'];
 
     public function __construct(
-        private readonly PlunkMailer $mailer,
+        private readonly TransactionalMailer $mailer,
         private readonly BackupFailureAlerter $alerter,
     ) {}
 
@@ -91,7 +91,7 @@ final class AffiliateBankDetailsService
                     'to' => $to,
                     'by' => $by,
                 ]);
-            } catch (PlunkSendException $e) {
+            } catch (MailSendException $e) {
                 Log::warning('Affiliate bank-change email failed', ['affiliate_id' => $affiliate->id, 'error' => $e->getMessage()]);
             }
         }

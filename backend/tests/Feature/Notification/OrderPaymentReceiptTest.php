@@ -25,7 +25,7 @@ use Tests\TestCase;
 
 /**
  * ADR-116 2026-12-06 addendum (the order payment receipt) and its second
- * addendum (A: Plunk's 409, B: the row written with Paid and the sweep).
+ * addendum (A: the mail API's 409, B: the row written with Paid and the sweep).
  */
 class OrderPaymentReceiptTest extends TestCase
 {
@@ -35,7 +35,7 @@ class OrderPaymentReceiptTest extends TestCase
     {
         parent::setUp();
         PlatformSettings::current()->update(['payment_receipt_email_enabled' => true, 'company_legal_name' => 'LWF Group Sdn. Bhd.', 'company_reg_no' => '202601038896', 'company_address' => 'Klang']);
-        config(['services.openwa.cs_phone' => '+60 11-4301 3150', 'services.plunk.api_key' => 'sk_test']);
+        config(['services.openwa.cs_phone' => '+60 11-4301 3150', 'services.resend.api_key' => 'sk_test']);
     }
 
     private function order(array $overrides = []): Order
@@ -136,7 +136,7 @@ class OrderPaymentReceiptTest extends TestCase
 
     public function test_the_job_sends_the_receipt_in_the_brands_name_with_an_idempotency_key(): void
     {
-        Http::fake(['*/v1/send' => Http::response(['success' => true], 200)]);
+        Http::fake(['*/emails' => Http::response(['success' => true], 200)]);
         PaymentMethod::query()->updateOrCreate(['channel_code' => 'tng_a'], ['method_key' => 'tng', 'label' => "Touch 'n Go eWallet", 'category' => 'ewallet', 'gateway' => 'hitpay', 'is_active' => true]);
         $order = $this->order(['payment_status' => PaymentStatus::Paid->value, 'paid_at' => '2026-12-06 13:42:00', 'member_discount_percent' => 70, 'normal_selling_price' => 2100]);
         $receipt = OrderPaymentReceipt::query()->create(['order_id' => $order->id, 'email' => 'buyer@example.com', 'status' => 'queued']);
@@ -146,10 +146,10 @@ class OrderPaymentReceiptTest extends TestCase
         SendOrderPaymentReceiptJob::dispatchSync($receipt->id);
 
         Http::assertSent(function ($request) use ($order, $brand) {
-            $body = $request['body'];
+            $body = $request['html'];
 
             return $request['subject'] === "{$brand} — Payment receipt {$order->order_number} (RM19.87)"
-                && $request['from']['name'] === $brand
+                && str_starts_with($request['from'], "{$brand} <")
                 && $request->hasHeader('Idempotency-Key', "order-payment-receipt:{$order->order_number}")
                 && str_contains($body, '257 Diamonds')
                 && str_contains($body, '6 Dec 2026, 9:42 PM (MYT)')
@@ -166,10 +166,10 @@ class OrderPaymentReceiptTest extends TestCase
         $this->assertSame(1, $receipt->fresh()->attempts);
     }
 
-    /** Second addendum, A: with an idempotency key, Plunk's 409 means it already accepted this receipt. */
-    public function test_a_409_from_plunk_counts_as_sent(): void
+    /** Second addendum, A: with an idempotency key, the mail API's 409 means it already accepted this receipt. */
+    public function test_a_409_from_the_mail_api_counts_as_sent(): void
     {
-        Http::fake(['*/v1/send' => Http::response(['error' => 'Idempotency key already used'], 409)]);
+        Http::fake(['*/emails' => Http::response(['error' => 'Idempotency key already used'], 409)]);
         $order = $this->order(['payment_status' => PaymentStatus::Paid->value, 'paid_at' => now()]);
         $receipt = OrderPaymentReceipt::query()->create(['order_id' => $order->id, 'email' => 'buyer@example.com', 'status' => 'queued']);
 
@@ -183,7 +183,7 @@ class OrderPaymentReceiptTest extends TestCase
         $order = $this->order(['payment_status' => PaymentStatus::Paid->value]);
         $receipt = OrderPaymentReceipt::query()->create(['order_id' => $order->id, 'email' => 'buyer@example.com', 'status' => 'queued']);
 
-        (new SendOrderPaymentReceiptJob($receipt->id))->failed(new RuntimeException('Plunk send failed: HTTP 503'));
+        (new SendOrderPaymentReceiptJob($receipt->id))->failed(new RuntimeException('Email send failed: HTTP 503'));
 
         $this->assertSame('failed', $receipt->fresh()->status);
         $this->assertStringContainsString('HTTP 503', (string) $receipt->fresh()->error);

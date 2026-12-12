@@ -34,7 +34,7 @@ class ClipperAccountTest extends TestCase
     {
         parent::setUp();
         config([
-            'services.plunk.api_key' => 'sk_test',
+            'services.resend.api_key' => 'sk_test',
             'services.clippers.url' => 'https://clippers.example.test',
             'services.reseller_portal.url' => 'https://partner.example.test',
             'services.turnstile.secret_key' => 'ts_secret',
@@ -55,12 +55,12 @@ class ClipperAccountTest extends TestCase
         ], $overrides);
     }
 
-    /** @return list<string> bodies of the Plunk mails sent */
+    /** @return list<string> bodies of the emails sent */
     private function mails(): array
     {
         return Http::recorded()
-            ->filter(fn ($pair) => str_contains($pair[0]->url(), 'plunk') || ! str_contains($pair[0]->url(), 'turnstile'))
-            ->map(fn ($pair) => html_entity_decode((string) (json_decode($pair[0]->body(), true)['body'] ?? '')))
+            ->filter(fn ($pair) => str_contains($pair[0]->url(), 'api.resend.com') || ! str_contains($pair[0]->url(), 'turnstile'))
+            ->map(fn ($pair) => html_entity_decode((string) (json_decode($pair[0]->body(), true)['html'] ?? '')))
             ->values()->all();
     }
 

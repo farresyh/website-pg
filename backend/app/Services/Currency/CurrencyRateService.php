@@ -74,7 +74,7 @@ final class CurrencyRateService
      * the full TTL like a live one — no live retry for a day, and nobody
      * told when the stored rate kept aging. Now a fallback is cached for
      * only 15 min, and a stored rate older than 48h alerts the admins
-     * (once a day per pair, same Plunk path as Horizon's LongWait alert).
+     * (once a day per pair, same email path as Horizon's LongWait alert).
      */
     public function rate(string $from, string $to): float
     {

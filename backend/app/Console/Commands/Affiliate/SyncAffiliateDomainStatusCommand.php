@@ -6,8 +6,8 @@ use App\Models\AffiliateDomain;
 use App\Services\Affiliate\AffiliateDomainStatus;
 use App\Services\Affiliate\Domain\AffiliateDomainService;
 use App\Services\Affiliate\Domain\DomainProviderException;
-use App\Services\Membership\PlunkMailer;
-use App\Services\Membership\PlunkSendException;
+use App\Services\Mail\MailSendException;
+use App\Services\Mail\TransactionalMailer;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\Log;
  *  - otherwise the provider is polled and the row re-mapped
  *    (`pending` → `active`, or `active` → `failed` if the DNS was pulled).
  *
- * Still-`pending` rows get a Plunk nudge on day 3 and day 7 (best-effort;
+ * Still-`pending` rows get an email nudge on day 3 and day 7 (best-effort;
  * a skipped cron day just skips that day's reminder).
  *
  * Null-`provider_ref` rows — the primary affiliate's seeded hostnames —
@@ -35,7 +35,7 @@ use Illuminate\Support\Facades\Log;
 #[Description('Poll the hosting provider for every pending/failed affiliate custom domain; tear down domains stuck pending past the TTL; email day-3 / day-7 reminders.')]
 class SyncAffiliateDomainStatusCommand extends Command
 {
-    public function handle(AffiliateDomainService $service, PlunkMailer $mailer): int
+    public function handle(AffiliateDomainService $service, TransactionalMailer $mailer): int
     {
         $ttlDays = (int) config('services.vercel.stuck_pending_days', 14);
 
@@ -97,7 +97,7 @@ class SyncAffiliateDomainStatusCommand extends Command
         return self::SUCCESS;
     }
 
-    private function remind(PlunkMailer $mailer, AffiliateDomain $domain): bool
+    private function remind(TransactionalMailer $mailer, AffiliateDomain $domain): bool
     {
         $email = $domain->affiliate?->email;
 
@@ -114,7 +114,7 @@ class SyncAffiliateDomainStatusCommand extends Command
             );
 
             return true;
-        } catch (PlunkSendException $e) {
+        } catch (MailSendException $e) {
             Log::warning('Domain reminder email failed', ['domain_id' => $domain->id, 'error' => $e->getMessage()]);
 
             return false;

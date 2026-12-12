@@ -15,8 +15,8 @@ use App\Services\Auth\AccountOwnerType;
 use App\Services\Backup\BackupFailureAlerter;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
-use App\Services\Membership\PlunkMailer;
-use App\Services\Membership\PlunkSendException;
+use App\Services\Mail\MailSendException;
+use App\Services\Mail\TransactionalMailer;
 use App\Services\Notification\WhatsAppOutbox;
 use App\Services\Reseller\Bot\ResellerBotReplyFormatter;
 use App\Support\MalaysiaTime;
@@ -46,7 +46,7 @@ final class ResellerDormancyService
         private readonly ResellerAccountStatus $accountStatus,
         private readonly LedgerService $ledger,
         private readonly WhatsAppOutbox $outbox,
-        private readonly PlunkMailer $mailer,
+        private readonly TransactionalMailer $mailer,
         private readonly BackupFailureAlerter $alerter,
     ) {}
 
@@ -232,7 +232,7 @@ final class ResellerDormancyService
         foreach (array_unique($emails) as $email) {
             try {
                 $this->mailer->sendView($email, $subject, 'emails.reseller-dormancy', ['businessName' => $reseller->business_name] + $view);
-            } catch (PlunkSendException $e) {
+            } catch (MailSendException $e) {
                 Log::warning('Reseller dormancy email failed', ['reseller_id' => $reseller->id, 'kind' => $kind, 'error' => $e->getMessage()]);
             }
         }

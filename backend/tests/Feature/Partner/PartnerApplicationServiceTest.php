@@ -30,13 +30,13 @@ class PartnerApplicationServiceTest extends TestCase
 
     private int $adminId;
 
-    /** What Plunk answers; a test sets a 500 to make every email fail. */
+    /** What the mail API answers; a test sets a 500 to make every email fail. */
     private ?PromiseInterface $mailResponse = null;
 
     protected function setUp(): void
     {
         parent::setUp();
-        config(['services.plunk.api_key' => 'sk_test', 'services.onboarding.url' => 'https://onboarding.test', 'filesystems.kyc_disk' => 'local']);
+        config(['services.resend.api_key' => 'sk_test', 'services.onboarding.url' => 'https://onboarding.test', 'filesystems.kyc_disk' => 'local']);
         Storage::fake('local');
         Http::fake(fn () => $this->mailResponse ?? Http::response(['success' => true]));
         $this->service = app(PartnerApplicationService::class);
@@ -64,7 +64,7 @@ class PartnerApplicationServiceTest extends TestCase
     /** The token in the newest email whose link contains `$marker`. */
     private function lastToken(string $marker): string
     {
-        $body = Http::recorded()->map(fn ($pair) => $pair[0]['body'])->filter(fn ($b) => str_contains($b, $marker))->last();
+        $body = Http::recorded()->map(fn ($pair) => $pair[0]['html'])->filter(fn ($b) => str_contains($b, $marker))->last();
         $this->assertNotNull($body, "no email with {$marker}");
         preg_match('#'.preg_quote($marker, '#').'([A-Za-z0-9]{64})#', $body, $m);
 
@@ -235,7 +235,7 @@ class PartnerApplicationServiceTest extends TestCase
         $this->assertSame(Status::Approved, $fresh->status);
         $this->assertSame($reseller->id, $fresh->reseller_id);
         $this->assertNull($fresh->active_email);
-        Http::assertSent(fn ($r) => $r['to'] === 'aina@example.test' && str_contains($r['body'], 'set-password'));
+        Http::assertSent(fn ($r) => $r['to'] === ['aina@example.test'] && str_contains($r['html'], 'set-password'));
 
         $this->expectException(ValidationException::class);
         $this->service->approve($application, $tier->id, $this->adminId);

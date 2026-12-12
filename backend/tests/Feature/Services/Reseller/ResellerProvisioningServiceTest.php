@@ -80,7 +80,7 @@ class ResellerProvisioningServiceTest extends TestCase
 
     public function test_a_failed_invite_leaves_no_reseller_account_or_login(): void
     {
-        Http::fake(fn () => throw new \RuntimeException('Plunk is down'));
+        Http::fake(fn () => throw new \RuntimeException('mail API is down'));
 
         try {
             $this->service()->provision($this->details());
@@ -120,7 +120,7 @@ class ResellerProvisioningServiceTest extends TestCase
     {
         Http::fake();
         $reseller = $this->service()->provision($this->details());
-        Http::fake(fn () => throw new \RuntimeException('Plunk is down'));
+        Http::fake(fn () => throw new \RuntimeException('mail API is down'));
 
         try {
             $this->service()->addPortalUser($reseller, 'Staff', 'staff@example.test');

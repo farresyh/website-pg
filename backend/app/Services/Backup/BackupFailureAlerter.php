@@ -3,8 +3,8 @@
 namespace App\Services\Backup;
 
 use App\Models\AdminUser;
-use App\Services\Membership\PlunkMailer;
-use App\Services\Membership\PlunkSendException;
+use App\Services\Mail\MailSendException;
+use App\Services\Mail\TransactionalMailer;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Log;
  * `App\Console\Commands\Backup\RunBackupCommand` for the restore-test-
  * failed case, which isn't a spatie event at all.
  *
- * Routed through `PlunkMailer` (ADR-027's transactional-email seam,
+ * Routed through `TransactionalMailer` (ADR-027's transactional-email seam,
  * already proven live for membership OTP), not Laravel's native
  * `Mail::` facade — found 2026-09-14 that `MAIL_MAILER` is `log` in
  * production (never provisioned), so every prior `BackupFailedMail`
@@ -27,10 +27,10 @@ use Illuminate\Support\Facades\Log;
  */
 class BackupFailureAlerter
 {
-    public function __construct(private readonly PlunkMailer $mailer) {}
+    public function __construct(private readonly TransactionalMailer $mailer) {}
 
     /**
-     * `$area` (ADR-048 addendum, 2026-09-29): the same Plunk-to-every-admin
+     * `$area` (ADR-048 addendum, 2026-09-29): the same email-to-every-admin
      * path also carries Horizon long-wait alerts — see AlertOnLongQueueWait.
      */
     public function alert(string $context, string $message, string $area = 'Backup'): void
@@ -51,7 +51,7 @@ class BackupFailureAlerter
                         'messageText' => $message,
                     ]
                 );
-            } catch (PlunkSendException $e) {
+            } catch (MailSendException $e) {
                 // One admin's bad/bouncing address shouldn't swallow the
                 // alert for everyone else — log and keep going. This is
                 // itself already inside the "something is wrong" path,

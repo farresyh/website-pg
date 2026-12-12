@@ -21,8 +21,8 @@ class AlertOrderLossesCommandTest extends TestCase
     {
         parent::setUp();
 
-        config(['services.plunk.api_key' => 'plunk-key', 'services.plunk.base_url' => 'http://plunk.test']);
-        Http::fake(['plunk.test/*' => Http::response(['success' => true])]);
+        config(['services.resend.api_key' => 're_test_key', 'services.resend.base_url' => 'http://mail.test']);
+        Http::fake(['mail.test/*' => Http::response(['success' => true])]);
         AdminUser::factory()->create(['email' => 'boss@example.test', 'is_active' => true]);
 
         // 08:00 Malaysia on 16 Nov: "yesterday" is 15 Nov Malaysia = 14 Nov 16:00 → 15 Nov 16:00 UTC.
@@ -45,7 +45,7 @@ class AlertOrderLossesCommandTest extends TestCase
     {
         $bodies = [];
         Http::assertSent(function (Request $request) use (&$bodies) {
-            $bodies[] = (string) ($request['body'] ?? '');
+            $bodies[] = (string) ($request['html'] ?? '');
 
             return true;
         });

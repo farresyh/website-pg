@@ -37,7 +37,7 @@ class ResellerDormancyTest extends TestCase
     {
         parent::setUp();
         $this->captureReplies();
-        Http::fake(['*useplunk.com/*' => Http::response(['success' => true])]);
+        Http::fake(['*api.resend.com/*' => Http::response(['success' => true])]);
         AdminUser::factory()->create(['email' => 'founder@example.com', 'is_active' => true]);
         $this->travelTo(self::day(0));
     }
@@ -75,8 +75,8 @@ class ResellerDormancyTest extends TestCase
     private function emailedTo(): array
     {
         return Http::recorded()->map(fn (array $pair) => $pair[0])
-            ->filter(fn (Request $r) => str_contains($r->url(), 'useplunk.com'))
-            ->map(fn (Request $r) => $r['to'])->values()->all();
+            ->filter(fn (Request $r) => str_contains($r->url(), 'api.resend.com'))
+            ->map(fn (Request $r) => $r['to'][0])->values()->all();
     }
 
     public function test_nothing_happens_while_the_switch_is_off(): void
@@ -125,7 +125,7 @@ class ResellerDormancyTest extends TestCase
     {
         config(['services.openwa.base_url' => 'http://openwa.test']);
         Http::fake([
-            '*useplunk.com/*' => Http::response(['success' => true]),
+            '*api.resend.com/*' => Http::response(['success' => true]),
             'openwa.test/*' => Http::response(['messageId' => 'wa-1'], 201),
         ]);
         $this->enable();

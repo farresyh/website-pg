@@ -11,8 +11,8 @@ use App\Models\MessageSubscription;
 use App\Models\PlatformSettings;
 use App\Models\WhatsappContact;
 use App\Services\Affiliate\AffiliateDomainStatus;
+use App\Services\Mail\TransactionalMailer;
 use App\Services\Membership\MembershipSessionTokenService;
-use App\Services\Membership\PlunkMailer;
 use App\Services\Notification\CustomerNotificationService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -43,10 +43,10 @@ class NightMarketAlertsTest extends TestCase
             'services.openwa.cs_session_id' => 'cs-session',
             'services.openwa.cs_api_key' => 'cs-key',
             'services.storefront.primary_hosts' => ['pekangame.space'],
-            'services.plunk.api_key' => 'plunk-key',
-            'services.plunk.base_url' => 'http://plunk.test',
+            'services.resend.api_key' => 're_test_key',
+            'services.resend.base_url' => 'http://mail.test',
         ]);
-        Http::fake(['plunk.test/*' => Http::response(['success' => true])]);
+        Http::fake(['mail.test/*' => Http::response(['success' => true])]);
         Queue::fake();
         AffiliateBranding::withoutAffiliateScope()->create(['affiliate_id' => $this->primaryAffiliate()->id, 'store_name' => 'PekanGame']);
         PlatformSettings::current()->update(['whatsapp_notifications_enabled' => true, 'night_market_enabled' => true]);
@@ -239,14 +239,14 @@ class NightMarketAlertsTest extends TestCase
         $this->putJson('/api/night-market/alerts', ['email' => true], $this->token())->assertOk();
         $alert = MessageSubscription::query()->sole();
 
-        (new SendNightMarketOpenEmailJob($alert->id, '2026-12-04'))->handle(app(PlunkMailer::class));
-        (new SendNightMarketOpenEmailJob($alert->id, '2026-12-04'))->handle(app(PlunkMailer::class));
+        (new SendNightMarketOpenEmailJob($alert->id, '2026-12-04'))->handle(app(TransactionalMailer::class));
+        (new SendNightMarketOpenEmailJob($alert->id, '2026-12-04'))->handle(app(TransactionalMailer::class));
 
         Http::assertSentCount(1);
         $sent = Http::recorded()[0][0];
-        $this->assertSame('buyer@example.com', $sent['to']);
+        $this->assertSame(['buyer@example.com'], $sent['to']);
         $this->assertSame('Night Market is open on PekanGame', $sent['subject']);
-        $this->assertStringContainsString('/night-market/unsubscribe/', $sent['body']);
+        $this->assertStringContainsString('/night-market/unsubscribe/', $sent['html']);
 
         $this->get("/night-market/unsubscribe/{$alert->id}")->assertForbidden();
         $this->get(URL::signedRoute('night-market.unsubscribe', ['alert' => $alert->id]))->assertOk()->assertSee("You're unsubscribed", false);

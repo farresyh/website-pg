@@ -3,8 +3,8 @@
 namespace App\Jobs;
 
 use App\Models\Clipper;
-use App\Services\Membership\PlunkMailer;
-use App\Services\Membership\PlunkSendException;
+use App\Services\Mail\MailSendException;
+use App\Services\Mail\TransactionalMailer;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -24,7 +24,7 @@ final class SendClipperEmailJob implements ShouldQueue
     /** @param  array{subject: string, greeting: string, body: string, button: string}  $copy */
     public function __construct(public readonly int $clipperId, public readonly array $copy, public readonly string $path) {}
 
-    public function handle(PlunkMailer $mailer): void
+    public function handle(TransactionalMailer $mailer): void
     {
         $clipper = Clipper::query()->with('login')->find($this->clipperId);
         $email = $clipper?->login?->email;
@@ -38,7 +38,7 @@ final class SendClipperEmailJob implements ShouldQueue
                 'name' => $clipper->display_name,
                 'url' => rtrim((string) config('services.clippers.url'), '/').$this->path,
             ]);
-        } catch (PlunkSendException $e) {
+        } catch (MailSendException $e) {
             Log::warning('Clipper email failed', ['clipper_id' => $clipper->id, 'subject' => $this->copy['subject'], 'error' => $e->getMessage()]);
         }
     }

@@ -36,7 +36,7 @@ class MembershipControllerTest extends TestCase
         // helper's defaults), so it is a valid record-payment target.
         $this->brand = $this->primaryAffiliate();
         // ADR-068 decision 9: recordFeePaid() now dispatches the receipt
-        // email; fake the queue so a booked payment doesn't reach Plunk.
+        // email; fake the queue so a booked payment doesn't reach Resend.
         Queue::fake();
     }
 
@@ -260,14 +260,14 @@ class MembershipControllerTest extends TestCase
             'kind' => MembershipReminder::KIND_BEFORE, 'expires_at' => now()->subDays(29), 'status' => MembershipReminder::STATUS_SENT, 'attempts' => 1, 'sent_at' => now()->subDays(32),
         ]);
         $membership->reminders()->create([
-            'kind' => MembershipReminder::KIND_BEFORE, 'expires_at' => now()->addDay(), 'status' => MembershipReminder::STATUS_FAILED, 'attempts' => 3, 'error' => 'Plunk down',
+            'kind' => MembershipReminder::KIND_BEFORE, 'expires_at' => now()->addDay(), 'status' => MembershipReminder::STATUS_FAILED, 'attempts' => 3, 'error' => 'mail API down',
         ]);
 
         $this->getJson("/api/memberships/{$membership->id}")
             ->assertOk()
             ->assertJsonCount(2, 'reminders')
             ->assertJsonPath('reminders.0.status', 'failed')
-            ->assertJsonPath('reminders.0.error', 'Plunk down')
+            ->assertJsonPath('reminders.0.error', 'mail API down')
             ->assertJsonPath('reminders.1.kind', 'before')
             ->assertJsonPath('reminders.1.status', 'sent');
     }

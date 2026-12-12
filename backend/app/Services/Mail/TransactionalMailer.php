@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Services\Membership;
+namespace App\Services\Mail;
 
 use App\Models\Affiliate;
 use App\Support\BrandIdentity;
@@ -9,19 +9,18 @@ use Illuminate\Mail\Markdown;
 use Illuminate\Support\Facades\Http;
 
 /**
- * ADR-027's 2026-08-29 addendum, decisions 27/29: sends the OTP code
- * via Plunk's transactional email API — built against Plunk's own real
- * API reference (docs.useplunk.com/api-reference/overview, confirmed
- * live 2026-08-29: `POST {base_url}/v1/send`, `Authorization: Bearer
- * <secret key>`, JSON body `to`/`subject`/`body`, `from` required and
- * its domain must be verified), not an assumed shape. `from` was added
- * when the Plunk project and its first sender domain were
- * provisioned (2026-08-29; `pekangame.com` and `pekangame.space` are verified now) — `PLUNK_FROM_EMAIL`/`PLUNK_FROM_NAME`.
- * Same short-timeout discipline as ChipGateway/GamevionAdapter —
+ * Every transactional email the platform sends goes through here: the
+ * membership OTP, customer receipts, partner and admin mail (ADR-027's
+ * 2026-08-29 addendum, decisions 27/29; provider moved from Plunk to
+ * Resend in its 2026-12-12 addendum after Plunk disabled the project).
+ * Resend's API (resend.com/docs/api-reference/emails/send-email):
+ * `POST {base_url}/emails`, `Authorization: Bearer <key>`, JSON
+ * `from` ("Name <email>", domain verified in Resend), `to`, `subject`,
+ * `html`. Same short-timeout discipline as ChipGateway/GamevionAdapter:
  * this can be called on a customer-facing verify request, never left
  * to hang indefinitely.
  */
-final class PlunkMailer
+final class TransactionalMailer
 {
     public function __construct(
         private readonly string $baseUrl,
@@ -66,7 +65,7 @@ final class PlunkMailer
     }
 
     /**
-     * The transactional-send primitive — `POST {base_url}/v1/send` with
+     * The transactional-send primitive — `POST {base_url}/emails` with
      * the verified sender. Every feature-specific email (membership OTP,
      * the ADR-058 affiliate set-password invite) formats its own
      * subject/body and calls this. Same short-timeout discipline as
@@ -76,10 +75,11 @@ final class PlunkMailer
      * 2026-12-06 addendum, decision 7); partner and admin email leave it
      * null and go out as the configured "PekanGame".
      *
-     * `$idempotencyKey`: Plunk sends a request carrying a key at most once
-     * per 24 hours and answers a reuse with 409, even when its own first
-     * answer was a 5xx. So with a key, 409 means "already accepted" and is
-     * not a failure (ADR-116 2026-12-06 second addendum, A).
+     * `$idempotencyKey`: Resend sends a request carrying a key at most once
+     * per 24 hours. A retry with the same key returns the first answer; a
+     * reuse it will not replay (still in flight, or a changed payload) is a
+     * 409. So with a key, 409 means "already accepted" and is not a failure
+     * (ADR-116 2026-12-06 second addendum, A).
      */
     public function send(string $to, string $subject, string $body, ?string $fromName = null, ?string $idempotencyKey = null): void
     {
@@ -89,17 +89,15 @@ final class PlunkMailer
                 ->withHeaders($idempotencyKey === null ? [] : ['Idempotency-Key' => $idempotencyKey])
                 ->timeout($this->timeoutSeconds)
                 ->connectTimeout($this->connectTimeoutSeconds)
-                ->post('/v1/send', [
-                    'from' => [
-                        'name' => self::displayName($fromName) ?? $this->fromName,
-                        'email' => $this->fromEmail,
-                    ],
-                    'to' => $to,
+                ->post('/emails', [
+                    // displayName() strips quotes and angle brackets, so the name cannot break this form.
+                    'from' => (self::displayName($fromName) ?? $this->fromName)." <{$this->fromEmail}>",
+                    'to' => [$to],
                     'subject' => $subject,
-                    'body' => $body,
+                    'html' => $body,
                 ]);
         } catch (ConnectionException $e) {
-            throw new PlunkSendException("Plunk send failed: {$e->getMessage()}", previous: $e);
+            throw new MailSendException("Email send failed: {$e->getMessage()}", previous: $e);
         }
 
         if ($idempotencyKey !== null && $response->status() === 409) {
@@ -107,7 +105,7 @@ final class PlunkMailer
         }
 
         if (! $response->successful()) {
-            throw new PlunkSendException("Plunk send failed: HTTP {$response->status()} {$response->body()}");
+            throw new MailSendException("Email send failed: HTTP {$response->status()} {$response->body()}");
         }
     }
 

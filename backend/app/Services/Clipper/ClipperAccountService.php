@@ -13,7 +13,7 @@ use App\Services\Clip\ClipperPlatformAccountService;
 use App\Services\Clip\ClipRefused;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
-use App\Services\Membership\PlunkMailer;
+use App\Services\Mail\TransactionalMailer;
 use App\Support\PhoneNumber;
 use Illuminate\Contracts\Auth\PasswordBrokerFactory;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -36,7 +36,7 @@ final class ClipperAccountService
 {
     public function __construct(
         private readonly PasswordBrokerFactory $brokers,
-        private readonly PlunkMailer $mailer,
+        private readonly TransactionalMailer $mailer,
         private readonly LedgerService $ledger,
         private readonly ClipperPlatformAccountService $platformAccounts,
     ) {}

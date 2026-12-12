@@ -4,7 +4,7 @@ namespace App\Jobs;
 
 use App\Jobs\Concerns\RetriesCustomerEmail;
 use App\Models\MessageSubscription;
-use App\Services\Membership\PlunkMailer;
+use App\Services\Mail\TransactionalMailer;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -19,7 +19,7 @@ use Throwable;
  * command, or a duplicate job, never sends a second copy; a failed send
  * releases the claim and the queue retries, then alerts
  * (`RetriesCustomerEmail`). Known ceiling, as the
- * membership reminder: a send Plunk took but whose response timed out is
+ * membership reminder: a send the mail API took but whose response timed out is
  * retried once more.
  */
 final class SendNightMarketOpenEmailJob implements ShouldQueue
@@ -28,7 +28,7 @@ final class SendNightMarketOpenEmailJob implements ShouldQueue
 
     public function __construct(public readonly int $subscriptionId, public readonly string $week) {}
 
-    public function handle(PlunkMailer $mailer): void
+    public function handle(TransactionalMailer $mailer): void
     {
         $claimed = MessageSubscription::query()
             ->whereKey($this->subscriptionId)

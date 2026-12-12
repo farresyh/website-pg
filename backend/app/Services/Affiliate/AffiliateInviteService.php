@@ -3,7 +3,7 @@
 namespace App\Services\Affiliate;
 
 use App\Models\AffiliateUser;
-use App\Services\Membership\PlunkMailer;
+use App\Services\Mail\TransactionalMailer;
 use Illuminate\Contracts\Auth\PasswordBrokerFactory;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\ValidationException;
@@ -16,7 +16,7 @@ use Illuminate\Validation\ValidationException;
  *
  * 58a built `createInviteLink()` (the token round-trip, testable before
  * a caller existed); 58b adds `sendInvite()` — the RES-2 admin create
- * flow and the "resend invite" action call it, delivery via Plunk
+ * flow and the "resend invite" action call it, delivery by email
  * (still the same pending sender-domain verification as consumer OTP,
  * ADR-027).
  *
@@ -30,7 +30,7 @@ final class AffiliateInviteService
 {
     public function __construct(
         private readonly PasswordBrokerFactory $brokers,
-        private readonly PlunkMailer $mailer,
+        private readonly TransactionalMailer $mailer,
     ) {}
 
     public function createInviteLink(AffiliateUser $user): string

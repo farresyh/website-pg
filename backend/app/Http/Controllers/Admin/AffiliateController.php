@@ -97,7 +97,7 @@ class AffiliateController extends Controller
      * RES-2: create the Affiliate row + its first affiliate_user (null
      * password → set-password invite), optionally assign an initial
      * wholesale tier. The user create + invite send are wrapped in the
-     * same transaction as the affiliate create; a Plunk failure rolls the
+     * same transaction as the affiliate create; an email failure rolls the
      * whole thing back so the admin retries cleanly rather than being
      * left with a half-created affiliate.
      */

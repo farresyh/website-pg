@@ -4,9 +4,9 @@ namespace App\Jobs;
 
 use App\Jobs\Concerns\RetriesCustomerEmail;
 use App\Models\MembershipReminder;
+use App\Services\Mail\TransactionalMailer;
 use App\Services\Membership\MembershipReminderService;
 use App\Services\Membership\MembershipWhatsAppReminders;
-use App\Services\Membership\PlunkMailer;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -22,7 +22,7 @@ use Throwable;
  *
  * A failed send is rethrown so the queue retries it, then recorded as `failed`
  * on the row the admin member page shows, and alerted
- * (`RetriesCustomerEmail`). Known ceiling: if Plunk took the email but
+ * (`RetriesCustomerEmail`). Known ceiling: if the mail API took the email but
  * the response timed out, the retry sends a second copy.
  */
 final class SendMembershipReminderJob implements ShouldBeUnique, ShouldQueue
@@ -39,7 +39,7 @@ final class SendMembershipReminderJob implements ShouldBeUnique, ShouldQueue
         return (string) $this->reminderId;
     }
 
-    public function handle(PlunkMailer $mailer, MembershipReminderService $reminders): void
+    public function handle(TransactionalMailer $mailer, MembershipReminderService $reminders): void
     {
         $reminder = MembershipReminder::query()
             ->with(['membership.membershipPlan', 'membership.affiliate'])
