@@ -202,7 +202,38 @@ class OrderPaymentReceiptTest extends TestCase
         $this->assertSame('Payment collected by LWF Group Sdn. Bhd.', $data['collectorLine']);
         $this->assertSame('Voucher', $data['method']);
         $this->assertSame('Your voucher covered this order in full.', $data['opening']);
-        $this->assertSame('https://pajostore.com/order/status/'.$order->order_number, $data['trackUrl']);
+        $this->assertNull($data['trackUrl']);
+    }
+
+    /**
+     * ADR-116 2026-12-12 addendum: a third-party brand's receipt goes out from our domain in the brand's name, so a
+     * link to the brand's own domain is a brand/sender/link mismatch, the pattern behind the Plunk phishing flag.
+     * It carries no link at all; an owned brand's receipt keeps its buttons.
+     */
+    public function test_a_third_party_brand_receipt_has_no_links_and_an_owned_one_keeps_them(): void
+    {
+        $affiliate = Affiliate::query()->create(['business_name' => 'PajoStore', 'markup_pct' => 0, 'status' => 'active', 'is_owned' => false]);
+        $third = $this->order(['affiliate_id' => $affiliate->id, 'payment_status' => PaymentStatus::Paid->value]);
+        $owned = $this->order(['payment_status' => PaymentStatus::Paid->value]);
+        $render = function (Order $order, array $branding): string {
+            $receipt = OrderPaymentReceipt::query()->create(['order_id' => $order->id, 'email' => 'buyer@example.com', 'status' => 'queued']);
+
+            return app(Markdown::class)->render('emails.order-payment-receipt', OrderPaymentReceiptMessage::build($receipt, $branding)['data'])->toHtml();
+        };
+
+        $html = $render($third, ['storeName' => 'PajoStore', 'logoUrl' => 'https://cdn.example.test/5-email.png', 'storeUrl' => 'https://pajostore.com']);
+
+        $this->assertStringNotContainsString('href=', $html);
+        $this->assertStringContainsString($third->order_number, $html);
+        $this->assertStringContainsString('PajoStore website', $html);
+        $this->assertStringContainsString('alt="PajoStore"', $html);
+        $this->assertStringContainsString('WhatsApp us at +60 11-4301 3150', $html);
+
+        $html = $render($owned, ['storeName' => 'PekanGame', 'logoUrl' => null, 'storeUrl' => 'https://pekangame.com']);
+
+        $this->assertStringContainsString('href="https://pekangame.com/order/status/'.$owned->order_number.'"', $html);
+        $this->assertStringContainsString('href="https://wa.me/601143013150?text=', $html);
+        $this->assertStringContainsString('href="https://pekangame.com"', $html);
     }
 
     /** The player label is typed by the customer: Markdown in it must not become a link in the email. */

@@ -1,4 +1,4 @@
-@props(['storeName' => 'PekanGame', 'logoUrl' => null, 'storeUrl' => null, 'preheader' => null])
+@props(['storeName' => 'PekanGame', 'logoUrl' => null, 'storeUrl' => null, 'preheader' => null, 'links' => true])
 <x-mail::layout>
 {{-- The inbox preview line (ADR-116 2026-12-06 fourth addendum): hidden in the email; the spacers keep the text after it out of the preview. --}}
 @if ($preheader)
@@ -8,7 +8,7 @@
 @endif
 {{-- Header --}}
 <x-slot:header>
-<x-mail::header :url="$storeUrl ?? config('app.url')" :storeName="$storeName" :logoUrl="$logoUrl">
+<x-mail::header :url="$links ? ($storeUrl ?? config('app.url')) : null" :storeName="$storeName" :logoUrl="$logoUrl">
 {{ $storeName }}
 </x-mail::header>
 </x-slot:header>
