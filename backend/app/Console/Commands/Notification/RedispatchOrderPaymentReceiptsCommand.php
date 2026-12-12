@@ -12,7 +12,7 @@ use Illuminate\Console\Command;
  * Every 10 minutes, a row still `queued` and untouched for 30 minutes is
  * queued again. 30 minutes outlasts the job's own retries (60 + 300 + 900 s),
  * so a send still retrying is not doubled; the job is unique per receipt
- * and only sends a `queued` row, and Plunk's idempotency key backs both up.
+ * and only sends a `queued` row, and the mail API's idempotency key backs both up.
  */
 final class RedispatchOrderPaymentReceiptsCommand extends Command
 {

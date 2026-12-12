@@ -1,6 +1,6 @@
 # ADR-022: Multi-gateway payment strategy — each payment method names its gateway (CHIP, HitPay, Curlec)
 
-> **Standing (2026-12-11):** In force. Current decision: each payment method names its gateway, and every gateway plugs in through shared seams, with settlement per gateway (2026-12-04 addendum). CHIP takes FPX and DuitNow QR; HitPay takes Touch 'n Go, straight to the wallet (2026-12-04 and 2026-12-05 addenda). A started payment keeps its gateway (2026-11-14). A HitPay payout is recorded when `paid` and booked on the bank statement's date: `arrival_date`, or the date the founder confirms near a month end (2026-12-10 addendum). Curlec takes Touch 'n Go, GrabPay and Boost through S2S Redirect and our own hand-off, beside HitPay as the fallback (2026-12-11 Curlec addendum). Reversed or superseded: the Xendit decisions (2026-09-01 addendum) and the payout framing ([ADR-059](./ADR-059-reseller-portal.md) decision 6). The original title said "CHIP for Malaysia-local, Xendit retained for international + split-payment". A HitPay request may be in SGD or PHP and its amount is read in that currency ([ADR-154](./ADR-154-multi-region-storefront.md), revising decision 15 of the 2026-12-04 addendum). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-12):** In force. Current decision: each payment method names its gateway, and every gateway plugs in through shared seams, with settlement per gateway (2026-12-04 addendum). CHIP takes FPX and DuitNow QR; HitPay takes Touch 'n Go, straight to the wallet (2026-12-04 and 2026-12-05 addenda). A started payment keeps its gateway (2026-11-14). A HitPay payout is recorded when `paid` and booked on the bank statement's date: `arrival_date`, or the date the founder confirms near a month end (2026-12-10 addendum). Curlec takes Touch 'n Go, GrabPay and Boost through S2S Redirect and our own hand-off, beside HitPay as the fallback (2026-12-11 Curlec addendum). Grab PayLater on HitPay, built off until HitPay confirms game credits and that the merchant bears no default; per-method order limits on the fee base; one category seam; marks by `method_key` (2026-12-11 PayLater addendum). PayLater has no maximum and waits on dispute recording; a payout is late after two working days (2026-12-12 addendum). A dispute is recorded by hand, closes only its order's store credit, books to 4040 and offsets the payout; PayLater holds through the December close, then a PekanGame-only pilot (2026-12-12 dispute addendum). Reversed or superseded: the Xendit decisions (2026-09-01 addendum) and the payout framing ([ADR-059](./ADR-059-reseller-portal.md) decision 6). The original title said "CHIP for Malaysia-local, Xendit retained for international + split-payment". A HitPay request may be in SGD or PHP and its amount is read in that currency ([ADR-154](./ADR-154-multi-region-storefront.md), revising decision 15 of the 2026-12-04 addendum). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted — 2026-07-30 (grilled with the founder one decision at a time via `/mattpocock-skills:grilling`, following primary-source research on CHIP and HitPay). **Superseded in part by this ADR's own 2026-09-01 addendum: decision 4 (retain Xendit) is reversed and decision 3 (CHIP scope) narrowed — the system is now CHIP-only, Xendit deleted. The seam and the rest of the 2026-08-03 addendum stand.** **Decision 2's "split-payment / payout API" framing is superseded by [ADR-059](./ADR-059-reseller-portal.md) decision 6:** reseller payout is a plain manual bank transfer (WTH-1..5), no CHIP Send / Disbursement integration.
 
@@ -644,3 +644,92 @@ PR 1b built decision 24 and the CHIP half of decision 25 of the 2026-12-04 adden
 - Revises decision 16's 1.62%: the Curlec rows ship at **1.50%**, so the customer's fee equals Curlec's and no payment-processing gain is expected. The adapter is unchanged (it reads `fee` only).
 - Curlec's other answers that day: the S2S JSON payments failed because "the payment was not completed on the customer's end" (no cause given; JSON stays unused). Whether S2S Redirect is the supported route is still being checked by Curlec; it does not block.
 
+
+### 2026-12-11 addendum — Grab PayLater on HitPay, with per-method order limits and one category seam
+
+**Status of this addendum: Accepted** (grilled with the founder Q1–Q15 in Malay, 2026-12-11; stress-tested by three read-only reviewers, one per layer, whose top findings were re-checked in code). It revises the GrabPay addendum's decision 4 ("Paylater by Grab is not added") and decision 5 of the multi-gateway review addendum (`method_key` stays internal). Switching it on waits on HitPay's written answers (decision 1).
+
+**Context.**
+- The founder asked for Grab PayLater (2026-12-11). HitPay's probe the same day returned a direct link for `grabpay_paylater`, the same flow, webhooks and T+2 as GrabPay. The pricing page lists it at 6.5%.
+- HitPay's answer (2026-12-11): RM0.50 minimum a payment, no practical maximum on their side (up to RM999,999), and the customer's own PayLater limit with Grab applies. Still being checked by HitPay: approval time and webhook, whether Grab accepts our store-credit policy, whether 6.5% includes SST, the wording, logo and terms required at checkout, and point 4 (settlement, default risk, disputes, game credits).
+- The wallets moved to Curlec on 2026-12-11 (HitPay's rows off, the fallback). PayLater exists only on HitPay, so it has no sibling row.
+- HitPay rounds its cut down; the surcharge follows each gateway's rounding since ADR-024's 2026-12-11 addendum.
+
+**Decisions (founder, 2026-12-11).**
+1. **Build now, ship off** (Q1). The row is switched on only after HitPay confirms in writing that (a) game credits may be sold with PayLater and (b) **the merchant does not bear the customer's default**. If we bear the default, PayLater is not switched on.
+2. **The customer pays the 6.5%**, grossed up like every method (Q2): about RM1.84 on the RM26.48 median order. HitPay's rounding (down) applies with no PayLater code.
+3. **Storefront only** (Q3), affiliate brands included under the existing payments-approval rule (ADR-131). Not Membership, not wallet top-up (`offered_*` flags off).
+4. **Its own checkout group, "PayLater"** (Q4): category `paylater`, label "PayLater by Grab" until HitPay's display terms say otherwise, channel code `paylater_grab_a`, `method_key = grab_paylater`, HitPay method `grabpay_paylater`.
+5. **A failed order becomes a store-credit voucher** (Q5, ADR-004), as for every method; the checkout says so. If Grab does not accept this, it is reopened.
+6. **Per-method order limits** (Q6, Q8, Q14). `payment_methods` gets `min_order_sen` (0 = none). It is per row, like the fee: the one-action switch shows both rows' fee and limits, since switching a method's gateway brings the other row's limits. PayLater ships with RM20, editable in Middleware → Payment Methods. `max_order_sen` (Q10) is built only if HitPay says disputes come back to the merchant; then it ships at RM100.
+7. **The amount a limit is compared with is the fee base** (Q7, Q13): the price after every discount (voucher, KOL promo, member price, Night Market card), before the fee. An order whose fee base is 0 (a full voucher cover, ADR-024 decision 5) is always allowed.
+8. **One rule, one seam.** The limits ride on `PaymentMethodFeeConfig` (filled by `PaymentMethodFeeResolver`, which checkout, its preview, Membership and wallet top-up already use) with one predicate, `allowsAmount(feeBase)`. `CheckoutTotalService::calculate()` refuses through it; listings that pick or price a method (Membership's `lowestChargeSen`, the bot's top-up pick) filter with it. The reseller top-up's own `MIN_AMOUNT_SEN` is a surface rule and stays separate.
+9. **Below the limit the method is shown greyed with "Minimum RM20"** (Q6), never hidden and never an error at Pay. The preview answers without a channel (fee 0) and returns `fee_base_sen`; the catalog returns each method's limits; one predicate in the shared picker greys tiles and clears a selection that falls out of range (Q7: a voucher that takes the total under the limit clears PayLater with a note; the voucher is never refused). The backend refuses regardless.
+10. **One seam for categories** (Q11). The backend owns category → label and group order; the catalog returns them. The storefront's `CHANNEL_GROUPS`, the admin's two label maps and its hardcoded filter list go. The track page and the WhatsApp status card name the channel through `PaymentMethod::paidThroughLabel()`, like the email receipt (they printed the raw category, e.g. "EWALLET"). A new category is then one backend case.
+11. **Marks by `method_key`** (Q12). The catalog returns `method_key`, and the storefront and portal map it to a mark. This replaces guessing from the channel code's prefix, and channel codes no longer need the method prefix (revising the Curlec addendum's decision 1 rule).
+12. **Saving limits clears the public catalog cache**, as switching a method on and changing surfaces do; limits are validated by their own FormRequest (integers ≥ 0).
+13. **A late approval** (Q9) uses the existing rule: after the 30-minute payable window, the held voucher, promo or Night Market card comes back, and a payment that lands later goes to NeedsReview with an alert (decision 28). A per-method window, if Grab's approval proves slow, means a payable deadline stored on each order and read by the adapter and the sweeps, not a config value.
+14. **A Grab decline holds the customer's voucher for the window** (Q15): HitPay's `failed` stays Pending so the customer can retry, and there is no change of method until §16 item 213. Accepted for launch.
+
+**Rationale.**
+- Every money path is already method-neutral: compensation, profit (`final_amount − transaction_fee`), HitPay payout sync (`acquirer` per charge), settlement matching, cash position and the close guard. PayLater is one more HitPay charge.
+- The four patch risks the stress test found all came from rules copied per caller: categories in six places, marks guessed from code prefixes, a client unable to see the amount a limit compares against, and a minimum checked in some callers only. Each now lives once.
+
+**Consequence to track.**
+- Before switching on: HitPay's written answers (decision 1), plus whether PayLater may be collected on third-party affiliate domains (PajoStore); the brands' refund-policy pages updated (each brand's own admin content); HitPay's required wording and mark.
+- The first PayLater payments: the fee against 6.5% on `final_amount`. If the 6.5% excludes SST and HitPay rounds twice, extend `FeeRounding`, never a PayLater special case.
+- How many PayLater orders end in NeedsReview (late approval), before considering decision 13's stored deadline.
+
+### 2026-12-12 addendum — PayLater on HitPay's word, no maximum; payout alerts count working days
+
+**Status:** Accepted, 2026-12-12. Agreed with the founder in Malay after HitPay's written answers. PRD §16 item 221.
+
+**HitPay's answers (2026-12-12, in writing).**
+- Settlement: the full amount less the fee, into the HitPay balance, paid out on the usual schedule. The customer repays Grab or Shopee, who carry the repayment and default risk.
+- Disputes: the customer disputes with Grab or Shopee, who investigate through HitPay. A dispute decided for the customer is deducted from our HitPay balance. Grab may still ask for a refund when the customer refuses store credit.
+- Game credits: reviewed case by case by Grab and Shopee, and by HitPay's risk team. Grab can switch PayLater off for a merchant it sees used for cash-out or resale of credits.
+- Approval happens in the Grab app before the payment completes. There is no pending state, and `payment_request.completed` comes only on success. A refund is possible from the HitPay dashboard or API about 2 days after the payment.
+- Partner storefronts on their own domains (PajoStore) may take PayLater through our account: we pay their commission, so they are our concern, not HitPay's.
+- Display terms: HitPay is asking Grab for brand guidelines and logo files.
+
+**Decision.**
+1. **HitPay's switch-on is the approval** (revises the PayLater addendum's decision 1(a)). Game credits are not waited on from Grab: the account goes through HitPay, so a Grab objection reaches us through HitPay, and the row is switched off then. Decision 1(b) is met: the merchant does not bear the default.
+2. **The fee is 6.5% flat.** HitPay charges no SST on it (the founder, from HitPay's earlier answer).
+3. **No maximum order** (revises decision 6). A PayLater buyer spreads a larger purchase: 343 of 1,896 paid orders in the 90 days to 2026-12-12 were above RM100, the largest RM684. A cap would turn away the buyers PayLater is for. `max_order_sen` is not built. The exposure per stolen-account dispute is one order.
+4. **PayLater stays off until a dispute can be recorded.** It is the first method with chargebacks (the 2026-09-01 addendum's line 112: such a method adds dispute handling first). The realistic case is a failed order (66 of 1,896 in the same 90 days, 3.5%): the buyer has a store-credit voucher and can still win a refund from Grab, so the voucher must be closed and the deduction recorded, or we pay twice and the HitPay payout falls short of what settlement expects. A `customer_cash` voucher cannot be revoked today. The design gets its own grill and money code trace.
+5. **A payout is late two working days after its arrival date**, not two calendar days (revises the 2026-12-04 addendum's decision 10 alert line). Banks pay out on working days: HitPay's payouts due Friday 2026-12-11 (a Selangor holiday) and Saturday 2026-12-12 were still `request_pending`. A weekday public holiday can still raise an early alert; no holiday calendar is kept.
+
+**Curlec settlement, read from its dashboard (2026-12-12).** T+2 working days at 1 PM from capture; bank holidays are not working days. Its merchant email ("Payment successful", one per payment) goes to the address in Notification settings → Email, with no per-event switch. Open: whether Curlec also emails the customer a confirmation under the brand "LWF GROUP SDN BHD" (Branding lists a Transaction Confirmation Email), as CHIP did until 2026-12-08.
+
+**Consequence to track.**
+- The dispute design (decision 4), then the brands' refund-policy pages and Grab's display terms, then PayLater on and one real payment.
+- Whether Curlec emails customers; if it does, ask Curlec to switch it off.
+
+### 2026-12-12 addendum — recording a PayLater dispute; hold, then a PekanGame pilot
+
+**Status:** Accepted (design), 2026-12-12. Grilled with the founder in Malay (Q1–Q14), then stress-tested by three read-only reviewers (checkout and pricing; ledger, fulfilment and compensation; reports and accounting), whose eight gaps are folded in below. Not built. PRD §16 items 221 and 222.
+
+**Context.** The previous addendum's decision 4 keeps PayLater off until a dispute can be recorded. A Grab dispute that goes the buyer's way is deducted from our HitPay balance. The order behind it may be delivered (a stolen account, a buyer who denies the purchase) or failed (the buyer already holds a `customer_cash` store-credit voucher). Nothing today records the deduction, closes the voucher, or stops the order being compensated again.
+
+**Decision.**
+1. **Recorded by hand.** HitPay sends no dispute webhook we rely on. An admin opens the order and presses **Record dispute**. A dispute has three states, in plain words:
+   - **Disputed – under review**;
+   - **Refunded to payer by Grab** (button **Payer refunded**), with HitPay's deducted amount, capped at the order's `final_amount`;
+   - **Dispute rejected – no refund**.
+2. **A refunded order counts as compensated.** "Has a Payer-refunded dispute" is folded into `Order::isAlreadyCompensated()` and its two query mirrors. Settle, resend, retry, manual delivery, late reopen and a late paid webhook then all refuse it through the one seam they already share.
+3. **An open dispute holds the order's store credit.** The hold is derived from the voucher's `sourceOrderIds()` (merge chains included) having an open dispute, never stored. It is checked in `assertUsable()` (the dispute message only after the owner match, so it reveals nothing to another customer), `merge()` and `refundInCash()`. The voucher's status stays `active`.
+4. **Payer refunded closes only that order's share.** The voucher loses `min(remaining, that order's compensation)`, stored as `voucher_closed_sen` on the dispute, and `Voucher::balanceAsOf()` subtracts it, so Cash Position's liability follows. It uses the same late-supplier-result guard as `refundInCash()`.
+5. **Its own ledger write.** For a delivered order the affiliate's commission `c` is reversed and the platform carries the rest (`A − c`), with the reason "Order X: refunded to the payer after a dispute". `LedgerService` takes the reason as a parameter rather than reusing the reopen text. A negative affiliate balance is accepted, as in ADR-102. A partly delivered order is split between its delivered and failed parts.
+6. **Account 4040 "Sales refunds – payment disputes"**, contra-revenue like 4030 Reseller rebates, wired the same way: profit lines, sign map, `CloseJournal`, the accountant's statements and a Profit Bridge row. Booked in the month the payer is refunded, with no restatement (MPERS s.23). Bridge tests cover a delivered and a failed order.
+7. **The deduction in settlement.** A Payer-refunded dispute not yet matched to a payout counts as a negative in-transit row in `paidButNotSettledBefore`, and `overdueByGateway` skips it. Matching it to a payout inserts a `SettledTransaction` for −deduction and adds it back to `adjustment_sen`, so processing gain/loss stays 0. Link rows (dispute, settlement, amount) allow one deduction across payouts. A closed month refuses the write (`refuseClosedMonths`).
+8. **A `paylater` category is storefront-only**, enforced in code, not only by the Middleware surface switches. PayLater is Grab only.
+9. **Locking:** the order first, then its vouchers, `lockForUpdate`, with a concurrency test.
+
+**Launch plan (the founder's call, delegated to us and agreed).** Prod, 90 days to 2026-12-12: margin 8.55%; orders above RM100 are 18% of orders and 58% of profit; 3.5% of orders failed or part-failed; 44 `customer_cash` vouchers.
+- **Hold through the December close.** Curlec's payout sync (item 220 PR B) comes first.
+- **Build the dispute recording in early January** (item 222), then the refund-policy pages and Grab's display terms.
+- **A 4-week pilot on PekanGame only.** Watch PayLater orders and value; whether they are new sales or moved from another method; disputes on delivered orders; new customers whose first order is large.
+- **Stop** on a warning from Grab through HitPay, or more than a few disputes on delivered orders in a month.
+- **Then the affiliates' storefronts.**
+
+**Consequence to track.** Item 222 builds decisions 1–9; PayLater stays off until it is released and one real payment passes.

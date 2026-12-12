@@ -6,8 +6,8 @@ use App\Models\AdminUser;
 use App\Models\AffiliateBranding;
 use App\Models\Order;
 use App\Models\OrderPaymentReceipt;
+use App\Services\Mail\TransactionalMailer;
 use App\Services\Media\ImageIngestService;
-use App\Services\Membership\PlunkMailer;
 use App\Services\Notification\OrderPaymentReceiptMessage;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
@@ -74,7 +74,7 @@ class EmailLogoAndPreviewTest extends TestCase
         $branding = AffiliateBranding::withoutAffiliateScope()->where('affiliate_id', $this->primaryAffiliate()->id)->sole();
         $this->assertSame("affiliate-logos/{$branding->affiliate_id}-email.png", $branding->email_logo_path);
         Storage::disk($this->disk)->assertExists($branding->email_logo_path);
-        $this->assertStringContainsString('-email.png', (string) app(PlunkMailer::class)->brandingFor($this->primaryAffiliate())['logoUrl']);
+        $this->assertStringContainsString('-email.png', (string) app(TransactionalMailer::class)->brandingFor($this->primaryAffiliate())['logoUrl']);
 
         $this->deleteJson('/api/settings/branding/logo')->assertOk();
         $this->assertNull($branding->fresh()->email_logo_url);

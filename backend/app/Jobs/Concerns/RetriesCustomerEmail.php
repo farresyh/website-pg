@@ -14,9 +14,9 @@ use Throwable;
  * when it gives up the job records the failure (`markEmailFailed()`) and
  * one admin alert goes out per job class per hour (area "Email").
  *
- * Known ceilings: a send Plunk took but whose response timed out is sent
- * again on retry, unless the job passes an idempotency key; and when Plunk
- * itself is down the alert (also Plunk) fails too, leaving the log.
+ * Known ceilings: a send the mail API took but whose response timed out is sent
+ * again on retry, unless the job passes an idempotency key; and when the mail API
+ * itself is down the alert (also email) fails too, leaving the log.
  * OTP is not queued and does not use this: the customer sees its error.
  */
 trait RetriesCustomerEmail

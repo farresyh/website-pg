@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
+use App\Models\PaymentMethod;
 use App\Models\PlatformSettings;
 use App\Services\Membership\BuyerPromo;
 use App\Services\Order\PaymentStatus;
@@ -125,6 +126,8 @@ class TrackOrderController extends Controller
             // price (never `standard_selling_price`), the fee and the
             // voucher deduction the buyer already saw at checkout.
             'payment_method' => $order->payment_method,
+            // ADR-022 2026-12-11 PayLater addendum, decision 10: the method's name, as the receipt says it.
+            'payment_method_label' => PaymentMethod::customerLabel($order->channel_code, $order->payment_method),
             'selling_price' => $order->selling_price,
             'voucher_discount' => $order->voucher_discount ?? 0,
             // ADR-118 V18: the KOL promo, already taken off `selling_price`.

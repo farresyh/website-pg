@@ -4,8 +4,8 @@ namespace App\Jobs;
 
 use App\Models\ClipReview;
 use App\Services\Clipper\ClipperMailCopy;
-use App\Services\Membership\PlunkMailer;
-use App\Services\Membership\PlunkSendException;
+use App\Services\Mail\MailSendException;
+use App\Services\Mail\TransactionalMailer;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Log;
 /**
  * ADR-148 decision 42: tells the clipper a reviewed clip was approved or rejected (with the
  * reason), in their language. Best-effort (a partner email, not a customer one): the decision is
- * already committed, so a Plunk failure is logged, never retried into a storm.
+ * already committed, so an email failure is logged, never retried into a storm.
  */
 final class SendClipReviewEmailJob implements ShouldQueue
 {
@@ -24,7 +24,7 @@ final class SendClipReviewEmailJob implements ShouldQueue
 
     public function __construct(public readonly int $reviewId) {}
 
-    public function handle(PlunkMailer $mailer): void
+    public function handle(TransactionalMailer $mailer): void
     {
         $review = ClipReview::query()->with(['clip.clipper.login', 'clip.campaign.clipTerms'])->find($this->reviewId);
         $clipper = $review?->clip?->clipper;
@@ -46,7 +46,7 @@ final class SendClipReviewEmailJob implements ShouldQueue
                 'name' => $clipper->display_name,
                 'url' => rtrim((string) config('services.clippers.url'), '/').'/clips',
             ]);
-        } catch (PlunkSendException $e) {
+        } catch (MailSendException $e) {
             Log::warning('Clip review email failed', ['clip_review_id' => $review->id, 'error' => $e->getMessage()]);
         }
     }

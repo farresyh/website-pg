@@ -3,6 +3,7 @@
 namespace App\Services\Payment;
 
 use App\Services\Accounting\PayoutSource;
+use App\Services\Pricing\FeeRounding;
 use Illuminate\Contracts\Container\Container;
 
 /**
@@ -83,6 +84,18 @@ final class PaymentGatewayFactory
         }
 
         return false;
+    }
+
+    /** How `$gateway` rounds its cut (build-log 2026-12-11); half up, today's rule, for an undeclared gateway. */
+    public function feeRounding(string $gateway): FeeRounding
+    {
+        foreach ($this->container->tagged('payment-gateway-credentials') as $declared) {
+            if ($declared->gatewayKey() === $gateway) {
+                return $declared->feeRounding();
+            }
+        }
+
+        return FeeRounding::HalfUp;
     }
 
     /**

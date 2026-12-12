@@ -4,7 +4,7 @@ import { PaymentChannelIcon } from "@/components/icons/PaymentIcons";
 import { type ChannelGroup } from "@/lib/payment-groups";
 import fpxBanks from "@/lib/fpx-banks.json";
 
-export { CHANNEL_GROUPS, groupChannels, type ChannelGroup } from "@/lib/payment-groups";
+export { groupChannels, type ChannelGroup } from "@/lib/payment-groups";
 
 /**
  * ADR-022 multi-gateway review addendum, decisions 11–12: one source for how
@@ -40,14 +40,14 @@ export function GroupMarks({ group, className = "h-6 w-auto", labelled = false }
       {group.channels.map((channel) =>
         labelled ? (
           <span key={channel.channelCode} className="flex items-center gap-2.5">
-            <PaymentChannelIcon channelCode={channel.channelCode} category={channel.category} className={className} />
+            <PaymentChannelIcon methodKey={channel.methodKey} category={channel.category} className={className} />
             {/* The plate is white in every theme, so the name stays dark whatever the theme's ink is. */}
             <span className="font-display text-[15px] font-bold" style={{ color: "#19192f" }}>
               {channel.label}
             </span>
           </span>
         ) : (
-          <PaymentChannelIcon key={channel.channelCode} channelCode={channel.channelCode} category={channel.category} className={className} />
+          <PaymentChannelIcon key={channel.channelCode} methodKey={channel.methodKey} category={channel.category} className={className} />
         ),
       )}
     </>

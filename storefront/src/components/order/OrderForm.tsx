@@ -18,6 +18,7 @@ import { getMembershipToken } from "@/lib/membership-session";
 import { useMembershipToken } from "@/hooks/useMembershipToken";
 import { getMe, type MembershipPlan } from "@/lib/membership";
 import type { PaymentChannel } from "@/lib/payment-methods";
+import { belowMinimumNote } from "@/lib/payment-groups";
 import Button from "@/components/ui/Button";
 import Stepper, { type StepInfo } from "@/components/order/Stepper";
 import StepCard from "@/components/order/StepCard";
@@ -361,9 +362,10 @@ export default function OrderForm({
   // "Total" as just `package price - voucher discount`, silently
   // omitting the transaction fee the real charge always includes.
   // Fetches the real breakdown (CheckoutTotalService, via
-  // previewCheckoutTotal()) once a package AND channel are both chosen
-  // — a channel's fee config is per-channel, so there's nothing to
-  // preview before then. Keyed by every input that affects the result
+  // previewCheckoutTotal()) once a package is chosen. Before a channel is
+  // picked it has no fee, but gives the fee base the picker greys methods
+  // against (ADR-022 2026-12-11 PayLater addendum, decision 9); the summary
+  // shows a breakdown only once a channel is picked. Keyed by every input that affects the result
   // (rather than resetting state synchronously in the effect) so a
   // stale preview is never shown mid-refetch or after a selection
   // changes back.
@@ -375,11 +377,17 @@ export default function OrderForm({
   const promoServerId = game.extraField ? serverId : "";
 
   const totalPreviewKey =
-    selectedPackage && channelCode
+    selectedPackage
       ? JSON.stringify([selectedPackage.id, channelCode, voucherCode, promoCode, accountValue, promoServerId, membershipToken, contactEmail, customerPhone, checkoutAttempt, nightMarketCard])
       : null;
   const [totalPreview, setTotalPreview] = useState<{ key: string; result: CheckoutTotalPreview } | null>(null);
-  const preview = totalPreview && totalPreview.key === totalPreviewKey ? totalPreview.result : null;
+  const currentPreview = totalPreview && totalPreview.key === totalPreviewKey ? totalPreview.result : null;
+  const preview = channelCode ? currentPreview : null;
+  // The last fee base for this package, kept across a channel change so tiles don't flicker.
+  const [feeBase, setFeeBase] = useState<{ packageId: number; sen: number } | null>(null);
+  const feeBaseSen = feeBase && selectedPackage && feeBase.packageId === selectedPackage.id ? feeBase.sen : null;
+  // Why a picked method was unselected (its minimum, decision 9).
+  const [channelNote, setChannelNote] = useState<string | null>(null);
   useEffect(() => {
     checkoutSnapshotRef.current = selectedPackage
       ? {
@@ -395,7 +403,7 @@ export default function OrderForm({
   const [failedPreviewKey, setFailedPreviewKey] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!totalPreviewKey || !selectedPackage || !channelCode) return;
+    if (!totalPreviewKey || !selectedPackage) return;
 
     let cancelled = false;
     // ADR-071 PR2: 150ms debounce — browsing packages, or typing in the
@@ -409,7 +417,7 @@ export default function OrderForm({
         {
           game_id: game.id,
           package_id: selectedPackage.id,
-          channel_code: channelCode,
+          channel_code: channelCode ?? undefined,
           voucher_code: voucherCode ?? undefined,
           customer_email: withContact ? contactEmail : undefined,
           customer_phone: withContact ? customerPhone : undefined,
@@ -421,7 +429,15 @@ export default function OrderForm({
         membershipToken ?? undefined,
       )
         .then((result) => {
-          if (!cancelled) setTotalPreview({ key: totalPreviewKey, result });
+          if (cancelled) return;
+          setTotalPreview({ key: totalPreviewKey, result });
+          setFeeBase({ packageId: selectedPackage.id, sen: result.fee_base_sen });
+          // Decision 7: the total after discounts fell under the picked method's minimum.
+          const picked = paymentChannels.find((c) => c.channelCode === channelCode);
+          if (picked && !result.channel_allowed) {
+            setChannelCode(null);
+            setChannelNote(belowMinimumNote(picked));
+          }
         })
         .catch((err) => {
           // ADR-118: a refused promo is dropped with its reason, so the
@@ -446,7 +462,7 @@ export default function OrderForm({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [totalPreviewKey, game.id, selectedPackage, channelCode, voucherCode, promoCode, nightMarketCard, accountValue, promoServerId, membershipToken, contactEmail, customerPhone]);
+  }, [totalPreviewKey, game.id, selectedPackage, channelCode, voucherCode, promoCode, nightMarketCard, accountValue, promoServerId, membershipToken, contactEmail, customerPhone, paymentChannels]);
 
   // Editing the ID after Step 1 was completed invalidates that
   // completion — re-lock downstream steps rather than trust stale state.
@@ -661,11 +677,18 @@ export default function OrderForm({
             channels={paymentChannels}
             selected={channelCode}
             bankCode={bankCode}
+            feeBaseSen={feeBaseSen}
             onSelect={(code, bank) => {
               setChannelCode(code);
               setBankCode(bank ?? null);
+              setChannelNote(null);
             }}
           />
+          {channelNote && (
+            <p role="status" className="mt-3 text-xs font-medium text-on-surface-variant">
+              {channelNote}
+            </p>
+          )}
         </StepCard>
         </div>
       </div>

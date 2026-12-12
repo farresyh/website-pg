@@ -168,6 +168,10 @@ const CheckoutTotalPreviewSchema = z.object({
   final_amount_sen: z.number(),
   /** ADR-141: the card's saving against the Standard price; 0 without a card. */
   night_market_saving_sen: z.number().optional().default(0),
+  /** ADR-022 2026-12-11 PayLater addendum, decision 9: the price after every discount, before the fee. */
+  fee_base_sen: z.number(),
+  /** Whether the chosen method takes this fee base; when not, the totals are without its fee. */
+  channel_allowed: z.boolean(),
 });
 
 export type CheckoutTotalPreview = z.infer<typeof CheckoutTotalPreviewSchema>;
@@ -175,7 +179,8 @@ export type CheckoutTotalPreview = z.infer<typeof CheckoutTotalPreviewSchema>;
 export interface CheckoutTotalPreviewParams {
   game_id: number;
   package_id: number;
-  channel_code: string;
+  /** Optional: without one the preview has no fee and still gives `fee_base_sen`. */
+  channel_code?: string;
   voucher_code?: string;
   customer_email?: string;
   customer_phone?: string;

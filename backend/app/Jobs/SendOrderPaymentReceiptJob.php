@@ -4,7 +4,7 @@ namespace App\Jobs;
 
 use App\Jobs\Concerns\RetriesCustomerEmail;
 use App\Models\OrderPaymentReceipt;
-use App\Services\Membership\PlunkMailer;
+use App\Services\Mail\TransactionalMailer;
 use App\Services\Notification\OrderPaymentReceiptMessage;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -39,7 +39,7 @@ final class SendOrderPaymentReceiptJob implements ShouldBeUnique, ShouldQueue
         return (string) $this->receiptId;
     }
 
-    public function handle(PlunkMailer $mailer): void
+    public function handle(TransactionalMailer $mailer): void
     {
         $receipt = OrderPaymentReceipt::query()->with('order.affiliate')->find($this->receiptId);
 

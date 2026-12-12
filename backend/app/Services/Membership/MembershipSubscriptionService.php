@@ -166,9 +166,9 @@ final class MembershipSubscriptionService
      * attempt without doubling anything.
      */
     /**
-     * S6 — the channel fee, on the same round-half-away-from-zero formula
-     * every order uses, but nothing else from the order total path (no
-     * voucher, no velocity).
+     * S6 — the channel fee, through the same CheckoutTotalService every
+     * order uses (each gateway's own rounding, ADR-024 2026-12-11), but
+     * nothing else from the order total path (no voucher, no velocity).
      */
     private function chargeSen(MembershipPlan $plan, string $channelCode): int
     {
@@ -178,9 +178,11 @@ final class MembershipSubscriptionService
     /** ADR-055 2026-11-07 addendum: the least a customer can pay for this plan today. */
     public function lowestChargeSen(MembershipPlan $plan): int
     {
+        // Only a method whose order limit takes this fee (ADR-022 2026-12-11 PayLater addendum, decision 8).
         return PaymentMethod::query()
             ->offered(PaymentSurface::Membership)
             ->pluck('channel_code')
+            ->filter(fn (string $channelCode) => $this->fees->resolve($channelCode, PaymentSurface::Membership)->allowsAmount($plan->fee_sen))
             ->map(fn (string $channelCode) => $this->chargeSen($plan, $channelCode))
             ->min() ?? $plan->fee_sen;
     }

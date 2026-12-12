@@ -9,14 +9,12 @@ const MARKS = {
   fpx: { src: "/images/payments/fpx.png", width: 1300, height: 710, alt: "FPX" },
   duitnow: { src: "/images/payments/duitnow-qr.svg", width: 165, height: 173, alt: "DuitNow QR" },
   card: { src: "/images/payments/cards.svg", width: 671, height: 113, alt: "Debit and credit card" },
-  ewallet: { src: "/images/payments/ewallets.svg", width: 734, height: 113, alt: "e-Wallet" },
 };
 
 function resolve(code: string, category: string) {
   if (code.includes("fpx") || category === "fpx") return MARKS.fpx;
   if (code.includes("duitnow") || category.includes("duitnow") || category === "dnqr") return MARKS.duitnow;
   if (code.includes("card") || category === "card") return MARKS.card;
-  if (category === "ewallet") return MARKS.ewallet;
   return null;
 }
 

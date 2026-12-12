@@ -15,10 +15,10 @@ use App\Models\MessageSubscription;
 use App\Models\PlatformSettings;
 use App\Models\WhatsappContact;
 use App\Services\Affiliate\AffiliateDomainStatus;
+use App\Services\Mail\TransactionalMailer;
 use App\Services\Membership\MembershipReminderService;
 use App\Services\Membership\MembershipSessionTokenService;
 use App\Services\Membership\MembershipWhatsAppReminders;
-use App\Services\Membership\PlunkMailer;
 use App\Services\Notification\CustomerNotificationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -52,10 +52,10 @@ class MembershipWhatsAppReminderTest extends TestCase
             'services.openwa.cs_phone' => '+60 11-1234 5150',
             'services.storefront.primary_hosts' => ['pekangame.space'],
             'services.storefront.url' => 'https://pekangame.com',
-            'services.plunk.api_key' => 'plunk-key',
-            'services.plunk.base_url' => 'http://plunk.test',
+            'services.resend.api_key' => 're_test_key',
+            'services.resend.base_url' => 'http://mail.test',
         ]);
-        Http::fake(['plunk.test/*' => Http::response(['success' => true])]);
+        Http::fake(['mail.test/*' => Http::response(['success' => true])]);
         Queue::fake();
         AffiliateBranding::withoutAffiliateScope()->create(['affiliate_id' => $this->primaryAffiliate()->id, 'store_name' => 'PekanGame']);
         PlatformSettings::current()->update(['whatsapp_notifications_enabled' => true, 'membership_enabled' => true, 'membership_whatsapp_reminders_enabled' => true]);
@@ -252,9 +252,9 @@ class MembershipWhatsAppReminderTest extends TestCase
         $this->travelToMyt('2026-12-07 10:00');
         $reminder = MembershipReminder::query()->create(['membership_id' => $membership->id, 'kind' => 'before', 'expires_at' => $membership->expires_at, 'status' => 'queued']);
 
-        (new SendMembershipReminderJob($reminder->id))->handle(app(PlunkMailer::class), app(MembershipReminderService::class));
+        (new SendMembershipReminderJob($reminder->id))->handle(app(TransactionalMailer::class), app(MembershipReminderService::class));
 
-        $body = Http::recorded()[0][0]['body'];
+        $body = Http::recorded()[0][0]['html'];
         $this->assertStringContainsString('Remind me on WhatsApp', $body);
         $this->assertStringContainsString('https://wa.me/601112345150?text=MEMBER%20REMIND%20ON%20pekangame.com%20'.$membership->whatsapp_opt_in_code, $body);
 

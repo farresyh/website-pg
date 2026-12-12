@@ -27,15 +27,15 @@ class AffiliateProfileTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Http::fake(['*useplunk.com/*' => Http::response(['success' => true])]);
+        Http::fake(['*api.resend.com/*' => Http::response(['success' => true])]);
     }
 
-    /** @return list<string> the recipients of every Plunk email sent */
+    /** @return list<string> the recipients of every email sent */
     private function emailedTo(): array
     {
         return Http::recorded()->map(fn (array $pair) => $pair[0])
-            ->filter(fn (Request $r) => str_contains($r->url(), 'useplunk.com'))
-            ->map(fn (Request $r) => $r['to'])->values()->all();
+            ->filter(fn (Request $r) => str_contains($r->url(), 'api.resend.com'))
+            ->map(fn (Request $r) => $r['to'][0])->values()->all();
     }
 
     private function tokenFor(Affiliate $affiliate): string

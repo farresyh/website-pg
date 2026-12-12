@@ -34,7 +34,7 @@ class ClipReviewTest extends TestCase
     {
         parent::setUp();
         Carbon::setTestNow('2026-12-02 04:00:00');
-        config(['clip.drivers.tiktok' => 'fake', 'services.plunk.api_key' => 'sk_test', 'services.clippers.url' => 'https://clippers.example.test']);
+        config(['clip.drivers.tiktok' => 'fake', 'services.resend.api_key' => 'sk_test', 'services.clippers.url' => 'https://clippers.example.test']);
         Storage::fake(config('filesystems.accounting_disk'));
         Lottery::alwaysLose();
     }
@@ -143,10 +143,10 @@ class ClipReviewTest extends TestCase
 
         $this->postJson("/api/clips/{$clip->id}/review", ['decision' => 'reject', 'reject_reason' => 'Label tiada', 'disclosure_label_seen' => false])->assertOk();
 
-        Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), 'plunk')
+        Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), 'api.resend.com')
             && $r['subject'] === 'Klip anda tidak diluluskan'
-            && str_contains($r['body'], 'Sebab: Label tiada')
-            && str_contains($r['body'], 'https://clippers.example.test/clips'));
+            && str_contains($r['html'], 'Sebab: Label tiada')
+            && str_contains($r['html'], 'https://clippers.example.test/clips'));
     }
 
     public function test_the_review_numbers_are_panel_settings_for_a_super_admin(): void

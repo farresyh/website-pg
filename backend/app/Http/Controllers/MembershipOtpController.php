@@ -4,9 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\Membership\SendOtpRequest;
 use App\Http\Requests\Membership\VerifyOtpRequest;
+use App\Services\Mail\TransactionalMailer;
 use App\Services\Membership\MembershipSessionTokenService;
 use App\Services\Membership\OtpService;
-use App\Services\Membership\PlunkMailer;
 use App\Support\StorefrontBrand;
 use Illuminate\Http\JsonResponse;
 
@@ -27,7 +27,7 @@ class MembershipOtpController extends Controller
 {
     public function __construct(
         private readonly OtpService $otp,
-        private readonly PlunkMailer $mailer,
+        private readonly TransactionalMailer $mailer,
         private readonly MembershipSessionTokenService $sessionTokens,
         private readonly StorefrontBrand $brand,
     ) {}

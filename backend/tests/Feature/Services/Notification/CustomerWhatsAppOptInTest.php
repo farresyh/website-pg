@@ -97,7 +97,7 @@ class CustomerWhatsAppOptInTest extends TestCase
         $card = CustomerNotification::query()->sole();
         $this->assertSame('status_card', $card->event);
         $this->assertSame(self::ORDER_PHONE, $card->phone);
-        foreach (["*PekanGame* · Order {$order->order_number}", '✅ Paid · RM10.90 via FPX', '✅ Processed', '✅ Delivered to Player ID 51049607 (2005)', "/order/status/{$order->order_number}"] as $line) {
+        foreach (["*PekanGame* · Order {$order->order_number}", '✅ Paid · RM10.90 via Online Banking (FPX)', '✅ Processed', '✅ Delivered to Player ID 51049607 (2005)', "/order/status/{$order->order_number}"] as $line) {
             $this->assertStringContainsString($line, $card->message);
         }
         $this->assertStringNotContainsString('buyer@example.com', $card->message);

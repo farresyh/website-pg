@@ -34,7 +34,7 @@ export APP_KEY="${APP_KEY:-$(php artisan key:generate --show --no-ansi)}"
 # Never use live credentials. backend/.env holds the real keys for local work and artisan still reads
 # it, so a membership receipt here once went out through production Plunk to an example.com address.
 # An empty value already set in the environment wins over .env. CI has none of these keys.
-export PLUNK_API_KEY=""
+export RESEND_API_KEY=""
 export CHIP_SECRET_KEY=""
 export CHIP_BRAND_ID=""
 export HITPAY_API_KEY=""

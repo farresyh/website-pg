@@ -29,7 +29,7 @@ class PaymentsApprovedNoticeTest extends TestCase
     {
         parent::setUp();
         $this->primaryAffiliate();
-        config(['services.plunk.api_key' => 'sk_test']);
+        config(['services.resend.api_key' => 'sk_test']);
         Http::fake();
 
         $this->affiliate = Affiliate::query()->create(['business_name' => 'Acme', 'email' => 'contact@acme.test', 'markup_pct' => 10, 'max_markup_pct' => 30, 'status' => 'active']);
@@ -55,7 +55,7 @@ class PaymentsApprovedNoticeTest extends TestCase
     /** @return list<string> the recipients of every email sent */
     private function recipients(): array
     {
-        return Http::recorded()->map(fn ($pair) => $pair[0]['to'])->values()->all();
+        return Http::recorded()->map(fn ($pair) => $pair[0]['to'][0])->values()->all();
     }
 
     public function test_approving_emails_each_active_portal_login_once(): void
@@ -67,7 +67,7 @@ class PaymentsApprovedNoticeTest extends TestCase
         $this->approve(true);
 
         $this->assertEqualsCanonicalizing(['owner@acme.test', 'staff@acme.test'], $this->recipients());
-        Http::assertSent(fn ($r) => str_contains($r['subject'], 'shop.acme.test') && str_contains($r['body'], 'shop.acme.test'));
+        Http::assertSent(fn ($r) => str_contains($r['subject'], 'shop.acme.test') && str_contains($r['html'], 'shop.acme.test'));
     }
 
     public function test_with_no_portal_login_the_affiliates_contact_email_is_used(): void
@@ -92,7 +92,7 @@ class PaymentsApprovedNoticeTest extends TestCase
     public function test_a_failed_email_does_not_undo_the_approval(): void
     {
         $this->user('owner@acme.test');
-        Http::fake(fn () => throw new ConnectionException('Plunk is down'));
+        Http::fake(fn () => throw new ConnectionException('mail API is down'));
 
         $this->approve(true);
 

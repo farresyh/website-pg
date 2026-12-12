@@ -216,12 +216,27 @@ class PaymentMethodControllerTest extends TestCase
         $response = $this->patchJson("/api/middleware/payment-methods/{$paymentMethod->id}/fee", [
             'percentage_rate' => 2.5,
             'flat_fee_sen' => 150,
+            'min_order_sen' => 2000,
         ]);
 
         $response->assertOk();
         $paymentMethod->refresh();
         $this->assertSame('2.50', (string) $paymentMethod->percentage_rate);
         $this->assertSame(150, $paymentMethod->flat_fee_sen);
+        $this->assertSame(2000, $paymentMethod->min_order_sen);
+    }
+
+    /** ADR-022 2026-12-11 PayLater addendum, decision 12: the minimum is on the public listing, so saving it clears that cache. */
+    public function test_update_fee_refreshes_the_public_listing_minimum(): void
+    {
+        $this->actingAsAdmin();
+        $paymentMethod = $this->paymentMethod(['is_active' => true]);
+        $this->getJson('/api/catalog/payment-methods')->assertJsonPath('0.min_order_sen', 0);
+
+        $this->patchJson("/api/middleware/payment-methods/{$paymentMethod->id}/fee", ['percentage_rate' => 1.0, 'flat_fee_sen' => 0, 'min_order_sen' => 2000])->assertOk();
+
+        $this->getJson('/api/catalog/payment-methods')->assertJsonPath('0.min_order_sen', 2000);
+        $this->patchJson("/api/middleware/payment-methods/{$paymentMethod->id}/fee", ['percentage_rate' => 1.0, 'flat_fee_sen' => 0, 'min_order_sen' => -1])->assertUnprocessable();
     }
 
     public function test_test_action_records_success(): void

@@ -4,8 +4,8 @@ namespace App\Jobs;
 
 use App\Jobs\Concerns\RetriesCustomerEmail;
 use App\Models\Membership;
+use App\Services\Mail\TransactionalMailer;
 use App\Services\Membership\MembershipWhatsAppReminders;
-use App\Services\Membership\PlunkMailer;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -21,7 +21,7 @@ use Illuminate\Support\Facades\Log;
  *
  * The membership is already active and every caller of the seam (an
  * admin request, a webhook, the reconcile sweep) only queues this job, so
- * Plunk being down never reaches them. A failed send is retried, then
+ * the mail API being down never reaches them. A failed send is retried, then
  * alerted (`RetriesCustomerEmail`, ADR-116 2026-12-06 second addendum, C); it
  * used to be logged and dropped.
  *
@@ -39,7 +39,7 @@ final class SendMembershipReceiptJob implements ShouldQueue
         public readonly int $amountSen,
     ) {}
 
-    public function handle(PlunkMailer $mailer): void
+    public function handle(TransactionalMailer $mailer): void
     {
         $membership = Membership::query()->with(['membershipPlan', 'affiliate'])->find($this->membershipId);
 

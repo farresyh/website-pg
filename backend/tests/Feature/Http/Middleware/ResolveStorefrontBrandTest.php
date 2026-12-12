@@ -27,7 +27,7 @@ class ResolveStorefrontBrandTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        Http::fake(['next-api.useplunk.com/*' => Http::response(['success' => true], 200)]);
+        Http::fake(['api.resend.com/*' => Http::response(['success' => true], 200)]);
 
         AffiliateBranding::query()->create([
             'affiliate_id' => $this->primaryAffiliate()->id,

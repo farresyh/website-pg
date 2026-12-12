@@ -169,4 +169,13 @@ class MembershipOfferTest extends TestCase
         $this->assertSame($game->id, PlatformSettings::current()->membership_reward_game_id);
         $this->getJson('/api/membership/offer')->assertJsonPath('reward.packages.0.amount', 70);
     }
+
+    /** ADR-022 2026-12-11 PayLater addendum, decision 8: a method whose minimum the fee misses never sets the lowest charge. */
+    public function test_a_method_below_its_minimum_never_sets_the_lowest_charge(): void
+    {
+        PaymentMethod::query()->where('channel_code', 'dnqr')->update(['min_order_sen' => 1000]);
+        MembershipPlan::query()->where('name', 'Tier 1')->update(['fee_sen' => 690]);
+
+        $this->getJson('/api/membership/offer')->assertOk()->assertJsonPath('plans.0.lowest_charge_sen', 790);
+    }
 }

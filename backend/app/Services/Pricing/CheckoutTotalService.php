@@ -26,6 +26,10 @@ final class CheckoutTotalService
         }
 
         $feeBase = $sellingPrice - $voucherDiscount;
+
+        if (! $fee->allowsAmount($feeBase)) {
+            throw new PaymentAmountBelowMinimumException($fee->minOrderSen);
+        }
         $transactionFee = $this->grossedUpFee($feeBase, $fee);
         $finalAmount = $feeBase + $transactionFee;
 
@@ -40,26 +44,29 @@ final class CheckoutTotalService
 
     /**
      * ADR-024 2026-11-01 addendum: the customer pays the gateway's fee, and
-     * CHIP takes its percentage of what the customer pays — fee included —
-     * so the fee is grossed up rather than taken of the base (which left us
-     * a sen short on many DuitNow orders). Solved, then checked against
-     * CHIP's own rounding on the total and settled on CHIP's figure. Fractional
-     * sen round half away from zero (deliberate policy, see the test).
+     * the gateway takes its percentage of what the customer pays — fee
+     * included — so the fee is grossed up rather than taken of the base.
+     * The fee is the fixed point "fee == the gateway's cut of base + fee",
+     * with the cut rounded the way that gateway rounds it (CHIP half up,
+     * HitPay down, Curlec up; build-log 2026-12-11). One always exists: the
+     * cut grows by at most 1 sen per sen of fee, since the rate is below 100%.
      */
     private function grossedUpFee(int $feeBase, PaymentMethodFeeConfig $fee): int
     {
-        $rate = $fee->percentageRate;
-        $transactionFee = (int) round(($feeBase * $rate + 100 * $fee->flatFeeSen) / (100 - $rate));
+        $basisPoints = (int) round($fee->percentageRate * 100);
+        $cut = fn (int $total): int => $fee->rounding->of($total * $basisPoints, 10000) + $fee->flatFeeSen;
 
-        // ponytail: a rounding tie can need one more step; three is ample for any real rate.
-        for ($i = 0; $i < 3; $i++) {
-            $chips = (int) round(($feeBase + $transactionFee) * $rate / 100) + $fee->flatFeeSen;
-            if ($chips === $transactionFee) {
-                break;
+        $transactionFee = (int) round(($feeBase * $fee->percentageRate + 100 * $fee->flatFeeSen) / (100 - $fee->percentageRate));
+
+        // The estimate is within a couple of sen; the cut is monotonic, so this walks onto the fixed point.
+        for ($i = 0; $i < 20; $i++) {
+            $next = $cut($feeBase + $transactionFee);
+            if ($next === $transactionFee) {
+                return $transactionFee;
             }
-            $transactionFee = $chips;
+            $transactionFee = $next;
         }
 
-        return $transactionFee;
+        throw new InvalidPricingConfigException("transaction fee did not settle for base {$feeBase}");
     }
 }

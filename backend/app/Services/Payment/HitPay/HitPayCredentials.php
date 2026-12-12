@@ -4,6 +4,7 @@ namespace App\Services\Payment\HitPay;
 
 use App\Models\PaymentGateway;
 use App\Services\Payment\PaymentGatewayCredentials;
+use App\Services\Pricing\FeeRounding;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -37,6 +38,12 @@ final class HitPayCredentials implements PaymentGatewayCredentials
     public function webhookDisablesAfterFailures(): bool
     {
         return false;
+    }
+
+    /** HitPay: 130 of 130 Touch 'n Go fees on prod (to 2026-12-11) are 1.9% rounded down. */
+    public function feeRounding(): FeeRounding
+    {
+        return FeeRounding::Down;
     }
 
     public function fields(): array

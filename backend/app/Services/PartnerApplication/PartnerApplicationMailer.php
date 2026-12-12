@@ -3,7 +3,7 @@
 namespace App\Services\PartnerApplication;
 
 use App\Models\PartnerApplication;
-use App\Services\Membership\PlunkMailer;
+use App\Services\Mail\TransactionalMailer;
 
 /**
  * ADR-133: the three emails an applicant receives. English (decision 19). Callers send them inside
@@ -12,7 +12,7 @@ use App\Services\Membership\PlunkMailer;
  */
 final class PartnerApplicationMailer
 {
-    public function __construct(private readonly PlunkMailer $mailer) {}
+    public function __construct(private readonly TransactionalMailer $mailer) {}
 
     public function verifyEmail(PartnerApplication $application, string $token): void
     {

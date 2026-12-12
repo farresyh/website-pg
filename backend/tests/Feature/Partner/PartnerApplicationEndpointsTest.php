@@ -29,7 +29,7 @@ class PartnerApplicationEndpointsTest extends TestCase
     {
         parent::setUp();
         config([
-            'services.plunk.api_key' => 'sk_test',
+            'services.resend.api_key' => 'sk_test',
             'services.onboarding.url' => 'https://onboarding.test',
             'services.turnstile.secret_key' => 'ts_secret',
             'filesystems.kyc_disk' => 'local',
@@ -57,7 +57,7 @@ class PartnerApplicationEndpointsTest extends TestCase
 
     private function lastToken(string $marker): string
     {
-        $body = Http::recorded()->map(fn ($pair) => $pair[0]['body'] ?? '')->filter(fn ($b) => is_string($b) && str_contains($b, $marker))->last();
+        $body = Http::recorded()->map(fn ($pair) => $pair[0]['html'] ?? '')->filter(fn ($b) => is_string($b) && str_contains($b, $marker))->last();
         preg_match('#'.preg_quote($marker, '#').'([A-Za-z0-9]{64})#', (string) $body, $m);
 
         return $m[1];

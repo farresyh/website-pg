@@ -22,10 +22,12 @@ use Illuminate\Support\Facades\Cache;
  * mistake exposing admin-only data, same reasoning CatalogController's
  * own doc comment gives for staying separate from GameController.
  *
- * Only ever returns `channel_code`/`label`/`category` — `gateway` and
- * `method_key` are internal routing details, never a customer choice
- * or something a customer needs to see (ADR-022's newest addendum,
- * decision 5's own explicit constraint).
+ * Returns `channel_code`, `label`, `category`, `category_label`,
+ * `method_key` and `min_order_sen`, in display order. `gateway` stays
+ * internal. `method_key` is the method's name (`tng`, `grab_paylater`),
+ * which the storefront maps to its mark (ADR-022 2026-12-11 PayLater
+ * addendum, decisions 10–11, revising decision 5 of the multi-gateway
+ * review addendum).
  *
  * `?surface=` (ADR-022 2026-12-04 addendum, decision 14) names where the
  * list is shown: storefront (the default), membership or reseller_topup.
@@ -59,6 +61,9 @@ class PaymentMethodCatalogController extends Controller
                     'channel_code' => $method->channel_code,
                     'label' => $method->label,
                     'category' => $method->category,
+                    'category_label' => $method->category_label,
+                    'method_key' => $method->method_key,
+                    'min_order_sen' => $method->min_order_sen,
                 ])
                 ->all(),
         );

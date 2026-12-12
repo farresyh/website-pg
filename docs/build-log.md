@@ -3242,3 +3242,127 @@ The founder asked for a full docs check before a new session. Each fact was re-r
 **Also corrected.** "The next run carries on" was wrong: a stopped run's successor reads every SKU again from the first. The stop message and the alert say so now.
 
 **Next.** Release, then **Reload** the extension (admin shows 1.0.0 as outdated), and run a Dry run to the end of the list.
+
+
+## 2026-12-11 — Release #1052: Curlec (rows off) and the seller relay fix
+
+Released `staging`→`main` on the founder's go-ahead. Merge `74c868f`. Prod checked (read-only) after the deploy:
+- the migration `2026_12_11_200200_add_curlec_wallets` ran, adding three Curlec rows, all off;
+- the server expects extension 1.0.1.
+
+The main CI's `docs-check` failed only on PRD §14's latest-release line, which this entry's PR updates. Next: the founder reloads the extension and runs a Dry run (item 219), then sets up Curlec (item 220).
+
+
+## 2026-12-11 — Curlec Test said "invalid_contact" with no keys saved; Boost gets its own mark
+
+The founder ran the Middleware Test on the Curlec rows and got `invalid_contact`. Prod has no `payment_gateways` row for Curlec yet (no keys saved), and the gateway checked the contact before the keys, so the message named the wrong cause. `CurlecGateway::createPayment()` now answers `not_configured` first, naming the Middleware page.
+
+The storefront showed Boost with the old e-wallet lockup, which is CHIP's "Pay with CHIP" artwork (Touch 'n Go, GrabPay, ShopeePay). No e-wallet goes through CHIP, so that lockup is removed. Boost now uses its app icon as Boost publishes it on Google Play (the same mark Curlec's checkout shows), with rounded corners to match Touch 'n Go. An e-wallet with no mark of its own now shows the neutral wallet glyph.
+
+
+## 2026-12-11 — Wallets move to Curlec; first Curlec payments; HitPay's PayLater answers
+
+**The switch (founder).** After saving the Curlec keys (18:27 MYT) and a passing Middleware Test, the founder switched `tng_b` and `grab_b` on at 18:28 MYT, which turned HitPay's `tng_a` and `grab_a` off in the same step (ADR-022 Curlec addendum, decision 3). `boost_b` stays off. Reason: Curlec's 1.5% is below HitPay's 1.9% (Touch 'n Go) and 2% (GrabPay). HitPay stays the fallback, one switch away. This is the founder's choice for now, not a retirement of HitPay.
+
+**First payments (prod, read-only, 22:30 MYT).**
+- Touch 'n Go: 4 paid (`PG-HEPOCC9D3EXA`, `PG-MPZY4HVLIY9Y`, `PG-F1KRXEIKNELB`, `PG-HYFONSYZRBCG`), 1 failed. The webhook arrived (`last_paid_webhook_at` 21:27 MYT), and the fee is read back from Curlec.
+- GrabPay: 1 attempt (`PG-ZUWEVXXRZ5YU`), failed. No GrabPay payment has succeeded yet on either gateway.
+- `PG-5BKBKZRDY89Y` (`tng_b`, 18:12 MYT) was created before the keys were saved, so it has no `payment_ref` and stays Pending. That is the existing "stuck at Pending, retryable" state of a failed gateway call; unpaid, no money moved, no patch. #1054 makes the Test name the missing keys.
+- **Fee is consistent with no SST.** Curlec's fee is 1.5% of the amount **rounded up**: 40.56 → 61 sen, 86.98 → 131, 4.87 → 8, 43.48 → 66.
+
+**Finding: a 1 sen gap on most Curlec orders.** `CheckoutTotalService::grossedUpFee()` rounds the customer's surcharge to the nearest sen, settled on CHIP's rounding (ADR-024 2026-11-01 addendum). Curlec rounds up, so the surcharge was 1 sen below Curlec's fee on 3 of the 4 orders (130 vs 131, 7 vs 8, 65 vs 66). The fix is a per-gateway rounding rule in that one seam; it is money-critical, so it waits for the founder's go-ahead.
+
+**HitPay's reply (2026-12-11).**
+- ShopeePay: Malaysian accounts show the QR on every device, mobile included; opening the Shopee app from checkout is not available in Malaysia. App-to-app is added to the open request with HitPay's product team, no date. Stays not planned.
+- PayLater by Grab: RM0.50 minimum per payment, no practical maximum on HitPay's side (up to RM999,999); the customer's own Grab PayLater limit applies. Still being checked by HitPay: approval time and webhook, our store-credit policy, whether the 6.5% includes SST, required wording/logo/terms at checkout, and point 4 (settlement, default risk, disputes, game credits) for PayLater by Grab and SPayLater.
+- The founder wants Grab PayLater. ADR-022's 2026-12-11 GrabPay addendum (decision 4) says it is not added, so it needs an addendum and grill; the switch-on waits on HitPay's point 4 in writing (§16 item 221).
+
+## 2026-12-12 — Grab PayLater built (off); per-method minimum order; one category seam (ADR-022 2026-12-11 PayLater addendum)
+
+**What shipped (branch `feature/grab-paylater`, one PR with the addendum).**
+- `payment_methods.min_order_sen` (default 0) and the `paylater_grab_a` row: HitPay `grabpay_paylater`, 6.50%, minimum RM20, storefront only, **off**. The migration inserts the row only where payment methods already exist.
+- One predicate, `PaymentMethodFeeConfig::allowsAmount()`: the fee base (price after every discount, before the fee) must reach the minimum; a fee base of 0 (full voucher cover) always passes. `CheckoutTotalService` throws `PaymentAmountBelowMinimumException` (422 on `channel_code`), so checkout, Membership's cheapest-method price and the preview all route through it.
+- `POST /api/checkout/preview-totals`: `channel_code` is optional; the response adds `fee_base_sen` and `channel_allowed`. When the picked method misses its minimum, the preview answers without its fee instead of failing.
+- `PaymentCategory` enum: the one place for a category's name and checkout order (`orderSql()` sorts `PaymentMethod::offered()`, so storefront, portal and the reseller bot list methods in one order). The public catalog returns `category_label`, `method_key` and `min_order_sen`; the storefront groups by them (the hardcoded `CHANNEL_GROUPS` is gone) and picks a mark by `method_key`.
+- Labels from the backend everywhere: `PaymentMethod::customerLabel()` (WhatsApp status card, payment receipt, `payment_method_label` on track-order and its broadcast) and `orderMethodLabel()` (admin order list/detail, admin and affiliate reports). The admin's and the portal's own label maps are gone. Two old bugs closed with it: WhatsApp said "via EWALLET", and the admin Payment Methods filter had no DuitNow QR (its buttons now come from the data).
+- `/middleware/payment-methods`: a "Min RM" field beside the fee; saving it also clears the public catalog cache.
+- Storefront: a method below its minimum stays visible, greyed, with "Minimum RMxx"; when a voucher or promo lowers the total under the minimum of the picked method, the pick is cleared with a note.
+
+**Verified.** Backend: 2,859 tests in the payment, checkout, order, report, notification and reseller areas. Storefront, admin and portal: tsc, lint and node tests. Local browser (Playwright, PayLater switched on in the dev DB only with a RM100 minimum, then put back): an RM99 package shows the PayLater tile disabled with "Minimum RM100.00"; `preview-totals` answers `channel_allowed: false` with no fee.
+
+**Gotcha.** The reseller bot's "first method" test caught the catalog and `offered()` sorting differently once the catalog sorted in PHP; the order now lives in the one query.
+
+**Not done.** Switching PayLater on: §16 item 221.
+
+
+## 2026-12-12 — Seller relay: the run's wait wiped Chrome's answer (ADR-146 2026-12-12 addendum)
+
+**Symptom.** On extension 1.0.1 (confirmed on prod: `extension_version` 1.0.1, Chrome Ready), the scheduled Dry runs 70 (19:00 MYT) and 71 (23:00 MYT) on 2026-12-11 stopped with "Chrome stopped answering for 120 seconds" after 0 SKUs.
+
+**Trace (read-only, plus two Dry runs the founder approved: 72 stopped at 3:12 am, 73 after 216 SKUs).**
+- The extension's status history (its `chrome.storage.local`) showed it awake and polling every 5 s with `running: true` and no call to take, for the whole 2 minutes. So Chrome was not the one that stopped.
+- During run 72, the run process (`--requested`, pid alive) was polling `answer:8a83467b…`, while neither that answer nor any request was in Redis. The same answer appeared in Redis only after the run stopped, re-sent by the extension.
+- `redis-cli MONITOR` during run 73: `SETEX answer:7f343817…` from the poll at .399, then `DEL answer:7f343817…` from the run at .402. `Cache::pull` is a read then a delete, and it deletes after a miss, so an answer landing between the two was wiped.
+- Ruled out: Redis eviction (`evicted_keys:0`, 3.5 MB of 256 MB), answer size limits, Mac sleep, an outdated extension.
+
+**Fix.** `PanelRelay::send()` reads the answer and deletes it only on a hit. Test `test_an_answer_that_lands_between_read_and_delete_is_not_lost` stores the answer inside the read; it failed on `pull` with the production message and passes now.
+
+**Stress test (local Redis, outside the repo).** 1,000 relayed calls per version, the answer 0–250 ms after the call, 10% sent twice: `pull` lost 9, read-then-delete lost 0 and mispaired 0. A second profile (answers within 5 ms) lost none for either version, because the answer lands before the first read; it proves nothing either way.
+
+**Considered and dropped.** Storing only the answer to the current call (to stop the extension's idle re-send keeping one ~30 KB stale answer alive): it would drop the retry of an answer whose first post died between withdrawing the call and storing the answer. Kept as is (addendum decision 3).
+
+**Not done.** Resume or immediate retry of a stopped run: decided only if runs still stop after release.
+
+## 2026-12-12 — PayLater: HitPay's written answers and the founder's decisions; payout alerts count working days (ADR-022 2026-12-12 addendum)
+
+**HitPay (2026-12-12, email).** Default risk is Grab's or Shopee's. A dispute decided for the customer is deducted from our HitPay balance, and Grab may ask for a refund even when the customer was offered store credit. Game credits are reviewed case by case; Grab can switch PayLater off for cash-out or resale. Approval happens in the Grab app; `payment_request.completed` only on success; refunds from the dashboard or API about 2 days after payment. Affiliate storefronts on their own domains (PajoStore) may use it through our account. Display terms: HitPay is asking Grab.
+
+**Founder's decisions.** Go ahead on HitPay's switch-on and switch off if Grab objects; the 6.5% is flat with no SST; no maximum order (PayLater buyers spread larger purchases: 343 of 1,896 paid orders in the last 90 days were above RM100, the largest RM684). PayLater stays off until a dispute can be recorded: the realistic case is a failed order (66 of 1,896, 3.5%) whose buyer holds a store-credit voucher and still wins a refund from Grab, and a `customer_cash` voucher cannot be revoked today.
+
+**Payout alert.** HitPay payouts due Friday 2026-12-11 (Selangor holiday) and Saturday 2026-12-12 were still `request_pending` at the last sync. The "not paid two days after its arrival date" line counted calendar days and would have emailed a false alarm on Monday 2026-12-14. It now counts two working days (`addWeekdays(2)`); a weekday public holiday can still alert early. Test: a Friday-due payout is not late on Tuesday and is late on Wednesday.
+
+**Curlec (read from its dashboard).** Settlement T+2 working days at 1 PM, bank holidays excluded, so the first settlement is due Tuesday 2026-12-15. The daily "Payments not settled — Curlec: 8 paid payment(s) whose settlements cannot be read yet" email is the close guard and repeats until PR B (`CurlecPayoutSource`). The "Payment successful" emails to business@pekangame.com are Curlec's merchant notice, one per payment; the setting is only the recipient address. Open: whether Curlec also emails the customer under the brand "LWF GROUP SDN BHD".
+
+## 2026-12-12 — The surcharge follows each gateway's own fee rounding (ADR-024 2026-12-11 addendum, #1056)
+
+Merged to `staging` in #1056; not released. Its build-log entry waited for docs PR #1055, which edited the same lines.
+
+**Why.** The surcharge was always rounded half up, CHIP's rule. Read-only on prod: CHIP rounds half up (840 of 840 equal); HitPay rounds its 1.9% down (our surcharge 1 sen over on 58 of 130); Curlec rounds its 1.5% up (1 sen short on 3 of 4, the finding in the 2026-12-11 entry).
+
+**What.** `PaymentGatewayCredentials::feeRounding()` declares each gateway's rule (CHIP half up, HitPay down, Curlec up; an undeclared gateway keeps half up). `PaymentMethodFeeResolver` carries it in `PaymentMethodFeeConfig`, and `CheckoutTotalService::grossedUpFee()` finds the fixed point in integer arithmetic. One seam serves checkout, its preview, Membership and the wallet top-up. Stored fees are never recomputed.
+
+**Checks.** CHIP's fee is identical to the old code on 1.2M cases (bases 0–RM2,000, six rates). A new invariant test asserts surcharge = the gateway's cut for all three roundings, and real Curlec and HitPay orders are reproduced. CI green.
+
+## 2026-12-12 — PayLater dispute recording designed; hold, then a PekanGame pilot; docs audit (ADR-022 2026-12-12 dispute addendum)
+
+Docs only. Design, not built (PRD §16 item 222).
+
+**Grill.** Q1–Q14 with the founder in Malay. The dispute states got plain labels at the founder's request ("kalah/menang" was unclear): Disputed – under review, Refunded to payer by Grab (button Payer refunded), Dispute rejected – no refund.
+
+**Stress test.** Three read-only forks, one per layer (checkout and pricing; ledger, fulfilment and compensation; reports and accounting). Eight gaps, all folded into the addendum:
+1. A refunded order was not "compensated", so resend, retry or a late paid webhook could pay out twice: it joins `Order::isAlreadyCompensated()` and its mirrors.
+2. A failed order's store credit stayed spendable during a dispute: a hold derived from `sourceOrderIds()`, checked in `assertUsable()`, `merge()` and `refundInCash()`.
+3. Closing the whole voucher would take merged credit from other orders: only `min(remaining, that order's compensation)`, and `balanceAsOf()` follows it.
+4. A late supplier result needed the same guard as `refundInCash()`.
+5. The reopen ledger reason was hardcoded: the reason becomes a parameter.
+6. No account for the refund: 4040, wired like 4030.
+7. The HitPay deduction would show as a processing loss or block the close: a negative in-transit row, offset when matched to a payout.
+8. PayLater storefront-only rested on a Middleware switch alone: enforced in code.
+
+**Launch call (the founder delegated it).** Prod, 90 days to 2026-12-12: margin 8.55%, orders above RM100 18% of orders and 58% of profit, 3.5% failed or part-failed, 44 `customer_cash` vouchers, largest order RM684. Hold through the December close (Curlec PR B first), build item 222 in early January, then a 4-week PekanGame-only pilot with stop criteria, then the affiliates.
+
+**Docs audit.** PRD §14: the staging list now names #1053–#1060 (it named only #1054), the snapshot refreshed (1,766 paid retail orders, 869 emails, 134 wallet orders, 24 members, CHIP 1,627 / HitPay 130 / Curlec 8), payment methods and KOL campaigns re-checked (unchanged; GrabPay still unpaid on both gateways), the reboot still pending (kernel 6.8.0-151). §16: item 220's rounding gap marked fixed on staging, item 221 points to the hold and pilot, item 222 added, the re-check date moved. Build-log: the #1056 entry above.
+
+## 2026-12-12 — Transactional email moves from Plunk to Resend (ADR-027 2026-12-12 addendum)
+
+**Why.** At 06:30 UTC Plunk disabled the project (`403 PROJECT_DISABLED` on every send; its notice said an email was flagged as possible phishing). From then on every email failed, the membership OTP first, so members could not sign in. The last payment receipt that went out was at 05:24 UTC (order #2447). The founder emailed Plunk support and chose not to wait.
+
+**Set up (founder's go-ahead in chat).** Resend workspace "pekangame". Domain `pekangame.com` added in region Tokyo (ap-northeast-1), manual DNS (not Resend's Cloudflare auto-configure, which needs access to the account), click and open tracking off, receiving off. In Cloudflare, three DNS-only records: TXT `resend._domainkey` (DKIM), CNAME `send` → `send.forge.rmta.net`, CNAME `rsend` → `rsend-apne1.forge.rmta.net`. Before: none of the three names existed (`dig @1.1.1.1`). After: all three resolve; Resend shows the domain Verified. Plunk's SES and Zoho records untouched. The founder made the sending-access API key and put it in `.env` themselves.
+
+**Test send.** One email in the real OTP template (`emails.membership-otp`, fake code) from `PekanGame <noreply@pekangame.com>` to `business@pekangame.com`, through `php artisan tinker` locally: Resend 200, Delivered, and the founder found it in the inbox. Resend's insights flagged the link domain (local render, so `localhost:3001`) and the `noreply` local part; DMARC, size and images passed.
+
+**Built (`fix/email-resend-transport`).** `PlunkMailer` → `App\Services\Mail\TransactionalMailer`, `PlunkSendException` → `MailSendException`; callers unchanged apart from the names. `send()` posts to `{base_url}/emails` with `from` as `"Name <email>"`, `to` as a list and `html`; the 409-with-a-key rule stays. Config `services.resend` (`RESEND_API_KEY`, `RESEND_FROM_EMAIL` default `noreply@pekangame.com`, `RESEND_FROM_NAME` default `PekanGame`); `PLUNK_*` is no longer read. `phpunit.xml`, `phpunit.concurrency.xml` and the e2e boot script blank `RESEND_API_KEY`. Tests: fakes point at `api.resend.com`, and assertions read `html` and a `to` list. Code comments name "email" or "the mail API", not the vendor, because "Resend" already means Resend Delivery in this codebase.
+
+**Prod prerequisite before release.** `RESEND_API_KEY` must be in the prod `.env` at the site root (the deploy's `config:cache` picks it up). `PLUNK_*` can be removed afterwards.
+
+**Third-party receipts carry no link (ADR-116 2026-12-12 addendum, founder chose option 2 of 3).** The likely cause of the flag: in the 30 hours before the outage, 39 of 60 receipts went out for third-party brands (PajoStore 27, SabiqMarket 7, OhahaStore 5) as e.g. "SabiqMarket <noreply@pekangame.com>", with buttons to `sabiqmarket.com`, so the brand, the sending domain and the link domain did not match. `OrderPaymentReceiptMessage` now sets `links` false for a brand with `is_owned` false: no Track button, WhatsApp link, promo line or header link; plain text points to the brand's Track Order page and the CS number. The shared mail header renders the logo without a link when `links` is false. Rendered check: a SabiqMarket receipt has 0 `href`; an owned brand's keeps the track, WhatsApp and header links (test). Membership and Night Market email exist only on owned brands (`membershipEnabledEffective()` needs `is_owned`; prod has 0 third-party members).

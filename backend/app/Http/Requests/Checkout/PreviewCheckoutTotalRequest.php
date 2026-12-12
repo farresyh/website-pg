@@ -2,9 +2,9 @@
 
 namespace App\Http\Requests\Checkout;
 
-use App\Services\Payment\PaymentSurface;
 use App\Http\Requests\Joki\JokiSelectionRules;
 use App\Rules\ChargeablePaymentChannel;
+use App\Services\Payment\PaymentSurface;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -35,8 +35,9 @@ class PreviewCheckoutTotalRequest extends FormRequest
         return [
             'game_id' => ['required', 'integer', 'exists:games,id'],
             'package_id' => ['required', 'integer', 'exists:packages,id'],
+            // ADR-022 2026-12-11 PayLater addendum, decision 9: optional, so the picker can grey methods before one is chosen.
             'channel_code' => [
-                'required',
+                'nullable',
                 'string',
                 'max:64',
                 new ChargeablePaymentChannel(PaymentSurface::Storefront),

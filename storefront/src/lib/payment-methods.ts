@@ -11,7 +11,10 @@ import { catalogCache, safeRead } from "@/lib/cache";
  * either gateway (admin activate/deactivate in /middleware/payment-
  * methods had zero effect on what this page showed). Deliberately has
  * no `gateway` field — which processor handles a channel is an
- * internal routing detail the backend never serializes here.
+ * internal routing detail the backend never serializes here. The
+ * backend names each group (`categoryLabel`, in display order) and the
+ * method (`methodKey`, for its mark), and gives its minimum order
+ * (ADR-022 2026-12-11 PayLater addendum, decisions 9–11).
  *
  * ADR-044: schema is the source of truth for the wire shape below.
  */
@@ -19,12 +22,19 @@ export interface PaymentChannel {
   channelCode: string;
   label: string;
   category: string;
+  categoryLabel: string;
+  methodKey: string | null;
+  /** The least fee base (price after every discount, before the fee) this method takes; 0 = none. */
+  minOrderSen: number;
 }
 
 const PaymentChannelWireSchema = z.object({
   channel_code: z.string(),
   label: z.string(),
   category: z.string(),
+  category_label: z.string(),
+  method_key: z.string().nullable(),
+  min_order_sen: z.number().int().nonnegative(),
 });
 
 /** ADR-022 2026-12-04 addendum, decision 14: where the list is shown. */
@@ -41,6 +51,9 @@ export async function listPaymentChannels(surface: PaymentSurface = "storefront"
         channelCode: channel.channel_code,
         label: channel.label,
         category: channel.category,
+        categoryLabel: channel.category_label,
+        methodKey: channel.method_key,
+        minOrderSen: channel.min_order_sen,
       }));
     },
     [],

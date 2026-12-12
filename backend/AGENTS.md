@@ -29,9 +29,9 @@ Laravel-specific, loaded only when working inside `backend/`.
   (`gamevion.cloud`, ADR-137) but is unfunded and has no package on;
   resolved per-order by `supplier_id` via `SupplierAdapterFactory`, ADR-031)
   and `PaymentGateway`
-  (`ChipGateway` for FPX and DuitNow QR, `HitPayGateway` for Touch 'n Go
-  since 2026-12-05, `CurlecGateway` for Touch 'n Go, GrabPay and Boost
-  (built, its rows ship off); each payment method names its gateway and
+  (`ChipGateway` for FPX and DuitNow QR, `CurlecGateway` for Touch 'n Go
+  and GrabPay since 2026-12-11 (Boost built, off), `HitPayGateway` for the
+  same wallets as the fallback (rows off); each payment method names its gateway and
   `PaymentGatewayFactory` resolves it, ADR-022 2026-12-04 and 2026-12-11
   Curlec addenda). A gateway whose page has to be posted is sent through
   our own hand-off (`PaymentHandoff`), never its HTML.
@@ -84,7 +84,7 @@ Laravel-specific, loaded only when working inside `backend/`.
   `customer_phone` is raw customer input and is never rewritten. Membership
   (OTP, receipt, renewal reminder) and Night Market's opening email also
   go by email, since a member is identified by email. Every customer email
-  goes through `PlunkMailer` in the brand's name, and a queued one uses
+  goes through `TransactionalMailer` (Resend) in the brand's name, and a queued one uses
   `RetriesCustomerEmail`. Both channels
   take the brand from `App\Support\BrandIdentity`. A manual supplier's
   WhatsApp group is told only through `SupplierGroupNotifier` (bot session,
@@ -133,7 +133,7 @@ Laravel-specific, loaded only when working inside `backend/`.
 
 ## Build & Test
 
-**Tests never use live credentials.** `backend/.env` holds the real Plunk, CHIP, Gamevion, Gemini,
+**Tests never use live credentials.** `backend/.env` holds the real Resend, CHIP, Gamevion, Gemini,
 Anthropic and proxy settings for local work. `phpunit.xml` and `phpunit.concurrency.xml` force them blank
 (the state CI is in), and `Tests\TestCase` calls `Http::preventStrayRequests()`, so a test that
 forgets to fake an outbound call fails instead of reaching the network. Before that, local runs

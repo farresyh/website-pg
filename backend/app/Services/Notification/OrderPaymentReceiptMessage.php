@@ -62,6 +62,9 @@ final class OrderPaymentReceiptMessage
         $brandName = $branding['storeName'];
         $total = self::rm($order->final_amount);
         $settings = PlatformSettings::current();
+        // ADR-116 2026-12-12 addendum: a third-party brand's receipt is sent from our domain in its name, so a link
+        // to its own domain mismatches brand, sender and link (a phishing pattern). It carries no link.
+        $links = $order->affiliate === null || $order->affiliate->is_owned;
 
         return [
             'subject' => "{$brandName} — Payment receipt {$order->order_number} ({$total})",
@@ -85,11 +88,14 @@ final class OrderPaymentReceiptMessage
                     : null,
                 'method' => $order->final_amount === 0
                     ? 'Voucher'
-                    : (($order->channel_code !== null ? PaymentMethod::query()->forChannel($order->channel_code)->value('label') : null) ?? 'Online payment'),
-                'trackUrl' => BrandIdentity::orderStatusUrlAt($branding['storeUrl'], $order->order_number),
-                'supportUrl' => self::supportUrl($order, $brandName),
+                    : (PaymentMethod::customerLabel($order->channel_code, $order->payment_method) ?? 'Online payment'),
+                'links' => $links,
+                'trackUrl' => $links ? BrandIdentity::orderStatusUrlAt($branding['storeUrl'], $order->order_number) : null,
+                'supportUrl' => $links ? self::supportUrl($order, $brandName) : null,
+                // Without a link, the same CS number as plain text.
+                'supportPhone' => $links ? null : (trim((string) config('services.openwa.cs_phone')) ?: null),
                 // ADR-055 2026-12-08 addendum: one promo line (lawyer-cleared 2026-12-08).
-                'promoLine' => app(BuyerPromo::class)->receiptLine($order, $branding['storeUrl']),
+                'promoLine' => $links ? app(BuyerPromo::class)->receiptLine($order, $branding['storeUrl']) : null,
                 // Decision 8 (Q25): the full seller block on an owned brand; a
                 // third-party affiliate's receipt names only the collector.
                 'seller' => $order->affiliate?->is_owned && $settings->company_legal_name !== null ? $settings->sellerBlock() : null,

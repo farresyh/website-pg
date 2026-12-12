@@ -25,7 +25,7 @@ use Tests\TestCase;
 
 /**
  * ADR-116 2026-12-06 addendum (the order payment receipt) and its second
- * addendum (A: Plunk's 409, B: the row written with Paid and the sweep).
+ * addendum (A: the mail API's 409, B: the row written with Paid and the sweep).
  */
 class OrderPaymentReceiptTest extends TestCase
 {
@@ -35,7 +35,7 @@ class OrderPaymentReceiptTest extends TestCase
     {
         parent::setUp();
         PlatformSettings::current()->update(['payment_receipt_email_enabled' => true, 'company_legal_name' => 'LWF Group Sdn. Bhd.', 'company_reg_no' => '202601038896', 'company_address' => 'Klang']);
-        config(['services.openwa.cs_phone' => '+60 11-4301 3150', 'services.plunk.api_key' => 'sk_test']);
+        config(['services.openwa.cs_phone' => '+60 11-4301 3150', 'services.resend.api_key' => 'sk_test']);
     }
 
     private function order(array $overrides = []): Order
@@ -58,6 +58,7 @@ class OrderPaymentReceiptTest extends TestCase
             'platform_profit' => 150,
             'affiliate_profit' => 0,
             'channel_code' => 'tng_a',
+            'payment_method' => 'ewallet',
             'payment_ref' => 'pr-'.uniqid(),
             'payment_status' => PaymentStatus::Pending->value,
             'delivery_status' => DeliveryStatus::NotStarted->value,
@@ -135,7 +136,7 @@ class OrderPaymentReceiptTest extends TestCase
 
     public function test_the_job_sends_the_receipt_in_the_brands_name_with_an_idempotency_key(): void
     {
-        Http::fake(['*/v1/send' => Http::response(['success' => true], 200)]);
+        Http::fake(['*/emails' => Http::response(['success' => true], 200)]);
         PaymentMethod::query()->updateOrCreate(['channel_code' => 'tng_a'], ['method_key' => 'tng', 'label' => "Touch 'n Go eWallet", 'category' => 'ewallet', 'gateway' => 'hitpay', 'is_active' => true]);
         $order = $this->order(['payment_status' => PaymentStatus::Paid->value, 'paid_at' => '2026-12-06 13:42:00', 'member_discount_percent' => 70, 'normal_selling_price' => 2100]);
         $receipt = OrderPaymentReceipt::query()->create(['order_id' => $order->id, 'email' => 'buyer@example.com', 'status' => 'queued']);
@@ -145,10 +146,10 @@ class OrderPaymentReceiptTest extends TestCase
         SendOrderPaymentReceiptJob::dispatchSync($receipt->id);
 
         Http::assertSent(function ($request) use ($order, $brand) {
-            $body = $request['body'];
+            $body = $request['html'];
 
             return $request['subject'] === "{$brand} — Payment receipt {$order->order_number} (RM19.87)"
-                && $request['from']['name'] === $brand
+                && str_starts_with($request['from'], "{$brand} <")
                 && $request->hasHeader('Idempotency-Key', "order-payment-receipt:{$order->order_number}")
                 && str_contains($body, '257 Diamonds')
                 && str_contains($body, '6 Dec 2026, 9:42 PM (MYT)')
@@ -165,10 +166,10 @@ class OrderPaymentReceiptTest extends TestCase
         $this->assertSame(1, $receipt->fresh()->attempts);
     }
 
-    /** Second addendum, A: with an idempotency key, Plunk's 409 means it already accepted this receipt. */
-    public function test_a_409_from_plunk_counts_as_sent(): void
+    /** Second addendum, A: with an idempotency key, the mail API's 409 means it already accepted this receipt. */
+    public function test_a_409_from_the_mail_api_counts_as_sent(): void
     {
-        Http::fake(['*/v1/send' => Http::response(['error' => 'Idempotency key already used'], 409)]);
+        Http::fake(['*/emails' => Http::response(['error' => 'Idempotency key already used'], 409)]);
         $order = $this->order(['payment_status' => PaymentStatus::Paid->value, 'paid_at' => now()]);
         $receipt = OrderPaymentReceipt::query()->create(['order_id' => $order->id, 'email' => 'buyer@example.com', 'status' => 'queued']);
 
@@ -182,7 +183,7 @@ class OrderPaymentReceiptTest extends TestCase
         $order = $this->order(['payment_status' => PaymentStatus::Paid->value]);
         $receipt = OrderPaymentReceipt::query()->create(['order_id' => $order->id, 'email' => 'buyer@example.com', 'status' => 'queued']);
 
-        (new SendOrderPaymentReceiptJob($receipt->id))->failed(new RuntimeException('Plunk send failed: HTTP 503'));
+        (new SendOrderPaymentReceiptJob($receipt->id))->failed(new RuntimeException('Email send failed: HTTP 503'));
 
         $this->assertSame('failed', $receipt->fresh()->status);
         $this->assertStringContainsString('HTTP 503', (string) $receipt->fresh()->error);
@@ -201,7 +202,38 @@ class OrderPaymentReceiptTest extends TestCase
         $this->assertSame('Payment collected by LWF Group Sdn. Bhd.', $data['collectorLine']);
         $this->assertSame('Voucher', $data['method']);
         $this->assertSame('Your voucher covered this order in full.', $data['opening']);
-        $this->assertSame('https://pajostore.com/order/status/'.$order->order_number, $data['trackUrl']);
+        $this->assertNull($data['trackUrl']);
+    }
+
+    /**
+     * ADR-116 2026-12-12 addendum: a third-party brand's receipt goes out from our domain in the brand's name, so a
+     * link to the brand's own domain is a brand/sender/link mismatch, the pattern behind the Plunk phishing flag.
+     * It carries no link at all; an owned brand's receipt keeps its buttons.
+     */
+    public function test_a_third_party_brand_receipt_has_no_links_and_an_owned_one_keeps_them(): void
+    {
+        $affiliate = Affiliate::query()->create(['business_name' => 'PajoStore', 'markup_pct' => 0, 'status' => 'active', 'is_owned' => false]);
+        $third = $this->order(['affiliate_id' => $affiliate->id, 'payment_status' => PaymentStatus::Paid->value]);
+        $owned = $this->order(['payment_status' => PaymentStatus::Paid->value]);
+        $render = function (Order $order, array $branding): string {
+            $receipt = OrderPaymentReceipt::query()->create(['order_id' => $order->id, 'email' => 'buyer@example.com', 'status' => 'queued']);
+
+            return app(Markdown::class)->render('emails.order-payment-receipt', OrderPaymentReceiptMessage::build($receipt, $branding)['data'])->toHtml();
+        };
+
+        $html = $render($third, ['storeName' => 'PajoStore', 'logoUrl' => 'https://cdn.example.test/5-email.png', 'storeUrl' => 'https://pajostore.com']);
+
+        $this->assertStringNotContainsString('href=', $html);
+        $this->assertStringContainsString($third->order_number, $html);
+        $this->assertStringContainsString('PajoStore website', $html);
+        $this->assertStringContainsString('alt="PajoStore"', $html);
+        $this->assertStringContainsString('WhatsApp us at +60 11-4301 3150', $html);
+
+        $html = $render($owned, ['storeName' => 'PekanGame', 'logoUrl' => null, 'storeUrl' => 'https://pekangame.com']);
+
+        $this->assertStringContainsString('href="https://pekangame.com/order/status/'.$owned->order_number.'"', $html);
+        $this->assertStringContainsString('href="https://wa.me/601143013150?text=', $html);
+        $this->assertStringContainsString('href="https://pekangame.com"', $html);
     }
 
     /** The player label is typed by the customer: Markdown in it must not become a link in the email. */

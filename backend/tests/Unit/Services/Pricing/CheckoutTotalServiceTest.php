@@ -3,7 +3,9 @@
 namespace Tests\Unit\Services\Pricing;
 
 use App\Services\Pricing\CheckoutTotalService;
+use App\Services\Pricing\FeeRounding;
 use App\Services\Pricing\InvalidPricingConfigException;
+use App\Services\Pricing\PaymentAmountBelowMinimumException;
 use App\Services\Pricing\PaymentMethodFeeConfig;
 use PHPUnit\Framework\TestCase;
 
@@ -18,7 +20,7 @@ class CheckoutTotalServiceTest extends TestCase
      */
     public function test_calculates_final_amount_with_voucher_discount_applied_before_fee(): void
     {
-        $service = new CheckoutTotalService();
+        $service = new CheckoutTotalService;
         $cardFee = new PaymentMethodFeeConfig(percentageRate: 1.9, flatFeeSen: 90);
 
         $total = $service->calculate(
@@ -40,7 +42,7 @@ class CheckoutTotalServiceTest extends TestCase
      */
     public function test_calculates_final_amount_with_no_voucher(): void
     {
-        $service = new CheckoutTotalService();
+        $service = new CheckoutTotalService;
         $cardFee = new PaymentMethodFeeConfig(percentageRate: 1.9, flatFeeSen: 90);
 
         $total = $service->calculate(
@@ -60,7 +62,7 @@ class CheckoutTotalServiceTest extends TestCase
      */
     public function test_calculates_flat_only_fee_for_fpx_style_payment_method(): void
     {
-        $service = new CheckoutTotalService();
+        $service = new CheckoutTotalService;
         $fpxFee = new PaymentMethodFeeConfig(percentageRate: 0.0, flatFeeSen: 210);
 
         $total = $service->calculate(
@@ -80,7 +82,7 @@ class CheckoutTotalServiceTest extends TestCase
      */
     public function test_rejects_voucher_discount_exceeding_selling_price(): void
     {
-        $service = new CheckoutTotalService();
+        $service = new CheckoutTotalService;
         $cardFee = new PaymentMethodFeeConfig(percentageRate: 1.9, flatFeeSen: 90);
 
         $this->expectException(InvalidPricingConfigException::class);
@@ -99,7 +101,7 @@ class CheckoutTotalServiceTest extends TestCase
      */
     public function test_rejects_negative_voucher_discount(): void
     {
-        $service = new CheckoutTotalService();
+        $service = new CheckoutTotalService;
         $cardFee = new PaymentMethodFeeConfig(percentageRate: 1.9, flatFeeSen: 90);
 
         $this->expectException(InvalidPricingConfigException::class);
@@ -118,7 +120,7 @@ class CheckoutTotalServiceTest extends TestCase
      */
     public function test_rounds_fractional_sen_half_away_from_zero(): void
     {
-        $service = new CheckoutTotalService();
+        $service = new CheckoutTotalService;
         $fee = new PaymentMethodFeeConfig(percentageRate: 2.5, flatFeeSen: 0);
 
         $total = $service->calculate(
@@ -149,5 +151,59 @@ class CheckoutTotalServiceTest extends TestCase
         $this->expectException(InvalidPricingConfigException::class);
 
         (new CheckoutTotalService)->calculate(sellingPrice: 100, voucherDiscount: 0, fee: new PaymentMethodFeeConfig(percentageRate: 100.0, flatFeeSen: 0));
+    }
+
+    /**
+     * Each gateway rounds its own cut differently (prod, read-only, 2026-12-11):
+     * CHIP half up (840 of 840 DuitNow orders), HitPay down (130 of 130 Touch
+     * 'n Go), Curlec up (4 of 4). The surcharge must equal the gateway's cut of
+     * what the customer pays. Curlec took 131 sen of RM86.98 where we charged 130.
+     */
+    public function test_the_surcharge_follows_the_gateways_own_rounding(): void
+    {
+        $fee = fn (int $base, float $rate, FeeRounding $r) => (new CheckoutTotalService)
+            ->calculate(sellingPrice: $base, voucherDiscount: 0, fee: new PaymentMethodFeeConfig(percentageRate: $rate, flatFeeSen: 0, rounding: $r))
+            ->transactionFee;
+
+        // Curlec, real orders: 85.68 -> 131 (Curlec's fee), 4.80 -> 8, 42.83 -> 66, 39.95 -> 61.
+        $this->assertSame([131, 8, 66, 61], [$fee(8568, 1.5, FeeRounding::Up), $fee(480, 1.5, FeeRounding::Up), $fee(4283, 1.5, FeeRounding::Up), $fee(3995, 1.5, FeeRounding::Up)]);
+        // HitPay, real orders where we charged a sen over its cut: 7.58 -> 14 (we charged 15), 20.95 -> 40 (41), 41.79 -> 80 (81).
+        $this->assertSame([14, 40, 80], [$fee(758, 1.9, FeeRounding::Down), $fee(2095, 1.9, FeeRounding::Down), $fee(4179, 1.9, FeeRounding::Down)]);
+        // CHIP keeps half up: unchanged.
+        $this->assertSame([41, 26, 41, 4, 20], [$fee(4019, 1.0, FeeRounding::HalfUp), $fee(2545, 1.0, FeeRounding::HalfUp), $fee(4074, 1.0, FeeRounding::HalfUp), $fee(413, 1.0, FeeRounding::HalfUp), $fee(1990, 1.0, FeeRounding::HalfUp)]);
+    }
+
+    /** The invariant, on every base up to RM300 and each live rate: surcharge == the gateway's cut of the total. */
+    public function test_the_surcharge_always_equals_the_gateways_cut_of_the_total(): void
+    {
+        $service = new CheckoutTotalService;
+        foreach ([FeeRounding::HalfUp, FeeRounding::Up, FeeRounding::Down] as $rounding) {
+            foreach ([[1.0, 0], [1.5, 0], [1.9, 0], [2.0, 0], [6.5, 0], [1.2, 100]] as [$rate, $flat]) {
+                $config = new PaymentMethodFeeConfig(percentageRate: $rate, flatFeeSen: $flat, rounding: $rounding);
+                for ($base = 1; $base <= 30000; $base += 7) {
+                    $total = $service->calculate(sellingPrice: $base, voucherDiscount: 0, fee: $config);
+                    $cut = $rounding->of($total->finalAmount * (int) round($rate * 100), 10000) + $flat;
+                    if ($cut !== $total->transactionFee) {
+                        $this->fail("{$rounding->name} {$rate}%+{$flat} base {$base}: charged {$total->transactionFee}, gateway takes {$cut}");
+                    }
+                }
+            }
+        }
+        $this->addToAssertionCount(1);
+    }
+
+    /** ADR-022 2026-12-11 PayLater addendum, decisions 7–8: the limit is on the fee base; 0 (a full voucher cover) always passes. */
+    public function test_a_methods_minimum_is_checked_on_the_fee_base(): void
+    {
+        $payLater = new PaymentMethodFeeConfig(percentageRate: 6.5, flatFeeSen: 0, rounding: FeeRounding::Down, minOrderSen: 2000);
+        $service = new CheckoutTotalService;
+
+        $this->assertSame(2000, $service->calculate(sellingPrice: 2500, voucherDiscount: 500, fee: $payLater)->feeBase);
+        $this->assertSame(0, $service->calculate(sellingPrice: 2500, voucherDiscount: 2500, fee: $payLater)->feeBase);
+        $this->assertTrue($payLater->allowsAmount(0));
+        $this->assertFalse($payLater->allowsAmount(1999));
+
+        $this->expectException(PaymentAmountBelowMinimumException::class);
+        $service->calculate(sellingPrice: 2500, voucherDiscount: 501, fee: $payLater);
     }
 }

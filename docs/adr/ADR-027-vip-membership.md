@@ -1,6 +1,6 @@
 # ADR-027: VIP Membership — Costco-style spend-quota subscription, email+OTP lightweight identity, member pricing
 
-> **Standing (2026-12-07):** In force; the 2026-12-07 addendum replaces the 2026-09-20 addendum's all-or-nothing quota rule with a partial cover. The 2026-08-29 addendum's decision 28 (renewal reminders on WhatsApp only, not email) is revised by [ADR-068](./ADR-068-self-serve-membership-subscription-payment.md)'s 2026-10-13 addendum: reminders go by email first (a member has no phone number); WhatsApp is designed and waits on a trigger. Phase 7 is complete (payment half ADR-068, reminders that addendum). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-12):** In force; the 2026-12-07 addendum replaces the 2026-09-20 addendum's all-or-nothing quota rule with a partial cover. The 2026-12-12 addendum moves transactional email from Plunk to Resend. The 2026-08-29 addendum's decision 28 (renewal reminders on WhatsApp only, not email) is revised by [ADR-068](./ADR-068-self-serve-membership-subscription-payment.md)'s 2026-10-13 addendum: reminders go by email first (a member has no phone number); WhatsApp is designed and waits on a trigger. Phase 7 is complete (payment half ADR-068, reminders that addendum). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted (design) — 2026-08-21, grilled with the founder one decision at a time via `/mattpocock-skills:grilling`, before any code touched. **Founder's own explicit condition on recording this as "Accepted": every decision below stays open to being re-challenged in full at actual build time, not just refined** — he doesn't yet know when that will be, and by then real numbers (see Context) may exist that don't today. See Consequence to track. **2026-08-29: build started, narrowing several of the decisions below — see the addendum's own status note and `docs/prd.md`'s §14/§15 session summary for what actually shipped (Phases 1-6.5).** **Second 2026-08-29 addendum (membership × reseller pricing reconciliation + money views) grilled to settled decisions the same day via `/mattpocock-skills:grilling` — see the addendum's own continuation below.**
 
@@ -250,3 +250,21 @@ This ADR also narrows `ADR-011` (storefront stays guest-checkout, no Customer ac
 
 **Consequence to track.** On production history the change is small: 10 standard-price orders during memberships (RM969.76) and one above the full quota. Plan names: the founder renames Tier 1 / Tier 2 to "Pass Santai" / "Pass Sultan" in `/admin/membership` (data, not code).
 
+
+### 2026-12-12 addendum — transactional email moves from Plunk to Resend
+
+**Context.** On 2026-12-12 at 06:30 UTC Plunk disabled the project: every send returned `403 PROJECT_DISABLED` after an email was flagged as possible phishing. Plunk carried every transactional email (decisions 27/29 chose it for the OTP; later ADRs routed receipts, partner mail and admin alerts through the same mailer), so the membership OTP stopped and customers could not sign in. The founder asked Plunk to review the project and decided not to wait.
+
+**Decision.**
+
+1. Resend replaces Plunk. The mailer class is renamed `TransactionalMailer` (`App\Services\Mail`), with `MailSendException`, because a class named after a vendor it no longer calls would mislead. Every caller keeps the same methods. Plunk is removed, not kept as a fallback: one provider, and a second one only if Resend fails us too.
+2. Config `services.resend`: `RESEND_API_KEY` (a sending-access key), `RESEND_FROM_EMAIL` (default `noreply@pekangame.com`), `RESEND_FROM_NAME` (default `PekanGame`). The `PLUNK_*` variables are no longer read.
+3. `pekangame.com` is verified in Resend (region Tokyo, ap-northeast-1; DKIM `resend._domainkey`, return path `send.pekangame.com`). Click and open tracking are off: rewritten links are a phishing signal.
+4. The idempotency rule (ADR-116 2026-12-06 second addendum, A) holds: Resend keeps a key for 24 hours and replays the first answer to a retry, so a 409 with a key still means already accepted.
+
+**Rationale.** Resend is a hosted API like Plunk (one call, no server of ours), costs nothing at today's volume (3,000 a month, 100 a day on the free plan; US$20 for 50,000 with no daily cap), and its request shape is close to Plunk's, so the switch is one class. A test email in the OTP template reached the `business@pekangame.com` inbox on 2026-12-12. Amazon SES direct, ZeptoMail, Postmark and a self-hosted listmonk were considered; listmonk needs SES behind it and a Postgres we do not run.
+
+**Consequence to track.**
+
+- The free plan's 100-a-day cap: 60 payment receipts went out in the 30 hours before the outage, plus OTPs. A campaign day can cross it, and every email after the cap fails until the next day. Move to the paid plan before a campaign or when daily volume nears 80.
+- The likely trigger of the Plunk flag is open: a third-party brand's receipt goes out as "SabiqMarket <noreply@pekangame.com>" with links to `sabiqmarket.com`, a brand and domain that do not match the sender. Resend can flag the same pattern.

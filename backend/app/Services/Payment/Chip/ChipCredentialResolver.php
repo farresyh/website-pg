@@ -4,6 +4,7 @@ namespace App\Services\Payment\Chip;
 
 use App\Models\PaymentGateway;
 use App\Services\Payment\PaymentGatewayCredentials;
+use App\Services\Pricing\FeeRounding;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -48,6 +49,12 @@ final class ChipCredentialResolver implements PaymentGatewayCredentials
     public function webhookDisablesAfterFailures(): bool
     {
         return false;
+    }
+
+    /** CHIP: 840 of 840 DuitNow fees on prod (2026-11-15 to 2026-12-11) are 1% rounded half up. */
+    public function feeRounding(): FeeRounding
+    {
+        return FeeRounding::HalfUp;
     }
 
     public function fields(): array

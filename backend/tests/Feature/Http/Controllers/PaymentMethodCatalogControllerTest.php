@@ -47,27 +47,36 @@ class PaymentMethodCatalogControllerTest extends TestCase
         $this->assertSame(['AMBANK_FPX'], collect($response->json())->pluck('channel_code')->all());
     }
 
-    public function test_index_never_exposes_gateway_or_method_key(): void
+    /** ADR-022 2026-12-11 PayLater addendum, decisions 9–11: the method's name, its group's label and its limit; never the gateway. */
+    public function test_index_exposes_the_method_and_its_group_but_never_the_gateway(): void
     {
-        $this->make();
+        $this->make(['method_key' => 'ambank_fpx', 'min_order_sen' => 2000]);
 
         $response = $this->getJson('/api/catalog/payment-methods');
 
         $response->assertOk();
-        $channel = $response->json()[0];
-        $this->assertSame(['channel_code', 'label', 'category'], array_keys($channel));
+        $this->assertSame([
+            'channel_code' => 'AMBANK_FPX',
+            'label' => 'AmBank',
+            'category' => 'fpx',
+            'category_label' => 'Online Banking (FPX)',
+            'method_key' => 'ambank_fpx',
+            'min_order_sen' => 2000,
+        ], $response->json()[0]);
     }
 
-    public function test_index_orders_by_category_then_label(): void
+    /** Decision 10: the checkout's group order comes from PaymentCategory, then the label. */
+    public function test_index_orders_by_the_category_display_order_then_label(): void
     {
+        $this->make(['channel_code' => 'PAYLATER', 'method_key' => 'grab_paylater', 'category' => 'paylater', 'label' => 'PayLater by Grab']);
         $this->make(['channel_code' => 'GRABPAY', 'method_key' => 'grabpay', 'category' => 'ewallet', 'label' => 'GrabPay']);
+        $this->make(['channel_code' => 'BOOST', 'method_key' => 'boost', 'category' => 'ewallet', 'label' => 'Boost']);
         $this->make(['channel_code' => 'AMBANK_FPX', 'method_key' => 'ambank_fpx', 'category' => 'fpx', 'label' => 'AmBank']);
 
         $response = $this->getJson('/api/catalog/payment-methods');
 
         $response->assertOk();
-        // 'ewallet' sorts before 'fpx' alphabetically.
-        $this->assertSame(['GrabPay', 'AmBank'], collect($response->json())->pluck('label')->all());
+        $this->assertSame(['AmBank', 'Boost', 'GrabPay', 'PayLater by Grab'], collect($response->json())->pluck('label')->all());
     }
 
     /**
@@ -99,7 +108,7 @@ class PaymentMethodCatalogControllerTest extends TestCase
 
         $this->assertSame(['TNG_A'], $codes(''));
         $this->assertSame(['TNG_A'], $codes('?surface=storefront'));
-        $this->assertSame(['TNG_A', 'AMBANK_FPX'], $codes('?surface=membership'));
+        $this->assertSame(['AMBANK_FPX', 'TNG_A'], $codes('?surface=membership'));
         $this->assertSame(['AMBANK_FPX'], $codes('?surface=reseller_topup'));
         $this->getJson('/api/catalog/payment-methods?surface=bogus')->assertStatus(422);
     }

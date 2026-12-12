@@ -11,7 +11,7 @@ use Laravel\Horizon\Events\LongWaitDetected;
  * LongWait notification goes through the `Mail::` facade, which is `log`
  * in production — it would never reach anyone (the same trap
  * BackupFailureAlerter's own docblock records). Routed through that
- * alerter's Plunk path instead. Horizon re-fires this every monitor tick
+ * alerter's email path instead. Horizon re-fires this every monitor tick
  * while a queue stays slow, so one alert per connection:queue per 15 min.
  */
 class AlertOnLongQueueWait

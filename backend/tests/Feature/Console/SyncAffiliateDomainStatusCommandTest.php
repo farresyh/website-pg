@@ -25,11 +25,11 @@ class SyncAffiliateDomainStatusCommandTest extends TestCase
     {
         parent::setUp();
 
-        Http::fake(); // Plunk
+        Http::fake(); // Resend
         $this->provider = new FakeAffiliateDomainProvider;
         $this->app->instance(AffiliateDomainProvider::class, $this->provider);
         config()->set('services.vercel.stuck_pending_days', 14);
-        config()->set('services.plunk.api_key', 'sk_test');
+        config()->set('services.resend.api_key', 'sk_test');
     }
 
     /** `created_at` is not fillable — force the row's age directly. */
@@ -109,7 +109,7 @@ class SyncAffiliateDomainStatusCommandTest extends TestCase
 
         $this->artisan('app:sync-affiliate-domain-status')->assertSuccessful();
 
-        Http::assertSent(fn ($request) => str_contains($request->url(), 'useplunk')
+        Http::assertSent(fn ($request) => str_contains($request->url(), 'api.resend.com')
             && str_contains($request['subject'] ?? '', 'shop.acme.com'));
     }
 }
