@@ -3435,6 +3435,44 @@ The admin dashboard's Queue chip showed "7 failed jobs". It counts `failed_jobs`
 
 **Fix.** The test now asserts the invariant: one or two debits, their sum never above the 1,500 quota, the quota left equal to 1,500 minus the sum, and every linked order reserved. Real MySQL, four normal runs pass. One run with the processes forced one after the other gave debits 1040 + 460 and also passes. No app code changed.
 
+## 2026-12-13 — Multi-region quote: HitPay's own rate, two probes and HitPay's answers (ADR-154 and ADR-022 2026-12-13 addenda; §16 item 117)
+
+**Why.** PR 3 (Region and the daily quote) needed one fact first: where the daily rate should come from. The ADR used open.er-api as a stand-in for HitPay's rate. The founder wants money accuracy before release speed, after ADR-134's cost-side lesson.
+
+**Probes (the founder ran them from a scratch script; every request was deleted at once and nothing was paid).**
+- **Probe 1.** A Borderless QR request (RM10.00 MYR with `generate_qr`) returns `qr_code_data.fx_rate` on our account:
+  - SGD 0.3107596386 for `paynow_online`.
+  - PHP 15.3486689053 for both `qrph_netbank` and `gcash_qr`.
+  - open.er-api at 00:02 UTC was 0.03% and 0.095% higher.
+  - `qr_amount` is truncated.
+- **Probe 2.** Requests directly in SGD (`paynow_online`) and PHP (`qrph_netbank`, `gcash`) answer 201 with a hosted `url`. GCash returns a direct link. PayNow and QR Ph answer "Specified method does not support direct link".
+- **Gotchas.**
+  - Cloudflare answers `error code: 1010` to Python urllib's default User-Agent. Laravel's Guzzle agent is not blocked.
+  - `generate_direct_link` needs `redirect_url`.
+
+**HitPay's email answers (2026-12-13).**
+- The online fees apply. The 1.5% in the Borderless docs is the POS rate.
+- Settlement is HitPay's daily mid (refreshed from 06:00 SGT, kept all day) ÷ 1.01, applied when the charge is paid. `home_currency_amount` is the MYR after the markup and before the fee; `exchange_rate` = `home_currency_amount` ÷ amount.
+- There is no rate API. The Borderless `fx_rate` is the same daily mid, without the markup.
+- Refunds are made in the charge currency at the refund day's rate.
+- Still open with HitPay: whether a daily create-and-delete probe is acceptable (they are checking with their team), the currency of the fee fields, and QR Ph refunds.
+
+**Decided** (grill Q1–Q13, then three read-only forks for quote and pricing, the probe and operations, and architecture):
+- Model A stays: charge SGD/PHP at our own rounded price. Borderless QR and Adaptive Pricing were rejected.
+- The quote comes from HitPay's own rate through a daily probe. It ships behind a Middleware toggle, off until HitPay confirms; open.er-api is the panel fallback.
+- The quote is priced at × 1.01 and is valid for HitPay's day.
+- One 15-minute task publishes it, with an open.er-api cross-check of 2%.
+- The buffer stays at 0.5%.
+- PayNow and QR Ph run on HitPay's page, as national QR rails: an exception to ADR-022 decision 3. GCash uses its direct link.
+
+**Fork findings folded into the design.**
+- The rate's direction is pinned as `local_per_myr`, as HitPay returns it, so the price cannot invert.
+- Prices are converted after the catalog caches, so publishing a quote purges no price cache.
+- `CurrencyRateService::rate()` caches for up to 24 hours and falls back to a stored rate, so the cross-check needs a public `liveRate()`.
+- `HitPayPayoutSource` refuses any non-MYR charge, so decision 15 must ship before the first real foreign order.
+- Non-paid HitPay webhooks are acknowledged before routing, so a probe cannot become an order.
+- Alerts are throttled to once per currency per day.
+
 ## 2026-12-13 — Multi-region PR 3: regions and the daily selling quote (ADR-154 2026-12-13 quote addendum; §16 item 117)
 
 **Why.** Before any price can be shown in SGD or PHP, the app needs a quote it can trust: HitPay's own daily rate, published once, read by every price. This PR builds it with no customer-facing change.
