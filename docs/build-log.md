@@ -3421,3 +3421,11 @@ The admin dashboard's Queue chip showed "7 failed jobs". It counts `failed_jobs`
 **Verified.** Backend suite green by directory (3,308 in the changed areas after the last fixes; every directory OK). New tests: phone unit cases (37), a Singapore order stored as typed and as `65…`, a phone blacklist matched across formats, vouchers merged on one number typed two ways (and refused with no shared contact), the backfill. Storefront, admin and portal: tsc, lint, unit tests and build. A temporary e2e spec checked the review modal on desktop and 390 px: the selector defaults to MY, a Singapore `9123 4567` checks out (201) carrying `customer_phone_country: SG`.
 
 **Gotcha.** `pint` on a whole directory reformats unrelated files; scope it to the files changed.
+
+## 2026-12-13 — Storefront money through one formatter (ADR-154 decision 25, storefront part; §16 item 117)
+
+**Why.** The second step of multi-region: before a page can show SGD or PHP, every amount must come from one place. The storefront had about 74 hand-written "RM" sites in 22 files, plus five small local formatters (`rm()` in four files, `formatRm()` in the membership calculator).
+
+**What shipped.** `storefront/src/lib/money.ts`: `formatMoney(minor, currency = "MYR", { compact })`, `toMinor(major)` and `currencySymbol()`. Output is unchanged ("RM10.50"; no grouping; a negative is "-RM2.50"; `compact` gives "RM100" for whole figures in copy). Every site now calls it, and the local formatters are gone. `toMinor()` marks each place that still holds money as decimal ringgit: the money core replaces those with the API's minor units. A lint rule (`no-restricted-syntax`, storefront `eslint.config.mjs`) fails on a new "RM" string, template or JSX literal; tests are exempt because they assert what the customer sees.
+
+**Verified.** Storefront tsc, lint, unit tests (116) and build. A temporary probe file showed that the lint catches `` `RM${n}` ``, `"RM5"` and JSX `RM{n}`, and leaves `BKRM0602` alone. e2e golden paths: checkout, joki, membership landing and subscribe, and the KOL promo link (7 passed).
