@@ -6,6 +6,7 @@ import Image from "next/image";
 import { Fire } from "@phosphor-icons/react/dist/ssr";
 import Button from "@/components/ui/Button";
 import type { HeroSlide } from "@/lib/hero-slides";
+import { formatMoney, toMinor } from "@/lib/money";
 
 const AUTO_ROTATE_MS = 6000;
 
@@ -142,7 +143,7 @@ export default function HeroSlider({ slides }: { slides: HeroSlide[] }) {
             )}
             {slide.priceFromRm !== null && (
               <p className={`text-sm ${hasImage ? "text-surface-container-lowest/90" : "text-on-surface-variant"}`}>
-                Starting at <strong className="font-mono text-base">RM{slide.priceFromRm.toFixed(2)}</strong>
+                Starting at <strong className="font-mono text-base">{formatMoney(toMinor(slide.priceFromRm))}</strong>
               </p>
             )}
             {(slide.primaryCta || slide.secondaryCta) && (

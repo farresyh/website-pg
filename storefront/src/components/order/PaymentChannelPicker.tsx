@@ -1,9 +1,10 @@
 import Image from "next/image";
 import { PaymentChannelIcon } from "@/components/icons/PaymentIcons";
 import { groupChannels, SecurePaymentNote } from "@/components/payment/PaymentMarks";
-import { channelFits, rm } from "@/lib/payment-groups";
+import { channelFits } from "@/lib/payment-groups";
 import type { PaymentChannel } from "@/lib/payment-methods";
 import fpxBanks from "@/lib/fpx-banks.json";
+import { formatMoney } from "@/lib/money";
 
 /** The one FPX channel whose bank the customer picks on our page (ADR-130); FPX Business stays on CHIP's page. */
 const FPX_CHANNEL = "fpx";
@@ -148,7 +149,7 @@ export default function PaymentChannelPicker({
                   </span>
                   {!fits && (
                     <span id={`${channel.channelCode}-min`} className="text-[11px] font-medium text-on-surface-variant">
-                      Minimum {rm(channel.minOrderSen)}
+                      Minimum {formatMoney(channel.minOrderSen)}
                     </span>
                   )}
                 </button>

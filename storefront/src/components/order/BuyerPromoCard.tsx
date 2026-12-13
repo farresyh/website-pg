@@ -1,7 +1,7 @@
 import Button from "@/components/ui/Button";
 import type { BuyerPromo } from "@/lib/track-order";
+import { formatMoney } from "@/lib/money";
 
-const rm = (sen: number) => `RM${(sen / 100).toFixed(2)}`;
 
 /** "Friday 8pm", in Malaysia time like the Night Market window itself. */
 function opensLabel(iso: string): string {
@@ -31,8 +31,8 @@ export default function BuyerPromoCard({ promo }: { promo: BuyerPromo }) {
           {membership.saving_sen !== null && membership.member_price_sen !== null ? (
             <p className="text-[13.5px] leading-snug">
               A <span className="font-bold">{membership.plan_name}</span> member would have paid{" "}
-              <span className="font-mono font-bold">{rm(membership.member_price_sen)}</span> for this order, saving{" "}
-              <span className="font-bold">{rm(membership.saving_sen)}</span>.
+              <span className="font-mono font-bold">{formatMoney(membership.member_price_sen)}</span> for this order, saving{" "}
+              <span className="font-bold">{formatMoney(membership.saving_sen)}</span>.
             </p>
           ) : (
             <p className="text-[13.5px] leading-snug">
@@ -40,7 +40,7 @@ export default function BuyerPromoCard({ promo }: { promo: BuyerPromo }) {
             </p>
           )}
           <p className="mt-1.5 text-[12.5px] opacity-80">
-            From {rm(membership.fee_from_sen)}/month. Already a member? Sign in before checkout.
+            From {formatMoney(membership.fee_from_sen)}/month. Already a member? Sign in before checkout.
           </p>
           <Button href="/membership" variant="outline" size="sm" className="mt-3 w-full">
             See Membership

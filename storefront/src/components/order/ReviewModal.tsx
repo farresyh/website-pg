@@ -13,6 +13,7 @@ import { previewVoucher, type VoucherPreviewResult } from "@/lib/vouchers";
 import { rememberedPromoCode } from "@/lib/promo";
 import type { CheckoutTotalPreview } from "@/lib/checkout";
 import type { Game, GamePackage } from "@/lib/catalog";
+import { formatMoney, toMinor } from "@/lib/money";
 
 interface ReviewModalProps {
   open: boolean;
@@ -546,12 +547,12 @@ export default function ReviewModal({
                   <p className="mt-1.5 text-[12.5px] text-danger">Couldn&apos;t check this code. Check your connection, then remove it and apply it again.</p>
                 )}
                 {promoSavedRm > 0 && (
-                  <p className="mt-1.5 text-[12.5px] font-semibold text-primary-on-surface">You save RM{promoSavedRm.toFixed(2)}</p>
+                  <p className="mt-1.5 text-[12.5px] font-semibold text-primary-on-surface">You save {formatMoney(toMinor(promoSavedRm))}</p>
                 )}
                 {(promoHint ?? promoError) && <p className="mt-1.5 text-[12.5px] text-danger">{promoHint ?? promoError}</p>}
                 {memberPriceBeatsPromo && (
                   <p className="mt-1.5 text-[12.5px] text-on-surface-variant">
-                    Your member price (RM{pkg.memberPriceRm!.toFixed(2)}) is lower. A promo code uses the standard price, so remove it to pay the member price.
+                    Your member price ({formatMoney(toMinor(pkg.memberPriceRm!))}) is lower. A promo code uses the standard price, so remove it to pay the member price.
                   </p>
                 )}
               </>
@@ -573,24 +574,24 @@ export default function ReviewModal({
           {chargedAsMember && (
             <div className="flex items-center justify-between text-sm text-on-surface-variant">
               <span>Standard price</span>
-              <span className="line-through">RM{pkg.priceRm.toFixed(2)}</span>
+              <span className="line-through">{formatMoney(toMinor(pkg.priceRm))}</span>
             </div>
           )}
           {nightMarketSavedRm > 0 ? (
             <>
-              <Row k="Package Price" v={`RM${(packagePriceRm + nightMarketSavedRm).toFixed(2)}`} />
+              <Row k="Package Price" v={formatMoney(toMinor(packagePriceRm + nightMarketSavedRm))} />
               <div className="flex items-center justify-between text-sm text-primary-on-surface">
                 <span>Night Market card</span>
-                <span>-RM{nightMarketSavedRm.toFixed(2)}</span>
+                <span>{formatMoney(-toMinor(nightMarketSavedRm))}</span>
               </div>
             </>
           ) : (
-            <Row k={chargedAsMember ? "Member Price" : "Package Price"} v={`RM${packagePriceRm.toFixed(2)}`} />
+            <Row k={chargedAsMember ? "Member Price" : "Package Price"} v={formatMoney(toMinor(packagePriceRm))} />
           )}
           {promoSavedRm > 0 && (
             <div className="flex items-center justify-between text-sm text-primary-on-surface">
               <span>Promo ({promoCode})</span>
-              <span>-RM{promoSavedRm.toFixed(2)}</span>
+              <span>{formatMoney(-toMinor(promoSavedRm))}</span>
             </div>
           )}
           {!chargedAsMember && showMembershipUpsell && topTierMemberPriceRm !== null && (
@@ -602,7 +603,7 @@ export default function ReviewModal({
                     Members Pay
                   </p>
                   <p className="font-mono text-xl font-bold leading-tight">
-                    RM{topTierMemberPriceRm.toFixed(2)}
+                    {formatMoney(toMinor(topTierMemberPriceRm))}
                   </p>
                 </div>
               </div>
@@ -617,16 +618,16 @@ export default function ReviewModal({
               </Link>
             </div>
           )}
-          {transactionFeeRm != null && <Row k="Transaction Fee" v={`RM${transactionFeeRm.toFixed(2)}`} />}
+          {transactionFeeRm != null && <Row k="Transaction Fee" v={formatMoney(toMinor(transactionFeeRm))} />}
           {appliedVoucher && (
             <div className="flex items-center justify-between text-sm text-primary-on-surface">
               <span>Voucher Discount</span>
-              <span>-RM{voucherDiscountRm.toFixed(2)}</span>
+              <span>{formatMoney(-toMinor(voucherDiscountRm))}</span>
             </div>
           )}
           <div className="flex items-center justify-between pt-1">
             <span className="text-base font-extrabold">Total</span>
-            <span className="font-mono text-xl font-bold text-primary-on-surface">RM{payableRm.toFixed(2)}</span>
+            <span className="font-mono text-xl font-bold text-primary-on-surface">{formatMoney(toMinor(payableRm))}</span>
           </div>
         </div>
 
@@ -637,7 +638,7 @@ export default function ReviewModal({
         )}
         {memberPriceStopsAtQuota && (
           <p className="mx-6 mb-4 rounded-md border-2 border-ink bg-surface-container px-3 py-2 text-[12.5px] leading-relaxed text-on-surface-variant">
-            Your member discount covers the first RM{quotaRemainingRm!.toFixed(2)} of this order, the quota you have left this cycle.
+            Your member discount covers the first {formatMoney(toMinor(quotaRemainingRm!))} of this order, the quota you have left this cycle.
           </p>
         )}
 
@@ -677,7 +678,7 @@ export default function ReviewModal({
               ? "Processing…"
               : payableRm === 0
                 ? "Confirm: Fully Covered by Voucher"
-                : `Confirm & Pay RM${payableRm.toFixed(2)}`}
+                : `Confirm & Pay ${formatMoney(toMinor(payableRm))}`}
           </Button>
 
           <SecurePaymentNote compact className="mt-3" />

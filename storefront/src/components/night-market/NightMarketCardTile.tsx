@@ -5,8 +5,7 @@ import Link from "next/link";
 import { Moon } from "@phosphor-icons/react/dist/ssr";
 import type { NightMarketCard } from "@/lib/night-market";
 import { cardBadge, cardReason } from "@/lib/night-market-display";
-
-const rm = (sen: number) => `RM${(sen / 100).toFixed(2)}`;
+import { formatMoney } from "@/lib/money";
 
 /**
  * One Night Market card (ADR-141 decisions 22–24): face down until
@@ -49,12 +48,12 @@ export default function NightMarketCardTile({ card, faceUp }: { card: NightMarke
             <div className="flex flex-1 flex-col gap-0.5 p-2.5">
               <p className="font-display text-sm font-bold leading-tight">{card.package.name}</p>
               <p className="text-[11px] leading-snug text-on-surface-variant">{cardReason(card)}</p>
-              <p className="mt-0.5 text-[11px] text-on-surface-variant line-through">{rm(card.normal_price_sen)}</p>
+              <p className="mt-0.5 text-[11px] text-on-surface-variant line-through">{formatMoney(card.normal_price_sen)}</p>
               {card.price_sen !== null && card.saving_sen !== null ? (
                 <>
-                  <p className="font-display text-lg font-bold leading-tight text-primary-on-surface">{rm(card.price_sen)}</p>
+                  <p className="font-display text-lg font-bold leading-tight text-primary-on-surface">{formatMoney(card.price_sen)}</p>
                   <p className="self-start rounded bg-primary-fixed px-1.5 py-0.5 text-[11px] font-bold text-on-primary-fixed">
-                    Save {rm(card.saving_sen)}
+                    Save {formatMoney(card.saving_sen)}
                   </p>
                 </>
               ) : null}
