@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\ReadsCustomerPhone;
 use Tests\TestCase;
 
 /**
@@ -27,6 +28,7 @@ use Tests\TestCase;
  */
 class CustomerWhatsAppCheckoutOptInTest extends TestCase
 {
+    use ReadsCustomerPhone;
     use RefreshDatabase;
 
     private const CHECKOUT = '60123456789';   // B, typed at checkout as 0123456789
@@ -57,7 +59,7 @@ class CustomerWhatsAppCheckoutOptInTest extends TestCase
 
     private function order(array $overrides = []): Order
     {
-        return Order::query()->create(array_merge(['placed_via' => 'storefront',
+        return Order::query()->create(self::readPhone(array_merge(['placed_via' => 'storefront',
             'affiliate_id' => $this->primaryAffiliate()->id,
             'order_number' => 'PG-'.Str::upper(Str::random(10)),
             'customer_email' => 'buyer@example.com',
@@ -75,7 +77,7 @@ class CustomerWhatsAppCheckoutOptInTest extends TestCase
             'payment_status' => PaymentStatus::Paid->value,
             'delivery_status' => DeliveryStatus::Failed->value,
             'supplier_id' => null,
-        ], $overrides));
+        ], $overrides)));
     }
 
     private function inbound(string $body, string $from): void

@@ -12,6 +12,7 @@ use App\Services\Supplier\Digiflazz\DigiflazzAdapter;
 use App\Services\Supplier\SupplierAdapterFactory;
 use App\Services\Supplier\SupplierOutcome;
 use App\Support\ContactMask;
+use App\Support\CustomerPhone;
 use Database\Factories\OrderFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -47,6 +48,7 @@ class Order extends Model
         'customer_email',
         'customer_name',
         'customer_phone',
+        'customer_phone_msisdn',
         'player_id',
         'server_id',
         'game_id',
@@ -180,6 +182,12 @@ class Order extends Model
      * account the order went to — the masked login for a login order, the
      * Player ID (and Server ID) otherwise. Admin surfaces keep the raw value.
      */
+    /** ADR-116 2026-12-13 addendum: the phone as typed and as read, together. */
+    public function customerPhone(): ?CustomerPhone
+    {
+        return CustomerPhone::stored($this->customer_phone, $this->customer_phone_msisdn);
+    }
+
     public function publicPlayerLabel(): string
     {
         if ($this->isLoginOrder()) {

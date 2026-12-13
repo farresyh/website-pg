@@ -50,7 +50,7 @@ final class ClipperAccountService
      * verified at once and no link is mailed; the new login is returned so the caller can sign it
      * in. An email already in use still answers like any other (null).
      *
-     * @param  array{display_name: string, email?: string, phone: string, country: string, language: string, date_of_birth: string}  $data
+     * @param  array{display_name: string, email?: string, phone: string, phone_country?: ?string, country: string, language: string, date_of_birth: string}  $data
      */
     public function register(array $data, ?string $ip, ?string $verifiedEmail = null): ?AffiliateUser
     {
@@ -72,7 +72,7 @@ final class ClipperAccountService
             return null;
         }
 
-        $phone = PhoneNumber::normalize($data['phone']);
+        $phone = PhoneNumber::canonical($data['phone'], $data['phone_country'] ?? $data['country']);
         if (Clipper::query()->where('phone_normalized', $phone)->exists()) {
             throw self::phoneTaken();
         }
@@ -175,11 +175,11 @@ final class ClipperAccountService
      * ADR-148 G4: the clipper edits their own name, phone, country and language. The phone stays
      * unique among clippers through PhoneNumber (S6); email and date of birth never change here.
      *
-     * @param  array{display_name: string, phone: string, country: string, language: string}  $data
+     * @param  array{display_name: string, phone: string, phone_country?: ?string, country: string, language: string}  $data
      */
     public function updateProfile(Clipper $clipper, array $data): Clipper
     {
-        $phone = PhoneNumber::normalize($data['phone']);
+        $phone = PhoneNumber::canonical($data['phone'], $data['phone_country'] ?? $data['country']);
         if (Clipper::query()->where('phone_normalized', $phone)->whereKeyNot($clipper->id)->exists()) {
             throw self::phoneTaken();
         }

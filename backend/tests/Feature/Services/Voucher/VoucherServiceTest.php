@@ -12,7 +12,9 @@ use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
 use App\Services\Voucher\InvalidVoucherException;
 use App\Services\Voucher\VoucherService;
+use App\Support\PhoneNumber;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\ReadsCustomerPhone;
 use Tests\TestCase;
 
 /**
@@ -23,6 +25,7 @@ use Tests\TestCase;
  */
 class VoucherServiceTest extends TestCase
 {
+    use ReadsCustomerPhone;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -33,7 +36,7 @@ class VoucherServiceTest extends TestCase
 
     private function voucher(array $overrides = []): Voucher
     {
-        return Voucher::query()->create(array_merge([
+        return Voucher::query()->create(self::readPhone(array_merge([
             'affiliate_id' => $this->primaryAffiliate()->id,
             'code' => 'KRS-TEST-'.uniqid(),
             'customer_email' => 'a@example.com',
@@ -42,7 +45,7 @@ class VoucherServiceTest extends TestCase
             'remaining' => 1000,
             'status' => 'active',
             'reason' => 'failed order compensation',
-        ], $overrides));
+        ], $overrides)));
     }
 
     private function order(array $overrides = []): Order
@@ -114,7 +117,7 @@ class VoucherServiceTest extends TestCase
     {
         $this->voucher(['code' => 'KRS-PREVIEW-3', 'customer_email' => 'owner@example.com', 'customer_phone' => '0111234567']);
 
-        $preview = app(VoucherService::class)->preview('KRS-PREVIEW-3', 'different@example.com', '0111234567', 1000);
+        $preview = app(VoucherService::class)->preview('KRS-PREVIEW-3', 'different@example.com', PhoneNumber::canonical('0111234567'), 1000);
 
         $this->assertSame(1000, $preview->discountSen);
     }
@@ -124,7 +127,7 @@ class VoucherServiceTest extends TestCase
     {
         $this->voucher(['code' => 'KRS-PREVIEW-5', 'customer_email' => 'owner@example.com', 'customer_phone' => '011-123 4567']);
 
-        $preview = app(VoucherService::class)->preview('KRS-PREVIEW-5', 'different@example.com', '+60111234567', 1000);
+        $preview = app(VoucherService::class)->preview('KRS-PREVIEW-5', 'different@example.com', PhoneNumber::canonical('+60111234567'), 1000);
 
         $this->assertSame(1000, $preview->discountSen);
     }
@@ -135,7 +138,7 @@ class VoucherServiceTest extends TestCase
 
         $this->expectException(InvalidVoucherException::class);
 
-        app(VoucherService::class)->preview('KRS-PREVIEW-4', 'stranger@example.com', '0119999999', 1000);
+        app(VoucherService::class)->preview('KRS-PREVIEW-4', 'stranger@example.com', PhoneNumber::canonical('0119999999'), 1000);
     }
 
     public function test_preview_rejects_an_unknown_code_with_the_same_generic_message_as_ownership_mismatch(): void

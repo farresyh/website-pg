@@ -23,10 +23,12 @@ use App\Services\Voucher\MarketingVoucherCost;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\ReadsCustomerPhone;
 use Tests\TestCase;
 
 class VoucherControllerTest extends TestCase
 {
+    use ReadsCustomerPhone;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -712,7 +714,7 @@ class VoucherControllerTest extends TestCase
 
     private function makeVoucher(array $overrides = []): Voucher
     {
-        return Voucher::query()->create(array_merge([
+        return Voucher::query()->create(self::readPhone(array_merge([
             'affiliate_id' => $this->primaryAffiliate()->id,
             'code' => 'VC-'.Str::upper(Str::random(8)),
             'customer_email' => 'customer@example.com',
@@ -720,7 +722,7 @@ class VoucherControllerTest extends TestCase
             'remaining' => 1_000,
             'status' => 'active',
             'reason' => 'Test',
-        ], $overrides));
+        ], $overrides)));
     }
 
     /**

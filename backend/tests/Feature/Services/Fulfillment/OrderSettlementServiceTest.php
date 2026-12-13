@@ -163,7 +163,7 @@ class OrderSettlementServiceTest extends TestCase
         ]);
         $admin = app(VoucherService::class)->issue(
             customerEmail: $failed->customer_email, amount: 700, reason: 'Goodwill', expiresAt: null,
-            createdBy: $this->adminId, approvedBy: null, affiliateId: $failed->affiliate_id, customerPhone: $failed->customer_phone,
+            createdBy: $this->adminId, approvedBy: null, affiliateId: $failed->affiliate_id, customerPhone: $failed->customerPhone(),
         );
 
         $fullFailure = $this->service()->settle($failed, $this->adminId)->voucher;

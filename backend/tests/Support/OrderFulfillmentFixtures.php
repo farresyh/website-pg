@@ -21,10 +21,13 @@ use App\Services\Supplier\ValidationNotSupportedException;
 use App\Services\Voucher\VoucherService;
 use Illuminate\Http\Client\ConnectionException;
 use RuntimeException;
+use Tests\Concerns\ReadsCustomerPhone;
 
 /** Shared setup and helpers for the OrderFulfillmentServiceTest split (one file per feature). */
 trait OrderFulfillmentFixtures
 {
+    use ReadsCustomerPhone;
+
     /**
      * ADR-031: binds $adapter under this test's own default supplier
      * slug and resolves OrderFulfillmentService through the real
@@ -58,7 +61,7 @@ trait OrderFulfillmentFixtures
                 ['name' => 'Test Supplier', 'api_config' => [], 'currency' => 'MYR'],
             )->id;
 
-        return Order::query()->create(array_merge(['placed_via' => 'storefront',
+        return Order::query()->create(self::readPhone(array_merge(['placed_via' => 'storefront',
             'affiliate_id' => $this->primaryAffiliate()->id,
             'order_number' => 'KRS-TEST-1',
             'customer_email' => 'buyer@example.com',
@@ -75,7 +78,7 @@ trait OrderFulfillmentFixtures
             'affiliate_profit' => 0,
             'payment_status' => PaymentStatus::Paid->value,
             'delivery_status' => DeliveryStatus::NotStarted->value,
-        ], $overrides));
+        ], $overrides)));
     }
 
     private function fakeSupplierAdapter(

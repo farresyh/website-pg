@@ -31,6 +31,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use RuntimeException;
+use Tests\Concerns\ReadsCustomerPhone;
 use Tests\TestCase;
 
 /**
@@ -38,6 +39,7 @@ use Tests\TestCase;
  */
 class CustomerWhatsAppNotificationTest extends TestCase
 {
+    use ReadsCustomerPhone;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -60,7 +62,7 @@ class CustomerWhatsAppNotificationTest extends TestCase
 
     private function failedOrder(array $overrides = []): Order
     {
-        return Order::query()->create(array_merge(['placed_via' => 'storefront',
+        return Order::query()->create(self::readPhone(array_merge(['placed_via' => 'storefront',
             'affiliate_id' => $this->primaryAffiliate()->id,
             'order_number' => 'PG-TEST'.Str::upper(Str::random(5)),
             'customer_email' => 'buyer@example.com',
@@ -76,7 +78,7 @@ class CustomerWhatsAppNotificationTest extends TestCase
             'affiliate_profit' => 0,
             'payment_status' => PaymentStatus::Paid->value,
             'delivery_status' => DeliveryStatus::Failed->value,
-        ], $overrides));
+        ], $overrides)));
     }
 
     public function test_issuing_a_voucher_for_a_failed_order_queues_the_code_on_whatsapp(): void

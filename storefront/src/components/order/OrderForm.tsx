@@ -33,6 +33,7 @@ import { dismissPromoNote, forgetPromoCode } from "@/lib/promo";
 import { beforeLeaving, markCheckoutHere, track, trackingContext } from "@/lib/tracking/track";
 import { useOncePerVisit } from "@/lib/tracking/useOncePerVisit";
 import type { TrackItem } from "@/lib/tracking/adapters";
+import { emptyPhone, phoneFields, savedPhone, type Phone } from "@/lib/phone";
 
 interface OrderFormProps {
   /** ADR-097 decision 9 — needs GameDetail (not the narrower Game), for zoneOptions. */
@@ -245,7 +246,7 @@ export default function OrderForm({
 
   const [customerEmail, setCustomerEmail] = useState("");
   const [customerName, setCustomerName] = useState("");
-  const [customerPhone, setCustomerPhone] = useState("");
+  const [customerPhone, setCustomerPhone] = useState<Phone>(emptyPhone);
 
   // ADR-068 decision 16: a signed-in member's contact email is their
   // verified membership email, full stop — shown locked so an order can
@@ -319,7 +320,8 @@ export default function OrderForm({
         const parsed = JSON.parse(saved);
         if (parsed.email && typeof parsed.email === "string") setCustomerEmail((prev) => prev || parsed.email);
         if (parsed.name && typeof parsed.name === "string") setCustomerName((prev) => prev || parsed.name);
-        if (parsed.phone && typeof parsed.phone === "string") setCustomerPhone((prev) => prev || parsed.phone);
+        const phone = savedPhone(parsed.phone, parsed.phoneCountry);
+        if (phone) setCustomerPhone((prev) => (prev.number ? prev : phone));
       }
     } catch {
       // safe fallback
@@ -420,7 +422,7 @@ export default function OrderForm({
           channel_code: channelCode ?? undefined,
           voucher_code: voucherCode ?? undefined,
           customer_email: withContact ? contactEmail : undefined,
-          customer_phone: withContact ? customerPhone : undefined,
+          ...(withContact ? phoneFields(customerPhone) : {}),
           promo_code: promoCode ?? undefined,
           night_market_card_id: nightMarketCard ?? undefined,
           player_id: promoCode ? accountValue : undefined,
@@ -545,7 +547,7 @@ export default function OrderForm({
     const contact = CheckoutContactSchema.safeParse({
       customer_email: contactEmail,
       customer_name: customerName,
-      customer_phone: customerPhone,
+      ...phoneFields(customerPhone),
     });
     if (!contact.success) {
       setSubmitError(contact.error.issues[0]?.message ?? "Check your contact details and try again.");
@@ -561,6 +563,7 @@ export default function OrderForm({
         customer_email: contact.data.customer_email,
         customer_name: contact.data.customer_name,
         customer_phone: contact.data.customer_phone,
+        customer_phone_country: contact.data.customer_phone_country,
         ...(loginGame
           ? { credentials, credential_consent: credentialConsent }
           : { player_id: playerId, server_id: game.extraField ? serverId : undefined }),

@@ -13,6 +13,7 @@ use App\Services\Order\OrderDraft;
 use App\Services\Order\OrderFactory;
 use App\Services\Order\PaymentStatus;
 use App\Services\Pricing\OrderPricingResolver;
+use App\Support\CustomerPhone;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -100,7 +101,8 @@ final class ResellerOrderPlacementService
                     idempotencyKey: $request->idempotencyKey,
                     customerEmail: $reseller->email ?? "wallet+reseller-{$reseller->id}@pekangame.internal",
                     customerName: $reseller->business_name,
-                    customerPhone: $reseller->phone,
+                    // ADR-154 decision 5: resellers are Malaysian.
+                    customerPhone: CustomerPhone::typed($reseller->phone, 'MY'),
                     playerId: $request->playerId,
                     serverId: $request->serverId,
                     affiliateId: $primaryAffiliateId,

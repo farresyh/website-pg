@@ -215,8 +215,9 @@ class ClipperAuthController extends Controller
             'country' => $clipper->country,
             'language' => $clipper->language,
             'status' => $clipper->status->value,
-            // G4, F10: shown read-only on the profile.
-            'phone' => $clipper->phone,
+            // G4, F10. ADR-116 2026-12-13 addendum: international (+MSISDN), so the profile
+            // re-saves it the same whichever country its selector shows.
+            'phone' => '+'.$clipper->phone_normalized,
             'date_of_birth' => $clipper->date_of_birth?->format('Y-m-d'),
             'joined_at' => $clipper->created_at?->toISOString(),
             'sign_in_method' => $user->password === null ? 'google' : 'password',

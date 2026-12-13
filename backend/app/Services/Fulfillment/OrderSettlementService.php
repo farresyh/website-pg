@@ -134,7 +134,7 @@ final class OrderSettlementService
 
             $voucher = $amounts['cash'] === 0 ? null : $this->vouchers->issue(
                 customerEmail: $locked->customer_email,
-                customerPhone: $locked->customer_phone,
+                customerPhone: $locked->customerPhone(),
                 amount: $amounts['cash'],
                 reason: $reason ?? $this->defaultReason($locked),
                 expiresAt: null,

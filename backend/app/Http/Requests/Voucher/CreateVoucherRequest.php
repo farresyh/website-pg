@@ -4,6 +4,7 @@ namespace App\Http\Requests\Voucher;
 
 use App\Models\Affiliate;
 use App\Models\Campaign;
+use App\Rules\PossiblePhone;
 use App\Support\MalaysiaTime;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -29,7 +30,8 @@ class CreateVoucherRequest extends FormRequest
             // ADR-116 decision 4: optional. When set, the code is sent to
             // this number on WhatsApp, and the voucher is also redeemable
             // by it (VoucherService::assertUsable()).
-            'customer_phone' => ['nullable', 'string', 'max:32'],
+            'customer_phone' => ['nullable', 'string', 'max:32', new PossiblePhone($this->input('customer_phone_country'))],
+            'customer_phone_country' => PossiblePhone::country(),
             // ADR-060 PR-4d, decision 5: a promo voucher is scoped to one
             // storefront brand and redeemable only there. Required — the
             // CreateVoucherModal picker defaults it to the primary brand.

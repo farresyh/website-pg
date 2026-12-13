@@ -69,7 +69,7 @@ HTML;
             'channelCode' => 'tng_b',
             'returnUrl' => 'https://pekangame.space/order/status/PG-ABC123',
             'description' => '100 Diamonds',
-            'customer' => new PaymentCustomer(referenceId: 'PG-ABC123', givenNames: 'Ali', email: 'ali@example.com', mobileNumber: '012-345 6789'),
+            'customer' => new PaymentCustomer(referenceId: 'PG-ABC123', givenNames: 'Ali', email: 'ali@example.com', mobileNumber: '+60123456789'),
             'customerReference' => 'PekanGame PG-ABC123',
             'clientIp' => '203.0.113.9',
             'userAgent' => 'Mozilla/5.0 (iPhone)',

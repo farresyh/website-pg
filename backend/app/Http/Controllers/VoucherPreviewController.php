@@ -13,6 +13,7 @@ use App\Services\Pricing\OrderPricingResolver;
 use App\Services\Pricing\PricingService;
 use App\Services\Voucher\InvalidVoucherException;
 use App\Services\Voucher\VoucherService;
+use App\Support\PhoneNumber;
 use App\Support\StorefrontBrand;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Validation\ValidationException;
@@ -46,6 +47,8 @@ class VoucherPreviewController extends Controller
     public function store(PreviewVoucherRequest $request): JsonResponse
     {
         $data = $request->validated();
+        // ADR-116 2026-12-13 addendum: the number as read in its country, only to match an owner.
+        $phone = PhoneNumber::canonical($data['customer_phone'] ?? null, $data['customer_phone_country'] ?? null);
 
         $game = Game::query()->findOrFail($data['game_id']);
         $package = Package::query()->findOrFail($data['package_id']);
@@ -86,7 +89,7 @@ class VoucherPreviewController extends Controller
                     $game->is_joki
                         ? $this->jokiCheckout->resolve($package, (array) ($data['joki'] ?? []), $brand)->pricing
                         : $this->pricingResolver->resolveStorefront($package->cost_price, $package->standard_selling_price, (float) $package->markup_percent, $terms['markup'], $terms['tier'], null),
-                    PromoCustomer::at($game, $data['customer_email'], $data['customer_phone'], $data['player_id'], $data['server_id'] ?? null),
+                    PromoCustomer::at($game, $data['customer_email'], $phone, $data['player_id'], $data['server_id'] ?? null),
                 )->pricing->sellingPriceSen;
             } catch (InvalidPromoCodeException $e) {
                 throw ValidationException::withMessages(['promo_code' => [$e->getMessage()]]);
@@ -97,7 +100,7 @@ class VoucherPreviewController extends Controller
             $preview = $this->vouchers->preview(
                 $data['voucher_code'],
                 $data['customer_email'],
-                $data['customer_phone'] ?? null,
+                $phone,
                 $sellingPriceSen,
                 $brand->id,
             );

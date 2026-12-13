@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Crown, X } from "@phosphor-icons/react/dist/ssr";
 import Button from "@/components/ui/Button";
+import PhoneInput from "@/components/ui/PhoneInput";
+import { isPossiblePhone, type Phone } from "@/lib/phone";
 import { ApiError } from "@/lib/api-client";
 import { previewVoucher, type VoucherPreviewResult } from "@/lib/vouchers";
 import { rememberedPromoCode } from "@/lib/promo";
@@ -31,8 +33,9 @@ interface ReviewModalProps {
   emailLocked?: boolean;
   customerName: string;
   setCustomerName: (value: string) => void;
-  customerPhone: string;
-  setCustomerPhone: (value: string) => void;
+  /** ADR-116 2026-12-13 addendum: the number and the country it is read in. */
+  customerPhone: Phone;
+  setCustomerPhone: (value: Phone) => void;
   submitting: boolean;
   submitError: string | null;
   onConfirm: () => void;
@@ -61,8 +64,9 @@ interface ReviewModalProps {
   nightMarket?: boolean;
 }
 
-const inputClass =
-  "min-h-11 w-full rounded-md border-2 border-ink bg-surface-container-lowest px-3.5 text-sm text-on-surface placeholder:text-outline focus:border-secondary focus:outline-none";
+const fieldClass =
+  "min-h-11 rounded-md border-2 border-ink bg-surface-container-lowest px-3.5 text-sm text-on-surface placeholder:text-outline focus:border-secondary focus:outline-none";
+const inputClass = `${fieldClass} w-full`;
 const labelClass = "mb-1.5 block font-display text-[13px] font-bold";
 
 /**
@@ -142,7 +146,8 @@ export default function ReviewModal({
           JSON.stringify({
             name: customerName,
             email: customerEmail,
-            phone: customerPhone,
+            phone: customerPhone.number,
+            phoneCountry: customerPhone.country,
           }),
         );
       } else {
@@ -216,7 +221,7 @@ export default function ReviewModal({
     };
   }, [open]);
 
-  const contactReady = /^\S+@\S+\.\S+$/.test(customerEmail.trim()) && customerPhone.replace(/\D/g, "").length >= 9;
+  const contactReady = /^\S+@\S+\.\S+$/.test(customerEmail.trim()) && isPossiblePhone(customerPhone);
   // A member's price beats a promo (ADR-118 decision 4), and a voucher already
   // applied was quoted without one, so both stay the customer's own choice.
   const autoApply = onPromoChange && linkCode !== "" && promoInput === linkCode && promoCode === null && contactReady && !isMember && appliedVoucher === null;
@@ -224,7 +229,7 @@ export default function ReviewModal({
     if (!autoApply) return;
     // Once per email and phone: a refusal must not retry forever, but a
     // corrected phone number gets its own try. Waits out the last keystroke.
-    const contactKey = `${customerEmail.trim()}|${customerPhone.trim()}`;
+    const contactKey = `${customerEmail.trim()}|${customerPhone.country}|${customerPhone.number.trim()}`;
     if (autoTriedFor.current === contactKey) return;
     const timer = setTimeout(() => {
       autoTriedFor.current = contactKey;
@@ -239,7 +244,7 @@ export default function ReviewModal({
     tcChecked &&
     customerEmail.trim().length > 0 &&
     customerName.trim().length > 0 &&
-    customerPhone.trim().length > 0 &&
+    customerPhone.number.trim().length > 0 &&
     !submitting;
 
   async function handleApplyVoucher() {
@@ -286,7 +291,7 @@ export default function ReviewModal({
       setPromoHint("That's a voucher code. Enter it under Voucher Code above.");
       return;
     }
-    if (customerEmail.trim().length === 0 || customerPhone.trim().length === 0) {
+    if (customerEmail.trim().length === 0 || customerPhone.number.trim().length === 0) {
       setPromoHint("Enter your email address and phone number above first.");
       return;
     }
@@ -444,13 +449,12 @@ export default function ReviewModal({
             <label htmlFor="reviewPhone" className={labelClass}>
               Phone number
             </label>
-            <input
+            <PhoneInput
               id="reviewPhone"
-              type="tel"
               value={customerPhone}
-              onChange={(e) => setCustomerPhone(e.target.value)}
-              placeholder="e.g. 012-3456789"
-              className={inputClass}
+              onChange={setCustomerPhone}
+              placeholder={customerPhone.country === "MY" ? "e.g. 012-3456789" : "Phone number"}
+              fieldClassName={fieldClass}
               required
             />
             <p className="mt-1.5 text-[11.5px] text-on-surface-variant">

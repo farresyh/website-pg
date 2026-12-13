@@ -21,6 +21,7 @@ use App\Services\Notification\CustomerNotificationService;
 use App\Services\Supplier\SupplierOutcome;
 use App\Services\Voucher\InvalidVoucherException;
 use App\Services\Voucher\VoucherService;
+use App\Support\CustomerPhone;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -221,7 +222,7 @@ class VoucherController extends Controller
                 // ADR-060 PR-4d: the brand this promo voucher is scoped to —
                 // a required picker on the form, defaulting to the primary.
                 affiliateId: $data['affiliate_id'],
-                customerPhone: $data['customer_phone'] ?? null,
+                customerPhone: CustomerPhone::typed($data['customer_phone'] ?? null, $data['customer_phone_country'] ?? null),
                 idempotencyKey: $data['idempotency_key'],
                 campaignId: $data['campaign_id'] ?? null,
             );

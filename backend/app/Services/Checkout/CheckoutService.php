@@ -113,7 +113,7 @@ final class CheckoutService
             $pricing->sellingPriceSen,
             $request->voucherCode,
             $customerEmail,
-            $request->customerPhone,
+            $request->customerPhone?->msisdn,
             $request->paymentFeeConfig,
             $request->affiliateId,
         );
@@ -381,7 +381,7 @@ final class CheckoutService
                 referenceId: $order->order_number,
                 givenNames: $order->customer_name,
                 email: $order->customer_email,
-                mobileNumber: $order->customer_phone,
+                mobileNumber: $order->customer_phone_msisdn !== null ? '+'.$order->customer_phone_msisdn : null,
             ),
         ));
 
@@ -464,7 +464,7 @@ final class CheckoutService
                     $order->id,
                     $order->voucher_discount,
                     $order->customer_email,
-                    $order->customer_phone,
+                    $order->customer_phone_msisdn,
                     $order->affiliate_id,
                 );
             } catch (InvalidVoucherException) {
@@ -553,7 +553,7 @@ final class CheckoutService
         int $sellingPriceForOrder,
         ?string $voucherCode,
         string $customerEmail,
-        ?string $customerPhone,
+        ?string $customerPhoneMsisdn,
         PaymentMethodFeeConfig $paymentFeeConfig,
         ?int $affiliateId = null,
     ): array {
@@ -566,7 +566,7 @@ final class CheckoutService
         // ADR-060 PR-4d: $affiliateId is the Host-resolved storefront
         // brand — a voucher issued on another brand is rejected here.
         $voucherPreview = $voucherCode !== null
-            ? $this->vouchers->preview($voucherCode, $customerEmail, $customerPhone, $sellingPriceForOrder, $affiliateId)
+            ? $this->vouchers->preview($voucherCode, $customerEmail, $customerPhoneMsisdn, $sellingPriceForOrder, $affiliateId)
             : null;
 
         $total = $this->checkoutTotal->calculate(
@@ -606,7 +606,8 @@ final class CheckoutService
         ?int $membershipId,
         ?string $voucherCode,
         string $customerEmail,
-        ?string $customerPhone,
+        // ADR-116 2026-12-13 addendum: the number as read, only to match a voucher's owner.
+        ?string $customerPhoneMsisdn,
         ?float $tierMarkupPct = null,
         ?int $affiliateId = null,
         // ADR-126 decision 8: a joki review total, priced as its checkout will be.
@@ -636,12 +637,12 @@ final class CheckoutService
         $noFee = new PaymentMethodFeeConfig(percentageRate: 0.0, flatFeeSen: 0);
         $channelAllowed = true;
         try {
-            [, $total, $fullyCoveredByVoucher] = $this->computeTotal($pricing->sellingPriceSen, $voucherCode, $customerEmail, $customerPhone, $paymentFeeConfig ?? $noFee, $affiliateId);
+            [, $total, $fullyCoveredByVoucher] = $this->computeTotal($pricing->sellingPriceSen, $voucherCode, $customerEmail, $customerPhoneMsisdn, $paymentFeeConfig ?? $noFee, $affiliateId);
         } catch (PaymentAmountBelowMinimumException) {
             // Decision 9: a preview never errors on the limit; it says the method does not fit,
             // priced without its fee, and the picker clears it. Checkout itself refuses.
             $channelAllowed = false;
-            [, $total, $fullyCoveredByVoucher] = $this->computeTotal($pricing->sellingPriceSen, $voucherCode, $customerEmail, $customerPhone, $noFee, $affiliateId);
+            [, $total, $fullyCoveredByVoucher] = $this->computeTotal($pricing->sellingPriceSen, $voucherCode, $customerEmail, $customerPhoneMsisdn, $noFee, $affiliateId);
         }
 
         return new CheckoutTotalPreview(

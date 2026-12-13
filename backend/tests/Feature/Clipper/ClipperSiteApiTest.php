@@ -160,7 +160,7 @@ class ClipperSiteApiTest extends TestCase
         $after = $this->putJson('/api/clipper/profile', ['display_name' => 'Aina C', 'phone' => '+60 12-999 8888', 'country' => 'id', 'language' => 'ms', 'email' => 'new@x.test', 'date_of_birth' => '1990-01-01'])
             ->assertOk()->json('clipper');
 
-        $this->assertSame(['Aina C', 'ID', 'ms', '+60 12-999 8888'], [$after['display_name'], $after['country'], $after['language'], $after['phone']]);
+        $this->assertSame(['Aina C', 'ID', 'ms', '+60129998888'], [$after['display_name'], $after['country'], $after['language'], $after['phone']]);
         $this->assertSame([$before['email'], $before['date_of_birth'], 'password'], [$after['email'], $after['date_of_birth'], $after['sign_in_method']]);
     }
 

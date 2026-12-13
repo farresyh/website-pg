@@ -82,7 +82,8 @@ final class CurlecGateway implements PaymentGateway
         if (($email ?? '') === '') {
             return PaymentResponse::failure('missing_email', 'Curlec needs an email address.');
         }
-        $contact = PhoneNumber::normalize($request->customer?->mobileNumber) ?? PhoneNumber::normalize($this->defaultContact);
+        // The customer's number arrives as read (+MSISDN); the fallback is a Malaysian number set in Middleware.
+        $contact = PhoneNumber::international($request->customer?->mobileNumber) ?? PhoneNumber::canonical($this->defaultContact, 'MY');
         if ($contact === null) {
             return PaymentResponse::failure('invalid_contact', 'Curlec needs a valid phone number; set "Contact for payments without a phone" in Middleware.');
         }

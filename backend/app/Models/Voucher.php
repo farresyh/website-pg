@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\CustomerPhone;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -26,6 +27,7 @@ class Voucher extends Model
         'idempotency_key',
         'customer_email',
         'customer_phone',
+        'customer_phone_msisdn',
         'amount',
         'remaining',
         'status',
@@ -53,6 +55,12 @@ class Voucher extends Model
      * this, so the rule lives once. `status` is deliberately not
      * backfilled — the Monthly Summary's breakage reads `expires_at`.
      */
+    /** ADR-116 2026-12-13 addendum: the phone as typed and as read, together. */
+    public function customerPhone(): ?CustomerPhone
+    {
+        return CustomerPhone::stored($this->customer_phone, $this->customer_phone_msisdn);
+    }
+
     public function isExpired(): bool
     {
         return $this->expires_at !== null && $this->expires_at->isPast();

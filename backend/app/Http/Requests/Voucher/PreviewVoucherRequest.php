@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Voucher;
 
 use App\Http\Requests\Joki\JokiSelectionRules;
+use App\Rules\PossiblePhone;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -29,6 +30,8 @@ class PreviewVoucherRequest extends FormRequest
             'voucher_code' => ['required', 'string', 'max:32'],
             'customer_email' => ['required', 'email', 'max:255'],
             'customer_phone' => ['nullable', 'required_with:promo_code', 'string', 'max:32'],
+            // A preview runs while the number is still being typed: an unreadable one matches nothing.
+            'customer_phone_country' => PossiblePhone::country(),
             // ADR-118 V7: a promo lowers the price the voucher is capped at.
             'promo_code' => ['nullable', 'string', 'max:32'],
             'player_id' => ['nullable', 'required_with:promo_code', 'string', 'max:255'],

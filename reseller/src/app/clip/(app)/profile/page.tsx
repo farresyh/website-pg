@@ -14,6 +14,7 @@ import {
   Mono,
   Notice,
   PageTitle,
+  PhoneField,
   READONLY,
 } from "@/components/clip/kit";
 import { useClipRules } from "@/components/clip/useClipRules";
@@ -54,7 +55,9 @@ function ProfileForm({
   const clipper = session.clipper;
   const [form, setForm] = useState({
     display_name: clipper.display_name,
+    // International (+…) from the API, so it reads the same whichever country is shown.
     phone: clipper.phone ?? "",
+    phone_country: clipper.country,
     country: clipper.country,
     language: clipper.language,
   });
@@ -109,13 +112,11 @@ function ProfileForm({
                 />
               </Field>
               <Field label={p.phone} error={errors.phone?.[0]}>
-                <input
-                  className={INPUT}
-                  type="tel"
-                  value={form.phone}
-                  onChange={(e) => set("phone", e.target.value)}
-                  autoComplete="tel"
-                  required
+                <PhoneField
+                  value={{ country: form.phone_country, number: form.phone }}
+                  onChange={(v) => setForm((f) => ({ ...f, phone: v.number, phone_country: v.country }))}
+                  invalid={Boolean(errors.phone?.[0])}
+                  countryLabel={t.signup.phoneCountry}
                 />
               </Field>
               <Field label={t.dashboard.country} error={errors.country?.[0]}>
