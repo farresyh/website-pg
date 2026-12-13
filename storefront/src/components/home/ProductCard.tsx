@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import PlaceholderTile from "@/components/ui/PlaceholderTile";
 import type { Game } from "@/lib/catalog";
+import { formatMoney, toMinor } from "@/lib/money";
 
 /**
  * `imageUrl` is nullable, same as the real `games.image_url` column —
@@ -35,7 +36,7 @@ export default function ProductCard({ game }: { game: Game }) {
         <div className="mt-2 flex items-end justify-between gap-2 border-t border-dashed border-ink/40 pt-2">
           <span className="text-[11px] text-on-surface-variant">Starting from</span>
           <span className="font-mono text-[15px] font-bold text-primary-on-surface">
-            {game.priceFromRm !== null ? `RM${game.priceFromRm.toFixed(2)}` : "-"}
+            {game.priceFromRm !== null ? formatMoney(toMinor(game.priceFromRm)) : "-"}
           </span>
         </div>
       </div>

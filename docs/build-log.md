@@ -3422,6 +3422,13 @@ The admin dashboard's Queue chip showed "7 failed jobs". It counts `failed_jobs`
 
 **Gotcha.** `pint` on a whole directory reformats unrelated files; scope it to the files changed.
 
+## 2026-12-13 — Storefront money through one formatter (ADR-154 decision 25, storefront part; §16 item 117)
+
+**Why.** The second step of multi-region: before a page can show SGD or PHP, every amount must come from one place. The storefront had about 74 hand-written "RM" sites in 22 files, plus five small local formatters (`rm()` in four files, `formatRm()` in the membership calculator).
+
+**What shipped.** `storefront/src/lib/money.ts`: `formatMoney(minor, currency = "MYR", { compact })`, `toMinor(major)` and `currencySymbol()`. Output is unchanged ("RM10.50"; no grouping; a negative is "-RM2.50"; `compact` gives "RM100" for whole figures in copy). Every site now calls it, and the local formatters are gone. `toMinor()` marks each place that still holds money as decimal ringgit: the money core replaces those with the API's minor units. A lint rule (`no-restricted-syntax`, storefront `eslint.config.mjs`) fails on a new "RM" string, template or JSX literal; tests are exempt because they assert what the customer sees.
+
+**Verified.** Storefront tsc, lint, unit tests (116) and build. A temporary probe file showed that the lint catches `` `RM${n}` ``, `"RM5"` and JSX `RM{n}`, and leaves `BKRM0602` alone. e2e golden paths: checkout, joki, membership landing and subscribe, and the KOL promo link (7 passed).
 ## 2026-12-13 — The member-quota race test allows the partial-quota outcome
 
 **Why.** `backend-concurrency` failed on PR #1069 (a storefront-only change): `test_two_member_checkouts_never_both_get_a_link_on_one_quota` saw two quota debits where it expected one. The test was written before the partial member discount (#1001, ADR-027 2026-12-07 addendum). When the two processes do not overlap, the second checkout sees 460 sen left, prices against it and debits it as a partial discount. That is correct, and the locked `decrement()` still never overspends. Whether the processes overlap depends on timing, so the test failed only on some runs.

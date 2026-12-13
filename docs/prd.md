@@ -761,7 +761,8 @@ Before it: #1052 (2026-12-11, Curlec). Details and prod checks: `build-log.md`.
 **On `staging`, not released:**
 
 - #1066: brand emails link only on our sending domain (item 224).
-- This PR: a phone is read once, in the country the customer chose, with a country selector on every phone field (ADR-116 2026-12-13 second addendum).
+- #1068: a phone is read once, in the country the customer chose, with a country selector on every phone field (ADR-116 2026-12-13 second addendum).
+- This PR: the storefront shows money only through `formatMoney()`; a lint blocks new "RM" literals (ADR-154 decision 25, storefront part).
 - Docs: #1065, #1067.
 
 **Not yet seen on prod:**
@@ -936,6 +937,7 @@ before building.
      - [x] item 212's grill decided `settlement_currency` / `settlement_amount_minor` and the FX line are built with this item, where the first foreign charge exists (ADR-022 2026-12-10 addendum, decision 9); item 212 adds only a MYR `currency` column
      - [ ] Curlec's answers for phase 2. Answered 2026-12-08: international cards 3.3% + SST, **MYR only** (no USD/SGD/PHP charging; the card bank does FX), PayPal at card pricing with separate enablement. So Curlec cannot charge a USD region. Still pending from Curlec: international-card requirements, 3D Secure, chargeback liability (build-log 2026-12-10)
      - [x] decision 24 (phone read once with its country) built first, with a country selector on every phone field (ADR-154 2026-12-13 addendum)
+     - [x] decision 25, storefront part: one `formatMoney()` (`storefront/src/lib/money.ts`) and a lint against "RM" literals; the API's `{minor, currency, display}` and the backend `Money::format` come with the money core
      - [ ] PHP (and SGD) membership prices: simulate on real data, then the founder sets them
      - [ ] lawyer: region clauses in Terms, Privacy and Refund Policy
      - [ ] HitPay: cross-border methods switched on under Settings → Payment Methods and enabled for the API integration

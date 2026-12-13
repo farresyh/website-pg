@@ -1,5 +1,6 @@
 import { isLoginGame, type GameDetail, type GamePackage } from "@/lib/catalog";
 import type { PaymentChannel } from "@/lib/payment-methods";
+import { formatMoney, toMinor } from "@/lib/money";
 
 interface GameFactLineProps {
   game: GameDetail;
@@ -21,12 +22,12 @@ export default function GameFactLine({ game, packages, paymentChannels }: GameFa
   const facts: string[] = [];
 
   if (prices.length > 0) {
-    const low = Math.min(...prices).toFixed(2);
-    const high = Math.max(...prices).toFixed(2);
+    const low = formatMoney(toMinor(Math.min(...prices)));
+    const high = formatMoney(toMinor(Math.max(...prices)));
     facts.push(
       low === high
-        ? `${game.name} top up: RM${low}`
-        : `${game.name} top up from RM${low} to RM${high} (${prices.length} packages)`,
+        ? `${game.name} top up: ${low}`
+        : `${game.name} top up from ${low} to ${high} (${prices.length} packages)`,
     );
   }
   facts.push(`${game.deliveryMode === "instant" ? "Instant delivery" : "Manual processing"} (${game.deliverySubtext})`);
