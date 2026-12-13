@@ -14,6 +14,8 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use RuntimeException;
 
 /**
  * Adapter for HitPay's Payment Requests API (docs.hitpayapp.com, read
@@ -204,6 +206,49 @@ final class HitPayGateway implements PaymentGateway
             'expired', 'canceled', 'inactive' => PaymentStatus::Failed,
             default => PaymentStatus::Pending,
         };
+    }
+
+    /** The method a currency's daily rate is read through (ADR-154 2026-12-13 quote addendum, decision 2). */
+    private const PROBE_METHODS = ['SGD' => 'paynow_online', 'PHP' => 'qrph_netbank'];
+
+    /**
+     * HitPay's daily mid for MYR → $currency, as it returns it (1 MYR = X).
+     * HitPay has no rate API: a Borderless QR request (RM10 MYR, generate_qr)
+     * carries `fx_rate`, so one is created, read and deleted at once. Its QR
+     * is never stored or logged, it expires in 5 minutes, and its `FXPROBE-`
+     * reference matches no order. Implementation only: not on PaymentGateway.
+     *
+     * @throws RuntimeException when no rate can be read
+     */
+    public function dailyRate(string $currency): string
+    {
+        $method = self::PROBE_METHODS[$currency] ?? throw new RuntimeException("No HitPay probe method for {$currency}.");
+
+        $response = $this->client()->asForm()->post('/v1/payment-requests', [
+            'amount' => '10.00',
+            'currency' => 'MYR',
+            'payment_methods' => [$method],
+            'generate_qr' => 'true',
+            'reference_number' => "FXPROBE-{$currency}-".now()->format('YmdHis'),
+            'purpose' => 'FX rate probe (deleted)',
+            'expires_after' => '5 mins',
+        ]);
+
+        $id = (string) ($response->json('id') ?? '');
+        try {
+            $rate = (string) ($response->json('qr_code_data.fx_rate') ?? '');
+            $qrCurrency = strtoupper((string) ($response->json('qr_code_data.qr_currency') ?? ''));
+
+            if ($response->failed() || $qrCurrency !== $currency || ! preg_match('/^\d+(\.\d+)?$/', $rate) || (float) $rate <= 0) {
+                throw new RuntimeException("HitPay gave no {$currency} rate (HTTP {$response->status()}: ".mb_substr((string) $response->json('message', ''), 0, 200).').');
+            }
+
+            return $rate;
+        } finally {
+            if ($id !== '' && $this->client()->delete("/v1/payment-requests/{$id}")->failed()) {
+                Log::warning("HitPay FX probe {$id} was not deleted; it expires in 5 minutes.");
+            }
+        }
     }
 
     private function client(): PendingRequest

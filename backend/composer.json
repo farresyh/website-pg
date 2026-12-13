@@ -10,6 +10,7 @@
         "anthropic-ai/sdk": "^1.4",
         "bacon/bacon-qr-code": "^3.1",
         "barryvdh/laravel-dompdf": "^3.1",
+        "brick/math": "^0.18",
         "dedoc/scramble": "^0.13.42",
         "giggsey/libphonenumber-for-php-lite": "^9.0",
         "intervention/image": "^3.0",
