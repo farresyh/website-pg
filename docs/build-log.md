@@ -3421,3 +3421,9 @@ The admin dashboard's Queue chip showed "7 failed jobs". It counts `failed_jobs`
 **Verified.** Backend suite green by directory (3,308 in the changed areas after the last fixes; every directory OK). New tests: phone unit cases (37), a Singapore order stored as typed and as `65…`, a phone blacklist matched across formats, vouchers merged on one number typed two ways (and refused with no shared contact), the backfill. Storefront, admin and portal: tsc, lint, unit tests and build. A temporary e2e spec checked the review modal on desktop and 390 px: the selector defaults to MY, a Singapore `9123 4567` checks out (201) carrying `customer_phone_country: SG`.
 
 **Gotcha.** `pint` on a whole directory reformats unrelated files; scope it to the files changed.
+
+## 2026-12-13 — The member-quota race test allows the partial-quota outcome
+
+**Why.** `backend-concurrency` failed on PR #1069 (a storefront-only change): `test_two_member_checkouts_never_both_get_a_link_on_one_quota` saw two quota debits where it expected one. The test was written before the partial member discount (#1001, ADR-027 2026-12-07 addendum). When the two processes do not overlap, the second checkout sees 460 sen left, prices against it and debits it as a partial discount. That is correct, and the locked `decrement()` still never overspends. Whether the processes overlap depends on timing, so the test failed only on some runs.
+
+**Fix.** The test now asserts the invariant: one or two debits, their sum never above the 1,500 quota, the quota left equal to 1,500 minus the sum, and every linked order reserved. Real MySQL, four normal runs pass. One run with the processes forced one after the other gave debits 1040 + 460 and also passes. No app code changed.
