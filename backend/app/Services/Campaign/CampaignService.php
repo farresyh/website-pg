@@ -11,6 +11,7 @@ use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
 use App\Services\Pricing\PricingBasis;
 use App\Services\Pricing\PricingResolution;
+use App\Support\PhoneNumber;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -254,7 +255,7 @@ final class CampaignService
                     ->whereNull('attributed_promo_code_id')
                     ->whereNull('wallet_reseller_id')
                     ->where('is_test', false)
-                    ->get(['id', 'game_id', 'customer_email', 'customer_phone', 'player_id', 'server_id'])
+                    ->get(['id', 'game_id', 'customer_email', 'customer_phone_msisdn', 'player_id', 'server_id'])
                     ->filter(fn (Order $order) => PromoCustomer::forOrder($order)->sameAs($customer))
                     ->modelKeys();
 
@@ -330,9 +331,9 @@ final class CampaignService
      * redemption of any of the brand's codes, and not a reseller's own
      * email or phone.
      *
-     * ponytail: scans the brand's delivered orders in PHP, because
-     * customer_phone is stored as typed; add a normalised phone column when
-     * this shows in Pulse.
+     * ponytail: scans the brand's delivered orders in PHP (any one of email,
+     * phone or account matches); `customer_phone_msisdn` now lets the phone
+     * part move into SQL when this shows in Pulse.
      */
     private function isNewCustomer(int $brandId, PromoCustomer $customer, ?int $exceptOrderId = null, ?PromoCustomer $ignoreAbandonedOf = null, bool $locking = false): bool
     {
@@ -343,7 +344,7 @@ final class CampaignService
             ->where('is_test', false)
             ->whereIn('delivery_status', [DeliveryStatus::Delivered->value, DeliveryStatus::PartiallyDelivered->value])
             ->when($exceptOrderId, fn (Builder $q) => $q->whereKeyNot($exceptOrderId))
-            ->get(['id', 'game_id', 'customer_email', 'customer_phone', 'player_id', 'server_id'])
+            ->get(['id', 'game_id', 'customer_email', 'customer_phone_msisdn', 'player_id', 'server_id'])
             ->contains(fn (Order $o) => PromoCustomer::forOrder($o)->sameAs($customer));
 
         if ($boughtBefore) {
@@ -362,7 +363,7 @@ final class CampaignService
         }
 
         return ! Reseller::query()->get(['email', 'phone'])
-            ->contains(fn (Reseller $r) => $customer->matchesContact($r->email, $r->phone));
+            ->contains(fn (Reseller $r) => $customer->matchesContact($r->email, PhoneNumber::canonical($r->phone, 'MY')));
     }
 
     /** @return Collection<int, PromoCodeRedemption> */
@@ -381,7 +382,7 @@ final class CampaignService
     private function redemptionsOnBrand(int $brandId): Builder
     {
         return PromoCodeRedemption::query()
-            ->with('order:id,game_id,customer_email,customer_phone,player_id,server_id,payment_status,payment_ref,payment_gateway,order_number', 'order.game:id,family')
+            ->with('order:id,game_id,customer_email,customer_phone_msisdn,player_id,server_id,payment_status,payment_ref,payment_gateway,order_number', 'order.game:id,family')
             ->whereHas('promoCode.campaign', fn (Builder $q) => $q->where('affiliate_id', $brandId));
     }
 

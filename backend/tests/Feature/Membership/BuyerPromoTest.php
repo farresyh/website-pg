@@ -23,11 +23,13 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Mail\Markdown;
 use Illuminate\Support\Facades\Queue;
+use Tests\Concerns\ReadsCustomerPhone;
 use Tests\TestCase;
 
 /** ADR-055 2026-12-08 addendum (PRD §16 item 150): Membership and Night Market shown to a Standard-price buyer. */
 class BuyerPromoTest extends TestCase
 {
+    use ReadsCustomerPhone;
     use RefreshDatabase;
 
     private Game $game;
@@ -59,7 +61,7 @@ class BuyerPromoTest extends TestCase
 
     private function order(array $overrides = []): Order
     {
-        return Order::factory()->delivered()->create(array_merge([
+        return Order::factory()->delivered()->create(self::readPhone(array_merge([
             'game_id' => $this->game->id,
             'package_id' => $this->package->id,
             'cost_price' => 2000,
@@ -67,7 +69,7 @@ class BuyerPromoTest extends TestCase
             'selling_price' => 2300,
             'final_amount' => 2400,
             'pricing_basis' => PricingBasis::Standard,
-        ], $overrides));
+        ], $overrides)));
     }
 
     private function promo(Order $order): ?array

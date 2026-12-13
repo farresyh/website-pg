@@ -5,6 +5,7 @@ namespace App\Services\Order;
 use App\Services\Checkout\LoginCredentials;
 use App\Services\Joki\JokiPurchase;
 use App\Services\Pricing\PricingResolution;
+use App\Support\CustomerPhone;
 use DateTimeInterface;
 
 /**
@@ -30,7 +31,8 @@ final readonly class OrderDraft
         public string $idempotencyKey,
         public string $customerEmail,
         public string $customerName,
-        public ?string $customerPhone,
+        // ADR-116 2026-12-13 addendum: as typed and as read, written together.
+        public ?CustomerPhone $customerPhone,
         public string $playerId,
         public ?string $serverId,
         public ?int $affiliateId,

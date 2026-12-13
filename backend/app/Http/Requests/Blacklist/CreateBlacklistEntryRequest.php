@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Blacklist;
 
+use App\Rules\PossiblePhone;
 use App\Services\Fraud\BlacklistEntryType;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -25,7 +26,8 @@ class CreateBlacklistEntryRequest extends FormRequest
     {
         return [
             'type' => ['required', Rule::in(array_column(BlacklistEntryType::cases(), 'value'))],
-            'value' => ['required', 'string', 'max:255'],
+            // ADR-116 2026-12-13 addendum: a phone entry is a Malaysian number, or another country's with its +code.
+            'value' => ['required', 'string', 'max:255', Rule::when($this->input('type') === BlacklistEntryType::Phone->value, [new PossiblePhone(null)])],
             'reason' => ['required', 'string', 'max:1000'],
         ];
     }

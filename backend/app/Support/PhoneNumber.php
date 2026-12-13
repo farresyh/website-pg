@@ -2,46 +2,60 @@
 
 namespace App\Support;
 
+use libphonenumber\NumberParseException;
+use libphonenumber\PhoneNumberFormat;
+use libphonenumber\PhoneNumberUtil;
+
 /**
- * ADR-116 decision 8: one canonical digits-only form (MSISDN, no `+`) for a
- * customer-typed phone number. Checkout stores whatever the customer typed
- * (`012-345 6789`, `+60123456789`, `60123456789`), and that raw value also
- * goes to suppliers, so it is never rewritten. This is applied only where
- * two numbers must be compared or a WhatsApp chat id is built.
+ * ADR-116 decision 8 and its 2026-12-13 addendum (ADR-154 decision 24): the
+ * one reader of a phone number. Its result is the canonical MSISDN (E.164
+ * digits, no `+`), which is what is stored beside a raw number and compared.
  *
- * A leading `00` is an international dialling prefix and is dropped. A
- * single leading `0` is a Malaysian trunk prefix and becomes `60`. A 9 or 10
- * digit number starting with `1` is a Malaysian mobile typed without that
- * trunk `0` (`11-2345 6789`): country code 1 numbers always have 11 digits,
- * so it cannot be one, and it becomes `60…` too (ADR-116's 2026-10-30
- * addendum). Anything else is taken to already carry its country code.
- * Returns null for a value that can't be a real number (E.164 allows 8–15
- * digits here).
+ * A customer-typed number is read once, when it is written, in the country
+ * the customer chose (`canonical()`). A typed `+` (or the country's own
+ * international prefix, `00` in Malaysia) always wins over that country;
+ * otherwise the chosen country decides, and nothing is guessed. Only an
+ * impossible length for the country is refused (libphonenumber's
+ * `isPossibleNumber`), never an unknown prefix, so a new number range is
+ * never turned away.
  */
 final class PhoneNumber
 {
-    public static function normalize(?string $phone): ?string
-    {
-        $digits = preg_replace('/\D+/', '', (string) $phone) ?? '';
+    /** A request that names no country: every caller before the selector, and the storefront today. */
+    public const DEFAULT_COUNTRY = 'MY';
 
-        if (str_starts_with($digits, '00')) {
-            $digits = substr($digits, 2); // international dialling prefix, e.g. 0060…
-        } elseif (str_starts_with($digits, '0')) {
-            $digits = '60'.substr($digits, 1);
-        } elseif (str_starts_with($digits, '1') && in_array(strlen($digits), [9, 10], true)) {
-            $digits = '60'.$digits;
+    public static function canonical(?string $phone, ?string $country = null): ?string
+    {
+        if ($phone === null || trim($phone) === '') {
+            return null;
         }
 
-        $length = strlen($digits);
+        $util = PhoneNumberUtil::getInstance();
+        $country = strtoupper($country ?? self::DEFAULT_COUNTRY);
+        if ($country !== 'ZZ' && ! in_array($country, $util->getSupportedRegions(), true)) {
+            return null;
+        }
 
-        return $length >= 8 && $length <= 15 ? $digits : null;
+        try {
+            $number = $util->parse($phone, $country);
+        } catch (NumberParseException) {
+            return null;
+        }
+
+        return $util->isPossibleNumber($number) ? ltrim($util->format($number, PhoneNumberFormat::E164), '+') : null;
     }
 
-    /** True when both normalise to the same number; false when either can't be normalised. */
-    public static function same(?string $a, ?string $b): bool
+    /** Digits that already carry their country code: a WhatsApp id, a stored MSISDN. */
+    public static function international(?string $digits): ?string
     {
-        $a = self::normalize($a);
+        $digits = preg_replace('/\D+/', '', (string) $digits) ?? '';
 
-        return $a !== null && $a === self::normalize($b);
+        return $digits === '' ? null : self::canonical('+'.$digits, 'ZZ');
+    }
+
+    /** @return list<string> ISO 3166-1 alpha-2 codes a phone's country may be. */
+    public static function countries(): array
+    {
+        return PhoneNumberUtil::getInstance()->getSupportedRegions();
     }
 }

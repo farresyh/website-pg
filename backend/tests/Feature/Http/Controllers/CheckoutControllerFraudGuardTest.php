@@ -2,11 +2,13 @@
 
 namespace Tests\Feature\Http\Controllers;
 
+use App\Models\AdminUser;
 use App\Models\BlacklistEntry;
 use App\Models\Order;
 use App\Services\Fraud\BlacklistEntryType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Laravel\Sanctum\Sanctum;
 use Tests\Support\CheckoutControllerFixtures;
 use Tests\TestCase;
 
@@ -78,6 +80,21 @@ class CheckoutControllerFraudGuardTest extends TestCase
             'reason' => 'Known fraud contact',
             'is_active' => true,
         ]);
+        ['game' => $game, 'package' => $package] = $this->gameAndPackage();
+
+        $response = $this->postJson('/api/checkout', $this->payload($game, $package));
+
+        $response->assertUnprocessable();
+        $this->assertSame(0, Order::query()->count());
+    }
+
+    /** ADR-116 2026-12-13 second addendum: a phone entry is stored as read, so any typing of the number matches. */
+    public function test_rejects_checkout_for_a_blacklisted_phone_typed_another_way(): void
+    {
+        $this->bindGateway();
+        Sanctum::actingAs(AdminUser::factory()->create(['role' => 'super_admin']));
+        $this->postJson('/api/blacklist', ['type' => 'phone', 'value' => '+60 12-345 6789', 'reason' => 'Known fraud contact'])
+            ->assertCreated()->assertJsonPath('value', '60123456789');
         ['game' => $game, 'package' => $package] = $this->gameAndPackage();
 
         $response = $this->postJson('/api/checkout', $this->payload($game, $package));

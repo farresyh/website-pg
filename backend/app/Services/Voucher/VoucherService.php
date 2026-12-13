@@ -11,8 +11,8 @@ use App\Services\Accounting\AccountingFileStore;
 use App\Services\Accounting\AccountingPeriod;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
+use App\Support\CustomerPhone;
 use App\Support\MalaysiaTime;
-use App\Support\PhoneNumber;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
@@ -65,7 +65,7 @@ final class VoucherService
         ?int $approvedBy,
         int $affiliateId,
         ?int $orderId = null,
-        ?string $customerPhone = null,
+        ?CustomerPhone $customerPhone = null,
         ?string $idempotencyKey = null,
         ?int $campaignId = null,
     ): Voucher {
@@ -80,7 +80,8 @@ final class VoucherService
                 'code' => $this->generateCode(),
                 'idempotency_key' => $idempotencyKey,
                 'customer_email' => $customerEmail,
-                'customer_phone' => $customerPhone,
+                'customer_phone' => $customerPhone?->raw,
+                'customer_phone_msisdn' => $customerPhone?->msisdn,
                 'amount' => $amount,
                 'remaining' => $amount,
                 'status' => 'active',
@@ -196,6 +197,7 @@ final class VoucherService
                 'code' => $this->generateCode(),
                 'customer_email' => $reference->customer_email,
                 'customer_phone' => $reference->customer_phone,
+                'customer_phone_msisdn' => $reference->customer_phone_msisdn,
                 'amount' => $totalRemaining,
                 'remaining' => $totalRemaining,
                 'status' => 'active',
@@ -259,9 +261,8 @@ final class VoucherService
 
         foreach ($vouchers as $voucher) {
             $emailMatches = Str::lower($voucher->customer_email) === Str::lower($reference->customer_email);
-            $phoneMatches = $voucher->customer_phone !== null
-                && $reference->customer_phone !== null
-                && $voucher->customer_phone === $reference->customer_phone;
+            $phoneMatches = $voucher->customer_phone_msisdn !== null
+                && $voucher->customer_phone_msisdn === $reference->customer_phone_msisdn;
 
             if (! $emailMatches && ! $phoneMatches) {
                 throw new InvalidVoucherException('Selected vouchers do not all belong to the same customer.');
@@ -309,9 +310,9 @@ final class VoucherService
      * (foundation-security.md §4): a fraudster probing codes must never
      * be able to tell "wrong owner" from "doesn't exist" apart.
      */
-    public function preview(string $code, string $customerEmail, ?string $customerPhone, int $sellingPriceSen, ?int $affiliateId = null): VoucherPreview
+    public function preview(string $code, string $customerEmail, ?string $customerPhoneMsisdn, int $sellingPriceSen, ?int $affiliateId = null): VoucherPreview
     {
-        $voucher = $this->findUsableVoucher($code, $customerEmail, $customerPhone, $affiliateId);
+        $voucher = $this->findUsableVoucher($code, $customerEmail, $customerPhoneMsisdn, $affiliateId);
 
         $discount = min($voucher->remaining, $sellingPriceSen);
 
@@ -446,17 +447,17 @@ final class VoucherService
      * pattern VoucherController::storeFromOrder() already established
      * for the same reason.
      */
-    public function redeem(int $voucherId, int $orderId, int $amount, string $customerEmail, ?string $customerPhone, ?int $affiliateId = null): void
+    public function redeem(int $voucherId, int $orderId, int $amount, string $customerEmail, ?string $customerPhoneMsisdn, ?int $affiliateId = null): void
     {
         if (VoucherRedemption::query()->where('order_id', $orderId)->exists()) {
             return;
         }
 
         try {
-            DB::transaction(function () use ($voucherId, $orderId, $amount, $customerEmail, $customerPhone, $affiliateId) {
+            DB::transaction(function () use ($voucherId, $orderId, $amount, $customerEmail, $customerPhoneMsisdn, $affiliateId) {
                 $voucher = Voucher::query()->lockForUpdate()->findOrFail($voucherId);
 
-                $this->assertUsable($voucher, $customerEmail, $customerPhone, $affiliateId);
+                $this->assertUsable($voucher, $customerEmail, $customerPhoneMsisdn, $affiliateId);
 
                 if ($voucher->remaining < $amount) {
                     throw new InvalidVoucherException(
@@ -575,7 +576,7 @@ final class VoucherService
         });
     }
 
-    private function findUsableVoucher(string $code, string $customerEmail, ?string $customerPhone, ?int $affiliateId = null): Voucher
+    private function findUsableVoucher(string $code, string $customerEmail, ?string $customerPhoneMsisdn, ?int $affiliateId = null): Voucher
     {
         $voucher = Voucher::query()->where('code', $code)->first();
 
@@ -583,7 +584,7 @@ final class VoucherService
             throw new InvalidVoucherException('This voucher code is not valid for this order.');
         }
 
-        $this->assertUsable($voucher, $customerEmail, $customerPhone, $affiliateId);
+        $this->assertUsable($voucher, $customerEmail, $customerPhoneMsisdn, $affiliateId);
 
         return $voucher;
     }
@@ -603,7 +604,7 @@ final class VoucherService
      * only for non-storefront callers (dev/test commands) — the brand
      * check is skipped there, exactly as before this PR.
      */
-    private function assertUsable(Voucher $voucher, string $customerEmail, ?string $customerPhone, ?int $affiliateId = null): void
+    private function assertUsable(Voucher $voucher, string $customerEmail, ?string $customerPhoneMsisdn, ?int $affiliateId = null): void
     {
         $genericMessage = 'This voucher code is not valid for this order.';
 
@@ -620,9 +621,9 @@ final class VoucherService
         }
 
         $emailMatches = Str::lower($voucher->customer_email) === Str::lower($customerEmail);
-        // ADR-116 decision 8: compare the normalised number, not the raw
-        // string — `012…` typed at checkout must match `+6012…` at redemption.
-        $phoneMatches = PhoneNumber::same($voucher->customer_phone, $customerPhone);
+        // ADR-116 decision 8 and its 2026-12-13 addendum: the numbers as read,
+        // never the raw strings — `012…` at checkout matches `+6012…` on the voucher.
+        $phoneMatches = $voucher->customer_phone_msisdn !== null && $voucher->customer_phone_msisdn === $customerPhoneMsisdn;
 
         if (! $emailMatches && ! $phoneMatches) {
             throw new InvalidVoucherException($genericMessage);

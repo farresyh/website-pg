@@ -139,7 +139,7 @@ final class CustomerWhatsAppInboundService
     public function resolveCheckout(int $orderId, ?string $senderChat): void
     {
         $order = Order::query()->find($orderId);
-        $checkout = $order !== null && $this->notifications->inScope($order) ? PhoneNumber::normalize($order->customer_phone) : null;
+        $checkout = $order !== null && $this->notifications->inScope($order) ? $order->customer_phone_msisdn : null;
 
         if ($checkout === null) {
             return;
@@ -171,7 +171,7 @@ final class CustomerWhatsAppInboundService
      */
     private function queueCheckoutResolution(Order $order, ?string $phone, ?string $lidChat): void
     {
-        $checkout = $this->notifications->inScope($order) ? PhoneNumber::normalize($order->customer_phone) : null;
+        $checkout = $this->notifications->inScope($order) ? $order->customer_phone_msisdn : null;
 
         if ($checkout === null || $checkout === $phone) {
             return;
@@ -296,7 +296,7 @@ final class CustomerWhatsAppInboundService
             $candidate = substr($from, 0, -5);
         }
 
-        return PhoneNumber::normalize(is_string($candidate) ? $candidate : null);
+        return PhoneNumber::international(is_string($candidate) ? $candidate : null);
     }
 
     /** @param  array<string, mixed>  $data */

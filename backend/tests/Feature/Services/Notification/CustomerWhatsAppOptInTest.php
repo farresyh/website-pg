@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\ReadsCustomerPhone;
 use Tests\TestCase;
 
 /**
@@ -29,6 +30,7 @@ use Tests\TestCase;
  */
 class CustomerWhatsAppOptInTest extends TestCase
 {
+    use ReadsCustomerPhone;
     use RefreshDatabase;
 
     private const ORDER_PHONE = '60123456789';
@@ -51,7 +53,7 @@ class CustomerWhatsAppOptInTest extends TestCase
 
     private function order(array $overrides = []): Order
     {
-        return Order::query()->create(array_merge(['placed_via' => 'storefront',
+        return Order::query()->create(self::readPhone(array_merge(['placed_via' => 'storefront',
             'affiliate_id' => $this->primaryAffiliate()->id,
             'order_number' => 'PG-'.Str::upper(Str::random(10)),
             'customer_email' => 'buyer@example.com',
@@ -69,7 +71,7 @@ class CustomerWhatsAppOptInTest extends TestCase
             'affiliate_profit' => 0,
             'payment_status' => PaymentStatus::Paid->value,
             'delivery_status' => DeliveryStatus::Delivered->value,
-        ], $overrides));
+        ], $overrides)));
     }
 
     /** A direct message to the customer-support number, as OpenWA delivers it. */

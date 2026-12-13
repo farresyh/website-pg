@@ -11,6 +11,7 @@ use App\Services\Order\PaymentStatus;
 use App\Services\Order\PlacedVia;
 use App\Services\Pricing\PricingBasis;
 use App\Services\Pricing\PricingResolution;
+use App\Support\CustomerPhone;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -47,7 +48,7 @@ class OrderFactoryTest extends TestCase
             'idempotencyKey' => 'idem-1',
             'customerEmail' => 'buyer@example.test',
             'customerName' => 'Buyer',
-            'customerPhone' => '0100000000',
+            'customerPhone' => CustomerPhone::typed('0100000000', 'MY'),
             'playerId' => '123456',
             'serverId' => null,
             'affiliateId' => $this->primaryAffiliate()->id,
@@ -73,6 +74,9 @@ class OrderFactoryTest extends TestCase
         $this->assertSame(PlacedVia::Storefront, $order->placed_via);
         $this->assertFalse($order->is_test);
         $this->assertSame('buyer@example.test', $order->customer_email);
+        // ADR-116 2026-12-13 addendum: the phone as typed and as read, written together.
+        $this->assertSame('0100000000', $order->customer_phone);
+        $this->assertSame('60100000000', $order->customer_phone_msisdn);
         $this->assertSame(900, $order->cost_price);
         $this->assertSame(1000, $order->standard_selling_price);
         $this->assertSame(1000, $order->selling_price);
@@ -86,6 +90,14 @@ class OrderFactoryTest extends TestCase
         $this->assertSame('not_started', $order->delivery_status->value);
         $this->assertSame('chip', $order->payment_gateway);
         $this->assertSame('fpx', $order->channel_code);
+    }
+
+    public function test_a_singapore_number_is_stored_as_typed_and_as_singapore(): void
+    {
+        $order = $this->factory()->create($this->draft(['customerPhone' => CustomerPhone::typed('9123 4567', 'SG')]));
+
+        $this->assertSame('9123 4567', $order->customer_phone);
+        $this->assertSame('6591234567', $order->customer_phone_msisdn);
     }
 
     public function test_defaults_final_amount_to_the_selling_price_when_the_draft_gives_none(): void

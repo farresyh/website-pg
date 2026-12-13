@@ -44,6 +44,8 @@ use App\Services\Pricing\PaymentMethodFeeResolver;
 use App\Services\Tracking\PurchaseEvent;
 use App\Services\Tracking\TrackingContextRecorder;
 use App\Services\Voucher\InvalidVoucherException;
+use App\Support\CustomerPhone;
+use App\Support\PhoneNumber;
 use App\Support\StorefrontBrand;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -154,7 +156,10 @@ class CheckoutController extends Controller
             $this->assertPlayerIdIsValidated($game, $data['player_id'], $data['server_id'] ?? null);
         }
 
-        $this->assertNotBlacklisted($data['player_id'], $data['customer_email'], $data['customer_phone'] ?? null, $request->ip());
+        // ADR-116 2026-12-13 addendum: read once here, in the country chosen; everything below uses it.
+        $customerPhone = CustomerPhone::typed($data['customer_phone'] ?? null, $data['customer_phone_country'] ?? null);
+
+        $this->assertNotBlacklisted($data['player_id'], $data['customer_email'], $customerPhone, $request->ip());
 
         // ADR-060 PR-4c: the storefront brand this request belongs to,
         // resolved from `X-Storefront-Host` by the `storefront.brand`
@@ -176,7 +181,7 @@ class CheckoutController extends Controller
         // ADR-118 V5/V6: who is buying — for a promo's new-customer rule and
         // for counting a KOL's returning customer.
         $promoCode = filled($data['promo_code'] ?? null) ? $data['promo_code'] : null;
-        $promoCustomer = PromoCustomer::at($game, $data['customer_email'], $data['customer_phone'] ?? null, $data['player_id'], $data['server_id'] ?? null);
+        $promoCustomer = PromoCustomer::at($game, $data['customer_email'], $customerPhone?->msisdn, $data['player_id'], $data['server_id'] ?? null);
         $nightMarket = $this->nightMarketOffer($request, $data, $affiliate, $game, $package, $joki !== null, $promoCode, $platformSettings);
 
         if ($promoCode !== null) {
@@ -187,7 +192,7 @@ class CheckoutController extends Controller
             $order = $this->checkout->initiate(new CheckoutRequest(
                 customerEmail: $data['customer_email'],
                 customerName: $data['customer_name'],
-                customerPhone: $data['customer_phone'] ?? null,
+                customerPhone: $customerPhone,
                 playerId: $data['player_id'],
                 serverId: $data['server_id'] ?? null,
                 costPriceSen: $package->cost_price,
@@ -274,6 +279,7 @@ class CheckoutController extends Controller
     public function previewTotal(PreviewCheckoutTotalRequest $request): JsonResponse
     {
         $data = $request->validated();
+        $previewPhone = PhoneNumber::canonical($data['customer_phone'] ?? null, $data['customer_phone_country'] ?? null);
 
         [$game, $package, $joki] = $this->sellableHere($data);
 
@@ -298,10 +304,10 @@ class CheckoutController extends Controller
                 membershipId: $membershipId,
                 voucherCode: $data['voucher_code'] ?? null,
                 customerEmail: $data['customer_email'] ?? '',
-                customerPhone: $data['customer_phone'] ?? null,
+                customerPhoneMsisdn: $previewPhone,
                 pricing: $joki?->pricing,
                 promoCode: $promoCode,
-                promoCustomer: $promoCode === null ? null : PromoCustomer::at($game, $data['customer_email'], $data['customer_phone'], $data['player_id'], $data['server_id'] ?? null),
+                promoCustomer: $promoCode === null ? null : PromoCustomer::at($game, $data['customer_email'], $previewPhone, $data['player_id'], $data['server_id'] ?? null),
                 nightMarket: $nightMarket,
             );
         } catch (InvalidVoucherException) {
@@ -716,7 +722,7 @@ class CheckoutController extends Controller
         return [$game, $package, $this->jokiCheckout->resolve($package, (array) ($data['joki'] ?? []), $this->storefrontBrand->get())];
     }
 
-    private function assertNotBlacklisted(string $playerId, string $email, ?string $phone, ?string $ip): void
+    private function assertNotBlacklisted(string $playerId, string $email, ?CustomerPhone $phone, ?string $ip): void
     {
         if ($ip !== null && $this->velocityGuard->tooManyRecentHits($ip)) {
             throw ValidationException::withMessages([
@@ -724,13 +730,13 @@ class CheckoutController extends Controller
             ]);
         }
 
-        $entry = $this->blacklist->check($playerId, $email, $phone);
+        $entry = $this->blacklist->check($playerId, $email, $phone?->msisdn);
 
         if ($entry === null) {
             return;
         }
 
-        $this->blacklist->recordHit($entry, $playerId, $email, $phone, $ip);
+        $this->blacklist->recordHit($entry, $playerId, $email, $phone?->raw, $ip);
 
         if ($ip !== null) {
             $this->velocityGuard->recordHit($ip);

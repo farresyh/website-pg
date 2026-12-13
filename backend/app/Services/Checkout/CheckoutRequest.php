@@ -6,6 +6,7 @@ use App\Services\Campaign\PromoCustomer;
 use App\Services\Joki\JokiPurchase;
 use App\Services\NightMarket\NightMarketOffer;
 use App\Services\Pricing\PaymentMethodFeeConfig;
+use App\Support\CustomerPhone;
 
 /**
  * Inputs CheckoutService needs to create an Order + payment request.
@@ -19,7 +20,8 @@ final class CheckoutRequest
     public function __construct(
         public readonly string $customerEmail,
         public readonly string $customerName,
-        public readonly ?string $customerPhone,
+        // ADR-116 2026-12-13 addendum: read once, in the country the customer chose.
+        public readonly ?CustomerPhone $customerPhone,
         public readonly string $playerId,
         public readonly ?string $serverId,
         public readonly int $costPriceSen,

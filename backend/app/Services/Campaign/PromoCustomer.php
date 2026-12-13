@@ -4,7 +4,6 @@ namespace App\Services\Campaign;
 
 use App\Models\Game;
 use App\Models\Order;
-use App\Support\PhoneNumber;
 use Illuminate\Support\Str;
 
 /**
@@ -20,6 +19,7 @@ final readonly class PromoCustomer
 {
     public function __construct(
         public string $email,
+        // ADR-116 2026-12-13 addendum: the number as read (MSISDN), never the raw one.
         public ?string $phone,
         public string $accountScope,
         public string $playerId,
@@ -36,7 +36,7 @@ final readonly class PromoCustomer
     {
         return new self(
             $order->customer_email,
-            $order->customer_phone,
+            $order->customer_phone_msisdn,
             self::scopeOf($order->game?->family, (int) $order->game_id),
             (string) $order->player_id,
             $order->server_id,
@@ -46,18 +46,25 @@ final readonly class PromoCustomer
     /** Any one detail matches: the same customer for the new-customer rule. */
     public function sameAs(self $other): bool
     {
-        return $this->emailMatches($other) || PhoneNumber::same($this->phone, $other->phone) || $this->accountMatches($other);
+        return $this->emailMatches($other) || $this->phoneMatches($other->phone) || $this->accountMatches($other);
     }
 
     /** Every detail matches: safe to cancel the other checkout for this one (V8). */
     public function identicalTo(self $other): bool
     {
-        return $this->emailMatches($other) && PhoneNumber::same($this->phone, $other->phone) && $this->accountMatches($other);
+        return $this->emailMatches($other) && $this->phoneMatches($other->phone) && $this->accountMatches($other);
     }
 
-    public function matchesContact(?string $email, ?string $phone): bool
+    /** `$phoneMsisdn` is a number as read (`PhoneNumber::canonical()`). */
+    public function matchesContact(?string $email, ?string $phoneMsisdn): bool
     {
-        return ($email !== null && Str::lower(trim($email)) === Str::lower(trim($this->email))) || PhoneNumber::same($this->phone, $phone);
+        return ($email !== null && Str::lower(trim($email)) === Str::lower(trim($this->email))) || $this->phoneMatches($phoneMsisdn);
+    }
+
+    /** Two numbers as read; no number never matches another. */
+    private function phoneMatches(?string $msisdn): bool
+    {
+        return $this->phone !== null && $this->phone === $msisdn;
     }
 
     private function emailMatches(self $other): bool
