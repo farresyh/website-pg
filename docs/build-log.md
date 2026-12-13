@@ -3404,3 +3404,20 @@ The admin dashboard's Queue chip showed "7 failed jobs". It counts `failed_jobs`
 - **Ran, with the founder's go-ahead (tinker):** `DB::table('failed_jobs')->where('queue','orders')->whereIn('id',[59,60,61,68,69,70,71])->delete();`
 - **Before/after:** 7 rows on `orders` before; deleted 7; a second run deleted 0; the order lanes now hold 0 failed jobs. Rows on other queues (`default`, `price-sync`, `whatsapp`, `cs-assistant`, `backups`) were left as they are.
 - **Same check, no action:** the late Scheduled task was `gateway-payout-sync`. Its 2026-12-12 run failed on a 10-second timeout from HitPay's `/v1/balances`; HitPay answered from the box in 0.25 s on 2026-12-13, ahead of the next daily run at 18:00 MYT.
+
+## 2026-12-13 — A phone is read once, in the country the customer chose (ADR-116 2026-12-13 second addendum; ADR-154 decision 24, §16 item 117)
+
+**Why.** The first step of multi-region, built ahead of the rest because it is wrong today. A read-only prod check (orders of the last 90 days, 2,498 with a phone): 2,248 typed with a leading 0, 138 with `+`, 85 Malaysian numbers typed without the 0, 2 unreadable, and about 26 read as another country by the Malaysia-only rule, several wrongly (an Indonesian `812…` read as Japan +81; an 8-digit Singapore number as +976 or +852). Totals at the time: 2,501 orders, 48 vouchers with a phone, 0 phone blacklist entries, 1 clipper.
+
+**What shipped.**
+- Backend: `giggsey/libphonenumber-for-php-lite`. `PhoneNumber::canonical(phone, country)` and `international(digits)` replace `normalize()`/`same()`; `CustomerPhone` (raw + MSISDN) is the one thing written; `PossiblePhone` rule (impossible length only). New nullable `customer_phone_msisdn` on `orders` and `vouchers`, backfilled with the old rule frozen in the migration. Every reader moved to it: receipts and status cards, the inbound order check, voucher ownership and merge, KOL new-customer rule and report, Curlec contact, phone blacklist (stored as read). PekanClip reads its phone with `phone_country` and returns it as `+…`.
+- Frontends: `libphonenumber-js`. One helper, `storefront/src/lib/phone.ts`, copied to the admin and the portal by `scripts/sync-shared-files.mjs`; the admin kit gains `phone-input` (synced to the portal). Country selector on storefront checkout (standard and joki; saved with the contact), the admin voucher form, and PekanClip sign-up and profile (native, ADR-148 F1). The reseller `/apply` form is unchanged.
+
+**Behaviour changes to know.**
+- CHIP and Curlec now receive the payer's phone as `+MSISDN`, not as typed.
+- A checkout with an impossible number for its country is refused (422 "Enter a valid phone number for the country chosen"); previews never refuse.
+- A request with no `customer_phone_country` (an old tab during the deploy) is read as Malaysia.
+
+**Verified.** Backend suite green by directory (3,308 in the changed areas after the last fixes; every directory OK). New tests: phone unit cases (37), a Singapore order stored as typed and as `65…`, a phone blacklist matched across formats, vouchers merged on one number typed two ways (and refused with no shared contact), the backfill. Storefront, admin and portal: tsc, lint, unit tests and build. A temporary e2e spec checked the review modal on desktop and 390 px: the selector defaults to MY, a Singapore `9123 4567` checks out (201) carrying `customer_phone_country: SG`.
+
+**Gotcha.** `pint` on a whole directory reformats unrelated files; scope it to the files changed.

@@ -91,3 +91,7 @@ ADR-134 fixed the cost side by pricing at what the company really pays for a uni
 ### 2026-12-10 addendum — decision 15's fields are built with this ADR, not item 212
 
 Item 212's grill (ADR-022 2026-12-10 addendum, decision 9) adds only a MYR `currency` column to the settlement and refuses any other currency with an alert. `settlement_currency`, `settlement_amount_minor` and the FX gain/loss line of decision 15 are built with this ADR's own build (item 117), where the first foreign charge exists to test them against. This replaces "Item 212 must carry decision 15" under Consequence to track; the build still waits for item 212.
+
+### 2026-12-13 addendum — decision 24 is built first, with a country selector
+
+Decision 24 (a phone canonicalised once, when written, with its country) is built ahead of the rest of this ADR, as its own PR, because the Malaysia-only reading already misreads foreign customers today. The founder chose a country selector on every phone field rather than taking the country from the region alone: the region's country is the selector's default, and the customer can change it. The design is [ADR-116](./ADR-116-customer-order-notifications-over-whatsapp.md)'s 2026-12-13 second addendum; the column is `customer_phone_msisdn`, on vouchers as well as orders. What this ADR's build still adds: the region's country as the storefront selector's default (`DEFAULT_PHONE_COUNTRY` in `storefront/src/lib/phone.ts` today).
