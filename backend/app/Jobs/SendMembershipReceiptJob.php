@@ -75,8 +75,8 @@ final class SendMembershipReceiptJob implements ShouldQueue
                 'opening' => $opening,
                 'amountLine' => $amountLine,
                 'expires' => $expires,
-                // ADR-068 2026-11-29 addendum, decision 21: null hides the button.
-                'whatsappUrl' => app(MembershipWhatsAppReminders::class)->optInLink($membership),
+                // ADR-068 2026-11-29 addendum, decision 21: none hides the opt-in.
+                ...app(MembershipWhatsAppReminders::class)->optInFor($membership, $branding['links']),
                 ...$branding,
             ],
             $branding['storeName'],

@@ -455,3 +455,19 @@ Decided with item 85 ([ADR-068](./ADR-068-self-serve-membership-subscription-pay
 **Correction.** The 2026-12-12 addendum counted OhahaStore and SabiqMarket as third-party brands. On prod they are owned (`is_owned` 1); only PajoStore (and the test affiliate FixFast Demo) is third-party. So the decision as built (no link when `is_owned` is false) covers PajoStore's receipts, 27 of the 60 in the 30 hours before the Plunk flag. OhahaStore's and SabiqMarket's receipts (12 of the 60) still go out as "SabiqMarket <noreply@pekangame.com>" with links to their own domains: the same brand, sender and link mismatch.
 
 **Open.** Whether the rule should follow the brand's domain (every brand whose storefront is not on `pekangame.com` gets no link) rather than ownership. Founder's call; PRD §16 item 224.
+
+### 2026-12-13 addendum — the no-link rule follows the sending domain, in every brand email (closes the second addendum's open point)
+
+**Context.** The rule as built followed `is_owned`, so OhahaStore's and SabiqMarket's receipts still went out as "SabiqMarket <noreply@pekangame.com>" linking to `sabiqmarket.com`. The 2026-12-12 addendum kept the rule to the receipt because membership and Night Market email exist only on owned brands, but owned brands on their own domain have both: on prod (read-only, 2026-12-13) OhahaStore and SabiqMarket have 8 memberships and 2 Night Market alert subscriptions, whose emails linked to their own domains the same way.
+
+**Decision (founder, 2026-12-13, option (a) of PRD §16 item 224).**
+
+1. An email in a brand's name links to the brand only when the brand's storefront host is the sending domain or under it (`noreply@pekangame.com` → `pekangame.com`, `*.pekangame.com`). Ownership plays no part. On prod: PekanGame keeps its links; OhahaStore, SabiqMarket and PajoStore get none.
+2. The rule lives in one place, `TransactionalMailer::brandingFor()` (`links`), which every brand email already reads: the order payment receipt, the membership OTP, receipt and renewal reminder, and Night Market's opening email. Each passes it to the shared layout (the header link) and shows plain text in place of its button: "open the {brand} website and go to Membership / Night Market / Track Order". The membership WhatsApp opt-in becomes the CS number and the message to send, as text (`MembershipWhatsAppReminders::optInFor()`).
+3. A brand template given no `links` value shows no link, so a new brand email that forgets it fails closed.
+4. Night Market's unsubscribe link stays: it is on our own API, and a list email must carry one.
+5. The receipt's seller block still follows `is_owned` (who sold it), which is a different question from where the email is sent from.
+
+**Rationale.** The phishing shape is a mismatch between display name, sending domain and link domain, not who owns the brand. Tying the rule to the sending domain also makes the proper fix automatic: if a brand later sends from its own verified domain (Resend Pro, PRD §16 item 223), its links come back with no further change.
+
+**Consequence to track.** The logo image is still on `cdn.pekangame.space` (2026-12-12 addendum); the unsubscribe link is on `api.pekangame.space`.

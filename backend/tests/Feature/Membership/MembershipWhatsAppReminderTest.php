@@ -259,7 +259,7 @@ class MembershipWhatsAppReminderTest extends TestCase
         $this->assertStringContainsString('https://wa.me/601112345150?text=MEMBER%20REMIND%20ON%20pekangame.com%20'.$membership->whatsapp_opt_in_code, $body);
 
         $this->optIn($membership);
-        $this->assertNull(app(MembershipWhatsAppReminders::class)->optInLink($membership->fresh()));
+        $this->assertSame([], app(MembershipWhatsAppReminders::class)->optInFor($membership->fresh(), true));
     }
 
     public function test_the_admin_sees_the_state_and_one_history_across_channels(): void

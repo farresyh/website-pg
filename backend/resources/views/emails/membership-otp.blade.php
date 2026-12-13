@@ -1,5 +1,5 @@
-@props(['code', 'storeName' => 'PekanGame', 'logoUrl' => null, 'storeUrl' => null])
-<x-mail::message :storeName="$storeName" :logoUrl="$logoUrl" :storeUrl="$storeUrl">
+@props(['code', 'storeName' => 'PekanGame', 'logoUrl' => null, 'storeUrl' => null, 'links' => false])
+<x-mail::message :storeName="$storeName" :logoUrl="$logoUrl" :storeUrl="$storeUrl" :links="$links">
 # Your verification code
 
 Here is your verification code to sign in:

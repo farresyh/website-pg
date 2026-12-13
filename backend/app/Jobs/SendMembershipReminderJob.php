@@ -76,9 +76,9 @@ final class SendMembershipReminderJob implements ShouldBeUnique, ShouldQueue
                     'before' => $before,
                     'endsOn' => $endsOn,
                     'fee' => 'RM'.number_format($membership->membershipPlan->fee_sen / 100, 2),
-                    'renewUrl' => $branding['storeUrl'].'/membership',
+                    'renewUrl' => $branding['links'] ? $branding['storeUrl'].'/membership' : null,
                     // ADR-068 2026-11-29 addendum, decision 21: the H-3 email only; an ended membership cannot opt in.
-                    'whatsappUrl' => $before ? app(MembershipWhatsAppReminders::class)->optInLink($membership) : null,
+                    ...($before ? app(MembershipWhatsAppReminders::class)->optInFor($membership, $branding['links']) : []),
                     ...$branding,
                 ],
                 $branding['storeName'],

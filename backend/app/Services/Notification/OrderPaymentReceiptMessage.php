@@ -53,7 +53,7 @@ final class OrderPaymentReceiptMessage
     }
 
     /**
-     * @param  array{storeName: string, logoUrl: ?string, storeUrl: string}  $branding
+     * @param  array{storeName: string, logoUrl: ?string, storeUrl: string, links: bool}  $branding  from `TransactionalMailer::brandingFor()`
      * @return array{subject: string, data: array<string, mixed>}
      */
     public static function build(OrderPaymentReceipt $receipt, array $branding): array
@@ -62,9 +62,8 @@ final class OrderPaymentReceiptMessage
         $brandName = $branding['storeName'];
         $total = self::rm($order->final_amount);
         $settings = PlatformSettings::current();
-        // ADR-116 2026-12-12 addendum: a third-party brand's receipt is sent from our domain in its name, so a link
-        // to its own domain mismatches brand, sender and link (a phishing pattern). It carries no link.
-        $links = $order->affiliate === null || $order->affiliate->is_owned;
+        // ADR-116 2026-12-12 and 2026-12-13 addenda: a brand not on our sending domain gets no link.
+        $links = $branding['links'];
 
         return [
             'subject' => "{$brandName} — Payment receipt {$order->order_number} ({$total})",
@@ -89,7 +88,6 @@ final class OrderPaymentReceiptMessage
                 'method' => $order->final_amount === 0
                     ? 'Voucher'
                     : (PaymentMethod::customerLabel($order->channel_code, $order->payment_method) ?? 'Online payment'),
-                'links' => $links,
                 'trackUrl' => $links ? BrandIdentity::orderStatusUrlAt($branding['storeUrl'], $order->order_number) : null,
                 'supportUrl' => $links ? self::supportUrl($order, $brandName) : null,
                 // Without a link, the same CS number as plain text.
