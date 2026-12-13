@@ -127,7 +127,7 @@ Decision 24 (a phone canonicalised once, when written, with its country) is buil
    - It is one method on `HitPayGateway`, never on the `PaymentGateway` interface. It uses the HitPay row's credentials and client, and creates one RM10.00 MYR request with the currency's method (`paynow_online` for SGD, `qrph_netbank` for PHP) and `generate_qr`. It reads `fx_rate` and deletes the request.
    - The reference starts `FXPROBE-`, `expires_after` is 5 minutes, and the QR payload is never stored or logged.
    - The probe ships **off**, behind a Middleware toggle. The founder turns it on once HitPay confirms the daily probe is acceptable (Q10, Q12).
-   - If HitPay refuses, the source becomes `open_er_api` in the panel, with no code change. That source keeps decision 9's intraday 2% breaker, and decision 15's per-charge check (decision 11 below) alerts when HitPay's `exchange_rate` strays beyond the buffer (Q7).
+   - If HitPay refuses, the source becomes `open_er_api` in the panel, with no code change (Q7). It publishes on the same schedule as the probe and has no intraday breaker: HitPay settles at the one rate it fixes from 06:00, so open.er-api's moves later in the day do not change what we receive, and repricing on them would move the price away from HitPay's rate. Decision 15's per-charge check (decision 11 below) alerts when HitPay's `exchange_rate` strays beyond the buffer. (Corrected while building PR 3; the grill's Q7 answer had kept decision 9's breaker for this source.)
 3. **The rate's direction and the formula** (revises decision 8).
    - `fx_quotes.local_per_myr` stores the rate as HitPay returns it, as a decimal string: 1 MYR = X local, at mid, with no markup.
    - `local_minor = ceil_to_step(myr_sen × local_per_myr × 1.01 × (1 + buffer))`, converted to the currency's minor unit. 1.01 is HitPay's settlement divisor; decision 8's ÷ 0.99 is replaced.
@@ -138,7 +138,7 @@ Decision 24 (a phone canonicalised once, when written, with its country) is buil
 4. **A quote is valid for a window that its source sets** (`valid_from`, `valid_until`) (revises decision 9).
    - For `hitpay_probe` the window is HitPay's day, 06:00 to 06:00 SGT (= MYT).
    - Checkout reads "the current valid quote". With none, SG and PH checkout are closed. That state is derived from the data and never written to `region_settings.enabled`, the founder's switch. The per-brand switch stays `affiliates.regions`.
-   - Decision 9's 48-hour rule goes. Its intraday 2% breaker goes for `hitpay_probe`, because HitPay keeps one rate all day (Q4).
+   - Decision 9's 48-hour rule goes. Its intraday 2% breaker goes for both sources, because HitPay keeps one rate all day (Q4).
    - The 30-minute grace across 06:00 stays, covered by the buffer.
 5. **One scheduled task, `fx-quote-publish`** (revises decision 7's single 06:05 run).
    - It runs every 15 minutes, is CRITICAL, uses the MYT timezone, runs inline and not queued, and has `withoutOverlapping`. Every run is idempotent.
