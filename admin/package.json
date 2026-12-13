@@ -18,6 +18,7 @@
     "@tiptap/starter-kit": "^3.31.3",
     "class-variance-authority": "^0.7.1",
     "laravel-echo": "^2.4.0",
+    "libphonenumber-js": "^1.13.18",
     "next": "^16.4.6",
     "primereact": "^11.1.0",
     "pusher-js": "^8.6.0",

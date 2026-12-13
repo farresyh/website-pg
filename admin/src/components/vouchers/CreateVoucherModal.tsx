@@ -19,6 +19,8 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { addMonthsToDateString, todayInKL } from "@/lib/date-range";
 import { SimpleSelect } from "@/components/ui/select";
+import { PhoneInput } from "@/components/ui/phone-input";
+import { emptyPhone, type Phone } from "@/lib/phone";
 import type { CreateVoucherValues, MarketingVoucherSettings } from "@/lib/vouchers";
 
 /** ADR-060 PR-4d: the storefront brands a voucher can be scoped to. */
@@ -43,7 +45,7 @@ interface CreateVoucherModalProps {
  */
 function CreateVoucherFields({ onClose, onSubmit, brands, marketing }: Omit<CreateVoucherModalProps, "isOpen">) {
   const [customerEmail, setCustomerEmail] = useState("");
-  const [customerPhone, setCustomerPhone] = useState("");
+  const [customerPhone, setCustomerPhone] = useState<Phone>(emptyPhone);
   const [amountRm, setAmountRm] = useState("");
   const [reason, setReason] = useState("");
   // ADR-153 decision 3: required, defaulting to the panel's expiry length.
@@ -84,7 +86,8 @@ function CreateVoucherFields({ onClose, onSubmit, brands, marketing }: Omit<Crea
     try {
       await onSubmit({
         customer_email: customerEmail,
-        customer_phone: customerPhone.trim() || null,
+        customer_phone: customerPhone.number.trim() || null,
+        customer_phone_country: customerPhone.country,
         amount: amountSen,
         reason,
         expires_at: expiresAt,
@@ -141,7 +144,7 @@ function CreateVoucherFields({ onClose, onSubmit, brands, marketing }: Omit<Crea
         </div>
         <div>
           <Label htmlFor="customer_phone">Customer Phone (optional)</Label>
-          <Input id="customer_phone" type="tel" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} placeholder="0123456789" />
+          <PhoneInput id="customer_phone" value={customerPhone} onChange={setCustomerPhone} placeholder="0123456789" />
           <p className="mt-1 text-theme-xs text-ink-muted">
             If filled, the code is sent to this number on WhatsApp and the voucher can also be used with it.
           </p>

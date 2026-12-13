@@ -28,6 +28,7 @@ import JokiRankStepper, { jokiStops, rankAt } from "@/components/joki/JokiRankSt
 import { CaretDoubleRight } from "@phosphor-icons/react/dist/ssr";
 import { useSiteConfig } from "@/context/SiteConfigContext";
 import { jokiQuoteMessage, withPrefill } from "@/lib/whatsapp";
+import { emptyPhone, phoneFields, savedPhone, type Phone } from "@/lib/phone";
 
 type Mode = "calculator" | "route";
 
@@ -150,7 +151,7 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
   const selectedChannel = paymentChannels.find((c) => c.channelCode === channelCode) ?? null;
   const [customerEmail, setCustomerEmail] = useState("");
   const [customerName, setCustomerName] = useState("");
-  const [customerPhone, setCustomerPhone] = useState("");
+  const [customerPhone, setCustomerPhone] = useState<Phone>(emptyPhone);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
@@ -200,7 +201,7 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
         channel_code: channelCode ?? undefined,
         voucher_code: voucherCode ?? undefined,
         customer_email: voucherCode ? customerEmail : undefined,
-        customer_phone: voucherCode ? customerPhone : undefined,
+        ...(voucherCode ? phoneFields(customerPhone) : {}),
         joki: mode === "calculator" && from && to ? { from, to, is_express: isExpress } : undefined,
       })
         .then((result) => {
@@ -239,7 +240,8 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
         const parsed = JSON.parse(saved);
         if (typeof parsed.email === "string") setCustomerEmail((prev) => prev || parsed.email);
         if (typeof parsed.name === "string") setCustomerName((prev) => prev || parsed.name);
-        if (typeof parsed.phone === "string") setCustomerPhone((prev) => prev || parsed.phone);
+        const phone = savedPhone(parsed.phone, parsed.phoneCountry);
+        if (phone) setCustomerPhone((prev) => (prev.number ? prev : phone));
       }
     } catch {
       // per-visitor convenience only
@@ -252,7 +254,7 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
 
   async function handleConfirmPayment() {
     if (!purchase || !channelCode) return;
-    const contact = CheckoutContactSchema.safeParse({ customer_email: customerEmail, customer_name: customerName, customer_phone: customerPhone });
+    const contact = CheckoutContactSchema.safeParse({ customer_email: customerEmail, customer_name: customerName, ...phoneFields(customerPhone) });
     if (!contact.success) {
       setSubmitError(contact.error.issues[0]?.message ?? "Check your contact details and try again.");
       return;

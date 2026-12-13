@@ -1,3 +1,4 @@
+import { isPossiblePhone } from "./phone";
 import { z } from "zod";
 import { apiFetch } from "@/lib/api-client";
 import { parseResponse } from "@/lib/schema-validation";
@@ -61,6 +62,11 @@ export const CheckoutContactSchema = z.object({
   customer_email: z.string().trim().min(1, "Enter your email address.").email("Enter a valid email address.").max(255),
   customer_name: z.string().trim().min(1, "Enter your full name.").max(50, "Name must be 50 characters or fewer."),
   customer_phone: z.string().trim().min(1, "Enter your phone number.").max(32, "Phone number must be 32 characters or fewer."),
+  // ADR-116 2026-12-13 addendum: the country the number is read in.
+  customer_phone_country: z.string().length(2),
+}).refine((c) => isPossiblePhone({ number: c.customer_phone, country: c.customer_phone_country }), {
+  message: "Enter a valid phone number for the country chosen.",
+  path: ["customer_phone"],
 });
 
 export type CheckoutContact = z.infer<typeof CheckoutContactSchema>;
@@ -184,6 +190,7 @@ export interface CheckoutTotalPreviewParams {
   voucher_code?: string;
   customer_email?: string;
   customer_phone?: string;
+  customer_phone_country?: string;
   /** ADR-118 V7: with a promo the server also needs who is buying (new-customer rule). */
   promo_code?: string;
   night_market_card_id?: number;

@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { localizedPath } from "@/lib/clip/locale-path";
 import { useClip, writeLocaleCookie } from "@/components/clip/ClipLocale";
-import { Button, Card, Field, INPUT, Notice } from "@/components/clip/kit";
+import { Button, Card, Field, INPUT, Notice, PhoneField } from "@/components/clip/kit";
+import { DEFAULT_PHONE_COUNTRY } from "@/lib/phone";
 import TurnstileWidget, { turnstileConfigured } from "@/components/application/TurnstileWidget";
 import { ClipApiError, getSignupStatus, googleNonce, googleSession, pendingGoogleSignup, register, setPendingGoogleSignup, startGoogleSignIn, type GoogleSignup } from "@/lib/clip/api";
 import { setClipSession } from "@/lib/clip/session";
@@ -25,7 +26,7 @@ export default function ClipSignupPage() {
   const [open, setOpen] = useState<boolean | null>(null);
   // SEO/GEO addendum G3: after the launch, a closed sign-up is a pause, not "opening soon".
   const [launched, setLaunched] = useState(false);
-  const [form, setForm] = useState({ display_name: "", email: "", phone: "", country: "MY", language: locale as string, date_of_birth: "" });
+  const [form, setForm] = useState({ display_name: "", email: "", phone: "", phone_country: DEFAULT_PHONE_COUNTRY, country: "MY", language: locale as string, date_of_birth: "" });
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [consent, setConsent] = useState(false);
   const [token, setToken] = useState<string | null>(null);
@@ -165,7 +166,12 @@ export default function ClipSignupPage() {
               </Field>
             )}
             <Field label={t.signup.phone} error={fieldError("phone")}>
-              <input className={INPUT} type="tel" value={form.phone} onChange={(e) => set("phone", e.target.value)} autoComplete="tel" placeholder="+60 12-345 6789" required aria-invalid={Boolean(fieldError("phone"))} />
+              <PhoneField
+                value={{ country: form.phone_country, number: form.phone }}
+                onChange={(p) => setForm((f) => ({ ...f, phone: p.number, phone_country: p.country }))}
+                invalid={Boolean(fieldError("phone"))}
+                countryLabel={t.signup.phoneCountry}
+              />
             </Field>
             <Field label={t.signup.dob} hint={t.signup.dobHint} error={fieldError("date_of_birth")}>
               <input className={INPUT} type="date" value={form.date_of_birth} onChange={(e) => set("date_of_birth", e.target.value)} required aria-invalid={Boolean(fieldError("date_of_birth"))} />

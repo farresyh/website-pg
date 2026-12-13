@@ -1,3 +1,4 @@
+import { phoneFields, type Phone } from "./phone";
 import type { JokiSelection } from "@/lib/joki";
 import { z } from "zod";
 import { apiFetch } from "@/lib/api-client";
@@ -28,7 +29,7 @@ export async function previewVoucher(
   packageId: number,
   voucherCode: string,
   customerEmail: string,
-  customerPhone?: string,
+  customerPhone?: Phone,
   /** ADR-126: the climb, so a joki voucher is previewed against the price checkout charges. */
   joki?: JokiSelection,
   /** ADR-118 V7: the voucher is capped at the price after the promo. */
@@ -42,7 +43,7 @@ export async function previewVoucher(
       package_id: packageId,
       voucher_code: voucherCode,
       customer_email: customerEmail,
-      customer_phone: customerPhone || undefined,
+      ...(customerPhone && customerPhone.number !== "" ? phoneFields(customerPhone) : {}),
       joki,
       promo_code: promo?.code,
       player_id: promo?.playerId,
