@@ -199,7 +199,7 @@ class BuyerPromoTest extends TestCase
         $receipt = OrderPaymentReceipt::query()->create(['order_id' => $order->id, 'email' => 'buyer@example.com', 'status' => 'queued']);
 
         // The message builder eager-loads `affiliate:id,is_owned` and `game:id,name`; the promo must not read those as off.
-        $data = OrderPaymentReceiptMessage::build($receipt, ['storeName' => 'PekanGame', 'logoUrl' => null, 'storeUrl' => 'https://pekangame.space'])['data'];
+        $data = OrderPaymentReceiptMessage::build($receipt, ['storeName' => 'PekanGame', 'logoUrl' => null, 'storeUrl' => 'https://pekangame.space', 'links' => true])['data'];
         $html = app(Markdown::class)->render('emails.order-payment-receipt', $data)->toHtml();
 
         $this->assertStringContainsString('href="https://pekangame.space/membership"', $html);

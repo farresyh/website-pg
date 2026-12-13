@@ -102,7 +102,7 @@ class EmailLogoAndPreviewTest extends TestCase
             'platform_profit' => 7, 'affiliate_profit' => 0, 'payment_status' => PaymentStatus::Paid->value, 'delivery_status' => DeliveryStatus::Delivered->value,
         ]);
         $receipt = OrderPaymentReceipt::query()->create(['order_id' => $order->id, 'email' => 'buyer@example.com']);
-        $data = OrderPaymentReceiptMessage::build($receipt, ['storeName' => 'SabiqMarket', 'logoUrl' => 'https://cdn.test/6-email.png', 'storeUrl' => 'https://sabiqmarket.com'])['data'];
+        $data = OrderPaymentReceiptMessage::build($receipt, ['storeName' => 'SabiqMarket', 'logoUrl' => 'https://cdn.test/6-email.png', 'storeUrl' => 'https://sabiqmarket.com', 'links' => false])['data'];
 
         $html = app(Markdown::class)->render('emails.order-payment-receipt', $data)->toHtml();
         $text = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(preg_replace('/<(style|head)\b.*?<\/\1>/s', '', $html)), ENT_QUOTES)));

@@ -51,7 +51,7 @@ final class SendNightMarketOpenEmailJob implements ShouldQueue
                 "Night Market is open on {$branding['storeName']}",
                 'emails.night-market-open',
                 [
-                    'openUrl' => $branding['storeUrl'].'/night-market',
+                    'openUrl' => $branding['links'] ? $branding['storeUrl'].'/night-market' : null,
                     'unsubscribeUrl' => URL::signedRoute('night-market.unsubscribe', ['alert' => $subscription->id]),
                     ...$branding,
                 ],

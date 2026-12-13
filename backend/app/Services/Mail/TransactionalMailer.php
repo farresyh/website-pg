@@ -50,7 +50,11 @@ final class TransactionalMailer
      * the header and buttons link to (`BrandIdentity`, ADR-068 2026-10-13
      * addendum decision 13). A null affiliate gets the platform brand.
      *
-     * @return array{storeName: string, logoUrl: ?string, storeUrl: string}
+     * `links`: whether the email may link to the brand's storefront at all.
+     * Every brand email passes it to the layout and its templates, and a
+     * template without it shows no link.
+     *
+     * @return array{storeName: string, logoUrl: ?string, storeUrl: string, links: bool}
      */
     public function brandingFor(?Affiliate $affiliate): array
     {
@@ -61,7 +65,23 @@ final class TransactionalMailer
             // The PNG on a white circle where it exists (ADR-116 2026-12-06 fourth addendum).
             'logoUrl' => $brand->emailLogoUrl ?? $brand->logoUrl,
             'storeUrl' => $brand->origin,
+            'links' => $this->sendsFromDomainOf($brand->host()),
         ];
+    }
+
+    /**
+     * ADR-116 2026-12-13 addendum: an email in a brand's name links to that
+     * brand only when it is sent from the brand's own domain (the host is
+     * the sender's domain or under it). Otherwise the display name, the
+     * sending domain and the link domain differ, the shape of a phishing
+     * email (the Plunk flag, 2026-12-12). Ownership does not matter.
+     */
+    private function sendsFromDomainOf(string $host): bool
+    {
+        $domain = strtolower((string) substr(strrchr($this->fromEmail, '@') ?: '', 1));
+        $host = strtolower($host);
+
+        return $domain !== '' && ($host === $domain || str_ends_with($host, '.'.$domain));
     }
 
     /**
