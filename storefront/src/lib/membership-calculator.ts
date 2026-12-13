@@ -65,7 +65,3 @@ export function rewardAmount(reward: MembershipReward, savingRm: number): number
   }
   return amount;
 }
-
-export function formatRm(amountRm: number): string {
-  return `${amountRm < 0 ? "-" : ""}RM${Math.abs(amountRm).toFixed(2)}`;
-}

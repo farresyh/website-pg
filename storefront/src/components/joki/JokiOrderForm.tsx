@@ -29,6 +29,7 @@ import { CaretDoubleRight } from "@phosphor-icons/react/dist/ssr";
 import { useSiteConfig } from "@/context/SiteConfigContext";
 import { jokiQuoteMessage, withPrefill } from "@/lib/whatsapp";
 import { emptyPhone, phoneFields, savedPhone, type Phone } from "@/lib/phone";
+import { formatMoney, toMinor } from "@/lib/money";
 
 type Mode = "calculator" | "route";
 
@@ -341,7 +342,7 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
                 </div>
                 <div className="mt-5 border-t-2 border-ink/15 pt-4 text-center" aria-live="polite">
                   {quote ? (
-                    <p className="font-mono text-3xl font-bold text-primary-on-surface" data-testid="joki-climb-price">RM{quote.total_rm.toFixed(2)}</p>
+                    <p className="font-mono text-3xl font-bold text-primary-on-surface" data-testid="joki-climb-price">{formatMoney(toMinor(quote.total_rm))}</p>
                   ) : quoteError ? null : (
                     <p className="font-mono text-3xl font-bold text-on-surface-variant/50">RM—</p>
                   )}
@@ -365,15 +366,15 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
                       <li key={i} className="flex justify-between gap-3">
                         <span className="text-on-surface-variant">
                           {line.label}
-                          {line.stars !== null && line.rate_rm !== null && ` · ${line.stars}★ × RM${line.rate_rm}`}
+                          {line.stars !== null && line.rate_rm !== null && ` · ${line.stars}★ × ${formatMoney(toMinor(line.rate_rm), "MYR", { compact: true })}`}
                         </span>
-                        <span className="font-mono font-semibold">RM{line.amount_rm.toFixed(2)}</span>
+                        <span className="font-mono font-semibold">{formatMoney(toMinor(line.amount_rm))}</span>
                       </li>
                     ))}
                   </ul>
                   <div className="mt-2 flex justify-between border-t-2 border-ink/15 pt-2 font-display text-sm font-bold uppercase">
                     <span>Total</span>
-                    <span className="font-mono text-primary-on-surface">RM{quote.total_rm.toFixed(2)}</span>
+                    <span className="font-mono text-primary-on-surface">{formatMoney(toMinor(quote.total_rm))}</span>
                   </div>
                   {quote.cheaper_route && (
                     <button
@@ -384,14 +385,14 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
                       }}
                       className="mt-3 w-full rounded-md border-2 border-ink bg-tertiary px-3 py-2 text-left text-sm font-semibold text-on-tertiary"
                     >
-                      Cheaper: the {quote.cheaper_route.name} package is RM{quote.cheaper_route.price_rm.toFixed(2)}. Switch →
+                      Cheaper: the {quote.cheaper_route.name} package is {formatMoney(toMinor(quote.cheaper_route.price_rm))}. Switch →
                     </button>
                   )}
                 </div>
               )}
               {settings.grading_price_rm > 0 && (
                 <p className="text-xs text-on-surface-variant">
-                  Climbing into Mythic includes Mythic Grading (RM{settings.grading_price_rm}), which guarantees Mythic {settings.grading_lands_at_stars}★.
+                  Climbing into Mythic includes Mythic Grading ({formatMoney(toMinor(settings.grading_price_rm), "MYR", { compact: true })}), which guarantees Mythic {settings.grading_lands_at_stars}★.
                 </p>
               )}
             </div>
@@ -411,7 +412,7 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
                   >
                     <span className="font-display text-[13px] font-bold">{route.name}</span>
                     <span className="text-xs text-on-surface-variant">{route.from.label} → {route.to.label}</span>
-                    <span className="font-mono text-[15px] font-bold">RM{(route.price_rm ?? 0).toFixed(2)}</span>
+                    <span className="font-mono text-[15px] font-bold">{formatMoney(toMinor(route.price_rm ?? 0))}</span>
                   </button>
                 );
               })}
@@ -498,7 +499,7 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
         <div className="mx-auto flex max-w-[560px] items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="font-display text-[10px] font-bold uppercase tracking-wide text-on-surface-variant">Total</p>
-            <p className="font-mono text-lg font-bold text-primary-on-surface">RM{(preview ? preview.final_amount_sen / 100 : purchase?.priceRm ?? 0).toFixed(2)}</p>
+            <p className="font-mono text-lg font-bold text-primary-on-surface">{formatMoney(preview ? preview.final_amount_sen : toMinor(purchase?.priceRm ?? 0))}</p>
           </div>
           <Button onClick={openReview} disabled={!canPay} size="sm" className="shrink-0">
             {!paymentsEnabled ? "Unavailable" : readyForReview ? "Review & Pay" : "Complete steps"}

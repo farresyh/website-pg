@@ -14,6 +14,7 @@ import StatusBadge from "@/components/order/StatusBadge";
 import { formatDisplayTime } from "@/lib/display-time";
 import RateOrderModal from "@/components/order/RateOrderModal";
 import BuyerPromoCard from "@/components/order/BuyerPromoCard";
+import { formatMoney } from "@/lib/money";
 
 // ADR-047 decision 1/4: Reverb push (subscribed below) is the primary
 // path once it's deployed; this poll is the fallback for when the
@@ -307,7 +308,6 @@ export default function OrderStatusTracker({ orderNumber }: { orderNumber: strin
           };
   const showRateModal = order.delivery_status === "delivered" && !order.has_review && !rateModalDismissed;
 
-  const rm = (sen: number) => `RM${(sen / 100).toFixed(2)}`;
   const hasContact =
     order.customer_name_masked || order.customer_email_masked || order.customer_phone_masked;
 
@@ -458,18 +458,18 @@ export default function OrderStatusTracker({ orderNumber }: { orderNumber: strin
               <div className="flex-1">
                 {order.payment_method && <DetailRow k="Method" v={order.payment_method_label ?? order.payment_method} />}
                 {/* ADR-118: listed before the promo, as checkout showed it. */}
-                <DetailRow k="Package Price" v={rm(order.selling_price + order.promo_discount)} mono />
-                {order.promo_discount > 0 && <DetailRow k="Promo" v={`− ${rm(order.promo_discount)}`} mono />}
-                <DetailRow k="Transaction Fee" v={`+ ${rm(order.transaction_fee)}`} mono />
+                <DetailRow k="Package Price" v={formatMoney(order.selling_price + order.promo_discount)} mono />
+                {order.promo_discount > 0 && <DetailRow k="Promo" v={`− ${formatMoney(order.promo_discount)}`} mono />}
+                <DetailRow k="Transaction Fee" v={`+ ${formatMoney(order.transaction_fee)}`} mono />
                 {order.voucher_discount > 0 && (
-                  <DetailRow k="Voucher Deduction" v={`− ${rm(order.voucher_discount)}`} mono />
+                  <DetailRow k="Voucher Deduction" v={`− ${formatMoney(order.voucher_discount)}`} mono />
                 )}
               </div>
               <div className="border-2 border-ink bg-surface-container-high p-4 text-center md:min-w-[150px] md:text-right">
                 <span className="block text-[11px] font-display font-bold uppercase tracking-wide text-on-surface-variant">
                   {isPaid ? "Amount Paid" : "Amount Due"}
                 </span>
-                <span className="block font-mono text-headline-md font-bold text-primary-on-surface">{rm(order.final_amount)}</span>
+                <span className="block font-mono text-headline-md font-bold text-primary-on-surface">{formatMoney(order.final_amount)}</span>
               </div>
             </div>
           </div>

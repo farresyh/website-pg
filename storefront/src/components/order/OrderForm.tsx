@@ -34,6 +34,7 @@ import { beforeLeaving, markCheckoutHere, track, trackingContext } from "@/lib/t
 import { useOncePerVisit } from "@/lib/tracking/useOncePerVisit";
 import type { TrackItem } from "@/lib/tracking/adapters";
 import { emptyPhone, phoneFields, savedPhone, type Phone } from "@/lib/phone";
+import { formatMoney, toMinor } from "@/lib/money";
 
 interface OrderFormProps {
   /** ADR-097 decision 9 — needs GameDetail (not the narrower Game), for zoneOptions. */
@@ -731,7 +732,7 @@ export default function OrderForm({
           <div className="min-w-0 flex-1">
             <p className="font-display text-[10px] font-bold uppercase tracking-wide text-on-surface-variant">Total</p>
             <p className="font-mono text-lg font-bold text-primary-on-surface">
-              RM{(preview ? preview.final_amount_sen / 100 : selectedPackage?.priceRm ?? 0).toFixed(2)}
+              {formatMoney(preview ? preview.final_amount_sen : toMinor(selectedPackage?.priceRm ?? 0))}
             </p>
           </div>
           <Button onClick={openReview} disabled={!canPay} size="sm" className="shrink-0">
