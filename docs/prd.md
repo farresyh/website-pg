@@ -940,7 +940,10 @@ before building.
      - [x] decision 25, storefront part: one `formatMoney()` (`storefront/src/lib/money.ts`) and a lint against "RM" literals; the API's `{minor, currency, display}` and the backend `Money::format` come with the money core
      - [ ] PHP (and SGD) membership prices: simulate on real data, then the founder sets them
      - [ ] lawyer: region clauses in Terms, Privacy and Refund Policy
-     - [ ] HitPay: cross-border methods switched on under Settings → Payment Methods and enabled for the API integration
+     - [x] HitPay: our account creates requests in SGD (PayNow) and PHP (QR Ph, GCash); GCash has a direct link, PayNow and QR Ph run on HitPay's page (probe, build-log 2026-12-13)
+     - [x] the daily quote's source: HitPay's own rate by a daily probe, priced × 1.01, valid for HitPay's day; PayNow and QR Ph on HitPay's page (ADR-154 2026-12-13 quote addendum, ADR-022 2026-12-13 addendum)
+     - [ ] HitPay still to answer: is the daily probe acceptable (the probe ships off until then), the currency of `fixed_fee` / `discount_fee` on an SGD or PHP charge, QR Ph refunds
+     - [ ] decision 15 (settlement fields, FX line) released before the first real SG or PH order: `HitPayPayoutSource` refuses a non-MYR charge
      - [ ] first real SGD payment by the founder's trusted payer; record `exchange_rate`, `home_currency_amount` and the FX difference
 
 

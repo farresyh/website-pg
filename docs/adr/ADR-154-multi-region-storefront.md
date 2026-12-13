@@ -1,6 +1,6 @@
 # ADR-154: Multi-region storefront — Singapore and the Philippines in their own currency, priced from MYR through one daily quote, with the books in MYR
 
-> **Standing (2026-12-10):** In force. Revises [ADR-022](./ADR-022-multi-gateway-payment-strategy.md) decision 15 of the 2026-12-04 addendum (HitPay amounts are no longer MYR-only), [ADR-116](./ADR-116-customer-order-notifications-over-whatsapp.md) decision 8 (a phone number is canonicalised once, with the order's region) and [ADR-068](./ADR-068-self-serve-membership-subscription-payment.md) (a membership plan has a price per currency). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-13):** In force. Revises [ADR-022](./ADR-022-multi-gateway-payment-strategy.md) decision 15 of the 2026-12-04 addendum (HitPay amounts are no longer MYR-only) and, by the 2026-12-13 quote addendum, its decision 3 (PayNow and QR Ph through HitPay's page, as national QR rails), [ADR-116](./ADR-116-customer-order-notifications-over-whatsapp.md) decision 8 (a phone number is canonicalised once, with the order's region) and [ADR-068](./ADR-068-self-serve-membership-subscription-payment.md) (a membership plan has a price per currency). The daily quote is HitPay's own rate, read by a probe, priced at × 1.01 and valid for HitPay's day (2026-12-13 quote addendum, revising decisions 7–9 and 11). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted (design), 2026-12-08. Grilled with the founder in Malay in seven rounds (Q1–Q31), then stress-tested and code-traced by four read-only forks (checkout and pricing; ledger, vouchers, membership and settlement; downstream readers; architecture and abuse). Their findings are folded in below. Opens PRD §16 item 117, parked on 2026-11-01. Build waits for item 212 (HitPay payout sync), which must carry the settlement-currency fields of decision 15.
 
@@ -95,3 +95,91 @@ Item 212's grill (ADR-022 2026-12-10 addendum, decision 9) adds only a MYR `curr
 ### 2026-12-13 addendum — decision 24 is built first, with a country selector
 
 Decision 24 (a phone canonicalised once, when written, with its country) is built ahead of the rest of this ADR, as its own PR, because the Malaysia-only reading already misreads foreign customers today. The founder chose a country selector on every phone field rather than taking the country from the region alone: the region's country is the selector's default, and the customer can change it. The design is [ADR-116](./ADR-116-customer-order-notifications-over-whatsapp.md)'s 2026-12-13 second addendum; the column is `customer_phone_msisdn`, on vouchers as well as orders. What this ADR's build still adds: the region's country as the storefront selector's default (`DEFAULT_PHONE_COUNTRY` in `storefront/src/lib/phone.ts` today).
+
+### 2026-12-13 addendum — the daily quote is HitPay's own rate; PayNow and QR Ph through HitPay's page
+
+**Status of this addendum: Accepted.** Grilled with the founder in Malay (Q1–Q13, 2026-12-13) after two live probes and HitPay's written answers. Then three read-only forks stress-tested it, one per layer: quote and pricing; the HitPay probe and operations; architecture and hygiene. They traced the formula's direction, every price reader and cache, the webhook and the payout sync against the code. Their findings are folded in below. It revises decisions 7, 8, 9 and 11 and the Context line "the market rate is the mid rate", and it names an exception to [ADR-022](./ADR-022-multi-gateway-payment-strategy.md)'s 2026-12-04 decision 3.
+
+**Context (checked 2026-12-13).**
+- **Probe 1: Borderless QR.** We created an RM10.00 MYR payment request with `generate_qr`, read it, and deleted it at once. Nothing was paid.
+  - It works on our MYR account for `paynow_online`, `qrph_netbank` and `gcash_qr`.
+  - `qr_code_data.fx_rate` was SGD 0.3107596386 and PHP 15.3486689053 (the same for QR Ph and GCash). open.er-api at 00:02 UTC gave 0.310852 and 15.363269, a gap of −0.03% and −0.095%.
+  - `qr_amount` is truncated (S$3.10, ₱153.48).
+  - Cloudflare answers `error code: 1010` to Python's default User-Agent. Laravel's Guzzle agent is not blocked.
+- **Probe 2: a request in the customer's currency.** All requests were deleted.
+  - `currency=sgd` with `paynow_online`, and `currency=php` with `qrph_netbank` or `gcash`, all answered 201 with a hosted checkout `url`.
+  - Direct link: GCash returns one. PayNow and QR Ph answer 400 "Specified method does not support direct link".
+  - `generate_direct_link` needs `redirect_url`.
+- **HitPay's email answers (2026-12-13).**
+  - **Fees:** the online rates apply: PayNow 0.9% (min S$0.20) below S$100 and 0.65% + S$0.30 from S$100; QR Ph 1% or ₱20, whichever is higher; GCash 2.3% (`gcash_qr` 1.5%). The 1.5% in the Borderless QR docs is the in-person rate.
+  - **Settlement:** a charge converts to MYR when paid, at HitPay's daily mid-market rate ÷ 1.01. The rate is refreshed each day from 06:00 SGT and kept for the rest of the day. On `GET /v1/charges/{id}`, `home_currency_amount` is the MYR after the markup and before the fee (the fee is in `fixed_fee` / `discount_fee`), and `exchange_rate` = `home_currency_amount` ÷ amount.
+  - **No rate API.** The Borderless `fx_rate` comes from the same daily mid, quoted MYR → local and without the markup. Creating it makes a live QR. HitPay is checking with its team whether one create-and-delete each morning is acceptable.
+  - **Refunds:** made in the charge currency. The MYR is taken at the refund day's rate. PayNow and GCash can be refunded; QR Ph is being confirmed. This changes nothing here: decision 23 compensates a customer abroad by voucher only.
+- **Models weighed:**
+  - **A**, this ADR: charge SGD/PHP at our rounded price.
+  - **B**, Borderless QR: the order stays MYR and HitPay converts on the QR. QR only, and the customer sees an unrounded price.
+  - **C**, Adaptive Pricing: HitPay's hosted page shows the local price. 2% fee. Eligibility for a Malaysian merchant is unconfirmed, and it may be account-wide.
+
+**Decisions.**
+1. **Model A stays (Q1).** The founder puts money accuracy before speed, after ADR-134's lesson. Releasing later is accepted.
+2. **The quote's source is chosen per currency** (`region_settings.quote_source`: `hitpay_probe` or `open_er_api`). It is no longer always "the live rate" (revises decision 7).
+   - `hitpay_probe` is the default, because it gives the exact mid HitPay settles at.
+   - It is one method on `HitPayGateway`, never on the `PaymentGateway` interface. It uses the HitPay row's credentials and client, and creates one RM10.00 MYR request with the currency's method (`paynow_online` for SGD, `qrph_netbank` for PHP) and `generate_qr`. It reads `fx_rate` and deletes the request.
+   - The reference starts `FXPROBE-`, `expires_after` is 5 minutes, and the QR payload is never stored or logged.
+   - The probe ships **off**, behind a Middleware toggle. The founder turns it on once HitPay confirms the daily probe is acceptable (Q10, Q12).
+   - If HitPay refuses, the source becomes `open_er_api` in the panel, with no code change. That source keeps decision 9's intraday 2% breaker, and decision 15's per-charge check (decision 11 below) alerts when HitPay's `exchange_rate` strays beyond the buffer (Q7).
+3. **The rate's direction and the formula** (revises decision 8).
+   - `fx_quotes.local_per_myr` stores the rate as HitPay returns it, as a decimal string: 1 MYR = X local, at mid, with no markup.
+   - `local_minor = ceil_to_step(myr_sen × local_per_myr × 1.01 × (1 + buffer))`, converted to the currency's minor unit. 1.01 is HitPay's settlement divisor; decision 8's ÷ 0.99 is replaced.
+   - Integer or bcmath arithmetic, never float: `convertToSenAt`'s float `ceil` can turn 310.0000001 into 311.
+   - Worked example at today's rates, RM10.00 with a 0.5% buffer:
+     - SGD 3.1544 → **S$3.16**, settles RM10.068.
+     - PHP 155.80 → **₱156**, settles RM10.063.
+4. **A quote is valid for a window that its source sets** (`valid_from`, `valid_until`) (revises decision 9).
+   - For `hitpay_probe` the window is HitPay's day, 06:00 to 06:00 SGT (= MYT).
+   - Checkout reads "the current valid quote". With none, SG and PH checkout are closed. That state is derived from the data and never written to `region_settings.enabled`, the founder's switch. The per-brand switch stays `affiliates.regions`.
+   - Decision 9's 48-hour rule goes. Its intraday 2% breaker goes for `hitpay_probe`, because HitPay keeps one rate all day (Q4).
+   - The 30-minute grace across 06:00 stays, covered by the buffer.
+5. **One scheduled task, `fx-quote-publish`** (revises decision 7's single 06:05 run).
+   - It runs every 15 minutes, is CRITICAL, uses the MYT timezone, runs inline and not queued, and has `withoutOverlapping`. Every run is idempotent.
+   - It probes from 06:05 until 08:00, and writes a new row only when the rate changed or no quote exists for the day. It probes once more at 14:00 as a check. Outside these windows it does nothing.
+   - `fx_quotes` has a unique key on (currency, `valid_from`).
+   - A failed probe ends the run as Failed, so its heartbeat shows it.
+   - A rate identical to yesterday's is still published: it is what HitPay settles at, and weekends repeat. It alerts only on a weekday (Q9).
+   - A 14:00 rate that differs from the morning's is published as a new row and alerts.
+6. **Cross-check (Q3, Q8).** Every probe rate is compared with open.er-api through a new public, no-fallback `CurrencyRateService::liveRate()`. Today's `rate()` caches for up to 24 hours and falls back to a stored rate.
+   - A gap over 2%: nothing is published, checkout stays closed, and the admin is alerted.
+   - open.er-api down: the HitPay rate is published with the cross-check marked skipped. It is compared with the previous quote instead, and a move over 3% is not published.
+   - Alerts go through `BackupFailureAlerter`, once per currency per day.
+7. **The buffer stays 0.5% (Q5).** With an exact rate it covers only the 06:00 crossing and HitPay's settlement rounding. The founder tunes it from the FX line.
+8. **PayNow and QR Ph through HitPay's hosted page (Q11).** This is a named exception to ADR-022's 2026-12-04 decision 3.
+   - A method with no direct link may use its gateway's page only when it is the region's national QR rail.
+   - ShopeePay, cards and other QR-only methods stay out under ADR-022.
+   - `HitPayGateway` gains a per-method mode (`direct_link` or `hosted`) in its method map, not a currency branch.
+   - GCash goes by direct link at 2.3%. `gcash_qr` is not offered for now; it is one method row to add later if data asks for it (Q13).
+9. **The money is converted after the cache** (refines decision 10).
+   - `CatalogController`'s caches stay MYR only.
+   - One `Presentment` is applied after the cache, where `withinQuota` runs today, and at checkout's pricing seam. It is the only conversion in the app.
+   - Publishing a quote therefore purges no price cache.
+10. **Probes can never be read as orders.** `PaymentWebhookController` acknowledges every non-paid HitPay event before routing, and the payout sync reads charges only. If a probe were ever paid, `PaymentEventRouter` would find no record for `FXPROBE-…` and log it.
+11. **Decision 15 ships before the first real SG or PH order.** `HitPayPayoutSource` refuses any charge that is not MYR, so a payout carrying one would stop the payout sync.
+    - The settlement fields read `home_currency_amount` and `exchange_rate`.
+    - Each charge's `exchange_rate` is checked against the quote's rate ÷ 1.01, with an alert beyond the buffer.
+    - The FX line should sit at about −0.99% of the booked foreign MYR, because the book uses the quote's mid (decision 13) and HitPay pays mid ÷ 1.01. A different figure means the quote and HitPay's rate disagree.
+12. **Three FX tables, named apart.**
+    - `currency_rates`: market mid, Price Sync.
+    - `LandedCostRate`: cost, ADR-134.
+    - `fx_quotes`: selling, shown in the UI as the "selling quote".
+    Each class names the other two in its header.
+13. **Placement.**
+    - The `Region` enum lives at `App\Services\Region\Region`; the repo has no `app/Enums`.
+    - Quote code lives under `App\Services\Currency\`.
+    - `region_settings` and a "Today's quote" card (rate, source, cross-check gap, open or closed) go under `/middleware`, super_admin only, beside FX Rate History.
+
+**Decision 11 restated.** With the quote equal to HitPay's rate, every pricing basis receives about `p × (1 + buffer)`: Standard, Member, affiliate tier, Night Market floor, combo and KOL promo. Only an order that crosses 06:00 carries a day's move. The property test asserts `local_minor ÷ local_per_myr ÷ 1.01 ≥ p` for each basis.
+
+**Phase 2 note.** Curlec charges MYR only, so a USD region by card through Curlec would need no quote.
+
+**Consequence to track** (adds to the list above):
+- HitPay still to answer: whether the daily probe is acceptable (the toggle stays off until then), which currency `fixed_fee` / `discount_fee` are in for an SGD or PHP charge (needed for decision 15), and QR Ph refunds.
+- PR 3 builds decisions 2–7, 12 and 13 with no customer-visible change. The hosted mode (decision 8) and the conversion after the cache (decision 9) come with the money core.
