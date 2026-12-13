@@ -264,4 +264,21 @@ class HitPayGatewayTest extends TestCase
         $this->assertTrue($response->success);
         Http::assertSent(fn (HttpRequest $r) => $r['payment_methods'] === ['grabpay_paylater'] && $r['generate_direct_link'] === 'true');
     }
+
+    public function test_the_daily_rate_probe_refuses_a_rate_in_another_currency_and_still_deletes_its_request(): void
+    {
+        Http::fake([
+            self::BASE.'/v1/payment-requests' => Http::response(['id' => 'probe-1', 'qr_code_data' => ['qr_currency' => 'php', 'fx_rate' => '15.3']], 201),
+            self::BASE.'/v1/payment-requests/probe-1' => Http::response(['message' => 'deleted']),
+        ]);
+
+        try {
+            $this->gateway()->dailyRate('SGD');
+            $this->fail('A PHP rate was accepted as SGD.');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('no SGD rate', $e->getMessage());
+        }
+
+        Http::assertSent(fn (HttpRequest $r) => $r->method() === 'DELETE' && str_ends_with($r->url(), '/probe-1'));
+    }
 }

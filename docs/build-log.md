@@ -3472,3 +3472,38 @@ The admin dashboard's Queue chip showed "7 failed jobs". It counts `failed_jobs`
 - `HitPayPayoutSource` refuses any non-MYR charge, so decision 15 must ship before the first real foreign order.
 - Non-paid HitPay webhooks are acknowledged before routing, so a probe cannot become an order.
 - Alerts are throttled to once per currency per day.
+
+## 2026-12-13 — Multi-region PR 3: regions and the daily selling quote (ADR-154 2026-12-13 quote addendum; §16 item 117)
+
+**Why.** Before any price can be shown in SGD or PHP, the app needs a quote it can trust: HitPay's own daily rate, published once, read by every price. This PR builds it with no customer-facing change.
+
+**What shipped.**
+- `App\Services\Region\Region` (MY, SG, PH): currency, exponent, phone country, rounding step (S$0.01, ₱1).
+- `region_settings` (SG and PH rows): `quote_source` (`off`, `hitpay_probe`, `open_er_api`; default `off`) and `buffer_bps` (default 50).
+- `fx_quotes`: `local_per_myr` as the source returns it (1 MYR = X), source, the open.er-api cross-check rate, the buffer used, and `valid_from` / `valid_until`. `FxQuote::current()` reads the latest quote whose window holds a moment.
+- `HitPayGateway::dailyRate()`: an RM10 MYR Borderless QR request (`generate_qr`, `FXPROBE-` reference, 5-minute expiry), reads `fx_rate`, deletes the request in a `finally`, and refuses a rate in another currency. It is not on the `PaymentGateway` interface.
+- `CurrencyRateService::liveRate()`: the former private `fetchLive()`, now public. No cache and no fallback.
+- `FxQuotePublisher`, run by `app:publish-fx-quotes` (`fx-quote-publish`, every 15 minutes, CRITICAL):
+  - It probes every run from 06:00 to 08:00 MYT, once at 14:00, and on any run while the day has no quote. A new row is written only when the rate changed.
+  - A gap of more than 2% from open.er-api is not published. With open.er-api down, a move of more than 3% from the previous quote is not published.
+  - It alerts once per currency per day: on a failure, on a change at 14:00, and when a weekday rate is still yesterday's at 07:45.
+  - A failure exits non-zero, so the heartbeat shows it.
+- `Presentment::convert()`: `ceil_to_step(myr × local_per_myr × 1.01 × (1 + buffer))` in exact decimals (`brick/math`, now a direct dependency). It is not yet called by the catalog or checkout; that comes with the money core.
+- Admin: Middleware → Regions (super_admin). Each region shows its quote source, its buffer and today's quote (rate, source, cross-check gap, valid until, or "No quote: checkout closed"), with a table of recent quotes.
+
+**One design point corrected while building.** The addendum kept decision 9's intraday 2% breaker for the `open_er_api` source. It is not built. HitPay settles at the one rate it fixes from 06:00, so open.er-api's moves later in the day do not change what we receive. Repricing on them would move our price away from HitPay's rate, not towards it. The `open_er_api` source publishes on the same schedule as the probe, and decision 15's per-charge check catches a gap. ADR-154's addendum is corrected in docs PR #1071.
+
+**Verified.**
+- New tests:
+  - Presentment: worked examples, exact steps, and a property over 5,400 random prices and three rates per currency, with settled MYR ≥ price.
+  - The publisher (12 cases).
+  - The probe's currency guard.
+  - Regions API (list, update, validation, super_admin only).
+- `TaskScheduleTest` passes.
+- Admin: tsc, lint, unit tests and build.
+- On the dev DB:
+  - `app:publish-fx-quotes` with every source off does nothing.
+  - With PH on `open_er_api`, it published ₱15.363269 per RM1, valid until 06:00 MYT, and `Presentment` gave ₱156 for RM10.
+- In a browser (local admin, Playwright): the Regions screen showed both cards and the recent quote, and Save sent `{"quote_source":"off","buffer_bps":40}`.
+- Settings were reset afterwards.
+- The HitPay probe was not run here: the live key belongs to the founder's scratch runs.

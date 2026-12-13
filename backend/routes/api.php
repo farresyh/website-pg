@@ -96,6 +96,7 @@ use App\Http\Controllers\Middleware\PendingPriceChangeController;
 use App\Http\Controllers\Middleware\PlayerRegionMappingController;
 use App\Http\Controllers\Middleware\PlayerValidatorProfileController;
 use App\Http\Controllers\Middleware\PriceSyncController;
+use App\Http\Controllers\Middleware\RegionController;
 use App\Http\Controllers\Middleware\RequestLogController;
 use App\Http\Controllers\Middleware\SandboxOrderController;
 use App\Http\Controllers\Middleware\SellerOptimizerController;
@@ -919,6 +920,12 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
 
         // ADR-033 addendum decision 1 — FX Rate History section.
         Route::get('/fx-rates', [CurrencyRateController::class, 'index']);
+    });
+
+    // ADR-154 2026-12-13 quote addendum: each foreign region's quote source and buffer, and its selling quote.
+    Route::middleware('admin.role:super_admin')->prefix('middleware/regions')->group(function () {
+        Route::get('/', [RegionController::class, 'index']);
+        Route::put('/{region}', [RegionController::class, 'update']);
     });
 
     // ADR-028 + its 2026-08-22 addendum — Store Branding / Footer

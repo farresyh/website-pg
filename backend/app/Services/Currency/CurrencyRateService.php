@@ -85,7 +85,7 @@ final class CurrencyRateService
             return (float) $cached;
         }
 
-        $live = $this->fetchLive($from, $to);
+        $live = $this->liveRate($from, $to);
         if ($live !== null) {
             Cache::put($key, $live, (int) config('services.fx_api.cache_ttl_seconds', 86400));
 
@@ -107,7 +107,13 @@ final class CurrencyRateService
         return (float) $last->rate;
     }
 
-    private function fetchLive(string $from, string $to): ?float
+    /**
+     * The live rate only, never cached and never a stored fallback; null when
+     * the API fails. Each success is stored, so FX Rate History shows it.
+     * ADR-154 2026-12-13 quote addendum, decision 6: the selling quote's
+     * cross-check, and the `open_er_api` quote source.
+     */
+    public function liveRate(string $from, string $to): ?float
     {
         try {
             $response = Http::timeout((int) config('services.fx_api.timeout_seconds', 5))
