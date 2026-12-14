@@ -143,19 +143,19 @@ function PackageGrid({ packages, selectedId, onSelect, quotaRemainingRm = null, 
                 </span>
               )}
               <span className="font-display text-[13px] font-bold">{pkg.name}</span>
-              {isMemberPrice && pkg.memberPriceRm != null ? (
+              {isMemberPrice && pkg.memberPrice != null ? (
                 <span className="flex items-baseline gap-1.5">
-                  <span className="font-mono text-[15px] font-bold text-primary-on-surface">{formatMoney(toMinor(pkg.memberPriceRm))}</span>
+                  <span className="font-mono text-[15px] font-bold text-primary-on-surface">{pkg.memberPrice.display}</span>
                   <span className="font-mono text-[11px] text-on-surface-variant line-through">
-                    {formatMoney(toMinor(pkg.priceRm))}
+                    {pkg.price.display}
                   </span>
                 </span>
               ) : (
-                <span className="font-mono text-[15px] font-bold">{formatMoney(toMinor(pkg.priceRm))}</span>
+                <span className="font-mono text-[15px] font-bold">{pkg.price.display}</span>
               )}
-              {!isMemberPrice && pkg.memberPriceRm != null && (
+              {!isMemberPrice && pkg.memberPrice != null && (
                 <span className="font-mono text-[11px] font-semibold text-primary-on-surface">
-                  Member: {formatMoney(toMinor(pkg.memberPriceRm))}
+                  Member: {pkg.memberPrice.display}
                 </span>
               )}
             </button>

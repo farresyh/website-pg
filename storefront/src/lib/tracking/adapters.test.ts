@@ -109,3 +109,10 @@ test("Clarity only gets the player_check tag: it records, it doesn't count", () 
     else assert.deepEqual(calls, [], `${event.name} must not reach Clarity`);
   }
 });
+
+test("a foreign purchase is reported in the currency paid (ADR-154 PR 4c)", () => {
+  const calls = vendorCalls({ ...purchase, valueRm: 3.36, currency: "SGD" } as TrackEvent, all);
+  const sent = calls.filter((c) => JSON.stringify(c.args).includes("3.36"));
+  assert.ok(sent.length >= 3, "GA4, Meta and TikTok each carry the value");
+  for (const call of sent) assert.ok(JSON.stringify(call.args).includes('"currency":"SGD"'), `${call.vendor} keeps SGD`);
+});

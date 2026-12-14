@@ -34,7 +34,7 @@ import { beforeLeaving, markCheckoutHere, track, trackingContext } from "@/lib/t
 import { useOncePerVisit } from "@/lib/tracking/useOncePerVisit";
 import type { TrackItem } from "@/lib/tracking/adapters";
 import { emptyPhone, phoneFields, savedPhone, type Phone } from "@/lib/phone";
-import { formatMoney, toMinor } from "@/lib/money";
+import { formatMoney, moneyOr } from "@/lib/money";
 
 interface OrderFormProps {
   /** ADR-097 decision 9 — needs GameDetail (not the narrower Game), for zoneOptions. */
@@ -167,11 +167,14 @@ export default function OrderForm({
   // ADR-141 (item 187 PR 4a): a Night Market card's Buy opens this page with
   // the card and its package. The card rides along to the preview and the
   // checkout; the server judges it (owner, week, package) and prices it.
+  // ADR-123 2026-12-14 addendum: `?package=` alone picks the package too
+  // (the status page's Try Again), checked against this game's packages.
   const searchParams = useSearchParams();
   const nightMarketCardId = Number(searchParams.get("nm_card")) || null;
-  const nightMarketPackageId = nightMarketCardId ? Number(searchParams.get("package")) || null : null;
+  const packageParam = Number(searchParams.get("package")) || null;
+  const nightMarketPackageId = nightMarketCardId ? packageParam : null;
   const [selectedPackageId, setSelectedPackageId] = useState<number | null>(
-    nightMarketPackageId !== null && initialPackages.some((p) => p.id === nightMarketPackageId) ? nightMarketPackageId : null,
+    packageParam !== null && initialPackages.some((p) => p.id === packageParam) ? packageParam : null,
   );
   // The card is for one package: picking another drops it (a normal order).
   const nightMarketCard = nightMarketCardId !== null && selectedPackageId === nightMarketPackageId ? nightMarketCardId : null;
@@ -185,12 +188,13 @@ export default function OrderForm({
   });
   useEffect(() => {
     trackOnce("view_item", () => track({ name: "view_item", item: { gameSlug: game.slug, gameName: game.name, kind: "topup" } }));
-    // A Night Market card arrives with its package already chosen: no click
-    // runs handleSelectPackage, so its add_to_cart is sent here.
-    const preselected = initialPackages.find((p) => p.id === nightMarketPackageId);
-    if (nightMarketCardId !== null && preselected) {
+    // A package that arrives already chosen (a Night Market card, a Try
+    // Again): no click runs handleSelectPackage, so its add_to_cart is sent here.
+    const preselected = initialPackages.find((p) => p.id === packageParam);
+    if (preselected) {
+      const kind = nightMarketCardId !== null && packageParam === nightMarketPackageId ? "night_market" : "topup";
       trackOnce("add_to_cart", () =>
-        track({ name: "add_to_cart", item: { gameSlug: game.slug, gameName: game.name, packageName: preselected.name, kind: "night_market" }, valueRm: preselected.priceRm }),
+        track({ name: "add_to_cart", item: { gameSlug: game.slug, gameName: game.name, packageName: preselected.name, kind }, valueRm: preselected.priceRm }),
       );
     }
     // Once per mount (one visit); the guard also absorbs a StrictMode re-run.
@@ -732,7 +736,7 @@ export default function OrderForm({
           <div className="min-w-0 flex-1">
             <p className="font-display text-[10px] font-bold uppercase tracking-wide text-on-surface-variant">Total</p>
             <p className="font-mono text-lg font-bold text-primary-on-surface">
-              {formatMoney(preview ? preview.final_amount_sen : toMinor(selectedPackage?.priceRm ?? 0))}
+              {preview ? moneyOr(preview.final_amount_money, preview.final_amount_sen).display : (selectedPackage?.price.display ?? formatMoney(0))}
             </p>
           </div>
           <Button onClick={openReview} disabled={!canPay} size="sm" className="shrink-0">

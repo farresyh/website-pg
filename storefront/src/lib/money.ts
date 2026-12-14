@@ -4,26 +4,55 @@
  * literals (eslint.config.mjs). Amounts are in minor units (sen), as the API
  * will return them (`{minor, currency, display}`, ADR-154).
  */
-export type Currency = "MYR";
+export type Currency = "MYR" | "SGD" | "PHP";
 
 // eslint-disable-next-line no-restricted-syntax -- the one place the symbol lives.
-const SYMBOL: Record<Currency, string> = { MYR: "RM" };
+const SYMBOL: Record<Currency, string> = { MYR: "RM", SGD: "S$", PHP: "₱" };
 
 /** The symbol alone, for an amount the customer types (an input's prefix). */
 export function currencySymbol(currency: Currency = "MYR"): string {
   return SYMBOL[currency];
 }
 
-/** `compact` drops ".00" from a whole amount ("RM100"), for round figures in copy. */
+/**
+ * `compact` drops ".00" from a whole amount ("RM100"), for round figures in
+ * copy. Thousands are grouped ("RM1,234.50"), as the backend's
+ * `App\Support\Money::format` writes the API's `display`.
+ */
 export function formatMoney(minor: number, currency: Currency = "MYR", { compact = false } = {}): string {
   const major = Math.abs(minor) / 100;
-  const digits = compact && Number.isInteger(major) ? String(major) : major.toFixed(2);
+  const digits = major.toLocaleString("en-US", {
+    minimumFractionDigits: compact && Number.isInteger(major) ? 0 : 2,
+    maximumFractionDigits: 2,
+  });
   return `${minor < 0 ? "-" : ""}${SYMBOL[currency]}${digits}`;
 }
 
 /**
- * A decimal ringgit amount in sen. Each caller still holds money as a
- * decimal; ADR-154's money core moves them to minor units from the API.
+ * An amount as the API gives it (ADR-154 2026-12-14 4c addendum): `display`
+ * is shown as is; `minor` is for sums and comparisons, in `currency`.
+ */
+export interface Money {
+  minor: number;
+  currency: string;
+  display: string;
+}
+
+/** The API's money object, or one built from its old `*_sen` key while both are sent (item 226). */
+export function moneyOr(money: Money | undefined, sen: number): Money {
+  return money ?? { minor: sen, currency: "MYR", display: formatMoney(sen) };
+}
+
+/** A sum or difference of amounts in one currency, written the same way. */
+export function formatIn(currency: string, minor: number): string {
+  return formatMoney(minor, currency in SYMBOL ? (currency as Currency) : "MYR");
+}
+
+/**
+ * A decimal ringgit amount in sen, for the Malaysia-only surfaces whose API
+ * still speaks ringgit (membership, joki, the reseller price list). Every
+ * amount a customer abroad can see comes as a `Money` from the API instead
+ * (ADR-154 2026-12-14 4c addendum); membership abroad is PR 5.
  */
 export function toMinor(major: number): number {
   return Math.round(Math.round(major * 1000) / 10);

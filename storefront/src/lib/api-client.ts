@@ -114,3 +114,22 @@ export async function apiFetch<T>(path: string, { body, token, headers, ...init 
 
   return payload as T;
 }
+
+/**
+ * A non-JSON read (our QR image, ADR-022 2026-12-14 second addendum,
+ * decision 7), with the same brand header as `apiFetch`: an `<img>` pointed
+ * at the API could not send it, so an affiliate's order would 404.
+ */
+export async function apiFetchText(path: string): Promise<string> {
+  const storefrontHost = await resolveStorefrontHost();
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    signal: AbortSignal.timeout(20_000),
+    headers: storefrontHost ? { "X-Storefront-Host": storefrontHost } : {},
+  });
+
+  if (!response.ok) {
+    throw new ApiError(response.status, undefined, `Request to ${path} failed (${response.status})`, response.headers.get("Retry-After"));
+  }
+
+  return response.text();
+}

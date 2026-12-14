@@ -1,6 +1,5 @@
 import { isLoginGame, type GameDetail, type GamePackage } from "@/lib/catalog";
 import type { PaymentChannel } from "@/lib/payment-methods";
-import { formatMoney, toMinor } from "@/lib/money";
 
 interface GameFactLineProps {
   game: GameDetail;
@@ -18,12 +17,13 @@ const EXTRA_FIELD_LABEL = { zone_id: "Zone ID", server_id: "Server ID" } as cons
  * method's transaction fee is added at review, so it's not folded in.
  */
 export default function GameFactLine({ game, packages, paymentChannels }: GameFactLineProps) {
-  const prices = packages.map((pkg) => pkg.priceRm);
+  const prices = packages.map((pkg) => pkg.price);
   const facts: string[] = [];
 
   if (prices.length > 0) {
-    const low = formatMoney(toMinor(Math.min(...prices)));
-    const high = formatMoney(toMinor(Math.max(...prices)));
+    const byMinor = [...prices].sort((a, b) => a.minor - b.minor);
+    const low = byMinor[0].display;
+    const high = byMinor[byMinor.length - 1].display;
     facts.push(
       low === high
         ? `${game.name} top up: ${low}`

@@ -1,5 +1,6 @@
 import type { FaqEntry } from "@/lib/faq-json-ld";
 import { z } from "zod";
+import { moneyOr, type Money } from "@/lib/money";
 import { apiFetch, ApiError } from "@/lib/api-client";
 import { parseResponse } from "@/lib/schema-validation";
 import { catalogCache, safeRead, scheduledCatalogCache } from "@/lib/cache";
@@ -17,6 +18,8 @@ import { catalogCache, safeRead, scheduledCatalogCache } from "@/lib/cache";
  * ADR-044: schemas are the source of truth for the wire shapes below
  * (`z.infer`), not separately hand-written interfaces.
  */
+
+const MoneyWireSchema = z.object({ minor: z.number(), currency: z.string(), display: z.string() });
 
 /** ADR-125 decision 6: one login-form field on the wire (also the `/joki` catalog's, ADR-126). */
 export const CredentialFieldWireSchema = z.object({
@@ -65,6 +68,8 @@ const CatalogGameWireSchema = z.object({
   credential_fields: z.array(CredentialFieldWireSchema).optional(),
   credential_consent_text: z.string().nullable().optional(),
   price_from_sen: z.number().nullable().optional(),
+  // ADR-154 2026-12-14 4c addendum: the same amount, ready to show (item 226 drops the sen key).
+  price_from_money: MoneyWireSchema.nullable().optional(),
   created_at: z.string().optional(),
   seo_title: z.string().nullable().optional(),
   seo_description: z.string().nullable().optional(),
@@ -92,6 +97,7 @@ const CatalogPackageWireSchema = z.object({
   id: z.number(),
   name: z.string(),
   selling_price_sen: z.number(),
+  selling_price_money: MoneyWireSchema.optional(),
   /**
    * ADR-027's 2026-08-29 addendum, decisions 20/21: present only when
    * the membership feature is enabled — genuinely absent from the wire
@@ -100,6 +106,7 @@ const CatalogPackageWireSchema = z.object({
    * rather than `.nullable()`.
    */
   member_price_sen: z.number().optional(),
+  member_price_money: MoneyWireSchema.optional(),
   /**
    * True only when `member_price_sen` reflects the caller's own
    * resolved membership tier (a valid session token was sent) — absent
@@ -124,7 +131,8 @@ export interface Game {
   /** No `publisher`/`developer` column exists on the real Game model — always undefined, never fabricated. */
   publisher?: string;
   /** RM, null when the game has no active packages yet — render sites must handle this, unlike the old placeholder's always-present number. */
-  priceFromRm: number | null;
+  /** The cheapest package, as the API shows it. */
+  priceFrom: Money | null;
   extraField: "server_id" | "zone_id" | null;
   playerValidatorEnabled: boolean;
   /** Mirrors games.created_at — powers NewArrivalsSection's client-side sort. */
@@ -190,9 +198,12 @@ export function isLoginGame(game: Pick<GameDetail, "credentialFields">): boolean
 export interface GamePackage {
   id: number;
   name: string;
+  /** The price as the API shows it; `priceRm` is the same amount for sums and tracking. */
+  price: Money;
   priceRm: number;
   /** ADR-027's 2026-08-29 addendum, decision 21 — absent when the membership feature is off. */
   memberPriceRm?: number;
+  memberPrice?: Money;
   /** True only when `memberPriceRm` is this specific customer's real tier price, safe to use as a payable total. */
   memberPricePersonalized?: boolean;
   /** ADR-079: true when package has a numeric denomination (direct currency) */
@@ -208,7 +219,7 @@ function toGame(wire: CatalogGameWire): Game {
     name: wire.name,
     category: wire.category ?? "",
     imageUrl: wire.image_url,
-    priceFromRm: wire.price_from_sen != null ? wire.price_from_sen / 100 : null,
+    priceFrom: wire.price_from_sen != null ? moneyOr(wire.price_from_money ?? undefined, wire.price_from_sen) : null,
     extraField: wire.extra_field,
     playerValidatorEnabled: wire.player_validator_enabled,
     addedAt: wire.created_at ?? "",
@@ -246,8 +257,10 @@ function toPackage(wire: CatalogPackageWire): GamePackage {
   return {
     id: wire.id,
     name: wire.name,
+    price: moneyOr(wire.selling_price_money, wire.selling_price_sen),
     priceRm: wire.selling_price_sen / 100,
     memberPriceRm: wire.member_price_sen != null ? wire.member_price_sen / 100 : undefined,
+    memberPrice: wire.member_price_sen != null ? moneyOr(wire.member_price_money, wire.member_price_sen) : undefined,
     memberPricePersonalized: wire.member_price_personalized === true,
     hasDenomination: wire.has_denomination === true,
     hasCatalogCode: wire.has_catalog_code === true,
