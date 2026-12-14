@@ -747,7 +747,9 @@ account; PekanGame's own sales stay supported, and the founder confirmed with
 CHIP that PajoStore may collect payments (2026-11-11). A reseller only buys
 stock through a Purchase Balance top-up. Switch history: build-log.
 
-**Latest release 2026-12-14 (`staging`→`main`, PR #1085, founder asked).** Merge `fb1bca76`, one migration. Still nothing open abroad. It shipped:
+**Latest release 2026-12-15 (`staging`→`main`, PR #1087, founder asked).** #1086: a gateway's checkout URL is stored as `text`. Touch 'n Go's 555-character cashier link through Curlec had broken every Curlec membership checkout.
+
+**Release before it, 2026-12-14 (PR #1085).** Merge `fb1bca76`, one migration. Still nothing open abroad. It shipped:
 - #1083: a foreign charge is recorded at the MYR the gateway paid, with its charge; one amount check; the FX line (ADR-154 decision 15).
 - #1084: the storefront reads only the API's money objects for order, checkout and voucher amounts (item 226, step 1).
 - Docs: #1082.
