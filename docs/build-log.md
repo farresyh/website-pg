@@ -3623,3 +3623,13 @@ The admin dashboard's Queue chip showed "7 failed jobs". It counts `failed_jobs`
 **Verified.** Full backend suite 4956/4956 (with a 3G memory limit; the 512M OOM predates this). New `PaymentWindowTest` (lookup per gateway, in-progress, window from the row, QR storefront-only, sweep selection and an end-to-end sweep that fails a Curlec order at its window). A mutation that skips the expiry rule fails it. Admin `tsc` and lint clean. Dev DB backed up and migrated (PayNow 10/480, QR Ph 6/300, no Pending row left without a window).
 
 **Gotcha.** The 2026-12-14 HitPay rows are written only where methods already exist (production), so tests create their own QR rows (`PaymentWindowTest::qrMethod()`).
+
+## 2026-12-15 — PR 4c-1b: customer money in the currency paid, our QR on the order (ADR-154 2026-12-15 build notes; §16 item 117)
+
+**What shipped.** `App\Support\Money` (one formatter, the `{minor, currency, display}` object) and `Order::chargeMoney()`. `CustomerOrderPayload` (moved out of `TrackOrderController`) adds `*_money`, `package_id`, `payment_expires_at` and `payment_qr`; the broadcast and the reseller bot read the same shape. `PaymentQr` builds the QR for any gateway's pending QR hand-off, its life from the method row; `GET /api/track-order/{n}/qr.svg` draws it (bacon), brand-scoped, only while it can be paid. The checkout response gains `final_amount_money` and `payment_qr`; the checkout and voucher previews gain `*_money`. The receipt email and the WhatsApp card show the charge's currency. `PurchaseEvent` carries a `Charge`, so Meta, TikTok and GA4 report the currency paid. Public prices (game list, hero slides, packages) gain `*_money` after their caches (MY until PR 7). A new FX quote purges the storefront catalog.
+
+**Why.** ADR-154's 4c addendum: the backend gives every amount ready to show, beside the old keys, before the storefront moves over (4c-2); then item 226 drops the old keys.
+
+**Verified.** Full backend suite 4967/4967 (3G memory). New `CustomerMoneyAndQrTest` (formats, SGD and MYR payloads, QR life and its end, no QR for a link, QR without a row lifetime, the image endpoint, broadcast size under 5,000 bytes with a QR, receipt and WhatsApp card in S$, tracking currency, the price mapper) and a publisher purge test. The storefront's Zod schemas pass unknown keys through, so the added keys break nothing before 4c-2.
+
+**Gotcha.** `RouteAccessTest` pins the public route list: a new public route must be added there.
