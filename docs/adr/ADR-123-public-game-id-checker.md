@@ -1,6 +1,6 @@
 # ADR-123: Public Game ID Checker — a storefront page that checks a player ID per game family, on its own endpoint, budget and table so it can never cost checkout its provider
 
-> **Standing (2026-11-27):** In force; decision 11's bottom bar revised by the 2026-11-27 addendum (centre slot for Night Market, labelled Menu, grid drawer). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-14):** In force; decision 11's bottom bar revised by the 2026-11-27 addendum (centre slot for Night Market, labelled Menu, grid drawer). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line. Decision 5 extended by the 2026-12-14 addendum: the prefill carries the package.
 
 **Status:** Accepted, 2026-10-16. Grilled with the founder in seven rounds (`/mattpocock-skills:grilling`), then stress-tested against the code and production (read-only) before the build (PRD §16 item 107).
 
@@ -61,3 +61,7 @@ Revises decision 11 ([ADR-141](./ADR-141-night-market.md) 2026-11-27 addendum, d
 - **No support number set:** the right pill holds Track Order instead of Support, so it is never empty (Track Order stays in the drawer too). Added at build time, 2026-11-27 (item 187 PR 1).
 - The drawer becomes a **three-column grid of boxes** (icon above label) in the storefront's own style, grouped Menu (Track Order, Joki Rank, Game ID Checker, Price List) and Info (About Us, Terms, Refund Policy, Privacy). The active-state logic that treats `/order/status` as Track Order moves with it.
 - The Membership tab keeps its name but is always coloured, carries a small badge and shines once on load (off under `prefers-reduced-motion`).
+
+### 2026-12-14 addendum — decision 5's prefill also carries the package
+
+By [ADR-022](./ADR-022-multi-gateway-payment-strategy.md)'s 2026-12-14 second addendum, decision 10: the order page reads `?package=` on its own (checked against the game's packages), beside `?player_id=&server_id=`, so the status page's Try Again lands with the package and player filled in. A login game never takes an identifier from a URL (ADR-125); joki goes to `/joki`; a Night Market card is not carried.

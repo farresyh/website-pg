@@ -1,6 +1,6 @@
 # ADR-068: Self-serve membership subscription payment — customer pays for a tier through the CHIP checkout, membership auto-created on webhook (ADR-027 Phase 7, payment half)
 
-> **Standing (2026-12-08):** In force; the 2026-10-13 addendum adds the renewal reminders; the 2026-11-29 addendum builds the WhatsApp reminder with a message opt-in and one subscription store (revises decisions 15–19). A plan has a listed price and quota per currency ([ADR-154](./ADR-154-multi-region-storefront.md)). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-14):** In force; the 2026-10-13 addendum adds the renewal reminders; the 2026-11-29 addendum builds the WhatsApp reminder with a message opt-in and one subscription store (revises decisions 15–19). A plan has a listed price and quota per currency ([ADR-154](./ADR-154-multi-region-storefront.md)). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line. The attempt's payment window comes from its method (2026-12-14 addendum).
 
 **Status:** Accepted (design) — 2026-09-03, grilled with the founder this session via `/mattpocock-skills:grilling` (17 questions over three rounds), before any code touched. **Design only — no code exists yet.** Completes [ADR-027](./ADR-027-vip-membership.md)'s deferred "Phase 7" — the **payment half only**; the WhatsApp renewal-reminder half stays deferred, vendor still unpicked. Reuses the CHIP `PaymentGateway` seam (ADR-001 / ADR-022 / `backend/AGENTS.md`) and the `MembershipFeeService::recordFeePaid()` single-seam that ADR-027's 2026-08-29 Phase 6.5 addendum (decision Q12) built for exactly this caller. Folds in two member-identity-correctness fixes surfaced by the first real production member order `PG-PYAYMRYNUYV0` (see the secondary section).
 
@@ -223,3 +223,7 @@
 **Not decided here:** promoting Membership and Night Market to buyers (PRD §16 item 150, widened: a banner on the order status page and a line in the receipt; the founder asks the lawyer about the receipt line first). A win-back message after a lapse: wait for December's renewal data.
 
 **Consequence to track:** opt-ins per member and renewals before and after the December wave; the STOP rate on reminders against receipts (~13%); invalid-opt-in replies per day.
+
+### 2026-12-14 addendum — the attempt's payment window comes from its method
+
+By [ADR-022](./ADR-022-multi-gateway-payment-strategy.md)'s 2026-12-14 second addendum, decisions 2–3 and 9: a membership checkout attempt keeps `payment_expires_at`, set from its payment method's `payable_minutes` when the request is created, and the membership sweep selects by it. A QR method is not offered for Membership until a QR screen is built for it.

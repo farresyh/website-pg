@@ -1,6 +1,6 @@
 # ADR-047: Realtime broadcasting — Laravel Reverb + Echo, replacing application-level polling
 
-> **Standing (2026-10-09):** In force. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-14):** In force. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line. Since the 2026-12-14 addendum a Pending order is watched until its payment window ends, and a QR rides the broadcast as text only.
 
 **Status:** Accepted, items 1-3 shipped — 2026-08-27 (grilled with the founder one decision at a time via `/mattpocock-skills:grilling`, before any code touched; Reverb itself was non-negotiable going in, the grill scoped *how*, not *whether*)
 
@@ -85,3 +85,7 @@ Both admin channels authorized in `routes/channels.php` against the exact `super
 **Rationale:** a status push must never sit behind the job it reports on. `default` runs no long job and already carries the customer-facing broadcast with 3 tries.
 
 **Consequence to track:** `HorizonQueueCoverageTest` fails if a broadcast event is queued off `default`. A new broadcast event belongs in its data provider. Not yet watched live on the Price Sync screen (build-log 2026-11-10).
+
+### 2026-12-14 addendum — Reverb pushes Paid, not expiry
+
+By [ADR-022](./ADR-022-multi-gateway-payment-strategy.md)'s 2026-12-14 second addendum, decision 6: while an order is Pending the status page polls as Reverb's backup until the order's `payment_expires_at`, then asks the gateway once (`checkPayment`). Reverb pushes a change in our database; an expiry is learned only by asking the gateway. The status payload is also the broadcast payload, so a QR goes in it as its text payload only, never an image (Reverb's 10,000-byte message limit).
