@@ -3692,3 +3692,11 @@ The admin dashboard's Queue chip showed "7 failed jobs". It counts `failed_jobs`
   - a scenario where an SGD order is paid in October and settled in November: both months close with no gap, the journal balances, and FX is posted to `foreign_exchange`.
 - Admin `tsc`, `eslint` and unit tests are clean.
 - The dev DB is migrated (1,399 rows backfilled, none left without a charge).
+
+## 2026-12-14 — Item 226 step 1: the storefront reads only the money objects (§16 item 226, ADR-154 decision 2)
+
+The storefront no longer reads the old ringgit keys on the order status payload, the checkout preview and result, and the voucher preview. Each zod schema now requires `*_money` and drops the old field, so a backend without the money object fails loudly instead of showing ringgit. The `moneyOr` fallbacks are gone from these surfaces. `begin_checkout` and `add_payment_info` now carry the currency charged, as `purchase` already did. The catalog keeps `price_from_sen` / `selling_price_sen` / `member_price_sen` until PR 7, which prices the catalog per region. Membership and Joki prices stay MYR-only.
+
+Expand/contract: step 2, where the backend drops the keys and the e2e specs move to `final_amount_money`, waits until this is on `main`, because the backend and storefront deploy separately.
+
+Checks: `tsc` and `eslint` clean, 122/122 unit tests pass. In a local browser against the dev DB: the status page of a failed order showed RM99.00 + RM1.00 = RM100.00, matching the API; the game page summary and the Review modal showed RM19.80 + RM1.00 = RM20.80; no console errors.
