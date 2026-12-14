@@ -79,7 +79,7 @@ final class ReportService
      * the ledger) to the Monthly Summary's operating profit (accounts):
      *
      *   owner_profit
-     *   + membership_revenue + payment_processing_gain_loss − bank_transfer_fees
+     *   + membership_revenue + payment_processing_gain_loss + foreign_exchange_gain_loss − bank_transfer_fees
      *   + affiliate_tier_fees + voucher_breakage (marketing vouchers sit on
      *   their envelope instead, ADR-153)
      *   + supplier_manual_adjustments
@@ -104,6 +104,7 @@ final class ReportService
             'owner_profit' => $ownerProfit,
             'membership_revenue' => $lines['membership_revenue_sen'],
             'payment_processing_gain_loss' => $lines['payment_processing_gain_loss_sen'],
+            'foreign_exchange_gain_loss' => $lines['foreign_exchange_gain_loss_sen'],
             'bank_transfer_fees' => -$lines['bank_transfer_fees_sen'],
             'affiliate_tier_fees' => $lines['affiliate_tier_fees_sen'],
             'voucher_breakage' => $lines['voucher_breakage_sen'],

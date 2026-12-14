@@ -124,9 +124,11 @@ final class MonthlyAccountingSummaryService
             'sales_revenue_sen' => $this->salesRevenue($from, $toExclusive),
             'membership_revenue_sen' => $this->membershipRevenue($from, $toExclusive),
             ...$this->costOfSales->forPeriod($from, $toExclusive),
-            'payment_processing_gain_loss_sen' => array_sum($byGateway = $this->paymentProcessingGainLoss($from, $toExclusive)),
+            'payment_processing_gain_loss_sen' => array_sum($byGateway = ($settled = $this->settlementGainLoss($from, $toExclusive))['processing']),
             // ADR-022 2026-12-04 addendum, decision 24: the same total by gateway, information only.
             ...array_combine(array_map(fn (string $g) => "payment_processing_gain_loss_{$g}_sen", array_keys($byGateway)), $byGateway),
+            // ADR-154 decision 15: what a gateway paid in MYR for a foreign charge, less its book.
+            'foreign_exchange_gain_loss_sen' => $settled['fx'],
             'supplier_prepaid_topup_sen' => $this->supplierTransfersSent($from, $toExclusive, payAfter: false),
             'pay_after_supplier_payments_sen' => $this->supplierTransfersSent($from, $toExclusive, payAfter: true),
             'bank_transfer_fees_sen' => $this->bankTransferFees($from, $toExclusive),
@@ -179,6 +181,7 @@ final class MonthlyAccountingSummaryService
         'membership_revenue_sen' => 1,
         'cogs_sen' => -1,
         'payment_processing_gain_loss_sen' => 1,
+        'foreign_exchange_gain_loss_sen' => 1,
         'bank_transfer_fees_sen' => -1,
         'affiliate_commission_expense_sen' => -1,
         'affiliate_tier_fees_sen' => 1,
@@ -198,7 +201,7 @@ final class MonthlyAccountingSummaryService
             // A detail line follows the term it explains (DETAIL_OF).
             'sales_revenue_sen', 'gross_sales_sen', 'promo_discounts_sen', 'membership_revenue_sen',
             'cogs_sen', 'cogs_at_order_cost_sen', 'cogs_funding_difference_sen',
-            'payment_processing_gain_loss_sen', 'bank_transfer_fees_sen', 'affiliate_commission_expense_sen',
+            'payment_processing_gain_loss_sen', 'foreign_exchange_gain_loss_sen', 'bank_transfer_fees_sen', 'affiliate_commission_expense_sen',
             'affiliate_tier_fees_sen', 'voucher_breakage_sen', 'supplier_manual_adjustments_sen',
             'reseller_rebates_sen', 'reseller_rebate_breakage_sen',
         ],
@@ -504,9 +507,16 @@ final class MonthlyAccountingSummaryService
      * gateway, plus any gateway a settled row carries, so the total never
      * drops a row.
      *
-     * @return array<string, int>
+     * ADR-154 decision 15: a matched foreign row's gain splits in two in
+     * the same query, so the two always add up to the one figure above.
+     * Its MYR received less its MYR book is the conversion, the `fx` line
+     * (MPERS 30.10, a realised exchange difference); its fee less the fee
+     * the customer paid stays processing. An unmatched row, which the
+     * books never held, is all processing: it has no book to convert from.
+     *
+     * @return array{processing: array<string, int>, fx: int}
      */
-    private function paymentProcessingGainLoss(Carbon $from, Carbon $toExclusive): array
+    private function settlementGainLoss(Carbon $from, Carbon $toExclusive): array
     {
         // Settlement dates are KL calendar dates, so compare against the KL dates, not the UTC instants' dates.
         $fromDay = $from->copy()->setTimezone(MalaysiaTime::TIMEZONE)->toDateString();
@@ -517,12 +527,14 @@ final class MonthlyAccountingSummaryService
         // in-transit. Per row: what reached the bank (amount less the gateway's fee) less what the books held
         // in transit for it (our gross less the fee the customer paid). A matched row at its own gross is
         // `local_fee − fee`, as before; an unmatched row, which the books never held, is its whole net.
-        $byGateway = SettledTransaction::query()
+        $fx = "CASE WHEN charge_currency <> 'MYR' AND local_gross_sen IS NOT NULL THEN amount_sen - local_gross_sen ELSE 0 END";
+        $rows = SettledTransaction::query()
             ->where('settled_on', '>=', $fromDay)
             ->where('settled_on', '<', $toDay)
             ->groupBy('gateway')
-            ->selectRaw('gateway, SUM(amount_sen - fee_sen - COALESCE(local_gross_sen, 0) + COALESCE(local_fee_sen, 0)) as gain')
-            ->pluck('gain', 'gateway');
+            ->selectRaw("gateway, SUM(amount_sen - fee_sen - COALESCE(local_gross_sen, 0) + COALESCE(local_fee_sen, 0) - {$fx}) as processing, SUM({$fx}) as fx")
+            ->get()
+            ->keyBy('gateway');
 
         // Decision 7: what a settlement paid beyond (or short of) its own gross less its fee (a waived fee, say),
         // in the month of its date.
@@ -534,13 +546,13 @@ final class MonthlyAccountingSummaryService
             ->selectRaw('gateway, SUM(adjustment_sen) as adjustment')
             ->pluck('adjustment', 'gateway');
 
-        $keys = array_values(array_unique([...app(PaymentGatewayFactory::class)->keys(), ...$byGateway->keys()->all(), ...$adjustments->keys()->all()]));
-        $byGateway = $byGateway->map(fn ($g) => (int) $g);
-        foreach ($adjustments as $gateway => $adjustment) {
-            $byGateway[$gateway] = ($byGateway[$gateway] ?? 0) + (int) $adjustment;
-        }
+        $keys = array_values(array_unique([...app(PaymentGatewayFactory::class)->keys(), ...$rows->keys()->all(), ...$adjustments->keys()->all()]));
 
-        return array_combine($keys, array_map(fn (string $g) => (int) ($byGateway[$g] ?? 0), $keys));
+        return [
+            'processing' => array_combine($keys, array_map(fn (string $g) => (int) ($rows[$g]->processing ?? 0) + (int) ($adjustments[$g] ?? 0), $keys)),
+            // ponytail: one FX line for all gateways; per-gateway keys when a second gateway charges abroad.
+            'fx' => (int) $rows->sum(fn ($r) => (int) $r->fx),
+        ];
     }
 
     /**

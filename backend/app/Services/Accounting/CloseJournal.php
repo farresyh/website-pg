@@ -48,6 +48,7 @@ final class CloseJournal
         'membership_revenue_sen' => [['membership_revenue', self::CREDIT]],
         'cogs_sen' => [['supplier_cost', self::DEBIT]],
         'payment_processing_gain_loss_sen' => [['payment_processing', self::CREDIT]],
+        'foreign_exchange_gain_loss_sen' => [['foreign_exchange', self::CREDIT]],
         'bank_transfer_fees_sen' => [['bank_charges', self::DEBIT]],
         'affiliate_commission_expense_sen' => [['affiliate_commission', self::DEBIT]],
         'affiliate_tier_fees_sen' => [['affiliate_tier_fees', self::CREDIT]],

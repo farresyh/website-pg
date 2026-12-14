@@ -2,15 +2,17 @@
 
 namespace App\Services\Accounting;
 
+use App\Models\FxQuote;
 use App\Models\MembershipCheckoutAttempt;
 use App\Models\Order;
 use App\Models\PaymentGateway;
 use App\Models\PaymentSettlement;
 use App\Models\SettledTransaction;
 use App\Models\WalletTopupAttempt;
+use App\Services\Backup\BackupFailureAlerter;
+use App\Services\Currency\Presentment;
 use App\Services\Membership\MembershipCheckoutAttemptStatus;
 use App\Services\Order\PaymentStatus;
-use App\Services\Payment\Charge;
 use App\Services\Payment\Chip\ChipGateway;
 use App\Services\Payment\PaymentGatewayFactory;
 use App\Services\Report\ReportService;
@@ -239,12 +241,13 @@ final class SettlementReconciliationService
         $matchedGross = 0;
         $matchedFee = 0;
         $hasGrossMismatch = false;
+        $driftLines = [];
 
         foreach ($newTransactions as $transaction) {
             $match = $this->resolveMatch($gateway, $transaction->paymentRef);
 
             try {
-                SettledTransaction::query()->create([
+                $row = SettledTransaction::query()->create([
                     'gateway' => $gateway,
                     'transaction_id' => $transaction->transactionId,
                     'payment_ref' => $transaction->paymentRef,
@@ -252,7 +255,11 @@ final class SettlementReconciliationService
                     'matched_id' => $match['id'] ?? null,
                     'local_gross_sen' => $match['gross'] ?? null,
                     'local_fee_sen' => $match['fee'] ?? null,
+                    'local_charge_currency' => isset($match['expected']) ? $match['expected']->currency : null,
+                    'local_charge_minor' => isset($match['expected']) ? $match['expected']->minor : null,
                     'amount_sen' => $transaction->amountSen,
+                    'charge_currency' => $transaction->charged->currency,
+                    'charge_amount_minor' => $transaction->charged->minor,
                     'fee_sen' => $transaction->feeSen,
                     'reported_fee_sen' => $match['reported_fee'] ?? null,
                     'net_amount_sen' => $transaction->netAmountSen,
@@ -278,10 +285,22 @@ final class SettlementReconciliationService
             $matchedGross += $match['gross'];
             $matchedFee += $match['fee'];
 
-            // ADR-154 2026-12-14 addendum: a settlement file is in MYR; the record's expected charge decides.
-            if (! $match['expected']->equals(Charge::myr($transaction->amountSen))) {
+            // ADR-154 decision 15: charge against charge, in one place.
+            if ($row->hasGrossMismatch()) {
                 $hasGrossMismatch = true;
             }
+            if (($drift = $this->conversionDrift($row, $match)) !== null) {
+                $driftLines[] = $drift;
+            }
+        }
+
+        if ($driftLines !== []) {
+            // One alert per settlement, sent only if it commits.
+            DB::afterCommit(fn () => app(BackupFailureAlerter::class)->alert(
+                MonthEndPackLabels::gatewayName($gateway).' settlement #'.$settlement->id.': conversion beyond the quote\'s buffer',
+                implode("\n", $driftLines)."\nThe price covers HitPay's 1% and the buffer; beyond that the FX line carries a real loss or gain. Check the region's buffer in Middleware → Regions.",
+                'FX',
+            ));
         }
 
         if ($newlyMatched + $newlyUnmatched === 0) {
@@ -361,13 +380,39 @@ final class SettlementReconciliationService
     }
 
     /** Decision 24: a payment matches only a record that started on the same gateway. */
+    /**
+     * ADR-154 decision 15, the per-charge check (2026-12-13 quote addendum,
+     * decision 11): how far the MYR a gateway paid for a foreign order
+     * strays from its book, once the gateway's conversion markup is taken
+     * out. Within the buffer the quote was priced with, that is the price
+     * doing its job; beyond it, a line for the alert. Null for a MYR row,
+     * an unmatched row, or an order without a quote.
+     *
+     * @param  array<string, mixed>|null  $match
+     */
+    private function conversionDrift(SettledTransaction $row, ?array $match): ?string
+    {
+        if ($match === null || $match['type'] !== SettlementMatchType::Order || $row->charge_currency === 'MYR' || $match['fx_quote_id'] === null || (int) $match['gross'] === 0) {
+            return null;
+        }
+        $bufferBps = (int) FxQuote::query()->whereKey($match['fx_quote_id'])->value('buffer_bps');
+        // Settlement = mid ÷ 1.01 (Presentment), so paid × 1.01 is the book at the day's rate.
+        $drift = $row->amount_sen * (float) Presentment::SETTLEMENT_DIVISOR / $match['gross'] - 1;
+
+        return abs($drift) * 10000 > $bufferBps
+            ? sprintf('%s: %s paid RM%s for a book of RM%s (%+.2f%% after the 1%% markup; buffer %.2f%%).', $match['reference'], $row->charged(), number_format($row->amount_sen / 100, 2), number_format($match['gross'] / 100, 2), $drift * 100, $bufferBps / 100)
+            : null;
+    }
+
     private function resolveMatch(string $gateway, string $paymentRef): ?array
     {
-        if ($order = Order::query()->where('payment_gateway', $gateway)->where('payment_ref', $paymentRef)->where('is_test', false)->first(['id', 'final_amount', 'transaction_fee', 'gateway_fee_sen'])) {
+        if ($order = Order::query()->where('payment_gateway', $gateway)->where('payment_ref', $paymentRef)->where('is_test', false)->first(['id', 'order_number', 'final_amount', 'transaction_fee', 'gateway_fee_sen', 'currency', 'charge_amount_minor', 'fx_quote_id'])) {
             return [
                 'type' => SettlementMatchType::Order,
                 'id' => $order->id,
                 'expected' => $order->expectedCharge(),
+                'reference' => $order->order_number,
+                'fx_quote_id' => $order->fx_quote_id,
                 'gross' => $order->final_amount,
                 'fee' => $order->transaction_fee,
                 'reported_fee' => $order->gateway_fee_sen,

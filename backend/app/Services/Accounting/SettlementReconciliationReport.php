@@ -45,7 +45,7 @@ final class SettlementReconciliationReport
             'chip_fee_sen' => $t->fee_sen,
             'our_fee_sen' => $t->local_fee_sen,
             'net_sen' => $t->net_amount_sen,
-            'gross_mismatch' => $t->matched_type !== null && $t->local_gross_sen !== null && $t->local_gross_sen !== $t->amount_sen,
+            'gross_mismatch' => $t->hasGrossMismatch(),
         ])->values()->all();
 
         $settlements = PaymentSettlement::query()->whereIn('id', $transactions->pluck('payment_settlement_id')->unique())->get(['id', 'date_from', 'date_to', 'arrival_date', 'bank_credited_on', 'adjustment_sen', 'status', 'accept_note', 'actual_bank_amount_sen'])->keyBy('id');

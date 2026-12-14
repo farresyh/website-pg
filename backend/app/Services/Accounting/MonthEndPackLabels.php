@@ -22,6 +22,7 @@ final class MonthEndPackLabels
         'cogs_fallback_order_count' => '  Orders costed at the fallback rate (count)',
         'drawdowns_not_in_cogs_sen' => "Supplier drawdowns not in this month's COGS",
         'payment_processing_gain_loss_sen' => 'Payment processing net gain/(loss)',
+        'foreign_exchange_gain_loss_sen' => 'Foreign exchange gain/(loss)',
         'supplier_prepaid_topup_sen' => 'Supplier prepaid — top-up',
         'pay_after_supplier_payments_sen' => 'Supplier payments — pay-after',
         'bank_transfer_fees_sen' => 'Bank / transfer fees',
