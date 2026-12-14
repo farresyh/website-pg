@@ -3646,3 +3646,21 @@ The admin dashboard's Queue chip showed "7 failed jobs". It counts `failed_jobs`
 
 **Gotcha.** Locally the catalog's package cache is Redis (`CATALOG_PACKAGES_CACHE_STORE`), separate from `CACHE_STORE`; without Redis the game page shows no packages. A `php artisan tinker <file>` call waits on stdin and still runs the file: use `--execute` with `< /dev/null`.
 
+
+## 2026-12-14 — HitPay: the fee on an SGD or PHP charge is MYR (§16 item 117, ADR-154 decision 15)
+
+**HitPay's email answer (2026-12-14, to the founder's follow-up in the 2026-12-13 thread).** On an SGD or PHP charge, `fixed_fee` and `discount_fee` on `GET /v1/charges/{id}` are in the home currency (MYR), the currency of `home_currency_amount`, not the charge currency. They are recorded in MYR and not converted again; they are deducted from `home_currency_amount`, and `net_amount` is the MYR received after fees. The same holds for each charge in `GET /v1/payouts/{id}/charges`.
+
+**What it settles for decision 15.** A foreign charge's MYR received is `home_currency_amount` − fee = `net_amount`; the FX difference is `home_currency_amount` − the booked MYR; the fee stays on the existing payment-processing line, read as today (item 212 already reads the fee fields as MYR). This was the open question ADR-154's 2026-12-14 addendum named as blocking decision 15.
+
+**Still open with HitPay:** whether the daily create-and-delete probe is acceptable (the source stays off), and QR Ph refunds.
+
+## 2026-12-14 — Release #1081: the multi-region money core (shipped off), payment window per method, phone with country
+
+**Released (founder asked).** #1081 `staging`→`main`, merge `87495fc1`. Contents: #1066, #1068, #1069, #1070, #1072, #1074, #1075, #1076, #1078, #1079, #1080, docs #1064, #1065, #1067, #1071, #1073, #1077. CI on `main` green apart from `docs-check` (the §14 release line, fixed by this entry's PR); the `deploy` job ran; box release `85724349` (12:18 UTC).
+
+**Before release.** The column rename in `2026_12_14_110000_payment_methods_per_currency` leaves old code reading `flat_fee_sen` for the seconds between the migration and the symlink switch. Orders over the last 7 days on prod run 4–5 an hour in the evening, so the release went out at 19:58 MYT without waiting for a quieter hour. No new env.
+
+**Checked on prod after deploy (read-only).** `/api/health` 200; Horizon running; all five migrations ran (batch 106); `paynow_a` (SGD, 10 min / 480 s), `qrph_a` (PHP, 6 min / 300 s) and `gcash_a` (PHP, 30 min) exist with `is_active` 0; `region_settings` SG and PH `off`; no Pending order without `payment_expires_at`; `customer_phone_msisdn` filled on 2,543 of 2,545 orders with a phone (the frozen Malaysia rule reads two as invalid, as before); no `production.ERROR` in the last 300 log lines. Three orders paid on Curlec and CHIP around the deploy, all created before it.
+
+**Not yet seen on prod:** an order created after the deploy with its `payment_expires_at` set by checkout.
