@@ -192,14 +192,14 @@ class Adr094ComboConsumingChannelsTest extends TestCase
         ]);
 
         $response->assertCreated();
-        $response->assertJsonPath('final_amount', 93500 + 210);
+        $response->assertJsonPath('final_amount_money.minor', 93500 + 210);
         // decision 12: the response is already this narrow by
         // construction (CheckoutController::buildCheckoutResponse()
         // hand-builds 4 keys, never $order->toArray()) — asserting the
         // exact key set, not just individually missing paths, is the
         // strongest form of "nothing new ever leaks here."
         $this->assertSame(
-            ['order_number', 'final_amount', 'final_amount_money', 'payment_status', 'payment_actions', 'payment_qr'],
+            ['order_number', 'final_amount_money', 'payment_status', 'payment_actions', 'payment_qr'],
             array_keys($response->json()),
         );
 

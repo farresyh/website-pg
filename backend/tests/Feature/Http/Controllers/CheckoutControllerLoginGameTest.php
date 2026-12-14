@@ -195,7 +195,7 @@ class CheckoutControllerLoginGameTest extends TestCase
 
         $this->postJson('/api/checkout/preview-totals', [
             'game_id' => $game->id, 'package_id' => $package->id, 'channel_code' => 'FPX_ABMB',
-        ], $headers)->assertOk()->assertJsonPath('selling_price_sen', 1200);
+        ], $headers)->assertOk()->assertJsonPath('selling_price_money.minor', 1200);
 
         $this->postJson('/api/checkout', $this->loginPayload($game, $package, ['customer_email' => 'typed@example.com']), $headers)->assertCreated();
 

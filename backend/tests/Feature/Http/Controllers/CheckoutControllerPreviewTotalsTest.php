@@ -172,7 +172,7 @@ class CheckoutControllerPreviewTotalsTest extends TestCase
 
         $this->postJson('/api/checkout/preview-totals', ['game_id' => $game->id, 'package_id' => $package->id])
             ->assertOk()
-            ->assertJson(['fee_base_sen' => 500, 'transaction_fee_sen' => 0, 'final_amount_sen' => 500, 'channel_allowed' => true]);
+            ->assertJsonPath('fee_base_money.minor', 500)->assertJsonPath('transaction_fee_money.minor', 0)->assertJsonPath('final_amount_money.minor', 500)->assertJsonPath('channel_allowed', true);
     }
 
     /** Decisions 7–9: a method whose minimum the fee base misses is priced without its fee and reported as not allowed. */
@@ -184,7 +184,7 @@ class CheckoutControllerPreviewTotalsTest extends TestCase
 
         $this->postJson('/api/checkout/preview-totals', ['game_id' => $game->id, 'package_id' => $package->id, 'channel_code' => 'PAYLATER'])
             ->assertOk()
-            ->assertJson(['fee_base_sen' => 500, 'transaction_fee_sen' => 0, 'final_amount_sen' => 500, 'channel_allowed' => false]);
+            ->assertJsonPath('fee_base_money.minor', 500)->assertJsonPath('transaction_fee_money.minor', 0)->assertJsonPath('final_amount_money.minor', 500)->assertJsonPath('channel_allowed', false);
     }
 
     /** Decisions 7–8: checkout refuses a charge below the method's minimum, before any order exists. */
@@ -214,8 +214,8 @@ class CheckoutControllerPreviewTotalsTest extends TestCase
     }
 
     /**
-     * ADR-154 2026-12-14 4c addendum, decision 2: beside each `*_sen` amount, the
-     * same amount as a MYR money object, so the exact shape still pins both.
+     * ADR-154 2026-12-14 4c addendum, decision 2 (PRD §16 item 226): each `*_sen`
+     * amount written here is in the response only as a MYR money object.
      *
      * @param  array<string, mixed>  $sen
      * @return array<string, mixed>
@@ -225,6 +225,7 @@ class CheckoutControllerPreviewTotalsTest extends TestCase
         foreach ($sen as $key => $value) {
             if (str_ends_with($key, '_sen')) {
                 $sen[substr($key, 0, -4).'_money'] = Money::json(Charge::myr($value));
+                unset($sen[$key]);
             }
         }
 

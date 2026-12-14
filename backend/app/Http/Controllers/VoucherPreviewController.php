@@ -87,11 +87,8 @@ class VoucherPreviewController extends Controller
         }
 
         return response()->json([
-            // After the promo: what the voucher is capped at (ADR-118 V7).
-            'selling_price' => $preview->sellingPriceMinor - $preview->promoDiscountMinor,
-            'discount' => $preview->voucherDiscountMinor,
-            'remaining_after' => $preview->voucherRemainingAfterMinor,
-            // ADR-154 2026-12-14 4c addendum, decision 2: the same amounts as money objects.
+            // After the promo: what the voucher is capped at (ADR-118 V7). Money objects
+            // only (ADR-154 2026-12-14 4c addendum, decision 2; PRD §16 item 226).
             'selling_price_money' => Money::json(new Charge($preview->currency, $preview->sellingPriceMinor - $preview->promoDiscountMinor)),
             'discount_money' => Money::json(new Charge($preview->currency, $preview->voucherDiscountMinor)),
             'remaining_after_money' => $preview->voucherRemainingAfterMinor === null ? null : Money::json(new Charge($preview->currency, $preview->voucherRemainingAfterMinor)),

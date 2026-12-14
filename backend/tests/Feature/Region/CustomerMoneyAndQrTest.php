@@ -79,7 +79,7 @@ class CustomerMoneyAndQrTest extends TestCase
         $this->assertSame(['S$3.16', 'S$0.20', 'S$3.36'], [
             $sg['selling_price_money']['display'], $sg['transaction_fee_money']['display'], $sg['final_amount_money']['display'],
         ]);
-        $this->assertSame(1081, $sg['final_amount'], 'the MYR book key stays until item 226');
+        $this->assertArrayNotHasKey('final_amount', $sg, 'the MYR book never reaches the customer (item 226)');
 
         $my = CustomerOrderPayload::for($this->sgOrder([
             'region' => 'MY', 'currency' => 'MYR', 'charge_selling_minor' => null, 'charge_promo_minor' => null,

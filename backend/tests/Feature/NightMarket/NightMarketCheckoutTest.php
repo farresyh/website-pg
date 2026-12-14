@@ -114,8 +114,8 @@ class NightMarketCheckoutTest extends TestCase
             'night_market_card_id' => $card->id,
         ], ['Authorization' => 'Bearer '.$this->membershipToken('verified@example.com')])
             ->assertOk()
-            ->assertJsonPath('selling_price_sen', 2075)
-            ->assertJsonPath('night_market_saving_sen', 225);
+            ->assertJsonPath('selling_price_money.minor', 2075)
+            ->assertJsonPath('night_market_saving_money.minor', 225);
     }
 
     public function test_a_card_and_a_promo_code_are_refused_together(): void
