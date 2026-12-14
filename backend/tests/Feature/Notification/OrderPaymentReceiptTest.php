@@ -12,6 +12,7 @@ use App\Models\PlatformSettings;
 use App\Services\Notification\OrderPaymentReceiptMessage;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
+use App\Services\Payment\Charge;
 use App\Services\Payment\OrderPaymentOutcome;
 use App\Services\Payment\OrderPaymentOutcomeService;
 use App\Support\BrandIdentity;
@@ -35,7 +36,8 @@ class OrderPaymentReceiptTest extends TestCase
     {
         parent::setUp();
         PlatformSettings::current()->update(['payment_receipt_email_enabled' => true, 'company_legal_name' => 'LWF Group Sdn. Bhd.', 'company_reg_no' => '202601038896', 'company_address' => 'Klang']);
-        config(['services.openwa.cs_phone' => '+60 11-4301 3150', 'services.resend.api_key' => 'sk_test']);
+        // The platform storefront on the sending domain, as on prod (ADR-116 2026-12-13 addendum).
+        config(['services.openwa.cs_phone' => '+60 11-4301 3150', 'services.resend.api_key' => 'sk_test', 'services.storefront.url' => 'https://pekangame.com']);
     }
 
     private function order(array $overrides = []): Order
@@ -67,7 +69,7 @@ class OrderPaymentReceiptTest extends TestCase
 
     private function paid(Order $order): OrderPaymentOutcome
     {
-        return app(OrderPaymentOutcomeService::class)->applyPaid($order, $order->final_amount);
+        return app(OrderPaymentOutcomeService::class)->applyPaid($order, Charge::myr($order->final_amount));
     }
 
     public function test_a_gateway_paid_order_writes_one_queued_receipt_and_queues_it(): void
@@ -196,7 +198,7 @@ class OrderPaymentReceiptTest extends TestCase
         $order = $this->order(['affiliate_id' => $affiliate->id, 'payment_status' => PaymentStatus::Paid->value, 'selling_price' => 4500, 'promo_discount_sen' => 0, 'voucher_discount' => 4500, 'transaction_fee' => 0, 'final_amount' => 0]);
         $receipt = OrderPaymentReceipt::query()->create(['order_id' => $order->id, 'email' => 'buyer@example.com', 'status' => 'queued']);
 
-        $data = OrderPaymentReceiptMessage::build($receipt, ['storeName' => 'PajoStore', 'logoUrl' => null, 'storeUrl' => 'https://pajostore.com'])['data'];
+        $data = OrderPaymentReceiptMessage::build($receipt, ['storeName' => 'PajoStore', 'logoUrl' => null, 'storeUrl' => 'https://pajostore.com', 'links' => false])['data'];
 
         $this->assertNull($data['seller']);
         $this->assertSame('Payment collected by LWF Group Sdn. Bhd.', $data['collectorLine']);
@@ -221,7 +223,7 @@ class OrderPaymentReceiptTest extends TestCase
             return app(Markdown::class)->render('emails.order-payment-receipt', OrderPaymentReceiptMessage::build($receipt, $branding)['data'])->toHtml();
         };
 
-        $html = $render($third, ['storeName' => 'PajoStore', 'logoUrl' => 'https://cdn.example.test/5-email.png', 'storeUrl' => 'https://pajostore.com']);
+        $html = $render($third, ['storeName' => 'PajoStore', 'logoUrl' => 'https://cdn.example.test/5-email.png', 'storeUrl' => 'https://pajostore.com', 'links' => false]);
 
         $this->assertStringNotContainsString('href=', $html);
         $this->assertStringContainsString($third->order_number, $html);
@@ -229,7 +231,7 @@ class OrderPaymentReceiptTest extends TestCase
         $this->assertStringContainsString('alt="PajoStore"', $html);
         $this->assertStringContainsString('WhatsApp us at +60 11-4301 3150', $html);
 
-        $html = $render($owned, ['storeName' => 'PekanGame', 'logoUrl' => null, 'storeUrl' => 'https://pekangame.com']);
+        $html = $render($owned, ['storeName' => 'PekanGame', 'logoUrl' => null, 'storeUrl' => 'https://pekangame.com', 'links' => true]);
 
         $this->assertStringContainsString('href="https://pekangame.com/order/status/'.$owned->order_number.'"', $html);
         $this->assertStringContainsString('href="https://wa.me/601143013150?text=', $html);
@@ -242,7 +244,7 @@ class OrderPaymentReceiptTest extends TestCase
         $order = $this->order(['player_id' => '[click](https://evil.test)', 'server_id' => null, 'payment_status' => PaymentStatus::Paid->value]);
         $receipt = OrderPaymentReceipt::query()->create(['order_id' => $order->id, 'email' => 'buyer@example.com', 'status' => 'queued']);
 
-        $data = OrderPaymentReceiptMessage::build($receipt, ['storeName' => 'PekanGame', 'logoUrl' => null, 'storeUrl' => 'https://pekangame.com'])['data'];
+        $data = OrderPaymentReceiptMessage::build($receipt, ['storeName' => 'PekanGame', 'logoUrl' => null, 'storeUrl' => 'https://pekangame.com', 'links' => true])['data'];
         $html = app(Markdown::class)->render('emails.order-payment-receipt', $data)->toHtml();
 
         $this->assertStringNotContainsString('href="https://evil.test"', $html);

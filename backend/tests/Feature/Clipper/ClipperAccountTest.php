@@ -268,12 +268,12 @@ class ClipperAccountTest extends TestCase
         $this->assertSame(2, ClipperTerms::VERSION);
     }
 
-    /** S6: one phone number, one clipper, compared through PhoneNumber. */
+    /** S6: one phone number, one clipper, compared as read in its country (ADR-116 2026-12-13 second addendum). */
     public function test_a_phone_number_already_used_by_a_clipper_is_refused(): void
     {
         $this->postJson('/api/clipper/register', $this->signUp())->assertStatus(202);
 
-        $this->postJson('/api/clipper/register', $this->signUp(['email' => 'other@example.test', 'phone' => '0062 81234567890']))
+        $this->postJson('/api/clipper/register', $this->signUp(['email' => 'other@example.test', 'phone' => '0812-3456-7890']))
             ->assertStatus(422)->assertJsonValidationErrors('phone');
     }
 

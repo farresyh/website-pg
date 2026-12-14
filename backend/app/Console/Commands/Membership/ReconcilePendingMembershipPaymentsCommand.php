@@ -29,12 +29,11 @@ class ReconcilePendingMembershipPaymentsCommand extends Command
 {
     public function handle(MembershipSubscriptionService $subscriptions): int
     {
-        $pendingAfterMinutes = (int) config('services.payment.payable_minutes');
         $expireAfterHours = (int) config('services.membership_reconciliation.expire_after_hours');
 
         $attempts = MembershipCheckoutAttempt::query()
             ->where('status', MembershipCheckoutAttemptStatus::Pending->value)
-            ->where('created_at', '<=', now()->subMinutes($pendingAfterMinutes))
+            ->pastPaymentWindow()
             ->get();
 
         $this->info("Checking {$attempts->count()} stuck-pending membership attempt(s)...");

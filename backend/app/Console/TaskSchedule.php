@@ -54,6 +54,7 @@ class TaskSchedule
         'whatsapp-outbox-alert',
         'clip-tracking',
         'clip-payout-open',
+        'fx-quote-publish',
     ];
 
     /** Stale → admin Dashboard only. */
@@ -492,6 +493,14 @@ class TaskSchedule
             ->dailyAt('00:10')
             ->timezone(MalaysiaTime::TIMEZONE)
             ->name('clip-payout-open')
+            ->withoutOverlapping($overlap);
+
+        // ADR-154 2026-12-13 quote addendum, decision 5: the SGD/PHP selling quote.
+        // Every 15 minutes (the minute marks are the same in MYT); each run decides
+        // whether to probe, so a missed run is repaired by the next.
+        $schedule->command('app:publish-fx-quotes')
+            ->cron('*/15 * * * *')
+            ->name('fx-quote-publish')
             ->withoutOverlapping($overlap);
 
         // ADR-083 2026-12-04 addendum, decision 3 (was daily, ADR-069 decision

@@ -160,7 +160,7 @@ final class CustomerNotificationService
      */
     private function receiptRecipients(Order $order): array
     {
-        $checkout = PhoneNumber::normalize($order->customer_phone);
+        $checkout = $order->customer_phone_msisdn;
         $candidates = [];
 
         $checkoutReceives = false;
@@ -194,7 +194,7 @@ final class CustomerNotificationService
      */
     private function recipientSuffix(Order $order, WhatsAppRecipient $to): string
     {
-        return $to->phone !== null && $to->phone === PhoneNumber::normalize($order->customer_phone) ? '' : ':to:'.$to->key();
+        return $to->phone !== null && $to->phone === $order->customer_phone_msisdn ? '' : ':to:'.$to->key();
     }
 
     /**
@@ -273,7 +273,7 @@ final class CustomerNotificationService
     public function nightMarketOpen(MessageSubscription $subscription, WhatsAppRecipient $to, string $week): void
     {
         $brand = $this->brand($subscription->affiliate_id);
-        $address = PhoneNumber::normalize($to->phone) ?? $to->chatId;
+        $address = PhoneNumber::international($to->phone) ?? $to->chatId;
 
         $this->queue(
             event: self::EVENT_NIGHT_MARKET_OPEN,
@@ -581,7 +581,7 @@ final class CustomerNotificationService
         $this->queue(
             event: self::EVENT_VOUCHER_ISSUED,
             dedupeKey: self::EVENT_VOUCHER_ISSUED.':voucher:'.$voucher->id,
-            to: WhatsAppRecipient::phone($voucher->customer_phone ?? $order?->customer_phone),
+            to: WhatsAppRecipient::phone($voucher->customer_phone_msisdn ?? $order?->customer_phone_msisdn),
             message: $this->voucherIssuedMessage($voucher, $order),
             orderId: $order?->id,
             voucherId: $voucher->id,
@@ -603,7 +603,7 @@ final class CustomerNotificationService
         $this->queue(
             event: self::EVENT_VOUCHER_RESTORED,
             dedupeKey: self::EVENT_VOUCHER_RESTORED.':order:'.$order->id,
-            to: WhatsAppRecipient::phone($order->customer_phone),
+            to: WhatsAppRecipient::phone($order->customer_phone_msisdn),
             message: "*{$brand['name']}*: Hi {$this->firstName($order->customer_name)}, "
                 .($order->delivery_status === DeliveryStatus::PartiallyDelivered ? 'part of your order' : 'your order')
                 ." {$order->order_number} couldn't be completed, "
@@ -651,10 +651,10 @@ final class CustomerNotificationService
         return implode("\n", $lines);
     }
 
-    /** `$to->phone` may be raw customer input; it is normalised here. A chat id is used only when there is no phone. */
+    /** `$to->phone` is a number as read (an MSISDN); checked once more here. A chat id is used only when there is no phone. */
     private function queue(string $event, string $dedupeKey, WhatsAppRecipient $to, string $message, ?int $orderId, ?int $voucherId, ?DateTimeInterface $notBefore = null, ?int $subscriptionId = null): void
     {
-        $phone = PhoneNumber::normalize($to->phone);
+        $phone = PhoneNumber::international($to->phone);
         $chatId = $phone === null ? $to->chatId : null;
 
         $this->outbox->enqueue(

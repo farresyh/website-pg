@@ -4,6 +4,7 @@ namespace App\Services\Payment\Chip;
 
 use App\Services\Http\TransientFailureRetryPolicy;
 use App\Services\Order\PaymentStatus;
+use App\Services\Payment\Charge;
 use App\Services\Payment\PaymentCustomer;
 use App\Services\Payment\PaymentGateway;
 use App\Services\Payment\PaymentRequest;
@@ -12,7 +13,6 @@ use App\Services\Payment\PaymentWebhookEvent;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
@@ -96,6 +96,11 @@ final class ChipGateway implements PaymentGateway
 
     public function createPayment(PaymentRequest $request): PaymentResponse
     {
+        // ADR-154 2026-12-14 addendum: CHIP takes Malaysian money only.
+        if ($request->charge->currency !== 'MYR') {
+            return PaymentResponse::failure('unsupported_currency', 'CHIP payments are made in MYR only.');
+        }
+
         if ($request->verifyChannel && $failure = $this->unlistedChannelFailure($request)) {
             return $failure;
         }
@@ -105,9 +110,9 @@ final class ChipGateway implements PaymentGateway
             'purchase' => array_filter([
                 'products' => [[
                     'name' => $request->description ?? 'Order',
-                    'price' => $request->amountSen,
+                    'price' => $request->charge->minor,
                 ]],
-                'currency' => $request->currency,
+                'currency' => $request->charge->currency,
                 // ADR-110 PR-A decision 2 — without this, CHIP's own
                 // default lets an unpaid purchase sit at `overdue`
                 // ("payment still possible") forever; `due` below is
@@ -122,10 +127,9 @@ final class ChipGateway implements PaymentGateway
             'reference' => $request->referenceId,
             // ADR-110 PR-A decision 2 — top-level per CHIP's own
             // PurchaseBody schema (`due_strict` above is the only
-            // due-related field nested under `purchase`). The one payable
-            // window (ADR-022 2026-12-04 addendum, decision 8), applied to
-            // every PaymentRequest caller alike.
-            'due' => Carbon::now()->addMinutes((int) config('services.payment.payable_minutes'))->timestamp,
+            // due-related field nested under `purchase`). The caller's payment
+            // window (ADR-022 2026-12-14 second addendum, decision 2).
+            'due' => $request->payableUntil->getTimestamp(),
             // Server-to-server paid notification (ADR-022 2026-09-04
             // addendum). `success_redirect`/`failure_redirect` below are
             // only the customer's browser landing — never trusted to move
@@ -162,8 +166,8 @@ final class ChipGateway implements PaymentGateway
     {
         $response = $this->client()->get('/payment_methods/', [
             'brand_id' => $this->brandId,
-            'currency' => $request->currency,
-            'amount' => $request->amountSen,
+            'currency' => $request->charge->currency,
+            'amount' => $request->charge->minor,
         ]);
 
         if ($failure = $this->failureFrom($response)) {
@@ -255,7 +259,7 @@ final class ChipGateway implements PaymentGateway
             referenceId: $payload['reference'] ?? '',
             paymentRequestId: $payload['id'] ?? '',
             status: $this->mapPurchaseStatus($payload['status'] ?? ''),
-            amountSen: (int) ($payload['purchase']['total'] ?? 0),
+            charge: $purchase['charge'],
             paidOn: $purchase['paid_on'],
             feeSen: $purchase['fee_sen'],
         );
@@ -413,11 +417,9 @@ final class ChipGateway implements PaymentGateway
                 'value' => $body['checkout_url'],
             ]] : [],
             // CHIP's own OpenAPI spec types `purchase.total` as a string,
-            // not a number — cast here, once, at the boundary, so every
-            // caller (order/membership/wallet-topup reconciliation) can
-            // keep comparing it as a plain int against its own stored
-            // `*_sen` column with strict `!==` without re-deriving this.
-            'amount_sen' => isset($body['purchase']['total']) ? (int) $body['purchase']['total'] : null,
+            // not a number — cast here, once, at the boundary, into the
+            // Charge every caller compares with expectedCharge().
+            'charge' => isset($body['purchase']['total']) ? new Charge((string) ($body['purchase']['currency'] ?? 'MYR'), (int) $body['purchase']['total']) : null,
             // ADR-110 2026-10-29 addendum — the one definition of "this failure
             // cannot be retried": cancelled/expired/overdue/blocked always; `error`
             // only on a single-attempt purchase (a plain one can still be paid

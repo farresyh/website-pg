@@ -48,6 +48,8 @@ export interface SignUpAnswers {
   google_ticket?: string;
   nonce?: string;
   phone: string;
+  /** ADR-116 2026-12-13 addendum: the country the phone is read in. */
+  phone_country: string;
   country: string;
   language: string;
   date_of_birth: string;
@@ -307,7 +309,7 @@ export const submitClip = (token: string, campaignId: number, link: string) =>
   });
 export const getPayouts = (token: string) => request<PayoutsPayload>("/payouts", { token });
 export const updateBank = (token: string, body: BankForm) => request<PayoutsPayload>("/bank", { method: "PUT", token, body });
-export const updateProfile = (token: string, body: { display_name: string; phone: string; country: string; language: string }) =>
+export const updateProfile = (token: string, body: { display_name: string; phone: string; phone_country: string; country: string; language: string }) =>
   request<{ clipper: ClipperProfile }>("/profile", { method: "PUT", token, body });
 
 async function signOutLocally(token?: string): Promise<void> {

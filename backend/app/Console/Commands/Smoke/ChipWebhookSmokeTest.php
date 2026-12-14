@@ -8,6 +8,7 @@ use App\Models\Package;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
 use App\Services\Order\PlacedVia;
+use App\Services\Payment\Charge;
 use App\Services\Payment\Chip\ChipCredentialResolver;
 use App\Services\Payment\PaymentCustomer;
 use App\Services\Payment\PaymentGatewayFactory;
@@ -93,10 +94,10 @@ class ChipWebhookSmokeTest extends Command
 
         $created = $gateway->createPayment(new PaymentRequest(
             referenceId: $reference,
-            amountSen: $package->standard_selling_price,
-            currency: 'MYR',
+            charge: Charge::myr($package->standard_selling_price),
             country: 'MY',
             channelCode: 'fpx',
+            payableUntil: now()->addMinutes((int) config('services.payment.payable_minutes')),
             channelProperties: [
                 'success_return_url' => 'https://example.com/checkout/success',
                 'failure_return_url' => 'https://example.com/checkout/failure',

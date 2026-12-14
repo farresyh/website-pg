@@ -34,7 +34,7 @@ class PaymentMethodControllerTest extends TestCase
             'gateway' => 'chip',
             'is_active' => false,
             'percentage_rate' => 0.0,
-            'flat_fee_sen' => 210,
+            'flat_fee_minor' => 210,
         ], $overrides));
     }
 
@@ -160,6 +160,19 @@ class PaymentMethodControllerTest extends TestCase
         $this->assertTrue($grab->fresh()->is_active, 'another method is never touched');
     }
 
+    /** ADR-154 2026-12-14 addendum, decision 4: one active row per method and currency, so GrabPay MYR and GrabPay PHP can both be on. */
+    public function test_update_status_keys_the_one_active_row_on_method_and_currency(): void
+    {
+        $this->actingAsAdmin();
+        $myr = $this->paymentMethod(['channel_code' => 'grab_a', 'method_key' => 'grabpay', 'gateway' => 'hitpay', 'is_active' => true]);
+        $php = $this->paymentMethod(['channel_code' => 'grab_ph', 'method_key' => 'grabpay', 'gateway' => 'hitpay', 'currency' => 'PHP', 'is_active' => false]);
+
+        $this->patchJson("/api/middleware/payment-methods/{$php->id}/status", ['is_active' => true])->assertOk();
+
+        $this->assertTrue($php->fresh()->is_active);
+        $this->assertTrue($myr->fresh()->is_active);
+    }
+
     public function test_update_status_allows_activating_a_channel_whose_method_key_is_not_active_elsewhere(): void
     {
         $this->actingAsAdmin();
@@ -215,15 +228,15 @@ class PaymentMethodControllerTest extends TestCase
 
         $response = $this->patchJson("/api/middleware/payment-methods/{$paymentMethod->id}/fee", [
             'percentage_rate' => 2.5,
-            'flat_fee_sen' => 150,
-            'min_order_sen' => 2000,
+            'flat_fee_minor' => 150,
+            'min_order_minor' => 2000,
         ]);
 
         $response->assertOk();
         $paymentMethod->refresh();
         $this->assertSame('2.50', (string) $paymentMethod->percentage_rate);
-        $this->assertSame(150, $paymentMethod->flat_fee_sen);
-        $this->assertSame(2000, $paymentMethod->min_order_sen);
+        $this->assertSame(150, $paymentMethod->flat_fee_minor);
+        $this->assertSame(2000, $paymentMethod->min_order_minor);
     }
 
     /** ADR-022 2026-12-11 PayLater addendum, decision 12: the minimum is on the public listing, so saving it clears that cache. */
@@ -231,12 +244,42 @@ class PaymentMethodControllerTest extends TestCase
     {
         $this->actingAsAdmin();
         $paymentMethod = $this->paymentMethod(['is_active' => true]);
-        $this->getJson('/api/catalog/payment-methods')->assertJsonPath('0.min_order_sen', 0);
+        $this->getJson('/api/catalog/payment-methods')->assertJsonPath('0.min_order_minor', 0);
 
-        $this->patchJson("/api/middleware/payment-methods/{$paymentMethod->id}/fee", ['percentage_rate' => 1.0, 'flat_fee_sen' => 0, 'min_order_sen' => 2000])->assertOk();
+        $this->patchJson("/api/middleware/payment-methods/{$paymentMethod->id}/fee", ['percentage_rate' => 1.0, 'flat_fee_minor' => 0, 'min_order_minor' => 2000])->assertOk();
 
-        $this->getJson('/api/catalog/payment-methods')->assertJsonPath('0.min_order_sen', 2000);
-        $this->patchJson("/api/middleware/payment-methods/{$paymentMethod->id}/fee", ['percentage_rate' => 1.0, 'flat_fee_sen' => 0, 'min_order_sen' => -1])->assertUnprocessable();
+        $this->getJson('/api/catalog/payment-methods')->assertJsonPath('0.min_order_minor', 2000);
+        $this->patchJson("/api/middleware/payment-methods/{$paymentMethod->id}/fee", ['percentage_rate' => 1.0, 'flat_fee_minor' => 0, 'min_order_minor' => -1])->assertUnprocessable();
+    }
+
+    /** ADR-022 2026-12-14 second addendum, decision 1: the window and the QR's life, the QR ending first. */
+    public function test_update_window_sets_the_window_and_a_qr_that_ends_before_it(): void
+    {
+        $this->actingAsAdmin();
+        $method = $this->paymentMethod();
+        $url = "/api/middleware/payment-methods/{$method->id}/window";
+
+        $this->patchJson($url, ['payable_minutes' => 10, 'qr_lifetime_seconds' => 480])->assertOk()
+            ->assertJsonPath('payable_minutes', 10)->assertJsonPath('qr_lifetime_seconds', 480);
+        $this->patchJson($url, ['payable_minutes' => 20, 'qr_lifetime_seconds' => null])->assertOk();
+        $this->assertSame([20, null], [$method->fresh()->payable_minutes, $method->fresh()->qr_lifetime_seconds]);
+
+        $this->patchJson($url, ['payable_minutes' => 6, 'qr_lifetime_seconds' => 360])->assertJsonValidationErrors('qr_lifetime_seconds');
+        $this->patchJson($url, ['payable_minutes' => 4, 'qr_lifetime_seconds' => null])->assertJsonValidationErrors('payable_minutes');
+        $this->patchJson($url, ['payable_minutes' => 121, 'qr_lifetime_seconds' => null])->assertJsonValidationErrors('payable_minutes');
+        $this->patchJson($url, ['payable_minutes' => 30, 'qr_lifetime_seconds' => 59])->assertJsonValidationErrors('qr_lifetime_seconds');
+        $this->assertSame(20, $method->fresh()->payable_minutes);
+    }
+
+    public function test_the_public_listing_never_shows_the_window(): void
+    {
+        $this->paymentMethod(['is_active' => true, 'payable_minutes' => 10, 'qr_lifetime_seconds' => 480]);
+
+        $row = $this->getJson('/api/catalog/payment-methods')->assertOk()->json('0');
+
+        $this->assertNotNull($row);
+        $this->assertArrayNotHasKey('payable_minutes', $row);
+        $this->assertArrayNotHasKey('qr_lifetime_seconds', $row);
     }
 
     public function test_test_action_records_success(): void

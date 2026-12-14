@@ -31,6 +31,12 @@ final class CurlecCredentials implements PaymentGatewayCredentials
         return 'sync';
     }
 
+    /** Decision 10: Curlec never reports an expiry; the payment window decides it. */
+    public function reportsExpiry(): bool
+    {
+        return false;
+    }
+
     public function webhookActsOnPaidOnly(): bool
     {
         return true;

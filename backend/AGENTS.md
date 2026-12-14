@@ -80,8 +80,10 @@ Laravel-specific, loaded only when working inside `backend/`.
   `WhatsAppRecipient`: a phone, or the `@lid` chat when WhatsApp hides the
   number (ADR-116 2026-11-01 addendum); receipt-class recipients come only
   from `receiptRecipients()`. Compare or send a phone
-  number only through `App\Support\PhoneNumber`, since stored
-  `customer_phone` is raw customer input and is never rewritten. Membership
+  number only by its `customer_phone_msisdn` (read once, in the country
+  the customer chose, through `App\Support\CustomerPhone` /
+  `PhoneNumber::canonical()`, ADR-116 2026-12-13 second addendum);
+  `customer_phone` is raw customer input, kept for suppliers and never rewritten. Membership
   (OTP, receipt, renewal reminder) and Night Market's opening email also
   go by email, since a member is identified by email. Every customer email
   goes through `TransactionalMailer` (Resend) in the brand's name, and a queued one uses

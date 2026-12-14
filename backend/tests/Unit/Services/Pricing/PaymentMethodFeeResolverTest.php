@@ -22,7 +22,7 @@ class PaymentMethodFeeResolverTest extends TestCase
             'gateway' => 'chip',
             'is_active' => true,
             'percentage_rate' => 1.9,
-            'flat_fee_sen' => 90,
+            'flat_fee_minor' => 90,
         ], $overrides));
     }
 
@@ -34,7 +34,7 @@ class PaymentMethodFeeResolverTest extends TestCase
         $fee = $resolver->resolve('CARDS', PaymentSurface::Storefront);
 
         $this->assertSame(1.9, $fee->percentageRate);
-        $this->assertSame(90, $fee->flatFeeSen);
+        $this->assertSame(90, $fee->flatFeeMinor);
     }
 
     public function test_resolves_a_flat_only_channel(): void
@@ -44,14 +44,14 @@ class PaymentMethodFeeResolverTest extends TestCase
             'label' => 'AmBank',
             'category' => 'fpx',
             'percentage_rate' => 0.0,
-            'flat_fee_sen' => 210,
+            'flat_fee_minor' => 210,
         ]);
         $resolver = app(PaymentMethodFeeResolver::class);
 
         $fee = $resolver->resolve('AMBANK_FPX', PaymentSurface::Storefront);
 
         $this->assertSame(0.0, $fee->percentageRate);
-        $this->assertSame(210, $fee->flatFeeSen);
+        $this->assertSame(210, $fee->flatFeeMinor);
     }
 
     public function test_throws_for_an_unknown_channel(): void

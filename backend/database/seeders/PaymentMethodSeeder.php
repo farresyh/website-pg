@@ -39,7 +39,7 @@ class PaymentMethodSeeder extends Seeder
     use WithoutModelEvents;
 
     /**
-     * @var list<array{channel_code: string, label: string, category: string, method_key: string, percentage_rate: float, flat_fee_sen: int}>
+     * @var list<array{channel_code: string, label: string, category: string, method_key: string, percentage_rate: float, flat_fee_minor: int}>
      */
     private const CHANNELS = [
         [
@@ -48,7 +48,7 @@ class PaymentMethodSeeder extends Seeder
             'category' => 'fpx',
             'method_key' => 'fpx',
             'percentage_rate' => 0.0,
-            'flat_fee_sen' => 100,
+            'flat_fee_minor' => 100,
         ],
         [
             'channel_code' => 'fpx_b2b1',
@@ -56,7 +56,7 @@ class PaymentMethodSeeder extends Seeder
             'category' => 'fpx',
             'method_key' => 'fpx_b2b1',
             'percentage_rate' => 0.0,
-            'flat_fee_sen' => 200,
+            'flat_fee_minor' => 200,
         ],
         [
             // ADR-022 2026-09-01 addendum decision 4 — one of the two
@@ -70,7 +70,7 @@ class PaymentMethodSeeder extends Seeder
             'category' => 'duitnow_qr',
             'method_key' => 'duitnow_qr',
             'percentage_rate' => 0.25,
-            'flat_fee_sen' => 0,
+            'flat_fee_minor' => 0,
         ],
     ];
 
@@ -86,7 +86,7 @@ class PaymentMethodSeeder extends Seeder
                     'gateway' => 'chip',
                     'is_active' => false,
                     'percentage_rate' => $channel['percentage_rate'],
-                    'flat_fee_sen' => $channel['flat_fee_sen'],
+                    'flat_fee_minor' => $channel['flat_fee_minor'],
                     'requires_issuer' => false,
                 ],
             );

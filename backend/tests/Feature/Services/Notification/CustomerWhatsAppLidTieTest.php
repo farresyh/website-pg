@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Laravel\Sanctum\Sanctum;
 use RuntimeException;
+use Tests\Concerns\ReadsCustomerPhone;
 use Tests\TestCase;
 
 /**
@@ -30,6 +31,7 @@ use Tests\TestCase;
  */
 class CustomerWhatsAppLidTieTest extends TestCase
 {
+    use ReadsCustomerPhone;
     use RefreshDatabase;
 
     private const PHONE = '60123456789';
@@ -56,7 +58,7 @@ class CustomerWhatsAppLidTieTest extends TestCase
 
     private function order(array $overrides = []): Order
     {
-        return Order::query()->create(array_merge(['placed_via' => 'storefront',
+        return Order::query()->create(self::readPhone(array_merge(['placed_via' => 'storefront',
             'affiliate_id' => $this->primaryAffiliate()->id,
             'order_number' => 'PG-'.Str::upper(Str::random(10)),
             'customer_email' => 'buyer@example.com',
@@ -74,7 +76,7 @@ class CustomerWhatsAppLidTieTest extends TestCase
             'payment_status' => PaymentStatus::Paid->value,
             'delivery_status' => DeliveryStatus::Failed->value,
             'supplier_id' => null,
-        ], $overrides));
+        ], $overrides)));
     }
 
     private function inbound(string $body, array $data): void

@@ -57,7 +57,7 @@ class TransactionRegisterResellerCashRowsTest extends TestCase
     public function test_a_chip_top_up_is_not_also_listed_as_a_manual_credit(): void
     {
         $reseller = $this->reseller();
-        PaymentMethod::query()->create(['channel_code' => 'fpx', 'label' => 'FPX', 'category' => 'fpx', 'gateway' => 'chip', 'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_sen' => 100]);
+        PaymentMethod::query()->create(['channel_code' => 'fpx', 'label' => 'FPX', 'category' => 'fpx', 'gateway' => 'chip', 'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_minor' => 100]);
         $attempt = WalletTopupAttempt::query()->create([
             'reseller_id' => $reseller->id, 'reference' => 'WT-REGISTER01', 'amount_sen' => 50_000, 'total_charged_sen' => 50_100,
             'channel_code' => 'fpx', 'status' => WalletTopupAttemptStatus::Paid->value, 'expires_at' => now()->addMinutes(30),
@@ -90,7 +90,7 @@ class TransactionRegisterResellerCashRowsTest extends TestCase
     {
         $reseller = $this->reseller('Gone Reseller');
         $admin = AdminUser::factory()->superAdmin()->create();
-        PaymentMethod::query()->create(['channel_code' => 'fpx', 'label' => 'FPX', 'category' => 'fpx', 'gateway' => 'chip', 'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_sen' => 100]);
+        PaymentMethod::query()->create(['channel_code' => 'fpx', 'label' => 'FPX', 'category' => 'fpx', 'gateway' => 'chip', 'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_minor' => 100]);
         $attempt = WalletTopupAttempt::query()->create([
             'reseller_id' => $reseller->id, 'reference' => 'WT-GONE00001', 'amount_sen' => 50_000, 'total_charged_sen' => 50_100,
             'channel_code' => 'fpx', 'status' => WalletTopupAttemptStatus::Paid->value, 'expires_at' => now()->addMinutes(30),

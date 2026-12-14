@@ -95,6 +95,7 @@ class RouteAccessTest extends TestCase
             'GET api/partner-documents/{document}/file',
             'GET api/payments/handoff/{token}',
             'GET api/track-order/{orderNumber}',
+            'GET api/track-order/{orderNumber}/qr.svg',
             'GET|POST api/payments/return/{token}',
             'POST api/affiliate/forgot-password',
             'POST api/affiliate/login',

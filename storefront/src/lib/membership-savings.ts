@@ -1,3 +1,5 @@
+import { formatMoney, toMinor } from "./money.ts";
+
 /**
  * 2026-09-20 addendum — the one savings formula every customer-facing
  * membership badge must share. Before this, `discount_percent` (a "%
@@ -32,5 +34,5 @@ export function calculateSavings(standardRm: number, memberRm: number): Savings 
  * never the savings amount itself.
  */
 export function formatSavingsBadge(referenceRm: number, savings: Savings): string {
-  return referenceRm >= 100 ? `RM${savings.amountRm.toFixed(2)}` : `${savings.percent}%`;
+  return referenceRm >= 100 ? formatMoney(toMinor(savings.amountRm)) : `${savings.percent}%`;
 }

@@ -4,6 +4,7 @@ namespace Tests\Feature\Services\Payment\Curlec;
 
 use App\Models\PaymentHandoff;
 use App\Services\Order\PaymentStatus;
+use App\Services\Payment\Charge;
 use App\Services\Payment\Curlec\CurlecGateway;
 use App\Services\Payment\PaymentCustomer;
 use App\Services\Payment\PaymentRequest;
@@ -62,14 +63,14 @@ HTML;
     private function request(array $overrides = []): PaymentRequest
     {
         return new PaymentRequest(...array_merge([
+            'payableUntil' => now()->addMinutes(30),
             'referenceId' => 'PG-ABC123',
-            'amountSen' => 1016,
-            'currency' => 'MYR',
+            'charge' => Charge::myr(1016),
             'country' => 'MY',
             'channelCode' => 'tng_b',
             'returnUrl' => 'https://pekangame.space/order/status/PG-ABC123',
             'description' => '100 Diamonds',
-            'customer' => new PaymentCustomer(referenceId: 'PG-ABC123', givenNames: 'Ali', email: 'ali@example.com', mobileNumber: '012-345 6789'),
+            'customer' => new PaymentCustomer(referenceId: 'PG-ABC123', givenNames: 'Ali', email: 'ali@example.com', mobileNumber: '+60123456789'),
             'customerReference' => 'PekanGame PG-ABC123',
             'clientIp' => '203.0.113.9',
             'userAgent' => 'Mozilla/5.0 (iPhone)',
@@ -248,18 +249,21 @@ HTML;
         $this->assertSame(0, PaymentHandoff::query()->count());
     }
 
-    /** Decision 10, every branch. */
-    public function test_status_captured_is_paid_authorized_waits_and_an_attempt_ends_at_the_payable_window(): void
+    /**
+     * Decision 10, every branch. Curlec never reports expiry, so the adapter
+     * never ends a payment itself; the record's window does, through
+     * `PaymentGatewayFactory::lookup()` (ADR-022 2026-12-14 second addendum,
+     * decision 4; `PaymentWindowTest`).
+     */
+    public function test_status_captured_is_paid_authorized_is_in_progress_and_nothing_else_ends(): void
     {
         Carbon::setTestNow('2026-12-11 12:00:00');
-        config(['services.payment.payable_minutes' => 30]);
         $now = now()->getTimestamp();
         $cases = [
-            'captured' => [[$this->payment(['status' => 'failed', 'created_at' => $now - 3000]), $this->payment(['id' => 'pay_2', 'status' => 'captured', 'fee' => 16, 'tax' => 1, 'created_at' => $now - 2000])], 'paid', PaymentStatus::Paid],
-            'authorized, even late' => [[$this->payment(['status' => 'authorized', 'created_at' => $now - 9000])], 'authorized', PaymentStatus::Pending],
-            'failed, still in the window' => [[$this->payment(['status' => 'failed', 'created_at' => $now - 1000])], 'created', PaymentStatus::Pending],
-            'failed, past the window' => [[$this->payment(['status' => 'failed', 'created_at' => $now - 1800])], 'expired', PaymentStatus::Failed],
-            'no payment, order past the window' => [[], 'expired', PaymentStatus::Failed],
+            'captured' => [[$this->payment(['status' => 'failed', 'created_at' => $now - 3000]), $this->payment(['id' => 'pay_2', 'status' => 'captured', 'fee' => 16, 'tax' => 1, 'created_at' => $now - 2000])], 'paid', PaymentStatus::Paid, false],
+            'authorized, even late' => [[$this->payment(['status' => 'authorized', 'created_at' => $now - 9000])], 'authorized', PaymentStatus::Pending, true],
+            'failed, long ago' => [[$this->payment(['status' => 'failed', 'created_at' => $now - 9000])], 'created', PaymentStatus::Pending, false],
+            'no payment' => [[], 'created', PaymentStatus::Pending, false],
         ];
 
         $payments = [];
@@ -269,17 +273,18 @@ HTML;
                 : Http::response($this->order(['created_at' => $now - 3600]));
         });
 
-        foreach ($cases as $case => [$payments, $status, $expected]) {
+        foreach ($cases as $case => [$payments, $status, $expected, $inProgress]) {
 
             $response = $this->gateway()->getPayment('order_1');
 
             $this->assertSame($expected, $response->status, $case);
             $this->assertSame($status, $response->data['status'], $case);
-            $this->assertSame($expected === PaymentStatus::Failed, $response->endedByExpiry(), $case);
+            $this->assertSame($inProgress, $response->data['in_progress'], $case);
+            $this->assertFalse($response->isFinalFailure(), $case);
             if ($expected === PaymentStatus::Paid) {
                 $this->assertSame(16, $response->data['fee_sen'], 'fee already includes tax: never fee + tax');
                 $this->assertSame($now - 2000, $response->data['paid_on']);
-                $this->assertSame(1016, $response->data['amount_sen']);
+                $this->assertEquals(Charge::myr(1016), $response->data['charge']);
             }
         }
     }
@@ -296,12 +301,12 @@ HTML;
         $this->assertSame(PaymentStatus::Paid, $event->status);
         $this->assertSame('PG-ABC123', $event->referenceId);
         $this->assertSame('order_1', $event->paymentRequestId);
-        $this->assertSame(1016, $event->amountSen);
+        $this->assertEquals(Charge::myr(1016), $event->charge);
         $this->assertSame(16, $event->feeSen);
 
         $failed = $this->gateway()->parseWebhookEvent(['event' => 'payment.failed', 'payload' => ['payment' => ['entity' => $this->payment(['status' => 'failed'])]]]);
         $this->assertSame(PaymentStatus::Pending, $failed->status);
         $usd = $this->gateway()->parseWebhookEvent(['event' => 'payment.captured', 'payload' => ['payment' => ['entity' => $this->payment(['status' => 'captured', 'currency' => 'USD'])]]]);
-        $this->assertSame(0, $usd->amountSen);
+        $this->assertFalse(Charge::myr(1016)->equals($usd->charge), 'a USD answer never equals the MYR charge');
     }
 }

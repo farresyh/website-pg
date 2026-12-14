@@ -17,6 +17,9 @@
 //    validates against `backend/config/fpx-banks.json`, both frontends render
 //    the same file; the 20 bank logos (storefront → reseller) are named by its
 //    codes.
+//  - the phone helpers (storefront → admin and reseller), ADR-116
+//    2026-12-13 addendum: one list of countries and one possibility check
+//    for every phone field, whichever design system draws it;
 //  - from the storefront themes (ADR-150): the storefront's `@theme` colour
 //    roles (the `default` theme's values, so Tailwind generates every class)
 //    and the backend's theme list (id, mode, owned-only), which
@@ -36,7 +39,7 @@ const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 // and `@/` imports that resolve identically in the portal.
 const KIT = [
   "button", "datatable", "dialog", "input", "label", "option-select",
-  "download-menu", "popover", "select", "switch", "tabs", "tag", "textarea", "toast",
+  "download-menu", "phone-input", "popover", "select", "switch", "tabs", "tag", "textarea", "toast",
 ].map((name) => ({
   source: `admin/src/components/ui/${name}.tsx`,
   target: `reseller/src/components/ui/${name}.tsx`,
@@ -73,6 +76,13 @@ const copies = [
     banner: null,
   })),
 ];
+
+const PHONE = "storefront/src/lib/phone.ts";
+const PHONE_BANNER = "/* GENERATED from storefront/src/lib/phone.ts by scripts/sync-shared-files.mjs. Do not edit. */\n";
+copies.push(
+  { source: PHONE, target: "admin/src/lib/phone.ts", banner: PHONE_BANNER },
+  { source: PHONE, target: "reseller/src/lib/phone.ts", banner: PHONE_BANNER },
+);
 
 const FPX_BANKS = "backend/config/fpx-banks.json";
 copies.push(

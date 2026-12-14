@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Blacklist\CreateBlacklistEntryRequest;
 use App\Models\BlacklistEntry;
+use App\Services\Fraud\BlacklistEntryType;
+use App\Support\PhoneNumber;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -35,6 +37,10 @@ class BlacklistController extends Controller
     public function store(CreateBlacklistEntryRequest $request): JsonResponse
     {
         $data = $request->validated();
+        // ADR-116 2026-12-13 addendum: a phone is stored as read, the form checkout matches against.
+        if ($data['type'] === BlacklistEntryType::Phone->value) {
+            $data['value'] = PhoneNumber::canonical($data['value']);
+        }
 
         $exists = BlacklistEntry::query()
             ->where('type', $data['type'])

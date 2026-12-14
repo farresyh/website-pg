@@ -72,7 +72,7 @@ class CheckoutControllerIdempotencyTest extends TestCase
     public function test_a_replayed_key_with_a_different_channel_is_rejected(): void
     {
         $this->bindGateway();
-        $this->activeChannel('FPX_OTHER', ['flat_fee_sen' => 50]);
+        $this->activeChannel('FPX_OTHER', ['flat_fee_minor' => 50]);
         ['game' => $game, 'package' => $package] = $this->gameAndPackage();
         $key = (string) Str::uuid();
 

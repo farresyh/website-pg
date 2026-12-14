@@ -58,7 +58,7 @@ class MembershipSubscriptionControllerTest extends TestCase
             'gateway' => 'chip',
             'is_active' => true,
             'percentage_rate' => 0.0,
-            'flat_fee_sen' => 100,
+            'flat_fee_minor' => 100,
         ]);
     }
 
@@ -481,7 +481,7 @@ class MembershipSubscriptionControllerTest extends TestCase
         $token = $this->tokenFor('member@example.com');
         PaymentMethod::query()->create([
             'channel_code' => 'dnqr', 'label' => 'DuitNow QR', 'category' => 'duitnow_qr', 'gateway' => 'chip',
-            'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_sen' => 100,
+            'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_minor' => 100,
         ]);
 
         $this->subscribeWithBank($token, 'XXX9999')->assertUnprocessable()->assertJsonValidationErrors('fpx_bank_code');

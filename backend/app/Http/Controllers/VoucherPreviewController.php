@@ -5,14 +5,14 @@ namespace App\Http\Controllers;
 use App\Http\Requests\Voucher\PreviewVoucherRequest;
 use App\Models\Game;
 use App\Models\Package;
-use App\Services\Campaign\CampaignService;
 use App\Services\Campaign\InvalidPromoCodeException;
 use App\Services\Campaign\PromoCustomer;
+use App\Services\Checkout\CheckoutService;
 use App\Services\Joki\JokiCheckoutService;
-use App\Services\Pricing\OrderPricingResolver;
-use App\Services\Pricing\PricingService;
+use App\Services\Payment\Charge;
 use App\Services\Voucher\InvalidVoucherException;
-use App\Services\Voucher\VoucherService;
+use App\Support\Money;
+use App\Support\PhoneNumber;
 use App\Support\StorefrontBrand;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Validation\ValidationException;
@@ -26,26 +26,26 @@ use Illuminate\Validation\ValidationException;
  * VoucherService::redeem()). Exists purely so the storefront can show
  * an accurate new total before the customer commits to anything.
  *
- * sellingPrice is recomputed here the same way CheckoutController
- * does — from the stored Package rows against the `Host`-resolved
- * storefront brand's wholesale tier + markup (ADR-060 PR-4c), never
- * trusted from the client (ORD-9) — so the discount preview is as real
- * as the final checkout's own number, not a client-side guess.
+ * Priced by CheckoutService::previewTotal(), the path checkout itself
+ * prices with (ADR-154 2026-12-14 addendum, decision 1): from the stored
+ * Package rows against the `Host`-resolved brand's tier and markup, never
+ * trusted from the client (ORD-9), on the Standard basis (no member price,
+ * no card: the Apply button runs before either is known), with the promo
+ * applied first (ADR-118 V7) and no payment method yet.
  */
 class VoucherPreviewController extends Controller
 {
     public function __construct(
-        private readonly PricingService $pricing,
-        private readonly VoucherService $vouchers,
+        private readonly CheckoutService $checkout,
         private readonly StorefrontBrand $storefrontBrand,
         private readonly JokiCheckoutService $jokiCheckout,
-        private readonly OrderPricingResolver $pricingResolver,
-        private readonly CampaignService $campaigns,
     ) {}
 
     public function store(PreviewVoucherRequest $request): JsonResponse
     {
         $data = $request->validated();
+        // ADR-116 2026-12-13 addendum: the number as read in its country, only to match an owner.
+        $phone = PhoneNumber::canonical($data['customer_phone'] ?? null, $data['customer_phone_country'] ?? null);
 
         $game = Game::query()->findOrFail($data['game_id']);
         $package = Package::query()->findOrFail($data['package_id']);
@@ -58,49 +58,28 @@ class VoucherPreviewController extends Controller
 
         $brand = $this->storefrontBrand->get();
         $terms = $brand->storefrontPriceTerms();
-
-        // Same wholesale-tier/markup basis CheckoutService prices the real
-        // order at — `calculateForAffiliate` with a null `tierMarkupPct`
-        // is byte-identical to the old `calculate()` for the primary /
-        // lapsed brand (ADR-060 PR-4b).
-        //
-        // ADR-126 F1: a joki package's own price is never read; the climb is
-        // priced by JokiCheckoutService, the seam checkout and its review
-        // total use, so the preview's discount is the one checkout applies.
-        $sellingPriceSen = $game->is_joki
-            ? $this->jokiCheckout->resolve($package, (array) ($data['joki'] ?? []), $brand)->pricing->sellingPriceSen
-            : $this->pricing->calculateForAffiliate(
-                $package->cost_price,
-                $package->standard_selling_price,
-                $terms['tier'],
-                $terms['markup'],
-            )->sellingPrice;
-
-        // ADR-118 V7: with a promo, the voucher is capped at the price after
-        // it — the same quote checkout applies, Standard basis (decision 4).
-        if (filled($data['promo_code'] ?? null)) {
-            try {
-                $sellingPriceSen = $this->campaigns->quote(
-                    $data['promo_code'],
-                    $brand->id,
-                    $game->is_joki
-                        ? $this->jokiCheckout->resolve($package, (array) ($data['joki'] ?? []), $brand)->pricing
-                        : $this->pricingResolver->resolveStorefront($package->cost_price, $package->standard_selling_price, (float) $package->markup_percent, $terms['markup'], $terms['tier'], null),
-                    PromoCustomer::at($game, $data['customer_email'], $data['customer_phone'], $data['player_id'], $data['server_id'] ?? null),
-                )->pricing->sellingPriceSen;
-            } catch (InvalidPromoCodeException $e) {
-                throw ValidationException::withMessages(['promo_code' => [$e->getMessage()]]);
-            }
-        }
+        $promoCode = filled($data['promo_code'] ?? null) ? $data['promo_code'] : null;
 
         try {
-            $preview = $this->vouchers->preview(
-                $data['voucher_code'],
-                $data['customer_email'],
-                $data['customer_phone'] ?? null,
-                $sellingPriceSen,
-                $brand->id,
+            $preview = $this->checkout->previewTotal(
+                costPriceSen: $package->cost_price,
+                standardSellingPriceSen: $package->standard_selling_price,
+                packageMarkupPercent: (float) $package->markup_percent,
+                affiliateMarkupPct: $terms['markup'],
+                paymentFeeConfig: null,
+                membershipId: null,
+                voucherCode: $data['voucher_code'],
+                customerEmail: $data['customer_email'],
+                customerPhoneMsisdn: $phone,
+                tierMarkupPct: $terms['tier'],
+                affiliateId: $brand->id,
+                // ADR-126 F1: a joki package's own price is never read; the climb is priced by JokiCheckoutService.
+                pricing: $game->is_joki ? $this->jokiCheckout->resolve($package, (array) ($data['joki'] ?? []), $brand)->pricing : null,
+                promoCode: $promoCode,
+                promoCustomer: $promoCode === null ? null : PromoCustomer::at($game, $data['customer_email'], $phone, $data['player_id'], $data['server_id'] ?? null),
             );
+        } catch (InvalidPromoCodeException $e) {
+            throw ValidationException::withMessages(['promo_code' => [$e->getMessage()]]);
         } catch (InvalidVoucherException) {
             throw ValidationException::withMessages([
                 'voucher_code' => ['This voucher code is not valid for this order.'],
@@ -108,9 +87,14 @@ class VoucherPreviewController extends Controller
         }
 
         return response()->json([
-            'selling_price' => $sellingPriceSen,
-            'discount' => $preview->discountSen,
-            'remaining_after' => $preview->remainingAfterSen,
+            // After the promo: what the voucher is capped at (ADR-118 V7).
+            'selling_price' => $preview->sellingPriceMinor - $preview->promoDiscountMinor,
+            'discount' => $preview->voucherDiscountMinor,
+            'remaining_after' => $preview->voucherRemainingAfterMinor,
+            // ADR-154 2026-12-14 4c addendum, decision 2: the same amounts as money objects.
+            'selling_price_money' => Money::json(new Charge($preview->currency, $preview->sellingPriceMinor - $preview->promoDiscountMinor)),
+            'discount_money' => Money::json(new Charge($preview->currency, $preview->voucherDiscountMinor)),
+            'remaining_after_money' => $preview->voucherRemainingAfterMinor === null ? null : Money::json(new Charge($preview->currency, $preview->voucherRemainingAfterMinor)),
         ]);
     }
 }

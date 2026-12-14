@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands\Smoke;
 
+use App\Services\Payment\Charge;
 use App\Services\Payment\Chip\ChipCredentialResolver;
 use App\Services\Payment\Chip\ChipGateway;
 use App\Services\Payment\PaymentCustomer;
@@ -62,10 +63,10 @@ class ChipSmokeTest extends Command
 
         $created = $gateway->createPayment(new PaymentRequest(
             referenceId: $referenceId,
-            amountSen: 100,
-            currency: 'MYR',
+            charge: Charge::myr(100),
             country: 'MY',
             channelCode: 'fpx',
+            payableUntil: now()->addMinutes((int) config('services.payment.payable_minutes')),
             channelProperties: [
                 'success_return_url' => 'https://example.com/checkout/success',
                 'failure_return_url' => 'https://example.com/checkout/failure',

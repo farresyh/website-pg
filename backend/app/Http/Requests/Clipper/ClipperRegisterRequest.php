@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests\Clipper;
 
-use App\Support\PhoneNumber;
+use App\Rules\PossiblePhone;
 use Illuminate\Foundation\Http\FormRequest;
 
 /** ADR-148 decisions 7, 16, 19: a short profile, self-declared 18+, the Terms and cross-border consent. */
@@ -28,11 +28,9 @@ class ClipperRegisterRequest extends FormRequest
             'email' => ['required_without:google_ticket', 'nullable', 'email', 'max:255'],
             'google_ticket' => ['nullable', 'string', 'max:128'],
             'nonce' => ['required_with:google_ticket', 'nullable', 'string', 'min:16', 'max:128'],
-            'phone' => ['required', 'string', 'max:32', function (string $attribute, mixed $value, \Closure $fail) {
-                if (PhoneNumber::normalize(is_string($value) ? $value : null) === null) {
-                    $fail('Enter a phone number with its country code.');
-                }
-            }],
+            // ADR-116 2026-12-13 addendum: read in the country chosen beside it (the clipper's own country by default).
+            'phone' => ['required', 'string', 'max:32', new PossiblePhone($this->input('phone_country') ?? $this->input('country'))],
+            'phone_country' => PossiblePhone::country(),
             // ADR-148 consent addendum C8: TikTok's consent names Malaysia and Indonesia only.
             'country' => ['required', 'string', 'in:MY,ID'],
             'language' => ['required', 'in:ms,id,en'],

@@ -387,11 +387,11 @@ say "Now the secrets from your local backend/.env (hidden input):"
 ask_secret CHIP_SECRET_KEY   "CHIP_SECRET_KEY (from local backend/.env):"
 ask_secret CHIP_BRAND_ID     "CHIP_BRAND_ID:"
 ask_secret GAMEVION_API_KEY  "GAMEVION_API_KEY (or its equivalent key name — check local .env):"
-ask_secret PLUNK_API_KEY     "PLUNK_API_KEY:"
+ask_secret RESEND_API_KEY    "RESEND_API_KEY:"
 write_env CHIP_SECRET_KEY  "$CHIP_SECRET_KEY"
 write_env CHIP_BRAND_ID    "$CHIP_BRAND_ID"
 write_env GAMEVION_API_KEY "$GAMEVION_API_KEY"
-write_env PLUNK_API_KEY    "$PLUNK_API_KEY"
+write_env RESEND_API_KEY   "$RESEND_API_KEY"
 
 say "First super-admin account (ProductionSeeder reads these on the first seed):"
 ask        ADMIN_EMAIL    "ADMIN_EMAIL:"
@@ -456,11 +456,11 @@ GAMEVION_API_KEY=${GAMEVION_API_KEY}
 CHIP_SECRET_KEY=${CHIP_SECRET_KEY}
 CHIP_BRAND_ID=${CHIP_BRAND_ID}
 
-PLUNK_API_KEY=${PLUNK_API_KEY}
+RESEND_API_KEY=${RESEND_API_KEY}
 EOF
 printf '  %s✓ wrote%s full production .env → %s\n' "$GREEN" "$RESET" "$FORGE_ENV_OUT"
 warn "review $FORGE_ENV_OUT — add any other keys your local backend/.env has that"
-warn "production needs (extra Gamevion/CHIP/Plunk vars, GA/pixel IDs, etc.)."
+warn "production needs (extra Gamevion/CHIP/Resend vars, GA/pixel IDs, etc.)."
 open_url "https://forge.laravel.com/servers"
 step "On the ${DOMAIN} site → 'Environment' → paste the ENTIRE contents of:"
 step "   ${FORGE_ENV_OUT}"

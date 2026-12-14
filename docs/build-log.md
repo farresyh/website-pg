@@ -3365,4 +3365,284 @@ Docs only. Design, not built (PRD §16 item 222).
 
 **Prod prerequisite before release.** `RESEND_API_KEY` must be in the prod `.env` at the site root (the deploy's `config:cache` picks it up). `PLUNK_*` can be removed afterwards.
 
-**Third-party receipts carry no link (ADR-116 2026-12-12 addendum, founder chose option 2 of 3).** The likely cause of the flag: in the 30 hours before the outage, 39 of 60 receipts went out for third-party brands (PajoStore 27, SabiqMarket 7, OhahaStore 5) as e.g. "SabiqMarket <noreply@pekangame.com>", with buttons to `sabiqmarket.com`, so the brand, the sending domain and the link domain did not match. `OrderPaymentReceiptMessage` now sets `links` false for a brand with `is_owned` false: no Track button, WhatsApp link, promo line or header link; plain text points to the brand's Track Order page and the CS number. The shared mail header renders the logo without a link when `links` is false. Rendered check: a SabiqMarket receipt has 0 `href`; an owned brand's keeps the track, WhatsApp and header links (test). Membership and Night Market email exist only on owned brands (`membershipEnabledEffective()` needs `is_owned`; prod has 0 third-party members).
+**Third-party receipts carry no link (ADR-116 2026-12-12 addendum, founder chose option 2 of 3).** The likely cause of the flag: in the 30 hours before the outage, 39 of 60 receipts went out for brands on their own domain (PajoStore 27, SabiqMarket 7, OhahaStore 5) as e.g. "SabiqMarket <noreply@pekangame.com>", with buttons to `sabiqmarket.com`, so the brand, the sending domain and the link domain did not match. **Correction (same evening):** only PajoStore is third-party (`is_owned` 0); OhahaStore and SabiqMarket are owned, so the rule below covers PajoStore's 27 only, and owned brands on their own domain keep their links (ADR-116 2026-12-12 second addendum). `OrderPaymentReceiptMessage` now sets `links` false for a brand with `is_owned` false: no Track button, WhatsApp link, promo line or header link; plain text points to the brand's Track Order page and the CS number. The shared mail header renders the logo without a link when `links` is false. Rendered check: a SabiqMarket receipt has 0 `href`; an owned brand's keeps the track, WhatsApp and header links (test). Membership and Night Market email exist only on owned brands (`membershipEnabledEffective()` needs `is_owned`; prod has 0 third-party members).
+
+## 2026-12-12 — Release #1063: Resend email, third-party receipt without links, Grab PayLater (off), fee rounding
+
+**Released (founder asked; urgent, every email had failed since 06:30 UTC).** #1063 `staging`→`main`, merge `dc4d8d8`. Contents: #1062 (Resend; third-party receipt without links), #1054, #1056, #1058, #1059, #1060, docs #1053, #1055, #1061. CI on `main` green apart from `docs-check` (the §14 release line, fixed by this entry's PR); the `deploy` job ran; box release `85600336`.
+
+**Before release.** The founder put `RESEND_API_KEY` in the prod `.env`. The Forge IP change on 2026-12-17 needs nothing: read-only in the DigitalOcean console, the team has no Cloud Firewall, `ufw` allows 22/80/443 from anywhere (IPv4 and IPv6), and `sshd` has no `AllowUsers`/`AllowGroups`. Forge is down for maintenance on 2026-12-17, 10:00–14:00 UTC; no deploy then.
+
+**Checked on prod after deploy (read-only).** `/api/health` 200; Horizon running; migration `2026_12_12_100000_add_min_order_and_grab_paylater` ran (batch 105); `paylater_grab_a` `is_active` 0; `config('services.resend.api_key')` set; no `PROJECT_DISABLED` or "Email send failed" in the log after the deploy.
+
+**Production write (founder's go-ahead in chat).** During the outage 13 payment receipts ended `failed` with Plunk's 403 (PajoStore 10, PekanGame 2, SabiqMarket 1; created 06:34–10:21 UTC). Ran on the box:
+`php artisan tinker --execute="echo DB::table('order_payment_receipts')->where('status','failed')->where('updated_at','>=','2026-12-12 05:25:00')->where('updated_at','<','2026-12-12 12:30:00')->update(['status'=>'queued','updated_at'=>now()->subMinutes(31)]);"`
+It printed 13. (The founder's first two tries ran in their own shell, not on the box, and changed nothing.) The 10-minute sweep (`app:redispatch-order-payment-receipts`) sent all 13 at 13:00 UTC: before `failed` 13, after `sent` 13 and `failed` 0 for that window. Resend's log shows them Delivered, 0 bounced, 0 complained; PajoStore's 10 in the new link-free form (SabiqMarket is owned, so its one kept its links). They are the first real emails through Resend on prod.
+
+**Docs check after the release (founder asked).** Read against prod (read-only): only PajoStore (and the test affiliate FixFast Demo) is third-party; OhahaStore and SabiqMarket are owned, so they keep their receipt links (ADR-116 second addendum, PRD §16 item 224; the counts above are corrected). Resend has no pay-as-you-go; the founder keeps the Free plan (100 a day) knowing 1 and 2 Dec would have crossed it (ADR-027 second addendum, item 223). Curlec Touch 'n Go: 10 paid orders, GrabPay still none. `scripts/forge-cutover.sh` asks for `RESEND_API_KEY` instead of `PLUNK_API_KEY`. PRD §14 names Resend as the email provider.
+
+## 2026-12-13 — Seller optimizer: the Mac's sleep stopped runs 76–77; Dry run #78 completes; Live again from run #79 (§16 item 219)
+
+**Cause (read-only checks).** Runs 76 and 77, the first after #1063, still ended "Chrome stopped answering for 120 seconds" (218 and 0 SKUs). The extension's `chrome.storage.local` (Chrome's LevelDB on the founder's Mac) holds no `lastError` at all, so no answer was refused. Its status timeline shows two patterns. Runs 65–75 (before #1063): the extension kept polling every ~5 s with no call handed out, which is the wiped answer #1063 fixed. Runs 76–77: the extension went silent mid-run, for 23 and 15 minutes, and `pmset -g log` matches it to the second: 23:03:46 MYT "Entering Sleep state due to 'Idle Sleep'" (on battery) against a last status at 23:03:47, and 06:04:18 "Maintenance Sleep" against 06:04:20 (run 77 started inside a ~45 s maintenance DarkWake). The Mac's `sleep` is 1 minute on battery. The panel was ruled out by replaying the run's calls for the SKUs where it stopped (HOK, WWM, CODM, MLBB MY and the next groups) in a panel tab: all 200, 4–285 KB, 80–310 ms. Not a code fault; the founder will keep the Mac awake at run times. Possible hardening, not built: `chrome.power.requestKeepAwake('system')` in the extension while a run is serving.
+
+**Dry run #78 (founder asked; `caffeinate -i` on the Mac, Run now in Middleware).** 12:00–12:18 MYT, 1,260 SKUs (run #60: 1,261), no stop. It would switch 449 (361 cheaper, 77 pair order, 11 current seller unavailable), skip 45, report 12 price mismatches; estimated +RM25.38 a month. The high count is four days of seller price drift with nothing saved since 2026-12-09; 76 of the switched SKUs sold in the last 30 days.
+
+**Production write (founder's go-ahead in chat): mode Dry run → Live, saved in `/middleware/seller-optimizer`, then Run now.** Live run #79, 12:26–12:59 MYT: 1,260 SKUs, 454 switches saved and all accepted by the panel (366 cheaper, 77 pair order, 11 current seller unavailable), 45 skips, 5 price mismatches; estimated +RM25.32 a month. The price sync it queued (#5182) succeeded: 1,589 catalog rows updated, 294 prices changed, 0 anomalies, 0 floor rejections. 37 games on Auto, none on Manual or Trusted list. The PC script stays retired (item 200).
+
+## 2026-12-13 — Brand emails link only on our sending domain (§16 item 224)
+
+The founder chose option (a) of item 224: the no-link rule follows the brand's domain, not `is_owned` (ADR-116 2026-12-13 addendum).
+
+- **Why it was wider than the receipt.** Read-only on prod: OhahaStore and SabiqMarket (owned, on their own domains) have membership and Night Market on, with 8 memberships and 2 alert subscriptions. Their membership OTP, receipt, reminder and Night Market emails linked to `ohahastore.com` / `sabiqmarket.com` from `noreply@pekangame.com`, the same mismatch the receipt rule removed. A receipt-only patch would have left them.
+- **One rule, one place.** `TransactionalMailer::brandingFor()` returns `links`: true only when the brand's host is the sender's domain or under it. The order receipt, the four membership and Night Market emails, and the shared layout's header read it. Every brand template defaults to no link when the flag is missing. The membership WhatsApp opt-in is shown as the CS number and message text when links are off (`MembershipWhatsAppReminders::optInFor()`, replacing `optInLink()`). The receipt's seller block still follows `is_owned`.
+- **Tests.** `BrandEmailLinksTest`: the rule by domain (a subdomain counts, a look-alike suffix does not, ownership ignored), and an owned brand on its own domain rendering every brand email with no `href` except Night Market's unsubscribe. Tests that build branding by hand now pass `links`; the receipt job test sets the storefront to `https://pekangame.com`, as on prod.
+
+## 2026-12-13 — Prod: seven stale failed reseller-bot jobs cleared
+
+The admin dashboard's Queue chip showed "7 failed jobs". It counts `failed_jobs` on the order lanes only (`DashboardService::MONITORED_QUEUES`). All seven were `SendResellerBotReplyJob` on `orders`: ids 59–61 on 2026-09-13 (OpenWA HTTP 400) and 68–71 on 2026-09-25 (OpenWA HTTP 401). None touched an order or money. The class no longer exists, so a retry could not run.
+
+- **Ran, with the founder's go-ahead (tinker):** `DB::table('failed_jobs')->where('queue','orders')->whereIn('id',[59,60,61,68,69,70,71])->delete();`
+- **Before/after:** 7 rows on `orders` before; deleted 7; a second run deleted 0; the order lanes now hold 0 failed jobs. Rows on other queues (`default`, `price-sync`, `whatsapp`, `cs-assistant`, `backups`) were left as they are.
+- **Same check, no action:** the late Scheduled task was `gateway-payout-sync`. Its 2026-12-12 run failed on a 10-second timeout from HitPay's `/v1/balances`; HitPay answered from the box in 0.25 s on 2026-12-13, ahead of the next daily run at 18:00 MYT.
+
+## 2026-12-13 — A phone is read once, in the country the customer chose (ADR-116 2026-12-13 second addendum; ADR-154 decision 24, §16 item 117)
+
+**Why.** The first step of multi-region, built ahead of the rest because it is wrong today. A read-only prod check (orders of the last 90 days, 2,498 with a phone): 2,248 typed with a leading 0, 138 with `+`, 85 Malaysian numbers typed without the 0, 2 unreadable, and about 26 read as another country by the Malaysia-only rule, several wrongly (an Indonesian `812…` read as Japan +81; an 8-digit Singapore number as +976 or +852). Totals at the time: 2,501 orders, 48 vouchers with a phone, 0 phone blacklist entries, 1 clipper.
+
+**What shipped.**
+- Backend: `giggsey/libphonenumber-for-php-lite`. `PhoneNumber::canonical(phone, country)` and `international(digits)` replace `normalize()`/`same()`; `CustomerPhone` (raw + MSISDN) is the one thing written; `PossiblePhone` rule (impossible length only). New nullable `customer_phone_msisdn` on `orders` and `vouchers`, backfilled with the old rule frozen in the migration. Every reader moved to it: receipts and status cards, the inbound order check, voucher ownership and merge, KOL new-customer rule and report, Curlec contact, phone blacklist (stored as read). PekanClip reads its phone with `phone_country` and returns it as `+…`.
+- Frontends: `libphonenumber-js`. One helper, `storefront/src/lib/phone.ts`, copied to the admin and the portal by `scripts/sync-shared-files.mjs`; the admin kit gains `phone-input` (synced to the portal). Country selector on storefront checkout (standard and joki; saved with the contact), the admin voucher form, and PekanClip sign-up and profile (native, ADR-148 F1). The reseller `/apply` form is unchanged.
+
+**Behaviour changes to know.**
+- CHIP and Curlec now receive the payer's phone as `+MSISDN`, not as typed.
+- A checkout with an impossible number for its country is refused (422 "Enter a valid phone number for the country chosen"); previews never refuse.
+- A request with no `customer_phone_country` (an old tab during the deploy) is read as Malaysia.
+
+**Verified.** Backend suite green by directory (3,308 in the changed areas after the last fixes; every directory OK). New tests: phone unit cases (37), a Singapore order stored as typed and as `65…`, a phone blacklist matched across formats, vouchers merged on one number typed two ways (and refused with no shared contact), the backfill. Storefront, admin and portal: tsc, lint, unit tests and build. A temporary e2e spec checked the review modal on desktop and 390 px: the selector defaults to MY, a Singapore `9123 4567` checks out (201) carrying `customer_phone_country: SG`.
+
+**Gotcha.** `pint` on a whole directory reformats unrelated files; scope it to the files changed.
+
+## 2026-12-13 — Storefront money through one formatter (ADR-154 decision 25, storefront part; §16 item 117)
+
+**Why.** The second step of multi-region: before a page can show SGD or PHP, every amount must come from one place. The storefront had about 74 hand-written "RM" sites in 22 files, plus five small local formatters (`rm()` in four files, `formatRm()` in the membership calculator).
+
+**What shipped.** `storefront/src/lib/money.ts`: `formatMoney(minor, currency = "MYR", { compact })`, `toMinor(major)` and `currencySymbol()`. Output is unchanged ("RM10.50"; no grouping; a negative is "-RM2.50"; `compact` gives "RM100" for whole figures in copy). Every site now calls it, and the local formatters are gone. `toMinor()` marks each place that still holds money as decimal ringgit: the money core replaces those with the API's minor units. A lint rule (`no-restricted-syntax`, storefront `eslint.config.mjs`) fails on a new "RM" string, template or JSX literal; tests are exempt because they assert what the customer sees.
+
+**Verified.** Storefront tsc, lint, unit tests (116) and build. A temporary probe file showed that the lint catches `` `RM${n}` ``, `"RM5"` and JSX `RM{n}`, and leaves `BKRM0602` alone. e2e golden paths: checkout, joki, membership landing and subscribe, and the KOL promo link (7 passed).
+## 2026-12-13 — The member-quota race test allows the partial-quota outcome
+
+**Why.** `backend-concurrency` failed on PR #1069 (a storefront-only change): `test_two_member_checkouts_never_both_get_a_link_on_one_quota` saw two quota debits where it expected one. The test was written before the partial member discount (#1001, ADR-027 2026-12-07 addendum). When the two processes do not overlap, the second checkout sees 460 sen left, prices against it and debits it as a partial discount. That is correct, and the locked `decrement()` still never overspends. Whether the processes overlap depends on timing, so the test failed only on some runs.
+
+**Fix.** The test now asserts the invariant: one or two debits, their sum never above the 1,500 quota, the quota left equal to 1,500 minus the sum, and every linked order reserved. Real MySQL, four normal runs pass. One run with the processes forced one after the other gave debits 1040 + 460 and also passes. No app code changed.
+
+## 2026-12-13 — Multi-region quote: HitPay's own rate, two probes and HitPay's answers (ADR-154 and ADR-022 2026-12-13 addenda; §16 item 117)
+
+**Why.** PR 3 (Region and the daily quote) needed one fact first: where the daily rate should come from. The ADR used open.er-api as a stand-in for HitPay's rate. The founder wants money accuracy before release speed, after ADR-134's cost-side lesson.
+
+**Probes (the founder ran them from a scratch script; every request was deleted at once and nothing was paid).**
+- **Probe 1.** A Borderless QR request (RM10.00 MYR with `generate_qr`) returns `qr_code_data.fx_rate` on our account:
+  - SGD 0.3107596386 for `paynow_online`.
+  - PHP 15.3486689053 for both `qrph_netbank` and `gcash_qr`.
+  - open.er-api at 00:02 UTC was 0.03% and 0.095% higher.
+  - `qr_amount` is truncated.
+- **Probe 2.** Requests directly in SGD (`paynow_online`) and PHP (`qrph_netbank`, `gcash`) answer 201 with a hosted `url`. GCash returns a direct link. PayNow and QR Ph answer "Specified method does not support direct link".
+- **Gotchas.**
+  - Cloudflare answers `error code: 1010` to Python urllib's default User-Agent. Laravel's Guzzle agent is not blocked.
+  - `generate_direct_link` needs `redirect_url`.
+
+**HitPay's email answers (2026-12-13).**
+- The online fees apply. The 1.5% in the Borderless docs is the POS rate.
+- Settlement is HitPay's daily mid (refreshed from 06:00 SGT, kept all day) ÷ 1.01, applied when the charge is paid. `home_currency_amount` is the MYR after the markup and before the fee; `exchange_rate` = `home_currency_amount` ÷ amount.
+- There is no rate API. The Borderless `fx_rate` is the same daily mid, without the markup.
+- Refunds are made in the charge currency at the refund day's rate.
+- Still open with HitPay: whether a daily create-and-delete probe is acceptable (they are checking with their team), the currency of the fee fields, and QR Ph refunds.
+
+**Decided** (grill Q1–Q13, then three read-only forks for quote and pricing, the probe and operations, and architecture):
+- Model A stays: charge SGD/PHP at our own rounded price. Borderless QR and Adaptive Pricing were rejected.
+- The quote comes from HitPay's own rate through a daily probe. It ships behind a Middleware toggle, off until HitPay confirms; open.er-api is the panel fallback.
+- The quote is priced at × 1.01 and is valid for HitPay's day.
+- One 15-minute task publishes it, with an open.er-api cross-check of 2%.
+- The buffer stays at 0.5%.
+- PayNow and QR Ph run on HitPay's page, as national QR rails: an exception to ADR-022 decision 3. GCash uses its direct link.
+
+**Fork findings folded into the design.**
+- The rate's direction is pinned as `local_per_myr`, as HitPay returns it, so the price cannot invert.
+- Prices are converted after the catalog caches, so publishing a quote purges no price cache.
+- `CurrencyRateService::rate()` caches for up to 24 hours and falls back to a stored rate, so the cross-check needs a public `liveRate()`.
+- `HitPayPayoutSource` refuses any non-MYR charge, so decision 15 must ship before the first real foreign order.
+- Non-paid HitPay webhooks are acknowledged before routing, so a probe cannot become an order.
+- Alerts are throttled to once per currency per day.
+
+## 2026-12-13 — Multi-region PR 3: regions and the daily selling quote (ADR-154 2026-12-13 quote addendum; §16 item 117)
+
+**Why.** Before any price can be shown in SGD or PHP, the app needs a quote it can trust: HitPay's own daily rate, published once, read by every price. This PR builds it with no customer-facing change.
+
+**What shipped.**
+- `App\Services\Region\Region` (MY, SG, PH): currency, exponent, phone country, rounding step (S$0.01, ₱1).
+- `region_settings` (SG and PH rows): `quote_source` (`off`, `hitpay_probe`, `open_er_api`; default `off`) and `buffer_bps` (default 50).
+- `fx_quotes`: `local_per_myr` as the source returns it (1 MYR = X), source, the open.er-api cross-check rate, the buffer used, and `valid_from` / `valid_until`. `FxQuote::current()` reads the latest quote whose window holds a moment.
+- `HitPayGateway::dailyRate()`: an RM10 MYR Borderless QR request (`generate_qr`, `FXPROBE-` reference, 5-minute expiry), reads `fx_rate`, deletes the request in a `finally`, and refuses a rate in another currency. It is not on the `PaymentGateway` interface.
+- `CurrencyRateService::liveRate()`: the former private `fetchLive()`, now public. No cache and no fallback.
+- `FxQuotePublisher`, run by `app:publish-fx-quotes` (`fx-quote-publish`, every 15 minutes, CRITICAL):
+  - It probes every run from 06:00 to 08:00 MYT, once at 14:00, and on any run while the day has no quote. A new row is written only when the rate changed.
+  - A gap of more than 2% from open.er-api is not published. With open.er-api down, a move of more than 3% from the previous quote is not published.
+  - It alerts once per currency per day: on a failure, on a change at 14:00, and when a weekday rate is still yesterday's at 07:45.
+  - A failure exits non-zero, so the heartbeat shows it.
+- `Presentment::convert()`: `ceil_to_step(myr × local_per_myr × 1.01 × (1 + buffer))` in exact decimals (`brick/math`, now a direct dependency). It is not yet called by the catalog or checkout; that comes with the money core.
+- Admin: Middleware → Regions (super_admin). Each region shows its quote source, its buffer and today's quote (rate, source, cross-check gap, valid until, or "No quote: checkout closed"), with a table of recent quotes.
+
+**One design point corrected while building.** The addendum kept decision 9's intraday 2% breaker for the `open_er_api` source. It is not built. HitPay settles at the one rate it fixes from 06:00, so open.er-api's moves later in the day do not change what we receive. Repricing on them would move our price away from HitPay's rate, not towards it. The `open_er_api` source publishes on the same schedule as the probe, and decision 15's per-charge check catches a gap. ADR-154's addendum is corrected in docs PR #1071.
+
+**Verified.**
+- New tests:
+  - Presentment: worked examples, exact steps, and a property over 5,400 random prices and three rates per currency, with settled MYR ≥ price.
+  - The publisher (12 cases).
+  - The probe's currency guard.
+  - Regions API (list, update, validation, super_admin only).
+- `TaskScheduleTest` passes.
+- Admin: tsc, lint, unit tests and build.
+- On the dev DB:
+  - `app:publish-fx-quotes` with every source off does nothing.
+  - With PH on `open_er_api`, it published ₱15.363269 per RM1, valid until 06:00 MYT, and `Presentment` gave ₱156 for RM10.
+- In a browser (local admin, Playwright): the Regions screen showed both cards and the recent quote, and Save sent `{"quote_source":"off","buffer_bps":40}`.
+- Settings were reset afterwards.
+- The HitPay probe was not run here: the live key belongs to the founder's scratch runs.
+
+## 2026-12-14 — Composer advisories cleared (Laravel 13.46, predis 3.8)
+
+**Why.** `composer audit` reported 42 advisories in 8 packages. They are why the alert-only `composer` CI job has been red.
+
+**Exposure, checked read-only on prod.**
+- Prod uses predis, but only single connections (no cluster or replication), so predis's critical `AbstractAggregateConnection` injection does not reach us.
+- The Laravel advisories that do apply:
+  - `numeric` validation DoS (high)
+  - `temporarySignedRoute` expiry bypass (partner documents, ops access)
+  - validation bypasses
+- TrustProxies Forge auto-detect does not apply: we list Cloudflare's IPs explicitly.
+
+**What.** `composer update` of the eight packages, with their dependencies, all within their major versions:
+- Laravel 13.40 → 13.46 (Symfony 8.1 → 8.2)
+- predis 3.5 → 3.8
+- guzzle 7.18, psr7 2.13.7
+- commonmark 2.10.12, carbon 3.15.2
+- html5 2.13, pint 1.32.3
+
+`composer audit` is now clean, and the backend suite passes folder by folder. Pint's 54-file style backlog is unchanged and predates the upgrade; CI does not run Pint.
+## 2026-12-14 — Multi-region PR 4 scoped: four code-trace forks, one ADR correction (ADR-154 2026-12-14 addendum; §16 item 117)
+
+**Why.** PR 4, the money core, changes how an order's money is stored, compared and shown. AGENTS.md asks for a code trace before a money-critical build.
+
+**How.** Four read-only forks, one per layer: checkout and pricing; payment confirmation and settlement; downstream readers; architecture. The top findings were checked in the code: the promo inside `selling_price` (`CheckoutService` R1), and `transaction_fee` unsigned.
+
+**Found.**
+- Decision 13's identity counted the promo twice.
+- Rounding each line at mid breaks the identity by a sen (S$3.00 + S$0.01).
+- Payment amounts are compared in six separate places, all in MYR sen.
+- CHIP has no MYR guard.
+- HitPay's fee is read without its currency.
+- Settlement would flag every foreign charge.
+- The quota and voucher are applied in MYR before conversion.
+- `VoucherPreviewController` is a third price path.
+- The storefront's catalog cache needs a purge when a quote is published.
+
+**Decided** (founder, Q1–Q6):
+- Three PRs: 4a the charge on the wire, 4b checkout and booking, 4c display. Decision 15 is its own PR after 4a.
+- `selling_price` is the remainder of the MYR book.
+- No member price or voucher abroad until PR 5.
+- Payment methods per currency with fee bands, the columns renamed to `*_minor`.
+- No 30-minute grace.
+- The Next.js `catalog` purge on publish.
+
+## 2026-12-14 — Multi-region PR 4a: the charge on the wire, and payment methods per currency (ADR-154 2026-12-14 addendum; §16 item 117)
+
+**Why.** Before an order can be charged in SGD or PHP, every place that checks "was this paid?" must compare a currency as well as a number, and a payment method must belong to one currency. Nothing customer-facing changes: every region stays closed.
+
+**Built.**
+- One `Charge` value (currency, minor units). `PaymentRequest` and `PaymentWebhookEvent` carry it; each gateway's answer returns it as `data['charge']`.
+- `expectedCharge()` on `Order` (MYR `final_amount` until 4b adds the charge columns) and on both attempts. All six amount checks compare through it: the order, membership and wallet `applyPaid`, reconciliation, Re-check with CHIP and the settlement match. S$11.00 never equals RM11.00.
+- `HitPayGateway`: each channel has one currency and a mode. `paynow_a` (SGD) and `qrph_a` (PHP) ask `generate_qr` and keep the QR in `PaymentHandoff` (kind `qr`) for our own page, never HitPay's checkout (ADR-022 2026-12-14 addendum); `gcash_a` (PHP) goes by direct link; a method asked in another currency is refused before HitPay. A foreign charge's fee is not recorded (its currency is unconfirmed; decision 15's PR). CHIP refuses non-MYR.
+- `payment_methods`: `currency` (MYR on every existing row), `min_fee_minor`, `max_order_minor`, `fee_bands`; `flat_fee_sen` and `min_order_sen` renamed `*_minor` (backend, admin, storefront). The fee gross-up evaluates the band its own charged total falls in and never goes below the minimum fee; a charge above the ceiling is refused. Tests: PayNow's S$100 boundary (S$99.50 pays the upper band), QR Ph's ₱20 floor, the S$5,000 ceiling.
+- Every existing path (storefront, Membership, reseller top-up, the bot) reads MYR methods only (`offered()` and `chargeableForChannel()` default to MYR), so a foreign row cannot be charged before 4b. The one-active-row guard keys on method and currency. The public list takes `?currency=` and returns each method's fee and limits.
+- A migration adds PayNow, QR Ph and GCash on HitPay, **off**, storefront only, at HitPay's emailed rates and limits. A new `qr` category ("QR Payment") holds PayNow and QR Ph.
+
+**Moved to 4b.** `OrderDraft`'s refusal of a non-MYR reseller order: the draft has no currency until 4b adds it.
+
+**Gotchas.** The full backend suite run serially in one process ran out of memory (512M) at `GalleryImageControllerTest`, which passes alone; run by directory, all 4,936 tests pass.
+
+## 2026-12-14 — PayNow and QR Ph as our own QR: three HitPay probes (ADR-022 2026-12-14 addendum; §16 items 117, 225)
+
+**Why.** The founder does not want customers on any gateway's checkout page (as with FPX bank-direct). PR 4a had sent PayNow and QR Ph to HitPay's hosted page (ADR-022 2026-12-13 addendum).
+
+**Probes** (founder ran scratch scripts with the live HitPay key; every request unpaid and left to expire at 10 minutes):
+- HitPay's page for a QR Ph request (₱20) showed an **Email Address** field, pre-filled with the email we sent, above the QR, with a countdown near three minutes.
+- `generate_qr` on an **SGD** `paynow_online` and a **PHP** `qrph_netbank` request returns `qr_code_data` (`qr_code`, `qr_code_expiry`, `qr_image_mime`): an EMV payload, `SG.PAYNOW` and `ph.ppmi.p2m`. `qr_code_expiry` and `qr_image_mime` are empty.
+- `GET /v1/payment-requests/{id}` returns no `qr_code_data`, at 3 seconds and at 4 minutes.
+- Decoded payloads: PayNow tag 26 = UEN `201605883W`, amount not editable, **expiry `20261214143252`** (SGT) for a request created 14:24:32 with `expiry_date` 14:34:32, so 100 seconds before the request ends. QR Ph tag 28 = acquirer `CUOBPHM2XXX`, merchant `HitPay+LWFGROUPSDNBH+5816`, **`05 = 300`**, no time.
+
+**Decided** (founder): our own QR page; on a phone a "Save QR" button with steps; an expired QR starts a new order through Try Again (one attempt per order stays); HitPay is asked to confirm both lifetimes; CHIP's DuitNow QR is item 225.
+
+**Built** (in PR 4a, #1075): mode `qr` for `paynow_a` and `qrph_a`; the QR kept as a `PaymentHandoff` of kind `qr`, returned by `getPayment()`; action `PRESENT_TO_CUSTOMER / QR_STRING`; no QR fails the create. The page itself is 4c.
+
+**HitPay's answer (2026-12-14, same day, by email).** PayNow's QR is payable for about 500 seconds from generation, fixed (not the request's window: our probe's 10-minute request made its expiry look tied to the request). QR Ph's for 5 minutes. A QR cannot be regenerated for a request; a new QR is a new request, and the old one can be deleted. HitPay's advice: create the QR only when the customer is ready to pay, show our own countdown, confirm by the `payment_request.completed` webhook. The daily rate probe and QR Ph refunds are still with their team. ADR-022's 2026-12-14 addendum is corrected: a `qr` method's request will expire a little after its QR (PayNow 10 minutes, QR Ph 6), built in 4c.
+
+
+## 2026-12-14 — Multi-region PR 4b: checkout prices, charges and books a foreign order (ADR-154 2026-12-14 addenda; §16 item 117)
+
+**Why.** After 4a, a payment could carry SGD or PHP, but checkout still wrote MYR orders only. 4b lets checkout price an order in the region's currency and keep a balanced MYR book. Nothing customer-facing changes: every caller still passes Malaysia until the region routes open (PR 7).
+
+**Built.**
+- `RegionPrice` (region + current `FxQuote`): `convert()` through `Presentment`, `book()` into MYR at the quote's mid. Voucher, fee and total are each rounded half up; `selling_price` is the remainder. Malaysia is the identity. No valid quote: `RegionClosedException`, before any order row.
+- `orders`: `region` (MY), `currency` (MYR), `fx_quote_id`, `fx_rate`, and `charge_selling/promo/voucher/fee/amount_minor`, null on a Malaysian order. `Order::expectedCharge()` returns the charge set when present; `createPaymentFor()` sends the order's region as the country.
+- Profit follows the booked selling price: the platform takes the difference, the affiliate's profit and the cost stay as priced (`PricingResolution::withBookedSellingPrice()`).
+- One pricing path in `CheckoutService` for `initiate()` and `previewTotal()`; the voucher Apply button (`VoucherPreviewController`) now calls `previewTotal()` instead of pricing on its own.
+- Guards (decision 3): a foreign order prices as a guest and refuses a voucher; a payment method in another currency is refused; `OrderDraft` refuses a charge on a reseller wallet order.
+- Tests (`RegionCheckoutTest`): an SG order of RM10.00 charges S$3.36 (S$3.16 + PayNow's S$0.20 minimum) and books 1081 / 64 / 1017 sen with platform profit 117; the preview equals the order for PHP; a property test over 1,000 random charges in both currencies keeps the book balanced, the fee non-negative and `selling = cost + platform + affiliate`. Breaking the remainder rule (rounding selling on its own) fails it.
+
+**Decided while building** (ADR-154's 4b build-notes addendum): the KOL promo and its budget stay MYR (decision 13's "budget charged the booked promo" withdrawn).
+
+**Gotchas.** The full backend suite in one process still runs out of memory at `GalleryImageControllerTest` under phpunit.xml's 512M (as in 4a); with 3G all 4,945 tests pass.
+
+## 2026-12-14 — PR 4c designed: the payment window per method, our QR on the order status page, money objects (ADR-022 2026-12-14 second addendum; ADR-154 4c addendum; §16 items 117, 226)
+
+**Why.** Recapping 4c, a trace of the whole checkout found the QR could not reach the status page (it lived only in the checkout response), the payable window was one global value read in five places, the status page stopped watching at 6 minutes, and Try Again did not carry the package. The founder asked for a design that holds for every gateway, not HitPay alone.
+
+**Process.** Grilled in Malay (Q1–Q10, R1–R9), then three read-only forks stress-tested it, one per layer (backend payment window and gateways; customer surface; architecture, panel and hygiene). The top findings were checked in code: Curlec works out expiry at read time from the global value (`CurlecGateway.php:288-290`); Reverb's message limit is 10,000 bytes (`reverb.php:89`); `?package=` is read only with a Night Market card (`OrderForm.tsx:172`); the wallet sweep expires a top-up on our own clock.
+
+**Decided.** ADR-022's 2026-12-14 second addendum (ten decisions) and ADR-154's 4c addendum (three PRs, expand-contract, one price mapper), with pointer addenda in ADR-047, ADR-068, ADR-071, ADR-073, ADR-123 and ADR-151.
+
+**Corrected.** Reverb has been live in production since 2026-09-04 (build-log-archive); `OrderStatusTracker`'s "Reverb is still deferred" comment predates it and goes in 4c-2. A session assertion that Reverb was not live was wrong.
+
+**Mockup.** The founder reviewed a canvas of the QR flow (Review, QR card, Paid on the real tracker, Expired, desktop); the Paid screen was redrawn from `OrderStatusTracker`'s source.
+
+## 2026-12-15 — PR 4c-1a: a payment window per method, for every gateway (ADR-022 2026-12-14 second addendum, 2026-12-15 build notes; §16 item 117)
+
+**What shipped.** `payment_methods.payable_minutes` (default 30) and `qr_lifetime_seconds`; PayNow 10 minutes / 480 s and QR Ph 6 minutes / 300 s by migration, every other row unchanged at 30. `PaymentRequest::$payableUntil` is required and set by each caller from the method row (`PaymentMethod::payableUntil()`, found even when switched off): checkout, membership, wallet top-up (its `expires_at`), the Middleware Test and the CHIP smoke commands. CHIP sends it as `due`, HitPay as `expires_after` in whole minutes; no adapter reads the config. Orders and membership attempts keep `payment_expires_at` (Pending rows backfilled); the sweeps select by it, and a row without one falls back to `created_at` + 30. `PaymentGatewayFactory::lookup()` ends an unpaid payment at its window for a gateway that never reports expiry (Curlec, `reportsExpiry()` false); an authorized payment is in progress and is left alone. A QR method is offered on the storefront only, enforced in the read scope. Middleware → Payment Methods has a Payment window column (`PATCH …/window`).
+
+**Why.** PayNow's request must end at 10 minutes and QR Ph's at 6, and one global 30 minutes was read in five places (ADR-022 2026-12-14 second addendum).
+
+**Verified.** Full backend suite 4956/4956 (with a 3G memory limit; the 512M OOM predates this). New `PaymentWindowTest` (lookup per gateway, in-progress, window from the row, QR storefront-only, sweep selection and an end-to-end sweep that fails a Curlec order at its window). A mutation that skips the expiry rule fails it. Admin `tsc` and lint clean. Dev DB backed up and migrated (PayNow 10/480, QR Ph 6/300, no Pending row left without a window).
+
+**Gotcha.** The 2026-12-14 HitPay rows are written only where methods already exist (production), so tests create their own QR rows (`PaymentWindowTest::qrMethod()`).
+
+## 2026-12-15 — PR 4c-1b: customer money in the currency paid, our QR on the order (ADR-154 2026-12-15 build notes; §16 item 117)
+
+**What shipped.** `App\Support\Money` (one formatter, the `{minor, currency, display}` object) and `Order::chargeMoney()`. `CustomerOrderPayload` (moved out of `TrackOrderController`) adds `*_money`, `package_id`, `payment_expires_at` and `payment_qr`; the broadcast and the reseller bot read the same shape. `PaymentQr` builds the QR for any gateway's pending QR hand-off, its life from the method row; `GET /api/track-order/{n}/qr.svg` draws it (bacon), brand-scoped, only while it can be paid. The checkout response gains `final_amount_money` and `payment_qr`; the checkout and voucher previews gain `*_money`. The receipt email and the WhatsApp card show the charge's currency. `PurchaseEvent` carries a `Charge`, so Meta, TikTok and GA4 report the currency paid. Public prices (game list, hero slides, packages) gain `*_money` after their caches (MY until PR 7). A new FX quote purges the storefront catalog.
+
+**Why.** ADR-154's 4c addendum: the backend gives every amount ready to show, beside the old keys, before the storefront moves over (4c-2); then item 226 drops the old keys.
+
+**Verified.** Full backend suite 4967/4967 (3G memory). New `CustomerMoneyAndQrTest` (formats, SGD and MYR payloads, QR life and its end, no QR for a link, QR without a row lifetime, the image endpoint, broadcast size under 5,000 bytes with a QR, receipt and WhatsApp card in S$, tracking currency, the price mapper) and a publisher purge test. The storefront's Zod schemas pass unknown keys through, so the added keys break nothing before 4c-2.
+
+**Gotcha.** `RouteAccessTest` pins the public route list: a new public route must be added there.
+
+## 2026-12-15 — PR 4c-2: the storefront shows our QR and money in the currency paid (ADR-154 2026-12-15 build notes 6–9; §16 item 117)
+
+**What shipped.** `PaymentQrCard` on `/order/status/{n}` for a Pending order with `payment_qr`: amount, our QR (fetched with the brand header, shown as a blob), a countdown from `expires_at`, Save QR (PNG through a canvas, plus "press and hold" for iOS), the steps, and once the QR has ended "QR expired" with "don't pay again" and Get a new QR. `useOrderWatch` takes the polling, the load-time `checkPayment`, Reverb and resume out of `OrderStatusTracker`: it keeps polling while a Pending order's window is open (not just 6 minutes), skips a hidden tab, and asks the gateway once more when the window ends. Try Again carries the package and player (`lib/try-again.ts`); `OrderForm` reads `?package=` on its own. The status page, game page, Review, summary, game list and hero read the API's `*_money`; browser `purchase` carries its currency; `formatMoney()` groups thousands and knows S$ and ₱. The stale "Reverb is still deferred" comment is gone.
+
+**Why.** ADR-022's 2026-12-14 second addendum, decisions 6–10, and ADR-154's 4c addendum: the storefront half of 4c, after 4c-1a and 4c-1b.
+
+**Verified.** Storefront `tsc`, `eslint` (no warnings), `next build`, unit tests 122/122 (new: Try Again links, S$ and ₱, a foreign purchase's currency). In a real browser against a local API with a local SGD PayNow order: the QR card showed S$3.36 with a live QR and countdown, Payment Details read S$3.16 / + S$0.20 / S$3.36, the image is a blob on a white box (`getComputedStyle` rgb(255,255,255)), Save QR's canvas made a 17 KB PNG; with the QR aged past 480 s, `qr.svg` returned 404 and the page showed QR expired with the warning on both cards; Try Again's link opened the game page with the package picked, the Player ID filled and RM99.00 as the total. The two local test orders were deleted.
+
+**Not built.** Membership, joki and the reseller price list still convert ringgit in the browser: their APIs speak ringgit for Malaysia-only products (build note 6). Item 226 (drop the `*_sen` keys) waits for this to reach `main`.
+
+**Gotcha.** Locally the catalog's package cache is Redis (`CATALOG_PACKAGES_CACHE_STORE`), separate from `CACHE_STORE`; without Redis the game page shows no packages. A `php artisan tinker <file>` call waits on stdin and still runs the file: use `--execute` with `< /dev/null`.
+

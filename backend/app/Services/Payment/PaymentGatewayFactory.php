@@ -4,6 +4,7 @@ namespace App\Services\Payment;
 
 use App\Services\Accounting\PayoutSource;
 use App\Services\Pricing\FeeRounding;
+use Carbon\CarbonInterface;
 use Illuminate\Contracts\Container\Container;
 
 /**
@@ -63,15 +64,24 @@ final class PaymentGatewayFactory
     }
 
     /** Decision 10: whether `$gateway`'s webhook acts only on a paid event; false for an undeclared gateway. */
+    /**
+     * The gateway's answer for a payment that belongs to a record (an order,
+     * a membership attempt, a top-up), read against the record's payment
+     * window. A gateway that never reports expiry (`reportsExpiry()` false)
+     * has a still-unpaid payment ended by expiry once the window has passed
+     * (ADR-022 2026-12-14 second addendum, decision 4). Every reader that
+     * acts on an ended payment comes through here.
+     */
+    public function lookup(string $gateway, string $paymentRef, ?CarbonInterface $payableUntil): PaymentResponse
+    {
+        $answer = $this->make($gateway)->getPayment($paymentRef);
+
+        return $this->declared($gateway)?->reportsExpiry() === false ? $answer->expiredAfter($payableUntil) : $answer;
+    }
+
     public function webhookActsOnPaidOnly(string $gateway): bool
     {
-        foreach ($this->container->tagged('payment-gateway-credentials') as $declared) {
-            if ($declared->gatewayKey() === $gateway) {
-                return $declared->webhookActsOnPaidOnly();
-            }
-        }
-
-        return false;
+        return $this->declared($gateway)?->webhookActsOnPaidOnly() ?? false;
     }
 
     /** Curlec addendum, decision 14: whether `$gateway` switches its webhook off after failures; false for an undeclared gateway. */
@@ -132,5 +142,16 @@ final class PaymentGatewayFactory
         sort($keys);
 
         return $keys;
+    }
+
+    private function declared(string $gateway): ?PaymentGatewayCredentials
+    {
+        foreach ($this->container->tagged('payment-gateway-credentials') as $declared) {
+            if ($declared->gatewayKey() === $gateway) {
+                return $declared;
+            }
+        }
+
+        return null;
     }
 }

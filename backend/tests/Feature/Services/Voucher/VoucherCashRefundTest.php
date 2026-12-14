@@ -194,6 +194,26 @@ class VoucherCashRefundTest extends TestCase
         $this->refund($merged)->assertCreated()->assertJsonPath('cash_refund.amount_sen', 2000);
     }
 
+    /** ADR-116 2026-12-13 second addendum: one customer's number, typed two ways on two orders, merges. */
+    public function test_vouchers_on_one_phone_typed_two_ways_merge(): void
+    {
+        $first = $this->failedOrder(['customer_email' => 'one@example.com', 'customer_phone' => '012-345 6789', 'customer_phone_msisdn' => '60123456789']);
+        $second = $this->failedOrder(['customer_email' => 'two@example.com', 'customer_phone' => '+60123456789', 'customer_phone_msisdn' => '60123456789']);
+
+        $merged = app(VoucherService::class)->merge([$this->compensationVoucher($first)->id, $this->compensationVoucher($second)->id], 'Same customer', $this->admin->id, null);
+
+        $this->assertSame('60123456789', $merged->customer_phone_msisdn);
+    }
+
+    public function test_vouchers_with_no_shared_email_or_read_phone_never_merge(): void
+    {
+        $first = $this->failedOrder(['customer_email' => 'one@example.com', 'customer_phone' => 'unreadable', 'customer_phone_msisdn' => null]);
+        $second = $this->failedOrder(['customer_email' => 'two@example.com', 'customer_phone' => 'unreadable', 'customer_phone_msisdn' => null]);
+
+        $this->expectException(InvalidVoucherException::class);
+        app(VoucherService::class)->merge([$this->compensationVoucher($first)->id, $this->compensationVoucher($second)->id], 'Same customer', $this->admin->id, null);
+    }
+
     public function test_customer_cash_and_gift_credit_are_never_merged(): void
     {
         $cash = $this->compensationVoucher();

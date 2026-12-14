@@ -40,7 +40,7 @@ class CheckoutControllerVoucherTest extends TestCase
         $order = Order::query()->firstOrFail();
         $this->assertSame($voucher->id, $order->voucher_id);
         $this->assertSame(200, $order->voucher_discount);
-        // feeBase = 500 - 200 = 300; flat_fee_sen = 210 from activeChannel().
+        // feeBase = 500 - 200 = 300; flat_fee_minor = 210 from activeChannel().
         $this->assertSame(210, $order->transaction_fee);
         $this->assertSame(510, $order->final_amount);
         $this->assertNotNull($order->payment_ref);
@@ -54,7 +54,7 @@ class CheckoutControllerVoucherTest extends TestCase
 
     /**
      * ADR-024 decision #5 — the real gap this decision closed: a
-     * flat-fee channel (activeChannel() seeds flat_fee_sen=210) must
+     * flat-fee channel (activeChannel() seeds flat_fee_minor=210) must
      * not charge that fee at all once the gateway is skipped entirely.
      */
     public function test_full_cover_voucher_skips_gateway_and_settles_immediately(): void

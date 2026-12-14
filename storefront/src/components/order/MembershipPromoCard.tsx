@@ -1,6 +1,7 @@
 import Button from "@/components/ui/Button";
 import type { MembershipPlan } from "@/lib/membership";
 import { calculateSavings } from "@/lib/membership-savings";
+import { formatMoney, toMinor } from "@/lib/money";
 
 interface MembershipPromoCardProps {
   /** The tier this card always promotes — Tier 2 (the top tier), ADR-055 decision 2. */
@@ -41,19 +42,19 @@ export default function MembershipPromoCard({
       <p className="mb-2 font-display text-sm font-bold uppercase tracking-wide text-on-secondary-container">Membership</p>
       <p className="text-[13.5px] leading-snug text-on-secondary-container">
         Unlock <span className="font-bold">{packageName}</span> at{" "}
-        <span className="font-mono font-bold">RM{memberPriceRm.toFixed(2)}</span>
+        <span className="font-mono font-bold">{formatMoney(toMinor(memberPriceRm))}</span>
         {savings && (
           <>
             , save{" "}
             <span className="font-bold">
-              RM{savings.amountRm.toFixed(2)} ({savings.percent}%)
+              {formatMoney(toMinor(savings.amountRm))} ({savings.percent}%)
             </span>
           </>
         )}{" "}
         on every purchase.
       </p>
       <p className="mt-2 text-[12.5px] text-on-secondary-container/80">
-        Subscribe for only RM{(plan.feeSen / 100).toFixed(2)}/month.
+        Subscribe for only {formatMoney(plan.feeSen)}/month.
       </p>
       <Button href="/membership" variant="outline" size="sm" className="mt-3 w-full">
         {ctaLabel}

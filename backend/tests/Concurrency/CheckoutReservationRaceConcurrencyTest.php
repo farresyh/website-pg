@@ -68,9 +68,14 @@ class CheckoutReservationRaceConcurrencyTest extends TestCase
 
         $outcomes = $this->race($game, $package, 1000, 1200, 20, ['--membership='.$membership->id]);
 
+        // Overlapping, the second is refused at reserve (one debit, 460 left). Run one after the
+        // other, the second sees 460 left and takes it as a partial member discount (ADR-027
+        // 2026-12-07 addendum): two debits, 0 left. Either way the quota is never overspent.
         $this->assertContains('linked', $outcomes);
-        $this->assertSame(1, MembershipQuotaDebit::query()->count(), 'quota debited exactly once');
-        $this->assertSame(460, $membership->fresh()->quota_remaining_sen);
+        $debited = (int) MembershipQuotaDebit::query()->sum('amount_sen');
+        $this->assertContains(MembershipQuotaDebit::query()->count(), [1, 2]);
+        $this->assertLessThanOrEqual(1500, $debited, 'quota never overspent');
+        $this->assertSame(1500 - $debited, $membership->fresh()->quota_remaining_sen);
         $this->assertEveryLinkedOrderIsReserved();
     }
 

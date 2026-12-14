@@ -19,6 +19,7 @@ final class BlacklistService
      * specific entry matched only matters for the audit trail
      * (recordHit()), not for the checkout-blocking decision itself.
      */
+    /** `$phone` is the number as read (`PhoneNumber::canonical()`), the form phone entries are stored in. */
     public function check(?string $playerId, ?string $email, ?string $phone): ?BlacklistEntry
     {
         if ($playerId === null && $email === null && $phone === null) {

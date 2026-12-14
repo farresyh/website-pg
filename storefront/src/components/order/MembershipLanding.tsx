@@ -5,8 +5,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowDown, ArrowRight, ArrowUp, CaretDown, Check, Diamond, Star } from "@phosphor-icons/react/dist/ssr";
 import type { MembershipOffer, MembershipOfferPlan, MembershipReward } from "@/lib/membership";
-import { comparePlans, formatRm, perDayCeilingSen, rewardAmount, SPEND_DEFAULT_RM, SPEND_PICKS_RM, type PlanEstimate } from "@/lib/membership-calculator";
+import { comparePlans, perDayCeilingSen, rewardAmount, SPEND_DEFAULT_RM, SPEND_PICKS_RM, type PlanEstimate } from "@/lib/membership-calculator";
 import Button from "@/components/ui/Button";
+import { currencySymbol, formatMoney, toMinor } from "@/lib/money";
 
 /**
  * The signed-out /membership page, v3.1 (2026-12-07 design handoff). One
@@ -64,7 +65,7 @@ export default function MembershipLanding({ offer, onSignIn }: { offer: Membersh
           </p>
 
           <ol className="grid w-full grid-cols-3 gap-2 lg:flex lg:items-center lg:gap-3">
-            <HeroTile step="1 · Pay once" value={`RM${cheapest.feeRm.toFixed(2)}`} note={`+ ~${Math.round((cheapest.lowestChargeRm - cheapest.feeRm) * 100)} sen fee`} />
+            <HeroTile step="1 · Pay once" value={formatMoney(toMinor(cheapest.feeRm))} note={`+ ~${Math.round((cheapest.lowestChargeRm - cheapest.feeRm) * 100)} sen fee`} />
             <ArrowRight size={20} weight="bold" aria-hidden className="hidden shrink-0 lg:block" />
             <HeroTile step="2 · Active" value="30 DAYS" note="No auto-renew" />
             <ArrowRight size={20} weight="bold" aria-hidden className="hidden shrink-0 lg:block" />
@@ -97,7 +98,7 @@ export default function MembershipLanding({ offer, onSignIn }: { offer: Membersh
           <div className="absolute bottom-6 right-6 w-[230px] rounded-lg border-2 border-ink bg-surface-container-lowest p-3.5 text-sm neo-sm">
             <p className="font-display text-[11px] font-bold uppercase tracking-wide">{cheapest.name}, per day</p>
             <p className="mt-1.5 flex justify-between text-on-surface-variant">
-              Pay once <span className="font-mono">RM{cheapest.feeRm.toFixed(2)}</span>
+              Pay once <span className="font-mono">{formatMoney(toMinor(cheapest.feeRm))}</span>
             </p>
             <p className="flex justify-between font-semibold">
               Active <span className="font-mono text-primary-on-surface">30 days</span>
@@ -125,12 +126,12 @@ export default function MembershipLanding({ offer, onSignIn }: { offer: Membersh
                 !ownAmount && pick === spendRm ? "bg-nav text-on-nav neo-sm" : "bg-surface-container-lowest text-on-surface"
               }`}
             >
-              RM{pick}
+              {formatMoney(toMinor(pick), "MYR", { compact: true })}
             </button>
           ))}
           {ownAmount && (
             <label className="flex min-h-11 items-center gap-1 rounded-md border-2 border-ink bg-surface-container-lowest px-3 font-mono text-lg font-bold neo-sm">
-              RM
+              {currencySymbol()}
               <input
                 type="number"
                 inputMode="numeric"
@@ -139,7 +140,7 @@ export default function MembershipLanding({ offer, onSignIn }: { offer: Membersh
                 autoFocus
                 value={spendRm}
                 onChange={(e) => setSpendRm(Math.min(10000, Math.max(0, Number(e.target.value) || 0)))}
-                aria-label="Your monthly top-up in RM"
+                aria-label={`Your monthly top-up in ${currencySymbol()}`}
                 className="w-24 bg-transparent outline-none"
               />
             </label>
@@ -147,7 +148,7 @@ export default function MembershipLanding({ offer, onSignIn }: { offer: Membersh
         </div>
 
         <p className="mt-4 inline-block rounded-md border-2 border-ink bg-warning/25 px-4 py-2 text-[15px] font-semibold">
-          {best ? `Top up RM${spendRm} a month? ${best.plan.name} saves the most.` : `Top up RM${spendRm} a month? You don't need a pass yet.`}
+          {best ? `Top up ${formatMoney(toMinor(spendRm), "MYR", { compact: true })} a month? ${best.plan.name} saves the most.` : `Top up ${formatMoney(toMinor(spendRm), "MYR", { compact: true })} a month? You don't need a pass yet.`}
         </p>
 
         <div className="mt-6 grid gap-5 lg:grid-cols-3">
@@ -157,7 +158,7 @@ export default function MembershipLanding({ offer, onSignIn }: { offer: Membersh
             paidRm={spendRm}
             note="No pass fee"
             saving={
-              best === null ? <SavingBox label="RM0 pass fee" sub="Top up as usual for now" highlight /> : <SavingBox label="Save RM0.00" sub="Regular price every time" muted />
+              best === null ? <SavingBox label={`${formatMoney(0, "MYR", { compact: true })} pass fee`} sub="Top up as usual for now" highlight /> : <SavingBox label={`Save ${formatMoney(0)}`} sub="Regular price every time" muted />
             }
             action={
               <Button href="/" variant={best === null ? "primary" : "outline"} className="w-full justify-center">
@@ -249,7 +250,7 @@ export default function MembershipLanding({ offer, onSignIn }: { offer: Membersh
       {heroGone && !compareInView && !reachedEnd && (
         <div className="fixed inset-x-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-40 lg:hidden">
           <Button href="#compare" className="w-full justify-center">
-            Choose a pass · from RM{cheapest.feeRm.toFixed(2)}
+            Choose a pass · from {formatMoney(toMinor(cheapest.feeRm))}
           </Button>
         </div>
       )}
@@ -316,8 +317,8 @@ function Column({
       {quota && <p className="text-[13px] text-on-surface-variant">{quota}</p>}
       <p className="mt-2 font-display text-xs font-bold uppercase tracking-[0.08em] text-on-surface-variant">You pay</p>
       <p className="flex items-baseline gap-2.5">
-        {regularRm !== undefined && <span className="font-mono text-base font-bold text-on-surface-variant line-through">RM{regularRm}</span>}
-        <span className="font-mono text-[38px] font-bold leading-tight">{formatRm(paidRm)}</span>
+        {regularRm !== undefined && <span className="font-mono text-base font-bold text-on-surface-variant line-through">{formatMoney(toMinor(regularRm), "MYR", { compact: true })}</span>}
+        <span className="font-mono text-[38px] font-bold leading-tight">{formatMoney(toMinor(paidRm))}</span>
       </p>
       <p className="mb-3 text-[13px] text-on-surface-variant">{note}</p>
       {saving}
@@ -346,20 +347,20 @@ function PlanColumn({
   return (
     <Column
       title={plan.name}
-      description={`RM${plan.feeRm.toFixed(2)} · 30 days · -${plan.realSavingsPercent ?? 0}%`}
-      quota={`Member price on up to RM${plan.quotaRm.toFixed(0)} of top-ups`}
+      description={`${formatMoney(toMinor(plan.feeRm))} · 30 days · -${plan.realSavingsPercent ?? 0}%`}
+      quota={`Member price on up to ${formatMoney(toMinor(plan.quotaRm), "MYR", { compact: true })} of top-ups`}
       regularRm={savedRm > 0 ? spendRm : undefined}
       paidRm={paidRm}
-      note={`Includes the ${formatRm(chargeRm)} pass`}
+      note={`Includes the ${formatMoney(toMinor(chargeRm))} pass`}
       saving={
         savedRm > 0 ? (
           <SavingBox
-            label={`Save ${formatRm(savedRm)}`}
+            label={`Save ${formatMoney(toMinor(savedRm))}`}
             sub={free > 0 ? <span className="flex items-center gap-1.5"><Diamond size={13} weight="fill" /> ≈ {free.toLocaleString("en-MY")} free {reward!.unit.toLowerCase()}</span> : "on top of the pass"}
             highlight={isBest}
           />
         ) : (
-          <SavingBox label={`${formatRm(-savedRm)} more`} sub={breakEvenRm !== null ? `Pays off above RM${breakEvenRm} a month` : "Not worth it at this amount"} muted />
+          <SavingBox label={`${formatMoney(toMinor(-savedRm))} more`} sub={breakEvenRm !== null ? `Pays off above ${formatMoney(toMinor(breakEvenRm), "MYR", { compact: true })} a month` : "Not worth it at this amount"} muted />
         )
       }
       action={
@@ -373,7 +374,7 @@ function PlanColumn({
 }
 
 function faqs(plans: MembershipOfferPlan[]): { question: string; answer: React.ReactNode }[] {
-  const limits = plans.map((plan) => `RM${plan.quotaRm.toFixed(0)} with ${plan.name}`).join(" or ");
+  const limits = plans.map((plan) => `${formatMoney(toMinor(plan.quotaRm), "MYR", { compact: true })} with ${plan.name}`).join(" or ");
 
   return [
     {

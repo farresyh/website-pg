@@ -2,11 +2,12 @@
 
 namespace App\Http\Requests\Checkout;
 
-use App\Services\Payment\PaymentSurface;
 use App\Http\Requests\Joki\JokiSelectionRules;
 use App\Http\Requests\Tracking\TrackingContextRules;
 use App\Rules\ChargeablePaymentChannel;
+use App\Rules\PossiblePhone;
 use App\Services\Payment\Chip\FpxBankRedirect;
+use App\Services\Payment\PaymentSurface;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -88,7 +89,9 @@ class CreateCheckoutRequest extends FormRequest
             'package_id' => ['required', 'integer', 'exists:packages,id'],
             'customer_email' => ['required', 'email', 'max:255'],
             'customer_name' => ['required', 'string', 'max:50'], // CHIP client.full_name — keep names short
-            'customer_phone' => ['required', 'string', 'max:32'],
+            // ADR-116 2026-12-13 addendum: read in the country chosen beside it.
+            'customer_phone' => ['required', 'string', 'max:32', new PossiblePhone($this->input('customer_phone_country'))],
+            'customer_phone_country' => PossiblePhone::country(),
             // ADR-125 decision 32: nullable — a UID game's "required" is
             // CheckoutInputValidator's; a login game takes `credentials`
             // instead, and its player_id is set by the server.

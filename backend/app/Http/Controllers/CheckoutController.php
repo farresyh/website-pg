@@ -38,12 +38,16 @@ use App\Services\Order\PaymentStatus;
 use App\Services\Payment\Chip\FpxBankRedirect;
 use App\Services\Payment\PaymentGateway;
 use App\Services\Payment\PaymentGatewayFactory;
+use App\Services\Payment\PaymentQr;
 use App\Services\Payment\PaymentReconciliationService;
 use App\Services\Payment\PaymentSurface;
 use App\Services\Pricing\PaymentMethodFeeResolver;
 use App\Services\Tracking\PurchaseEvent;
 use App\Services\Tracking\TrackingContextRecorder;
 use App\Services\Voucher\InvalidVoucherException;
+use App\Support\CustomerPhone;
+use App\Support\Money;
+use App\Support\PhoneNumber;
 use App\Support\StorefrontBrand;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -154,7 +158,10 @@ class CheckoutController extends Controller
             $this->assertPlayerIdIsValidated($game, $data['player_id'], $data['server_id'] ?? null);
         }
 
-        $this->assertNotBlacklisted($data['player_id'], $data['customer_email'], $data['customer_phone'] ?? null, $request->ip());
+        // ADR-116 2026-12-13 addendum: read once here, in the country chosen; everything below uses it.
+        $customerPhone = CustomerPhone::typed($data['customer_phone'] ?? null, $data['customer_phone_country'] ?? null);
+
+        $this->assertNotBlacklisted($data['player_id'], $data['customer_email'], $customerPhone, $request->ip());
 
         // ADR-060 PR-4c: the storefront brand this request belongs to,
         // resolved from `X-Storefront-Host` by the `storefront.brand`
@@ -176,7 +183,7 @@ class CheckoutController extends Controller
         // ADR-118 V5/V6: who is buying — for a promo's new-customer rule and
         // for counting a KOL's returning customer.
         $promoCode = filled($data['promo_code'] ?? null) ? $data['promo_code'] : null;
-        $promoCustomer = PromoCustomer::at($game, $data['customer_email'], $data['customer_phone'] ?? null, $data['player_id'], $data['server_id'] ?? null);
+        $promoCustomer = PromoCustomer::at($game, $data['customer_email'], $customerPhone?->msisdn, $data['player_id'], $data['server_id'] ?? null);
         $nightMarket = $this->nightMarketOffer($request, $data, $affiliate, $game, $package, $joki !== null, $promoCode, $platformSettings);
 
         if ($promoCode !== null) {
@@ -187,7 +194,7 @@ class CheckoutController extends Controller
             $order = $this->checkout->initiate(new CheckoutRequest(
                 customerEmail: $data['customer_email'],
                 customerName: $data['customer_name'],
-                customerPhone: $data['customer_phone'] ?? null,
+                customerPhone: $customerPhone,
                 playerId: $data['player_id'],
                 serverId: $data['server_id'] ?? null,
                 costPriceSen: $package->cost_price,
@@ -274,6 +281,7 @@ class CheckoutController extends Controller
     public function previewTotal(PreviewCheckoutTotalRequest $request): JsonResponse
     {
         $data = $request->validated();
+        $previewPhone = PhoneNumber::canonical($data['customer_phone'] ?? null, $data['customer_phone_country'] ?? null);
 
         [$game, $package, $joki] = $this->sellableHere($data);
 
@@ -298,10 +306,10 @@ class CheckoutController extends Controller
                 membershipId: $membershipId,
                 voucherCode: $data['voucher_code'] ?? null,
                 customerEmail: $data['customer_email'] ?? '',
-                customerPhone: $data['customer_phone'] ?? null,
+                customerPhoneMsisdn: $previewPhone,
                 pricing: $joki?->pricing,
                 promoCode: $promoCode,
-                promoCustomer: $promoCode === null ? null : PromoCustomer::at($game, $data['customer_email'], $data['customer_phone'], $data['player_id'], $data['server_id'] ?? null),
+                promoCustomer: $promoCode === null ? null : PromoCustomer::at($game, $data['customer_email'], $previewPhone, $data['player_id'], $data['server_id'] ?? null),
                 nightMarket: $nightMarket,
             );
         } catch (InvalidVoucherException) {
@@ -317,17 +325,20 @@ class CheckoutController extends Controller
 
         return response()->json([
             // ADR-118 V4: before the promo; `promo_discount_sen` is the RM saved.
-            'selling_price_sen' => $preview->sellingPriceSen,
-            'promo_discount_sen' => $preview->promoDiscountSen,
+            // ADR-154 2026-12-14 4c addendum, decision 2: the `*_money` objects below are the
+            // same amounts in the region's currency; these `*_sen` keys go with item 226.
+            'selling_price_sen' => $preview->sellingPriceMinor,
+            'promo_discount_sen' => $preview->promoDiscountMinor,
             'member_discount_percent' => $preview->memberDiscountPercent,
-            'voucher_discount_sen' => $preview->voucherDiscountSen,
-            'transaction_fee_sen' => $preview->transactionFeeSen,
-            'final_amount_sen' => $preview->finalAmountSen,
+            'voucher_discount_sen' => $preview->voucherDiscountMinor,
+            'transaction_fee_sen' => $preview->transactionFeeMinor,
+            'final_amount_sen' => $preview->finalAmountMinor,
             // ADR-141 decision 22: the card's saving against the normal price, in RM (0 without a card).
-            'night_market_saving_sen' => $preview->nightMarketSavingSen,
+            'night_market_saving_sen' => $preview->nightMarketSavingMinor,
             // ADR-022 2026-12-11 PayLater addendum, decision 9: what each method's limit is compared with.
-            'fee_base_sen' => $preview->feeBaseSen,
+            'fee_base_sen' => $preview->feeBaseMinor,
             'channel_allowed' => $preview->channelAllowed,
+            ...$preview->money(),
         ]);
     }
 
@@ -545,8 +556,13 @@ class CheckoutController extends Controller
         return response()->json([
             'order_number' => $order->order_number,
             'final_amount' => $order->final_amount,
+            // ADR-154 2026-12-14 4c addendum, decision 2: what the customer is charged, in its currency.
+            'final_amount_money' => Money::json($order->expectedCharge()),
             'payment_status' => $order->payment_status,
             'payment_actions' => $actions,
+            // ADR-022 2026-12-14 second addendum, decision 7: the same QR the status page shows,
+            // so a replay after the QR ended never hands back a live-looking one.
+            'payment_qr' => PaymentQr::forOrder($order),
         ], $status);
     }
 
@@ -716,7 +732,7 @@ class CheckoutController extends Controller
         return [$game, $package, $this->jokiCheckout->resolve($package, (array) ($data['joki'] ?? []), $this->storefrontBrand->get())];
     }
 
-    private function assertNotBlacklisted(string $playerId, string $email, ?string $phone, ?string $ip): void
+    private function assertNotBlacklisted(string $playerId, string $email, ?CustomerPhone $phone, ?string $ip): void
     {
         if ($ip !== null && $this->velocityGuard->tooManyRecentHits($ip)) {
             throw ValidationException::withMessages([
@@ -724,13 +740,13 @@ class CheckoutController extends Controller
             ]);
         }
 
-        $entry = $this->blacklist->check($playerId, $email, $phone);
+        $entry = $this->blacklist->check($playerId, $email, $phone?->msisdn);
 
         if ($entry === null) {
             return;
         }
 
-        $this->blacklist->recordHit($entry, $playerId, $email, $phone, $ip);
+        $this->blacklist->recordHit($entry, $playerId, $email, $phone?->raw, $ip);
 
         if ($ip !== null) {
             $this->velocityGuard->recordHit($ip);

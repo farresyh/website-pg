@@ -28,6 +28,8 @@ import JokiRankStepper, { jokiStops, rankAt } from "@/components/joki/JokiRankSt
 import { CaretDoubleRight } from "@phosphor-icons/react/dist/ssr";
 import { useSiteConfig } from "@/context/SiteConfigContext";
 import { jokiQuoteMessage, withPrefill } from "@/lib/whatsapp";
+import { emptyPhone, phoneFields, savedPhone, type Phone } from "@/lib/phone";
+import { formatMoney, toMinor, moneyOr } from "@/lib/money";
 
 type Mode = "calculator" | "route";
 
@@ -58,7 +60,7 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
     name: catalog.game.name,
     category: "Joki",
     imageUrl: catalog.game.image_url,
-    priceFromRm: null,
+    priceFrom: null,
     extraField: null,
     playerValidatorEnabled: false,
     addedAt: "",
@@ -150,7 +152,7 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
   const selectedChannel = paymentChannels.find((c) => c.channelCode === channelCode) ?? null;
   const [customerEmail, setCustomerEmail] = useState("");
   const [customerName, setCustomerName] = useState("");
-  const [customerPhone, setCustomerPhone] = useState("");
+  const [customerPhone, setCustomerPhone] = useState<Phone>(emptyPhone);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
@@ -200,7 +202,7 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
         channel_code: channelCode ?? undefined,
         voucher_code: voucherCode ?? undefined,
         customer_email: voucherCode ? customerEmail : undefined,
-        customer_phone: voucherCode ? customerPhone : undefined,
+        ...(voucherCode ? phoneFields(customerPhone) : {}),
         joki: mode === "calculator" && from && to ? { from, to, is_express: isExpress } : undefined,
       })
         .then((result) => {
@@ -239,7 +241,8 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
         const parsed = JSON.parse(saved);
         if (typeof parsed.email === "string") setCustomerEmail((prev) => prev || parsed.email);
         if (typeof parsed.name === "string") setCustomerName((prev) => prev || parsed.name);
-        if (typeof parsed.phone === "string") setCustomerPhone((prev) => prev || parsed.phone);
+        const phone = savedPhone(parsed.phone, parsed.phoneCountry);
+        if (phone) setCustomerPhone((prev) => (prev.number ? prev : phone));
       }
     } catch {
       // per-visitor convenience only
@@ -252,7 +255,7 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
 
   async function handleConfirmPayment() {
     if (!purchase || !channelCode) return;
-    const contact = CheckoutContactSchema.safeParse({ customer_email: customerEmail, customer_name: customerName, customer_phone: customerPhone });
+    const contact = CheckoutContactSchema.safeParse({ customer_email: customerEmail, customer_name: customerName, ...phoneFields(customerPhone) });
     if (!contact.success) {
       setSubmitError(contact.error.issues[0]?.message ?? "Check your contact details and try again.");
       return;
@@ -299,7 +302,7 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
     }
   }
 
-  const summaryPackage: GamePackage | null = purchase ? { id: purchase.packageId, name: purchase.name, priceRm: purchase.priceRm } : null;
+  const summaryPackage: GamePackage | null = purchase ? { id: purchase.packageId, name: purchase.name, price: moneyOr(undefined, toMinor(purchase.priceRm)), priceRm: purchase.priceRm } : null;
   const accountLabel = credentialFields.find((f) => f.isIdentifier)?.label ?? "Login";
   const accountValue = loginIdentifier(credentialFields, credentials);
   const tabClass = (active: boolean) =>
@@ -339,7 +342,7 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
                 </div>
                 <div className="mt-5 border-t-2 border-ink/15 pt-4 text-center" aria-live="polite">
                   {quote ? (
-                    <p className="font-mono text-3xl font-bold text-primary-on-surface" data-testid="joki-climb-price">RM{quote.total_rm.toFixed(2)}</p>
+                    <p className="font-mono text-3xl font-bold text-primary-on-surface" data-testid="joki-climb-price">{formatMoney(toMinor(quote.total_rm))}</p>
                   ) : quoteError ? null : (
                     <p className="font-mono text-3xl font-bold text-on-surface-variant/50">RM—</p>
                   )}
@@ -363,15 +366,15 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
                       <li key={i} className="flex justify-between gap-3">
                         <span className="text-on-surface-variant">
                           {line.label}
-                          {line.stars !== null && line.rate_rm !== null && ` · ${line.stars}★ × RM${line.rate_rm}`}
+                          {line.stars !== null && line.rate_rm !== null && ` · ${line.stars}★ × ${formatMoney(toMinor(line.rate_rm), "MYR", { compact: true })}`}
                         </span>
-                        <span className="font-mono font-semibold">RM{line.amount_rm.toFixed(2)}</span>
+                        <span className="font-mono font-semibold">{formatMoney(toMinor(line.amount_rm))}</span>
                       </li>
                     ))}
                   </ul>
                   <div className="mt-2 flex justify-between border-t-2 border-ink/15 pt-2 font-display text-sm font-bold uppercase">
                     <span>Total</span>
-                    <span className="font-mono text-primary-on-surface">RM{quote.total_rm.toFixed(2)}</span>
+                    <span className="font-mono text-primary-on-surface">{formatMoney(toMinor(quote.total_rm))}</span>
                   </div>
                   {quote.cheaper_route && (
                     <button
@@ -382,14 +385,14 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
                       }}
                       className="mt-3 w-full rounded-md border-2 border-ink bg-tertiary px-3 py-2 text-left text-sm font-semibold text-on-tertiary"
                     >
-                      Cheaper: the {quote.cheaper_route.name} package is RM{quote.cheaper_route.price_rm.toFixed(2)}. Switch →
+                      Cheaper: the {quote.cheaper_route.name} package is {formatMoney(toMinor(quote.cheaper_route.price_rm))}. Switch →
                     </button>
                   )}
                 </div>
               )}
               {settings.grading_price_rm > 0 && (
                 <p className="text-xs text-on-surface-variant">
-                  Climbing into Mythic includes Mythic Grading (RM{settings.grading_price_rm}), which guarantees Mythic {settings.grading_lands_at_stars}★.
+                  Climbing into Mythic includes Mythic Grading ({formatMoney(toMinor(settings.grading_price_rm), "MYR", { compact: true })}), which guarantees Mythic {settings.grading_lands_at_stars}★.
                 </p>
               )}
             </div>
@@ -409,7 +412,7 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
                   >
                     <span className="font-display text-[13px] font-bold">{route.name}</span>
                     <span className="text-xs text-on-surface-variant">{route.from.label} → {route.to.label}</span>
-                    <span className="font-mono text-[15px] font-bold">RM{(route.price_rm ?? 0).toFixed(2)}</span>
+                    <span className="font-mono text-[15px] font-bold">{formatMoney(toMinor(route.price_rm ?? 0))}</span>
                   </button>
                 );
               })}
@@ -496,7 +499,7 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
         <div className="mx-auto flex max-w-[560px] items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="font-display text-[10px] font-bold uppercase tracking-wide text-on-surface-variant">Total</p>
-            <p className="font-mono text-lg font-bold text-primary-on-surface">RM{(preview ? preview.final_amount_sen / 100 : purchase?.priceRm ?? 0).toFixed(2)}</p>
+            <p className="font-mono text-lg font-bold text-primary-on-surface">{formatMoney(preview ? preview.final_amount_sen : toMinor(purchase?.priceRm ?? 0))}</p>
           </div>
           <Button onClick={openReview} disabled={!canPay} size="sm" className="shrink-0">
             {!paymentsEnabled ? "Unavailable" : readyForReview ? "Review & Pay" : "Complete steps"}

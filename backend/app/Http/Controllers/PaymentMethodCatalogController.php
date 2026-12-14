@@ -23,7 +23,7 @@ use Illuminate\Support\Facades\Cache;
  * own doc comment gives for staying separate from GameController.
  *
  * Returns `channel_code`, `label`, `category`, `category_label`,
- * `method_key` and `min_order_sen`, in display order. `gateway` stays
+ * `method_key` and `min_order_minor`, in display order. `gateway` stays
  * internal. `method_key` is the method's name (`tng`, `grab_paylater`),
  * which the storefront maps to its mark (ADR-022 2026-12-11 PayLater
  * addendum, decisions 10–11, revising decision 5 of the multi-gateway
@@ -31,6 +31,9 @@ use Illuminate\Support\Facades\Cache;
  *
  * `?surface=` (ADR-022 2026-12-04 addendum, decision 14) names where the
  * list is shown: storefront (the default), membership or reseller_topup.
+ * `?currency=` (ADR-154 2026-12-14 addendum, decision 4) names the charge
+ * currency, MYR by default; each method then carries its fee and limits,
+ * so the customer sees the fee at selection (decision 19).
  */
 class PaymentMethodCatalogController extends Controller
 {
@@ -39,6 +42,9 @@ class PaymentMethodCatalogController extends Controller
 
     private const CACHE_KEY = 'catalog.public.payment_methods';
 
+    /** Every currency a method can be charged in (ADR-154: `Region::currency()`). */
+    private const CURRENCIES = ['MYR', 'SGD', 'PHP'];
+
     public function index(Request $request): JsonResponse
     {
         $surface = PaymentSurface::tryFrom((string) $request->query('surface', PaymentSurface::Storefront->value));
@@ -46,8 +52,13 @@ class PaymentMethodCatalogController extends Controller
             return response()->json(['message' => 'Unknown surface.'], 422);
         }
 
+        $currency = strtoupper((string) $request->query('currency', 'MYR'));
+        if (! in_array($currency, self::CURRENCIES, true)) {
+            return response()->json(['message' => 'Unknown currency.'], 422);
+        }
+
         $channels = Cache::remember(
-            self::CACHE_KEY.'.'.$surface->value,
+            self::CACHE_KEY.'.'.$surface->value.'.'.$currency,
             self::CACHE_TTL_SECONDS,
             // Plain arrays only, never a raw Eloquent Collection/Model —
             // this app's `database` cache store corrupts a cached value
@@ -55,7 +66,7 @@ class PaymentMethodCatalogController extends Controller
             // read (see CatalogController's/HeroSlideController's own
             // doc comments for the full story).
             fn () => PaymentMethod::query()
-                ->offered($surface)
+                ->offered($surface, $currency)
                 ->get()
                 ->map(fn (PaymentMethod $method) => [
                     'channel_code' => $method->channel_code,
@@ -63,7 +74,15 @@ class PaymentMethodCatalogController extends Controller
                     'category' => $method->category,
                     'category_label' => $method->category_label,
                     'method_key' => $method->method_key,
-                    'min_order_sen' => $method->min_order_sen,
+                    'currency' => $method->currency,
+                    'min_order_minor' => $method->min_order_minor,
+                    'max_order_minor' => $method->max_order_minor,
+                    'fee' => [
+                        'percentage_rate' => (float) $method->percentage_rate,
+                        'flat_fee_minor' => $method->flat_fee_minor,
+                        'min_fee_minor' => $method->min_fee_minor,
+                        'bands' => $method->fee_bands ?? [],
+                    ],
                 ])
                 ->all(),
         );
@@ -74,7 +93,9 @@ class PaymentMethodCatalogController extends Controller
     public static function forgetCache(): void
     {
         foreach (PaymentSurface::cases() as $surface) {
-            Cache::forget(self::CACHE_KEY.'.'.$surface->value);
+            foreach (self::CURRENCIES as $currency) {
+                Cache::forget(self::CACHE_KEY.'.'.$surface->value.'.'.$currency);
+            }
         }
         NextRevalidation::purge(); // ADR-071 PR2
     }

@@ -41,6 +41,12 @@ final class ChipCredentialResolver implements PaymentGatewayCredentials
         return 'upload';
     }
 
+    /** CHIP ends a purchase at its `due` and reports it. */
+    public function reportsExpiry(): bool
+    {
+        return true;
+    }
+
     public function webhookActsOnPaidOnly(): bool
     {
         return false;

@@ -34,7 +34,7 @@ class ResellerWalletTopupConcurrencyTest extends TestCase
     {
         PaymentMethod::query()->create([
             'channel_code' => 'fpx', 'label' => 'FPX', 'category' => 'fpx', 'gateway' => 'chip',
-            'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_sen' => 100,
+            'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_minor' => 100,
         ]);
 
         $reseller = Reseller::query()->create(['business_name' => 'Race Test Reseller', 'is_active' => true, 'reseller_tier_id' => ResellerTier::query()->create(['name' => 'Gold', 'markup_percent' => 5, 'is_active' => true, 'sort_order' => 1])->id]);
@@ -92,7 +92,7 @@ class ResellerWalletTopupConcurrencyTest extends TestCase
     {
         PaymentMethod::query()->create([
             'channel_code' => 'fpx', 'label' => 'FPX', 'category' => 'fpx', 'gateway' => 'chip',
-            'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_sen' => 100,
+            'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_minor' => 100,
         ]);
         $admin = AdminUser::factory()->superAdmin()->create();
         $reseller = Reseller::query()->create(['business_name' => 'Cap Race', 'is_active' => true, 'balance_cap_sen' => 300_000, 'reseller_tier_id' => ResellerTier::query()->create(['name' => 'Gold', 'markup_percent' => 5, 'is_active' => true, 'sort_order' => 1])->id]);

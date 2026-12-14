@@ -1,12 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Check, Copy, WhatsappLogo, GameController, User, CreditCard } from "@phosphor-icons/react/dist/ssr";
-import { ApiError } from "@/lib/api-client";
-import { getEcho } from "@/lib/echo";
 import { claimPurchaseHere, track } from "@/lib/tracking/track";
-import { useReconcileOnResume } from "@/lib/useReconcileOnResume";
-import { checkOrderPayment, trackOrder, TrackedOrderSchema, type TrackedOrder } from "@/lib/track-order";
+import { useOrderWatch } from "@/lib/useOrderWatch";
+import type { TrackedOrder } from "@/lib/track-order";
+import { tryAgainHref } from "@/lib/try-again";
 import { useSiteConfig } from "@/context/SiteConfigContext";
 import { withPrefill } from "@/lib/whatsapp";
 import Button from "@/components/ui/Button";
@@ -14,32 +13,8 @@ import StatusBadge from "@/components/order/StatusBadge";
 import { formatDisplayTime } from "@/lib/display-time";
 import RateOrderModal from "@/components/order/RateOrderModal";
 import BuyerPromoCard from "@/components/order/BuyerPromoCard";
-
-// ADR-047 decision 1/4: Reverb push (subscribed below) is the primary
-// path once it's deployed; this poll is the fallback for when the
-// WebSocket never connects (misconfigured env, a blocking network) or a
-// push is missed.
-//
-// ADR-071 PR3 — adaptive cadence, since Reverb is still deferred in
-// production (ADR-071 PR4): a fresh delivery usually resolves in the
-// first minute, so poll fast then, then back off. The first-minute
-// cadence stays below the track-order endpoint's 20/minute throttle.
-const MAX_WATCH_MS = 6 * 60_000; // ~6 minutes total, unchanged
-function nextPollDelay(elapsedMs: number): number {
-  if (elapsedMs < 60_000) return 4_000; // first minute — the common case
-  if (elapsedMs < 180_000) return 10_000; // 1–3 minutes
-  return 20_000; // 3–6 minutes
-}
-
-function retryAfterDelay(value: string | null): number {
-  if (value !== null) {
-    const seconds = Number(value);
-    const delay = Number.isFinite(seconds) ? seconds * 1_000 : Date.parse(value) - Date.now();
-    if (Number.isFinite(delay)) return Math.max(4_000, delay);
-  }
-  // A missing/unreadable header must not recreate a tight 429 loop.
-  return 60_000;
-}
+import PaymentQrCard from "@/components/order/PaymentQrCard";
+import { formatIn, moneyOr, type Money } from "@/lib/money";
 
 type StageState = "done" | "active" | "pending" | "failed";
 
@@ -111,29 +86,12 @@ function deriveStages(order: TrackedOrder): Stage[] {
   ];
 }
 
-function isTerminal(order: TrackedOrder): boolean {
-  return (
-    order.payment_status === "failed" ||
-    order.delivery_status === "delivered" ||
-    order.delivery_status === "failed" ||
-    order.delivery_status === "partially_delivered"
-  );
-}
-
 export default function OrderStatusTracker({ orderNumber }: { orderNumber: string }) {
   const { supportHref, branding } = useSiteConfig();
   const storeName = branding.storeName;
-  const [order, setOrder] = useState<TrackedOrder | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const watchStartedAt = useRef(0);
+  const { order, setOrder, error, loading, confirming } = useOrderWatch(orderNumber);
   const [rateModalDismissed, setRateModalDismissed] = useState(false);
   const [copied, setCopied] = useState(false);
-  // ADR-110 2026-10-29 addendum: CHIP's failure_redirect lands here. An unpaid
-  // order is checked with CHIP once per page open; until the server answers we
-  // say "confirming", never "failed".
-  const [confirming, setConfirming] = useState(false);
-  const paymentChecked = useRef(false);
 
   function handleCopy() {
     if (!order?.order_number) return;
@@ -141,45 +99,6 @@ export default function OrderStatusTracker({ orderNumber }: { orderNumber: strin
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   }
-
-  useEffect(() => {
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout>;
-    watchStartedAt.current = Date.now();
-
-    async function poll() {
-      try {
-        const result = await trackOrder(orderNumber);
-        if (cancelled) return;
-        setOrder(result);
-        setError(null);
-        setLoading(false);
-
-        const elapsed = Date.now() - watchStartedAt.current;
-        if (!isTerminal(result) && elapsed < MAX_WATCH_MS) {
-          timer = setTimeout(poll, nextPollDelay(elapsed));
-        }
-      } catch (err) {
-        if (cancelled) return;
-        if (err instanceof ApiError && err.status === 429) {
-          // Other tabs or visitors behind the same IP can still hit the
-          // shared throttle. Keep the last good status (or loading state)
-          // and retry after the server's window instead of showing a
-          // permanent error that requires a page refresh.
-          timer = setTimeout(poll, retryAfterDelay(err.retryAfter));
-          return;
-        }
-        setError(err instanceof ApiError ? err.message : "Something went wrong. Try again in a moment.");
-        setLoading(false);
-      }
-    }
-
-    poll();
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [orderNumber]);
 
   // ADR-151 decision 7: `purchase` from the browser that checked out only
   // (its Confirm Pay marker), once. Value and items come from the server's
@@ -197,69 +116,15 @@ export default function OrderStatusTracker({ orderNumber }: { orderNumber: strin
         packageName: order.package_name ?? undefined,
         kind: marker.kind,
       },
-      valueRm: order.final_amount / 100,
+      // What was paid, in its currency (Meta, TikTok and GA4 take any currency).
+      valueRm: moneyOr(order.final_amount_money, order.final_amount).minor / 100,
+      currency: moneyOr(order.final_amount_money, order.final_amount).currency,
       coupon: marker.coupon,
       orderNumber: order.order_number,
     });
     // Fires on the paid transition; `order` itself changes on every poll.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paid]);
-
-  useEffect(() => {
-    if (!order || order.payment_status !== "pending" || paymentChecked.current) return;
-    paymentChecked.current = true;
-    setConfirming(true);
-    // No cleanup on purpose: `order` changes on every poll, which would cancel this
-    // answer; a state update after unmount is harmless.
-    checkOrderPayment(orderNumber)
-      .then(setOrder)
-      .catch(() => {}) // the poll above still shows the order as it is
-      .finally(() => setConfirming(false));
-  }, [order, orderNumber]);
-
-  // ADR-047 decisions 1/2 — public channel keyed by the order's own
-  // order_number (guest checkout, ADR-011, no auth possible or needed —
-  // see OrderStatusUpdated.php's own doc comment for why this is safe).
-  // Skipped entirely when Reverb isn't configured for this environment
-  // (E2E's throwaway backend, a preview deploy that hasn't set the
-  // NEXT_PUBLIC_REVERB_* vars yet) — the poll loop above is a complete
-  // fallback on its own, this is purely an enhancement on top of it.
-  useEffect(() => {
-    if (!process.env.NEXT_PUBLIC_REVERB_APP_KEY) return;
-
-    const channelName = `order.${orderNumber}`;
-    const channel = getEcho().channel(channelName);
-
-    channel.listen(".order.status.updated", (payload: unknown) => {
-      const parsed = TrackedOrderSchema.safeParse(payload);
-      if (parsed.success) {
-        setOrder(parsed.data);
-        setError(null);
-        setLoading(false);
-      }
-    });
-
-    return () => {
-      getEcho().leave(channelName);
-    };
-  }, [orderNumber]);
-
-  // ADR-047 2026-09-28 addendum — closes the gap the poll loop above
-  // and the push subscription above it both leave open once an order
-  // is "terminal" (poll stops, per isTerminal()) or the 6-minute watch
-  // window has lapsed: from that point on, a status change (e.g. an
-  // admin resend reviving a failed order) is 100% dependent on one
-  // WebSocket delivery arriving with no replay. Fires a best-effort,
-  // silent-on-failure refetch — never touches loading/error state — so
-  // a customer who left this tab in the background, or whose
-  // connection blipped, sees the true status the moment they come back
-  // to it instead of needing a hard refresh.
-  const reconcile = useCallback(() => {
-    trackOrder(orderNumber)
-      .then((result) => setOrder(result))
-      .catch(() => {});
-  }, [orderNumber]);
-  useReconcileOnResume(reconcile);
 
   if (loading) return <p className="text-sm text-on-surface-variant">Loading order…</p>;
   if (error) return <p className="rounded-md border-2 border-ink bg-surface-container p-4 text-sm text-on-surface-variant">{error}</p>;
@@ -284,6 +149,12 @@ export default function OrderStatusTracker({ orderNumber }: { orderNumber: strin
   const isLoginOrder = order.fulfilment_kind === "login";
   // ADR-126: a joki order is a login order played over days, not a top-up.
   const joki = order.joki ?? null;
+  // ADR-022 2026-12-14 second addendum, decision 10: Try Again lands on the game
+  // page with the package and player filled in (ADR-123's prefill), and the
+  // customer reviews again at today's price. A login game never carries its
+  // identifier in a URL (ADR-125); joki starts at /joki.
+  const retryHref = !order.game ? null : joki ? "/joki" : tryAgainHref(order);
+  const qr = order.payment_status === "pending" ? (order.payment_qr ?? null) : null;
   const helpCopy = isPartial
     ? {
         heading: "Part of Your Order Couldn't Be Completed",
@@ -293,6 +164,10 @@ export default function OrderStatusTracker({ orderNumber }: { orderNumber: strin
     ? { heading: "Payment Not Completed", body: "Nothing was charged for this order. Start a new order to try again, or contact our Customer Support team on WhatsApp if you need a hand." }
     : hasFailure
     ? { heading: "Need Help With This Order?", body: "Contact our Customer Support team directly via WhatsApp for a manual check." }
+    : qr?.payload
+      ? { heading: "Paying by QR", body: "Scan the QR to pay. This page turns to Paid by itself once your bank confirms. Paid but it hasn't updated after a few minutes? Contact our Customer Support team on WhatsApp." }
+    : qr
+      ? { heading: "QR Expired", body: "Paid just before it expired? Don't pay again: this page turns to Paid within a few minutes. If it doesn't, contact our Customer Support team on WhatsApp." }
     : !isPaid
       ? { heading: "Having an Issue with Your Order?", body: "Paid but this page hasn't updated? Contact our Customer Support team directly via WhatsApp." }
       : isDelivered
@@ -307,7 +182,6 @@ export default function OrderStatusTracker({ orderNumber }: { orderNumber: strin
           };
   const showRateModal = order.delivery_status === "delivered" && !order.has_review && !rateModalDismissed;
 
-  const rm = (sen: number) => `RM${(sen / 100).toFixed(2)}`;
   const hasContact =
     order.customer_name_masked || order.customer_email_masked || order.customer_phone_masked;
 
@@ -355,6 +229,9 @@ export default function OrderStatusTracker({ orderNumber }: { orderNumber: strin
             </div>
           </div>
         )}
+
+        {/* ADR-022 2026-12-14 second addendum, decision 8: our own QR, where the delivered banner sits. */}
+        {qr && <PaymentQrCard orderNumber={order.order_number} qr={qr} tryAgainHref={retryHref} />}
 
         {/* Reference + status + stage tracker */}
         <div className="flex flex-col gap-5 rounded-lg border-2 border-ink bg-surface-container-lowest p-6 neo">
@@ -458,18 +335,18 @@ export default function OrderStatusTracker({ orderNumber }: { orderNumber: strin
               <div className="flex-1">
                 {order.payment_method && <DetailRow k="Method" v={order.payment_method_label ?? order.payment_method} />}
                 {/* ADR-118: listed before the promo, as checkout showed it. */}
-                <DetailRow k="Package Price" v={rm(order.selling_price + order.promo_discount)} mono />
-                {order.promo_discount > 0 && <DetailRow k="Promo" v={`− ${rm(order.promo_discount)}`} mono />}
-                <DetailRow k="Transaction Fee" v={`+ ${rm(order.transaction_fee)}`} mono />
+                <DetailRow k="Package Price" v={packagePrice(order)} mono />
+                {order.promo_discount > 0 && <DetailRow k="Promo" v={`− ${shown(order.promo_discount_money, order.promo_discount)}`} mono />}
+                <DetailRow k="Transaction Fee" v={`+ ${shown(order.transaction_fee_money, order.transaction_fee)}`} mono />
                 {order.voucher_discount > 0 && (
-                  <DetailRow k="Voucher Deduction" v={`− ${rm(order.voucher_discount)}`} mono />
+                  <DetailRow k="Voucher Deduction" v={`− ${shown(order.voucher_discount_money, order.voucher_discount)}`} mono />
                 )}
               </div>
               <div className="border-2 border-ink bg-surface-container-high p-4 text-center md:min-w-[150px] md:text-right">
                 <span className="block text-[11px] font-display font-bold uppercase tracking-wide text-on-surface-variant">
                   {isPaid ? "Amount Paid" : "Amount Due"}
                 </span>
-                <span className="block font-mono text-headline-md font-bold text-primary-on-surface">{rm(order.final_amount)}</span>
+                <span className="block font-mono text-headline-md font-bold text-primary-on-surface">{shown(order.final_amount_money, order.final_amount)}</span>
               </div>
             </div>
           </div>
@@ -511,7 +388,7 @@ export default function OrderStatusTracker({ orderNumber }: { orderNumber: strin
         })()}
         {order.game && (
           <Button
-            href={paymentFailed && joki ? "/joki" : `/order/${order.game.slug}`}
+            href={paymentFailed && retryHref ? retryHref : `/order/${order.game.slug}`}
             variant={primaryAction === "buy-again" || primaryAction === "try-again" ? "primary" : "outline"}
             className="justify-center"
           >
@@ -521,6 +398,17 @@ export default function OrderStatusTracker({ orderNumber }: { orderNumber: strin
       </div>
     </div>
   );
+}
+
+/** An amount as the API shows it, in the currency paid (ADR-154 2026-12-14 4c addendum). */
+function shown(money: Money | undefined, sen: number): string {
+  return moneyOr(money, sen).display;
+}
+
+/** The listed price, before the promo (ADR-118), as checkout showed it. */
+function packagePrice(order: TrackedOrder): string {
+  const selling = moneyOr(order.selling_price_money, order.selling_price);
+  return formatIn(selling.currency, selling.minor + moneyOr(order.promo_discount_money, order.promo_discount).minor);
 }
 
 function DetailCard({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {

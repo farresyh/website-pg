@@ -149,7 +149,7 @@ class Adr094ComboConsumingChannelsTest extends TestCase
         $combo = $this->comboPackage();
         PaymentMethod::query()->create([
             'channel_code' => 'FPX_ABMB', 'label' => 'Test Channel', 'category' => 'fpx', 'gateway' => 'chip',
-            'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_sen' => 210,
+            'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_minor' => 210,
         ]);
         $gateway = new class implements PaymentGateway
         {
@@ -199,7 +199,7 @@ class Adr094ComboConsumingChannelsTest extends TestCase
         // exact key set, not just individually missing paths, is the
         // strongest form of "nothing new ever leaks here."
         $this->assertSame(
-            ['order_number', 'final_amount', 'payment_status', 'payment_actions'],
+            ['order_number', 'final_amount', 'final_amount_money', 'payment_status', 'payment_actions', 'payment_qr'],
             array_keys($response->json()),
         );
 

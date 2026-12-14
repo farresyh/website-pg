@@ -1185,7 +1185,7 @@ final class ReportService
             ->whereNotNull('attributed_promo_code_id')->whereNull('promo_code_id')
             ->where('is_test', false)->where('payment_status', PaymentStatus::Paid->value)
             ->with(['game:id,family', 'voucherRedemption.voucher'])
-            ->get(['id', 'game_id', 'customer_email', 'customer_phone', 'player_id', 'server_id', 'paid_at', 'attributed_promo_code_id', 'selling_price'])
+            ->get(['id', 'game_id', 'customer_email', 'customer_phone_msisdn', 'player_id', 'server_id', 'paid_at', 'attributed_promo_code_id', 'selling_price'])
             // ADR-153 decision 11: coming back on a marketing voucher alone is not a return.
             ->filter(fn (Order $o) => $o->selling_price - $o->marketingVoucherPaidSen() > 0)
             ->groupBy('attributed_promo_code_id');
@@ -1292,7 +1292,7 @@ final class ReportService
         $orders = $this->scopedOrders(null, null, null)
             ->whereIn('attributed_promo_code_id', $codes->keys())
             ->with('game:id,family')
-            ->select(['id', 'order_number', 'game_id', 'customer_email', 'customer_phone', 'player_id', 'server_id', 'paid_at', 'promo_code_id', 'attributed_promo_code_id'])
+            ->select(['id', 'order_number', 'game_id', 'customer_email', 'customer_phone', 'customer_phone_msisdn', 'player_id', 'server_id', 'paid_at', 'promo_code_id', 'attributed_promo_code_id'])
             ->selectRaw(Order::netSalesSql().' as net_sales_sen')
             ->get()
             ->keyBy('id');

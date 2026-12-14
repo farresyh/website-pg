@@ -96,6 +96,7 @@ use App\Http\Controllers\Middleware\PendingPriceChangeController;
 use App\Http\Controllers\Middleware\PlayerRegionMappingController;
 use App\Http\Controllers\Middleware\PlayerValidatorProfileController;
 use App\Http\Controllers\Middleware\PriceSyncController;
+use App\Http\Controllers\Middleware\RegionController;
 use App\Http\Controllers\Middleware\RequestLogController;
 use App\Http\Controllers\Middleware\SandboxOrderController;
 use App\Http\Controllers\Middleware\SellerOptimizerController;
@@ -275,6 +276,8 @@ Route::get('/partner-documents/{document}/file', [PartnerApplicationController::
 // the storefront it was placed on (see Order::scopeForStorefrontBrand).
 Route::get('/track-order/{orderNumber}', [TrackOrderController::class, 'show'])->middleware(['throttle:20,1,track-order', 'storefront.brand']);
 Route::post('/track-order/{orderNumber}/check-payment', [TrackOrderController::class, 'checkPayment'])->middleware(['throttle:10,1,check-payment', 'storefront.brand']);
+// ADR-022 2026-12-14 second addendum, decision 7: our own QR's image, while it can be paid.
+Route::get('/track-order/{orderNumber}/qr.svg', [TrackOrderController::class, 'qr'])->middleware(['throttle:20,1,track-order-qr', 'storefront.brand']);
 
 // ADR-053 (REV-1..5) — public guest review submission, same
 // order_number-as-proof-of-ownership trust model as track-order above.
@@ -921,6 +924,12 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::get('/fx-rates', [CurrencyRateController::class, 'index']);
     });
 
+    // ADR-154 2026-12-13 quote addendum: each foreign region's quote source and buffer, and its selling quote.
+    Route::middleware('admin.role:super_admin')->prefix('middleware/regions')->group(function () {
+        Route::get('/', [RegionController::class, 'index']);
+        Route::put('/{region}', [RegionController::class, 'update']);
+    });
+
     // ADR-028 + its 2026-08-22 addendum — Store Branding / Footer
     // Settings / Platform Settings, the three Settings-screen tabs.
     // Super Admin only, same tier as Price Sync/Payment Methods (both
@@ -1332,6 +1341,7 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::patch('/{payment_method}/status', [PaymentMethodController::class, 'updateStatus']);
         Route::patch('/{payment_method}/fee', [PaymentMethodController::class, 'updateFee']);
         Route::patch('/{payment_method}/surfaces', [PaymentMethodController::class, 'updateSurfaces']);
+        Route::patch('/{payment_method}/window', [PaymentMethodController::class, 'updateWindow']);
         Route::post('/{payment_method}/test', [PaymentMethodController::class, 'test']);
     });
 

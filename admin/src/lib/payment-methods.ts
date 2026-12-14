@@ -17,9 +17,14 @@ export interface PaymentMethod {
   gateway: string;
   is_active: boolean;
   percentage_rate: string; // decimal cast serializes as a string
-  flat_fee_sen: number;
+  flat_fee_minor: number;
   /** Decision 6: the least fee base (after discounts, before the fee) this method takes; 0 = none. */
-  min_order_sen: number;
+  min_order_minor: number;
+  /** ADR-154 2026-12-14 addendum, decision 4: the row's charge currency; every *_minor amount is in it. */
+  currency: string;
+  min_fee_minor: number;
+  max_order_minor: number | null;
+  fee_bands: { from_minor: number; percentage_rate: number; flat_fee_minor: number }[] | null;
   requires_issuer: boolean;
   last_tested_at: string | null;
   last_test_result: string | null;
@@ -27,6 +32,10 @@ export interface PaymentMethod {
   offered_storefront: boolean;
   offered_membership: boolean;
   offered_reseller_topup: boolean;
+  /** ADR-022 2026-12-14 second addendum, decision 1: how long a payment on this method may be paid. */
+  payable_minutes: number;
+  /** How long its QR lives when we show it ourselves; null = not shown as our QR (storefront only, decision 9). */
+  qr_lifetime_seconds: number | null;
 }
 
 export type PaymentSurfaceField = "offered_storefront" | "offered_membership" | "offered_reseller_topup";
@@ -64,10 +73,17 @@ export function updatePaymentMethodStatus(id: number, isActive: boolean) {
   });
 }
 
-export function updatePaymentMethodFee(id: number, percentageRate: number, flatFeeSen: number, minOrderSen: number) {
+export function updatePaymentMethodFee(id: number, percentageRate: number, flatFeeMinor: number, minOrderMinor: number) {
   return apiFetch<PaymentMethod>(`/api/middleware/payment-methods/${id}/fee`, {
     method: "PATCH",
-    body: { percentage_rate: percentageRate, flat_fee_sen: flatFeeSen, min_order_sen: minOrderSen },
+    body: { percentage_rate: percentageRate, flat_fee_minor: flatFeeMinor, min_order_minor: minOrderMinor },
+  });
+}
+
+export function updatePaymentMethodWindow(id: number, payableMinutes: number, qrLifetimeSeconds: number | null) {
+  return apiFetch<PaymentMethod>(`/api/middleware/payment-methods/${id}/window`, {
+    method: "PATCH",
+    body: { payable_minutes: payableMinutes, qr_lifetime_seconds: qrLifetimeSeconds },
   });
 }
 
@@ -82,4 +98,21 @@ export function testPaymentMethod(id: number) {
   return apiFetch<PaymentMethod>(`/api/middleware/payment-methods/${id}/test`, {
     method: "POST",
   });
+}
+
+/** A row's amount in its own currency: "RM1.00", "SGD 0.20". */
+export function formatMethodMinor(minor: number, currency: string): string {
+  return `${currency === "MYR" ? "RM" : `${currency} `}${(minor / 100).toFixed(2)}`;
+}
+
+/** The parts of a fee that only some rows have (minimum fee, ceiling, bands), for display; empty when none. */
+export function feeLimitsSummary(method: PaymentMethod): string {
+  const money = (minor: number) => formatMethodMinor(minor, method.currency);
+  return [
+    method.min_fee_minor > 0 ? `min fee ${money(method.min_fee_minor)}` : null,
+    method.max_order_minor !== null ? `max ${money(method.max_order_minor)}` : null,
+    ...(method.fee_bands ?? []).map((b) => `from ${money(b.from_minor)}: ${b.percentage_rate}% + ${b.flat_fee_minor}¢`),
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }

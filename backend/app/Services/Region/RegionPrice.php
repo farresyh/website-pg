@@ -1,0 +1,150 @@
+<?php
+
+namespace App\Services\Region;
+
+use App\Models\FxQuote;
+use App\Services\Currency\Presentment;
+use App\Services\Order\OrderCharge;
+use App\Services\Payment\Charge;
+use App\Services\Pricing\CheckoutTotal;
+use App\Services\Pricing\PricingResolution;
+use App\Support\Money;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
+use Carbon\CarbonInterface;
+
+/**
+ * ADR-154 2026-12-14 addendum, decisions 1–2 (PR 4b): one region priced with
+ * one quote. It converts a MYR price into the customer's currency and books
+ * the customer's total back into MYR. Checkout goes through it for every
+ * order; Malaysia is the identity, so a Malaysian order is priced and booked
+ * exactly as before.
+ *
+ * The book (decision 2): the voucher, fee and total are each the charge at
+ * the quote's mid, rounded half up, and `selling_price` is the remainder, so
+ * `final_amount = selling_price − voucher_discount + transaction_fee` holds
+ * to the sen. The fee is never the remainder: it is unsigned.
+ */
+final readonly class RegionPrice
+{
+    private function __construct(
+        public Region $region,
+        private ?FxQuote $quote,
+    ) {}
+
+    public static function malaysia(): self
+    {
+        return new self(Region::MY, null);
+    }
+
+    /**
+     * The current quote prices every order, preview and checkout alike; no
+     * quote id ever comes from the client (decision 5).
+     *
+     * @throws RegionClosedException a foreign region with no valid quote
+     */
+    public static function at(Region $region, CarbonInterface $at): self
+    {
+        if ($region === Region::MY) {
+            return self::malaysia();
+        }
+
+        return new self($region, FxQuote::current($region->currency(), $at) ?? throw RegionClosedException::noQuote($region));
+    }
+
+    public function currency(): string
+    {
+        return $this->region->currency();
+    }
+
+    public function isForeign(): bool
+    {
+        return $this->quote !== null;
+    }
+
+    /** A MYR price in the customer's minor units (`Presentment`, the only conversion). */
+    public function convert(int $myrSen): int
+    {
+        return $this->quote === null
+            ? $myrSen
+            : Presentment::convert($myrSen, $this->region, (string) $this->quote->local_per_myr, $this->quote->buffer_bps);
+    }
+
+    /**
+     * A public MYR price as the API's money object in this region's currency
+     * (ADR-154 2026-12-14 4c addendum, decision 3). Called after a cache, so
+     * the caches stay MYR.
+     *
+     * @return array{minor: int, currency: string, display: string}
+     */
+    public function money(int $myrSen): array
+    {
+        return Money::json(new Charge($this->currency(), $this->convert($myrSen)));
+    }
+
+    /**
+     * Beside every `*_sen` price in a public row, its `*_money` object, in
+     * this region's currency. Keys missing from the row are skipped.
+     *
+     * @param  array<string, mixed>  $row
+     * @param  list<string>  $senKeys
+     * @return array<string, mixed>
+     */
+    public function withMoney(array $row, array $senKeys): array
+    {
+        foreach ($senKeys as $key) {
+            if (isset($row[$key]) && is_int($row[$key])) {
+                $row[substr($key, 0, -4).'_money'] = $this->money($row[$key]);
+            }
+        }
+
+        return $row;
+    }
+
+    /**
+     * @param  PricingResolution  $pricing  the MYR pricing the charge was converted from (after the promo)
+     * @param  CheckoutTotal  $charge  the customer's total in this region's minor units
+     * @param  int  $listedMyrSen  the selling price before the promo, for the charge's promo line
+     */
+    public function book(PricingResolution $pricing, CheckoutTotal $charge, int $listedMyrSen): RegionBooking
+    {
+        if ($this->quote === null) {
+            return new RegionBooking($pricing, $charge->voucherDiscount, $charge->transactionFee, $charge->finalAmount, null);
+        }
+
+        $finalSen = $this->toSen($charge->finalAmount);
+        $feeSen = $this->toSen($charge->transactionFee);
+        $voucherSen = $this->toSen($charge->voucherDiscount);
+
+        return new RegionBooking(
+            pricing: $pricing->withBookedSellingPrice($finalSen - $feeSen + $voucherSen),
+            voucherDiscountSen: $voucherSen,
+            transactionFeeSen: $feeSen,
+            finalAmountSen: $finalSen,
+            charge: new OrderCharge(
+                region: $this->region->value,
+                currency: $this->currency(),
+                fxQuoteId: $this->quote->id,
+                fxRate: (string) $this->quote->local_per_myr,
+                sellingMinor: $charge->sellingPrice,
+                promoMinor: $this->convert($listedMyrSen) - $charge->sellingPrice,
+                voucherMinor: $charge->voucherDiscount,
+                feeMinor: $charge->transactionFee,
+                amountMinor: $charge->finalAmount,
+            ),
+        );
+    }
+
+    /** Local minor units at the quote's mid, in sen: MPERS 30.7, the spot rate on the day (decision 13). */
+    private function toSen(int $localMinor): int
+    {
+        return BigDecimal::of($localMinor)
+            ->multipliedBy(100)
+            ->dividedBy(
+                BigDecimal::of((string) $this->quote->local_per_myr)->multipliedBy(BigDecimal::ten()->power($this->region->exponent())),
+                0,
+                RoundingMode::HalfUp,
+            )
+            ->toInt();
+    }
+}

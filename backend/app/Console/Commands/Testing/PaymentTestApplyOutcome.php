@@ -3,6 +3,7 @@
 namespace App\Console\Commands\Testing;
 
 use App\Models\Order;
+use App\Services\Payment\Charge;
 use App\Services\Payment\OrderPaymentOutcomeService;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -23,7 +24,7 @@ class PaymentTestApplyOutcome extends Command
             $order = Order::query()->findOrFail((int) $this->argument('orderId'));
 
             $outcome = $this->argument('status') === 'paid'
-                ? $outcomes->applyPaid($order, (int) $this->argument('amountSen'))
+                ? $outcomes->applyPaid($order, Charge::myr((int) $this->argument('amountSen')))
                 : $outcomes->applyFailed($order);
 
             file_put_contents($this->argument('resultFile'), $outcome->name);

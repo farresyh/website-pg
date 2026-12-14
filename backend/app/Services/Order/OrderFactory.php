@@ -92,7 +92,8 @@ final class OrderFactory
                 'is_test' => $draft->isTest,
                 'customer_email' => $draft->customerEmail,
                 'customer_name' => $draft->customerName,
-                'customer_phone' => $draft->customerPhone,
+                'customer_phone' => $draft->customerPhone?->raw,
+                'customer_phone_msisdn' => $draft->customerPhone?->msisdn,
                 'player_id' => $draft->playerId,
                 'server_id' => $draft->serverId,
                 'game_id' => $draft->gameId,
@@ -132,7 +133,8 @@ final class OrderFactory
                 'payment_gateway' => $draft->paymentGateway,
                 'channel_code' => $draft->channelCode,
                 'placed_via' => $draft->placedVia->value,
-            ]);
+                // ADR-154 decision 12: a foreign order's charge set; a Malaysian order keeps the column defaults.
+            ] + ($draft->charge?->columns() ?? []));
         } catch (UniqueConstraintViolationException $e) {
             // Laravel's own driver-aware detection (same subclass
             // VoucherService::redeem() already relies on) — narrower and

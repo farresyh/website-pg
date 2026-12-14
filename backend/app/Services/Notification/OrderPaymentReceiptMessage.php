@@ -7,8 +7,10 @@ use App\Models\OrderPaymentReceipt;
 use App\Models\PaymentMethod;
 use App\Models\PlatformSettings;
 use App\Services\Membership\BuyerPromo;
+use App\Services\Payment\Charge;
 use App\Support\BrandIdentity;
 use App\Support\MalaysiaTime;
+use App\Support\Money;
 
 /**
  * ADR-116 2026-12-06 addendum, decisions 6–10 (and the second addendum, G):
@@ -18,9 +20,10 @@ use App\Support\MalaysiaTime;
 final class OrderPaymentReceiptMessage
 {
     /**
-     * The money lines, each a label and a signed amount in sen (null for a
-     * label-only line). Price is `selling_price + promo_discount_sen`, so
-     * the lines always sum to `final_amount` (the receipt's sum test). A
+     * The money lines, each a label and a signed amount in the order's own
+     * currency's minor units (null for a label-only line; ADR-154 2026-12-14
+     * 4c addendum: `Order::chargeMoney()`). Price is selling + promo, so the
+     * lines always sum to the amount paid (the receipt's sum test). A
      * receipt paid after the order failed shows none: the voucher and promo
      * it named were given back (decision 4).
      *
@@ -32,7 +35,8 @@ final class OrderPaymentReceiptMessage
             return [];
         }
 
-        $lines = [['Price', $order->selling_price + $order->promo_discount_sen]];
+        $money = $order->chargeMoney();
+        $lines = [['Price', $money['selling']->minor + $money['promo']->minor]];
 
         // Decision 8: a label only, so the lines still sum to the total. The
         // saving is normal − selling (ADR-027 2026-12-07 addendum, decision 5):
@@ -43,7 +47,7 @@ final class OrderPaymentReceiptMessage
             $lines[] = ['Night Market card', null];
         }
 
-        foreach ([['Promo', -$order->promo_discount_sen], ['Voucher', -$order->voucher_discount], ['Transaction fee', $order->transaction_fee]] as $line) {
+        foreach ([['Promo', -$money['promo']->minor], ['Voucher', -$money['voucher']->minor], ['Transaction fee', $money['fee']->minor]] as $line) {
             if ($line[1] !== 0) {
                 $lines[] = $line;
             }
@@ -53,18 +57,19 @@ final class OrderPaymentReceiptMessage
     }
 
     /**
-     * @param  array{storeName: string, logoUrl: ?string, storeUrl: string}  $branding
+     * @param  array{storeName: string, logoUrl: ?string, storeUrl: string, links: bool}  $branding  from `TransactionalMailer::brandingFor()`
      * @return array{subject: string, data: array<string, mixed>}
      */
     public static function build(OrderPaymentReceipt $receipt, array $branding): array
     {
         $order = $receipt->order->loadMissing(['game:id,name', 'package:id,name', 'jokiOrder', 'affiliate:id,is_owned']);
         $brandName = $branding['storeName'];
-        $total = self::rm($order->final_amount);
+        $paid = $order->expectedCharge();
+        $total = Money::format($paid);
+        $line = fn (int $minor) => Money::format(new Charge($paid->currency, $minor));
         $settings = PlatformSettings::current();
-        // ADR-116 2026-12-12 addendum: a third-party brand's receipt is sent from our domain in its name, so a link
-        // to its own domain mismatches brand, sender and link (a phishing pattern). It carries no link.
-        $links = $order->affiliate === null || $order->affiliate->is_owned;
+        // ADR-116 2026-12-12 and 2026-12-13 addenda: a brand not on our sending domain gets no link.
+        $links = $branding['links'];
 
         return [
             'subject' => "{$brandName} — Payment receipt {$order->order_number} ({$total})",
@@ -78,7 +83,7 @@ final class OrderPaymentReceiptMessage
                 'paidAt' => ($order->paid_at ?? now())->timezone(MalaysiaTime::TIMEZONE)->format('j M Y, g:i A').' (MYT)',
                 'product' => self::markdown(self::product($order)),
                 'player' => self::markdown(($order->isLoginOrder() ? 'Login ' : 'Player ID ').$order->publicPlayerLabel()),
-                'lines' => array_map(fn (array $line) => [$line[0], $line[1] === null ? '' : ($line[1] < 0 ? '−'.self::rm(-$line[1]) : self::rm($line[1]))], self::amountLines($order, $receipt->after_failure)),
+                'lines' => array_map(fn (array $l) => [$l[0], $l[1] === null ? '' : $line($l[1])], self::amountLines($order, $receipt->after_failure)),
                 'total' => $total,
                 'opening' => $order->final_amount === 0
                     ? 'Your voucher covered this order in full.'
@@ -89,7 +94,6 @@ final class OrderPaymentReceiptMessage
                 'method' => $order->final_amount === 0
                     ? 'Voucher'
                     : (PaymentMethod::customerLabel($order->channel_code, $order->payment_method) ?? 'Online payment'),
-                'links' => $links,
                 'trackUrl' => $links ? BrandIdentity::orderStatusUrlAt($branding['storeUrl'], $order->order_number) : null,
                 'supportUrl' => $links ? self::supportUrl($order, $brandName) : null,
                 // Without a link, the same CS number as plain text.
@@ -138,8 +142,9 @@ final class OrderPaymentReceiptMessage
         return (string) preg_replace('/([\\\\`*_\[\]()#|<>~!])/', '\\\\$1', $text);
     }
 
+    /** The member saving: member prices are Malaysian only (ADR-154 2026-12-14 4b addendum). */
     private static function rm(int $sen): string
     {
-        return 'RM'.number_format($sen / 100, 2);
+        return Money::format(Charge::myr($sen));
     }
 }

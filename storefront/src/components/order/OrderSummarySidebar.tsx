@@ -3,6 +3,7 @@ import { LockSimple, ShieldCheck } from "@phosphor-icons/react/dist/ssr";
 import Button from "@/components/ui/Button";
 import type { CheckoutTotalPreview } from "@/lib/checkout";
 import type { Game, GamePackage } from "@/lib/catalog";
+import { formatMoney, moneyOr } from "@/lib/money";
 
 interface OrderSummarySidebarProps {
   game: Game;
@@ -32,7 +33,8 @@ function OrderSummarySidebar({
   ready,
   onReview,
 }: OrderSummarySidebarProps) {
-  const totalRm = preview ? preview.final_amount_sen / 100 : (selectedPackage?.priceRm ?? 0);
+  // ADR-154 2026-12-14 4c addendum: the server's amounts, as it shows them; before a preview, the package's price.
+  const total = preview ? moneyOr(preview.final_amount_money, preview.final_amount_sen).display : (selectedPackage?.price.display ?? formatMoney(0));
 
   return (
     <div className="rounded-lg border-2 border-ink bg-surface-container-lowest p-5 neo-lg">
@@ -53,22 +55,22 @@ function OrderSummarySidebar({
       <div className="mb-4 flex flex-col gap-2 border-t border-dashed border-ink/40 pt-4 text-[13px]">
         <Row
           k="Package Price"
-          v={`RM${(preview ? preview.selling_price_sen / 100 : (selectedPackage?.priceRm ?? 0)).toFixed(2)}`}
+          v={preview ? moneyOr(preview.selling_price_money, preview.selling_price_sen).display : (selectedPackage?.price.display ?? formatMoney(0))}
           mono
         />
         {/* ADR-118 V4: so Package Price, the discounts and the fee add up to Total. */}
-        {preview && preview.promo_discount_sen > 0 && <Row k="Promo" v={`- RM${(preview.promo_discount_sen / 100).toFixed(2)}`} mono />}
-        {preview && preview.voucher_discount_sen > 0 && <Row k="Voucher" v={`- RM${(preview.voucher_discount_sen / 100).toFixed(2)}`} mono />}
-        {preview && <Row k="Transaction Fee" v={`+ RM${(preview.transaction_fee_sen / 100).toFixed(2)}`} mono />}
+        {preview && preview.promo_discount_sen > 0 && <Row k="Promo" v={`- ${moneyOr(preview.promo_discount_money, preview.promo_discount_sen).display}`} mono />}
+        {preview && preview.voucher_discount_sen > 0 && <Row k="Voucher" v={`- ${moneyOr(preview.voucher_discount_money, preview.voucher_discount_sen).display}`} mono />}
+        {preview && <Row k="Transaction Fee" v={`+ ${moneyOr(preview.transaction_fee_money, preview.transaction_fee_sen).display}`} mono />}
         <div className="mt-2 flex items-end justify-between border-t-2 border-ink pt-3">
           <span className="font-display text-[15px] font-bold uppercase">Total</span>
-          <span className="font-mono text-2xl font-bold text-primary-on-surface">RM{totalRm.toFixed(2)}</span>
+          <span className="font-mono text-2xl font-bold text-primary-on-surface">{total}</span>
         </div>
       </div>
       <Button onClick={onReview} disabled={!ready} className="w-full">
         {ready ? (
           <>
-            <LockSimple size={14} weight="fill" /> Review &amp; Pay RM{totalRm.toFixed(2)}
+            <LockSimple size={14} weight="fill" /> Review &amp; Pay {total}
           </>
         ) : (
           <>

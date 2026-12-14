@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\LeavesPendingOnce;
+use App\Services\Payment\Charge;
 use App\Services\Reseller\WalletTopupAttemptStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -51,5 +52,11 @@ class WalletTopupAttempt extends Model
         return $this->hasOne(LedgerEntry::class, 'reference_id')
             ->where('reference_type', 'wallet_topup_attempt')
             ->where('type', 'wallet_topup');
+    }
+
+    /** ADR-154 2026-12-14 addendum, decision 1: what a gateway must say it was paid. Always MYR (decision 5). */
+    public function expectedCharge(): Charge
+    {
+        return Charge::myr((int) $this->total_charged_sen);
     }
 }

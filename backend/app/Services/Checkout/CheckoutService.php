@@ -5,8 +5,10 @@ namespace App\Services\Checkout;
 use App\Jobs\FulfillOrderJob;
 use App\Models\Membership;
 use App\Models\Order;
+use App\Models\PaymentMethod;
 use App\Services\Campaign\CampaignService;
 use App\Services\Campaign\PromoCustomer;
+use App\Services\Campaign\PromoQuote;
 use App\Services\Membership\MembershipQuotaService;
 use App\Services\NightMarket\NightMarketCardService;
 use App\Services\NightMarket\NightMarketOffer;
@@ -16,16 +18,20 @@ use App\Services\Order\OrderDraft;
 use App\Services\Order\OrderFactory;
 use App\Services\Order\PaymentStatus;
 use App\Services\Order\PlacedVia;
+use App\Services\Payment\Charge;
 use App\Services\Payment\PaymentCustomer;
 use App\Services\Payment\PaymentGateway;
 use App\Services\Payment\PaymentRequest;
 use App\Services\Pricing\CheckoutTotal;
 use App\Services\Pricing\CheckoutTotalService;
 use App\Services\Pricing\OrderPricingResolver;
-use App\Services\Pricing\PaymentAmountBelowMinimumException;
+use App\Services\Pricing\PaymentAmountOutsideLimitsException;
 use App\Services\Pricing\PaymentMethodFeeConfig;
 use App\Services\Pricing\PricingBasis;
 use App\Services\Pricing\PricingResolution;
+use App\Services\Region\Region;
+use App\Services\Region\RegionClosedException;
+use App\Services\Region\RegionPrice;
 use App\Services\Voucher\InvalidVoucherException;
 use App\Services\Voucher\VoucherPreview;
 use App\Services\Voucher\VoucherService;
@@ -33,6 +39,7 @@ use App\Support\BrandIdentity;
 use App\Support\StorefrontBrand;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use LogicException;
 
 /**
  * Orchestrates checkout INITIATION only — pricing through creating the
@@ -78,23 +85,20 @@ final class CheckoutService
      */
     public function initiate(CheckoutRequest $request, PaymentGateway $gateway): Order
     {
+        $region = RegionPrice::at($request->region, now());
+
         // ADR-126 decision 8: a joki order arrives already priced (Fixed).
-        $pricing = $request->joki?->pricing ?? $this->pricingResolver->resolveStorefront(
+        $listed = $request->joki?->pricing ?? $this->pricingResolver->resolveStorefront(
             $request->costPriceSen,
             $request->standardSellingPriceSen,
             $request->packageMarkupPercent,
             $request->affiliateMarkupPct,
             $request->tierMarkupPct,
-            $request->memberPricingApplies ? $request->membershipId : null,
+            self::memberPricedIn($region, $request->memberPricingApplies ? $request->membershipId : null),
             $request->nightMarket,
         );
 
-        // ADR-118 V7: the promo lowers the price and the platform profit before
-        // anything is totalled or stored, so selling_price is after it (R1).
-        $promo = $request->promoCode !== null && $request->promoCustomer !== null && $request->affiliateId !== null
-            ? $this->campaigns->quote($request->promoCode, $request->affiliateId, $pricing, $request->promoCustomer)
-            : null;
-        $pricing = $promo?->pricing ?? $pricing;
+        [$promo, $pricing] = $this->applyPromo($request->promoCode, $request->promoCustomer, $request->affiliateId, $listed);
 
         // ADR-068 decision 16: a logged-in member's order is attributed
         // to their OTP-verified membership email, never a contact address
@@ -109,14 +113,18 @@ final class CheckoutService
             ?? ($pricing->basis === PricingBasis::NightMarket ? $request->nightMarket?->email : null)
             ?? $request->customerEmail;
 
-        [$voucherPreview, $total, $fullyCoveredByVoucher] = $this->computeTotal(
-            $pricing->sellingPriceSen,
+        $price = $this->price(
+            $listed,
+            $pricing,
             $request->voucherCode,
             $customerEmail,
-            $request->customerPhone,
+            $request->customerPhone?->msisdn,
             $request->paymentFeeConfig,
             $request->affiliateId,
+            $region,
         );
+        $fullyCoveredByVoucher = $price->fullyCoveredByVoucher;
+        $booking = $price->booking;
 
         // ADR-131 decision 20: before the Order row exists (no orphan Pending order), and
         // only when a CHIP payment will follow (a voucher that covers it all calls no gateway).
@@ -141,7 +149,7 @@ final class CheckoutService
         // second time.
         try {
             $order = $this->orderFactory->create(new OrderDraft(
-                pricing: $pricing,
+                pricing: $booking->pricing,
                 idempotencyKey: $request->idempotencyKey,
                 idempotencyPayloadHash: $request->idempotencyPayloadHash,
                 customerEmail: $customerEmail,
@@ -168,10 +176,11 @@ final class CheckoutService
                 packageId: $request->packageId,
                 supplierId: $request->supplierId,
                 supplierProductRef: $request->supplierProductRef,
-                voucherId: $voucherPreview?->voucherId,
-                voucherDiscountSen: $total->voucherDiscount,
-                transactionFeeSen: $fullyCoveredByVoucher ? 0 : $total->transactionFee,
-                finalAmountSen: $fullyCoveredByVoucher ? 0 : $total->finalAmount,
+                voucherId: $price->voucherPreview?->voucherId,
+                voucherDiscountSen: $booking->voucherDiscountSen,
+                transactionFeeSen: $booking->transactionFeeSen,
+                finalAmountSen: $booking->finalAmountSen,
+                charge: $booking->charge,
                 affiliateMarkupPct: $request->affiliateMarkupPct,
                 paymentGateway: $request->paymentGateway,
                 channelCode: $request->channelCode,
@@ -359,12 +368,15 @@ final class CheckoutService
             $channelProperties['failure_return_url'] = $orderStatusUrl;
         }
 
+        // ADR-022 2026-12-14 second addendum, decision 2: the window starts with the request.
+        $payableUntil = PaymentMethod::payableUntil($channelCode);
+
         $payment = $gateway->createPayment(new PaymentRequest(
             referenceId: $order->order_number,
-            amountSen: $order->final_amount,
-            currency: 'MYR',
-            country: 'MY',
+            charge: $order->expectedCharge(),
+            country: $order->region,
             channelCode: $channelCode,
+            payableUntil: $payableUntil,
             channelProperties: $channelProperties,
             // Item 39 (2026-09-27 money-critical audit): the order_number
             // is already carried separately as `reference` above — this is
@@ -381,7 +393,7 @@ final class CheckoutService
                 referenceId: $order->order_number,
                 givenNames: $order->customer_name,
                 email: $order->customer_email,
-                mobileNumber: $order->customer_phone,
+                mobileNumber: $order->customer_phone_msisdn !== null ? '+'.$order->customer_phone_msisdn : null,
             ),
         ));
 
@@ -393,6 +405,7 @@ final class CheckoutService
 
         $order->update([
             'payment_ref' => $payment->data['payment_request_id'] ?? null,
+            'payment_expires_at' => $payableUntil,
         ]);
 
         return $order;
@@ -464,7 +477,7 @@ final class CheckoutService
                     $order->id,
                     $order->voucher_discount,
                     $order->customer_email,
-                    $order->customer_phone,
+                    $order->customer_phone_msisdn,
                     $order->affiliate_id,
                 );
             } catch (InvalidVoucherException) {
@@ -542,20 +555,85 @@ final class CheckoutService
     }
 
     /**
-     * The voucher-preview + fee/total computation shared by initiate()
-     * and previewTotal() — a single seam so the two can never drift
-     * apart on the actual formula. Returns [VoucherPreview|null,
-     * CheckoutTotal, bool $fullyCoveredByVoucher].
+     * ADR-154 2026-12-14 addendum, decision 3: a foreign order takes no
+     * member price until PR 5 builds the membership's own currency, and a
+     * membership works only in the region it was bought in (decision 22).
+     * The order still binds to the member's email (resolveMemberEmail()).
+     */
+    private static function memberPricedIn(RegionPrice $region, ?int $membershipId): ?int
+    {
+        return $region->isForeign() ? null : $membershipId;
+    }
+
+    /**
+     * ADR-118 V7: the promo lowers the price and the platform profit before
+     * anything is totalled or stored, so selling_price is after it (R1).
+     * The promo is in MYR, its cap and budget too (ADR-154 Q16).
+     *
+     * @return array{0: ?PromoQuote, 1: PricingResolution} the quote, and the pricing after it
+     */
+    private function applyPromo(?string $promoCode, ?PromoCustomer $promoCustomer, ?int $affiliateId, PricingResolution $listed): array
+    {
+        $promo = $promoCode !== null && $promoCustomer !== null && $affiliateId !== null
+            ? $this->campaigns->quote($promoCode, $affiliateId, $listed, $promoCustomer)
+            : null;
+
+        return [$promo, $promo?->pricing ?? $listed];
+    }
+
+    /**
+     * The one pricing path of initiate() and previewTotal(), so a preview and
+     * its order can never drift apart (ADR-154 2026-12-14 addendum, decision 1):
+     * the MYR price is converted once into the region's currency, the voucher
+     * and the fee are applied there, and the total is booked back into MYR.
+     *
+     * @param  PricingResolution  $listed  before the promo
+     * @param  PricingResolution  $pricing  after the promo
+     */
+    private function price(
+        PricingResolution $listed,
+        PricingResolution $pricing,
+        ?string $voucherCode,
+        string $customerEmail,
+        ?string $customerPhoneMsisdn,
+        PaymentMethodFeeConfig $paymentFeeConfig,
+        ?int $affiliateId,
+        RegionPrice $region,
+    ): CheckoutPrice {
+        // Decision 3: a voucher has no currency until PR 5, so none is redeemed abroad.
+        if ($region->isForeign() && $voucherCode !== null) {
+            throw new InvalidVoucherException("No voucher is redeemable in {$region->currency()} yet.");
+        }
+
+        // A method's fees and limits are in its own currency (decision 4); the caller picks the row.
+        if ($paymentFeeConfig->currency !== $region->currency()) {
+            throw new LogicException("A {$paymentFeeConfig->currency} payment method cannot price a {$region->currency()} order.");
+        }
+
+        [$voucherPreview, $total, $fullyCoveredByVoucher] = $this->computeTotal(
+            $region->convert($pricing->sellingPriceSen),
+            $voucherCode,
+            $customerEmail,
+            $customerPhoneMsisdn,
+            $paymentFeeConfig,
+            $affiliateId,
+        );
+
+        return new CheckoutPrice($voucherPreview, $total, $fullyCoveredByVoucher, $region->book($pricing, $total, $listed->sellingPriceSen));
+    }
+
+    /**
+     * The voucher preview and the fee/total, in the region's minor units.
      *
      * @return array{0: ?VoucherPreview, 1: CheckoutTotal, 2: bool}
      */
     private function computeTotal(
-        int $sellingPriceForOrder,
+        int $sellingPriceMinor,
         ?string $voucherCode,
         string $customerEmail,
-        ?string $customerPhone,
+        ?string $customerPhoneMsisdn,
         PaymentMethodFeeConfig $paymentFeeConfig,
-        ?int $affiliateId = null,
+        ?int $affiliateId,
     ): array {
         // ADR-024 decision #3: resolved server-side from the voucher's
         // own stored code/remaining/ownership — never a client-
@@ -566,11 +644,11 @@ final class CheckoutService
         // ADR-060 PR-4d: $affiliateId is the Host-resolved storefront
         // brand — a voucher issued on another brand is rejected here.
         $voucherPreview = $voucherCode !== null
-            ? $this->vouchers->preview($voucherCode, $customerEmail, $customerPhone, $sellingPriceForOrder, $affiliateId)
+            ? $this->vouchers->preview($voucherCode, $customerEmail, $customerPhoneMsisdn, $sellingPriceMinor, $affiliateId)
             : null;
 
         $total = $this->checkoutTotal->calculate(
-            $sellingPriceForOrder,
+            $sellingPriceMinor,
             $voucherPreview?->discountSen ?? 0,
             $paymentFeeConfig,
         );
@@ -583,6 +661,9 @@ final class CheckoutService
         // that never touches a payment gateway at all. Forced to 0
         // here rather than trusting that formula for this branch.
         $fullyCoveredByVoucher = $total->feeBase === 0 && $voucherPreview !== null;
+        if ($fullyCoveredByVoucher) {
+            $total = new CheckoutTotal($total->sellingPrice, $total->voucherDiscount, 0, 0, 0);
+        }
 
         return [$voucherPreview, $total, $fullyCoveredByVoucher];
     }
@@ -595,6 +676,9 @@ final class CheckoutService
      * customer saw before clicking "Confirm & Pay" whenever the chosen
      * channel had a nonzero fee. Read-only: no Order, no gateway call,
      * no voucher lock (VoucherService::preview() itself never mutates).
+     * Amounts are in the region's minor units (ADR-154 PR 4b).
+     *
+     * @throws RegionClosedException a foreign region with no valid quote
      */
     public function previewTotal(
         int $costPriceSen,
@@ -606,7 +690,8 @@ final class CheckoutService
         ?int $membershipId,
         ?string $voucherCode,
         string $customerEmail,
-        ?string $customerPhone,
+        // ADR-116 2026-12-13 addendum: the number as read, only to match a voucher's owner.
+        ?string $customerPhoneMsisdn,
         ?float $tierMarkupPct = null,
         ?int $affiliateId = null,
         // ADR-126 decision 8: a joki review total, priced as its checkout will be.
@@ -616,44 +701,48 @@ final class CheckoutService
         ?PromoCustomer $promoCustomer = null,
         // ADR-141: the card checkout will price with, so the preview matches it.
         ?NightMarketOffer $nightMarket = null,
+        Region $region = Region::MY,
     ): CheckoutTotalPreview {
-        $pricing ??= $this->pricingResolver->resolveStorefront(
+        $regionPrice = RegionPrice::at($region, now());
+
+        $listed = $pricing ?? $this->pricingResolver->resolveStorefront(
             $costPriceSen,
             $standardSellingPriceSen,
             $packageMarkupPercent,
             $affiliateMarkupPct,
             $tierMarkupPct,
-            $membershipId,
+            self::memberPricedIn($regionPrice, $membershipId),
             $nightMarket,
         );
-        $listedSellingPriceSen = $pricing->sellingPriceSen;
 
-        $promo = $promoCode !== null && $promoCustomer !== null && $affiliateId !== null
-            ? $this->campaigns->quote($promoCode, $affiliateId, $pricing, $promoCustomer)
-            : null;
-        $pricing = $promo?->pricing ?? $pricing;
+        [, $pricing] = $this->applyPromo($promoCode, $promoCustomer, $affiliateId, $listed);
 
-        $noFee = new PaymentMethodFeeConfig(percentageRate: 0.0, flatFeeSen: 0);
+        $noFee = new PaymentMethodFeeConfig(percentageRate: 0.0, flatFeeMinor: 0, currency: $regionPrice->currency());
+        $priceWith = fn (PaymentMethodFeeConfig $fee): CheckoutPrice => $this->price($listed, $pricing, $voucherCode, $customerEmail, $customerPhoneMsisdn, $fee, $affiliateId, $regionPrice);
         $channelAllowed = true;
         try {
-            [, $total, $fullyCoveredByVoucher] = $this->computeTotal($pricing->sellingPriceSen, $voucherCode, $customerEmail, $customerPhone, $paymentFeeConfig ?? $noFee, $affiliateId);
-        } catch (PaymentAmountBelowMinimumException) {
+            $price = $priceWith($paymentFeeConfig ?? $noFee);
+        } catch (PaymentAmountOutsideLimitsException) {
             // Decision 9: a preview never errors on the limit; it says the method does not fit,
             // priced without its fee, and the picker clears it. Checkout itself refuses.
             $channelAllowed = false;
-            [, $total, $fullyCoveredByVoucher] = $this->computeTotal($pricing->sellingPriceSen, $voucherCode, $customerEmail, $customerPhone, $noFee, $affiliateId);
+            $price = $priceWith($noFee);
         }
+        $total = $price->total;
+        $listedMinor = $regionPrice->convert($listed->sellingPriceSen);
 
         return new CheckoutTotalPreview(
+            currency: $regionPrice->currency(),
             // Before the promo, so the customer sees the price, then "Jimat RMx" (V4).
-            sellingPriceSen: $listedSellingPriceSen,
-            promoDiscountSen: $promo?->discountSen ?? 0,
+            sellingPriceMinor: $listedMinor,
+            promoDiscountMinor: $listedMinor - $total->sellingPrice,
             memberDiscountPercent: $pricing->memberDiscountPercent,
-            nightMarketSavingSen: $pricing->basis === PricingBasis::NightMarket ? $pricing->normalSellingPriceSen - $pricing->sellingPriceSen : 0,
-            voucherDiscountSen: $total->voucherDiscount,
-            transactionFeeSen: $fullyCoveredByVoucher ? 0 : $total->transactionFee,
-            finalAmountSen: $fullyCoveredByVoucher ? 0 : $total->finalAmount,
-            feeBaseSen: $total->feeBase,
+            nightMarketSavingMinor: $pricing->basis === PricingBasis::NightMarket ? $regionPrice->convert($pricing->normalSellingPriceSen) - $total->sellingPrice : 0,
+            voucherDiscountMinor: $total->voucherDiscount,
+            voucherRemainingAfterMinor: $price->voucherPreview?->remainingAfterSen,
+            transactionFeeMinor: $total->transactionFee,
+            finalAmountMinor: $total->finalAmount,
+            feeBaseMinor: $total->feeBase,
             channelAllowed: $channelAllowed,
         );
     }

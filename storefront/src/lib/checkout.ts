@@ -1,3 +1,4 @@
+import { isPossiblePhone } from "./phone";
 import { z } from "zod";
 import { apiFetch } from "@/lib/api-client";
 import { parseResponse } from "@/lib/schema-validation";
@@ -61,6 +62,11 @@ export const CheckoutContactSchema = z.object({
   customer_email: z.string().trim().min(1, "Enter your email address.").email("Enter a valid email address.").max(255),
   customer_name: z.string().trim().min(1, "Enter your full name.").max(50, "Name must be 50 characters or fewer."),
   customer_phone: z.string().trim().min(1, "Enter your phone number.").max(32, "Phone number must be 32 characters or fewer."),
+  // ADR-116 2026-12-13 addendum: the country the number is read in.
+  customer_phone_country: z.string().length(2),
+}).refine((c) => isPossiblePhone({ number: c.customer_phone, country: c.customer_phone_country }), {
+  message: "Enter a valid phone number for the country chosen.",
+  path: ["customer_phone"],
 });
 
 export type CheckoutContact = z.infer<typeof CheckoutContactSchema>;
@@ -158,6 +164,8 @@ export async function submitCheckout(payload: CheckoutPayload, membershipToken?:
  * the real total — computed by `CheckoutTotalService`, the exact same
  * formula the real charge uses (`CheckoutController::previewTotal()`).
  */
+const MoneyWireSchema = z.object({ minor: z.number(), currency: z.string(), display: z.string() });
+
 const CheckoutTotalPreviewSchema = z.object({
   /** ADR-118 V4: before the promo; `promo_discount_sen` is the RM saved. */
   selling_price_sen: z.number(),
@@ -172,6 +180,14 @@ const CheckoutTotalPreviewSchema = z.object({
   fee_base_sen: z.number(),
   /** Whether the chosen method takes this fee base; when not, the totals are without its fee. */
   channel_allowed: z.boolean(),
+  // ADR-154 2026-12-14 4c addendum: each amount in the currency charged, ready to show.
+  // Optional while both are sent; item 226 drops the `*_sen` keys.
+  selling_price_money: MoneyWireSchema.optional(),
+  promo_discount_money: MoneyWireSchema.optional(),
+  voucher_discount_money: MoneyWireSchema.optional(),
+  transaction_fee_money: MoneyWireSchema.optional(),
+  final_amount_money: MoneyWireSchema.optional(),
+  night_market_saving_money: MoneyWireSchema.optional(),
 });
 
 export type CheckoutTotalPreview = z.infer<typeof CheckoutTotalPreviewSchema>;
@@ -184,6 +200,7 @@ export interface CheckoutTotalPreviewParams {
   voucher_code?: string;
   customer_email?: string;
   customer_phone?: string;
+  customer_phone_country?: string;
   /** ADR-118 V7: with a promo the server also needs who is buying (new-customer rule). */
   promo_code?: string;
   night_market_card_id?: number;

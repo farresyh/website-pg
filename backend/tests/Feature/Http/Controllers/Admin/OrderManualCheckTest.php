@@ -11,6 +11,7 @@ use App\Models\Package;
 use App\Models\Supplier;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
+use App\Services\Payment\Charge;
 use App\Services\Payment\PaymentGateway;
 use App\Services\Payment\PaymentRequest;
 use App\Services\Payment\PaymentResponse;
@@ -128,7 +129,7 @@ class OrderManualCheckTest extends TestCase
                     default => PaymentStatus::Pending,
                 };
 
-                return PaymentResponse::success(['status' => $this->status, 'amount_sen' => $this->amountSen], status: $status);
+                return PaymentResponse::success(['status' => $this->status, 'charge' => $this->amountSen === null ? null : Charge::myr($this->amountSen)], status: $status);
             }
 
             public function cancelPayment(string $paymentRequestId): PaymentResponse

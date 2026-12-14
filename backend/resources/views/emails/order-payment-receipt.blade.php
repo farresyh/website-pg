@@ -1,4 +1,4 @@
-@props(['orderNumber', 'paidAt', 'product', 'player', 'lines', 'total', 'opening', 'method', 'reviewNote' => null, 'preheader' => null, 'links' => true, 'trackUrl' => null, 'supportUrl' => null, 'supportPhone' => null, 'promoLine' => null, 'seller' => null, 'collectorLine' => null, 'storeName' => 'PekanGame', 'logoUrl' => null, 'storeUrl' => null])
+@props(['orderNumber', 'paidAt', 'product', 'player', 'lines', 'total', 'opening', 'method', 'reviewNote' => null, 'preheader' => null, 'links' => false, 'trackUrl' => null, 'supportUrl' => null, 'supportPhone' => null, 'promoLine' => null, 'seller' => null, 'collectorLine' => null, 'storeName' => 'PekanGame', 'logoUrl' => null, 'storeUrl' => null])
 <x-mail::message :storeName="$storeName" :logoUrl="$logoUrl" :storeUrl="$storeUrl" :preheader="$preheader" :links="$links">
 # Payment received
 

@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import type { ResellerPriceListPackage, ResellerPriceListTier } from "@/lib/reseller-price-list";
+import { formatMoney, toMinor } from "@/lib/money";
 
 const COLS = "sm:grid-cols-[minmax(0,1fr)_repeat(var(--tiers),minmax(5.5rem,8rem))]";
 
@@ -54,7 +55,7 @@ export default function PriceRows({
                   {tier.name}
                 </span>
                 <span className="font-mono text-[13.5px] tabular-nums text-on-surface sm:text-sm">
-                  RM{(pkg.pricesRmByTierId[tier.id] ?? 0).toFixed(2)}
+                  {formatMoney(toMinor(pkg.pricesRmByTierId[tier.id] ?? 0))}
                 </span>
               </div>
             ))}

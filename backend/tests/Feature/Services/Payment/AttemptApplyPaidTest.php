@@ -12,6 +12,7 @@ use App\Services\Ledger\LedgerService;
 use App\Services\Membership\MembershipCheckoutAttemptStatus;
 use App\Services\Membership\MembershipSubscriptionService;
 use App\Services\Payment\AttemptPaymentOutcome;
+use App\Services\Payment\Charge;
 use App\Services\Reseller\ResellerWalletService;
 use App\Services\Reseller\WalletTopupAttemptStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -54,8 +55,8 @@ class AttemptApplyPaidTest extends TestCase
     {
         $attempt = $this->topup();
 
-        $this->assertSame(AttemptPaymentOutcome::Applied, $this->wallets()->applyPaid($attempt, 5100, 61));
-        $this->assertSame(AttemptPaymentOutcome::AlreadyProcessed, $this->wallets()->applyPaid($attempt->fresh(), 5100, 61));
+        $this->assertSame(AttemptPaymentOutcome::Applied, $this->wallets()->applyPaid($attempt, Charge::myr(5100), 61));
+        $this->assertSame(AttemptPaymentOutcome::AlreadyProcessed, $this->wallets()->applyPaid($attempt->fresh(), Charge::myr(5100), 61));
 
         $this->assertSame(WalletTopupAttemptStatus::Paid, $attempt->fresh()->status);
         $this->assertSame(61, $attempt->fresh()->gateway_fee_sen);
@@ -66,8 +67,9 @@ class AttemptApplyPaidTest extends TestCase
     {
         $attempt = $this->topup();
 
-        $this->assertSame(AttemptPaymentOutcome::AmountMismatch, $this->wallets()->applyPaid($attempt, 5000, null));
+        $this->assertSame(AttemptPaymentOutcome::AmountMismatch, $this->wallets()->applyPaid($attempt, Charge::myr(5000), null));
         $this->assertSame(AttemptPaymentOutcome::AmountMismatch, $this->wallets()->applyPaid($attempt, null, null));
+        $this->assertSame(AttemptPaymentOutcome::AmountMismatch, $this->wallets()->applyPaid($attempt, new Charge('SGD', 5100), null));
 
         $this->assertSame(WalletTopupAttemptStatus::Pending, $attempt->fresh()->status);
         $this->assertSame(0, $this->wallets()->balance($attempt->reseller));
@@ -78,7 +80,7 @@ class AttemptApplyPaidTest extends TestCase
     {
         $attempt = $this->topup(WalletTopupAttemptStatus::Failed->value);
 
-        $this->assertSame(AttemptPaymentOutcome::Applied, $this->wallets()->applyPaid($attempt, 5100, null));
+        $this->assertSame(AttemptPaymentOutcome::Applied, $this->wallets()->applyPaid($attempt, Charge::myr(5100), null));
         $this->assertSame(5000, $this->wallets()->balance($attempt->reseller));
     }
 
@@ -88,7 +90,7 @@ class AttemptApplyPaidTest extends TestCase
         $attempt = $this->topup();
         $attempt->reseller->delete();
 
-        $this->assertSame(AttemptPaymentOutcome::AppliedToClosedAccount, $this->wallets()->applyPaid($attempt->fresh(), 5100, null));
+        $this->assertSame(AttemptPaymentOutcome::AppliedToClosedAccount, $this->wallets()->applyPaid($attempt->fresh(), Charge::myr(5100), null));
     }
 
     private function membershipAttempt(): MembershipCheckoutAttempt
@@ -117,8 +119,8 @@ class AttemptApplyPaidTest extends TestCase
         $attempt = $this->membershipAttempt();
         $service = app(MembershipSubscriptionService::class);
 
-        $this->assertSame(AttemptPaymentOutcome::Applied, $service->applyPaid($attempt, $attempt->total_charged_sen, 77));
-        $this->assertSame(AttemptPaymentOutcome::AlreadyProcessed, $service->applyPaid($attempt->fresh(), $attempt->total_charged_sen, 77));
+        $this->assertSame(AttemptPaymentOutcome::Applied, $service->applyPaid($attempt, Charge::myr($attempt->total_charged_sen), 77));
+        $this->assertSame(AttemptPaymentOutcome::AlreadyProcessed, $service->applyPaid($attempt->fresh(), Charge::myr($attempt->total_charged_sen), 77));
 
         $this->assertSame(MembershipCheckoutAttemptStatus::Paid, $attempt->fresh()->status);
         $this->assertSame(77, $attempt->fresh()->gateway_fee_sen);
@@ -130,8 +132,9 @@ class AttemptApplyPaidTest extends TestCase
         $attempt = $this->membershipAttempt();
         $service = app(MembershipSubscriptionService::class);
 
-        $this->assertSame(AttemptPaymentOutcome::AmountMismatch, $service->applyPaid($attempt, $attempt->fee_sen, null));
+        $this->assertSame(AttemptPaymentOutcome::AmountMismatch, $service->applyPaid($attempt, Charge::myr($attempt->fee_sen), null));
         $this->assertSame(AttemptPaymentOutcome::AmountMismatch, $service->applyPaid($attempt, null, null));
+        $this->assertSame(AttemptPaymentOutcome::AmountMismatch, $service->applyPaid($attempt, new Charge('PHP', $attempt->total_charged_sen), null));
 
         $this->assertSame(MembershipCheckoutAttemptStatus::Pending, $attempt->fresh()->status);
         $this->assertDatabaseCount('memberships', 0);

@@ -15,6 +15,7 @@ use App\Services\Order\PaymentStatus;
 use App\Services\Order\PlacedVia;
 use App\Services\Pricing\PricingBasis;
 use App\Services\Pricing\PricingResolution;
+use App\Support\CustomerPhone;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
@@ -91,7 +92,7 @@ class BestSellingProductsTest extends TestCase
             idempotencyKey: 'idem-94',
             customerEmail: 'buyer@example.test',
             customerName: 'Buyer',
-            customerPhone: '0100000000',
+            customerPhone: CustomerPhone::typed('0100000000', 'MY'),
             playerId: '123456',
             serverId: null,
             affiliateId: $this->primaryAffiliate()->id,

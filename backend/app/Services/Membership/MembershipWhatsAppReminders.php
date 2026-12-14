@@ -73,21 +73,29 @@ final class MembershipWhatsAppReminders implements WhatsAppOptIn
     }
 
     /**
-     * The opt-in link for the member's own emails (receipt, H-3), or null
-     * when the button should not show: opt-in not possible, already on, or
-     * no OpenWA number to send it to (decision 13).
+     * The opt-in for the member's own emails (receipt, H-3): a link, or with
+     * `$links` false (ADR-116 2026-12-13 addendum) the number and message as
+     * plain text. Empty when it should not show: opt-in not possible, already
+     * on, or no OpenWA number to send it to (decision 13).
+     *
+     * @return array{whatsappUrl?: string, whatsappPhone?: string, whatsappText?: string}
      */
-    public function optInLink(Membership $membership): ?string
+    public function optInFor(Membership $membership, bool $links): array
     {
-        $digits = preg_replace('/\D/', '', (string) config('services.openwa.cs_phone'));
+        $phone = trim((string) config('services.openwa.cs_phone'));
+        $digits = preg_replace('/\D/', '', $phone);
         $host = StorefrontHost::normalise($membership->affiliate?->canonicalOrigin());
 
         if ($digits === '' || $host === null || $membership->whatsapp_opt_in_code === null
             || ! $this->canOptIn($membership) || $this->activeSubscription($membership) !== null) {
-            return null;
+            return [];
         }
 
-        return "https://wa.me/{$digits}?text=".rawurlencode(self::KEYWORD." {$host} {$membership->whatsapp_opt_in_code}");
+        $text = self::KEYWORD." {$host} {$membership->whatsapp_opt_in_code}";
+
+        return $links
+            ? ['whatsappUrl' => "https://wa.me/{$digits}?text=".rawurlencode($text)]
+            : ['whatsappPhone' => $phone, 'whatsappText' => $text];
     }
 
     /**

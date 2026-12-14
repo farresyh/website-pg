@@ -1,6 +1,6 @@
 # ADR-154: Multi-region storefront — Singapore and the Philippines in their own currency, priced from MYR through one daily quote, with the books in MYR
 
-> **Standing (2026-12-10):** In force. Revises [ADR-022](./ADR-022-multi-gateway-payment-strategy.md) decision 15 of the 2026-12-04 addendum (HitPay amounts are no longer MYR-only), [ADR-116](./ADR-116-customer-order-notifications-over-whatsapp.md) decision 8 (a phone number is canonicalised once, with the order's region) and [ADR-068](./ADR-068-self-serve-membership-subscription-payment.md) (a membership plan has a price per currency). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-15):** In force. Revises [ADR-022](./ADR-022-multi-gateway-payment-strategy.md) decision 15 of the 2026-12-04 addendum (HitPay amounts are no longer MYR-only) and, by the 2026-12-13 quote addendum, its decision 3 (PayNow and QR Ph as national QR rails: since ADR-022's 2026-12-14 addendum, as our own QR, never HitPay's page), [ADR-116](./ADR-116-customer-order-notifications-over-whatsapp.md) decision 8 (a phone number is canonicalised once, with the order's region) and [ADR-068](./ADR-068-self-serve-membership-subscription-payment.md) (a membership plan has a price per currency). The daily quote is HitPay's own rate, read by a probe, priced at × 1.01 and valid for HitPay's day (2026-12-13 quote addendum, revising decisions 7–9 and 11). The money core is built in 4a/4b/4c; the MYR book is derived with `selling_price` as the remainder, correcting decision 13's identity; a foreign order takes no member price or voucher until PR 5 (2026-12-14 addendum). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line. PR 4c is three PRs (payment window, backend display, storefront), with money objects beside the old keys and one public price mapper (2026-12-14 4c addendum).
 
 **Status:** Accepted (design), 2026-12-08. Grilled with the founder in Malay in seven rounds (Q1–Q31), then stress-tested and code-traced by four read-only forks (checkout and pricing; ledger, vouchers, membership and settlement; downstream readers; architecture and abuse). Their findings are folded in below. Opens PRD §16 item 117, parked on 2026-11-01. Build waits for item 212 (HitPay payout sync), which must carry the settlement-currency fields of decision 15.
 
@@ -91,3 +91,189 @@ ADR-134 fixed the cost side by pricing at what the company really pays for a uni
 ### 2026-12-10 addendum — decision 15's fields are built with this ADR, not item 212
 
 Item 212's grill (ADR-022 2026-12-10 addendum, decision 9) adds only a MYR `currency` column to the settlement and refuses any other currency with an alert. `settlement_currency`, `settlement_amount_minor` and the FX gain/loss line of decision 15 are built with this ADR's own build (item 117), where the first foreign charge exists to test them against. This replaces "Item 212 must carry decision 15" under Consequence to track; the build still waits for item 212.
+
+### 2026-12-13 addendum — decision 24 is built first, with a country selector
+
+Decision 24 (a phone canonicalised once, when written, with its country) is built ahead of the rest of this ADR, as its own PR, because the Malaysia-only reading already misreads foreign customers today. The founder chose a country selector on every phone field rather than taking the country from the region alone: the region's country is the selector's default, and the customer can change it. The design is [ADR-116](./ADR-116-customer-order-notifications-over-whatsapp.md)'s 2026-12-13 second addendum; the column is `customer_phone_msisdn`, on vouchers as well as orders. What this ADR's build still adds: the region's country as the storefront selector's default (`DEFAULT_PHONE_COUNTRY` in `storefront/src/lib/phone.ts` today).
+
+### 2026-12-13 addendum — the daily quote is HitPay's own rate; PayNow and QR Ph through HitPay's page
+
+**Status of this addendum: Accepted.** Grilled with the founder in Malay (Q1–Q13, 2026-12-13) after two live probes and HitPay's written answers. Then three read-only forks stress-tested it, one per layer: quote and pricing; the HitPay probe and operations; architecture and hygiene. They traced the formula's direction, every price reader and cache, the webhook and the payout sync against the code. Their findings are folded in below. It revises decisions 7, 8, 9 and 11 and the Context line "the market rate is the mid rate", and it names an exception to [ADR-022](./ADR-022-multi-gateway-payment-strategy.md)'s 2026-12-04 decision 3.
+
+**Context (checked 2026-12-13).**
+- **Probe 1: Borderless QR.** We created an RM10.00 MYR payment request with `generate_qr`, read it, and deleted it at once. Nothing was paid.
+  - It works on our MYR account for `paynow_online`, `qrph_netbank` and `gcash_qr`.
+  - `qr_code_data.fx_rate` was SGD 0.3107596386 and PHP 15.3486689053 (the same for QR Ph and GCash). open.er-api at 00:02 UTC gave 0.310852 and 15.363269, a gap of −0.03% and −0.095%.
+  - `qr_amount` is truncated (S$3.10, ₱153.48).
+  - Cloudflare answers `error code: 1010` to Python's default User-Agent. Laravel's Guzzle agent is not blocked.
+- **Probe 2: a request in the customer's currency.** All requests were deleted.
+  - `currency=sgd` with `paynow_online`, and `currency=php` with `qrph_netbank` or `gcash`, all answered 201 with a hosted checkout `url`.
+  - Direct link: GCash returns one. PayNow and QR Ph answer 400 "Specified method does not support direct link".
+  - `generate_direct_link` needs `redirect_url`.
+- **HitPay's email answers (2026-12-13).**
+  - **Fees:** the online rates apply: PayNow 0.9% (min S$0.20) below S$100 and 0.65% + S$0.30 from S$100; QR Ph 1% or ₱20, whichever is higher; GCash 2.3% (`gcash_qr` 1.5%). The 1.5% in the Borderless QR docs is the in-person rate.
+  - **Settlement:** a charge converts to MYR when paid, at HitPay's daily mid-market rate ÷ 1.01. The rate is refreshed each day from 06:00 SGT and kept for the rest of the day. On `GET /v1/charges/{id}`, `home_currency_amount` is the MYR after the markup and before the fee (the fee is in `fixed_fee` / `discount_fee`), and `exchange_rate` = `home_currency_amount` ÷ amount.
+  - **No rate API.** The Borderless `fx_rate` comes from the same daily mid, quoted MYR → local and without the markup. Creating it makes a live QR. HitPay is checking with its team whether one create-and-delete each morning is acceptable.
+  - **Refunds:** made in the charge currency. The MYR is taken at the refund day's rate. PayNow and GCash can be refunded; QR Ph is being confirmed. This changes nothing here: decision 23 compensates a customer abroad by voucher only.
+- **Models weighed:**
+  - **A**, this ADR: charge SGD/PHP at our rounded price.
+  - **B**, Borderless QR: the order stays MYR and HitPay converts on the QR. QR only, and the customer sees an unrounded price.
+  - **C**, Adaptive Pricing: HitPay's hosted page shows the local price. 2% fee. Eligibility for a Malaysian merchant is unconfirmed, and it may be account-wide.
+
+**Decisions.**
+1. **Model A stays (Q1).** The founder puts money accuracy before speed, after ADR-134's lesson. Releasing later is accepted.
+2. **The quote's source is chosen per currency** (`region_settings.quote_source`: `hitpay_probe` or `open_er_api`). It is no longer always "the live rate" (revises decision 7).
+   - `hitpay_probe` is the default, because it gives the exact mid HitPay settles at.
+   - It is one method on `HitPayGateway`, never on the `PaymentGateway` interface. It uses the HitPay row's credentials and client, and creates one RM10.00 MYR request with the currency's method (`paynow_online` for SGD, `qrph_netbank` for PHP) and `generate_qr`. It reads `fx_rate` and deletes the request.
+   - The reference starts `FXPROBE-`, `expires_after` is 5 minutes, and the QR payload is never stored or logged.
+   - The probe ships **off**, behind a Middleware toggle. The founder turns it on once HitPay confirms the daily probe is acceptable (Q10, Q12).
+   - If HitPay refuses, the source becomes `open_er_api` in the panel, with no code change (Q7). It publishes on the same schedule as the probe and has no intraday breaker: HitPay settles at the one rate it fixes from 06:00, so open.er-api's moves later in the day do not change what we receive, and repricing on them would move the price away from HitPay's rate. Decision 15's per-charge check (decision 11 below) alerts when HitPay's `exchange_rate` strays beyond the buffer. (Corrected while building PR 3; the grill's Q7 answer had kept decision 9's breaker for this source.)
+3. **The rate's direction and the formula** (revises decision 8).
+   - `fx_quotes.local_per_myr` stores the rate as HitPay returns it, as a decimal string: 1 MYR = X local, at mid, with no markup.
+   - `local_minor = ceil_to_step(myr_sen × local_per_myr × 1.01 × (1 + buffer))`, converted to the currency's minor unit. 1.01 is HitPay's settlement divisor; decision 8's ÷ 0.99 is replaced.
+   - Integer or bcmath arithmetic, never float: `convertToSenAt`'s float `ceil` can turn 310.0000001 into 311.
+   - Worked example at today's rates, RM10.00 with a 0.5% buffer:
+     - SGD 3.1544 → **S$3.16**, settles RM10.068.
+     - PHP 155.80 → **₱156**, settles RM10.063.
+4. **A quote is valid for a window that its source sets** (`valid_from`, `valid_until`) (revises decision 9).
+   - For `hitpay_probe` the window is HitPay's day, 06:00 to 06:00 SGT (= MYT).
+   - Checkout reads "the current valid quote". With none, SG and PH checkout are closed. That state is derived from the data and never written to `region_settings.enabled`, the founder's switch. The per-brand switch stays `affiliates.regions`.
+   - Decision 9's 48-hour rule goes. Its intraday 2% breaker goes for both sources, because HitPay keeps one rate all day (Q4).
+   - The 30-minute grace across 06:00 stays, covered by the buffer.
+5. **One scheduled task, `fx-quote-publish`** (revises decision 7's single 06:05 run).
+   - It runs every 15 minutes, is CRITICAL, uses the MYT timezone, runs inline and not queued, and has `withoutOverlapping`. Every run is idempotent.
+   - It probes from 06:05 until 08:00, and writes a new row only when the rate changed or no quote exists for the day. It probes once more at 14:00 as a check. Outside these windows it does nothing.
+   - `fx_quotes` has a unique key on (currency, `valid_from`).
+   - A failed probe ends the run as Failed, so its heartbeat shows it.
+   - A rate identical to yesterday's is still published: it is what HitPay settles at, and weekends repeat. It alerts only on a weekday (Q9).
+   - A 14:00 rate that differs from the morning's is published as a new row and alerts.
+6. **Cross-check (Q3, Q8).** Every probe rate is compared with open.er-api through a new public, no-fallback `CurrencyRateService::liveRate()`. Today's `rate()` caches for up to 24 hours and falls back to a stored rate.
+   - A gap over 2%: nothing is published, checkout stays closed, and the admin is alerted.
+   - open.er-api down: the HitPay rate is published with the cross-check marked skipped. It is compared with the previous quote instead, and a move over 3% is not published.
+   - Alerts go through `BackupFailureAlerter`, once per currency per day.
+7. **The buffer stays 0.5% (Q5).** With an exact rate it covers only the 06:00 crossing and HitPay's settlement rounding. The founder tunes it from the FX line.
+8. **PayNow and QR Ph through HitPay's hosted page (Q11).** This is a named exception to ADR-022's 2026-12-04 decision 3.
+   - A method with no direct link may use its gateway's page only when it is the region's national QR rail.
+   - ShopeePay, cards and other QR-only methods stay out under ADR-022.
+   - `HitPayGateway` gains a per-method mode (`direct_link` or `hosted`) in its method map, not a currency branch.
+   - GCash goes by direct link at 2.3%. `gcash_qr` is not offered for now; it is one method row to add later if data asks for it (Q13).
+9. **The money is converted after the cache** (refines decision 10).
+   - `CatalogController`'s caches stay MYR only.
+   - One `Presentment` is applied after the cache, where `withinQuota` runs today, and at checkout's pricing seam. It is the only conversion in the app.
+   - Publishing a quote therefore purges no price cache.
+10. **Probes can never be read as orders.** `PaymentWebhookController` acknowledges every non-paid HitPay event before routing, and the payout sync reads charges only. If a probe were ever paid, `PaymentEventRouter` would find no record for `FXPROBE-…` and log it.
+11. **Decision 15 ships before the first real SG or PH order.** `HitPayPayoutSource` refuses any charge that is not MYR, so a payout carrying one would stop the payout sync.
+    - The settlement fields read `home_currency_amount` and `exchange_rate`.
+    - Each charge's `exchange_rate` is checked against the quote's rate ÷ 1.01, with an alert beyond the buffer.
+    - The FX line should sit at about −0.99% of the booked foreign MYR, because the book uses the quote's mid (decision 13) and HitPay pays mid ÷ 1.01. A different figure means the quote and HitPay's rate disagree.
+12. **Three FX tables, named apart.**
+    - `currency_rates`: market mid, Price Sync.
+    - `LandedCostRate`: cost, ADR-134.
+    - `fx_quotes`: selling, shown in the UI as the "selling quote".
+    Each class names the other two in its header.
+13. **Placement.**
+    - The `Region` enum lives at `App\Services\Region\Region`; the repo has no `app/Enums`.
+    - Quote code lives under `App\Services\Currency\`.
+    - `region_settings` and a "Today's quote" card (rate, source, cross-check gap, open or closed) go under `/middleware`, super_admin only, beside FX Rate History.
+
+**Decision 11 restated.** With the quote equal to HitPay's rate, every pricing basis receives about `p × (1 + buffer)`: Standard, Member, affiliate tier, Night Market floor, combo and KOL promo. Only an order that crosses 06:00 carries a day's move. The property test asserts `local_minor ÷ local_per_myr ÷ 1.01 ≥ p` for each basis.
+
+**Phase 2 note.** Curlec charges MYR only, so a USD region by card through Curlec would need no quote.
+
+**Consequence to track** (adds to the list above):
+- HitPay still to answer: whether the daily probe is acceptable (the toggle stays off until then), which currency `fixed_fee` / `discount_fee` are in for an SGD or PHP charge (needed for decision 15), and QR Ph refunds.
+- PR 3 builds decisions 2–7, 12 and 13 with no customer-visible change. The hosted mode (decision 8) and the conversion after the cache (decision 9) come with the money core.
+
+### 2026-12-14 addendum — the money core: build order, booking rule, and what waits for PR 5
+
+**Status of this addendum: Accepted** (founder, 2026-12-14, Q1–Q6). Before PR 4 was built, four read-only forks traced the code, one per layer: checkout and pricing; payment confirmation, gateways and settlement; downstream readers; architecture and the PR split. Their top findings were then checked in the code. The addendum corrects decision 13, refines decisions 9, 10, 14, 16–19 and 25, and adds a corrected point to the 2026-12-13 quote addendum's decision 9.
+
+**Findings (checked 2026-12-14).**
+- **Decision 13's identity is wrong.** The KOL promo is already inside `selling_price` (`CheckoutService` R1, ADR-118 V7), so the real identity is `final_amount = selling_price − voucher_discount + transaction_fee`. `promo_discount_sen` is information only. Subtracting the promo again, as decision 13 wrote, would count it twice.
+- **Rounding each line at mid breaks the identity.** At SGD 0.3107596386, S$3.00 books 965 sen and S$0.01 books 3 sen (968 together), but S$3.01 books 969.
+- **Six amount comparers each compare MYR sen on their own:** order, membership attempt, wallet top-up attempt, reconciliation, settlement recheck, and settlement matching. `createPaymentFor` hard-codes `'MYR'` and `'MY'`. CHIP has no MYR guard; Curlec has one. `HitPayGateway` stores the fee as sen whatever its currency.
+- **Settlement:** `SettlementReconciliationService` matches HitPay's gross against `final_amount`. A foreign charge settles about 0.99% lower (mid ÷ 1.01 against a book at mid), so every one would be a mismatch, and `HitPayPayoutSource` refuses non-MYR charges.
+- **The member quota and the voucher are applied in MYR inside pricing, before conversion,** not after it as decision 10 wrote. `VoucherPreviewController` prices a package on its own, a third price path beside preview and initiate.
+- **The storefront caches catalog reads for up to 5 minutes,** so a new quote must purge the Next.js `catalog` tag. The backend caches stay MYR.
+- Customer surfaces that read order money: 8 backend sites (track and broadcast, the checkout responses, the receipt, the status card, the below-minimum message, purchase tracking) and 59 `toMinor()` calls in the storefront.
+
+**Decisions.**
+1. **Build order (Q1).** Every PR is safe on prod with every region closed:
+   - **4a, the charge on the wire:**
+     - one `Charge(currency, minor)` value and `expectedCharge()` on the order and on both attempts, with all six comparers routed through it and no currency branch
+     - `PaymentRequest` and `PaymentWebhookEvent` carry the currency and minor amount; `createPaymentFor` sends the order's charge and country
+     - HitPay accepts SGD/PHP, has a per-method `direct_link` / `hosted` mode, and records a fee in a currency other than MYR without casting it
+     - CHIP refuses non-MYR
+     - `OrderDraft` refuses a non-MYR reseller order (decision 5)
+     - payment-method rows per currency (decision 4 below)
+   - **4b, checkout:**
+     - one `RegionPrice` built from (region, quote): it converts and it books
+     - the order's charge columns, `fx_quote_id` and `fx_rate`
+     - the booking rule (decision 2) with profit recomputed
+     - preview, initiate and voucher preview through one path
+     - the foreign-order guards (decision 3)
+   - **4c, display:**
+     - catalog conversion after the caches
+     - the API's `{minor, currency, display}` and the storefront without `toMinor()`
+     - `Order::chargeMoney()` with `Money::format` for the track page, receipt and status card
+     - the purchase-tracking currency
+     - the admin "Customer paid" card
+     - the publisher's `catalog` purge
+   - **Decision 15** (settlement fields and the FX line) is its own PR after 4a. It waits on HitPay's answer about the fee's currency.
+   - Then PR 5 (vouchers and membership), PR 6 (filters) and PR 7 (routes).
+2. **The MYR book is derived from the charge set at the quote's mid, with one remainder (Q2; corrects decision 13).**
+   - `final_amount`, `voucher_discount` and `transaction_fee` are each `round(local × mid)`.
+   - `selling_price = final_amount − transaction_fee + voucher_discount`, so the identity holds to the sen.
+   - The fee is never the remainder: `transaction_fee` is unsigned, and a −1 sen fee fails on MySQL.
+   - `platform_profit` and `affiliate_profit` are recomputed from the booked `selling_price`, never copied from the pricing before conversion.
+   - `charge_promo_minor = charge(listed) − charge(after promo)`, for display only.
+3. **A foreign order takes no member price and no voucher until PR 5 (Q3).** One guard in checkout. The routes open only in PR 7, after PR 5, so no customer meets it. Decisions 20–23 are built whole in PR 5.
+4. **Payment methods per currency, with fee bands (Q4, Q6; refines decisions 16–19).**
+   - Each foreign method is a row with its own `channel_code` and a `currency` column (default MYR).
+   - The duplicate-active guard keys on (`method_key`, `currency`).
+   - The public method list filters by currency and returns each method's fee.
+   - `flat_fee_sen` and `min_order_sen` are renamed `*_minor` once (decision 16).
+   - A row adds `min_fee_minor`, `max_order_minor` and optional fee bands. Bands are evaluated on the charged total, and the gross-up picks the consistent band.
+   - Tests cover the PayNow S$100 boundary and the QR Ph ₱20 floor. Malaysian rows behave exactly as today.
+5. **No 30-minute grace (Q5; replaces decision 9's grace).** A quote is valid for HitPay's whole day, and `initiate` always prices with the current quote. Only an order that crosses 06:00 or a 14:00 change sees a recomputed total on the payment page, as a Malaysian order does after a price sync. No quote id comes from the client.
+6. **The quote addendum's decision 9 is corrected:** publishing a quote purges the storefront's Next.js `catalog` tag. The backend caches stay MYR and need no purge.
+
+### 2026-12-14 addendum — PR 4b build notes: what the booking rule settles
+
+**Status of this addendum: Accepted** (built in PR 4b; nothing customer-facing). Clarifies decisions 2 and 3 of the money-core addendum and corrects one line of decision 13.
+
+1. **One seam, `RegionPrice`.** It is built from a region and its current quote (`FxQuote::current()`), converts (through `Presentment`) and books. Malaysia is the identity, so a Malaysian order is priced and booked exactly as before. A foreign region with no valid quote throws `RegionClosedException` before an order row exists. `CheckoutService::initiate()`, `previewTotal()` and the voucher Apply button (`VoucherPreviewController`, now a caller of `previewTotal()`) share one private pricing path.
+2. **Who takes the booked difference.** `platform_profit` moves by exactly the booked selling price's difference from the MYR price (the buffer and the rounding, `PricingResolution::withBookedSellingPrice()`). `affiliate_profit` and the cost stay as priced, so an affiliate's earnings stay MYR (decision 2) and `selling = cost + platform + affiliate` still holds.
+3. **The KOL promo stays MYR.** `promo_discount_sen` and the campaign's budget are the MYR the promo was computed on, its cap and budget being MYR (Q16). Decision 13's "a campaign's budget is charged the booked promo" is withdrawn: the booked promo would differ by the buffer, and the budget's check (`CampaignService::reserve()`) reads `promo_discount_sen`. The customer's saving is `charge_promo_minor`.
+4. **"No member price abroad" prices a foreign order as a guest**; the order still binds to the member's email. A voucher code on a foreign order is refused as an invalid voucher. A payment method in another currency than the region's is a programming error (`LogicException`). `OrderDraft` refuses a charge on a reseller wallet order.
+5. **A Malaysian order keeps every charge column null** (`region` MY, `currency` MYR by default). `Order::expectedCharge()` returns the charge set when there is one, else the MYR `final_amount`: the one place that tells the two apart.
+6. **Every caller still passes Malaysia.** `CheckoutRequest::$region` and `previewTotal(region:)` default to MY; the region comes from the route in PR 7. The preview's amounts are named `*Minor` with a `currency`; the API keeps its `*_sen` keys until 4c.
+
+### 2026-12-14 addendum — PR 4c: three PRs, money objects beside the old keys, one price mapper
+
+**Status of this addendum: Accepted** (founder, 2026-12-14, R5, R6, R9). Refines the money-core addendum's decision 1 (4c). Stress-tested with [ADR-022](./ADR-022-multi-gateway-payment-strategy.md)'s 2026-12-14 second addendum, which holds the payment window and the QR decisions.
+
+1. **4c is three PRs, each safe on prod with every region closed** (R9).
+   - **4c-1a, the payment window for every gateway:** ADR-022's second addendum, decisions 1–5 and 9. It touches every gateway and Malaysian order, with every value still 30 minutes.
+   - **4c-1b, the backend display:** the QR builder and image endpoint; the money objects; `App\Support\Money::format(Charge)` replacing the three "RM" formatters in customer messages (`CustomerNotificationService`, `OrderPaymentReceiptMessage`, `OrderStatusCard`) for order money, through `Order::chargeMoney()`; `PurchaseEvent` carrying a `Charge` (ADR-151's 2026-12-14 addendum); the price mapper; `FxQuotePublisher` calling `NextRevalidation::purge()`; `package_id` in the status payload.
+   - **4c-2, the storefront:** the QR card, a `useOrderWatch` hook out of `OrderStatusTracker`, Try Again with the package, the help copy, every `toMinor()` replaced by the API's `display`, the stale "Reverb still deferred" comment.
+   New code goes into new files (`App\Services\Order\CustomerOrderPayload` out of `TrackOrderController::customerSafePayload`, `App\Support\Money`, `PaymentQrCard.tsx`, `useOrderWatch`), not into the files already over 500 lines.
+2. **Expand, then contract** (R5). The backend (Forge) and the storefront (Vercel) deploy separately, and cached pages may hold old shapes. 4c-1b adds a `{minor, currency, display}` object beside each `*_sen` key (status payload and broadcast, checkout response, preview, voucher preview). 4c-2 moves the storefront to the objects. A follow-up PR drops the old keys once 4c-2 is on `main` (PRD §16 item).
+3. **One price mapper for every public price** (R6). `RegionPrice::money(myrSen)` gives `{minor, currency, display}` and is called by every public controller after its own cache: the package list, the catalog's `price_from_sen`, hero slides, game and package pages, checkout and its previews, the status payload. The backend caches stay MYR. Membership, voucher and PekanClip amounts stay MYR until PR 5.
+
+### 2026-12-15 addendum — what building PR 4c-1b settled
+
+**Status of this addendum: Accepted** (build notes on the 2026-12-14 4c addendum and ADR-022's 2026-12-14 second addendum, decisions 7–8).
+
+1. **One formatter, `App\Support\Money`.** `format(Charge)` gives "RM1,234.50", "S$3.36", "₱100.00" (a thousands separator, as the emails already had; the storefront's `formatMoney()` has none, so a four-figure price gains a comma when 4c-2 reads `display`). `json(Charge)` is the API's `{minor, currency, display}`. The receipt email and the WhatsApp status card read `Order::chargeMoney()` / `expectedCharge()`; membership, voucher and PekanClip amounts stay MYR (`rm()` in `CustomerNotificationService`).
+2. **The status shape is `CustomerOrderPayload::for()`**, moved out of `TrackOrderController`; the broadcast and the reseller bot read it too. It adds `package_id`, `payment_expires_at`, `payment_qr` and five `*_money` objects (selling after the promo, promo, voucher, fee, final). The checkout response adds `final_amount_money` and `payment_qr`; the checkout preview adds `*_money` beside every `*_sen`; the voucher preview adds `selling_price_money`, `discount_money` and `remaining_after_money`. The old keys go with PRD §16 item 226.
+3. **`payment_qr` stays after the QR ends, with `payload` null**, while the order is Pending (refining ADR-022's decision 7, "else null"): the page needs to know a QR existed to say "QR expired" after a reload. It is null once the order leaves Pending, for a non-QR hand-off, and for an order with no window. A QR with no `qr_lifetime_seconds` on its row lives for the order's payment window. The image (`qr.svg`, bacon, already a dependency) is served only while `payload` is set; the public route list (`RouteAccessTest`) names it.
+4. **Public prices: `RegionPrice::money()` / `withMoney()`** add `*_money` beside `price_from_sen` (game list, hero slides) and `selling_price_sen` / `member_price_sen` (packages), after each cache. Every caller passes `RegionPrice::malaysia()` until PR 7 reads the visitor's region.
+5. **Tracking** (`PurchaseEvent::$value` is a `Charge`): Meta, TikTok and GA4 send its currency and `valueMajor()`. **A new quote** calls `NextRevalidation::purge()` once; an unchanged one does not.
+
+**What building PR 4c-2 (the storefront) settled:**
+
+6. **`toMinor()` is gone from every surface a customer abroad can see**: the status page, the game page (package cards, the price fact line, the summary, the mobile total), Review, the game list and the hero read `display` or sum `minor` in one currency. It stays only where the API still speaks ringgit for a Malaysia-only product (membership, joki, the reseller price list), until membership goes abroad (PR 5). The storefront's `formatMoney()` now groups thousands like `Money::format`, so a sum the page adds itself ("RM1,234.50") reads like the API's `display`.
+7. **The QR image is fetched, not linked.** `qr.svg` is brand-scoped by the `X-Storefront-Host` header, which an `<img src>` cannot send; the page fetches it (`apiFetchText`) and shows a blob URL (CSP already allows `blob:`). Save QR draws that image onto a white canvas and downloads a PNG.
+8. **Try Again** carries `?package=` and, for a Player ID game, `player_id` and `server_id`; `OrderForm` picks a `?package=` on its own, checked against the game's packages, and sends its `add_to_cart` as a preselected Night Market card does. A login game carries the package only (ADR-125); joki starts at `/joki`. A QR order's checkout returns a `QR_STRING` action with no URL, so the customer lands on our status page.
+9. **Browser `purchase` carries the currency paid** (`currency` on the event, default MYR), matching the server's `PurchaseEvent`.

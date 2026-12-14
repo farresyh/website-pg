@@ -26,7 +26,7 @@ export default function NewArrivalsSection({ games }: { games: Game[] }) {
               <Badge tone="new">New</Badge>
             </span>
             <span className="font-mono text-[13px] font-bold text-primary-on-surface">
-              {game.priceFromRm !== null ? `From RM${game.priceFromRm.toFixed(2)}` : "Coming soon"}
+              {game.priceFrom ? `From ${game.priceFrom.display}` : "Coming soon"}
             </span>
           </Link>
         ))}

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { moneyOr, type Money } from "@/lib/money";
 import { apiFetch } from "@/lib/api-client";
 import { parseResponse } from "@/lib/schema-validation";
 import { safeRead, scheduledCatalogCache } from "@/lib/cache";
@@ -12,6 +13,8 @@ import { safeRead, scheduledCatalogCache } from "@/lib/cache";
  * ADR-044: schema is the source of truth for the wire shape below.
  */
 
+const MoneyWireSchema = z.object({ minor: z.number(), currency: z.string(), display: z.string() });
+
 const HeroSlideWireSchema = z.object({
   id: z.number(),
   eyebrow: z.string().nullable(),
@@ -19,6 +22,7 @@ const HeroSlideWireSchema = z.object({
   description: z.string().nullable(),
   image_url: z.string().nullable(),
   price_from_sen: z.number().nullable(),
+  price_from_money: MoneyWireSchema.nullable().optional(),
   primary_cta_label: z.string().nullable(),
   primary_cta_href: z.string().nullable(),
   secondary_cta_label: z.string().nullable(),
@@ -33,7 +37,7 @@ export interface HeroSlide {
   title: string | null;
   description: string | null;
   imageUrl: string | null;
-  priceFromRm: number | null;
+  priceFrom: Money | null;
   primaryCta: { label: string; href: string } | null;
   secondaryCta: { label: string; href: string } | null;
 }
@@ -45,7 +49,7 @@ function toHeroSlide(wire: HeroSlideWire): HeroSlide {
     title: wire.title,
     description: wire.description,
     imageUrl: wire.image_url,
-    priceFromRm: wire.price_from_sen != null ? wire.price_from_sen / 100 : null,
+    priceFrom: wire.price_from_sen != null ? moneyOr(wire.price_from_money ?? undefined, wire.price_from_sen) : null,
     primaryCta:
       wire.primary_cta_label && wire.primary_cta_href
         ? { label: wire.primary_cta_label, href: wire.primary_cta_href }

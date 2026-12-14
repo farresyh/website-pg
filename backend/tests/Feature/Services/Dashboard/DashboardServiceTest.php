@@ -384,7 +384,7 @@ class DashboardServiceTest extends TestCase
 
     public function test_payments_off_and_pending_reviews_are_neutral_and_not_counted(): void
     {
-        PaymentMethod::query()->create(['channel_code' => 'fpx', 'label' => 'FPX', 'category' => 'fpx', 'gateway' => 'chip', 'is_active' => false, 'percentage_rate' => 0.0, 'flat_fee_sen' => 100]);
+        PaymentMethod::query()->create(['channel_code' => 'fpx', 'label' => 'FPX', 'category' => 'fpx', 'gateway' => 'chip', 'is_active' => false, 'percentage_rate' => 0.0, 'flat_fee_minor' => 100]);
         Review::query()->create(['order_id' => $this->order()->id, 'rating' => 5]);
 
         $items = $this->attentionItems();
@@ -396,8 +396,8 @@ class DashboardServiceTest extends TestCase
 
     public function test_payments_are_not_off_while_one_method_is_active(): void
     {
-        PaymentMethod::query()->create(['channel_code' => 'fpx', 'label' => 'FPX', 'category' => 'fpx', 'gateway' => 'chip', 'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_sen' => 100]);
-        PaymentMethod::query()->create(['channel_code' => 'qr', 'label' => 'QR', 'category' => 'fpx', 'gateway' => 'chip', 'is_active' => false, 'percentage_rate' => 0.0, 'flat_fee_sen' => 100]);
+        PaymentMethod::query()->create(['channel_code' => 'fpx', 'label' => 'FPX', 'category' => 'fpx', 'gateway' => 'chip', 'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_minor' => 100]);
+        PaymentMethod::query()->create(['channel_code' => 'qr', 'label' => 'QR', 'category' => 'fpx', 'gateway' => 'chip', 'is_active' => false, 'percentage_rate' => 0.0, 'flat_fee_minor' => 100]);
 
         $this->assertArrayNotHasKey('payments_off', $this->attentionItems());
     }

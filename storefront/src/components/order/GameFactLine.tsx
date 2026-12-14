@@ -17,16 +17,17 @@ const EXTRA_FIELD_LABEL = { zone_id: "Zone ID", server_id: "Server ID" } as cons
  * method's transaction fee is added at review, so it's not folded in.
  */
 export default function GameFactLine({ game, packages, paymentChannels }: GameFactLineProps) {
-  const prices = packages.map((pkg) => pkg.priceRm);
+  const prices = packages.map((pkg) => pkg.price);
   const facts: string[] = [];
 
   if (prices.length > 0) {
-    const low = Math.min(...prices).toFixed(2);
-    const high = Math.max(...prices).toFixed(2);
+    const byMinor = [...prices].sort((a, b) => a.minor - b.minor);
+    const low = byMinor[0].display;
+    const high = byMinor[byMinor.length - 1].display;
     facts.push(
       low === high
-        ? `${game.name} top up: RM${low}`
-        : `${game.name} top up from RM${low} to RM${high} (${prices.length} packages)`,
+        ? `${game.name} top up: ${low}`
+        : `${game.name} top up from ${low} to ${high} (${prices.length} packages)`,
     );
   }
   facts.push(`${game.deliveryMode === "instant" ? "Instant delivery" : "Manual processing"} (${game.deliverySubtext})`);

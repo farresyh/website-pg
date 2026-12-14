@@ -9,6 +9,7 @@ use App\Models\WalletTopupAttempt;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
 use App\Services\Order\PaymentStatus;
+use App\Services\Payment\Charge;
 use App\Services\Payment\PaymentGateway;
 use App\Services\Payment\PaymentRequest;
 use App\Services\Payment\PaymentResponse;
@@ -35,7 +36,7 @@ class ReconcilePendingWalletTopupsCommandTest extends TestCase
         parent::setUp();
         PaymentMethod::query()->create([
             'channel_code' => 'fpx', 'label' => 'FPX', 'category' => 'fpx', 'gateway' => 'chip',
-            'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_sen' => 100,
+            'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_minor' => 100,
         ]);
     }
 
@@ -90,7 +91,7 @@ class ReconcilePendingWalletTopupsCommandTest extends TestCase
 
                 $data = ['status' => $this->rawStatus];
                 if ($this->amountSen !== null) {
-                    $data['amount_sen'] = $this->amountSen;
+                    $data['charge'] = Charge::myr($this->amountSen);
                 }
 
                 return PaymentResponse::success($data, status: $status);

@@ -4,6 +4,7 @@ namespace App\Http\Requests\Checkout;
 
 use App\Http\Requests\Joki\JokiSelectionRules;
 use App\Rules\ChargeablePaymentChannel;
+use App\Rules\PossiblePhone;
 use App\Services\Payment\PaymentSurface;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -45,6 +46,8 @@ class PreviewCheckoutTotalRequest extends FormRequest
             'voucher_code' => ['nullable', 'string', 'max:32'],
             'customer_email' => ['nullable', 'required_with:voucher_code,promo_code', 'email', 'max:255'],
             'customer_phone' => ['nullable', 'required_with:promo_code', 'string', 'max:32'],
+            // A preview runs while the number is still being typed: an unreadable one matches nothing.
+            'customer_phone_country' => PossiblePhone::country(),
             // ADR-118 V7: the promo's new-customer rule needs the player account
             // too, so the RM saved shown here is the one checkout gives.
             'promo_code' => ['nullable', 'string', 'max:32'],

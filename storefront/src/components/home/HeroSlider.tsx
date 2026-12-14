@@ -66,7 +66,7 @@ export default function HeroSlider({ slides }: { slides: HeroSlide[] }) {
   const slide = slides[index % slides.length];
   const hasImage = Boolean(slide.imageUrl) && !brokenImages.has(slide.id);
   const hasTextContent = Boolean(
-    slide.eyebrow || slide.title || slide.description || slide.priceFromRm !== null || slide.primaryCta || slide.secondaryCta,
+    slide.eyebrow || slide.title || slide.description || slide.priceFrom !== null || slide.primaryCta || slide.secondaryCta,
   );
 
   return (
@@ -140,9 +140,9 @@ export default function HeroSlider({ slides }: { slides: HeroSlide[] }) {
                 {slide.description}
               </p>
             )}
-            {slide.priceFromRm !== null && (
+            {slide.priceFrom !== null && (
               <p className={`text-sm ${hasImage ? "text-surface-container-lowest/90" : "text-on-surface-variant"}`}>
-                Starting at <strong className="font-mono text-base">RM{slide.priceFromRm.toFixed(2)}</strong>
+                Starting at <strong className="font-mono text-base">{slide.priceFrom.display}</strong>
               </p>
             )}
             {(slide.primaryCta || slide.secondaryCta) && (

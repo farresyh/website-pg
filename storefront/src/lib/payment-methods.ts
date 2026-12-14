@@ -25,7 +25,7 @@ export interface PaymentChannel {
   categoryLabel: string;
   methodKey: string | null;
   /** The least fee base (price after every discount, before the fee) this method takes; 0 = none. */
-  minOrderSen: number;
+  minOrderMinor: number;
 }
 
 const PaymentChannelWireSchema = z.object({
@@ -34,7 +34,7 @@ const PaymentChannelWireSchema = z.object({
   category: z.string(),
   category_label: z.string(),
   method_key: z.string().nullable(),
-  min_order_sen: z.number().int().nonnegative(),
+  min_order_minor: z.number().int().nonnegative(),
 });
 
 /** ADR-022 2026-12-04 addendum, decision 14: where the list is shown. */
@@ -53,7 +53,7 @@ export async function listPaymentChannels(surface: PaymentSurface = "storefront"
         category: channel.category,
         categoryLabel: channel.category_label,
         methodKey: channel.method_key,
-        minOrderSen: channel.min_order_sen,
+        minOrderMinor: channel.min_order_minor,
       }));
     },
     [],

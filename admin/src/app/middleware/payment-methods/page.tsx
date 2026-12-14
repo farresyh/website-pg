@@ -33,8 +33,10 @@ import {
   listPaymentMethods,
   updatePaymentMethodStatus,
   updatePaymentMethodFee,
+  updatePaymentMethodWindow,
   updatePaymentMethodSurfaces,
   testPaymentMethod,
+  feeLimitsSummary,
   PAYMENT_SURFACES,
   type PaymentSurfaceField,
 } from "@/lib/payment-methods";
@@ -52,24 +54,26 @@ function FeeCell({
   onUpdate,
 }: {
   method: PaymentMethod;
-  onUpdate: (percentageRate: number, flatFeeSen: number, minOrderSen: number) => Promise<void>;
+  onUpdate: (percentageRate: number, flatFeeMinor: number, minOrderMinor: number) => Promise<void>;
 }) {
   const [percentage, setPercentage] = useState(method.percentage_rate);
-  const [flatSen, setFlatSen] = useState(String(method.flat_fee_sen));
-  const [minRm, setMinRm] = useState((method.min_order_sen / 100).toFixed(2));
+  const [flatSen, setFlatSen] = useState(String(method.flat_fee_minor));
+  const [minRm, setMinRm] = useState((method.min_order_minor / 100).toFixed(2));
+  const currencyLabel = method.currency === "MYR" ? "RM" : method.currency;
+  const limits = feeLimitsSummary(method);
   const [saving, setSaving] = useState(false);
 
   async function handleUpdate() {
     const percentageRate = parseFloat(percentage);
-    const flatFeeSen = parseInt(flatSen, 10);
-    const minOrderSen = Math.round(parseFloat(minRm) * 100);
+    const flatFeeMinor = parseInt(flatSen, 10);
+    const minOrderMinor = Math.round(parseFloat(minRm) * 100);
     if (!Number.isFinite(percentageRate) || percentageRate < 0) return;
-    if (!Number.isFinite(flatFeeSen) || flatFeeSen < 0) return;
-    if (!Number.isFinite(minOrderSen) || minOrderSen < 0) return;
+    if (!Number.isFinite(flatFeeMinor) || flatFeeMinor < 0) return;
+    if (!Number.isFinite(minOrderMinor) || minOrderMinor < 0) return;
 
     setSaving(true);
     try {
-      await onUpdate(percentageRate, flatFeeSen, minOrderSen);
+      await onUpdate(percentageRate, flatFeeMinor, minOrderMinor);
     } finally {
       setSaving(false);
     }
@@ -97,15 +101,79 @@ function FeeCell({
         />
       </div>
       <label className="ml-2 flex items-center gap-1 text-xs text-ink-subtle" title="Minimum order, after discounts and before the fee. 0 = no minimum.">
-        Min RM
+        Min {currencyLabel}
         <input
           type="text"
           inputMode="decimal"
-          aria-label={`${method.label}: minimum order in RM`}
+          aria-label={`${method.label}: minimum order in ${currencyLabel}`}
           value={minRm}
           onChange={(e) => setMinRm(e.target.value)}
           className="h-9 w-16 rounded-lg border border-border-control bg-surface px-2 text-sm text-ink"
         />
+      </label>
+      <Button size="small" disabled={saving} onClick={handleUpdate}>
+        {saving ? "…" : "Save"}
+      </Button>
+      {limits && <span className="ml-2 text-theme-xs text-ink-subtle">{limits}</span>}
+    </div>
+  );
+}
+
+/**
+ * ADR-022 2026-12-14 second addendum, decision 1: the payment window
+ * (5–120 minutes) and, for a method shown as our own QR, the QR's life in
+ * seconds, which must end before the window. Empty QR = not a QR method.
+ */
+function WindowCell({
+  method,
+  onUpdate,
+}: {
+  method: PaymentMethod;
+  onUpdate: (payableMinutes: number, qrLifetimeSeconds: number | null) => Promise<void>;
+}) {
+  const [minutes, setMinutes] = useState(String(method.payable_minutes));
+  const [qrSeconds, setQrSeconds] = useState(method.qr_lifetime_seconds === null ? "" : String(method.qr_lifetime_seconds));
+  const [saving, setSaving] = useState(false);
+
+  async function handleUpdate() {
+    const payableMinutes = parseInt(minutes, 10);
+    const qrLifetimeSeconds = qrSeconds.trim() === "" ? null : parseInt(qrSeconds, 10);
+    if (!Number.isFinite(payableMinutes)) return;
+    if (qrLifetimeSeconds !== null && !Number.isFinite(qrLifetimeSeconds)) return;
+
+    setSaving(true);
+    try {
+      await onUpdate(payableMinutes, qrLifetimeSeconds);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="flex items-center gap-1.5">
+      <label className="flex items-center gap-1 text-xs text-ink-subtle" title="How long the customer has to pay, 5–120 minutes.">
+        <input
+          type="text"
+          inputMode="numeric"
+          aria-label={`${method.label}: payment window in minutes`}
+          value={minutes}
+          onChange={(e) => setMinutes(e.target.value)}
+          className="h-9 w-12 rounded-lg border border-border-control bg-surface px-2 text-sm text-ink"
+        />
+        min
+      </label>
+      <label className="ml-2 flex items-center gap-1 text-xs text-ink-subtle" title="Our own QR's life in seconds, 60–1800, ending before the window. Empty = not a QR method.">
+        QR
+        <input
+          type="text"
+          inputMode="numeric"
+          aria-label={`${method.label}: QR life in seconds`}
+          value={qrSeconds}
+          placeholder="—"
+          onChange={(e) => setQrSeconds(e.target.value)}
+          className="h-9 w-14 rounded-lg border border-border-control bg-surface px-2 text-sm text-ink"
+        />
+        s
       </label>
       <Button size="small" disabled={saving} onClick={handleUpdate}>
         {saving ? "…" : "Save"}
@@ -150,14 +218,25 @@ export default function PaymentMethodsPage() {
     }
   }
 
-  async function handleUpdateFee(method: PaymentMethod, percentageRate: number, flatFeeSen: number, minOrderSen: number) {
+  async function handleUpdateFee(method: PaymentMethod, percentageRate: number, flatFeeMinor: number, minOrderMinor: number) {
     if (!session) return;
     try {
-      const updated = await updatePaymentMethodFee(method.id, percentageRate, flatFeeSen, minOrderSen);
+      const updated = await updatePaymentMethodFee(method.id, percentageRate, flatFeeMinor, minOrderMinor);
       notify.success("Fee updated");
       list.mutate((prev) => prev.map((m) => (m.id === method.id ? { ...m, ...updated } : m)));
     } catch (err) {
       notify.error("Could not update fee", err instanceof ApiError ? err.message : "Action failed.");
+    }
+  }
+
+  async function handleUpdateWindow(method: PaymentMethod, payableMinutes: number, qrLifetimeSeconds: number | null) {
+    if (!session) return;
+    try {
+      const updated = await updatePaymentMethodWindow(method.id, payableMinutes, qrLifetimeSeconds);
+      notify.success("Payment window updated");
+      list.mutate((prev) => prev.map((m) => (m.id === method.id ? { ...m, ...updated } : m)));
+    } catch (err) {
+      notify.error("Could not update the payment window", err instanceof ApiError ? err.message : "Action failed.");
     }
   }
 
@@ -232,6 +311,7 @@ export default function PaymentMethodsPage() {
                     <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Channel</DataTableTHeadCell>
                     <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Offered on</DataTableTHeadCell>
                     <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Fee</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Payment window</DataTableTHeadCell>
                     <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Last Test</DataTableTHeadCell>
                     <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Actions</DataTableTHeadCell>
                   </DataTableTHeadRow>
@@ -248,27 +328,40 @@ export default function PaymentMethodsPage() {
                         <DataTableCell className="px-5 py-4 text-theme-sm">
                           <span className="font-medium text-ink">{method.label}</span>
                           <br />
-                          <span className="text-theme-xs text-ink-subtle">{method.channel_code} · {method.gateway}</span>
+                          <span className="text-theme-xs text-ink-subtle">{method.channel_code} · {method.gateway} · {method.currency}</span>
                         </DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm">
                           <div className="flex flex-col gap-1.5">
-                            {PAYMENT_SURFACES.map(({ field, label }) => (
-                              <label key={field} className="flex items-center gap-2 whitespace-nowrap text-theme-xs text-ink-muted">
-                                <Switch
-                                  checked={method[field]}
-                                  onChange={() => handleToggleSurface(method, field)}
-                                  ariaLabel={`${method.label}: offered on ${label}`}
-                                />
-                                {label}
-                              </label>
-                            ))}
+                            {PAYMENT_SURFACES.map(({ field, label }) => {
+                              // Decision 9: a QR method is offered on the storefront only, whatever the switch says.
+                              const qrOnly = method.qr_lifetime_seconds !== null && field !== "offered_storefront";
+                              return (
+                                <label key={field} className="flex items-center gap-2 whitespace-nowrap text-theme-xs text-ink-muted">
+                                  <Switch
+                                    checked={method[field] && !qrOnly}
+                                    disabled={qrOnly}
+                                    onChange={() => handleToggleSurface(method, field)}
+                                    ariaLabel={`${method.label}: offered on ${label}`}
+                                  />
+                                  {label}
+                                  {qrOnly && <span className="text-ink-subtle">(QR: storefront only)</span>}
+                                </label>
+                              );
+                            })}
                           </div>
                         </DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm">
                           <FeeCell
-                            key={`${method.id}-${method.percentage_rate}-${method.flat_fee_sen}-${method.min_order_sen}`}
+                            key={`${method.id}-${method.percentage_rate}-${method.flat_fee_minor}-${method.min_order_minor}`}
                             method={method}
-                            onUpdate={(percentageRate, flatFeeSen, minOrderSen) => handleUpdateFee(method, percentageRate, flatFeeSen, minOrderSen)}
+                            onUpdate={(percentageRate, flatFeeMinor, minOrderMinor) => handleUpdateFee(method, percentageRate, flatFeeMinor, minOrderMinor)}
+                          />
+                        </DataTableCell>
+                        <DataTableCell className="px-5 py-4 text-theme-sm">
+                          <WindowCell
+                            key={`${method.id}-${method.payable_minutes}-${method.qr_lifetime_seconds}`}
+                            method={method}
+                            onUpdate={(payableMinutes, qrLifetimeSeconds) => handleUpdateWindow(method, payableMinutes, qrLifetimeSeconds)}
                           />
                         </DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">

@@ -189,7 +189,7 @@ class ResellerBotTopupTest extends TestCase
         $this->activeFpx();
         PaymentMethod::query()->create([
             'channel_code' => 'duitnow_qr', 'label' => 'DuitNow QR', 'category' => 'wallet_qr',
-            'gateway' => 'chip', 'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_sen' => 0,
+            'gateway' => 'chip', 'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_minor' => 0,
         ]);
         $this->bindGateway();
         $this->makeLinkedReseller();
@@ -203,7 +203,7 @@ class ResellerBotTopupTest extends TestCase
     {
         return PaymentMethod::query()->create([
             'channel_code' => 'dnqr', 'label' => 'DuitNow QR', 'category' => 'duitnow_qr',
-            'gateway' => 'chip', 'is_active' => true, 'percentage_rate' => 1.0, 'flat_fee_sen' => 0,
+            'gateway' => 'chip', 'is_active' => true, 'percentage_rate' => 1.0, 'flat_fee_minor' => 0,
         ]);
     }
 
@@ -263,7 +263,7 @@ class ResellerBotTopupTest extends TestCase
     {
         PaymentMethod::query()->create([
             'channel_code' => 'tng_a', 'method_key' => 'tng', 'label' => "Touch 'n Go eWallet", 'category' => 'ewallet',
-            'gateway' => 'chip', 'is_active' => true, 'percentage_rate' => 1.9, 'flat_fee_sen' => 0,
+            'gateway' => 'chip', 'is_active' => true, 'percentage_rate' => 1.9, 'flat_fee_minor' => 0,
             'offered_reseller_topup' => false,
         ]);
         $this->activeFpx();

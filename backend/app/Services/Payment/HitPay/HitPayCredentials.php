@@ -30,6 +30,12 @@ final class HitPayCredentials implements PaymentGatewayCredentials
         return 'sync';
     }
 
+    /** HitPay ends a request at its `expires_after` and reports it. */
+    public function reportsExpiry(): bool
+    {
+        return true;
+    }
+
     public function webhookActsOnPaidOnly(): bool
     {
         return true;

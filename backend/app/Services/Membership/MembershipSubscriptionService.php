@@ -7,6 +7,7 @@ use App\Models\MembershipPlan;
 use App\Models\PaymentMethod;
 use App\Services\Order\PaymentStatus;
 use App\Services\Payment\AttemptPaymentOutcome;
+use App\Services\Payment\Charge;
 use App\Services\Payment\PaymentCustomer;
 use App\Services\Payment\PaymentGatewayFactory;
 use App\Services\Payment\PaymentRequest;
@@ -59,7 +60,7 @@ final class MembershipSubscriptionService
             return null;
         }
 
-        $payment = $this->gateways->make($attempt->gateway)->getPayment($attempt->payment_ref);
+        $payment = $this->gateways->lookup($attempt->gateway, $attempt->payment_ref, $attempt->payment_expires_at);
 
         if (! $payment->success) {
             Log::warning('Membership reconciliation: gateway lookup failed', [
@@ -72,9 +73,8 @@ final class MembershipSubscriptionService
         }
 
         if ($payment->status === PaymentStatus::Paid) {
-            $amountSen = $payment->data['amount_sen'] ?? null;
             // ADR-135 decision 11: the amount check and the activation live in the one seam.
-            if ($this->applyPaid($attempt, is_int($amountSen) ? $amountSen : null, $payment->data['fee_sen'] ?? null) === AttemptPaymentOutcome::Applied) {
+            if ($this->applyPaid($attempt, $payment->data['charge'] ?? null, $payment->data['fee_sen'] ?? null) === AttemptPaymentOutcome::Applied) {
                 Log::info('Membership reconciliation: recovered a pending subscription', ['subscription_number' => $attempt->subscription_number]);
             }
         } elseif ($payment->status === PaymentStatus::Failed && (! $earlyCheck || $payment->isFinalFailure())) {
@@ -192,18 +192,18 @@ final class MembershipSubscriptionService
      * membership attempt is applied. The CHIP webhook, the reconcile sweep
      * and Re-check with CHIP all call this; the amount check lives here.
      */
-    public function applyPaid(MembershipCheckoutAttempt $attempt, ?int $amountSen, ?int $gatewayFeeSen): AttemptPaymentOutcome
+    public function applyPaid(MembershipCheckoutAttempt $attempt, ?Charge $charge, ?int $gatewayFeeSen): AttemptPaymentOutcome
     {
         if ($attempt->status === MembershipCheckoutAttemptStatus::Paid) {
             return AttemptPaymentOutcome::AlreadyProcessed;
         }
 
         // Defense-in-depth: a mismatch (a missing amount included) never activates.
-        if ($amountSen !== $attempt->total_charged_sen) {
+        if (! $attempt->expectedCharge()->equals($charge)) {
             Log::error('Membership paid answer rejected: amount mismatch', [
                 'subscription_number' => $attempt->subscription_number,
-                'expected_sen' => $attempt->total_charged_sen,
-                'received_sen' => $amountSen,
+                'expected' => (string) $attempt->expectedCharge(),
+                'received' => $charge === null ? null : (string) $charge,
             ]);
 
             return AttemptPaymentOutcome::AmountMismatch;
@@ -285,12 +285,13 @@ final class MembershipSubscriptionService
                 return [$locked, null];
             }
 
+            $payableUntil = PaymentMethod::payableUntil($locked->channel_code);
             $payment = $this->gateways->make($locked->gateway)->createPayment(new PaymentRequest(
                 referenceId: $locked->subscription_number,
-                amountSen: $locked->total_charged_sen,
-                currency: 'MYR',
+                charge: $locked->expectedCharge(),
                 country: 'MY',
                 channelCode: $locked->channel_code,
+                payableUntil: $payableUntil,
                 channelProperties: $channelProperties,
                 // Item 39 (2026-09-27 money-critical audit): brand name, not a
                 // hardcoded "PekanGame" — a member subscribing on an
@@ -318,6 +319,7 @@ final class MembershipSubscriptionService
             $locked->update([
                 'payment_ref' => $payment->data['payment_request_id'] ?? null,
                 'checkout_url' => $this->checkoutUrlFrom($payment->data),
+                'payment_expires_at' => $payableUntil,
             ]);
 
             return [$locked, $payment];
@@ -368,7 +370,7 @@ final class MembershipSubscriptionService
             return;
         }
 
-        if ($this->gateways->make($attempt->gateway)->getPayment($attempt->payment_ref)->isFinalFailure()) {
+        if ($this->gateways->lookup($attempt->gateway, $attempt->payment_ref, $attempt->payment_expires_at)->isFinalFailure()) {
             $attempt->leavePending(MembershipCheckoutAttemptStatus::Failed);
             $attempt->refresh();
         }

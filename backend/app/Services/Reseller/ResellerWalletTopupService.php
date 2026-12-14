@@ -8,10 +8,12 @@ use App\Models\Reseller;
 use App\Models\WalletTopupAttempt;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Order\PaymentStatus;
+use App\Services\Payment\Charge;
 use App\Services\Payment\PaymentCustomer;
 use App\Services\Payment\PaymentGateway;
 use App\Services\Payment\PaymentGatewayFactory;
 use App\Services\Payment\PaymentRequest;
+use App\Services\Payment\PaymentResponse;
 use App\Services\Payment\PaymentSurface;
 use App\Services\Pricing\CheckoutTotalService;
 use App\Services\Pricing\PaymentMethodFeeResolver;
@@ -123,7 +125,8 @@ final class ResellerWalletTopupService
                 'channel_code' => $channelCode,
                 'gateway' => $paymentMethod->gateway,
                 'status' => WalletTopupAttemptStatus::Pending->value,
-                'expires_at' => now()->addMinutes((int) config('services.payment.payable_minutes')),
+                // ADR-022 2026-12-14 second addendum, decision 2: the method's window, sent to the gateway as its own.
+                'expires_at' => PaymentMethod::payableUntil($channelCode),
             ]);
         });
 
@@ -158,7 +161,7 @@ final class ResellerWalletTopupService
             throw new WalletTopupNotPayableException('This top-up is still being set up and expires by itself at '.self::expiryLabel($attempt).'.');
         }
 
-        $answer = $this->gatewayFor($attempt)->getPayment($attempt->chip_payment_ref);
+        $answer = $this->answerFor($attempt);
 
         if ($answer?->isFinalFailure()) {
             $this->wallets->markEnded($attempt, WalletTopupEndCause::fromGateway($answer));
@@ -195,7 +198,7 @@ final class ResellerWalletTopupService
         // The answer is not read: CHIP's 400 for "already cancelled" or
         // "already paid" lands in the same decision as a 200.
         $gateway->cancelPayment($attempt->chip_payment_ref);
-        $answer = $gateway->getPayment($attempt->chip_payment_ref);
+        $answer = $this->answerFor($attempt);
 
         if ($answer->status === PaymentStatus::Paid) {
             return WalletTopupCancelOutcome::AlreadyPaid;
@@ -252,6 +255,12 @@ final class ResellerWalletTopupService
         return $this->gateways->make($attempt->gateway);
     }
 
+    /** The gateway's answer read against the attempt's window (ADR-022 2026-12-14 second addendum, decision 4). */
+    private function answerFor(WalletTopupAttempt $attempt): PaymentResponse
+    {
+        return $this->gateways->lookup($attempt->gateway, $attempt->chip_payment_ref, $attempt->expires_at);
+    }
+
     /** The attempt's end time as the reseller reads it: MYT, H:i. */
     public static function expiryLabel(WalletTopupAttempt $attempt): string
     {
@@ -261,7 +270,7 @@ final class ResellerWalletTopupService
     private function failPendingIfFinal(Reseller $reseller): void
     {
         $pending = self::livePending($reseller)->whereNotNull('chip_payment_ref')->first();
-        $answer = $pending === null ? null : $this->gatewayFor($pending)->getPayment($pending->chip_payment_ref);
+        $answer = $pending === null ? null : $this->answerFor($pending);
 
         if ($answer?->isFinalFailure()) {
             $this->wallets->markEnded($pending, WalletTopupEndCause::fromGateway($answer));
@@ -281,10 +290,10 @@ final class ResellerWalletTopupService
 
         $payment = $this->gatewayFor($attempt)->createPayment(new PaymentRequest(
             referenceId: $attempt->reference,
-            amountSen: $attempt->total_charged_sen,
-            currency: 'MYR',
+            charge: $attempt->expectedCharge(),
             country: 'MY',
             channelCode: $attempt->channel_code,
+            payableUntil: $attempt->expires_at,
             channelProperties: $channelProperties,
             description: "PekanGame purchase balance ({$attempt->reference})",
             customer: new PaymentCustomer(

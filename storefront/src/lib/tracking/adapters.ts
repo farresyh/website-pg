@@ -28,7 +28,8 @@ export type TrackEvent =
   | { name: "add_to_cart"; item: TrackItem; valueRm: number }
   | { name: "begin_checkout"; item: TrackItem; valueRm: number; coupon: string | null; paymentType: string | null }
   | { name: "add_payment_info"; item: TrackItem; valueRm: number; coupon: string | null; paymentType: string | null; orderNumber: string }
-  | { name: "purchase"; item: TrackItem; valueRm: number; coupon: string | null; orderNumber: string };
+  // ADR-154 2026-12-14 4c addendum: a foreign order is reported in the currency paid (`currency`, default MYR).
+  | { name: "purchase"; item: TrackItem; valueRm: number; currency?: string; coupon: string | null; orderNumber: string };
 
 /** One call on a vendor global: `gtag(...args)`, `fbq(...args)`, `ttq.track(...)` / `ttq.page()`. */
 export interface VendorCall {
@@ -53,8 +54,8 @@ function gaItem(item: TrackItem) {
   };
 }
 
-function money(valueRm: number) {
-  return { value: Math.round(valueRm * 100) / 100, currency: CURRENCY };
+function money(valueRm: number, currency: string = CURRENCY) {
+  return { value: Math.round(valueRm * 100) / 100, currency };
 }
 
 function withCoupon(coupon: string | null) {
@@ -123,14 +124,14 @@ export function vendorCalls(event: TrackEvent, enabled: ReadonlySet<VendorKey>, 
       break;
     case "purchase":
       if (!opts.skipGa4Purchase) {
-        ga(["event", "purchase", { transaction_id: event.orderNumber, ...money(event.valueRm), ...withCoupon(event.coupon), items: [gaItem(event.item)] }]);
+        ga(["event", "purchase", { transaction_id: event.orderNumber, ...money(event.valueRm, event.currency), ...withCoupon(event.coupon), items: [gaItem(event.item)] }]);
       }
       break;
   }
 
   const names = PAID_MEDIA_NAMES[event.name];
   if (!names || !("item" in event)) return calls;
-  const value = "valueRm" in event ? money(event.valueRm) : {};
+  const value = "valueRm" in event ? money(event.valueRm, "currency" in event ? event.currency : undefined) : {};
   const eventId = "orderNumber" in event && event.name === "purchase" ? event.orderNumber : null;
   fb(["track", names.meta, { ...metaContent(event.item), ...value }, ...(eventId ? [{ eventID: eventId }] : [])]);
   tt("ttq.track", [names.tiktok, { ...tiktokContent(event.item), ...value }, ...(eventId ? [{ event_id: eventId }] : [])]);

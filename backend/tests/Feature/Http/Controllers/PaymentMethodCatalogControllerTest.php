@@ -32,7 +32,7 @@ class PaymentMethodCatalogControllerTest extends TestCase
             'gateway' => 'chip',
             'is_active' => true,
             'percentage_rate' => 0.0,
-            'flat_fee_sen' => 210,
+            'flat_fee_minor' => 210,
         ], $overrides));
     }
 
@@ -50,7 +50,7 @@ class PaymentMethodCatalogControllerTest extends TestCase
     /** ADR-022 2026-12-11 PayLater addendum, decisions 9–11: the method's name, its group's label and its limit; never the gateway. */
     public function test_index_exposes_the_method_and_its_group_but_never_the_gateway(): void
     {
-        $this->make(['method_key' => 'ambank_fpx', 'min_order_sen' => 2000]);
+        $this->make(['method_key' => 'ambank_fpx', 'min_order_minor' => 2000]);
 
         $response = $this->getJson('/api/catalog/payment-methods');
 
@@ -61,8 +61,29 @@ class PaymentMethodCatalogControllerTest extends TestCase
             'category' => 'fpx',
             'category_label' => 'Online Banking (FPX)',
             'method_key' => 'ambank_fpx',
-            'min_order_sen' => 2000,
+            'currency' => 'MYR',
+            'min_order_minor' => 2000,
+            'max_order_minor' => null,
+            'fee' => ['percentage_rate' => 0, 'flat_fee_minor' => 210, 'min_fee_minor' => 0, 'bands' => []],
         ], $response->json()[0]);
+    }
+
+    /** ADR-154 2026-12-14 addendum, decision 4: one currency's methods, each with its fee shown at selection. */
+    public function test_index_lists_one_currencys_methods_with_their_fee_and_limits(): void
+    {
+        $this->make();
+        $this->make(['channel_code' => 'paynow_a', 'method_key' => 'paynow', 'category' => 'qr', 'label' => 'PayNow', 'currency' => 'SGD',
+            'percentage_rate' => 0.9, 'flat_fee_minor' => 0, 'min_fee_minor' => 20, 'min_order_minor' => 50, 'max_order_minor' => 500000,
+            'fee_bands' => [['from_minor' => 10000, 'percentage_rate' => 0.65, 'flat_fee_minor' => 30]]]);
+
+        $this->assertSame(['AMBANK_FPX'], collect($this->getJson('/api/catalog/payment-methods')->json())->pluck('channel_code')->all());
+
+        $sgd = $this->getJson('/api/catalog/payment-methods?currency=sgd')->assertOk()->json();
+        $this->assertSame(['paynow_a'], array_column($sgd, 'channel_code'));
+        $this->assertSame(['QR Payment', 500000, 20], [$sgd[0]['category_label'], $sgd[0]['max_order_minor'], $sgd[0]['fee']['min_fee_minor']]);
+        $this->assertEquals([['from_minor' => 10000, 'percentage_rate' => 0.65, 'flat_fee_minor' => 30]], $sgd[0]['fee']['bands']);
+
+        $this->getJson('/api/catalog/payment-methods?currency=USD')->assertStatus(422);
     }
 
     /** Decision 10: the checkout's group order comes from PaymentCategory, then the label. */
@@ -140,7 +161,7 @@ class PaymentMethodCatalogControllerTest extends TestCase
         $first = $this->getJson('/api/catalog/payment-methods');
         $first->assertOk();
 
-        $cached = Cache::store('database')->get('catalog.public.payment_methods.storefront');
+        $cached = Cache::store('database')->get('catalog.public.payment_methods.storefront.MYR');
         $this->assertIsArray($cached);
 
         $second = $this->getJson('/api/catalog/payment-methods');

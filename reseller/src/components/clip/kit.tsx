@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { rm } from "@/lib/clip/money";
+import { phoneCountries, type Phone } from "@/lib/phone";
 
 /**
  * ADR-148 F1, G10: PekanClip's own small kit on the storefront brand ("Ink-Stamped Arcade
@@ -197,6 +198,26 @@ export function Notice({ tone = "info", children }: { tone?: "info" | "danger" |
 
 export const INPUT =
   "h-11 w-full rounded-[6px] border-2 border-pc-ink bg-pc-card px-3 font-pc-body text-sm text-pc-ink placeholder:text-pc-outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-pc-cyan aria-[invalid=true]:border-pc-danger";
+
+/**
+ * ADR-116 2026-12-13 addendum: the country a phone is read in, then the number. Native, like the
+ * rest of this kit (F1); the countries come from `@/lib/phone` (generated from the storefront's).
+ */
+export function PhoneField({ value, onChange, invalid, countryLabel }: { value: Phone; onChange: (value: Phone) => void; invalid?: boolean; countryLabel: string }) {
+  const countries = phoneCountries();
+  return (
+    <div className="flex gap-2">
+      <select className={`${INPUT} w-28 shrink-0`} value={value.country} onChange={(e) => onChange({ ...value, country: e.target.value })} aria-label={countryLabel}>
+        {countries.map((c) => (
+          <option key={c.code} value={c.code}>
+            {c.flag} {c.dialCode} {c.name}
+          </option>
+        ))}
+      </select>
+      <input className={INPUT} type="tel" value={value.number} onChange={(e) => onChange({ ...value, number: e.target.value })} autoComplete="tel" required aria-invalid={invalid} />
+    </div>
+  );
+}
 
 /** A read-only field (email, date of birth): `container` fill, muted text, `outline-variant` border. Not a
  * `:read-only` variant, which a `<select>` also matches. */

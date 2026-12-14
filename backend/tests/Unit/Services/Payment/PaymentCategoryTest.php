@@ -13,7 +13,7 @@ class PaymentCategoryTest extends TestCase
         $this->assertSame('e-Wallet', PaymentCategory::labelFor('ewallet'));
         $this->assertSame('PayLater', PaymentCategory::labelFor('paylater'));
         $this->assertSame('Voucher', PaymentCategory::labelFor('voucher'));
-        $this->assertSame(['fpx', 'duitnow_qr', 'ewallet', 'paylater', 'card'], array_map(fn (PaymentCategory $c) => $c->value, PaymentCategory::cases()));
-        $this->assertSame("CASE category WHEN 'fpx' THEN 0 WHEN 'duitnow_qr' THEN 1 WHEN 'ewallet' THEN 2 WHEN 'paylater' THEN 3 WHEN 'card' THEN 4 ELSE 5 END", PaymentCategory::orderSql());
+        $this->assertSame(['fpx', 'duitnow_qr', 'qr', 'ewallet', 'paylater', 'card'], array_map(fn (PaymentCategory $c) => $c->value, PaymentCategory::cases()));
+        $this->assertSame("CASE category WHEN 'fpx' THEN 0 WHEN 'duitnow_qr' THEN 1 WHEN 'qr' THEN 2 WHEN 'ewallet' THEN 3 WHEN 'paylater' THEN 4 WHEN 'card' THEN 5 ELSE 6 END", PaymentCategory::orderSql());
     }
 }

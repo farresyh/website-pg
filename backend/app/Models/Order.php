@@ -3,15 +3,18 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToAffiliate;
+use App\Models\Concerns\HasPaymentWindow;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
 use App\Services\Order\PlacedVia;
+use App\Services\Payment\Charge;
 use App\Services\Pricing\PricingBasis;
 use App\Services\Supplier\Digiflazz\DigiflazzAdapter;
 use App\Services\Supplier\SupplierAdapterFactory;
 use App\Services\Supplier\SupplierOutcome;
 use App\Support\ContactMask;
+use App\Support\CustomerPhone;
 use Database\Factories\OrderFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -30,6 +33,8 @@ class Order extends Model
     /** @use HasFactory<OrderFactory> */
     use HasFactory;
 
+    use HasPaymentWindow;
+
     /** ADR-134 decision 13: what this order's cost and profit rest on — the market mid-rate (orders before ADR-134) or the deposit's landed cost. */
     public const COST_RATE_MARKET = 'market';
 
@@ -47,6 +52,7 @@ class Order extends Model
         'customer_email',
         'customer_name',
         'customer_phone',
+        'customer_phone_msisdn',
         'player_id',
         'server_id',
         'game_id',
@@ -76,6 +82,16 @@ class Order extends Model
         'promo_discount_sen',
         'transaction_fee',
         'final_amount',
+        'region',
+        'currency',
+        'fx_quote_id',
+        'fx_rate',
+        'charge_selling_minor',
+        'charge_promo_minor',
+        'charge_voucher_minor',
+        'charge_fee_minor',
+        'charge_amount_minor',
+        'payment_expires_at',
         'platform_profit',
         'affiliate_profit',
         'real_cost_price_sen',
@@ -114,6 +130,13 @@ class Order extends Model
         'promo_discount_sen' => 'integer',
         'transaction_fee' => 'integer',
         'final_amount' => 'integer',
+        'fx_rate' => 'decimal:10',
+        'charge_selling_minor' => 'integer',
+        'charge_promo_minor' => 'integer',
+        'charge_voucher_minor' => 'integer',
+        'charge_fee_minor' => 'integer',
+        'charge_amount_minor' => 'integer',
+        'payment_expires_at' => 'datetime',
         'platform_profit' => 'integer',
         'affiliate_profit' => 'integer',
         'real_cost_price_sen' => 'integer',
@@ -180,6 +203,12 @@ class Order extends Model
      * account the order went to — the masked login for a login order, the
      * Player ID (and Server ID) otherwise. Admin surfaces keep the raw value.
      */
+    /** ADR-116 2026-12-13 addendum: the phone as typed and as read, together. */
+    public function customerPhone(): ?CustomerPhone
+    {
+        return CustomerPhone::stored($this->customer_phone, $this->customer_phone_msisdn);
+    }
+
     public function publicPlayerLabel(): string
     {
         if ($this->isLoginOrder()) {
@@ -688,6 +717,48 @@ class Order extends Model
     public function paymentReceipt(): HasOne
     {
         return $this->hasOne(OrderPaymentReceipt::class);
+    }
+
+    /**
+     * ADR-154 2026-12-14 addendum, decision 1: what a gateway must say it
+     * was paid for this order. Every amount check compares against this.
+     * A foreign order is charged its own set (PR 4b); a Malaysian order has
+     * none, and its charge is its MYR book.
+     */
+    public function expectedCharge(): Charge
+    {
+        return $this->charge_amount_minor === null
+            ? Charge::myr((int) $this->final_amount)
+            : new Charge($this->currency, $this->charge_amount_minor);
+    }
+
+    /**
+     * What the customer saw and paid, line by line, in the currency they paid
+     * in (ADR-154 2026-12-14 4c addendum): a Malaysian order's book columns,
+     * a foreign order's charge set. `selling` is after the promo, so
+     * final = selling − voucher + fee in both.
+     *
+     * @return array{selling: Charge, promo: Charge, voucher: Charge, fee: Charge, final: Charge}
+     */
+    public function chargeMoney(): array
+    {
+        if ($this->charge_amount_minor === null) {
+            return [
+                'selling' => Charge::myr((int) $this->selling_price),
+                'promo' => Charge::myr((int) $this->promo_discount_sen),
+                'voucher' => Charge::myr((int) $this->voucher_discount),
+                'fee' => Charge::myr((int) $this->transaction_fee),
+                'final' => Charge::myr((int) $this->final_amount),
+            ];
+        }
+
+        return [
+            'selling' => new Charge($this->currency, (int) $this->charge_selling_minor),
+            'promo' => new Charge($this->currency, (int) $this->charge_promo_minor),
+            'voucher' => new Charge($this->currency, (int) $this->charge_voucher_minor),
+            'fee' => new Charge($this->currency, (int) $this->charge_fee_minor),
+            'final' => $this->expectedCharge(),
+        ];
     }
 
     public function isAlreadyCompensated(): bool

@@ -136,6 +136,8 @@ export interface CreateVoucherValues {
   customer_email: string;
   // ADR-116: optional — when set, the code is sent to this number on WhatsApp.
   customer_phone?: string | null;
+  // ADR-116 2026-12-13 addendum: the country the phone is read in.
+  customer_phone_country?: string;
   amount: number;
   reason: string;
   // ADR-153 decision 3: required, so the unspent part comes back to the envelope.

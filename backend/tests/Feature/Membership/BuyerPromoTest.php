@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Membership;
 
-use App\Http\Controllers\TrackOrderController;
 use App\Models\Affiliate;
 use App\Models\CustomerNotification;
 use App\Models\Game;
@@ -17,17 +16,20 @@ use App\Services\Membership\BuyerPromo;
 use App\Services\Notification\CustomerNotificationService;
 use App\Services\Notification\OrderPaymentReceiptMessage;
 use App\Services\Notification\WhatsAppRecipient;
+use App\Services\Order\CustomerOrderPayload;
 use App\Services\Order\PaymentStatus;
 use App\Services\Pricing\PricingBasis;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Mail\Markdown;
 use Illuminate\Support\Facades\Queue;
+use Tests\Concerns\ReadsCustomerPhone;
 use Tests\TestCase;
 
 /** ADR-055 2026-12-08 addendum (PRD §16 item 150): Membership and Night Market shown to a Standard-price buyer. */
 class BuyerPromoTest extends TestCase
 {
+    use ReadsCustomerPhone;
     use RefreshDatabase;
 
     private Game $game;
@@ -59,7 +61,7 @@ class BuyerPromoTest extends TestCase
 
     private function order(array $overrides = []): Order
     {
-        return Order::factory()->delivered()->create(array_merge([
+        return Order::factory()->delivered()->create(self::readPhone(array_merge([
             'game_id' => $this->game->id,
             'package_id' => $this->package->id,
             'cost_price' => 2000,
@@ -67,7 +69,7 @@ class BuyerPromoTest extends TestCase
             'selling_price' => 2300,
             'final_amount' => 2400,
             'pricing_basis' => PricingBasis::Standard,
-        ], $overrides));
+        ], $overrides)));
     }
 
     private function promo(Order $order): ?array
@@ -189,8 +191,8 @@ class BuyerPromoTest extends TestCase
 
     public function test_the_status_page_payload_carries_it_so_a_live_update_keeps_the_card(): void
     {
-        $this->assertSame(210, TrackOrderController::customerSafePayload($this->order()->fresh())['buyer_promo']['membership']['saving_sen']);
-        $this->assertNull(TrackOrderController::customerSafePayload($this->order(['pricing_basis' => PricingBasis::Member])->fresh())['buyer_promo']);
+        $this->assertSame(210, CustomerOrderPayload::for($this->order()->fresh())['buyer_promo']['membership']['saving_sen']);
+        $this->assertNull(CustomerOrderPayload::for($this->order(['pricing_basis' => PricingBasis::Member])->fresh())['buyer_promo']);
     }
 
     public function test_the_payment_receipt_email_links_the_line(): void
@@ -199,7 +201,7 @@ class BuyerPromoTest extends TestCase
         $receipt = OrderPaymentReceipt::query()->create(['order_id' => $order->id, 'email' => 'buyer@example.com', 'status' => 'queued']);
 
         // The message builder eager-loads `affiliate:id,is_owned` and `game:id,name`; the promo must not read those as off.
-        $data = OrderPaymentReceiptMessage::build($receipt, ['storeName' => 'PekanGame', 'logoUrl' => null, 'storeUrl' => 'https://pekangame.space'])['data'];
+        $data = OrderPaymentReceiptMessage::build($receipt, ['storeName' => 'PekanGame', 'logoUrl' => null, 'storeUrl' => 'https://pekangame.space', 'links' => true])['data'];
         $html = app(Markdown::class)->render('emails.order-payment-receipt', $data)->toHtml();
 
         $this->assertStringContainsString('href="https://pekangame.space/membership"', $html);
