@@ -3508,6 +3508,26 @@ The admin dashboard's Queue chip showed "7 failed jobs". It counts `failed_jobs`
 - Settings were reset afterwards.
 - The HitPay probe was not run here: the live key belongs to the founder's scratch runs.
 
+## 2026-12-14 — Composer advisories cleared (Laravel 13.46, predis 3.8)
+
+**Why.** `composer audit` reported 42 advisories in 8 packages. They are why the alert-only `composer` CI job has been red.
+
+**Exposure, checked read-only on prod.**
+- Prod uses predis, but only single connections (no cluster or replication), so predis's critical `AbstractAggregateConnection` injection does not reach us.
+- The Laravel advisories that do apply:
+  - `numeric` validation DoS (high)
+  - `temporarySignedRoute` expiry bypass (partner documents, ops access)
+  - validation bypasses
+- TrustProxies Forge auto-detect does not apply: we list Cloudflare's IPs explicitly.
+
+**What.** `composer update` of the eight packages, with their dependencies, all within their major versions:
+- Laravel 13.40 → 13.46 (Symfony 8.1 → 8.2)
+- predis 3.5 → 3.8
+- guzzle 7.18, psr7 2.13.7
+- commonmark 2.10.12, carbon 3.15.2
+- html5 2.13, pint 1.32.3
+
+`composer audit` is now clean, and the backend suite passes folder by folder. Pint's 54-file style backlog is unchanged and predates the upgrade; CI does not run Pint.
 ## 2026-12-14 — Multi-region PR 4 scoped: four code-trace forks, one ADR correction (ADR-154 2026-12-14 addendum; §16 item 117)
 
 **Why.** PR 4, the money core, changes how an order's money is stored, compared and shown. AGENTS.md asks for a code trace before a money-critical build.
