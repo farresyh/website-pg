@@ -3700,3 +3700,19 @@ The storefront no longer reads the old ringgit keys on the order status payload,
 Expand/contract: step 2, where the backend drops the keys and the e2e specs move to `final_amount_money`, waits until this is on `main`, because the backend and storefront deploy separately.
 
 Checks: `tsc` and `eslint` clean, 122/122 unit tests pass. In a local browser against the dev DB: the status page of a failed order showed RM99.00 + RM1.00 = RM100.00, matching the API; the game page summary and the Review modal showed RM19.80 + RM1.00 = RM20.80; no console errors.
+
+## 2026-12-14 — Release #1085: decision 15 and item 226 step 1
+
+`staging`→`main` merged at `fb1bca76`, and the deploy job succeeded (release `85749611`). Prod checks were read-only:
+- `/api/health` returned 200, and Horizon is running.
+- Migration `2026_12_16_100000` ran in batch 107. All 1613 `chip_settled_transactions` rows have a charge; none of them is non-MYR, and no matched row is missing its local charge.
+
+`docs-check` failed on `main` until the §14 line was updated in the PR that follows.
+
+## 2026-12-14 — Fix: a gateway checkout URL longer than 255 characters broke Curlec membership checkout
+
+The post-release log check found five `Data too long for column 'checkout_url'` errors at 15:26 UTC, before the release. They were one Touch 'n Go membership checkout through Curlec (attempt 49, RM7.01), retried five times. Touch 'n Go's cashier link is 555 characters, and `membership_checkout_attempts.checkout_url` was `string(255)`.
+
+- **Who was affected:** the customer was never sent to a payment page, so they were not charged. Attempt 49 stays `pending` with no link, as history. It was the only Curlec membership attempt since Curlec went live on 2026-12-11.
+- **Why only these two columns:** `CurlecGateway` returns a `url` hand-off's target as-is (`PaymentHandoff::actionUrl()`), and an order never stores it. Only membership checkout and the reseller wallet top-up (`wallet_topup_attempts.checkout_url`, also 255, no Curlec attempt yet) store a gateway URL. Every other column that holds one (`payment_handoffs.target`, `hitpay_direct_links.direct_link_url`) was already `text`. Gateway references are short ids.
+- **The fix:** both columns become `text` (migration `2026_12_16_110000`). `GatewayUrlColumnsTest` asserts the column type of every column that holds a gateway URL, because sqlite never enforces a varchar length, so saving a long URL in a test proves nothing. Without the migration, 2 of its 3 cases fail.

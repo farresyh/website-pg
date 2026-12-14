@@ -747,16 +747,12 @@ account; PekanGame's own sales stay supported, and the founder confirmed with
 CHIP that PajoStore may collect payments (2026-11-11). A reseller only buys
 stock through a Purchase Balance top-up. Switch history: build-log.
 
-**Latest release 2026-12-14 (`staging`→`main`, PR #1081, founder asked).** Merge `87495fc1`, five migrations. The multi-region money core ships with nothing open abroad: every region's quote source is off, the PayNow, QR Ph and GCash rows are off, and every caller still passes Malaysia. It shipped:
-- #1068: a phone is read once, in the country the customer chose, with a country selector on every phone field (ADR-116 2026-12-13 second addendum).
-- #1069: the storefront shows money only through `formatMoney()`; a lint blocks new "RM" literals (ADR-154 decision 25, storefront part).
-- #1072: the daily SGD/PHP selling quote and Middleware → Regions, every source off (multi-region PR 3).
-- #1075, #1076: one `Charge` on the wire, payment methods per currency, and `RegionPrice` for a foreign order's price, charge and book (PR 4a, 4b).
-- #1078, #1079, #1080: the payment window per method, money objects in the customer API, and our own QR on the order status page (PR 4c).
-- #1066: brand emails link only on our sending domain (item 224). #1074: composer advisories cleared. #1070: a test fix.
-- Docs: #1064, #1065, #1067, #1071, #1073, #1077.
+**Latest release 2026-12-14 (`staging`→`main`, PR #1085, founder asked).** Merge `fb1bca76`, one migration. Still nothing open abroad. It shipped:
+- #1083: a foreign charge is recorded at the MYR the gateway paid, with its charge; one amount check; the FX line (ADR-154 decision 15).
+- #1084: the storefront reads only the API's money objects for order, checkout and voucher amounts (item 226, step 1).
+- Docs: #1082.
 
-Before it: #1063 (2026-12-12, Resend email). Details and prod checks: `build-log.md`.
+Before it: #1081 (2026-12-14, the multi-region money core, shipped off), #1063 (2026-12-12, Resend email). Details and prod checks: `build-log.md`.
 
 **On `staging`, not released:** docs only.
 
