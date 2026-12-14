@@ -2,11 +2,11 @@
 
 namespace App\Services\Reseller\Bot;
 
-use App\Http\Controllers\TrackOrderController;
 use App\Models\Game;
 use App\Models\Order;
 use App\Models\Package;
 use App\Models\WalletTopupAttempt;
+use App\Services\Order\CustomerOrderPayload;
 use App\Services\Order\DeliveryStatus;
 use App\Services\PlayerValidation\PlayerValidationResult;
 use App\Services\Reseller\ResellerWalletTopupService;
@@ -190,7 +190,7 @@ final class ResellerBotReplyFormatter
         // `TrackOrderController` already enforces, reused verbatim —
         // this formatter only re-renders it as WhatsApp text, no new
         // money-safety logic of its own.
-        $payload = TrackOrderController::customerSafePayload($order);
+        $payload = CustomerOrderPayload::for($order);
 
         return self::wrap(
             "「 STATUS PESANAN 」\n\n"

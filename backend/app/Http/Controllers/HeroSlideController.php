@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Affiliate;
 use App\Models\HeroSlide;
 use App\Services\Cache\NextRevalidation;
+use App\Services\Region\RegionPrice;
 use App\Support\StorefrontBrand;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
@@ -76,7 +77,10 @@ class HeroSlideController extends Controller
             },
         );
 
-        return response()->json($slides);
+        // ADR-154 2026-12-14 4c addendum, decision 3: money objects after the cache (MY until PR 7).
+        $region = RegionPrice::malaysia();
+
+        return response()->json(array_map(fn (array $slide) => $region->withMoney($slide, ['price_from_sen']), $slides));
     }
 
     /**

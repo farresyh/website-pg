@@ -5,8 +5,10 @@ namespace App\Services\Region;
 use App\Models\FxQuote;
 use App\Services\Currency\Presentment;
 use App\Services\Order\OrderCharge;
+use App\Services\Payment\Charge;
 use App\Services\Pricing\CheckoutTotal;
 use App\Services\Pricing\PricingResolution;
+use App\Support\Money;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Carbon\CarbonInterface;
@@ -66,6 +68,37 @@ final readonly class RegionPrice
         return $this->quote === null
             ? $myrSen
             : Presentment::convert($myrSen, $this->region, (string) $this->quote->local_per_myr, $this->quote->buffer_bps);
+    }
+
+    /**
+     * A public MYR price as the API's money object in this region's currency
+     * (ADR-154 2026-12-14 4c addendum, decision 3). Called after a cache, so
+     * the caches stay MYR.
+     *
+     * @return array{minor: int, currency: string, display: string}
+     */
+    public function money(int $myrSen): array
+    {
+        return Money::json(new Charge($this->currency(), $this->convert($myrSen)));
+    }
+
+    /**
+     * Beside every `*_sen` price in a public row, its `*_money` object, in
+     * this region's currency. Keys missing from the row are skipped.
+     *
+     * @param  array<string, mixed>  $row
+     * @param  list<string>  $senKeys
+     * @return array<string, mixed>
+     */
+    public function withMoney(array $row, array $senKeys): array
+    {
+        foreach ($senKeys as $key) {
+            if (isset($row[$key]) && is_int($row[$key])) {
+                $row[substr($key, 0, -4).'_money'] = $this->money($row[$key]);
+            }
+        }
+
+        return $row;
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Services\Currency;
 
+use App\Jobs\PurgeNextCatalogCache;
 use App\Models\FxQuote;
 use App\Models\RegionSetting;
 use App\Services\Backup\BackupFailureAlerter;
@@ -11,6 +12,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Mockery;
 use Mockery\MockInterface;
 use Tests\TestCase;
@@ -120,6 +122,20 @@ class FxQuotePublisherTest extends TestCase
 
         $this->assertSame(2, FxQuote::query()->count());
         $this->assertSame('0.3109000000', FxQuote::current('SGD', $this->at('2026-12-14 07:00'))->local_per_myr);
+    }
+
+    /** ADR-154 2026-12-14 4c addendum, decision 1: a new quote purges the storefront's cached prices; an unchanged one does not. */
+    public function test_a_new_quote_purges_the_storefront_catalog_once(): void
+    {
+        config(['services.next.revalidate_url' => 'https://pekangame.space/api/revalidate', 'services.next.revalidate_secret' => 's']);
+        Queue::fake([PurgeNextCatalogCache::class]);
+        $this->source('SG', 'hitpay_probe');
+        $publisher = app(FxQuotePublisher::class);
+
+        $publisher->run($this->at('2026-12-14 06:00'));
+        $publisher->run($this->at('2026-12-14 06:15'));
+
+        Queue::assertPushed(PurgeNextCatalogCache::class, 1);
     }
 
     public function test_outside_the_windows_a_day_with_a_quote_is_not_probed(): void

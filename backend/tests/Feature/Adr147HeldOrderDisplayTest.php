@@ -2,10 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Http\Controllers\TrackOrderController;
 use App\Models\Game;
 use App\Models\Order;
 use App\Models\Package;
+use App\Services\Order\CustomerOrderPayload;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
 use App\Services\Reseller\Bot\ResellerBotReplyFormatter;
@@ -41,7 +41,7 @@ class Adr147HeldOrderDisplayTest extends TestCase
         $this->travelTo('2026-11-22 16:30:00');
         $order = $this->order();
 
-        $this->assertSame('2026-11-22T17:30:00.000000Z', TrackOrderController::customerSafePayload($order)['held_until']);
+        $this->assertSame('2026-11-22T17:30:00.000000Z', CustomerOrderPayload::for($order)['held_until']);
         $this->assertStringContainsString('Ditahan hingga 01:30 (cut off pembekal)', ResellerBotReplyFormatter::trackOrder($order));
 
         // Released (or started): the column stays as the record, the field clears.

@@ -8,6 +8,7 @@ use App\Models\PlatformSettings;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
 use App\Support\BrandIdentity;
+use App\Support\Money;
 
 /**
  * ADR-116 2026-09-30 addendum: the one WhatsApp layout for an order,
@@ -44,7 +45,8 @@ final class OrderStatusCard
     /** @return list<string> */
     private static function timeline(Order $order, string $player): array
     {
-        $amount = 'RM'.number_format($order->final_amount / 100, 2);
+        // What the customer paid, in its own currency (ADR-154 2026-12-14 4c addendum).
+        $amount = Money::format($order->expectedCharge());
         // The method's name for people, as the email receipt says it (ADR-022 2026-12-11 PayLater addendum, decision 10).
         $method = PaymentMethod::customerLabel($order->channel_code, $order->payment_method) ?? '';
         $paid = $amount.($method !== '' ? " via {$method}" : '');

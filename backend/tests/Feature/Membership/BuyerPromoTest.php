@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Membership;
 
-use App\Http\Controllers\TrackOrderController;
 use App\Models\Affiliate;
 use App\Models\CustomerNotification;
 use App\Models\Game;
@@ -17,6 +16,7 @@ use App\Services\Membership\BuyerPromo;
 use App\Services\Notification\CustomerNotificationService;
 use App\Services\Notification\OrderPaymentReceiptMessage;
 use App\Services\Notification\WhatsAppRecipient;
+use App\Services\Order\CustomerOrderPayload;
 use App\Services\Order\PaymentStatus;
 use App\Services\Pricing\PricingBasis;
 use Carbon\CarbonImmutable;
@@ -191,8 +191,8 @@ class BuyerPromoTest extends TestCase
 
     public function test_the_status_page_payload_carries_it_so_a_live_update_keeps_the_card(): void
     {
-        $this->assertSame(210, TrackOrderController::customerSafePayload($this->order()->fresh())['buyer_promo']['membership']['saving_sen']);
-        $this->assertNull(TrackOrderController::customerSafePayload($this->order(['pricing_basis' => PricingBasis::Member])->fresh())['buyer_promo']);
+        $this->assertSame(210, CustomerOrderPayload::for($this->order()->fresh())['buyer_promo']['membership']['saving_sen']);
+        $this->assertNull(CustomerOrderPayload::for($this->order(['pricing_basis' => PricingBasis::Member])->fresh())['buyer_promo']);
     }
 
     public function test_the_payment_receipt_email_links_the_line(): void

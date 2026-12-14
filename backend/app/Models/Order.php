@@ -732,6 +732,35 @@ class Order extends Model
             : new Charge($this->currency, $this->charge_amount_minor);
     }
 
+    /**
+     * What the customer saw and paid, line by line, in the currency they paid
+     * in (ADR-154 2026-12-14 4c addendum): a Malaysian order's book columns,
+     * a foreign order's charge set. `selling` is after the promo, so
+     * final = selling − voucher + fee in both.
+     *
+     * @return array{selling: Charge, promo: Charge, voucher: Charge, fee: Charge, final: Charge}
+     */
+    public function chargeMoney(): array
+    {
+        if ($this->charge_amount_minor === null) {
+            return [
+                'selling' => Charge::myr((int) $this->selling_price),
+                'promo' => Charge::myr((int) $this->promo_discount_sen),
+                'voucher' => Charge::myr((int) $this->voucher_discount),
+                'fee' => Charge::myr((int) $this->transaction_fee),
+                'final' => Charge::myr((int) $this->final_amount),
+            ];
+        }
+
+        return [
+            'selling' => new Charge($this->currency, (int) $this->charge_selling_minor),
+            'promo' => new Charge($this->currency, (int) $this->charge_promo_minor),
+            'voucher' => new Charge($this->currency, (int) $this->charge_voucher_minor),
+            'fee' => new Charge($this->currency, (int) $this->charge_fee_minor),
+            'final' => $this->expectedCharge(),
+        ];
+    }
+
     public function isAlreadyCompensated(): bool
     {
         return $this->voucher()->exists() || $this->isAlreadyRefundedToWallet() || $this->isVoucherRestored();

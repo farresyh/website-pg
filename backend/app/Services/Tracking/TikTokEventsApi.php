@@ -50,8 +50,8 @@ final class TikTokEventsApi implements TrackingVendor
                     'user' => $user === [] ? (object) [] : $user,
                     'page' => ['url' => $siteOrigin.($context?->page_path ?: '/')],
                     'properties' => [
-                        'currency' => 'MYR',
-                        'value' => $event->valueRm(),
+                        'currency' => $event->value->currency,
+                        'value' => $event->valueMajor(),
                         'content_type' => 'product',
                         'contents' => [['content_id' => $event->itemId(), 'content_name' => $event->itemName]],
                     ],

@@ -1,0 +1,182 @@
+<?php
+
+namespace Tests\Feature\Region;
+
+use App\Events\OrderStatusUpdated;
+use App\Models\Order;
+use App\Models\PaymentHandoff;
+use App\Services\Notification\OrderPaymentReceiptMessage;
+use App\Services\Notification\OrderStatusCard;
+use App\Services\Order\CustomerOrderPayload;
+use App\Services\Order\DeliveryStatus;
+use App\Services\Order\PaymentStatus;
+use App\Services\Payment\Charge;
+use App\Services\Payment\PaymentQr;
+use App\Services\Region\RegionPrice;
+use App\Services\Tracking\PurchaseEvent;
+use App\Support\Money;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Feature\Services\Payment\PaymentWindowTest;
+use Tests\TestCase;
+
+/**
+ * ADR-154 2026-12-14 4c addendum (PR 4c-1b) and ADR-022 2026-12-14 second
+ * addendum, decisions 7–8: a customer reads every amount in the currency
+ * they paid in, and a Pending QR order carries our own QR.
+ */
+class CustomerMoneyAndQrTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const EMV = '00020101021226370009SG.PAYNOW010120213202612140001A0301004072026121452040000530370254043.365802SG5909PEKANGAME6009SINGAPORE6304ABCD';
+
+    /** A Singapore order as PR 4b books it: S$3.16 + S$0.20 fee = S$3.36, booked 1081 sen. */
+    private function sgOrder(array $overrides = []): Order
+    {
+        return Order::query()->create(array_merge([
+            'placed_via' => 'storefront',
+            'affiliate_id' => $this->primaryAffiliate()->id,
+            'order_number' => 'PG-'.strtoupper(uniqid()),
+            'customer_email' => 'buyer@example.com',
+            'player_id' => '123456',
+            'cost_price' => 900,
+            'standard_selling_price' => 1000,
+            'selling_price' => 1017,
+            'transaction_fee' => 64,
+            'final_amount' => 1081,
+            'platform_profit' => 117,
+            'affiliate_profit' => 0,
+            'payment_status' => PaymentStatus::Pending->value,
+            'delivery_status' => DeliveryStatus::NotStarted->value,
+            'payment_method' => 'qr',
+            'payment_gateway' => 'hitpay',
+            'channel_code' => 'paynow_a',
+            'payment_ref' => 'hp-'.uniqid(),
+            'payment_expires_at' => now()->addMinutes(10),
+            'region' => 'SG',
+            'currency' => 'SGD',
+            'charge_selling_minor' => 316,
+            'charge_promo_minor' => 0,
+            'charge_voucher_minor' => 0,
+            'charge_fee_minor' => 20,
+            'charge_amount_minor' => 336,
+        ], $overrides));
+    }
+
+    public function test_money_is_formatted_once_for_every_currency(): void
+    {
+        $this->assertSame('RM1,234.50', Money::format(Charge::myr(123450)));
+        $this->assertSame('S$3.36', Money::format(new Charge('SGD', 336)));
+        $this->assertSame('₱100.00', Money::format(new Charge('PHP', 10000)));
+        $this->assertSame('−RM1.00', Money::format(Charge::myr(-100)));
+        $this->assertSame(['minor' => 336, 'currency' => 'SGD', 'display' => 'S$3.36'], Money::json(new Charge('SGD', 336)));
+    }
+
+    public function test_the_status_payload_shows_a_foreign_order_in_its_own_currency_and_a_malaysian_one_in_ringgit(): void
+    {
+        $sg = CustomerOrderPayload::for($this->sgOrder());
+
+        $this->assertSame(['S$3.16', 'S$0.20', 'S$3.36'], [
+            $sg['selling_price_money']['display'], $sg['transaction_fee_money']['display'], $sg['final_amount_money']['display'],
+        ]);
+        $this->assertSame(1081, $sg['final_amount'], 'the MYR book key stays until item 226');
+
+        $my = CustomerOrderPayload::for($this->sgOrder([
+            'region' => 'MY', 'currency' => 'MYR', 'charge_selling_minor' => null, 'charge_promo_minor' => null,
+            'charge_voucher_minor' => null, 'charge_fee_minor' => null, 'charge_amount_minor' => null,
+        ]));
+        $this->assertSame(['minor' => 1081, 'currency' => 'MYR', 'display' => 'RM10.81'], $my['final_amount_money']);
+    }
+
+    public function test_a_pending_qr_order_carries_our_qr_until_it_ends_then_says_it_ended(): void
+    {
+        $this->freezeSecond();
+        PaymentWindowTest::qrMethod('paynow_a', 'SGD', 10, 480);
+        $order = $this->sgOrder();
+        PaymentHandoff::remember('hitpay', $order->payment_ref, PaymentHandoff::KIND_QR, self::EMV);
+
+        $qr = PaymentQr::forOrder($order);
+        $this->assertSame(self::EMV, $qr['payload']);
+        $this->assertSame('S$3.36', $qr['amount']['display']);
+        $this->assertSame(now()->addSeconds(480)->toISOString(), $qr['expires_at']);
+        $this->assertSame($qr, CustomerOrderPayload::for($order)['payment_qr']);
+
+        $this->travel(481)->seconds();
+        $ended = PaymentQr::forOrder($order);
+        $this->assertNull($ended['payload'], 'the order is still Pending: the page says the QR ended');
+        $this->assertSame($qr['expires_at'], $ended['expires_at']);
+
+        $order->update(['payment_status' => PaymentStatus::Paid->value]);
+        $this->assertNull(PaymentQr::forOrder($order->fresh()));
+    }
+
+    public function test_an_order_paid_by_link_has_no_qr(): void
+    {
+        $order = $this->sgOrder();
+        PaymentHandoff::remember('hitpay', $order->payment_ref, PaymentHandoff::KIND_URL, 'https://wallet.example/pay');
+
+        $this->assertNull(PaymentQr::forOrder($order));
+    }
+
+    public function test_a_qr_with_no_lifetime_on_its_row_lives_for_the_payment_window(): void
+    {
+        $order = $this->sgOrder(['channel_code' => 'no_row']);
+        PaymentHandoff::remember('hitpay', $order->payment_ref, PaymentHandoff::KIND_QR, self::EMV);
+
+        $this->assertSame($order->payment_expires_at->toISOString(), PaymentQr::forOrder($order)['expires_at']);
+    }
+
+    public function test_the_qr_image_is_served_only_while_the_qr_can_be_paid(): void
+    {
+        PaymentWindowTest::qrMethod('paynow_a', 'SGD', 10, 480);
+        $order = $this->sgOrder();
+        PaymentHandoff::remember('hitpay', $order->payment_ref, PaymentHandoff::KIND_QR, self::EMV);
+
+        $this->get("/api/track-order/{$order->order_number}/qr.svg")->assertOk()
+            ->assertHeader('Content-Type', 'image/svg+xml')->assertSee('<svg', false);
+        $this->get('/api/track-order/PG-NOSUCHORDER/qr.svg')->assertNotFound();
+
+        $this->travel(481)->seconds();
+        $this->get("/api/track-order/{$order->order_number}/qr.svg")->assertNotFound();
+    }
+
+    public function test_the_broadcast_stays_far_below_reverbs_message_limit_with_a_qr(): void
+    {
+        PaymentWindowTest::qrMethod('paynow_a', 'SGD', 10, 480);
+        $order = $this->sgOrder();
+        PaymentHandoff::remember('hitpay', $order->payment_ref, PaymentHandoff::KIND_QR, self::EMV);
+
+        $bytes = strlen(json_encode((new OrderStatusUpdated($order))->broadcastWith()));
+
+        $this->assertLessThan(5000, $bytes, 'Reverb drops a message over 10,000 bytes');
+    }
+
+    public function test_the_receipt_and_the_whatsapp_card_name_what_was_paid_in_its_currency(): void
+    {
+        $order = $this->sgOrder(['payment_status' => PaymentStatus::Paid->value, 'paid_at' => now()]);
+
+        $lines = OrderPaymentReceiptMessage::amountLines($order, afterFailure: false);
+        $this->assertSame([['Price', 316], ['Transaction fee', 20]], $lines);
+        $this->assertSame(336, array_sum(array_column($lines, 1)));
+
+        $card = OrderStatusCard::render($order, ['name' => 'PekanGame', 'host' => 'pekangame.space', 'origin' => 'https://pekangame.space']);
+        $this->assertStringContainsString('S$3.36', $card);
+        $this->assertStringNotContainsString('RM10.81', $card);
+    }
+
+    public function test_purchase_tracking_reports_the_currency_paid(): void
+    {
+        $event = PurchaseEvent::fromOrder($this->sgOrder());
+
+        $this->assertTrue($event->value->equals(new Charge('SGD', 336)));
+        $this->assertSame(3.36, $event->valueMajor());
+    }
+
+    public function test_a_public_price_gets_its_money_object_after_the_cache(): void
+    {
+        $row = RegionPrice::malaysia()->withMoney(['selling_price_sen' => 1050, 'member_price_sen' => null, 'name' => 'x'], ['selling_price_sen', 'member_price_sen']);
+
+        $this->assertSame(['minor' => 1050, 'currency' => 'MYR', 'display' => 'RM10.50'], $row['selling_price_money']);
+        $this->assertArrayNotHasKey('member_price_money', $row);
+    }
+}
