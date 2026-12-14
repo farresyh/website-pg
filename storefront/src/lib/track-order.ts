@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { apiFetch } from "@/lib/api-client";
+import { apiFetch, apiFetchText } from "@/lib/api-client";
 import { parseResponse } from "@/lib/schema-validation";
 
 /**
@@ -13,9 +13,14 @@ import { parseResponse } from "@/lib/schema-validation";
  * source of truth for both the poll and the push path rather than two
  * schemas that could silently drift apart.
  */
+/** ADR-154 2026-12-14 4c addendum: an amount as the API gives it (`Money` in lib/money). */
+export const MoneySchema = z.object({ minor: z.number(), currency: z.string(), display: z.string() });
+
 export const TrackedOrderSchema = z.object({
   order_number: z.string(),
   game: z.object({ name: z.string(), slug: z.string() }).nullable(),
+  // ADR-022 2026-12-14 second addendum, decision 10: Try Again picks it again.
+  package_id: z.number().nullable().optional(),
   package_name: z.string().nullable(),
   // ADR-125 decisions 31/38: a login order's identifier arrives masked.
   player_id: z.string(),
@@ -40,6 +45,21 @@ export const TrackedOrderSchema = z.object({
   promo_discount: z.number().default(0),
   transaction_fee: z.number(),
   final_amount: z.number(), // sen
+  // ADR-154 2026-12-14 4c addendum: each amount in the currency paid, ready
+  // to show. Optional while a backend without them can still answer.
+  selling_price_money: MoneySchema.optional(),
+  voucher_discount_money: MoneySchema.optional(),
+  promo_discount_money: MoneySchema.optional(),
+  transaction_fee_money: MoneySchema.optional(),
+  final_amount_money: MoneySchema.optional(),
+  // ADR-022 2026-12-14 second addendum, decisions 6–8: the page watches a
+  // Pending order until its window ends, and shows our own QR. `payload` is
+  // null once the QR has ended while the order is still Pending.
+  payment_expires_at: z.string().nullable().optional(),
+  payment_qr: z
+    .object({ payload: z.string().nullable(), method: z.string().nullable(), amount: MoneySchema, expires_at: z.string() })
+    .nullable()
+    .optional(),
   payment_status: z.enum(["pending", "paid", "failed"]),
   // "needs_review" (ADR-026) was missing here — a real, pre-existing gap
   // this ADR-047 build found while reusing this schema for the broadcast
@@ -106,4 +126,9 @@ export async function checkOrderPayment(orderNumber: string) {
   const path = `/api/track-order/${encodeURIComponent(orderNumber)}/check-payment`;
   const raw = await apiFetch<unknown>(path, { method: "POST" });
   return parseResponse(TrackedOrderSchema, raw, "TrackedOrder", path);
+}
+
+/** Our own QR as an SVG (brand-scoped; 404 once the QR has ended). */
+export function paymentQrSvg(orderNumber: string): Promise<string> {
+  return apiFetchText(`/api/track-order/${encodeURIComponent(orderNumber)}/qr.svg`);
 }
