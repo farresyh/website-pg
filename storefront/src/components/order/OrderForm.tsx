@@ -34,7 +34,7 @@ import { beforeLeaving, markCheckoutHere, track, trackingContext } from "@/lib/t
 import { useOncePerVisit } from "@/lib/tracking/useOncePerVisit";
 import type { TrackItem } from "@/lib/tracking/adapters";
 import { emptyPhone, phoneFields, savedPhone, type Phone } from "@/lib/phone";
-import { formatMoney, moneyOr } from "@/lib/money";
+import { formatMoney } from "@/lib/money";
 
 interface OrderFormProps {
   /** ADR-097 decision 9 — needs GameDetail (not the narrower Game), for zoneOptions. */
@@ -203,7 +203,7 @@ export default function OrderForm({
   // What begin_checkout and add_payment_info carry, read from handlers
   // (openReview is memoized with no deps). Kept current by an effect below once the preview
   // total is known; the value is the total the server previewed.
-  const checkoutSnapshotRef = useRef<{ item: TrackItem; valueRm: number; coupon: string | null; paymentType: string | null } | null>(null);
+  const checkoutSnapshotRef = useRef<{ item: TrackItem; valueRm: number; currency: string; coupon: string | null; paymentType: string | null } | null>(null);
   const step1Ref = useRef<HTMLDivElement>(null);
   const step3Ref = useRef<HTMLDivElement>(null);
   // Brings a step into view without a manual scroll — mobile/tablet only
@@ -399,7 +399,8 @@ export default function OrderForm({
     checkoutSnapshotRef.current = selectedPackage
       ? {
           item: trackItem(selectedPackage.name),
-          valueRm: preview ? preview.final_amount_sen / 100 : selectedPackage.priceRm,
+          valueRm: preview ? preview.final_amount_money.minor / 100 : selectedPackage.price.minor / 100,
+          currency: preview ? preview.final_amount_money.currency : selectedPackage.price.currency,
           coupon: promoCode,
           paymentType: selectedChannel?.label ?? null,
         }
@@ -438,7 +439,7 @@ export default function OrderForm({
         .then((result) => {
           if (cancelled) return;
           setTotalPreview({ key: totalPreviewKey, result });
-          setFeeBase({ packageId: selectedPackage.id, sen: result.fee_base_sen });
+          setFeeBase({ packageId: selectedPackage.id, sen: result.fee_base_money.minor });
           // Decision 7: the total after discounts fell under the picked method's minimum.
           const picked = paymentChannels.find((c) => c.channelCode === channelCode);
           if (picked && !result.channel_allowed) {
@@ -736,7 +737,7 @@ export default function OrderForm({
           <div className="min-w-0 flex-1">
             <p className="font-display text-[10px] font-bold uppercase tracking-wide text-on-surface-variant">Total</p>
             <p className="font-mono text-lg font-bold text-primary-on-surface">
-              {preview ? moneyOr(preview.final_amount_money, preview.final_amount_sen).display : (selectedPackage?.price.display ?? formatMoney(0))}
+              {preview ? preview.final_amount_money.display : (selectedPackage?.price.display ?? formatMoney(0))}
             </p>
           </div>
           <Button onClick={openReview} disabled={!canPay} size="sm" className="shrink-0">
