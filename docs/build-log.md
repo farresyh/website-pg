@@ -3585,3 +3585,19 @@ The admin dashboard's Queue chip showed "7 failed jobs". It counts `failed_jobs`
 
 **HitPay's answer (2026-12-14, same day, by email).** PayNow's QR is payable for about 500 seconds from generation, fixed (not the request's window: our probe's 10-minute request made its expiry look tied to the request). QR Ph's for 5 minutes. A QR cannot be regenerated for a request; a new QR is a new request, and the old one can be deleted. HitPay's advice: create the QR only when the customer is ready to pay, show our own countdown, confirm by the `payment_request.completed` webhook. The daily rate probe and QR Ph refunds are still with their team. ADR-022's 2026-12-14 addendum is corrected: a `qr` method's request will expire a little after its QR (PayNow 10 minutes, QR Ph 6), built in 4c.
 
+
+## 2026-12-14 — Multi-region PR 4b: checkout prices, charges and books a foreign order (ADR-154 2026-12-14 addenda; §16 item 117)
+
+**Why.** After 4a, a payment could carry SGD or PHP, but checkout still wrote MYR orders only. 4b lets checkout price an order in the region's currency and keep a balanced MYR book. Nothing customer-facing changes: every caller still passes Malaysia until the region routes open (PR 7).
+
+**Built.**
+- `RegionPrice` (region + current `FxQuote`): `convert()` through `Presentment`, `book()` into MYR at the quote's mid. Voucher, fee and total are each rounded half up; `selling_price` is the remainder. Malaysia is the identity. No valid quote: `RegionClosedException`, before any order row.
+- `orders`: `region` (MY), `currency` (MYR), `fx_quote_id`, `fx_rate`, and `charge_selling/promo/voucher/fee/amount_minor`, null on a Malaysian order. `Order::expectedCharge()` returns the charge set when present; `createPaymentFor()` sends the order's region as the country.
+- Profit follows the booked selling price: the platform takes the difference, the affiliate's profit and the cost stay as priced (`PricingResolution::withBookedSellingPrice()`).
+- One pricing path in `CheckoutService` for `initiate()` and `previewTotal()`; the voucher Apply button (`VoucherPreviewController`) now calls `previewTotal()` instead of pricing on its own.
+- Guards (decision 3): a foreign order prices as a guest and refuses a voucher; a payment method in another currency is refused; `OrderDraft` refuses a charge on a reseller wallet order.
+- Tests (`RegionCheckoutTest`): an SG order of RM10.00 charges S$3.36 (S$3.16 + PayNow's S$0.20 minimum) and books 1081 / 64 / 1017 sen with platform profit 117; the preview equals the order for PHP; a property test over 1,000 random charges in both currencies keeps the book balanced, the fee non-negative and `selling = cost + platform + affiliate`. Breaking the remainder rule (rounding selling on its own) fails it.
+
+**Decided while building** (ADR-154's 4b build-notes addendum): the KOL promo and its budget stay MYR (decision 13's "budget charged the booked promo" withdrawn).
+
+**Gotchas.** The full backend suite in one process still runs out of memory at `GalleryImageControllerTest` under phpunit.xml's 512M (as in 4a); with 3G all 4,945 tests pass.
