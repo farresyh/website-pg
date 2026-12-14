@@ -3507,3 +3507,28 @@ The admin dashboard's Queue chip showed "7 failed jobs". It counts `failed_jobs`
 - In a browser (local admin, Playwright): the Regions screen showed both cards and the recent quote, and Save sent `{"quote_source":"off","buffer_bps":40}`.
 - Settings were reset afterwards.
 - The HitPay probe was not run here: the live key belongs to the founder's scratch runs.
+
+## 2026-12-14 — Multi-region PR 4 scoped: four code-trace forks, one ADR correction (ADR-154 2026-12-14 addendum; §16 item 117)
+
+**Why.** PR 4, the money core, changes how an order's money is stored, compared and shown. AGENTS.md asks for a code trace before a money-critical build.
+
+**How.** Four read-only forks, one per layer: checkout and pricing; payment confirmation and settlement; downstream readers; architecture. The top findings were checked in the code: the promo inside `selling_price` (`CheckoutService` R1), and `transaction_fee` unsigned.
+
+**Found.**
+- Decision 13's identity counted the promo twice.
+- Rounding each line at mid breaks the identity by a sen (S$3.00 + S$0.01).
+- Payment amounts are compared in six separate places, all in MYR sen.
+- CHIP has no MYR guard.
+- HitPay's fee is read without its currency.
+- Settlement would flag every foreign charge.
+- The quota and voucher are applied in MYR before conversion.
+- `VoucherPreviewController` is a third price path.
+- The storefront's catalog cache needs a purge when a quote is published.
+
+**Decided** (founder, Q1–Q6):
+- Three PRs: 4a the charge on the wire, 4b checkout and booking, 4c display. Decision 15 is its own PR after 4a.
+- `selling_price` is the remainder of the MYR book.
+- No member price or voucher abroad until PR 5.
+- Payment methods per currency with fee bands, the columns renamed to `*_minor`.
+- No 30-minute grace.
+- The Next.js `catalog` purge on publish.
