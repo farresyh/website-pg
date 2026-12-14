@@ -954,7 +954,7 @@ before building.
      - [x] PR 4b, checkout and booking: `RegionPrice`, the order's charge set, selling as the remainder, one pricing path for preview, checkout and the voucher Apply (build-log 2026-12-14)
      - [x] PR 4c designed, grilled and stress-tested (ADR-022 2026-12-14 second addendum: payment window per method, expiry for a gateway that never reports one, our QR on the order status page; ADR-154 2026-12-14 4c addendum)
      - [x] PR 4c-1a, the payment window for every gateway (`payable_minutes` and `qr_lifetime_seconds` per method, `payableUntil`, `payment_expires_at` with a backfill, `reportsExpiry()`, a QR method storefront-only)
-     - [ ] PR 4c-1b, the backend display (QR builder and `qr.svg`, money objects beside the `*_sen` keys, `Money::format`, purchase currency, one price mapper, catalog purge, `package_id`)
+     - [x] PR 4c-1b, the backend display (QR builder and `qr.svg`, money objects beside the `*_sen` keys, `Money::format`, purchase currency, one price mapper, catalog purge, `package_id`)
      - [ ] PR 4c-2, the storefront (QR card, `useOrderWatch`, Try Again with the package, help copy, `toMinor()` gone); then item 226
      - [ ] first real SGD payment by the founder's trusted payer; record `exchange_rate`, `home_currency_amount` and the FX difference
 

@@ -6,6 +6,8 @@ use App\Models\Membership;
 use App\Models\MembershipPlan;
 use App\Models\Order;
 use App\Models\PlatformSettings;
+use App\Services\Payment\Charge;
+use App\Support\Money;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\CheckoutControllerFixtures;
@@ -36,7 +38,7 @@ class CheckoutControllerPreviewTotalsTest extends TestCase
         ]);
 
         $preview->assertOk();
-        $preview->assertExactJson([
+        $preview->assertExactJson(self::withMoney([
             'selling_price_sen' => 500,
             'promo_discount_sen' => 0,
             'member_discount_percent' => null,
@@ -46,7 +48,7 @@ class CheckoutControllerPreviewTotalsTest extends TestCase
             'night_market_saving_sen' => 0,
             'fee_base_sen' => 500,
             'channel_allowed' => true,
-        ]);
+        ]));
 
         // Parity check against the real charge for the identical inputs.
         $this->postJson('/api/checkout', $this->payload($game, $package))->assertCreated();
@@ -71,7 +73,7 @@ class CheckoutControllerPreviewTotalsTest extends TestCase
         $preview->assertOk();
         // feeBase = 500 - 200 = 300; flat_fee_minor = 210 -> matches
         // test_partial_cover_voucher_reduces_fee_base_and_redeems_after_gateway_success()'s real-order numbers exactly.
-        $preview->assertExactJson([
+        $preview->assertExactJson(self::withMoney([
             'selling_price_sen' => 500,
             'promo_discount_sen' => 0,
             'member_discount_percent' => null,
@@ -81,7 +83,7 @@ class CheckoutControllerPreviewTotalsTest extends TestCase
             'night_market_saving_sen' => 0,
             'fee_base_sen' => 300,
             'channel_allowed' => true,
-        ]);
+        ]));
     }
 
     public function test_preview_totals_reflects_a_full_cover_voucher_skipping_the_flat_fee(): void
@@ -100,7 +102,7 @@ class CheckoutControllerPreviewTotalsTest extends TestCase
 
         $preview->assertOk();
         // ADR-024 decision #5: feeBase 0 -> transaction_fee/final_amount forced to 0, not the flat_fee_minor=210.
-        $preview->assertExactJson([
+        $preview->assertExactJson(self::withMoney([
             'selling_price_sen' => 500,
             'promo_discount_sen' => 0,
             'member_discount_percent' => null,
@@ -110,7 +112,7 @@ class CheckoutControllerPreviewTotalsTest extends TestCase
             'night_market_saving_sen' => 0,
             'fee_base_sen' => 0,
             'channel_allowed' => true,
-        ]);
+        ]));
     }
 
     public function test_preview_totals_uses_the_authenticated_members_own_price(): void
@@ -137,7 +139,7 @@ class CheckoutControllerPreviewTotalsTest extends TestCase
         );
 
         $preview->assertOk();
-        $preview->assertExactJson([
+        $preview->assertExactJson(self::withMoney([
             'selling_price_sen' => 1040,
             'promo_discount_sen' => 0,
             'member_discount_percent' => 80.0,
@@ -147,7 +149,7 @@ class CheckoutControllerPreviewTotalsTest extends TestCase
             'night_market_saving_sen' => 0,
             'fee_base_sen' => 1040,
             'channel_allowed' => true,
-        ]);
+        ]));
     }
 
     public function test_preview_totals_rejects_an_inactive_package(): void
@@ -209,5 +211,23 @@ class CheckoutControllerPreviewTotalsTest extends TestCase
 
         $this->postJson('/api/checkout', $this->payload($game, $package, ['channel_code' => 'PAYLATER', 'voucher_code' => 'KRS-CHECKOUT-TEST']))->assertCreated();
         $this->assertSame(0, Order::query()->firstOrFail()->final_amount);
+    }
+
+    /**
+     * ADR-154 2026-12-14 4c addendum, decision 2: beside each `*_sen` amount, the
+     * same amount as a MYR money object, so the exact shape still pins both.
+     *
+     * @param  array<string, mixed>  $sen
+     * @return array<string, mixed>
+     */
+    private static function withMoney(array $sen): array
+    {
+        foreach ($sen as $key => $value) {
+            if (str_ends_with($key, '_sen')) {
+                $sen[substr($key, 0, -4).'_money'] = Money::json(Charge::myr($value));
+            }
+        }
+
+        return $sen;
     }
 }

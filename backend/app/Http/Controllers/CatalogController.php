@@ -16,6 +16,7 @@ use App\Services\Membership\MembershipSessionTokenService;
 use App\Services\Membership\MembershipStatus;
 use App\Services\Pricing\MembershipPricingService;
 use App\Services\Pricing\PricingService;
+use App\Services\Region\RegionPrice;
 use App\Services\Reseller\ResellerCatalogService;
 use App\Support\StorefrontBrand;
 use Illuminate\Http\JsonResponse;
@@ -83,7 +84,10 @@ class CatalogController extends Controller
             },
         );
 
-        return response()->json($games);
+        // ADR-154 2026-12-14 4c addendum, decision 3: money objects after the cache (MY until PR 7).
+        $region = RegionPrice::malaysia();
+
+        return response()->json(array_map(fn (array $game) => $region->withMoney($game, ['price_from_sen']), $games));
     }
 
     public function show(string $slug): JsonResponse
@@ -152,7 +156,12 @@ class CatalogController extends Controller
                 },
             );
 
-        return response()->json(array_map(fn (array $package) => $this->withinQuota($package, $quotaSen), $packages));
+        $region = RegionPrice::malaysia();
+
+        return response()->json(array_map(
+            fn (array $package) => $region->withMoney($this->withinQuota($package, $quotaSen), ['selling_price_sen', 'member_price_sen']),
+            $packages,
+        ));
     }
 
     /**

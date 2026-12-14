@@ -4,14 +4,16 @@ namespace App\Services\Tracking;
 
 use App\Models\MembershipCheckoutAttempt;
 use App\Models\Order;
+use App\Services\Payment\Charge;
 use App\Services\Pricing\PricingBasis;
 use Carbon\CarbonInterface;
 
 /**
  * ADR-151 decisions 6, 9 and 11: one purchase, as every vendor receives it.
  *
- * `valueSen` is what the customer paid: `orders.final_amount` (= Reports
- * sales for a storefront order) or a membership attempt's
+ * `value` is what the customer paid, in the currency they paid in: the
+ * order's charge (`Order::expectedCharge()`: `final_amount` for a Malaysian
+ * order, ADR-151 2026-12-14 addendum) or a membership attempt's
  * `total_charged_sen`. `ref` is the order or subscription number: GA4's
  * `transaction_id` and the Meta/TikTok event ID, so the browser's copy is
  * deduplicated. `itemId` matches the storefront's (`{game}:{package}`).
@@ -28,7 +30,7 @@ final readonly class PurchaseEvent
         public string $subjectType,
         public int $subjectId,
         public string $ref,
-        public int $valueSen,
+        public Charge $value,
         public ?string $coupon,
         public string $gameSlug,
         public string $gameName,
@@ -51,7 +53,7 @@ final readonly class PurchaseEvent
             subjectType: self::SUBJECT_ORDER,
             subjectId: $order->id,
             ref: $order->order_number,
-            valueSen: (int) $order->final_amount,
+            value: $order->expectedCharge(),
             coupon: $order->promoCode?->code,
             gameSlug: $order->game?->slug ?? 'unknown',
             gameName: $order->game?->name ?? 'Unknown',
@@ -69,7 +71,7 @@ final readonly class PurchaseEvent
             subjectType: self::SUBJECT_MEMBERSHIP,
             subjectId: $attempt->id,
             ref: $attempt->subscription_number,
-            valueSen: (int) $attempt->total_charged_sen,
+            value: Charge::myr((int) $attempt->total_charged_sen),
             coupon: null,
             gameSlug: 'membership',
             gameName: 'Membership',
@@ -84,8 +86,9 @@ final readonly class PurchaseEvent
         return $this->gameSlug.':'.$this->itemName;
     }
 
-    public function valueRm(): float
+    /** The amount in major units, as every vendor takes it (beside `value->currency`). */
+    public function valueMajor(): float
     {
-        return round($this->valueSen / 100, 2);
+        return round($this->value->minor / 100, 2);
     }
 }

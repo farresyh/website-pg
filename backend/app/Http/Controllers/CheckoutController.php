@@ -38,6 +38,7 @@ use App\Services\Order\PaymentStatus;
 use App\Services\Payment\Chip\FpxBankRedirect;
 use App\Services\Payment\PaymentGateway;
 use App\Services\Payment\PaymentGatewayFactory;
+use App\Services\Payment\PaymentQr;
 use App\Services\Payment\PaymentReconciliationService;
 use App\Services\Payment\PaymentSurface;
 use App\Services\Pricing\PaymentMethodFeeResolver;
@@ -45,6 +46,7 @@ use App\Services\Tracking\PurchaseEvent;
 use App\Services\Tracking\TrackingContextRecorder;
 use App\Services\Voucher\InvalidVoucherException;
 use App\Support\CustomerPhone;
+use App\Support\Money;
 use App\Support\PhoneNumber;
 use App\Support\StorefrontBrand;
 use Illuminate\Http\JsonResponse;
@@ -323,7 +325,8 @@ class CheckoutController extends Controller
 
         return response()->json([
             // ADR-118 V4: before the promo; `promo_discount_sen` is the RM saved.
-            // ADR-154: every caller is MYR until 4c returns `{minor, currency, display}`.
+            // ADR-154 2026-12-14 4c addendum, decision 2: the `*_money` objects below are the
+            // same amounts in the region's currency; these `*_sen` keys go with item 226.
             'selling_price_sen' => $preview->sellingPriceMinor,
             'promo_discount_sen' => $preview->promoDiscountMinor,
             'member_discount_percent' => $preview->memberDiscountPercent,
@@ -335,6 +338,7 @@ class CheckoutController extends Controller
             // ADR-022 2026-12-11 PayLater addendum, decision 9: what each method's limit is compared with.
             'fee_base_sen' => $preview->feeBaseMinor,
             'channel_allowed' => $preview->channelAllowed,
+            ...$preview->money(),
         ]);
     }
 
@@ -552,8 +556,13 @@ class CheckoutController extends Controller
         return response()->json([
             'order_number' => $order->order_number,
             'final_amount' => $order->final_amount,
+            // ADR-154 2026-12-14 4c addendum, decision 2: what the customer is charged, in its currency.
+            'final_amount_money' => Money::json($order->expectedCharge()),
             'payment_status' => $order->payment_status,
             'payment_actions' => $actions,
+            // ADR-022 2026-12-14 second addendum, decision 7: the same QR the status page shows,
+            // so a replay after the QR ended never hands back a live-looking one.
+            'payment_qr' => PaymentQr::forOrder($order),
         ], $status);
     }
 

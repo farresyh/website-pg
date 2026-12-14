@@ -3,14 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Models\Order;
-use App\Models\PaymentMethod;
-use App\Models\PlatformSettings;
-use App\Services\Membership\BuyerPromo;
+use App\Services\Order\CustomerOrderPayload;
 use App\Services\Order\PaymentStatus;
+use App\Services\Payment\PaymentQr;
 use App\Services\Payment\PaymentReconciliationService;
-use App\Support\ContactMask;
 use App\Support\StorefrontBrand;
+use BaconQrCode\Renderer\Image\SvgImageBackEnd;
+use BaconQrCode\Renderer\ImageRenderer;
+use BaconQrCode\Renderer\RendererStyle\RendererStyle;
+use BaconQrCode\Writer;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -29,14 +32,8 @@ use Throwable;
  * operational fields) — only what the paying customer needs to see
  * their own order's status.
  *
- * ADR-065: also carries the buyer's own contact details **masked**
- * (`ContactMask`, server-side — the raw values never leave the
- * backend here) and the customer-facing payment breakdown
- * (`payment_method` / `selling_price` / `voucher_discount` /
- * `transaction_fee`, all money the buyer already saw at checkout).
- * `OrderStatusUpdated::broadcastWith()` mirrors this shape exactly —
- * `TrackedOrderSchema` is the one contract for both the poll and the
- * push, keep them identical.
+ * The shape is `CustomerOrderPayload` (ADR-065), shared with the
+ * `OrderStatusUpdated` broadcast so the poll and the push stay identical.
  */
 class TrackOrderController extends Controller
 {
@@ -57,16 +54,9 @@ class TrackOrderController extends Controller
             return response()->json(['message' => 'No order found with that order number.'], 404);
         }
 
-        return response()->json(self::customerSafePayload($order));
+        return response()->json(CustomerOrderPayload::for($order));
     }
 
-    /**
-     * The one shape shared by this endpoint and `OrderStatusUpdated`
-     * (ADR-047 / ADR-065). `TrackedOrderSchema` on the storefront is the
-     * matching contract for both.
-     *
-     * @return array<string, mixed>
-     */
     /**
      * ADR-110 2026-10-29 addendum: the customer is back on the status page
      * (CHIP's `failure_redirect` lands here). Ask CHIP once about a Pending
@@ -98,65 +88,26 @@ class TrackOrderController extends Controller
             }
         }
 
-        return response()->json(self::customerSafePayload($order));
+        return response()->json(CustomerOrderPayload::for($order));
     }
 
-    public static function customerSafePayload(Order $order): array
+    /**
+     * ADR-022 2026-12-14 second addendum, decision 7: the QR as an image,
+     * drawn here so the storefront needs no QR library and the broadcast
+     * never carries an image. Brand-scoped like `show()`; 404 once the QR
+     * has ended or the order is no longer Pending, and never cached.
+     */
+    public function qr(string $orderNumber, StorefrontBrand $brand): Response
     {
-        return [
-            'order_number' => $order->order_number,
-            'game' => $order->game !== null ? ['name' => $order->game->name, 'slug' => $order->game->slug] : null,
-            'package_name' => $order->publicProductName(),
-            // ADR-125 decisions 31/38: a login order's identifier is half
-            // its login, so it is masked; a UID order is unchanged.
-            'player_id' => $order->isLoginOrder() ? $order->publicPlayerLabel() : $order->player_id,
-            'server_id' => $order->isLoginOrder() ? null : $order->server_id,
-            'fulfilment_kind' => $order->isLoginOrder() ? 'login' : 'uid',
-            // The label the customer typed it under, e.g. "Roblox email".
-            'player_label' => $order->isLoginOrder() ? ($order->game?->identifierField()['label'] ?? 'Login') : null,
-            // ADR-124 decision 9: the login is wiped about this many hours
-            // after the order closes.
-            'login_wipe_hours' => $order->isLoginOrder() ? PlatformSettings::current()->credential_close_grace_hours : null,
-            // ADR-065: masked contact — recognition aid for the buyer,
-            // nothing usable for a stranger with the order number.
-            'customer_name_masked' => ContactMask::name($order->customer_name),
-            'customer_email_masked' => ContactMask::email($order->customer_email),
-            'customer_phone_masked' => ContactMask::phone($order->customer_phone),
-            // ADR-065: customer-facing payment breakdown — the charged
-            // price (never `standard_selling_price`), the fee and the
-            // voucher deduction the buyer already saw at checkout.
-            'payment_method' => $order->payment_method,
-            // ADR-022 2026-12-11 PayLater addendum, decision 10: the method's name, as the receipt says it.
-            'payment_method_label' => PaymentMethod::customerLabel($order->channel_code, $order->payment_method),
-            'selling_price' => $order->selling_price,
-            'voucher_discount' => $order->voucher_discount ?? 0,
-            // ADR-118 V18: the KOL promo, already taken off `selling_price`.
-            'promo_discount' => (int) $order->promo_discount_sen,
-            'transaction_fee' => $order->transaction_fee,
-            'final_amount' => $order->final_amount,
-            'payment_status' => $order->payment_status->value,
-            'delivery_status' => $order->delivery_status->value,
-            // ADR-147 decision 14: set while a paid order waits for its
-            // supplier's cutoff to end (UTC); the storefront formats it.
-            'held_until' => $order->heldUntil()?->toISOString(),
-            'created_at' => $order->created_at?->toISOString(),
-            // ADR-053 decisions 3/4 — drives the storefront's review
-            // popup: shown once delivery_status=delivered and this is
-            // still false, never re-shown once a review exists.
-            'has_review' => $order->review !== null,
-            // ADR-126 decision 10: a joki order's climb and latest rank.
-            // Labels only — never the payout, share or penjoki.
-            'joki' => $order->isJoki() && $order->jokiOrder !== null ? [
-                'from' => $order->jokiOrder->from_rank['label'] ?? null,
-                'to' => $order->jokiOrder->to_rank['label'] ?? null,
-                'current' => $order->jokiOrder->current_rank['label'] ?? null,
-                'current_at' => $order->jokiOrder->current_rank_at?->toISOString(),
-                'is_express' => $order->jokiOrder->is_express,
-            ] : null,
-            // ADR-055 2026-12-08 addendum: in this shared shape, not only in
-            // show(), because the live update replaces the whole order and
-            // would drop the card at the moment it is delivered. Savings only.
-            'buyer_promo' => app(BuyerPromo::class)->forOrder($order),
-        ];
+        $order = Order::query()->forStorefrontBrand($brand->get())->where('order_number', $orderNumber)->first();
+        $payload = $order === null ? null : PaymentQr::livePayload($order);
+
+        if ($payload === null) {
+            return response('', 404);
+        }
+
+        $svg = (new Writer(new ImageRenderer(new RendererStyle(320, 2), new SvgImageBackEnd)))->writeString($payload);
+
+        return response($svg, 200, ['Content-Type' => 'image/svg+xml', 'Cache-Control' => 'no-store']);
     }
 }

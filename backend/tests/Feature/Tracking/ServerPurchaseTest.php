@@ -253,7 +253,7 @@ class ServerPurchaseTest extends TestCase
         $delivery = TrackingDelivery::query()->sole();
         $this->assertSame([PurchaseEvent::SUBJECT_MEMBERSHIP, $attempt->id, 'ga4'], [$delivery->subject_type, $delivery->subject_id, $delivery->vendor]);
         $event = PurchaseEvent::fromMembershipAttempt($attempt->fresh());
-        $this->assertSame([$plan->fee_sen + 100, 'MS-TRACK1', 'membership'], [$event->valueSen, $event->ref, $event->kind]);
+        $this->assertSame([$plan->fee_sen + 100, 'MS-TRACK1', 'membership'], [$event->value->minor, $event->ref, $event->kind]);
     }
 
     public function test_the_prune_keeps_30_days_of_context(): void

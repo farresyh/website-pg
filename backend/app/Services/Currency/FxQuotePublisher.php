@@ -5,6 +5,7 @@ namespace App\Services\Currency;
 use App\Models\FxQuote;
 use App\Models\RegionSetting;
 use App\Services\Backup\BackupFailureAlerter;
+use App\Services\Cache\NextRevalidation;
 use App\Services\Payment\HitPay\HitPayGateway;
 use App\Services\Region\Region;
 use App\Support\MalaysiaTime;
@@ -85,6 +86,8 @@ final class FxQuotePublisher
                 'valid_from' => $now->utc(),
                 'valid_until' => $dayStart->addDay()->utc(),
             ]);
+            // ADR-154 2026-12-14 4c addendum, decision 1: the storefront's cached prices follow the new quote.
+            NextRevalidation::purge();
 
             if ($hasToday && $midday) {
                 $this->alertOnce($currency, 'midday', $now, "{$currency} rate changed during the day", "HitPay's {$currency} rate moved from {$current->local_per_myr} to {$rate} after the morning. The new rate is published; HitPay is meant to keep one rate all day.");

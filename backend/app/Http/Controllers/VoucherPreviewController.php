@@ -9,7 +9,9 @@ use App\Services\Campaign\InvalidPromoCodeException;
 use App\Services\Campaign\PromoCustomer;
 use App\Services\Checkout\CheckoutService;
 use App\Services\Joki\JokiCheckoutService;
+use App\Services\Payment\Charge;
 use App\Services\Voucher\InvalidVoucherException;
+use App\Support\Money;
 use App\Support\PhoneNumber;
 use App\Support\StorefrontBrand;
 use Illuminate\Http\JsonResponse;
@@ -89,6 +91,10 @@ class VoucherPreviewController extends Controller
             'selling_price' => $preview->sellingPriceMinor - $preview->promoDiscountMinor,
             'discount' => $preview->voucherDiscountMinor,
             'remaining_after' => $preview->voucherRemainingAfterMinor,
+            // ADR-154 2026-12-14 4c addendum, decision 2: the same amounts as money objects.
+            'selling_price_money' => Money::json(new Charge($preview->currency, $preview->sellingPriceMinor - $preview->promoDiscountMinor)),
+            'discount_money' => Money::json(new Charge($preview->currency, $preview->voucherDiscountMinor)),
+            'remaining_after_money' => $preview->voucherRemainingAfterMinor === null ? null : Money::json(new Charge($preview->currency, $preview->voucherRemainingAfterMinor)),
         ]);
     }
 }

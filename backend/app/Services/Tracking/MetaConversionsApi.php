@@ -48,8 +48,8 @@ final class MetaConversionsApi implements TrackingVendor
                     'event_source_url' => $siteOrigin.($context?->page_path ?: '/'),
                     'user_data' => $userData === [] ? (object) [] : $userData,
                     'custom_data' => [
-                        'currency' => 'MYR',
-                        'value' => $event->valueRm(),
+                        'currency' => $event->value->currency,
+                        'value' => $event->valueMajor(),
                         'content_ids' => [$event->itemId()],
                         'content_name' => $event->itemName,
                         'content_type' => 'product',

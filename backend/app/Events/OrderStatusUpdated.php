@@ -2,8 +2,8 @@
 
 namespace App\Events;
 
-use App\Http\Controllers\TrackOrderController;
 use App\Models\Order;
+use App\Services\Order\CustomerOrderPayload;
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
@@ -18,7 +18,7 @@ use Illuminate\Queue\SerializesModels;
  * trust boundary `GET /api/track-order/{orderNumber}` already relies on
  * (`order_number` is `PG-` + 12 random base36 chars, OrderNumberService).
  * Payload is
- * `TrackOrderController::customerSafePayload()` verbatim — one shape for
+ * `CustomerOrderPayload::for()` verbatim — one shape for
  * the poll and the push (`TrackedOrderSchema` parses both). Carries the
  * buyer's own contact **masked** and the payment breakdown they saw at
  * checkout (ADR-065); never the internal financial/operational fields
@@ -78,6 +78,6 @@ final class OrderStatusUpdated implements ShouldBroadcast
         // `GET /api/track-order/{orderNumber}` — masked contact +
         // customer-facing payment breakdown, never an internal field.
         // `TrackedOrderSchema` on the storefront parses both paths.
-        return TrackOrderController::customerSafePayload($this->order);
+        return CustomerOrderPayload::for($this->order);
     }
 }

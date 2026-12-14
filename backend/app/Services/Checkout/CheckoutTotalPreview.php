@@ -2,6 +2,9 @@
 
 namespace App\Services\Checkout;
 
+use App\Services\Payment\Charge;
+use App\Support\Money;
+
 /**
  * CheckoutService::previewTotal()'s return shape — everything the
  * storefront needs to render a Package Price / Transaction Fee /
@@ -28,4 +31,25 @@ final readonly class CheckoutTotalPreview
         // ADR-024 decision 1's Apply button: the voucher's balance after this order; null without one.
         public ?int $voucherRemainingAfterMinor = null,
     ) {}
+
+    /**
+     * Each amount as the API's money object, in the preview's currency
+     * (ADR-154 2026-12-14 4c addendum, decision 2). `selling` is before the promo.
+     *
+     * @return array<string, array{minor: int, currency: string, display: string}>
+     */
+    public function money(): array
+    {
+        $json = fn (int $minor) => Money::json(new Charge($this->currency, $minor));
+
+        return [
+            'selling_price_money' => $json($this->sellingPriceMinor),
+            'promo_discount_money' => $json($this->promoDiscountMinor),
+            'voucher_discount_money' => $json($this->voucherDiscountMinor),
+            'transaction_fee_money' => $json($this->transactionFeeMinor),
+            'final_amount_money' => $json($this->finalAmountMinor),
+            'night_market_saving_money' => $json($this->nightMarketSavingMinor),
+            'fee_base_money' => $json($this->feeBaseMinor),
+        ];
+    }
 }

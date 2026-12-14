@@ -199,7 +199,7 @@ class Adr094ComboConsumingChannelsTest extends TestCase
         // exact key set, not just individually missing paths, is the
         // strongest form of "nothing new ever leaks here."
         $this->assertSame(
-            ['order_number', 'final_amount', 'payment_status', 'payment_actions'],
+            ['order_number', 'final_amount', 'final_amount_money', 'payment_status', 'payment_actions', 'payment_qr'],
             array_keys($response->json()),
         );
 

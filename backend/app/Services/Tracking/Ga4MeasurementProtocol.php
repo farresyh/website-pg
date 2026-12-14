@@ -32,8 +32,8 @@ final class Ga4MeasurementProtocol implements TrackingVendor
     {
         $params = [
             'transaction_id' => $event->ref,
-            'value' => $event->valueRm(),
-            'currency' => 'MYR',
+            'value' => $event->valueMajor(),
+            'currency' => $event->value->currency,
             'items' => [[
                 'item_id' => $event->itemId(),
                 'item_name' => $event->itemName,
