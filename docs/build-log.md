@@ -3552,3 +3552,20 @@ The admin dashboard's Queue chip showed "7 failed jobs". It counts `failed_jobs`
 - Payment methods per currency with fee bands, the columns renamed to `*_minor`.
 - No 30-minute grace.
 - The Next.js `catalog` purge on publish.
+
+## 2026-12-14 — Multi-region PR 4a: the charge on the wire, and payment methods per currency (ADR-154 2026-12-14 addendum; §16 item 117)
+
+**Why.** Before an order can be charged in SGD or PHP, every place that checks "was this paid?" must compare a currency as well as a number, and a payment method must belong to one currency. Nothing customer-facing changes: every region stays closed.
+
+**Built.**
+- One `Charge` value (currency, minor units). `PaymentRequest` and `PaymentWebhookEvent` carry it; each gateway's answer returns it as `data['charge']`.
+- `expectedCharge()` on `Order` (MYR `final_amount` until 4b adds the charge columns) and on both attempts. All six amount checks compare through it: the order, membership and wallet `applyPaid`, reconciliation, Re-check with CHIP and the settlement match. S$11.00 never equals RM11.00.
+- `HitPayGateway`: each channel has one currency and a mode. `paynow_a` (SGD) and `qrph_a` (PHP) go to HitPay's page, `gcash_a` (PHP) by direct link; a method asked in another currency is refused before HitPay. A foreign charge's fee is not recorded (its currency is unconfirmed; decision 15's PR). CHIP refuses non-MYR.
+- `payment_methods`: `currency` (MYR on every existing row), `min_fee_minor`, `max_order_minor`, `fee_bands`; `flat_fee_sen` and `min_order_sen` renamed `*_minor` (backend, admin, storefront). The fee gross-up evaluates the band its own charged total falls in and never goes below the minimum fee; a charge above the ceiling is refused. Tests: PayNow's S$100 boundary (S$99.50 pays the upper band), QR Ph's ₱20 floor, the S$5,000 ceiling.
+- Every existing path (storefront, Membership, reseller top-up, the bot) reads MYR methods only (`offered()` and `chargeableForChannel()` default to MYR), so a foreign row cannot be charged before 4b. The one-active-row guard keys on method and currency. The public list takes `?currency=` and returns each method's fee and limits.
+- A migration adds PayNow, QR Ph and GCash on HitPay, **off**, storefront only, at HitPay's emailed rates and limits. A new `qr` category ("QR Payment") holds PayNow and QR Ph.
+
+**Moved to 4b.** `OrderDraft`'s refusal of a non-MYR reseller order: the draft has no currency until 4b adds it.
+
+**Gotchas.** The full backend suite run serially in one process ran out of memory (512M) at `GalleryImageControllerTest`, which passes alone; run by directory, all 4,936 tests pass.
+
