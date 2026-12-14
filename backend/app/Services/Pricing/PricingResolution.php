@@ -60,4 +60,30 @@ final readonly class PricingResolution
         // ADR-027 2026-12-07 addendum, decision 3: what a Member order debits from the quota.
         public ?int $memberQuotaSen = null,
     ) {}
+
+    /**
+     * ADR-154 2026-12-14 addendum, decision 2: a foreign order's selling price
+     * is booked from its charge, and the profit follows the booked price,
+     * never the one before conversion. The difference (the buffer and the
+     * rounding) is the platform's: an affiliate's earnings stay in MYR as
+     * priced (decision 2), and the cost does not move.
+     */
+    public function withBookedSellingPrice(int $sellingSen): self
+    {
+        return new self(
+            costPriceSen: $this->costPriceSen,
+            standardSellingPriceSen: $this->standardSellingPriceSen,
+            sellingPriceSen: $sellingSen,
+            platformProfitSen: $this->platformProfitSen + ($sellingSen - $this->sellingPriceSen),
+            affiliateProfitSen: $this->affiliateProfitSen,
+            basis: $this->basis,
+            normalSellingPriceSen: $this->normalSellingPriceSen,
+            membershipId: $this->membershipId,
+            memberDiscountPercent: $this->memberDiscountPercent,
+            wholesaleMarkupPct: $this->wholesaleMarkupPct,
+            markupPercent: $this->markupPercent,
+            nightMarketCardId: $this->nightMarketCardId,
+            memberQuotaSen: $this->memberQuotaSen,
+        );
+    }
 }
