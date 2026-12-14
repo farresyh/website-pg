@@ -888,6 +888,7 @@ before building.
 - **220** Curlec for Touch 'n Go, GrabPay and Boost ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-11 Curlec addenda). Released in #1052; the founder set it up and switched Touch 'n Go and GrabPay on 2026-12-11 (HitPay's rows off). Touch 'n Go is paid end to end (4 orders, webhook received, fee read back). Open: the first GrabPay payment; Boost on (its mark is #1054, on staging). The fee rounding gap (Curlec rounds its fee up, our surcharge rounded to the nearest sen) is fixed by #1056 (released #1063) (build-log 2026-12-11 and 2026-12-12). PR B: `CurlecPayoutSource`, after 2–3 real settlements (Curlec settles T+2 working days at 1 PM; the first is due 2026-12-15); until then the close guard blocks a month with Curlec payments and the daily email says so. Open: whether Curlec emails customers a confirmation as "LWF GROUP SDN BHD".
 
 **B. Needs a short grill / ADR addendum first**
+- **226** Drop the old `*_sen` money keys from the customer API once ADR-154 PR 4c-2 is on `main` ([ADR-154](./adr/ADR-154-multi-region-storefront.md) 2026-12-14 4c addendum, decision 2: expand, then contract). Every storefront reader then uses `{minor, currency, display}`. Trigger: 4c-2 released.
 - **225** CHIP's DuitNow QR without CHIP's page (founder, 2026-12-14; [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-14 addendum, decision 5): today `dnqr` sends the customer to CHIP's hosted page. First check whether CHIP's API returns the QR itself (as HitPay's `generate_qr` does); if it does, show it on the same QR page as PayNow and QR Ph; if not, record why it stays.
 
 **C. Founder actions (no code)**
@@ -950,7 +951,11 @@ before building.
      - [ ] decision 15 (settlement fields, FX line) released before the first real SG or PH order: `HitPayPayoutSource` refuses a non-MYR charge
      - [x] PR 4 scoped and code-traced: 4a charge on the wire, 4b checkout and booking, 4c display; decision 13's identity corrected; no member price or voucher abroad until PR 5 (ADR-154 2026-12-14 addendum)
      - [x] PR 4a, the charge on the wire and payment methods per currency (build-log 2026-12-14)
-     - [ ] PR 4b, checkout and booking: `RegionPrice`, the order's charge set, selling as the remainder, one pricing path for preview, checkout and the voucher Apply (build-log 2026-12-14); then 4c display
+     - [x] PR 4b, checkout and booking: `RegionPrice`, the order's charge set, selling as the remainder, one pricing path for preview, checkout and the voucher Apply (build-log 2026-12-14)
+     - [x] PR 4c designed, grilled and stress-tested (ADR-022 2026-12-14 second addendum: payment window per method, expiry for a gateway that never reports one, our QR on the order status page; ADR-154 2026-12-14 4c addendum)
+     - [ ] PR 4c-1a, the payment window for every gateway (`payable_minutes` and `qr_lifetime_seconds` per method, `payableUntil`, `payment_expires_at` with a backfill, `reportsExpiry()`, a QR method storefront-only)
+     - [ ] PR 4c-1b, the backend display (QR builder and `qr.svg`, money objects beside the `*_sen` keys, `Money::format`, purchase currency, one price mapper, catalog purge, `package_id`)
+     - [ ] PR 4c-2, the storefront (QR card, `useOrderWatch`, Try Again with the package, help copy, `toMinor()` gone); then item 226
      - [ ] first real SGD payment by the founder's trusted payer; record `exchange_rate`, `home_currency_amount` and the FX difference
 
 
