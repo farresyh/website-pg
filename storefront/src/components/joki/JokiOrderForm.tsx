@@ -208,7 +208,7 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
         .then((result) => {
           if (cancelled) return;
           setTotalState({ key: totalKey, result });
-          if (purchaseKey) setFeeBase({ key: purchaseKey, sen: result.fee_base_sen });
+          if (purchaseKey) setFeeBase({ key: purchaseKey, sen: result.fee_base_money.minor });
           // Decision 7: the total after discounts fell under the picked method's minimum.
           const picked = paymentChannels.find((c) => c.channelCode === channelCode);
           if (picked && !result.channel_allowed) {
@@ -499,7 +499,7 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
         <div className="mx-auto flex max-w-[560px] items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="font-display text-[10px] font-bold uppercase tracking-wide text-on-surface-variant">Total</p>
-            <p className="font-mono text-lg font-bold text-primary-on-surface">{formatMoney(preview ? preview.final_amount_sen : toMinor(purchase?.priceRm ?? 0))}</p>
+            <p className="font-mono text-lg font-bold text-primary-on-surface">{preview ? preview.final_amount_money.display : formatMoney(toMinor(purchase?.priceRm ?? 0))}</p>
           </div>
           <Button onClick={openReview} disabled={!canPay} size="sm" className="shrink-0">
             {!paymentsEnabled ? "Unavailable" : readyForReview ? "Review & Pay" : "Complete steps"}

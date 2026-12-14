@@ -53,6 +53,8 @@ import {
   uploadPaymentSettlement,
   updatePaymentSettlement,
   getSettlementTransactionsByDateRange,
+  chargeLabel,
+  foreignCharge,
 } from "@/lib/payment-settlements";
 
 function rm(sen: number | null): string {
@@ -417,7 +419,7 @@ function PaymentSettlements() {
                   </thead>
                   <tbody className="divide-y divide-border">
                     {dateRangeData.data.map((t) => {
-                      const grossMismatch = t.local_gross_sen !== null && t.local_gross_sen !== t.amount_sen;
+                      const grossMismatch = t.gross_mismatch;
                       return (
                         <tr key={t.id}>
                           <td className="px-5 py-3.5 font-mono text-theme-xs text-ink">{t.transaction_id}</td>
@@ -426,13 +428,13 @@ function PaymentSettlements() {
                               <Tag severity="warn">unmatched</Tag>
                             ) : grossMismatch ? (
                               <Tag severity="danger">
-                                {t.matched_type.replace(/_/g, " ")} #{t.matched_id} — gross {rm(t.local_gross_sen ?? 0)} vs file {rm(t.amount_sen)}
+                                {t.matched_type.replace(/_/g, " ")} #{t.matched_id} — ours {chargeLabel(t.local_charge_currency ?? "MYR", t.local_charge_minor ?? 0)} vs gateway {chargeLabel(t.charge_currency, t.charge_amount_minor ?? t.amount_sen)}
                               </Tag>
                             ) : (
                               <Tag severity="success">{t.matched_type.replace(/_/g, " ")} #{t.matched_id}</Tag>
                             )}
                           </td>
-                          <td className={TD_NUM}>{rm(t.amount_sen)}</td>
+                          <td className={TD_NUM}>{foreignCharge(t) && <span className="mr-1 text-ink-muted">{foreignCharge(t)}</span>}{rm(t.amount_sen)}</td>
                           <td className={TD_NUM}>
                             {rm(t.fee_sen)}
                             {t.reported_fee_sen !== null && t.reported_fee_sen !== t.fee_sen && (

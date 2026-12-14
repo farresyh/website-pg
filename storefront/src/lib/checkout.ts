@@ -115,8 +115,6 @@ export type CheckoutPayload = z.infer<typeof CheckoutPayloadSchema>;
 
 const CheckoutResultSchema = z.object({
   order_number: z.string(),
-  /** Sen, same convention as every money field on the backend (ORD-9) — never computed client-side. */
-  final_amount: z.number(),
   payment_status: z.string(),
   /**
    * CHIP's checkout `actions` payload (normalised by ChipGateway), passed through
@@ -167,27 +165,21 @@ export async function submitCheckout(payload: CheckoutPayload, membershipToken?:
 const MoneyWireSchema = z.object({ minor: z.number(), currency: z.string(), display: z.string() });
 
 const CheckoutTotalPreviewSchema = z.object({
-  /** ADR-118 V4: before the promo; `promo_discount_sen` is the RM saved. */
-  selling_price_sen: z.number(),
-  promo_discount_sen: z.number(),
   member_discount_percent: z.number().nullable(),
-  voucher_discount_sen: z.number(),
-  transaction_fee_sen: z.number(),
-  final_amount_sen: z.number(),
-  /** ADR-141: the card's saving against the Standard price; 0 without a card. */
-  night_market_saving_sen: z.number().optional().default(0),
-  /** ADR-022 2026-12-11 PayLater addendum, decision 9: the price after every discount, before the fee. */
-  fee_base_sen: z.number(),
-  /** Whether the chosen method takes this fee base; when not, the totals are without its fee. */
+  /** Whether the chosen method takes the fee base; when not, the totals are without its fee. */
   channel_allowed: z.boolean(),
-  // ADR-154 2026-12-14 4c addendum: each amount in the currency charged, ready to show.
-  // Optional while both are sent; item 226 drops the `*_sen` keys.
-  selling_price_money: MoneyWireSchema.optional(),
-  promo_discount_money: MoneyWireSchema.optional(),
-  voucher_discount_money: MoneyWireSchema.optional(),
-  transaction_fee_money: MoneyWireSchema.optional(),
-  final_amount_money: MoneyWireSchema.optional(),
-  night_market_saving_money: MoneyWireSchema.optional(),
+  // ADR-154 2026-12-14 4c addendum: each amount in the currency charged, ready
+  // to show; the old `*_sen` keys are no longer read (item 226).
+  /** ADR-118 V4: before the promo; `promo_discount_money` is what the promo saved. */
+  selling_price_money: MoneyWireSchema,
+  promo_discount_money: MoneyWireSchema,
+  voucher_discount_money: MoneyWireSchema,
+  transaction_fee_money: MoneyWireSchema,
+  final_amount_money: MoneyWireSchema,
+  /** ADR-141: the card's saving against the Standard price; 0 without a card. */
+  night_market_saving_money: MoneyWireSchema,
+  /** ADR-022 2026-12-11 PayLater addendum, decision 9: the price after every discount, before the fee. */
+  fee_base_money: MoneyWireSchema,
 });
 
 export type CheckoutTotalPreview = z.infer<typeof CheckoutTotalPreviewSchema>;
@@ -195,7 +187,7 @@ export type CheckoutTotalPreview = z.infer<typeof CheckoutTotalPreviewSchema>;
 export interface CheckoutTotalPreviewParams {
   game_id: number;
   package_id: number;
-  /** Optional: without one the preview has no fee and still gives `fee_base_sen`. */
+  /** Optional: without one the preview has no fee and still gives `fee_base_money`. */
   channel_code?: string;
   voucher_code?: string;
   customer_email?: string;

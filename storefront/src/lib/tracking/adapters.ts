@@ -26,9 +26,10 @@ export type TrackEvent =
   | { name: "view_item"; item: TrackItem }
   | { name: "player_check"; gameSlug: string; result: string }
   | { name: "add_to_cart"; item: TrackItem; valueRm: number }
-  | { name: "begin_checkout"; item: TrackItem; valueRm: number; coupon: string | null; paymentType: string | null }
-  | { name: "add_payment_info"; item: TrackItem; valueRm: number; coupon: string | null; paymentType: string | null; orderNumber: string }
-  // ADR-154 2026-12-14 4c addendum: a foreign order is reported in the currency paid (`currency`, default MYR).
+  // ADR-154 2026-12-14 4c addendum: an amount from checkout is reported in the currency charged
+  // (`currency`, default MYR); `valueRm` is then in that currency's major units.
+  | { name: "begin_checkout"; item: TrackItem; valueRm: number; currency?: string; coupon: string | null; paymentType: string | null }
+  | { name: "add_payment_info"; item: TrackItem; valueRm: number; currency?: string; coupon: string | null; paymentType: string | null; orderNumber: string }
   | { name: "purchase"; item: TrackItem; valueRm: number; currency?: string; coupon: string | null; orderNumber: string };
 
 /** One call on a vendor global: `gtag(...args)`, `fbq(...args)`, `ttq.track(...)` / `ttq.page()`. */
@@ -117,10 +118,10 @@ export function vendorCalls(event: TrackEvent, enabled: ReadonlySet<VendorKey>, 
       ga(["event", "add_to_cart", { ...money(event.valueRm), items: [gaItem(event.item)] }]);
       break;
     case "begin_checkout":
-      ga(["event", "begin_checkout", { ...money(event.valueRm), ...withCoupon(event.coupon), ...(event.paymentType ? { payment_type: event.paymentType } : {}), items: [gaItem(event.item)] }]);
+      ga(["event", "begin_checkout", { ...money(event.valueRm, event.currency), ...withCoupon(event.coupon), ...(event.paymentType ? { payment_type: event.paymentType } : {}), items: [gaItem(event.item)] }]);
       break;
     case "add_payment_info":
-      ga(["event", "add_payment_info", { ...money(event.valueRm), ...withCoupon(event.coupon), ...(event.paymentType ? { payment_type: event.paymentType } : {}), items: [gaItem(event.item)] }]);
+      ga(["event", "add_payment_info", { ...money(event.valueRm, event.currency), ...withCoupon(event.coupon), ...(event.paymentType ? { payment_type: event.paymentType } : {}), items: [gaItem(event.item)] }]);
       break;
     case "purchase":
       if (!opts.skipGa4Purchase) {

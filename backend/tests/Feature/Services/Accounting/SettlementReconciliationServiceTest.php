@@ -4,22 +4,23 @@ namespace Tests\Feature\Services\Accounting;
 
 use App\Models\AccountingPeriodClose;
 use App\Models\AdminUser;
-use App\Models\SettledTransaction;
 use App\Models\MembershipCheckoutAttempt;
 use App\Models\MembershipPlan;
 use App\Models\Order;
 use App\Models\PaymentSettlement;
 use App\Models\Reseller;
+use App\Models\SettledTransaction;
 use App\Models\WalletTopupAttempt;
-use App\Services\Accounting\SettlementMatchType;
 use App\Services\Accounting\MonthlyAccountingSummaryService;
 use App\Services\Accounting\ParsedSettlementFile;
 use App\Services\Accounting\ParsedSettlementTransaction;
 use App\Services\Accounting\SettlementFileParser;
 use App\Services\Accounting\SettlementIngestResult;
+use App\Services\Accounting\SettlementMatchType;
 use App\Services\Accounting\SettlementReconciliationService;
 use App\Services\Membership\MembershipCheckoutAttemptStatus;
 use App\Services\Order\PaymentStatus;
+use App\Services\Payment\Charge;
 use App\Services\Reseller\WalletTopupAttemptStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -147,6 +148,7 @@ class SettlementReconciliationServiceTest extends TestCase
                 netAmountSen: 1079,
                 acquirer: 'touch_n_go',
                 settledOn: Carbon::parse('2026-09-09'),
+                charged: Charge::myr(1100),
             )],
         );
     }

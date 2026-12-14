@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\Accounting\SettlementMatchType;
+use App\Services\Payment\Charge;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -27,7 +28,11 @@ class SettledTransaction extends Model
         'matched_id',
         'local_gross_sen',
         'local_fee_sen',
+        'local_charge_currency',
+        'local_charge_minor',
         'amount_sen',
+        'charge_currency',
+        'charge_amount_minor',
         'fee_sen',
         'reported_fee_sen',
         'net_amount_sen',
@@ -40,24 +45,52 @@ class SettledTransaction extends Model
         'matched_type' => SettlementMatchType::class,
         'local_gross_sen' => 'integer',
         'local_fee_sen' => 'integer',
+        'local_charge_minor' => 'integer',
         'amount_sen' => 'integer',
+        'charge_amount_minor' => 'integer',
         'fee_sen' => 'integer',
         'reported_fee_sen' => 'integer',
         'net_amount_sen' => 'integer',
         'settled_on' => 'date:Y-m-d',
     ];
 
+    /** Gross mismatch, for the admin screens (ADR-154 decision 15): they never compare amounts themselves. */
+    protected $appends = ['gross_mismatch'];
+
     /**
-     * ADR-110 PR-B addendum (automatic reconciliation) — the one check
-     * that drives a settlement's `status`. `local_gross_sen` is null
-     * for an unmatched row, which is never a "mismatch" in this sense
-     * (it's a separate, already-surfaced exception category — an
-     * unmatched transaction, not a disagreement between two records
-     * that both exist).
+     * What the payer was charged, in its own currency (ADR-154 decision 15).
+     * `amount_sen` is what the gateway paid us for it in MYR; for a MYR
+     * charge the two are the same.
+     */
+    public function charged(): Charge
+    {
+        return new Charge($this->charge_currency ?? 'MYR', $this->charge_amount_minor ?? $this->amount_sen);
+    }
+
+    /** The matched record's expected charge when this row was written; null for an unmatched row. */
+    public function expectedCharge(): ?Charge
+    {
+        return $this->local_charge_currency === null ? null : new Charge($this->local_charge_currency, (int) $this->local_charge_minor);
+    }
+
+    /**
+     * ADR-110 PR-B addendum (automatic reconciliation): the one check that
+     * drives a settlement's `status`, read by the ingest, the accountant's
+     * report and the admin screens. Charge against charge, never MYR
+     * against MYR: a foreign row's MYR differs from its book by the
+     * conversion, which is the FX line, not a mismatch (ADR-154 decision 15).
+     * An unmatched row is never a mismatch; it is its own exception.
      */
     public function hasGrossMismatch(): bool
     {
-        return $this->local_gross_sen !== null && $this->local_gross_sen !== $this->amount_sen;
+        $expected = $this->expectedCharge();
+
+        return $expected !== null && ! $expected->equals($this->charged());
+    }
+
+    public function getGrossMismatchAttribute(): bool
+    {
+        return $this->hasGrossMismatch();
     }
 
     /**

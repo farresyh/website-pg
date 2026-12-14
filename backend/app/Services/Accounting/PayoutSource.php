@@ -34,8 +34,15 @@ interface PayoutSource
 
     /**
      * The payout's charges as settlement rows dated `$bookDate`, with the raw
-     * pages as evidence. Throws `UnrecordablePayoutException` for a payout
-     * that must not be recorded (a negative or foreign-currency line, no charge).
+     * pages as evidence.
+     *
+     * ADR-154 decision 15, the contract for every gateway: each row's amount,
+     * fee and net are the MYR the gateway settles, and its `charged` is what
+     * the payer paid, in that currency. A charge the gateway cannot give its
+     * MYR settlement for is never guessed: throw `UnrecordablePayoutException`
+     * (also for a negative line or a payout with no charge). An API failure
+     * throws `RuntimeException`, so the sync fails and retries. A payout that
+     * settles in another currency is refused by `GatewayPayoutSyncService`.
      */
     public function charges(string $externalId, Carbon $bookDate): PayoutCharges;
 }

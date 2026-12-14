@@ -13,6 +13,7 @@ use App\Models\Order;
 use App\Models\PlatformSettings;
 use App\Models\ResellerRebateLadder;
 use App\Models\ResellerWalletTierChange;
+use App\Models\SettledTransaction;
 use App\Models\Supplier;
 use App\Models\SupplierLedgerEntry;
 use App\Models\SupplierTransfer;
@@ -332,6 +333,44 @@ class FinancialScenarioTest extends TestCase
         $s->hitPayMarksPaid($early);
         $s->at('2026-11-06 18:00')->syncHitPay();
         $this->assertSame(2, $s->hitPaySettledCount());
+    }
+
+    /**
+     * ADR-154 decision 15: a Singapore order paid in October is held in
+     * transit at its MYR book; HitPay pays it in November at its own rate.
+     * Both months close with no gap and a balanced journal, and November
+     * shows the conversion on its own FX line while processing keeps only
+     * the fee difference.
+     */
+    public function test_a_foreign_order_settled_next_month_closes_both_months_with_its_conversion_on_the_fx_line(): void
+    {
+        $s = $this->scenario;
+        [$small] = $s->packages;
+
+        $s->at('2026-10-27 12:00')->settleChip();
+        $order = $s->at('2026-10-30 10:00')->pay($s->storefrontOrder($small, channel: 'TNG_SCN'));
+        // Checkout abroad opens in PR 7; the order is made foreign once paid, keeping its MYR book.
+        $order->forceFill(['region' => 'SG', 'currency' => 'SGD', 'charge_amount_minor' => 336])->save();
+        $october = $s->at('2026-11-05 10:00')->closeMonth(2026, 10);
+        $this->assertSame(0, $october->gap_sen, json_encode($october->equation));
+
+        $paidMyr = $order->final_amount - 23;
+        $s->at('2026-11-02 09:30')->hitPayPaysOut('2026-11-03', '2026-11-03', myrPaid: [$order->order_number => $paidMyr]);
+        $s->at('2026-11-03 18:00')->syncHitPay();
+        $s->at('2026-11-24 12:00')->settleChip();
+        $november = $s->at('2026-12-03 10:00')->closeMonth(2026, 11);
+
+        $this->assertSame(0, $november->gap_sen, json_encode($november->equation));
+        $this->assertSame(-23, $november->profit_lines['foreign_exchange_gain_loss_sen']);
+        $row = SettledTransaction::query()->where('gateway', 'hitpay')->sole();
+        $this->assertSame([$paidMyr, 'SGD', 336], [$row->amount_sen, $row->charge_currency, $row->charge_amount_minor]);
+        $this->assertFalse($row->hasGrossMismatch());
+        $this->assertSame($order->transaction_fee - $order->gateway_fee_sen, $november->profit_lines['payment_processing_gain_loss_hitpay_sen']);
+
+        $journal = $november->fresh()->journal;
+        $this->assertSame(array_sum(array_column($journal, 'debit_sen')), array_sum(array_column($journal, 'credit_sen')));
+        $this->assertSame(23, collect($journal)->where('account', 'foreign_exchange')->sum(fn (array $r) => $r['debit_sen'] - $r['credit_sen']));
+        app(AccountantStatements::class)->for($november);
     }
 
     /**

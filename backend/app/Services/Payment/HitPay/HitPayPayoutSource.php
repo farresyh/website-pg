@@ -7,6 +7,7 @@ use App\Services\Accounting\PayoutCharges;
 use App\Services\Accounting\PayoutSource;
 use App\Services\Accounting\ReportedPayout;
 use App\Services\Accounting\UnrecordablePayoutException;
+use App\Services\Payment\Charge;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -22,6 +23,9 @@ use RuntimeException;
  *   Its status is `paid` about a day after the money is on the statement.
  * - A charge's fee is `fixed_fee` + `discount_fee`; its `net_amount` ignores a
  *   waived fee, so the row's net is worked out here as amount less fee.
+ * - A SGD or PHP charge settles in MYR: its row's amount is
+ *   `home_currency_amount`, its fees are already MYR, and `charged` keeps
+ *   what the payer paid (ADR-154 decision 15).
  */
 final class HitPayPayoutSource implements PayoutSource
 {
@@ -101,30 +105,39 @@ final class HitPayPayoutSource implements PayoutSource
     public function charges(string $externalId, Carbon $bookDate): PayoutCharges
     {
         $raw = [];
+        $details = [];
         $transactions = [];
         foreach ($this->pages("/v1/payouts/{$externalId}/charges", self::CHARGES_PER_PAGE) as $page) {
             $raw[] = $page;
             foreach ($page as $charge) {
                 $id = (string) ($charge['id'] ?? '');
-                if (strtolower((string) ($charge['currency'] ?? '')) !== 'myr') {
-                    throw new UnrecordablePayoutException("Charge {$id} is in ".strtoupper((string) ($charge['currency'] ?? '?')).', not MYR.');
-                }
-                $amount = HitPayGateway::sen($charge['amount'] ?? null);
+                $currency = strtoupper((string) ($charge['currency'] ?? ''));
+                $charged = HitPayGateway::sen($charge['amount'] ?? null);
                 $fixed = HitPayGateway::sen($charge['fixed_fee'] ?? 0);
                 $discount = HitPayGateway::sen($charge['discount_fee'] ?? 0);
-                if ($amount === null || $fixed === null || $discount === null) {
-                    throw new UnrecordablePayoutException("Charge {$id} has a negative or unreadable amount or fee.");
+                if ($currency === '' || $charged === null || $fixed === null || $discount === null) {
+                    throw new UnrecordablePayoutException("Charge {$id} has a negative or unreadable amount, fee or currency.");
+                }
+                // ADR-154 decision 15: a foreign charge settles in MYR; fees are MYR already (HitPay, 2026-12-14).
+                if ($currency === 'MYR') {
+                    $settled = $charged;
+                } else {
+                    [$settled, $detail] = $this->settledMyr($id, $charge);
+                    if ($detail !== null) {
+                        $details[$id] = $detail;
+                    }
                 }
                 $transactions[] = new ParsedSettlementTransaction(
                     transactionId: $id,
                     paymentRef: (string) ($charge['payment_request_id'] ?? ''),
                     referenceCode: isset($charge['order_reference_number']) ? (string) $charge['order_reference_number'] : null,
-                    amountSen: $amount,
+                    amountSen: $settled,
                     feeSen: $fixed + $discount,
-                    netAmountSen: $amount - $fixed - $discount,
+                    netAmountSen: $settled - $fixed - $discount,
                     // `payment_method` is an object (`name`: touch_n_go) on production; a plain string is read too.
                     acquirer: (string) (is_array($charge['payment_method'] ?? null) ? ($charge['payment_method']['name'] ?? 'hitpay') : ($charge['payment_method'] ?? 'hitpay')),
                     settledOn: $bookDate,
+                    charged: new Charge($currency, $charged),
                 );
             }
         }
@@ -133,7 +146,39 @@ final class HitPayPayoutSource implements PayoutSource
             throw new UnrecordablePayoutException('The payout lists no charge.');
         }
 
-        return new PayoutCharges($transactions, json_encode(['payout_id' => $externalId, 'charge_pages' => $raw], JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));
+        // The charges read one by one are evidence too: they are where a foreign row's MYR came from.
+        return new PayoutCharges($transactions, json_encode(array_filter(['payout_id' => $externalId, 'charge_pages' => $raw, 'charge_details' => $details ?: null]), JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT));
+    }
+
+    /**
+     * The MYR HitPay settles a foreign charge for (`home_currency_amount`),
+     * from the payout's list when it carries it, else from
+     * `GET /v1/charges/{id}`. An HTTP failure throws `RuntimeException`
+     * (the sync fails and retries tomorrow); an answer without a MYR home
+     * amount is unrecordable, never guessed.
+     *
+     * ponytail: one GET per foreign charge the list leaves bare; fine at a day's foreign charges.
+     *
+     * @param  array<string, mixed>  $charge
+     * @return array{0: int, 1: ?array<string, mixed>} the MYR in sen, and the charge read one by one (null when the list sufficed)
+     */
+    private function settledMyr(string $id, array $charge): array
+    {
+        $detail = null;
+        if (! isset($charge['home_currency_amount'])) {
+            $response = $this->client()->get('/v1/charges/'.rawurlencode($id));
+            if (! $response->successful()) {
+                throw new RuntimeException("HitPay /v1/charges/{$id}: HTTP {$response->status()}");
+            }
+            $charge = $detail = (array) $response->json();
+        }
+
+        $home = HitPayGateway::sen($charge['home_currency_amount'] ?? null);
+        if (strtolower((string) ($charge['home_currency'] ?? '')) !== 'myr' || $home === null) {
+            throw new UnrecordablePayoutException("Charge {$id} has no MYR settled amount.");
+        }
+
+        return [$home, $detail];
     }
 
     /** @return \Generator<int, list<array<string, mixed>>> */

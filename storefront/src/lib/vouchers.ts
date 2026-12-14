@@ -16,10 +16,13 @@ import { parseResponse } from "@/lib/schema-validation";
  * ADR-044: schema is the source of truth for the response shape below.
  */
 
+const VoucherMoneySchema = z.object({ minor: z.number(), currency: z.string(), display: z.string() });
+
+/** ADR-154 2026-12-14 4c addendum: in the currency charged (item 226: the old ringgit keys are not read). */
 const VoucherPreviewResultSchema = z.object({
-  selling_price: z.number(),
-  discount: z.number(),
-  remaining_after: z.number(),
+  selling_price_money: VoucherMoneySchema,
+  discount_money: VoucherMoneySchema,
+  remaining_after_money: VoucherMoneySchema.nullable(),
 });
 
 export type VoucherPreviewResult = z.infer<typeof VoucherPreviewResultSchema>;

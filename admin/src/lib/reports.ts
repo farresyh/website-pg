@@ -94,6 +94,7 @@ export interface ReportProfitBridge {
   owner_profit: number;
   membership_revenue: number;
   payment_processing_gain_loss: number;
+  foreign_exchange_gain_loss: number;
   bank_transfer_fees: number;
   affiliate_tier_fees: number;
   voucher_breakage: number;

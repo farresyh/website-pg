@@ -4,6 +4,7 @@ namespace Tests\Feature\Services\Accounting;
 
 use App\Models\AccountingPeriodClose;
 use App\Models\AdminUser;
+use App\Models\FxQuote;
 use App\Models\GatewayPayout;
 use App\Models\Order;
 use App\Models\PaymentGateway;
@@ -11,6 +12,8 @@ use App\Models\PaymentSettlement;
 use App\Models\SettledTransaction;
 use App\Services\Accounting\GatewayPayoutSyncService;
 use App\Services\Accounting\MonthlyAccountingSummaryService;
+use App\Services\Accounting\SettlementReconciliationReport;
+use App\Services\Backup\BackupFailureAlerter;
 use App\Services\Order\PaymentStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -37,6 +40,11 @@ class GatewayPayoutSyncServiceTest extends TestCase
 
     private bool $apiDown = false;
 
+    /** @var array<string, array<string, mixed>> `GET /v1/charges/{id}` by charge id */
+    private array $chargeDetails = [];
+
+    private bool $chargeDetailDown = false;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -54,6 +62,13 @@ class GatewayPayoutSyncServiceTest extends TestCase
 
             if ($url['path'] === '/v1/balances') {
                 return Http::response([['currency' => 'myr', 'wallets' => ['available' => 0, 'pending' => 1843.64, 'reserve' => 0]]]);
+            }
+            if (preg_match('#^/v1/charges/([^/]+)$#', $url['path'], $m)) {
+                if ($this->chargeDetailDown) {
+                    return Http::response(['message' => 'Too Many Attempts.'], 429);
+                }
+
+                return isset($this->chargeDetails[$m[1]]) ? Http::response($this->chargeDetails[$m[1]]) : Http::response([], 404);
             }
             // HitPay's own page sizes per list (production, 2026-12-10); anything else is a 422.
             $sizes = $url['path'] === '/v1/payouts' ? [5, 10, 20, 25, 50, 100, 1000] : [10, 15, 20, 25, 40, 50, 75, 99];
@@ -115,6 +130,135 @@ class GatewayPayoutSyncServiceTest extends TestCase
             'final_amount' => $grossSen,
             'transaction_fee' => $feeSen,
         ]);
+    }
+
+    /**
+     * An SGD charge as HitPay lists it: amount in SGD, fees and home amount
+     * in MYR (HitPay's email, 2026-12-14). `$home` null = the list leaves it out.
+     */
+    private function sgdCharge(string $id, string $requestId, float $sgd, ?float $home, float $feeMyr): array
+    {
+        $charge = ['id' => $id, 'currency' => 'sgd', 'amount' => $sgd, 'fixed_fee' => 0, 'discount_fee' => $feeMyr,
+            'payment_request_id' => $requestId, 'order_reference_number' => 'PG-'.$requestId, 'payment_method' => ['name' => 'paynow_online', 'data' => null], 'status' => 'succeeded'];
+        if ($home !== null) {
+            $charge += ['home_currency' => 'myr', 'home_currency_amount' => $home, 'exchange_rate' => round($home / $sgd, 6), 'net_amount' => round($home - $feeMyr, 2)];
+        }
+
+        return $charge;
+    }
+
+    /** A Singapore order: charged S$3.36, booked RM10.80 at the quote (rate 0.3111 SGD per MYR, 50 bps buffer). */
+    private function sgdOrder(string $requestId, int $chargeMinor = 336, int $bookedSen = 1080, int $bookedFeeSen = 64): Order
+    {
+        $quote = FxQuote::query()->firstOrCreate(
+            ['currency' => 'SGD', 'valid_from' => '2026-12-06 06:00:00'],
+            ['local_per_myr' => '0.3111000000', 'source' => 'hitpay_probe', 'buffer_bps' => 50, 'valid_until' => '2026-12-07 06:00:00'],
+        );
+
+        return Order::factory()->create([
+            'order_number' => 'PG-'.$requestId, 'payment_gateway' => 'hitpay', 'payment_ref' => $requestId,
+            'payment_status' => PaymentStatus::Paid, 'paid_at' => '2026-12-06 10:00:00',
+            'final_amount' => $bookedSen, 'transaction_fee' => $bookedFeeSen,
+            'region' => 'SG', 'currency' => 'SGD', 'fx_quote_id' => $quote->id, 'fx_rate' => '0.3111000000',
+            'charge_amount_minor' => $chargeMinor, 'charge_fee_minor' => 20,
+        ]);
+    }
+
+    public function test_a_foreign_charge_is_booked_in_the_myr_hitpay_paid_and_matched_in_its_own_currency(): void
+    {
+        $this->sgdOrder('sg1');
+        // HitPay: S$3.36 at mid ÷ 1.01 = RM10.69, fee RM0.10 → RM10.59 paid out.
+        $this->payout('p1', 10.59, '2026-12-07T09:30:00+08:00', '2026-12-08');
+        $this->charges['p1'] = [[$this->sgdCharge('c1', 'sg1', 3.36, 10.69, 0.10)]];
+
+        $this->service()->sync('hitpay');
+
+        $row = SettledTransaction::query()->sole();
+        $this->assertSame([1069, 10, 1059], [$row->amount_sen, $row->fee_sen, $row->net_amount_sen]);
+        $this->assertSame(['SGD', 336, 'SGD', 336], [$row->charge_currency, $row->charge_amount_minor, $row->local_charge_currency, $row->local_charge_minor]);
+        $this->assertFalse($row->hasGrossMismatch());
+        $this->assertSame('matched', PaymentSettlement::query()->sole()->status);
+
+        [$from, $to] = MonthlyAccountingSummaryService::monthBounds(2026, 12);
+        $lines = app(MonthlyAccountingSummaryService::class)->profitLines($from, $to);
+        // FX: RM10.69 paid − RM10.80 booked. Processing: RM0.64 the customer paid − RM0.10 HitPay took.
+        $this->assertSame(-11, $lines['foreign_exchange_gain_loss_sen']);
+        $this->assertSame(54, $lines['payment_processing_gain_loss_sen']);
+        $this->assertSame(54, $lines['payment_processing_gain_loss_hitpay_sen']);
+    }
+
+    public function test_a_foreign_charge_without_its_myr_in_the_list_is_read_from_the_charge_and_kept_as_evidence(): void
+    {
+        $this->sgdOrder('sg1');
+        $this->payout('p1', 10.59, '2026-12-07T09:30:00+08:00', '2026-12-08');
+        $this->charges['p1'] = [[$this->sgdCharge('c1', 'sg1', 3.36, null, 0.10)]];
+        $this->chargeDetails['c1'] = $this->sgdCharge('c1', 'sg1', 3.36, 10.69, 0.10);
+
+        $this->service()->sync('hitpay');
+
+        $this->assertSame(1069, SettledTransaction::query()->sole()->amount_sen);
+        $evidence = Storage::disk(config('filesystems.accounting_disk'))->get(PaymentSettlement::query()->sole()->file_path);
+        $this->assertSame(10.69, json_decode($evidence, true)['charge_details']['c1']['home_currency_amount']);
+    }
+
+    public function test_a_foreign_charge_with_no_myr_amount_is_never_guessed(): void
+    {
+        $this->sgdOrder('sg1');
+        $this->payout('p1', 10.59, '2026-12-07T09:30:00+08:00', '2026-12-08');
+        $this->charges['p1'] = [[$this->sgdCharge('c1', 'sg1', 3.36, null, 0.10)]];
+        $this->chargeDetails['c1'] = $this->sgdCharge('c1', 'sg1', 3.36, null, 0.10);
+
+        $this->service()->sync('hitpay');
+
+        $this->assertSame(0, PaymentSettlement::query()->count());
+        $this->assertStringContainsString('MYR', (string) GatewayPayout::query()->sole()->unrecordable_reason);
+    }
+
+    public function test_a_failed_charge_read_fails_the_sync_to_retry_rather_than_parking_the_payout(): void
+    {
+        $this->sgdOrder('sg1');
+        $this->payout('p1', 10.59, '2026-12-07T09:30:00+08:00', '2026-12-08');
+        $this->charges['p1'] = [[$this->sgdCharge('c1', 'sg1', 3.36, null, 0.10)]];
+        $this->chargeDetailDown = true;
+
+        try {
+            $this->service()->sync('hitpay');
+            $this->fail('A 429 must fail the sync.');
+        } catch (\RuntimeException) {
+        }
+
+        $this->assertSame(0, PaymentSettlement::query()->count());
+        $this->assertNull(GatewayPayout::query()->sole()->unrecordable_reason);
+    }
+
+    public function test_a_foreign_charge_paid_for_a_different_amount_is_variance_everywhere(): void
+    {
+        $this->sgdOrder('sg1', chargeMinor: 336);
+        $this->payout('p1', 10.62, '2026-12-07T09:30:00+08:00', '2026-12-08');
+        $this->charges['p1'] = [[$this->sgdCharge('c1', 'sg1', 3.37, 10.72, 0.10)]];
+
+        $this->service()->sync('hitpay');
+
+        $row = SettledTransaction::query()->sole();
+        $this->assertTrue($row->hasGrossMismatch());
+        $this->assertSame('variance', PaymentSettlement::query()->sole()->status);
+        $report = app(SettlementReconciliationReport::class)->forMonth(2026, 12, 'hitpay');
+        $this->assertTrue($report['transactions'][0]['gross_mismatch']);
+    }
+
+    public function test_a_conversion_beyond_the_quotes_buffer_is_alerted_once_per_payout(): void
+    {
+        $this->sgdOrder('sg1');
+        $this->sgdOrder('sg2');
+        // Healthy: RM10.69 ≈ RM10.80 ÷ 1.01. Off: RM10.40 is 2.7% short of that, beyond the 50 bps buffer.
+        $this->payout('p1', 20.89, '2026-12-07T09:30:00+08:00', '2026-12-08');
+        $this->charges['p1'] = [[$this->sgdCharge('c1', 'sg1', 3.36, 10.69, 0.10), $this->sgdCharge('c2', 'sg2', 3.36, 10.40, 0.10)]];
+        $this->mock(BackupFailureAlerter::class)->shouldReceive('alert')->once()
+            ->withArgs(fn (string $context, string $message, string $area) => $area === 'FX' && str_contains($message, 'PG-sg2') && ! str_contains($message, 'PG-sg1'));
+
+        $this->service()->sync('hitpay');
+
+        $this->assertSame(2, SettledTransaction::query()->count());
     }
 
     public function test_a_paid_payout_is_recorded_once_on_its_arrival_date_from_every_charge_page(): void
