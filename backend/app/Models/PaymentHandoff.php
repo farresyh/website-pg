@@ -14,6 +14,7 @@ use Illuminate\Support\Str;
  *
  * - `url`: the customer goes straight to `target` (a wallet's own page).
  * - `form`: our hand-off page posts `fields` to `target`; never the gateway's HTML.
+ * - `qr`: `target` is a QR's EMV payload, drawn on our own page (ADR-022 2026-12-14 addendum).
  */
 class PaymentHandoff extends Model
 {
@@ -22,6 +23,8 @@ class PaymentHandoff extends Model
     public const KIND_URL = 'url';
 
     public const KIND_FORM = 'form';
+
+    public const KIND_QR = 'qr';
 
     protected $fillable = ['token', 'gateway', 'payment_ref', 'kind', 'target', 'fields', 'return_url'];
 

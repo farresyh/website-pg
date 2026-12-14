@@ -24,12 +24,13 @@ use RuntimeException;
  *
  * - Straight to the wallet, never HitPay's page (decisions 3, 17): a
  *   `direct_link` method asks `generate_direct_link`; no
- *   `direct_link.direct_link_url` in the answer fails the create. The one
- *   exception is a national QR rail abroad (ADR-022 2026-12-13 addendum):
- *   a `hosted` method (PayNow, QR Ph) goes to HitPay's page, its `url`.
- *   HitPay's `GET` has neither, so the link is kept in the gateway-neutral
- *   `PaymentHandoff` store (ADR-022 2026-12-11 Curlec addendum, decision 8)
- *   and returned by getPayment(), which the checkout response reads.
+ *   `direct_link.direct_link_url` in the answer fails the create. A
+ *   national QR rail abroad (PayNow, QR Ph) is a `qr` method
+ *   (ADR-022 2026-12-14 addendum): it asks `generate_qr`, and the QR's EMV
+ *   payload is shown on our own page, never HitPay's checkout. HitPay's
+ *   `GET` returns neither the link nor the QR, so each is kept in the
+ *   gateway-neutral `PaymentHandoff` store (ADR-022 2026-12-11 Curlec
+ *   addendum, decision 8) and returned by getPayment().
  * - Our `channel_code` is neutral (decision 20); METHODS maps it to
  *   HitPay's method code, the one currency it is charged in, and its mode.
  * - Status (decision 11): `completed` Paid; `expired`/`canceled`/`inactive`
@@ -53,16 +54,16 @@ final class HitPayGateway implements PaymentGateway
 
     private const DIRECT_LINK = 'direct_link';
 
-    private const HOSTED = 'hosted';
+    private const QR = 'qr';
 
     /** Our neutral channel code → [HitPay's method code, the currency it is charged in, mode]. */
     private const METHODS = [
         'tng_a' => ['touch_n_go', 'MYR', self::DIRECT_LINK],
         'grab_a' => ['grabpay_direct', 'MYR', self::DIRECT_LINK],
         'paylater_grab_a' => ['grabpay_paylater', 'MYR', self::DIRECT_LINK],
-        // ADR-154: PayNow and QR Ph have no direct link (probe 2026-12-13); GCash has one.
-        'paynow_a' => ['paynow_online', 'SGD', self::HOSTED],
-        'qrph_a' => ['qrph_netbank', 'PHP', self::HOSTED],
+        // ADR-154: PayNow and QR Ph have no direct link but return their QR (probes 2026-12-13/14); GCash has a link.
+        'paynow_a' => ['paynow_online', 'SGD', self::QR],
+        'qrph_a' => ['qrph_netbank', 'PHP', self::QR],
         'gcash_a' => ['gcash', 'PHP', self::DIRECT_LINK],
     ];
 
@@ -93,6 +94,7 @@ final class HitPayGateway implements PaymentGateway
             'currency' => $currency,
             'payment_methods' => [$method],
             'generate_direct_link' => $mode === self::DIRECT_LINK ? 'true' : null,
+            'generate_qr' => $mode === self::QR ? 'true' : null,
             'reference_number' => $request->referenceId,
             'purpose' => mb_substr($request->customerReference ?? $request->description ?? $request->referenceId, 0, 255),
             // Decision 16: the "confirm with the server" return (the order's status page), never a success page.
@@ -107,26 +109,27 @@ final class HitPayGateway implements PaymentGateway
         }
 
         $body = $response->json();
-        $link = $mode === self::DIRECT_LINK ? ($body['direct_link']['direct_link_url'] ?? null) : ($body['url'] ?? null);
-        $link = $link === null || $link === '' ? null : html_entity_decode((string) $link);
+        $target = $mode === self::DIRECT_LINK ? ($body['direct_link']['direct_link_url'] ?? null) : ($body['qr_code_data']['qr_code'] ?? null);
+        $target = $target === null || $target === '' ? null : html_entity_decode((string) $target);
         $id = (string) ($body['id'] ?? '');
+        $kind = $mode === self::QR ? PaymentHandoff::KIND_QR : PaymentHandoff::KIND_URL;
 
-        if ($link === null || $id === '') {
+        if ($target === null || $id === '') {
             return $mode === self::DIRECT_LINK
                 ? PaymentResponse::failure('no_direct_link', 'HitPay did not return a direct wallet link.')
-                : PaymentResponse::failure('no_checkout_url', 'HitPay did not return its checkout page.');
+                : PaymentResponse::failure('no_qr_code', 'HitPay did not return the QR code.');
         }
 
         if ($request->verifyChannel) {
             // The Middleware Test (decision 19): the link came back; remove the request, keep nothing.
             $this->client()->delete("/v1/payment-requests/{$id}");
 
-            return PaymentResponse::success($this->normalize($body, $link), $this->mapStatus($body['status'] ?? ''));
+            return PaymentResponse::success($this->normalize($body, $kind, $target), $this->mapStatus($body['status'] ?? ''));
         }
 
-        PaymentHandoff::remember(self::KEY, $id, PaymentHandoff::KIND_URL, $link);
+        PaymentHandoff::remember(self::KEY, $id, $kind, $target);
 
-        return PaymentResponse::success($this->normalize($body, $link), $this->mapStatus($body['status'] ?? ''));
+        return PaymentResponse::success($this->normalize($body, $kind, $target), $this->mapStatus($body['status'] ?? ''));
     }
 
     public function getPayment(string $paymentRequestId): PaymentResponse
@@ -138,10 +141,11 @@ final class HitPayGateway implements PaymentGateway
         }
 
         $body = $response->json();
-        $link = PaymentHandoff::for(self::KEY, $paymentRequestId)?->target
+        $handoff = PaymentHandoff::for(self::KEY, $paymentRequestId);
+        $target = $handoff?->target
             ?? DB::table(self::LEGACY_LINKS)->where('payment_request_id', $paymentRequestId)->value('direct_link_url');
 
-        return PaymentResponse::success($this->normalize($body, $link), $this->mapStatus($body['status'] ?? ''));
+        return PaymentResponse::success($this->normalize($body, $handoff?->kind ?? PaymentHandoff::KIND_URL, $target), $this->mapStatus($body['status'] ?? ''));
     }
 
     public function cancelPayment(string $paymentRequestId): PaymentResponse
@@ -160,7 +164,7 @@ final class HitPayGateway implements PaymentGateway
     public function parseWebhookEvent(array $payload): PaymentWebhookEvent
     {
         if (array_key_exists('payments', $payload) || ! array_key_exists('payment_request_id', $payload)) {
-            $data = $this->normalize($payload, null);
+            $data = $this->normalize($payload, PaymentHandoff::KIND_URL, null);
 
             return new PaymentWebhookEvent(
                 eventType: 'payment_request.'.($payload['status'] ?? 'unknown'),
@@ -215,7 +219,10 @@ final class HitPayGateway implements PaymentGateway
         return (int) $m[1] * 100 + (int) str_pad($m[2] ?? '0', 2, '0');
     }
 
-    private function normalize(array $body, ?string $link): array
+    /**
+     * A link is a redirect; a QR is shown by our own page (`QR_STRING`, the EMV payload to draw).
+     */
+    private function normalize(array $body, string $kind, ?string $target): array
     {
         $status = (string) ($body['status'] ?? '');
         $paid = collect($body['payments'] ?? [])->firstWhere('status', 'succeeded');
@@ -225,7 +232,11 @@ final class HitPayGateway implements PaymentGateway
             'payment_request_id' => $body['id'] ?? null,
             'reference_id' => $body['reference_number'] ?? null,
             'status' => $status,
-            'actions' => $link === null ? [] : [['type' => 'REDIRECT', 'descriptor' => 'WEB_URL', 'value' => $link]],
+            'actions' => match (true) {
+                $target === null => [],
+                $kind === PaymentHandoff::KIND_QR => [['type' => 'PRESENT_TO_CUSTOMER', 'descriptor' => 'QR_STRING', 'value' => $target]],
+                default => [['type' => 'REDIRECT', 'descriptor' => 'WEB_URL', 'value' => $target]],
+            },
             'charge' => $charge,
             'failure_is_final' => in_array($status, ['expired', 'canceled', 'inactive'], true),
             'ended_by_expiry' => $status === 'expired',
