@@ -228,16 +228,9 @@ final class GatewayPayoutSyncService
             return false;
         }
 
-        $transactions = array_map(fn (ParsedSettlementTransaction $t) => $t->paymentRef !== '' ? $t : new ParsedSettlementTransaction(
-            transactionId: $t->transactionId,
-            // The 2026-12-05 correction: our own reference is the fallback when a charge has no request id.
-            paymentRef: $this->settlements->paymentRefForReference($payout->gateway, (string) $t->referenceCode) ?? (string) ($t->referenceCode ?: $t->transactionId),
-            referenceCode: $t->referenceCode,
-            amountSen: $t->amountSen,
-            feeSen: $t->feeSen,
-            netAmountSen: $t->netAmountSen,
-            acquirer: $t->acquirer,
-            settledOn: $t->settledOn,
+        // The 2026-12-05 correction: our own reference is the fallback when a charge has no request id.
+        $transactions = array_map(fn (ParsedSettlementTransaction $t) => $t->paymentRef !== '' ? $t : $t->withPaymentRef(
+            $this->settlements->paymentRefForReference($payout->gateway, (string) $t->referenceCode) ?? (string) ($t->referenceCode ?: $t->transactionId),
         ), $charges->transactions);
 
         $parsed = new ParsedSettlementFile(

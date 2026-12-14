@@ -2,6 +2,7 @@
 
 namespace App\Services\Accounting;
 
+use App\Services\Payment\Charge;
 use Illuminate\Support\Carbon;
 use OpenSpout\Reader\SheetInterface;
 use OpenSpout\Reader\XLSX\Reader;
@@ -125,16 +126,19 @@ final class SettlementFileParser
                 continue; // a stray blank row — CHIP's own export sometimes trails one
             }
 
+            $amountSen = $this->toSen($byName['Amount']);
             $transactions[] = new ParsedSettlementTransaction(
                 transactionId: $transactionId,
                 // CHIP's match key is its purchase id, the transaction id itself.
                 paymentRef: $transactionId,
                 referenceCode: filled($byName['Reference'] ?? null) ? trim((string) $byName['Reference']) : null,
-                amountSen: $this->toSen($byName['Amount']),
+                amountSen: $amountSen,
                 feeSen: $this->toSen($byName['Fee']),
                 netAmountSen: $this->toSen($byName['Net Amount']),
                 acquirer: filled($byName['Acquirer'] ?? null) ? (string) $byName['Acquirer'] : $sheet->getName(),
                 settledOn: Carbon::parse((string) $byName['Settled On (MYT)']),
+                // CHIP charges MYR only (its MYR guard, ADR-154 4a).
+                charged: Charge::myr($amountSen),
             );
         }
 

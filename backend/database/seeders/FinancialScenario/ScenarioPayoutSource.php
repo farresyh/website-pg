@@ -6,6 +6,7 @@ use App\Services\Accounting\ParsedSettlementTransaction;
 use App\Services\Accounting\PayoutCharges;
 use App\Services\Accounting\PayoutSource;
 use App\Services\Accounting\ReportedPayout;
+use App\Services\Payment\Charge;
 use Illuminate\Support\Carbon;
 
 /**
@@ -66,6 +67,7 @@ final class ScenarioPayoutSource implements PayoutSource
             netAmountSen: $c['amount_sen'] - $c['fee_sen'],
             acquirer: 'touch_n_go',
             settledOn: $bookDate,
+            charged: $c['charged'] ?? Charge::myr($c['amount_sen']),
         ), $this->charges[$externalId]), json_encode(['payout_id' => $externalId, 'charges' => $this->charges[$externalId]]));
     }
 }

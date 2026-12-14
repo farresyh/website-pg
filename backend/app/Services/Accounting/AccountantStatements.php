@@ -29,6 +29,7 @@ final class AccountantStatements
         'reseller_rebates' => 'customers', 'membership_revenue' => 'customers', 'breakage' => 'customers',
         'payments_in_transit' => 'customers', 'orders_paid_undelivered' => 'customers', 'customer_vouchers' => 'customers',
         'reseller_purchase_balance' => 'customers', 'reseller_rebates_payable' => 'customers', 'payment_processing' => 'customers',
+        'foreign_exchange' => 'customers',
         'supplier_cost' => 'suppliers', 'supplier_balance_corrections' => 'suppliers', 'supplier_prepaid' => 'suppliers', 'supplier_payable' => 'suppliers',
         'affiliate_commission' => 'affiliates', 'affiliate_tier_fees' => 'affiliates', 'affiliate_earnings_payable' => 'affiliates', 'affiliate_withdrawals_unpaid' => 'affiliates',
         'advertising_kol' => 'marketing', 'advertising_pekanclip' => 'marketing', 'advertising_other' => 'marketing',

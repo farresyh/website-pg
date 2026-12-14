@@ -49,6 +49,7 @@ export function ProfitBridge({ bridge }: { bridge: ReportProfitBridge }) {
     { sign: "", label: "Owner profit", note: "Reports: the ledger profit of orders delivered in this range", sen: bridge.owner_profit, strong: true },
     line("Membership fees", bridge.membership_revenue),
     line("Payment processing gain / loss", bridge.payment_processing_gain_loss, "Fees customers paid minus the payment gateways' fees, from their settlements"),
+    line("Foreign exchange gain / loss", bridge.foreign_exchange_gain_loss, "What the gateways paid in ringgit for foreign charges, minus what the books held for them"),
     line("Bank transfer fees", bridge.bank_transfer_fees),
     line("Affiliate tier fees", bridge.affiliate_tier_fees),
     line("Voucher breakage", bridge.voucher_breakage, "Unspent balance of expired or revoked vouchers"),

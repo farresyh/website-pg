@@ -27,12 +27,17 @@ trait HitPayFlows
      * HitPay creates a payout now for every Touch 'n Go payment not yet in
      * one, arriving on `$arrival`; the bank shows it on `$bankDate`.
      * `$paid` is HitPay's own status at the time (it turns about a day late).
+     * `$myrPaid` is what HitPay pays in MYR for a foreign order, by order
+     * number: its charge stays in the order's currency (ADR-154 decision 15).
+     *
+     * @param  array<string, int>  $myrPaid
      */
-    public function hitPayPaysOut(string $arrival, string $bankDate, bool $paid = true): string
+    public function hitPayPaysOut(string $arrival, string $bankDate, bool $paid = true, array $myrPaid = []): string
     {
         $orders = Order::query()->where('payment_gateway', HitPayGateway::KEY)->where('payment_status', PaymentStatus::Paid->value)
             ->where('final_amount', '>', 0)->where('paid_at', '<=', now())->whereNotIn('payment_ref', $this->paidOut)->get();
-        $charges = $orders->map(fn (Order $o) => ['id' => 'ch-'.$o->id, 'ref' => $o->payment_ref, 'reference' => $o->order_number, 'amount_sen' => $o->final_amount, 'fee_sen' => $o->gateway_fee_sen])->values()->all();
+        $charges = $orders->map(fn (Order $o) => ['id' => 'ch-'.$o->id, 'ref' => $o->payment_ref, 'reference' => $o->order_number,
+            'amount_sen' => $myrPaid[$o->order_number] ?? $o->final_amount, 'fee_sen' => $o->gateway_fee_sen, 'charged' => $o->expectedCharge()])->values()->all();
         $this->paidOut = [...$this->paidOut, ...$orders->pluck('payment_ref')->all()];
         $amount = array_sum(array_map(fn (array $c) => $c['amount_sen'] - $c['fee_sen'], $charges));
         $id = 'po-'.(count($this->paidOut)).'-'.now()->format('Ymd');

@@ -68,6 +68,8 @@ final class ChartOfAccounts
 
         'payment_processing' => [self::EXPENSE, '6000', 'Payment processing (net)'],
         'bank_charges' => [self::EXPENSE, '6010', 'Bank charges'],
+        // ADR-154 decision 15: realised exchange differences on foreign charges (MPERS 30.10).
+        'foreign_exchange' => [self::EXPENSE, '6020', 'Foreign exchange (net)'],
         'affiliate_commission' => [self::EXPENSE, '6100', 'Affiliate commission'],
         'advertising_kol' => [self::EXPENSE, '6200', 'Advertising – KOL'],
         'advertising_pekanclip' => [self::EXPENSE, '6210', 'Advertising – PekanClip'],
