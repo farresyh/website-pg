@@ -3633,3 +3633,16 @@ The admin dashboard's Queue chip showed "7 failed jobs". It counts `failed_jobs`
 **Verified.** Full backend suite 4967/4967 (3G memory). New `CustomerMoneyAndQrTest` (formats, SGD and MYR payloads, QR life and its end, no QR for a link, QR without a row lifetime, the image endpoint, broadcast size under 5,000 bytes with a QR, receipt and WhatsApp card in S$, tracking currency, the price mapper) and a publisher purge test. The storefront's Zod schemas pass unknown keys through, so the added keys break nothing before 4c-2.
 
 **Gotcha.** `RouteAccessTest` pins the public route list: a new public route must be added there.
+
+## 2026-12-15 — PR 4c-2: the storefront shows our QR and money in the currency paid (ADR-154 2026-12-15 build notes 6–9; §16 item 117)
+
+**What shipped.** `PaymentQrCard` on `/order/status/{n}` for a Pending order with `payment_qr`: amount, our QR (fetched with the brand header, shown as a blob), a countdown from `expires_at`, Save QR (PNG through a canvas, plus "press and hold" for iOS), the steps, and once the QR has ended "QR expired" with "don't pay again" and Get a new QR. `useOrderWatch` takes the polling, the load-time `checkPayment`, Reverb and resume out of `OrderStatusTracker`: it keeps polling while a Pending order's window is open (not just 6 minutes), skips a hidden tab, and asks the gateway once more when the window ends. Try Again carries the package and player (`lib/try-again.ts`); `OrderForm` reads `?package=` on its own. The status page, game page, Review, summary, game list and hero read the API's `*_money`; browser `purchase` carries its currency; `formatMoney()` groups thousands and knows S$ and ₱. The stale "Reverb is still deferred" comment is gone.
+
+**Why.** ADR-022's 2026-12-14 second addendum, decisions 6–10, and ADR-154's 4c addendum: the storefront half of 4c, after 4c-1a and 4c-1b.
+
+**Verified.** Storefront `tsc`, `eslint` (no warnings), `next build`, unit tests 122/122 (new: Try Again links, S$ and ₱, a foreign purchase's currency). In a real browser against a local API with a local SGD PayNow order: the QR card showed S$3.36 with a live QR and countdown, Payment Details read S$3.16 / + S$0.20 / S$3.36, the image is a blob on a white box (`getComputedStyle` rgb(255,255,255)), Save QR's canvas made a 17 KB PNG; with the QR aged past 480 s, `qr.svg` returned 404 and the page showed QR expired with the warning on both cards; Try Again's link opened the game page with the package picked, the Player ID filled and RM99.00 as the total. The two local test orders were deleted.
+
+**Not built.** Membership, joki and the reseller price list still convert ringgit in the browser: their APIs speak ringgit for Malaysia-only products (build note 6). Item 226 (drop the `*_sen` keys) waits for this to reach `main`.
+
+**Gotcha.** Locally the catalog's package cache is Redis (`CATALOG_PACKAGES_CACHE_STORE`), separate from `CACHE_STORE`; without Redis the game page shows no packages. A `php artisan tinker <file>` call waits on stdin and still runs the file: use `--execute` with `< /dev/null`.
+
