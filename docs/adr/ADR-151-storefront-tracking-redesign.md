@@ -1,6 +1,6 @@
 # ADR-151: Storefront tracking redesign — one tracking module, a checkout funnel, server-side purchase for owned brands, Clarity on owned brands
 
-> **Standing (2026-11-29):** In force. Revises [ADR-101](./ADR-101-security-hardening.md) decision 9 (the CSP vendor list gains Microsoft Clarity; the dead `seo_scripts` table is dropped) and the pixel-ID handling of [ADR-029](./ADR-029-seo-management.md) and [ADR-060](./ADR-060-multi-tenant-branded-storefront-custom-domain.md) (one shared ID rule for admin and portal).
+> **Standing (2026-12-14):** In force. Revises [ADR-101](./ADR-101-security-hardening.md) decision 9 (the CSP vendor list gains Microsoft Clarity; the dead `seo_scripts` table is dropped) and the pixel-ID handling of [ADR-029](./ADR-029-seo-management.md) and [ADR-060](./ADR-060-multi-tenant-branded-storefront-custom-domain.md) (one shared ID rule for admin and portal). Purchase currency and value come from the order's charge (2026-12-14 addendum, ADR-154).
 
 **Status:** Accepted, 2026-11-29. Asked for by the founder in Malay on 2026-11-29 ("review all the pixel code and redevelop it so it is maintainable, reliable, scalable, clean and not patched"). Grilled with the founder in three rounds (Q1–Q25), then stress-tested by three read-only forks (browser layer, server layer, vendor facts and privacy) whose top findings were verified against the code before the founder accepted the changes (S1–S9). The money trace for `value` and the Paid seam is in Context below.
 
@@ -188,3 +188,7 @@ Settled while building PR 2 (server-side purchase). None changes a decision abov
    - `data-clarity-mask="true"` covers the text that shows a Player ID or server ID (Order Summary, Review Modal, order status), the validated account nickname, and the masked name, email and phone on the order status page.
    - The E2E checkout checks that Clarity loaded and that the status page's Player ID carries the mask.
 5. **CSP:** `https://*.clarity.ms` and `https://c.bing.com` in script, connect and image, from the same registry.
+
+### 2026-12-14 addendum — purchase currency and value from the order's charge
+
+By [ADR-154](./ADR-154-multi-region-storefront.md)'s 2026-12-14 4c addendum: `PurchaseEvent` carries the order's `Charge`, so Meta, TikTok and GA4 (server and browser) report the currency and value the customer paid, not a hard-coded MYR from `final_amount`.

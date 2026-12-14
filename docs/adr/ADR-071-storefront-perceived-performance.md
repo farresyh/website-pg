@@ -1,6 +1,6 @@
 # ADR-071: Storefront perceived-performance — loading states, prefetchable routes, tag-based revalidation, and mobile buy-flow layout fixes
 
-> **Standing (2026-11-26):** In force; SWR `'max'` dropped by [ADR-077](./ADR-077-storefront-read-path.md), and its backstop TTL is 300s since ADR-077's 2026-11-03 addendum; decision 13's support link revised by [ADR-116](./ADR-116-customer-order-notifications-over-whatsapp.md) (2026-11-26 addendum). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-14):** In force; SWR `'max'` dropped by [ADR-077](./ADR-077-storefront-read-path.md), and its backstop TTL is 300s since ADR-077's 2026-11-03 addendum; decision 13's support link revised by [ADR-116](./ADR-116-customer-order-notifications-over-whatsapp.md) (2026-11-26 addendum). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line. Decision 9 revised by the 2026-12-14 addendum: a Pending order is watched until its payment window ends.
 
 **Status:** Accepted — 2026-09-03 (grilled with the founder over four rounds via `/mattpocock-skills:grilling` before any code was written; this entry is that shared understanding). Built across PR0–PR3 off `staging`.
 
@@ -109,3 +109,7 @@ Fix: Project Settings → Functions → Function Region on all 3 projects, unche
 ### 2026-11-26 addendum — decision 13's support link revised by ADR-116
 
 Decision 13 wired the bottom nav's Support link to `social_links.whatsapp`, falling back to `support_phone`. Revised by [ADR-116](./ADR-116-customer-order-notifications-over-whatsapp.md)'s 2026-11-26 addendum: every support link goes to the platform CS number with a prefilled brand message, and `social_links.whatsapp` is only the footer's WhatsApp social icon, with no fallback. Nothing else in this ADR changes.
+
+### 2026-12-14 addendum — decision 9's 6-minute watch: a Pending order is watched to its payment window
+
+By [ADR-022](./ADR-022-multi-gateway-payment-strategy.md)'s 2026-12-14 second addendum, decision 6: a Pending order's status page watches until `payment_expires_at` (today's backoff, paused in a background tab), then calls `checkPayment` once. A paid order keeps the 6-minute watch. Reverb has been live since 2026-09-04; the poll is its backup.

@@ -1,6 +1,6 @@
 # ADR-073: Reseller wallet — fee-less tiers, prepaid-deposit ledger, order-placement contract, profit booking, delivery-failure handling
 
-> **Standing (2026-11-08):** In force; extended by [ADR-131](./ADR-131-chip-activation-conditions.md) (2026-10-29 addendum): display name, limits, receipts, closure. Decision 7 (refund) revised and two ledger types added by the 2026-11-08 addendum, decided with [ADR-139](./ADR-139-reseller-milestone-rebate.md). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-14):** In force; extended by [ADR-131](./ADR-131-chip-activation-conditions.md) (2026-10-29 addendum): display name, limits, receipts, closure. Decision 7 (refund) revised and two ledger types added by the 2026-11-08 addendum, decided with [ADR-139](./ADR-139-reseller-milestone-rebate.md). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line. The top-up's expiry comes from its method and is sent to the gateway (2026-12-14 addendum).
 
 **Status:** Accepted (design) — 2026-09-04, same grill session as ADR-072. Depends on ADR-072 (the `Reseller` entity must exist before its money mechanics do).
 
@@ -98,3 +98,7 @@ Decided with [ADR-139](./ADR-139-reseller-milestone-rebate.md) (founder, 2026-11
 - A change on a reseller that already has a tier takes effect at 00:00 KL on the next 1st and is recorded in `reseller_wallet_tier_changes`.
 - A tier's `markup_percent` can no longer be edited after the tier is created; a different markup is a new tier.
 - Full detail: [ADR-139](./ADR-139-reseller-milestone-rebate.md), decision 7 and the PR 2 addendum.
+
+### 2026-12-14 addendum — the top-up's `expires_at` comes from its method and is the gateway's expiry
+
+By [ADR-022](./ADR-022-multi-gateway-payment-strategy.md)'s 2026-12-14 second addendum, decisions 2 and 9: a top-up attempt's `expires_at` is set from its payment method's `payable_minutes` and sent to the gateway as the request's own expiry (`payableUntil`), so the attempt cannot expire on our clock before the gateway's. A QR method is not offered for the reseller top-up.

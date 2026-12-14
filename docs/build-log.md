@@ -3601,3 +3601,15 @@ The admin dashboard's Queue chip showed "7 failed jobs". It counts `failed_jobs`
 **Decided while building** (ADR-154's 4b build-notes addendum): the KOL promo and its budget stay MYR (decision 13's "budget charged the booked promo" withdrawn).
 
 **Gotchas.** The full backend suite in one process still runs out of memory at `GalleryImageControllerTest` under phpunit.xml's 512M (as in 4a); with 3G all 4,945 tests pass.
+
+## 2026-12-14 — PR 4c designed: the payment window per method, our QR on the order status page, money objects (ADR-022 2026-12-14 second addendum; ADR-154 4c addendum; §16 items 117, 226)
+
+**Why.** Recapping 4c, a trace of the whole checkout found the QR could not reach the status page (it lived only in the checkout response), the payable window was one global value read in five places, the status page stopped watching at 6 minutes, and Try Again did not carry the package. The founder asked for a design that holds for every gateway, not HitPay alone.
+
+**Process.** Grilled in Malay (Q1–Q10, R1–R9), then three read-only forks stress-tested it, one per layer (backend payment window and gateways; customer surface; architecture, panel and hygiene). The top findings were checked in code: Curlec works out expiry at read time from the global value (`CurlecGateway.php:288-290`); Reverb's message limit is 10,000 bytes (`reverb.php:89`); `?package=` is read only with a Night Market card (`OrderForm.tsx:172`); the wallet sweep expires a top-up on our own clock.
+
+**Decided.** ADR-022's 2026-12-14 second addendum (ten decisions) and ADR-154's 4c addendum (three PRs, expand-contract, one price mapper), with pointer addenda in ADR-047, ADR-068, ADR-071, ADR-073, ADR-123 and ADR-151.
+
+**Corrected.** Reverb has been live in production since 2026-09-04 (build-log-archive); `OrderStatusTracker`'s "Reverb is still deferred" comment predates it and goes in 4c-2. A session assertion that Reverb was not live was wrong.
+
+**Mockup.** The founder reviewed a canvas of the QR flow (Review, QR card, Paid on the real tracker, Expired, desktop); the Paid screen was redrawn from `OrderStatusTracker`'s source.
