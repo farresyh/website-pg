@@ -13,6 +13,7 @@ use App\Models\Voucher;
 use App\Models\VoucherRedemption;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
+use App\Services\Payment\Charge;
 use App\Services\Payment\OrderPaymentOutcome;
 use App\Services\Payment\OrderPaymentOutcomeService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -95,7 +96,7 @@ class OrderPaymentOutcomeServiceTest extends TestCase
     {
         $order = $this->order();
 
-        $this->assertSame(OrderPaymentOutcome::Fulfilling, $this->service()->applyPaid($order, 1100));
+        $this->assertSame(OrderPaymentOutcome::Fulfilling, $this->service()->applyPaid($order, Charge::myr(1100)));
 
         $this->assertSame(PaymentStatus::Paid, $order->fresh()->payment_status);
         $this->assertNotNull($order->fresh()->paid_at);
@@ -106,7 +107,7 @@ class OrderPaymentOutcomeServiceTest extends TestCase
     {
         $order = $this->order(['payment_status' => PaymentStatus::Paid->value, 'paid_at' => now()]);
 
-        $this->assertSame(OrderPaymentOutcome::AlreadyProcessed, $this->service()->applyPaid($order, 1100));
+        $this->assertSame(OrderPaymentOutcome::AlreadyProcessed, $this->service()->applyPaid($order, Charge::myr(1100)));
 
         Queue::assertNotPushed(FulfillOrderJob::class);
     }
@@ -115,7 +116,9 @@ class OrderPaymentOutcomeServiceTest extends TestCase
     {
         $order = $this->order();
 
-        $this->assertSame(OrderPaymentOutcome::AmountMismatch, $this->service()->applyPaid($order, 999));
+        $this->assertSame(OrderPaymentOutcome::AmountMismatch, $this->service()->applyPaid($order, Charge::myr(999)));
+        // ADR-154 2026-12-14 addendum: the right digits in another currency are not the right amount.
+        $this->assertSame(OrderPaymentOutcome::AmountMismatch, $this->service()->applyPaid($order, new Charge('SGD', 1100)));
 
         $this->assertSame(PaymentStatus::Pending, $order->fresh()->payment_status);
         Queue::assertNotPushed(FulfillOrderJob::class);
@@ -125,7 +128,7 @@ class OrderPaymentOutcomeServiceTest extends TestCase
     {
         $order = $this->order(['payment_status' => PaymentStatus::Failed->value]);
 
-        $this->assertSame(OrderPaymentOutcome::FlaggedForReview, $this->service()->applyPaid($order, 1100));
+        $this->assertSame(OrderPaymentOutcome::FlaggedForReview, $this->service()->applyPaid($order, Charge::myr(1100)));
 
         $fresh = $order->fresh();
         $this->assertSame(PaymentStatus::Paid, $fresh->payment_status);
@@ -148,7 +151,7 @@ class OrderPaymentOutcomeServiceTest extends TestCase
             'reason' => 'test',
         ]);
 
-        $this->assertSame(OrderPaymentOutcome::FlaggedForReview, $this->service()->applyPaid($order, 1100));
+        $this->assertSame(OrderPaymentOutcome::FlaggedForReview, $this->service()->applyPaid($order, Charge::myr(1100)));
 
         Queue::assertNotPushed(FulfillOrderJob::class);
     }
@@ -194,7 +197,7 @@ class OrderPaymentOutcomeServiceTest extends TestCase
         $stale = Order::query()->findOrFail($order->id);
         $this->service()->applyFailed($order);
 
-        $this->assertSame(OrderPaymentOutcome::FlaggedForReview, $this->service()->applyPaid($stale, 1100));
+        $this->assertSame(OrderPaymentOutcome::FlaggedForReview, $this->service()->applyPaid($stale, Charge::myr(1100)));
 
         Queue::assertNotPushed(FulfillOrderJob::class);
     }
@@ -206,7 +209,7 @@ class OrderPaymentOutcomeServiceTest extends TestCase
         $order = $this->order();
         $this->travelTo('2026-10-01 00:01:00');
 
-        $this->service()->applyPaid($order, 1100, paidOn: strtotime('2026-09-30 15:58:00 UTC'), feeSen: 87);
+        $this->service()->applyPaid($order, Charge::myr(1100), paidOn: strtotime('2026-09-30 15:58:00 UTC'), feeSen: 87);
 
         $this->assertSame('2026-09-30 15:58:00', $order->fresh()->paid_at->toDateTimeString());
         $this->assertSame(87, $order->fresh()->gateway_fee_sen);
@@ -219,7 +222,7 @@ class OrderPaymentOutcomeServiceTest extends TestCase
             $this->travelTo('2026-10-05 11:00:00');
             $order = $this->order();
             $this->travelTo('2026-10-05 12:00:00');
-            $this->service()->applyPaid($order, 1100, paidOn: $paidOn);
+            $this->service()->applyPaid($order, Charge::myr(1100), paidOn: $paidOn);
             $this->assertSame('2026-10-05 12:00:00', $order->fresh()->paid_at->toDateTimeString());
         }
     }
@@ -232,7 +235,7 @@ class OrderPaymentOutcomeServiceTest extends TestCase
         $this->travelTo('2026-10-12 12:00:00');
         AccountingPeriodClose::query()->forceCreate(['period_month' => '2026-09-01', 'operating_profit_sen' => 0, 'prior_adjustment_sen' => 0, 'allocated_sen' => 0, 'profit_lines' => [], 'cash_balances' => [], 'equation' => [], 'gap_sen' => 0, 'closed_by' => AdminUser::factory()->create()->id]);
 
-        $this->service()->applyPaid($order, 1100, paidOn: strtotime('2026-09-30 15:58:00 UTC'));
+        $this->service()->applyPaid($order, Charge::myr(1100), paidOn: strtotime('2026-09-30 15:58:00 UTC'));
 
         $this->assertSame('2026-10-12 12:00:00', $order->fresh()->paid_at->toDateTimeString());
     }

@@ -14,6 +14,7 @@ use App\Services\Accounting\AccountingFileStore;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
 use App\Services\Payment\AttemptPaymentOutcome;
+use App\Services\Payment\Charge;
 use App\Services\Reseller\Bot\ResellerBotWalletTopupNotifier;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -291,7 +292,7 @@ final class ResellerWalletService
      * with CHIP all call this; the amount check lives here, not in callers.
      * A late payment on a failed or expired attempt is still credited.
      */
-    public function applyPaid(WalletTopupAttempt $attempt, ?int $amountSen, ?int $gatewayFeeSen): AttemptPaymentOutcome
+    public function applyPaid(WalletTopupAttempt $attempt, ?Charge $charge, ?int $gatewayFeeSen): AttemptPaymentOutcome
     {
         if ($attempt->status === WalletTopupAttemptStatus::Paid) {
             return AttemptPaymentOutcome::AlreadyProcessed;
@@ -299,11 +300,11 @@ final class ResellerWalletService
 
         // Defense-in-depth: chip_payment_ref already binds the answer to one
         // fixed-amount purchase; a mismatch (a missing amount included) never credits.
-        if ($amountSen !== $attempt->total_charged_sen) {
+        if (! $attempt->expectedCharge()->equals($charge)) {
             Log::error('Wallet top-up paid answer rejected: amount mismatch', [
                 'wallet_topup_reference' => $attempt->reference,
-                'expected_sen' => $attempt->total_charged_sen,
-                'received_sen' => $amountSen,
+                'expected' => (string) $attempt->expectedCharge(),
+                'received' => $charge === null ? null : (string) $charge,
             ]);
 
             return AttemptPaymentOutcome::AmountMismatch;

@@ -3,6 +3,7 @@
 namespace App\Services\Payment\Fake;
 
 use App\Services\Order\PaymentStatus;
+use App\Services\Payment\Charge;
 use App\Services\Payment\PaymentGateway;
 use App\Services\Payment\PaymentRequest;
 use App\Services\Payment\PaymentResponse;
@@ -46,7 +47,7 @@ final class FakePaymentGateway implements PaymentGateway
                 'descriptor' => 'WEB_URL',
                 'value' => 'https://e2e.local/checkout/'.$paymentRequestId,
             ]],
-            'amount_sen' => $request->amountSen,
+            'charge' => $request->charge,
         ], status: PaymentStatus::Pending);
     }
 
@@ -92,7 +93,7 @@ final class FakePaymentGateway implements PaymentGateway
                 'error', 'cancelled' => PaymentStatus::Failed,
                 default => PaymentStatus::Pending,
             },
-            amountSen: (int) ($payload['purchase']['total'] ?? 0),
+            charge: isset($payload['purchase']['total']) ? new Charge((string) ($payload['purchase']['currency'] ?? 'MYR'), (int) $payload['purchase']['total']) : null,
             paidOn: isset($payload['payment']['paid_on']) ? (int) $payload['payment']['paid_on'] : null,
             feeSen: isset($payload['payment']['fee_amount']) ? (int) $payload['payment']['fee_amount'] : null,
         );

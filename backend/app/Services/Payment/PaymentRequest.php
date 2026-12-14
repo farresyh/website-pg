@@ -3,17 +3,16 @@
 namespace App\Services\Payment;
 
 /**
- * Canonical outgoing payment request. Amount is integer sen (same
- * convention as CheckoutTotal/PricingBreakdown/LedgerEntry) — each
- * gateway adapter owns converting to whatever unit its own API expects
- * (ADAPT-4-equivalent for payment gateways).
+ * Canonical outgoing payment request. The amount is a Charge in its own
+ * currency's minor units (ADR-154 2026-12-14 addendum) — each gateway
+ * adapter owns converting to whatever unit its own API expects and
+ * refuses a currency it cannot take.
  */
 final class PaymentRequest
 {
     public function __construct(
         public readonly string $referenceId,
-        public readonly int $amountSen,
-        public readonly string $currency,
+        public readonly Charge $charge,
         public readonly string $country,
         public readonly string $channelCode,
         public readonly array $channelProperties = [],

@@ -66,10 +66,10 @@ final class PaymentReconciliationService
         // uses, so the two can no longer drift (the copy here never got
         // the webhook's M-4 / Paid-after-Failed branches). Pending or a
         // null status stays genuinely ambiguous, never guessed at.
-        $amountSen = is_array($payment->data) ? ($payment->data['amount_sen'] ?? null) : null;
+        $charge = is_array($payment->data) ? ($payment->data['charge'] ?? null) : null;
 
         $outcome = match ($payment->status) {
-            PaymentStatus::Paid => $this->paymentOutcomes->applyPaid($order, $amountSen, $payment->data['paid_on'] ?? null, $payment->data['fee_sen'] ?? null),
+            PaymentStatus::Paid => $this->paymentOutcomes->applyPaid($order, $charge, $payment->data['paid_on'] ?? null, $payment->data['fee_sen'] ?? null),
             // ADR-110 2026-10-29 addendum: asked early (a customer back on the
             // status page, a checkout replay), a failure is only applied once
             // CHIP says it cannot be retried; the sweep runs after `due`, when

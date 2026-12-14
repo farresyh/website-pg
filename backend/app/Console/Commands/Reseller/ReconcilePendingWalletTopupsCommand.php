@@ -6,6 +6,7 @@ use App\Models\ResellerBotWalletTopup;
 use App\Models\WalletTopupAttempt;
 use App\Services\Order\PaymentStatus;
 use App\Services\Payment\AttemptPaymentOutcome;
+use App\Services\Payment\Charge;
 use App\Services\Payment\PaymentGatewayFactory;
 use App\Services\Reseller\Bot\ResellerBotWalletTopupNotifier;
 use App\Services\Reseller\ResellerWalletService;
@@ -100,7 +101,7 @@ class ReconcilePendingWalletTopupsCommand extends Command
 
             if ($payment->success && $payment->status === PaymentStatus::Paid) {
                 Log::warning('Wallet top-up reconciliation: a top-up that had ended was paid', ['wallet_topup_reference' => $attempt->reference]);
-                $this->recover($attempt, $wallets, $payment->data['amount_sen'] ?? null, $payment->data['fee_sen'] ?? null);
+                $this->recover($attempt, $wallets, $payment->data['charge'] ?? null, $payment->data['fee_sen'] ?? null);
             }
         }
     }
@@ -155,19 +156,19 @@ class ReconcilePendingWalletTopupsCommand extends Command
             return;
         }
 
-        $amountSen = is_array($payment->data) ? ($payment->data['amount_sen'] ?? null) : null;
+        $charge = is_array($payment->data) ? ($payment->data['charge'] ?? null) : null;
 
         match ($payment->status) {
-            PaymentStatus::Paid => $this->recover($attempt, $wallets, $amountSen, $payment->data['fee_sen'] ?? null),
+            PaymentStatus::Paid => $this->recover($attempt, $wallets, $charge, $payment->data['fee_sen'] ?? null),
             PaymentStatus::Failed => $wallets->markEnded($attempt, WalletTopupEndCause::fromGateway($payment)),
             default => $this->expireIfPastWindow($attempt, $wallets),
         };
     }
 
-    private function recover(WalletTopupAttempt $attempt, ResellerWalletService $wallets, mixed $amountSen, ?int $feeSen = null): void
+    private function recover(WalletTopupAttempt $attempt, ResellerWalletService $wallets, mixed $charge, ?int $feeSen = null): void
     {
         // ADR-135 decision 11: the amount check and the credit live in the one seam.
-        $outcome = $wallets->applyPaid($attempt, is_int($amountSen) ? $amountSen : null, $feeSen);
+        $outcome = $wallets->applyPaid($attempt, $charge instanceof Charge ? $charge : null, $feeSen);
 
         if ($outcome === AttemptPaymentOutcome::Applied || $outcome === AttemptPaymentOutcome::AppliedToClosedAccount) {
             Log::info('Wallet top-up reconciliation: recovered a stuck-pending top-up');

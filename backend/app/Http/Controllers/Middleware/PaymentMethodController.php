@@ -8,6 +8,7 @@ use App\Http\Requests\Middleware\UpdatePaymentMethodFeeRequest;
 use App\Http\Requests\Middleware\UpdatePaymentMethodStatusRequest;
 use App\Http\Requests\Middleware\UpdatePaymentMethodSurfacesRequest;
 use App\Models\PaymentMethod;
+use App\Services\Payment\Charge;
 use App\Services\Payment\PaymentCustomer;
 use App\Services\Payment\PaymentGatewayFactory;
 use App\Services\Payment\PaymentRequest;
@@ -142,8 +143,7 @@ class PaymentMethodController extends Controller
 
         $response = $gateway->createPayment(new PaymentRequest(
             referenceId: 'channel-test-'.Str::ulid(),
-            amountSen: 100,
-            currency: 'MYR',
+            charge: Charge::myr(100),
             country: 'MY',
             channelCode: $paymentMethod->channel_code,
             channelProperties: $channelProperties,

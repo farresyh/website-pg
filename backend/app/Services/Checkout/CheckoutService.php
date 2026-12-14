@@ -16,6 +16,7 @@ use App\Services\Order\OrderDraft;
 use App\Services\Order\OrderFactory;
 use App\Services\Order\PaymentStatus;
 use App\Services\Order\PlacedVia;
+use App\Services\Payment\Charge;
 use App\Services\Payment\PaymentCustomer;
 use App\Services\Payment\PaymentGateway;
 use App\Services\Payment\PaymentRequest;
@@ -361,8 +362,7 @@ final class CheckoutService
 
         $payment = $gateway->createPayment(new PaymentRequest(
             referenceId: $order->order_number,
-            amountSen: $order->final_amount,
-            currency: 'MYR',
+            charge: $order->expectedCharge(),
             country: 'MY',
             channelCode: $channelCode,
             channelProperties: $channelProperties,

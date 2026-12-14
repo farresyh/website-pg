@@ -8,6 +8,7 @@ use App\Models\MembershipPlan;
 use App\Models\PaymentMethod;
 use App\Services\Membership\MembershipCheckoutAttemptStatus;
 use App\Services\Order\PaymentStatus;
+use App\Services\Payment\Charge;
 use App\Services\Payment\PaymentGateway;
 use App\Services\Payment\PaymentRequest;
 use App\Services\Payment\PaymentResponse;
@@ -82,7 +83,7 @@ class ReconcilePendingMembershipPaymentsCommandTest extends TestCase
 
                 $data = ['status' => $this->rawStatus];
                 if ($this->amountSen !== null) {
-                    $data['amount_sen'] = $this->amountSen;
+                    $data['charge'] = Charge::myr($this->amountSen);
                 }
 
                 return PaymentResponse::success($data, status: $status);

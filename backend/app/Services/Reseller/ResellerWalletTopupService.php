@@ -8,6 +8,7 @@ use App\Models\Reseller;
 use App\Models\WalletTopupAttempt;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Order\PaymentStatus;
+use App\Services\Payment\Charge;
 use App\Services\Payment\PaymentCustomer;
 use App\Services\Payment\PaymentGateway;
 use App\Services\Payment\PaymentGatewayFactory;
@@ -281,8 +282,7 @@ final class ResellerWalletTopupService
 
         $payment = $this->gatewayFor($attempt)->createPayment(new PaymentRequest(
             referenceId: $attempt->reference,
-            amountSen: $attempt->total_charged_sen,
-            currency: 'MYR',
+            charge: $attempt->expectedCharge(),
             country: 'MY',
             channelCode: $attempt->channel_code,
             channelProperties: $channelProperties,

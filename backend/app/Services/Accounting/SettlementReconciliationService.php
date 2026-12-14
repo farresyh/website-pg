@@ -10,6 +10,7 @@ use App\Models\SettledTransaction;
 use App\Models\WalletTopupAttempt;
 use App\Services\Membership\MembershipCheckoutAttemptStatus;
 use App\Services\Order\PaymentStatus;
+use App\Services\Payment\Charge;
 use App\Services\Payment\Chip\ChipGateway;
 use App\Services\Payment\PaymentGatewayFactory;
 use App\Services\Report\ReportService;
@@ -277,7 +278,8 @@ final class SettlementReconciliationService
             $matchedGross += $match['gross'];
             $matchedFee += $match['fee'];
 
-            if ($match['gross'] !== $transaction->amountSen) {
+            // ADR-154 2026-12-14 addendum: a settlement file is in MYR; the record's expected charge decides.
+            if (! $match['expected']->equals(Charge::myr($transaction->amountSen))) {
                 $hasGrossMismatch = true;
             }
         }
@@ -365,6 +367,7 @@ final class SettlementReconciliationService
             return [
                 'type' => SettlementMatchType::Order,
                 'id' => $order->id,
+                'expected' => $order->expectedCharge(),
                 'gross' => $order->final_amount,
                 'fee' => $order->transaction_fee,
                 'reported_fee' => $order->gateway_fee_sen,
@@ -375,6 +378,7 @@ final class SettlementReconciliationService
             return [
                 'type' => SettlementMatchType::MembershipCheckoutAttempt,
                 'id' => $attempt->id,
+                'expected' => $attempt->expectedCharge(),
                 'gross' => $attempt->total_charged_sen,
                 'fee' => $attempt->total_charged_sen - $attempt->fee_sen,
                 'reported_fee' => $attempt->gateway_fee_sen,
@@ -385,6 +389,7 @@ final class SettlementReconciliationService
             return [
                 'type' => SettlementMatchType::WalletTopupAttempt,
                 'id' => $topup->id,
+                'expected' => $topup->expectedCharge(),
                 'gross' => $topup->total_charged_sen,
                 'fee' => $topup->total_charged_sen - $topup->amount_sen,
                 'reported_fee' => $topup->gateway_fee_sen,

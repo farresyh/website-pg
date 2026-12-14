@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\LeavesPendingOnce;
 use App\Services\Membership\MembershipCheckoutAttemptStatus;
+use App\Services\Payment\Charge;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -53,5 +54,11 @@ class MembershipCheckoutAttempt extends Model
     public function feeRecord(): HasOne
     {
         return $this->hasOne(MembershipFeeRecord::class, 'idempotency_key', 'subscription_number');
+    }
+
+    /** ADR-154 2026-12-14 addendum, decision 1: what a gateway must say it was paid. Always MYR (decision 5). */
+    public function expectedCharge(): Charge
+    {
+        return Charge::myr((int) $this->total_charged_sen);
     }
 }

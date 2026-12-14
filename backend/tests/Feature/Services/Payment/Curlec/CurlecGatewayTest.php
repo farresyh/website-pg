@@ -4,6 +4,7 @@ namespace Tests\Feature\Services\Payment\Curlec;
 
 use App\Models\PaymentHandoff;
 use App\Services\Order\PaymentStatus;
+use App\Services\Payment\Charge;
 use App\Services\Payment\Curlec\CurlecGateway;
 use App\Services\Payment\PaymentCustomer;
 use App\Services\Payment\PaymentRequest;
@@ -63,8 +64,7 @@ HTML;
     {
         return new PaymentRequest(...array_merge([
             'referenceId' => 'PG-ABC123',
-            'amountSen' => 1016,
-            'currency' => 'MYR',
+            'charge' => Charge::myr(1016),
             'country' => 'MY',
             'channelCode' => 'tng_b',
             'returnUrl' => 'https://pekangame.space/order/status/PG-ABC123',
@@ -279,7 +279,7 @@ HTML;
             if ($expected === PaymentStatus::Paid) {
                 $this->assertSame(16, $response->data['fee_sen'], 'fee already includes tax: never fee + tax');
                 $this->assertSame($now - 2000, $response->data['paid_on']);
-                $this->assertSame(1016, $response->data['amount_sen']);
+                $this->assertEquals(Charge::myr(1016), $response->data['charge']);
             }
         }
     }
@@ -296,12 +296,12 @@ HTML;
         $this->assertSame(PaymentStatus::Paid, $event->status);
         $this->assertSame('PG-ABC123', $event->referenceId);
         $this->assertSame('order_1', $event->paymentRequestId);
-        $this->assertSame(1016, $event->amountSen);
+        $this->assertEquals(Charge::myr(1016), $event->charge);
         $this->assertSame(16, $event->feeSen);
 
         $failed = $this->gateway()->parseWebhookEvent(['event' => 'payment.failed', 'payload' => ['payment' => ['entity' => $this->payment(['status' => 'failed'])]]]);
         $this->assertSame(PaymentStatus::Pending, $failed->status);
         $usd = $this->gateway()->parseWebhookEvent(['event' => 'payment.captured', 'payload' => ['payment' => ['entity' => $this->payment(['status' => 'captured', 'currency' => 'USD'])]]]);
-        $this->assertSame(0, $usd->amountSen);
+        $this->assertFalse(Charge::myr(1016)->equals($usd->charge), 'a USD answer never equals the MYR charge');
     }
 }

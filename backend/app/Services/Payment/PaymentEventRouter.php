@@ -136,7 +136,7 @@ final class PaymentEventRouter
         // with reconciliation. A non-terminal status is acknowledged and
         // never written.
         $outcome = match ($event->status) {
-            PaymentStatus::Paid => $this->paymentOutcomes->applyPaid($order, $event->amountSen, $event->paidOn, $event->feeSen),
+            PaymentStatus::Paid => $this->paymentOutcomes->applyPaid($order, $event->charge, $event->paidOn, $event->feeSen),
             PaymentStatus::Failed => $this->paymentOutcomes->applyFailed($order),
             default => null,
         };
@@ -175,7 +175,7 @@ final class PaymentEventRouter
             return response()->json(['message' => 'acknowledged']);
         }
 
-        return $this->attemptPaidResponse($this->subscriptions->applyPaid($attempt, $event->amountSen, $event->feeSen));
+        return $this->attemptPaidResponse($this->subscriptions->applyPaid($attempt, $event->charge, $event->feeSen));
     }
 
     /**
@@ -204,7 +204,7 @@ final class PaymentEventRouter
             return response()->json(['message' => 'acknowledged']);
         }
 
-        return $this->attemptPaidResponse($this->wallets->applyPaid($attempt, $event->amountSen, $event->feeSen));
+        return $this->attemptPaidResponse($this->wallets->applyPaid($attempt, $event->charge, $event->feeSen));
     }
 
     /** ADR-135 decision 11: the attempt's own seam decided; this only maps it to the reply. */

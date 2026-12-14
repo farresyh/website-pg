@@ -47,13 +47,13 @@ final class OrderPaymentOutcomeService
     ) {}
 
     /**
-     * The gateway confirmed payment of $amountSen. Pending → Paid and
+     * The gateway confirmed payment of $charge. Pending → Paid and
      * fulfilment; after a failure or a compensation (M-4, ADR-102
      * 2026-09-29 addendum) → Paid but NeedsReview, never auto-fulfilled.
      */
-    public function applyPaid(Order $order, ?int $amountSen, ?int $paidOn = null, ?int $feeSen = null): OrderPaymentOutcome
+    public function applyPaid(Order $order, ?Charge $charge, ?int $paidOn = null, ?int $feeSen = null): OrderPaymentOutcome
     {
-        $outcome = DB::transaction(function () use ($order, $amountSen, $paidOn, $feeSen) {
+        $outcome = DB::transaction(function () use ($order, $charge, $paidOn, $feeSen) {
             $locked = Order::query()->lockForUpdate()->findOrFail($order->id);
 
             if ($locked->payment_status === PaymentStatus::Paid) {
@@ -62,11 +62,11 @@ final class OrderPaymentOutcomeService
 
             // Defense-in-depth: payment_ref already binds the answer to one
             // fixed-amount purchase; a mismatch still never fulfils.
-            if ($amountSen !== $locked->final_amount) {
+            if (! $locked->expectedCharge()->equals($charge)) {
                 Log::error('Payment outcome rejected: amount mismatch', [
                     'order_number' => $locked->order_number,
-                    'expected_sen' => $locked->final_amount,
-                    'received_sen' => $amountSen,
+                    'expected' => (string) $locked->expectedCharge(),
+                    'received' => $charge === null ? null : (string) $charge,
                 ]);
 
                 return OrderPaymentOutcome::AmountMismatch;

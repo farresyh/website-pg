@@ -3,6 +3,7 @@
 namespace Tests\Feature\Services\Payment\HitPay;
 
 use App\Services\Order\PaymentStatus;
+use App\Services\Payment\Charge;
 use App\Services\Payment\HitPay\HitPayGateway;
 use App\Services\Payment\PaymentCustomer;
 use App\Services\Payment\PaymentRequest;
@@ -35,8 +36,7 @@ class HitPayGatewayTest extends TestCase
     {
         return new PaymentRequest(...array_merge([
             'referenceId' => 'PG-ABC123',
-            'amountSen' => 10190,
-            'currency' => 'MYR',
+            'charge' => Charge::myr(10190),
             'country' => 'MY',
             'channelCode' => 'tng_a',
             'channelProperties' => ['success_return_url' => 'https://pekangame.space/elsewhere'],
@@ -92,7 +92,7 @@ class HitPayGatewayTest extends TestCase
         $response = $this->gateway()->getPayment('req-1');
 
         $this->assertSame(html_entity_decode(self::LINK), $response->data['actions'][0]['value']);
-        $this->assertSame(10190, $response->data['amount_sen']);
+        $this->assertEquals(Charge::myr(10190), $response->data['charge']);
         $this->assertDatabaseHas('payment_handoffs', ['gateway' => 'hitpay', 'payment_ref' => 'req-1', 'kind' => 'url']);
     }
 
@@ -180,15 +180,80 @@ class HitPayGatewayTest extends TestCase
 
         $data = $this->gateway()->getPayment('req-1')->data;
 
-        $this->assertSame([10190, 194, strtotime('2026-12-05T10:00:00+08:00')], [$data['amount_sen'], $data['fee_sen'], $data['paid_on']]);
+        $this->assertEquals([Charge::myr(10190), 194, strtotime('2026-12-05T10:00:00+08:00')], [$data['charge'], $data['fee_sen'], $data['paid_on']]);
     }
 
-    /** Decision 15: never read another currency as ringgit. */
-    public function test_another_currency_has_no_amount(): void
+    /** ADR-154 2026-12-14 addendum: another currency is read in that currency, never as ringgit. */
+    public function test_another_currency_is_read_in_its_own_currency(): void
     {
-        Http::fake([self::BASE.'/v1/payment-requests/req-1' => Http::response($this->created(['currency' => 'sgd', 'direct_link' => null]))]);
+        Http::fake([self::BASE.'/v1/payment-requests/req-1' => Http::response($this->created(['amount' => '9.65', 'currency' => 'sgd', 'direct_link' => null]))]);
 
-        $this->assertNull($this->gateway()->getPayment('req-1')->data['amount_sen']);
+        $charge = $this->gateway()->getPayment('req-1')->data['charge'];
+
+        $this->assertEquals(new Charge('SGD', 965), $charge);
+        $this->assertFalse(Charge::myr(965)->equals($charge));
+    }
+
+    /** ADR-022 2026-12-13 addendum: PayNow has no direct link, so its request asks none and goes to HitPay's page. */
+    public function test_paynow_is_an_sgd_request_to_hitpays_hosted_page(): void
+    {
+        $page = 'https://securecheckout.hit-pay.com/payment-request/@lwf/req-1/checkout';
+        Http::fake([self::BASE.'/v1/payment-requests' => Http::response($this->created(['amount' => '9.65', 'currency' => 'sgd', 'direct_link' => null, 'url' => $page]))]);
+
+        $response = $this->gateway()->createPayment($this->request(['channelCode' => 'paynow_a', 'charge' => new Charge('SGD', 965), 'country' => 'SG']));
+
+        $this->assertTrue($response->success);
+        $this->assertSame($page, $response->data['actions'][0]['value']);
+        $this->assertEquals(new Charge('SGD', 965), $response->data['charge']);
+        $this->assertDatabaseHas('payment_handoffs', ['gateway' => 'hitpay', 'payment_ref' => 'req-1', 'target' => $page]);
+        Http::assertSent(fn (HttpRequest $r) => $r['amount'] === '9.65' && $r['currency'] === 'SGD'
+            && $r['payment_methods'] === ['paynow_online'] && ! isset($r['generate_direct_link'])
+            && $r['redirect_url'] === 'https://pekangame.space/order/status/PG-ABC123');
+    }
+
+    public function test_qrph_is_a_php_request_to_hitpays_hosted_page_and_gcash_a_php_direct_link(): void
+    {
+        Http::fake([self::BASE.'/v1/payment-requests' => Http::sequence()
+            ->push($this->created(['amount' => '153.00', 'currency' => 'php', 'direct_link' => null]))
+            ->push($this->created(['amount' => '153.00', 'currency' => 'php', 'direct_link' => ['direct_link_url' => 'https://gcash.example/pay?x=1']]))]);
+
+        $this->assertTrue($this->gateway()->createPayment($this->request(['channelCode' => 'qrph_a', 'charge' => new Charge('PHP', 15300)]))->success);
+        $gcash = $this->gateway()->createPayment($this->request(['channelCode' => 'gcash_a', 'charge' => new Charge('PHP', 15300)]));
+
+        $this->assertSame('https://gcash.example/pay?x=1', $gcash->data['actions'][0]['value']);
+        Http::assertSent(fn (HttpRequest $r) => $r['payment_methods'] === ['qrph_netbank'] && $r['currency'] === 'PHP' && ! isset($r['generate_direct_link']));
+        Http::assertSent(fn (HttpRequest $r) => $r['payment_methods'] === ['gcash'] && $r['currency'] === 'PHP' && $r['generate_direct_link'] === 'true');
+    }
+
+    public function test_a_hosted_method_with_no_page_fails_the_create(): void
+    {
+        Http::fake([self::BASE.'/v1/payment-requests' => Http::response($this->created(['currency' => 'sgd', 'direct_link' => null, 'url' => null]))]);
+
+        $response = $this->gateway()->createPayment($this->request(['channelCode' => 'paynow_a', 'charge' => new Charge('SGD', 965)]));
+
+        $this->assertSame('no_checkout_url', $response->errorCode);
+    }
+
+    /** A method is charged in its one currency: Touch 'n Go in SGD, or PayNow in MYR, never reaches HitPay. */
+    public function test_a_method_in_the_wrong_currency_is_refused_before_hitpay(): void
+    {
+        Http::fake();
+
+        $this->assertSame('unsupported_currency', $this->gateway()->createPayment($this->request(['charge' => new Charge('SGD', 965)]))->errorCode);
+        $this->assertSame('unsupported_currency', $this->gateway()->createPayment($this->request(['channelCode' => 'paynow_a']))->errorCode);
+        Http::assertNothingSent();
+    }
+
+    /** A foreign charge's fee currency is unconfirmed (decision 15's PR): it is never cast to sen. */
+    public function test_a_foreign_charge_carries_its_currency_and_no_fee(): void
+    {
+        $event = $this->gateway()->parseWebhookEvent([
+            'id' => 'ch-3', 'status' => 'succeeded', 'amount' => 9.65, 'currency' => 'sgd', 'fixed_fee' => 0, 'discount_fee' => 0.2,
+            'all_inclusive_fee' => 0.2, 'payment_request_id' => 'req-3', 'order_reference_number' => 'PG-SG1',
+        ]);
+
+        $this->assertEquals(new Charge('SGD', 965), $event->charge);
+        $this->assertNull($event->feeSen);
     }
 
     /** After our own DELETE a GET is 404: an unreachable answer, never read as Failed. */
@@ -226,7 +291,7 @@ class HitPayGatewayTest extends TestCase
             'payments' => [['id' => 'ch-1', 'status' => 'succeeded', 'amount' => '101.90', 'fees' => '1.94', 'created_at' => '2026-12-05T10:00:00+08:00']],
         ]);
 
-        $this->assertSame(['PG-ABC123', 'req-1', PaymentStatus::Paid, 10190, 194], [$event->referenceId, $event->paymentRequestId, $event->status, $event->amountSen, $event->feeSen]);
+        $this->assertEquals(['PG-ABC123', 'req-1', PaymentStatus::Paid, Charge::myr(10190), 194], [$event->referenceId, $event->paymentRequestId, $event->status, $event->charge, $event->feeSen]);
     }
 
     /** Test 5: a charge can land after its request is gone; our reference is `order_reference_number`. */
@@ -238,7 +303,7 @@ class HitPayGatewayTest extends TestCase
             'net_amount' => 248.02, 'admin_fee' => 0, 'payment_request_id' => 'req-2', 'order_reference_number' => 'PG-REAL1',
         ]);
 
-        $this->assertSame([PaymentStatus::Paid, 25282, 480], [$event->status, $event->amountSen, $event->feeSen]);
+        $this->assertEquals([PaymentStatus::Paid, Charge::myr(25282), 480], [$event->status, $event->charge, $event->feeSen]);
     }
 
     public function test_parses_a_charge_event(): void
@@ -249,7 +314,7 @@ class HitPayGatewayTest extends TestCase
             'closed_at' => '2026-12-04T12:41:32+08:00',
         ]);
 
-        $this->assertSame(['PG-ABC123', 'req-1', PaymentStatus::Paid, 100, 1], [$event->referenceId, $event->paymentRequestId, $event->status, $event->amountSen, $event->feeSen]);
+        $this->assertEquals(['PG-ABC123', 'req-1', PaymentStatus::Paid, Charge::myr(100), 1], [$event->referenceId, $event->paymentRequestId, $event->status, $event->charge, $event->feeSen]);
     }
 
     /** ADR-022 2026-12-11 PayLater addendum, decision 4: probe 2026-12-11, `grabpay_paylater` gives a direct link like GrabPay. */

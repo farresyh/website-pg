@@ -16,7 +16,8 @@ final class PaymentWebhookEvent
         public readonly string $referenceId,
         public readonly string $paymentRequestId,
         public readonly PaymentStatus $status,
-        public readonly int $amountSen,
+        // ADR-154 2026-12-14 addendum: what the gateway says was paid; null when it named no amount.
+        public readonly ?Charge $charge,
         public readonly ?string $failureCode = null,
         // ADR-127 F1/F2: CHIP's own paid time (Unix) and fee, when it sent them.
         public readonly ?int $paidOn = null,
