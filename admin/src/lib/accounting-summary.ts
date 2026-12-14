@@ -17,6 +17,7 @@ export interface MonthlyAccountingSummary {
   /** Information only: drawdowns recorded this month whose order is not in this month's COGS. */
   drawdowns_not_in_cogs_sen: number;
   payment_processing_gain_loss_sen: number;
+  foreign_exchange_gain_loss_sen: number;
   supplier_prepaid_topup_sen: number;
   pay_after_supplier_payments_sen: number;
   bank_transfer_fees_sen: number;

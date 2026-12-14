@@ -51,15 +51,35 @@ export interface SettledTransaction {
   transaction_id: string;
   matched_type: "order" | "membership_checkout_attempt" | "wallet_topup_attempt" | null;
   matched_id: number | null;
-  /** Our own gross for the matched record — null when unmatched. Compare to `amount_sen` for a per-row mismatch. */
+  /** Our own gross for the matched record, in MYR — null when unmatched. */
   local_gross_sen: number | null;
+  /** What the gateway settled, in MYR (for a foreign charge, its converted amount; ADR-154 decision 15). */
   amount_sen: number;
+  /** What the payer was charged, in its own currency. */
+  charge_currency: string;
+  charge_amount_minor: number | null;
+  /** The matched record's expected charge when the row was written; null when unmatched. */
+  local_charge_currency: string | null;
+  local_charge_minor: number | null;
+  /** The backend's one amount check (charge against charge). Never compare amounts here. */
+  gross_mismatch: boolean;
   fee_sen: number;
   /** ADR-127 F2: the fee CHIP reported when the payment was confirmed; null if not reported. Compare to `fee_sen`. */
   reported_fee_sen: number | null;
   net_amount_sen: number;
   acquirer: string;
   settled_on: string;
+}
+
+/** `SGD 3.36`; ringgit as `RM3.36`. */
+export function chargeLabel(currency: string, minor: number): string {
+  const amount = (minor / 100).toFixed(2);
+  return currency === "MYR" ? `RM${amount}` : `${currency} ${amount}`;
+}
+
+/** A foreign row's charge beside its ringgit (`SGD 3.36 →`), or null for a ringgit row. */
+export function foreignCharge(t: SettledTransaction): string | null {
+  return t.charge_currency === "MYR" ? null : `${chargeLabel(t.charge_currency, t.charge_amount_minor ?? 0)} →`;
 }
 
 /** A CHIP-paid record in this window that has never appeared in ANY settlement file uploaded to date — recomputed live, never a stale snapshot. */
