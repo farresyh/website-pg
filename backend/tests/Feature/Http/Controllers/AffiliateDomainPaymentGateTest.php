@@ -48,7 +48,7 @@ class AffiliateDomainPaymentGateTest extends TestCase
         PlatformSettings::current()->update(['membership_enabled' => true]);
         PaymentMethod::query()->create([
             'channel_code' => 'FPX_ABMB', 'label' => 'Test Channel', 'category' => 'fpx', 'gateway' => 'chip',
-            'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_sen' => 210,
+            'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_minor' => 210,
         ]);
         $this->app->bind('payment-gateway.chip', fn () => new class($this) implements PaymentGateway
         {
@@ -197,7 +197,7 @@ class AffiliateDomainPaymentGateTest extends TestCase
 
     public function test_a_membership_payment_on_an_unapproved_domain_is_refused_and_creates_no_attempt(): void
     {
-        PaymentMethod::query()->create(['channel_code' => 'fpx', 'label' => 'FPX', 'category' => 'fpx', 'gateway' => 'chip', 'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_sen' => 100]);
+        PaymentMethod::query()->create(['channel_code' => 'fpx', 'label' => 'FPX', 'category' => 'fpx', 'gateway' => 'chip', 'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_minor' => 100]);
         [$affiliate] = $this->brand(approved: false);
         $affiliate->update(['is_owned' => true]); // only an owned brand sells membership (ADR-061 decision 8)
         $token = app(MembershipSessionTokenService::class)->issue($affiliate->id, 'member@example.com');

@@ -21,9 +21,9 @@ final class PaymentMethodFeeResolver
 {
     public function __construct(private readonly PaymentGatewayFactory $gateways) {}
 
-    public function resolve(string $channelCode, PaymentSurface $surface): PaymentMethodFeeConfig
+    public function resolve(string $channelCode, PaymentSurface $surface, string $currency = 'MYR'): PaymentMethodFeeConfig
     {
-        $paymentMethod = PaymentMethod::chargeableForChannel($channelCode, $surface)
+        $paymentMethod = PaymentMethod::chargeableForChannel($channelCode, $surface, $currency)
             ->first();
 
         if ($paymentMethod === null) {
@@ -32,9 +32,13 @@ final class PaymentMethodFeeResolver
 
         return new PaymentMethodFeeConfig(
             percentageRate: (float) $paymentMethod->percentage_rate,
-            flatFeeSen: (int) $paymentMethod->flat_fee_sen,
+            flatFeeMinor: (int) $paymentMethod->flat_fee_minor,
             rounding: $this->gateways->feeRounding($paymentMethod->gateway),
-            minOrderSen: (int) $paymentMethod->min_order_sen,
+            minOrderMinor: (int) $paymentMethod->min_order_minor,
+            minFeeMinor: (int) $paymentMethod->min_fee_minor,
+            maxOrderMinor: $paymentMethod->max_order_minor,
+            bands: collect($paymentMethod->fee_bands ?? [])->sortBy('from_minor')->values()->all(),
+            currency: $paymentMethod->currency,
         );
     }
 }

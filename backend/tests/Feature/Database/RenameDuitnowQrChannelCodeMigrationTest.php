@@ -20,7 +20,7 @@ class RenameDuitnowQrChannelCodeMigrationTest extends TestCase
         PaymentMethod::query()->where('channel_code', 'dnqr')->delete();
         PaymentMethod::query()->create([
             'channel_code' => 'duitnow_qr', 'method_key' => 'duitnow_qr_chip', 'label' => 'DuitNow QR',
-            'category' => 'duitnow_qr', 'gateway' => 'chip', 'is_active' => true, 'percentage_rate' => 0.25, 'flat_fee_sen' => 0,
+            'category' => 'duitnow_qr', 'gateway' => 'chip', 'is_active' => true, 'percentage_rate' => 0.25, 'flat_fee_minor' => 0,
         ]);
 
         $migration = require database_path('migrations/2026_10_28_120000_rename_duitnow_qr_channel_code_to_dnqr.php');

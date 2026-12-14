@@ -46,7 +46,7 @@ class MembershipOfferTest extends TestCase
             'gateway' => 'chip',
             'is_active' => $active,
             'percentage_rate' => $rate,
-            'flat_fee_sen' => $flatSen,
+            'flat_fee_minor' => $flatSen,
         ]);
     }
 
@@ -173,7 +173,7 @@ class MembershipOfferTest extends TestCase
     /** ADR-022 2026-12-11 PayLater addendum, decision 8: a method whose minimum the fee misses never sets the lowest charge. */
     public function test_a_method_below_its_minimum_never_sets_the_lowest_charge(): void
     {
-        PaymentMethod::query()->where('channel_code', 'dnqr')->update(['min_order_sen' => 1000]);
+        PaymentMethod::query()->where('channel_code', 'dnqr')->update(['min_order_minor' => 1000]);
         MembershipPlan::query()->where('name', 'Tier 1')->update(['fee_sen' => 690]);
 
         $this->getJson('/api/membership/offer')->assertOk()->assertJsonPath('plans.0.lowest_charge_sen', 790);

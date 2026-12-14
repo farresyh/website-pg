@@ -35,12 +35,12 @@ class PaymentMethodSeederTest extends TestCase
         $this->assertSame('fpx', $personal->category);
         $this->assertSame('fpx', $personal->method_key);
         $this->assertSame(0.0, (float) $personal->percentage_rate);
-        $this->assertSame(100, $personal->flat_fee_sen);
+        $this->assertSame(100, $personal->flat_fee_minor);
 
         $business = PaymentMethod::query()->where('channel_code', 'fpx_b2b1')->firstOrFail();
         $this->assertSame('fpx_b2b1', $business->method_key);
         $this->assertSame(0.0, (float) $business->percentage_rate);
-        $this->assertSame(200, $business->flat_fee_sen);
+        $this->assertSame(200, $business->flat_fee_minor);
     }
 
     public function test_seeds_the_duitnow_qr_launch_channel(): void

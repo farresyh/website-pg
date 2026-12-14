@@ -23,7 +23,7 @@ use App\Services\Payment\PaymentRequest;
 use App\Services\Pricing\CheckoutTotal;
 use App\Services\Pricing\CheckoutTotalService;
 use App\Services\Pricing\OrderPricingResolver;
-use App\Services\Pricing\PaymentAmountBelowMinimumException;
+use App\Services\Pricing\PaymentAmountOutsideLimitsException;
 use App\Services\Pricing\PaymentMethodFeeConfig;
 use App\Services\Pricing\PricingBasis;
 use App\Services\Pricing\PricingResolution;
@@ -634,11 +634,11 @@ final class CheckoutService
             : null;
         $pricing = $promo?->pricing ?? $pricing;
 
-        $noFee = new PaymentMethodFeeConfig(percentageRate: 0.0, flatFeeSen: 0);
+        $noFee = new PaymentMethodFeeConfig(percentageRate: 0.0, flatFeeMinor: 0);
         $channelAllowed = true;
         try {
             [, $total, $fullyCoveredByVoucher] = $this->computeTotal($pricing->sellingPriceSen, $voucherCode, $customerEmail, $customerPhoneMsisdn, $paymentFeeConfig ?? $noFee, $affiliateId);
-        } catch (PaymentAmountBelowMinimumException) {
+        } catch (PaymentAmountOutsideLimitsException) {
             // Decision 9: a preview never errors on the limit; it says the method does not fit,
             // priced without its fee, and the picker clears it. Checkout itself refuses.
             $channelAllowed = false;

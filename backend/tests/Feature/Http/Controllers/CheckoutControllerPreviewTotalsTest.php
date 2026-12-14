@@ -27,7 +27,7 @@ class CheckoutControllerPreviewTotalsTest extends TestCase
     public function test_preview_totals_matches_a_standard_order_with_no_voucher_or_member(): void
     {
         $this->bindGateway();
-        ['game' => $game, 'package' => $package] = $this->gameAndPackage(); // selling_price = 500, flat_fee_sen = 210
+        ['game' => $game, 'package' => $package] = $this->gameAndPackage(); // selling_price = 500, flat_fee_minor = 210
 
         $preview = $this->postJson('/api/checkout/preview-totals', [
             'game_id' => $game->id,
@@ -69,7 +69,7 @@ class CheckoutControllerPreviewTotalsTest extends TestCase
         ]);
 
         $preview->assertOk();
-        // feeBase = 500 - 200 = 300; flat_fee_sen = 210 -> matches
+        // feeBase = 500 - 200 = 300; flat_fee_minor = 210 -> matches
         // test_partial_cover_voucher_reduces_fee_base_and_redeems_after_gateway_success()'s real-order numbers exactly.
         $preview->assertExactJson([
             'selling_price_sen' => 500,
@@ -99,7 +99,7 @@ class CheckoutControllerPreviewTotalsTest extends TestCase
         ]);
 
         $preview->assertOk();
-        // ADR-024 decision #5: feeBase 0 -> transaction_fee/final_amount forced to 0, not the flat_fee_sen=210.
+        // ADR-024 decision #5: feeBase 0 -> transaction_fee/final_amount forced to 0, not the flat_fee_minor=210.
         $preview->assertExactJson([
             'selling_price_sen' => 500,
             'promo_discount_sen' => 0,
@@ -177,7 +177,7 @@ class CheckoutControllerPreviewTotalsTest extends TestCase
     public function test_preview_totals_reports_a_method_below_its_minimum_without_erroring(): void
     {
         $this->bindGateway();
-        $this->activeChannel('PAYLATER', ['category' => 'paylater', 'percentage_rate' => 6.5, 'flat_fee_sen' => 0, 'min_order_sen' => 2000]);
+        $this->activeChannel('PAYLATER', ['category' => 'paylater', 'percentage_rate' => 6.5, 'flat_fee_minor' => 0, 'min_order_minor' => 2000]);
         ['game' => $game, 'package' => $package] = $this->gameAndPackage(); // selling_price = 500
 
         $this->postJson('/api/checkout/preview-totals', ['game_id' => $game->id, 'package_id' => $package->id, 'channel_code' => 'PAYLATER'])
@@ -189,7 +189,7 @@ class CheckoutControllerPreviewTotalsTest extends TestCase
     public function test_checkout_refuses_a_method_below_its_minimum_and_creates_nothing(): void
     {
         $this->bindGateway();
-        $this->activeChannel('PAYLATER', ['category' => 'paylater', 'percentage_rate' => 6.5, 'flat_fee_sen' => 0, 'min_order_sen' => 2000]);
+        $this->activeChannel('PAYLATER', ['category' => 'paylater', 'percentage_rate' => 6.5, 'flat_fee_minor' => 0, 'min_order_minor' => 2000]);
         ['game' => $game, 'package' => $package] = $this->gameAndPackage(); // selling_price = 500
 
         $this->postJson('/api/checkout', $this->payload($game, $package, ['channel_code' => 'PAYLATER']))
@@ -202,7 +202,7 @@ class CheckoutControllerPreviewTotalsTest extends TestCase
     public function test_a_full_voucher_cover_passes_a_methods_minimum(): void
     {
         $this->bindGateway();
-        $this->activeChannel('PAYLATER', ['category' => 'paylater', 'percentage_rate' => 6.5, 'flat_fee_sen' => 0, 'min_order_sen' => 2000]);
+        $this->activeChannel('PAYLATER', ['category' => 'paylater', 'percentage_rate' => 6.5, 'flat_fee_minor' => 0, 'min_order_minor' => 2000]);
         ['game' => $game, 'package' => $package] = $this->gameAndPackage(); // selling_price = 500
         $this->voucher(['remaining' => 1000]);
         Queue::fake();

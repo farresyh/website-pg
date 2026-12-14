@@ -81,7 +81,7 @@ class CheckoutTestInitiateFullCover extends Command
                 standardSellingPriceSen: (int) $this->argument('sellingPriceSen'),
                 packageMarkupPercent: 0.0,
                 affiliateMarkupPct: 0.0,
-                paymentFeeConfig: new PaymentMethodFeeConfig(percentageRate: 0.0, flatFeeSen: 0),
+                paymentFeeConfig: new PaymentMethodFeeConfig(percentageRate: 0.0, flatFeeMinor: 0),
                 paymentMethod: 'ewallet',
                 paymentGateway: 'chip',
                 channelCode: 'fpx',

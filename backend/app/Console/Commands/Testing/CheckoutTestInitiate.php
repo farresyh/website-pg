@@ -83,7 +83,7 @@ class CheckoutTestInitiate extends Command
                 standardSellingPriceSen: (int) $this->argument('sellingPriceSen'),
                 packageMarkupPercent: (float) $this->argument('markupPercent'),
                 affiliateMarkupPct: 0.0,
-                paymentFeeConfig: new PaymentMethodFeeConfig(percentageRate: 0.0, flatFeeSen: 0),
+                paymentFeeConfig: new PaymentMethodFeeConfig(percentageRate: 0.0, flatFeeMinor: 0),
                 paymentMethod: 'fpx',
                 paymentGateway: 'chip',
                 channelCode: 'fpx',

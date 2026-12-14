@@ -44,7 +44,7 @@ class WalletTopupCancelResumeTest extends TestCase
         parent::setUp();
         PaymentMethod::query()->create([
             'channel_code' => 'fpx', 'label' => 'Online Banking (FPX)', 'category' => 'fpx',
-            'gateway' => 'chip', 'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_sen' => 100,
+            'gateway' => 'chip', 'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_minor' => 100,
         ]);
 
         $test = $this;

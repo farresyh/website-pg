@@ -139,12 +139,12 @@ final class FinancialScenario
         app()->instance('payout-source.'.HitPayGateway::KEY, $this->hitPayPayouts);
         PaymentMethod::query()->firstOrCreate(
             ['channel_code' => 'TNG_SCN'],
-            ['label' => 'Scenario Touch n Go', 'category' => 'ewallet', 'gateway' => HitPayGateway::KEY, 'is_active' => true, 'percentage_rate' => 1.9, 'flat_fee_sen' => 0],
+            ['label' => 'Scenario Touch n Go', 'category' => 'ewallet', 'gateway' => HitPayGateway::KEY, 'is_active' => true, 'percentage_rate' => 1.9, 'flat_fee_minor' => 0],
         );
 
         PaymentMethod::query()->firstOrCreate(
             ['channel_code' => 'FPX_SCN'],
-            ['label' => 'Scenario FPX', 'category' => 'fpx', 'gateway' => 'chip', 'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_sen' => 100],
+            ['label' => 'Scenario FPX', 'category' => 'fpx', 'gateway' => 'chip', 'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_minor' => 100],
         );
 
         $this->admin = AdminUser::query()->firstOrCreate(

@@ -55,7 +55,7 @@ class WalletControllerTest extends TestCase
     {
         PaymentMethod::query()->create([
             'channel_code' => 'fpx', 'label' => 'Online Banking (FPX)', 'category' => 'fpx',
-            'gateway' => 'chip', 'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_sen' => 100,
+            'gateway' => 'chip', 'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_minor' => 100,
         ]);
     }
 
@@ -182,7 +182,7 @@ class WalletControllerTest extends TestCase
         $this->activeFpx();
         PaymentMethod::query()->create([
             'channel_code' => 'dnqr', 'label' => 'DuitNow QR', 'category' => 'duitnow_qr', 'gateway' => 'chip',
-            'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_sen' => 100,
+            'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_minor' => 100,
         ]);
         $this->bindGateway();
         $token = $this->tokenFor($this->reseller());

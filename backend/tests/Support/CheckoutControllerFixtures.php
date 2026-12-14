@@ -111,7 +111,7 @@ trait CheckoutControllerFixtures
             'gateway' => 'chip',
             'is_active' => true,
             'percentage_rate' => 0.0,
-            'flat_fee_sen' => 210,
+            'flat_fee_minor' => 210,
         ], $overrides));
     }
 
