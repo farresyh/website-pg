@@ -3,6 +3,7 @@
 namespace App\Services\Payment;
 
 use App\Services\Order\PaymentStatus;
+use Carbon\CarbonInterface;
 
 /**
  * Canonical shape every payment gateway adapter normalizes into —
@@ -58,6 +59,26 @@ final class PaymentResponse
     public function endedByExpiry(): bool
     {
         return $this->isFinalFailure() && ($this->data['ended_by_expiry'] ?? false) === true;
+    }
+
+    /**
+     * ADR-022 2026-12-14 second addendum, decision 4: for a gateway that never
+     * reports expiry, a payment still unpaid once its window has passed ended
+     * by expiry. A payment in progress (`in_progress`: Curlec's authorized,
+     * whose capture follows) is left Pending; so is any record with no window.
+     */
+    public function expiredAfter(?CarbonInterface $payableUntil): self
+    {
+        if (! $this->success || $this->status !== PaymentStatus::Pending || ! is_array($this->data)
+            || ($this->data['in_progress'] ?? false) === true
+            || $payableUntil === null || $payableUntil->isFuture()) {
+            return $this;
+        }
+
+        return self::success(
+            ['status' => 'expired', 'failure_is_final' => true, 'ended_by_expiry' => true] + $this->data,
+            PaymentStatus::Failed,
+        );
     }
 
     public static function failure(string $errorCode, string $errorMessage): self

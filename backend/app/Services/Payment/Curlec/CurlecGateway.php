@@ -33,10 +33,11 @@ use Illuminate\Support\Facades\Http;
  *   form of hidden inputs to an allow-listed host. Anything else fails the
  *   create; Curlec's HTML and scripts are never served. The result is kept
  *   in `PaymentHandoff`, whose token is also the `callback_url` (decision 9).
- * - Status (decision 10): `captured` Paid; `authorized` Pending (auto-capture
- *   follows); otherwise Pending until `payable_minutes` after the newest
- *   attempt, then a final failure ended by expiry, since Curlec never
- *   reports one. A later capture takes the Paid-after-Failed path.
+ * - Status (decision 10): `captured` Paid; `authorized` Pending and in
+ *   progress (auto-capture follows); otherwise Pending. Curlec never reports
+ *   an expiry, so the record's own payment window ends it
+ *   (`PaymentGatewayFactory::lookup()`, ADR-022 2026-12-14 second addendum,
+ *   decision 4). A later capture takes the Paid-after-Failed path.
  * - No cancel (decision 11). MYR only (decision 12).
  * - Webhook (decision 13): `X-Razorpay-Signature` = HMAC-SHA256 of the raw
  *   body with the webhook secret. Fee = `fee`, which already includes `tax`
@@ -154,7 +155,6 @@ final class CurlecGateway implements PaymentGateway
 
         return PaymentResponse::success($data, match (true) {
             $data['status'] === 'paid' => PaymentStatus::Paid,
-            $data['failure_is_final'] => PaymentStatus::Failed,
             default => PaymentStatus::Pending,
         });
     }
@@ -284,19 +284,20 @@ final class CurlecGateway implements PaymentGateway
         $captured = collect($payments)->firstWhere('status', 'captured');
         $authorized = collect($payments)->contains('status', 'authorized');
         $paid = $captured !== null || ($order['status'] ?? '') === 'paid';
-        // Decision 10: Curlec never reports an expiry; it is the payable window after the newest attempt.
-        $startedAt = collect($payments)->max('created_at') ?? $order['created_at'] ?? null;
-        $expired = ! $paid && ! $authorized && $startedAt !== null
-            && (int) $startedAt + (int) config('services.payment.payable_minutes') * 60 <= now()->getTimestamp();
 
+        // Decision 10: Curlec never reports an expiry. The record's payment window
+        // decides it (`reportsExpiry()` false, `PaymentGatewayFactory::lookup()`,
+        // ADR-022 2026-12-14 second addendum, decision 4); an authorized payment
+        // is in progress, its capture follows.
         return [
             'payment_request_id' => $order['id'] ?? null,
             'reference_id' => $order['receipt'] ?? null,
-            'status' => $paid ? 'paid' : ($authorized ? 'authorized' : ($expired ? 'expired' : (string) ($order['status'] ?? ''))),
+            'status' => $paid ? 'paid' : ($authorized ? 'authorized' : (string) ($order['status'] ?? '')),
             'actions' => $link === null ? [] : [['type' => 'REDIRECT', 'descriptor' => 'WEB_URL', 'value' => $link]],
             'charge' => self::charge($order),
-            'failure_is_final' => $expired,
-            'ended_by_expiry' => $expired,
+            'in_progress' => ! $paid && $authorized,
+            'failure_is_final' => false,
+            'ended_by_expiry' => false,
             'paid_on' => isset($captured['created_at']) ? (int) $captured['created_at'] : null,
             'fee_sen' => isset($captured['fee']) ? (int) $captured['fee'] : null,
         ];

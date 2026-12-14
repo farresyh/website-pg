@@ -35,6 +35,7 @@ class HitPayGatewayTest extends TestCase
     private function request(array $overrides = []): PaymentRequest
     {
         return new PaymentRequest(...array_merge([
+            'payableUntil' => now()->addMinutes(30),
             'referenceId' => 'PG-ABC123',
             'charge' => Charge::myr(10190),
             'country' => 'MY',

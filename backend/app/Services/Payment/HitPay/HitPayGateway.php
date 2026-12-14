@@ -99,7 +99,8 @@ final class HitPayGateway implements PaymentGateway
             'purpose' => mb_substr($request->customerReference ?? $request->description ?? $request->referenceId, 0, 255),
             // Decision 16: the "confirm with the server" return (the order's status page), never a success page.
             'redirect_url' => $request->returnUrl ?? $request->channelProperties['success_return_url'] ?? url('/'),
-            'expires_after' => (int) config('services.payment.payable_minutes').' mins',
+            // The caller's payment window in whole minutes, at least 1 (ADR-022 2026-12-14 second addendum, decision 2).
+            'expires_after' => max(1, (int) ceil(now()->diffInSeconds($request->payableUntil) / 60)).' mins',
             'email' => $request->customer?->email,
             'name' => $request->customer?->givenNames,
         ], fn ($value) => $value !== null && $value !== ''));

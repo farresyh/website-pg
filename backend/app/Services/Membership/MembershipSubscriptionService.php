@@ -60,7 +60,7 @@ final class MembershipSubscriptionService
             return null;
         }
 
-        $payment = $this->gateways->make($attempt->gateway)->getPayment($attempt->payment_ref);
+        $payment = $this->gateways->lookup($attempt->gateway, $attempt->payment_ref, $attempt->payment_expires_at);
 
         if (! $payment->success) {
             Log::warning('Membership reconciliation: gateway lookup failed', [
@@ -285,11 +285,13 @@ final class MembershipSubscriptionService
                 return [$locked, null];
             }
 
+            $payableUntil = PaymentMethod::payableUntil($locked->channel_code);
             $payment = $this->gateways->make($locked->gateway)->createPayment(new PaymentRequest(
                 referenceId: $locked->subscription_number,
                 charge: $locked->expectedCharge(),
                 country: 'MY',
                 channelCode: $locked->channel_code,
+                payableUntil: $payableUntil,
                 channelProperties: $channelProperties,
                 // Item 39 (2026-09-27 money-critical audit): brand name, not a
                 // hardcoded "PekanGame" — a member subscribing on an
@@ -317,6 +319,7 @@ final class MembershipSubscriptionService
             $locked->update([
                 'payment_ref' => $payment->data['payment_request_id'] ?? null,
                 'checkout_url' => $this->checkoutUrlFrom($payment->data),
+                'payment_expires_at' => $payableUntil,
             ]);
 
             return [$locked, $payment];
@@ -367,7 +370,7 @@ final class MembershipSubscriptionService
             return;
         }
 
-        if ($this->gateways->make($attempt->gateway)->getPayment($attempt->payment_ref)->isFinalFailure()) {
+        if ($this->gateways->lookup($attempt->gateway, $attempt->payment_ref, $attempt->payment_expires_at)->isFinalFailure()) {
             $attempt->leavePending(MembershipCheckoutAttemptStatus::Failed);
             $attempt->refresh();
         }

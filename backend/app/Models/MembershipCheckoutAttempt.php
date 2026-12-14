@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPaymentWindow;
 use App\Models\Concerns\LeavesPendingOnce;
 use App\Services\Membership\MembershipCheckoutAttemptStatus;
 use App\Services\Payment\Charge;
@@ -16,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  */
 class MembershipCheckoutAttempt extends Model
 {
-    use LeavesPendingOnce;
+    use HasPaymentWindow, LeavesPendingOnce;
 
     protected $fillable = [
         'affiliate_id',
@@ -32,12 +33,14 @@ class MembershipCheckoutAttempt extends Model
         'checkout_url',
         'status',
         'gateway_fee_sen',
+        'payment_expires_at',
     ];
 
     protected $casts = [
         'fee_sen' => 'integer',
         'total_charged_sen' => 'integer',
         'status' => MembershipCheckoutAttemptStatus::class,
+        'payment_expires_at' => 'datetime',
     ];
 
     public function membershipPlan(): BelongsTo

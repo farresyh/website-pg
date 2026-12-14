@@ -18,4 +18,10 @@ enum PaymentSurface: string
     {
         return 'offered_'.$this->value;
     }
+
+    /** ADR-022 2026-12-14 second addendum, decision 9: only the storefront shows our own QR (the order status page). */
+    public function showsQr(): bool
+    {
+        return $this === self::Storefront;
+    }
 }

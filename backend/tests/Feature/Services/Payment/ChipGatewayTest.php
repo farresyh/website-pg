@@ -42,7 +42,7 @@ class ChipGatewayTest extends TestCase
             referenceId: 'channel-test-1',
             charge: Charge::myr(100),
             country: 'MY',
-            channelCode: $channelCode,
+            channelCode: $channelCode, payableUntil: now()->addMinutes(30),
             customer: new PaymentCustomer(referenceId: 'c-1', givenNames: 'Test', email: 'a@b.test'),
             verifyChannel: $verifyChannel,
         );
@@ -94,7 +94,7 @@ class ChipGatewayTest extends TestCase
         Http::fake();
 
         $response = $this->gateway()->createPayment(new PaymentRequest(
-            referenceId: 'PG-SG1', charge: new Charge('SGD', 965), country: 'SG', channelCode: 'fpx',
+            referenceId: 'PG-SG1', charge: new Charge('SGD', 965), country: 'SG', channelCode: 'fpx', payableUntil: now()->addMinutes(30),
         ));
 
         $this->assertSame('unsupported_currency', $response->errorCode);
@@ -127,7 +127,7 @@ class ChipGatewayTest extends TestCase
             referenceId: 'KRS-1',
             charge: Charge::myr(10000),
             country: 'MY',
-            channelCode: 'fpx',
+            channelCode: 'fpx', payableUntil: now()->addMinutes(30),
             channelProperties: [
                 'success_return_url' => 'https://storefront.test/order/status/KRS-1',
                 'failure_return_url' => 'https://storefront.test/order/status/KRS-1',
@@ -162,15 +162,13 @@ class ChipGatewayTest extends TestCase
      * ADR-110 PR-A decision 2 — a purchase this platform creates must
      * eventually become CHIP-side unpayable rather than sitting at
      * `overdue` forever (CHIP's own default: still payable past
-     * `.due`). `.due` is the one payable window
-     * (`services.payment.payable_minutes`, ADR-022 2026-12-04 addendum
-     * decision 8), applied uniformly across every `PaymentRequest`
-     * caller — no per-caller override.
+     * `.due`). `.due` is the caller's payment window
+     * (`PaymentRequest::$payableUntil`, ADR-022 2026-12-14 second
+     * addendum, decision 2).
      */
     public function test_create_payment_sends_due_at_the_payable_window_and_due_strict(): void
     {
         Carbon::setTestNow('2026-09-19 10:00:00');
-        config(['services.payment.payable_minutes' => 20]);
 
         Http::fake([
             'gate.chip-in.asia/*' => Http::response([
@@ -183,7 +181,7 @@ class ChipGatewayTest extends TestCase
             referenceId: 'KRS-1',
             charge: Charge::myr(10000),
             country: 'MY',
-            channelCode: 'fpx',
+            channelCode: 'fpx', payableUntil: now()->addMinutes(20),
             customer: new PaymentCustomer(referenceId: 'KRS-1', givenNames: 'Buyer One', email: 'buyer@example.com'),
         ));
 
@@ -289,7 +287,7 @@ class ChipGatewayTest extends TestCase
             referenceId: 'KRS-1',
             charge: Charge::myr(10000),
             country: 'MY',
-            channelCode: 'fpx',
+            channelCode: 'fpx', payableUntil: now()->addMinutes(30),
             customer: new PaymentCustomer(referenceId: 'KRS-1', givenNames: 'Buyer One', email: 'buyer@example.com'),
         ));
 
@@ -312,7 +310,7 @@ class ChipGatewayTest extends TestCase
             referenceId: 'KRS-1',
             charge: Charge::myr(10000),
             country: 'MY',
-            channelCode: 'fpx',
+            channelCode: 'fpx', payableUntil: now()->addMinutes(30),
             customer: new PaymentCustomer(referenceId: 'KRS-1', givenNames: 'Buyer One', email: 'buyer@example.com'),
         ));
 
@@ -348,7 +346,7 @@ class ChipGatewayTest extends TestCase
             referenceId: 'KRS-1',
             charge: Charge::myr(10000),
             country: 'MY',
-            channelCode: 'fpx',
+            channelCode: 'fpx', payableUntil: now()->addMinutes(30),
             customer: new PaymentCustomer(referenceId: 'KRS-1', givenNames: 'Buyer One', email: 'buyer@example.com'),
         ));
 
@@ -366,7 +364,7 @@ class ChipGatewayTest extends TestCase
             referenceId: 'KRS-1',
             charge: Charge::myr(10000),
             country: 'MY',
-            channelCode: 'fpx',
+            channelCode: 'fpx', payableUntil: now()->addMinutes(30),
         ));
 
         $this->assertFalse($result->success);

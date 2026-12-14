@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Services\Payment\PaymentCategory;
 use App\Services\Payment\PaymentGatewayFactory;
 use App\Services\Payment\PaymentSurface;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -40,6 +41,8 @@ class PaymentMethod extends Model
         'offered_storefront',
         'offered_membership',
         'offered_reseller_topup',
+        'payable_minutes',
+        'qr_lifetime_seconds',
     ];
 
     /** ADR-022 2026-12-11 PayLater addendum, decision 10: every reader gets the category's name from one place. */
@@ -58,6 +61,8 @@ class PaymentMethod extends Model
         'offered_storefront' => 'boolean',
         'offered_membership' => 'boolean',
         'offered_reseller_topup' => 'boolean',
+        'payable_minutes' => 'integer',
+        'qr_lifetime_seconds' => 'integer',
     ];
 
     /**
@@ -71,7 +76,7 @@ class PaymentMethod extends Model
     {
         // Groups in PaymentCategory's display order (ADR-022 2026-12-11 PayLater addendum, decision 10).
         // ADR-154 2026-12-14 addendum, decision 4: one currency's methods; Membership and top-ups stay MYR.
-        return $query->where('is_active', true)->where($surface->column(), true)->where('currency', $currency)
+        return $query->where('is_active', true)->where($surface->column(), true)->where('currency', $currency)->showableOn($surface)
             ->orderByRaw(PaymentCategory::orderSql())->orderBy('label');
     }
 
@@ -175,6 +180,29 @@ class PaymentMethod extends Model
     public function scopeChargeableForChannel(Builder $query, string $channelCode, PaymentSurface $surface, string $currency = 'MYR'): Builder
     {
         // ADR-154 2026-12-14 addendum, decision 4: a method is chargeable only in its own currency.
-        return $query->forChannel($channelCode)->where('is_active', true)->where($surface->column(), true)->where('currency', $currency);
+        return $query->forChannel($channelCode)->where('is_active', true)->where($surface->column(), true)->where('currency', $currency)->showableOn($surface);
+    }
+
+    /**
+     * ADR-022 2026-12-14 second addendum, decision 9: a method shown as our
+     * own QR is offered only where a QR can be shown. Read here, so no
+     * surface switch or raw insert can offer it elsewhere.
+     */
+    public function scopeShowableOn(Builder $query, PaymentSurface $surface): Builder
+    {
+        return $surface->showsQr() ? $query : $query->whereNull('qr_lifetime_seconds');
+    }
+
+    /**
+     * ADR-022 2026-12-14 second addendum, decision 2: when a payment started
+     * now on this channel must be paid by. The row is found even when switched
+     * off (a resume after the switch), else the config's window.
+     */
+    public static function payableUntil(string $channelCode): CarbonImmutable
+    {
+        $minutes = static::query()->forChannel($channelCode)->value('payable_minutes')
+            ?? (int) config('services.payment.payable_minutes');
+
+        return CarbonImmutable::now()->addMinutes((int) $minutes);
     }
 }

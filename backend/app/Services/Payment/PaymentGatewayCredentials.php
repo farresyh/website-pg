@@ -34,6 +34,14 @@ interface PaymentGatewayCredentials
     public function webhookActsOnPaidOnly(): bool;
 
     /**
+     * Whether the gateway itself reports that a payment ran out of time.
+     * When false (Curlec), the record's own payment window decides it,
+     * through `PaymentGatewayFactory::lookup()` (ADR-022 2026-12-14 second
+     * addendum, decision 4).
+     */
+    public function reportsExpiry(): bool;
+
+    /**
      * Whether the gateway switches its webhook off after failed deliveries
      * (Curlec: any non-2xx for 24 hours). Such a gateway is answered 2xx once
      * the signature is valid, and an event matching no record raises an alert
