@@ -101,8 +101,8 @@ Laravel-specific, loaded only when working inside `backend/`.
   stays out too — the one exception is `TrackOrderController` /
   `OrderStatusUpdated`, which carry the buyer's own contact **masked**
   via `App\Support\ContactMask` plus the customer-facing money they saw
-  at checkout (`payment_method`/`selling_price`/`voucher_discount`/
-  `transaction_fee`), per ADR-065. `standard_selling_price` / profit /
+  at checkout (`payment_method` and the `*_money` objects from
+  `CustomerOrderPayload`, in the currency charged; ADR-065, ADR-154). `standard_selling_price` / profit /
   `payment_ref` are still never exposed there. A login order's
   `player_id` is half the customer's game login (ADR-125): any surface a
   non-admin sees (customer, affiliate, WhatsApp) shows

@@ -3716,3 +3716,17 @@ The post-release log check found five `Data too long for column 'checkout_url'` 
 - **Who was affected:** the customer was never sent to a payment page, so they were not charged. Attempt 49 stays `pending` with no link, as history. It was the only Curlec membership attempt since Curlec went live on 2026-12-11.
 - **Why only these two columns:** `CurlecGateway` returns a `url` hand-off's target as-is (`PaymentHandoff::actionUrl()`), and an order never stores it. Only membership checkout and the reseller wallet top-up (`wallet_topup_attempts.checkout_url`, also 255, no Curlec attempt yet) store a gateway URL. Every other column that holds one (`payment_handoffs.target`, `hitpay_direct_links.direct_link_url`) was already `text`. Gateway references are short ids.
 - **The fix:** both columns become `text` (migration `2026_12_16_110000`). `GatewayUrlColumnsTest` asserts the column type of every column that holds a gateway URL, because sqlite never enforces a varchar length, so saving a long URL in a test proves nothing. Without the migration, 2 of its 3 cases fail.
+
+## 2026-12-15 — Item 226 step 2: the backend drops the old ringgit keys from the customer API (§16 item 226, ADR-154 decision 2)
+
+Step 1 reached `main` in #1085, so the contract half of expand/contract went in. The customer API now carries its amounts only as `{minor, currency, display}` objects:
+
+- **Order status** (`CustomerOrderPayload`: Track Order, `checkPayment`, the `OrderStatusUpdated` broadcast, the reseller bot's status reply): `selling_price`, `voucher_discount`, `promo_discount`, `transaction_fee` and `final_amount` are gone. The bot's status reply never read them.
+- **Checkout result**: `final_amount` is gone, `final_amount_money` stays.
+- **Checkout preview**: the seven `*_sen` keys are gone. `member_discount_percent` and `channel_allowed` stay.
+- **Voucher preview**: `selling_price`, `discount` and `remaining_after` are gone.
+
+Not touched: the catalog's `price_from_sen` / `selling_price_sen` / `member_price_sen` (PR 7), membership and Joki prices (MYR-only APIs), and every admin endpoint. The e2e specs already took `final_amount` from the admin order detail, so only the checkout response's type moved to `final_amount_money`.
+
+Before the edit, a grep of `storefront/src`, `reseller/`, `admin/` and `e2e/` found no reader of the dropped keys. The tests that asserted them now assert `*_money.minor`. The Track Order test and `CustomerMoneyAndQrTest` assert the old keys are absent.
+
