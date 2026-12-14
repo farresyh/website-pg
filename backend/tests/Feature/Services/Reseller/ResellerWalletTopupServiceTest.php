@@ -65,10 +65,14 @@ class ResellerWalletTopupServiceTest extends TestCase
     {
         $gateway = new class($succeeds) implements PaymentGateway
         {
+            public ?PaymentRequest $received = null;
+
             public function __construct(private readonly bool $succeeds) {}
 
             public function createPayment(PaymentRequest $request): PaymentResponse
             {
+                $this->received = $request;
+
                 return $this->succeeds
                     ? PaymentResponse::success([
                         'payment_request_id' => 'pr-'.$request->referenceId,
@@ -99,7 +103,10 @@ class ResellerWalletTopupServiceTest extends TestCase
         };
 
         $this->app->bind('payment-gateway.chip', fn () => $gateway);
+        $this->gateway = $gateway;
     }
+
+    private PaymentGateway $gateway;
 
     public function test_initiate_rejects_an_amount_below_the_minimum(): void
     {
@@ -123,6 +130,19 @@ class ResellerWalletTopupServiceTest extends TestCase
         $this->assertNotNull($attempt->checkout_url);
         $this->assertStringStartsWith('WT-', $attempt->reference);
         $this->assertSame('chip', $attempt->gateway); // ADR-022 2026-11-14 addendum: stamped from the method row
+    }
+
+    /** ADR-022 2026-12-14 second addendum, decision 2: the method's window is the attempt's and the gateway's. */
+    public function test_the_attempt_expires_at_the_methods_window_and_the_gateway_is_told_the_same(): void
+    {
+        $this->freezeSecond();
+        $this->bindGateway();
+        PaymentMethod::query()->where('channel_code', 'fpx')->update(['payable_minutes' => 15]);
+
+        $attempt = app(ResellerWalletTopupService::class)->initiate($this->reseller(), 5000, 'fpx', []);
+
+        $this->assertEquals(now()->addMinutes(15), $attempt->expires_at);
+        $this->assertEquals($attempt->expires_at, $this->gateway->received->payableUntil);
     }
 
     public function test_initiate_rejects_a_second_attempt_while_one_is_already_pending(): void

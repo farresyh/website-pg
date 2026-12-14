@@ -14,6 +14,7 @@ use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
 use App\Services\Payment\HitPay\HitPayCredentials;
 use App\Services\Payment\PaymentGatewayCredentials;
+use App\Services\Pricing\FeeRounding;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
@@ -288,12 +289,17 @@ class HitPayWebhookControllerTest extends TestCase
                 return true;
             }
 
+            public function reportsExpiry(): bool
+            {
+                return true;
+            }
+
             public function webhookDisablesAfterFailures(): bool
             {
                 return true;
             }
 
-            public function feeRounding(): \App\Services\Pricing\FeeRounding
+            public function feeRounding(): FeeRounding
             {
                 return $this->real->feeRounding();
             }

@@ -32,6 +32,10 @@ export interface PaymentMethod {
   offered_storefront: boolean;
   offered_membership: boolean;
   offered_reseller_topup: boolean;
+  /** ADR-022 2026-12-14 second addendum, decision 1: how long a payment on this method may be paid. */
+  payable_minutes: number;
+  /** How long its QR lives when we show it ourselves; null = not shown as our QR (storefront only, decision 9). */
+  qr_lifetime_seconds: number | null;
 }
 
 export type PaymentSurfaceField = "offered_storefront" | "offered_membership" | "offered_reseller_topup";
@@ -73,6 +77,13 @@ export function updatePaymentMethodFee(id: number, percentageRate: number, flatF
   return apiFetch<PaymentMethod>(`/api/middleware/payment-methods/${id}/fee`, {
     method: "PATCH",
     body: { percentage_rate: percentageRate, flat_fee_minor: flatFeeMinor, min_order_minor: minOrderMinor },
+  });
+}
+
+export function updatePaymentMethodWindow(id: number, payableMinutes: number, qrLifetimeSeconds: number | null) {
+  return apiFetch<PaymentMethod>(`/api/middleware/payment-methods/${id}/window`, {
+    method: "PATCH",
+    body: { payable_minutes: payableMinutes, qr_lifetime_seconds: qrLifetimeSeconds },
   });
 }
 

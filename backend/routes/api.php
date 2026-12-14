@@ -1339,6 +1339,7 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::patch('/{payment_method}/status', [PaymentMethodController::class, 'updateStatus']);
         Route::patch('/{payment_method}/fee', [PaymentMethodController::class, 'updateFee']);
         Route::patch('/{payment_method}/surfaces', [PaymentMethodController::class, 'updateSurfaces']);
+        Route::patch('/{payment_method}/window', [PaymentMethodController::class, 'updateWindow']);
         Route::post('/{payment_method}/test', [PaymentMethodController::class, 'test']);
     });
 

@@ -49,9 +49,7 @@ final class PaymentReconciliationService
             return ['outcome' => null, 'applied' => false, 'lookup_succeeded' => false, 'data' => null, 'error_code' => 'no_payment_gateway', 'error_message' => 'Order has no payment_gateway recorded.'];
         }
 
-        $gateway = $this->gatewayFactory->make($order->payment_gateway);
-
-        $payment = $gateway->getPayment($order->payment_ref);
+        $payment = $this->gatewayFactory->lookup($order->payment_gateway, $order->payment_ref, $order->payment_expires_at);
 
         if (! $payment->success) {
             Log::warning('Payment reconciliation: gateway lookup failed', [

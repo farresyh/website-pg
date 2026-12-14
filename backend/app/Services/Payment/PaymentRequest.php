@@ -2,6 +2,8 @@
 
 namespace App\Services\Payment;
 
+use Carbon\CarbonInterface;
+
 /**
  * Canonical outgoing payment request. The amount is a Charge in its own
  * currency's minor units (ADR-154 2026-12-14 addendum) — each gateway
@@ -15,6 +17,11 @@ final class PaymentRequest
         public readonly Charge $charge,
         public readonly string $country,
         public readonly string $channelCode,
+        // ADR-022 2026-12-14 second addendum, decision 2: set once by the
+        // caller from the method row (`PaymentMethod::payableUntil()`); every
+        // adapter sends it as the gateway's own expiry. Required, so a caller
+        // that forgets fails rather than falling back to a default.
+        public readonly CarbonInterface $payableUntil,
         public readonly array $channelProperties = [],
         public readonly ?string $description = null,
         public readonly array $metadata = [],

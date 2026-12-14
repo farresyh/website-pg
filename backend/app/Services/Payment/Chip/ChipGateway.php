@@ -13,7 +13,6 @@ use App\Services\Payment\PaymentWebhookEvent;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
@@ -128,10 +127,9 @@ final class ChipGateway implements PaymentGateway
             'reference' => $request->referenceId,
             // ADR-110 PR-A decision 2 — top-level per CHIP's own
             // PurchaseBody schema (`due_strict` above is the only
-            // due-related field nested under `purchase`). The one payable
-            // window (ADR-022 2026-12-04 addendum, decision 8), applied to
-            // every PaymentRequest caller alike.
-            'due' => Carbon::now()->addMinutes((int) config('services.payment.payable_minutes'))->timestamp,
+            // due-related field nested under `purchase`). The caller's payment
+            // window (ADR-022 2026-12-14 second addendum, decision 2).
+            'due' => $request->payableUntil->getTimestamp(),
             // Server-to-server paid notification (ADR-022 2026-09-04
             // addendum). `success_redirect`/`failure_redirect` below are
             // only the customer's browser landing — never trusted to move

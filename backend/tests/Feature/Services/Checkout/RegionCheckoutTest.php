@@ -39,6 +39,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use LogicException;
 use RuntimeException;
+use Tests\Feature\Services\Payment\PaymentWindowTest;
 use Tests\TestCase;
 
 /**
@@ -171,6 +172,20 @@ class RegionCheckoutTest extends TestCase
         $this->assertTrue($order->expectedCharge()->equals(new Charge('SGD', 336)));
         $this->assertTrue($gateway->received->charge->equals(new Charge('SGD', 336)));
         $this->assertSame('SG', $gateway->received->country);
+    }
+
+    /** ADR-022 2026-12-14 second addendum, decisions 1–3: PayNow's own 10-minute window, sent and kept. */
+    public function test_the_payment_window_comes_from_the_method_and_is_kept_on_the_order(): void
+    {
+        $this->freezeSecond();
+        PaymentWindowTest::qrMethod('paynow_a', 'SGD', 10, 480);
+        $this->quote('SGD', self::SGD_PER_MYR);
+        $gateway = $this->gateway();
+
+        $order = Order::query()->findOrFail($this->service()->initiate($this->request(), $gateway)->id);
+
+        $this->assertEquals(now()->addMinutes(10), $gateway->received->payableUntil);
+        $this->assertEquals(now()->addMinutes(10), $order->payment_expires_at);
     }
 
     public function test_the_preview_shows_exactly_what_checkout_charges(): void

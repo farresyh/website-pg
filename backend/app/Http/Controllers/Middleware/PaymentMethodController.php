@@ -7,6 +7,7 @@ use App\Http\Controllers\PaymentMethodCatalogController;
 use App\Http\Requests\Middleware\UpdatePaymentMethodFeeRequest;
 use App\Http\Requests\Middleware\UpdatePaymentMethodStatusRequest;
 use App\Http\Requests\Middleware\UpdatePaymentMethodSurfacesRequest;
+use App\Http\Requests\Middleware\UpdatePaymentMethodWindowRequest;
 use App\Models\PaymentMethod;
 use App\Services\Payment\Charge;
 use App\Services\Payment\PaymentCustomer;
@@ -118,6 +119,20 @@ class PaymentMethodController extends Controller
     }
 
     /**
+     * The payment window and the QR's life (ADR-022 2026-12-14 second
+     * addendum, decision 1). A QR method is offered on the storefront only
+     * (decision 9, read in `PaymentMethod::scopeShowableOn()`).
+     */
+    public function updateWindow(UpdatePaymentMethodWindowRequest $request, PaymentMethod $paymentMethod): JsonResponse
+    {
+        $paymentMethod->update($request->validated());
+        Cache::forget(self::CACHE_KEY);
+        PaymentMethodCatalogController::forgetCache();
+
+        return response()->json($paymentMethod);
+    }
+
+    /**
      * Fires a real, harmless payment request for this specific channel
      * (harmless in the sense PAY-4 already establishes: no card data
      * touches us, and a created-but-never-completed payment request
@@ -147,6 +162,7 @@ class PaymentMethodController extends Controller
             charge: Charge::myr(100),
             country: 'MY',
             channelCode: $paymentMethod->channel_code,
+            payableUntil: PaymentMethod::payableUntil($paymentMethod->channel_code),
             channelProperties: $channelProperties,
             description: "Payment Methods channel test: {$paymentMethod->channel_code}",
             customer: new PaymentCustomer(

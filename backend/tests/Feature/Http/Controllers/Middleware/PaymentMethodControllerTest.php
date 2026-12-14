@@ -252,6 +252,36 @@ class PaymentMethodControllerTest extends TestCase
         $this->patchJson("/api/middleware/payment-methods/{$paymentMethod->id}/fee", ['percentage_rate' => 1.0, 'flat_fee_minor' => 0, 'min_order_minor' => -1])->assertUnprocessable();
     }
 
+    /** ADR-022 2026-12-14 second addendum, decision 1: the window and the QR's life, the QR ending first. */
+    public function test_update_window_sets_the_window_and_a_qr_that_ends_before_it(): void
+    {
+        $this->actingAsAdmin();
+        $method = $this->paymentMethod();
+        $url = "/api/middleware/payment-methods/{$method->id}/window";
+
+        $this->patchJson($url, ['payable_minutes' => 10, 'qr_lifetime_seconds' => 480])->assertOk()
+            ->assertJsonPath('payable_minutes', 10)->assertJsonPath('qr_lifetime_seconds', 480);
+        $this->patchJson($url, ['payable_minutes' => 20, 'qr_lifetime_seconds' => null])->assertOk();
+        $this->assertSame([20, null], [$method->fresh()->payable_minutes, $method->fresh()->qr_lifetime_seconds]);
+
+        $this->patchJson($url, ['payable_minutes' => 6, 'qr_lifetime_seconds' => 360])->assertJsonValidationErrors('qr_lifetime_seconds');
+        $this->patchJson($url, ['payable_minutes' => 4, 'qr_lifetime_seconds' => null])->assertJsonValidationErrors('payable_minutes');
+        $this->patchJson($url, ['payable_minutes' => 121, 'qr_lifetime_seconds' => null])->assertJsonValidationErrors('payable_minutes');
+        $this->patchJson($url, ['payable_minutes' => 30, 'qr_lifetime_seconds' => 59])->assertJsonValidationErrors('qr_lifetime_seconds');
+        $this->assertSame(20, $method->fresh()->payable_minutes);
+    }
+
+    public function test_the_public_listing_never_shows_the_window(): void
+    {
+        $this->paymentMethod(['is_active' => true, 'payable_minutes' => 10, 'qr_lifetime_seconds' => 480]);
+
+        $row = $this->getJson('/api/catalog/payment-methods')->assertOk()->json('0');
+
+        $this->assertNotNull($row);
+        $this->assertArrayNotHasKey('payable_minutes', $row);
+        $this->assertArrayNotHasKey('qr_lifetime_seconds', $row);
+    }
+
     public function test_test_action_records_success(): void
     {
         $this->actingAsAdmin();

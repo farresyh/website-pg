@@ -145,7 +145,7 @@ class ReconcilePendingWalletTopupsCommand extends Command
             return;
         }
 
-        $payment = $gatewayFactory->make($attempt->gateway)->getPayment($attempt->chip_payment_ref);
+        $payment = $gatewayFactory->lookup($attempt->gateway, $attempt->chip_payment_ref, $attempt->expires_at);
 
         if (! $payment->success) {
             Log::warning('Wallet top-up reconciliation: gateway lookup failed', [

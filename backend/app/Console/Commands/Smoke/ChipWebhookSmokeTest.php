@@ -97,6 +97,7 @@ class ChipWebhookSmokeTest extends Command
             charge: Charge::myr($package->standard_selling_price),
             country: 'MY',
             channelCode: 'fpx',
+            payableUntil: now()->addMinutes((int) config('services.payment.payable_minutes')),
             channelProperties: [
                 'success_return_url' => 'https://example.com/checkout/success',
                 'failure_return_url' => 'https://example.com/checkout/failure',

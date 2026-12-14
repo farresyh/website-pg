@@ -3613,3 +3613,13 @@ The admin dashboard's Queue chip showed "7 failed jobs". It counts `failed_jobs`
 **Corrected.** Reverb has been live in production since 2026-09-04 (build-log-archive); `OrderStatusTracker`'s "Reverb is still deferred" comment predates it and goes in 4c-2. A session assertion that Reverb was not live was wrong.
 
 **Mockup.** The founder reviewed a canvas of the QR flow (Review, QR card, Paid on the real tracker, Expired, desktop); the Paid screen was redrawn from `OrderStatusTracker`'s source.
+
+## 2026-12-15 — PR 4c-1a: a payment window per method, for every gateway (ADR-022 2026-12-14 second addendum, 2026-12-15 build notes; §16 item 117)
+
+**What shipped.** `payment_methods.payable_minutes` (default 30) and `qr_lifetime_seconds`; PayNow 10 minutes / 480 s and QR Ph 6 minutes / 300 s by migration, every other row unchanged at 30. `PaymentRequest::$payableUntil` is required and set by each caller from the method row (`PaymentMethod::payableUntil()`, found even when switched off): checkout, membership, wallet top-up (its `expires_at`), the Middleware Test and the CHIP smoke commands. CHIP sends it as `due`, HitPay as `expires_after` in whole minutes; no adapter reads the config. Orders and membership attempts keep `payment_expires_at` (Pending rows backfilled); the sweeps select by it, and a row without one falls back to `created_at` + 30. `PaymentGatewayFactory::lookup()` ends an unpaid payment at its window for a gateway that never reports expiry (Curlec, `reportsExpiry()` false); an authorized payment is in progress and is left alone. A QR method is offered on the storefront only, enforced in the read scope. Middleware → Payment Methods has a Payment window column (`PATCH …/window`).
+
+**Why.** PayNow's request must end at 10 minutes and QR Ph's at 6, and one global 30 minutes was read in five places (ADR-022 2026-12-14 second addendum).
+
+**Verified.** Full backend suite 4956/4956 (with a 3G memory limit; the 512M OOM predates this). New `PaymentWindowTest` (lookup per gateway, in-progress, window from the row, QR storefront-only, sweep selection and an end-to-end sweep that fails a Curlec order at its window). A mutation that skips the expiry rule fails it. Admin `tsc` and lint clean. Dev DB backed up and migrated (PayNow 10/480, QR Ph 6/300, no Pending row left without a window).
+
+**Gotcha.** The 2026-12-14 HitPay rows are written only where methods already exist (production), so tests create their own QR rows (`PaymentWindowTest::qrMethod()`).

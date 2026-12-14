@@ -34,12 +34,12 @@ class ReconcilePendingPaymentsCommand extends Command
 {
     public function handle(PaymentReconciliationService $reconciliation): int
     {
-        $pendingAfterMinutes = (int) config('services.payment.payable_minutes');
         $flagAfterHours = (int) config('services.payment_reconciliation.flag_after_hours');
 
+        // ADR-022 2026-12-14 second addendum, decision 3: once the order's own window has passed.
         $orders = Order::query()
             ->where('payment_status', PaymentStatus::Pending->value)
-            ->where('created_at', '<=', now()->subMinutes($pendingAfterMinutes))
+            ->pastPaymentWindow()
             ->whereNotNull('payment_ref')
             ->get();
 

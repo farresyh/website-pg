@@ -421,18 +421,18 @@ return [
         'privacy_contact' => env('ONBOARDING_PRIVACY_CONTACT', 'business@pekangame.com'),
     ],
 
-    // ADR-022 2026-12-04 addendum, decision 8: how long a customer has to
-    // pay, the one value for every gateway. Each adapter sends it as its
-    // own expiry (CHIP `due`), a wallet top-up's `expires_at` uses it, and
-    // the order and membership sweeps first ask the gateway once it has
-    // passed.
+    // How long a customer has to pay when no payment method row says
+    // otherwise. Each method sets its own window in Middleware
+    // (`payment_methods.payable_minutes`, ADR-022 2026-12-14 second
+    // addendum, decision 1); this is the fallback for a channel with no row
+    // and for a record written before `payment_expires_at` existed.
     'payment' => [
         'payable_minutes' => (int) env('PAYMENT_PAYABLE_MINUTES', 30),
     ],
 
     // ADR-021 (PAY-3) — ReconcilePendingPaymentsCommand's own thresholds.
     // The sweep asks the gateway about a payment_status=pending order only
-    // once `payment.payable_minutes` has passed (a checkout from 30 seconds
+    // once its own `payment_expires_at` has passed (a checkout from 30 seconds
     // ago just hasn't had its webhook arrive yet — not a real gap).
     // flag_after_hours: the fallback safety-net cap — no terminal
     // answer from the gateway after this long means "flag for admin
@@ -445,7 +445,7 @@ return [
 
     // ADR-068 decision 10 / S16 — the self-serve membership-subscription
     // equivalent of payment_reconciliation above. A pending
-    // membership_checkout_attempts row older than `payment.payable_minutes`
+    // membership_checkout_attempts row past its `payment_expires_at`
     // is checked against the gateway; one still not paid after
     // `expire_after_hours` is marked `expired` (abandoned).
     'membership_reconciliation' => [
@@ -456,7 +456,7 @@ return [
     // self-serve wallet-top-up equivalent of payment_reconciliation
     // above. Unlike a membership attempt (soft expire_after_hours), a
     // WalletTopupAttempt already carries its own hard expires_at
-    // (decision 8, `payment.payable_minutes`) — this command's own "expire" branch acts
+    // (its payment method's window) — this command's own "expire" branch acts
     // on that column directly, no separate expire-after config needed.
     // pending_after_minutes is shorter than the payable window (a top-up
     // is polled inside its window, not only after it) — long enough

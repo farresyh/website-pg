@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToAffiliate;
+use App\Models\Concerns\HasPaymentWindow;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
@@ -31,6 +32,8 @@ class Order extends Model
 
     /** @use HasFactory<OrderFactory> */
     use HasFactory;
+
+    use HasPaymentWindow;
 
     /** ADR-134 decision 13: what this order's cost and profit rest on — the market mid-rate (orders before ADR-134) or the deposit's landed cost. */
     public const COST_RATE_MARKET = 'market';
@@ -88,6 +91,7 @@ class Order extends Model
         'charge_voucher_minor',
         'charge_fee_minor',
         'charge_amount_minor',
+        'payment_expires_at',
         'platform_profit',
         'affiliate_profit',
         'real_cost_price_sen',
@@ -132,6 +136,7 @@ class Order extends Model
         'charge_voucher_minor' => 'integer',
         'charge_fee_minor' => 'integer',
         'charge_amount_minor' => 'integer',
+        'payment_expires_at' => 'datetime',
         'platform_profit' => 'integer',
         'affiliate_profit' => 'integer',
         'real_cost_price_sen' => 'integer',

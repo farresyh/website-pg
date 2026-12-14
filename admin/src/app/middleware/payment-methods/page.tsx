@@ -33,6 +33,7 @@ import {
   listPaymentMethods,
   updatePaymentMethodStatus,
   updatePaymentMethodFee,
+  updatePaymentMethodWindow,
   updatePaymentMethodSurfaces,
   testPaymentMethod,
   feeLimitsSummary,
@@ -118,6 +119,69 @@ function FeeCell({
   );
 }
 
+/**
+ * ADR-022 2026-12-14 second addendum, decision 1: the payment window
+ * (5–120 minutes) and, for a method shown as our own QR, the QR's life in
+ * seconds, which must end before the window. Empty QR = not a QR method.
+ */
+function WindowCell({
+  method,
+  onUpdate,
+}: {
+  method: PaymentMethod;
+  onUpdate: (payableMinutes: number, qrLifetimeSeconds: number | null) => Promise<void>;
+}) {
+  const [minutes, setMinutes] = useState(String(method.payable_minutes));
+  const [qrSeconds, setQrSeconds] = useState(method.qr_lifetime_seconds === null ? "" : String(method.qr_lifetime_seconds));
+  const [saving, setSaving] = useState(false);
+
+  async function handleUpdate() {
+    const payableMinutes = parseInt(minutes, 10);
+    const qrLifetimeSeconds = qrSeconds.trim() === "" ? null : parseInt(qrSeconds, 10);
+    if (!Number.isFinite(payableMinutes)) return;
+    if (qrLifetimeSeconds !== null && !Number.isFinite(qrLifetimeSeconds)) return;
+
+    setSaving(true);
+    try {
+      await onUpdate(payableMinutes, qrLifetimeSeconds);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="flex items-center gap-1.5">
+      <label className="flex items-center gap-1 text-xs text-ink-subtle" title="How long the customer has to pay, 5–120 minutes.">
+        <input
+          type="text"
+          inputMode="numeric"
+          aria-label={`${method.label}: payment window in minutes`}
+          value={minutes}
+          onChange={(e) => setMinutes(e.target.value)}
+          className="h-9 w-12 rounded-lg border border-border-control bg-surface px-2 text-sm text-ink"
+        />
+        min
+      </label>
+      <label className="ml-2 flex items-center gap-1 text-xs text-ink-subtle" title="Our own QR's life in seconds, 60–1800, ending before the window. Empty = not a QR method.">
+        QR
+        <input
+          type="text"
+          inputMode="numeric"
+          aria-label={`${method.label}: QR life in seconds`}
+          value={qrSeconds}
+          placeholder="—"
+          onChange={(e) => setQrSeconds(e.target.value)}
+          className="h-9 w-14 rounded-lg border border-border-control bg-surface px-2 text-sm text-ink"
+        />
+        s
+      </label>
+      <Button size="small" disabled={saving} onClick={handleUpdate}>
+        {saving ? "…" : "Save"}
+      </Button>
+    </div>
+  );
+}
+
 export default function PaymentMethodsPage() {
   const router = useRouter();
   const session = useClientSession();
@@ -162,6 +226,17 @@ export default function PaymentMethodsPage() {
       list.mutate((prev) => prev.map((m) => (m.id === method.id ? { ...m, ...updated } : m)));
     } catch (err) {
       notify.error("Could not update fee", err instanceof ApiError ? err.message : "Action failed.");
+    }
+  }
+
+  async function handleUpdateWindow(method: PaymentMethod, payableMinutes: number, qrLifetimeSeconds: number | null) {
+    if (!session) return;
+    try {
+      const updated = await updatePaymentMethodWindow(method.id, payableMinutes, qrLifetimeSeconds);
+      notify.success("Payment window updated");
+      list.mutate((prev) => prev.map((m) => (m.id === method.id ? { ...m, ...updated } : m)));
+    } catch (err) {
+      notify.error("Could not update the payment window", err instanceof ApiError ? err.message : "Action failed.");
     }
   }
 
@@ -236,6 +311,7 @@ export default function PaymentMethodsPage() {
                     <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Channel</DataTableTHeadCell>
                     <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Offered on</DataTableTHeadCell>
                     <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Fee</DataTableTHeadCell>
+                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Payment window</DataTableTHeadCell>
                     <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Last Test</DataTableTHeadCell>
                     <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Actions</DataTableTHeadCell>
                   </DataTableTHeadRow>
@@ -256,16 +332,22 @@ export default function PaymentMethodsPage() {
                         </DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm">
                           <div className="flex flex-col gap-1.5">
-                            {PAYMENT_SURFACES.map(({ field, label }) => (
-                              <label key={field} className="flex items-center gap-2 whitespace-nowrap text-theme-xs text-ink-muted">
-                                <Switch
-                                  checked={method[field]}
-                                  onChange={() => handleToggleSurface(method, field)}
-                                  ariaLabel={`${method.label}: offered on ${label}`}
-                                />
-                                {label}
-                              </label>
-                            ))}
+                            {PAYMENT_SURFACES.map(({ field, label }) => {
+                              // Decision 9: a QR method is offered on the storefront only, whatever the switch says.
+                              const qrOnly = method.qr_lifetime_seconds !== null && field !== "offered_storefront";
+                              return (
+                                <label key={field} className="flex items-center gap-2 whitespace-nowrap text-theme-xs text-ink-muted">
+                                  <Switch
+                                    checked={method[field] && !qrOnly}
+                                    disabled={qrOnly}
+                                    onChange={() => handleToggleSurface(method, field)}
+                                    ariaLabel={`${method.label}: offered on ${label}`}
+                                  />
+                                  {label}
+                                  {qrOnly && <span className="text-ink-subtle">(QR: storefront only)</span>}
+                                </label>
+                              );
+                            })}
                           </div>
                         </DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm">
@@ -273,6 +355,13 @@ export default function PaymentMethodsPage() {
                             key={`${method.id}-${method.percentage_rate}-${method.flat_fee_minor}-${method.min_order_minor}`}
                             method={method}
                             onUpdate={(percentageRate, flatFeeMinor, minOrderMinor) => handleUpdateFee(method, percentageRate, flatFeeMinor, minOrderMinor)}
+                          />
+                        </DataTableCell>
+                        <DataTableCell className="px-5 py-4 text-theme-sm">
+                          <WindowCell
+                            key={`${method.id}-${method.payable_minutes}-${method.qr_lifetime_seconds}`}
+                            method={method}
+                            onUpdate={(payableMinutes, qrLifetimeSeconds) => handleUpdateWindow(method, payableMinutes, qrLifetimeSeconds)}
                           />
                         </DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">

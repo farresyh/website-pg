@@ -5,6 +5,7 @@ namespace App\Services\Checkout;
 use App\Jobs\FulfillOrderJob;
 use App\Models\Membership;
 use App\Models\Order;
+use App\Models\PaymentMethod;
 use App\Services\Campaign\CampaignService;
 use App\Services\Campaign\PromoCustomer;
 use App\Services\Campaign\PromoQuote;
@@ -367,11 +368,15 @@ final class CheckoutService
             $channelProperties['failure_return_url'] = $orderStatusUrl;
         }
 
+        // ADR-022 2026-12-14 second addendum, decision 2: the window starts with the request.
+        $payableUntil = PaymentMethod::payableUntil($channelCode);
+
         $payment = $gateway->createPayment(new PaymentRequest(
             referenceId: $order->order_number,
             charge: $order->expectedCharge(),
             country: $order->region,
             channelCode: $channelCode,
+            payableUntil: $payableUntil,
             channelProperties: $channelProperties,
             // Item 39 (2026-09-27 money-critical audit): the order_number
             // is already carried separately as `reference` above — this is
@@ -400,6 +405,7 @@ final class CheckoutService
 
         $order->update([
             'payment_ref' => $payment->data['payment_request_id'] ?? null,
+            'payment_expires_at' => $payableUntil,
         ]);
 
         return $order;
