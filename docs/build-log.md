@@ -3583,3 +3583,5 @@ The admin dashboard's Queue chip showed "7 failed jobs". It counts `failed_jobs`
 
 **Built** (in PR 4a, #1075): mode `qr` for `paynow_a` and `qrph_a`; the QR kept as a `PaymentHandoff` of kind `qr`, returned by `getPayment()`; action `PRESENT_TO_CUSTOMER / QR_STRING`; no QR fails the create. The page itself is 4c.
 
+**HitPay's answer (2026-12-14, same day, by email).** PayNow's QR is payable for about 500 seconds from generation, fixed (not the request's window: our probe's 10-minute request made its expiry look tied to the request). QR Ph's for 5 minutes. A QR cannot be regenerated for a request; a new QR is a new request, and the old one can be deleted. HitPay's advice: create the QR only when the customer is ready to pay, show our own countdown, confirm by the `payment_request.completed` webhook. The daily rate probe and QR Ph refunds are still with their team. ADR-022's 2026-12-14 addendum is corrected: a `qr` method's request will expire a little after its QR (PayNow 10 minutes, QR Ph 6), built in 4c.
+

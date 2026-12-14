@@ -945,7 +945,7 @@ before building.
      - [x] HitPay: our account creates requests in SGD (PayNow) and PHP (QR Ph, GCash); GCash has a direct link, PayNow and QR Ph run on HitPay's page (probe, build-log 2026-12-13)
      - [x] the daily quote's source: HitPay's own rate by a daily probe, priced × 1.01, valid for HitPay's day (ADR-154 2026-12-13 quote addendum)
      - [x] PayNow and QR Ph as our own QR, never HitPay's page; an expired QR starts a new order (ADR-022 2026-12-14 addendum)
-     - [ ] HitPay to confirm the QR lifetimes: PayNow's QR ends 100 s before its request; QR Ph's `05 = 300` is 5 minutes
+     - [x] HitPay confirmed the QR lifetimes (2026-12-14): PayNow about 500 s, QR Ph 5 minutes, fixed; no new QR for the same request (ADR-022 2026-12-14 addendum)
      - [ ] HitPay still to answer: is the daily probe acceptable (the probe ships off until then), the currency of `fixed_fee` / `discount_fee` on an SGD or PHP charge, QR Ph refunds
      - [ ] decision 15 (settlement fields, FX line) released before the first real SG or PH order: `HitPayPayoutSource` refuses a non-MYR charge
      - [x] PR 4 scoped and code-traced: 4a charge on the wire, 4b checkout and booking, 4c display; decision 13's identity corrected; no member price or voucher abroad until PR 5 (ADR-154 2026-12-14 addendum)
