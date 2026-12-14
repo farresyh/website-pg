@@ -13,7 +13,7 @@ import { previewVoucher, type VoucherPreviewResult } from "@/lib/vouchers";
 import { rememberedPromoCode } from "@/lib/promo";
 import type { CheckoutTotalPreview } from "@/lib/checkout";
 import type { Game, GamePackage } from "@/lib/catalog";
-import { formatMoney, toMinor } from "@/lib/money";
+import { formatIn, formatMoney, moneyOr, toMinor } from "@/lib/money";
 
 interface ReviewModalProps {
   open: boolean;
@@ -322,10 +322,14 @@ export default function ReviewModal({
   // CheckoutTotalService breakdown, including the transaction fee) is
   // still loading — `preview.selling_price_sen` is already correctly
   // member-aware once it lands, no need to re-derive it here.
-  const isMemberPrice = pkg.memberPricePersonalized === true && pkg.memberPriceRm != null;
-  const fallbackBaseRm = isMemberPrice ? pkg.memberPriceRm! : pkg.priceRm;
-  const fallbackDiscountRm = (appliedVoucher?.result.discount ?? 0) / 100;
-  const fallbackPayableRm = Math.max(0, fallbackBaseRm - fallbackDiscountRm);
+  // ADR-154 2026-12-14 4c addendum: every amount below is in minor units of
+  // one currency, the one charged (the preview's, else the package's).
+  const currency = preview?.final_amount_money?.currency ?? pkg.price.currency;
+  const show = (minor: number) => formatIn(currency, minor);
+  const isMemberPrice = pkg.memberPricePersonalized === true && pkg.memberPrice != null;
+  const fallbackBase = isMemberPrice ? pkg.memberPrice!.minor : pkg.price.minor;
+  const fallbackDiscount = appliedVoucher?.result.discount ?? 0;
+  const fallbackPayable = Math.max(0, fallbackBase - fallbackDiscount);
 
   // Bug fix, 2026-08-30: the old "Total" here was `package price -
   // voucher discount`, silently missing the transaction fee the real
@@ -333,8 +337,8 @@ export default function ReviewModal({
   // comment. `preview` carries the real, fee-inclusive breakdown;
   // falls back to the old package-only math only while a fresh preview
   // hasn't landed yet (e.g. right after applying a voucher).
-  const packagePriceRm = preview ? preview.selling_price_sen / 100 : fallbackBaseRm;
-  const transactionFeeRm = preview ? preview.transaction_fee_sen / 100 : null;
+  const packagePrice = preview ? moneyOr(preview.selling_price_money, preview.selling_price_sen).minor : fallbackBase;
+  const transactionFee = preview ? moneyOr(preview.transaction_fee_money, preview.transaction_fee_sen).minor : null;
 
   // Quota transparency (2026-09-20): the real, authoritative signal that
   // this order fell back to standard price — `member_discount_percent`
@@ -356,19 +360,19 @@ export default function ReviewModal({
   // a partial one (a full one never exceeds it), so say where it stops.
   const memberPriceStopsAtQuota =
     chargedAsMember && promoCode === null && preview !== null && quotaRemainingRm != null
-      && preview.selling_price_sen / 100 > quotaRemainingRm;
-  const voucherDiscountRm = preview ? preview.voucher_discount_sen / 100 : fallbackDiscountRm;
+      && packagePrice > toMinor(quotaRemainingRm);
+  const voucherDiscount = preview ? moneyOr(preview.voucher_discount_money, preview.voucher_discount_sen).minor : fallbackDiscount;
   // ADR-118 V4: the customer sees the RM saved, never the percentage.
-  const promoSavedRm = preview && promoCode ? preview.promo_discount_sen / 100 : 0;
-  const nightMarketSavedRm = preview && nightMarket ? preview.night_market_saving_sen / 100 : 0;
+  const promoSaved = preview && promoCode ? moneyOr(preview.promo_discount_money, preview.promo_discount_sen).minor : 0;
+  const nightMarketSaved = preview && nightMarket ? moneyOr(preview.night_market_saving_money, preview.night_market_saving_sen).minor : 0;
   const promoChecking = promoCode !== null && preview === null && !previewFailed;
   // Decision 4 + the founder's option (a): a promo prices at the standard
   // price, never on top of member pricing. When this member's own price is
   // lower than the code's, say so, so they can remove the code.
   const memberPriceBeatsPromo =
-    isMember && promoSavedRm > 0 && isMemberPrice && preview !== null
-      && pkg.memberPriceRm! < (preview.selling_price_sen - preview.promo_discount_sen) / 100;
-  const payableRm = preview ? preview.final_amount_sen / 100 : fallbackPayableRm;
+    isMember && promoSaved > 0 && isMemberPrice && preview !== null
+      && pkg.memberPrice!.minor < packagePrice - promoSaved;
+  const payable = preview ? moneyOr(preview.final_amount_money, preview.final_amount_sen).minor : fallbackPayable;
 
   return (
     <div
@@ -546,13 +550,13 @@ export default function ReviewModal({
                 {promoCode !== null && preview === null && previewFailed && (
                   <p className="mt-1.5 text-[12.5px] text-danger">Couldn&apos;t check this code. Check your connection, then remove it and apply it again.</p>
                 )}
-                {promoSavedRm > 0 && (
-                  <p className="mt-1.5 text-[12.5px] font-semibold text-primary-on-surface">You save {formatMoney(toMinor(promoSavedRm))}</p>
+                {promoSaved > 0 && (
+                  <p className="mt-1.5 text-[12.5px] font-semibold text-primary-on-surface">You save {show(promoSaved)}</p>
                 )}
                 {(promoHint ?? promoError) && <p className="mt-1.5 text-[12.5px] text-danger">{promoHint ?? promoError}</p>}
                 {memberPriceBeatsPromo && (
                   <p className="mt-1.5 text-[12.5px] text-on-surface-variant">
-                    Your member price ({formatMoney(toMinor(pkg.memberPriceRm!))}) is lower. A promo code uses the standard price, so remove it to pay the member price.
+                    Your member price ({pkg.memberPrice!.display}) is lower. A promo code uses the standard price, so remove it to pay the member price.
                   </p>
                 )}
               </>
@@ -574,24 +578,24 @@ export default function ReviewModal({
           {chargedAsMember && (
             <div className="flex items-center justify-between text-sm text-on-surface-variant">
               <span>Standard price</span>
-              <span className="line-through">{formatMoney(toMinor(pkg.priceRm))}</span>
+              <span className="line-through">{pkg.price.display}</span>
             </div>
           )}
-          {nightMarketSavedRm > 0 ? (
+          {nightMarketSaved > 0 ? (
             <>
-              <Row k="Package Price" v={formatMoney(toMinor(packagePriceRm + nightMarketSavedRm))} />
+              <Row k="Package Price" v={show(packagePrice + nightMarketSaved)} />
               <div className="flex items-center justify-between text-sm text-primary-on-surface">
                 <span>Night Market card</span>
-                <span>{formatMoney(-toMinor(nightMarketSavedRm))}</span>
+                <span>{show(-nightMarketSaved)}</span>
               </div>
             </>
           ) : (
-            <Row k={chargedAsMember ? "Member Price" : "Package Price"} v={formatMoney(toMinor(packagePriceRm))} />
+            <Row k={chargedAsMember ? "Member Price" : "Package Price"} v={show(packagePrice)} />
           )}
-          {promoSavedRm > 0 && (
+          {promoSaved > 0 && (
             <div className="flex items-center justify-between text-sm text-primary-on-surface">
               <span>Promo ({promoCode})</span>
-              <span>{formatMoney(-toMinor(promoSavedRm))}</span>
+              <span>{show(-promoSaved)}</span>
             </div>
           )}
           {!chargedAsMember && showMembershipUpsell && topTierMemberPriceRm !== null && (
@@ -618,16 +622,16 @@ export default function ReviewModal({
               </Link>
             </div>
           )}
-          {transactionFeeRm != null && <Row k="Transaction Fee" v={formatMoney(toMinor(transactionFeeRm))} />}
+          {transactionFee != null && <Row k="Transaction Fee" v={show(transactionFee)} />}
           {appliedVoucher && (
             <div className="flex items-center justify-between text-sm text-primary-on-surface">
               <span>Voucher Discount</span>
-              <span>{formatMoney(-toMinor(voucherDiscountRm))}</span>
+              <span>{show(-voucherDiscount)}</span>
             </div>
           )}
           <div className="flex items-center justify-between pt-1">
             <span className="text-base font-extrabold">Total</span>
-            <span className="font-mono text-xl font-bold text-primary-on-surface">{formatMoney(toMinor(payableRm))}</span>
+            <span className="font-mono text-xl font-bold text-primary-on-surface">{show(payable)}</span>
           </div>
         </div>
 
@@ -676,9 +680,9 @@ export default function ReviewModal({
           <Button onClick={handleConfirmWithRemember} disabled={!canConfirm} className="w-full justify-center">
             {submitting
               ? "Processing…"
-              : payableRm === 0
+              : payable === 0
                 ? "Confirm: Fully Covered by Voucher"
-                : `Confirm & Pay ${formatMoney(toMinor(payableRm))}`}
+                : `Confirm & Pay ${show(payable)}`}
           </Button>
 
           <SecurePaymentNote compact className="mt-3" />

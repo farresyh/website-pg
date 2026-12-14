@@ -2,7 +2,6 @@ import Link from "next/link";
 import SectionHeading from "@/components/home/SectionHeading";
 import Badge from "@/components/ui/Badge";
 import type { Game } from "@/lib/catalog";
-import { formatMoney, toMinor } from "@/lib/money";
 
 /**
  * Sorted client-side by `addedAt` (games.created_at) — real data now,
@@ -27,7 +26,7 @@ export default function NewArrivalsSection({ games }: { games: Game[] }) {
               <Badge tone="new">New</Badge>
             </span>
             <span className="font-mono text-[13px] font-bold text-primary-on-surface">
-              {game.priceFromRm !== null ? `From ${formatMoney(toMinor(game.priceFromRm))}` : "Coming soon"}
+              {game.priceFrom ? `From ${game.priceFrom.display}` : "Coming soon"}
             </span>
           </Link>
         ))}

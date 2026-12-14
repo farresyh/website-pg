@@ -55,7 +55,7 @@ export async function GET() {
           name: game.name,
           slug: game.slug,
           category: game.category,
-          priceFromRm: game.priceFromRm,
+          priceFrom: game.priceFrom?.display ?? null,
           summary: game.contentSummary,
         }),
       );

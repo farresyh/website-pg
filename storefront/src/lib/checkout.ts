@@ -164,6 +164,8 @@ export async function submitCheckout(payload: CheckoutPayload, membershipToken?:
  * the real total — computed by `CheckoutTotalService`, the exact same
  * formula the real charge uses (`CheckoutController::previewTotal()`).
  */
+const MoneyWireSchema = z.object({ minor: z.number(), currency: z.string(), display: z.string() });
+
 const CheckoutTotalPreviewSchema = z.object({
   /** ADR-118 V4: before the promo; `promo_discount_sen` is the RM saved. */
   selling_price_sen: z.number(),
@@ -178,6 +180,14 @@ const CheckoutTotalPreviewSchema = z.object({
   fee_base_sen: z.number(),
   /** Whether the chosen method takes this fee base; when not, the totals are without its fee. */
   channel_allowed: z.boolean(),
+  // ADR-154 2026-12-14 4c addendum: each amount in the currency charged, ready to show.
+  // Optional while both are sent; item 226 drops the `*_sen` keys.
+  selling_price_money: MoneyWireSchema.optional(),
+  promo_discount_money: MoneyWireSchema.optional(),
+  voucher_discount_money: MoneyWireSchema.optional(),
+  transaction_fee_money: MoneyWireSchema.optional(),
+  final_amount_money: MoneyWireSchema.optional(),
+  night_market_saving_money: MoneyWireSchema.optional(),
 });
 
 export type CheckoutTotalPreview = z.infer<typeof CheckoutTotalPreviewSchema>;

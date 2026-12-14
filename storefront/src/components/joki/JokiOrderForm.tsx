@@ -29,7 +29,7 @@ import { CaretDoubleRight } from "@phosphor-icons/react/dist/ssr";
 import { useSiteConfig } from "@/context/SiteConfigContext";
 import { jokiQuoteMessage, withPrefill } from "@/lib/whatsapp";
 import { emptyPhone, phoneFields, savedPhone, type Phone } from "@/lib/phone";
-import { formatMoney, toMinor } from "@/lib/money";
+import { formatMoney, toMinor, moneyOr } from "@/lib/money";
 
 type Mode = "calculator" | "route";
 
@@ -60,7 +60,7 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
     name: catalog.game.name,
     category: "Joki",
     imageUrl: catalog.game.image_url,
-    priceFromRm: null,
+    priceFrom: null,
     extraField: null,
     playerValidatorEnabled: false,
     addedAt: "",
@@ -302,7 +302,7 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
     }
   }
 
-  const summaryPackage: GamePackage | null = purchase ? { id: purchase.packageId, name: purchase.name, priceRm: purchase.priceRm } : null;
+  const summaryPackage: GamePackage | null = purchase ? { id: purchase.packageId, name: purchase.name, price: moneyOr(undefined, toMinor(purchase.priceRm)), priceRm: purchase.priceRm } : null;
   const accountLabel = credentialFields.find((f) => f.isIdentifier)?.label ?? "Login";
   const accountValue = loginIdentifier(credentialFields, credentials);
   const tabClass = (active: boolean) =>
