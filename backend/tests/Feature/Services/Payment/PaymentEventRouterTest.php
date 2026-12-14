@@ -9,6 +9,7 @@ use App\Models\Supplier;
 use App\Services\Membership\MembershipCheckoutAttemptStatus;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
+use App\Services\Payment\Charge;
 use App\Services\Payment\PaymentEventRouter;
 use App\Services\Payment\PaymentWebhookEvent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -58,7 +59,7 @@ class PaymentEventRouterTest extends TestCase
 
     private function paid(string $reference, string $paymentId, int $amountSen = 1100): PaymentWebhookEvent
     {
-        return new PaymentWebhookEvent('paid', $reference, $paymentId, PaymentStatus::Paid, $amountSen);
+        return new PaymentWebhookEvent('paid', $reference, $paymentId, PaymentStatus::Paid, Charge::myr($amountSen));
     }
 
     private function route(string $gateway, PaymentWebhookEvent $event): int

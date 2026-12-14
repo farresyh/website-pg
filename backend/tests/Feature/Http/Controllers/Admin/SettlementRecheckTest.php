@@ -3,13 +3,13 @@
 namespace Tests\Feature\Http\Controllers\Admin;
 
 use App\Models\AdminUser;
-use App\Models\SettledTransaction;
 use App\Models\MembershipCheckoutAttempt;
 use App\Models\MembershipPlan;
 use App\Models\Order;
 use App\Models\PaymentSettlement;
 use App\Models\PlatformSettings;
 use App\Models\Reseller;
+use App\Models\SettledTransaction;
 use App\Models\WalletTopupAttempt;
 use App\Services\Accounting\SettlementMatchType;
 use App\Services\Ledger\LedgerOwnerType;
@@ -17,6 +17,7 @@ use App\Services\Ledger\LedgerService;
 use App\Services\Membership\MembershipCheckoutAttemptStatus;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
+use App\Services\Payment\Charge;
 use App\Services\Payment\PaymentGateway;
 use App\Services\Payment\PaymentRequest;
 use App\Services\Payment\PaymentResponse;
@@ -65,7 +66,7 @@ class SettlementRecheckTest extends TestCase
                 return match ($this->test->chipSays) {
                     'down' => PaymentResponse::failure('503', 'CHIP down'),
                     'cancelled' => PaymentResponse::success(['status' => 'cancelled', 'failure_is_final' => true], status: PaymentStatus::Failed),
-                    default => PaymentResponse::success(['status' => 'paid', 'amount_sen' => $this->test->chipAmountSen, 'fee_sen' => 60], status: PaymentStatus::Paid),
+                    default => PaymentResponse::success(['status' => 'paid', 'charge' => $this->test->chipAmountSen === null ? null : Charge::myr($this->test->chipAmountSen), 'fee_sen' => 60], status: PaymentStatus::Paid),
                 };
             }
 
@@ -159,7 +160,7 @@ class SettlementRecheckTest extends TestCase
             ->assertJsonPath('settled_but_unpaid', [$unpaid->id]);
 
         // Fixed by any path (here the webhook's seam): the list follows, the settlement row is untouched.
-        app(ResellerWalletService::class)->applyPaid($topup, 10100, null);
+        app(ResellerWalletService::class)->applyPaid($topup, Charge::myr(10100), null);
 
         $this->getJson("/api/accounting/settlements/{$settlement->id}")->assertJsonPath('settled_but_unpaid', []);
         $this->assertSame('variance', $settlement->fresh()->status);

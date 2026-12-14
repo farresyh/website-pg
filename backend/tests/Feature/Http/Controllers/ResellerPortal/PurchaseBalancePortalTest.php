@@ -51,7 +51,7 @@ class PurchaseBalancePortalTest extends TestCase
     {
         PaymentMethod::query()->firstOrCreate(['channel_code' => 'fpx'], [
             'label' => 'Online Banking (FPX)', 'category' => 'fpx', 'gateway' => 'chip',
-            'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_sen' => 100,
+            'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_minor' => 100,
         ]);
         $attempt = WalletTopupAttempt::query()->create([
             'gateway' => 'chip',
@@ -80,7 +80,7 @@ class PurchaseBalancePortalTest extends TestCase
 
     public function test_a_top_up_over_the_maximum_is_a_422_that_names_the_maximum(): void
     {
-        PaymentMethod::query()->create(['channel_code' => 'fpx', 'label' => 'FPX', 'category' => 'fpx', 'gateway' => 'chip', 'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_sen' => 100]);
+        PaymentMethod::query()->create(['channel_code' => 'fpx', 'label' => 'FPX', 'category' => 'fpx', 'gateway' => 'chip', 'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_minor' => 100]);
         $reseller = $this->reseller();
 
         $this->withToken($this->tokenFor($reseller))->postJson('/api/reseller-portal/wallet/topup', ['amount_sen' => 1_000_001, 'channel_code' => 'fpx'])
@@ -90,7 +90,7 @@ class PurchaseBalancePortalTest extends TestCase
 
     public function test_a_top_up_over_the_balance_cap_is_a_422_that_names_the_headroom(): void
     {
-        PaymentMethod::query()->create(['channel_code' => 'fpx', 'label' => 'FPX', 'category' => 'fpx', 'gateway' => 'chip', 'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_sen' => 100]);
+        PaymentMethod::query()->create(['channel_code' => 'fpx', 'label' => 'FPX', 'category' => 'fpx', 'gateway' => 'chip', 'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_minor' => 100]);
         $reseller = $this->reseller();
         $reseller->update(['balance_cap_sen' => 300_000]);
         app(LedgerService::class)->credit(LedgerOwnerType::ResellerWallet, $reseller->id, 250_000, 'wallet_topup');

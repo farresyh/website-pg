@@ -12,6 +12,7 @@ use App\Models\PlatformSettings;
 use App\Services\Notification\OrderPaymentReceiptMessage;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
+use App\Services\Payment\Charge;
 use App\Services\Payment\OrderPaymentOutcome;
 use App\Services\Payment\OrderPaymentOutcomeService;
 use App\Support\BrandIdentity;
@@ -68,7 +69,7 @@ class OrderPaymentReceiptTest extends TestCase
 
     private function paid(Order $order): OrderPaymentOutcome
     {
-        return app(OrderPaymentOutcomeService::class)->applyPaid($order, $order->final_amount);
+        return app(OrderPaymentOutcomeService::class)->applyPaid($order, Charge::myr($order->final_amount));
     }
 
     public function test_a_gateway_paid_order_writes_one_queued_receipt_and_queues_it(): void

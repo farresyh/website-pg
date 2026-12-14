@@ -12,6 +12,8 @@ enum PaymentCategory: string
 {
     case Fpx = 'fpx';
     case DuitNowQr = 'duitnow_qr';
+    // ADR-154: a country's national QR rail abroad (PayNow, QR Ph).
+    case Qr = 'qr';
     case Ewallet = 'ewallet';
     case PayLater = 'paylater';
     case Card = 'card';
@@ -21,6 +23,7 @@ enum PaymentCategory: string
         return match ($this) {
             self::Fpx => 'Online Banking (FPX)',
             self::DuitNowQr => 'DuitNow QR',
+            self::Qr => 'QR Payment',
             self::Ewallet => 'e-Wallet',
             self::PayLater => 'PayLater',
             self::Card => 'Debit & Credit Card',

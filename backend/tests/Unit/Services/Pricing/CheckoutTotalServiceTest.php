@@ -2,10 +2,11 @@
 
 namespace Tests\Unit\Services\Pricing;
 
+use App\Services\Pricing\CheckoutTotal;
 use App\Services\Pricing\CheckoutTotalService;
 use App\Services\Pricing\FeeRounding;
 use App\Services\Pricing\InvalidPricingConfigException;
-use App\Services\Pricing\PaymentAmountBelowMinimumException;
+use App\Services\Pricing\PaymentAmountOutsideLimitsException;
 use App\Services\Pricing\PaymentMethodFeeConfig;
 use PHPUnit\Framework\TestCase;
 
@@ -21,7 +22,7 @@ class CheckoutTotalServiceTest extends TestCase
     public function test_calculates_final_amount_with_voucher_discount_applied_before_fee(): void
     {
         $service = new CheckoutTotalService;
-        $cardFee = new PaymentMethodFeeConfig(percentageRate: 1.9, flatFeeSen: 90);
+        $cardFee = new PaymentMethodFeeConfig(percentageRate: 1.9, flatFeeMinor: 90);
 
         $total = $service->calculate(
             sellingPrice: 5000,
@@ -43,7 +44,7 @@ class CheckoutTotalServiceTest extends TestCase
     public function test_calculates_final_amount_with_no_voucher(): void
     {
         $service = new CheckoutTotalService;
-        $cardFee = new PaymentMethodFeeConfig(percentageRate: 1.9, flatFeeSen: 90);
+        $cardFee = new PaymentMethodFeeConfig(percentageRate: 1.9, flatFeeMinor: 90);
 
         $total = $service->calculate(
             sellingPrice: 5000,
@@ -63,7 +64,7 @@ class CheckoutTotalServiceTest extends TestCase
     public function test_calculates_flat_only_fee_for_fpx_style_payment_method(): void
     {
         $service = new CheckoutTotalService;
-        $fpxFee = new PaymentMethodFeeConfig(percentageRate: 0.0, flatFeeSen: 210);
+        $fpxFee = new PaymentMethodFeeConfig(percentageRate: 0.0, flatFeeMinor: 210);
 
         $total = $service->calculate(
             sellingPrice: 5000,
@@ -83,7 +84,7 @@ class CheckoutTotalServiceTest extends TestCase
     public function test_rejects_voucher_discount_exceeding_selling_price(): void
     {
         $service = new CheckoutTotalService;
-        $cardFee = new PaymentMethodFeeConfig(percentageRate: 1.9, flatFeeSen: 90);
+        $cardFee = new PaymentMethodFeeConfig(percentageRate: 1.9, flatFeeMinor: 90);
 
         $this->expectException(InvalidPricingConfigException::class);
 
@@ -102,7 +103,7 @@ class CheckoutTotalServiceTest extends TestCase
     public function test_rejects_negative_voucher_discount(): void
     {
         $service = new CheckoutTotalService;
-        $cardFee = new PaymentMethodFeeConfig(percentageRate: 1.9, flatFeeSen: 90);
+        $cardFee = new PaymentMethodFeeConfig(percentageRate: 1.9, flatFeeMinor: 90);
 
         $this->expectException(InvalidPricingConfigException::class);
 
@@ -121,7 +122,7 @@ class CheckoutTotalServiceTest extends TestCase
     public function test_rounds_fractional_sen_half_away_from_zero(): void
     {
         $service = new CheckoutTotalService;
-        $fee = new PaymentMethodFeeConfig(percentageRate: 2.5, flatFeeSen: 0);
+        $fee = new PaymentMethodFeeConfig(percentageRate: 2.5, flatFeeMinor: 0);
 
         $total = $service->calculate(
             sellingPrice: 100,
@@ -140,7 +141,7 @@ class CheckoutTotalServiceTest extends TestCase
      */
     public function test_a_percentage_fee_is_chips_cut_of_what_the_customer_pays(): void
     {
-        $duitNow = new PaymentMethodFeeConfig(percentageRate: 1.0, flatFeeSen: 0);
+        $duitNow = new PaymentMethodFeeConfig(percentageRate: 1.0, flatFeeMinor: 0);
         $fee = fn (int $base) => (new CheckoutTotalService)->calculate(sellingPrice: $base, voucherDiscount: 0, fee: $duitNow)->transactionFee;
 
         $this->assertSame([41, 26, 41, 4, 20], [$fee(4019), $fee(2545), $fee(4074), $fee(413), $fee(1990)]);
@@ -150,7 +151,7 @@ class CheckoutTotalServiceTest extends TestCase
     {
         $this->expectException(InvalidPricingConfigException::class);
 
-        (new CheckoutTotalService)->calculate(sellingPrice: 100, voucherDiscount: 0, fee: new PaymentMethodFeeConfig(percentageRate: 100.0, flatFeeSen: 0));
+        (new CheckoutTotalService)->calculate(sellingPrice: 100, voucherDiscount: 0, fee: new PaymentMethodFeeConfig(percentageRate: 100.0, flatFeeMinor: 0));
     }
 
     /**
@@ -162,7 +163,7 @@ class CheckoutTotalServiceTest extends TestCase
     public function test_the_surcharge_follows_the_gateways_own_rounding(): void
     {
         $fee = fn (int $base, float $rate, FeeRounding $r) => (new CheckoutTotalService)
-            ->calculate(sellingPrice: $base, voucherDiscount: 0, fee: new PaymentMethodFeeConfig(percentageRate: $rate, flatFeeSen: 0, rounding: $r))
+            ->calculate(sellingPrice: $base, voucherDiscount: 0, fee: new PaymentMethodFeeConfig(percentageRate: $rate, flatFeeMinor: 0, rounding: $r))
             ->transactionFee;
 
         // Curlec, real orders: 85.68 -> 131 (Curlec's fee), 4.80 -> 8, 42.83 -> 66, 39.95 -> 61.
@@ -179,7 +180,7 @@ class CheckoutTotalServiceTest extends TestCase
         $service = new CheckoutTotalService;
         foreach ([FeeRounding::HalfUp, FeeRounding::Up, FeeRounding::Down] as $rounding) {
             foreach ([[1.0, 0], [1.5, 0], [1.9, 0], [2.0, 0], [6.5, 0], [1.2, 100]] as [$rate, $flat]) {
-                $config = new PaymentMethodFeeConfig(percentageRate: $rate, flatFeeSen: $flat, rounding: $rounding);
+                $config = new PaymentMethodFeeConfig(percentageRate: $rate, flatFeeMinor: $flat, rounding: $rounding);
                 for ($base = 1; $base <= 30000; $base += 7) {
                     $total = $service->calculate(sellingPrice: $base, voucherDiscount: 0, fee: $config);
                     $cut = $rounding->of($total->finalAmount * (int) round($rate * 100), 10000) + $flat;
@@ -195,7 +196,7 @@ class CheckoutTotalServiceTest extends TestCase
     /** ADR-022 2026-12-11 PayLater addendum, decisions 7–8: the limit is on the fee base; 0 (a full voucher cover) always passes. */
     public function test_a_methods_minimum_is_checked_on_the_fee_base(): void
     {
-        $payLater = new PaymentMethodFeeConfig(percentageRate: 6.5, flatFeeSen: 0, rounding: FeeRounding::Down, minOrderSen: 2000);
+        $payLater = new PaymentMethodFeeConfig(percentageRate: 6.5, flatFeeMinor: 0, rounding: FeeRounding::Down, minOrderMinor: 2000);
         $service = new CheckoutTotalService;
 
         $this->assertSame(2000, $service->calculate(sellingPrice: 2500, voucherDiscount: 500, fee: $payLater)->feeBase);
@@ -203,7 +204,57 @@ class CheckoutTotalServiceTest extends TestCase
         $this->assertTrue($payLater->allowsAmount(0));
         $this->assertFalse($payLater->allowsAmount(1999));
 
-        $this->expectException(PaymentAmountBelowMinimumException::class);
+        $this->expectException(PaymentAmountOutsideLimitsException::class);
         $service->calculate(sellingPrice: 2500, voucherDiscount: 501, fee: $payLater);
+    }
+
+    /** ADR-154 2026-12-14 addendum, decision 4: PayNow on HitPay (rounds down), 0.9% (min S$0.20) below S$100, 0.65% + S$0.30 from it. */
+    private function payNow(): PaymentMethodFeeConfig
+    {
+        return new PaymentMethodFeeConfig(percentageRate: 0.9, flatFeeMinor: 0, rounding: FeeRounding::Down, minOrderMinor: 50,
+            minFeeMinor: 20, maxOrderMinor: 500000, bands: [['from_minor' => 10000, 'percentage_rate' => 0.65, 'flat_fee_minor' => 30]], currency: 'SGD');
+    }
+
+    public function test_paynow_fee_takes_the_band_its_own_charged_total_falls_in(): void
+    {
+        $service = new CheckoutTotalService;
+
+        $this->assertSame([81, 9081], $this->feeAndTotal($service->calculate(9000, 0, $this->payNow())));     // 0.9% of S$90.81
+        $this->assertSame([20, 1020], $this->feeAndTotal($service->calculate(1000, 0, $this->payNow())));     // the S$0.20 minimum
+        // S$99.50 crosses S$100 once its fee is added, so it pays the upper band: 0.65% of S$100.45 + S$0.30.
+        $this->assertSame([95, 10045], $this->feeAndTotal($service->calculate(9950, 0, $this->payNow())));
+        $this->assertSame([95, 10095], $this->feeAndTotal($service->calculate(10000, 0, $this->payNow())));
+    }
+
+    public function test_qrph_fee_is_one_percent_or_twenty_pesos_whichever_is_higher(): void
+    {
+        $qrPh = new PaymentMethodFeeConfig(percentageRate: 1.0, flatFeeMinor: 0, rounding: FeeRounding::Down, minOrderMinor: 2000,
+            minFeeMinor: 2000, maxOrderMinor: 6500000, currency: 'PHP');
+        $service = new CheckoutTotalService;
+
+        $this->assertSame([2000, 17300], $this->feeAndTotal($service->calculate(15300, 0, $qrPh)));
+        $this->assertSame([3030, 303030], $this->feeAndTotal($service->calculate(300000, 0, $qrPh)));
+    }
+
+    /** The gateway's ceiling is on what it charges, fee included; a full voucher cover never reaches it. */
+    public function test_a_charge_above_the_methods_maximum_is_refused(): void
+    {
+        $service = new CheckoutTotalService;
+
+        $this->assertSame(0, $service->calculate(600000, 600000, $this->payNow())->feeBase);   // no limit on a full cover (checkout charges it no fee)
+
+        try {
+            $service->calculate(498000, 0, $this->payNow());   // S$4,980 + S$32.88 fee = S$5,012.88
+            $this->fail('expected the S$5,000 ceiling to refuse the charge');
+        } catch (PaymentAmountOutsideLimitsException $e) {
+            $this->assertTrue($e->aboveMaximum);
+            $this->assertSame('This payment method takes at most SGD 5,000.00. Please choose another method.', $e->getMessage());
+        }
+    }
+
+    /** @return array{int, int} */
+    private function feeAndTotal(CheckoutTotal $total): array
+    {
+        return [$total->transactionFee, $total->finalAmount];
     }
 }

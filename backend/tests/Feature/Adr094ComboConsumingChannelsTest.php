@@ -149,7 +149,7 @@ class Adr094ComboConsumingChannelsTest extends TestCase
         $combo = $this->comboPackage();
         PaymentMethod::query()->create([
             'channel_code' => 'FPX_ABMB', 'label' => 'Test Channel', 'category' => 'fpx', 'gateway' => 'chip',
-            'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_sen' => 210,
+            'is_active' => true, 'percentage_rate' => 0.0, 'flat_fee_minor' => 210,
         ]);
         $gateway = new class implements PaymentGateway
         {

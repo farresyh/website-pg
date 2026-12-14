@@ -7,6 +7,7 @@ use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
 use App\Services\Order\PlacedVia;
+use App\Services\Payment\Charge;
 use App\Services\Pricing\PricingBasis;
 use App\Services\Supplier\Digiflazz\DigiflazzAdapter;
 use App\Services\Supplier\SupplierAdapterFactory;
@@ -696,6 +697,15 @@ class Order extends Model
     public function paymentReceipt(): HasOne
     {
         return $this->hasOne(OrderPaymentReceipt::class);
+    }
+
+    /**
+     * ADR-154 2026-12-14 addendum, decision 1: what a gateway must say it
+     * was paid for this order. Every amount check compares against this.
+     */
+    public function expectedCharge(): Charge
+    {
+        return Charge::myr((int) $this->final_amount);
     }
 
     public function isAlreadyCompensated(): bool

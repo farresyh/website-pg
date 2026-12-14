@@ -3,6 +3,7 @@
 namespace Tests\Feature\Services\Payment;
 
 use App\Services\Order\PaymentStatus;
+use App\Services\Payment\Charge;
 use App\Services\Payment\Chip\ChipGateway;
 use App\Services\Payment\PaymentCustomer;
 use App\Services\Payment\PaymentRequest;
@@ -39,8 +40,7 @@ class ChipGatewayTest extends TestCase
     {
         return new PaymentRequest(
             referenceId: 'channel-test-1',
-            amountSen: 100,
-            currency: 'MYR',
+            charge: Charge::myr(100),
             country: 'MY',
             channelCode: $channelCode,
             customer: new PaymentCustomer(referenceId: 'c-1', givenNames: 'Test', email: 'a@b.test'),
@@ -88,6 +88,19 @@ class ChipGatewayTest extends TestCase
         Http::assertNotSent(fn ($request) => str_contains($request->url(), '/payment_methods/'));
     }
 
+    /** ADR-154 2026-12-14 addendum: CHIP takes ringgit only, so a foreign charge never reaches it. */
+    public function test_a_non_myr_charge_is_refused_before_chip(): void
+    {
+        Http::fake();
+
+        $response = $this->gateway()->createPayment(new PaymentRequest(
+            referenceId: 'PG-SG1', charge: new Charge('SGD', 965), country: 'SG', channelCode: 'fpx',
+        ));
+
+        $this->assertSame('unsupported_currency', $response->errorCode);
+        Http::assertNothingSent();
+    }
+
     public function test_a_chip_error_body_surfaces_its_real_message(): void
     {
         Http::fake(['gate.chip-in.asia/*' => Http::response(['client.email' => [['code' => 'required', 'message' => 'This field is required.']]], 400)]);
@@ -112,8 +125,7 @@ class ChipGatewayTest extends TestCase
 
         $this->gateway()->createPayment(new PaymentRequest(
             referenceId: 'KRS-1',
-            amountSen: 10000,
-            currency: 'MYR',
+            charge: Charge::myr(10000),
             country: 'MY',
             channelCode: 'fpx',
             channelProperties: [
@@ -169,8 +181,7 @@ class ChipGatewayTest extends TestCase
 
         $this->gateway()->createPayment(new PaymentRequest(
             referenceId: 'KRS-1',
-            amountSen: 10000,
-            currency: 'MYR',
+            charge: Charge::myr(10000),
             country: 'MY',
             channelCode: 'fpx',
             customer: new PaymentCustomer(referenceId: 'KRS-1', givenNames: 'Buyer One', email: 'buyer@example.com'),
@@ -276,8 +287,7 @@ class ChipGatewayTest extends TestCase
 
         $this->gateway(callbackUrl: null)->createPayment(new PaymentRequest(
             referenceId: 'KRS-1',
-            amountSen: 10000,
-            currency: 'MYR',
+            charge: Charge::myr(10000),
             country: 'MY',
             channelCode: 'fpx',
             customer: new PaymentCustomer(referenceId: 'KRS-1', givenNames: 'Buyer One', email: 'buyer@example.com'),
@@ -300,8 +310,7 @@ class ChipGatewayTest extends TestCase
 
         $result = $this->gateway()->createPayment(new PaymentRequest(
             referenceId: 'KRS-1',
-            amountSen: 10000,
-            currency: 'MYR',
+            charge: Charge::myr(10000),
             country: 'MY',
             channelCode: 'fpx',
             customer: new PaymentCustomer(referenceId: 'KRS-1', givenNames: 'Buyer One', email: 'buyer@example.com'),
@@ -310,7 +319,7 @@ class ChipGatewayTest extends TestCase
         $this->assertTrue($result->success);
         $this->assertSame('purchase-123', $result->data['payment_request_id']);
         $this->assertSame('KRS-1', $result->data['reference_id']);
-        $this->assertSame(10000, $result->data['amount_sen']);
+        $this->assertEquals(Charge::myr(10000), $result->data['charge']);
         $this->assertSame(PaymentStatus::Pending, $result->status);
     }
 
@@ -337,8 +346,7 @@ class ChipGatewayTest extends TestCase
 
         $result = $this->gateway()->createPayment(new PaymentRequest(
             referenceId: 'KRS-1',
-            amountSen: 10000,
-            currency: 'MYR',
+            charge: Charge::myr(10000),
             country: 'MY',
             channelCode: 'fpx',
             customer: new PaymentCustomer(referenceId: 'KRS-1', givenNames: 'Buyer One', email: 'buyer@example.com'),
@@ -356,8 +364,7 @@ class ChipGatewayTest extends TestCase
 
         $result = $this->gateway()->createPayment(new PaymentRequest(
             referenceId: 'KRS-1',
-            amountSen: 10000,
-            currency: 'MYR',
+            charge: Charge::myr(10000),
             country: 'MY',
             channelCode: 'fpx',
         ));
@@ -383,7 +390,7 @@ class ChipGatewayTest extends TestCase
             && $request->method() === 'GET');
         $this->assertTrue($result->success);
         $this->assertSame(PaymentStatus::Paid, $result->status);
-        $this->assertSame(10000, $result->data['amount_sen']);
+        $this->assertEquals(Charge::myr(10000), $result->data['charge']);
     }
 
     /**
@@ -407,8 +414,7 @@ class ChipGatewayTest extends TestCase
 
         $result = $this->gateway()->getPayment('purchase-123');
 
-        $this->assertSame(10000, $result->data['amount_sen']);
-        $this->assertIsInt($result->data['amount_sen']);
+        $this->assertEquals(Charge::myr(10000), $result->data['charge']);
     }
 
     public function test_get_payment_maps_error_status_to_failed(): void
@@ -509,7 +515,7 @@ class ChipGatewayTest extends TestCase
         $this->assertSame('KRS-1', $event->referenceId);
         $this->assertSame('purchase-123', $event->paymentRequestId);
         $this->assertSame(PaymentStatus::Paid, $event->status);
-        $this->assertSame(10000, $event->amountSen);
+        $this->assertEquals(Charge::myr(10000), $event->charge);
     }
 
     /** ADR-127 F1/F2: CHIP's own paid time and fee ride on the event; absent before payment. */

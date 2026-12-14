@@ -11,6 +11,7 @@ use App\Models\Voucher;
 use App\Models\VoucherRedemption;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
+use App\Services\Payment\Charge;
 use App\Services\Payment\PaymentGateway;
 use App\Services\Payment\PaymentRequest;
 use App\Services\Payment\PaymentResponse;
@@ -102,7 +103,7 @@ class ReconcilePendingPaymentsCommandTest extends TestCase
                 // exercises the Paid/recover() branch relies on this
                 // matching, same as real gateway getPayment() always
                 // populating it from the gateway's own response.
-                return PaymentResponse::success(['status' => $this->status, 'amount_sen' => 1100], status: $status);
+                return PaymentResponse::success(['status' => $this->status, 'charge' => Charge::myr(1100)], status: $status);
             }
 
             public function cancelPayment(string $paymentRequestId): PaymentResponse
@@ -256,7 +257,7 @@ class ReconcilePendingPaymentsCommandTest extends TestCase
 
             public function getPayment(string $paymentRequestId): PaymentResponse
             {
-                return PaymentResponse::success(['status' => 'paid', 'amount_sen' => 1], status: PaymentStatus::Paid);
+                return PaymentResponse::success(['status' => 'paid', 'charge' => Charge::myr(1)], status: PaymentStatus::Paid);
             }
 
             public function cancelPayment(string $paymentRequestId): PaymentResponse

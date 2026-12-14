@@ -3552,3 +3552,36 @@ The admin dashboard's Queue chip showed "7 failed jobs". It counts `failed_jobs`
 - Payment methods per currency with fee bands, the columns renamed to `*_minor`.
 - No 30-minute grace.
 - The Next.js `catalog` purge on publish.
+
+## 2026-12-14 — Multi-region PR 4a: the charge on the wire, and payment methods per currency (ADR-154 2026-12-14 addendum; §16 item 117)
+
+**Why.** Before an order can be charged in SGD or PHP, every place that checks "was this paid?" must compare a currency as well as a number, and a payment method must belong to one currency. Nothing customer-facing changes: every region stays closed.
+
+**Built.**
+- One `Charge` value (currency, minor units). `PaymentRequest` and `PaymentWebhookEvent` carry it; each gateway's answer returns it as `data['charge']`.
+- `expectedCharge()` on `Order` (MYR `final_amount` until 4b adds the charge columns) and on both attempts. All six amount checks compare through it: the order, membership and wallet `applyPaid`, reconciliation, Re-check with CHIP and the settlement match. S$11.00 never equals RM11.00.
+- `HitPayGateway`: each channel has one currency and a mode. `paynow_a` (SGD) and `qrph_a` (PHP) ask `generate_qr` and keep the QR in `PaymentHandoff` (kind `qr`) for our own page, never HitPay's checkout (ADR-022 2026-12-14 addendum); `gcash_a` (PHP) goes by direct link; a method asked in another currency is refused before HitPay. A foreign charge's fee is not recorded (its currency is unconfirmed; decision 15's PR). CHIP refuses non-MYR.
+- `payment_methods`: `currency` (MYR on every existing row), `min_fee_minor`, `max_order_minor`, `fee_bands`; `flat_fee_sen` and `min_order_sen` renamed `*_minor` (backend, admin, storefront). The fee gross-up evaluates the band its own charged total falls in and never goes below the minimum fee; a charge above the ceiling is refused. Tests: PayNow's S$100 boundary (S$99.50 pays the upper band), QR Ph's ₱20 floor, the S$5,000 ceiling.
+- Every existing path (storefront, Membership, reseller top-up, the bot) reads MYR methods only (`offered()` and `chargeableForChannel()` default to MYR), so a foreign row cannot be charged before 4b. The one-active-row guard keys on method and currency. The public list takes `?currency=` and returns each method's fee and limits.
+- A migration adds PayNow, QR Ph and GCash on HitPay, **off**, storefront only, at HitPay's emailed rates and limits. A new `qr` category ("QR Payment") holds PayNow and QR Ph.
+
+**Moved to 4b.** `OrderDraft`'s refusal of a non-MYR reseller order: the draft has no currency until 4b adds it.
+
+**Gotchas.** The full backend suite run serially in one process ran out of memory (512M) at `GalleryImageControllerTest`, which passes alone; run by directory, all 4,936 tests pass.
+
+## 2026-12-14 — PayNow and QR Ph as our own QR: three HitPay probes (ADR-022 2026-12-14 addendum; §16 items 117, 225)
+
+**Why.** The founder does not want customers on any gateway's checkout page (as with FPX bank-direct). PR 4a had sent PayNow and QR Ph to HitPay's hosted page (ADR-022 2026-12-13 addendum).
+
+**Probes** (founder ran scratch scripts with the live HitPay key; every request unpaid and left to expire at 10 minutes):
+- HitPay's page for a QR Ph request (₱20) showed an **Email Address** field, pre-filled with the email we sent, above the QR, with a countdown near three minutes.
+- `generate_qr` on an **SGD** `paynow_online` and a **PHP** `qrph_netbank` request returns `qr_code_data` (`qr_code`, `qr_code_expiry`, `qr_image_mime`): an EMV payload, `SG.PAYNOW` and `ph.ppmi.p2m`. `qr_code_expiry` and `qr_image_mime` are empty.
+- `GET /v1/payment-requests/{id}` returns no `qr_code_data`, at 3 seconds and at 4 minutes.
+- Decoded payloads: PayNow tag 26 = UEN `201605883W`, amount not editable, **expiry `20261214143252`** (SGT) for a request created 14:24:32 with `expiry_date` 14:34:32, so 100 seconds before the request ends. QR Ph tag 28 = acquirer `CUOBPHM2XXX`, merchant `HitPay+LWFGROUPSDNBH+5816`, **`05 = 300`**, no time.
+
+**Decided** (founder): our own QR page; on a phone a "Save QR" button with steps; an expired QR starts a new order through Try Again (one attempt per order stays); HitPay is asked to confirm both lifetimes; CHIP's DuitNow QR is item 225.
+
+**Built** (in PR 4a, #1075): mode `qr` for `paynow_a` and `qrph_a`; the QR kept as a `PaymentHandoff` of kind `qr`, returned by `getPayment()`; action `PRESENT_TO_CUSTOMER / QR_STRING`; no QR fails the create. The page itself is 4c.
+
+**HitPay's answer (2026-12-14, same day, by email).** PayNow's QR is payable for about 500 seconds from generation, fixed (not the request's window: our probe's 10-minute request made its expiry look tied to the request). QR Ph's for 5 minutes. A QR cannot be regenerated for a request; a new QR is a new request, and the old one can be deleted. HitPay's advice: create the QR only when the customer is ready to pay, show our own countdown, confirm by the `payment_request.completed` webhook. The daily rate probe and QR Ph refunds are still with their team. ADR-022's 2026-12-14 addendum is corrected: a `qr` method's request will expire a little after its QR (PayNow 10 minutes, QR Ph 6), built in 4c.
+

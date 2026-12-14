@@ -8,6 +8,7 @@ use App\Http\Requests\Middleware\UpdatePaymentMethodFeeRequest;
 use App\Http\Requests\Middleware\UpdatePaymentMethodStatusRequest;
 use App\Http\Requests\Middleware\UpdatePaymentMethodSurfacesRequest;
 use App\Models\PaymentMethod;
+use App\Services\Payment\Charge;
 use App\Services\Payment\PaymentCustomer;
 use App\Services\Payment\PaymentGatewayFactory;
 use App\Services\Payment\PaymentRequest;
@@ -75,10 +76,11 @@ class PaymentMethodController extends Controller
         // ADR-022 2026-12-11 Curlec addendum, decision 3: switching a method on
         // turns its other gateways' rows off in the same transaction, so checkout
         // never shows the method twice and is never without it in between. A
-        // started payment keeps its own gateway (2026-11-14 addendum).
+        // started payment keeps its own gateway (2026-11-14 addendum). Keyed on
+        // the method and its currency (ADR-154 2026-12-14 addendum, decision 4).
         DB::transaction(function () use ($paymentMethod, $isActive) {
             if ($isActive && $paymentMethod->method_key !== null) {
-                PaymentMethod::query()->where('method_key', $paymentMethod->method_key)->where('id', '!=', $paymentMethod->id)
+                PaymentMethod::query()->where('method_key', $paymentMethod->method_key)->where('currency', $paymentMethod->currency)->where('id', '!=', $paymentMethod->id)
                     ->where('is_active', true)->update(['is_active' => false]);
             }
             $paymentMethod->update(['is_active' => $isActive]);
@@ -142,8 +144,7 @@ class PaymentMethodController extends Controller
 
         $response = $gateway->createPayment(new PaymentRequest(
             referenceId: 'channel-test-'.Str::ulid(),
-            amountSen: 100,
-            currency: 'MYR',
+            charge: Charge::myr(100),
             country: 'MY',
             channelCode: $paymentMethod->channel_code,
             channelProperties: $channelProperties,

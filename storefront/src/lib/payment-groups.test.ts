@@ -2,13 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { channelFits, groupChannels } from "./payment-groups.ts";
 
-const channel = (channelCode: string, category: string, categoryLabel: string, minOrderSen = 0) => ({
+const channel = (channelCode: string, category: string, categoryLabel: string, minOrderMinor = 0) => ({
   channelCode,
   label: channelCode,
   category,
   categoryLabel,
   methodKey: channelCode,
-  minOrderSen,
+  minOrderMinor,
 });
 
 test("groups follow the catalog's order and take the backend's names", () => {

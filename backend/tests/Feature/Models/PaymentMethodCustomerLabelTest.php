@@ -13,8 +13,8 @@ class PaymentMethodCustomerLabelTest extends TestCase
 
     public function test_the_methods_own_label_or_the_categorys_name(): void
     {
-        PaymentMethod::query()->create(['channel_code' => 'tng_b', 'method_key' => 'tng', 'label' => "Touch 'n Go eWallet", 'category' => 'ewallet', 'gateway' => 'curlec', 'is_active' => true, 'percentage_rate' => 1.5, 'flat_fee_sen' => 0]);
-        PaymentMethod::query()->create(['channel_code' => 'tng_a', 'method_key' => 'tng', 'label' => "Touch 'n Go eWallet", 'category' => 'ewallet', 'gateway' => 'hitpay', 'is_active' => false, 'percentage_rate' => 1.9, 'flat_fee_sen' => 0]);
+        PaymentMethod::query()->create(['channel_code' => 'tng_b', 'method_key' => 'tng', 'label' => "Touch 'n Go eWallet", 'category' => 'ewallet', 'gateway' => 'curlec', 'is_active' => true, 'percentage_rate' => 1.5, 'flat_fee_minor' => 0]);
+        PaymentMethod::query()->create(['channel_code' => 'tng_a', 'method_key' => 'tng', 'label' => "Touch 'n Go eWallet", 'category' => 'ewallet', 'gateway' => 'hitpay', 'is_active' => false, 'percentage_rate' => 1.9, 'flat_fee_minor' => 0]);
 
         // Never the admin's gateway suffix, even where one method has two gateways.
         $this->assertSame("Touch 'n Go eWallet", PaymentMethod::customerLabel('tng_b', 'ewallet'));

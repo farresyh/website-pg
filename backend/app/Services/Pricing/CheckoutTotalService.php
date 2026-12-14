@@ -28,10 +28,15 @@ final class CheckoutTotalService
         $feeBase = $sellingPrice - $voucherDiscount;
 
         if (! $fee->allowsAmount($feeBase)) {
-            throw new PaymentAmountBelowMinimumException($fee->minOrderSen);
+            throw new PaymentAmountOutsideLimitsException($fee->minOrderMinor, currency: $fee->currency);
         }
         $transactionFee = $this->grossedUpFee($feeBase, $fee);
         $finalAmount = $feeBase + $transactionFee;
+
+        // ADR-154 2026-12-14 addendum, decision 4: the gateway's own ceiling is on what it charges, fee included.
+        if ($feeBase > 0 && $fee->maxOrderMinor !== null && $finalAmount > $fee->maxOrderMinor) {
+            throw new PaymentAmountOutsideLimitsException($fee->maxOrderMinor, aboveMaximum: true, currency: $fee->currency);
+        }
 
         return new CheckoutTotal(
             sellingPrice: $sellingPrice,
@@ -50,13 +55,15 @@ final class CheckoutTotalService
      * with the cut rounded the way that gateway rounds it (CHIP half up,
      * HitPay down, Curlec up; build-log 2026-12-11). One always exists: the
      * cut grows by at most 1 sen per sen of fee, since the rate is below 100%.
+     * A band and a minimum fee (ADR-154 2026-12-14 addendum, decision 4) are
+     * part of the cut, so the fixed point is always in the band its own
+     * total falls in.
      */
     private function grossedUpFee(int $feeBase, PaymentMethodFeeConfig $fee): int
     {
-        $basisPoints = (int) round($fee->percentageRate * 100);
-        $cut = fn (int $total): int => $fee->rounding->of($total * $basisPoints, 10000) + $fee->flatFeeSen;
+        $cut = $fee->cutOf(...);
 
-        $transactionFee = (int) round(($feeBase * $fee->percentageRate + 100 * $fee->flatFeeSen) / (100 - $fee->percentageRate));
+        $transactionFee = (int) round(($feeBase * $fee->percentageRate + 100 * $fee->flatFeeMinor) / (100 - $fee->percentageRate));
 
         // The estimate is within a couple of sen; the cut is monotonic, so this walks onto the fixed point.
         for ($i = 0; $i < 20; $i++) {

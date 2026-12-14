@@ -25,11 +25,11 @@ export function groupChannels(channels: PaymentChannel[]): ChannelGroup[] {
  * full voucher cover (0) always fits; the backend refuses regardless.
  */
 export function channelFits(channel: PaymentChannel, feeBaseSen: number | null): boolean {
-  return feeBaseSen === null || feeBaseSen === 0 || feeBaseSen >= channel.minOrderSen;
+  return feeBaseSen === null || feeBaseSen === 0 || feeBaseSen >= channel.minOrderMinor;
 }
 
 
 /** What the customer is told when their total drops under the method they had picked. */
 export function belowMinimumNote(channel: PaymentChannel): string {
-  return `${channel.label} needs at least ${formatMoney(channel.minOrderSen)} after discounts, so it was unselected. Please choose another method.`;
+  return `${channel.label} needs at least ${formatMoney(channel.minOrderMinor)} after discounts, so it was unselected. Please choose another method.`;
 }

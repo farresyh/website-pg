@@ -35,6 +35,7 @@ import {
   updatePaymentMethodFee,
   updatePaymentMethodSurfaces,
   testPaymentMethod,
+  feeLimitsSummary,
   PAYMENT_SURFACES,
   type PaymentSurfaceField,
 } from "@/lib/payment-methods";
@@ -52,24 +53,26 @@ function FeeCell({
   onUpdate,
 }: {
   method: PaymentMethod;
-  onUpdate: (percentageRate: number, flatFeeSen: number, minOrderSen: number) => Promise<void>;
+  onUpdate: (percentageRate: number, flatFeeMinor: number, minOrderMinor: number) => Promise<void>;
 }) {
   const [percentage, setPercentage] = useState(method.percentage_rate);
-  const [flatSen, setFlatSen] = useState(String(method.flat_fee_sen));
-  const [minRm, setMinRm] = useState((method.min_order_sen / 100).toFixed(2));
+  const [flatSen, setFlatSen] = useState(String(method.flat_fee_minor));
+  const [minRm, setMinRm] = useState((method.min_order_minor / 100).toFixed(2));
+  const currencyLabel = method.currency === "MYR" ? "RM" : method.currency;
+  const limits = feeLimitsSummary(method);
   const [saving, setSaving] = useState(false);
 
   async function handleUpdate() {
     const percentageRate = parseFloat(percentage);
-    const flatFeeSen = parseInt(flatSen, 10);
-    const minOrderSen = Math.round(parseFloat(minRm) * 100);
+    const flatFeeMinor = parseInt(flatSen, 10);
+    const minOrderMinor = Math.round(parseFloat(minRm) * 100);
     if (!Number.isFinite(percentageRate) || percentageRate < 0) return;
-    if (!Number.isFinite(flatFeeSen) || flatFeeSen < 0) return;
-    if (!Number.isFinite(minOrderSen) || minOrderSen < 0) return;
+    if (!Number.isFinite(flatFeeMinor) || flatFeeMinor < 0) return;
+    if (!Number.isFinite(minOrderMinor) || minOrderMinor < 0) return;
 
     setSaving(true);
     try {
-      await onUpdate(percentageRate, flatFeeSen, minOrderSen);
+      await onUpdate(percentageRate, flatFeeMinor, minOrderMinor);
     } finally {
       setSaving(false);
     }
@@ -97,11 +100,11 @@ function FeeCell({
         />
       </div>
       <label className="ml-2 flex items-center gap-1 text-xs text-ink-subtle" title="Minimum order, after discounts and before the fee. 0 = no minimum.">
-        Min RM
+        Min {currencyLabel}
         <input
           type="text"
           inputMode="decimal"
-          aria-label={`${method.label}: minimum order in RM`}
+          aria-label={`${method.label}: minimum order in ${currencyLabel}`}
           value={minRm}
           onChange={(e) => setMinRm(e.target.value)}
           className="h-9 w-16 rounded-lg border border-border-control bg-surface px-2 text-sm text-ink"
@@ -110,6 +113,7 @@ function FeeCell({
       <Button size="small" disabled={saving} onClick={handleUpdate}>
         {saving ? "…" : "Save"}
       </Button>
+      {limits && <span className="ml-2 text-theme-xs text-ink-subtle">{limits}</span>}
     </div>
   );
 }
@@ -150,10 +154,10 @@ export default function PaymentMethodsPage() {
     }
   }
 
-  async function handleUpdateFee(method: PaymentMethod, percentageRate: number, flatFeeSen: number, minOrderSen: number) {
+  async function handleUpdateFee(method: PaymentMethod, percentageRate: number, flatFeeMinor: number, minOrderMinor: number) {
     if (!session) return;
     try {
-      const updated = await updatePaymentMethodFee(method.id, percentageRate, flatFeeSen, minOrderSen);
+      const updated = await updatePaymentMethodFee(method.id, percentageRate, flatFeeMinor, minOrderMinor);
       notify.success("Fee updated");
       list.mutate((prev) => prev.map((m) => (m.id === method.id ? { ...m, ...updated } : m)));
     } catch (err) {
@@ -248,7 +252,7 @@ export default function PaymentMethodsPage() {
                         <DataTableCell className="px-5 py-4 text-theme-sm">
                           <span className="font-medium text-ink">{method.label}</span>
                           <br />
-                          <span className="text-theme-xs text-ink-subtle">{method.channel_code} · {method.gateway}</span>
+                          <span className="text-theme-xs text-ink-subtle">{method.channel_code} · {method.gateway} · {method.currency}</span>
                         </DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm">
                           <div className="flex flex-col gap-1.5">
@@ -266,9 +270,9 @@ export default function PaymentMethodsPage() {
                         </DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm">
                           <FeeCell
-                            key={`${method.id}-${method.percentage_rate}-${method.flat_fee_sen}-${method.min_order_sen}`}
+                            key={`${method.id}-${method.percentage_rate}-${method.flat_fee_minor}-${method.min_order_minor}`}
                             method={method}
-                            onUpdate={(percentageRate, flatFeeSen, minOrderSen) => handleUpdateFee(method, percentageRate, flatFeeSen, minOrderSen)}
+                            onUpdate={(percentageRate, flatFeeMinor, minOrderMinor) => handleUpdateFee(method, percentageRate, flatFeeMinor, minOrderMinor)}
                           />
                         </DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">

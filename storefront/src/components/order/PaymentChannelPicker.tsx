@@ -149,7 +149,7 @@ export default function PaymentChannelPicker({
                   </span>
                   {!fits && (
                     <span id={`${channel.channelCode}-min`} className="text-[11px] font-medium text-on-surface-variant">
-                      Minimum {formatMoney(channel.minOrderSen)}
+                      Minimum {formatMoney(channel.minOrderMinor)}
                     </span>
                   )}
                 </button>

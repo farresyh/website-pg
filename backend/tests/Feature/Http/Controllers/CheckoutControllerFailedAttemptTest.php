@@ -5,6 +5,7 @@ namespace Tests\Feature\Http\Controllers;
 use App\Models\Order;
 use App\Models\Voucher;
 use App\Services\Order\PaymentStatus;
+use App\Services\Payment\Charge;
 use App\Services\Payment\PaymentGateway;
 use App\Services\Payment\PaymentRequest;
 use App\Services\Payment\PaymentResponse;
@@ -52,7 +53,7 @@ class CheckoutControllerFailedAttemptTest extends TestCase
 
                 return PaymentResponse::success([
                     'payment_request_id' => $paymentRequestId,
-                    'amount_sen' => 710,
+                    'charge' => Charge::myr(710),
                     'failure_is_final' => $a['failure_is_final'],
                     'actions' => [['type' => 'REDIRECT', 'descriptor' => 'WEB_URL', 'value' => 'https://gate.chip-in.asia/p/pr-failed-attempt/']],
                 ], status: $a['status']);

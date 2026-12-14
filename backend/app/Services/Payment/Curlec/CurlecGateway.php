@@ -5,6 +5,7 @@ namespace App\Services\Payment\Curlec;
 use App\Models\PaymentHandoff;
 use App\Services\Http\TransientFailureRetryPolicy;
 use App\Services\Order\PaymentStatus;
+use App\Services\Payment\Charge;
 use App\Services\Payment\PaymentGateway;
 use App\Services\Payment\PaymentRequest;
 use App\Services\Payment\PaymentResponse;
@@ -72,7 +73,7 @@ final class CurlecGateway implements PaymentGateway
         if ($wallet === null) {
             return PaymentResponse::failure('unsupported_channel', "Curlec has no wallet for channel '{$request->channelCode}'.");
         }
-        if ($request->currency !== 'MYR') {
+        if ($request->charge->currency !== 'MYR') {
             return PaymentResponse::failure('unsupported_currency', 'Curlec payments are made in MYR only.');
         }
         if (($request->clientIp ?? '') === '' || ($request->userAgent ?? '') === '') {
@@ -104,7 +105,7 @@ final class CurlecGateway implements PaymentGateway
 
         $token = PaymentHandoff::newToken();
         $response = $this->client()->post('/v1/payments/create/redirect', array_filter([
-            'amount' => $request->amountSen,
+            'amount' => $request->charge->minor,
             'currency' => 'MYR',
             'order_id' => $orderId,
             'email' => $email,
@@ -175,14 +176,13 @@ final class CurlecGateway implements PaymentGateway
     {
         $payment = $payload['payload']['payment']['entity'] ?? [];
         $order = $payload['payload']['order']['entity'] ?? [];
-        $myr = ($payment['currency'] ?? '') === 'MYR';
 
         return new PaymentWebhookEvent(
             eventType: (string) ($payload['event'] ?? 'unknown'),
             referenceId: (string) ($payment['notes']['reference'] ?? $order['notes']['reference'] ?? $order['receipt'] ?? ''),
             paymentRequestId: (string) ($payment['order_id'] ?? $order['id'] ?? ''),
             status: ($payment['status'] ?? '') === 'captured' ? PaymentStatus::Paid : PaymentStatus::Pending,
-            amountSen: $myr ? (int) ($payment['amount'] ?? 0) : 0,
+            charge: self::charge($payment),
             paidOn: isset($payment['created_at']) ? (int) $payment['created_at'] : null,
             feeSen: isset($payment['fee']) ? (int) $payment['fee'] : null,
         );
@@ -254,7 +254,7 @@ final class CurlecGateway implements PaymentGateway
     private function orderFor(PaymentRequest $request): array|PaymentResponse
     {
         $created = $this->client()->post('/v1/orders', [
-            'amount' => $request->amountSen,
+            'amount' => $request->charge->minor,
             'currency' => 'MYR',
             'receipt' => $request->referenceId,
             'notes' => ['reference' => $request->referenceId],
@@ -266,7 +266,7 @@ final class CurlecGateway implements PaymentGateway
             $existing = collect($this->client()->get('/v1/orders', ['receipt' => $request->referenceId])->json('items') ?? [])
                 ->first(fn (array $o) => ($o['receipt'] ?? null) === $request->referenceId);
             if ($existing !== null) {
-                return (int) ($existing['amount'] ?? -1) === $request->amountSen && ($existing['currency'] ?? '') === 'MYR'
+                return $request->charge->equals(self::charge($existing))
                     ? $existing
                     : PaymentResponse::failure('receipt_mismatch', "Curlec already holds receipt {$request->referenceId} for another amount.");
             }
@@ -294,7 +294,7 @@ final class CurlecGateway implements PaymentGateway
             'reference_id' => $order['receipt'] ?? null,
             'status' => $paid ? 'paid' : ($authorized ? 'authorized' : ($expired ? 'expired' : (string) ($order['status'] ?? ''))),
             'actions' => $link === null ? [] : [['type' => 'REDIRECT', 'descriptor' => 'WEB_URL', 'value' => $link]],
-            'amount_sen' => ($order['currency'] ?? '') === 'MYR' && isset($order['amount']) ? (int) $order['amount'] : null,
+            'charge' => self::charge($order),
             'failure_is_final' => $expired,
             'ended_by_expiry' => $expired,
             'paid_on' => isset($captured['created_at']) ? (int) $captured['created_at'] : null,
@@ -320,5 +320,15 @@ final class CurlecGateway implements PaymentGateway
         $error = $response->json('error') ?? [];
 
         return PaymentResponse::failure((string) $response->status(), (string) ($error['description'] ?? "Curlec request failed with HTTP {$response->status()}"));
+    }
+
+    /**
+     * A Curlec order or payment's amount (integer minor units) in its currency.
+     *
+     * @param  array<string, mixed>  $entity
+     */
+    private static function charge(array $entity): ?Charge
+    {
+        return isset($entity['amount'], $entity['currency']) ? new Charge((string) $entity['currency'], (int) $entity['amount']) : null;
     }
 }
