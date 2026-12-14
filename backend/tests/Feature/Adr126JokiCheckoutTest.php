@@ -175,8 +175,8 @@ class Adr126JokiCheckoutTest extends TestCase
             'customer_email' => 'buyer@example.com',
             'joki' => ['from' => $this->rank('Epic', 5, 0), 'to' => $this->rank('Epic', 4, 0), 'is_express' => true],
         ])->assertOk()
-            ->assertJsonPath('discount', 1500)
-            ->assertJsonPath('remaining_after', 3500);
+            ->assertJsonPath('discount_money.minor', 1500)
+            ->assertJsonPath('remaining_after_money.minor', 3500);
 
         // No climb, no price: refused like checkout, never previewed at RM0.
         $this->postJson('/api/vouchers/preview', [
@@ -198,9 +198,9 @@ class Adr126JokiCheckoutTest extends TestCase
             'channel_code' => 'FPX_ABMB',
             'joki' => ['from' => $this->rank('Epic', 5, 0), 'to' => $this->rank('Epic', 4, 0), 'is_express' => true],
         ])->assertOk()
-            ->assertJsonPath('selling_price_sen', 1500)
-            ->assertJsonPath('transaction_fee_sen', 210)
-            ->assertJsonPath('final_amount_sen', 1710);
+            ->assertJsonPath('selling_price_money.minor', 1500)
+            ->assertJsonPath('transaction_fee_money.minor', 210)
+            ->assertJsonPath('final_amount_money.minor', 1710);
     }
 
     public function test_the_joki_page_reads_the_catalog_and_a_quote_only_where_joki_is_on(): void

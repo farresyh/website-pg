@@ -244,8 +244,8 @@ class Adr061OwnedBrandPricingTest extends TestCase
 
         $this->postJson('/api/checkout', $this->payload($game, $package), ['X-Storefront-Host' => self::HOST])->assertCreated();
 
-        $preview->assertJsonPath('selling_price_sen', 1200);
-        $preview->assertJsonPath('selling_price_sen', Order::query()->sole()->selling_price);
+        $preview->assertJsonPath('selling_price_money.minor', 1200);
+        $preview->assertJsonPath('selling_price_money.minor', Order::query()->sole()->selling_price);
     }
 
     public function test_the_catalog_lists_an_owned_brand_at_the_standard_price(): void

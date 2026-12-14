@@ -48,20 +48,12 @@ final class CustomerOrderPayload
             'customer_name_masked' => ContactMask::name($order->customer_name),
             'customer_email_masked' => ContactMask::email($order->customer_email),
             'customer_phone_masked' => ContactMask::phone($order->customer_phone),
-            // ADR-065: customer-facing payment breakdown — the charged
-            // price (never `standard_selling_price`), the fee and the
-            // voucher deduction the buyer already saw at checkout.
+            // ADR-065: the customer-facing payment breakdown, each amount as the
+            // customer paid it (ADR-154 4c addendum, decision 2; the MYR keys went
+            // with PRD §16 item 226). Never `standard_selling_price`.
             'payment_method' => $order->payment_method,
             // ADR-022 2026-12-11 PayLater addendum, decision 10: the method's name, as the receipt says it.
             'payment_method_label' => PaymentMethod::customerLabel($order->channel_code, $order->payment_method),
-            'selling_price' => $order->selling_price,
-            'voucher_discount' => $order->voucher_discount ?? 0,
-            // ADR-118 V18: the KOL promo, already taken off `selling_price`.
-            'promo_discount' => (int) $order->promo_discount_sen,
-            'transaction_fee' => $order->transaction_fee,
-            'final_amount' => $order->final_amount,
-            // ADR-154 2026-12-14 4c addendum, decision 2: each amount as the customer
-            // paid it, beside the MYR `*_sen`-style keys above until item 226 drops them.
             ...self::money($order),
             // ADR-022 2026-12-14 second addendum, decisions 6–8: the page watches the
             // order until its payment window ends; our own QR while it can be paid.

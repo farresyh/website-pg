@@ -127,6 +127,6 @@ class OrderStatusUpdatedTest extends TestCase
         $this->assertSame($order->order_number, $payload['order_number']);
         $this->assertSame($order->payment_status->value, $payload['payment_status']);
         $this->assertSame($order->delivery_status->value, $payload['delivery_status']);
-        $this->assertSame($order->final_amount, $payload['final_amount']);
+        $this->assertSame($order->final_amount, $payload['final_amount_money']['minor']);
     }
 }
