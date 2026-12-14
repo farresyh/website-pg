@@ -3664,3 +3664,31 @@ The admin dashboard's Queue chip showed "7 failed jobs". It counts `failed_jobs`
 **Checked on prod after deploy (read-only).** `/api/health` 200; Horizon running; all five migrations ran (batch 106); `paynow_a` (SGD, 10 min / 480 s), `qrph_a` (PHP, 6 min / 300 s) and `gcash_a` (PHP, 30 min) exist with `is_active` 0; `region_settings` SG and PH `off`; no Pending order without `payment_expires_at`; `customer_phone_msisdn` filled on 2,543 of 2,545 orders with a phone (the frozen Malaysia rule reads two as invalid, as before); no `production.ERROR` in the last 300 log lines. Three orders paid on Curlec and CHIP around the deploy, all created before it.
 
 **Not yet seen on prod:** an order created after the deploy with its `payment_expires_at` set by checkout.
+
+## 2026-12-14 — ADR-154 decision 15: a foreign charge's MYR, one amount check, the FX line (§16 item 117)
+
+**What shipped (on staging).**
+- `chip_settled_transactions` gains `charge_currency`, `charge_amount_minor`, `local_charge_currency` and `local_charge_minor` (migration `2026_12_16_100000_add_charge_to_settled_transactions`; existing rows backfilled as MYR).
+- `ParsedSettlementTransaction::$charged` is a required `Charge`; `withPaymentRef()` replaces the sync's field-by-field copy.
+- `HitPayPayoutSource` records an SGD or PHP charge at `home_currency_amount`, from the list or from `GET /v1/charges/{id}`, storing the fetched charges as evidence. A missing MYR is unrecordable; an HTTP failure fails the sync.
+- `SettledTransaction::hasGrossMismatch()` is the one amount check (charge against charge); the ingest, the accountant's report and the admin screens read it.
+- `foreign_exchange_gain_loss_sen` (account 6020) splits out of payment processing in the same query. A conversion beyond the quote's buffer sends one FX alert per settlement.
+- The admin shows "SGD 3.36 → RM10.69".
+
+**Why.** HitPay answered that a foreign charge's fees are MYR (entry above), the last fact decision 15 waited on. It must be released before the first real SG or PH order; until now `HitPayPayoutSource` refused a non-MYR charge, which would stop the payout sync.
+
+**Stress test before code.** Three read-only forks (ingest and matching; books and close; architecture and scale). Findings built in:
+- the amount check lived in five places (one broken: `resolveMatch()` loaded too few columns, so `expectedCharge()` read a foreign order as MYR);
+- the sync's copy would have dropped new fields silently;
+- the evidence needed the per-charge reads;
+- the FX line is one line, not per gateway;
+- the alert measures against the quote's buffer, not a flat 2%, since a healthy row reads −0.99% before HitPay's markup is taken out;
+- the accountant's cash-flow map needed the new account.
+
+**Verified.**
+- New tests:
+  - six payout-sync tests (matched SGD, MYR read from the charge with evidence, missing MYR unrecordable, 429 fails the sync, wrong SGD amount is variance in the model and the report, drift alert once and only for the stray order);
+  - `ForeignExchangeLineTest` (processing + FX = the figure before the split, per gateway, unmatched foreign row in processing);
+  - a scenario where an SGD order is paid in October and settled in November: both months close with no gap, the journal balances, and FX is posted to `foreign_exchange`.
+- Admin `tsc`, `eslint` and unit tests are clean.
+- The dev DB is migrated (1,399 rows backfilled, none left without a charge).
