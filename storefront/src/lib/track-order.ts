@@ -39,19 +39,14 @@ export const TrackedOrderSchema = z.object({
   payment_method: z.string().nullable(),
   // ADR-022 2026-12-11 PayLater addendum, decision 10: the method's name, as the receipt says it.
   payment_method_label: z.string().nullable().optional(),
-  selling_price: z.number(),
-  voucher_discount: z.number(),
-  // ADR-118 V18: the KOL promo, already taken off `selling_price`.
-  promo_discount: z.number().default(0),
-  transaction_fee: z.number(),
-  final_amount: z.number(), // sen
   // ADR-154 2026-12-14 4c addendum: each amount in the currency paid, ready
-  // to show. Optional while a backend without them can still answer.
-  selling_price_money: MoneySchema.optional(),
-  voucher_discount_money: MoneySchema.optional(),
-  promo_discount_money: MoneySchema.optional(),
-  transaction_fee_money: MoneySchema.optional(),
-  final_amount_money: MoneySchema.optional(),
+  // to show; the old ringgit keys are no longer read (item 226).
+  // ADR-118 V18: `selling_price` is after the KOL promo.
+  selling_price_money: MoneySchema,
+  voucher_discount_money: MoneySchema,
+  promo_discount_money: MoneySchema,
+  transaction_fee_money: MoneySchema,
+  final_amount_money: MoneySchema,
   // ADR-022 2026-12-14 second addendum, decisions 6–8: the page watches a
   // Pending order until its window ends, and shows our own QR. `payload` is
   // null once the QR has ended while the order is still Pending.

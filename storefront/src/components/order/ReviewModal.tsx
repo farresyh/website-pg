@@ -13,7 +13,7 @@ import { previewVoucher, type VoucherPreviewResult } from "@/lib/vouchers";
 import { rememberedPromoCode } from "@/lib/promo";
 import type { CheckoutTotalPreview } from "@/lib/checkout";
 import type { Game, GamePackage } from "@/lib/catalog";
-import { formatIn, formatMoney, moneyOr, toMinor } from "@/lib/money";
+import { formatIn, formatMoney, toMinor } from "@/lib/money";
 
 interface ReviewModalProps {
   open: boolean;
@@ -320,7 +320,7 @@ export default function ReviewModal({
   // guest (or an unresolved/lapsed member session) actually gets charged.
   // Only used as a fallback below while `preview` (the real
   // CheckoutTotalService breakdown, including the transaction fee) is
-  // still loading — `preview.selling_price_sen` is already correctly
+  // still loading — `preview.selling_price_money` is already correctly
   // member-aware once it lands, no need to re-derive it here.
   // ADR-154 2026-12-14 4c addendum: every amount below is in minor units of
   // one currency, the one charged (the preview's, else the package's).
@@ -328,7 +328,7 @@ export default function ReviewModal({
   const show = (minor: number) => formatIn(currency, minor);
   const isMemberPrice = pkg.memberPricePersonalized === true && pkg.memberPrice != null;
   const fallbackBase = isMemberPrice ? pkg.memberPrice!.minor : pkg.price.minor;
-  const fallbackDiscount = appliedVoucher?.result.discount ?? 0;
+  const fallbackDiscount = appliedVoucher?.result.discount_money.minor ?? 0;
   const fallbackPayable = Math.max(0, fallbackBase - fallbackDiscount);
 
   // Bug fix, 2026-08-30: the old "Total" here was `package price -
@@ -337,8 +337,8 @@ export default function ReviewModal({
   // comment. `preview` carries the real, fee-inclusive breakdown;
   // falls back to the old package-only math only while a fresh preview
   // hasn't landed yet (e.g. right after applying a voucher).
-  const packagePrice = preview ? moneyOr(preview.selling_price_money, preview.selling_price_sen).minor : fallbackBase;
-  const transactionFee = preview ? moneyOr(preview.transaction_fee_money, preview.transaction_fee_sen).minor : null;
+  const packagePrice = preview ? preview.selling_price_money.minor : fallbackBase;
+  const transactionFee = preview ? preview.transaction_fee_money.minor : null;
 
   // Quota transparency (2026-09-20): the real, authoritative signal that
   // this order fell back to standard price — `member_discount_percent`
@@ -361,10 +361,10 @@ export default function ReviewModal({
   const memberPriceStopsAtQuota =
     chargedAsMember && promoCode === null && preview !== null && quotaRemainingRm != null
       && packagePrice > toMinor(quotaRemainingRm);
-  const voucherDiscount = preview ? moneyOr(preview.voucher_discount_money, preview.voucher_discount_sen).minor : fallbackDiscount;
+  const voucherDiscount = preview ? preview.voucher_discount_money.minor : fallbackDiscount;
   // ADR-118 V4: the customer sees the RM saved, never the percentage.
-  const promoSaved = preview && promoCode ? moneyOr(preview.promo_discount_money, preview.promo_discount_sen).minor : 0;
-  const nightMarketSaved = preview && nightMarket ? moneyOr(preview.night_market_saving_money, preview.night_market_saving_sen).minor : 0;
+  const promoSaved = preview && promoCode ? preview.promo_discount_money.minor : 0;
+  const nightMarketSaved = preview && nightMarket ? preview.night_market_saving_money.minor : 0;
   const promoChecking = promoCode !== null && preview === null && !previewFailed;
   // Decision 4 + the founder's option (a): a promo prices at the standard
   // price, never on top of member pricing. When this member's own price is
@@ -372,7 +372,7 @@ export default function ReviewModal({
   const memberPriceBeatsPromo =
     isMember && promoSaved > 0 && isMemberPrice && preview !== null
       && pkg.memberPrice!.minor < packagePrice - promoSaved;
-  const payable = preview ? moneyOr(preview.final_amount_money, preview.final_amount_sen).minor : fallbackPayable;
+  const payable = preview ? preview.final_amount_money.minor : fallbackPayable;
 
   return (
     <div

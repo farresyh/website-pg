@@ -38,7 +38,7 @@ export interface Money {
   display: string;
 }
 
-/** The API's money object, or one built from its old `*_sen` key while both are sent (item 226). */
+/** The API's money object, or one built from its old `*_sen` key. Only the catalog still sends both (until PR 7). */
 export function moneyOr(money: Money | undefined, sen: number): Money {
   return money ?? { minor: sen, currency: "MYR", display: formatMoney(sen) };
 }

@@ -14,7 +14,7 @@ import { formatDisplayTime } from "@/lib/display-time";
 import RateOrderModal from "@/components/order/RateOrderModal";
 import BuyerPromoCard from "@/components/order/BuyerPromoCard";
 import PaymentQrCard from "@/components/order/PaymentQrCard";
-import { formatIn, moneyOr, type Money } from "@/lib/money";
+import { formatIn } from "@/lib/money";
 
 type StageState = "done" | "active" | "pending" | "failed";
 
@@ -117,8 +117,8 @@ export default function OrderStatusTracker({ orderNumber }: { orderNumber: strin
         kind: marker.kind,
       },
       // What was paid, in its currency (Meta, TikTok and GA4 take any currency).
-      valueRm: moneyOr(order.final_amount_money, order.final_amount).minor / 100,
-      currency: moneyOr(order.final_amount_money, order.final_amount).currency,
+      valueRm: order.final_amount_money.minor / 100,
+      currency: order.final_amount_money.currency,
       coupon: marker.coupon,
       orderNumber: order.order_number,
     });
@@ -336,17 +336,17 @@ export default function OrderStatusTracker({ orderNumber }: { orderNumber: strin
                 {order.payment_method && <DetailRow k="Method" v={order.payment_method_label ?? order.payment_method} />}
                 {/* ADR-118: listed before the promo, as checkout showed it. */}
                 <DetailRow k="Package Price" v={packagePrice(order)} mono />
-                {order.promo_discount > 0 && <DetailRow k="Promo" v={`− ${shown(order.promo_discount_money, order.promo_discount)}`} mono />}
-                <DetailRow k="Transaction Fee" v={`+ ${shown(order.transaction_fee_money, order.transaction_fee)}`} mono />
-                {order.voucher_discount > 0 && (
-                  <DetailRow k="Voucher Deduction" v={`− ${shown(order.voucher_discount_money, order.voucher_discount)}`} mono />
+                {order.promo_discount_money.minor > 0 && <DetailRow k="Promo" v={`− ${order.promo_discount_money.display}`} mono />}
+                <DetailRow k="Transaction Fee" v={`+ ${order.transaction_fee_money.display}`} mono />
+                {order.voucher_discount_money.minor > 0 && (
+                  <DetailRow k="Voucher Deduction" v={`− ${order.voucher_discount_money.display}`} mono />
                 )}
               </div>
               <div className="border-2 border-ink bg-surface-container-high p-4 text-center md:min-w-[150px] md:text-right">
                 <span className="block text-[11px] font-display font-bold uppercase tracking-wide text-on-surface-variant">
                   {isPaid ? "Amount Paid" : "Amount Due"}
                 </span>
-                <span className="block font-mono text-headline-md font-bold text-primary-on-surface">{shown(order.final_amount_money, order.final_amount)}</span>
+                <span className="block font-mono text-headline-md font-bold text-primary-on-surface">{order.final_amount_money.display}</span>
               </div>
             </div>
           </div>
@@ -400,15 +400,10 @@ export default function OrderStatusTracker({ orderNumber }: { orderNumber: strin
   );
 }
 
-/** An amount as the API shows it, in the currency paid (ADR-154 2026-12-14 4c addendum). */
-function shown(money: Money | undefined, sen: number): string {
-  return moneyOr(money, sen).display;
-}
-
 /** The listed price, before the promo (ADR-118), as checkout showed it. */
 function packagePrice(order: TrackedOrder): string {
-  const selling = moneyOr(order.selling_price_money, order.selling_price);
-  return formatIn(selling.currency, selling.minor + moneyOr(order.promo_discount_money, order.promo_discount).minor);
+  const selling = order.selling_price_money;
+  return formatIn(selling.currency, selling.minor + order.promo_discount_money.minor);
 }
 
 function DetailCard({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
