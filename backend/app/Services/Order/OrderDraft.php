@@ -7,6 +7,7 @@ use App\Services\Joki\JokiPurchase;
 use App\Services\Pricing\PricingResolution;
 use App\Support\CustomerPhone;
 use DateTimeInterface;
+use LogicException;
 
 /**
  * Everything OrderFactory needs to write one `orders` row — a
@@ -70,7 +71,14 @@ final readonly class OrderDraft
         public ?int $promoCodeId = null,
         public int $promoDiscountSen = 0,
         public ?int $attributedPromoCodeId = null,
-    ) {}
+        // ADR-154 decision 12: a foreign order's charge set; null = a Malaysian order, charged its MYR book.
+        public ?OrderCharge $charge = null,
+    ) {
+        // ADR-154 decision 5: a reseller's wallet is MYR, so a wallet order is never charged in another currency.
+        if ($charge !== null && $walletResellerId !== null) {
+            throw new LogicException("A reseller wallet order is MYR only; got a {$charge->currency} charge.");
+        }
+    }
 
     /**
      * The amount actually charged — explicit `finalAmountSen` when the

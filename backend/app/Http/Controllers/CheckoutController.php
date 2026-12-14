@@ -323,16 +323,17 @@ class CheckoutController extends Controller
 
         return response()->json([
             // ADR-118 V4: before the promo; `promo_discount_sen` is the RM saved.
-            'selling_price_sen' => $preview->sellingPriceSen,
-            'promo_discount_sen' => $preview->promoDiscountSen,
+            // ADR-154: every caller is MYR until 4c returns `{minor, currency, display}`.
+            'selling_price_sen' => $preview->sellingPriceMinor,
+            'promo_discount_sen' => $preview->promoDiscountMinor,
             'member_discount_percent' => $preview->memberDiscountPercent,
-            'voucher_discount_sen' => $preview->voucherDiscountSen,
-            'transaction_fee_sen' => $preview->transactionFeeSen,
-            'final_amount_sen' => $preview->finalAmountSen,
+            'voucher_discount_sen' => $preview->voucherDiscountMinor,
+            'transaction_fee_sen' => $preview->transactionFeeMinor,
+            'final_amount_sen' => $preview->finalAmountMinor,
             // ADR-141 decision 22: the card's saving against the normal price, in RM (0 without a card).
-            'night_market_saving_sen' => $preview->nightMarketSavingSen,
+            'night_market_saving_sen' => $preview->nightMarketSavingMinor,
             // ADR-022 2026-12-11 PayLater addendum, decision 9: what each method's limit is compared with.
-            'fee_base_sen' => $preview->feeBaseSen,
+            'fee_base_sen' => $preview->feeBaseMinor,
             'channel_allowed' => $preview->channelAllowed,
         ]);
     }

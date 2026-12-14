@@ -79,6 +79,15 @@ class Order extends Model
         'promo_discount_sen',
         'transaction_fee',
         'final_amount',
+        'region',
+        'currency',
+        'fx_quote_id',
+        'fx_rate',
+        'charge_selling_minor',
+        'charge_promo_minor',
+        'charge_voucher_minor',
+        'charge_fee_minor',
+        'charge_amount_minor',
         'platform_profit',
         'affiliate_profit',
         'real_cost_price_sen',
@@ -117,6 +126,12 @@ class Order extends Model
         'promo_discount_sen' => 'integer',
         'transaction_fee' => 'integer',
         'final_amount' => 'integer',
+        'fx_rate' => 'decimal:10',
+        'charge_selling_minor' => 'integer',
+        'charge_promo_minor' => 'integer',
+        'charge_voucher_minor' => 'integer',
+        'charge_fee_minor' => 'integer',
+        'charge_amount_minor' => 'integer',
         'platform_profit' => 'integer',
         'affiliate_profit' => 'integer',
         'real_cost_price_sen' => 'integer',
@@ -702,10 +717,14 @@ class Order extends Model
     /**
      * ADR-154 2026-12-14 addendum, decision 1: what a gateway must say it
      * was paid for this order. Every amount check compares against this.
+     * A foreign order is charged its own set (PR 4b); a Malaysian order has
+     * none, and its charge is its MYR book.
      */
     public function expectedCharge(): Charge
     {
-        return Charge::myr((int) $this->final_amount);
+        return $this->charge_amount_minor === null
+            ? Charge::myr((int) $this->final_amount)
+            : new Charge($this->currency, $this->charge_amount_minor);
     }
 
     public function isAlreadyCompensated(): bool
