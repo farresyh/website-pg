@@ -747,24 +747,18 @@ account; PekanGame's own sales stay supported, and the founder confirmed with
 CHIP that PajoStore may collect payments (2026-11-11). A reseller only buys
 stock through a Purchase Balance top-up. Switch history: build-log.
 
-**Latest release 2026-12-12 (`staging`→`main`, PR #1063, founder asked; urgent: email was down).** Merge `dc4d8d8`, one migration (`min_order_sen` per payment method; inserts `paylater_grab_a`, off). It shipped:
-- #1062: every email through Resend instead of Plunk (Plunk disabled the project on 2026-12-12); a third-party brand's payment receipt carries no link (ADR-027 and ADR-116 2026-12-12 addenda).
-- #1054: Curlec says when its keys are missing; Boost's own mark.
-- #1056: the surcharge follows each gateway's own fee rounding (CHIP half up, HitPay down, Curlec up; ADR-024 2026-12-11 addendum).
-- #1058: Grab PayLater on HitPay (built, off), a minimum order per payment method, one payment-category seam.
-- #1059: the seller relay no longer wipes Chrome's answer (ADR-146 2026-12-12 addendum, item 219).
-- #1060: a payout is late two working days after its arrival date.
-- Docs: #1053, #1055, #1061.
-
-Before it: #1052 (2026-12-11, Curlec). Details and prod checks: `build-log.md`.
-
-**On `staging`, not released:**
-
-- #1066: brand emails link only on our sending domain (item 224).
+**Latest release 2026-12-14 (`staging`→`main`, PR #1081, founder asked).** Merge `87495fc1`, five migrations. The multi-region money core ships with nothing open abroad: every region's quote source is off, the PayNow, QR Ph and GCash rows are off, and every caller still passes Malaysia. It shipped:
 - #1068: a phone is read once, in the country the customer chose, with a country selector on every phone field (ADR-116 2026-12-13 second addendum).
 - #1069: the storefront shows money only through `formatMoney()`; a lint blocks new "RM" literals (ADR-154 decision 25, storefront part).
-- This PR: the daily SGD/PHP selling quote and Middleware → Regions, every source off (ADR-154 2026-12-13 quote addendum, multi-region PR 3).
-- Docs: #1065, #1067.
+- #1072: the daily SGD/PHP selling quote and Middleware → Regions, every source off (multi-region PR 3).
+- #1075, #1076: one `Charge` on the wire, payment methods per currency, and `RegionPrice` for a foreign order's price, charge and book (PR 4a, 4b).
+- #1078, #1079, #1080: the payment window per method, money objects in the customer API, and our own QR on the order status page (PR 4c).
+- #1066: brand emails link only on our sending domain (item 224). #1074: composer advisories cleared. #1070: a test fix.
+- Docs: #1064, #1065, #1067, #1071, #1073, #1077.
+
+Before it: #1063 (2026-12-12, Resend email). Details and prod checks: `build-log.md`.
+
+**On `staging`, not released:** docs only.
 
 **Not yet seen on prod:**
 - the first rebate month and claim (ADR-139, from 2026-12-01);
@@ -843,7 +837,7 @@ Status: 🟢 built and in use · 🟡 built, not fully in use (the row says what
 | Blacklist / Fraud (FRAUD-1..4) | 🟢 `BlacklistService` and `CheckoutVelocityGuard` in checkout; `/admin/blacklist`. | ADR-007 |
 | Middleware Panel (MID-1..13, MUI-1..11) | 🟢 Product Manager, price sync and FX, request logs, credentials, test orders, Developer Tools, manual suppliers, seller optimizer, tracking, payment gateways, WhatsApp outbox. Player validation: the MLBB chain is isan → UniPlay → Synostore. The check is off for Free Fire, Genshin, HSR and ZZZ because RedxGame refuses our server (§16 item 186). MUI-4 dropped. | ADR-005, ADR-051, ADR-052 |
 | Storefront (checkout flow) | 🟢 Catalog, checkout, player validation, track order. Complete per-brand themes with CI contrast checks (ADR-150). Per-game How to Buy and a delivery badge; ID fields follow the game's contract; a login form for login games. Step 2 can be browsed before the ID is checked. Redis read cache behind a stale-while-revalidate proxy. Support links open the CS number with a brand prefill. A mobile bottom bar with a centre Menu; a recent-purchases ticker (a switch); the promo field; payment copy that names no gateway. | ADR-062–065, ADR-071, ADR-077–079, ADR-089, ADR-097, ADR-109, ADR-116, ADR-118, ADR-125, ADR-150 |
-| Multi-region storefront (SG, PH) | 🟡 Building, nothing customer-facing yet. Phone fields carry a country and the storefront formats money in one place (§16 item 117). Middleware → Regions holds each foreign region's quote source (off, HitPay's own rate by a daily probe, or open.er-api) and buffer. One 15-minute task publishes the daily SGD/PHP selling quote, valid for HitPay's day, with an open.er-api cross-check; every source is off until HitPay confirms the probe (on staging). Prices convert from MYR in one place (`Presentment`). Checkout can price, charge and book a foreign order through one seam (`RegionPrice`): the order keeps the customer's SGD or PHP amounts beside its MYR book, taken at the quote's rate with the selling price as the remainder; every caller still passes Malaysia, and the catalog does not convert yet; the storefront shows every amount as the API writes it, in its currency (on staging). Payment amounts are compared with their currency everywhere; HitPay can charge PayNow and QR Ph (SGD, PHP; the order status page shows our own QR with its countdown, Save QR and an expired state, never HitPay's page) and GCash (PHP), whose method rows exist, off, and no checkout can reach yet (on staging). | ADR-154 |
+| Multi-region storefront (SG, PH) | 🟡 Building; the money core is released with nothing open abroad. Phone fields carry a country and the storefront formats money in one place (§16 item 117). Middleware → Regions holds each foreign region's quote source (off, HitPay's own rate by a daily probe, or open.er-api) and buffer. One 15-minute task publishes the daily SGD/PHP selling quote, valid for HitPay's day, with an open.er-api cross-check; every source is off until HitPay confirms the probe. Prices convert from MYR in one place (`Presentment`). Checkout can price, charge and book a foreign order through one seam (`RegionPrice`): the order keeps the customer's SGD or PHP amounts beside its MYR book, taken at the quote's rate with the selling price as the remainder; every caller still passes Malaysia, and the catalog does not convert yet; the storefront shows every amount as the API writes it, in its currency. Payment amounts are compared with their currency everywhere; HitPay can charge PayNow and QR Ph (SGD, PHP; the order status page shows our own QR with its countdown, Save QR and an expired state, never HitPay's page) and GCash (PHP), whose method rows exist, off, and no checkout can reach yet. | ADR-154 |
 | Reseller Price List (`/price-list`) | 🟢 Browse by game, then region, with search and an "Apply to become a reseller" button. Grouping comes from `games.family` / `games.region_label`. | ADR-091 |
 | Game ID Checker | 🟢 `/check-id` with Turnstile, per-IP limits and a provider budget, sharing the MLBB chain with checkout. Only Mobile Legends is listed while the other families' check is off (§16 item 186). A new affiliate domain must be added to the Turnstile widget by hand (§16 item 108). | ADR-123 |
 | PekanClip, campaign clippers | 🟡 Built and released, not launched. Includes: clipper accounts and the `clippers.` site (ms/id/en); campaign clip terms; submission and review; view tracking and credits; payouts through the shared payout seam; TikTok Login Kit (Sandbox only) and Google sign-in; the `/pekanclip` admin panel. The site is public at `clippers.pekangame.com` with sign-ups closed (`clipper_signups_open` off), no clippers, and TikTok Sandbox credentials only (set 2026-12-07). A clipper stays signed in for 30 days, across tabs. Public pages carry their language in the URL (`/`, `/id`, `/en`) and are indexed only from the launch (the first opening of sign-ups). YouTube is not built. Launch checklist and the security review's open fixes: §16 item 203. | ADR-148 |
@@ -888,7 +882,7 @@ before building.
 - **220** Curlec for Touch 'n Go, GrabPay and Boost ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-11 Curlec addenda). Released in #1052; the founder set it up and switched Touch 'n Go and GrabPay on 2026-12-11 (HitPay's rows off). Touch 'n Go is paid end to end (4 orders, webhook received, fee read back). Open: the first GrabPay payment; Boost on (its mark is #1054, on staging). The fee rounding gap (Curlec rounds its fee up, our surcharge rounded to the nearest sen) is fixed by #1056 (released #1063) (build-log 2026-12-11 and 2026-12-12). PR B: `CurlecPayoutSource`, after 2–3 real settlements (Curlec settles T+2 working days at 1 PM; the first is due 2026-12-15); until then the close guard blocks a month with Curlec payments and the daily email says so. Open: whether Curlec emails customers a confirmation as "LWF GROUP SDN BHD".
 
 **B. Needs a short grill / ADR addendum first**
-- **226** Drop the old `*_sen` money keys from the customer API once ADR-154 PR 4c-2 is on `main` ([ADR-154](./adr/ADR-154-multi-region-storefront.md) 2026-12-14 4c addendum, decision 2: expand, then contract). Every storefront reader then uses `{minor, currency, display}`. Trigger: 4c-2 released.
+- **226** Drop the old `*_sen` money keys from the customer API once ADR-154 PR 4c-2 is on `main` ([ADR-154](./adr/ADR-154-multi-region-storefront.md) 2026-12-14 4c addendum, decision 2: expand, then contract). Every storefront reader then uses `{minor, currency, display}`. Trigger: 4c-2 released. **Fired:** released in #1081 (2026-12-14).
 - **225** CHIP's DuitNow QR without CHIP's page (founder, 2026-12-14; [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-14 addendum, decision 5): today `dnqr` sends the customer to CHIP's hosted page. First check whether CHIP's API returns the QR itself (as HitPay's `generate_qr` does); if it does, show it on the same QR page as PayNow and QR Ph; if not, record why it stays.
 
 **C. Founder actions (no code)**
@@ -947,7 +941,8 @@ before building.
      - [x] the daily quote's source: HitPay's own rate by a daily probe, priced × 1.01, valid for HitPay's day (ADR-154 2026-12-13 quote addendum)
      - [x] PayNow and QR Ph as our own QR, never HitPay's page; an expired QR starts a new order (ADR-022 2026-12-14 addendum)
      - [x] HitPay confirmed the QR lifetimes (2026-12-14): PayNow about 500 s, QR Ph 5 minutes, fixed; no new QR for the same request (ADR-022 2026-12-14 addendum)
-     - [ ] HitPay still to answer: is the daily probe acceptable (the probe ships off until then), the currency of `fixed_fee` / `discount_fee` on an SGD or PHP charge, QR Ph refunds
+     - [x] HitPay answered (2026-12-14): on an SGD or PHP charge, `fixed_fee`, `discount_fee` and `net_amount` are MYR, the currency of `home_currency_amount`, on the charge and in a payout's charge list (build-log 2026-12-14)
+     - [ ] HitPay still to answer: is the daily probe acceptable (the probe ships off until then), QR Ph refunds
      - [ ] decision 15 (settlement fields, FX line) released before the first real SG or PH order: `HitPayPayoutSource` refuses a non-MYR charge
      - [x] PR 4 scoped and code-traced: 4a charge on the wire, 4b checkout and booking, 4c display; decision 13's identity corrected; no member price or voucher abroad until PR 5 (ADR-154 2026-12-14 addendum)
      - [x] PR 4a, the charge on the wire and payment methods per currency (build-log 2026-12-14)
