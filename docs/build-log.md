@@ -3858,3 +3858,36 @@ Checks:
 - Admin: tsc, lint and build.
 - `curl` on the dev DB: `/api/membership/plans` and `/offer` return MYR money objects equal to the old keys.
 - No browser check of the pages yet; the PR's Vercel Previews are the visual check.
+
+## 2026-12-15 — ADR-154 PR 6: Reports and Orders by region (§16 item 117)
+
+Decision 28, as the ADR-154 PR 6 addendum records it. The founder agreed one dropdown and company-only bridges. A code trace then changed two parts of the first plan:
+
+- The FX card was going to follow order dates and `orders.region`. That would not have added up to the Monthly Summary's FX line, and it would have missed membership charges.
+- The FX formula would have been copied into four places.
+
+What was built:
+
+- **The FX formula in one place.** `SettledTransaction::FX_DIFFERENCE_SQL` and `scopeSettledIn()`. The Monthly Summary reads them, and no figure changed (160 accounting tests).
+- **`ReportScope`** replaces `?int $affiliateId` in `ReportService`, its controller, `AffiliateReportService` and `AffiliateEarningsService`. No figure changed. Many test call sites were updated.
+- **Reports filter by `?region=`.** An unknown region gets a 422. The bridges and reseller rebates are null under any filter, and `accounting-bridge` returns `foreign_exchange` (`ReportService::foreignExchange()`). The region list is at `GET /api/reports/regions`.
+- **Orders.** The list and export take `?region=`. The workbook has four new columns at the end. The detail returns `charge` and `settlement`.
+- **Report Assistant.** View migration `2026_12_18_100000_add_region_to_llm_report_orders_view` and the prompt text.
+- **Admin.** `filterParams()` in `lib/reports.ts` replaces 17 hand-built param lists. The Region dropdown is on Reports and Orders. `BridgeHiddenNote` stands where a bridge is hidden, the FX card is on Profit, and a foreign block sits on the order detail.
+
+Gotcha: `bg-surface-muted` is not a token, and Tailwind would have dropped it silently. The block uses `bg-neutral-surface`.
+
+Checks:
+
+- Backend: new `ReportRegionFilterTest`. For each narrowed figure, MY + SG + PH = the unfiltered figure. The FX card for each currency adds up to `foreign_exchange_gain_loss_sen`, including a membership row. An unmatched row and last month's row are excluded.
+- `LlmReportViewParityTest` gained the view's FX per region.
+- `OrderFiltersTest` covers the filter, the 422, the detail and the export.
+- `ReportControllerTest` and `RouteAccessTest` were updated.
+- Admin: tsc, lint, 31 tests and build.
+- Browser: a throwaway sqlite backend with one settled and one unsettled SGD order, and the built admin on :3000 (Playwright, removed afterwards):
+  - Orders filtered to SG shows only the two SG orders.
+  - The detail shows S$3.36 charged, RM 10.69 settled and RM -0.11 FX.
+  - Reports Profit with Singapore shows the bridge note and the FX card: RM -0.11, 1 order not settled.
+  - Every request carried `region=SG`.
+- The MySQL view and the concurrency suite were left to CI (Docker down).
+
