@@ -439,6 +439,20 @@ class GatewayPayoutSyncServiceTest extends TestCase
         $this->assertSame(1, PaymentSettlement::query()->count());
     }
 
+    /** ADR-154 2026-12-15 PR 5 addendum, point 6: a payout short of its charges (a refund at the gateway) is alerted until accepted. */
+    public function test_a_payout_short_of_its_charges_is_alerted_until_accepted(): void
+    {
+        $this->order('r1', 1000, 19);
+        $this->payout('short', 4.81, '2026-12-08T09:30:00+08:00', '2026-12-09');
+        $this->charges['short'] = [[$this->charge('c1', 'r1', 10.00, 0.19)]];
+        $this->service()->sync('hitpay');
+
+        $this->assertStringContainsString('paid RM5.00 less than its charges', implode("\n", $this->service()->attentionLines()));
+
+        PaymentSettlement::query()->sole()->update(['accepted_at' => now()]);
+        $this->assertStringNotContainsString('less than its charges', implode("\n", $this->service()->attentionLines()));
+    }
+
     /** Banks pay out on working days: a payout due on a Friday is late only after Tuesday (2026-12-12). */
     public function test_a_payout_is_late_two_working_days_after_its_arrival_date(): void
     {
