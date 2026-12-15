@@ -128,7 +128,7 @@ class ReportRegionFilterTest extends TestCase
             $membership = Membership::query()->create([
                 'affiliate_id' => $this->primaryAffiliate()->id, 'email' => "m-{$region->value}@example.com",
                 'membership_plan_id' => 1, 'region' => $region->value, 'status' => 'active',
-                'cycle_started_at' => now(), 'quota_remaining_sen' => 10000, 'expires_at' => now()->addDays(30),
+                'cycle_started_at' => now(), 'quota_remaining_minor' => 10000, 'expires_at' => now()->addDays(30),
             ]);
             (new LedgerService)->credit('platform', null, $fee, 'membership_fee', 'membership', $membership->id);
             Voucher::query()->create([

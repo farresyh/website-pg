@@ -77,11 +77,9 @@ final class CheckoutService
      *
      * $gateway is caller-resolved (CheckoutController looks up the
      * matched PaymentMethod row's `gateway` column via
-     * PaymentGatewayFactory) rather than constructor-injected — kept
-     * this shape through ADR-022's 2026-09-01 addendum even though CHIP
-     * is the only gateway, so a future multi-region ADR that re-adds a
-     * second one needs no change here (see the payment_methods
-     * migration's doc comment).
+     * PaymentGatewayFactory) rather than constructor-injected: each
+     * payment method names its gateway (CHIP, Curlec, HitPay; ADR-022),
+     * so checkout never chooses one itself.
      */
     public function initiate(CheckoutRequest $request, PaymentGateway $gateway): Order
     {
@@ -482,7 +480,7 @@ final class CheckoutService
                     $order->customer_phone_msisdn,
                     $order->affiliate_id,
                     currency: $order->currency,
-                    expectedMyrSen: $order->charge_amount_minor === null ? null : (int) $order->voucher_discount,
+                    expectedMyrSen: ! $order->isForeign() ? null : (int) $order->voucher_discount,
                 );
             } catch (InvalidVoucherException) {
                 return false;
@@ -650,7 +648,7 @@ final class CheckoutService
 
         $total = $this->checkoutTotal->calculate(
             $sellingPriceMinor,
-            $voucherPreview?->discountSen ?? 0,
+            $voucherPreview?->discountMinor ?? 0,
             $paymentFeeConfig,
         );
 
@@ -741,7 +739,7 @@ final class CheckoutService
             memberDiscountPercent: $pricing->memberDiscountPercent,
             nightMarketSavingMinor: $pricing->basis === PricingBasis::NightMarket ? $regionPrice->convert($pricing->normalSellingPriceSen) - $total->sellingPrice : 0,
             voucherDiscountMinor: $total->voucherDiscount,
-            voucherRemainingAfterMinor: $price->voucherPreview?->remainingAfterSen,
+            voucherRemainingAfterMinor: $price->voucherPreview?->remainingAfterMinor,
             transactionFeeMinor: $total->transactionFee,
             finalAmountMinor: $total->finalAmount,
             feeBaseMinor: $total->feeBase,

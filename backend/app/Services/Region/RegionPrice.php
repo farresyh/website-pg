@@ -3,6 +3,9 @@
 namespace App\Services\Region;
 
 use App\Models\FxQuote;
+use App\Models\Membership;
+use App\Models\MembershipPlan;
+use App\Models\Order;
 use App\Services\Currency\Presentment;
 use App\Services\Order\OrderCharge;
 use App\Services\Payment\Charge;
@@ -54,6 +57,17 @@ final readonly class RegionPrice
         return new self($region, FxQuote::current($region->currency(), $at) ?? throw RegionClosedException::noQuote($region));
     }
 
+    /**
+     * The region an order was priced in, at its own quote (expired or not):
+     * for reading an order's MYR figures in the currency it was charged.
+     */
+    public static function ofOrder(Order $order): self
+    {
+        return $order->isForeign()
+            ? new self(Region::from($order->region), FxQuote::query()->findOrFail($order->fx_quote_id))
+            : self::malaysia();
+    }
+
     public function currency(): string
     {
         return $this->region->currency();
@@ -82,6 +96,25 @@ final readonly class RegionPrice
         return $this->quote === null
             ? $localMinor
             : Presentment::inverse($localMinor, $this->region, (string) $this->quote->local_per_myr, $this->quote->buffer_bps);
+    }
+
+    /**
+     * ADR-154 2026-12-15 PR 5 addendum, points 7–8: the one rule for a
+     * member's quota, read by the catalog and by checkout alike. The quota
+     * held in the membership's currency, read into MYR; null when the
+     * membership was bought in another region (no member price here).
+     */
+    public function memberQuotaInMyr(Membership $membership): ?int
+    {
+        return $membership->regionEnum() === $this->region ? $this->quotaInMyr((int) $membership->quota_remaining_minor) : null;
+    }
+
+    /** A visitor's anchor: the plan's full quota in this region, read into MYR; null when the plan has no price here. */
+    public function planQuotaInMyr(MembershipPlan $plan): ?int
+    {
+        $price = $plan->priceIn($this->currency());
+
+        return $price === null ? null : $this->quotaInMyr($price['quota_minor']);
     }
 
     /**
@@ -154,7 +187,9 @@ final readonly class RegionPrice
             return new RegionBooking($pricing, $charge->voucherDiscount, $charge->transactionFee, $charge->finalAmount, null);
         }
 
-        if (($charge->voucherDiscount === 0) !== ($voucherMyrSen === 0)) {
+        // MYR 0 with local units is legitimate: the use that took a voucher's
+        // last sen can leave a few local units behind (PR 7-prep A1).
+        if ($charge->voucherDiscount === 0 && $voucherMyrSen !== 0) {
             throw new \LogicException('A foreign voucher is booked at the MYR it carries, and only with a voucher.');
         }
 

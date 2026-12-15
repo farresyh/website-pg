@@ -7,7 +7,6 @@ use App\Models\Membership;
 use App\Models\MembershipPlan;
 use App\Models\MembershipQuotaDebit;
 use App\Models\Order;
-use App\Models\Package;
 use App\Models\PlatformSettings;
 use App\Services\Membership\MembershipSessionTokenService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -38,7 +37,7 @@ class CheckoutControllerMembershipTest extends TestCase
             'membership_plan_id' => $plan->id,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => 2000,
+            'quota_remaining_minor' => 2000,
             'expires_at' => now()->addDays(20),
         ]);
         $foreignToken = app(MembershipSessionTokenService::class)->issue(999, 'member@example.com');
@@ -66,7 +65,7 @@ class CheckoutControllerMembershipTest extends TestCase
             'membership_plan_id' => $plan->id,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => 2000,
+            'quota_remaining_minor' => 2000,
             'expires_at' => now()->addDays(20),
         ]);
         $token = $this->membershipToken('member@example.com');
@@ -89,9 +88,9 @@ class CheckoutControllerMembershipTest extends TestCase
         $this->assertSame(1040, $order->member_quota_sen);
         $this->assertSame(0, $order->affiliate_profit);
 
-        $this->assertSame(960, $membership->fresh()->quota_remaining_sen); // 2000 - 1040
+        $this->assertSame(960, $membership->fresh()->quota_remaining_minor); // 2000 - 1040
         $debit = MembershipQuotaDebit::query()->where('order_id', $order->id)->firstOrFail();
-        $this->assertSame(1040, $debit->amount_sen);
+        $this->assertSame(1040, $debit->amount_minor);
     }
 
     /**
@@ -112,7 +111,7 @@ class CheckoutControllerMembershipTest extends TestCase
             'membership_plan_id' => $plan->id,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => 5000,
+            'quota_remaining_minor' => 5000,
             'expires_at' => now()->addDays(20),
         ]);
         $token = $this->membershipToken('real-member@example.com');
@@ -141,7 +140,7 @@ class CheckoutControllerMembershipTest extends TestCase
             'membership_plan_id' => $plan->id,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => 1, // nowhere near the member price — standard fallback
+            'quota_remaining_minor' => 1, // nowhere near the member price — standard fallback
             'expires_at' => now()->addDays(20),
         ]);
         $token = $this->membershipToken('broke-member@example.com');
@@ -179,7 +178,7 @@ class CheckoutControllerMembershipTest extends TestCase
             'membership_plan_id' => $plan->id,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => 2000,
+            'quota_remaining_minor' => 2000,
             'expires_at' => now()->addDays(20),
         ]);
         $token = $this->membershipToken('markup-member@example.com');
@@ -228,7 +227,7 @@ class CheckoutControllerMembershipTest extends TestCase
             'membership_plan_id' => $plan->id,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => 500,
+            'quota_remaining_minor' => 500,
             'expires_at' => now()->addDays(20),
         ]);
         $token = $this->membershipToken('short-member@example.com');
@@ -247,8 +246,8 @@ class CheckoutControllerMembershipTest extends TestCase
         $this->assertSame(124, $order->platform_profit); // 1124 - 1000
         $this->assertSame(500, $order->member_quota_sen);
 
-        $this->assertSame(0, $membership->fresh()->quota_remaining_sen);
-        $this->assertSame(500, MembershipQuotaDebit::query()->where('order_id', $order->id)->sole()->amount_sen);
+        $this->assertSame(0, $membership->fresh()->quota_remaining_minor);
+        $this->assertSame(500, MembershipQuotaDebit::query()->where('order_id', $order->id)->sole()->amount_minor);
     }
 
     /** Decision 1: nothing left (or a saving that rounds to nothing) is a plain Standard order, quota untouched. */
@@ -264,7 +263,7 @@ class CheckoutControllerMembershipTest extends TestCase
             'membership_plan_id' => $plan->id,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => 6, // 160 × 6 ÷ 1040 rounds to 0
+            'quota_remaining_minor' => 6, // 160 × 6 ÷ 1040 rounds to 0
             'expires_at' => now()->addDays(20),
         ]);
         $token = $this->membershipToken('poor-member@example.com');
@@ -281,7 +280,7 @@ class CheckoutControllerMembershipTest extends TestCase
         $this->assertNull($order->normal_selling_price);
         $this->assertNull($order->member_quota_sen);
         $this->assertSame(1200, $order->selling_price);
-        $this->assertSame(6, $membership->fresh()->quota_remaining_sen);
+        $this->assertSame(6, $membership->fresh()->quota_remaining_minor);
         $this->assertSame(0, MembershipQuotaDebit::query()->count());
     }
 
@@ -310,7 +309,7 @@ class CheckoutControllerMembershipTest extends TestCase
             'membership_plan_id' => $plan->id,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => 2000,
+            'quota_remaining_minor' => 2000,
             'expires_at' => now()->addDays(20),
         ]);
         $token = $this->membershipToken('member@example.com');

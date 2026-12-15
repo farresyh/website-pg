@@ -937,7 +937,7 @@ class OrderController extends Controller
             'payment_channel_label' => PaymentMethod::paidThroughLabel(PaymentMethod::channelIndex(), $order->channel_code, $order->payment_method) ?? PaymentMethod::orderMethodLabel($order->payment_method),
             // ADR-154 decision 28: a foreign order's money as the customer paid it (the RM columns are its MYR book),
             // and what the gateway paid for it with its FX difference once settled. Null for a Malaysian order.
-            'charge' => $order->currency === 'MYR' ? null : array_map(Money::format(...), $order->chargeMoney()),
+            'charge' => ! $order->isForeign() ? null : array_map(Money::format(...), $order->chargeMoney()),
             'settlement' => SettledTransaction::forOrders([$order->id])[$order->id] ?? null,
             // ADR-124: the customer's game login, never a secret value
             // (those come only from OrderCredentialController::reveal()).

@@ -67,7 +67,7 @@ class ReportMembershipBreakdownTest extends TestCase
             'membership_plan_id' => 1,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => 10000,
+            'quota_remaining_minor' => 10000,
             'expires_at' => now()->addDays(30),
         ]);
 
@@ -160,7 +160,7 @@ class ReportMembershipBreakdownTest extends TestCase
             'membership_plan_id' => 1,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => 10000,
+            'quota_remaining_minor' => 10000,
             'expires_at' => now()->addDays(30),
         ]);
 
@@ -170,7 +170,7 @@ class ReportMembershipBreakdownTest extends TestCase
             'membership_plan_id' => 1,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => 10000,
+            'quota_remaining_minor' => 10000,
             'expires_at' => now()->addDays(30),
         ]);
 

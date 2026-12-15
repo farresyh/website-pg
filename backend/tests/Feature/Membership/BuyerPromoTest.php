@@ -156,6 +156,16 @@ class BuyerPromoTest extends TestCase
         $this->assertNull($this->promo($this->order()), 'master switch off');
     }
 
+    /**
+     * PR 7-prep B4: membership and Night Market are Malaysia's (Night Market by
+     * the PR 5 addendum, point 12; the membership card until PR 7 prices it),
+     * so a foreign order gets no card on its status page, receipt or WhatsApp.
+     */
+    public function test_a_foreign_order_gets_nothing(): void
+    {
+        $this->assertNull($this->promo($this->order(['region' => 'SG', 'currency' => 'SGD', 'charge_amount_minor' => 336])));
+    }
+
     public function test_a_third_party_affiliate_brand_gets_nothing(): void
     {
         $brand = Affiliate::query()->create([

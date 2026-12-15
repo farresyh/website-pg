@@ -80,7 +80,7 @@ class MembershipWhatsAppReminderTest extends TestCase
             'membership_plan_id' => $plan->id,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => $plan->quota_sen,
+            'quota_remaining_minor' => $plan->quota_sen,
             'expires_at' => Carbon::parse($expiresAtUtc, 'UTC'),
             'whatsapp_opt_in_code' => Membership::newOptInCode(),
         ]);
@@ -290,7 +290,7 @@ class MembershipWhatsAppReminderTest extends TestCase
         foreach (['a@example.com', 'b@example.com'] as $email) {
             DB::table('memberships')->insert([
                 'affiliate_id' => $this->primaryAffiliate()->id, 'email' => $email, 'membership_plan_id' => MembershipPlan::query()->value('id'),
-                'status' => 'active', 'cycle_started_at' => now(), 'quota_remaining_sen' => 0, 'expires_at' => now()->addDays(5),
+                'status' => 'active', 'cycle_started_at' => now(), 'quota_remaining_minor' => 0, 'expires_at' => now()->addDays(5),
                 'created_at' => now(), 'updated_at' => now(),
             ]);
         }

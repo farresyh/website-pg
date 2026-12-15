@@ -409,7 +409,7 @@ class MembershipSubscriptionControllerTest extends TestCase
             'membership_plan_id' => $tier1->id,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => $tier1->quota_sen,
+            'quota_remaining_minor' => $tier1->quota_sen,
             'expires_at' => now()->addDays(10),
         ]);
         $token = $this->tokenFor('t1@example.com');
@@ -431,7 +431,7 @@ class MembershipSubscriptionControllerTest extends TestCase
             'membership_plan_id' => $tier2->id,
             'status' => 'expired',
             'cycle_started_at' => now()->subDays(40),
-            'quota_remaining_sen' => 0,
+            'quota_remaining_minor' => 0,
             'expires_at' => now()->subDays(5),
         ]);
         $token = $this->tokenFor('lapsed@example.com');

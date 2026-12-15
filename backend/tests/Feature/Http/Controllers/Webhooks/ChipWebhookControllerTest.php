@@ -400,12 +400,12 @@ class ChipWebhookControllerTest extends TestCase
             'membership_plan_id' => $plan->id,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => 960,
+            'quota_remaining_minor' => 960,
             'expires_at' => now()->addDays(20),
         ]);
         $order = $this->fakePaidOrder(['membership_id' => $membership->id, 'selling_price' => 1000]);
         MembershipQuotaDebit::query()->create([
-            'order_id' => $order->id, 'membership_id' => $membership->id, 'amount_sen' => 1000,
+            'order_id' => $order->id, 'membership_id' => $membership->id, 'amount_minor' => 1000,
         ]);
 
         $response = $this->postSignedWebhook([
@@ -417,7 +417,7 @@ class ChipWebhookControllerTest extends TestCase
         ], $privateKey);
 
         $response->assertOk();
-        $this->assertSame(1960, $membership->fresh()->quota_remaining_sen);
+        $this->assertSame(1960, $membership->fresh()->quota_remaining_minor);
     }
 
     // --- ADR-068: the self-serve membership-subscription branch ---

@@ -75,7 +75,8 @@ class PaymentMethod extends Model
     public function scopeOffered(Builder $query, PaymentSurface $surface, string $currency = 'MYR'): Builder
     {
         // Groups in PaymentCategory's display order (ADR-022 2026-12-11 PayLater addendum, decision 10).
-        // ADR-154 2026-12-14 addendum, decision 4: one currency's methods; Membership and top-ups stay MYR.
+        // ADR-154 2026-12-14 addendum, decision 4: one currency's methods. Reseller top-ups stay MYR;
+        // a membership pays in its region's currency (PR 5 addendum, point 11).
         return $query->where('is_active', true)->where($surface->column(), true)->where('currency', $currency)->showableOn($surface)
             ->orderByRaw(PaymentCategory::orderSql())->orderBy('label');
     }

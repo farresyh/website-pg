@@ -130,7 +130,13 @@ class CatalogController extends Controller
         // ADR-027 2026-12-07 addendum, decision 4: the visitor's anchor is the
         // best tier within its full quota; a member's is their own remaining quota.
         $anchorPlan = $memberPlan ?? ($membershipEnabled ? MembershipPlan::query()->orderByDesc('discount_percent')->first() : null);
-        $quotaSen = $membership?->quota_remaining_sen ?? $anchorPlan?->quota_sen;
+        $region = RegionPrice::malaysia();
+        // The same quota rule checkout prices with (`RegionPrice::memberQuotaInMyr()`).
+        $quotaSen = match (true) {
+            $membership !== null => $region->memberQuotaInMyr($membership),
+            $anchorPlan !== null => $region->planQuotaInMyr($anchorPlan),
+            default => null,
+        };
 
         $packages = Cache::store(config('cache.catalog_packages_store'))
             // ADR-060 PR-6: the per-brand tag lets an affiliate's markup
@@ -155,8 +161,6 @@ class CatalogController extends Controller
                         ->all();
                 },
             );
-
-        $region = RegionPrice::malaysia();
 
         return response()->json(array_map(
             fn (array $package) => $region->withMoney($this->withinQuota($package, $quotaSen), ['selling_price_sen', 'member_price_sen']),

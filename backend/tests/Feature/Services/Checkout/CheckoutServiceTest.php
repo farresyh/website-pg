@@ -336,7 +336,7 @@ class CheckoutServiceTest extends TestCase
             'membership_plan_id' => MembershipPlan::query()->where('name', 'Tier 2')->firstOrFail()->id,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => $quotaSen,
+            'quota_remaining_minor' => $quotaSen,
             'expires_at' => now()->addDays(20),
         ]);
     }
@@ -381,7 +381,7 @@ class CheckoutServiceTest extends TestCase
     {
         $voucher = $this->voucher(200);
         $membership = $this->membership(5000);
-        VoucherRedemption::created(fn () => $membership->update(['quota_remaining_sen' => 0]));
+        VoucherRedemption::created(fn () => $membership->update(['quota_remaining_minor' => 0]));
         $gateway = $this->fakePaymentGateway(true, ['payment_request_id' => 'pr-race']);
 
         try {
@@ -405,7 +405,7 @@ class CheckoutServiceTest extends TestCase
         Queue::fake();
         $voucher = $this->voucher(5000);
         $membership = $this->membership(5000);
-        VoucherRedemption::created(fn () => $membership->update(['quota_remaining_sen' => 0]));
+        VoucherRedemption::created(fn () => $membership->update(['quota_remaining_minor' => 0]));
         $gateway = $this->fakePaymentGateway(true, ['payment_request_id' => 'pr-unused']);
 
         try {

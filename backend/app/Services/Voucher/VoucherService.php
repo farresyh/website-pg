@@ -344,8 +344,8 @@ final class VoucherService
 
         return new VoucherPreview(
             voucherId: $voucher->id,
-            discountSen: $discount,
-            remainingAfterSen: $voucher->localRemaining() - $discount,
+            discountMinor: $discount,
+            remainingAfterMinor: $voucher->localRemaining() - $discount,
             discountMyrSen: $voucher->myrShareOf($discount),
         );
     }

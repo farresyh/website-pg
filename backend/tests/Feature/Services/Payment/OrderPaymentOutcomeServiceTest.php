@@ -81,13 +81,13 @@ class OrderPaymentOutcomeServiceTest extends TestCase
             'membership_plan_id' => MembershipPlan::query()->where('name', 'Tier 2')->firstOrFail()->id,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => 0,
+            'quota_remaining_minor' => 0,
             'expires_at' => now()->addDays(20),
         ]);
         $order = $this->order(['voucher_id' => $voucher->id, 'voucher_discount' => 300, 'membership_id' => $membership->id]);
         VoucherRedemption::query()->create(['voucher_id' => $voucher->id, 'order_id' => $order->id, 'amount' => 300, 'status' => 'reserved']);
-        MembershipQuotaDebit::query()->create(['order_id' => $order->id, 'membership_id' => $membership->id, 'amount_sen' => 1000]);
-        $membership->update(['quota_remaining_sen' => 0]);
+        MembershipQuotaDebit::query()->create(['order_id' => $order->id, 'membership_id' => $membership->id, 'amount_minor' => 1000]);
+        $membership->update(['quota_remaining_minor' => 0]);
 
         return [$order, $voucher, $membership];
     }
@@ -164,7 +164,7 @@ class OrderPaymentOutcomeServiceTest extends TestCase
 
         $this->assertSame(PaymentStatus::Failed, $order->fresh()->payment_status);
         $this->assertSame(300, $voucher->fresh()->remaining);
-        $this->assertSame(1000, $membership->fresh()->quota_remaining_sen);
+        $this->assertSame(1000, $membership->fresh()->quota_remaining_minor);
     }
 
     public function test_failed_on_a_paid_order_changes_nothing(): void
