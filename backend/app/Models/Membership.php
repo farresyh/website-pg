@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\Membership\MembershipStatus;
+use App\Services\Region\Region;
 use App\Support\MalaysiaTime;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
@@ -35,6 +36,7 @@ class Membership extends Model
         'affiliate_id',
         'email',
         'membership_plan_id',
+        'region',
         'status',
         'cycle_started_at',
         'quota_remaining_sen',
@@ -64,6 +66,12 @@ class Membership extends Model
         } while (static::query()->where('whatsapp_opt_in_code', $code)->exists());
 
         return $code;
+    }
+
+    /** ADR-154 2026-12-15 PR 5 addendum, point 8: the region it was bought in; its quota is in that region's currency. */
+    public function regionEnum(): Region
+    {
+        return Region::from($this->region ?? 'MY');
     }
 
     public function membershipPlan(): BelongsTo

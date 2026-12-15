@@ -94,8 +94,9 @@ final class CheckoutService
             $request->packageMarkupPercent,
             $request->affiliateMarkupPct,
             $request->tierMarkupPct,
-            self::memberPricedIn($region, $request->memberPricingApplies ? $request->membershipId : null),
+            $request->memberPricingApplies ? $request->membershipId : null,
             self::nightMarketIn($region, $request->nightMarket),
+            $region,
         );
 
         [$promo, $pricing] = $this->applyPromo($request->promoCode, $request->promoCustomer, $request->affiliateId, $listed);
@@ -489,7 +490,8 @@ final class CheckoutService
         }
 
         if ($order->membership_id !== null
-            && ! $this->membershipQuota->decrement($order->membership_id, $order->id, $order->member_quota_sen)) {
+            // ADR-154 2026-12-15 PR 5 addendum, point 7: in the membership's units, booked once on the order's quote.
+            && ! $this->membershipQuota->decrement($order->membership_id, $order->id, $order->member_quota_minor ?? $order->member_quota_sen, Region::from($order->region)->quotaShortfallMinor())) {
             $this->vouchers->restore($order->id);
 
             return false;
@@ -555,17 +557,6 @@ final class CheckoutService
         }
 
         return Membership::query()->whereKey($membershipId)->value('email');
-    }
-
-    /**
-     * ADR-154 2026-12-14 addendum, decision 3: a foreign order takes no
-     * member price until PR 5 builds the membership's own currency, and a
-     * membership works only in the region it was bought in (decision 22).
-     * The order still binds to the member's email (resolveMemberEmail()).
-     */
-    private static function memberPricedIn(RegionPrice $region, ?int $membershipId): ?int
-    {
-        return $region->isForeign() ? null : $membershipId;
     }
 
     /** ADR-154 2026-12-15 PR 5 addendum, point 12: Night Market is Malaysia-only; nothing may offer a card abroad. */
@@ -721,8 +712,9 @@ final class CheckoutService
             $packageMarkupPercent,
             $affiliateMarkupPct,
             $tierMarkupPct,
-            self::memberPricedIn($regionPrice, $membershipId),
+            $membershipId,
             self::nightMarketIn($regionPrice, $nightMarket),
+            $regionPrice,
         );
 
         [, $pricing] = $this->applyPromo($promoCode, $promoCustomer, $affiliateId, $listed);

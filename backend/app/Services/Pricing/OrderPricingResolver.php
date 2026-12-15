@@ -5,6 +5,7 @@ namespace App\Services\Pricing;
 use App\Models\Membership;
 use App\Services\NightMarket\NightMarketOffer;
 use App\Services\NightMarket\NightMarketPrice;
+use App\Services\Region\RegionPrice;
 use InvalidArgumentException;
 
 /**
@@ -71,6 +72,8 @@ final class OrderPricingResolver
         ?float $tierMarkupPct,
         ?int $membershipId,
         ?NightMarketOffer $nightMarket = null,
+        // ADR-154 2026-12-15 PR 5 addendum, points 7–8: the order's region, for the member's.
+        ?RegionPrice $region = null,
     ): PricingResolution {
         if ($nightMarket !== null && ($tierMarkupPct !== null || $affiliateMarkupPct != 0.0)) {
             throw new InvalidArgumentException("A Night Market card is for an owned brand's Standard price only; this brand prices with a tier or its own markup (card {$nightMarket->cardId}).");
@@ -83,7 +86,7 @@ final class OrderPricingResolver
             $affiliateMarkupPct,
         );
 
-        $member = $this->resolveMember($membershipId, $costPriceSen, $packageMarkupPercent, $breakdown->sellingPrice);
+        $member = $this->resolveMember($membershipId, $costPriceSen, $packageMarkupPercent, $breakdown->sellingPrice, $region ?? RegionPrice::malaysia());
 
         // ADR-141 decision 14: the lower of the member price (or Standard) and the card wins.
         // A tie keeps the member/Standard price, so the card stays unused.
@@ -199,7 +202,7 @@ final class OrderPricingResolver
      *
      * @return array{membershipId: int, memberPriceSen: int, discountPercent: float, quotaSen: int}|null
      */
-    private function resolveMember(?int $membershipId, int $costPriceSen, float $packageMarkupPercent, int $standardPriceSen): ?array
+    private function resolveMember(?int $membershipId, int $costPriceSen, float $packageMarkupPercent, int $standardPriceSen, RegionPrice $region): ?array
     {
         if ($membershipId === null) {
             return null;
@@ -207,7 +210,8 @@ final class OrderPricingResolver
 
         $membership = Membership::query()->with('membershipPlan')->find($membershipId);
 
-        if ($membership === null || $membership->membershipPlan === null) {
+        // ADR-154 2026-12-15 PR 5 addendum, point 8: a member price only in the region the membership was bought in.
+        if ($membership === null || $membership->membershipPlan === null || $membership->regionEnum() !== $region->region) {
             return null;
         }
 
@@ -218,7 +222,8 @@ final class OrderPricingResolver
             $discountPercent,
         );
 
-        $quote = $this->membershipPricing->priceWithinQuota($standardPriceSen, $memberPriceSen, $membership->quota_remaining_sen);
+        // Point 7: the price stays MYR; the quota, held in the membership's currency, is read into MYR.
+        $quote = $this->membershipPricing->priceWithinQuota($standardPriceSen, $memberPriceSen, $region->quotaInMyr($membership->quota_remaining_sen));
 
         return $quote === null ? null : [
             'membershipId' => $membership->id,

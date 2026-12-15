@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToAffiliate;
+use App\Models\Concerns\HasChargeSet;
 use App\Models\Concerns\HasPaymentWindow;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Order\DeliveryStatus;
@@ -29,6 +30,8 @@ class Order extends Model
 {
     /** ADR-057: tenant-scoped to the current affiliate under the affiliate guard. */
     use BelongsToAffiliate;
+
+    use HasChargeSet;
 
     /** @use HasFactory<OrderFactory> */
     use HasFactory;
@@ -71,6 +74,7 @@ class Order extends Model
         'membership_id',
         'member_discount_percent',
         'member_quota_sen',
+        'member_quota_minor',
         'markup_percent',
         'normal_selling_price',
         'cost_price',
@@ -119,6 +123,7 @@ class Order extends Model
         'pricing_basis' => PricingBasis::class,
         'member_discount_percent' => 'decimal:2',
         'member_quota_sen' => 'integer',
+        'member_quota_minor' => 'integer',
         'markup_percent' => 'decimal:2',
         'normal_selling_price' => 'integer',
         'cost_price' => 'integer',
@@ -720,16 +725,13 @@ class Order extends Model
     }
 
     /**
-     * ADR-154 2026-12-14 addendum, decision 1: what a gateway must say it
-     * was paid for this order. Every amount check compares against this.
-     * A foreign order is charged its own set (PR 4b); a Malaysian order has
-     * none, and its charge is its MYR book.
+     * ADR-154 2026-12-14 addendum, decision 1: a foreign order is charged its
+     * own set (PR 4b, `expectedCharge()` from `HasChargeSet`); a Malaysian
+     * order has none, and its charge is its MYR book.
      */
-    public function expectedCharge(): Charge
+    protected function chargedSen(): int
     {
-        return $this->charge_amount_minor === null
-            ? Charge::myr((int) $this->final_amount)
-            : new Charge($this->currency, $this->charge_amount_minor);
+        return (int) $this->final_amount;
     }
 
     /**
