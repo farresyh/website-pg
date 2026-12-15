@@ -31,7 +31,7 @@ class MembershipQuotaServiceTest extends TestCase
             'membership_plan_id' => $plan->id,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => 2000,
+            'quota_remaining_minor' => 2000,
             'expires_at' => now()->addDays(20),
         ], $overrides));
     }
@@ -63,21 +63,21 @@ class MembershipQuotaServiceTest extends TestCase
         $succeeded = app(MembershipQuotaService::class)->decrement($membership->id, $order->id, 1040);
 
         $this->assertTrue($succeeded);
-        $this->assertSame(960, $membership->fresh()->quota_remaining_sen);
+        $this->assertSame(960, $membership->fresh()->quota_remaining_minor);
         $debit = MembershipQuotaDebit::query()->where('order_id', $order->id)->firstOrFail();
         $this->assertSame($membership->id, $debit->membership_id);
-        $this->assertSame(1040, $debit->amount_sen);
+        $this->assertSame(1040, $debit->amount_minor);
     }
 
     public function test_decrement_returns_false_and_does_not_touch_quota_when_insufficient(): void
     {
-        $membership = $this->membership(['quota_remaining_sen' => 500]);
+        $membership = $this->membership(['quota_remaining_minor' => 500]);
         $order = $this->order();
 
         $succeeded = app(MembershipQuotaService::class)->decrement($membership->id, $order->id, 1040);
 
         $this->assertFalse($succeeded);
-        $this->assertSame(500, $membership->fresh()->quota_remaining_sen);
+        $this->assertSame(500, $membership->fresh()->quota_remaining_minor);
         $this->assertSame(0, MembershipQuotaDebit::query()->count());
     }
 
@@ -90,7 +90,7 @@ class MembershipQuotaServiceTest extends TestCase
         $service->decrement($membership->id, $order->id, 1040);
         $service->decrement($membership->id, $order->id, 1040);
 
-        $this->assertSame(960, $membership->fresh()->quota_remaining_sen); // decremented once, not twice
+        $this->assertSame(960, $membership->fresh()->quota_remaining_minor); // decremented once, not twice
         $this->assertSame(1, MembershipQuotaDebit::query()->where('order_id', $order->id)->count());
     }
 
@@ -104,7 +104,7 @@ class MembershipQuotaServiceTest extends TestCase
 
         $service->restore($order->id);
 
-        $this->assertSame(2000, $membership->fresh()->quota_remaining_sen);
+        $this->assertSame(2000, $membership->fresh()->quota_remaining_minor);
         $this->assertNotNull(MembershipQuotaDebit::query()->where('order_id', $order->id)->firstOrFail()->restored_at);
     }
 
@@ -119,8 +119,8 @@ class MembershipQuotaServiceTest extends TestCase
         $service->restore($order->id, 416);
         $service->restore($order->id, 416); // a repeat never credits twice
 
-        $this->assertSame(960 + 416, $membership->fresh()->quota_remaining_sen);
-        $this->assertSame(416, MembershipQuotaDebit::query()->where('order_id', $order->id)->value('restored_amount_sen'));
+        $this->assertSame(960 + 416, $membership->fresh()->quota_remaining_minor);
+        $this->assertSame(416, MembershipQuotaDebit::query()->where('order_id', $order->id)->value('restored_amount_minor'));
     }
 
     public function test_restore_is_a_noop_when_the_order_never_debited_quota(): void
@@ -130,7 +130,7 @@ class MembershipQuotaServiceTest extends TestCase
 
         app(MembershipQuotaService::class)->restore($order->id);
 
-        $this->assertSame(2000, $membership->fresh()->quota_remaining_sen);
+        $this->assertSame(2000, $membership->fresh()->quota_remaining_minor);
     }
 
     public function test_restore_is_idempotent_on_a_repeat_call(): void
@@ -143,7 +143,7 @@ class MembershipQuotaServiceTest extends TestCase
         $service->restore($order->id);
         $service->restore($order->id);
 
-        $this->assertSame(2000, $membership->fresh()->quota_remaining_sen); // credited once, not twice
+        $this->assertSame(2000, $membership->fresh()->quota_remaining_minor); // credited once, not twice
     }
 
     /** The cycle-boundary edge case: a debit from a prior cycle must not be credited on top of an already-refilled balance. */
@@ -157,15 +157,15 @@ class MembershipQuotaServiceTest extends TestCase
         $debit->save();
         // Cycle reset: refilled to a fresh full quota, independent of the
         // stale debit above. fresh() first — $membership's in-memory
-        // quota_remaining_sen is still 2000 from creation (decrement()
+        // quota_remaining_minor is still 2000 from creation (decrement()
         // above touched a separately-fetched instance), so a plain
-        // ->update() here would see quota_remaining_sen as unchanged and
+        // ->update() here would see quota_remaining_minor as unchanged and
         // silently skip writing it.
-        $membership->fresh()->update(['cycle_started_at' => now(), 'quota_remaining_sen' => 2000]);
+        $membership->fresh()->update(['cycle_started_at' => now(), 'quota_remaining_minor' => 2000]);
 
         app(MembershipQuotaService::class)->restore($order->id);
 
-        $this->assertSame(2000, $membership->fresh()->quota_remaining_sen); // not over-credited past the refill
+        $this->assertSame(2000, $membership->fresh()->quota_remaining_minor); // not over-credited past the refill
         $this->assertNotNull($debit->fresh()->restored_at); // still marked settled, so it can't be caught again
     }
 }

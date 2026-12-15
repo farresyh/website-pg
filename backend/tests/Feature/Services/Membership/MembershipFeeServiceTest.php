@@ -65,7 +65,7 @@ class MembershipFeeServiceTest extends TestCase
         $this->assertSame('new@example.com', $membership->email);
         $this->assertSame($plan->id, $membership->membership_plan_id);
         $this->assertSame('active', $membership->status->value);
-        $this->assertSame($plan->quota_sen, $membership->quota_remaining_sen);
+        $this->assertSame($plan->quota_sen, $membership->quota_remaining_minor);
         $this->assertNotNull($membership->expires_at);
 
         $this->assertDatabaseHas('ledger_entries', [
@@ -96,7 +96,7 @@ class MembershipFeeServiceTest extends TestCase
             'membership_plan_id' => $plan->id,
             'status' => 'active',
             'cycle_started_at' => now()->subDays(10),
-            'quota_remaining_sen' => 2500,
+            'quota_remaining_minor' => 2500,
             'expires_at' => now()->addDays(20),
         ]);
         $originalCycle = $membership->cycle_started_at;
@@ -112,7 +112,7 @@ class MembershipFeeServiceTest extends TestCase
         );
 
         $this->assertSame($membership->id, $result->id);
-        $this->assertSame(2500, $result->fresh()->quota_remaining_sen); // Q2: quota untouched
+        $this->assertSame(2500, $result->fresh()->quota_remaining_minor); // Q2: quota untouched
         $this->assertTrue($result->fresh()->cycle_started_at->equalTo($originalCycle));
         $this->assertTrue($result->fresh()->expires_at->gt(now()->addDays(49))); // 20 + 30
     }
@@ -128,7 +128,7 @@ class MembershipFeeServiceTest extends TestCase
             'membership_plan_id' => $plan->id,
             'status' => 'active',
             'cycle_started_at' => now()->subDays(40),
-            'quota_remaining_sen' => 100,
+            'quota_remaining_minor' => 100,
             'expires_at' => now()->subDays(5),
         ]);
 
@@ -144,7 +144,7 @@ class MembershipFeeServiceTest extends TestCase
 
         $this->assertSame($membership->id, $result->id);
         $this->assertSame('active', $result->status->value);
-        $this->assertSame($plan->quota_sen, $result->quota_remaining_sen);
+        $this->assertSame($plan->quota_sen, $result->quota_remaining_minor);
         $this->assertTrue($result->expires_at->gt(now()->addDays(29)));
     }
 
@@ -160,7 +160,7 @@ class MembershipFeeServiceTest extends TestCase
             'membership_plan_id' => $tier1->id,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => $tier1->quota_sen,
+            'quota_remaining_minor' => $tier1->quota_sen,
             'expires_at' => now()->addDays(10),
         ]);
 

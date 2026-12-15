@@ -68,7 +68,7 @@ class ForeignMembershipTest extends TestCase
             'region' => $region,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => $quota,
+            'quota_remaining_minor' => $quota,
             'expires_at' => now()->addDays(20),
         ], $overrides));
     }
@@ -117,8 +117,8 @@ class ForeignMembershipTest extends TestCase
         $this->assertSame(PricingBasis::Member, $order->pricing_basis);
         // The debit is the member price in SGD, booked once on the order's quote.
         $this->assertSame(RegionPrice::at(Region::SG, now())->convert($order->member_quota_sen), $order->member_quota_minor);
-        $this->assertSame($order->member_quota_minor, MembershipQuotaDebit::query()->where('order_id', $order->id)->value('amount_sen'));
-        $this->assertSame(19000 - $order->member_quota_minor, $member->fresh()->quota_remaining_sen);
+        $this->assertSame($order->member_quota_minor, MembershipQuotaDebit::query()->where('order_id', $order->id)->value('amount_minor'));
+        $this->assertSame(19000 - $order->member_quota_minor, $member->fresh()->quota_remaining_minor);
     }
 
     public function test_a_malaysian_membership_gives_no_member_price_abroad(): void
@@ -129,7 +129,7 @@ class ForeignMembershipTest extends TestCase
         $order = $this->service()->initiate($this->request(['membershipId' => $member->id]), $this->gateway())->fresh();
 
         $this->assertSame(PricingBasis::Standard, $order->pricing_basis);
-        $this->assertSame(30000, $member->fresh()->quota_remaining_sen);
+        $this->assertSame(30000, $member->fresh()->quota_remaining_minor);
     }
 
     public function test_a_debit_past_the_quota_by_less_than_a_step_takes_the_rest_and_no_more(): void
@@ -140,8 +140,8 @@ class ForeignMembershipTest extends TestCase
 
         $this->assertFalse($quota->decrement($member->id, $a, 150, 99));
         $this->assertTrue($quota->decrement($member->id, $b, 120, 99));
-        $this->assertSame(0, $member->fresh()->quota_remaining_sen);
-        $this->assertSame(50, MembershipQuotaDebit::query()->where('order_id', $b)->value('amount_sen'));
+        $this->assertSame(0, $member->fresh()->quota_remaining_minor);
+        $this->assertSame(50, MembershipQuotaDebit::query()->where('order_id', $b)->value('amount_minor'));
         // Malaysia keeps today's rule: no shortfall at all.
         $this->assertFalse($quota->decrement($this->member('MY', 50, ['email' => 'my@example.com'])->id, $c, 51));
     }
@@ -161,7 +161,7 @@ class ForeignMembershipTest extends TestCase
         app(MembershipSubscriptionService::class)->applyPaid($attempt, $attempt->expectedCharge(), null);
 
         $membership = Membership::query()->where('email', 'buyer@example.com')->sole();
-        $this->assertSame(['SG', 19000], [$membership->region, $membership->quota_remaining_sen]);
+        $this->assertSame(['SG', 19000], [$membership->region, $membership->quota_remaining_minor]);
         // The ledger credits the MYR book, as every fee.
         $this->assertSame($attempt->fee_sen, MembershipFeeRecord::query()->sole()->amount_sen);
         $this->assertSame($attempt->fee_sen, LedgerEntry::query()->where('type', 'membership_fee')->sole()->amount);
@@ -216,7 +216,7 @@ class ForeignMembershipTest extends TestCase
         $this->assertSame(MembershipCheckoutAttemptStatus::NeedsReview, $attempt->fresh()->status);
         $this->assertSame(0, MembershipFeeRecord::query()->count());
         $this->assertSame(0, LedgerEntry::query()->where('type', 'membership_fee')->count());
-        $this->assertSame(['MY', 30000], [$member->fresh()->region, $member->fresh()->quota_remaining_sen]);
+        $this->assertSame(['MY', 30000], [$member->fresh()->region, $member->fresh()->quota_remaining_minor]);
         Log::shouldHaveReceived('critical')->once();
     }
 
@@ -226,7 +226,7 @@ class ForeignMembershipTest extends TestCase
         $this->member('SG', 0, ['expires_at' => now()->subDay(), 'status' => 'expired']);
 
         $membership = $fees->recordFeePaid($this->primaryAffiliate()->id, 'buyer@example.com', $this->plan->id, 1990, null, null, 'MS-1');
-        $this->assertSame(['MY', 30000], [$membership->region, $membership->quota_remaining_sen]);
+        $this->assertSame(['MY', 30000], [$membership->region, $membership->quota_remaining_minor]);
 
         $this->member('SG', 100, ['email' => 'sg@example.com']);
         $this->expectException(MembershipRegionMismatchException::class);
@@ -240,8 +240,8 @@ class ForeignMembershipTest extends TestCase
 
         Artisan::call('app:reset-membership-cycles');
 
-        $this->assertSame(19000, $sg->fresh()->quota_remaining_sen);
-        $this->assertSame(30000, $my->fresh()->quota_remaining_sen);
+        $this->assertSame(19000, $sg->fresh()->quota_remaining_minor);
+        $this->assertSame(30000, $my->fresh()->quota_remaining_minor);
     }
 
     public function test_a_malaysian_attempt_keeps_no_charge_set(): void

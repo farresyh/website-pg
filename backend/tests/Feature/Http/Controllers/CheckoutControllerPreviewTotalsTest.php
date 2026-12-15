@@ -127,7 +127,7 @@ class CheckoutControllerPreviewTotalsTest extends TestCase
             'membership_plan_id' => $plan->id,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => 5000,
+            'quota_remaining_minor' => 5000,
             'expires_at' => now()->addDays(20),
         ]);
         $token = $this->membershipToken('member@example.com');

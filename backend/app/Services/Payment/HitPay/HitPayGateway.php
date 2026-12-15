@@ -10,6 +10,7 @@ use App\Services\Payment\PaymentGateway;
 use App\Services\Payment\PaymentRequest;
 use App\Services\Payment\PaymentResponse;
 use App\Services\Payment\PaymentWebhookEvent;
+use App\Support\Money;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\Request;
@@ -44,9 +45,10 @@ use RuntimeException;
  *   carries ours as `order_reference_number` (GET of the 2026-12-04 charge).
  * - Amounts are decimals in the charge's currency (MYR, SGD, PHP: two
  *   decimals each), read to minor units without floats, and returned as a
- *   Charge (ADR-154 2026-12-14 addendum). A fee is kept only on an MYR
- *   charge: which currency HitPay states a foreign charge's fee in is not
- *   yet confirmed, so it is never cast to sen (decision 15's PR records it).
+ *   Charge (ADR-154 2026-12-14 addendum). A fee is kept here only on an MYR
+ *   charge. On an SGD or PHP charge HitPay states its fee in MYR (confirmed
+ *   2026-12-14); decision 15 takes it from the payout's charge list
+ *   (`HitPayPayoutSource`), not from this response.
  */
 final class HitPayGateway implements PaymentGateway
 {
@@ -87,10 +89,8 @@ final class HitPayGateway implements PaymentGateway
         if ($request->charge->currency !== $currency) {
             return PaymentResponse::failure('unsupported_currency', "HitPay charges '{$request->channelCode}' in {$currency} only.");
         }
-        $minor = $request->charge->minor;
-
         $response = $this->client()->asForm()->post('/v1/payment-requests', array_filter([
-            'amount' => sprintf('%d.%02d', intdiv($minor, 100), $minor % 100),
+            'amount' => Money::decimal($request->charge),
             'currency' => $currency,
             'payment_methods' => [$method],
             'generate_direct_link' => $mode === self::DIRECT_LINK ? 'true' : null,

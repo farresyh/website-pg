@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * ADR-027 base decision 7 / Phase 6: the rolling-30-day quota refill —
- * without this, a member's `quota_remaining_sen` permanently exhausts
+ * without this, a member's `quota_remaining_minor` permanently exhausts
  * ~30 days after subscribing and never recovers. Runs on a schedule
  * (see routes/console.php), same inert-until-real-cron pattern as
  * SyncSupplierPricesJob/ReconcilePendingPaymentsCommand.
@@ -28,11 +28,11 @@ use Illuminate\Support\Facades\Log;
  * Each eligible row is locked individually (`lockForUpdate()` inside its
  * own `DB::transaction()`), same discipline as
  * MembershipQuotaService::decrement() — a reset writing an absolute
- * `quota_remaining_sen` value could otherwise stomp a concurrent
+ * `quota_remaining_minor` value could otherwise stomp a concurrent
  * in-flight checkout decrement racing the exact same row.
  */
 #[Signature('app:reset-membership-cycles')]
-#[Description('Flip expired memberships to Expired, then refill quota_remaining_sen and advance cycle_started_at for every active membership whose 30-day cycle has elapsed.')]
+#[Description('Flip expired memberships to Expired, then refill quota_remaining_minor and advance cycle_started_at for every active membership whose 30-day cycle has elapsed.')]
 class ResetMembershipCyclesCommand extends Command
 {
     public const CYCLE_DAYS = 30;
@@ -65,7 +65,7 @@ class ResetMembershipCyclesCommand extends Command
                 }
 
                 $membership->update([
-                    'quota_remaining_sen' => $quota,
+                    'quota_remaining_minor' => $quota,
                     'cycle_started_at' => now(),
                 ]);
 

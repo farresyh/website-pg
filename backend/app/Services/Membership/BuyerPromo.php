@@ -38,7 +38,10 @@ final class BuyerPromo
             || $order->pricing_basis !== PricingBasis::Standard
             || $order->wallet_reseller_id !== null
             || $order->is_test
-            || $order->payment_status !== PaymentStatus::Paid) {
+            || $order->payment_status !== PaymentStatus::Paid
+            // Both cards are Malaysia's: Night Market by ADR-154's PR 5 addendum,
+            // point 12; membership until PR 7 prices it abroad (PR 7-prep B4).
+            || $order->isForeign()) {
             return null;
         }
 
@@ -92,12 +95,6 @@ final class BuyerPromo
     /** @return array{plan_name: string, fee_from_sen: int, member_price_sen: ?int, saving_sen: ?int, typical_saving_percent: ?float}|null */
     private function membership(Order $order, int $minSavingSen): ?array
     {
-        // ADR-154 2026-12-15 PR 5 addendum (5c): a foreign order's saving would be
-        // MYR against a local membership; the promo is Malaysia's until PR 7 prices it.
-        if ($order->currency !== null && $order->currency !== 'MYR') {
-            return null;
-        }
-
         $plans = once(fn () => MembershipPlan::query()->get(['name', 'fee_sen', 'quota_sen', 'discount_percent'])->all());
 
         if ($plans === []) {

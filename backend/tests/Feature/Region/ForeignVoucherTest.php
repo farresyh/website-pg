@@ -16,6 +16,7 @@ use App\Services\NightMarket\NightMarketOffer;
 use App\Services\NightMarket\NightMarketTerms;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
+use App\Services\Pricing\FeeRounding;
 use App\Services\Pricing\PaymentMethodFeeConfig;
 use App\Services\Region\Region;
 use App\Services\Voucher\InvalidVoucherException;
@@ -233,6 +234,57 @@ class ForeignVoucherTest extends TestCase
 
         // The restored share is the order's own: using what came back takes exactly what was given back.
         $this->assertSame(129, $paidWith->fresh()->myrShareOf(40));
+    }
+
+    /**
+     * PR 7-prep A2: a cash share too small for a local unit issues no voucher,
+     * so its MYR is not compensation either: the kept revenue the profit is
+     * built from is the selling price less what was actually given back.
+     */
+    public function test_a_cash_share_below_one_local_unit_stays_in_revenue(): void
+    {
+        $supplier = Supplier::query()->create(['name' => 'Digiflazz', 'slug' => 'digiflazz', 'api_config' => [], 'currency' => 'MYR']);
+        $game = Game::query()->create(['name' => 'MLBB', 'slug' => 'mlbb-sg']);
+        $leg = fn (string $ref) => Package::query()->create(['game_id' => $game->id, 'name' => $ref, 'denomination' => 1, 'cost_price' => 1, 'standard_selling_price' => 1, 'markup_percent' => 0, 'supplier_id' => $supplier->id, 'supplier_package_ref' => $ref]);
+        // S$3.16 − S$3.15 voucher + S$0.20 fee = S$0.21; MYR 1017 − 1014 + 64 = 67.
+        $order = $this->sgOrder([
+            'delivery_status' => DeliveryStatus::PartiallyDelivered, 'game_id' => $game->id,
+            'voucher_discount' => 1014, 'final_amount' => 67, 'charge_voucher_minor' => 315, 'charge_amount_minor' => 21,
+            'platform_profit' => 100, 'affiliate_profit' => 0,
+        ]);
+        OrderDeliveryLeg::query()->create(['order_id' => $order->id, 'component_package_id' => $leg('A')->id, 'supplier_id' => $supplier->id, 'leg_number' => 1, 'status' => DeliveryStatus::Delivered->value, 'selling_price_sen' => 3000, 'real_cost_price_sen' => 1]);
+        OrderDeliveryLeg::query()->create(['order_id' => $order->id, 'component_package_id' => $leg('B')->id, 'supplier_id' => $supplier->id, 'leg_number' => 2, 'status' => DeliveryStatus::Failed->value, 'selling_price_sen' => 2000]);
+        $paidWith = $this->sgdVoucher(315, 1014);
+        app(VoucherService::class)->redeem($paidWith->id, $order->id, 315, 'buyer@example.com', null, $order->affiliate_id, currency: 'SGD', expectedMyrSen: 1014);
+
+        // 40% undelivered: cash S$0.01 → 0 cents (MYR 3 → 1 sen), voucher S$3.15 → S$1.26.
+        $this->assertNull(app(OrderSettlementService::class)->settle($order->fresh(), $this->adminId)->voucher);
+
+        $settled = $order->fresh();
+        $kept = $settled->selling_price - $settled->compensationAmountSen();
+        $this->assertSame(Order::residualProfit($kept, 1, 0), $settled->platform_profit, 'the profit keeps the sen no voucher gave back');
+    }
+
+    /**
+     * PR 7-prep A1: the use that takes a voucher's last MYR sen can leave a few
+     * local units behind (₱12.05 carrying 79 sen, ₱12 used = 79 sen). Those
+     * units are still the customer's, and spending them books MYR 0.
+     */
+    public function test_local_units_left_after_the_last_myr_sen_still_pay_an_order(): void
+    {
+        $this->quote('PHP', self::PHP_PER_MYR);
+        $voucher = $this->sgdVoucher(1205, 79, ['currency' => 'PHP']);
+        app(VoucherService::class)->redeem($voucher->id, Order::factory()->create()->id, 1200, 'buyer@example.com', null, $voucher->affiliate_id, currency: 'PHP', expectedMyrSen: $voucher->myrShareOf(1200));
+        $this->assertSame([5, 0], [$voucher->fresh()->charge_remaining_minor, $voucher->fresh()->remaining]);
+
+        $order = $this->service()->initiate($this->request([
+            'voucherCode' => $voucher->code, 'region' => Region::PH, 'channelCode' => 'qrph_a', 'paymentMethod' => 'qrph',
+            'paymentFeeConfig' => new PaymentMethodFeeConfig(1.0, 0, FeeRounding::Down, minFeeMinor: 2000, currency: 'PHP'),
+        ]), $this->gateway())->fresh();
+
+        $this->assertSame([5, 0], [$order->charge_voucher_minor, $order->voucher_discount]);
+        $this->assertSame($order->final_amount, $order->selling_price - $order->voucher_discount + $order->transaction_fee);
+        $this->assertSame([0, 0, 'exhausted'], [$voucher->fresh()->charge_remaining_minor, $voucher->fresh()->remaining, $voucher->fresh()->status]);
     }
 
     public function test_a_malaysian_order_is_compensated_exactly_as_before(): void

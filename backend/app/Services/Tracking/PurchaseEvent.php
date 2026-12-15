@@ -6,6 +6,7 @@ use App\Models\MembershipCheckoutAttempt;
 use App\Models\Order;
 use App\Services\Payment\Charge;
 use App\Services\Pricing\PricingBasis;
+use App\Support\Money;
 use Carbon\CarbonInterface;
 
 /**
@@ -71,7 +72,7 @@ final readonly class PurchaseEvent
             subjectType: self::SUBJECT_MEMBERSHIP,
             subjectId: $attempt->id,
             ref: $attempt->subscription_number,
-            value: Charge::myr((int) $attempt->total_charged_sen),
+            value: $attempt->expectedCharge(),
             coupon: null,
             gameSlug: 'membership',
             gameName: 'Membership',
@@ -89,6 +90,6 @@ final readonly class PurchaseEvent
     /** The amount in major units, as every vendor takes it (beside `value->currency`). */
     public function valueMajor(): float
     {
-        return round($this->value->minor / 100, 2);
+        return (float) Money::decimal($this->value);
     }
 }

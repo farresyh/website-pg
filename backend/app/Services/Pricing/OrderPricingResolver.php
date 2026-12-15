@@ -210,8 +210,10 @@ final class OrderPricingResolver
 
         $membership = Membership::query()->with('membershipPlan')->find($membershipId);
 
-        // ADR-154 2026-12-15 PR 5 addendum, point 8: a member price only in the region the membership was bought in.
-        if ($membership === null || $membership->membershipPlan === null || $membership->regionEnum() !== $region->region) {
+        // ADR-154 2026-12-15 PR 5 addendum, points 7–8: a member price only in the
+        // region the membership was bought in; the price stays MYR, the quota is read into MYR.
+        $quotaInMyr = $membership === null ? null : $region->memberQuotaInMyr($membership);
+        if ($quotaInMyr === null || $membership->membershipPlan === null) {
             return null;
         }
 
@@ -222,8 +224,7 @@ final class OrderPricingResolver
             $discountPercent,
         );
 
-        // Point 7: the price stays MYR; the quota, held in the membership's currency, is read into MYR.
-        $quote = $this->membershipPricing->priceWithinQuota($standardPriceSen, $memberPriceSen, $region->quotaInMyr($membership->quota_remaining_sen));
+        $quote = $this->membershipPricing->priceWithinQuota($standardPriceSen, $memberPriceSen, $quotaInMyr);
 
         return $quote === null ? null : [
             'membershipId' => $membership->id,

@@ -708,9 +708,4 @@ final class CustomerNotificationService
 
         return $first !== '' ? $first : 'there';
     }
-
-    private function rm(int $sen): string
-    {
-        return number_format($sen / 100, 2);
-    }
 }

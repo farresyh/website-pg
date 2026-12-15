@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { currencySymbol, formatMoney, toMinor } from "./money.ts";
+import { currencySymbol, formatIn, formatMoney, toMinor } from "./money.ts";
 
 test("formats minor units in the currency, two decimals, thousands grouped as the API's display", () => {
   assert.equal(formatMoney(1050), "RM10.50");
@@ -8,8 +8,21 @@ test("formats minor units in the currency, two decimals, thousands grouped as th
   assert.equal(formatMoney(0), "RM0.00");
 });
 
-test("a negative amount carries its sign before the symbol", () => {
-  assert.equal(formatMoney(-250), "-RM2.50");
+test("a negative amount carries the backend's minus sign before the symbol", () => {
+  assert.equal(formatMoney(-250), "−RM2.50");
+});
+
+test("a currency we do not sell in shows its code, never ringgit (PR 7-prep C3)", () => {
+  assert.equal(formatIn("USD", 1050), "USD 10.50");
+  assert.equal(formatIn("SGD", 1050), "S$10.50");
+});
+
+test("matches the display the backend writes for the same amount", () => {
+  // App\\Support\\Money::format, CustomerMoneyAndQrTest::test_money_is_formatted_once_for_every_currency.
+  assert.equal(formatMoney(123450, "MYR"), "RM1,234.50");
+  assert.equal(formatMoney(336, "SGD"), "S$3.36");
+  assert.equal(formatMoney(15300, "PHP"), "₱153.00");
+  assert.equal(formatMoney(-50, "MYR"), "−RM0.50");
 });
 
 test("compact drops .00 from a whole amount only", () => {

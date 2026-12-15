@@ -33,6 +33,7 @@ import { useClientSession } from "@/hooks/useClientSession";
 import { ApiError } from "@/lib/api-client";
 import {
   getMembershipDetail,
+  formatMemberQuota,
   formatMemberRm,
   formatMemberDate,
   type MembershipDetail,
@@ -157,7 +158,7 @@ export default function MemberDetailPage() {
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <StatCard label="Tier">{member.plan_name ?? `plan #${member.plan_id}`}</StatCard>
         <StatCard label="Quota Used">
-          {formatMemberRm(member.quota_used_sen)} / {formatMemberRm(member.quota_total_sen)}
+          {formatMemberQuota(member)}
         </StatCard>
         <StatCard label="Cycle Started">{formatMemberDate(member.cycle_started_at)}</StatCard>
         <StatCard label="Renews / Expires">{formatMemberDate(member.expires_at)}</StatCard>

@@ -442,7 +442,7 @@ class TaskSchedule
             ->name('openwa-backup')
             ->withoutOverlapping($overlap);
 
-        // ADR-027 Phase 6 — refills quota_remaining_sen for any membership whose
+        // ADR-027 Phase 6 — refills quota_remaining_minor for any membership whose
         // rolling 30-day cycle has elapsed — see ResetMembershipCyclesCommand.
         $schedule->command('app:reset-membership-cycles')
             ->daily()

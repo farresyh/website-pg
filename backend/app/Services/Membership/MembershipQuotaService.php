@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * ADR-027 base decision 7 / Phase 6 (its 2026-08-29 continued addendum):
  * quota is tracked and consumed in member-price-paid currency
- * (`Membership.quota_remaining_sen`), a directly-decrementable balance
+ * (`Membership.quota_remaining_minor`), a directly-decrementable balance
  * column — same shape as `Voucher.remaining`, not `LedgerAccount`'s
  * mutex-only role, so this mirrors `VoucherService::redeem()`'s exact
  * two-layer pattern: an existence pre-check (fast path) plus a real,
@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\DB;
  * double-call for the same order (`CheckoutService::requestPayment()`
  * is reachable from both `initiate()` and `resume()`).
  *
- * A separate, unlocked read (`Membership::quota_remaining_sen` read
+ * A separate, unlocked read (`Membership::quota_remaining_minor` read
  * directly by the caller) is used earlier, at pricing-decision time, to
  * choose member vs. standard pricing — this method only guards the
  * actual commit. `false` here (insufficient quota at commit time, lost
@@ -31,36 +31,36 @@ use Illuminate\Support\Facades\DB;
 final class MembershipQuotaService
 {
     /**
-     * `$amountSen` is in the membership's currency (sen for Malaysia). ADR-154
+     * `$amountMinor` is in the membership's currency (sen for Malaysia). ADR-154
      * 2026-12-15 PR 5 addendum, point 7: a foreign quota read into MYR and
      * converted back can exceed what is left by less than one step
      * (`$maxShortfall`, `Region::quotaShortfallMinor()`); within it, under
      * this lock, the rest of the quota is debited. Past it, refused as before,
      * so two orders at once never both spend one quota.
      */
-    public function decrement(int $membershipId, int $orderId, int $amountSen, int $maxShortfall = 0): bool
+    public function decrement(int $membershipId, int $orderId, int $amountMinor, int $maxShortfall = 0): bool
     {
         if (MembershipQuotaDebit::query()->where('order_id', $orderId)->exists()) {
             return true;
         }
 
         try {
-            return DB::transaction(function () use ($membershipId, $orderId, $amountSen, $maxShortfall) {
+            return DB::transaction(function () use ($membershipId, $orderId, $amountMinor, $maxShortfall) {
                 $membership = Membership::query()->lockForUpdate()->findOrFail($membershipId);
 
-                if ($membership->quota_remaining_sen < $amountSen) {
-                    if ($amountSen - $membership->quota_remaining_sen > $maxShortfall) {
+                if ($membership->quota_remaining_minor < $amountMinor) {
+                    if ($amountMinor - $membership->quota_remaining_minor > $maxShortfall) {
                         return false;
                     }
-                    $amountSen = $membership->quota_remaining_sen;
+                    $amountMinor = $membership->quota_remaining_minor;
                 }
 
-                $membership->decrement('quota_remaining_sen', $amountSen);
+                $membership->decrement('quota_remaining_minor', $amountMinor);
 
                 MembershipQuotaDebit::query()->create([
                     'order_id' => $orderId,
                     'membership_id' => $membershipId,
-                    'amount_sen' => $amountSen,
+                    'amount_minor' => $amountMinor,
                 ]);
 
                 return true;
@@ -93,9 +93,9 @@ final class MembershipQuotaService
      * can't practically straddle a 30-day boundary), but the guard costs
      * nothing to keep.
      */
-    public function restore(int $orderId, ?int $amountSen = null): void
+    public function restore(int $orderId, ?int $amountMinor = null): void
     {
-        DB::transaction(function () use ($orderId, $amountSen) {
+        DB::transaction(function () use ($orderId, $amountMinor) {
             $debit = MembershipQuotaDebit::query()
                 ->where('order_id', $orderId)
                 ->whereNull('restored_at')
@@ -109,17 +109,17 @@ final class MembershipQuotaService
             $membership = Membership::query()->lockForUpdate()->findOrFail($debit->membership_id);
 
             if ($debit->created_at->lt($membership->cycle_started_at)) {
-                $debit->update(['restored_at' => now(), 'restored_amount_sen' => 0]);
+                $debit->update(['restored_at' => now(), 'restored_amount_minor' => 0]);
 
                 return;
             }
 
             // ADR-094 decision 37: a partial delivery gives back only the
             // undelivered share; null is the whole debit.
-            $restored = min($amountSen ?? $debit->amount_sen, $debit->amount_sen);
+            $restored = min($amountMinor ?? $debit->amount_minor, $debit->amount_minor);
 
-            $membership->increment('quota_remaining_sen', $restored);
-            $debit->update(['restored_at' => now(), 'restored_amount_sen' => $restored]);
+            $membership->increment('quota_remaining_minor', $restored);
+            $debit->update(['restored_at' => now(), 'restored_amount_minor' => $restored]);
         });
     }
 }

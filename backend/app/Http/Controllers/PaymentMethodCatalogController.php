@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\PaymentMethod;
 use App\Services\Cache\NextRevalidation;
 use App\Services\Payment\PaymentSurface;
+use App\Services\Region\Region;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -42,9 +43,6 @@ class PaymentMethodCatalogController extends Controller
 
     private const CACHE_KEY = 'catalog.public.payment_methods';
 
-    /** Every currency a method can be charged in (ADR-154: `Region::currency()`). */
-    private const CURRENCIES = ['MYR', 'SGD', 'PHP'];
-
     public function index(Request $request): JsonResponse
     {
         $surface = PaymentSurface::tryFrom((string) $request->query('surface', PaymentSurface::Storefront->value));
@@ -53,7 +51,7 @@ class PaymentMethodCatalogController extends Controller
         }
 
         $currency = strtoupper((string) $request->query('currency', 'MYR'));
-        if (! in_array($currency, self::CURRENCIES, true)) {
+        if (Region::fromCurrency($currency) === null) {
             return response()->json(['message' => 'Unknown currency.'], 422);
         }
 
@@ -93,8 +91,8 @@ class PaymentMethodCatalogController extends Controller
     public static function forgetCache(): void
     {
         foreach (PaymentSurface::cases() as $surface) {
-            foreach (self::CURRENCIES as $currency) {
-                Cache::forget(self::CACHE_KEY.'.'.$surface->value.'.'.$currency);
+            foreach (Region::cases() as $region) {
+                Cache::forget(self::CACHE_KEY.'.'.$surface->value.'.'.$region->currency());
             }
         }
         NextRevalidation::purge(); // ADR-071 PR2

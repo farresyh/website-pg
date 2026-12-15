@@ -181,7 +181,7 @@ class OrderPricingResolverTest extends TestCase
             'membership_plan_id' => $plan->id,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => $quotaRemainingSen,
+            'quota_remaining_minor' => $quotaRemainingSen,
             'expires_at' => now()->addDays(20),
         ]);
     }

@@ -27,7 +27,7 @@ class MembershipTest extends TestCase
             'membership_plan_id' => $plan->id,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => $plan->quota_sen,
+            'quota_remaining_minor' => $plan->quota_sen,
             'expires_at' => now()->addDays(30),
         ]);
     }

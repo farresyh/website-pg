@@ -54,7 +54,7 @@ class MembershipQuotaDecrementConcurrencyTest extends TestCase
             'membership_plan_id' => $plan->id,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => $quota,
+            'quota_remaining_minor' => $quota,
             'expires_at' => now()->addDays(20),
         ]);
 
@@ -98,7 +98,7 @@ class MembershipQuotaDecrementConcurrencyTest extends TestCase
         $this->assertCount(1, $successes, 'Expected exactly one success, got: '.json_encode($outcomes));
         $this->assertCount(1, $failures, 'Expected exactly one failure, got: '.json_encode($outcomes));
 
-        $this->assertSame($left, $membership->fresh()->quota_remaining_sen);
+        $this->assertSame($left, $membership->fresh()->quota_remaining_minor);
     }
 
     private function order(string $orderNumber): Order

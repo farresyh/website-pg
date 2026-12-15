@@ -75,7 +75,7 @@ class MembershipControllerTest extends TestCase
             'membership_plan_id' => $plan->id,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => 15000,
+            'quota_remaining_minor' => 15000,
             'expires_at' => now()->addDays(20),
         ]);
         $token = $this->tokenFor('member@example.com');
@@ -107,7 +107,7 @@ class MembershipControllerTest extends TestCase
             'membership_plan_id' => $plan->id,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => 15000,
+            'quota_remaining_minor' => 15000,
             'expires_at' => now()->addDays(20),
         ]);
         $token = $this->tokenFor('member@example.com');
@@ -220,7 +220,7 @@ class MembershipControllerTest extends TestCase
             'membership_plan_id' => $plan->id,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => 15000,
+            'quota_remaining_minor' => 15000,
             'expires_at' => now()->addDays(20),
         ]);
 
@@ -305,7 +305,7 @@ class MembershipControllerTest extends TestCase
         $plan = MembershipPlan::query()->where('name', 'Tier 2')->firstOrFail();
         $membership = Membership::query()->create([
             'affiliate_id' => $this->primaryAffiliate()->id, 'email' => 'member@example.com', 'membership_plan_id' => $plan->id,
-            'status' => 'active', 'cycle_started_at' => now(), 'quota_remaining_sen' => 0, 'expires_at' => now()->addDays(60),
+            'status' => 'active', 'cycle_started_at' => now(), 'quota_remaining_minor' => 0, 'expires_at' => now()->addDays(60),
         ]);
         $token = $this->tokenFor('member@example.com');
 

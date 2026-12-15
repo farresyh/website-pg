@@ -113,7 +113,7 @@ final class MembershipFeeService
                             'region' => $region->value,
                             'status' => MembershipStatus::Active,
                             'cycle_started_at' => now(),
-                            'quota_remaining_sen' => $quota,
+                            'quota_remaining_minor' => $quota,
                             'expires_at' => now()->addDays(self::CYCLE_DAYS),
                             'whatsapp_opt_in_code' => Membership::newOptInCode(),
                         ]);
@@ -192,7 +192,7 @@ final class MembershipFeeService
                 'region' => $region->value,
                 'status' => MembershipStatus::Active,
                 'cycle_started_at' => now(),
-                'quota_remaining_sen' => $quota,
+                'quota_remaining_minor' => $quota,
                 'expires_at' => now()->addDays(self::CYCLE_DAYS),
             ]);
 

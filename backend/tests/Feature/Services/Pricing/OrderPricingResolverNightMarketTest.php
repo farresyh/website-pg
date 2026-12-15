@@ -64,7 +64,7 @@ class OrderPricingResolverNightMarketTest extends TestCase
             'email' => 'buyer@example.com',
             'membership_plan_id' => $plan->id,
             'status' => 'active',
-            'quota_remaining_sen' => 100000,
+            'quota_remaining_minor' => 100000,
             'cycle_started_at' => now(),
             'expires_at' => now()->addDays(30),
         ]);
@@ -84,7 +84,7 @@ class OrderPricingResolverNightMarketTest extends TestCase
             'email' => 'buyer@example.com',
             'membership_plan_id' => $plan->id,
             'status' => 'active',
-            'quota_remaining_sen' => 33500,
+            'quota_remaining_minor' => 33500,
             'cycle_started_at' => now(),
             'expires_at' => now()->addDays(30),
         ]);

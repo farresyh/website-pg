@@ -40,7 +40,7 @@ class Membership extends Model
         'region',
         'status',
         'cycle_started_at',
-        'quota_remaining_sen',
+        'quota_remaining_minor',
         'expires_at',
         'whatsapp_opt_in_code',
     ];
@@ -48,7 +48,7 @@ class Membership extends Model
     protected $casts = [
         'status' => MembershipStatus::class,
         'cycle_started_at' => 'datetime',
-        'quota_remaining_sen' => 'integer',
+        'quota_remaining_minor' => 'integer',
         'expires_at' => 'datetime',
     ];
 

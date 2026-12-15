@@ -99,8 +99,8 @@ class VoucherServiceTest extends TestCase
 
         $preview = app(VoucherService::class)->preview('KRS-PREVIEW-1', 'a@example.com', null, 1000);
 
-        $this->assertSame(400, $preview->discountSen);
-        $this->assertSame(0, $preview->remainingAfterSen);
+        $this->assertSame(400, $preview->discountMinor);
+        $this->assertSame(0, $preview->remainingAfterMinor);
     }
 
     public function test_preview_caps_discount_at_selling_price(): void
@@ -109,8 +109,8 @@ class VoucherServiceTest extends TestCase
 
         $preview = app(VoucherService::class)->preview('KRS-PREVIEW-2', 'a@example.com', null, 400);
 
-        $this->assertSame(400, $preview->discountSen);
-        $this->assertSame(600, $preview->remainingAfterSen);
+        $this->assertSame(400, $preview->discountMinor);
+        $this->assertSame(600, $preview->remainingAfterMinor);
     }
 
     public function test_preview_matches_on_phone_when_email_differs(): void
@@ -119,7 +119,7 @@ class VoucherServiceTest extends TestCase
 
         $preview = app(VoucherService::class)->preview('KRS-PREVIEW-3', 'different@example.com', PhoneNumber::canonical('0111234567'), 1000);
 
-        $this->assertSame(1000, $preview->discountSen);
+        $this->assertSame(1000, $preview->discountMinor);
     }
 
     /** ADR-116 decision 8: the same number typed two ways is still the owner. */
@@ -129,7 +129,7 @@ class VoucherServiceTest extends TestCase
 
         $preview = app(VoucherService::class)->preview('KRS-PREVIEW-5', 'different@example.com', PhoneNumber::canonical('+60111234567'), 1000);
 
-        $this->assertSame(1000, $preview->discountSen);
+        $this->assertSame(1000, $preview->discountMinor);
     }
 
     public function test_preview_rejects_when_neither_email_nor_phone_matches(): void
@@ -173,7 +173,7 @@ class VoucherServiceTest extends TestCase
 
         $preview = app(VoucherService::class)->preview('KRS-BRAND-OK', 'a@example.com', null, 1000, $brand->id);
 
-        $this->assertSame(400, $preview->discountSen);
+        $this->assertSame(400, $preview->discountMinor);
     }
 
     public function test_redeem_rejects_a_voucher_from_another_brand(): void

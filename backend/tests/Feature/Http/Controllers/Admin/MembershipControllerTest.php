@@ -61,7 +61,7 @@ class MembershipControllerTest extends TestCase
             'membership_plan_id' => $plan->id,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => 4000,
+            'quota_remaining_minor' => 4000,
             'expires_at' => now()->addDays(10),
         ]);
 
@@ -72,7 +72,7 @@ class MembershipControllerTest extends TestCase
             'membership_plan_id' => $plan->id,
             'status' => 'active',
             'cycle_started_at' => now()->subDays(40),
-            'quota_remaining_sen' => 0,
+            'quota_remaining_minor' => 0,
             'expires_at' => now()->subDays(2),
         ]);
 
@@ -81,10 +81,28 @@ class MembershipControllerTest extends TestCase
         $rows = collect($response->json('data'))->keyBy('email');
 
         $this->assertSame('active', $rows['active@example.com']['status']);
-        $this->assertSame(6000, $rows['active@example.com']['quota_used_sen']); // 10000 - 4000
+        $this->assertSame(6000, $rows['active@example.com']['quota_used']['minor']); // 10000 - 4000
         $this->assertSame('expired', $rows['lapsed@example.com']['status']);
         $this->assertSame($plan->name, $rows['active@example.com']['plan_name']);
         $this->assertSame($this->brand->business_name, $rows['active@example.com']['brand_name']);
+    }
+
+    /** PR 7-prep B2: a foreign member's quota is shown in the membership's currency, against the plan's price there. */
+    public function test_a_foreign_members_quota_is_in_its_own_currency(): void
+    {
+        $this->actingAsSuperAdmin();
+        $plan = $this->tier1();
+        $plan->prices()->create(['currency' => 'SGD', 'fee_minor' => 630, 'quota_minor' => 19000]);
+        Membership::query()->create([
+            'affiliate_id' => $this->brand->id, 'email' => 'sg@example.com', 'membership_plan_id' => $plan->id, 'region' => 'SG',
+            'status' => 'active', 'cycle_started_at' => now(), 'quota_remaining_minor' => 15000, 'expires_at' => now()->addDays(10),
+        ]);
+
+        $row = collect($this->getJson('/api/memberships')->assertOk()->json('data'))->keyBy('email')['sg@example.com'];
+
+        $this->assertSame(['minor' => 4000, 'currency' => 'SGD', 'display' => 'S$40.00'], $row['quota_used']);
+        $this->assertSame('S$190.00', $row['quota_total']['display']);
+        $this->assertSame('S$150.00', $row['quota_remaining']['display']);
     }
 
     public function test_index_can_be_filtered_by_brand(): void
@@ -101,11 +119,11 @@ class MembershipControllerTest extends TestCase
 
         Membership::query()->create([
             'affiliate_id' => $this->brand->id, 'email' => 'a@example.com', 'membership_plan_id' => $plan->id,
-            'status' => 'active', 'cycle_started_at' => now(), 'quota_remaining_sen' => 1, 'expires_at' => now()->addDay(),
+            'status' => 'active', 'cycle_started_at' => now(), 'quota_remaining_minor' => 1, 'expires_at' => now()->addDay(),
         ]);
         Membership::query()->create([
             'affiliate_id' => $otherBrand->id, 'email' => 'b@example.com', 'membership_plan_id' => $plan->id,
-            'status' => 'active', 'cycle_started_at' => now(), 'quota_remaining_sen' => 1, 'expires_at' => now()->addDay(),
+            'status' => 'active', 'cycle_started_at' => now(), 'quota_remaining_minor' => 1, 'expires_at' => now()->addDay(),
         ]);
 
         $rows = $this->getJson("/api/memberships?affiliate_id={$otherBrand->id}")->assertOk()->json('data');
@@ -254,7 +272,7 @@ class MembershipControllerTest extends TestCase
         $plan = $this->tier1();
         $membership = Membership::query()->create([
             'affiliate_id' => $this->brand->id, 'email' => 'r@example.com', 'membership_plan_id' => $plan->id,
-            'status' => 'active', 'cycle_started_at' => now(), 'quota_remaining_sen' => 1, 'expires_at' => now()->addDay(),
+            'status' => 'active', 'cycle_started_at' => now(), 'quota_remaining_minor' => 1, 'expires_at' => now()->addDay(),
         ]);
         $membership->reminders()->create([
             'kind' => MembershipReminder::KIND_BEFORE, 'expires_at' => now()->subDays(29), 'status' => MembershipReminder::STATUS_SENT, 'attempts' => 1, 'sent_at' => now()->subDays(32),

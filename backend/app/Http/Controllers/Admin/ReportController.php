@@ -45,11 +45,15 @@ class ReportController extends Controller
         );
     }
 
-    /** ADR-154 decision 28: the region filter's options (Reports and Orders), from the one Region enum. */
+    /**
+     * ADR-154 decision 28: the regions, from the one Region enum, for the
+     * region filter (Reports and Orders) and the plan prices abroad
+     * (Membership), so a new region appears in the admin by itself.
+     */
     public function regions(): JsonResponse
     {
         return response()->json(array_map(
-            fn (Region $r) => ['region' => $r->value, 'label' => $r->label(), 'currency' => $r->currency()],
+            fn (Region $r) => ['region' => $r->value, 'label' => $r->label(), 'currency' => $r->currency(), 'exponent' => $r->exponent()],
             Region::cases(),
         ));
     }

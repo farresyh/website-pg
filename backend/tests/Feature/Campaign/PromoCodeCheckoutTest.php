@@ -265,7 +265,7 @@ class PromoCodeCheckoutTest extends TestCase
             'membership_plan_id' => MembershipPlan::query()->where('name', 'Tier 2')->firstOrFail()->id,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => 2000,
+            'quota_remaining_minor' => 2000,
             'expires_at' => now()->addDays(20),
         ]);
         $this->promoCode();

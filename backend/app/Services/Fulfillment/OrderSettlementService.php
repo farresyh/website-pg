@@ -189,15 +189,23 @@ final class OrderSettlementService
 
         $cash = $share($cashPaid);
         $voucher = $share((int) $order->voucher_discount);
-        $foreign = $order->charge_amount_minor !== null;
+
+        if (! $order->isForeign()) {
+            return ['num' => $num, 'den' => $den, 'cash' => $cash, 'voucher' => $voucher, 'cash_local' => $cash, 'voucher_local' => $voucher];
+        }
+
+        // A share below one local unit gives nothing back, so its MYR is not
+        // compensation either: it stays in kept revenue (PR 7-prep A2).
+        $cashLocal = $share($order->charge_amount_minor - (int) $order->charge_fee_minor);
+        $voucherLocal = $share((int) $order->charge_voucher_minor);
 
         return [
             'num' => $num,
             'den' => $den,
-            'cash' => $cash,
-            'voucher' => $voucher,
-            'cash_local' => $foreign ? $share($order->charge_amount_minor - (int) $order->charge_fee_minor) : $cash,
-            'voucher_local' => $foreign ? $share((int) $order->charge_voucher_minor) : $voucher,
+            'cash' => $cashLocal === 0 ? 0 : $cash,
+            'voucher' => $voucherLocal === 0 ? 0 : $voucher,
+            'cash_local' => $cashLocal,
+            'voucher_local' => $voucherLocal,
         ];
     }
 
@@ -244,7 +252,7 @@ final class OrderSettlementService
 
     private function restoreQuota(Order $locked, int $num, int $den): void
     {
-        $debited = MembershipQuotaDebit::query()->where('order_id', $locked->id)->value('amount_sen');
+        $debited = MembershipQuotaDebit::query()->where('order_id', $locked->id)->value('amount_minor');
 
         if ($debited !== null) {
             $this->quota->restore($locked->id, (int) round($debited * $num / $den));

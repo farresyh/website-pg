@@ -380,9 +380,9 @@ class MembershipController extends Controller
             'status' => $membership->status->value,
             'expires_at' => $membership->expires_at->toISOString(),
             'cycle_started_at' => $membership->cycle_started_at->toISOString(),
-            'quota_remaining_sen' => $membership->quota_remaining_sen,
+            'quota_remaining_sen' => $membership->quota_remaining_minor,
             // Point 8: the quota is held in the membership's own currency.
-            'quota_remaining_money' => Money::json(new Charge($membership->regionEnum()->currency(), $membership->quota_remaining_sen)),
+            'quota_remaining_money' => Money::json(new Charge($membership->regionEnum()->currency(), $membership->quota_remaining_minor)),
             'quota_resets_at' => $this->quotaResetsAt($membership)?->toISOString(),
             'whatsapp_reminder' => $this->whatsAppReminder($membership),
         ];

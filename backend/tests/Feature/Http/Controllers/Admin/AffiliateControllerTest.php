@@ -97,7 +97,7 @@ class AffiliateControllerTest extends TestCase
                 'membership_plan_id' => $plan->id,
                 'status' => $status,
                 'cycle_started_at' => now(),
-                'quota_remaining_sen' => 1000,
+                'quota_remaining_minor' => 1000,
                 'expires_at' => now()->addDays(10),
             ]);
         }
