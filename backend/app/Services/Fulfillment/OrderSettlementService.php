@@ -16,6 +16,7 @@ use App\Services\NightMarket\NightMarketCardService;
 use App\Services\Notification\CustomerNotificationService;
 use App\Services\Notification\WhatsAppOutbox;
 use App\Services\Order\DeliveryStatus;
+use App\Services\Payment\Charge;
 use App\Services\Reseller\Bot\ResellerBotReplyFormatter;
 use App\Services\Reseller\WalletEntryType;
 use App\Services\Reseller\Webhook\ResellerWebhookDispatcher;
@@ -130,9 +131,10 @@ final class OrderSettlementService
                 return new SettlementResult(voucher: null, walletRefundSen: $refund);
             }
 
-            $this->vouchers->restore($locked->id, $amounts['voucher']);
+            $this->vouchers->restore($locked->id, $amounts['voucher_local'], $amounts['voucher']);
 
-            $voucher = $amounts['cash'] === 0 ? null : $this->vouchers->issue(
+            // Nothing the customer could spend is not issued; its MYR stays in revenue (ADR-154 PR 5 addendum, point 1).
+            $voucher = $amounts['cash_local'] === 0 ? null : $this->vouchers->issue(
                 customerEmail: $locked->customer_email,
                 customerPhone: $locked->customerPhone(),
                 amount: $amounts['cash'],
@@ -143,6 +145,7 @@ final class OrderSettlementService
                 // ADR-060 PR-4d: a compensation voucher inherits the order's brand.
                 affiliateId: $locked->affiliate_id,
                 orderId: $locked->id,
+                charge: new Charge($locked->currency ?? 'MYR', $amounts['cash_local']),
             );
 
             return new SettlementResult(voucher: $voucher, walletRefundSen: 0);
@@ -163,7 +166,15 @@ final class OrderSettlementService
     }
 
     /**
-     * @return array{num: int, den: int, cash: int, voucher: int}
+     * The undelivered share, in MYR (`cash`, `voucher`: the book every
+     * reader and the revenue use) and in the customer's own units
+     * (`*_local`: what the compensation voucher holds and what goes back to
+     * the voucher the order paid with). ADR-154 2026-12-15 PR 5 addendum,
+     * point 1: the one place every compensation path computes them. A
+     * Malaysian order's local figures are its MYR ones; a wallet order is
+     * never foreign (`OrderDraft`).
+     *
+     * @return array{num: int, den: int, cash: int, voucher: int, cash_local: int, voucher_local: int}
      */
     private function amounts(Order $order): array
     {
@@ -176,11 +187,17 @@ final class OrderSettlementService
             ? $order->final_amount
             : $order->final_amount - $order->transaction_fee;
 
+        $cash = $share($cashPaid);
+        $voucher = $share((int) $order->voucher_discount);
+        $foreign = $order->charge_amount_minor !== null;
+
         return [
             'num' => $num,
             'den' => $den,
-            'cash' => $share($cashPaid),
-            'voucher' => $share((int) $order->voucher_discount),
+            'cash' => $cash,
+            'voucher' => $voucher,
+            'cash_local' => $foreign ? $share($order->charge_amount_minor - (int) $order->charge_fee_minor) : $cash,
+            'voucher_local' => $foreign ? $share((int) $order->charge_voucher_minor) : $voucher,
         ];
     }
 

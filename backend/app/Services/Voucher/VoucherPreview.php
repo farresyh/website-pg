@@ -15,6 +15,7 @@ final readonly class VoucherPreview
         public int $voucherId,
         public int $discountSen,
         public int $remainingAfterSen,
-    ) {
-    }
+        // ADR-154 2026-12-15 PR 5 addendum, point 4: the MYR the use takes off the voucher's book; the order books it.
+        public int $discountMyrSen,
+    ) {}
 }

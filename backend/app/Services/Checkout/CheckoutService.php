@@ -95,7 +95,7 @@ final class CheckoutService
             $request->affiliateMarkupPct,
             $request->tierMarkupPct,
             self::memberPricedIn($region, $request->memberPricingApplies ? $request->membershipId : null),
-            $request->nightMarket,
+            self::nightMarketIn($region, $request->nightMarket),
         );
 
         [$promo, $pricing] = $this->applyPromo($request->promoCode, $request->promoCustomer, $request->affiliateId, $listed);
@@ -472,13 +472,16 @@ final class CheckoutService
     {
         if ($order->voucher_id !== null) {
             try {
+                // ADR-154 2026-12-15 PR 5 addendum, point 3: in the voucher's units; its MYR is the order's booked voucher.
                 $this->vouchers->redeem(
                     $order->voucher_id,
                     $order->id,
-                    $order->voucher_discount,
+                    $order->chargeMoney()['voucher']->minor,
                     $order->customer_email,
                     $order->customer_phone_msisdn,
                     $order->affiliate_id,
+                    currency: $order->currency,
+                    expectedMyrSen: $order->charge_amount_minor === null ? null : (int) $order->voucher_discount,
                 );
             } catch (InvalidVoucherException) {
                 return false;
@@ -565,6 +568,16 @@ final class CheckoutService
         return $region->isForeign() ? null : $membershipId;
     }
 
+    /** ADR-154 2026-12-15 PR 5 addendum, point 12: Night Market is Malaysia-only; nothing may offer a card abroad. */
+    private static function nightMarketIn(RegionPrice $region, ?NightMarketOffer $offer): ?NightMarketOffer
+    {
+        if ($offer !== null && $region->isForeign()) {
+            throw new LogicException("Night Market is not offered in {$region->currency()}.");
+        }
+
+        return $offer;
+    }
+
     /**
      * ADR-118 V7: the promo lowers the price and the platform profit before
      * anything is totalled or stored, so selling_price is after it (R1).
@@ -600,11 +613,6 @@ final class CheckoutService
         ?int $affiliateId,
         RegionPrice $region,
     ): CheckoutPrice {
-        // Decision 3: a voucher has no currency until PR 5, so none is redeemed abroad.
-        if ($region->isForeign() && $voucherCode !== null) {
-            throw new InvalidVoucherException("No voucher is redeemable in {$region->currency()} yet.");
-        }
-
         // A method's fees and limits are in its own currency (decision 4); the caller picks the row.
         if ($paymentFeeConfig->currency !== $region->currency()) {
             throw new LogicException("A {$paymentFeeConfig->currency} payment method cannot price a {$region->currency()} order.");
@@ -617,9 +625,10 @@ final class CheckoutService
             $customerPhoneMsisdn,
             $paymentFeeConfig,
             $affiliateId,
+            $region->currency(),
         );
 
-        return new CheckoutPrice($voucherPreview, $total, $fullyCoveredByVoucher, $region->book($pricing, $total, $listed->sellingPriceSen));
+        return new CheckoutPrice($voucherPreview, $total, $fullyCoveredByVoucher, $region->book($pricing, $total, $listed->sellingPriceSen, $voucherPreview?->discountMyrSen ?? 0));
     }
 
     /**
@@ -634,6 +643,7 @@ final class CheckoutService
         ?string $customerPhoneMsisdn,
         PaymentMethodFeeConfig $paymentFeeConfig,
         ?int $affiliateId,
+        string $currency,
     ): array {
         // ADR-024 decision #3: resolved server-side from the voucher's
         // own stored code/remaining/ownership — never a client-
@@ -644,7 +654,7 @@ final class CheckoutService
         // ADR-060 PR-4d: $affiliateId is the Host-resolved storefront
         // brand — a voucher issued on another brand is rejected here.
         $voucherPreview = $voucherCode !== null
-            ? $this->vouchers->preview($voucherCode, $customerEmail, $customerPhoneMsisdn, $sellingPriceMinor, $affiliateId)
+            ? $this->vouchers->preview($voucherCode, $customerEmail, $customerPhoneMsisdn, $sellingPriceMinor, $affiliateId, $currency)
             : null;
 
         $total = $this->checkoutTotal->calculate(
@@ -712,7 +722,7 @@ final class CheckoutService
             $affiliateMarkupPct,
             $tierMarkupPct,
             self::memberPricedIn($regionPrice, $membershipId),
-            $nightMarket,
+            self::nightMarketIn($regionPrice, $nightMarket),
         );
 
         [, $pricing] = $this->applyPromo($promoCode, $promoCustomer, $affiliateId, $listed);
