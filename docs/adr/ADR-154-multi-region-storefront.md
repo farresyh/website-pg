@@ -352,3 +352,32 @@ The founder agreed these points in Malay on 2026-12-15. A stress test against th
 
 No index is added on `orders.region`: production holds 2,567 orders (2026-12-15). Add one when orders reach about 100k.
 
+
+### 2026-12-15 addendum — PR 7-prep: what a four-fork audit of PRs #1068–#1094 changed
+
+Before PR 7, four read-only forks audited the region work on staging (quote, pricing and checkout; settlement, vouchers and membership; readers and display; architecture). Nothing booked was wrong, since no foreign order can exist yet. The founder agreed to fix every finding before PR 7 opens the routes (2026-12-15). **Status: Accepted.**
+
+**Money**
+
+1. **A voucher's local units outlive its last MYR sen.** A use rounds its MYR half up, so it can take the last sen while a few local units remain (₱12.05 carrying 79 sen, ₱12 used = 79 sen, ₱0.05 left at 0 sen). Spending those units books MYR 0: `RegionPrice::book()` now refuses only MYR without a voucher, not a voucher without MYR.
+2. **A share below one local unit stays in revenue.** In `OrderSettlementService::amounts()`, a cash or voucher share that rounds to 0 local units has MYR 0 too, so the profit's kept revenue and `compensationAmountSen()` agree (before, 1–3 sen left revenue with no voucher holding them).
+3. **The quote handover leaves no gap.** A quote is valid until the next 06:00 plus one run (15 minutes); the newer quote takes over the moment it is published. A source or buffer changed in Middleware is published on the next run.
+4. **The fee is the least one that covers the gateway's cut** (ADR-024 2026-12-15 addendum).
+
+**One seam per rule**
+
+5. **One member-quota rule.** `RegionPrice::memberQuotaInMyr()` (null for a membership of another region) and `planQuotaInMyr()` (the visitor's anchor, through `priceIn()`) are read by `OrderPricingResolver` and `CatalogController` alike. The catalog no longer prices members by its own copy.
+6. **A membership's quota is `*_minor` (decision 16).** `memberships.quota_remaining_minor`, `membership_quota_debits.amount_minor` and `restored_amount_minor`, by a plain rename in one migration. Not expand-contract: during the deploy, a request on the old release fails on the missing column; a second copy of the column could instead drift silently. Decision 21's `memberships.quota_currency` and the debit's currency column were never built: the currency is the membership's region's. The membership API keeps its `quota_remaining_sen` key until 5c step 2.
+7. **The admin shows a membership's quota in its currency**, as money objects, against the plan's price there (`priceIn()`).
+8. **A foreign member's receipt saving** is Standard converted at the order's own quote (`RegionPrice::ofOrder()`) less what was charged.
+9. **BuyerPromo gives a foreign order nothing** (one check at the top of `forOrder()`): Night Market is Malaysia's (point 12), and the membership card waits for PR 7.
+10. **Membership purchase tracking** reports `expectedCharge()`, the currency paid (decision 26).
+11. **A currency's symbol and decimals live on `Region`** (`symbol()`, `exponent()`, `fromCurrency()`). `Money::format` and `Money::decimal` read them; HitPay's amount, tracking's value, the settlement recheck message and the payment-limit message go through `Money`. The storefront's `formatMoney()` keeps the same table by hand, with matching tests on both sides, and writes a negative amount with the backend's minus sign. An unknown currency shows its code, never ringgit.
+12. **The regions come from the enum.** The plan-price route, the payment-method catalog's currency check and cache, and the admin's Prices abroad (from `GET /api/reports/regions`, which now carries `exponent`) no longer list SGD and PHP by hand.
+13. **"Is this order foreign?" is `isForeign()`** in PHP everywhere (admin order detail, the orders workbook, checkout's voucher MYR, settlement); SQL keeps `currency <> 'MYR'`.
+14. **`OrderCharge` checks its own sum** (amount = selling − voucher + fee) when built.
+15. **Decision 20's ratio warning (Q30) is built:** Prices abroad warns when a fee buys more quota than Malaysia's plan does.
+
+**Corrections to this file.** Decision 6's `region_settings` holds `quote_source` and `buffer_bps` only (the enabled switch is the source being off; the intraday breaker was dropped by the 2026-12-13 quote addendum). The PR 5 addendum's point 11 says `RegionPrice::bookFee()` books into `OrderCharge`; it returns the attempt's columns as an array.
+
+**Left for PR 7 (PRD §16 item 117):** the region on every storefront path through one resolver, with no default to Malaysia; the catalog's `*_sen` keys, `priceRm` and the JSON-LD's MYR; the storefront member-quota line, which still turns money into ringgit and back.

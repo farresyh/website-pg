@@ -3891,3 +3891,67 @@ Checks:
   - Every request carried `region=SG`.
 - The MySQL view and the concurrency suite were left to CI (Docker down).
 
+
+## 2026-12-15 — ADR-154 PR 7-prep: audit of PRs #1068–#1094, every finding fixed (§16 item 117)
+
+Before PR 7, the founder asked for a code-trace and stress test of everything built for regions so far: maintainable, reliable, scalable, clean, no patch on patch. Four read-only forks reviewed it: quote, pricing and checkout; settlement, vouchers and membership; readers and display; architecture. I verified their top findings in code. Nothing booked was wrong, because no foreign order can exist yet. The fixes and the reasons are in the ADR-154 PR 7-prep addendum and the ADR-024 2026-12-15 addendum.
+
+Built:
+
+- **Money.** Four fixes:
+  - A voucher's leftover local units can still pay at MYR 0 (a ₱0.05 remainder made checkout throw).
+  - A compensation share below one local unit stays in revenue.
+  - The quote stays valid 15 minutes past 06:00, and a buffer change publishes on the next run.
+  - The fee is the least one that covers the gateway's cut.
+- **Seams:**
+  - `RegionPrice::memberQuotaInMyr()` and `planQuotaInMyr()` serve both the catalog and checkout.
+  - `RegionPrice::ofOrder()`.
+  - `Region::symbol()` and `fromCurrency()`, plus `Money::decimal()`.
+  - The region lists come from the enum, and `isForeign()` is the one check.
+  - `OrderCharge` checks its own sum.
+  - `VoucherPreview` fields are `*Minor`.
+- **Rename.** Migration `2026_12_19_100000_rename_membership_quota_columns_to_minor` renames the columns to `quota_remaining_minor`, `amount_minor` and `restored_amount_minor`. It is one step: the founder agreed expand-contract first, but a second copy of a balance could drift silently during the deploy, while a missing column only fails a request. `payment_methods` was renamed the same way in #1075.
+- **Customer surfaces.**
+  - A foreign member's receipt saving is shown in the currency paid.
+  - BuyerPromo gives a foreign order nothing; it had offered Night Market to SG/PH buyers.
+  - Membership tracking reports the currency paid.
+- **Admin.**
+  - Membership quota is shown in the member's currency.
+  - Prices abroad reads the regions from `/api/reports/regions`, which now carries `exponent`.
+  - Prices abroad warns when a plan abroad is cheaper per quota than Malaysia's (decision 20, Q30, never built until now).
+- **Storefront.**
+  - `formatMoney()` uses one table of symbol and decimals.
+  - A negative amount gets the backend's minus sign.
+  - An unknown currency shows its code.
+- **Cleanup.** Stale comments in HitPay, checkout and payment methods were fixed. The dead `CustomerNotificationService::rm()` was removed.
+
+Kept on purpose:
+
+- `HasPaymentWindow`'s fallback for a row with no window. Read-only on production 2026-12-15: 0 Pending orders without `payment_expires_at`. The fallback is still what keeps such a row from staying Pending.
+- `?? 'MYR'` on NOT NULL columns. It guards unsaved models in tests.
+- `Region::phoneCountry()`. PR 7 uses it for the phone default.
+- The FX card's `unsettled_orders` still counts orders only, as named.
+
+Fee change in Malaysia (A4), measured on every base up to RM2,000 against the old code:
+
+- CHIP DuitNow and Curlec Touch 'n Go: unchanged.
+- HitPay Touch 'n Go at 1.9%: 3,873 of 200,000 bases pay 1 sen less, still exactly HitPay's cut.
+
+Checks:
+
+- Backend: full suite 5,029/5,029 under a 3G memory config.
+- New tests:
+  - The voucher remainder through checkout.
+  - The sub-unit compensation share.
+  - The handover and the buffer change.
+  - The least fee, including a property test against brute force, and S$99.10 → S$0.89.
+  - The catalog member price for a membership from another region.
+  - Admin quota in SGD.
+  - The receipt saving in SGD.
+  - BuyerPromo on a foreign order.
+  - Membership tracking currency.
+  - `Money` for an unknown currency.
+- Red first for each, except the catalog test, which went red on the column rename rather than the guard.
+- The dev DB was migrated with plain `migrate`; the `llm_report_membership_fees` view still reads.
+- Admin: tsc, lint and 31 tests. Storefront: tsc, lint and 124 tests.
+- Left to CI: MySQL rename and concurrency, because Docker was down.
