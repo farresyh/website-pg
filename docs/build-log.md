@@ -3780,3 +3780,56 @@ The foreign checkout helpers moved from `RegionCheckoutTest` into `Tests\Support
 
 Checks: full backend suite 4991/4991. The local dev DB was migrated. Docker was down, so the MySQL concurrency suite was left to CI.
 
+
+## 2026-12-15 — ADR-154 PR 5b: membership in the region's currency (§16 item 117)
+
+Built as designed in ADR-154's 2026-12-15 PR 5 addendum, points 7–11.
+
+- **Columns** (migration `2026_12_17_110000`):
+  - new table `membership_plan_prices` (plan, currency, `fee_minor`, `quota_minor`);
+  - `memberships.region` (default MY);
+  - `membership_checkout_attempts.region`, `currency`, `fx_quote_id`, `fx_rate`, `charge_fee_minor` and `charge_amount_minor`;
+  - `orders.member_quota_minor`.
+
+  Only plain defaulted or nullable columns go on tables the `llm_report_*` views read. No backfill: every existing row is Malaysian.
+- **Plan prices:** `MembershipPlan::priceIn(currency)` is the one read. MYR is the plan's own columns. The fee writer, the cycle refill and `initiate()` read it.
+- **Quota:**
+  - The member price and the quota check stay MYR.
+  - `RegionPrice::quotaInMyr()` reads a local quota into MYR with `Presentment::inverse()`, rounded down.
+  - `RegionPrice::book()` books the local debit once, as `member_quota_minor`.
+  - `MembershipQuotaService::decrement()` takes `maxShortfall` (`Region::quotaShortfallMinor()`: 0 for MY, a step less one abroad) and, under its lock, debits the rest of a quota exceeded by less than that.
+- **Region:**
+  - `MembershipFeeService::recordFeePaid()` writes the region on create and reactivation, inside its lock.
+  - A fee for a membership active in another region throws `MembershipRegionMismatchException` before any ledger row. The self-serve attempt becomes `needs_review` and raises one critical alert. The admin's manual payment (MYR) gets a validation error.
+  - `initiate()` refuses a subscribe while a membership or a pending attempt of another region exists.
+  - A member price applies only in the membership's region. This replaces PR 4b's "no member price abroad".
+- **Attempt:**
+  - One `HasChargeSet` trait (`expectedCharge()`, `isForeign()`) now serves `Order` and `MembershipCheckoutAttempt`.
+  - `RegionPrice::bookFee()` writes the attempt's columns. Departure from point 11's wording: it returns the attempt's columns rather than an `OrderCharge`; the quote, mid and rounding still sit in `RegionPrice`.
+  - The payment method and its fee are resolved in the region's currency. A region with no quote refuses, and so does a plan with no price there.
+  - The settlement match carries the attempt's `fx_quote_id`, so the FX drift alert covers a membership payment.
+
+Tests:
+
+- `ForeignMembershipTest` (12) covers:
+  - the inverse property over 500 random rates and buffers (exponent 2 only; there is no exponent-0 region to test yet);
+  - an SG member's price and SGD debit;
+  - an MY membership abroad;
+  - the shortfall rule;
+  - an SG subscription charged in SGD and credited at its MYR book;
+  - no quote and no price;
+  - the other-region refusal;
+  - a mismatched fee that applies nothing and alerts once;
+  - reactivation in a new region and the admin refusal;
+  - a refill in the membership's currency;
+  - Malaysian `bookFee()` parity.
+- New cases elsewhere:
+  - a concurrency case in `MembershipQuotaDecrementConcurrencyTest` (one quota, two foreign orders within the step);
+  - a membership drift case in `GatewayPayoutSyncServiceTest`;
+  - a membership local-units reader guard in `VoucherLocalUnitsReadersTest`.
+
+`CustomerWhatsAppNotificationTest` was flaky: a random order number (`PG-TESTOPPHI`) spelled STOP. It now asserts on the footer itself.
+
+Not in 5b, moved to 5c: the admin screen for plan prices, the API and storefront as money objects, and the display readers of `fee_sen` / `quota_sen`.
+
+Checks: full backend suite 5003, with one failure, the flaky test above, fixed and rerun green. Pint passed. The local dev DB was migrated. The MySQL concurrency suite was left to CI.
