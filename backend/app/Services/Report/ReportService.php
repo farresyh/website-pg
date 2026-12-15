@@ -13,10 +13,12 @@ use App\Models\PlatformSettings;
 use App\Models\PromoCodeClick;
 use App\Models\PromoCodeRedemption;
 use App\Models\Reseller;
+use App\Models\SettledTransaction;
 use App\Models\Voucher;
 use App\Services\Accounting\EnvelopePostingType;
 use App\Services\Accounting\MonthlyAccountingSummaryService;
 use App\Services\Accounting\RecognisedRevenue;
+use App\Services\Accounting\SettlementMatchType;
 use App\Services\Campaign\CampaignFeeSchedule;
 use App\Services\Campaign\PromoCustomer;
 use App\Services\Ledger\LedgerOwnerType;
@@ -188,6 +190,40 @@ final class ReportService
     private static function boundedRange(?CarbonImmutable $from, ?CarbonImmutable $toExclusive): array
     {
         return [$from ?? CarbonImmutable::create(2000, 1, 1, 0, 0, 0, 'UTC'), $toExclusive ?? CarbonImmutable::now()->addSecond()->startOfSecond()];
+    }
+
+    /**
+     * ADR-154 decision 28 (PR 6): the FX difference beside Reports' profit,
+     * which is booked at the order's own quote and so never holds it. The
+     * books' FX line, narrowed by the region's charge currency: each settled
+     * row in the range of its `settled_on`, orders and memberships alike, so
+     * all regions add up to `foreign_exchange_gain_loss_sen`. A Malaysian
+     * charge has none. `unsettled_orders`: foreign orders paid in the range
+     * no settled row matches yet, whose difference is still unknown. Null
+     * under an affiliate filter: settled rows carry no brand.
+     *
+     * @return array{settled_fx_sen: int, unsettled_orders: int}|null
+     */
+    public function foreignExchange(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ReportScope $scope): ?array
+    {
+        if ($scope->affiliateId !== null) {
+            return null;
+        }
+        [$from, $toExclusive] = self::boundedRange($from, $toExclusive);
+
+        $settledFx = SettledTransaction::query()
+            ->settledIn($from, $toExclusive)
+            ->when($scope->region !== null, fn (Builder $q) => $q->where('charge_currency', $scope->region->currency()))
+            ->sum(DB::raw(SettledTransaction::FX_DIFFERENCE_SQL));
+
+        $unsettled = $this->scopedOrders($from, $toExclusive, $scope)
+            ->where('currency', '<>', 'MYR')
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('chip_settled_transactions')
+                ->where('matched_type', SettlementMatchType::Order->value)
+                ->whereColumn('matched_id', 'orders.id'))
+            ->count();
+
+        return ['settled_fx_sen' => (int) $settledFx, 'unsettled_orders' => $unsettled];
     }
 
     /**

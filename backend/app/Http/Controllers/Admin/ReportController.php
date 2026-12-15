@@ -166,15 +166,17 @@ class ReportController extends Controller
         ]);
     }
 
-    /** ADR-104 R7 — company-wide only, so null under an affiliate or region filter (the page says why). */
+    /** ADR-104 R7 — the bridges are company-wide only, so null under an affiliate or region filter (the page says why); the FX card beside them follows the region (ADR-154 decision 28). */
     public function accountingBridge(Request $request): JsonResponse
     {
         [$from, $toExclusive] = $this->rangeFromRequest($request);
-        $companyWide = $this->scope($request)->isCompanyWide();
+        $scope = $this->scope($request);
+        $companyWide = $scope->isCompanyWide();
 
         return response()->json([
             'bridge' => $companyWide ? $this->reports->accountingBridge($from, $toExclusive) : null,
             'profit_bridge' => $companyWide ? $this->reports->profitBridge($from, $toExclusive) : null,
+            'foreign_exchange' => $this->reports->foreignExchange($from, $toExclusive, $scope),
         ]);
     }
 
