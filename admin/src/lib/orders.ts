@@ -147,6 +147,13 @@ export interface CustomerNotification {
 
 export interface OrderDetail extends OrderListItem {
   reference_number: string | null;
+  /** ADR-154 decision 28: where the customer bought, and the currency charged. Every RM field is the MYR book. */
+  region: string;
+  currency: string;
+  /** A foreign order's money as the customer paid it, formatted ("S$3.36"); null for a Malaysian order. */
+  charge: { selling: string; promo: string; voucher: string; fee: string; final: string } | null;
+  /** What the gateway paid in MYR (sen) and the FX difference against the booked MYR; null until settled. */
+  settlement: { settled_sen: number; fx_sen: number } | null;
   customer_phone: string | null;
   cost_price: number;
   standard_selling_price: number;
@@ -327,6 +334,8 @@ export interface OrderListFilters {
   gameId?: number;
   dateFrom?: string;
   dateTo?: string;
+  /** ADR-154 decision 28: 'MY' | 'SG' | 'PH'. */
+  region?: string;
 }
 
 function buildOrderFilterQuery(params: OrderListFilters): URLSearchParams {
@@ -340,6 +349,7 @@ function buildOrderFilterQuery(params: OrderListFilters): URLSearchParams {
   if (params.gameId) query.set("game_id", String(params.gameId));
   if (params.dateFrom) query.set("date_from", params.dateFrom);
   if (params.dateTo) query.set("date_to", params.dateTo);
+  if (params.region) query.set("region", params.region);
 
   return query;
 }

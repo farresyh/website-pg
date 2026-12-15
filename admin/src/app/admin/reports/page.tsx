@@ -40,7 +40,7 @@ import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { ApiError } from "@/lib/api-client";
-import { type ReportAffiliate, type ReportFilters, listReportAffiliates, exportReport } from "@/lib/reports";
+import { type ReportAffiliate, type ReportFilters, type ReportRegion, listReportAffiliates, listReportRegions, exportReport } from "@/lib/reports";
 import { DATE_RANGE_PRESETS, type DateRangePreset, compareModeFor, resolveDateRange, todayInKL } from "@/lib/date-range";
 import type { ReportTabProps } from "@/components/reports/ReportKit";
 import { OverviewTab } from "@/components/reports/tabs/OverviewTab";
@@ -52,6 +52,7 @@ import { PartnersTab } from "@/components/reports/tabs/PartnersTab";
 import { MembershipTab } from "@/components/reports/tabs/MembershipTab";
 
 const AFFILIATE_ALL = "all";
+const REGION_ALL = "all";
 
 // ADR-104 R2 — 8 tabs become 7: Payment Methods merges into Sales, Affiliates is renamed Partners.
 const TABS: { value: string; label: string; Tab: (props: ReportTabProps) => React.ReactNode }[] = [
@@ -70,6 +71,8 @@ export default function ReportsPage() {
 
   const [affiliates, setAffiliates] = useState<ReportAffiliate[]>([]);
   const [affiliateId, setAffiliateId] = useState<string>(AFFILIATE_ALL);
+  const [regions, setRegions] = useState<ReportRegion[]>([]);
+  const [region, setRegion] = useState<string>(REGION_ALL);
   const [rangePreset, setRangePreset] = useState<DateRangePreset>("all");
   const [customFrom, setCustomFrom] = useState<string>("");
   const [customTo, setCustomTo] = useState<string>("");
@@ -108,6 +111,7 @@ export default function ReportsPage() {
     from,
     to,
     affiliateId: affiliateId === AFFILIATE_ALL ? undefined : Number(affiliateId),
+    region: region === REGION_ALL ? undefined : region,
   };
   const compareMode = compareModeFor(rangePreset);
   const compare = compareOn && compareMode ? compareMode : undefined;
@@ -127,6 +131,7 @@ export default function ReportsPage() {
 
   const refresh = useCallback(() => {
     listReportAffiliates().then(setAffiliates).catch(() => undefined);
+    listReportRegions().then(setRegions).catch(() => undefined);
   }, []);
 
   useEffect(() => {
@@ -151,6 +156,10 @@ export default function ReportsPage() {
   const affiliateOptions = [
     { label: "All affiliates", value: AFFILIATE_ALL },
     ...affiliates.map((r) => ({ label: r.business_name, value: String(r.id) })),
+  ];
+  const regionOptions = [
+    { label: "All regions", value: REGION_ALL },
+    ...regions.map((r) => ({ label: `${r.label} (${r.currency})`, value: r.region })),
   ];
 
   return (
@@ -238,6 +247,14 @@ export default function ReportsPage() {
             onChange={refetched(setAffiliateId)}
             options={affiliateOptions}
             ariaLabel="Affiliate"
+          />
+          {/* ADR-154 decision 28: figures stay in RM; a region narrows them to its orders. */}
+          <FilterSelect
+            label="Region"
+            value={region}
+            onChange={refetched(setRegion)}
+            options={regionOptions}
+            ariaLabel="Region"
           />
           {/* ADR-104 R12 — All time has no previous period, so Compare is off and says why. */}
           {compare ? (
