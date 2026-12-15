@@ -7,7 +7,7 @@ import { ArrowDown, ArrowRight, ArrowUp, CaretDown, Check, Diamond, Star } from 
 import type { MembershipOffer, MembershipOfferPlan, MembershipReward } from "@/lib/membership";
 import { comparePlans, perDayCeilingSen, rewardAmount, SPEND_DEFAULT_RM, SPEND_PICKS_RM, type PlanEstimate } from "@/lib/membership-calculator";
 import Button from "@/components/ui/Button";
-import { currencySymbol, formatMoney, toMinor } from "@/lib/money";
+import { currencySymbol, formatIn, formatMoney, toMinor } from "@/lib/money";
 
 /**
  * The signed-out /membership page, v3.1 (2026-12-07 design handoff). One
@@ -20,7 +20,7 @@ export default function MembershipLanding({ offer, onSignIn }: { offer: Membersh
   const [spendRm, setSpendRm] = useState(SPEND_DEFAULT_RM);
   const [ownAmount, setOwnAmount] = useState(false);
   const { estimates, best } = useMemo(() => comparePlans(offer.plans, spendRm), [offer.plans, spendRm]);
-  const cheapest = offer.plans.reduce<MembershipOfferPlan | null>((low, plan) => (low === null || plan.feeRm < low.feeRm ? plan : low), null);
+  const cheapest = offer.plans.reduce<MembershipOfferPlan | null>((low, plan) => (low === null || plan.fee.minor < low.fee.minor ? plan : low), null);
 
   const heroCtaRef = useRef<HTMLAnchorElement>(null);
   const compareRef = useRef<HTMLElement>(null);
@@ -48,7 +48,8 @@ export default function MembershipLanding({ offer, onSignIn }: { offer: Membersh
   }, []);
 
   if (cheapest === null) return null;
-  const perDaySen = Math.round((cheapest.feeRm * 100) / 30);
+  // The page's copy counts sen: it is Malaysia's until PR 7 routes /sg and /ph.
+  const perDaySen = Math.round(cheapest.fee.minor / 30);
 
   return (
     <div className="mx-auto flex max-w-[1200px] flex-col gap-14 px-4 py-6 lg:gap-24 lg:py-14">
@@ -58,14 +59,14 @@ export default function MembershipLanding({ offer, onSignIn }: { offer: Membersh
             Pekan Pass · Membership
           </span>
           <h1 className="font-display text-[36px] font-bold uppercase leading-[1.05] tracking-tight lg:text-[52px]">
-            Under {perDayCeilingSen(cheapest.feeRm)} sen a day. Every top-up costs less.
+            Under {perDayCeilingSen(cheapest.fee.minor)} sen a day. Every top-up costs less.
           </h1>
           <p className="max-w-[540px] text-[15px] leading-normal text-on-surface-variant lg:text-lg">
             Pay once and member prices show up at checkout. Like a Weekly Pass in your game, but for all your top-ups.
           </p>
 
           <ol className="grid w-full grid-cols-3 gap-2 lg:flex lg:items-center lg:gap-3">
-            <HeroTile step="1 · Pay once" value={formatMoney(toMinor(cheapest.feeRm))} note={`+ ~${Math.round((cheapest.lowestChargeRm - cheapest.feeRm) * 100)} sen fee`} />
+            <HeroTile step="1 · Pay once" value={cheapest.fee.display} note={`+ ~${cheapest.lowestCharge.minor - cheapest.fee.minor} sen fee`} />
             <ArrowRight size={20} weight="bold" aria-hidden className="hidden shrink-0 lg:block" />
             <HeroTile step="2 · Active" value="30 DAYS" note="No auto-renew" />
             <ArrowRight size={20} weight="bold" aria-hidden className="hidden shrink-0 lg:block" />
@@ -98,7 +99,7 @@ export default function MembershipLanding({ offer, onSignIn }: { offer: Membersh
           <div className="absolute bottom-6 right-6 w-[230px] rounded-lg border-2 border-ink bg-surface-container-lowest p-3.5 text-sm neo-sm">
             <p className="font-display text-[11px] font-bold uppercase tracking-wide">{cheapest.name}, per day</p>
             <p className="mt-1.5 flex justify-between text-on-surface-variant">
-              Pay once <span className="font-mono">{formatMoney(toMinor(cheapest.feeRm))}</span>
+              Pay once <span className="font-mono">{cheapest.fee.display}</span>
             </p>
             <p className="flex justify-between font-semibold">
               Active <span className="font-mono text-primary-on-surface">30 days</span>
@@ -250,7 +251,7 @@ export default function MembershipLanding({ offer, onSignIn }: { offer: Membersh
       {heroGone && !compareInView && !reachedEnd && (
         <div className="fixed inset-x-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-40 lg:hidden">
           <Button href="#compare" className="w-full justify-center">
-            Choose a pass · from {formatMoney(toMinor(cheapest.feeRm))}
+            Choose a pass · from {cheapest.fee.display}
           </Button>
         </div>
       )}
@@ -347,8 +348,8 @@ function PlanColumn({
   return (
     <Column
       title={plan.name}
-      description={`${formatMoney(toMinor(plan.feeRm))} · 30 days · -${plan.realSavingsPercent ?? 0}%`}
-      quota={`Member price on up to ${formatMoney(toMinor(plan.quotaRm), "MYR", { compact: true })} of top-ups`}
+      description={`${plan.fee.display} · 30 days · -${plan.realSavingsPercent ?? 0}%`}
+      quota={`Member price on up to ${formatIn(plan.quota.currency, plan.quota.minor, { compact: true })} of top-ups`}
       regularRm={savedRm > 0 ? spendRm : undefined}
       paidRm={paidRm}
       note={`Includes the ${formatMoney(toMinor(chargeRm))} pass`}
@@ -374,7 +375,7 @@ function PlanColumn({
 }
 
 function faqs(plans: MembershipOfferPlan[]): { question: string; answer: React.ReactNode }[] {
-  const limits = plans.map((plan) => `${formatMoney(toMinor(plan.quotaRm), "MYR", { compact: true })} with ${plan.name}`).join(" or ");
+  const limits = plans.map((plan) => `${formatIn(plan.quota.currency, plan.quota.minor, { compact: true })} with ${plan.name}`).join(" or ");
 
   return [
     {

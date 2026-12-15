@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Membership\UpdateMembershipEnabledRequest;
+use App\Http\Requests\Membership\UpdateMembershipPlanPriceRequest;
 use App\Http\Requests\Membership\UpdateMembershipPlanRequest;
 use App\Http\Requests\Membership\UpdateMembershipRewardGameRequest;
 use App\Models\Affiliate;
@@ -31,7 +32,7 @@ class MembershipPlanController extends Controller
 
     public function index(): JsonResponse
     {
-        return response()->json(MembershipPlan::orderBy('id')->get());
+        return response()->json(MembershipPlan::query()->with('prices:id,membership_plan_id,currency,fee_minor,quota_minor')->orderBy('id')->get());
     }
 
     /**
@@ -134,6 +135,34 @@ class MembershipPlanController extends Controller
      * membership_plans, but exposed here since /admin/membership is
      * the screen that owns this feature's own on/off state.
      */
+    /**
+     * ADR-154 2026-12-15 PR 5 addendum, points 9–10: set a plan's price in
+     * SGD or PHP. Logged per field like the plan's own form; the catalog
+     * cache is flushed the same way.
+     */
+    public function updatePrice(UpdateMembershipPlanPriceRequest $request, MembershipPlan $membershipPlan, string $currency): JsonResponse
+    {
+        $price = $membershipPlan->prices()->firstOrNew(['currency' => $currency]);
+        $original = ['fee_minor' => $price->fee_minor, 'quota_minor' => $price->quota_minor];
+        $price->fill($request->validated())->save();
+
+        foreach ($original as $field => $oldValue) {
+            if ((string) $oldValue !== (string) $price->{$field}) {
+                MembershipPlanChange::create([
+                    'membership_plan_id' => $membershipPlan->id,
+                    'admin_user_id' => $request->user()->id,
+                    'field_changed' => "{$currency} {$field}",
+                    'old_value' => (string) $oldValue,
+                    'new_value' => (string) $price->{$field},
+                ]);
+            }
+        }
+
+        CatalogController::forgetPackagesCacheForMembership();
+
+        return response()->json($price->only(['currency', 'fee_minor', 'quota_minor']));
+    }
+
     public function updateEnabled(UpdateMembershipEnabledRequest $request): JsonResponse
     {
         $settings = PlatformSettings::current();

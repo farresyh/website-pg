@@ -54,7 +54,7 @@ export default function MembershipPromoCard({
         on every purchase.
       </p>
       <p className="mt-2 text-[12.5px] text-on-secondary-container/80">
-        Subscribe for only {formatMoney(plan.feeSen)}/month.
+        Subscribe for only {plan.fee.display}/month.
       </p>
       <Button href="/membership" variant="outline" size="sm" className="mt-3 w-full">
         {ctaLabel}

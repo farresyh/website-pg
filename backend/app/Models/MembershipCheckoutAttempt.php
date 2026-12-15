@@ -6,6 +6,7 @@ use App\Models\Concerns\HasChargeSet;
 use App\Models\Concerns\HasPaymentWindow;
 use App\Models\Concerns\LeavesPendingOnce;
 use App\Services\Membership\MembershipCheckoutAttemptStatus;
+use App\Services\Payment\Charge;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -68,6 +69,14 @@ class MembershipCheckoutAttempt extends Model
     }
 
     /** ADR-154 2026-12-15 PR 5 addendum, point 11: `fee_sen` / `total_charged_sen` are the MYR book; a foreign attempt's charge sits beside them. */
+    /** The plan's fee as the customer was charged it, before the payment method's fee. */
+    public function feeCharge(): Charge
+    {
+        return $this->charge_fee_minor === null
+            ? Charge::myr((int) $this->fee_sen)
+            : new Charge($this->currency, (int) $this->charge_fee_minor);
+    }
+
     protected function chargedSen(): int
     {
         return (int) $this->total_charged_sen;

@@ -16,7 +16,7 @@ import { getGamePackages, isLoginGame, type GameDetail, type GamePackage } from 
 import { loginIdentifier } from "@/components/order/LoginAccountFields";
 import { getMembershipToken } from "@/lib/membership-session";
 import { useMembershipToken } from "@/hooks/useMembershipToken";
-import { getMe, type MembershipPlan } from "@/lib/membership";
+import { checkoutQuotaRm, getMe, type MembershipPlan } from "@/lib/membership";
 import type { PaymentChannel } from "@/lib/payment-methods";
 import { belowMinimumNote } from "@/lib/payment-groups";
 import Button from "@/components/ui/Button";
@@ -151,7 +151,7 @@ export default function OrderForm({
             token: membershipToken,
             tierName: me.membership?.tierName ?? null,
             email: me.email,
-            quotaRemainingRm: me.membership?.quotaRemainingRm ?? null,
+            quotaRemainingRm: checkoutQuotaRm(me.membership),
             quotaResetsAt: me.membership?.quotaResetsAt ?? null,
           });
         }

@@ -3833,3 +3833,28 @@ Tests:
 Not in 5b, moved to 5c: the admin screen for plan prices, the API and storefront as money objects, and the display readers of `fee_sen` / `quota_sen`.
 
 Checks: full backend suite 5003, with one failure, the flaky test above, fixed and rerun green. Pint passed. The local dev DB was migrated. The MySQL concurrency suite was left to CI.
+
+## 2026-12-15 — ADR-154 PR 5c: membership API, storefront and admin prices in money objects (§16 item 117)
+
+The last part of the PR 5 addendum's build (Q10). It is the expand step: the old `*_sen` keys stay until step 2.
+
+- **Admin.** `PUT /api/membership-plans/{plan}/prices/{SGD|PHP}` (`UpdateMembershipPlanPriceRequest`, super admin) sets a plan's fee and quota in that currency. Each field change is logged in `membership_plan_changes` as "SGD fee_minor", and the catalog cache is flushed as for a plan edit. The plan list returns `prices`. The Membership tier card has a "Prices abroad" section (`PlanPricesAbroad`). An empty price means the plan is not offered in that region.
+- **API.** Plans, offer, subscribe-options, subscribe and `/me` carry `fee_money`, `quota_money`, `lowest_charge_money`, `total_charged_money`, `quota_remaining_money` (in the membership's currency) and order history `final_amount_money`, beside the old keys.
+  - Plans come through `MembershipPlan::priceIn()` for one currency, `MembershipController::currency()`. That is Malaysia until PR 7 passes the storefront's region.
+  - The plans and offer cache keys carry the currency.
+  - `lowestChargeMinor()` resolves methods in the currency.
+  - `MembershipCheckoutAttempt::feeCharge()` is the fee in the charged currency.
+- **Messages.**
+  - The receipt names what the customer paid: `recordFeePaid()` takes the attempt's `feeCharge()`, and `SendMembershipReceiptJob` gained a `currency`, MYR for a job queued before.
+  - The H-3 and ended email and the WhatsApp renewal reminder use `Membership::planFee()`.
+  - All of these go through `Money::format`.
+  - `BuyerPromo` offers no membership card on a foreign order until PR 7 prices it.
+- **Storefront.** `lib/membership.ts` exposes `Money` objects (`moneyOr()` falls back to the `_sen` key under deploy skew). The membership components show `display`, and the calculator reads `minor`. A checkout gets a member's quota only when it is in MYR (`checkoutQuotaRm()`), since checkout sells in Malaysia until PR 7. The membership purchase pixel carries the charge's currency. The landing's copy ("sen a day", RM spend picks) is unchanged for Malaysia; its version for other regions is PR 7.
+
+Checks:
+
+- Backend: full suite 5009/5009, including 4 new cases in `ForeignMembershipTest` and one in `MembershipPlanControllerTest`.
+- Storefront: 122 tests, tsc, lint and build.
+- Admin: tsc, lint and build.
+- `curl` on the dev DB: `/api/membership/plans` and `/offer` return MYR money objects equal to the old keys.
+- No browser check of the pages yet; the PR's Vercel Previews are the visual check.

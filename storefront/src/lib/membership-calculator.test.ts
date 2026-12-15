@@ -2,8 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { comparePlans, perDayCeilingSen, rewardAmount } from "./membership-calculator.ts";
 
-const santai = { id: 1, name: "Pass Santai", feeRm: 6.9, lowestChargeRm: 6.97, quotaRm: 335, realSavingsPercent: 6.5 };
-const sultan = { id: 2, name: "Pass Sultan", feeRm: 19.9, lowestChargeRm: 20.1, quotaRm: 605, realSavingsPercent: 9.1 };
+const rm = (minor: number) => ({ minor, currency: "MYR", display: "" });
+const santai = { id: 1, name: "Pass Santai", fee: rm(690), lowestCharge: rm(697), quota: rm(33500), realSavingsPercent: 6.5 };
+const sultan = { id: 2, name: "Pass Sultan", fee: rm(1990), lowestCharge: rm(2010), quota: rm(60500), realSavingsPercent: 9.1 };
 const r = (n: number) => Math.round(n * 100) / 100;
 
 test("RM300: both under their quota, Santai is the cheapest month", () => {
@@ -25,8 +26,8 @@ test("RM100: no pass pays for itself, and each says when it would", () => {
 });
 
 test("the hero's per-day line", () => {
-  assert.equal(perDayCeilingSen(6.9), 25);
-  assert.equal(perDayCeilingSen(7.5), 30);
+  assert.equal(perDayCeilingSen(690), 25);
+  assert.equal(perDayCeilingSen(750), 30);
 });
 
 test("a saving as free diamonds, the design's examples", () => {

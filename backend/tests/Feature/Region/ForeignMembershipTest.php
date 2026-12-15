@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Region;
 
+use App\Jobs\SendMembershipReceiptJob;
 use App\Models\FxQuote;
 use App\Models\LedgerEntry;
 use App\Models\Membership;
@@ -13,19 +14,23 @@ use App\Models\Order;
 use App\Models\PaymentMethod;
 use App\Models\PlatformSettings;
 use App\Services\Currency\Presentment;
+use App\Services\Membership\BuyerPromo;
 use App\Services\Membership\MembershipAttemptClosedException;
 use App\Services\Membership\MembershipCheckoutAttemptStatus;
 use App\Services\Membership\MembershipFeeService;
 use App\Services\Membership\MembershipQuotaService;
 use App\Services\Membership\MembershipRegionMismatchException;
+use App\Services\Membership\MembershipSessionTokenService;
 use App\Services\Membership\MembershipSubscriptionService;
 use App\Services\Payment\Charge;
 use App\Services\Pricing\PricingBasis;
 use App\Services\Region\Region;
 use App\Services\Region\RegionClosedException;
 use App\Services\Region\RegionPrice;
+use App\Support\Money;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\ForeignCheckout;
@@ -245,5 +250,56 @@ class ForeignMembershipTest extends TestCase
         $columns = RegionPrice::malaysia()->bookFee(1990, 2090);
 
         $this->assertSame(['region' => 'MY', 'currency' => 'MYR', 'fee_sen' => 1990, 'total_charged_sen' => 2090], $columns);
+    }
+
+    /** 5c: the membership API carries each amount as a money object beside its old key (expand). */
+    public function test_the_membership_api_carries_money_objects_in_the_membership_currency(): void
+    {
+        $member = $this->member('SG', 18750);
+        Order::factory()->create(['customer_email' => 'buyer@example.com', 'final_amount' => 1080, 'currency' => 'SGD', 'region' => 'SG', 'charge_amount_minor' => 336]);
+        $token = app(MembershipSessionTokenService::class)->issue($this->primaryAffiliate()->id, 'buyer@example.com');
+
+        $me = $this->getJson('/api/membership/me', ['Authorization' => "Bearer {$token}"])->assertOk();
+        $me->assertJsonPath('membership.quota_remaining_money', ['minor' => 18750, 'currency' => 'SGD', 'display' => 'S$187.50']);
+        $me->assertJsonPath('order_history.0.final_amount_money.display', 'S$3.36');
+
+        // The storefront sells in Malaysia until PR 7: MYR objects equal the old keys.
+        $offer = $this->getJson('/api/membership/offer')->assertOk();
+        $tier2 = collect($offer->json('plans'))->firstWhere('id', $member->membership_plan_id);
+        $this->assertSame([$tier2['fee_sen'], $tier2['quota_sen'], $tier2['lowest_charge_sen']], [$tier2['fee_money']['minor'], $tier2['quota_money']['minor'], $tier2['lowest_charge_money']['minor']]);
+        $this->assertSame('RM19.90', $tier2['fee_money']['display']);
+        $this->assertSame('RM19.90', collect($this->getJson('/api/membership/plans')->json())->firstWhere('name', 'Tier 2')['fee_money']['display']);
+    }
+
+    public function test_a_foreign_members_messages_name_their_own_currency(): void
+    {
+        config(['services.storefront.url' => 'https://pekangame.com']);
+        Http::fake(['*/emails' => Http::response(['success' => true], 200)]);
+        $member = $this->member('SG', 19000);
+
+        // The queue is faked in setUp(), so the job is run by hand.
+        app()->call([new SendMembershipReceiptJob($member->id, 'subscription', 630, 'SGD'), 'handle']);
+
+        Http::assertSent(fn ($request) => str_contains($request['html'], 'Amount paid: S$6.30'));
+        $this->assertSame('S$6.30', Money::format($member->planFee()));
+        $this->assertSame('RM19.90', Money::format($this->member('MY', 1, ['email' => 'my@example.com'])->planFee()));
+    }
+
+    public function test_a_paid_foreign_subscription_receipts_what_the_customer_paid(): void
+    {
+        $this->quote('SGD', self::SGD_PER_MYR);
+        $this->sgdMethod();
+        $attempt = $this->subscribe(Region::SG)->fresh();
+
+        app(MembershipSubscriptionService::class)->applyPaid($attempt, $attempt->expectedCharge(), null);
+
+        Queue::assertPushed(SendMembershipReceiptJob::class, fn (SendMembershipReceiptJob $job) => [$job->amountSen, $job->currency] === [630, 'SGD']);
+    }
+
+    public function test_a_foreign_order_is_offered_no_membership_promo_until_pr_7(): void
+    {
+        $order = Order::factory()->create(['currency' => 'SGD', 'region' => 'SG', 'charge_amount_minor' => 336]);
+
+        $this->assertNull((new \ReflectionMethod(BuyerPromo::class, 'membership'))->invoke(app(BuyerPromo::class), $order, 0));
     }
 }

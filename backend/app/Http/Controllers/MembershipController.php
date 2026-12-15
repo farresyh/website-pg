@@ -16,14 +16,18 @@ use App\Services\Membership\MembershipStatus;
 use App\Services\Membership\MembershipSubscriptionException;
 use App\Services\Membership\MembershipSubscriptionService;
 use App\Services\Membership\MembershipWhatsAppReminders;
+use App\Services\Payment\Charge;
 use App\Services\Payment\Chip\FpxBankRedirect;
 use App\Services\Pricing\MembershipPricingService;
+use App\Services\Region\Region;
 use App\Services\Tracking\PurchaseEvent;
 use App\Services\Tracking\TrackingContextRecorder;
+use App\Support\Money;
 use App\Support\StorefrontBrand;
 use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -72,17 +76,17 @@ class MembershipController extends Controller
             return response()->json([]);
         }
 
+        $currency = self::currency();
         $plans = Cache::store(config('cache.catalog_packages_store'))
             ->tags(['catalog.packages', 'catalog.public.membership.plans'])
             ->remember(
-                'catalog.public.membership.plans',
+                "catalog.public.membership.plans.{$currency}",
                 60,
-                fn () => MembershipPlan::query()
-                    ->orderBy('id')
-                    ->get()
+                fn () => self::pricedPlans($currency)
                     ->map(fn (MembershipPlan $plan) => [
                         'name' => $plan->name,
                         'fee_sen' => $plan->fee_sen,
+                        'fee_money' => self::planMoney($plan, $currency)['fee_money'],
                         'discount_percent' => (float) $plan->discount_percent,
                     ])
                     ->all(),
@@ -105,8 +109,9 @@ class MembershipController extends Controller
 
         $offer = Cache::store(config('cache.catalog_packages_store'))
             ->tags(['catalog.packages', 'catalog.public.membership.offer'])
-            ->remember("catalog.public.membership.offer.{$brand->id}", 60, function () use ($subscriptions, $brand) {
-                $plans = MembershipPlan::query()->orderBy('id')->get();
+            ->remember('catalog.public.membership.offer.'.self::currency().".{$brand->id}", 60, function () use ($subscriptions, $brand) {
+                $currency = self::currency();
+                $plans = self::pricedPlans($currency);
                 $representative = $this->membershipPricing->representativePackage();
 
                 return [
@@ -116,6 +121,8 @@ class MembershipController extends Controller
                         'fee_sen' => $plan->fee_sen,
                         'lowest_charge_sen' => $subscriptions->lowestChargeSen($plan),
                         'quota_sen' => $plan->quota_sen,
+                        ...self::planMoney($plan, $currency),
+                        'lowest_charge_money' => Money::json(new Charge($currency, $subscriptions->lowestChargeMinor($plan, $currency))),
                         'real_savings_percent' => $representative !== null
                             ? $this->membershipPricing->realSavingsPercent($representative, (float) $plan->discount_percent)
                             : null,
@@ -224,14 +231,14 @@ class MembershipController extends Controller
         // admin preview and the real guest checkout both use.
         $representativePackage = $this->membershipPricing->representativePackage();
 
-        $plans = MembershipPlan::query()
-            ->orderBy('id')
-            ->get()
+        $currency = self::currency();
+        $plans = self::pricedPlans($currency)
             ->map(fn (MembershipPlan $plan) => [
                 'id' => $plan->id,
                 'name' => $plan->name,
                 'fee_sen' => $plan->fee_sen,
                 'quota_sen' => $plan->quota_sen,
+                ...self::planMoney($plan, $currency),
                 'discount_percent' => (float) $plan->discount_percent,
                 'real_savings_percent' => $representativePackage !== null
                     ? $this->membershipPricing->realSavingsPercent($representativePackage, (float) $plan->discount_percent)
@@ -289,7 +296,38 @@ class MembershipController extends Controller
                 : $attempt->checkout_url,
             'fee_sen' => $attempt->fee_sen,
             'total_charged_sen' => $attempt->total_charged_sen,
+            // ADR-154 2026-12-15 PR 5 addendum (5c): what the customer is charged, in its currency.
+            'fee_money' => Money::json($attempt->feeCharge()),
+            'total_charged_money' => Money::json($attempt->expectedCharge()),
         ], 201);
+    }
+
+    /**
+     * ADR-154 2026-12-15 PR 5 addendum (5c): the currency the storefront
+     * sells membership in. Malaysia until PR 7 routes /sg and /ph here.
+     */
+    private static function currency(): string
+    {
+        return Region::MY->currency();
+    }
+
+    /** @return Collection<int, MembershipPlan> the plans sold in `$currency` (point 9: no price there, not offered). */
+    private static function pricedPlans(string $currency): Collection
+    {
+        return MembershipPlan::query()->with('prices')->orderBy('id')->get()
+            ->filter(fn (MembershipPlan $plan) => $plan->priceIn($currency) !== null)
+            ->values();
+    }
+
+    /** @return array{fee_money: array<string, int|string>, quota_money: array<string, int|string>} */
+    private static function planMoney(MembershipPlan $plan, string $currency): array
+    {
+        $price = $plan->priceIn($currency);
+
+        return [
+            'fee_money' => Money::json(new Charge($currency, $price['fee_minor'])),
+            'quota_money' => Money::json(new Charge($currency, $price['quota_minor'])),
+        ];
     }
 
     /**
@@ -343,6 +381,8 @@ class MembershipController extends Controller
             'expires_at' => $membership->expires_at->toISOString(),
             'cycle_started_at' => $membership->cycle_started_at->toISOString(),
             'quota_remaining_sen' => $membership->quota_remaining_sen,
+            // Point 8: the quota is held in the membership's own currency.
+            'quota_remaining_money' => Money::json(new Charge($membership->regionEnum()->currency(), $membership->quota_remaining_sen)),
             'quota_resets_at' => $this->quotaResetsAt($membership)?->toISOString(),
             'whatsapp_reminder' => $this->whatsAppReminder($membership),
         ];
@@ -412,6 +452,7 @@ class MembershipController extends Controller
                 'game' => $order->game !== null ? ['name' => $order->game->name, 'slug' => $order->game->slug] : null,
                 'package_name' => $order->package?->name,
                 'final_amount' => $order->final_amount,
+                'final_amount_money' => Money::json($order->chargeMoney()['final']),
                 'payment_status' => $order->payment_status->value,
                 'delivery_status' => $order->delivery_status->value,
                 'created_at' => $order->created_at?->toISOString(),

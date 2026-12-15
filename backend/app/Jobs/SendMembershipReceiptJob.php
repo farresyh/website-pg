@@ -6,6 +6,8 @@ use App\Jobs\Concerns\RetriesCustomerEmail;
 use App\Models\Membership;
 use App\Services\Mail\TransactionalMailer;
 use App\Services\Membership\MembershipWhatsAppReminders;
+use App\Services\Payment\Charge;
+use App\Support\Money;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -37,6 +39,8 @@ final class SendMembershipReceiptJob implements ShouldQueue
         public readonly int $membershipId,
         public readonly string $transition,
         public readonly int $amountSen,
+        // ADR-154 2026-12-15 PR 5 addendum (5c): `$amountSen` is in this currency's minor units.
+        public readonly string $currency = 'MYR',
     ) {}
 
     public function handle(TransactionalMailer $mailer): void
@@ -55,7 +59,7 @@ final class SendMembershipReceiptJob implements ShouldQueue
         $expires = $membership->expiresOn()->toFormattedDayDateString();
 
         $amountLine = $this->amountSen > 0
-            ? 'Amount paid: RM'.number_format($this->amountSen / 100, 2)
+            ? 'Amount paid: '.Money::format(new Charge($this->currency, $this->amountSen))
             : 'Complimentary membership — no charge.';
 
         $opening = match ($this->transition) {
