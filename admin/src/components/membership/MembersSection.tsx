@@ -30,7 +30,7 @@ import {
   listMemberships,
   listMembershipBrands,
   recordMembershipPayment,
-  formatMemberRm,
+  formatMemberQuota,
   formatMemberDate,
   type MembershipPlan,
   type MembershipListItem,
@@ -198,7 +198,7 @@ export default function MembersSection({
                           {formatMemberDate(m.expires_at)}
                         </DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">
-                          {formatMemberRm(m.quota_used_sen)} / {formatMemberRm(m.quota_total_sen)}
+                          {formatMemberQuota(m)}
                         </DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">
                           {m.orders_count}

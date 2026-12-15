@@ -31,6 +31,8 @@ export interface ReportRegion {
   region: string;
   label: string;
   currency: string;
+  /** Minor units per major unit's power of ten (`Region::exponent()`). */
+  exponent: number;
 }
 
 /** A Reports figure narrowed by an affiliate or a region; the bridges exist only unfiltered. */
