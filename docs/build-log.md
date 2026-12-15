@@ -3730,3 +3730,25 @@ Not touched: the catalog's `price_from_sen` / `selling_price_sen` / `member_pric
 
 Before the edit, a grep of `storefront/src`, `reseller/`, `admin/` and `e2e/` found no reader of the dropped keys. The tests that asserted them now assert `*_money.minor`. The Track Order test and `CustomerMoneyAndQrTest` assert the old keys are absent.
 
+## 2026-12-15 — ADR-154 PR 5 designed: vouchers, compensation and membership abroad (§16 items 117 and 227)
+
+Three read-only forks code-traced decisions 20–23 against the code after PR 4. The decisions no longer matched it: the member price, the quota check and its debit run in MYR before conversion, and compensation, the checkout's voucher redeem and revenue read voucher amounts as MYR sen. The founder agreed Q1–Q10 in Malay.
+
+Three more forks then stress-tested the agreed design. Five points changed, with the founder's agreement:
+
+- **A voucher keeps its MYR book beside its own units, with no rate column.** `merge()` sums `remaining`, so a merged voucher of two rates has no single rate. A rate-times-balance figure would also drift by a sen from the stored flows.
+- **No voucher FX term.** Revenue takes the voucher's carrying MYR (IFRIC 22). The design as agreed would have overstated sales and the FX loss by the same amount.
+- **The quota's one-step tolerance moves inside `decrement()`'s lock.** Capped at pricing, two orders at once could both spend one quota.
+- **The membership region is checked in `recordFeePaid()`'s locked transaction.** Two pending attempts in two regions both pass `initiate()`.
+- **The membership attempt reuses the order's charge-set code**, not a copy.
+
+The founder also closed Night Market abroad for now, since two forks found no guard against a foreign order.
+
+Membership price simulation (read-only on production, 2026-12-15):
+
+- 23 active members (17 Pass Santai, 6 Pass Sultan). December fees so far RM168.50.
+- Member orders carry a 5.6% margin against 12.5% for Standard.
+- The heaviest members use close to their whole quota.
+- Launch prices follow the rate (1 MYR = S$0.3107 = ₱15.34, open.er-api 2026-12-14, × 1.01 × 1.005): Santai S$2.20 / S$105 and ₱109 / ₱5,200; Sultan S$6.30 / S$190 and ₱319 / ₱9,400.
+- The ADR's original example (S$19.90 with an S$605 quota) is about 3.2 times Malaysia's exposure.
+
