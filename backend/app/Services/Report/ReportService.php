@@ -13,10 +13,12 @@ use App\Models\PlatformSettings;
 use App\Models\PromoCodeClick;
 use App\Models\PromoCodeRedemption;
 use App\Models\Reseller;
+use App\Models\SettledTransaction;
 use App\Models\Voucher;
 use App\Services\Accounting\EnvelopePostingType;
 use App\Services\Accounting\MonthlyAccountingSummaryService;
 use App\Services\Accounting\RecognisedRevenue;
+use App\Services\Accounting\SettlementMatchType;
 use App\Services\Campaign\CampaignFeeSchedule;
 use App\Services\Campaign\PromoCustomer;
 use App\Services\Ledger\LedgerOwnerType;
@@ -98,7 +100,7 @@ final class ReportService
     {
         [$from, $toExclusive] = self::boundedRange($from, $toExclusive);
         $lines = app(MonthlyAccountingSummaryService::class)->profitLines(Carbon::instance($from), Carbon::instance($toExclusive));
-        $ownerProfit = $this->profitTotals($from, $toExclusive, null)['platform'];
+        $ownerProfit = $this->profitTotals($from, $toExclusive, ReportScope::all())['platform'];
 
         $rows = [
             'owner_profit' => $ownerProfit,
@@ -170,12 +172,12 @@ final class ReportService
      *
      * @return array{0: CarbonImmutable, 1: CarbonImmutable}
      */
-    public function trendRange(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ?int $affiliateId): array
+    public function trendRange(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ReportScope $scope): array
     {
         $todayKl = CarbonImmutable::now(MalaysiaTime::TIMEZONE)->startOfDay();
 
         if ($from === null) {
-            $firstPaidAt = $this->scopedOrders(null, $toExclusive, $affiliateId)->min('paid_at');
+            $firstPaidAt = $this->scopedOrders(null, $toExclusive, $scope)->min('paid_at');
             $from = ($firstPaidAt !== null
                 ? CarbonImmutable::parse($firstPaidAt, 'UTC')->setTimezone(MalaysiaTime::TIMEZONE)->startOfDay()
                 : $todayKl)->setTimezone('UTC');
@@ -191,14 +193,49 @@ final class ReportService
     }
 
     /**
+     * ADR-154 decision 28 (PR 6): the FX difference beside Reports' profit,
+     * which is booked at the order's own quote and so never holds it. The
+     * books' FX line, narrowed by the region's charge currency: each settled
+     * row in the range of its `settled_on`, orders and memberships alike, so
+     * all regions add up to `foreign_exchange_gain_loss_sen`. A Malaysian
+     * charge has none. `unsettled_orders`: foreign orders paid in the range
+     * no settled row matches yet, whose difference is still unknown. Null
+     * under an affiliate filter: settled rows carry no brand.
+     *
+     * @return array{settled_fx_sen: int, unsettled_orders: int}|null
+     */
+    public function foreignExchange(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ReportScope $scope): ?array
+    {
+        if ($scope->affiliateId !== null) {
+            return null;
+        }
+        [$from, $toExclusive] = self::boundedRange($from, $toExclusive);
+
+        $settledFx = SettledTransaction::query()
+            ->settledIn($from, $toExclusive)
+            ->when($scope->region !== null, fn (Builder $q) => $q->where('charge_currency', $scope->region->currency()))
+            ->sum(DB::raw(SettledTransaction::FX_DIFFERENCE_SQL));
+
+        $unsettled = $this->scopedOrders($from, $toExclusive, $scope)
+            ->where('currency', '<>', 'MYR')
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('chip_settled_transactions')
+                ->where('matched_type', SettlementMatchType::Order->value)
+                ->whereColumn('matched_id', 'orders.id'))
+            ->count();
+
+        return ['settled_fx_sen' => (int) $settledFx, 'unsettled_orders' => $unsettled];
+    }
+
+    /**
      * ADR-139 decision 24: the reseller rebate earned in the range, less
      * rewards that lapsed in it (the Monthly Summary's `reseller_rebates_sen`).
      * A month counts where its 1st falls. Per-order profit is unchanged; this
-     * is a separate line. Null under an affiliate filter: it is reseller-level.
+     * is a separate line. Null under any filter: it is a company line (resellers
+     * have no brand, and the books have no region).
      */
-    public function resellerRebates(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ?int $affiliateId): ?int
+    public function resellerRebates(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ReportScope $scope): ?int
     {
-        if ($affiliateId !== null) {
+        if (! $scope->isCompanyWide()) {
             return null;
         }
         [$from, $toExclusive] = self::boundedRange($from, $toExclusive);
@@ -206,22 +243,22 @@ final class ReportService
         return app(RebateLiability::class)->reductionSen($from, $toExclusive);
     }
 
-    public function summary(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ?int $affiliateId): array
+    public function summary(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ReportScope $scope): array
     {
         // One pass for the two aggregates (was a separate ->sum() and
         // ->count()); the latest-order row can't fold into a GROUP-less
         // aggregate, so it stays its own query — two, down from three.
-        $totals = $this->scopedOrders($from, $toExclusive, $affiliateId)
+        $totals = $this->scopedOrders($from, $toExclusive, $scope)
             ->selectRaw('COALESCE(SUM('.Order::netSalesSql().'), 0) as total_sales, COUNT(*) as orders_count, COALESCE(SUM(CASE WHEN cost_rate = ? THEN 1 ELSE 0 END), 0) as market_rate_orders', [Order::COST_RATE_MARKET])
             ->first();
         $totalSales = (int) $totals->total_sales;
         $ordersCount = (int) $totals->orders_count;
 
-        $latest = $this->scopedOrders($from, $toExclusive, $affiliateId)
+        $latest = $this->scopedOrders($from, $toExclusive, $scope)
             ->orderByDesc('paid_at')
             ->first(['id', 'order_number', 'paid_at', 'customer_email', 'final_amount']);
 
-        $profit = $this->profitTotals($from, $toExclusive, $affiliateId);
+        $profit = $this->profitTotals($from, $toExclusive, $scope);
 
         return [
             'total_sales' => $totalSales,
@@ -229,7 +266,7 @@ final class ReportService
             'platform_profit' => $profit['platform'],
             'affiliate_profit' => $profit['affiliate'],
             'margin_pct' => $totalSales > 0 ? round($profit['platform'] / $totalSales * 100, 2) : 0.0,
-            'reseller_rebates' => $this->resellerRebates($from, $toExclusive, $affiliateId),
+            'reseller_rebates' => $this->resellerRebates($from, $toExclusive, $scope),
             // ADR-134 decision 13: orders whose profit rests on the market mid-rate, not the deposit's landed cost; the page says so when any are in range.
             'market_rate_orders' => (int) $totals->market_rate_orders,
             'avg_order_value' => $ordersCount > 0 ? (int) round($totalSales / $ordersCount) : 0,
@@ -249,10 +286,10 @@ final class ReportService
      * through the shared `PeriodComparison`. No new aggregation. Null for
      * an unbounded ("All time") range, which has no previous period.
      */
-    public function summaryComparison(array $current, ?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ?int $affiliateId, bool $monthToDate): ?array
+    public function summaryComparison(array $current, ?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ReportScope $scope, bool $monthToDate): ?array
     {
         return $this->compareWith($from, $toExclusive, $monthToDate,
-            fn ($prevFrom, $prevTo) => Arr::except($this->summary($prevFrom, $prevTo, $affiliateId), 'latest_order'),
+            fn ($prevFrom, $prevTo) => Arr::except($this->summary($prevFrom, $prevTo, $scope), 'latest_order'),
             function (array $previous) use ($current) {
                 $changes = $this->changes($current, $previous, ['total_sales', 'orders_count', 'platform_profit', 'affiliate_profit', 'avg_order_value']);
                 $changes['margin_pct'] = PeriodComparison::points($current['margin_pct'], $previous['margin_pct'], $previous['total_sales'] > 0);
@@ -266,21 +303,21 @@ final class ReportService
      * R13 Phase 1 — Compare for the Membership tab's KPI cards: the same
      * breakdown over the previous range, through the same seam as the summary.
      */
-    public function membershipComparison(array $current, ?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ?int $affiliateId, bool $monthToDate): ?array
+    public function membershipComparison(array $current, ?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ReportScope $scope, bool $monthToDate): ?array
     {
         return $this->compareWith($from, $toExclusive, $monthToDate,
-            fn ($prevFrom, $prevTo) => $this->membershipBreakdown($prevFrom, $prevTo, $affiliateId),
+            fn ($prevFrom, $prevTo) => $this->membershipBreakdown($prevFrom, $prevTo, $scope),
             fn (array $previous) => $this->changes($current, $previous, array_keys($current)),
         );
     }
 
     /** R13 Phase 1 — Compare for the Partners tab's channel cards: each channel's sales. */
-    public function channelComparison(array $current, ?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ?int $affiliateId, bool $monthToDate): ?array
+    public function channelComparison(array $current, ?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ReportScope $scope, bool $monthToDate): ?array
     {
         $salesByChannel = fn (array $breakdown) => array_column($breakdown['channels'], 'sales', 'channel');
 
         return $this->compareWith($from, $toExclusive, $monthToDate,
-            fn ($prevFrom, $prevTo) => $this->channelBreakdown($prevFrom, $prevTo, $affiliateId),
+            fn ($prevFrom, $prevTo) => $this->channelBreakdown($prevFrom, $prevTo, $scope),
             fn (array $previous) => $this->changes($salesByChannel($current), $salesByChannel($previous), array_keys($salesByChannel($current))),
         );
     }
@@ -290,12 +327,12 @@ final class ReportService
      * listed game's sales against the same game's previous-range sales
      * (zero when it sold nothing then, so "new"). Keyed by game_id.
      */
-    public function gameComparison(array $games, ?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ?int $affiliateId, bool $monthToDate): ?array
+    public function gameComparison(array $games, ?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ReportScope $scope, bool $monthToDate): ?array
     {
         $current = array_column($games, 'sales', 'game_id');
 
         return $this->compareWith($from, $toExclusive, $monthToDate,
-            fn ($prevFrom, $prevTo) => array_intersect_key(array_column($this->gameBreakdown($prevFrom, $prevTo, $affiliateId), 'sales', 'game_id'), $current),
+            fn ($prevFrom, $prevTo) => array_intersect_key(array_column($this->gameBreakdown($prevFrom, $prevTo, $scope), 'sales', 'game_id'), $current),
             fn (array $previous) => $this->changes($current, $previous + array_fill_keys(array_keys($current), 0), array_keys($current)),
         );
     }
@@ -358,16 +395,16 @@ final class ReportService
         // selling_price net of wallet refunds, from the shared Net Sales seam.
         $netSelling = 'selling_price - '.Order::walletRefundSql();
 
-        $totals = $this->scopedOrders($from, $toExclusive, null)
+        $totals = $this->scopedOrders($from, $toExclusive, ReportScope::all())
             ->selectRaw('COALESCE(SUM('.Order::netSalesSql().'), 0) as paid_sales, COALESCE(SUM(transaction_fee), 0) as fees, COALESCE(SUM(voucher_discount), 0) as discounts')
             ->first();
 
-        $notRecognised = (int) $this->scopedOrders($from, $toExclusive, null)
+        $notRecognised = (int) $this->scopedOrders($from, $toExclusive, ReportScope::all())
             ->whereNotIn('id', $recognisedIds)
             ->sum(DB::raw($netSelling));
 
-        $paidInRange = $this->scopedOrders($from, $toExclusive, null)->pluck('id')->all();
-        $fromOtherPeriods = (int) $this->scopedOrders(null, null, null)
+        $paidInRange = $this->scopedOrders($from, $toExclusive, ReportScope::all())->pluck('id')->all();
+        $fromOtherPeriods = (int) $this->scopedOrders(null, null, ReportScope::all())
             ->whereIn('id', $recognisedIds)
             ->whereNotIn('id', $paidInRange)
             ->sum(DB::raw($netSelling));
@@ -407,10 +444,10 @@ final class ReportService
      * in 2026-08 while delivery was near-instant, until joki and manual
      * orders made a past day's profit move when they were delivered).
      */
-    public function dailyTrend(CarbonImmutable $from, CarbonImmutable $toExclusive, ?int $affiliateId): array
+    public function dailyTrend(CarbonImmutable $from, CarbonImmutable $toExclusive, ReportScope $scope): array
     {
-        $salesByDate = $this->salesByGroup($this->scopedOrders($from, $toExclusive, $affiliateId), $this->dayBucketExpr('paid_at'));
-        $profitByDate = $this->profitByGroup($from, $toExclusive, $affiliateId, $this->dayBucketExpr(LedgerEntry::orderProfitDateSql()));
+        $salesByDate = $this->salesByGroup($this->scopedOrders($from, $toExclusive, $scope), $this->dayBucketExpr('paid_at'));
+        $profitByDate = $this->profitByGroup($from, $toExclusive, $scope, $this->dayBucketExpr(LedgerEntry::orderProfitDateSql()));
 
         $startKl = $from->setTimezone(MalaysiaTime::TIMEZONE)->startOfDay();
         $endKlExclusive = $toExclusive->setTimezone(MalaysiaTime::TIMEZONE)->startOfDay();
@@ -441,9 +478,9 @@ final class ReportService
      *
      * @return list<array{hour: int, orders_count: int}>
      */
-    public function busyHours(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ?int $affiliateId): array
+    public function busyHours(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ReportScope $scope): array
     {
-        $counts = $this->scopedOrders($from, $toExclusive, $affiliateId)
+        $counts = $this->scopedOrders($from, $toExclusive, $scope)
             ->selectRaw($this->hourBucketExpr('paid_at').' as report_hour, COUNT(*) as orders_count')
             ->groupBy('report_hour')
             ->pluck('orders_count', 'report_hour');
@@ -456,18 +493,18 @@ final class ReportService
      * data. `best_day` is also null for a one-day range, where it means
      * nothing. Money is net sales (`Order::netSalesSql()`), as in Sales.
      */
-    public function highlights(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ?int $affiliateId): array
+    public function highlights(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ReportScope $scope): array
     {
         $oneDay = $from !== null && $toExclusive !== null && (int) $from->diffInDays($toExclusive) <= 1;
-        $bestDay = $oneDay ? null : $this->bestDay($from, $toExclusive, $affiliateId);
+        $bestDay = $oneDay ? null : $this->bestDay($from, $toExclusive, $scope);
 
         if ($bestDay !== null) {
-            $bestDay['is_all_time_record'] = $this->bestDay(null, null, $affiliateId)['date'] === $bestDay['date'];
+            $bestDay['is_all_time_record'] = $this->bestDay(null, null, $scope)['date'] === $bestDay['date'];
         }
 
-        $topReseller = $this->resellerBreakdown($from, $toExclusive, $affiliateId)[0] ?? null;
+        $topReseller = $this->resellerBreakdown($from, $toExclusive, $scope)[0] ?? null;
 
-        $biggest = $this->scopedOrders($from, $toExclusive, $affiliateId)
+        $biggest = $this->scopedOrders($from, $toExclusive, $scope)
             ->with(['game:id,name', 'package:id,name'])
             ->selectRaw('orders.*, '.Order::netSalesSql().' as net_amount')
             ->orderByDesc('net_amount')
@@ -495,9 +532,9 @@ final class ReportService
      *
      * @return array{date: string, sales: int, orders_count: int}|null
      */
-    private function bestDay(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ?int $affiliateId): ?array
+    private function bestDay(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ReportScope $scope): ?array
     {
-        $row = $this->scopedOrders($from, $toExclusive, $affiliateId)
+        $row = $this->scopedOrders($from, $toExclusive, $scope)
             ->selectRaw($this->dayBucketExpr('paid_at').' as report_key, SUM('.Order::netSalesSql().') as sales, COUNT(*) as orders_count')
             ->groupBy('report_key')
             ->orderByDesc('sales')
@@ -514,17 +551,17 @@ final class ReportService
      * for an unbounded/all-time range would be an unbounded row count.
      * Newest first, matching the reference layout.
      */
-    public function dailyBreakdown(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ?int $affiliateId): array
+    public function dailyBreakdown(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ReportScope $scope): array
     {
         $dayExpr = $this->dayBucketExpr('paid_at');
 
-        $sales = $this->scopedOrders($from, $toExclusive, $affiliateId)
+        $sales = $this->scopedOrders($from, $toExclusive, $scope)
             ->selectRaw("{$dayExpr} as report_key, COALESCE(SUM(".Order::netSalesSql().'), 0) as sales, COUNT(*) as orders_count, COALESCE(SUM(transaction_fee), 0) as transaction_fees')
             ->groupBy('report_key')
             ->get()
             ->keyBy('report_key');
 
-        $profitByDate = $this->profitByGroup($from, $toExclusive, $affiliateId, $this->dayBucketExpr(LedgerEntry::orderProfitDateSql()));
+        $profitByDate = $this->profitByGroup($from, $toExclusive, $scope, $this->dayBucketExpr(LedgerEntry::orderProfitDateSql()));
 
         $rows = [];
 
@@ -553,10 +590,10 @@ final class ReportService
      * passed) — same per-order grouping pattern as dailyBreakdown, keyed
      * by game_id instead of date.
      */
-    public function gameBreakdown(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ?int $affiliateId, ?int $limit = null): array
+    public function gameBreakdown(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ReportScope $scope, ?int $limit = null): array
     {
-        $sales = $this->salesByGroup($this->scopedOrders($from, $toExclusive, $affiliateId), 'COALESCE(game_id, 0)');
-        $profitByGame = $this->profitByGroup($from, $toExclusive, $affiliateId, 'COALESCE(orders.game_id, 0)');
+        $sales = $this->salesByGroup($this->scopedOrders($from, $toExclusive, $scope), 'COALESCE(game_id, 0)');
+        $profitByGame = $this->profitByGroup($from, $toExclusive, $scope, 'COALESCE(orders.game_id, 0)');
 
         $gameIds = $sales->keys()->reject(fn ($id) => (int) $id === 0)->all();
         $games = Game::query()->whereIn('id', $gameIds)->get(['id', 'name', 'image_url'])->keyBy('id');
@@ -597,12 +634,12 @@ final class ReportService
      *
      * @return list<array<string, mixed>>
      */
-    public function productBreakdown(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ?int $affiliateId): array
+    public function productBreakdown(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ReportScope $scope): array
     {
         $groupExpr = "COALESCE(orders.product_key, '')";
-        $sales = $this->salesByGroup($this->scopedOrders($from, $toExclusive, $affiliateId), $groupExpr);
-        $profit = $this->profitByGroup($from, $toExclusive, $affiliateId, $groupExpr);
-        $names = $this->scopedOrders($from, $toExclusive, $affiliateId)
+        $sales = $this->salesByGroup($this->scopedOrders($from, $toExclusive, $scope), $groupExpr);
+        $profit = $this->profitByGroup($from, $toExclusive, $scope, $groupExpr);
+        $names = $this->scopedOrders($from, $toExclusive, $scope)
             ->orderByDesc('orders.id')
             ->get(['orders.product_key', 'orders.product_name'])
             ->unique('product_key')
@@ -643,13 +680,13 @@ final class ReportService
      * the payment channel a customer picked has no bearing on profit
      * recognition, which is delivery-driven, not payment-driven.
      */
-    public function paymentMethodBreakdown(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ?int $affiliateId): array
+    public function paymentMethodBreakdown(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ReportScope $scope): array
     {
         // Split a category by the method that took the payment (GrabPay vs Touch 'n Go, not one "e-wallet"
         // row) only where the category has more than one method: a one-method category stays one row even
         // with an old channel code in it (prod's `duitnow_qr` beside `dnqr`). A voucher cover, a wallet
         // order or an old order stays on its category (PaymentMethod::paidThroughLabel()).
-        $groups = $this->scopedOrders($from, $toExclusive, $affiliateId)
+        $groups = $this->scopedOrders($from, $toExclusive, $scope)
             ->selectRaw("COALESCE(payment_method, 'unknown') as method, channel_code, COALESCE(SUM(".Order::netSalesSql().'), 0) as sales, COUNT(*) as orders_count')
             ->groupBy('method', 'channel_code')
             ->get();
@@ -674,14 +711,14 @@ final class ReportService
 
     /**
      * Affiliates tab — affiliate IS the grouping dimension here, so
-     * $affiliateId (when passed) just narrows the breakdown to that one
+     * an affiliate in $scope just narrows the breakdown to that one
      * row rather than being the usual whole-scope filter.
      */
-    public function affiliateBreakdown(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ?int $affiliateId): array
+    public function affiliateBreakdown(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ReportScope $scope): array
     {
         // A reseller-wallet order is its Reseller's, never its brand's (ADR-086 2026-10-25 addendum).
-        $sales = $this->salesByGroup($this->scopedOrders($from, $toExclusive, $affiliateId)->whereNull('wallet_reseller_id'), 'COALESCE(affiliate_id, 0)');
-        $profitByAffiliate = $this->profitByGroup($from, $toExclusive, $affiliateId, 'COALESCE(orders.affiliate_id, 0)', storefrontOnly: true);
+        $sales = $this->salesByGroup($this->scopedOrders($from, $toExclusive, $scope)->whereNull('wallet_reseller_id'), 'COALESCE(affiliate_id, 0)');
+        $profitByAffiliate = $this->profitByGroup($from, $toExclusive, $scope, 'COALESCE(orders.affiliate_id, 0)', storefrontOnly: true);
 
         $affiliateIds = $sales->keys()->reject(fn ($id) => (int) $id === 0)->all();
         $affiliateNames = Affiliate::query()->whereIn('id', $affiliateIds)->pluck('business_name', 'id');
@@ -727,10 +764,10 @@ final class ReportService
      * since-removed reseller's historical sales keep their name, not
      * "Unknown Reseller".
      */
-    public function resellerBreakdown(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ?int $affiliateId): array
+    public function resellerBreakdown(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ReportScope $scope): array
     {
-        $sales = $this->salesByGroup($this->scopedOrders($from, $toExclusive, $affiliateId), 'COALESCE(wallet_reseller_id, 0)');
-        $profitByReseller = $this->profitByGroup($from, $toExclusive, $affiliateId, 'COALESCE(orders.wallet_reseller_id, 0)');
+        $sales = $this->salesByGroup($this->scopedOrders($from, $toExclusive, $scope), 'COALESCE(wallet_reseller_id, 0)');
+        $profitByReseller = $this->profitByGroup($from, $toExclusive, $scope, 'COALESCE(orders.wallet_reseller_id, 0)');
 
         $resellerIds = $sales->keys()->reject(fn ($id) => (int) $id === 0)->all();
         $resellerNames = Reseller::query()->withTrashed()->whereIn('id', $resellerIds)->pluck('business_name', 'id');
@@ -773,14 +810,14 @@ final class ReportService
      * R16 — `reseller_wallet_by_placed_via` splits the wallet bucket by
      * door (API vs Bot).
      */
-    public function channelBreakdown(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ?int $affiliateId): array
+    public function channelBreakdown(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ReportScope $scope): array
     {
         $channelExpr = fn (string $t) => "CASE WHEN {$t}.wallet_reseller_id IS NOT NULL THEN 'reseller_wallet'"
             ." WHEN (SELECT a.is_owned FROM affiliates a WHERE a.id = {$t}.affiliate_id) = 1 THEN 'own_brand'"
             ." ELSE 'external_affiliate' END";
 
-        $sales = $this->salesByGroup($this->scopedOrders($from, $toExclusive, $affiliateId), $channelExpr('orders'));
-        $profit = $this->profitByGroup($from, $toExclusive, $affiliateId, $channelExpr('orders'));
+        $sales = $this->salesByGroup($this->scopedOrders($from, $toExclusive, $scope), $channelExpr('orders'));
+        $profit = $this->profitByGroup($from, $toExclusive, $scope, $channelExpr('orders'));
 
         $channels = array_map(fn (string $channel) => [
             'channel' => $channel,
@@ -789,11 +826,11 @@ final class ReportService
             'platform_profit' => $profit->get($channel)['platform'] ?? 0,
             'affiliate_profit' => $profit->get($channel)['affiliate'] ?? 0,
             // ADR-139 decision 24: only the wallet channel has a rebate.
-            'reseller_rebates' => $channel === 'reseller_wallet' ? $this->resellerRebates($from, $toExclusive, $affiliateId) : null,
+            'reseller_rebates' => $channel === 'reseller_wallet' ? $this->resellerRebates($from, $toExclusive, $scope) : null,
         ], ['own_brand', 'reseller_wallet', 'external_affiliate']);
 
         $byPlacedVia = $this->salesByGroup(
-            $this->scopedOrders($from, $toExclusive, $affiliateId)->whereNotNull('wallet_reseller_id'),
+            $this->scopedOrders($from, $toExclusive, $scope)->whereNotNull('wallet_reseller_id'),
             'placed_via',
         );
 
@@ -812,9 +849,9 @@ final class ReportService
      * paid orders, the per-game version of `orderStatusFunnel()`. Most
      * orders first.
      */
-    public function deliveryByGame(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ?int $affiliateId): array
+    public function deliveryByGame(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ReportScope $scope): array
     {
-        $rows = $this->scopedOrders($from, $toExclusive, $affiliateId)
+        $rows = $this->scopedOrders($from, $toExclusive, $scope)
             ->selectRaw(
                 'COALESCE(game_id, 0) as game_key, COUNT(*) as total,'
                 .' SUM(CASE WHEN delivery_status = ? THEN 1 ELSE 0 END) as delivered,'
@@ -863,7 +900,7 @@ final class ReportService
      *   ledger entry's own created_at against the same report range,
      *   since a fee is not an order and has no paid_at.
      */
-    public function membershipBreakdown(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ?int $affiliateId): array
+    public function membershipBreakdown(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ReportScope $scope): array
     {
         $member = PricingBasis::Member->value;
         $standard = PricingBasis::Standard->value;
@@ -885,7 +922,7 @@ final class ReportService
         // two non-member bases are excluded from this tab entirely —
         // they have their own dedicated breakdowns
         // (resellerBreakdown()/affiliateBreakdown()).
-        $totals = $this->scopedOrders($from, $toExclusive, $affiliateId)
+        $totals = $this->scopedOrders($from, $toExclusive, $scope)
             ->selectRaw(
                 'COALESCE(SUM(CASE WHEN pricing_basis = ? THEN final_amount ELSE 0 END), 0) as member_sales,'
                 .' SUM(CASE WHEN pricing_basis = ? THEN 1 ELSE 0 END) as member_orders_count,'
@@ -904,7 +941,7 @@ final class ReportService
             ->first();
 
         // 2026-09-21 fix (ADR-086 addendum) — this used to never apply
-        // $affiliateId at all, even though every other figure in this
+        // the affiliate filter at all, even though every other figure in this
         // breakdown does. Membership is genuinely per-affiliate
         // (`memberships.(affiliate_id, email)`, ADR-061 PR-B decision
         // 5), so joins through `memberships` on the ledger entry's own
@@ -927,8 +964,12 @@ final class ReportService
             $feeRevenueQuery->where('ledger_entries.created_at', '<', $toExclusive);
         }
 
-        if ($affiliateId !== null) {
-            $feeRevenueQuery->where('memberships.affiliate_id', $affiliateId);
+        if ($scope->affiliateId !== null) {
+            $feeRevenueQuery->where('memberships.affiliate_id', $scope->affiliateId);
+        }
+
+        if ($scope->region !== null) {
+            $feeRevenueQuery->where('memberships.region', $scope->region->value);
         }
 
         return [
@@ -950,9 +991,9 @@ final class ReportService
      * actionable order list at /admin/orders — this is a health-at-a-
      * glance count, not a worklist.
      */
-    public function orderStatusFunnel(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ?int $affiliateId): array
+    public function orderStatusFunnel(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ReportScope $scope): array
     {
-        $counts = $this->scopedOrders($from, $toExclusive, $affiliateId)
+        $counts = $this->scopedOrders($from, $toExclusive, $scope)
             ->selectRaw('delivery_status, COUNT(*) as count')
             ->groupBy('delivery_status')
             ->pluck('count', 'delivery_status');
@@ -999,14 +1040,14 @@ final class ReportService
      * `voucher_redemptions.order_id` are both unique, so SUM equals the
      * model's hasOne.
      */
-    public function failedAndCompensated(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ?int $affiliateId): array
+    public function failedAndCompensated(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ReportScope $scope): array
     {
         $voucher = '(SELECT v.amount FROM vouchers v WHERE v.order_id = orders.id)';
         $walletRefund = Order::walletRefundSql();
         $restored = '(SELECT vr.restored_amount FROM voucher_redemptions vr WHERE vr.order_id = orders.id)';
         $compensation = "COALESCE({$voucher}, 0) + COALESCE({$walletRefund}, 0) + COALESCE({$restored}, 0)";
 
-        $rows = $this->scopedOrders($from, $toExclusive, $affiliateId)
+        $rows = $this->scopedOrders($from, $toExclusive, $scope)
             ->selectRaw(
                 'delivery_status, COUNT(*) as order_count,'
                 ." SUM(CASE WHEN {$compensation} > 0 THEN 1 ELSE 0 END) as compensated_count,"
@@ -1022,7 +1063,7 @@ final class ReportService
 
         // Awaiting = Orders' Need action: the same scope, so the two counts cannot drift.
         // Joki included: Orders' tab leaves it to the Joki board (ADR-126 F4), money doesn't.
-        $awaiting = $this->scopedOrders($from, $toExclusive, $affiliateId)
+        $awaiting = $this->scopedOrders($from, $toExclusive, $scope)
             ->needsAction()
             ->selectRaw('delivery_status, COUNT(*) as n')
             ->groupBy('delivery_status')
@@ -1059,16 +1100,19 @@ final class ReportService
      * same rebuilt balance as Cash Position's claim. An admin-issued
      * (Path A) voucher counts too: the Monthly Summary expensed it when
      * issued, so what is unspent is owed. The affiliate filter is the
-     * voucher's own brand.
+     * voucher's own brand; the region filter is its currency (a voucher is
+     * spent only in its own, ADR-154 decision 23). `balanceAsOf()` is the
+     * MYR book, so the sum never mixes currencies.
      */
-    public function outstandingStoreCredit(?int $affiliateId): int
+    public function outstandingStoreCredit(ReportScope $scope): int
     {
         // Timestamps are whole seconds: include everything up to this one.
         $now = now()->addSecond()->startOfSecond();
 
         return (int) Voucher::query()
             ->outstandingAt($now)
-            ->when($affiliateId, fn (Builder $q) => $q->where('affiliate_id', $affiliateId))
+            ->when($scope->affiliateId !== null, fn (Builder $q) => $q->where('affiliate_id', $scope->affiliateId))
+            ->when($scope->region !== null, fn (Builder $q) => $q->where('currency', $scope->region->currency()))
             ->get()
             ->sum(fn (Voucher $voucher) => $voucher->balanceAsOf($now));
     }
@@ -1095,9 +1139,9 @@ final class ReportService
      * (non-ledger) snapshot for a failed delivery — this column is what
      * explains that discrepancy to whoever's reading the export.
      */
-    public function exportRows(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ?int $affiliateId): Collection
+    public function exportRows(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ReportScope $scope): Collection
     {
-        $orders = $this->scopedOrders($from, $toExclusive, $affiliateId)
+        $orders = $this->scopedOrders($from, $toExclusive, $scope)
             ->with(['affiliate:id,business_name', 'game:id,name', 'package:id,name', 'walletReseller:id,business_name'])
             ->orderBy('paid_at')
             ->select([
@@ -1164,8 +1208,8 @@ final class ReportService
 
         // code * 2 + (attributed only ? 1 : 0): two buckets per code in one grouped query.
         $key = 'orders.attributed_promo_code_id * 2 + CASE WHEN orders.promo_code_id IS NULL THEN 1 ELSE 0 END';
-        $sales = $this->salesByGroup($this->scopedOrders($from, $toExclusive, null)->whereNotNull('attributed_promo_code_id'), $key);
-        $profit = $this->profitByGroup($from, $toExclusive, null, $key);
+        $sales = $this->salesByGroup($this->scopedOrders($from, $toExclusive, ReportScope::all())->whereNotNull('attributed_promo_code_id'), $key);
+        $profit = $this->profitByGroup($from, $toExclusive, ReportScope::all(), $key);
 
         $clicks = PromoCodeClick::query()
             ->when($from, fn ($q) => $q->where('created_at', '>=', $from))
@@ -1290,7 +1334,7 @@ final class ReportService
     {
         $codes = $campaign->promoCodes->pluck('code', 'id');
 
-        $orders = $this->scopedOrders(null, null, null)
+        $orders = $this->scopedOrders(null, null, ReportScope::all())
             ->whereIn('attributed_promo_code_id', $codes->keys())
             ->with('game:id,family')
             ->select(['id', 'order_number', 'game_id', 'customer_email', 'customer_phone', 'customer_phone_msisdn', 'player_id', 'server_id', 'paid_at', 'promo_code_id', 'attributed_promo_code_id'])
@@ -1363,7 +1407,7 @@ final class ReportService
         return $total;
     }
 
-    private function scopedOrders(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ?int $affiliateId): Builder
+    private function scopedOrders(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ReportScope $scope): Builder
     {
         $query = Order::query()
             ->where('is_test', false)
@@ -1383,14 +1427,10 @@ final class ReportService
             $query->where('paid_at', '<', $toExclusive);
         }
 
-        if ($affiliateId !== null) {
-            $query->soldByAffiliate($affiliateId);
-        }
-
-        return $query;
+        return $scope->applyToOrders($query);
     }
 
-    private function profitTotals(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ?int $affiliateId): array
+    private function profitTotals(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ReportScope $scope): array
     {
         $query = LedgerEntry::query()
             ->join('orders', function ($join) {
@@ -1411,10 +1451,7 @@ final class ReportService
             $query->whereRaw(LedgerEntry::orderProfitDateSql().' < ?', [$toExclusive]);
         }
 
-        if ($affiliateId !== null) {
-            // Order::scopeSoldByAffiliate() on the joined orders: a wallet order is its Reseller's only.
-            $query->where('orders.affiliate_id', $affiliateId)->whereNull('orders.wallet_reseller_id');
-        }
+        $scope->applyToOrders($query);
 
         $totals = $query->selectRaw('ledger_entries.owner_type as owner_type, SUM(ledger_entries.amount) as total')
             ->groupBy('ledger_entries.owner_type')
@@ -1457,7 +1494,7 @@ final class ReportService
      *
      * @return Collection<string, array{platform: int, affiliate: int}>
      */
-    private function profitByGroup(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ?int $affiliateId, string $groupExpr, bool $storefrontOnly = false): Collection
+    private function profitByGroup(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ReportScope $scope, string $groupExpr, bool $storefrontOnly = false): Collection
     {
         $query = LedgerEntry::query()
             ->join('orders', function ($join) {
@@ -1478,10 +1515,7 @@ final class ReportService
             $query->whereRaw(LedgerEntry::orderProfitDateSql().' < ?', [$toExclusive]);
         }
 
-        if ($affiliateId !== null) {
-            // Order::scopeSoldByAffiliate() on the joined orders: a wallet order is its Reseller's only.
-            $query->where('orders.affiliate_id', $affiliateId)->whereNull('orders.wallet_reseller_id');
-        }
+        $scope->applyToOrders($query);
 
         if ($storefrontOnly) {
             $query->whereNull('orders.wallet_reseller_id');

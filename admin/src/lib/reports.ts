@@ -17,6 +17,25 @@ export interface ReportFilters {
   from?: string;
   to?: string;
   affiliateId?: number;
+  /** ADR-154 decision 28: 'MY' | 'SG' | 'PH', from `listReportRegions()`. */
+  region?: string;
+}
+
+/** The one place a `ReportFilters` becomes query params: every report endpoint reads the same filters. */
+function filterParams(filters: ReportFilters) {
+  return { from: filters.from, to: filters.to, affiliate_id: filters.affiliateId, region: filters.region };
+}
+
+/** ADR-154 decision 28: the region filter's options, from the backend's Region enum. */
+export interface ReportRegion {
+  region: string;
+  label: string;
+  currency: string;
+}
+
+/** A Reports figure narrowed by an affiliate or a region; the bridges exist only unfiltered. */
+export function isCompanyWide(filters: ReportFilters): boolean {
+  return filters.affiliateId === undefined && filters.region === undefined;
 }
 
 export interface ReportSummary {
@@ -90,6 +109,16 @@ export interface ReportAccountingBridge {
 }
 
 /** ADR-127 decision 9 — owner profit (market rate) walked to operating profit (accounts); null under an affiliate filter. Signed sen. */
+/**
+ * ADR-154 decision 28: the books' FX line for the range (by settlement date), narrowed by the region's
+ * charge currency; not inside owner profit. Null under an affiliate filter.
+ */
+export interface ReportForeignExchange {
+  settled_fx_sen: number;
+  /** Foreign orders paid in the range that no settlement has matched yet. */
+  unsettled_orders: number;
+}
+
 export interface ReportProfitBridge {
   owner_profit: number;
   membership_revenue: number;
@@ -306,90 +335,94 @@ export function listReportAffiliates() {
   return apiFetch<ReportAffiliate[]>("/api/reports/affiliates");
 }
 
+export function listReportRegions() {
+  return apiFetch<ReportRegion[]>("/api/reports/regions");
+}
+
 export function getReportSummary(filters: ReportFilters, compare?: CompareMode) {
-  const query = buildQuery({ from: filters.from, to: filters.to, affiliate_id: filters.affiliateId, compare });
+  const query = buildQuery({ ...filterParams(filters), compare });
   return apiFetch<ReportSummary>(`/api/reports/summary${query}`);
 }
 
 export function getAccountingBridge(filters: ReportFilters) {
-  const query = buildQuery({ from: filters.from, to: filters.to, affiliate_id: filters.affiliateId });
-  return apiFetch<{ bridge: ReportAccountingBridge | null; profit_bridge: ReportProfitBridge | null }>(`/api/reports/accounting-bridge${query}`);
+  const query = buildQuery({ ...filterParams(filters) });
+  return apiFetch<{ bridge: ReportAccountingBridge | null; profit_bridge: ReportProfitBridge | null; foreign_exchange: ReportForeignExchange | null }>(`/api/reports/accounting-bridge${query}`);
 }
 
 export function getFailedCompensated(filters: ReportFilters) {
-  const query = buildQuery({ from: filters.from, to: filters.to, affiliate_id: filters.affiliateId });
+  const query = buildQuery({ ...filterParams(filters) });
   return apiFetch<ReportFailedCompensated>(`/api/reports/failed-compensated${query}`);
 }
 
 export function getChannelBreakdown(filters: ReportFilters, compare?: CompareMode) {
-  const query = buildQuery({ from: filters.from, to: filters.to, affiliate_id: filters.affiliateId, compare });
+  const query = buildQuery({ ...filterParams(filters), compare });
   return apiFetch<ReportChannelBreakdown>(`/api/reports/breakdown/channels${query}`);
 }
 
 export function getDeliveryByGame(filters: ReportFilters) {
-  const query = buildQuery({ from: filters.from, to: filters.to, affiliate_id: filters.affiliateId });
+  const query = buildQuery({ ...filterParams(filters) });
   return apiFetch<{ games: ReportDeliveryByGameRow[] }>(`/api/reports/breakdown/delivery-by-game${query}`);
 }
 
 /** ADR-086 filter-unification follow-up — trend chart now follows the same filters as every other tab, no more its own days=7|14|30 param. */
 export function getReportTrend(filters: ReportFilters) {
-  const query = buildQuery({ from: filters.from, to: filters.to, affiliate_id: filters.affiliateId });
+  const query = buildQuery({ ...filterParams(filters) });
   return apiFetch<{ days: ReportTrendDay[] }>(`/api/reports/trend${query}`);
 }
 
 export function getReportDailyBreakdown(filters: ReportFilters) {
-  const query = buildQuery({ from: filters.from, to: filters.to, affiliate_id: filters.affiliateId });
+  const query = buildQuery({ ...filterParams(filters) });
   return apiFetch<{ days: ReportDailyBreakdownRow[] }>(`/api/reports/daily-breakdown${query}`);
 }
 
 /** ADR-104 2026-10-15 — with `compare`, each listed game's sales change, keyed by game_id. */
 export function getTopGames(filters: ReportFilters, limit = 5, compare?: CompareMode) {
-  const query = buildQuery({ from: filters.from, to: filters.to, affiliate_id: filters.affiliateId, limit, compare });
+  const query = buildQuery({ ...filterParams(filters), limit, compare });
   return apiFetch<{ games: ReportGameRow[]; compare?: Comparison<unknown, Record<string, PercentChange>> | null }>(`/api/reports/top-games${query}`);
 }
 
 export function getGameBreakdown(filters: ReportFilters) {
-  const query = buildQuery({ from: filters.from, to: filters.to, affiliate_id: filters.affiliateId });
+  const query = buildQuery({ ...filterParams(filters) });
   return apiFetch<{ games: ReportGameRow[] }>(`/api/reports/breakdown/games${query}`);
 }
 
 export function getProductBreakdown(filters: ReportFilters) {
-  const query = buildQuery({ from: filters.from, to: filters.to, affiliate_id: filters.affiliateId });
+  const query = buildQuery({ ...filterParams(filters) });
   return apiFetch<{ products: ReportProductRow[] }>(`/api/reports/breakdown/products${query}`);
 }
 
 export function getPaymentMethodBreakdown(filters: ReportFilters) {
-  const query = buildQuery({ from: filters.from, to: filters.to, affiliate_id: filters.affiliateId });
+  const query = buildQuery({ ...filterParams(filters) });
   return apiFetch<{ payment_methods: ReportPaymentMethodRow[] }>(`/api/reports/breakdown/payment-methods${query}`);
 }
 
 export function getAffiliateBreakdown(filters: ReportFilters) {
-  const query = buildQuery({ from: filters.from, to: filters.to, affiliate_id: filters.affiliateId });
+  const query = buildQuery({ ...filterParams(filters) });
   return apiFetch<{ affiliates: ReportAffiliateRow[] }>(`/api/reports/breakdown/affiliates${query}`);
 }
 
 export function getResellerBreakdown(filters: ReportFilters) {
-  const query = buildQuery({ from: filters.from, to: filters.to, affiliate_id: filters.affiliateId });
+  const query = buildQuery({ ...filterParams(filters) });
   return apiFetch<{ resellers: ReportResellerRow[] }>(`/api/reports/breakdown/resellers${query}`);
 }
 
 export function getOrderStatusFunnel(filters: ReportFilters) {
-  const query = buildQuery({ from: filters.from, to: filters.to, affiliate_id: filters.affiliateId });
+  const query = buildQuery({ ...filterParams(filters) });
   return apiFetch<ReportOrderStatusFunnel>(`/api/reports/order-status-funnel${query}`);
 }
 
 export function getBusyHours(filters: ReportFilters) {
-  const query = buildQuery({ from: filters.from, to: filters.to, affiliate_id: filters.affiliateId });
+  const query = buildQuery({ ...filterParams(filters) });
   return apiFetch<{ hours: ReportBusyHour[] }>(`/api/reports/busy-hours${query}`);
 }
 
 export function getHighlights(filters: ReportFilters) {
-  const query = buildQuery({ from: filters.from, to: filters.to, affiliate_id: filters.affiliateId });
+  const query = buildQuery({ ...filterParams(filters) });
   return apiFetch<ReportHighlights>(`/api/reports/highlights${query}`);
 }
 
 export function getMembershipBreakdown(filters: ReportFilters, compare?: CompareMode) {
-  const query = buildQuery({ from: filters.from, to: filters.to, affiliate_id: filters.affiliateId, compare });
+  const query = buildQuery({ ...filterParams(filters), compare });
   return apiFetch<ReportMembershipBreakdown>(`/api/reports/membership-breakdown${query}`);
 }
 
@@ -404,9 +437,7 @@ export async function exportReport(
 ): Promise<void> {
   const query = buildQuery({
     format,
-    from: filters.from,
-    to: filters.to,
-    affiliate_id: filters.affiliateId,
+    ...filterParams(filters),
   });
 
   await apiDownload(`/api/reports/export${query}`, `sales-report.${format}`);

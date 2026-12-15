@@ -11,6 +11,7 @@ use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
+use App\Services\Report\ReportScope;
 use App\Services\Report\ReportService;
 use App\Support\MalaysiaTime;
 use Carbon\CarbonImmutable;
@@ -72,7 +73,7 @@ class ReportServiceTest extends TestCase
         $this->order(); // Paid
         $this->order(['payment_status' => PaymentStatus::Pending->value, 'paid_at' => null, 'final_amount' => 5000]);
 
-        $summary = $this->reports->summary(null, null, null);
+        $summary = $this->reports->summary(null, null, ReportScope::all());
 
         $this->assertSame(1, $summary['orders_count']);
         $this->assertSame(1100, $summary['total_sales']);
@@ -83,7 +84,7 @@ class ReportServiceTest extends TestCase
         $this->order();
         $this->order(['is_test' => true, 'final_amount' => 99999]);
 
-        $summary = $this->reports->summary(null, null, null);
+        $summary = $this->reports->summary(null, null, ReportScope::all());
 
         $this->assertSame(1, $summary['orders_count']);
         $this->assertSame(1100, $summary['total_sales']);
@@ -104,7 +105,7 @@ class ReportServiceTest extends TestCase
             'delivery_status' => DeliveryStatus::Failed->value,
         ]);
 
-        $summary = $this->reports->summary(null, null, null);
+        $summary = $this->reports->summary(null, null, ReportScope::all());
 
         $this->assertSame(100, $summary['platform_profit']);
         $this->assertSame(20, $summary['affiliate_profit']);
@@ -117,7 +118,7 @@ class ReportServiceTest extends TestCase
         $order = $this->order(['final_amount' => 1000, 'platform_profit' => 100]);
         (new LedgerService)->credit('platform', null, 100, 'order_profit', 'order', $order->id);
 
-        $summary = $this->reports->summary(null, null, null);
+        $summary = $this->reports->summary(null, null, ReportScope::all());
 
         $this->assertSame(10.0, $summary['margin_pct']);
     }
@@ -135,8 +136,8 @@ class ReportServiceTest extends TestCase
         (new LedgerService)->credit('platform', null, 90, 'order_profit', 'order', $orderB->id);
         (new LedgerService)->credit('affiliate', $affiliateB->id, 60, 'order_profit', 'order', $orderB->id);
 
-        $summaryAll = $this->reports->summary(null, null, null);
-        $summaryA = $this->reports->summary(null, null, $affiliateA->id);
+        $summaryAll = $this->reports->summary(null, null, ReportScope::all());
+        $summaryA = $this->reports->summary(null, null, new ReportScope(affiliateId: $affiliateA->id));
 
         $this->assertSame(3000, $summaryAll['total_sales']);
         $this->assertSame(140, $summaryAll['platform_profit']);
@@ -153,7 +154,7 @@ class ReportServiceTest extends TestCase
         $newer = $this->order(['order_number' => 'NEWER', 'paid_at' => now()]);
         $this->order(['order_number' => 'PENDING-NEWEST', 'payment_status' => PaymentStatus::Pending->value, 'paid_at' => null]);
 
-        $summary = $this->reports->summary(null, null, null);
+        $summary = $this->reports->summary(null, null, ReportScope::all());
 
         $this->assertSame('NEWER', $summary['latest_order']['order_number']);
         // ADR-104 R5 — the page links straight to the order (`/admin/orders?order={id}`).
@@ -169,7 +170,7 @@ class ReportServiceTest extends TestCase
         $this->order(['final_amount' => 500, 'paid_at' => $todayKl->addHour()->setTimezone('UTC')]);
 
         [$from, $to] = $this->lastNDaysRange(7);
-        $days = collect($this->reports->dailyTrend($from, $to, null));
+        $days = collect($this->reports->dailyTrend($from, $to, ReportScope::all()));
         $todayRow = $days->firstWhere('date', $todayKl->toDateString());
 
         $this->assertSame(2000, $todayRow['sales']);
@@ -184,7 +185,7 @@ class ReportServiceTest extends TestCase
         $order = $this->order(['affiliate_id' => $affiliate->id, 'final_amount' => 1000, 'platform_profit' => 50]);
         (new LedgerService)->credit('platform', null, 50, 'order_profit', 'order', $order->id);
 
-        $rows = $this->reports->exportRows(null, null, null)->all();
+        $rows = $this->reports->exportRows(null, null, ReportScope::all())->all();
 
         $this->assertCount(1, $rows);
         $this->assertSame('Affiliate A', $rows[0]['affiliate_name']);
@@ -205,7 +206,7 @@ class ReportServiceTest extends TestCase
             'delivery_status' => 'failed',
         ]);
 
-        $rows = $this->reports->exportRows(null, null, null)->all();
+        $rows = $this->reports->exportRows(null, null, ReportScope::all())->all();
 
         $this->assertSame('Mobile Legends', $rows[0]['game_name']);
         $this->assertSame('fpx', $rows[0]['payment_method']);
@@ -227,9 +228,9 @@ class ReportServiceTest extends TestCase
         (new LedgerService)->credit(LedgerOwnerType::ResellerWallet, $reseller->id, 900, 'wallet_refund', 'order', $refunded->id);
         $this->order(['final_amount' => 1100]);
 
-        $rows = $this->reports->exportRows(null, null, null);
+        $rows = $this->reports->exportRows(null, null, ReportScope::all());
 
-        $this->assertSame($this->reports->summary(null, null, null)['total_sales'], (int) $rows->sum('net_sales'));
+        $this->assertSame($this->reports->summary(null, null, ReportScope::all())['total_sales'], (int) $rows->sum('net_sales'));
         $row = $rows->firstWhere('order_number', $refunded->order_number);
         $this->assertSame(['paid_amount' => 900, 'wallet_refund' => 900, 'net_sales' => 0], array_intersect_key($row, array_flip(['paid_amount', 'wallet_refund', 'net_sales'])));
     }
@@ -241,7 +242,7 @@ class ReportServiceTest extends TestCase
             $this->order(['pricing_basis' => $basis, 'order_number' => 'PG-BASIS-'.$basis]);
         }
 
-        $labels = $this->reports->exportRows(null, null, null)->pluck('pricing_basis', 'order_number');
+        $labels = $this->reports->exportRows(null, null, ReportScope::all())->pluck('pricing_basis', 'order_number');
 
         $this->assertSame('Standard', $labels['PG-BASIS-standard']);
         $this->assertSame('Member', $labels['PG-BASIS-member']);
@@ -270,7 +271,7 @@ class ReportServiceTest extends TestCase
         $this->order(['final_amount' => 1000]);
         $this->order(['final_amount' => 2000]);
 
-        $summary = $this->reports->summary(null, null, null);
+        $summary = $this->reports->summary(null, null, ReportScope::all());
 
         $this->assertSame(1500, $summary['avg_order_value']);
     }
@@ -287,7 +288,7 @@ class ReportServiceTest extends TestCase
         $b1 = $this->order(['game_id' => $gameB->id, 'final_amount' => 3000, 'platform_profit' => 300]);
         (new LedgerService)->credit('platform', null, 300, 'order_profit', 'order', $b1->id);
 
-        $rows = $this->reports->gameBreakdown(null, null, null);
+        $rows = $this->reports->gameBreakdown(null, null, ReportScope::all());
 
         $this->assertSame('PUBG Mobile', $rows[0]['game_name']); // highest sales first
         $this->assertSame(3000, $rows[0]['sales']);
@@ -307,7 +308,7 @@ class ReportServiceTest extends TestCase
         $this->order(['game_id' => $gameB->id, 'final_amount' => 200]);
         $this->order(['game_id' => $gameC->id, 'final_amount' => 100]);
 
-        $rows = $this->reports->gameBreakdown(null, null, null, limit: 2);
+        $rows = $this->reports->gameBreakdown(null, null, ReportScope::all(), limit: 2);
 
         $this->assertCount(2, $rows);
         $this->assertSame('A', $rows[0]['game_name']);
@@ -318,7 +319,7 @@ class ReportServiceTest extends TestCase
         $this->order(['payment_method' => 'fpx', 'final_amount' => 3000]);
         $this->order(['payment_method' => 'card', 'final_amount' => 1000]);
 
-        $rows = $this->reports->paymentMethodBreakdown(null, null, null);
+        $rows = $this->reports->paymentMethodBreakdown(null, null, ReportScope::all());
 
         $this->assertSame('fpx', $rows[0]['payment_method']);
         $this->assertSame(75.0, $rows[0]['pct_of_sales']);
@@ -343,7 +344,7 @@ class ReportServiceTest extends TestCase
         $this->order(['payment_method' => 'duitnow_qr', 'channel_code' => 'dnqr', 'final_amount' => 700]);
         $this->order(['payment_method' => 'duitnow_qr', 'channel_code' => 'duitnow_qr', 'final_amount' => 300]);
 
-        $rows = collect($this->reports->paymentMethodBreakdown(null, null, null))->keyBy(fn ($r) => $r['payment_method'].'|'.$r['channel_code']);
+        $rows = collect($this->reports->paymentMethodBreakdown(null, null, ReportScope::all()))->keyBy(fn ($r) => $r['payment_method'].'|'.$r['channel_code']);
 
         $this->assertSame(3000, $rows['ewallet|tng_a']['sales']);
         $this->assertSame("Touch 'n Go eWallet", $rows['ewallet|tng_a']['channel_label']);
@@ -368,7 +369,7 @@ class ReportServiceTest extends TestCase
         $this->order(['payment_method' => 'ewallet', 'channel_code' => 'tng_b', 'final_amount' => 2000]);
         $this->order(['payment_method' => 'ewallet', 'channel_code' => 'grab_a', 'final_amount' => 1000]);
 
-        $rows = collect($this->reports->paymentMethodBreakdown(null, null, null))->keyBy('channel_code');
+        $rows = collect($this->reports->paymentMethodBreakdown(null, null, ReportScope::all()))->keyBy('channel_code');
 
         $this->assertSame("Touch 'n Go eWallet · HitPay", $rows['tng_a']['channel_label']);
         $this->assertSame("Touch 'n Go eWallet · CHIP", $rows['tng_b']['channel_label']);
@@ -382,7 +383,7 @@ class ReportServiceTest extends TestCase
         (new LedgerService)->credit('platform', null, 40, 'order_profit', 'order', $orderA->id);
         (new LedgerService)->credit('affiliate', $affiliateA->id, 20, 'order_profit', 'order', $orderA->id);
 
-        $rows = $this->reports->affiliateBreakdown(null, null, null);
+        $rows = $this->reports->affiliateBreakdown(null, null, ReportScope::all());
 
         $this->assertSame('Affiliate A', $rows[0]['affiliate_name']);
         $this->assertSame(1000, $rows[0]['sales']);
@@ -396,7 +397,7 @@ class ReportServiceTest extends TestCase
         $this->order(['delivery_status' => DeliveryStatus::Delivered->value]);
         $this->order(['delivery_status' => DeliveryStatus::Failed->value]);
 
-        $funnel = $this->reports->orderStatusFunnel(null, null, null);
+        $funnel = $this->reports->orderStatusFunnel(null, null, ReportScope::all());
 
         $this->assertSame(3, $funnel['total']);
         $this->assertSame(2, $funnel['by_status']['delivered']);
@@ -410,7 +411,7 @@ class ReportServiceTest extends TestCase
         $this->order(['final_amount' => 1000, 'paid_at' => now()->subDays(5)]);
         $this->order(['final_amount' => 2000, 'transaction_fee' => 50, 'paid_at' => now()]);
 
-        $rows = $this->reports->dailyBreakdown(null, null, null);
+        $rows = $this->reports->dailyBreakdown(null, null, ReportScope::all());
 
         $this->assertCount(2, $rows); // no zero-filled gap days in between
         $this->assertSame(2000, $rows[0]['sales']); // newest first
@@ -443,7 +444,7 @@ class ReportServiceTest extends TestCase
         (new LedgerService)->credit('platform', null, 100, 'order_profit', 'order', $order->id);
         (new LedgerService)->credit('affiliate', $affiliate->id, 20, 'order_profit', 'order', $order->id);
 
-        $rows = $this->reports->gameBreakdown(null, null, null);
+        $rows = $this->reports->gameBreakdown(null, null, ReportScope::all());
 
         $this->assertCount(1, $rows);
         $this->assertSame(1100, $rows[0]['sales']); // not 2200
@@ -465,7 +466,7 @@ class ReportServiceTest extends TestCase
         (new LedgerService)->credit('platform', null, 100, 'order_profit', 'order', $order->id);
         (new LedgerService)->credit('affiliate', $affiliate->id, 20, 'order_profit', 'order', $order->id);
 
-        $rows = $this->reports->affiliateBreakdown(null, null, null);
+        $rows = $this->reports->affiliateBreakdown(null, null, ReportScope::all());
 
         $this->assertCount(1, $rows);
         $this->assertSame(1100, $rows[0]['sales']);
@@ -487,7 +488,7 @@ class ReportServiceTest extends TestCase
         (new LedgerService)->credit('platform', null, 100, 'order_profit', 'order', $order->id);
         (new LedgerService)->credit('affiliate', $affiliate->id, 20, 'order_profit', 'order', $order->id);
 
-        $rows = $this->reports->dailyBreakdown(null, null, null);
+        $rows = $this->reports->dailyBreakdown(null, null, ReportScope::all());
 
         $this->assertCount(1, $rows);
         $this->assertSame(1100, $rows[0]['sales']);
@@ -511,7 +512,7 @@ class ReportServiceTest extends TestCase
 
         $todayKl = CarbonImmutable::now(MalaysiaTime::TIMEZONE)->startOfDay()->toDateString();
         [$from, $to] = $this->lastNDaysRange(7);
-        $rows = collect($this->reports->dailyTrend($from, $to, null));
+        $rows = collect($this->reports->dailyTrend($from, $to, ReportScope::all()));
         $today = $rows->firstWhere('date', $todayKl);
 
         $this->assertSame(1100, $today['sales']);
@@ -540,7 +541,7 @@ class ReportServiceTest extends TestCase
         // A normal (non-wallet) order in the same range must not leak in here.
         $this->order(['final_amount' => 5000]);
 
-        $rows = $this->reports->resellerBreakdown(null, null, null);
+        $rows = $this->reports->resellerBreakdown(null, null, ReportScope::all());
 
         $this->assertCount(1, $rows);
         $this->assertSame($reseller->id, $rows[0]['reseller_id']);
@@ -556,7 +557,7 @@ class ReportServiceTest extends TestCase
         $this->order(['wallet_reseller_id' => $reseller->id, 'final_amount' => 500]);
         $reseller->delete();
 
-        $rows = $this->reports->resellerBreakdown(null, null, null);
+        $rows = $this->reports->resellerBreakdown(null, null, ReportScope::all());
 
         $this->assertSame('Gone Reseller', $rows[0]['reseller_name']);
     }
@@ -574,7 +575,7 @@ class ReportServiceTest extends TestCase
         (new LedgerService)->credit('platform', null, 100, 'order_profit', 'order', $order->id);
         (new LedgerService)->credit('affiliate', null, 20, 'order_profit', 'order', $order->id);
 
-        $rows = $this->reports->resellerBreakdown(null, null, null);
+        $rows = $this->reports->resellerBreakdown(null, null, ReportScope::all());
 
         $this->assertCount(1, $rows);
         $this->assertSame(1100, $rows[0]['sales']); // not 2200
@@ -615,11 +616,11 @@ class ReportServiceTest extends TestCase
         ]);
         (new LedgerService)->credit('platform', null, 268, 'order_profit', 'order', $deliveredOrder->id);
 
-        $summary = $this->reports->summary(null, null, null);
+        $summary = $this->reports->summary(null, null, ReportScope::all());
         $this->assertSame(9194, $summary['total_sales']); // 9194 + 0 (34351 - 34351), not 43545
         $this->assertSame(2, $summary['orders_count']); // count is unaffected — both orders still real
 
-        $rows = $this->reports->resellerBreakdown(null, null, null);
+        $rows = $this->reports->resellerBreakdown(null, null, ReportScope::all());
         $this->assertSame(9194, $rows[0]['sales']);
     }
 }

@@ -663,6 +663,7 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
 
     Route::middleware('admin.role:super_admin,admin')->prefix('reports')->group(function () {
         Route::get('/affiliates', [ReportController::class, 'affiliates']);
+        Route::get('/regions', [ReportController::class, 'regions']);
         Route::get('/summary', [ReportController::class, 'summary']);
         Route::get('/trend', [ReportController::class, 'trend']);
         Route::get('/daily-breakdown', [ReportController::class, 'dailyBreakdown']);

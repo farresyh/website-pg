@@ -46,6 +46,7 @@ use App\Services\Order\DeliveryStatus;
 use App\Services\Pricing\PricingBasis;
 use App\Services\Rebate\RebateClaimService;
 use App\Services\Rebate\RebateMonthService;
+use App\Services\Report\ReportScope;
 use App\Services\Report\ReportService;
 use App\Services\Reseller\ResellerWalletService;
 use App\Services\Withdrawal\WithdrawalPayoutService;
@@ -588,15 +589,15 @@ class FinancialScenarioTest extends TestCase
         $this->assertGreaterThan(0, (clone $wallet)->count());
         $this->assertSame(0, (clone $wallet)->where('affiliate_id', '!=', $s->platform->id)->count(), 'the premise: a wallet order carries the primary brand');
 
-        $total = $reports->summary($from, $to, null)['total_sales'];
-        $brands = array_sum(array_column($reports->affiliateBreakdown($from, $to, null), 'sales'));
-        $resellers = array_sum(array_column(array_filter($reports->resellerBreakdown($from, $to, null), fn ($r) => $r['reseller_id'] !== null), 'sales'));
+        $total = $reports->summary($from, $to, ReportScope::all())['total_sales'];
+        $brands = array_sum(array_column($reports->affiliateBreakdown($from, $to, ReportScope::all()), 'sales'));
+        $resellers = array_sum(array_column(array_filter($reports->resellerBreakdown($from, $to, ReportScope::all()), fn ($r) => $r['reseller_id'] !== null), 'sales'));
         $this->assertGreaterThan(0, $resellers);
         $this->assertSame($total, $brands + $resellers);
 
-        $byFilter = $reports->summary($from, $to, $s->platform->id)['total_sales'] + $reports->summary($from, $to, $s->affiliate->id)['total_sales'];
+        $byFilter = $reports->summary($from, $to, new ReportScope(affiliateId: $s->platform->id))['total_sales'] + $reports->summary($from, $to, new ReportScope(affiliateId: $s->affiliate->id))['total_sales'];
         $this->assertSame($total, $byFilter + $resellers);
-        $this->assertSame([], array_filter($reports->resellerBreakdown($from, $to, $s->platform->id), fn ($r) => $r['reseller_id'] !== null));
+        $this->assertSame([], array_filter($reports->resellerBreakdown($from, $to, new ReportScope(affiliateId: $s->platform->id)), fn ($r) => $r['reseller_id'] !== null));
 
         $storefront = Order::query()->where('affiliate_id', $s->platform->id)->whereNull('wallet_reseller_id')->where('payment_status', 'paid')->where('is_test', false);
         $analytics = app(CustomerAnalyticsService::class)->stats(new CustomerFilters(affiliateId: $s->platform->id));
@@ -620,7 +621,7 @@ class FinancialScenarioTest extends TestCase
         $september = app(MonthlyAccountingSummaryService::class)->forPeriod(2026, 9);
 
         $this->assertSame($fee, $september['membership_revenue_sen']);
-        $this->assertSame($fee, app(ReportService::class)->membershipBreakdown(...self::month(2026, 9), affiliateId: null)['membership_fee_revenue']);
+        $this->assertSame($fee, app(ReportService::class)->membershipBreakdown(...self::month(2026, 9), scope: ReportScope::all())['membership_fee_revenue']);
         $this->assertSame(PricingBasis::Member, $this->memberOrder->fresh()->pricing_basis);
     }
 
@@ -859,7 +860,7 @@ class FinancialScenarioTest extends TestCase
         foreach ([[2026, 9], [2026, 10]] as [$year, $month]) {
             [$from, $to] = MonthlyAccountingSummaryService::monthBounds($year, $month);
             $recognised = app(RecognisedRevenue::class)->recognisedOrders($from, $to);
-            $summary = $reports->summary(CarbonImmutable::instance($from), CarbonImmutable::instance($to), null);
+            $summary = $reports->summary(CarbonImmutable::instance($from), CarbonImmutable::instance($to), ReportScope::all());
 
             $this->assertSame((int) $recognised->sum('affiliate_profit'), $summary['affiliate_profit'], "{$year}-{$month}");
             $this->assertSame(
@@ -905,7 +906,7 @@ class FinancialScenarioTest extends TestCase
     public function test_reports_and_the_report_assistant_agree(): void
     {
         foreach ([['2026-09-01', '2026-10-01', 2026, 9], ['2026-10-01', '2026-11-01', 2026, 10]] as [$from, $to, $year, $month]) {
-            $summary = app(ReportService::class)->summary(...[...self::month($year, $month), null]);
+            $summary = app(ReportService::class)->summary(...[...self::month($year, $month), ReportScope::all()]);
             $view = fn (string $column, string $date) => (int) DB::table('llm_report_orders')->where($date, '>=', $from)->where($date, '<', $to)->sum($column);
 
             $this->assertSame($summary['total_sales'], $view('net_sales', 'paid_at_kl'), "{$year}-{$month} sales");
@@ -916,10 +917,10 @@ class FinancialScenarioTest extends TestCase
     /** Invariant 9: store credit on Reports is Cash Position's claim. */
     public function test_store_credit_agrees_between_reports_and_cash_position(): void
     {
-        $this->assertGreaterThan(0, app(ReportService::class)->outstandingStoreCredit(null));
+        $this->assertGreaterThan(0, app(ReportService::class)->outstandingStoreCredit(ReportScope::all()));
         $this->assertSame(
             app(CashPositionService::class)->asOf(2026, 10)['claims']['vouchers_outstanding_sen'],
-            app(ReportService::class)->outstandingStoreCredit(null),
+            app(ReportService::class)->outstandingStoreCredit(ReportScope::all()),
         );
     }
 
@@ -930,8 +931,8 @@ class FinancialScenarioTest extends TestCase
             app(MonthlyAccountingSummaryService::class)->forPeriod(2026, 9),
             app(MonthlyAccountingSummaryService::class)->forPeriod(2026, 10),
             app(CashPositionService::class)->asOf(2026, 10),
-            app(ReportService::class)->summary(...[...self::month(2026, 10), null]),
-            app(ReportService::class)->outstandingStoreCredit(null),
+            app(ReportService::class)->summary(...[...self::month(2026, 10), ReportScope::all()]),
+            app(ReportService::class)->outstandingStoreCredit(ReportScope::all()),
             app(TransactionRegisterService::class)->rows(null, null),
         ];
         $before = $figures();
@@ -948,8 +949,8 @@ class FinancialScenarioTest extends TestCase
     public function test_a_later_profit_correction_never_moves_a_past_months_reports_profit(): void
     {
         $reports = app(ReportService::class);
-        $september = fn () => $reports->summary(...[...self::month(2026, 9), null])['platform_profit'];
-        $october = fn () => $reports->summary(...[...self::month(2026, 10), null])['platform_profit'];
+        $september = fn () => $reports->summary(...[...self::month(2026, 9), ReportScope::all()])['platform_profit'];
+        $october = fn () => $reports->summary(...[...self::month(2026, 10), ReportScope::all()])['platform_profit'];
         [$septemberBefore, $octoberBefore] = [$september(), $october()];
         $septemberOrder = app(RecognisedRevenue::class)->recognisedOrders(...MonthlyAccountingSummaryService::monthBounds(2026, 9))->first();
 

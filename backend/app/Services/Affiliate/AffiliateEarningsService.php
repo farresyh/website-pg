@@ -6,6 +6,7 @@ use App\Models\Affiliate;
 use App\Models\LedgerEntry;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
+use App\Services\Report\ReportScope;
 use App\Services\Report\ReportService;
 use App\Support\MalaysiaTime;
 use Carbon\CarbonImmutable;
@@ -126,7 +127,7 @@ final class AffiliateEarningsService
     /** @return array{orders: int, sales: int} */
     private function sales(Affiliate $affiliate, CarbonImmutable $fromUtc, CarbonImmutable $toExclusiveUtc): array
     {
-        $summary = $this->reports->summary($fromUtc, $toExclusiveUtc, $affiliate->id);
+        $summary = $this->reports->summary($fromUtc, $toExclusiveUtc, new ReportScope(affiliateId: $affiliate->id));
 
         return ['orders' => $summary['orders_count'], 'sales' => $summary['total_sales']];
     }

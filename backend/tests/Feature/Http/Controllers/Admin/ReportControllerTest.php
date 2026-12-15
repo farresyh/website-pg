@@ -209,6 +209,23 @@ class ReportControllerTest extends TestCase
             ->assertJsonPath('bridge', null);
     }
 
+    /** ADR-154 decision 28: a region narrows the figures, hides the company bridges, and keeps the FX card. */
+    public function test_a_region_filter_narrows_hides_the_bridges_and_refuses_an_unknown_region(): void
+    {
+        $this->order();
+        $this->actingAsAdmin();
+
+        $this->getJson('/api/reports/summary?region=MY')->assertOk()->assertJsonPath('total_sales', $this->getJson('/api/reports/summary')->json('total_sales'));
+        $this->getJson('/api/reports/summary?region=SG')->assertOk()->assertJsonPath('total_sales', 0);
+        $this->getJson('/api/reports/accounting-bridge?region=SG')->assertOk()
+            ->assertJsonPath('bridge', null)
+            ->assertJsonPath('profit_bridge', null)
+            ->assertJsonPath('foreign_exchange.settled_fx_sen', 0);
+        $this->getJson('/api/reports/accounting-bridge')->assertOk()->assertJsonPath('foreign_exchange.unsettled_orders', 0);
+        $this->getJson('/api/reports/summary?region=ID')->assertStatus(422)->assertJsonValidationErrors('region');
+        $this->getJson('/api/reports/regions')->assertOk()->assertJsonPath('1', ['region' => 'SG', 'label' => 'Singapore', 'currency' => 'SGD']);
+    }
+
     public function test_failed_compensated_endpoint_returns_the_section_and_store_credit(): void
     {
         $this->order(['delivery_status' => DeliveryStatus::Failed->value]);
