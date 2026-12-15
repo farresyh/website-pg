@@ -9,6 +9,7 @@ use App\Models\Reseller;
 use App\Services\Ledger\LedgerService;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PlacedVia;
+use App\Services\Report\ReportScope;
 use App\Services\Report\ReportService;
 use App\Support\MalaysiaTime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -46,7 +47,7 @@ class ReportChannelAndDeliveryTest extends TestCase
         $theirs = $this->order(['affiliate_id' => $this->external()->id, 'final_amount' => 500]);
         (new LedgerService)->credit('affiliate', $theirs->affiliate_id, 40, 'order_profit', 'order', $theirs->id);
 
-        $rows = collect((new ReportService)->channelBreakdown(null, null, null)['channels'])->keyBy('channel');
+        $rows = collect((new ReportService)->channelBreakdown(null, null, ReportScope::all())['channels'])->keyBy('channel');
 
         $this->assertSame(['own_brand', 'reseller_wallet', 'external_affiliate'], $rows->keys()->all());
         $this->assertSame(1100, $rows['own_brand']['sales']);
@@ -60,7 +61,7 @@ class ReportChannelAndDeliveryTest extends TestCase
     {
         $this->order();
 
-        $rows = collect((new ReportService)->channelBreakdown(null, null, null)['channels'])->keyBy('channel');
+        $rows = collect((new ReportService)->channelBreakdown(null, null, ReportScope::all())['channels'])->keyBy('channel');
 
         $this->assertSame(0, $rows['reseller_wallet']['sales']);
         $this->assertSame(0, $rows['external_affiliate']['orders_count']);
@@ -75,7 +76,7 @@ class ReportChannelAndDeliveryTest extends TestCase
         $this->order(['wallet_reseller_id' => $reseller->id, 'final_amount' => 300, 'placed_via' => PlacedVia::ResellerApi]);
         $this->order(); // storefront, not in the split
 
-        $split = collect((new ReportService)->channelBreakdown(null, null, null)['reseller_wallet_by_placed_via'])->keyBy('placed_via');
+        $split = collect((new ReportService)->channelBreakdown(null, null, ReportScope::all())['reseller_wallet_by_placed_via'])->keyBy('placed_via');
 
         $this->assertSame(['reseller_api', 'reseller_bot'], $split->keys()->sort()->values()->all());
         $this->assertSame(1700, $split['reseller_bot']['sales']);
@@ -94,7 +95,7 @@ class ReportChannelAndDeliveryTest extends TestCase
         $this->order(['game_id' => $pubg->id, 'delivery_status' => DeliveryStatus::Processing]);
         $this->order(['game_id' => $pubg->id, 'delivery_status' => DeliveryStatus::PartiallyDelivered]);
 
-        $rows = collect((new ReportService)->deliveryByGame(null, null, null))->keyBy('game_name');
+        $rows = collect((new ReportService)->deliveryByGame(null, null, ReportScope::all()))->keyBy('game_name');
 
         $this->assertSame(['total' => 4, 'delivered' => 3, 'failed' => 1, 'partially_delivered' => 0, 'in_progress' => 0, 'success_rate_pct' => 75.0],
             collect($rows['MLBB'])->only(['total', 'delivered', 'failed', 'partially_delivered', 'in_progress', 'success_rate_pct'])->all());
@@ -111,8 +112,8 @@ class ReportChannelAndDeliveryTest extends TestCase
         $this->order(['game_id' => null]);
 
         $service = new ReportService;
-        $delivery = collect($service->deliveryByGame(null, null, null))->keyBy('game_name');
-        $games = collect($service->gameBreakdown(null, null, null))->keyBy('game_name');
+        $delivery = collect($service->deliveryByGame(null, null, ReportScope::all()))->keyBy('game_name');
+        $games = collect($service->gameBreakdown(null, null, ReportScope::all()))->keyBy('game_name');
 
         $this->assertSame('https://cdn.test/mlbb.webp', $delivery['MLBB']['image_url']);
         $this->assertSame('https://cdn.test/mlbb.webp', $games['MLBB']['image_url']);
@@ -125,7 +126,7 @@ class ReportChannelAndDeliveryTest extends TestCase
     {
         $this->order(['paid_at' => now()->subDays(40)]);
 
-        [$from, $toExclusive] = (new ReportService)->trendRange(null, null, null);
+        [$from, $toExclusive] = (new ReportService)->trendRange(null, null, ReportScope::all());
 
         $this->assertSame(now(MalaysiaTime::TIMEZONE)->subDays(40)->toDateString(), $from->setTimezone(MalaysiaTime::TIMEZONE)->toDateString());
         $this->assertSame(now(MalaysiaTime::TIMEZONE)->addDay()->toDateString(), $toExclusive->setTimezone(MalaysiaTime::TIMEZONE)->toDateString());
@@ -133,7 +134,7 @@ class ReportChannelAndDeliveryTest extends TestCase
 
     public function test_trend_range_with_no_orders_is_just_today(): void
     {
-        [$from, $toExclusive] = (new ReportService)->trendRange(null, null, null);
+        [$from, $toExclusive] = (new ReportService)->trendRange(null, null, ReportScope::all());
 
         $this->assertSame(1, (int) $from->diffInDays($toExclusive));
     }

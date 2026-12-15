@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\Reseller;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Order\DeliveryStatus;
+use App\Services\Report\ReportScope;
 use App\Services\Report\ReportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -60,7 +61,7 @@ class LlmReportViewParityTest extends TestCase
         Order::factory()->delivered()->create($paid + ['is_test' => true]);
         Order::factory()->pending()->create();
 
-        $report = app(ReportService::class)->summary(null, null, null);
+        $report = app(ReportService::class)->summary(null, null, ReportScope::all());
         $view = DB::table('llm_report_orders')
             ->selectRaw('COUNT(*) as orders_count, SUM(net_sales) as net_sales, SUM(wallet_refund) as wallet_refund, SUM(platform_profit) as platform_profit, SUM(affiliate_profit) as affiliate_profit')
             ->first();

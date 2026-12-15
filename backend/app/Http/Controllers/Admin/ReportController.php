@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Affiliate;
+use App\Services\Region\Region;
+use App\Services\Report\ReportScope;
 use App\Services\Report\ReportService;
 use App\Support\Csv;
 use App\Support\MalaysiaTime;
@@ -12,6 +14,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -56,13 +59,13 @@ class ReportController extends Controller
     /** ADR-104 2026-10-15 — Dashboard Busy hours: paid orders per KL hour over the range. */
     public function busyHours(Request $request): JsonResponse
     {
-        return response()->json(['hours' => $this->reports->busyHours(...[...$this->rangeFromRequest($request), $this->affiliateId($request)])]);
+        return response()->json(['hours' => $this->reports->busyHours(...[...$this->rangeFromRequest($request), $this->scope($request)])]);
     }
 
     /** ADR-104 2026-10-15 — Dashboard Highlights: best day, top reseller, biggest order. */
     public function highlights(Request $request): JsonResponse
     {
-        return response()->json($this->reports->highlights(...[...$this->rangeFromRequest($request), $this->affiliateId($request)]));
+        return response()->json($this->reports->highlights(...[...$this->rangeFromRequest($request), $this->scope($request)]));
     }
 
     public function trend(Request $request): JsonResponse
@@ -70,7 +73,7 @@ class ReportController extends Controller
         [$from, $toExclusive] = $this->trendRangeFromRequest($request);
 
         return response()->json([
-            'days' => $this->reports->dailyTrend($from, $toExclusive, $this->affiliateId($request)),
+            'days' => $this->reports->dailyTrend($from, $toExclusive, $this->scope($request)),
         ]);
     }
 
@@ -79,7 +82,7 @@ class ReportController extends Controller
         [$from, $toExclusive] = $this->rangeFromRequest($request);
 
         return response()->json([
-            'days' => $this->reports->dailyBreakdown($from, $toExclusive, $this->affiliateId($request)),
+            'days' => $this->reports->dailyBreakdown($from, $toExclusive, $this->scope($request)),
         ]);
     }
 
@@ -88,13 +91,13 @@ class ReportController extends Controller
     {
         $request->validate(['compare' => ['nullable', 'in:previous,month_to_date']]);
         [$from, $toExclusive] = $this->rangeFromRequest($request);
-        $affiliateId = $this->affiliateId($request);
-        $games = $this->reports->gameBreakdown($from, $toExclusive, $affiliateId, (int) $request->query('limit', 5));
+        $scope = $this->scope($request);
+        $games = $this->reports->gameBreakdown($from, $toExclusive, $scope, (int) $request->query('limit', 5));
         $response = ['games' => $games];
 
         if ($request->filled('compare')) {
             $response['compare'] = $this->reports->gameComparison(
-                $games, $from, $toExclusive, $affiliateId, $request->query('compare') === 'month_to_date',
+                $games, $from, $toExclusive, $scope, $request->query('compare') === 'month_to_date',
             );
         }
 
@@ -106,7 +109,7 @@ class ReportController extends Controller
         [$from, $toExclusive] = $this->rangeFromRequest($request);
 
         return response()->json([
-            'games' => $this->reports->gameBreakdown($from, $toExclusive, $this->affiliateId($request)),
+            'games' => $this->reports->gameBreakdown($from, $toExclusive, $this->scope($request)),
         ]);
     }
 
@@ -116,7 +119,7 @@ class ReportController extends Controller
         [$from, $toExclusive] = $this->rangeFromRequest($request);
 
         return response()->json([
-            'products' => $this->reports->productBreakdown($from, $toExclusive, $this->affiliateId($request)),
+            'products' => $this->reports->productBreakdown($from, $toExclusive, $this->scope($request)),
         ]);
     }
 
@@ -125,7 +128,7 @@ class ReportController extends Controller
         [$from, $toExclusive] = $this->rangeFromRequest($request);
 
         return response()->json([
-            'payment_methods' => $this->reports->paymentMethodBreakdown($from, $toExclusive, $this->affiliateId($request)),
+            'payment_methods' => $this->reports->paymentMethodBreakdown($from, $toExclusive, $this->scope($request)),
         ]);
     }
 
@@ -134,7 +137,7 @@ class ReportController extends Controller
         [$from, $toExclusive] = $this->rangeFromRequest($request);
 
         return response()->json([
-            'affiliates' => $this->reports->affiliateBreakdown($from, $toExclusive, $this->affiliateId($request)),
+            'affiliates' => $this->reports->affiliateBreakdown($from, $toExclusive, $this->scope($request)),
         ]);
     }
 
@@ -144,7 +147,7 @@ class ReportController extends Controller
         [$from, $toExclusive] = $this->rangeFromRequest($request);
 
         return response()->json([
-            'resellers' => $this->reports->resellerBreakdown($from, $toExclusive, $this->affiliateId($request)),
+            'resellers' => $this->reports->resellerBreakdown($from, $toExclusive, $this->scope($request)),
         ]);
     }
 
@@ -159,18 +162,19 @@ class ReportController extends Controller
         [$from, $toExclusive] = $this->rangeFromRequest($request);
 
         return response()->json([
-            'games' => $this->reports->deliveryByGame($from, $toExclusive, $this->affiliateId($request)),
+            'games' => $this->reports->deliveryByGame($from, $toExclusive, $this->scope($request)),
         ]);
     }
 
-    /** ADR-104 R7 — company-wide only, so null under an affiliate filter (the page hides it). */
+    /** ADR-104 R7 — company-wide only, so null under an affiliate or region filter (the page says why). */
     public function accountingBridge(Request $request): JsonResponse
     {
         [$from, $toExclusive] = $this->rangeFromRequest($request);
+        $companyWide = $this->scope($request)->isCompanyWide();
 
         return response()->json([
-            'bridge' => $this->affiliateId($request) === null ? $this->reports->accountingBridge($from, $toExclusive) : null,
-            'profit_bridge' => $this->affiliateId($request) === null ? $this->reports->profitBridge($from, $toExclusive) : null,
+            'bridge' => $companyWide ? $this->reports->accountingBridge($from, $toExclusive) : null,
+            'profit_bridge' => $companyWide ? $this->reports->profitBridge($from, $toExclusive) : null,
         ]);
     }
 
@@ -178,11 +182,11 @@ class ReportController extends Controller
     public function failedCompensated(Request $request): JsonResponse
     {
         [$from, $toExclusive] = $this->rangeFromRequest($request);
-        $affiliateId = $this->affiliateId($request);
+        $scope = $this->scope($request);
 
         return response()->json([
-            ...$this->reports->failedAndCompensated($from, $toExclusive, $affiliateId),
-            'outstanding_store_credit' => $this->reports->outstandingStoreCredit($affiliateId),
+            ...$this->reports->failedAndCompensated($from, $toExclusive, $scope),
+            'outstanding_store_credit' => $this->reports->outstandingStoreCredit($scope),
             'outstanding_store_credit_as_of' => now()->toIso8601String(),
         ]);
     }
@@ -192,7 +196,7 @@ class ReportController extends Controller
         [$from, $toExclusive] = $this->rangeFromRequest($request);
 
         return response()->json(
-            $this->reports->orderStatusFunnel($from, $toExclusive, $this->affiliateId($request)),
+            $this->reports->orderStatusFunnel($from, $toExclusive, $this->scope($request)),
         );
     }
 
@@ -205,15 +209,16 @@ class ReportController extends Controller
     {
         [$from, $toExclusive] = $this->rangeFromRequest($request);
 
-        $affiliateId = $this->affiliateId($request);
-        $rows = $this->reports->exportRows($from, $toExclusive, $affiliateId)->all();
+        $scope = $this->scope($request);
+        $rows = $this->reports->exportRows($from, $toExclusive, $scope)->all();
 
         $format = $request->query('format', 'csv');
         $rangeLabel = $this->rangeLabel($from, $toExclusive);
-        $affiliateLabel = $affiliateId ? Affiliate::query()->find($affiliateId)?->business_name : null;
+        $affiliateLabel = $scope->affiliateId ? Affiliate::query()->find($scope->affiliateId)?->business_name : null;
+        $rangeLabel .= $scope->region ? ' · '.$scope->region->label() : '';
 
         // ADR-139 decision 24: the rebate is month-level, so it is a closing line, never in an order's row.
-        $rebates = $this->reports->resellerRebates($from, $toExclusive, $affiliateId) ?: null;
+        $rebates = $this->reports->resellerRebates($from, $toExclusive, $scope) ?: null;
 
         return $format === 'pdf'
             ? $this->exportPdf($rows, $rangeLabel, $affiliateLabel, $rebates)
@@ -228,21 +233,27 @@ class ReportController extends Controller
     {
         $request->validate(['compare' => ['nullable', 'in:previous,month_to_date']]);
         [$from, $toExclusive] = $this->rangeFromRequest($request);
-        $affiliateId = $this->affiliateId($request);
-        $current = $this->reports->{$fetch}($from, $toExclusive, $affiliateId);
+        $scope = $this->scope($request);
+        $current = $this->reports->{$fetch}($from, $toExclusive, $scope);
 
         if ($request->filled('compare')) {
             $current['compare'] = $this->reports->{$compare}(
-                $current, $from, $toExclusive, $affiliateId, $request->query('compare') === 'month_to_date',
+                $current, $from, $toExclusive, $scope, $request->query('compare') === 'month_to_date',
             );
         }
 
         return $current;
     }
 
-    private function affiliateId(Request $request): ?int
+    /** An unknown region is refused, never ignored: ignoring it would show company figures as if filtered. */
+    private function scope(Request $request): ReportScope
     {
-        return $request->filled('affiliate_id') ? (int) $request->query('affiliate_id') : null;
+        $request->validate(['region' => ['nullable', Rule::enum(Region::class)]]);
+
+        return new ReportScope(
+            affiliateId: $request->filled('affiliate_id') ? (int) $request->query('affiliate_id') : null,
+            region: $request->filled('region') ? Region::from($request->query('region')) : null,
+        );
     }
 
     private function rangeFromRequest(Request $request): array
@@ -256,7 +267,7 @@ class ReportController extends Controller
     /** ADR-104 R17 — the trend chart's range: "All time" runs from the first paid order. */
     private function trendRangeFromRequest(Request $request): array
     {
-        return $this->reports->trendRange(...[...$this->rangeFromRequest($request), $this->affiliateId($request)]);
+        return $this->reports->trendRange(...[...$this->rangeFromRequest($request), $this->scope($request)]);
     }
 
     private function rangeLabel(?CarbonImmutable $from, ?CarbonImmutable $toExclusive): string

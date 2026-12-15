@@ -8,6 +8,7 @@ use App\Models\Order;
 use App\Services\Ledger\LedgerService;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
+use App\Services\Report\ReportScope;
 use App\Services\Report\ReportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -72,7 +73,7 @@ class ReportMembershipBreakdownTest extends TestCase
 
         (new LedgerService)->credit('platform', null, 890, 'membership_fee', 'membership', $membership->id);
 
-        $row = (new ReportService)->membershipBreakdown(null, null, null);
+        $row = (new ReportService)->membershipBreakdown(null, null, ReportScope::all());
 
         $this->assertSame(1130, $row['member_sales']);
         $this->assertSame(1, $row['member_orders_count']);
@@ -88,7 +89,7 @@ class ReportMembershipBreakdownTest extends TestCase
         $this->order(['pricing_basis' => 'member', 'payment_status' => PaymentStatus::Pending->value, 'paid_at' => null, 'selling_price' => 1030, 'normal_selling_price' => 1150, 'final_amount' => 5000]);
         $this->order(['pricing_basis' => 'member', 'is_test' => true, 'selling_price' => 1030, 'normal_selling_price' => 1150, 'final_amount' => 9999]);
 
-        $row = (new ReportService)->membershipBreakdown(null, null, null);
+        $row = (new ReportService)->membershipBreakdown(null, null, ReportScope::all());
 
         $this->assertSame(1, $row['member_orders_count']);
         $this->assertSame(0, $row['standard_orders_count']);
@@ -103,7 +104,7 @@ class ReportMembershipBreakdownTest extends TestCase
         $this->order(['pricing_basis' => 'night-market', 'selling_price' => 1050, 'normal_selling_price' => 1150, 'final_amount' => 1150]);
         $this->order(['pricing_basis' => 'night-market', 'selling_price' => 1030, 'normal_selling_price' => 1150, 'final_amount' => 1130]);
 
-        $row = (new ReportService)->membershipBreakdown(null, null, null);
+        $row = (new ReportService)->membershipBreakdown(null, null, ReportScope::all());
 
         $this->assertSame(1, $row['standard_orders_count']);
         $this->assertSame(0, $row['member_orders_count']);
@@ -128,7 +129,7 @@ class ReportMembershipBreakdownTest extends TestCase
         $this->order(['pricing_basis' => 'reseller-wallet', 'normal_selling_price' => null, 'final_amount' => 46048]);
         $this->order(['pricing_basis' => 'affiliate', 'normal_selling_price' => null, 'final_amount' => 5000]);
 
-        $row = (new ReportService)->membershipBreakdown(null, null, null);
+        $row = (new ReportService)->membershipBreakdown(null, null, ReportScope::all());
 
         $this->assertSame(1250, $row['standard_sales']);
         $this->assertSame(1, $row['standard_orders_count']);
@@ -176,9 +177,9 @@ class ReportMembershipBreakdownTest extends TestCase
         (new LedgerService)->credit('platform', null, 890, 'membership_fee', 'membership', $membershipA->id);
         (new LedgerService)->credit('platform', null, 1990, 'membership_fee', 'membership', $membershipB->id);
 
-        $rowA = (new ReportService)->membershipBreakdown(null, null, $affiliateA->id);
-        $rowB = (new ReportService)->membershipBreakdown(null, null, $affiliateB->id);
-        $rowAll = (new ReportService)->membershipBreakdown(null, null, null);
+        $rowA = (new ReportService)->membershipBreakdown(null, null, new ReportScope(affiliateId: $affiliateA->id));
+        $rowB = (new ReportService)->membershipBreakdown(null, null, new ReportScope(affiliateId: $affiliateB->id));
+        $rowAll = (new ReportService)->membershipBreakdown(null, null, ReportScope::all());
 
         $this->assertSame(890, $rowA['membership_fee_revenue']);
         $this->assertSame(1990, $rowB['membership_fee_revenue']);
