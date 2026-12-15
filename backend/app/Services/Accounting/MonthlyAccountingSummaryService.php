@@ -518,19 +518,16 @@ final class MonthlyAccountingSummaryService
      */
     private function settlementGainLoss(Carbon $from, Carbon $toExclusive): array
     {
-        // Settlement dates are KL calendar dates, so compare against the KL dates, not the UTC instants' dates.
-        $fromDay = $from->copy()->setTimezone(MalaysiaTime::TIMEZONE)->toDateString();
-        $toDay = $toExclusive->copy()->setTimezone(MalaysiaTime::TIMEZONE)->toDateString();
-
         // ADR-022 2026-12-10 addendum, decision 13: each row in the month it settled (its `settled_on`, the bank
         // statement's date), so a file across a month end puts each row's difference where the row left
         // in-transit. Per row: what reached the bank (amount less the gateway's fee) less what the books held
         // in transit for it (our gross less the fee the customer paid). A matched row at its own gross is
         // `local_fee − fee`, as before; an unmatched row, which the books never held, is its whole net.
-        $fx = "CASE WHEN charge_currency <> 'MYR' AND local_gross_sen IS NOT NULL THEN amount_sen - local_gross_sen ELSE 0 END";
+        $fromDay = $from->copy()->setTimezone(MalaysiaTime::TIMEZONE)->toDateString();
+        $toDay = $toExclusive->copy()->setTimezone(MalaysiaTime::TIMEZONE)->toDateString();
+        $fx = SettledTransaction::FX_DIFFERENCE_SQL;
         $rows = SettledTransaction::query()
-            ->where('settled_on', '>=', $fromDay)
-            ->where('settled_on', '<', $toDay)
+            ->settledIn($from, $toExclusive)
             ->groupBy('gateway')
             ->selectRaw("gateway, SUM(amount_sen - fee_sen - COALESCE(local_gross_sen, 0) + COALESCE(local_fee_sen, 0) - {$fx}) as processing, SUM({$fx}) as fx")
             ->get()

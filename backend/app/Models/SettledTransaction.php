@@ -4,6 +4,9 @@ namespace App\Models;
 
 use App\Services\Accounting\SettlementMatchType;
 use App\Services\Payment\Charge;
+use App\Support\MalaysiaTime;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -19,6 +22,16 @@ class SettledTransaction extends Model
 {
     // ADR-022 2026-12-05 review, decision 2: the class is neutral, the table keeps its name (a rename would break the release Forge still serves mid-deploy).
     protected $table = 'chip_settled_transactions';
+
+    /**
+     * ADR-154 decision 15: per row, what the gateway paid in MYR for a foreign
+     * charge less the MYR the books held for it. 0 for a MYR charge and for an
+     * unmatched row (no book: all of it is processing). The one formula: the
+     * Monthly Summary's FX line, the Reports FX card and the admin order
+     * detail read it; the `llm_report_orders` view keeps a frozen copy that
+     * `LlmReportViewParityTest` holds to it.
+     */
+    public const FX_DIFFERENCE_SQL = "CASE WHEN charge_currency <> 'MYR' AND local_gross_sen IS NOT NULL THEN amount_sen - local_gross_sen ELSE 0 END";
 
     protected $fillable = [
         'gateway',
@@ -109,6 +122,18 @@ class SettledTransaction extends Model
             SettlementMatchType::MembershipCheckoutAttempt => MembershipCheckoutAttempt::query()->find($this->matched_id),
             SettlementMatchType::WalletTopupAttempt => WalletTopupAttempt::query()->find($this->matched_id),
         };
+    }
+
+    /**
+     * ADR-022 2026-12-10 addendum, decision 13: a row belongs to the range its
+     * `settled_on` (the bank statement's KL date) falls in, so the books and
+     * every report date a settled difference the same way.
+     */
+    public function scopeSettledIn(Builder $query, CarbonInterface $from, CarbonInterface $toExclusive): Builder
+    {
+        return $query
+            ->where('settled_on', '>=', $from->copy()->setTimezone(MalaysiaTime::TIMEZONE)->toDateString())
+            ->where('settled_on', '<', $toExclusive->copy()->setTimezone(MalaysiaTime::TIMEZONE)->toDateString());
     }
 
     public function paymentSettlement(): BelongsTo
