@@ -136,6 +136,27 @@ class SettledTransaction extends Model
             ->where('settled_on', '<', $toExclusive->copy()->setTimezone(MalaysiaTime::TIMEZONE)->toDateString());
     }
 
+    /**
+     * What the gateway paid in MYR for each of these orders and its FX
+     * difference (ADR-154 decision 28), for the admin order detail and the
+     * orders export. Summed, in case an order ever has more than one row.
+     * An order with no settled row is absent.
+     *
+     * @param  list<int>  $orderIds
+     * @return array<int, array{settled_sen: int, fx_sen: int}>
+     */
+    public static function forOrders(array $orderIds): array
+    {
+        return self::query()
+            ->where('matched_type', SettlementMatchType::Order->value)
+            ->whereIn('matched_id', $orderIds)
+            ->groupBy('matched_id')
+            ->selectRaw('matched_id, SUM(amount_sen) as settled_sen, SUM('.self::FX_DIFFERENCE_SQL.') as fx_sen')
+            ->get()
+            ->mapWithKeys(fn ($r) => [(int) $r->matched_id => ['settled_sen' => (int) $r->settled_sen, 'fx_sen' => (int) $r->fx_sen]])
+            ->all();
+    }
+
     public function paymentSettlement(): BelongsTo
     {
         return $this->belongsTo(PaymentSettlement::class);
