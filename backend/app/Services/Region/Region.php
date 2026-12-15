@@ -31,6 +31,28 @@ enum Region: string
         };
     }
 
+    /** The currency's symbol in front of an amount (`Money::format`). */
+    public function symbol(): string
+    {
+        return match ($this) {
+            self::MY => 'RM',
+            self::SG => 'S$',
+            self::PH => '₱',
+        };
+    }
+
+    /** The region that sells in this currency; null for a currency no region sells in. */
+    public static function fromCurrency(string $currency): ?self
+    {
+        foreach (self::cases() as $region) {
+            if ($region->currency() === $currency) {
+                return $region;
+            }
+        }
+
+        return null;
+    }
+
     /** Minor units per major unit's power of ten (IDR, if it comes, is 0). */
     public function exponent(): int
     {

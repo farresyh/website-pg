@@ -14,6 +14,7 @@ use App\Services\Payment\OrderPaymentOutcome;
 use App\Services\Payment\OrderPaymentOutcomeService;
 use App\Services\Payment\PaymentGatewayFactory;
 use App\Services\Reseller\ResellerWalletService;
+use App\Support\Money;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
@@ -95,7 +96,7 @@ final class SettlementRecheckService
     /** @return array{0: string, 1: string} */
     private function amountMismatch(?Charge $reported, Charge $expected): array
     {
-        $money = fn (Charge $c) => $c->currency.' '.number_format($c->minor / 100, 2);
+        $money = Money::format(...);
         $chip = $reported === null ? 'no amount' : $money($reported);
 
         return ['amount_mismatch', "CHIP reports {$chip}, this record charged {$money($expected)}. Nothing changed: check it by hand."];

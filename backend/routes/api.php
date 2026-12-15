@@ -138,6 +138,7 @@ use App\Http\Controllers\Webhooks\OpenWaWebhookController;
 use App\Http\Controllers\Webhooks\PaymentWebhookController;
 use App\Http\Middleware\EnsureResellerApiKey;
 use App\Services\Payment\PaymentGatewayFactory;
+use App\Services\Region\Region;
 use Illuminate\Support\Facades\Route;
 
 // ADR-019: the only mutating auth-adjacent route with no throttle,
@@ -965,7 +966,7 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::get('/', [MembershipPlanController::class, 'index']);
         Route::get('/preview', [MembershipPlanController::class, 'preview']);
         Route::put('/{membershipPlan}', [MembershipPlanController::class, 'update']);
-        Route::put('/{membershipPlan}/prices/{currency}', [MembershipPlanController::class, 'updatePrice'])->whereIn('currency', ['SGD', 'PHP']);
+        Route::put('/{membershipPlan}/prices/{currency}', [MembershipPlanController::class, 'updatePrice'])->whereIn('currency', array_map(fn (Region $r) => $r->currency(), Region::foreign()));
         Route::patch('/enabled', [MembershipPlanController::class, 'updateEnabled']);
         Route::patch('/reward-game', [MembershipPlanController::class, 'updateRewardGame']);
     });
