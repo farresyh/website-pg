@@ -38,4 +38,29 @@ final class Presentment
 
         return $steps->toInt() * $step;
     }
+
+    /**
+     * The inverse of convert(): the most MYR whose converted price fits in
+     * `$localMinor`, rounded down (ADR-154 2026-12-15 PR 5 addendum, point 7:
+     * a foreign member's quota read into MYR). `convert(inverse(q))` exceeds
+     * `q` by less than one step, the most a quota debit may fall short.
+     */
+    public static function inverse(int $localMinor, Region $region, string $localPerMyr, int $bufferBps): int
+    {
+        if ($region === Region::MY) {
+            return $localMinor;
+        }
+
+        return BigDecimal::of($localMinor)
+            ->multipliedBy(100 * 10_000)
+            ->dividedBy(
+                BigDecimal::of($localPerMyr)
+                    ->multipliedBy(self::SETTLEMENT_DIVISOR)
+                    ->multipliedBy(10_000 + $bufferBps)
+                    ->multipliedBy(BigDecimal::ten()->power($region->exponent())),
+                0,
+                RoundingMode::Floor,
+            )
+            ->toInt();
+    }
 }

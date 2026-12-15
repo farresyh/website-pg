@@ -73,6 +73,45 @@ final readonly class RegionPrice
     }
 
     /**
+     * ADR-154 2026-12-15 PR 5 addendum, point 7: a member's quota, held in
+     * this region's currency, read into MYR for the MYR member pricing
+     * (the inverse of convert(), rounded down).
+     */
+    public function quotaInMyr(int $localMinor): int
+    {
+        return $this->quote === null
+            ? $localMinor
+            : Presentment::inverse($localMinor, $this->region, (string) $this->quote->local_per_myr, $this->quote->buffer_bps);
+    }
+
+    /**
+     * Point 11: a membership checkout attempt's money, the charge in this
+     * region's currency beside its MYR book at the quote's mid. Malaysia is
+     * its MYR columns alone.
+     *
+     * @param  int  $feeMinor  the plan's listed fee here (`MembershipPlan::priceIn()`)
+     * @param  int  $totalMinor  the fee plus the payment method's fee, in the same units
+     * @return array<string, int|string|null> the `membership_checkout_attempts` columns
+     */
+    public function bookFee(int $feeMinor, int $totalMinor): array
+    {
+        if ($this->quote === null) {
+            return ['region' => 'MY', 'currency' => 'MYR', 'fee_sen' => $feeMinor, 'total_charged_sen' => $totalMinor];
+        }
+
+        return [
+            'region' => $this->region->value,
+            'currency' => $this->currency(),
+            'fx_quote_id' => $this->quote->id,
+            'fx_rate' => (string) $this->quote->local_per_myr,
+            'fee_sen' => $this->toSen($feeMinor),
+            'total_charged_sen' => $this->toSen($totalMinor),
+            'charge_fee_minor' => $feeMinor,
+            'charge_amount_minor' => $totalMinor,
+        ];
+    }
+
+    /**
      * A public MYR price as the API's money object in this region's currency
      * (ADR-154 2026-12-14 4c addendum, decision 3). Called after a cache, so
      * the caches stay MYR.
@@ -138,6 +177,8 @@ final readonly class RegionPrice
                 voucherMinor: $charge->voucherDiscount,
                 feeMinor: $charge->transactionFee,
                 amountMinor: $charge->finalAmount,
+                // Point 7: the member quota this order debits, booked once on its own quote.
+                memberQuotaMinor: $pricing->memberQuotaSen === null ? null : $this->convert($pricing->memberQuotaSen),
             ),
         );
     }

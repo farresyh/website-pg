@@ -244,7 +244,8 @@ class CustomerWhatsAppNotificationTest extends TestCase
             $this->assertStringStartsWith('*PekanGame*', $row->message, $event);
         }
         $this->assertStringEndsWith(CustomerNotificationService::STOP_FOOTER, $rows['delivered_receipt']->message);
-        $this->assertStringNotContainsString('STOP', $rows['voucher_issued']->message);
+        // The footer, not the word: a random order number can spell STOP (PG-TESTOPPHI did).
+        $this->assertStringNotContainsString(CustomerNotificationService::STOP_FOOTER, $rows['voucher_issued']->message);
     }
 
     public function test_a_standalone_voucher_is_sent_only_when_the_admin_gave_a_phone(): void

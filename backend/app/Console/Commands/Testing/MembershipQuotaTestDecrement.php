@@ -14,7 +14,7 @@ use Illuminate\Console\Command;
  * real "two browser tabs, same member" scenario the row lock must
  * serialize.
  */
-#[Signature('app:membership-test-quota-decrement {membershipId} {orderId} {amount} {resultFile}')]
+#[Signature('app:membership-test-quota-decrement {membershipId} {orderId} {amount} {resultFile} {maxShortfall=0}')]
 #[Description('Test-only: attempt a single membership quota decrement and write the outcome to a result file.')]
 class MembershipQuotaTestDecrement extends Command
 {
@@ -25,7 +25,7 @@ class MembershipQuotaTestDecrement extends Command
         $amount = (int) $this->argument('amount');
         $resultFile = $this->argument('resultFile');
 
-        $succeeded = $quota->decrement($membershipId, $orderId, $amount);
+        $succeeded = $quota->decrement($membershipId, $orderId, $amount, (int) $this->argument('maxShortfall'));
 
         file_put_contents($resultFile, $succeeded ? 'success' : 'failed');
 

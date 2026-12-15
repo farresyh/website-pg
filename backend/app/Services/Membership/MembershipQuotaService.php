@@ -30,18 +30,29 @@ use Illuminate\Support\Facades\DB;
  */
 final class MembershipQuotaService
 {
-    public function decrement(int $membershipId, int $orderId, int $amountSen): bool
+    /**
+     * `$amountSen` is in the membership's currency (sen for Malaysia). ADR-154
+     * 2026-12-15 PR 5 addendum, point 7: a foreign quota read into MYR and
+     * converted back can exceed what is left by less than one step
+     * (`$maxShortfall`, `Region::quotaShortfallMinor()`); within it, under
+     * this lock, the rest of the quota is debited. Past it, refused as before,
+     * so two orders at once never both spend one quota.
+     */
+    public function decrement(int $membershipId, int $orderId, int $amountSen, int $maxShortfall = 0): bool
     {
         if (MembershipQuotaDebit::query()->where('order_id', $orderId)->exists()) {
             return true;
         }
 
         try {
-            return DB::transaction(function () use ($membershipId, $orderId, $amountSen) {
+            return DB::transaction(function () use ($membershipId, $orderId, $amountSen, $maxShortfall) {
                 $membership = Membership::query()->lockForUpdate()->findOrFail($membershipId);
 
                 if ($membership->quota_remaining_sen < $amountSen) {
-                    return false;
+                    if ($amountSen - $membership->quota_remaining_sen > $maxShortfall) {
+                        return false;
+                    }
+                    $amountSen = $membership->quota_remaining_sen;
                 }
 
                 $membership->decrement('quota_remaining_sen', $amountSen);

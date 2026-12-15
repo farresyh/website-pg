@@ -100,17 +100,6 @@ class RegionCheckoutTest extends TestCase
         $this->assertSame($order->charge_fee_minor, $preview->transactionFeeMinor);
     }
 
-    public function test_a_foreign_order_takes_no_member_price_until_pr_5(): void
-    {
-        $this->quote('SGD', self::SGD_PER_MYR);
-        $membershipId = 999_999; // never read: a foreign order prices as a guest
-
-        $order = $this->service()->initiate($this->request(['membershipId' => $membershipId]), $this->gateway());
-
-        $this->assertSame(PricingBasis::Standard, $order->fresh()->pricing_basis);
-        $this->assertNull($order->membership_id);
-    }
-
     public function test_a_payment_method_in_another_currency_cannot_price_the_order(): void
     {
         $this->quote('SGD', self::SGD_PER_MYR);

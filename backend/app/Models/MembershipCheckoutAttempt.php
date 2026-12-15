@@ -2,10 +2,10 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasChargeSet;
 use App\Models\Concerns\HasPaymentWindow;
 use App\Models\Concerns\LeavesPendingOnce;
 use App\Services\Membership\MembershipCheckoutAttemptStatus;
-use App\Services\Payment\Charge;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -17,14 +17,20 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  */
 class MembershipCheckoutAttempt extends Model
 {
-    use HasPaymentWindow, LeavesPendingOnce;
+    use HasChargeSet, HasPaymentWindow, LeavesPendingOnce;
 
     protected $fillable = [
         'affiliate_id',
         'email',
         'membership_plan_id',
+        'region',
+        'currency',
+        'fx_quote_id',
+        'fx_rate',
         'fee_sen',
         'total_charged_sen',
+        'charge_fee_minor',
+        'charge_amount_minor',
         'channel_code',
         'gateway',
         'subscription_number',
@@ -39,6 +45,8 @@ class MembershipCheckoutAttempt extends Model
     protected $casts = [
         'fee_sen' => 'integer',
         'total_charged_sen' => 'integer',
+        'charge_fee_minor' => 'integer',
+        'charge_amount_minor' => 'integer',
         'status' => MembershipCheckoutAttemptStatus::class,
         'payment_expires_at' => 'datetime',
     ];
@@ -59,9 +67,9 @@ class MembershipCheckoutAttempt extends Model
         return $this->hasOne(MembershipFeeRecord::class, 'idempotency_key', 'subscription_number');
     }
 
-    /** ADR-154 2026-12-14 addendum, decision 1: what a gateway must say it was paid. Always MYR (decision 5). */
-    public function expectedCharge(): Charge
+    /** ADR-154 2026-12-15 PR 5 addendum, point 11: `fee_sen` / `total_charged_sen` are the MYR book; a foreign attempt's charge sits beside them. */
+    protected function chargedSen(): int
     {
-        return Charge::myr((int) $this->total_charged_sen);
+        return (int) $this->total_charged_sen;
     }
 }
