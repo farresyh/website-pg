@@ -223,6 +223,7 @@ class ReportControllerTest extends TestCase
             ->assertJsonPath('foreign_exchange.settled_fx_sen', 0);
         $this->getJson('/api/reports/accounting-bridge')->assertOk()->assertJsonPath('foreign_exchange.unsettled_orders', 0);
         $this->getJson('/api/reports/summary?region=ID')->assertStatus(422)->assertJsonValidationErrors('region');
+        $this->getJson('/api/reports/regions')->assertOk()->assertJsonPath('1', ['region' => 'SG', 'label' => 'Singapore', 'currency' => 'SGD']);
     }
 
     public function test_failed_compensated_endpoint_returns_the_section_and_store_credit(): void

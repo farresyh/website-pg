@@ -45,6 +45,15 @@ class ReportController extends Controller
         );
     }
 
+    /** ADR-154 decision 28: the region filter's options (Reports and Orders), from the one Region enum. */
+    public function regions(): JsonResponse
+    {
+        return response()->json(array_map(
+            fn (Region $r) => ['region' => $r->value, 'label' => $r->label(), 'currency' => $r->currency()],
+            Region::cases(),
+        ));
+    }
+
     /**
      * ADR-104 R12 — `?compare=previous` (same-length range immediately
      * before) or `?compare=month_to_date` (same days of last month). The
