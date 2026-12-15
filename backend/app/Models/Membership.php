@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\Membership\MembershipStatus;
+use App\Services\Payment\Charge;
 use App\Services\Region\Region;
 use App\Support\MalaysiaTime;
 use Carbon\CarbonImmutable;
@@ -72,6 +73,19 @@ class Membership extends Model
     public function regionEnum(): Region
     {
         return Region::from($this->region ?? 'MY');
+    }
+
+    /**
+     * ADR-154 2026-12-15 PR 5 addendum (5c): the plan's fee in this
+     * membership's currency, for a customer message. Falls back to the MYR
+     * fee only where the plan has since lost its price there.
+     */
+    public function planFee(): Charge
+    {
+        $currency = $this->regionEnum()->currency();
+        $fee = $this->membershipPlan->priceIn($currency)['fee_minor'] ?? null;
+
+        return $fee === null ? Charge::myr((int) $this->membershipPlan->fee_sen) : new Charge($currency, $fee);
     }
 
     public function membershipPlan(): BelongsTo

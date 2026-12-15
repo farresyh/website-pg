@@ -92,6 +92,12 @@ final class BuyerPromo
     /** @return array{plan_name: string, fee_from_sen: int, member_price_sen: ?int, saving_sen: ?int, typical_saving_percent: ?float}|null */
     private function membership(Order $order, int $minSavingSen): ?array
     {
+        // ADR-154 2026-12-15 PR 5 addendum (5c): a foreign order's saving would be
+        // MYR against a local membership; the promo is Malaysia's until PR 7 prices it.
+        if ($order->currency !== null && $order->currency !== 'MYR') {
+            return null;
+        }
+
         $plans = once(fn () => MembershipPlan::query()->get(['name', 'fee_sen', 'quota_sen', 'discount_percent'])->all());
 
         if ($plans === []) {

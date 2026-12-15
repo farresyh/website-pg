@@ -8,6 +8,7 @@ use App\Models\MembershipFeeRecord;
 use App\Models\MembershipPlan;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
+use App\Services\Payment\Charge;
 use App\Services\Region\Region;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -72,6 +73,8 @@ final class MembershipFeeService
         string $idempotencyKey,
         // ADR-154 2026-12-15 PR 5 addendum, point 8: the region the fee was paid in; an admin's manual payment is Malaysia's (Q8).
         Region $region = Region::MY,
+        // 5c: what the customer paid, for the receipt; the MYR book (`$amountSen`) when null.
+        ?Charge $paid = null,
     ): Membership {
         // Fast path (Q11): a replay of an already-recorded payment
         // returns the membership that payment activated/extended, never
@@ -168,7 +171,8 @@ final class MembershipFeeService
         // create/transition, admin-recorded or self-serve alike, after
         // the transaction commits and off the request thread
         // (backend/AGENTS.md: never mail inline on a webhook path).
-        SendMembershipReceiptJob::dispatch($membership->id, $transition, $amountSen);
+        $paid ??= Charge::myr($amountSen);
+        SendMembershipReceiptJob::dispatch($membership->id, $transition, $paid->minor, $paid->currency);
 
         return $membership;
     }

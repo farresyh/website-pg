@@ -176,16 +176,11 @@ final class MembershipSubscriptionService
      * attempt without doubling anything.
      */
     /**
-     * S6 — the channel fee, through the same CheckoutTotalService every
-     * order uses (each gateway's own rounding, ADR-024 2026-12-11), but
-     * nothing else from the order total path (no voucher, no velocity).
+     * S6 — the fee plus the payment method's fee, in `$currency`'s minor
+     * units, through the same CheckoutTotalService every order uses (each
+     * gateway's own rounding, ADR-024 2026-12-11), but nothing else from
+     * the order total path (no voucher, no velocity).
      */
-    private function chargeSen(MembershipPlan $plan, string $channelCode): int
-    {
-        return $this->chargeMinor($plan->fee_sen, $channelCode, 'MYR');
-    }
-
-    /** The fee plus the payment method's fee, in `$currency`'s minor units. */
     private function chargeMinor(int $feeMinor, string $channelCode, string $currency): int
     {
         return $this->totals->calculate($feeMinor, 0, $this->fees->resolve($channelCode, PaymentSurface::Membership, $currency))->finalAmount;
@@ -218,13 +213,25 @@ final class MembershipSubscriptionService
     /** ADR-055 2026-11-07 addendum: the least a customer can pay for this plan today. */
     public function lowestChargeSen(MembershipPlan $plan): int
     {
+        return $this->lowestChargeMinor($plan, 'MYR') ?? $plan->fee_sen;
+    }
+
+    /** The same in `$currency` (ADR-154 2026-12-15 PR 5 addendum, point 9); null where the plan has no price there. */
+    public function lowestChargeMinor(MembershipPlan $plan, string $currency): ?int
+    {
+        $fee = $plan->priceIn($currency)['fee_minor'] ?? null;
+
+        if ($fee === null) {
+            return null;
+        }
+
         // Only a method whose order limit takes this fee (ADR-022 2026-12-11 PayLater addendum, decision 8).
         return PaymentMethod::query()
-            ->offered(PaymentSurface::Membership)
+            ->offered(PaymentSurface::Membership, $currency)
             ->pluck('channel_code')
-            ->filter(fn (string $channelCode) => $this->fees->resolve($channelCode, PaymentSurface::Membership)->allowsAmount($plan->fee_sen))
-            ->map(fn (string $channelCode) => $this->chargeSen($plan, $channelCode))
-            ->min() ?? $plan->fee_sen;
+            ->filter(fn (string $channelCode) => $this->fees->resolve($channelCode, PaymentSurface::Membership, $currency)->allowsAmount($fee))
+            ->map(fn (string $channelCode) => $this->chargeMinor($fee, $channelCode, $currency))
+            ->min() ?? $fee;
     }
 
     /**
@@ -281,6 +288,7 @@ final class MembershipSubscriptionService
                 null,
                 $attempt->subscription_number,
                 Region::from($attempt->region ?? 'MY'),
+                $attempt->feeCharge(),
             );
         } catch (MembershipRegionMismatchException $e) {
             // ADR-154 2026-12-15 PR 5 addendum, point 8: paid, but nothing applied. Alerted once.
