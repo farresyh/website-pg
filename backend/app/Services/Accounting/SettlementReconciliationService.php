@@ -392,7 +392,8 @@ final class SettlementReconciliationService
      */
     private function conversionDrift(SettledTransaction $row, ?array $match): ?string
     {
-        if ($match === null || $match['type'] !== SettlementMatchType::Order || $row->charge_currency === 'MYR' || $match['fx_quote_id'] === null || (int) $match['gross'] === 0) {
+        // ADR-154 2026-12-15 PR 5 addendum, point 11: a foreign membership attempt carries its quote too.
+        if ($match === null || ($match['fx_quote_id'] ?? null) === null || $row->charge_currency === 'MYR' || (int) $match['gross'] === 0) {
             return null;
         }
         $bufferBps = (int) FxQuote::query()->whereKey($match['fx_quote_id'])->value('buffer_bps');
@@ -419,11 +420,13 @@ final class SettlementReconciliationService
             ];
         }
 
-        if ($attempt = MembershipCheckoutAttempt::query()->where('gateway', $gateway)->where('payment_ref', $paymentRef)->first(['id', 'total_charged_sen', 'fee_sen', 'gateway_fee_sen'])) {
+        if ($attempt = MembershipCheckoutAttempt::query()->where('gateway', $gateway)->where('payment_ref', $paymentRef)->first(['id', 'subscription_number', 'total_charged_sen', 'fee_sen', 'gateway_fee_sen', 'currency', 'charge_amount_minor', 'fx_quote_id'])) {
             return [
                 'type' => SettlementMatchType::MembershipCheckoutAttempt,
                 'id' => $attempt->id,
                 'expected' => $attempt->expectedCharge(),
+                'reference' => $attempt->subscription_number,
+                'fx_quote_id' => $attempt->fx_quote_id,
                 'gross' => $attempt->total_charged_sen,
                 'fee' => $attempt->total_charged_sen - $attempt->fee_sen,
                 'reported_fee' => $attempt->gateway_fee_sen,

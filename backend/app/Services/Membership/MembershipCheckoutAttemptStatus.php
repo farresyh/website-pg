@@ -13,6 +13,9 @@ namespace App\Services\Membership;
  *  - `Failed`   the gateway rejected `createPayment()` (S3), or CHIP
  *               reported the purchase as errored/cancelled.
  *  - `Expired`  never paid within the reconcile window — abandoned.
+ *  - `NeedsReview` paid, but for a membership active in another region
+ *               (ADR-154 2026-12-15 PR 5 addendum, point 8): nothing
+ *               applied; the founder settles it.
  */
 enum MembershipCheckoutAttemptStatus: string
 {
@@ -20,4 +23,5 @@ enum MembershipCheckoutAttemptStatus: string
     case Paid = 'paid';
     case Failed = 'failed';
     case Expired = 'expired';
+    case NeedsReview = 'needs_review';
 }

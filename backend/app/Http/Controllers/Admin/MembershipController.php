@@ -12,10 +12,12 @@ use App\Models\MembershipFeeRecord;
 use App\Models\MembershipReminder;
 use App\Models\Order;
 use App\Services\Membership\MembershipFeeService;
+use App\Services\Membership\MembershipRegionMismatchException;
 use App\Services\Notification\CustomerNotificationService;
 use App\Services\Order\PaymentStatus;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 /**
  * ADR-027 continued addendum decision 15 / Phase 6.5 (grilled
@@ -213,15 +215,20 @@ class MembershipController extends Controller
 
     public function recordPayment(RecordMembershipPaymentRequest $request): JsonResponse
     {
-        $membership = $this->fees->recordFeePaid(
-            (int) $request->validated('affiliate_id'),
-            $request->validated('email'),
-            (int) $request->validated('membership_plan_id'),
-            (int) $request->validated('amount_sen'),
-            (int) $request->user()->id,
-            $request->validated('reason'),
-            $request->validated('idempotency_key'),
-        );
+        try {
+            $membership = $this->fees->recordFeePaid(
+                (int) $request->validated('affiliate_id'),
+                $request->validated('email'),
+                (int) $request->validated('membership_plan_id'),
+                (int) $request->validated('amount_sen'),
+                (int) $request->user()->id,
+                $request->validated('reason'),
+                $request->validated('idempotency_key'),
+            );
+        } catch (MembershipRegionMismatchException $e) {
+            // ADR-154 2026-12-15 PR 5 addendum, Q8: a manual payment is MYR, so never for a membership active abroad.
+            throw ValidationException::withMessages(['email' => $e->getMessage()]);
+        }
 
         return response()->json($this->present(
             $membership->load(['membershipPlan:id,name,quota_sen', 'affiliate:id,business_name']),

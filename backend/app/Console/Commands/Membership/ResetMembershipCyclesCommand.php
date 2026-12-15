@@ -53,14 +53,19 @@ class ResetMembershipCyclesCommand extends Command
 
         foreach ($eligibleIds as $id) {
             DB::transaction(function () use ($id, &$reset) {
-                $membership = Membership::query()->with('membershipPlan')->lockForUpdate()->find($id);
+                $membership = Membership::query()->with('membershipPlan.prices')->lockForUpdate()->find($id);
 
-                if ($membership === null || $membership->membershipPlan === null) {
+                // ADR-154 2026-12-15 PR 5 addendum, point 9: the plan's quota in the membership's currency.
+                $quota = $membership?->membershipPlan?->priceIn($membership->regionEnum()->currency())['quota_minor'] ?? null;
+
+                if ($quota === null) {
+                    Log::error('Membership cycle not reset: no plan price in its currency', ['membership_id' => $id]);
+
                     return;
                 }
 
                 $membership->update([
-                    'quota_remaining_sen' => $membership->membershipPlan->quota_sen,
+                    'quota_remaining_sen' => $quota,
                     'cycle_started_at' => now(),
                 ]);
 
