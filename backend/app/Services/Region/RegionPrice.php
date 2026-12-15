@@ -20,8 +20,10 @@ use Carbon\CarbonInterface;
  * order; Malaysia is the identity, so a Malaysian order is priced and booked
  * exactly as before.
  *
- * The book (decision 2): the voucher, fee and total are each the charge at
- * the quote's mid, rounded half up, and `selling_price` is the remainder, so
+ * The book (decision 2): the fee and total are each the charge at the
+ * quote's mid, rounded half up; the voucher is the MYR its use takes off the
+ * voucher's own book (2026-12-15 PR 5 addendum, point 4: IFRIC 22, so no
+ * voucher FX arises); `selling_price` is the remainder, so
  * `final_amount = selling_price − voucher_discount + transaction_fee` holds
  * to the sen. The fee is never the remainder: it is unsigned.
  */
@@ -105,16 +107,21 @@ final readonly class RegionPrice
      * @param  PricingResolution  $pricing  the MYR pricing the charge was converted from (after the promo)
      * @param  CheckoutTotal  $charge  the customer's total in this region's minor units
      * @param  int  $listedMyrSen  the selling price before the promo, for the charge's promo line
+     * @param  int  $voucherMyrSen  the voucher use's MYR (`VoucherPreview::$discountMyrSen`); 0 without a voucher
      */
-    public function book(PricingResolution $pricing, CheckoutTotal $charge, int $listedMyrSen): RegionBooking
+    public function book(PricingResolution $pricing, CheckoutTotal $charge, int $listedMyrSen, int $voucherMyrSen = 0): RegionBooking
     {
         if ($this->quote === null) {
             return new RegionBooking($pricing, $charge->voucherDiscount, $charge->transactionFee, $charge->finalAmount, null);
         }
 
+        if (($charge->voucherDiscount === 0) !== ($voucherMyrSen === 0)) {
+            throw new \LogicException('A foreign voucher is booked at the MYR it carries, and only with a voucher.');
+        }
+
         $finalSen = $this->toSen($charge->finalAmount);
         $feeSen = $this->toSen($charge->transactionFee);
-        $voucherSen = $this->toSen($charge->voucherDiscount);
+        $voucherSen = $voucherMyrSen;
 
         return new RegionBooking(
             pricing: $pricing->withBookedSellingPrice($finalSen - $feeSen + $voucherSen),

@@ -5,6 +5,7 @@ namespace App\Services\Accounting;
 use App\Models\AccountingPeriodClose;
 use App\Models\GatewayPayout;
 use App\Models\PaymentGateway;
+use App\Models\PaymentSettlement;
 use App\Services\Payment\PaymentGatewayFactory;
 use App\Support\MalaysiaTime;
 use Illuminate\Support\Carbon;
@@ -194,7 +195,9 @@ final class GatewayPayoutSyncService
             $lines[] = sprintf('%s: %d paid payment(s) whose settlements cannot be read yet (no settlement sync for this gateway). A month with them cannot close.', MonthEndPackLabels::gatewayName($gateway), $count);
         }
         $today = Carbon::now(MalaysiaTime::TIMEZONE)->toDateString();
-        foreach (GatewayPayout::query()->whereIn('gateway', $this->syncedGateways())->orderBy('gateway_created_at')->get() as $payout) {
+        $payouts = GatewayPayout::query()->whereIn('gateway', $this->syncedGateways())->orderBy('gateway_created_at')->get();
+        $short = PaymentSettlement::query()->whereIn('id', $payouts->pluck('payment_settlement_id')->filter())->where('adjustment_sen', '<', 0)->whereNull('accepted_at')->get()->keyBy('id');
+        foreach ($payouts as $payout) {
             $name = MonthEndPackLabels::gatewayName($payout->gateway).' payout '.$payout->external_id.' (RM'.number_format(($payout->amount_sen ?? 0) / 100, 2).')';
             if ($payout->unrecordable_reason !== null && $payout->payment_settlement_id === null) {
                 $lines[] = "{$name} can't be recorded: {$payout->unrecordable_reason}";
@@ -203,6 +206,10 @@ final class GatewayPayoutSyncService
             } elseif ($payout->payment_settlement_id === null && $payout->status !== 'paid' && $payout->arrival_date !== null && $payout->arrival_date->copy()->addWeekdays(2)->toDateString() < $today) {
                 // Weekdays: banks pay out on working days (2026-12-12). A weekday public holiday can still alert early.
                 $lines[] = "{$name} is still '{$payout->status}' two working days after its arrival date {$payout->arrival_date->toDateString()}.";
+            } elseif (($settlement = $short->get($payout->payment_settlement_id)) !== null) {
+                // ADR-154 2026-12-15 PR 5 addendum, point 6: a payout short of its charges is a refund or deduction at the
+                // gateway. No refund is made from a gateway's dashboard: the order may already hold a compensation voucher.
+                $lines[] = sprintf('%s paid RM%s less than its charges: a refund or deduction at the gateway? Check the payout\'s charges before compensating any of its orders, then accept the variance.', $name, number_format(-$settlement->adjustment_sen / 100, 2));
             }
         }
 

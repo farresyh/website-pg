@@ -22,6 +22,11 @@ Laravel-specific, loaded only when working inside `backend/`.
   out by bank transfer (`VoucherService::refundInCash()`, the one writer): it
   closes the voucher; it is never a new kind of compensation. `vouchers.source`
   is written only by `issue()` and `merge()`; revoke is for `gift` vouchers only.
+  A voucher's `amount` / `remaining` are always its MYR book; a foreign voucher
+  (a foreign order's compensation) keeps its own units in `charge_*_minor`, is
+  spent only in its currency and never refunded in cash (ADR-154 2026-12-15 PR 5
+  addendum). Only `VoucherService` and the customer messages read those units
+  (`VoucherLocalUnitsReadersTest`).
 - **Supplier and payment integrations are behind adapters** —
   `SupplierAdapter` (`GamevionAdapter` and `DigiflazzAdapter` are the two
   real, production-wired implementations — ADR-030/067/137; only Digiflazz

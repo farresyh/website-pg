@@ -11,6 +11,7 @@ use App\Services\Accounting\AccountingFileStore;
 use App\Services\Accounting\AccountingPeriod;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
+use App\Services\Payment\Charge;
 use App\Support\CustomerPhone;
 use App\Support\MalaysiaTime;
 use Illuminate\Database\Eloquent\Collection;
@@ -21,6 +22,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use LogicException;
 
 /**
  * ADR-024. issue() books an admin-issued voucher's full cost once, at
@@ -68,8 +70,16 @@ final class VoucherService
         ?CustomerPhone $customerPhone = null,
         ?string $idempotencyKey = null,
         ?int $campaignId = null,
+        // ADR-154 2026-12-15 PR 5 addendum, point 1: a foreign order's compensation in its own units; `$amount` is its MYR book.
+        ?Charge $charge = null,
     ): Voucher {
-        return DB::transaction(function () use ($customerEmail, $customerPhone, $amount, $reason, $expiresAt, $createdBy, $approvedBy, $affiliateId, $orderId, $idempotencyKey, $campaignId) {
+        $foreign = $charge !== null && $charge->currency !== 'MYR';
+        // Point 5: an admin-issued voucher stays MYR.
+        if ($foreign && $orderId === null) {
+            throw new LogicException('Only a foreign order\'s compensation is issued in another currency.');
+        }
+
+        return DB::transaction(function () use ($customerEmail, $customerPhone, $amount, $reason, $expiresAt, $createdBy, $approvedBy, $affiliateId, $orderId, $idempotencyKey, $campaignId, $charge, $foreign) {
             $voucher = Voucher::query()->create([
                 'order_id' => $orderId,
                 // ADR-004 2026-11-12 addendum, decision 2: a sandbox order moved no real money.
@@ -84,6 +94,9 @@ final class VoucherService
                 'customer_phone_msisdn' => $customerPhone?->msisdn,
                 'amount' => $amount,
                 'remaining' => $amount,
+                'currency' => $foreign ? $charge->currency : 'MYR',
+                'charge_amount_minor' => $foreign ? $charge->minor : null,
+                'charge_remaining_minor' => $foreign ? $charge->minor : null,
                 'status' => 'active',
                 'expires_at' => self::endOfMalaysiaDay($expiresAt),
                 'reason' => $reason,
@@ -159,6 +172,14 @@ final class VoucherService
             $this->assertSameCustomer($vouchers);
             $this->assertSameBrand($vouchers);
 
+            // ADR-154 2026-12-15 PR 5 addendum, point 3: one currency per voucher.
+            $currencies = $vouchers->map(fn (Voucher $v) => $v->currency ?? 'MYR')->unique();
+            if ($currencies->count() > 1) {
+                throw new InvalidVoucherException('Vouchers in different currencies can\'t be merged.');
+            }
+            $foreign = $vouchers->first()->isForeign();
+            $totalLocal = $foreign ? (int) $vouchers->sum('charge_remaining_minor') : null;
+
             // ADR-004 2026-11-12 addendum, decision 2: a voucher is all the
             // customer's own money or all gift credit, never a mix.
             $sources = $vouchers->pluck('source')->unique();
@@ -200,6 +221,9 @@ final class VoucherService
                 'customer_phone_msisdn' => $reference->customer_phone_msisdn,
                 'amount' => $totalRemaining,
                 'remaining' => $totalRemaining,
+                'currency' => $currencies->sole(),
+                'charge_amount_minor' => $totalLocal,
+                'charge_remaining_minor' => $totalLocal,
                 'status' => 'active',
                 'expires_at' => self::endOfMalaysiaDay($expiresAt),
                 'reason' => $reason,
@@ -209,6 +233,7 @@ final class VoucherService
 
             foreach ($vouchers as $voucher) {
                 $voucher->remaining = 0;
+                $voucher->charge_remaining_minor = $foreign ? 0 : null;
                 $voucher->status = 'merged';
                 $voucher->save();
 
@@ -310,16 +335,18 @@ final class VoucherService
      * (foundation-security.md §4): a fraudster probing codes must never
      * be able to tell "wrong owner" from "doesn't exist" apart.
      */
-    public function preview(string $code, string $customerEmail, ?string $customerPhoneMsisdn, int $sellingPriceSen, ?int $affiliateId = null): VoucherPreview
+    public function preview(string $code, string $customerEmail, ?string $customerPhoneMsisdn, int $sellingPriceMinor, ?int $affiliateId = null, string $currency = 'MYR'): VoucherPreview
     {
-        $voucher = $this->findUsableVoucher($code, $customerEmail, $customerPhoneMsisdn, $affiliateId);
+        $voucher = $this->findUsableVoucher($code, $customerEmail, $customerPhoneMsisdn, $affiliateId, $currency);
 
-        $discount = min($voucher->remaining, $sellingPriceSen);
+        // In the order's (= the voucher's) units; its MYR is what the use takes off the book (ADR-154 PR 5 addendum, point 4).
+        $discount = min($voucher->localRemaining(), $sellingPriceMinor);
 
         return new VoucherPreview(
             voucherId: $voucher->id,
             discountSen: $discount,
-            remainingAfterSen: $voucher->remaining - $discount,
+            remainingAfterSen: $voucher->localRemaining() - $discount,
+            discountMyrSen: $voucher->myrShareOf($discount),
         );
     }
 
@@ -380,6 +407,11 @@ final class VoucherService
 
             if (! $locked->isCustomerCash()) {
                 throw new InvalidVoucherException("Voucher {$locked->code} is gift credit, not a customer's own money, so it can't be refunded in cash.");
+            }
+
+            // ADR-154 2026-12-15 PR 5 addendum, points 1 and 4: abroad, a voucher only, so it stays non-monetary.
+            if ($locked->isForeign()) {
+                throw new InvalidVoucherException("Voucher {$locked->code} is in {$locked->currency}, so it can only be spent, not refunded in cash.");
             }
 
             if ($locked->status !== 'active' || $locked->isExpired()) {
@@ -447,27 +479,46 @@ final class VoucherService
      * pattern VoucherController::storeFromOrder() already established
      * for the same reason.
      */
-    public function redeem(int $voucherId, int $orderId, int $amount, string $customerEmail, ?string $customerPhoneMsisdn, ?int $affiliateId = null): void
+    /**
+     * ADR-154 2026-12-15 PR 5 addendum, points 2–4: `$amount` is in the
+     * order's currency, which must be the voucher's; the use takes
+     * `myrShareOf($amount)` off the MYR book. A foreign voucher's MYR must be
+     * what checkout booked as the order's `voucher_discount`
+     * (`$expectedMyrSen`): recomputed under the lock, a difference refuses.
+     */
+    public function redeem(int $voucherId, int $orderId, int $amount, string $customerEmail, ?string $customerPhoneMsisdn, ?int $affiliateId = null, string $currency = 'MYR', ?int $expectedMyrSen = null): void
     {
         if (VoucherRedemption::query()->where('order_id', $orderId)->exists()) {
             return;
         }
 
         try {
-            DB::transaction(function () use ($voucherId, $orderId, $amount, $customerEmail, $customerPhoneMsisdn, $affiliateId) {
+            DB::transaction(function () use ($voucherId, $orderId, $amount, $customerEmail, $customerPhoneMsisdn, $affiliateId, $currency, $expectedMyrSen) {
                 $voucher = Voucher::query()->lockForUpdate()->findOrFail($voucherId);
 
-                $this->assertUsable($voucher, $customerEmail, $customerPhoneMsisdn, $affiliateId);
+                if ($voucher->isForeign() && $expectedMyrSen === null) {
+                    throw new LogicException("Voucher {$voucher->code} is in {$voucher->currency}: its use needs the MYR the order booked.");
+                }
 
-                if ($voucher->remaining < $amount) {
+                $this->assertUsable($voucher, $customerEmail, $customerPhoneMsisdn, $affiliateId, $currency);
+
+                if ($voucher->localRemaining() < $amount) {
                     throw new InvalidVoucherException(
-                        "Voucher {$voucher->code} has insufficient remaining balance: has {$voucher->remaining}, requested {$amount}",
+                        "Voucher {$voucher->code} has insufficient remaining balance: has {$voucher->localRemaining()}, requested {$amount}",
                     );
                 }
 
-                $voucher->remaining -= $amount;
+                $myr = $voucher->myrShareOf($amount);
+                if ($expectedMyrSen !== null && $expectedMyrSen !== $myr) {
+                    throw new InvalidVoucherException("Voucher {$voucher->code} changed since the order was priced: its use is now {$myr} sen, the order booked {$expectedMyrSen}.");
+                }
 
-                if ($voucher->remaining === 0) {
+                $voucher->remaining -= $myr;
+                if ($voucher->isForeign()) {
+                    $voucher->charge_remaining_minor -= $amount;
+                }
+
+                if ($voucher->localRemaining() === 0) {
                     $voucher->status = 'exhausted';
                 }
 
@@ -476,7 +527,8 @@ final class VoucherService
                 VoucherRedemption::query()->create([
                     'voucher_id' => $voucher->id,
                     'order_id' => $orderId,
-                    'amount' => $amount,
+                    'amount' => $myr,
+                    'charge_amount_minor' => $voucher->isForeign() ? $amount : null,
                     'status' => 'reserved',
                 ]);
             });
@@ -535,9 +587,14 @@ final class VoucherService
      * month (ADR-127). Only gift credit can expire (ADR-036 2026-11-07
      * addendum), so this never takes a customer's own money.
      */
-    public function restore(int $orderId, ?int $amount = null): void
+    /**
+     * `$amount` is in the voucher's units and `$myrAmount` its MYR book, the
+     * order's own share (ADR-154 2026-12-15 PR 5 addendum, point 2); for a
+     * MYR voucher they are one figure, so `$myrAmount` may be left out.
+     */
+    public function restore(int $orderId, ?int $amount = null, ?int $myrAmount = null): void
     {
-        DB::transaction(function () use ($orderId, $amount) {
+        DB::transaction(function () use ($orderId, $amount, $myrAmount) {
             $redemption = VoucherRedemption::query()
                 ->where('order_id', $orderId)
                 ->where('status', 'reserved')
@@ -551,9 +608,16 @@ final class VoucherService
             // ADR-094 decision 34: a partial combo delivery gives back
             // only the undelivered share; null is the whole redemption.
             // Nothing to give back means the redemption was fully spent.
-            $restoredAmount = min($amount ?? $redemption->amount, $redemption->amount);
+            $foreign = $redemption->charge_amount_minor !== null;
+            $restoredLocal = min($amount ?? $redemption->localAmount(), $redemption->localAmount());
+            if ($foreign && $amount !== null && $restoredLocal < $redemption->localAmount() && $myrAmount === null) {
+                throw new LogicException("Order #{$orderId}'s voucher is foreign: a partial restore needs its MYR.");
+            }
+            $restoredAmount = $restoredLocal === $redemption->localAmount()
+                ? $redemption->amount
+                : min($foreign ? $myrAmount : $restoredLocal, $redemption->amount);
 
-            if ($restoredAmount <= 0) {
+            if ($restoredLocal <= 0) {
                 $redemption->update(['status' => 'committed']);
 
                 return;
@@ -562,6 +626,9 @@ final class VoucherService
             $voucher = Voucher::query()->lockForUpdate()->findOrFail($redemption->voucher_id);
 
             $voucher->remaining += $restoredAmount;
+            if ($foreign) {
+                $voucher->charge_remaining_minor += $restoredLocal;
+            }
 
             if ($voucher->status === 'exhausted') {
                 $voucher->status = 'active';
@@ -569,14 +636,19 @@ final class VoucherService
 
             $voucher->save();
 
-            $redemption->update(['status' => 'restored', 'restored_amount' => $restoredAmount, 'restored_at' => now()]);
+            $redemption->update([
+                'status' => 'restored',
+                'restored_amount' => $restoredAmount,
+                'charge_restored_minor' => $foreign ? $restoredLocal : null,
+                'restored_at' => now(),
+            ]);
 
             // ADR-153 decision 5: after expiry nobody can spend it, so a marketing voucher's share comes back.
             $this->marketingCost->returnRestored($redemption, $voucher, $restoredAmount);
         });
     }
 
-    private function findUsableVoucher(string $code, string $customerEmail, ?string $customerPhoneMsisdn, ?int $affiliateId = null): Voucher
+    private function findUsableVoucher(string $code, string $customerEmail, ?string $customerPhoneMsisdn, ?int $affiliateId, string $currency): Voucher
     {
         $voucher = Voucher::query()->where('code', $code)->first();
 
@@ -584,7 +656,7 @@ final class VoucherService
             throw new InvalidVoucherException('This voucher code is not valid for this order.');
         }
 
-        $this->assertUsable($voucher, $customerEmail, $customerPhoneMsisdn, $affiliateId);
+        $this->assertUsable($voucher, $customerEmail, $customerPhoneMsisdn, $affiliateId, $currency);
 
         return $voucher;
     }
@@ -604,11 +676,16 @@ final class VoucherService
      * only for non-storefront callers (dev/test commands) — the brand
      * check is skipped there, exactly as before this PR.
      */
-    private function assertUsable(Voucher $voucher, string $customerEmail, ?string $customerPhoneMsisdn, ?int $affiliateId = null): void
+    private function assertUsable(Voucher $voucher, string $customerEmail, ?string $customerPhoneMsisdn, ?int $affiliateId, string $currency): void
     {
         $genericMessage = 'This voucher code is not valid for this order.';
 
         if ($voucher->status !== 'active') {
+            throw new InvalidVoucherException($genericMessage);
+        }
+
+        // ADR-154 2026-12-15 PR 5 addendum, point 3: a voucher is spent only in its own currency.
+        if (($voucher->currency ?? 'MYR') !== $currency) {
             throw new InvalidVoucherException($genericMessage);
         }
 
