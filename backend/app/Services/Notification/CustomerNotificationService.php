@@ -20,6 +20,7 @@ use App\Services\Membership\MembershipReminderService;
 use App\Services\Order\DeliveryStatus;
 use App\Support\BrandIdentity;
 use App\Support\MalaysiaTime;
+use App\Support\Money;
 use App\Support\PhoneNumber;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
@@ -607,7 +608,7 @@ final class CustomerNotificationService
             message: "*{$brand['name']}*: Hi {$this->firstName($order->customer_name)}, "
                 .($order->delivery_status === DeliveryStatus::PartiallyDelivered ? 'part of your order' : 'your order')
                 ." {$order->order_number} couldn't be completed, "
-                ."so RM{$this->rm($redemption->restored_amount)} has been returned to your voucher *{$voucher->code}*.\n\n"
+                .'so '.Money::format($redemption->restoredCharge())." has been returned to your voucher *{$voucher->code}*.\n\n"
                 ."You can use it again at checkout on {$brand['host']}.",
             orderId: $order->id,
             voucherId: $voucher->id,
@@ -629,7 +630,8 @@ final class CustomerNotificationService
             "*{$brand['name']}*: {$opening}",
             '',
             "Voucher: *{$voucher->code}*",
-            "Value: RM{$this->rm($voucher->amount)}",
+            // ADR-154 2026-12-15 PR 5 addendum: in the voucher's own currency.
+            'Value: '.Money::format($voucher->faceValue()),
         ];
 
         if ($voucher->expires_at !== null) {
@@ -645,7 +647,7 @@ final class CustomerNotificationService
         $restored = $order !== null ? $this->restoredRedemption($order) : null;
         if ($restored !== null) {
             $lines[] = '';
-            $lines[] = "The RM{$this->rm($restored->restored_amount)} you paid with voucher {$restored->voucher->code} has also been returned to that voucher.";
+            $lines[] = 'The '.Money::format($restored->restoredCharge())." you paid with voucher {$restored->voucher->code} has also been returned to that voucher.";
         }
 
         return implode("\n", $lines);
