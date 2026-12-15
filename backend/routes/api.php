@@ -964,6 +964,7 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::get('/', [MembershipPlanController::class, 'index']);
         Route::get('/preview', [MembershipPlanController::class, 'preview']);
         Route::put('/{membershipPlan}', [MembershipPlanController::class, 'update']);
+        Route::put('/{membershipPlan}/prices/{currency}', [MembershipPlanController::class, 'updatePrice'])->whereIn('currency', ['SGD', 'PHP']);
         Route::patch('/enabled', [MembershipPlanController::class, 'updateEnabled']);
         Route::patch('/reward-game', [MembershipPlanController::class, 'updateRewardGame']);
     });

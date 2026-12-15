@@ -8,6 +8,20 @@ export interface MembershipPlan {
   fee_sen: number;
   quota_sen: number;
   discount_percent: string;
+  /** ADR-154 2026-12-15 PR 5 addendum, points 9–10: the plan's price in SGD / PHP, minor units. */
+  prices?: MembershipPlanPrice[];
+}
+
+export type AbroadCurrency = "SGD" | "PHP";
+
+export interface MembershipPlanPrice {
+  currency: AbroadCurrency;
+  fee_minor: number;
+  quota_minor: number;
+}
+
+export function updateMembershipPlanPrice(planId: number, currency: AbroadCurrency, values: Omit<MembershipPlanPrice, "currency">) {
+  return apiFetch<MembershipPlanPrice>(`/api/membership-plans/${planId}/prices/${currency}`, { method: "PUT", body: values });
 }
 
 export type UpdateMembershipPlanValues = Pick<MembershipPlan, "name" | "fee_sen" | "quota_sen" | "discount_percent">;

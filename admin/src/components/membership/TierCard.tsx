@@ -13,6 +13,7 @@ import { notify } from "@/components/ui/toast";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import PlanPricesAbroad from "@/components/membership/PlanPricesAbroad";
 import {
   previewMembershipPricing,
   updateMembershipPlan,
@@ -197,6 +198,8 @@ export default function TierCard({ plan, onSaved }: { plan: MembershipPlan; onSa
           <PreviewCard preview={preview} />
         </div>
       )}
+
+      <PlanPricesAbroad plan={plan} onSaved={onSaved} />
 
       {quotaExposure && (
         <p className="mt-3 rounded-lg bg-warning-surface px-3 py-2 text-theme-xs text-warning-ink">
