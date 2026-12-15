@@ -20,7 +20,11 @@ use RuntimeException;
  * every run is idempotent.
  *
  * - HitPay keeps one rate from 06:00 SGT (= MYT) for its whole day, so a
- *   quote is valid from publication until the next 06:00.
+ *   quote is valid from publication until the next 06:00, plus one run
+ *   (`HANDOVER_MINUTES`) so the morning probe's own duration never leaves a
+ *   moment with no quote; the newer quote takes over the moment it is
+ *   published (`FxQuote::current()` picks the latest `valid_from`).
+ * - A source or buffer changed in Middleware is published on the next run.
  * - Probed on every run from 06:00 to 08:00 (HitPay's refresh may land late),
  *   once at 14:00 as a check, and on any run while the day has no quote.
  *   A new row is written only when the rate changed or the day has none.
@@ -33,6 +37,9 @@ final class FxQuotePublisher
     private const CROSS_CHECK_MAX = 0.02;
 
     private const PREVIOUS_MAX = 0.03;
+
+    /** One run of `fx-quote-publish` (every 15 minutes). */
+    private const HANDOVER_MINUTES = 15;
 
     public function __construct(
         private readonly CurrencyRateService $rates,
@@ -67,7 +74,9 @@ final class FxQuotePublisher
         $morning = $minute >= 6 * 60 && $minute < 8 * 60;
         $midday = $minute >= 14 * 60 && $minute < 14 * 60 + 15;
 
-        if ($hasToday && ! $morning && ! $midday) {
+        $settingChanged = $hasToday && ($current->source !== $setting->quote_source || $current->buffer_bps !== $setting->buffer_bps);
+
+        if ($hasToday && ! $morning && ! $midday && ! $settingChanged) {
             return;
         }
 
@@ -75,7 +84,7 @@ final class FxQuotePublisher
         $check = $setting->quote_source === RegionSetting::SOURCE_HITPAY_PROBE ? $this->rates->liveRate('MYR', $currency) : null;
         $this->guard($currency, $rate, $check);
 
-        $changed = ! $hasToday || ! self::same($current->local_per_myr, $rate) || $current->source !== $setting->quote_source;
+        $changed = ! $hasToday || $settingChanged || ! self::same($current->local_per_myr, $rate);
         if ($changed) {
             FxQuote::query()->create([
                 'currency' => $currency,
@@ -84,7 +93,7 @@ final class FxQuotePublisher
                 'cross_check_rate' => $check === null ? null : sprintf('%.10F', $check),
                 'buffer_bps' => $setting->buffer_bps,
                 'valid_from' => $now->utc(),
-                'valid_until' => $dayStart->addDay()->utc(),
+                'valid_until' => $dayStart->addDay()->addMinutes(self::HANDOVER_MINUTES)->utc(),
             ]);
             // ADR-154 2026-12-14 4c addendum, decision 1: the storefront's cached prices follow the new quote.
             NextRevalidation::purge();
