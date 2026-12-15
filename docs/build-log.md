@@ -3752,3 +3752,31 @@ Membership price simulation (read-only on production, 2026-12-15):
 - Launch prices follow the rate (1 MYR = S$0.3107 = ₱15.34, open.er-api 2026-12-14, × 1.01 × 1.005): Santai S$2.20 / S$105 and ₱109 / ₱5,200; Sultan S$6.30 / S$190 and ₱319 / ₱9,400.
 - The ADR's original example (S$19.90 with an S$605 quota) is about 3.2 times Malaysia's exposure.
 
+## 2026-12-15 — ADR-154 PR 5a: vouchers and compensation in the region's currency (§16 items 117 and 227)
+
+Built as designed in ADR-154's 2026-12-15 PR 5 addendum, points 1–6 and 12.
+
+- **Columns** (migration `2026_12_17_100000`): `vouchers.currency` (MYR default), `charge_amount_minor` and `charge_remaining_minor`; `voucher_redemptions.charge_amount_minor` and `charge_restored_minor`. The charge columns are null for MYR. No backfill: every existing voucher is MYR. No `llm_report_*` view reads either table.
+- **`VoucherService` is the one writer.**
+  - `preview()` and `redeem()` take the order's currency, and `assertUsable()` refuses another.
+  - A use takes `Voucher::myrShareOf()` off the MYR book; the use that empties the voucher takes all of it.
+  - A foreign `redeem()` needs the MYR checkout booked and recomputes it under the lock, refusing a difference.
+  - `restore()` takes the voucher's units and the order's MYR share.
+  - `merge()` refuses mixed currencies and sums both books.
+  - `refundInCash()` refuses a foreign voucher. `issue()` refuses a foreign admin voucher.
+- **Checkout:** the blanket refusal of a voucher abroad (PR 4b) is gone. `RegionPrice::book()` books `voucher_discount` at the voucher's carrying MYR (IFRIC 22), with `selling_price` the remainder.
+- **Compensation:** `OrderSettlementService::amounts()` returns both books. No compensation voucher is issued when its local share is 0.
+- **Night Market:** checkout refuses a card on a foreign order.
+- **Messages:** the customer's voucher messages (issued, restored) show the voucher's own currency through `Money::format`, which is the same text as before for MYR.
+- **Alert:** the late-settlement alert names a payout paid short of its charges until its variance is accepted.
+
+Malaysian vouchers behave exactly as before: the MYR identity is covered by a parity test, and the existing voucher, compensation and checkout tests pass unchanged. New tests:
+
+- `ForeignVoucherTest`: carrying MYR, currency refusal, the MYR-required redeem, the uses-sum-to-the-book property over random uses and restores, merge, cash refund, full and partial foreign compensation, Night Market.
+- `VoucherLocalUnitsReadersTest`: only the writer and the customer messages read a voucher's local units.
+- A short-payout case in `GatewayPayoutSyncServiceTest`.
+
+The foreign checkout helpers moved from `RegionCheckoutTest` into `Tests\Support\ForeignCheckout`.
+
+Checks: full backend suite 4991/4991. The local dev DB was migrated. Docker was down, so the MySQL concurrency suite was left to CI.
+
