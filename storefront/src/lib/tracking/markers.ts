@@ -30,7 +30,8 @@ export interface CheckoutMarker {
    * reference and no order payload, so the subscribe response's
    * server-computed figures ride here (ADR-151 decision 7).
    */
-  detail?: { ref: string; valueRm: number; name: string };
+  /** `valueRm` is in `currency`'s major units (MYR when absent: a marker set before ADR-154 5c). */
+  detail?: { ref: string; valueRm: number; currency?: string; name: string };
 }
 
 const PREFIX = "pg_track:";

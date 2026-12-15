@@ -38,14 +38,14 @@ export interface Money {
   display: string;
 }
 
-/** The API's money object, or one built from its old `*_sen` key. Only the catalog still sends both (until PR 7). */
+/** The API's money object, or one built from its old `*_sen` key. The catalog (until PR 7) and membership (until 5c's contract step) still send both. */
 export function moneyOr(money: Money | undefined, sen: number): Money {
   return money ?? { minor: sen, currency: "MYR", display: formatMoney(sen) };
 }
 
 /** A sum or difference of amounts in one currency, written the same way. */
-export function formatIn(currency: string, minor: number): string {
-  return formatMoney(minor, currency in SYMBOL ? (currency as Currency) : "MYR");
+export function formatIn(currency: string, minor: number, options: { compact?: boolean } = {}): string {
+  return formatMoney(minor, currency in SYMBOL ? (currency as Currency) : "MYR", options);
 }
 
 /**

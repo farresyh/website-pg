@@ -23,8 +23,10 @@ export interface PlanEstimate {
 
 export function estimatePlan(plan: MembershipOfferPlan, spendRm: number): PlanEstimate {
   const rate = (plan.realSavingsPercent ?? 0) / 100;
-  const chargeRm = plan.lowestChargeRm;
-  const savingRm = rate >= 1 ? 0 : (Math.min(spendRm * (1 - rate), plan.quotaRm) * rate) / (1 - rate);
+  // In the plan's own currency's major units (the offer's currency; Malaysia until PR 7).
+  const chargeRm = plan.lowestCharge.minor / 100;
+  const quotaRm = plan.quota.minor / 100;
+  const savingRm = rate >= 1 ? 0 : (Math.min(spendRm * (1 - rate), quotaRm) * rate) / (1 - rate);
   const breakEvenRm = rate > 0 ? chargeRm / rate : null;
 
   return {
@@ -32,7 +34,7 @@ export function estimatePlan(plan: MembershipOfferPlan, spendRm: number): PlanEs
     savingRm,
     chargeRm,
     paidRm: spendRm - savingRm + chargeRm,
-    breakEvenRm: breakEvenRm !== null && breakEvenRm * (1 - rate) <= plan.quotaRm ? Math.ceil(breakEvenRm) : null,
+    breakEvenRm: breakEvenRm !== null && breakEvenRm * (1 - rate) <= quotaRm ? Math.ceil(breakEvenRm) : null,
   };
 }
 
@@ -44,9 +46,9 @@ export function comparePlans(plans: MembershipOfferPlan[], spendRm: number): { e
   return { estimates, best: cheapest !== null && cheapest.paidRm < spendRm ? cheapest : null };
 }
 
-/** The hero's "Under N sen a day": the next 5 sen above the cheapest pass's daily fee. */
-export function perDayCeilingSen(feeRm: number): number {
-  return Math.floor((feeRm * 100) / 30 / 5) * 5 + 5;
+/** The hero's "Under N sen a day": the next 5 sen above the cheapest pass's daily fee (minor units). */
+export function perDayCeilingSen(feeMinor: number): number {
+  return Math.floor(feeMinor / 30 / 5) * 5 + 5;
 }
 
 /**

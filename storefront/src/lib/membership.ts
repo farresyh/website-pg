@@ -3,6 +3,7 @@ import { trackingContext } from "@/lib/tracking/track";
 import { apiFetch } from "@/lib/api-client";
 import { parseResponse } from "@/lib/schema-validation";
 import { catalogCache, safeRead } from "@/lib/cache";
+import { moneyOr, type Money } from "@/lib/money";
 
 /**
  * ADR-027's 2026-08-29 addendum, decisions 23/24/25/27 — the
@@ -10,6 +11,14 @@ import { catalogCache, safeRead } from "@/lib/cache";
  * WhatsApp), then the dashboard (status/quota/order history). ADR-044:
  * schemas are the source of truth for wire shapes below.
  */
+
+/**
+ * ADR-154 2026-12-15 PR 5 addendum (5c): every membership amount comes as a
+ * money object in the membership's currency. Optional while the backend also
+ * sends the old `*_sen` key (deploy skew); `moneyOr()` falls back to it.
+ */
+const MoneyWireSchema = z.object({ minor: z.number(), currency: z.string(), display: z.string() });
+const OptionalMoney = MoneyWireSchema.optional();
 
 const VerifyOtpWireSchema = z.object({ token: z.string() });
 
@@ -25,12 +34,13 @@ export function sendOtp(email: string) {
 const MembershipPlanWireSchema = z.object({
   name: z.string(),
   fee_sen: z.number(),
+  fee_money: OptionalMoney,
   discount_percent: z.number(),
 });
 
 export interface MembershipPlan {
   name: string;
-  feeSen: number;
+  fee: Money;
   discountPercent: number;
 }
 
@@ -51,7 +61,7 @@ export async function listPlans(): Promise<MembershipPlan[]> {
       const wire = parseResponse(z.array(MembershipPlanWireSchema), raw, "MembershipPlanWire[]", path);
       return wire.map((plan) => ({
         name: plan.name,
-        feeSen: plan.fee_sen,
+        fee: moneyOr(plan.fee_money, plan.fee_sen),
         discountPercent: plan.discount_percent,
       }));
     },
@@ -68,6 +78,9 @@ const MembershipOfferWireSchema = z.object({
       fee_sen: z.number(),
       lowest_charge_sen: z.number(),
       quota_sen: z.number(),
+      fee_money: OptionalMoney,
+      lowest_charge_money: OptionalMoney,
+      quota_money: OptionalMoney,
       real_savings_percent: z.number().nullable(),
     }),
   ),
@@ -83,10 +96,10 @@ const MembershipOfferWireSchema = z.object({
 export interface MembershipOfferPlan {
   id: number;
   name: string;
-  feeRm: number;
+  fee: Money;
   /** The fee plus the cheapest active payment channel's fee. */
-  lowestChargeRm: number;
-  quotaRm: number;
+  lowestCharge: Money;
+  quota: Money;
   realSavingsPercent: number | null;
 }
 
@@ -115,9 +128,9 @@ export async function getMembershipOffer(): Promise<MembershipOffer | null> {
         plans: wire.plans.map((plan) => ({
           id: plan.id,
           name: plan.name,
-          feeRm: plan.fee_sen / 100,
-          lowestChargeRm: plan.lowest_charge_sen / 100,
-          quotaRm: plan.quota_sen / 100,
+          fee: moneyOr(plan.fee_money, plan.fee_sen),
+          lowestCharge: moneyOr(plan.lowest_charge_money, plan.lowest_charge_sen),
+          quota: moneyOr(plan.quota_money, plan.quota_sen),
           // A package priced under its own markup rule could read negative; a plan never adds to the price.
           realSavingsPercent: plan.real_savings_percent === null ? null : Math.max(0, plan.real_savings_percent),
         })),
@@ -144,6 +157,7 @@ const MembershipWireSchema = z.object({
   expires_at: z.string(),
   cycle_started_at: z.string(),
   quota_remaining_sen: z.number(),
+  quota_remaining_money: OptionalMoney,
   // ADR-027 2026-12-07 addendum; optional for deploy skew.
   quota_resets_at: z.string().nullable().optional().default(null),
   // Optional so a storefront deployed before the backend still parses /me (deploy skew).
@@ -158,6 +172,7 @@ const OrderHistoryRowWireSchema = z.object({
   game: z.object({ name: z.string(), slug: z.string() }).nullable(),
   package_name: z.string().nullable(),
   final_amount: z.number(),
+  final_amount_money: OptionalMoney,
   payment_status: z.string(),
   delivery_status: z.string(),
   created_at: z.string().nullable(),
@@ -174,13 +189,24 @@ export interface MembershipDashboard {
   status: string;
   expiresAt: string;
   cycleStartedAt: string;
-  quotaRemainingRm: number;
+  /** In the membership's own currency (the region it was bought in). */
+  quotaRemaining: Money;
   /** When the cycle reset refills the quota. */
   quotaResetsAt: string | null;
   whatsappReminder: MembershipWhatsAppReminderState;
 }
 
 /** ADR-068 2026-11-29 addendum: the code is present only while an opt-in is possible and not on. */
+/**
+ * The quota a checkout can price against, in ringgit, or null. The checkout
+ * sells in Malaysia until PR 7, and a membership works only in its own
+ * region (ADR-154 2026-12-15 PR 5 addendum, point 8), so a quota held in
+ * another currency is not shown there.
+ */
+export function checkoutQuotaRm(membership: MembershipDashboard | null | undefined): number | null {
+  return membership && membership.quotaRemaining.currency === "MYR" ? membership.quotaRemaining.minor / 100 : null;
+}
+
 export interface MembershipWhatsAppReminderState {
   available: boolean;
   on: boolean;
@@ -191,7 +217,7 @@ export interface MembershipOrderHistoryRow {
   orderNumber: string;
   gameName: string | null;
   packageName: string | null;
-  finalAmountRm: number;
+  finalAmount: Money;
   paymentStatus: string;
   deliveryStatus: string;
   createdAt: string | null;
@@ -228,7 +254,7 @@ export async function getMe(token: string): Promise<MembershipMe> {
             status: wire.membership.status,
             expiresAt: wire.membership.expires_at,
             cycleStartedAt: wire.membership.cycle_started_at,
-            quotaRemainingRm: wire.membership.quota_remaining_sen / 100,
+            quotaRemaining: moneyOr(wire.membership.quota_remaining_money, wire.membership.quota_remaining_sen),
             quotaResetsAt: wire.membership.quota_resets_at,
             whatsappReminder: {
               available: wire.membership.whatsapp_reminder.available,
@@ -241,7 +267,7 @@ export async function getMe(token: string): Promise<MembershipMe> {
       orderNumber: row.order_number,
       gameName: row.game?.name ?? null,
       packageName: row.package_name,
-      finalAmountRm: row.final_amount / 100,
+      finalAmount: moneyOr(row.final_amount_money, row.final_amount),
       paymentStatus: row.payment_status,
       deliveryStatus: row.delivery_status,
       createdAt: row.created_at,
@@ -260,6 +286,8 @@ const SubscribePlanWireSchema = z.object({
   name: z.string(),
   fee_sen: z.number(),
   quota_sen: z.number(),
+  fee_money: OptionalMoney,
+  quota_money: OptionalMoney,
   discount_percent: z.number(),
   // 2026-09-20 addendum: the real price-level savings against a real
   // catalog package — never show discount_percent (a "% cut off markup"
@@ -279,8 +307,8 @@ export type SubscribeRelation = z.infer<typeof SubscribePlanWireSchema>["relatio
 export interface SubscribePlan {
   id: number;
   name: string;
-  feeRm: number;
-  quotaRm: number;
+  fee: Money;
+  quota: Money;
   discountPercent: number;
   realSavingsPercent: number | null;
   relation: SubscribeRelation;
@@ -299,8 +327,8 @@ export async function getSubscribeOptions(token: string): Promise<SubscribeOptio
     plans: wire.plans.map((plan) => ({
       id: plan.id,
       name: plan.name,
-      feeRm: plan.fee_sen / 100,
-      quotaRm: plan.quota_sen / 100,
+      fee: moneyOr(plan.fee_money, plan.fee_sen),
+      quota: moneyOr(plan.quota_money, plan.quota_sen),
       discountPercent: plan.discount_percent,
       realSavingsPercent: plan.real_savings_percent,
       relation: plan.relation,
@@ -313,13 +341,15 @@ const SubscribeWireSchema = z.object({
   checkout_url: z.string().nullable(),
   fee_sen: z.number(),
   total_charged_sen: z.number(),
+  fee_money: OptionalMoney,
+  total_charged_money: OptionalMoney,
 });
 
 export interface SubscribeResult {
   subscriptionNumber: string;
   checkoutUrl: string | null;
-  feeRm: number;
-  totalChargedRm: number;
+  fee: Money;
+  totalCharged: Money;
 }
 
 /**
@@ -354,7 +384,7 @@ export async function subscribe(
   return {
     subscriptionNumber: wire.subscription_number,
     checkoutUrl: wire.checkout_url,
-    feeRm: wire.fee_sen / 100,
-    totalChargedRm: wire.total_charged_sen / 100,
+    fee: moneyOr(wire.fee_money, wire.fee_sen),
+    totalCharged: moneyOr(wire.total_charged_money, wire.total_charged_sen),
   };
 }

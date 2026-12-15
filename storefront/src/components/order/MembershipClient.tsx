@@ -15,7 +15,6 @@ import OtpInput from "@/components/order/OtpInput";
 import MembershipLanding from "@/components/order/MembershipLanding";
 import MembershipSubscribe from "@/components/order/MembershipSubscribe";
 import MembershipWhatsAppReminder from "@/components/order/MembershipWhatsAppReminder";
-import { formatMoney, toMinor } from "@/lib/money";
 
 const POST_PAYMENT_POLL_MS = 3_000;
 const POST_PAYMENT_POLL_MAX = 10; // ~30s before we tell them to check their email
@@ -85,6 +84,7 @@ export default function MembershipClient({ paymentsEnabled = true, offer }: { pa
       name: "purchase",
       item: { gameSlug: "membership", gameName: "Membership", packageName: marker.detail.name, kind: "membership" },
       valueRm: marker.detail.valueRm,
+      currency: marker.detail.currency,
       coupon: null,
       orderNumber: marker.detail.ref,
     });
@@ -197,7 +197,7 @@ export default function MembershipClient({ paymentsEnabled = true, offer }: { pa
           {chosenPlan ? `Subscribe to ${chosenPlan.name}` : "Membership"}
         </h1>
         <p className="mb-6 text-sm text-on-surface-variant">
-          {chosenPlan && `${formatMoney(toMinor(chosenPlan.feeRm))} for 30 days. `}
+          {chosenPlan && `${chosenPlan.fee.display} for 30 days. `}
           Enter your email, and we&apos;ll send a code to verify it&apos;s you.
         </p>
         <form onSubmit={handleSendCode} className="flex flex-col gap-3">
@@ -309,7 +309,7 @@ export default function MembershipClient({ paymentsEnabled = true, offer }: { pa
           </div>
           <div className="w-full border-t-2 border-ink pt-4 md:w-auto md:border-l-2 md:border-t-0 md:pl-6 md:pt-0 md:text-right">
             <p className="font-display text-[11px] font-bold uppercase tracking-widest text-outline">Quota Remaining</p>
-            <p className="font-mono text-price font-bold">{formatMoney(toMinor(dashboard.membership.quotaRemainingRm))}</p>
+            <p className="font-mono text-price font-bold">{dashboard.membership.quotaRemaining.display}</p>
             <p className="mt-2 font-display text-[11px] font-bold uppercase tracking-widest text-outline">Renews / Expires</p>
             <p className="text-sm font-semibold">{new Date(dashboard.membership.expiresAt).toLocaleDateString()}</p>
           </div>
@@ -377,7 +377,7 @@ export default function MembershipClient({ paymentsEnabled = true, offer }: { pa
                       {order.packageName ? <span className="text-on-surface-variant"> · {order.packageName}</span> : null}
                     </td>
                     <td className="whitespace-nowrap p-4 font-mono text-[12px] text-on-surface-variant">{order.orderNumber}</td>
-                    <td className="p-4 text-right font-mono font-bold">{formatMoney(toMinor(order.finalAmountRm))}</td>
+                    <td className="p-4 text-right font-mono font-bold">{order.finalAmount.display}</td>
                     <td className="p-4 text-center">
                       <StatusBadge
                         type={order.paymentStatus === "paid" ? "delivery" : "payment"}
