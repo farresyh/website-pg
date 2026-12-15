@@ -6,6 +6,8 @@ use App\Models\AccountingPeriodClose;
 use App\Models\AdminUser;
 use App\Models\FxQuote;
 use App\Models\GatewayPayout;
+use App\Models\MembershipCheckoutAttempt;
+use App\Models\MembershipPlan;
 use App\Models\Order;
 use App\Models\PaymentGateway;
 use App\Models\PaymentSettlement;
@@ -259,6 +261,28 @@ class GatewayPayoutSyncServiceTest extends TestCase
         $this->service()->sync('hitpay');
 
         $this->assertSame(2, SettledTransaction::query()->count());
+    }
+
+    /** ADR-154 2026-12-15 PR 5 addendum, point 11: a foreign membership attempt carries its quote, so its conversion is checked too. */
+    public function test_a_foreign_membership_payment_beyond_the_buffer_is_alerted(): void
+    {
+        $quote = $this->sgdOrder('sg1')->fx_quote_id;
+        MembershipCheckoutAttempt::query()->create([
+            'affiliate_id' => $this->primaryAffiliate()->id, 'email' => 'm@example.com',
+            'membership_plan_id' => MembershipPlan::query()->value('id'),
+            'region' => 'SG', 'currency' => 'SGD', 'fx_quote_id' => $quote, 'fx_rate' => '0.3111000000',
+            'fee_sen' => 1016, 'total_charged_sen' => 1080, 'charge_fee_minor' => 316, 'charge_amount_minor' => 336,
+            'channel_code' => 'paynow_m', 'gateway' => 'hitpay', 'payment_ref' => 'sgm',
+            'subscription_number' => 'MS-SG0001', 'idempotency_key' => 'idem-sgm', 'status' => 'paid',
+        ]);
+        $this->payout('p1', 20.89, '2026-12-07T09:30:00+08:00', '2026-12-08');
+        $this->charges['p1'] = [[$this->sgdCharge('c1', 'sg1', 3.36, 10.69, 0.10), $this->sgdCharge('c2', 'sgm', 3.36, 10.40, 0.10)]];
+        $this->mock(BackupFailureAlerter::class)->shouldReceive('alert')->once()
+            ->withArgs(fn (string $context, string $message, string $area) => $area === 'FX' && str_contains($message, 'MS-SG0001') && ! str_contains($message, 'PG-sg1'));
+
+        $this->service()->sync('hitpay');
+
+        $this->assertSame(2, SettledTransaction::query()->whereNotNull('matched_id')->count());
     }
 
     public function test_a_paid_payout_is_recorded_once_on_its_arrival_date_from_every_charge_page(): void

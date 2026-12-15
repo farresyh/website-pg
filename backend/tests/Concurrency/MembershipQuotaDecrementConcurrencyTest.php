@@ -31,6 +31,22 @@ class MembershipQuotaDecrementConcurrencyTest extends TestCase
 
     public function test_only_one_of_two_simultaneous_decrements_from_two_orders_succeeds_when_combined_amount_exceeds_remaining(): void
     {
+        $this->race(1000, 700, 0, 300);
+    }
+
+    /**
+     * ADR-154 2026-12-15 PR 5 addendum, point 7: a foreign debit may take the
+     * rest of a quota it exceeds by less than a step (₱1 = 100 minor, so 99).
+     * Both orders are within it alone; only one can win it, and the quota
+     * never goes below zero.
+     */
+    public function test_one_quota_is_spent_once_by_two_foreign_orders_within_the_step(): void
+    {
+        $this->race(100, 150, 99, 0);
+    }
+
+    private function race(int $quota, int $amount, int $maxShortfall, int $left): void
+    {
         $plan = MembershipPlan::query()->where('name', 'Tier 2')->firstOrFail();
         $membership = Membership::query()->create([
             'affiliate_id' => $this->primaryAffiliate()->id,
@@ -38,7 +54,7 @@ class MembershipQuotaDecrementConcurrencyTest extends TestCase
             'membership_plan_id' => $plan->id,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => 1000,
+            'quota_remaining_sen' => $quota,
             'expires_at' => now()->addDays(20),
         ]);
 
@@ -60,7 +76,7 @@ class MembershipQuotaDecrementConcurrencyTest extends TestCase
 
         $command = fn (int $orderId, string $resultFile) => [
             PHP_BINARY, 'artisan', 'app:membership-test-quota-decrement',
-            (string) $membership->id, (string) $orderId, '700', $resultFile,
+            (string) $membership->id, (string) $orderId, (string) $amount, $resultFile, (string) $maxShortfall,
         ];
 
         $processA = Process::path(base_path())->env($env)->start($command($orderA->id, $resultFileA));
@@ -82,7 +98,7 @@ class MembershipQuotaDecrementConcurrencyTest extends TestCase
         $this->assertCount(1, $successes, 'Expected exactly one success, got: '.json_encode($outcomes));
         $this->assertCount(1, $failures, 'Expected exactly one failure, got: '.json_encode($outcomes));
 
-        $this->assertSame(300, $membership->fresh()->quota_remaining_sen);
+        $this->assertSame($left, $membership->fresh()->quota_remaining_sen);
     }
 
     private function order(string $orderNumber): Order
