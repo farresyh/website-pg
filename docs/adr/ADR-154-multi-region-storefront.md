@@ -418,3 +418,32 @@ The founder settled four points (2026-12-15): only owned brands may switch a reg
 **Gate before opening.** No brand switches a region on until the lawyer has checked the region clauses (decision 29): the legal pages are one text for every region today.
 
 **Build:** PR 7a, backend (points 1–10); PR 7b, storefront (points 11–17). 7a alone changes nothing a customer sees: with no header every request is Malaysia.
+
+### 2026-12-16 addendum — PR 7b: the storefront's region, stress-tested
+
+Before any 7b code, three read-only forks traced the storefront (routing, proxy, cache and SEO; links and navigation; money on screen) against the PR 7 addendum's points 11–17. The design held; these points refine it. The founder settled points 15 and 16 (2026-12-16). **Status: Accepted.**
+
+**Split.** 7b-1 carries the region through the storefront (points 1–10 here; no money on screen changes). 7b-2 carries the money (points 11–17). With a region switched on, 7b-1 alone would show ringgit on `/sg` (point 11), so both ship before any region opens; the lawyer gate already forces that.
+
+**7b-1, the region on every path**
+
+1. **One pure module, `lib/region.ts`**, shared by `proxy.ts`, `apiFetch`, the links and SEO: the prefix match is strict (`^/(sg|ph)(?=/|$)`, lower case), so `/sgame` or `/phone` never match; `/SG` is a 404. A prefixed path whose rest is not a page (`api`, `_next`, `sitemap.xml`, `robots.txt`, `llms.txt`, the icon) is a 404: a brand has one sitemap, robots and llms file, at the root.
+2. **`apiFetch` sends the region on every read**, `X-Storefront-Region` plus a `__region` partition beside `__brand`. On the server it reads the header `proxy.ts` set; in the browser it reads `window.location.pathname` through the same module (a fetch, not a render). A read may name its region explicitly (the sitemap). The cached branding therefore partitions per region, which the region-aware capabilities need.
+3. **The branding fallback keeps the request's region**, closed: a backend blip under `/sg` never renders Malaysian chrome.
+4. **The order carries its region.** `CustomerOrderPayload` gains `region` from the record; the order status page has no prefix (point 10 of the PR 7 addendum), so Try Again and every link the status page builds use the order's region, never the URL's or the currency's.
+5. **The region verdict is the host verdict's call**: `/api/catalog/storefront-status` with both headers, cached per host and region, telling the two coded 404s apart; primary hosts skip only the host part. A backend failure fails open, as the host check does: every API call refuses a region the brand does not sell anyway.
+6. **Active state reads `useRegionPathname()`**, the path without its prefix, so the server and the browser agree after a rewrite. Lint blocks `next/link`, `useRouter` and `usePathname` outside the link seam (tracking keeps the real URL).
+7. **`Button` renders `RegionLink`**, so admin-entered hrefs (hero slides) are prefixed without a second path. The prefixer skips external schemes, anchors, query-only links, an already-prefixed path and `/order/status/*`.
+8. **A link never crosses regions softly.** The root layout's region may survive a client navigation across the rewrite; the only cross-region link (the popup, 7b-2) is a full load.
+9. **The sitemap reads each of the brand's regions explicitly** and lists each region's own pages (login games are hidden abroad, Joki and Night Market are Malaysia's). `hreflang` lists only the regions where the page exists: the game payload gains `regions` from the backend's own rule, so `Region::sells` is never re-encoded in TypeScript.
+10. **Absolute URLs go through one function** (canonical, `og:url`, the order page's JSON-LD). Root-only files stay unprefixed (llms, robots, the Organization's `url`, the WhatsApp host, the track-order return).
+
+**7b-2, the money on screen**
+
+11. **A missing price is no price.** The catalog and hero wire schemas drop every `*_sen` key and make `*_money` nullable, so a leftover reader is a type error. `moneyOr()`, `priceRm` and `memberPriceRm` are deleted; with no price the card shows none and Buy is disabled.
+12. **`formatMoney()` takes its currency**, with no default; Malaysia-only screens (Joki, Night Market, the reseller price list) pass `MYR` by name.
+13. **The member quota through `applicableQuota(membership, currency)`**, a `Money` or null; the `*Rm` props through the order form go.
+14. **The method picker asks the server.** The total preview returns, per offered method, whether it fits and its fee as money, from the same `CheckoutTotalService` calculation as checkout; the storefront computes no fee or maximum (ORD-9). With none left it shows the region's smallest minimum and disables Buy.
+15. **Thresholds are MYR, converted (founder).** The savings badge's RM100 is converted into the region's currency through `Presentment`, not "100 of any currency": PHP is worth less than MYR and SGD more. The same holds for Indonesia later.
+16. **The membership calculator's spend picks are MYR, converted and rounded (founder, on Claude's recommendation)**: the backend converts the MYR picks through `Presentment` and rounds them to a readable step (an illustration, not a charge), so a new region needs no new numbers.
+17. **Tracking, JSON-LD, BuyerPromo and the phone default read the money's own currency** or the region's country; pixel and `add_to_cart` values are the money in major units.
