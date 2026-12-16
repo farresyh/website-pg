@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Dialog,
   DialogPortal,
@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { SimpleSelect } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import type { AffiliateRow, AffiliateTier } from "@/lib/affiliates";
+import { listReportRegions, type ReportRegion } from "@/lib/reports";
 import { Textarea } from "@/components/ui/textarea";
 
 export interface AffiliateFormSubmitValues {
@@ -33,6 +34,7 @@ export interface AffiliateFormSubmitValues {
   membership_enabled: boolean;
   joki_enabled: boolean;
   night_market_enabled: boolean;
+  regions: string[];
   tier_id: number | null;
   user_name: string;
   user_email: string;
@@ -60,6 +62,14 @@ function Fields({ onClose, onSubmit, editing, tiers }: Omit<Props, "isOpen">) {
   const [membershipEnabled, setMembershipEnabled] = useState(editing?.membership_enabled ?? false);
   const [jokiEnabled, setJokiEnabled] = useState(editing?.joki_enabled ?? false);
   const [nightMarketEnabled, setNightMarketEnabled] = useState(editing?.night_market_enabled ?? false);
+  // ADR-154 decision 2: the regions abroad come from the backend's Region enum, never a list here.
+  const [regions, setRegions] = useState<string[]>(editing?.regions ?? []);
+  const [abroad, setAbroad] = useState<ReportRegion[]>([]);
+  useEffect(() => {
+    listReportRegions()
+      .then((all) => setAbroad(all.filter((r) => r.currency !== "MYR")))
+      .catch(() => setAbroad([]));
+  }, []);
   const [tierId, setTierId] = useState<string>("");
   const [userName, setUserName] = useState("");
   const [userEmail, setUserEmail] = useState("");
@@ -121,6 +131,7 @@ function Fields({ onClose, onSubmit, editing, tiers }: Omit<Props, "isOpen">) {
         membership_enabled: isOwned && membershipEnabled,
         joki_enabled: isOwned && jokiEnabled,
         night_market_enabled: isOwned && nightMarketEnabled,
+        regions: isOwned ? regions : [],
         tier_id: isOwned || tierId === "" ? null : Number(tierId),
         user_name: userName,
         user_email: userEmail,
@@ -209,6 +220,7 @@ function Fields({ onClose, onSubmit, editing, tiers }: Omit<Props, "isOpen">) {
                   setMembershipEnabled(false);
                   setJokiEnabled(false);
                   setNightMarketEnabled(false);
+                  setRegions([]);
                 }
               }}
             />
@@ -237,6 +249,26 @@ function Fields({ onClose, onSubmit, editing, tiers }: Omit<Props, "isOpen">) {
               Run Night Market on this storefront
               <span className="text-theme-xs text-ink-subtle">(also needs the Night Market switch on, Settings → Night Market)</span>
             </label>
+          )}
+          {isOwned && abroad.length > 0 && (
+            <fieldset className="mt-3">
+              <legend className="text-theme-sm text-ink">Sell abroad</legend>
+              {abroad.map((r) => (
+                <label key={r.region} className="mt-2 flex items-center gap-2 text-theme-sm text-ink">
+                  <input
+                    type="checkbox"
+                    className="accent-cyan-600"
+                    checked={regions.includes(r.region)}
+                    onChange={(e) => setRegions((current) => (e.target.checked ? [...current, r.region] : current.filter((code) => code !== r.region)))}
+                  />
+                  {r.label} ({r.currency})
+                  <span className="text-theme-xs text-ink-subtle">at /{r.region.toLowerCase()}</span>
+                </label>
+              ))}
+              <p className="mt-2 text-theme-xs text-ink-muted">
+                A region opens its storefront at once; it sells only while its daily rate is published. Switch it on after the lawyer has checked the region clauses in the legal pages.
+              </p>
+            </fieldset>
           )}
           {isOwned && !membershipEnabled && (
             <p className="mt-2 rounded-lg bg-warning-surface px-3 py-2 text-theme-xs text-warning-ink">

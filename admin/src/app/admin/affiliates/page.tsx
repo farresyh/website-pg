@@ -148,6 +148,7 @@ export default function AffiliatesPage() {
       membership_enabled: values.membership_enabled,
       joki_enabled: values.joki_enabled,
       night_market_enabled: values.night_market_enabled,
+      regions: values.regions,
     });
     notify.success("Affiliate updated");
     setFormOpen(false);
