@@ -20,12 +20,8 @@ class UpdateSeoSettingsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            // ADR-120: these four are central, so every brand renders them (`SharedBrandText`).
-            'default_meta_title' => ['nullable', 'string', 'max:70', new SharedBrandText],
-            'default_meta_description' => ['nullable', 'string', 'max:160', new SharedBrandText],
+            ...self::textRules(),
             'default_og_image' => ['nullable', 'string', 'max:2048'],
-            'meta_title_template' => ['nullable', 'string', 'max:255', new SharedBrandText],
-            'meta_description_template' => ['nullable', 'string', 'max:500', new SharedBrandText],
             // ADR-151 decision 4: the same rule the portal uses.
             'ga_measurement_id' => ['nullable', new PixelId],
             'fb_pixel_id' => ['nullable', new PixelId],
@@ -38,6 +34,23 @@ class UpdateSeoSettingsRequest extends FormRequest
             // per-bot, see that migration's own doc comment for why.
             'crawler_default_disallow_paths' => ['nullable', 'array'],
             'crawler_default_disallow_paths.*' => ['string', 'starts_with:/'],
+        ];
+    }
+
+    /**
+     * ADR-120: the four text fields are central, so every brand renders them
+     * (`SharedBrandText`). The one set of rules for Malaysia's and each foreign
+     * region's text (ADR-154 PR 7b-3 addendum), so the limits never drift.
+     *
+     * @return array<string, mixed>
+     */
+    public static function textRules(): array
+    {
+        return [
+            'default_meta_title' => ['nullable', 'string', 'max:70', new SharedBrandText],
+            'default_meta_description' => ['nullable', 'string', 'max:160', new SharedBrandText],
+            'meta_title_template' => ['nullable', 'string', 'max:255', new SharedBrandText],
+            'meta_description_template' => ['nullable', 'string', 'max:500', new SharedBrandText],
         ];
     }
 }

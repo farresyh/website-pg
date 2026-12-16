@@ -4,9 +4,11 @@ namespace Tests\Feature\Http\Controllers;
 
 use App\Http\Controllers\SeoController;
 use App\Models\Affiliate;
+use App\Models\AffiliateDomain;
 use App\Models\AffiliateSeoSettings;
 use App\Models\CrawlerRule;
 use App\Models\Redirect;
+use App\Services\Affiliate\AffiliateDomainStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
@@ -140,13 +142,13 @@ class SeoControllerTest extends TestCase
     public function test_forget_cache_clears_settings_and_redirects_but_not_robots(): void
     {
         $affiliate = $this->primaryAffiliate();
-        Cache::put("catalog.public.seo.{$affiliate->id}", ['stale' => true], 60);
+        Cache::put("catalog.public.seo.{$affiliate->id}.MY", ['stale' => true], 60);
         Cache::put("catalog.public.redirects.{$affiliate->id}", ['stale' => true], 60);
         Cache::put('catalog.public.crawler_rules', ['stale' => true], 60);
 
         SeoController::forgetCache($affiliate->id);
 
-        $this->assertFalse(Cache::has("catalog.public.seo.{$affiliate->id}"));
+        $this->assertFalse(Cache::has("catalog.public.seo.{$affiliate->id}.MY"));
         $this->assertFalse(Cache::has("catalog.public.redirects.{$affiliate->id}"));
         $this->assertTrue(Cache::has('catalog.public.crawler_rules'));
     }
@@ -171,7 +173,7 @@ class SeoControllerTest extends TestCase
             'fb_pixel_id' => 'PRIMARY_FB_PIXEL',
         ]);
 
-        $affiliate = \App\Models\Affiliate::query()->create([
+        $affiliate = Affiliate::query()->create([
             'business_name' => 'FixFast',
             'is_primary' => false,
             'status' => 'active',
@@ -181,10 +183,10 @@ class SeoControllerTest extends TestCase
             'affiliate_id' => $affiliate->id,
             'fb_pixel_id' => 'FIXFAST_FB_PIXEL',
         ]);
-        \App\Models\AffiliateDomain::query()->create([
+        AffiliateDomain::query()->create([
             'affiliate_id' => $affiliate->id,
             'hostname' => 'fixfastapp.com',
-            'status' => \App\Services\Affiliate\AffiliateDomainStatus::Active,
+            'status' => AffiliateDomainStatus::Active,
         ]);
 
         $response = $this->withHeaders(['X-Storefront-Host' => 'fixfastapp.com'])
@@ -196,6 +198,7 @@ class SeoControllerTest extends TestCase
         $this->assertSame('PekanGame — Top Up', $response->json('default_meta_title'));
         $this->assertSame('FIXFAST_FB_PIXEL', $response->json('fb_pixel_id'));
     }
+
     /**
      * An OG image is a picture, not a {store_name} template: the primary's
      * PekanGame-branded image must never be served on a whitelabel brand.
@@ -213,10 +216,10 @@ class SeoControllerTest extends TestCase
         $withoutOwn = Affiliate::query()->create(['business_name' => 'Ohaha', 'is_primary' => null, 'status' => 'active', 'markup_pct' => 0]);
 
         foreach ([[$withOwn, 'fixfastapp.com'], [$withoutOwn, 'ohahastore.com']] as [$affiliate, $host]) {
-            \App\Models\AffiliateDomain::query()->create([
+            AffiliateDomain::query()->create([
                 'affiliate_id' => $affiliate->id,
                 'hostname' => $host,
-                'status' => \App\Services\Affiliate\AffiliateDomainStatus::Active,
+                'status' => AffiliateDomainStatus::Active,
             ]);
         }
 
