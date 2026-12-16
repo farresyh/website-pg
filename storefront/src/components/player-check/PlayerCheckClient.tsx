@@ -2,7 +2,7 @@
 
 import Script from "next/script";
 import Image from "next/image";
-import Link from "next/link";
+import RegionLink from "@/components/RegionLink";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle, WarningCircle, XCircle, Hourglass, ArrowRight } from "@phosphor-icons/react/dist/ssr";
 import PlaceholderTile from "@/components/ui/PlaceholderTile";
@@ -264,7 +264,7 @@ export function FamilyCards({ families }: { families: PlayerCheckFamily[] }) {
   return (
     <nav aria-label="Choose a game" className="flex flex-wrap justify-center gap-4">
       {families.map((f) => (
-        <Link
+        <RegionLink
           key={f.slug}
           href={`/check-id/${f.slug}`}
           className="group flex w-[calc(50%-0.5rem)] flex-col lg:w-[calc(25%-0.75rem)] overflow-hidden rounded-lg border-2 border-ink bg-surface-container-lowest neo neo-hover transition-all"
@@ -285,7 +285,7 @@ export function FamilyCards({ families }: { families: PlayerCheckFamily[] }) {
               </span>
             </div>
           </div>
-        </Link>
+        </RegionLink>
       ))}
     </nav>
   );
@@ -296,7 +296,7 @@ export function FamilyTiles({ families, activeSlug }: { families: PlayerCheckFam
   return (
     <nav aria-label="Choose a game" className="grid grid-cols-3 gap-2 sm:grid-cols-5">
       {families.map((f) => (
-        <Link
+        <RegionLink
           key={f.slug}
           href={`/check-id/${f.slug}`}
           aria-current={f.slug === activeSlug ? "page" : undefined}
@@ -312,7 +312,7 @@ export function FamilyTiles({ families, activeSlug }: { families: PlayerCheckFam
             )}
           </span>
           <span className="line-clamp-2 font-display text-[11px] font-bold leading-tight">{f.name}</span>
-        </Link>
+        </RegionLink>
       ))}
     </nav>
   );

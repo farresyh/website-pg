@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { useRegionRouter } from "@/components/RegionLink";
 import { ApiError } from "@/lib/api-client";
 import {
   validatePlayer,
@@ -78,7 +79,7 @@ export default function OrderForm({
   ssrMembershipToken = null,
   paymentsEnabled = true,
 }: OrderFormProps) {
-  const router = useRouter();
+  const router = useRegionRouter();
   const membershipToken = useMembershipToken();
 
   // ADR-055 (bug fix, 2026-08-30) + ADR-071 PR2b: the `packages` prop is

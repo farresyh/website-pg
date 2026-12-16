@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { apiFetch } from "@/lib/api-client";
+import { apiFetch, requestRegion } from "@/lib/api-client";
+import { REGIONS, isRegionCode, type RegionCode } from "@/lib/region";
+import type { Currency } from "@/lib/money";
 import { parseResponse } from "@/lib/schema-validation";
 import { catalogCache, safeRead } from "@/lib/cache";
 import { SITE_URL } from "@/lib/site";
@@ -74,6 +76,10 @@ const BrandingWireSchema = z.object({
   // Settings → Platform: the delivery promise and the WhatsApp team's hours, the same on every brand.
   delivery_estimate: z.string().optional(),
   support_hours: z.string().nullable().optional(),
+  // ADR-154 2026-12-16 PR 7 addendum, points 4 and 13: the request's region and
+  // every region the brand sells in. Optional so an older backend parses (Malaysia).
+  region: z.object({ code: z.string(), open: z.boolean() }).optional(),
+  regions: z.array(z.string()).optional(),
 });
 
 export interface BrandCapabilities {
@@ -116,6 +122,10 @@ export interface Branding {
   deliveryEstimate: string | null;
   /** When the WhatsApp team answers, e.g. "11am – 2am daily", or null when not set. */
   supportHours: string | null;
+  /** The region this page is for; `open` false shows no price (ADR-154 PR 7 addendum, point 4). */
+  region: { code: RegionCode; currency: Currency; open: boolean };
+  /** Every region the brand sells in, Malaysia first: hreflang, the sitemap and the popup read it. */
+  regions: RegionCode[];
 }
 
 const BRANDING_FALLBACK: Branding = {
@@ -136,6 +146,8 @@ const BRANDING_FALLBACK: Branding = {
   capabilities: NO_CAPABILITIES,
   deliveryEstimate: null,
   supportHours: null,
+  region: { code: "MY", currency: "MYR", open: true },
+  regions: ["MY"],
 };
 
 /**
@@ -144,13 +156,15 @@ const BRANDING_FALLBACK: Branding = {
  * admin branding save by the PR2 webhook). The fallback keeps a
  * backend blip — or a backend-less CI build — from throwing.
  */
-export async function getBranding(): Promise<Branding> {
+/** `region` reads another region than the request's (the sitemap lists each). */
+export async function getBranding(region?: RegionCode): Promise<Branding> {
   const path = "/api/catalog/branding";
   return safeRead(
     "getBranding",
     async () => {
-      const raw = await apiFetch<unknown>(path, { next: catalogCache });
+      const raw = await apiFetch<unknown>(path, { next: catalogCache, region });
       const wire = parseResponse(BrandingWireSchema, raw, "BrandingWire", path);
+      const code = isRegionCode(wire.region?.code) ? wire.region.code : "MY";
       return {
         storeName: wire.store_name,
         canonicalOrigin: (wire.canonical_origin ?? SITE_URL).replace(/\/+$/, ""),
@@ -178,10 +192,21 @@ export async function getBranding(): Promise<Branding> {
           : NO_CAPABILITIES,
         deliveryEstimate: wire.delivery_estimate?.trim() || null,
         supportHours: wire.support_hours?.trim() || null,
+        region: { code, currency: REGIONS[code].currency, open: wire.region?.open ?? true },
+        regions: (wire.regions ?? ["MY"]).filter(isRegionCode),
       };
     },
-    BRANDING_FALLBACK,
+    await brandingFallback(region),
   );
+}
+
+/**
+ * A backend blip keeps the page's own region, closed: `/sg` never renders
+ * Malaysia's chrome (ADR-154 2026-12-16 PR 7b addendum, point 3).
+ */
+async function brandingFallback(region?: RegionCode): Promise<Branding> {
+  const code = region ?? (await requestRegion());
+  return { ...BRANDING_FALLBACK, region: { code, currency: REGIONS[code].currency, open: code === "MY" }, regions: [...new Set<RegionCode>(["MY", code])] };
 }
 
 export type LegalPage = "terms" | "privacy" | "about-us" | "refund-policy";

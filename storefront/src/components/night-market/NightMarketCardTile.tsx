@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import RegionLink from "@/components/RegionLink";
 import { Moon } from "@phosphor-icons/react/dist/ssr";
 import type { NightMarketCard } from "@/lib/night-market";
 import { cardBadge, cardReason } from "@/lib/night-market-display";
@@ -77,11 +77,11 @@ function CardAction({ card }: { card: NightMarketCard }) {
   if (!card.buyable) return <span className={`${base} bg-surface-container text-[11px] text-on-surface-variant`}>No longer available</span>;
 
   return (
-    <Link
+    <RegionLink
       href={`/order/${card.game.slug}?nm_card=${card.id}&package=${card.package.id}`}
       className={`${base} bg-warning text-on-warning neo-sm active:translate-x-px active:translate-y-px`}
     >
       Buy
-    </Link>
+    </RegionLink>
   );
 }

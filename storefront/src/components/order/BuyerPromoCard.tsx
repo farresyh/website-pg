@@ -20,7 +20,8 @@ function opensLabel(iso: string): string {
  * delivered Standard-price order. Every number is the backend's
  * (`BuyerPromo`), never client math (ORD-9).
  */
-export default function BuyerPromoCard({ promo }: { promo: BuyerPromo }) {
+/** `membershipHref` is in the order's region: the status page has no prefix (ADR-154 PR 7b addendum, point 4). */
+export default function BuyerPromoCard({ promo, membershipHref }: { promo: BuyerPromo; membershipHref: string }) {
   const { membership, night_market: nightMarket } = promo;
 
   return (
@@ -42,7 +43,7 @@ export default function BuyerPromoCard({ promo }: { promo: BuyerPromo }) {
           <p className="mt-1.5 text-[12.5px] opacity-80">
             From {formatMoney(membership.fee_from_sen)}/month. Already a member? Sign in before checkout.
           </p>
-          <Button href="/membership" variant="outline" size="sm" className="mt-3 w-full">
+          <Button href={membershipHref} variant="outline" size="sm" className="mt-3 w-full">
             See Membership
           </Button>
         </div>

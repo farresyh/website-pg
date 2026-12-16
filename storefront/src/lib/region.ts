@@ -1,0 +1,58 @@
+import type { Currency } from "@/lib/money";
+
+/**
+ * ADR-154 2026-12-16 PR 7b addendum, point 1: the storefront's one region
+ * module. `proxy.ts`, `apiFetch`, the links and SEO all read the prefix through
+ * here. Mirrors the backend's `Region` (`path()`, `currency()`, `phoneCountry()`);
+ * region.test.ts pins it.
+ */
+export type RegionCode = "MY" | "SG" | "PH";
+
+export const REGIONS: Record<RegionCode, { prefix: string; currency: Currency; phoneCountry: string; hreflang: string }> = {
+  MY: { prefix: "", currency: "MYR", phoneCountry: "MY", hreflang: "en-MY" },
+  SG: { prefix: "/sg", currency: "SGD", phoneCountry: "SG", hreflang: "en-SG" },
+  PH: { prefix: "/ph", currency: "PHP", phoneCountry: "PH", hreflang: "en-PH" },
+};
+
+/** The request header `proxy.ts` sets; the backend reads it as `X-Storefront-Region`. */
+export const REGION_HEADER = "x-storefront-region";
+
+/** Lower case only, and a whole segment: `/sgame` and `/phone` are not regions. */
+const PREFIX = /^\/(sg|ph)(?=\/|\?|#|$)/;
+
+/** Paths with one file per brand, at the root: never served under a prefix. */
+const ROOT_ONLY = /^\/(api|_next|images)(\/|$)|^\/(sitemap\.xml|robots\.txt|llms\.txt|favicon\.ico|icon|store-unavailable)$/;
+
+/** Its own region (point 10 of the PR 7 addendum): links to it carry no prefix. */
+const UNPREFIXED = /^\/order\/status(\/|$)/;
+
+export function isRegionCode(value: unknown): value is RegionCode {
+  return typeof value === "string" && value in REGIONS;
+}
+
+/** `/sg/order/mlbb` → `{ region: "SG", rest: "/order/mlbb" }`; an unprefixed path is Malaysia's. */
+export function splitRegionPath(pathname: string): { region: RegionCode; rest: string } {
+  const match = PREFIX.exec(pathname);
+  if (!match) return { region: "MY", rest: pathname };
+
+  const rest = pathname.slice(match[0].length);
+  return { region: match[1].toUpperCase() as RegionCode, rest: rest.startsWith("/") ? rest : `/${rest}` };
+}
+
+/** A prefixed path that is no page: a 404 rather than a second sitemap or API under the prefix. */
+export function isRootOnlyPath(rest: string): boolean {
+  return ROOT_ONLY.test(rest);
+}
+
+/**
+ * An internal path in `region`. External links, anchors, query-only links, an
+ * already-prefixed path and the order status page pass through unchanged
+ * (point 7). Admin-entered hrefs come through here too, via `Button`.
+ */
+export function regionHref(href: string, region: RegionCode): string {
+  if (region === "MY" || !href.startsWith("/") || href.startsWith("//")) return href;
+  if (PREFIX.test(href) || UNPREFIXED.test(href)) return href;
+
+  const prefix = REGIONS[region].prefix;
+  return href === "/" ? prefix : /^\/[?#]/.test(href) ? prefix + href.slice(1) : prefix + href;
+}

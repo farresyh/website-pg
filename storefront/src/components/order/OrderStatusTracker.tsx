@@ -5,7 +5,7 @@ import { Check, Copy, WhatsappLogo, GameController, User, CreditCard } from "@ph
 import { claimPurchaseHere, track } from "@/lib/tracking/track";
 import { useOrderWatch } from "@/lib/useOrderWatch";
 import type { TrackedOrder } from "@/lib/track-order";
-import { tryAgainHref } from "@/lib/try-again";
+import { inOrderRegion, tryAgainHref } from "@/lib/try-again";
 import { useSiteConfig } from "@/context/SiteConfigContext";
 import { withPrefill } from "@/lib/whatsapp";
 import Button from "@/components/ui/Button";
@@ -297,7 +297,7 @@ export default function OrderStatusTracker({ orderNumber }: { orderNumber: strin
         </div>
 
         {/* ADR-055 2026-12-08 addendum: only once delivered, never while paying, delivering or after a failure. */}
-        {order.delivery_status === "delivered" && order.buyer_promo && <BuyerPromoCard promo={order.buyer_promo} />}
+        {order.delivery_status === "delivered" && order.buyer_promo && <BuyerPromoCard promo={order.buyer_promo} membershipHref={inOrderRegion(order, "/membership")} />}
 
         {/* Bento: Game & Package / Customer Info / Payment Details */}
         <div className="grid gap-4 md:grid-cols-2">
@@ -388,7 +388,7 @@ export default function OrderStatusTracker({ orderNumber }: { orderNumber: strin
         })()}
         {order.game && (
           <Button
-            href={paymentFailed && retryHref ? retryHref : `/order/${order.game.slug}`}
+            href={paymentFailed && retryHref ? retryHref : inOrderRegion(order, `/order/${order.game.slug}`)}
             variant={primaryAction === "buy-again" || primaryAction === "try-again" ? "primary" : "outline"}
             className="justify-center"
           >

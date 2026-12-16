@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import RegionLink, { useRegionPathname } from "@/components/RegionLink";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowCounterClockwise,
@@ -64,7 +63,7 @@ const ICONS: Record<NavEntryId, typeof House> = {
 };
 
 export default function BottomNav() {
-  const pathname = usePathname();
+  const pathname = useRegionPathname();
   const { branding, membershipEnabled, nightMarketEnabled, supportHref, priceListEnabled, checkIdEnabled, jokiEnabled } = useSiteConfig();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -108,7 +107,7 @@ export default function BottomNav() {
           <Pill entries={model.right} pathname={pathname} onMenu={openDrawer} menuActive={menuActive} />
 
           {model.center ? (
-            <Link
+            <RegionLink
               href={model.center.href}
               aria-current={isEntryActive(pathname, model.center) ? "page" : undefined}
               className={`absolute left-1/2 top-0 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center gap-0.5 rounded-full border-2 border-ink text-on-primary neo transition-transform active:scale-95 ${
@@ -124,7 +123,7 @@ export default function BottomNav() {
               {nightMarketOpen && (
                 <span aria-label="Open now" className="absolute right-0.5 top-0.5 h-3 w-3 rounded-full border-2 border-ink bg-success" />
               )}
-            </Link>
+            </RegionLink>
           ) : (
             <button
               type="button"
@@ -224,9 +223,9 @@ function BarItem({ entry, active }: { entry: NavEntry; active: boolean }) {
       {content}
     </a>
   ) : (
-    <Link href={entry.href} aria-current={active ? "page" : undefined} className={className}>
+    <RegionLink href={entry.href} aria-current={active ? "page" : undefined} className={className}>
       {content}
-    </Link>
+    </RegionLink>
   );
 }
 
@@ -240,7 +239,7 @@ function BarItem({ entry, active }: { entry: NavEntry; active: boolean }) {
  */
 function MembershipItem({ entry, active }: { entry: NavEntry; active: boolean }) {
   return (
-    <Link href={entry.href} aria-current={active ? "page" : undefined} className={`${ITEM_CLASS} text-on-nav`}>
+    <RegionLink href={entry.href} aria-current={active ? "page" : undefined} className={`${ITEM_CLASS} text-on-nav`}>
       <span className="relative">
         <span className="nav-shine flex h-[19px] items-center rounded-full bg-primary px-2 text-on-primary ring-[1.5px] ring-on-nav">
           <Crown size={13} weight="fill" />
@@ -253,7 +252,7 @@ function MembershipItem({ entry, active }: { entry: NavEntry; active: boolean })
         </span>
       </span>
       {entry.label}
-    </Link>
+    </RegionLink>
   );
 }
 
@@ -269,7 +268,7 @@ function DrawerGrid({ group, pathname, showTitle }: { group: DrawerGroup; pathna
           const active = isEntryActive(pathname, entry);
           return (
             <li key={entry.id}>
-              <Link
+              <RegionLink
                 href={entry.href}
                 aria-current={active ? "page" : undefined}
                 className={`flex h-full min-h-[84px] flex-col items-center justify-center gap-1.5 rounded-md border-2 border-ink p-2 text-center font-display text-[11px] font-bold leading-tight neo-sm transition-transform active:translate-x-px active:translate-y-px ${
@@ -278,7 +277,7 @@ function DrawerGrid({ group, pathname, showTitle }: { group: DrawerGroup; pathna
               >
                 <Icon size={24} weight="fill" className={active ? undefined : "text-primary-on-surface"} />
                 {entry.label}
-              </Link>
+              </RegionLink>
             </li>
           );
         })}

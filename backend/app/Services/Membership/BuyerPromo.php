@@ -52,7 +52,7 @@ final class BuyerPromo
             return null;
         }
 
-        $region = Region::from($order->region ?? Region::MY->value);
+        $region = $order->regionEnum();
 
         // Brand, game and package are read fresh: callers eager-load them
         // with a few columns only (`affiliate:id,is_owned`, `game:id,name`),
@@ -87,7 +87,7 @@ final class BuyerPromo
         $origin = rtrim($origin, '/');
         $member = $promo['membership'];
         // The membership page of the region the order was bought in (2026-12-16 PR 7 addendum, point 10).
-        $membershipUrl = $origin.Region::from($order->region ?? Region::MY->value)->path().'/membership';
+        $membershipUrl = $origin.$order->regionEnum()->path().'/membership';
 
         if ($member !== null && $member['saving_money'] !== null) {
             return ['title' => 'Membership', 'text' => "A {$member['plan_name']} member pays {$member['member_price_money']['display']} for this order, saving {$member['saving_money']['display']}.", 'url' => $membershipUrl];

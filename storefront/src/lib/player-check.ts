@@ -1,3 +1,4 @@
+import type { RegionCode } from "@/lib/region";
 import { z } from "zod";
 import { ApiError, apiFetch } from "@/lib/api-client";
 import { parseResponse } from "@/lib/schema-validation";
@@ -30,11 +31,11 @@ export interface PlayerCheckFamilies {
   families: PlayerCheckFamily[];
 }
 
-export async function listPlayerCheckFamilies(): Promise<PlayerCheckFamilies> {
+export async function listPlayerCheckFamilies(region?: RegionCode): Promise<PlayerCheckFamilies> {
   const path = "/api/catalog/player-check/families";
   return safeRead(
     "listPlayerCheckFamilies",
-    async () => parseResponse(FamiliesSchema, await apiFetch<unknown>(path, { next: catalogCache }), "PlayerCheckFamilies", path),
+    async () => parseResponse(FamiliesSchema, await apiFetch<unknown>(path, { next: catalogCache, region }), "PlayerCheckFamilies", path),
     { indexable: false, families: [] },
   );
 }

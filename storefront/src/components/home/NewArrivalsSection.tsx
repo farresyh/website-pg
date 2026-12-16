@@ -1,4 +1,4 @@
-import Link from "next/link";
+import RegionLink from "@/components/RegionLink";
 import SectionHeading from "@/components/home/SectionHeading";
 import Badge from "@/components/ui/Badge";
 import type { Game } from "@/lib/catalog";
@@ -16,7 +16,7 @@ export default function NewArrivalsSection({ games }: { games: Game[] }) {
       <SectionHeading title="New Arrivals" />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {newest.map((game) => (
-          <Link
+          <RegionLink
             key={game.slug}
             href={`/order/${game.slug}`}
             className="flex min-h-11 flex-col gap-2.5 rounded-lg border-2 border-ink bg-surface-container-lowest p-4 neo neo-hover transition-all"
@@ -28,7 +28,7 @@ export default function NewArrivalsSection({ games }: { games: Game[] }) {
             <span className="font-mono text-[13px] font-bold text-primary-on-surface">
               {game.priceFrom ? `From ${game.priceFrom.display}` : "Coming soon"}
             </span>
-          </Link>
+          </RegionLink>
         ))}
       </div>
     </section>

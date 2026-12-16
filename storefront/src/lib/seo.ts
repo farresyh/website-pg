@@ -1,6 +1,8 @@
 import type { Metadata, ResolvingMetadata } from "next";
 import { z } from "zod";
-import { apiFetch } from "@/lib/api-client";
+import { apiFetch, requestRegion } from "@/lib/api-client";
+import { getBranding } from "@/lib/branding";
+import { REGIONS, regionHref, type RegionCode } from "@/lib/region";
 import { parseResponse } from "@/lib/schema-validation";
 import { catalogCache, safeRead } from "@/lib/cache";
 import { TRACKING_ID_PATTERN } from "@/lib/tracking/vendors";
@@ -112,17 +114,36 @@ export async function getCrawlerRules(): Promise<CrawlerRuleWire[]> {
  * Setting `openGraph` on a page replaces the parent's whole object
  * (Next metadata merging), so the inherited OG image is carried over
  * unless the page passes its own.
+ *
+ * ADR-154 2026-12-16 PR 7 addendum, point 13: the canonical is the page in
+ * its own region, with `hreflang` for each region the page exists in
+ * (`availableIn`, default every region the brand sells in; a Malaysia-only
+ * page passes `["MY"]`). A page shown where it is not sold ("Malaysia only")
+ * points at its Malaysian page.
  */
 export async function canonicalMetadata(
   path: string,
   parent: ResolvingMetadata,
   ogImage?: string | null,
+  availableIn?: RegionCode[],
 ): Promise<Pick<Metadata, "alternates" | "openGraph">> {
-  const inheritedImages = (await parent).openGraph?.images ?? [];
+  const [inherited, region, branding] = await Promise.all([parent, requestRegion(), getBranding()]);
+  const inheritedImages = inherited.openGraph?.images ?? [];
+  const regions = (availableIn ?? branding.regions).filter((r) => branding.regions.includes(r));
+  const canonical = regionHref(path, regions.includes(region) ? region : "MY");
+
   return {
-    alternates: { canonical: path },
-    openGraph: { url: path, images: ogImage ? [{ url: ogImage }] : inheritedImages },
+    alternates: { canonical, ...(regions.length > 1 ? { languages: hreflang(path, regions) } : {}) },
+    openGraph: { url: canonical, images: ogImage ? [{ url: ogImage }] : inheritedImages },
   };
+}
+
+/** `en-MY` and `x-default` at the root, then each other region at its prefix. */
+export function hreflang(path: string, regions: RegionCode[]): Record<string, string> {
+  return Object.fromEntries([
+    ["x-default", path],
+    ...regions.map((r) => [REGIONS[r].hreflang, regionHref(path, r)]),
+  ]);
 }
 
 /**

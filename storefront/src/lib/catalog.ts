@@ -1,6 +1,7 @@
 import type { FaqEntry } from "@/lib/faq-json-ld";
 import { z } from "zod";
 import { moneyOr, type Money } from "@/lib/money";
+import { isRegionCode, type RegionCode } from "@/lib/region";
 import { apiFetch, ApiError } from "@/lib/api-client";
 import { parseResponse } from "@/lib/schema-validation";
 import { catalogCache, safeRead, scheduledCatalogCache } from "@/lib/cache";
@@ -77,6 +78,8 @@ const CatalogGameWireSchema = z.object({
   schema_brand: z.string().nullable().optional(),
   schema_category: z.string().nullable().optional(),
   no_index: z.boolean().optional(),
+  // ADR-154 2026-12-16 PR 7b addendum, point 9: the brand's regions that sell this game (detail only).
+  regions: z.array(z.string()).optional(),
   /** ADR-140 decision 7: the next three exist only for a published game on the primary brand. */
   content_summary: z.string().nullable().optional(),
   content_published_at: z.string().nullable().optional(),
@@ -178,6 +181,8 @@ export interface GameDetail extends Game {
   credentialFields: CredentialField[];
   /** ADR-124 decision 8: the consent box text, the same text the order snapshots. Null for a Player ID game. */
   credentialConsentText: string | null;
+  /** The brand's regions that sell this game, the backend's rule (hreflang); absent on an older backend. */
+  regions: RegionCode[] | undefined;
 }
 
 export interface CredentialField {
@@ -250,6 +255,7 @@ function toGameDetail(wire: CatalogGameWire): GameDetail {
     deliverySubtext: wire.delivery_subtext ?? "Automatic delivery",
     credentialFields: (wire.credential_fields ?? []).map(toCredentialField),
     credentialConsentText: wire.credential_consent_text ?? null,
+    regions: wire.regions?.filter(isRegionCode),
   };
 }
 
@@ -267,13 +273,14 @@ function toPackage(wire: CatalogPackageWire): GamePackage {
   };
 }
 
-export async function listGames(): Promise<Game[]> {
+/** `region` reads another region than the request's (the sitemap lists each). */
+export async function listGames(region?: RegionCode): Promise<Game[]> {
   const path = "/api/catalog/games";
   return safeRead(
     "listGames",
     async () => {
       // ADR-147: `price_from_sen` follows the cutoff-ranked pick, which moves with the clock.
-      const raw = await apiFetch<unknown>(path, { next: scheduledCatalogCache });
+      const raw = await apiFetch<unknown>(path, { next: scheduledCatalogCache, region });
       const wire = parseResponse(z.array(CatalogGameWireSchema), raw, "CatalogGameWire[]", path);
       return wire.map(toGame);
     },

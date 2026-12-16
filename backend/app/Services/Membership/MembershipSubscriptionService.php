@@ -288,7 +288,7 @@ final class MembershipSubscriptionService
                 null,
                 null,
                 $attempt->subscription_number,
-                Region::from($attempt->region ?? 'MY'),
+                $attempt->regionEnum(),
                 $attempt->feeCharge(),
             );
         } catch (MembershipRegionMismatchException $e) {
@@ -333,7 +333,7 @@ final class MembershipSubscriptionService
         // ADR-022 multi-gateway review addendum, decision 8: one return page
         // that asks the server, whatever the gateway reports on the way back.
         // ADR-154 2026-12-16 PR 7 addendum, point 10: back to the plans of the region subscribed from.
-        $regionPath = Region::from($attempt->region ?? Region::MY->value)->path();
+        $regionPath = $attempt->regionEnum()->path();
         $returnUrl = "{$this->storefrontBrand->url()}{$regionPath}/membership?checkout=return";
         unset($channelProperties['success_return_url'], $channelProperties['failure_return_url']);
 

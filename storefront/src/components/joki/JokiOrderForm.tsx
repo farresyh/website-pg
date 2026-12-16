@@ -2,7 +2,7 @@
 
 import { markCheckoutHere, trackingContext } from "@/lib/tracking/track";
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRegionRouter } from "@/components/RegionLink";
 import { ApiError } from "@/lib/api-client";
 import {
   CheckoutContactSchema,
@@ -47,7 +47,7 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
   /** ADR-131 decision 20: false on a branded domain not yet approved for payments. */
   paymentsEnabled?: boolean;
 }) {
-  const router = useRouter();
+  const router = useRegionRouter();
   const { branding, supportHref } = useSiteConfig();
   const { tiers, routes, settings, credentialFields } = catalog;
   const sellableRoutes = routes.filter((r) => !r.is_quotation);

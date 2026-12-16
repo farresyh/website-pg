@@ -3,7 +3,7 @@
 import { SecurePaymentNote } from "@/components/payment/PaymentMarks";
 import type { JokiSelection } from "@/lib/joki";
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import RegionLink from "@/components/RegionLink";
 import { ArrowRight, Crown, X } from "@phosphor-icons/react/dist/ssr";
 import Button from "@/components/ui/Button";
 import PhoneInput from "@/components/ui/PhoneInput";
@@ -611,7 +611,7 @@ export default function ReviewModal({
                   </p>
                 </div>
               </div>
-              <Link
+              <RegionLink
                 href="/membership"
                 target="_blank"
                 onClick={(e) => e.stopPropagation()}
@@ -619,7 +619,7 @@ export default function ReviewModal({
               >
                 Become a Member
                 <ArrowRight size={11} weight="bold" />
-              </Link>
+              </RegionLink>
             </div>
           )}
           {transactionFee != null && <Row k="Transaction Fee" v={show(transactionFee)} />}
@@ -655,9 +655,9 @@ export default function ReviewModal({
           />
           <span className="text-[12.5px] leading-relaxed text-on-surface-variant">
             I agree to the{" "}
-            <Link href="/terms" target="_blank" className="text-primary-on-surface underline" onClick={(e) => e.stopPropagation()}>
+            <RegionLink href="/terms" target="_blank" className="text-primary-on-surface underline" onClick={(e) => e.stopPropagation()}>
               Terms &amp; Conditions
-            </Link>{" "}
+            </RegionLink>{" "}
             {loginGame
               ? "and confirm that the login details I entered are correct. A wrong login means the supplier can't complete this order."
               : "and confirm that the Player ID above is correct. Delivery to an incorrect ID cannot be reversed."}
