@@ -91,6 +91,9 @@ class CustomerMoneyAndQrTest extends TestCase
             'charge_voucher_minor' => null, 'charge_fee_minor' => null, 'charge_amount_minor' => null,
         ]));
         $this->assertSame(['minor' => 1081, 'currency' => 'MYR', 'display' => 'RM10.81'], $my['final_amount_money']);
+
+        // PR 7b addendum, point 4: the unprefixed status page links in the order's region.
+        $this->assertSame(['SG', 'MY'], [$sg['region'], $my['region']]);
     }
 
     public function test_a_pending_qr_order_carries_our_qr_until_it_ends_then_says_it_ended(): void

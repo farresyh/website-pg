@@ -112,6 +112,10 @@ class StorefrontRegionTest extends TestCase
         $this->assertSame(['free-fire'], array_column($this->getJson('/api/catalog/games', self::SG)->json(), 'slug'));
         $this->getJson("/api/catalog/games/{$login->slug}", self::SG)->assertNotFound();
 
+        // PR 7b addendum, point 9: a game page names the regions that sell it, for hreflang.
+        $this->assertSame(['MY', 'SG'], $this->getJson('/api/catalog/games/free-fire')->json('regions'));
+        $this->assertSame(['MY'], $this->getJson('/api/catalog/games/roblox')->json('regions'));
+
         $this->getJson('/api/joki/catalog', self::SG)->assertForbidden();
     }
 

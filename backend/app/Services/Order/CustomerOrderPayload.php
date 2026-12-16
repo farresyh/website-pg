@@ -29,6 +29,9 @@ final class CustomerOrderPayload
     {
         return [
             'order_number' => $order->order_number,
+            // ADR-154 2026-12-16 PR 7b addendum, point 4: the status page has no region
+            // prefix, so its links (Try Again) take the order's region from here.
+            'region' => $order->regionEnum()->value,
             'game' => $order->game !== null ? ['name' => $order->game->name, 'slug' => $order->game->slug] : null,
             // ADR-022 2026-12-14 second addendum, decision 10: Try Again picks the package again.
             'package_id' => $order->package_id,

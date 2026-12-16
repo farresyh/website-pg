@@ -256,10 +256,10 @@ class CatalogController extends Controller
     /**
      * @return list<int>
      */
-    private function hiddenGameIds(): array
+    private function hiddenGameIds(?Region $region = null): array
     {
         $brandId = $this->storefrontBrand->get()->id;
-        $region = $this->region->region();
+        $region ??= $this->region->region();
 
         return $this->hiddenGameIds["{$brandId}.{$region->value}"] ??= AffiliateGame::hiddenGameIdsFor($brandId, $region);
     }
@@ -343,6 +343,16 @@ class CatalogController extends Controller
             'schema_brand' => $game->schema_brand,
             'schema_category' => $game->schema_category,
             'no_index' => $game->no_index,
+            // ADR-154 2026-12-16 PR 7b addendum, point 9: the brand's regions that sell
+            // this game, for `hreflang`, by the same rule as the catalog.
+            'regions' => array_values(array_map(
+                fn (Region $region) => $region->value,
+                array_filter(
+                    Region::cases(),
+                    fn (Region $region) => $this->storefrontBrand->get()->sellsIn($region)
+                        && ! in_array($game->id, $this->hiddenGameIds($region), true),
+                ),
+            )),
             // ADR-140 decision 7: absent unless primary brand and published.
             ...$this->contentDetailFields($game),
         ];

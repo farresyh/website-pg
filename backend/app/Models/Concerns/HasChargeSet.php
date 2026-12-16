@@ -3,6 +3,7 @@
 namespace App\Models\Concerns;
 
 use App\Services\Payment\Charge;
+use App\Services\Region\Region;
 
 /**
  * ADR-154 2026-12-15 PR 5 addendum, point 11: a record that keeps the
@@ -20,6 +21,12 @@ trait HasChargeSet
         return $this->charge_amount_minor === null
             ? Charge::myr($this->chargedSen())
             : new Charge($this->currency, (int) $this->charge_amount_minor);
+    }
+
+    /** The region it was bought in (null `region` is a Malaysian record). */
+    public function regionEnum(): Region
+    {
+        return Region::from($this->region ?? Region::MY->value);
     }
 
     public function isForeign(): bool
