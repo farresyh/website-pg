@@ -118,7 +118,7 @@ class OrderFactoryTest extends TestCase
             'membership_plan_id' => $plan->id,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => 100000,
+            'quota_remaining_minor' => 100000,
             'expires_at' => now()->addDays(20),
         ]);
 

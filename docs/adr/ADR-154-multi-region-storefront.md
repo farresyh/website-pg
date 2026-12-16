@@ -294,3 +294,179 @@ HitPay answered on 2026-12-14: on an SGD or PHP charge, `fixed_fee`, `discount_f
 8. **Admin (Q7).** The settlement screens show a foreign row as "SGD 3.36 → RM10.69" and a mismatch as "ours … vs gateway …" in the charge's currency.
 
 **Not changed:** the payout's own MYR check, the in-transit asset (the booked MYR), `adjustment_sen` (payout-level, stays processing), the close's equation. `HitPayGateway` still stores `gateway_fee_sen` only for a MYR charge, so `reported_fee_sen` is null on a foreign row until the webhook's fee is confirmed MYR too.
+
+### 2026-12-15 addendum — PR 5: vouchers, compensation and membership in the region's currency
+
+Three read-only forks code-traced decisions 20–23 and PRD §16 item 227 against the code after PR 4 (membership; vouchers, compensation and refunds; downstream readers). Decisions 20–23 were written before PR 4 and no longer match it: the member price, the quota check and the quota debit are MYR inside `OrderPricingResolver`, before `RegionPrice::convert()` (`CheckoutService::price()` converts only the selling price). Compensation (`OrderSettlementService::amounts()`), the voucher redeem at checkout (`voucher_discount`, the MYR book) and revenue (`Order::cashCompensationSen()`, `compensationAmountSen()`) read voucher amounts as MYR sen. The founder agreed Q1–Q10 in Malay on 2026-12-15. Three more forks then stress-tested the agreed design (money correctness; architecture and hygiene; accounting and scale), and points 2, 4, 7, 8 and 11 below are the stress-tested form.
+
+**Status of this addendum: Accepted** (founder, 2026-12-15: Q1–Q10, then the stress test's revisions and point 12). It revises decisions 10 (for the quota), 20–23 and the settlement addendum's point 7.
+
+**One money model, as on the order.** A voucher, a voucher use and a membership checkout attempt keep their existing columns as the MYR book and add the customer's money in `charge_*_minor` columns beside them, null for MYR (the rule `Order::expectedCharge()` already follows). Every accounting reader keeps reading the MYR columns it reads today; only the one writer and the customer-facing readers read the charge columns. A reader that forgets is shown ringgit, never booked wrong.
+
+**Vouchers and compensation (decision 23, item 227)**
+
+1. **A foreign order is compensated by a voucher in its charge currency (Q1):** the undelivered share of `charge_amount_minor − charge_fee_minor`, and the voucher it paid with restored in that voucher's units. Never cash: `refundInCash()` refuses non-MYR. `OrderSettlementService::amounts()` is the one place that computes it, for every compensation path (failed, partial, late failure, combo), and returns both the local amounts and their MYR book, the MYR being the same share of today's MYR figures.
+2. **A voucher keeps its MYR book; no rate column** (revised). `vouchers.amount` / `remaining` stay MYR; `currency`, `charge_amount_minor` and `charge_remaining_minor` hold the voucher's own units. `voucher_redemptions.amount` / `restored_amount` stay MYR, beside `charge_amount_minor` / `charge_restored_minor`. `VoucherService` is the one writer:
+   - **Issue:** the MYR is `amounts()`'s MYR share.
+   - **Use:** the MYR is `round(used × remaining_myr ÷ remaining_local)`; the use that empties the voucher takes all of `remaining_myr`, so the liability reaches exactly 0.
+   - **Restore:** the same share of that use's MYR.
+   - **Merge:** sums both sets.
+   A rate column was refused: a merged voucher of two rates has no single rate, and a rate-times-balance figure drifts by a sen from the stored flows, which `CloseJournal` refuses. MYR vouchers have no charge columns, so existing rows need no backfill.
+3. **Same currency only (Q5).** One check in `VoucherService::assertUsable()`, which `preview()` and `redeem()` both reach, with the order's currency passed in. `merge()` refuses mixed currencies; revoke and expiry refuse a foreign voucher (only gifts expire, and gifts are MYR). Checkout redeems the voucher's own units (`charge_voucher_minor`). The blanket refusal in `CheckoutService::price()` (4b, decision 3) is replaced by that check.
+4. **No voucher FX term; revenue takes the voucher's carrying MYR** (revised, Q3). A foreign voucher that cannot be refunded in cash is a right to goods, a non-monetary item kept at its historical MYR (IAS 21.16, MPERS 30), never revalued. When it pays for an order, that part of revenue is the MYR the use takes off the voucher (IFRIC 22: the rate of the day the prepayment was recognised). So `RegionPrice::book()` sets the order's `voucher_discount` to the use's MYR, and `selling_price` stays the remainder, so `final_amount = selling_price − voucher_discount + transaction_fee` holds. `redeem()` recomputes the use's MYR under the voucher's lock and refuses a difference (fail closed, as checkout already does). The Foreign exchange line keeps only decision 15's settled-row term; the Monthly Summary and `CloseJournal` do not change. This classification depends on no cash refund abroad: if one is ever allowed, the voucher becomes monetary and needs month-end revaluation. The accountant confirms the treatment.
+5. **Admin-issued vouchers stay MYR (Q2).** Gift, marketing (ADR-153 envelope) and the maker-checker threshold are unchanged. Decision 23's "an admin picks its currency" waits until a promotion abroad needs it.
+6. **A HitPay dashboard refund is not allowed (Q4).** A HitPay payout carrying an adjustment or a refunded charge raises the settlement alert, naming the charge. A manual "refunded at the gateway" action is built only if one ever happens. Whether HitPay's payout charge list shows a refund per charge is asked of HitPay.
+
+**Membership (decisions 20–22)**
+
+7. **The member price and the quota check stay MYR, in `OrderPricingResolver`** (revises decision 21's "applied after conversion"). The rounding pair lives in `RegionPrice` (formulas in `Presentment`): `quotaInMyr(localMinor)` reads a local quota into MYR by the inverse of `convert()`, rounded down, and `RegionPrice::book()` books the local quota debit once, on the order's own quote, as `orders.member_quota_minor`. The checkout's debit reads that column. `MembershipQuotaService::decrement()` takes a `maxShortfall` (the region's step: S$0.01, ₱1; 0 for MYR) and debits `min(amount, remaining)` only within it, under its lock; past it, it refuses as today, so two orders at once can never both spend one quota. Malaysia is the identity. A property test over random rates and exponents 0 and 2 pins `debit − available ≤ step`; a concurrency test pins one quota, two foreign orders.
+8. **A membership has a region (Q6),** `memberships.region` (a plain string with a default: `llm_report_membership_fees` reads the table, `backend/AGENTS.md` gotcha 10). It is written only by `MembershipFeeService::recordFeePaid()`, inside its locked transaction, on create and reactivate. A paid fee for an active membership of another region applies nothing: the attempt becomes needs-review and the founder is alerted. `initiate()` also refuses a subscribe while a membership or a pending attempt of another region exists ("your membership is in Malaysia"); that is the customer's message, the writer is the guarantee. The region changes only on reactivation after expiry. A member price applies only on an order in the membership's region.
+9. **A plan has a price per currency (decision 20)** in a new table `membership_plan_prices` (plan, currency, fee_minor, quota_minor; `membership_plans` itself unchanged), read through one `MembershipPlan::priceIn(currency)`; MYR returns today's columns. Every reader of `fee_sen` / `quota_sen` (refill, fee service, catalog anchor, admin, public plans, BuyerPromo, reminders) goes through it.
+10. **Launch prices follow the rate (Q9)**, from the 2026-12-15 simulation on production data (1 MYR = S$0.3107 = ₱15.34, × 1.01 × 1.005): Pass Santai S$2.20 / S$105 quota, ₱109 / ₱5,200; Pass Sultan S$6.30 / S$190, ₱319 / ₱9,400. Each keeps at least Malaysia's fee-to-quota ratio. Purchasing-power prices wait for data from the region; the founder changes them in the admin.
+11. **A membership checkout attempt keeps two money sets (Q7), through the order's code** (revised). One trait, `HasChargeSet` (`expectedCharge()`, `isForeign()` over `currency` and `charge_amount_minor`), serves `Order` and `MembershipCheckoutAttempt`; the attempt's set is booked by `RegionPrice::bookFee()` into the existing value object (`OrderCharge`), so the quote, mid and rounding stay in `RegionPrice`. `fee_sen` / `total_charged_sen` stay the MYR book, so the ledger fee, the settlement gross and the FX line read them unchanged; the settlement match carries the attempt's `fx_quote_id`, so the drift alert covers it. A subscribe in a region with no valid quote refuses, like `RegionClosedException`. A manual membership payment by an admin stays MYR (Q8).
+
+**Night Market**
+
+12. **Night Market stays Malaysia-only for now** (founder, 2026-12-15). Two forks found no guard against a foreign Night Market order. Its card is compared in MYR, so the price would not be wrong, but opening it abroad was never decided. One guard in checkout refuses a Night Market card on a foreign order. Opening it abroad is a decision of its own.
+
+**Guards and tests**
+
+- A column guard in the style of `GatewayUrlColumnsTest`: the voucher and attempt `charge_*` columns appear only in an allowlist (the writers, the models, the customer payloads and messages), so a new accounting reader cannot pick up local units.
+- One parity test per seam (compensation, redeem, quota debit, fee booking): a Malaysian order or membership gives the same figures before and after.
+- Invariants: the MYR of a voucher's uses sums to its MYR book exactly over random split sequences; a merged voucher's MYR equals its sources' remaining MYR; `RecognisedRevenue + compensationAmountSen == selling_price` for a foreign partial or combo order paid by a voucher; one email's quota currency never changes within a cycle.
+
+**Build (Q10):** PR 5a vouchers, compensation and item 227; PR 5b membership backend; PR 5c the membership API and storefront as money objects (expand, then contract, as item 226). 5c lands before PR 7. Customer messages (`CustomerNotificationService`, the membership receipt and reminder jobs, `BuyerPromo`) take `Money::format` with the item's currency in the PR that makes the item foreign.
+
+### 2026-12-15 addendum — PR 6: Reports and Orders by region (decision 28)
+
+The founder agreed these points in Malay on 2026-12-15. A stress test against the code then revised points 3 and 4.
+
+1. **One region filter, not two.** Each region has one currency today (Malaysia MYR, Singapore SGD, the Philippines PHP), so a single dropdown labelled "Singapore (SGD)" serves both. Its options come from the `Region` enum (`GET /api/reports/regions`), not a list in the admin, so a new region appears by itself. An unknown region in a request is refused (422), never ignored: an ignored filter would show company figures as if filtered.
+2. **Reports figures stay in RM, narrowed to the region's own records:** orders by `orders.region`, profit through the ledger's join to orders, membership fees by `memberships.region`, outstanding store credit by the voucher's currency (a voucher's `amount` is its MYR book, so the sum never mixes currencies). For every narrowed figure, Malaysia + Singapore + the Philippines adds up to the unfiltered figure.
+3. **The bridges and reseller rebates exist only unfiltered**, as they already did under an affiliate filter. They reconcile to the company's books, whose lines (bank transfer fees, supplier adjustments, the funded-cost difference) belong to no region; splitting them would need an allocation key, an assumption a bridge must not hide. A small note now stands where a bridge is hidden, for both filters (before, it vanished silently).
+4. **The FX card (revised by the stress test).** Reports' profit is booked at each order's quote, so it never holds the FX difference. A card beside the profit bridge shows the books' FX line: each settled row in the range of its `settled_on`, narrowed by the row's charge currency. It is not filtered by order date or `orders.region`: those would not add up to the Monthly Summary's FX line, and would miss membership charges. It also counts the foreign orders paid in the range that no settlement has matched yet. It is null under an affiliate filter, because a settled row has no brand.
+5. **One FX formula.** `SettledTransaction::FX_DIFFERENCE_SQL` and `scopeSettledIn()` are read by the Monthly Summary, the Reports card, the order detail and the export. The `llm_report_orders` view keeps a frozen copy, since a migration must not read app code; `LlmReportViewParityTest` holds the copy equal to the books for each region.
+6. **One scope object.** `ReportScope` (affiliate, region) replaces `?int $affiliateId` in every `ReportService` method, so a later filter is one field.
+7. **Orders, its export and the order detail.** The list and the export take the same region filter. The export gains Region, Charged, Settled (RM) and FX Difference (RM) at the end of the sheet, so existing columns keep their letters. A foreign order's detail shows its charge in the customer's currency, what the gateway paid and the FX difference (`SettledTransaction::forOrders()`).
+8. **Report Assistant.** `llm_report_orders` gains `region`, `currency`, `charged_minor`, `settled_sen` and `fx_difference_sen`; the prompt says the FX difference is not in `platform_profit`.
+
+No index is added on `orders.region`: production holds 2,567 orders (2026-12-15). Add one when orders reach about 100k.
+
+
+### 2026-12-15 addendum — PR 7-prep: what a four-fork audit of PRs #1068–#1094 changed
+
+Before PR 7, four read-only forks audited the region work on staging (quote, pricing and checkout; settlement, vouchers and membership; readers and display; architecture). Nothing booked was wrong, since no foreign order can exist yet. The founder agreed to fix every finding before PR 7 opens the routes (2026-12-15). **Status: Accepted.**
+
+**Money**
+
+1. **A voucher's local units outlive its last MYR sen.** A use rounds its MYR half up, so it can take the last sen while a few local units remain (₱12.05 carrying 79 sen, ₱12 used = 79 sen, ₱0.05 left at 0 sen). Spending those units books MYR 0: `RegionPrice::book()` now refuses only MYR without a voucher, not a voucher without MYR.
+2. **A share below one local unit stays in revenue.** In `OrderSettlementService::amounts()`, a cash or voucher share that rounds to 0 local units has MYR 0 too, so the profit's kept revenue and `compensationAmountSen()` agree (before, 1–3 sen left revenue with no voucher holding them).
+3. **The quote handover leaves no gap.** A quote is valid until the next 06:00 plus one run (15 minutes); the newer quote takes over the moment it is published. A source or buffer changed in Middleware is published on the next run.
+4. **The fee is the least one that covers the gateway's cut** (ADR-024 2026-12-15 addendum).
+
+**One seam per rule**
+
+5. **One member-quota rule.** `RegionPrice::memberQuotaInMyr()` (null for a membership of another region) and `planQuotaInMyr()` (the visitor's anchor, through `priceIn()`) are read by `OrderPricingResolver` and `CatalogController` alike. The catalog no longer prices members by its own copy.
+6. **A membership's quota is `*_minor` (decision 16).** `memberships.quota_remaining_minor`, `membership_quota_debits.amount_minor` and `restored_amount_minor`, by a plain rename in one migration. Not expand-contract: during the deploy, a request on the old release fails on the missing column; a second copy of the column could instead drift silently. Decision 21's `memberships.quota_currency` and the debit's currency column were never built: the currency is the membership's region's. The membership API keeps its `quota_remaining_sen` key until 5c step 2.
+7. **The admin shows a membership's quota in its currency**, as money objects, against the plan's price there (`priceIn()`).
+8. **A foreign member's receipt saving** is Standard converted at the order's own quote (`RegionPrice::ofOrder()`) less what was charged.
+9. **BuyerPromo gives a foreign order nothing** (one check at the top of `forOrder()`): Night Market is Malaysia's (point 12), and the membership card waits for PR 7.
+10. **Membership purchase tracking** reports `expectedCharge()`, the currency paid (decision 26).
+11. **A currency's symbol and decimals live on `Region`** (`symbol()`, `exponent()`, `fromCurrency()`). `Money::format` and `Money::decimal` read them; HitPay's amount, tracking's value, the settlement recheck message and the payment-limit message go through `Money`. The storefront's `formatMoney()` keeps the same table by hand, with matching tests on both sides, and writes a negative amount with the backend's minus sign. An unknown currency shows its code, never ringgit.
+12. **The regions come from the enum.** The plan-price route, the payment-method catalog's currency check and cache, and the admin's Prices abroad (from `GET /api/reports/regions`, which now carries `exponent`) no longer list SGD and PHP by hand.
+13. **"Is this order foreign?" is `isForeign()`** in PHP everywhere (admin order detail, the orders workbook, checkout's voucher MYR, settlement); SQL keeps `currency <> 'MYR'`.
+14. **`OrderCharge` checks its own sum** (amount = selling − voucher + fee) when built.
+15. **Decision 20's ratio warning (Q30) is built:** Prices abroad warns when a fee buys more quota than Malaysia's plan does.
+
+**Corrections to this file.** Decision 6's `region_settings` holds `quote_source` and `buffer_bps` only (the enabled switch is the source being off; the intraday breaker was dropped by the 2026-12-13 quote addendum). The PR 5 addendum's point 11 says `RegionPrice::bookFee()` books into `OrderCharge`; it returns the attempt's columns as an array.
+
+**Left for PR 7 (PRD §16 item 117):** the region on every storefront path through one resolver, with no default to Malaysia; the catalog's `*_sen` keys, `priceRm` and the JSON-LD's MYR; the storefront member-quota line, which still turns money into ringgit and back.
+
+### 2026-12-16 addendum — PR 7: the region on every storefront path
+
+The founder settled four points (2026-12-15): only owned brands may switch a region on in PR 7; Night Market and Joki are hidden abroad (a direct visit says "Malaysia only"); with no valid quote the region's pages stay up without prices; the region popup works both ways. Three read-only forks then stress-tested the design (backend, storefront, customer surfaces) before any code; this addendum is the result. **Status: Accepted.**
+
+**One region per request**
+
+1. **`StorefrontRegion`** (request-scoped, beside `StorefrontBrand`) holds the region, whether it is open, and its `RegionPrice`. `ResolveStorefrontBrand` sets it from `X-Storefront-Region` after the brand, since the check needs the brand: a region the brand does not sell in is a coded 404 (`unknown_storefront_region`). No header is Malaysia. The quote is read once per request.
+2. **`Affiliate::sellsIn(Region)`** is the one rule for a brand's regions: Malaysia always; a foreign region only for an owned brand that lists it in `affiliates.regions` (decision 2). The admin form validates the codes from `Region::foreign()`. A third-party affiliate's earnings were traced and stay correct (`withBookedSellingPrice()` keeps the MYR markup); the owned-only gate is a business choice.
+3. **No silent Malaysia.** The region parameters that defaulted to `Region::MY` or `'MYR'` (`CheckoutRequest`, `previewTotal()`, the payment-method scopes and fee resolver, `ChargeablePaymentChannel`, `MembershipSubscriptionService::initiate()`, `MembershipFeeService::recordFeePaid()`, `OrderPricingResolver`) are required. Storefront callers pass `StorefrontRegion`; reseller and wallet callers pass Malaysia by name (decision 5). Anything after an order exists reads the record's region, never the request's.
+4. **A closed region answers, never crashes.** `RegionClosedException` renders once as a 503 `region_closed`. The catalog and hero return `*_money: null` when the region is closed; the branding payload carries `region: {code, currency, open}` outside its cache, so a page reads it once.
+5. **The payment-method list takes its currency from the region** for the storefront and membership surfaces, not from a `?currency=` the client picks, so the picker and checkout cannot disagree.
+6. **The checkout's idempotency hash includes the region**, so a replayed key under another region is a payload mismatch.
+
+**What a region sells**
+
+7. **`Region::sells(Product)`**: Joki, login top-up, Night Market and the reseller price list are Malaysia's (decisions 4, 5; PR 5 point 12). Every gate asks it with the request's region: `BrandCapabilities::of()` (menu, home, sitemap, footer), `AffiliateGame::hiddenGameIdsFor()` (catalog, checkout, Game ID Checker, sitemap; login games join the hidden set abroad), `EnsureBrandJokiEnabled`, `NightMarketController` and `NightMarketCheckout::offer()`, which refuses a card abroad with "Night Market is available in Malaysia only." The brand-level `*EnabledEffective()` stays for jobs that have no request.
+8. **Membership shows where a plan is priced:** `BrandCapabilities` reads `pricedPlans(currency)`, the same rule as the endpoints. `MembershipController::currency()` reads the region.
+9. **BuyerPromo's membership card works on a foreign order**, built on the order: the member price through `RegionPrice::ofOrder()`, the plan through `priceIn(order currency)`, the threshold compared in MYR, amounts through `Money::format`.
+
+**Addresses**
+
+10. **The order status page has no region prefix** (decision 27 already makes it the order's currency), so an order opens after its region is switched off. The membership checkout return carries the attempt's region (`Region::path()`: '' or `/sg`), so a subscriber lands on their own plans.
+11. **The storefront carries the region one way.** `proxy.ts` rewrites `/sg/*` and `/ph/*`, sets `x-storefront-region` on the request (and strips a client-sent one), checks the brand's regions for a prefixed path before rendering (a 404 otherwise), and matches SEO redirects with the prefix removed. The root layout passes the region to a context that SSR and the browser both read; `usePathname()` differs between them after a rewrite, so nothing renders from it. `apiFetch` sends `X-Storefront-Region` and a `__region` cache partition beside `__brand`. `/my/*` redirects (308) to the root.
+12. **One link seam:** `RegionLink` and `useRegionRouter()` prefix internal paths, lint blocks `next/link` and `useRouter` elsewhere, and admin-entered links go through it too.
+13. **SEO through `canonicalMetadata()`:** a canonical per region and `hreflang` (`en-MY` and `x-default` at the root, `en-SG`, `en-PH`) for the brand's regions only; one sitemap per brand listing each region's URLs.
+
+**The customer's money on screen**
+
+14. **A quota applies only in its own currency** (`applicableQuota(membership, currency)`): a Malaysian member on `/sg` sees standard prices and a line saying the membership is for Malaysia.
+15. **Every ringgit shim goes**, including those PRD item 117 missed: pixel tracking's fixed MYR, the RM100 savings badge, the membership landing's calculator, the catalog and hero `*_sen` readers, `priceRm`, and Malaysia-only copy shown abroad (the SEO blurb, page titles, the FPX hint). Malaysia-only screens (Joki, Night Market, the reseller price list) keep theirs.
+16. **The method picker follows decisions 18–19:** a method outside its minimum or maximum is hidden; with none left, "minimum S$0.50" and Buy is disabled; each method shows its fee in the region's currency.
+17. **The phone field defaults to the region's country**; the popup reads `x-vercel-ip-country` after mount, never redirects, and remembers a dismissal.
+
+**Gate before opening.** No brand switches a region on until the lawyer has checked the region clauses (decision 29): the legal pages are one text for every region today.
+
+**Build:** PR 7a, backend (points 1–10); PR 7b, storefront (points 11–17). 7a alone changes nothing a customer sees: with no header every request is Malaysia.
+
+### 2026-12-16 addendum — PR 7b: the storefront's region, stress-tested
+
+Before any 7b code, three read-only forks traced the storefront (routing, proxy, cache and SEO; links and navigation; money on screen) against the PR 7 addendum's points 11–17. The design held; these points refine it. The founder settled points 15 and 16 (2026-12-16). **Status: Accepted.**
+
+**Split.** 7b-1 carries the region through the storefront (points 1–10 here; no money on screen changes). 7b-2 carries the money (points 11–17). With a region switched on, 7b-1 alone would show ringgit on `/sg` (point 11), so both ship before any region opens; the lawyer gate already forces that.
+
+**7b-1, the region on every path**
+
+1. **One pure module, `lib/region.ts`**, shared by `proxy.ts`, `apiFetch`, the links and SEO: the prefix match is strict (`^/(sg|ph)(?=/|$)`, lower case), so `/sgame` or `/phone` never match; `/SG` is a 404. A prefixed path whose rest is not a page (`api`, `_next`, `sitemap.xml`, `robots.txt`, `llms.txt`, the icon) is a 404: a brand has one sitemap, robots and llms file, at the root.
+2. **`apiFetch` sends the region on every read**, `X-Storefront-Region` plus a `__region` partition beside `__brand`. On the server it reads the header `proxy.ts` set; in the browser it reads `window.location.pathname` through the same module (a fetch, not a render). A read may name its region explicitly (the sitemap). The cached branding therefore partitions per region, which the region-aware capabilities need.
+3. **The branding fallback keeps the request's region**, closed: a backend blip under `/sg` never renders Malaysian chrome.
+4. **The order carries its region.** `CustomerOrderPayload` gains `region` from the record; the order status page has no prefix (point 10 of the PR 7 addendum), so Try Again and every link the status page builds use the order's region, never the URL's or the currency's.
+5. **The region verdict is the host verdict's call**: `/api/catalog/storefront-status` with both headers, cached per host and region, telling the two coded 404s apart; primary hosts skip only the host part. A backend failure fails open, as the host check does: every API call refuses a region the brand does not sell anyway.
+6. **Active state reads `useRegionPathname()`**, the path without its prefix, so the server and the browser agree after a rewrite. Lint blocks `next/link`, `useRouter` and `usePathname` outside the link seam (tracking keeps the real URL).
+7. **`Button` renders `RegionLink`**, so admin-entered hrefs (hero slides) are prefixed without a second path. The prefixer skips external schemes, anchors, query-only links, an already-prefixed path and `/order/status/*`.
+8. **A link never crosses regions softly.** The root layout's region may survive a client navigation across the rewrite; the only cross-region link (the popup, 7b-2) is a full load.
+9. **The sitemap reads each of the brand's regions explicitly** and lists each region's own pages (login games are hidden abroad, Joki and Night Market are Malaysia's). `hreflang` lists only the regions where the page exists: the game payload gains `regions` from the backend's own rule, so `Region::sells` is never re-encoded in TypeScript.
+10. **Absolute URLs go through one function** (canonical, `og:url`, the order page's JSON-LD). Root-only files stay unprefixed (llms, robots, the Organization's `url`, the WhatsApp host, the track-order return).
+
+**7b-2, the money on screen**
+
+11. **A missing price is no price.** The catalog and hero wire schemas drop every `*_sen` key and make `*_money` nullable, so a leftover reader is a type error. `moneyOr()`, `priceRm` and `memberPriceRm` are deleted; with no price the card shows none and Buy is disabled.
+12. **`formatMoney()` takes its currency**, with no default; Malaysia-only screens (Joki, Night Market, the reseller price list) pass `MYR` by name.
+13. **The member quota through `applicableQuota(membership, currency)`**, a `Money` or null; the `*Rm` props through the order form go.
+14. **The method picker asks the server.** The total preview returns, per offered method, whether it fits and its fee as money, from the same `CheckoutTotalService` calculation as checkout; the storefront computes no fee or maximum (ORD-9). With none left it shows the region's smallest minimum and disables Buy.
+15. **Thresholds are MYR, converted (founder).** The savings badge's RM100 is converted into the region's currency through `Presentment`, not "100 of any currency": PHP is worth less than MYR and SGD more. The same holds for Indonesia later.
+16. **The membership calculator's spend picks are MYR, converted and rounded (founder, on Claude's recommendation)**: the backend converts the MYR picks through `Presentment` and rounds them to a readable step (an illustration, not a charge), so a new region needs no new numbers.
+17. **Tracking, JSON-LD, BuyerPromo and the phone default read the money's own currency** or the region's country; pixel and `add_to_cart` values are the money in major units.
+
+### 2026-12-16 addendum — PR 7b-2: what the build settled
+
+Three refinements to the PR 7b addendum's points 13, 14 and 17, settled while building; none changes what a customer is charged. **Status: Accepted.**
+
+1. **A quota applies in its membership's region, not its currency** (point 13). The membership payload names its `region`, and `applicableQuota(membership, region)` compares regions: two regions could one day share a currency, and the region is what the membership was bought for. A member elsewhere sees "Your membership is for Malaysia, so standard prices apply here".
+2. **The picker reads the preview's `fits` only** (point 14). Each method's fee is returned, and the totals show the chosen method's fee as before; a fee on every tile is not built, as Malaysia's picker never showed one. A method the server says doesn't fit stays greyed with its minimum (decision 7 of the PayLater addendum), and with none fitting the picker names the smallest minimum; Buy stays disabled because no method can be picked.
+3. **The popup asks a route, not the page** (point 17). `/api/region-hint` returns only `x-vercel-ip-country`, no-store and nothing kept, so no page renders per visitor and every page stays cacheable. It shows as a strip under the header, like the promo note, and covers nothing.
+
+Until PR 7b-3 (per-region SEO text from the admin), the home page's SEO blurb names the page's own country.
+
+### 2026-12-16 addendum — PR 7b-3: SEO text per region
+
+The founder chose per-region SEO text set in the admin (option B over a `{country}` token alone or per-game text per region), then settled the grill (2026-12-16). Two read-only forks then stress-tested the plan against the backend, the admin and the storefront; their findings are folded in below. **Status: Accepted.**
+
+1. **One set of SEO text per region, platform-wide.** The four text fields (default title and description, game title and description templates) are already central on the primary brand and every brand reads them (ADR-060 addendum); a region's set works the same way, for every brand that sells there. The OG image, pixel IDs and schema toggles stay per brand, as today.
+2. **Malaysia's text stays where it is; a foreign region's lives in `seo_region_texts`** (one row per region). No column or row is added to `affiliate_seo_settings`: it holds one row per brand, and its tracking-ID readers rely on that. No production data moves.
+3. **The backend picks the region's text; abroad a blank stays blank, never Malaysia's.** `/api/catalog/seo/settings` returns the same four keys for the request's region, cached per brand and region; a save clears every brand's and region's copy and purges the storefront. The storefront keeps one fallback chain.
+4. **The storefront's built-in text is per language**: Malaysia's Malay set as today, and one English set for Singapore and the Philippines (`page-meta.ts`) for the home page, the four legal pages and Track Order (their bodies are already English), and for a game page's last fallback. No default names a payment method or a delivery time.
+5. **`{country}` renders everywhere**, Malaysia included ("Malaysia", "Singapore", "the Philippines"). Tokens render in one pass, so a store name holding a token is left as typed (ADR-028 addendum decision 13).
+6. **The per-game override is Malaysia's.** Abroad it is skipped; the game's summary stays as its description, because it describes the game and its account region, not the store's (founder). The summaries are Malay today: an English summary field waits until a region opens (PRD §16).
+7. **Admin → SEO → Regions** lists Singapore and the Philippines always, so the text is ready before a brand switches a region on; the same validation rules as Malaysia's fields (`UpdateSeoSettingsRequest::textRules()`). The affiliate portal is unchanged.
+8. **Out of scope:** per-game text per region; Malaysia's `<html lang>` (PRD §16).

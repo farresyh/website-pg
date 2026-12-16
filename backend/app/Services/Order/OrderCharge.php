@@ -21,7 +21,13 @@ final readonly class OrderCharge
         public int $voucherMinor,
         public int $feeMinor,
         public int $amountMinor,
-    ) {}
+        // ADR-154 2026-12-15 PR 5 addendum, point 7: in the membership's currency.
+        public ?int $memberQuotaMinor = null,
+    ) {
+        if ($amountMinor !== $sellingMinor - $voucherMinor + $feeMinor) {
+            throw new \LogicException("A charge of {$amountMinor} is not selling {$sellingMinor} − voucher {$voucherMinor} + fee {$feeMinor}.");
+        }
+    }
 
     /** @return array<string, int|string> the `orders` columns this charge fills. */
     public function columns(): array
@@ -36,6 +42,7 @@ final readonly class OrderCharge
             'charge_voucher_minor' => $this->voucherMinor,
             'charge_fee_minor' => $this->feeMinor,
             'charge_amount_minor' => $this->amountMinor,
+            'member_quota_minor' => $this->memberQuotaMinor,
         ];
     }
 }

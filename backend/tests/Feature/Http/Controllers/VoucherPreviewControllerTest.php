@@ -67,9 +67,9 @@ class VoucherPreviewControllerTest extends TestCase
         ]);
 
         $response->assertOk();
-        $response->assertJsonPath('selling_price', 500);
-        $response->assertJsonPath('discount', 500);
-        $response->assertJsonPath('remaining_after', 500);
+        $response->assertJsonPath('selling_price_money.minor', 500);
+        $response->assertJsonPath('discount_money.minor', 500);
+        $response->assertJsonPath('remaining_after_money.minor', 500);
 
         // Never locks — remaining is untouched by a preview call.
         $this->assertSame(1000, $voucher->fresh()->remaining);
@@ -142,8 +142,8 @@ class VoucherPreviewControllerTest extends TestCase
 
         $response->assertOk();
         // wholesale round(1000 * 1.20) = 1200, + 10% margin = 1320.
-        $response->assertJsonPath('selling_price', 1320);
-        $response->assertJsonPath('discount', 300);
-        $response->assertJsonPath('remaining_after', 0);
+        $response->assertJsonPath('selling_price_money.minor', 1320);
+        $response->assertJsonPath('discount_money.minor', 300);
+        $response->assertJsonPath('remaining_after_money.minor', 0);
     }
 }

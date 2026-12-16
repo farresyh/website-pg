@@ -74,6 +74,7 @@ import {
   exportOrders,
 } from "@/lib/orders";
 import { type Game, listGames } from "@/lib/games";
+import { type ReportRegion, listReportRegions } from "@/lib/reports";
 import { paidThroughLabel } from "@/lib/payment-methods";
 import { DATE_RANGE_PRESETS, type DateRangePreset, resolveDateRange } from "@/lib/date-range";
 import ResendDeliveryModal from "@/components/orders/ResendDeliveryModal";
@@ -225,6 +226,8 @@ function OrdersPageInner() {
   const [source, setSource] = useState<OrderSourceFilter | "all">("all");
   const [orderType, setOrderType] = useState<OrderTypeFilter | "all">(() => TYPE_FILTERS.find((f) => f.value === searchParams.get("type"))?.value ?? "all");
   const [gameId, setGameId] = useState<number | "all">("all");
+  const [region, setRegion] = useState<string>("all");
+  const [regions, setRegions] = useState<ReportRegion[]>([]);
   const [games, setGames] = useState<Game[]>([]);
   const [rangePreset, setRangePreset] = useState<DateRangePreset>("all");
   const [customFrom, setCustomFrom] = useState("");
@@ -265,14 +268,15 @@ function OrdersPageInner() {
       gameId: gameId === "all" ? undefined : gameId,
       dateFrom,
       dateTo,
+      region: region === "all" ? undefined : region,
     }),
-    [status, payment, debouncedSearch, pageNumber, source, orderType, gameId, dateFrom, dateTo],
+    [status, payment, debouncedSearch, pageNumber, source, orderType, gameId, dateFrom, dateTo, region],
   );
   // Adjusted during render (React's own pattern for "reset state when
   // other state changes"), not in an effect — resets pagination to 1
   // whenever the filter/search changes, without a synchronous setState
   // call inside an effect.
-  const [paginationFilterKey, setPaginationFilterKey] = useState({ status, payment, search: debouncedSearch, source, orderType, gameId, dateFrom, dateTo });
+  const [paginationFilterKey, setPaginationFilterKey] = useState({ status, payment, search: debouncedSearch, source, orderType, gameId, dateFrom, dateTo, region });
   if (
     paginationFilterKey.status !== status ||
     paginationFilterKey.payment !== payment ||
@@ -281,9 +285,10 @@ function OrdersPageInner() {
     paginationFilterKey.orderType !== orderType ||
     paginationFilterKey.gameId !== gameId ||
     paginationFilterKey.dateFrom !== dateFrom ||
-    paginationFilterKey.dateTo !== dateTo
+    paginationFilterKey.dateTo !== dateTo ||
+    paginationFilterKey.region !== region
   ) {
-    setPaginationFilterKey({ status, payment, search: debouncedSearch, source, orderType, gameId, dateFrom, dateTo });
+    setPaginationFilterKey({ status, payment, search: debouncedSearch, source, orderType, gameId, dateFrom, dateTo, region });
     setPageNumber(1);
   }
   const [summary, setSummary] = useState<OrderSummary | null>(null);
@@ -555,6 +560,7 @@ function OrdersPageInner() {
     if (!session) return;
 
     listGames().then(setGames).catch(() => {});
+    listReportRegions().then(setRegions).catch(() => {});
   }, [session]);
 
   // ADR-092: decoupled from the listOrders() effect above — the six
@@ -977,6 +983,36 @@ function OrdersPageInner() {
                   {SOURCE_FILTERS.map((opt, index) => (
                     <SelectOption key={opt.value} index={index}>
                       {opt.label}
+                    </SelectOption>
+                  ))}
+                </SelectList>
+              </SelectPopup>
+            </SelectPositioner>
+          </SelectPortal>
+        </Select>
+
+        {/* ADR-154 decision 28: the order's region; money columns stay RM. */}
+        <Select
+          value={region}
+          options={[{ label: "All regions", value: "all" }, ...regions.map((r) => ({ label: `${r.label} (${r.currency})`, value: r.region }))]}
+          optionLabel="label"
+          optionValue="value"
+          onValueChange={(e) => setRegion(e.value as string)}
+        >
+          <SelectTrigger className="min-w-[9rem]">
+            <SelectValue />
+            <SelectIndicator />
+          </SelectTrigger>
+          <SelectPortal>
+            <SelectPositioner>
+              <SelectPopup>
+                <SelectList>
+                  <SelectOption key="all" index={0}>
+                    All regions
+                  </SelectOption>
+                  {regions.map((r, index) => (
+                    <SelectOption key={r.region} index={index + 1}>
+                      {`${r.label} (${r.currency})`}
                     </SelectOption>
                   ))}
                 </SelectList>

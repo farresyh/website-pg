@@ -18,6 +18,9 @@ export const MoneySchema = z.object({ minor: z.number(), currency: z.string(), d
 
 export const TrackedOrderSchema = z.object({
   order_number: z.string(),
+  // ADR-154 2026-12-16 PR 7b addendum, point 4: the status page has no prefix,
+  // so its links take the order's region. Optional so an older push parses (Malaysia).
+  region: z.string().optional(),
   game: z.object({ name: z.string(), slug: z.string() }).nullable(),
   // ADR-022 2026-12-14 second addendum, decision 10: Try Again picks it again.
   package_id: z.number().nullable().optional(),
@@ -90,9 +93,10 @@ export const TrackedOrderSchema = z.object({
       membership: z
         .object({
           plan_name: z.string(),
-          fee_from_sen: z.number(),
-          member_price_sen: z.number().nullable(),
-          saving_sen: z.number().nullable(),
+          // ADR-154 PR 7b addendum, point 17: in the order's currency.
+          fee_from_money: MoneySchema,
+          member_price_money: MoneySchema.nullable(),
+          saving_money: MoneySchema.nullable(),
           typical_saving_percent: z.number().nullable(),
         })
         .nullable(),

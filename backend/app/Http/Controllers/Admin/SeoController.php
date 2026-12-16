@@ -4,11 +4,14 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\SeoController as PublicSeoController;
+use App\Http\Requests\Seo\UpdateSeoRegionTextRequest;
 use App\Http\Requests\Seo\UpdateSeoSettingsRequest;
 use App\Models\Affiliate;
 use App\Models\AffiliateSeoSettings;
 use App\Models\Game;
 use App\Models\Redirect;
+use App\Models\SeoRegionText;
+use App\Services\Region\Region;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -89,6 +92,47 @@ class SeoController extends Controller
         PublicSeoController::forgetRobotsCache();
 
         return response()->json($settings);
+    }
+
+    /**
+     * ADR-154 PR 7b-3 addendum: each foreign region's SEO text, platform-wide
+     * like Malaysia's. Always listed, so the text can be ready before a brand
+     * switches the region on.
+     */
+    public function regions(): JsonResponse
+    {
+        return response()->json(array_map(fn (Region $region) => $this->regionText($region), self::foreignRegions()));
+    }
+
+    public function updateRegion(UpdateSeoRegionTextRequest $request, string $region): JsonResponse
+    {
+        $target = Region::tryFrom($region);
+        abort_unless($target !== null && $target !== Region::MY, 404);
+
+        $text = SeoRegionText::query()->firstOrNew(['region' => $target->value]);
+        foreach (SeoRegionText::FIELDS as $field) {
+            $value = $request->validated($field);
+            $text->{$field} = is_string($value) && trim($value) !== '' ? $value : null;
+        }
+        $text->save();
+        PublicSeoController::forgetCache(Affiliate::primary()->id);
+
+        return response()->json($this->regionText($target));
+    }
+
+    /** @return list<Region> */
+    private static function foreignRegions(): array
+    {
+        return array_values(array_filter(Region::cases(), fn (Region $region) => $region !== Region::MY));
+    }
+
+    /** @return array<string, string|null> */
+    private function regionText(Region $region): array
+    {
+        $row = SeoRegionText::query()->where('region', $region->value)->first();
+
+        return ['region' => $region->value, 'country' => $region->label()]
+            + array_combine(SeoRegionText::FIELDS, array_map(fn (string $field) => $row?->{$field}, SeoRegionText::FIELDS));
     }
 
     private function settingsFor(Affiliate $affiliate): AffiliateSeoSettings

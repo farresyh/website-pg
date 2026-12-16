@@ -6,6 +6,7 @@ use App\Models\Affiliate;
 use App\Models\PaymentMethod;
 use App\Services\CustomerAnalytics\CustomerAnalyticsService;
 use App\Services\CustomerAnalytics\CustomerFilters;
+use App\Services\Report\ReportScope;
 use App\Services\Report\ReportService;
 use App\Support\PeriodComparison;
 use Carbon\CarbonImmutable;
@@ -37,18 +38,19 @@ final class AffiliateReportService
     public function report(Affiliate $affiliate, ?CarbonImmutable $from, ?CarbonImmutable $toExclusive, ?string $compare): array
     {
         $id = $affiliate->id;
+        $scope = new ReportScope(affiliateId: $id);
         $earns = ! $affiliate->is_owned;
         $earnings = fn (array $row): ?int => $earns ? (int) $row['affiliate_profit'] : null;
         $summary = $this->summary($affiliate, $from, $toExclusive);
-        [$trendFrom, $trendTo] = $this->reports->trendRange($from, $toExclusive, $id);
-        $highlights = $this->reports->highlights($from, $toExclusive, $id);
-        $outcome = $this->reports->orderStatusFunnel($from, $toExclusive, $id);
+        [$trendFrom, $trendTo] = $this->reports->trendRange($from, $toExclusive, $scope);
+        $highlights = $this->reports->highlights($from, $toExclusive, $scope);
+        $outcome = $this->reports->orderStatusFunnel($from, $toExclusive, $scope);
         $filters = CustomerFilters::forBrand($id, $from, $toExclusive);
 
         return [
             'summary' => [...$summary, 'compare' => $compare === null ? null : $this->compare($affiliate, $summary, $from, $toExclusive, $compare === 'month_to_date')],
-            'trend' => array_map(fn (array $day) => ['date' => $day['date'], 'sales' => $day['sales'], 'orders' => $day['orders_count']], $this->reports->dailyTrend($trendFrom, $trendTo, $id)),
-            'busy_hours' => array_map(fn (array $h) => ['hour' => $h['hour'], 'orders' => $h['orders_count']], $this->reports->busyHours($from, $toExclusive, $id)),
+            'trend' => array_map(fn (array $day) => ['date' => $day['date'], 'sales' => $day['sales'], 'orders' => $day['orders_count']], $this->reports->dailyTrend($trendFrom, $trendTo, $scope)),
+            'busy_hours' => array_map(fn (array $h) => ['hour' => $h['hour'], 'orders' => $h['orders_count']], $this->reports->busyHours($from, $toExclusive, $scope)),
             'highlights' => [
                 'best_day' => $highlights['best_day'] === null ? null : ['date' => $highlights['best_day']['date'], 'sales' => $highlights['best_day']['sales'], 'orders' => $highlights['best_day']['orders_count']],
                 'biggest_order' => $highlights['biggest_order'] === null ? null : [
@@ -65,14 +67,14 @@ final class AffiliateReportService
                 'orders' => $g['orders_count'],
                 'earnings' => $earnings($g),
                 'pct_of_sales' => $g['pct_of_sales'],
-            ], $this->reports->gameBreakdown($from, $toExclusive, $id, self::TOP)),
+            ], $this->reports->gameBreakdown($from, $toExclusive, $scope, self::TOP)),
             'products' => array_map(fn (array $p) => [
                 'game_name' => $p['game_name'],
                 'product_name' => $p['product_name'],
                 'sales' => $p['sales'],
                 'orders' => $p['orders_count'],
                 'earnings' => $earnings($p),
-            ], array_slice($this->reports->productBreakdown($from, $toExclusive, $id), 0, self::TOP)),
+            ], array_slice($this->reports->productBreakdown($from, $toExclusive, $scope), 0, self::TOP)),
             'payment_methods' => $this->paymentMethods($from, $toExclusive, $id),
             'customers' => [
                 ...$this->customers->segmentSplit($filters),
@@ -101,7 +103,7 @@ final class AffiliateReportService
      */
     public function summary(Affiliate $affiliate, ?CarbonImmutable $from, ?CarbonImmutable $toExclusive): array
     {
-        $totals = $this->reports->summary($from, $toExclusive, $affiliate->id);
+        $totals = $this->reports->summary($from, $toExclusive, new ReportScope(affiliateId: $affiliate->id));
         $customers = $this->customers->stats(CustomerFilters::forBrand($affiliate->id, $from, $toExclusive));
 
         return [
@@ -148,7 +150,7 @@ final class AffiliateReportService
     private function paymentMethods(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, int $affiliateId): array
     {
         $rows = [];
-        foreach ($this->reports->paymentMethodBreakdown($from, $toExclusive, $affiliateId) as $m) {
+        foreach ($this->reports->paymentMethodBreakdown($from, $toExclusive, new ReportScope(affiliateId: $affiliateId)) as $m) {
             $rows[$m['payment_method']] ??= ['payment_method' => $m['payment_method'], 'payment_method_label' => PaymentMethod::orderMethodLabel($m['payment_method']), 'sales' => 0, 'orders' => 0, 'pct_of_sales' => 0.0];
             $rows[$m['payment_method']]['sales'] += $m['sales'];
             $rows[$m['payment_method']]['orders'] += $m['orders_count'];

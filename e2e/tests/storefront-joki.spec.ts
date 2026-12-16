@@ -70,7 +70,7 @@ test("joki: switch on -> price a climb on /joki -> pay -> waits for a penjoki", 
   await page.locator("#reviewPhone").fill("0123456789");
   await page.getByRole("checkbox", { name: /I agree to the Terms/i }).check();
 
-  let checkoutJson: { order_number: string; final_amount: number } | undefined;
+  let checkoutJson: { order_number: string; final_amount_money: { minor: number; currency: string; display: string } } | undefined;
   await page.route("**/api/checkout", async (route) => {
     const response = await route.fetch();
     checkoutJson = await response.json();

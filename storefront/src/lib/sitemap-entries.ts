@@ -1,5 +1,6 @@
 import { indexableGames } from "./indexable-games.ts";
 import { LEGAL_PAGE_PATHS } from "./page-meta.ts";
+import { REGIONS, regionHref, type RegionCode } from "./region.ts";
 
 /**
  * ADR-029 addendum decision 16 + ADR-140 decision 4. The sitemap's rows as a
@@ -33,6 +34,8 @@ export interface SitemapInput {
   joki: boolean;
   /** The legal pages are indexed on the primary brand only (`legalPageRobots`). */
   legalPages: boolean;
+  /** ADR-154 PR 7b addendum, point 9: the region these rows are for; the rest of the input is that region's. Default Malaysia. */
+  region?: RegionCode;
 }
 
 export interface SitemapEntry {
@@ -40,25 +43,26 @@ export interface SitemapEntry {
   lastModified?: Date;
 }
 
-export function buildSitemapEntries({ origin, games, priceList, checkIdSlugs, joki, legalPages }: SitemapInput): SitemapEntry[] {
+export function buildSitemapEntries({ origin, games, priceList, checkIdSlugs, joki, legalPages, region = "MY" }: SitemapInput): SitemapEntry[] {
+  const url = (path: string) => origin + regionHref(path, region);
   const entries: SitemapEntry[] = [
-    { url: origin },
-    ...(legalPages ? LEGAL_PAGE_PATHS.map((path) => ({ url: `${origin}${path}` })) : []),
-    { url: `${origin}/track-order` },
+    { url: origin + REGIONS[region].prefix },
+    ...(legalPages ? LEGAL_PAGE_PATHS.map((path) => ({ url: url(path) })) : []),
+    { url: url("/track-order") },
   ];
 
-  if (priceList) entries.push({ url: `${origin}/price-list` });
+  if (priceList) entries.push({ url: url("/price-list") });
 
   if (checkIdSlugs.length > 0) {
-    entries.push({ url: `${origin}/check-id` });
-    for (const slug of checkIdSlugs) entries.push({ url: `${origin}/check-id/${slug}` });
+    entries.push({ url: url("/check-id") });
+    for (const slug of checkIdSlugs) entries.push({ url: url(`/check-id/${slug}`) });
   }
 
-  if (joki) entries.push({ url: `${origin}/joki` });
+  if (joki) entries.push({ url: url("/joki") });
 
   for (const game of indexableGames(games)) {
     const date = game.contentPublishedAt || game.addedAt;
-    entries.push({ url: `${origin}/order/${game.slug}`, ...(date ? { lastModified: new Date(date) } : {}) });
+    entries.push({ url: url(`/order/${game.slug}`), ...(date ? { lastModified: new Date(date) } : {}) });
   }
 
   return entries;

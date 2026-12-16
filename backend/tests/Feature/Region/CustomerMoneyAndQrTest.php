@@ -3,6 +3,8 @@
 namespace Tests\Feature\Region;
 
 use App\Events\OrderStatusUpdated;
+use App\Models\FxQuote;
+use App\Models\MembershipCheckoutAttempt;
 use App\Models\Order;
 use App\Models\PaymentHandoff;
 use App\Services\Notification\OrderPaymentReceiptMessage;
@@ -69,6 +71,9 @@ class CustomerMoneyAndQrTest extends TestCase
         $this->assertSame('S$3.36', Money::format(new Charge('SGD', 336)));
         $this->assertSame('₱100.00', Money::format(new Charge('PHP', 10000)));
         $this->assertSame('−RM1.00', Money::format(Charge::myr(-100)));
+        // A currency no region sells in shows its code (storefront money.test.ts mirrors these).
+        $this->assertSame('USD 10.50', Money::format(new Charge('USD', 1050)));
+        $this->assertSame('3.36', Money::decimal(new Charge('SGD', 336)));
         $this->assertSame(['minor' => 336, 'currency' => 'SGD', 'display' => 'S$3.36'], Money::json(new Charge('SGD', 336)));
     }
 
@@ -79,13 +84,16 @@ class CustomerMoneyAndQrTest extends TestCase
         $this->assertSame(['S$3.16', 'S$0.20', 'S$3.36'], [
             $sg['selling_price_money']['display'], $sg['transaction_fee_money']['display'], $sg['final_amount_money']['display'],
         ]);
-        $this->assertSame(1081, $sg['final_amount'], 'the MYR book key stays until item 226');
+        $this->assertArrayNotHasKey('final_amount', $sg, 'the MYR book never reaches the customer (item 226)');
 
         $my = CustomerOrderPayload::for($this->sgOrder([
             'region' => 'MY', 'currency' => 'MYR', 'charge_selling_minor' => null, 'charge_promo_minor' => null,
             'charge_voucher_minor' => null, 'charge_fee_minor' => null, 'charge_amount_minor' => null,
         ]));
         $this->assertSame(['minor' => 1081, 'currency' => 'MYR', 'display' => 'RM10.81'], $my['final_amount_money']);
+
+        // PR 7b addendum, point 4: the unprefixed status page links in the order's region.
+        $this->assertSame(['SG', 'MY'], [$sg['region'], $my['region']]);
     }
 
     public function test_a_pending_qr_order_carries_our_qr_until_it_ends_then_says_it_ended(): void
@@ -162,6 +170,27 @@ class CustomerMoneyAndQrTest extends TestCase
         $card = OrderStatusCard::render($order, ['name' => 'PekanGame', 'host' => 'pekangame.space', 'origin' => 'https://pekangame.space']);
         $this->assertStringContainsString('S$3.36', $card);
         $this->assertStringNotContainsString('RM10.81', $card);
+    }
+
+    /** PR 7-prep B3: a foreign member's saving is named in the currency paid, at the order's own quote. */
+    public function test_a_foreign_member_saving_is_in_the_currency_paid(): void
+    {
+        $quote = FxQuote::query()->create(['currency' => 'SGD', 'local_per_myr' => '0.3107596386', 'source' => 'hitpay_probe', 'buffer_bps' => 50, 'valid_from' => now()->subDay(), 'valid_until' => now()->subHour()]);
+        // Standard RM11.00 converts to S$3.47; the member paid S$3.16.
+        $order = $this->sgOrder(['payment_status' => PaymentStatus::Paid->value, 'paid_at' => now(), 'fx_quote_id' => $quote->id,
+            'member_discount_percent' => 10, 'normal_selling_price' => 1100]);
+
+        $lines = OrderPaymentReceiptMessage::amountLines($order, afterFailure: false);
+
+        $this->assertContains(['Member price (you saved S$0.31)', null], $lines);
+    }
+
+    /** PR 7-prep B5: a foreign membership subscription is tracked in the currency paid. */
+    public function test_membership_tracking_reports_the_currency_paid(): void
+    {
+        $attempt = (new MembershipCheckoutAttempt)->forceFill(['id' => 7, 'subscription_number' => 'MB-1', 'currency' => 'SGD', 'charge_amount_minor' => 650, 'total_charged_sen' => 2092]);
+
+        $this->assertTrue(PurchaseEvent::fromMembershipAttempt($attempt)->value->equals(new Charge('SGD', 650)));
     }
 
     public function test_purchase_tracking_reports_the_currency_paid(): void

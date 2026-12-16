@@ -16,7 +16,12 @@
  * carries its name. `price-list` and `check-id` keep their English wording:
  * the first is for resellers, and the second already earns impressions for
  * English queries ("genshin id checker").
+ *
+ * ADR-154 PR 7b-3 addendum: Singapore and the Philippines read an English set
+ * (`EN_PAGE_META`) with `{country}`; Malaysia's stays as it is. The page bodies
+ * are already English, so only these titles and descriptions change.
  */
+import { REGIONS, type RegionCode } from "./region.ts";
 
 export type PageMetaKey =
   | "home"
@@ -28,12 +33,12 @@ export type PageMetaKey =
   | "price-list"
   | "check-id";
 
-interface PageMeta {
+export interface PageMeta {
   title: string;
   description: string;
 }
 
-const PAGE_META: Record<PageMetaKey, PageMeta> = {
+const MY_PAGE_META: Record<PageMetaKey, PageMeta> = {
   home: {
     title: "{store_name} - Top Up Game Murah di Malaysia",
     description:
@@ -76,16 +81,73 @@ const PAGE_META: Record<PageMetaKey, PageMeta> = {
   },
 };
 
-export const PAGE_META_KEYS = Object.keys(PAGE_META) as PageMetaKey[];
+const EN_PAGE_META: Record<PageMetaKey, PageMeta> = {
+  ...MY_PAGE_META,
+  home: {
+    title: "{store_name} - Game Top Up in {country}",
+    description: "Top up diamonds, UC and game credits at {store_name}. Pick a game, enter your ID and pay. No account needed.",
+  },
+  "about-us": {
+    title: "About {store_name} - Game Top Up Store",
+    description: "Meet {store_name}, an online game top-up store for gamers in {country}: who we are and what we offer.",
+  },
+  terms: {
+    title: "Terms & Conditions - {store_name}",
+    description: "Read the terms of using {store_name} before you top up: purchases, payments and what we expect of customers.",
+  },
+  privacy: {
+    title: "Privacy Policy - {store_name}",
+    description: "How {store_name} collects, uses and protects your information when you top up a game here.",
+  },
+  "refund-policy": {
+    title: "Refund Policy - {store_name}",
+    description: "Top-up failed or didn't arrive? Read the {store_name} refund policy to see what happens next.",
+  },
+  "track-order": {
+    title: "Track Your Top Up Order - {store_name}",
+    description: "Check your top-up order's status at {store_name} with your order number. No login or account needed.",
+  },
+};
 
-/** One pass over the exact `{store_name}` token, so a name that contains braces is left as typed. */
-function withStoreName(text: string, storeName: string): string {
-  return text.split("{store_name}").join(storeName);
+/**
+ * A game page's last fallback, under the admin's template and default. The
+ * admin's Regions page shows the English pair as its placeholder.
+ */
+const GAME_META: Record<"MY" | "EN", PageMeta> = {
+  MY: { title: "Top Up {game_name} - {store_name}", description: "Top up {game_name} at {store_name}. Fast, secure, guest checkout." },
+  EN: {
+    title: "Top Up {game_name} in {country} | {store_name}",
+    description: "Top up {game_name} at {store_name}. Enter your ID, pick a package and pay. No account needed.",
+  },
+};
+
+export const PAGE_META_KEYS = Object.keys(MY_PAGE_META) as PageMetaKey[];
+
+/** The tokens every SEO text field renders: the brand's name and the page's country (ADR-154 PR 7b-3). */
+export function metaTokens(storeName: string, region: RegionCode, gameName?: string): Record<string, string> {
+  return { store_name: storeName, country: REGIONS[region].label, ...(gameName === undefined ? {} : { game_name: gameName }) };
 }
 
-export function pageMeta(key: PageMetaKey, storeName: string): PageMeta {
-  const { title, description } = PAGE_META[key];
-  return { title: withStoreName(title, storeName), description: withStoreName(description, storeName) };
+/**
+ * ADR-028 addendum decision 13: only the exact literal tokens are replaced;
+ * any other brace sequence is left verbatim. One pass, so a store name that
+ * itself contains `{country}` is left as typed.
+ */
+export function renderTemplate(template: string, tokens: Record<string, string>): string {
+  return template.replace(/\{(\w+)\}/g, (match, key: string) => (Object.hasOwn(tokens, key) ? tokens[key] : match));
+}
+
+function render(meta: PageMeta, tokens: Record<string, string>): PageMeta {
+  return { title: renderTemplate(meta.title, tokens), description: renderTemplate(meta.description, tokens) };
+}
+
+export function pageMeta(key: PageMetaKey, storeName: string, region: RegionCode): PageMeta {
+  return render((region === "MY" ? MY_PAGE_META : EN_PAGE_META)[key], metaTokens(storeName, region));
+}
+
+/** The game page's built-in title and description for `region`, tokens rendered. */
+export function gameMetaDefault(gameName: string, storeName: string, region: RegionCode): PageMeta {
+  return render(GAME_META[region === "MY" ? "MY" : "EN"], metaTokens(storeName, region, gameName));
 }
 
 /**

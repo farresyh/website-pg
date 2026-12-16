@@ -295,6 +295,31 @@ export default function OrderDetailCards({ order }: { order: OrderDetail }) {
             <dd className="font-bold text-ink text-base font-mono">{formatRm(order.final_amount)}</dd>
           </div>
 
+          {/* ADR-154 decision 28: a foreign order. The RM rows above are its MYR book at the day's quote; these are
+              what the customer paid and what the gateway paid us for it. */}
+          {order.charge && (
+            <div className="rounded-md bg-neutral-surface px-2.5 py-2 space-y-1 text-theme-xs">
+              <div className="flex justify-between">
+                <dt className="text-ink-muted">Charged to customer ({order.region})</dt>
+                <dd className="font-medium text-ink font-mono">{order.charge.final}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-ink-muted">Selling · fee</dt>
+                <dd className="text-ink font-mono">{order.charge.selling} · {order.charge.fee}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-ink-muted">Settled by gateway</dt>
+                <dd className="text-ink font-mono">{order.settlement ? formatRm(order.settlement.settled_sen) : "Not settled yet"}</dd>
+              </div>
+              {order.settlement && (
+                <div className="flex justify-between">
+                  <dt className="text-ink-muted">FX difference (not in profit)</dt>
+                  <dd className="text-ink font-mono">{order.settlement.fx_sen > 0 ? "+" : ""}{formatRm(order.settlement.fx_sen)}</dd>
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="border-t border-border pt-1.5" />
 
           {/* ADR-104 correction — same reasoning as the markup rows above:

@@ -7,15 +7,15 @@ import type { VendorKey } from "./vendors.ts";
 
 const all = new Set<VendorKey>(["ga4", "meta", "tiktok"]);
 const item: TrackItem = { gameSlug: "mlbb-my", gameName: "Mobile Legends Malaysia", packageName: "86 Diamonds", kind: "topup" };
-const purchase: TrackEvent = { name: "purchase", item, valueRm: 5.3, coupon: "KLUQ", orderNumber: "PG-ABC123" };
+const purchase: TrackEvent = { name: "purchase", item, value: 5.3, currency: "MYR", coupon: "KLUQ", orderNumber: "PG-ABC123" };
 
 const funnel: TrackEvent[] = [
   { name: "page_view" },
-  { name: "view_item", item: { ...item, packageName: undefined } },
+  { name: "view_item", item: { ...item, packageName: undefined }, currency: "MYR" },
   { name: "player_check", gameSlug: "mlbb-my", result: "valid" },
-  { name: "add_to_cart", item, valueRm: 5 },
-  { name: "begin_checkout", item, valueRm: 5.3, coupon: "KLUQ", paymentType: "FPX" },
-  { name: "add_payment_info", item, valueRm: 5.3, coupon: "KLUQ", paymentType: "FPX", orderNumber: "PG-ABC123" },
+  { name: "add_to_cart", item, value: 5, currency: "MYR" },
+  { name: "begin_checkout", item, value: 5.3, currency: "MYR", coupon: "KLUQ", paymentType: "FPX" },
+  { name: "add_payment_info", item, value: 5.3, currency: "MYR", coupon: "KLUQ", paymentType: "FPX", orderNumber: "PG-ABC123" },
   purchase,
 ];
 
@@ -111,7 +111,7 @@ test("Clarity only gets the player_check tag: it records, it doesn't count", () 
 });
 
 test("a foreign purchase is reported in the currency paid (ADR-154 PR 4c)", () => {
-  const calls = vendorCalls({ ...purchase, valueRm: 3.36, currency: "SGD" } as TrackEvent, all);
+  const calls = vendorCalls({ ...purchase, value: 3.36, currency: "SGD" } as TrackEvent, all);
   const sent = calls.filter((c) => JSON.stringify(c.args).includes("3.36"));
   assert.ok(sent.length >= 3, "GA4, Meta and TikTok each carry the value");
   for (const call of sent) assert.ok(JSON.stringify(call.args).includes('"currency":"SGD"'), `${call.vendor} keeps SGD`);

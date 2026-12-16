@@ -1,6 +1,7 @@
 import { Suspense } from "react";
+import { toMajor } from "@/lib/money";
 import { notFound } from "next/navigation";
-import Link from "next/link";
+import RegionLink from "@/components/RegionLink";
 import type { Metadata, ResolvingMetadata } from "next";
 import SiteFooter from "@/components/layout/SiteFooter";
 import MemberAwareOrderForm from "@/components/order/MemberAwareOrderForm";
@@ -14,6 +15,7 @@ import { listPaymentChannels } from "@/lib/payment-methods";
 import { listPlans } from "@/lib/membership";
 import { getGameReviews } from "@/lib/review";
 import { getBranding } from "@/lib/branding";
+import { regionHref } from "@/lib/region";
 import { canonicalMetadata, getSeoSettings, jsonLdHtml } from "@/lib/seo";
 import { faqPageJsonLd } from "@/lib/faq-json-ld";
 import { resolveGameMeta } from "@/lib/seo-meta";
@@ -33,10 +35,10 @@ export async function generateMetadata({ params }: OrderPageProps, parent: Resol
   const [game, settings, branding] = await Promise.all([getGame(slug), getSeoSettings(), getBranding()]);
   if (!game) return { title: `Top Up - ${branding.storeName}` };
 
-  const { title, description } = resolveGameMeta(game, settings, branding.storeName);
+  const { title, description } = resolveGameMeta(game, settings, branding.storeName, branding.region.code);
 
   return {
-    ...(await canonicalMetadata(`/order/${game.slug}`, parent, game.seoOgImage)),
+    ...(await canonicalMetadata(`/order/${game.slug}`, parent, game.seoOgImage, game.regions)),
     title,
     description,
     robots: game.noIndex ? { index: false, follow: false } : undefined,
@@ -64,18 +66,20 @@ export default async function OrderPage({ params }: OrderPageProps) {
   if (!game) notFound();
 
   const origin = branding.canonicalOrigin;
-  const pageUrl = `${origin}/order/${game.slug}`;
-  const { description } = resolveGameMeta(game, settings, branding.storeName);
+  // ADR-154 PR 7b addendum, point 10: the page in the region it is shown in.
+  const pageUrl = origin + regionHref(`/order/${game.slug}`, branding.region.code);
+  const { description } = resolveGameMeta(game, settings, branding.storeName, branding.region.code);
 
   // ADR-120 decision 9: `offers` from the anonymous `packages` above —
   // the guest Standard price per brand, the same number every card shows
   // and checkout charges a guest (never a member/personalised price).
-  const prices = packages.map((pkg) => pkg.priceRm);
+  // ADR-154 PR 7b addendum, point 17: in the page's own currency.
+  const prices = packages.map((pkg) => toMajor(pkg.price));
   const offers =
     prices.length > 0
       ? {
           "@type": "AggregateOffer",
-          priceCurrency: "MYR",
+          priceCurrency: packages[0].price.currency,
           lowPrice: Math.min(...prices).toFixed(2),
           highPrice: Math.max(...prices).toFixed(2),
           offerCount: prices.length,
@@ -139,9 +143,9 @@ export default async function OrderPage({ params }: OrderPageProps) {
       <main className="pb-nav lg:pb-0">
         <div className="mx-auto max-w-[1200px] px-4 pt-5">
           <nav className="mb-4 flex items-center gap-2 font-display text-[11px] font-bold uppercase tracking-wide text-on-surface-variant">
-            <Link href="/" className="hover:text-primary-on-surface">
+            <RegionLink href="/" className="hover:text-primary-on-surface">
               Home
-            </Link>
+            </RegionLink>
             <span className="text-on-surface-variant/60">›</span>
             <span>{game.category}</span>
             <span className="text-on-surface-variant/60">›</span>

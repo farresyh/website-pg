@@ -1,4 +1,5 @@
 import { unstable_rethrow } from "next/navigation";
+import { REGION_HEADER, isRegionCode, splitRegionPath, type RegionCode } from "@/lib/region";
 
 /**
  * Thin fetch wrapper around the Laravel backend API — mirrors
@@ -32,16 +33,22 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://backend.test";
  *             multi-tenant storefront.
  *  - build / no request scope: undefined — the backend falls back to
  *             `Affiliate::primary()`.
+ *
+ * ADR-154 2026-12-16 PR 7b addendum, point 2: the region travels the same way,
+ * `X-Storefront-Region` plus a `__region` partition. On the server it is the
+ * header `proxy.ts` set; in the browser, the address bar's prefix (a fetch, not
+ * a render). No request scope is Malaysia, as the backend's no header is.
  */
-async function resolveStorefrontHost(): Promise<string | undefined> {
+async function resolveStorefront(): Promise<{ host: string | undefined; region: RegionCode }> {
   if (typeof window !== "undefined") {
-    return window.location.host || undefined;
+    return { host: window.location.host || undefined, region: splitRegionPath(window.location.pathname).region };
   }
 
   try {
     const { headers } = await import("next/headers");
     const h = await headers();
-    return h.get("x-forwarded-host") ?? h.get("host") ?? undefined;
+    const region = h.get(REGION_HEADER);
+    return { host: h.get("x-forwarded-host") ?? h.get("host") ?? undefined, region: isRegionCode(region) ? region : "MY" };
   } catch (err) {
     // `headers()` bails out of prerendering by throwing — let that
     // through so Next marks the route dynamic (a multi-tenant shell is
@@ -49,8 +56,13 @@ async function resolveStorefrontHost(): Promise<string | undefined> {
     // the build. A genuine non-request context (unit test, script)
     // falls through to `undefined` → the backend uses Affiliate::primary().
     unstable_rethrow(err);
-    return undefined;
+    return { host: undefined, region: "MY" };
   }
+}
+
+/** The region this request is for: what `apiFetch` sends, for a page that needs it without a read. */
+export async function requestRegion(): Promise<RegionCode> {
+  return (await resolveStorefront()).region;
 }
 
 export class ApiError extends Error {
@@ -72,16 +84,21 @@ interface RequestOptions extends Omit<RequestInit, "body"> {
   token?: string;
   /** Next.js Data Cache config — see lib/cache.ts's `catalogCache` (ADR-071 PR1). */
   next?: { revalidate?: number | false; tags?: string[] };
+  /** A read for another region than the request's (the sitemap lists every region's pages). */
+  region?: RegionCode;
 }
 
-export async function apiFetch<T>(path: string, { body, token, headers, ...init }: RequestOptions = {}): Promise<T> {
-  const storefrontHost = await resolveStorefrontHost();
+export async function apiFetch<T>(path: string, { body, token, headers, region: regionOverride, ...init }: RequestOptions = {}): Promise<T> {
+  const storefront = await resolveStorefront();
+  const storefrontHost = storefront.host;
+  const region = regionOverride ?? storefront.region;
 
   let url = `${API_BASE_URL}${path}`;
-  if (storefrontHost && init.next) {
-    // Cached SSR read — pin the brand into the URL so each brand gets
+  if (init.next) {
+    // Cached SSR read — pin the brand and region into the URL so each gets
     // its own Data Cache entry regardless of header-keying behaviour.
-    url += (path.includes("?") ? "&" : "?") + "__brand=" + encodeURIComponent(storefrontHost);
+    const pins = [...(storefrontHost ? [`__brand=${encodeURIComponent(storefrontHost)}`] : []), `__region=${region}`];
+    url += (path.includes("?") ? "&" : "?") + pins.join("&");
   }
 
   const response = await fetch(url, {
@@ -95,6 +112,7 @@ export async function apiFetch<T>(path: string, { body, token, headers, ...init 
       "Content-Type": "application/json",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(storefrontHost ? { "X-Storefront-Host": storefrontHost } : {}),
+      "X-Storefront-Region": region,
       ...headers,
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -121,7 +139,7 @@ export async function apiFetch<T>(path: string, { body, token, headers, ...init 
  * at the API could not send it, so an affiliate's order would 404.
  */
 export async function apiFetchText(path: string): Promise<string> {
-  const storefrontHost = await resolveStorefrontHost();
+  const storefrontHost = (await resolveStorefront()).host;
   const response = await fetch(`${API_BASE_URL}${path}`, {
     signal: AbortSignal.timeout(20_000),
     headers: storefrontHost ? { "X-Storefront-Host": storefrontHost } : {},

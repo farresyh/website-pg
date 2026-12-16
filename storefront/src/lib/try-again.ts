@@ -1,5 +1,8 @@
+import { isRegionCode, regionHref, type RegionCode } from "./region.ts";
+
 /** The fields Try Again reads from a tracked order. */
 export interface RetryOrder {
+  region?: string;
   game: { slug: string } | null;
   package_id?: number | null;
   fulfilment_kind?: "uid" | "login";
@@ -22,5 +25,15 @@ export function tryAgainHref(order: RetryOrder): string | null {
     if (order.server_id) params.set("server_id", order.server_id);
   }
   const query = params.toString();
-  return `/order/${order.game.slug}${query ? `?${query}` : ""}`;
+  return inOrderRegion(order, `/order/${order.game.slug}${query ? `?${query}` : ""}`);
+}
+
+/**
+ * The order status page has no region prefix (ADR-154 2026-12-16 PR 7b
+ * addendum, point 4): every link it builds is in the order's region, never the
+ * URL's. A prefixed href passes through `RegionLink` unchanged.
+ */
+export function inOrderRegion(order: { region?: string }, href: string): string {
+  const region: RegionCode = isRegionCode(order.region) ? order.region : "MY";
+  return regionHref(href, region);
 }

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import RegionLink from "@/components/RegionLink";
 import { useState } from "react";
 import { CheckCircle, WarningCircle, XCircle, ArrowSquareOut } from "@phosphor-icons/react/dist/ssr";
 import { isLoginGame, type GameDetail } from "@/lib/catalog";
@@ -225,9 +225,9 @@ export default function Step1AccountInfo({
             <WarningCircle size={16} weight="fill" />
             Wrong Region Detected: this account belongs to {result.redirect_game.name}.
           </p>
-          <Link href={`/order/${result.redirect_game.slug}`} className="inline-flex items-center gap-1 font-bold text-primary-on-surface underline">
+          <RegionLink href={`/order/${result.redirect_game.slug}`} className="inline-flex items-center gap-1 font-bold text-primary-on-surface underline">
             Go to {result.redirect_game.name} Store <ArrowSquareOut size={14} />
-          </Link>
+          </RegionLink>
         </div>
       )}
     </div>

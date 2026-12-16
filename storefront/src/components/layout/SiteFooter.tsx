@@ -1,4 +1,4 @@
-import Link from "next/link";
+import RegionLink from "@/components/RegionLink";
 import { FacebookIcon, InstagramIcon, TikTokIcon, YouTubeIcon, WhatsAppIcon } from "@/components/icons/SocialIcons";
 import Logo from "@/components/ui/Logo";
 import { getBranding } from "@/lib/branding";
@@ -38,10 +38,10 @@ export default async function SiteFooter() {
       <div className="mx-auto max-w-[1200px] px-4">
         <div className="mb-8 grid gap-8 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div>
-            <Link href="/" className="flex items-center gap-2">
+            <RegionLink href="/" className="flex items-center gap-2">
               <Logo maxHeight={36} maxWidth={140} src={branding.logoUrl} alt={branding.storeName} />
               <span className="font-display text-lg font-bold tracking-tight">{branding.storeName}</span>
-            </Link>
+            </RegionLink>
             {branding.description && (
               <p className="mt-2.5 max-w-[320px] text-sm leading-relaxed text-on-surface-variant">{branding.description}</p>
             )}
@@ -68,9 +68,9 @@ export default async function SiteFooter() {
               <ul className="space-y-2.5 text-sm text-on-surface-variant">
                 {branding.footerGames.map((game) => (
                   <li key={game.id}>
-                    <Link href={`/order/${game.slug}`} className="hover:text-primary-on-surface">
+                    <RegionLink href={`/order/${game.slug}`} className="hover:text-primary-on-surface">
                       {game.name}
-                    </Link>
+                    </RegionLink>
                   </li>
                 ))}
               </ul>
@@ -81,16 +81,16 @@ export default async function SiteFooter() {
             <h5 className="mb-3.5 font-display text-[12.5px] font-bold uppercase tracking-wide text-primary-on-surface">Company</h5>
             <ul className="space-y-2.5 text-sm text-on-surface-variant">
               <li>
-                <Link href="/about-us" className="hover:text-primary-on-surface">About Us</Link>
+                <RegionLink href="/about-us" className="hover:text-primary-on-surface">About Us</RegionLink>
               </li>
               <li>
-                <Link href="/terms" className="hover:text-primary-on-surface">Terms &amp; Conditions</Link>
+                <RegionLink href="/terms" className="hover:text-primary-on-surface">Terms &amp; Conditions</RegionLink>
               </li>
               <li>
-                <Link href="/refund-policy" className="hover:text-primary-on-surface">Refund Policy</Link>
+                <RegionLink href="/refund-policy" className="hover:text-primary-on-surface">Refund Policy</RegionLink>
               </li>
               <li>
-                <Link href="/privacy" className="hover:text-primary-on-surface">Privacy Policy</Link>
+                <RegionLink href="/privacy" className="hover:text-primary-on-surface">Privacy Policy</RegionLink>
               </li>
               {/* ADR-148 SEO/GEO addendum G8: the domain is fixed by TikTok's consent (G1). */}
               {branding.capabilities.pekanclip && (
@@ -114,11 +114,11 @@ export default async function SiteFooter() {
               {branding.supportEmail && <li>{branding.supportEmail}</li>}
               {branding.supportPhone && <li>{branding.supportPhone}</li>}
               <li>
-                <Link href="/track-order" className="hover:text-primary-on-surface">Track Order</Link>
+                <RegionLink href="/track-order" className="hover:text-primary-on-surface">Track Order</RegionLink>
               </li>
               {branding.capabilities.checkId && (
                 <li>
-                  <Link href="/check-id" className="hover:text-primary-on-surface">Game ID Checker</Link>
+                  <RegionLink href="/check-id" className="hover:text-primary-on-surface">Game ID Checker</RegionLink>
                 </li>
               )}
             </ul>

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { useRegionRouter } from "@/components/RegionLink";
 import { MagnifyingGlass } from "@phosphor-icons/react/dist/ssr";
 import { ApiError } from "@/lib/api-client";
 import { trackOrder } from "@/lib/track-order";
@@ -15,7 +16,7 @@ import Button from "@/components/ui/Button";
  * founder's own steer.
  */
 export default function TrackOrderClient() {
-  const router = useRouter();
+  const router = useRegionRouter();
   const searchParams = useSearchParams();
   const initialPrefill = searchParams.get("order_number");
   const [orderNumber, setOrderNumber] = useState(initialPrefill ?? "");

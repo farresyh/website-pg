@@ -20,6 +20,7 @@ use App\Services\Order\PaymentStatus;
 use App\Services\Payment\OrderPaymentOutcomeService;
 use App\Services\Pricing\OrderPricingResolver;
 use App\Services\Pricing\PricingBasis;
+use App\Services\Region\RegionPrice;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\CheckoutControllerFixtures;
@@ -114,8 +115,8 @@ class NightMarketCheckoutTest extends TestCase
             'night_market_card_id' => $card->id,
         ], ['Authorization' => 'Bearer '.$this->membershipToken('verified@example.com')])
             ->assertOk()
-            ->assertJsonPath('selling_price_sen', 2075)
-            ->assertJsonPath('night_market_saving_sen', 225);
+            ->assertJsonPath('selling_price_money.minor', 2075)
+            ->assertJsonPath('night_market_saving_money.minor', 225);
     }
 
     public function test_a_card_and_a_promo_code_are_refused_together(): void
@@ -221,7 +222,7 @@ class NightMarketCheckoutTest extends TestCase
 
     public function test_the_basis_itself_refuses_a_promo_code(): void
     {
-        $pricing = app(OrderPricingResolver::class)->resolveStorefront(2000, 2300, 15.0, 0.0, null, null, new NightMarketOffer(1, 'verified@example.com', 750, false, NightMarketTerms::from(PlatformSettings::current())));
+        $pricing = app(OrderPricingResolver::class)->resolveStorefront(2000, 2300, 15.0, 0.0, null, null, RegionPrice::malaysia(), new NightMarketOffer(1, 'verified@example.com', 750, false, NightMarketTerms::from(PlatformSettings::current())));
 
         $this->assertSame(PricingBasis::NightMarket, $pricing->basis);
         $this->assertTrue(app(CampaignService::class)->refusedOn(new PromoCode, $pricing));

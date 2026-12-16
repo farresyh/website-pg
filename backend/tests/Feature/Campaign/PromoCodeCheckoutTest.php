@@ -69,12 +69,12 @@ class PromoCodeCheckoutTest extends TestCase
 
         $preview = $this->postJson('/api/checkout/preview-totals', $payload)->assertOk();
 
-        $preview->assertJsonPath('selling_price_sen', 500);
-        $preview->assertJsonPath('promo_discount_sen', 25);
-        $preview->assertJsonPath('voucher_discount_sen', 100);
+        $preview->assertJsonPath('selling_price_money.minor', 500);
+        $preview->assertJsonPath('promo_discount_money.minor', 25);
+        $preview->assertJsonPath('voucher_discount_money.minor', 100);
 
         $this->postJson('/api/checkout', $payload)->assertCreated();
-        $this->assertSame($preview->json('final_amount_sen'), Order::query()->firstOrFail()->final_amount);
+        $this->assertSame($preview->json('final_amount_money.minor'), Order::query()->firstOrFail()->final_amount);
     }
 
     public function test_the_voucher_preview_caps_the_voucher_at_the_price_after_the_promo(): void
@@ -87,7 +87,7 @@ class PromoCodeCheckoutTest extends TestCase
             'game_id' => $game->id, 'package_id' => $package->id, 'voucher_code' => $voucher->code,
             'customer_email' => 'buyer@example.com', 'customer_phone' => '0123456789',
             'player_id' => '123456789', 'promo_code' => 'KOL5',
-        ])->assertOk()->assertJsonPath('selling_price', 475)->assertJsonPath('discount', 475);
+        ])->assertOk()->assertJsonPath('selling_price_money.minor', 475)->assertJsonPath('discount_money.minor', 475);
     }
 
     public function test_a_code_is_matched_case_insensitively_with_spaces_trimmed(): void
@@ -265,7 +265,7 @@ class PromoCodeCheckoutTest extends TestCase
             'membership_plan_id' => MembershipPlan::query()->where('name', 'Tier 2')->firstOrFail()->id,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => 2000,
+            'quota_remaining_minor' => 2000,
             'expires_at' => now()->addDays(20),
         ]);
         $this->promoCode();

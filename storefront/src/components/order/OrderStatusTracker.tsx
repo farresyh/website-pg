@@ -5,7 +5,7 @@ import { Check, Copy, WhatsappLogo, GameController, User, CreditCard } from "@ph
 import { claimPurchaseHere, track } from "@/lib/tracking/track";
 import { useOrderWatch } from "@/lib/useOrderWatch";
 import type { TrackedOrder } from "@/lib/track-order";
-import { tryAgainHref } from "@/lib/try-again";
+import { inOrderRegion, tryAgainHref } from "@/lib/try-again";
 import { useSiteConfig } from "@/context/SiteConfigContext";
 import { withPrefill } from "@/lib/whatsapp";
 import Button from "@/components/ui/Button";
@@ -14,7 +14,7 @@ import { formatDisplayTime } from "@/lib/display-time";
 import RateOrderModal from "@/components/order/RateOrderModal";
 import BuyerPromoCard from "@/components/order/BuyerPromoCard";
 import PaymentQrCard from "@/components/order/PaymentQrCard";
-import { formatIn } from "@/lib/money";
+import { formatIn, toMajor } from "@/lib/money";
 
 type StageState = "done" | "active" | "pending" | "failed";
 
@@ -117,7 +117,7 @@ export default function OrderStatusTracker({ orderNumber }: { orderNumber: strin
         kind: marker.kind,
       },
       // What was paid, in its currency (Meta, TikTok and GA4 take any currency).
-      valueRm: order.final_amount_money.minor / 100,
+      value: toMajor(order.final_amount_money),
       currency: order.final_amount_money.currency,
       coupon: marker.coupon,
       orderNumber: order.order_number,
@@ -297,7 +297,7 @@ export default function OrderStatusTracker({ orderNumber }: { orderNumber: strin
         </div>
 
         {/* ADR-055 2026-12-08 addendum: only once delivered, never while paying, delivering or after a failure. */}
-        {order.delivery_status === "delivered" && order.buyer_promo && <BuyerPromoCard promo={order.buyer_promo} />}
+        {order.delivery_status === "delivered" && order.buyer_promo && <BuyerPromoCard promo={order.buyer_promo} membershipHref={inOrderRegion(order, "/membership")} />}
 
         {/* Bento: Game & Package / Customer Info / Payment Details */}
         <div className="grid gap-4 md:grid-cols-2">
@@ -388,7 +388,7 @@ export default function OrderStatusTracker({ orderNumber }: { orderNumber: strin
         })()}
         {order.game && (
           <Button
-            href={paymentFailed && retryHref ? retryHref : `/order/${order.game.slug}`}
+            href={paymentFailed && retryHref ? retryHref : inOrderRegion(order, `/order/${order.game.slug}`)}
             variant={primaryAction === "buy-again" || primaryAction === "try-again" ? "primary" : "outline"}
             className="justify-center"
           >

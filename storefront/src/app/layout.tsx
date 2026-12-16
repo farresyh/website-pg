@@ -5,6 +5,7 @@ import "./globals.css";
 import WebVitals from "@/components/WebVitals";
 import Tracking from "@/components/Tracking";
 import PromoLinkCapture from "@/components/PromoLinkCapture";
+import RegionSuggest from "@/components/RegionSuggest";
 import PromoSavedNote from "@/components/PromoSavedNote";
 import { SearchProvider } from "@/context/SearchContext";
 import { SiteConfigProvider } from "@/context/SiteConfigContext";
@@ -55,7 +56,7 @@ const jetbrainsMono = localFont({
  */
 export async function generateMetadata(): Promise<Metadata> {
   const [settings, branding] = await Promise.all([getSeoSettings(), getBranding()]);
-  const { title, description } = resolveSiteMeta(settings, branding.storeName);
+  const { title, description } = resolveSiteMeta(settings, branding.storeName, branding.region.code);
 
   return {
     metadataBase: new URL(branding.canonicalOrigin),
@@ -118,6 +119,7 @@ export default async function RootLayout({
           <SearchProvider>
             <SiteHeader />
             <PromoSavedNote />
+            <RegionSuggest />
             {children}
             <BottomNav />
           </SearchProvider>

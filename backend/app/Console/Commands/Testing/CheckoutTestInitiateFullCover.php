@@ -10,6 +10,7 @@ use App\Services\Payment\PaymentRequest;
 use App\Services\Payment\PaymentResponse;
 use App\Services\Payment\PaymentWebhookEvent;
 use App\Services\Pricing\PaymentMethodFeeConfig;
+use App\Services\Region\Region;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -86,6 +87,7 @@ class CheckoutTestInitiateFullCover extends Command
                 paymentGateway: 'chip',
                 channelCode: 'fpx',
                 idempotencyKey: $this->argument('idempotencyKey'),
+                region: Region::MY,
                 voucherCode: $this->argument('voucherCode'),
                 gameId: (int) $this->argument('gameId'),
                 packageId: (int) $this->argument('packageId'),

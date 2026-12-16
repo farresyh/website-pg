@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Services\Region\Region;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -43,6 +44,9 @@ class StoreAffiliateRequest extends FormRequest
             'membership_enabled' => ['sometimes', 'boolean'],
             'joki_enabled' => ['sometimes', 'boolean'],
             'night_market_enabled' => ['sometimes', 'boolean'],
+            // ADR-154 decision 2: foreign regions only; Malaysia is every brand's.
+            'regions' => ['sometimes', 'array'],
+            'regions.*' => ['string', 'distinct', Rule::in(array_map(fn (Region $r) => $r->value, Region::foreign()))],
             'tier_id' => ['nullable', 'integer', Rule::exists('affiliate_membership_tiers', 'id')->whereNull('deleted_at')],
             'user_name' => ['required', 'string', 'max:255'],
             'user_email' => ['required', 'email', 'max:255', Rule::unique('affiliate_users', 'email')],

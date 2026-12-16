@@ -270,8 +270,8 @@ class AffiliateStorefrontCheckoutTest extends TestCase
             ->assertCreated();
 
         $order = Order::query()->sole();
-        $preview->assertJsonPath('selling_price_sen', $order->selling_price);
-        $preview->assertJsonPath('final_amount_sen', $order->final_amount); // 1320 + 210 fee
+        $preview->assertJsonPath('selling_price_money.minor', $order->selling_price);
+        $preview->assertJsonPath('final_amount_money.minor', $order->final_amount); // 1320 + 210 fee
     }
 
     public function test_a_lapsed_tier_falls_back_to_the_standard_chain(): void

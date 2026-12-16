@@ -9,7 +9,7 @@ export async function generateMetadata(_props: unknown, parent: ResolvingMetadat
   const branding = await getBranding();
   return {
     ...(await canonicalMetadata("/privacy", parent)),
-    ...pageMeta("privacy", branding.storeName),
+    ...pageMeta("privacy", branding.storeName, branding.region.code),
     ...legalPageRobots(branding.isPrimary),
   };
 }

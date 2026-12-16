@@ -248,6 +248,7 @@ class RouteAccessTest extends TestCase
             'GET api/reports/highlights',
             'GET api/reports/membership-breakdown',
             'GET api/reports/order-status-funnel',
+            'GET api/reports/regions',
             'GET api/reports/summary',
             'GET api/reports/top-games',
             'GET api/reports/trend',

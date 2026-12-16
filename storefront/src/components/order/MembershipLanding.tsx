@@ -2,12 +2,19 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
+import RegionLink from "@/components/RegionLink";
 import { ArrowDown, ArrowRight, ArrowUp, CaretDown, Check, Diamond, Star } from "@phosphor-icons/react/dist/ssr";
 import type { MembershipOffer, MembershipOfferPlan, MembershipReward } from "@/lib/membership";
-import { comparePlans, perDayCeilingSen, rewardAmount, SPEND_DEFAULT_RM, SPEND_PICKS_RM, type PlanEstimate } from "@/lib/membership-calculator";
+import { comparePlans, perDayCeilingMinor, rewardAmount, type PlanEstimate } from "@/lib/membership-calculator";
 import Button from "@/components/ui/Button";
-import { currencySymbol, formatMoney, toMinor } from "@/lib/money";
+import { useRegion } from "@/components/RegionLink";
+import { currencySymbol, formatIn, toMajor, toMinor, type Currency } from "@/lib/money";
+
+/** A major-unit amount in the offer's currency, as the page shows it. */
+const show = (currency: Currency, major: number, compact = false) => formatIn(currency, toMinor(major), { compact });
+
+/** "25 sen" in Malaysia; abroad the amount itself ("S$0.10"): a cent count reads oddly there. */
+const small = (currency: Currency, minor: number) => (currency === "MYR" ? `${minor} sen` : formatIn(currency, minor));
 
 /**
  * The signed-out /membership page, v3.1 (2026-12-07 design handoff). One
@@ -17,10 +24,17 @@ import { currencySymbol, formatMoney, toMinor } from "@/lib/money";
  * auto-renewal, and the member price on up to each pass's quota.
  */
 export default function MembershipLanding({ offer, onSignIn }: { offer: MembershipOffer; onSignIn: (planId: number | null) => void }) {
-  const [spendRm, setSpendRm] = useState(SPEND_DEFAULT_RM);
+  // ADR-154 PR 7b addendum, point 16: the spend picks are MYR's, converted
+  // and rounded by the backend; the maths runs in the offer's currency.
+  const display = useRegion().display;
+  const picks = display?.spendPicks.map(toMajor) ?? [];
+  const spendDefault = display ? toMajor(display.spendDefault) : 0;
+  // RM10,000 at Malaysia's RM300 default, the same multiple abroad.
+  const maxSpend = Math.round((spendDefault * 100) / 3);
+  const [spend, setSpend] = useState(spendDefault);
   const [ownAmount, setOwnAmount] = useState(false);
-  const { estimates, best } = useMemo(() => comparePlans(offer.plans, spendRm), [offer.plans, spendRm]);
-  const cheapest = offer.plans.reduce<MembershipOfferPlan | null>((low, plan) => (low === null || plan.feeRm < low.feeRm ? plan : low), null);
+  const { estimates, best } = useMemo(() => comparePlans(offer.plans, spend), [offer.plans, spend]);
+  const cheapest = offer.plans.reduce<MembershipOfferPlan | null>((low, plan) => (low === null || plan.fee.minor < low.fee.minor ? plan : low), null);
 
   const heroCtaRef = useRef<HTMLAnchorElement>(null);
   const compareRef = useRef<HTMLElement>(null);
@@ -47,8 +61,10 @@ export default function MembershipLanding({ offer, onSignIn }: { offer: Membersh
     };
   }, []);
 
-  if (cheapest === null) return null;
-  const perDaySen = Math.round((cheapest.feeRm * 100) / 30);
+  // A closed region prices nothing (`display` null): no page to compare.
+  if (cheapest === null || display === null) return null;
+  const currency = cheapest.fee.currency as Currency;
+  const perDayMinor = Math.round(cheapest.fee.minor / 30);
 
   return (
     <div className="mx-auto flex max-w-[1200px] flex-col gap-14 px-4 py-6 lg:gap-24 lg:py-14">
@@ -58,14 +74,14 @@ export default function MembershipLanding({ offer, onSignIn }: { offer: Membersh
             Pekan Pass · Membership
           </span>
           <h1 className="font-display text-[36px] font-bold uppercase leading-[1.05] tracking-tight lg:text-[52px]">
-            Under {perDayCeilingSen(cheapest.feeRm)} sen a day. Every top-up costs less.
+            Under {small(currency, perDayCeilingMinor(cheapest.fee.minor))} a day. Every top-up costs less.
           </h1>
           <p className="max-w-[540px] text-[15px] leading-normal text-on-surface-variant lg:text-lg">
             Pay once and member prices show up at checkout. Like a Weekly Pass in your game, but for all your top-ups.
           </p>
 
           <ol className="grid w-full grid-cols-3 gap-2 lg:flex lg:items-center lg:gap-3">
-            <HeroTile step="1 · Pay once" value={formatMoney(toMinor(cheapest.feeRm))} note={`+ ~${Math.round((cheapest.lowestChargeRm - cheapest.feeRm) * 100)} sen fee`} />
+            <HeroTile step="1 · Pay once" value={cheapest.fee.display} note={cheapest.lowestCharge.minor > cheapest.fee.minor ? `+ ~${small(currency, cheapest.lowestCharge.minor - cheapest.fee.minor)} fee` : "No payment fee"} />
             <ArrowRight size={20} weight="bold" aria-hidden className="hidden shrink-0 lg:block" />
             <HeroTile step="2 · Active" value="30 DAYS" note="No auto-renew" />
             <ArrowRight size={20} weight="bold" aria-hidden className="hidden shrink-0 lg:block" />
@@ -98,12 +114,12 @@ export default function MembershipLanding({ offer, onSignIn }: { offer: Membersh
           <div className="absolute bottom-6 right-6 w-[230px] rounded-lg border-2 border-ink bg-surface-container-lowest p-3.5 text-sm neo-sm">
             <p className="font-display text-[11px] font-bold uppercase tracking-wide">{cheapest.name}, per day</p>
             <p className="mt-1.5 flex justify-between text-on-surface-variant">
-              Pay once <span className="font-mono">{formatMoney(toMinor(cheapest.feeRm))}</span>
+              Pay once <span className="font-mono">{cheapest.fee.display}</span>
             </p>
             <p className="flex justify-between font-semibold">
               Active <span className="font-mono text-primary-on-surface">30 days</span>
             </p>
-            <p className="mt-2 inline-block rounded-full bg-tertiary px-2.5 py-0.5 font-display text-[11px] font-bold uppercase text-on-tertiary">≈ {perDaySen} sen a day</p>
+            <p className="mt-2 inline-block rounded-full bg-tertiary px-2.5 py-0.5 font-display text-[11px] font-bold uppercase text-on-tertiary">≈ {small(currency, perDayMinor)} a day</p>
           </div>
         </div>
       </section>
@@ -113,34 +129,34 @@ export default function MembershipLanding({ offer, onSignIn }: { offer: Membersh
 
         <div className="mt-5 flex flex-wrap items-center gap-2.5">
           <span className="w-full text-[15px] font-semibold lg:mr-2 lg:w-auto">I top up per month:</span>
-          {SPEND_PICKS_RM.map((pick) => (
+          {picks.map((pick) => (
             <button
               key={pick}
               type="button"
-              aria-pressed={!ownAmount && pick === spendRm}
+              aria-pressed={!ownAmount && pick === spend}
               onClick={() => {
                 setOwnAmount(false);
-                setSpendRm(pick);
+                setSpend(pick);
               }}
               className={`min-h-11 min-w-24 rounded-md border-2 border-ink px-4 font-mono text-lg font-bold ${
-                !ownAmount && pick === spendRm ? "bg-nav text-on-nav neo-sm" : "bg-surface-container-lowest text-on-surface"
+                !ownAmount && pick === spend ? "bg-nav text-on-nav neo-sm" : "bg-surface-container-lowest text-on-surface"
               }`}
             >
-              {formatMoney(toMinor(pick), "MYR", { compact: true })}
+              {show(currency, pick, true)}
             </button>
           ))}
           {ownAmount && (
             <label className="flex min-h-11 items-center gap-1 rounded-md border-2 border-ink bg-surface-container-lowest px-3 font-mono text-lg font-bold neo-sm">
-              {currencySymbol()}
+              {currencySymbol(currency)}
               <input
                 type="number"
                 inputMode="numeric"
                 min={1}
-                max={10000}
+                max={maxSpend}
                 autoFocus
-                value={spendRm}
-                onChange={(e) => setSpendRm(Math.min(10000, Math.max(0, Number(e.target.value) || 0)))}
-                aria-label={`Your monthly top-up in ${currencySymbol()}`}
+                value={spend}
+                onChange={(e) => setSpend(Math.min(maxSpend, Math.max(0, Number(e.target.value) || 0)))}
+                aria-label={`Your monthly top-up in ${currencySymbol(currency)}`}
                 className="w-24 bg-transparent outline-none"
               />
             </label>
@@ -148,17 +164,18 @@ export default function MembershipLanding({ offer, onSignIn }: { offer: Membersh
         </div>
 
         <p className="mt-4 inline-block rounded-md border-2 border-ink bg-warning/25 px-4 py-2 text-[15px] font-semibold">
-          {best ? `Top up ${formatMoney(toMinor(spendRm), "MYR", { compact: true })} a month? ${best.plan.name} saves the most.` : `Top up ${formatMoney(toMinor(spendRm), "MYR", { compact: true })} a month? You don't need a pass yet.`}
+          {best ? `Top up ${show(currency, spend, true)} a month? ${best.plan.name} saves the most.` : `Top up ${show(currency, spend, true)} a month? You don't need a pass yet.`}
         </p>
 
         <div className="mt-6 grid gap-5 lg:grid-cols-3">
           <Column
             title="No pass"
             description="Regular price"
-            paidRm={spendRm}
+            currency={currency}
+            paid={spend}
             note="No pass fee"
             saving={
-              best === null ? <SavingBox label={`${formatMoney(0, "MYR", { compact: true })} pass fee`} sub="Top up as usual for now" highlight /> : <SavingBox label={`Save ${formatMoney(0)}`} sub="Regular price every time" muted />
+              best === null ? <SavingBox label={`${show(currency, 0, true)} pass fee`} sub="Top up as usual for now" highlight /> : <SavingBox label={`Save ${show(currency, 0)}`} sub="Regular price every time" muted />
             }
             action={
               <Button href="/" variant={best === null ? "primary" : "outline"} className="w-full justify-center">
@@ -168,7 +185,7 @@ export default function MembershipLanding({ offer, onSignIn }: { offer: Membersh
             isBest={best === null}
           />
           {estimates.map((estimate) => (
-            <PlanColumn key={estimate.plan.id} estimate={estimate} spendRm={spendRm} isBest={estimate === best} reward={offer.reward} onChoose={() => onSignIn(estimate.plan.id)} />
+            <PlanColumn key={estimate.plan.id} estimate={estimate} currency={currency} spend={spend} isBest={estimate === best} reward={offer.reward} onChoose={() => onSignIn(estimate.plan.id)} />
           ))}
         </div>
 
@@ -250,7 +267,7 @@ export default function MembershipLanding({ offer, onSignIn }: { offer: Membersh
       {heroGone && !compareInView && !reachedEnd && (
         <div className="fixed inset-x-4 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-40 lg:hidden">
           <Button href="#compare" className="w-full justify-center">
-            Choose a pass · from {formatMoney(toMinor(cheapest.feeRm))}
+            Choose a pass · from {cheapest.fee.display}
           </Button>
         </div>
       )}
@@ -284,8 +301,9 @@ function Column({
   title,
   description,
   quota,
-  regularRm,
-  paidRm,
+  currency,
+  regular,
+  paid,
   note,
   saving,
   action,
@@ -294,8 +312,10 @@ function Column({
   title: string;
   description: string;
   quota?: string;
-  regularRm?: number;
-  paidRm: number;
+  currency: Currency;
+  /** Major units of `currency`. */
+  regular?: number;
+  paid: number;
   note: string;
   saving: React.ReactNode;
   action: React.ReactNode;
@@ -317,8 +337,8 @@ function Column({
       {quota && <p className="text-[13px] text-on-surface-variant">{quota}</p>}
       <p className="mt-2 font-display text-xs font-bold uppercase tracking-[0.08em] text-on-surface-variant">You pay</p>
       <p className="flex items-baseline gap-2.5">
-        {regularRm !== undefined && <span className="font-mono text-base font-bold text-on-surface-variant line-through">{formatMoney(toMinor(regularRm), "MYR", { compact: true })}</span>}
-        <span className="font-mono text-[38px] font-bold leading-tight">{formatMoney(toMinor(paidRm))}</span>
+        {regular !== undefined && <span className="font-mono text-base font-bold text-on-surface-variant line-through">{show(currency, regular, true)}</span>}
+        <span className="font-mono text-[38px] font-bold leading-tight">{show(currency, paid)}</span>
       </p>
       <p className="mb-3 text-[13px] text-on-surface-variant">{note}</p>
       {saving}
@@ -329,38 +349,41 @@ function Column({
 
 function PlanColumn({
   estimate,
-  spendRm,
+  currency,
+  spend,
   isBest,
   reward,
   onChoose,
 }: {
   estimate: PlanEstimate;
-  spendRm: number;
+  currency: Currency;
+  spend: number;
   isBest: boolean;
   reward: MembershipReward | null;
   onChoose: () => void;
 }) {
-  const { plan, chargeRm, paidRm, breakEvenRm } = estimate;
-  const savedRm = spendRm - paidRm;
-  const free = savedRm > 0 && reward ? rewardAmount(reward, savedRm) : 0;
+  const { plan, charge, paid, breakEven } = estimate;
+  const saved = spend - paid;
+  const free = saved > 0 && reward ? rewardAmount(reward, toMinor(saved)) : 0;
 
   return (
     <Column
       title={plan.name}
-      description={`${formatMoney(toMinor(plan.feeRm))} · 30 days · -${plan.realSavingsPercent ?? 0}%`}
-      quota={`Member price on up to ${formatMoney(toMinor(plan.quotaRm), "MYR", { compact: true })} of top-ups`}
-      regularRm={savedRm > 0 ? spendRm : undefined}
-      paidRm={paidRm}
-      note={`Includes the ${formatMoney(toMinor(chargeRm))} pass`}
+      description={`${plan.fee.display} · 30 days · -${plan.realSavingsPercent ?? 0}%`}
+      quota={`Member price on up to ${formatIn(plan.quota.currency, plan.quota.minor, { compact: true })} of top-ups`}
+      currency={currency}
+      regular={saved > 0 ? spend : undefined}
+      paid={paid}
+      note={`Includes the ${show(currency, charge)} pass`}
       saving={
-        savedRm > 0 ? (
+        saved > 0 ? (
           <SavingBox
-            label={`Save ${formatMoney(toMinor(savedRm))}`}
+            label={`Save ${show(currency, saved)}`}
             sub={free > 0 ? <span className="flex items-center gap-1.5"><Diamond size={13} weight="fill" /> ≈ {free.toLocaleString("en-MY")} free {reward!.unit.toLowerCase()}</span> : "on top of the pass"}
             highlight={isBest}
           />
         ) : (
-          <SavingBox label={`${formatMoney(toMinor(-savedRm))} more`} sub={breakEvenRm !== null ? `Pays off above ${formatMoney(toMinor(breakEvenRm), "MYR", { compact: true })} a month` : "Not worth it at this amount"} muted />
+          <SavingBox label={`${show(currency, -saved)} more`} sub={breakEven !== null ? `Pays off above ${show(currency, breakEven, true)} a month` : "Not worth it at this amount"} muted />
         )
       }
       action={
@@ -374,7 +397,7 @@ function PlanColumn({
 }
 
 function faqs(plans: MembershipOfferPlan[]): { question: string; answer: React.ReactNode }[] {
-  const limits = plans.map((plan) => `${formatMoney(toMinor(plan.quotaRm), "MYR", { compact: true })} with ${plan.name}`).join(" or ");
+  const limits = plans.map((plan) => `${formatIn(plan.quota.currency, plan.quota.minor, { compact: true })} with ${plan.name}`).join(" or ");
 
   return [
     {
@@ -402,9 +425,9 @@ function faqs(plans: MembershipOfferPlan[]): { question: string; answer: React.R
       answer: (
         <>
           If your membership can&apos;t be switched on after you pay, we&apos;ll fix it or give you a store voucher for the fee. See our{" "}
-          <Link href="/refund-policy" className="font-semibold text-primary-on-surface underline underline-offset-2">
+          <RegionLink href="/refund-policy" className="font-semibold text-primary-on-surface underline underline-offset-2">
             Refund Policy
-          </Link>
+          </RegionLink>
           .
         </>
       ),

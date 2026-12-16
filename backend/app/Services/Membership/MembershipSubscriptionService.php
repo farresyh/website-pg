@@ -2,9 +2,11 @@
 
 namespace App\Services\Membership;
 
+use App\Models\Membership;
 use App\Models\MembershipCheckoutAttempt;
 use App\Models\MembershipPlan;
 use App\Models\PaymentMethod;
+use App\Services\Backup\BackupFailureAlerter;
 use App\Services\Order\PaymentStatus;
 use App\Services\Payment\AttemptPaymentOutcome;
 use App\Services\Payment\Charge;
@@ -15,6 +17,8 @@ use App\Services\Payment\PaymentResponse;
 use App\Services\Payment\PaymentSurface;
 use App\Services\Pricing\CheckoutTotalService;
 use App\Services\Pricing\PaymentMethodFeeResolver;
+use App\Services\Region\Region;
+use App\Services\Region\RegionPrice;
 use App\Services\Tracking\PurchaseEvent;
 use App\Services\Tracking\TrackingDispatcher;
 use App\Support\StorefrontBrand;
@@ -94,6 +98,9 @@ final class MembershipSubscriptionService
         string $channelCode,
         array $channelProperties,
         string $clientIdempotencyKey,
+        // ADR-154 2026-12-15 PR 5 addendum, points 8–11: the storefront region subscribed from.
+        // Required (2026-12-16 PR 7 addendum, point 3).
+        Region $region,
     ): MembershipCheckoutAttempt {
         // ADR-131 decision 20: the top of initiate(), so its replay, dedup and fresh paths are all covered.
         $this->storefrontBrand->assertPaymentsEnabled();
@@ -136,18 +143,22 @@ final class MembershipSubscriptionService
             return $this->ensureCheckoutUrl($recent, $channelProperties);
         }
 
-        $plan = MembershipPlan::query()->findOrFail($planId);
-        $paymentMethod = PaymentMethod::chargeableForChannel($channelCode, PaymentSurface::Membership)
+        $this->assertSameRegion($affiliateId, $email, $region);
+
+        // Point 11: priced in the region's currency, booked beside its MYR at the day's quote.
+        $regionPrice = RegionPrice::at($region, now());
+        $plan = MembershipPlan::query()->with('prices')->findOrFail($planId);
+        $paymentMethod = PaymentMethod::chargeableForChannel($channelCode, PaymentSurface::Membership, $regionPrice->currency())
             ->firstOrFail();
 
-        $totalChargedSen = $this->chargeSen($plan, $channelCode);
+        $feeMinor = $plan->priceIn($regionPrice->currency())['fee_minor']
+            ?? throw new MembershipAttemptClosedException("{$plan->name} is not offered in this region.");
 
         $attempt = MembershipCheckoutAttempt::query()->create([
             'affiliate_id' => $affiliateId,
             'email' => $email,
             'membership_plan_id' => $plan->id,
-            'fee_sen' => $plan->fee_sen,
-            'total_charged_sen' => $totalChargedSen,
+            ...$regionPrice->bookFee($feeMinor, $this->chargeMinor($feeMinor, $channelCode, $regionPrice->currency())),
             'channel_code' => $channelCode,
             'gateway' => $paymentMethod->gateway,
             'subscription_number' => $this->generateSubscriptionNumber(),
@@ -166,25 +177,62 @@ final class MembershipSubscriptionService
      * attempt without doubling anything.
      */
     /**
-     * S6 — the channel fee, through the same CheckoutTotalService every
-     * order uses (each gateway's own rounding, ADR-024 2026-12-11), but
-     * nothing else from the order total path (no voucher, no velocity).
+     * S6 — the fee plus the payment method's fee, in `$currency`'s minor
+     * units, through the same CheckoutTotalService every order uses (each
+     * gateway's own rounding, ADR-024 2026-12-11), but nothing else from
+     * the order total path (no voucher, no velocity).
      */
-    private function chargeSen(MembershipPlan $plan, string $channelCode): int
+    private function chargeMinor(int $feeMinor, string $channelCode, string $currency): int
     {
-        return $this->totals->calculate($plan->fee_sen, 0, $this->fees->resolve($channelCode, PaymentSurface::Membership))->finalAmount;
+        return $this->totals->calculate($feeMinor, 0, $this->fees->resolve($channelCode, PaymentSurface::Membership, $currency))->finalAmount;
+    }
+
+    /**
+     * ADR-154 2026-12-15 PR 5 addendum, point 8: the customer's message. The
+     * guarantee is `MembershipFeeService::recordFeePaid()`'s lock.
+     */
+    private function assertSameRegion(int $affiliateId, string $email, Region $region): void
+    {
+        $active = Membership::query()
+            ->where('affiliate_id', $affiliateId)
+            ->where('email', $email)
+            ->where('expires_at', '>', now())
+            ->value('region');
+        $pending = MembershipCheckoutAttempt::query()
+            ->where('affiliate_id', $affiliateId)
+            ->where('email', $email)
+            ->where('status', MembershipCheckoutAttemptStatus::Pending->value)
+            ->where('region', '!=', $region->value)
+            ->value('region');
+        $other = $active !== null && $active !== $region->value ? $active : $pending;
+
+        if ($other !== null) {
+            throw new MembershipAttemptClosedException('Your membership is in '.Region::from($other)->label().'. It can be renewed there, or here once it ends.');
+        }
     }
 
     /** ADR-055 2026-11-07 addendum: the least a customer can pay for this plan today. */
     public function lowestChargeSen(MembershipPlan $plan): int
     {
+        return $this->lowestChargeMinor($plan, 'MYR') ?? $plan->fee_sen;
+    }
+
+    /** The same in `$currency` (ADR-154 2026-12-15 PR 5 addendum, point 9); null where the plan has no price there. */
+    public function lowestChargeMinor(MembershipPlan $plan, string $currency): ?int
+    {
+        $fee = $plan->priceIn($currency)['fee_minor'] ?? null;
+
+        if ($fee === null) {
+            return null;
+        }
+
         // Only a method whose order limit takes this fee (ADR-022 2026-12-11 PayLater addendum, decision 8).
         return PaymentMethod::query()
-            ->offered(PaymentSurface::Membership)
+            ->offered(PaymentSurface::Membership, $currency)
             ->pluck('channel_code')
-            ->filter(fn (string $channelCode) => $this->fees->resolve($channelCode, PaymentSurface::Membership)->allowsAmount($plan->fee_sen))
-            ->map(fn (string $channelCode) => $this->chargeSen($plan, $channelCode))
-            ->min() ?? $plan->fee_sen;
+            ->filter(fn (string $channelCode) => $this->fees->resolve($channelCode, PaymentSurface::Membership, $currency)->allowsAmount($fee))
+            ->map(fn (string $channelCode) => $this->chargeMinor($fee, $channelCode, $currency))
+            ->min() ?? $fee;
     }
 
     /**
@@ -231,15 +279,26 @@ final class MembershipSubscriptionService
             ]);
         }
 
-        $this->membershipFees->recordFeePaid(
-            $attempt->affiliate_id,
-            $attempt->email,
-            $attempt->membership_plan_id,
-            $attempt->fee_sen,
-            null,
-            null,
-            $attempt->subscription_number,
-        );
+        try {
+            $this->membershipFees->recordFeePaid(
+                $attempt->affiliate_id,
+                $attempt->email,
+                $attempt->membership_plan_id,
+                $attempt->fee_sen,
+                null,
+                null,
+                $attempt->subscription_number,
+                $attempt->regionEnum(),
+                $attempt->feeCharge(),
+            );
+        } catch (MembershipRegionMismatchException $e) {
+            // ADR-154 2026-12-15 PR 5 addendum, point 8: paid, but nothing applied. Alerted once.
+            if ($attempt->leavePending(MembershipCheckoutAttemptStatus::NeedsReview, ['gateway_fee_sen' => $gatewayFeeSen])) {
+                app(BackupFailureAlerter::class)->alert("Membership payment {$attempt->subscription_number} needs review", $e->getMessage().' The payment was taken; nothing was applied.', 'Membership');
+            }
+
+            return;
+        }
 
         if ($attempt->status !== MembershipCheckoutAttemptStatus::Paid) {
             $attempt->update(['status' => MembershipCheckoutAttemptStatus::Paid->value, 'gateway_fee_sen' => $gatewayFeeSen]);
@@ -273,7 +332,9 @@ final class MembershipSubscriptionService
         // fixfastapp.com lands back on pekangame.space/membership instead.
         // ADR-022 multi-gateway review addendum, decision 8: one return page
         // that asks the server, whatever the gateway reports on the way back.
-        $returnUrl = "{$this->storefrontBrand->url()}/membership?checkout=return";
+        // ADR-154 2026-12-16 PR 7 addendum, point 10: back to the plans of the region subscribed from.
+        $regionPath = $attempt->regionEnum()->path();
+        $returnUrl = "{$this->storefrontBrand->url()}{$regionPath}/membership?checkout=return";
         unset($channelProperties['success_return_url'], $channelProperties['failure_return_url']);
 
         [$attempt, $payment] = DB::transaction(function () use ($attempt, $channelProperties, $returnUrl) {
@@ -289,7 +350,7 @@ final class MembershipSubscriptionService
             $payment = $this->gateways->make($locked->gateway)->createPayment(new PaymentRequest(
                 referenceId: $locked->subscription_number,
                 charge: $locked->expectedCharge(),
-                country: 'MY',
+                country: $locked->region ?? 'MY',
                 channelCode: $locked->channel_code,
                 payableUntil: $payableUntil,
                 channelProperties: $channelProperties,

@@ -3,8 +3,10 @@
 namespace App\Services\Order;
 
 use App\Models\Order;
+use App\Models\SettledTransaction;
 use App\Services\Accounting\MonthEndPackLabels;
 use App\Support\MalaysiaTime;
+use App\Support\Money;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use OpenSpout\Common\Entity\Cell;
@@ -85,6 +87,10 @@ final class OrdersWorkbook
             ['header' => 'Affiliate Profit Earned (RM)', 'value' => fn (Order $o, array $x) => $rm($x['earned']['affiliate'] ?? null), 'money' => true, 'meaning' => 'Commission actually credited to the affiliate.', 'use' => 'Affiliate Profit Earned'],
             ['header' => 'Platform Profit Expected (RM)', 'value' => fn (Order $o) => $rm($o->platform_profit), 'money' => true, 'meaning' => 'The profit planned at checkout (updated by a resend or real-cost check). Not money earned.', 'use' => 'Expected, not earned'],
             ['header' => 'Affiliate Profit Expected (RM)', 'value' => fn (Order $o) => $rm($o->affiliate_profit), 'money' => true, 'meaning' => 'The affiliate commission planned at checkout.', 'use' => 'Information only'],
+            ['header' => 'Region', 'value' => fn (Order $o) => $o->region, 'meaning' => 'MY, SG or PH: where the customer bought (ADR-154). Every RM column is the MYR book, whatever the region.', 'use' => 'Reference'],
+            ['header' => 'Charged', 'value' => fn (Order $o) => ! $o->isForeign() ? null : Money::format($o->chargeMoney()['final']), 'meaning' => 'A foreign order only: what the customer paid in their own currency. Final Amount (RM) is the same order in the MYR book, at the day\'s quote.', 'use' => 'Information only'],
+            ['header' => 'Settled (RM)', 'value' => fn (Order $o, array $x) => $rm($x['settled']['settled_sen'] ?? null), 'money' => true, 'meaning' => 'What the payment gateway paid us for this order, before its fee. Blank until it settles.', 'use' => 'Information only'],
+            ['header' => 'FX Difference (RM)', 'value' => fn (Order $o, array $x) => ! $o->isForeign() ? null : $rm($x['settled']['fx_sen'] ?? null), 'money' => true, 'meaning' => 'A foreign order only: Settled less Final Amount, the conversion the gateway gave us against our quote. The Monthly Summary\'s Foreign exchange line is these differences, by settlement date. Blank until it settles.', 'use' => 'Information only'],
         ];
     }
 
@@ -119,10 +125,11 @@ final class OrdersWorkbook
             'deliveryLegs.componentPackage:id,cost_price', 'voucher:id,order_id,amount', 'voucherRedemption', 'walletRefunds',
         ])->chunk(500, function ($orders) use ($writer, $columns, $letters, $money, &$rowNumber) {
             $earned = Order::earnedProfitsFor($orders);
+            $settled = SettledTransaction::forOrders($orders->modelKeys());
 
             foreach ($orders as $order) {
                 $rowNumber++;
-                $extra = ['earned' => $earned[$order->id] ?? null, 'wallet_refund' => $order->walletRefundLedgerEntry() === null ? null : $order->walletRefundSen()];
+                $extra = ['earned' => $earned[$order->id] ?? null, 'settled' => $settled[$order->id] ?? null, 'wallet_refund' => $order->walletRefundLedgerEntry() === null ? null : $order->walletRefundSen()];
                 $cells = array_map(fn (array $c) => $this->cell($c['value']($order, $extra), $c['money'] ?? false ? $money : null), $columns);
                 $l = fn (string $header): string => $letters[$header].$rowNumber;
                 // Selling − Voucher + Fee − Final: 0 on every consistent row.

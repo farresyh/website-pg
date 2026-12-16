@@ -3,6 +3,7 @@
 namespace Tests\Feature\Http\Controllers\Admin;
 
 use App\Models\AdminUser;
+use App\Models\MembershipPlanChange;
 use App\Models\Game;
 use App\Models\MembershipPlan;
 use App\Models\Package;
@@ -45,6 +46,24 @@ class MembershipPlanControllerTest extends TestCase
         $response->assertJsonCount(2);
         $this->assertSame('Tier 1', $response->json('0.name'));
         $this->assertSame('Tier 2', $response->json('1.name'));
+    }
+
+    /** ADR-154 2026-12-15 PR 5 addendum, points 9–10: a plan's price in SGD or PHP. */
+    public function test_a_plan_price_abroad_is_set_logged_and_listed(): void
+    {
+        $this->actingAsSuperAdmin();
+        $plan = MembershipPlan::query()->where('name', 'Tier 2')->firstOrFail();
+
+        $this->putJson("/api/membership-plans/{$plan->id}/prices/SGD", ['fee_minor' => 630, 'quota_minor' => 19000])
+            ->assertOk()->assertExactJson(['currency' => 'SGD', 'fee_minor' => 630, 'quota_minor' => 19000]);
+        $this->putJson("/api/membership-plans/{$plan->id}/prices/SGD", ['fee_minor' => 650, 'quota_minor' => 19000])->assertOk();
+
+        $this->assertSame(['fee_minor' => 650, 'quota_minor' => 19000], $plan->fresh()->priceIn('SGD'));
+        $this->assertSame(['SGD fee_minor', 'SGD quota_minor', 'SGD fee_minor'], MembershipPlanChange::query()->orderBy('id')->pluck('field_changed')->all());
+        $this->getJson('/api/membership-plans')->assertJsonPath('1.prices.0.fee_minor', 650);
+        // Malaysia's price is the plan's own form; a currency we don't sell in is no route.
+        $this->putJson("/api/membership-plans/{$plan->id}/prices/MYR", ['fee_minor' => 1, 'quota_minor' => 1])->assertNotFound();
+        $this->putJson("/api/membership-plans/{$plan->id}/prices/PHP", ['fee_minor' => 0, 'quota_minor' => -1])->assertJsonValidationErrors(['fee_minor', 'quota_minor']);
     }
 
     public function test_updates_a_tier_when_discount_stays_below_the_higher_tier(): void

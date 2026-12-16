@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Services\Region\Region;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /**
  * ADR-058 58b (RES-3): edit an affiliate's business details and markup
@@ -42,6 +44,9 @@ class UpdateAffiliateRequest extends FormRequest
             'membership_enabled' => ['sometimes', 'boolean'],
             'joki_enabled' => ['sometimes', 'boolean'],
             'night_market_enabled' => ['sometimes', 'boolean'],
+            // ADR-154 decision 2: foreign regions only; Malaysia is every brand's.
+            'regions' => ['sometimes', 'array'],
+            'regions.*' => ['string', 'distinct', Rule::in(array_map(fn (Region $r) => $r->value, Region::foreign()))],
         ];
     }
 }

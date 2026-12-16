@@ -199,14 +199,14 @@ class OrderSettlementServiceTest extends TestCase
         $plan = MembershipPlan::query()->where('name', 'Tier 2')->firstOrFail();
         $membership = Membership::query()->create([
             'affiliate_id' => $this->primaryAffiliate()->id, 'email' => 'buyer@example.com', 'membership_plan_id' => $plan->id,
-            'status' => 'active', 'cycle_started_at' => now()->subDay(), 'quota_remaining_sen' => 10000, 'expires_at' => now()->addDays(30),
+            'status' => 'active', 'cycle_started_at' => now()->subDay(), 'quota_remaining_minor' => 10000, 'expires_at' => now()->addDays(30),
         ]);
         $order = $this->partialComboOrder(['membership_id' => $membership->id, 'pricing_basis' => PricingBasis::Member->value, 'affiliate_profit' => 0]);
         app(MembershipQuotaService::class)->decrement($membership->id, $order->id, 1000);
 
         $this->service()->settle($order, $this->adminId);
 
-        $this->assertSame(9000 + 400, $membership->fresh()->quota_remaining_sen);
+        $this->assertSame(9000 + 400, $membership->fresh()->quota_remaining_minor);
     }
 
     public function test_settling_twice_is_refused(): void

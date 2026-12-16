@@ -22,6 +22,11 @@ Laravel-specific, loaded only when working inside `backend/`.
   out by bank transfer (`VoucherService::refundInCash()`, the one writer): it
   closes the voucher; it is never a new kind of compensation. `vouchers.source`
   is written only by `issue()` and `merge()`; revoke is for `gift` vouchers only.
+  A voucher's `amount` / `remaining` are always its MYR book; a foreign voucher
+  (a foreign order's compensation) keeps its own units in `charge_*_minor`, is
+  spent only in its currency and never refunded in cash (ADR-154 2026-12-15 PR 5
+  addendum). Only `VoucherService` and the customer messages read those units
+  (`VoucherLocalUnitsReadersTest`).
 - **Supplier and payment integrations are behind adapters** —
   `SupplierAdapter` (`GamevionAdapter` and `DigiflazzAdapter` are the two
   real, production-wired implementations — ADR-030/067/137; only Digiflazz
@@ -101,8 +106,8 @@ Laravel-specific, loaded only when working inside `backend/`.
   stays out too — the one exception is `TrackOrderController` /
   `OrderStatusUpdated`, which carry the buyer's own contact **masked**
   via `App\Support\ContactMask` plus the customer-facing money they saw
-  at checkout (`payment_method`/`selling_price`/`voucher_discount`/
-  `transaction_fee`), per ADR-065. `standard_selling_price` / profit /
+  at checkout (`payment_method` and the `*_money` objects from
+  `CustomerOrderPayload`, in the currency charged; ADR-065, ADR-154). `standard_selling_price` / profit /
   `payment_ref` are still never exposed there. A login order's
   `player_id` is half the customer's game login (ADR-125): any surface a
   non-admin sees (customer, affiliate, WhatsApp) shows

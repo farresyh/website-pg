@@ -59,7 +59,7 @@ class TrackOrderControllerTest extends TestCase
             'package_name' => '86 Diamonds',
             'player_id' => '123456',
             'server_id' => '2005',
-            'final_amount' => 1100,
+            'final_amount_money' => ['minor' => 1100, 'currency' => 'MYR', 'display' => 'RM11.00'],
             'payment_status' => 'paid',
             'delivery_status' => 'delivered',
         ]);
@@ -130,11 +130,14 @@ class TrackOrderControllerTest extends TestCase
                 'customer_email_masked' => 'a••••@example.com',
                 'customer_phone_masked' => '01•-•••-•789',
                 'payment_method' => 'Touch \'n Go eWallet',
-                'selling_price' => 1090,
-                'voucher_discount' => 100,
-                'transaction_fee' => 100,
-                'final_amount' => 1090,
-            ]);
+                'selling_price_money' => ['minor' => 1090, 'currency' => 'MYR'],
+                'voucher_discount_money' => ['minor' => 100, 'currency' => 'MYR'],
+                'transaction_fee_money' => ['minor' => 100, 'currency' => 'MYR'],
+                'final_amount_money' => ['minor' => 1090, 'currency' => 'MYR'],
+            ])
+            // PRD §16 item 226: the money objects are the only amounts a customer surface reads.
+            ->assertJsonMissingPath('selling_price')
+            ->assertJsonMissingPath('final_amount');
     }
 
     public function test_broadcast_payload_matches_the_endpoint_shape(): void

@@ -25,8 +25,8 @@ class PromoDiscountReadersTest extends TestCase
 
         $this->getJson("/api/track-order/{$order->order_number}")
             ->assertOk()
-            ->assertJsonPath('promo_discount', 50)
-            ->assertJsonPath('selling_price', 950);
+            ->assertJsonPath('promo_discount_money.minor', 50)
+            ->assertJsonPath('selling_price_money.minor', 950);
 
         $this->assertSame(50, (int) DB::table('llm_report_orders')->where('order_id', $order->id)->value('promo_discount_sen'));
     }

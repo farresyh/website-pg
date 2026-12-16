@@ -2,8 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\Region\Region;
 use App\Support\StorefrontBrand;
 use App\Support\StorefrontHost;
+use App\Support\StorefrontRegion;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -45,7 +47,10 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class ResolveStorefrontBrand
 {
-    public function __construct(private readonly StorefrontBrand $brand) {}
+    public function __construct(
+        private readonly StorefrontBrand $brand,
+        private readonly StorefrontRegion $region,
+    ) {}
 
     /**
      * @param  Closure(Request): (Response)  $next
@@ -55,11 +60,12 @@ class ResolveStorefrontBrand
         // Persistent-worker safety: never inherit the previous request's
         // brand (Octane, sequential test requests).
         $this->brand->clear();
+        $this->region->clear();
 
         $header = $request->header('X-Storefront-Host');
 
         if (StorefrontHost::normalise($header) === null) {
-            return $next($request);
+            return $this->withRegion($request, $next);
         }
 
         // One host → brand rule, shared with every WhatsApp opt-in (ADR-068 2026-11-29 addendum, decision 12).
@@ -81,11 +87,36 @@ class ResolveStorefrontBrand
         if ($resolved->domain === null) {
             $this->brand->set($resolved->brand);
 
-            return $next($request);
+            return $this->withRegion($request, $next);
         }
 
         // ADR-131: whether CHIP has approved this domain for payments rides with the brand.
         $this->brand->set($resolved->brand, $resolved->host, $resolved->domain->paymentsApproved());
+
+        return $this->withRegion($request, $next);
+    }
+
+    /**
+     * ADR-154 2026-12-16 PR 7 addendum, point 1: `X-Storefront-Region` once
+     * the brand is known. No header is Malaysia; a region the brand does not
+     * sell in is a coded 404, which the storefront's `proxy.ts` reads.
+     *
+     * @param  Closure(Request): (Response)  $next
+     */
+    private function withRegion(Request $request, Closure $next): Response
+    {
+        $code = strtoupper(trim((string) $request->header('X-Storefront-Region')));
+        $region = $code === '' ? Region::MY : Region::tryFrom($code);
+
+        // Malaysia is every brand's, so it needs no brand lookup.
+        if ($region === null || ($region !== Region::MY && ! $this->brand->get()->sellsIn($region))) {
+            abort(response()->json([
+                'code' => 'unknown_storefront_region',
+                'message' => 'This store does not sell in that region.',
+            ], 404));
+        }
+
+        $this->region->set($region);
 
         return $next($request);
     }

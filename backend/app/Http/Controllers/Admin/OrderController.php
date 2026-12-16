@@ -19,6 +19,7 @@ use App\Models\Order;
 use App\Models\OrderCredential;
 use App\Models\Package;
 use App\Models\PaymentMethod;
+use App\Models\SettledTransaction;
 use App\Models\WhatsappContact;
 use App\Services\Checkout\CheckoutInputValidator;
 use App\Services\Fulfillment\LateFailureReopenService;
@@ -32,10 +33,12 @@ use App\Services\Order\OrdersWorkbook;
 use App\Services\Order\PaymentStatus;
 use App\Services\Payment\PaymentGatewayFactory;
 use App\Services\Payment\PaymentReconciliationService;
+use App\Services\Region\Region;
 use App\Services\Report\ReportService;
 use App\Services\Supplier\SupplierAdapterFactory;
 use App\Support\MalaysiaTime;
 use App\Support\ManualCheckCooldown;
+use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -43,6 +46,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
@@ -187,6 +191,10 @@ class OrderController extends Controller
             default => null,
         };
 
+        // ADR-154 decision 28. Refused when unknown, never ignored: an ignored filter shows every order as if filtered.
+        $request->validate(['region' => ['nullable', Rule::enum(Region::class)]]);
+        $query->when($request->query('region'), fn ($q, $region) => $q->where('region', $region));
+
         if ($gameId = $request->query('game_id')) {
             $query->where('game_id', (int) $gameId);
         }
@@ -274,6 +282,7 @@ class OrderController extends Controller
             $request->query('source') ? 'source: '.$request->query('source') : null,
             in_array($request->query('type'), ['joki', 'login', 'topup'], true) ? 'type: '.$request->query('type') : null,
             $request->query('game_id') ? 'game #'.$request->query('game_id') : null,
+            Region::tryFrom((string) $request->query('region'))?->label(),
             $request->query('search') ? 'search: "'.$request->query('search').'"' : null,
             $this->validDate($request->query('date_from')) ? 'created from '.$request->query('date_from') : null,
             $this->validDate($request->query('date_to')) ? 'created to '.$request->query('date_to') : null,
@@ -926,6 +935,10 @@ class OrderController extends Controller
             // ADR-022 multi-gateway review addendum, decision 13: which gateway took the payment, by name.
             'payment_gateway_name' => $order->payment_gateway !== null ? app(PaymentGatewayFactory::class)->displayName($order->payment_gateway) : null,
             'payment_channel_label' => PaymentMethod::paidThroughLabel(PaymentMethod::channelIndex(), $order->channel_code, $order->payment_method) ?? PaymentMethod::orderMethodLabel($order->payment_method),
+            // ADR-154 decision 28: a foreign order's money as the customer paid it (the RM columns are its MYR book),
+            // and what the gateway paid for it with its FX difference once settled. Null for a Malaysian order.
+            'charge' => ! $order->isForeign() ? null : array_map(Money::format(...), $order->chargeMoney()),
+            'settlement' => SettledTransaction::forOrders([$order->id])[$order->id] ?? null,
             // ADR-124: the customer's game login, never a secret value
             // (those come only from OrderCredentialController::reveal()).
             'customer_login' => OrderCredential::query()->where('order_id', $order->id)->first()?->adminSummary(),

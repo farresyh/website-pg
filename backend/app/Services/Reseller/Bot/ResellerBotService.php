@@ -2,7 +2,6 @@
 
 namespace App\Services\Reseller\Bot;
 
-use App\Services\Payment\PaymentSurface;
 use App\Models\Game;
 use App\Models\Order;
 use App\Models\PaymentMethod;
@@ -17,11 +16,13 @@ use App\Services\Checkout\CheckoutInputValidator;
 use App\Services\Ledger\InsufficientBalanceException;
 use App\Services\Notification\WhatsAppOutbox;
 use App\Services\Order\PlacedVia;
+use App\Services\Payment\PaymentSurface;
 use App\Services\PlayerValidation\PlayerValidatorRegistry;
 use App\Services\PlayerValidation\ProviderUnavailableException;
 use App\Services\PlayerValidation\UnsupportedPlayerValidatorException;
 use App\Services\PlayerValidation\ZoneCheck;
 use App\Services\Pricing\OrderPricingResolver;
+use App\Services\Region\Region;
 use App\Services\Reseller\InvalidWalletTopupAmountException;
 use App\Services\Reseller\NoResellerTierAssignedException;
 use App\Services\Reseller\PendingWalletTopupAlreadyExistsException;
@@ -709,8 +710,8 @@ final class ResellerBotService
         // Purchase Balance while it is offered; otherwise the first method
         // the portal offers too. The reply names whichever was used.
         $chosen = PlatformSettings::current()->bot_topup_payment_method_id;
-        $method = ($chosen !== null ? PaymentMethod::query()->offered(PaymentSurface::ResellerTopup)->find($chosen) : null)
-            ?? PaymentMethod::query()->offered(PaymentSurface::ResellerTopup)->first();
+        $method = ($chosen !== null ? PaymentMethod::query()->offered(PaymentSurface::ResellerTopup, Region::MY->currency())->find($chosen) : null)
+            ?? PaymentMethod::query()->offered(PaymentSurface::ResellerTopup, Region::MY->currency())->first();
 
         if ($method === null) {
             $this->logFailure($reseller, $groupId, $command->raw, 'topup_no_active_payment_method');

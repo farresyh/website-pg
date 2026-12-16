@@ -8,6 +8,7 @@ use App\Services\Payment\PaymentGateway;
 use App\Services\Payment\PaymentRequest;
 use App\Services\Payment\PaymentResponse;
 use App\Services\Payment\PaymentWebhookEvent;
+use App\Services\Region\Region;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -67,7 +68,7 @@ class MembershipTestInitiate extends Command
 
         try {
             $result = app(MembershipSubscriptionService::class)->initiate(
-                $attempt->affiliate_id, $attempt->email, $attempt->membership_plan_id, $attempt->channel_code, [], $attempt->idempotency_key,
+                $attempt->affiliate_id, $attempt->email, $attempt->membership_plan_id, $attempt->channel_code, [], $attempt->idempotency_key, Region::MY,
             );
             file_put_contents($resultFile, $result->payment_ref ?? 'null');
         } catch (\Throwable $e) {

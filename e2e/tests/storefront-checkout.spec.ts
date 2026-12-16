@@ -71,7 +71,7 @@ test("guest checkout -> payment -> order status", async ({ page, request }) => {
   // route.fetch() reads the body independently of what the page does
   // with it next, then route.fulfill() hands the exact same response
   // back so the app's own flow is untouched.
-  let checkoutJson: { order_number: string; final_amount: number } | undefined;
+  let checkoutJson: { order_number: string; final_amount_money: { minor: number; currency: string; display: string } } | undefined;
   await page.route("**/api/checkout", async (route) => {
     const response = await route.fetch();
     checkoutJson = await response.json();

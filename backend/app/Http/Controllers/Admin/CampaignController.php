@@ -22,6 +22,7 @@ use App\Services\Campaign\CampaignFeeSchedule;
 use App\Services\Campaign\CampaignService;
 use App\Services\Campaign\CampaignStatementPdf;
 use App\Services\Pricing\OrderPricingResolver;
+use App\Services\Region\RegionPrice;
 use App\Services\Report\ReportService;
 use App\Support\MalaysiaTime;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -242,7 +243,8 @@ class CampaignController extends Controller
             ->orderBy('game_id')->orderBy('standard_selling_price')
             ->get()
             ->filter(fn (Package $p) => $this->campaigns->refusedOn($probe, $resolver->resolveStorefront(
-                $p->cost_price, $p->standard_selling_price, (float) $p->markup_percent, $terms['markup'], $terms['tier'], null,
+                // A KOL promo is priced in MYR (ADR-154 decision 10).
+                $p->cost_price, $p->standard_selling_price, (float) $p->markup_percent, $terms['markup'], $terms['tier'], null, RegionPrice::malaysia(),
             )))
             ->map(fn (Package $p) => ['package_id' => $p->id, 'game_name' => $p->game->name, 'package_name' => $p->name, 'price_sen' => $p->standard_selling_price])
             ->values();

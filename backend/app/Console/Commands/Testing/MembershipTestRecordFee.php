@@ -3,6 +3,7 @@
 namespace App\Console\Commands\Testing;
 
 use App\Services\Membership\MembershipFeeService;
+use App\Services\Region\Region;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -29,7 +30,7 @@ class MembershipTestRecordFee extends Command
         $resultFile = $this->argument('resultFile');
 
         try {
-            $membership = $fees->recordFeePaid($affiliateId, $email, $planId, $amount, $adminId, null, $idempotencyKey);
+            $membership = $fees->recordFeePaid($affiliateId, $email, $planId, $amount, $adminId, null, $idempotencyKey, Region::MY);
 
             file_put_contents($resultFile, (string) $membership->id);
         } catch (\Throwable $e) {

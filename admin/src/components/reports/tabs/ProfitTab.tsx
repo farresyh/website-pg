@@ -8,8 +8,8 @@
  */
 
 import { useState } from "react";
-import { getAccountingBridge, getGameBreakdown, getReportSummary, getReportTrend, marketRateNote, resellerRebateNote } from "@/lib/reports";
-import { ProfitBridge } from "../AccountingBridge";
+import { getAccountingBridge, getGameBreakdown, getReportSummary, getReportTrend, isCompanyWide, marketRateNote, resellerRebateNote } from "@/lib/reports";
+import { BridgeHiddenNote, ProfitBridge } from "../AccountingBridge";
 import { type TrendBucket, autoBucket, bucketRows, marginPct } from "@/lib/report-buckets";
 import { KpiCard, Pending, ReportCard, SegmentedControl, previousLabelOf, useReport, type ReportTabProps } from "../ReportKit";
 import { TrendChart } from "../TrendChart";
@@ -31,6 +31,7 @@ export function ProfitTab(props: ReportTabProps) {
   const [bucketChoice, setBucketChoice] = useState<TrendBucket | null>(null);
 
   const s = summary.data;
+  const fx = bridge.data?.foreign_exchange;
   const cmp = s?.compare ?? undefined;
   const previousLabel = previousLabelOf(cmp);
 
@@ -56,6 +57,18 @@ export function ProfitTab(props: ReportTabProps) {
       </div>
       {summary.error && <Pending error={summary.error} className="-mt-3 mb-6" />}
       {bridge.data?.profit_bridge && <ProfitBridge bridge={bridge.data.profit_bridge} />}
+      {!isCompanyWide(filters) && <BridgeHiddenNote what="profit bridge" />}
+      {/* ADR-154 decision 28: owner profit is booked at each order's quote; what the gateway really paid differs by this. */}
+      {fx && (fx.settled_fx_sen !== 0 || fx.unsettled_orders > 0) && (
+        <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <KpiCard
+            label="FX difference (settled)"
+            value={formatRm(fx.settled_fx_sen)}
+            sub={fx.unsettled_orders > 0 ? `${fx.unsettled_orders} foreign ${fx.unsettled_orders === 1 ? "order" : "orders"} not settled yet` : "Every foreign order settled"}
+            note="Not in owner profit. What the payment gateway paid in RM for foreign orders, less what we booked at our daily quote; dated by settlement, like Accounting › Monthly Summary's Foreign exchange line."
+          />
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="flex flex-col gap-6 lg:col-span-2">

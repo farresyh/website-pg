@@ -3,6 +3,9 @@
 namespace App\Services\Region;
 
 use App\Models\FxQuote;
+use App\Models\Membership;
+use App\Models\MembershipPlan;
+use App\Models\Order;
 use App\Services\Currency\Presentment;
 use App\Services\Order\OrderCharge;
 use App\Services\Payment\Charge;
@@ -20,8 +23,10 @@ use Carbon\CarbonInterface;
  * order; Malaysia is the identity, so a Malaysian order is priced and booked
  * exactly as before.
  *
- * The book (decision 2): the voucher, fee and total are each the charge at
- * the quote's mid, rounded half up, and `selling_price` is the remainder, so
+ * The book (decision 2): the fee and total are each the charge at the
+ * quote's mid, rounded half up; the voucher is the MYR its use takes off the
+ * voucher's own book (2026-12-15 PR 5 addendum, point 4: IFRIC 22, so no
+ * voucher FX arises); `selling_price` is the remainder, so
  * `final_amount = selling_price − voucher_discount + transaction_fee` holds
  * to the sen. The fee is never the remainder: it is unsigned.
  */
@@ -52,6 +57,17 @@ final readonly class RegionPrice
         return new self($region, FxQuote::current($region->currency(), $at) ?? throw RegionClosedException::noQuote($region));
     }
 
+    /**
+     * The region an order was priced in, at its own quote (expired or not):
+     * for reading an order's MYR figures in the currency it was charged.
+     */
+    public static function ofOrder(Order $order): self
+    {
+        return $order->isForeign()
+            ? new self(Region::from($order->region), FxQuote::query()->findOrFail($order->fx_quote_id))
+            : self::malaysia();
+    }
+
     public function currency(): string
     {
         return $this->region->currency();
@@ -68,6 +84,64 @@ final readonly class RegionPrice
         return $this->quote === null
             ? $myrSen
             : Presentment::convert($myrSen, $this->region, (string) $this->quote->local_per_myr, $this->quote->buffer_bps);
+    }
+
+    /**
+     * ADR-154 2026-12-15 PR 5 addendum, point 7: a member's quota, held in
+     * this region's currency, read into MYR for the MYR member pricing
+     * (the inverse of convert(), rounded down).
+     */
+    public function quotaInMyr(int $localMinor): int
+    {
+        return $this->quote === null
+            ? $localMinor
+            : Presentment::inverse($localMinor, $this->region, (string) $this->quote->local_per_myr, $this->quote->buffer_bps);
+    }
+
+    /**
+     * ADR-154 2026-12-15 PR 5 addendum, points 7–8: the one rule for a
+     * member's quota, read by the catalog and by checkout alike. The quota
+     * held in the membership's currency, read into MYR; null when the
+     * membership was bought in another region (no member price here).
+     */
+    public function memberQuotaInMyr(Membership $membership): ?int
+    {
+        return $membership->regionEnum() === $this->region ? $this->quotaInMyr((int) $membership->quota_remaining_minor) : null;
+    }
+
+    /** A visitor's anchor: the plan's full quota in this region, read into MYR; null when the plan has no price here. */
+    public function planQuotaInMyr(MembershipPlan $plan): ?int
+    {
+        $price = $plan->priceIn($this->currency());
+
+        return $price === null ? null : $this->quotaInMyr($price['quota_minor']);
+    }
+
+    /**
+     * Point 11: a membership checkout attempt's money, the charge in this
+     * region's currency beside its MYR book at the quote's mid. Malaysia is
+     * its MYR columns alone.
+     *
+     * @param  int  $feeMinor  the plan's listed fee here (`MembershipPlan::priceIn()`)
+     * @param  int  $totalMinor  the fee plus the payment method's fee, in the same units
+     * @return array<string, int|string|null> the `membership_checkout_attempts` columns
+     */
+    public function bookFee(int $feeMinor, int $totalMinor): array
+    {
+        if ($this->quote === null) {
+            return ['region' => 'MY', 'currency' => 'MYR', 'fee_sen' => $feeMinor, 'total_charged_sen' => $totalMinor];
+        }
+
+        return [
+            'region' => $this->region->value,
+            'currency' => $this->currency(),
+            'fx_quote_id' => $this->quote->id,
+            'fx_rate' => (string) $this->quote->local_per_myr,
+            'fee_sen' => $this->toSen($feeMinor),
+            'total_charged_sen' => $this->toSen($totalMinor),
+            'charge_fee_minor' => $feeMinor,
+            'charge_amount_minor' => $totalMinor,
+        ];
     }
 
     /**
@@ -105,16 +179,23 @@ final readonly class RegionPrice
      * @param  PricingResolution  $pricing  the MYR pricing the charge was converted from (after the promo)
      * @param  CheckoutTotal  $charge  the customer's total in this region's minor units
      * @param  int  $listedMyrSen  the selling price before the promo, for the charge's promo line
+     * @param  int  $voucherMyrSen  the voucher use's MYR (`VoucherPreview::$discountMyrSen`); 0 without a voucher
      */
-    public function book(PricingResolution $pricing, CheckoutTotal $charge, int $listedMyrSen): RegionBooking
+    public function book(PricingResolution $pricing, CheckoutTotal $charge, int $listedMyrSen, int $voucherMyrSen = 0): RegionBooking
     {
         if ($this->quote === null) {
             return new RegionBooking($pricing, $charge->voucherDiscount, $charge->transactionFee, $charge->finalAmount, null);
         }
 
+        // MYR 0 with local units is legitimate: the use that took a voucher's
+        // last sen can leave a few local units behind (PR 7-prep A1).
+        if ($charge->voucherDiscount === 0 && $voucherMyrSen !== 0) {
+            throw new \LogicException('A foreign voucher is booked at the MYR it carries, and only with a voucher.');
+        }
+
         $finalSen = $this->toSen($charge->finalAmount);
         $feeSen = $this->toSen($charge->transactionFee);
-        $voucherSen = $this->toSen($charge->voucherDiscount);
+        $voucherSen = $voucherMyrSen;
 
         return new RegionBooking(
             pricing: $pricing->withBookedSellingPrice($finalSen - $feeSen + $voucherSen),
@@ -131,6 +212,8 @@ final readonly class RegionPrice
                 voucherMinor: $charge->voucherDiscount,
                 feeMinor: $charge->transactionFee,
                 amountMinor: $charge->finalAmount,
+                // Point 7: the member quota this order debits, booked once on its own quote.
+                memberQuotaMinor: $pricing->memberQuotaSen === null ? null : $this->convert($pricing->memberQuotaSen),
             ),
         );
     }

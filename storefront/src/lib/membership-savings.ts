@@ -1,4 +1,4 @@
-import { formatMoney, toMinor } from "./money.ts";
+import { formatIn, type Money } from "./money.ts";
 
 /**
  * 2026-09-20 addendum — the one savings formula every customer-facing
@@ -7,32 +7,36 @@ import { formatMoney, toMinor } from "./money.ts";
  * subscribe screen as if it were the real price-level savings a customer
  * gets — the mismatch that started this addendum. The real number is
  * always `(1 - memberPrice/standardPrice) * 100`, computed here once.
+ *
+ * Both prices are the server's, in one currency (ADR-154 PR 7b addendum,
+ * point 11); a pair in two currencies saves nothing that can be shown.
  */
 export interface Savings {
   /** Rounded to the nearest whole percent, e.g. 8 for "8%". */
   percent: number;
-  /** Absolute RM saved (unrounded) — round for display at the call site. */
-  amountRm: number;
+  /** What is saved, in the prices' currency. */
+  amount: Money;
 }
 
-export function calculateSavings(standardRm: number, memberRm: number): Savings | null {
-  if (standardRm <= 0 || memberRm >= standardRm) return null;
+export function calculateSavings(standard: Money, member: Money): Savings | null {
+  if (standard.currency !== member.currency || standard.minor <= 0 || member.minor >= standard.minor) return null;
 
-  const amountRm = standardRm - memberRm;
-  const percent = Math.round((amountRm / standardRm) * 100);
+  const minor = standard.minor - member.minor;
+  const percent = Math.round((minor / standard.minor) * 100);
 
-  return percent > 0 ? { percent, amountRm } : null;
+  return percent > 0 ? { percent, amount: { minor, currency: standard.currency, display: formatIn(standard.currency, minor) } } : null;
 }
 
 /**
- * The retail "Rule of 100" pricing-psychology threshold: below a RM100
- * reference price the percentage digit reads larger than the RM digit,
- * and vice versa at or above RM100 (the two are mathematically equal at
- * exactly RM100) — so a compact badge shows whichever number reads
- * bigger, not the same format regardless of price. `referenceRm` is the
- * price the savings is being compared against (the standard price),
- * never the savings amount itself.
+ * The retail "Rule of 100" pricing-psychology threshold: below a 100
+ * reference price the percentage digit reads larger than the amount,
+ * and vice versa at or above it — so a compact badge shows whichever
+ * number reads bigger. `reference` is the standard price, never the
+ * saving. `from` is RM100 in the region's currency (the branding's
+ * `region.display`, converted from MYR by the backend, PR 7b addendum
+ * point 15); with none (a closed region), the percent.
  */
-export function formatSavingsBadge(referenceRm: number, savings: Savings): string {
-  return referenceRm >= 100 ? formatMoney(toMinor(savings.amountRm)) : `${savings.percent}%`;
+export function formatSavingsBadge(reference: Money, savings: Savings, from: Money | null): string {
+  const showAmount = from !== null && from.currency === reference.currency && reference.minor >= from.minor;
+  return showAmount ? savings.amount.display : `${savings.percent}%`;
 }

@@ -10,6 +10,7 @@ use App\Models\VoucherRedemption;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
 use App\Services\Order\DeliveryStatus;
+use App\Services\Report\ReportScope;
 use App\Services\Report\ReportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\PartialComboOrders;
@@ -93,7 +94,7 @@ class ReportCompensationTest extends TestCase
 
     private function section(?int $affiliateId = null): array
     {
-        return (new ReportService)->failedAndCompensated(...[...$this->october(), $affiliateId]);
+        return (new ReportService)->failedAndCompensated(...[...$this->october(), new ReportScope(affiliateId: $affiliateId)]);
     }
 
     /** Σ over every block, so no compensation can fall between them. */
@@ -173,7 +174,7 @@ class ReportCompensationTest extends TestCase
         $failed = $this->order(['delivery_status' => DeliveryStatus::Failed]);
         $this->voucher($failed, ['amount' => 1100]);
 
-        $summary = (new ReportService)->summary(...[...$this->october(), null]);
+        $summary = (new ReportService)->summary(...[...$this->october(), ReportScope::all()]);
 
         $this->assertSame(100, $summary['platform_profit']);
     }
@@ -216,7 +217,7 @@ class ReportCompensationTest extends TestCase
         $this->voucher(null, ['amount' => 5000, 'remaining' => 5000]);                                      // Path A, counted
         $this->voucher($this->order(['is_test' => true]), ['amount' => 700, 'remaining' => 700]);            // sandbox source
 
-        $this->assertSame(600 + 250 + 5000, (new ReportService)->outstandingStoreCredit(null));
+        $this->assertSame(600 + 250 + 5000, (new ReportService)->outstandingStoreCredit(ReportScope::all()));
     }
 
     public function test_outstanding_store_credit_follows_the_affiliate_filter(): void
@@ -225,7 +226,7 @@ class ReportCompensationTest extends TestCase
         $this->voucher($this->order(['delivery_status' => DeliveryStatus::Failed]), ['amount' => 600, 'remaining' => 600]);
         $this->voucher($this->order(['delivery_status' => DeliveryStatus::Failed, 'affiliate_id' => $other->id]), ['amount' => 250, 'remaining' => 250]);
 
-        $this->assertSame(250, (new ReportService)->outstandingStoreCredit($other->id));
+        $this->assertSame(250, (new ReportService)->outstandingStoreCredit(new ReportScope(affiliateId: $other->id)));
     }
 
     /** Item 170: the SQL reads the same entries as the model, so a refund on another wallet isn't this order's. */

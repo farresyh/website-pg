@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Payment\Charge;
 use App\Support\CustomerPhone;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -30,6 +31,9 @@ class Voucher extends Model
         'customer_phone_msisdn',
         'amount',
         'remaining',
+        'currency',
+        'charge_amount_minor',
+        'charge_remaining_minor',
         'status',
         'revoked_at',
         'revoked_reason',
@@ -44,6 +48,8 @@ class Voucher extends Model
     protected $casts = [
         'amount' => 'integer',
         'remaining' => 'integer',
+        'charge_amount_minor' => 'integer',
+        'charge_remaining_minor' => 'integer',
         'expires_at' => 'datetime',
         'revoked_at' => 'datetime',
         'campaign_id' => 'integer',
@@ -59,6 +65,42 @@ class Voucher extends Model
     public function customerPhone(): ?CustomerPhone
     {
         return CustomerPhone::stored($this->customer_phone, $this->customer_phone_msisdn);
+    }
+
+    /**
+     * ADR-154 2026-12-15 PR 5 addendum, point 2: `amount` / `remaining` are the
+     * MYR book; a foreign voucher's own units sit in `charge_*_minor` (null for
+     * MYR). Only `VoucherService` and the customer-facing readers use these.
+     */
+    public function isForeign(): bool
+    {
+        return $this->charge_remaining_minor !== null;
+    }
+
+    /** What the customer holds, in the voucher's own units. */
+    public function localRemaining(): int
+    {
+        return $this->charge_remaining_minor ?? $this->remaining;
+    }
+
+    /** The face value as the customer sees it. */
+    public function faceValue(): Charge
+    {
+        return new Charge($this->currency ?? 'MYR', $this->charge_amount_minor ?? $this->amount);
+    }
+
+    /**
+     * The MYR book a use of `$localMinor` takes off: its share of what is
+     * left, rounded half up; a use that empties the voucher takes all of it,
+     * so the book reaches exactly 0. The identity for a MYR voucher.
+     */
+    public function myrShareOf(int $localMinor): int
+    {
+        $local = $this->localRemaining();
+
+        return $localMinor >= $local || $local === 0
+            ? $this->remaining
+            : intdiv(2 * $localMinor * $this->remaining + $local, 2 * $local);
     }
 
     public function isExpired(): bool

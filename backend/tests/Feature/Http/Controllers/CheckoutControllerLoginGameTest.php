@@ -189,13 +189,13 @@ class CheckoutControllerLoginGameTest extends TestCase
         $membership = Membership::query()->create([
             'affiliate_id' => $this->primaryAffiliate()->id, 'email' => 'member@example.com',
             'membership_plan_id' => MembershipPlan::query()->where('name', 'Tier 2')->firstOrFail()->id,
-            'status' => 'active', 'cycle_started_at' => now(), 'quota_remaining_sen' => 2000, 'expires_at' => now()->addDays(20),
+            'status' => 'active', 'cycle_started_at' => now(), 'quota_remaining_minor' => 2000, 'expires_at' => now()->addDays(20),
         ]);
         $headers = ['Authorization' => 'Bearer '.app(MembershipSessionTokenService::class)->issue($this->primaryAffiliate()->id, 'member@example.com')];
 
         $this->postJson('/api/checkout/preview-totals', [
             'game_id' => $game->id, 'package_id' => $package->id, 'channel_code' => 'FPX_ABMB',
-        ], $headers)->assertOk()->assertJsonPath('selling_price_sen', 1200);
+        ], $headers)->assertOk()->assertJsonPath('selling_price_money.minor', 1200);
 
         $this->postJson('/api/checkout', $this->loginPayload($game, $package, ['customer_email' => 'typed@example.com']), $headers)->assertCreated();
 
@@ -204,7 +204,7 @@ class CheckoutControllerLoginGameTest extends TestCase
         $this->assertNull($order->membership_id);
         // Decision 35: identity is still bound to the member (ADR-068 decision 16).
         $this->assertSame('member@example.com', $order->customer_email);
-        $this->assertSame(2000, $membership->fresh()->quota_remaining_sen);
+        $this->assertSame(2000, $membership->fresh()->quota_remaining_minor);
 
         $catalog = $this->getJson("/api/catalog/games/{$game->slug}/packages", $headers)->assertOk()->json();
         $this->assertArrayNotHasKey('member_price_sen', $catalog[0]);

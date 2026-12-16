@@ -77,11 +77,9 @@ final class CheckoutService
      *
      * $gateway is caller-resolved (CheckoutController looks up the
      * matched PaymentMethod row's `gateway` column via
-     * PaymentGatewayFactory) rather than constructor-injected — kept
-     * this shape through ADR-022's 2026-09-01 addendum even though CHIP
-     * is the only gateway, so a future multi-region ADR that re-adds a
-     * second one needs no change here (see the payment_methods
-     * migration's doc comment).
+     * PaymentGatewayFactory) rather than constructor-injected: each
+     * payment method names its gateway (CHIP, Curlec, HitPay; ADR-022),
+     * so checkout never chooses one itself.
      */
     public function initiate(CheckoutRequest $request, PaymentGateway $gateway): Order
     {
@@ -94,8 +92,9 @@ final class CheckoutService
             $request->packageMarkupPercent,
             $request->affiliateMarkupPct,
             $request->tierMarkupPct,
-            self::memberPricedIn($region, $request->memberPricingApplies ? $request->membershipId : null),
-            $request->nightMarket,
+            $request->memberPricingApplies ? $request->membershipId : null,
+            $region,
+            self::nightMarketIn($region, $request->nightMarket),
         );
 
         [$promo, $pricing] = $this->applyPromo($request->promoCode, $request->promoCustomer, $request->affiliateId, $listed);
@@ -472,13 +471,16 @@ final class CheckoutService
     {
         if ($order->voucher_id !== null) {
             try {
+                // ADR-154 2026-12-15 PR 5 addendum, point 3: in the voucher's units; its MYR is the order's booked voucher.
                 $this->vouchers->redeem(
                     $order->voucher_id,
                     $order->id,
-                    $order->voucher_discount,
+                    $order->chargeMoney()['voucher']->minor,
                     $order->customer_email,
                     $order->customer_phone_msisdn,
                     $order->affiliate_id,
+                    currency: $order->currency,
+                    expectedMyrSen: ! $order->isForeign() ? null : (int) $order->voucher_discount,
                 );
             } catch (InvalidVoucherException) {
                 return false;
@@ -486,7 +488,8 @@ final class CheckoutService
         }
 
         if ($order->membership_id !== null
-            && ! $this->membershipQuota->decrement($order->membership_id, $order->id, $order->member_quota_sen)) {
+            // ADR-154 2026-12-15 PR 5 addendum, point 7: in the membership's units, booked once on the order's quote.
+            && ! $this->membershipQuota->decrement($order->membership_id, $order->id, $order->member_quota_minor ?? $order->member_quota_sen, Region::from($order->region)->quotaShortfallMinor())) {
             $this->vouchers->restore($order->id);
 
             return false;
@@ -554,15 +557,14 @@ final class CheckoutService
         return Membership::query()->whereKey($membershipId)->value('email');
     }
 
-    /**
-     * ADR-154 2026-12-14 addendum, decision 3: a foreign order takes no
-     * member price until PR 5 builds the membership's own currency, and a
-     * membership works only in the region it was bought in (decision 22).
-     * The order still binds to the member's email (resolveMemberEmail()).
-     */
-    private static function memberPricedIn(RegionPrice $region, ?int $membershipId): ?int
+    /** ADR-154 2026-12-15 PR 5 addendum, point 12: Night Market is Malaysia-only; nothing may offer a card abroad. */
+    private static function nightMarketIn(RegionPrice $region, ?NightMarketOffer $offer): ?NightMarketOffer
     {
-        return $region->isForeign() ? null : $membershipId;
+        if ($offer !== null && $region->isForeign()) {
+            throw new LogicException("Night Market is not offered in {$region->currency()}.");
+        }
+
+        return $offer;
     }
 
     /**
@@ -600,11 +602,6 @@ final class CheckoutService
         ?int $affiliateId,
         RegionPrice $region,
     ): CheckoutPrice {
-        // Decision 3: a voucher has no currency until PR 5, so none is redeemed abroad.
-        if ($region->isForeign() && $voucherCode !== null) {
-            throw new InvalidVoucherException("No voucher is redeemable in {$region->currency()} yet.");
-        }
-
         // A method's fees and limits are in its own currency (decision 4); the caller picks the row.
         if ($paymentFeeConfig->currency !== $region->currency()) {
             throw new LogicException("A {$paymentFeeConfig->currency} payment method cannot price a {$region->currency()} order.");
@@ -617,9 +614,10 @@ final class CheckoutService
             $customerPhoneMsisdn,
             $paymentFeeConfig,
             $affiliateId,
+            $region->currency(),
         );
 
-        return new CheckoutPrice($voucherPreview, $total, $fullyCoveredByVoucher, $region->book($pricing, $total, $listed->sellingPriceSen));
+        return new CheckoutPrice($voucherPreview, $total, $fullyCoveredByVoucher, $region->book($pricing, $total, $listed->sellingPriceSen, $voucherPreview?->discountMyrSen ?? 0));
     }
 
     /**
@@ -634,6 +632,7 @@ final class CheckoutService
         ?string $customerPhoneMsisdn,
         PaymentMethodFeeConfig $paymentFeeConfig,
         ?int $affiliateId,
+        string $currency,
     ): array {
         // ADR-024 decision #3: resolved server-side from the voucher's
         // own stored code/remaining/ownership — never a client-
@@ -644,12 +643,12 @@ final class CheckoutService
         // ADR-060 PR-4d: $affiliateId is the Host-resolved storefront
         // brand — a voucher issued on another brand is rejected here.
         $voucherPreview = $voucherCode !== null
-            ? $this->vouchers->preview($voucherCode, $customerEmail, $customerPhoneMsisdn, $sellingPriceMinor, $affiliateId)
+            ? $this->vouchers->preview($voucherCode, $customerEmail, $customerPhoneMsisdn, $sellingPriceMinor, $affiliateId, $currency)
             : null;
 
         $total = $this->checkoutTotal->calculate(
             $sellingPriceMinor,
-            $voucherPreview?->discountSen ?? 0,
+            $voucherPreview?->discountMinor ?? 0,
             $paymentFeeConfig,
         );
 
@@ -692,6 +691,8 @@ final class CheckoutService
         string $customerEmail,
         // ADR-116 2026-12-13 addendum: the number as read, only to match a voucher's owner.
         ?string $customerPhoneMsisdn,
+        // Required: no Malaysian default (2026-12-16 PR 7 addendum, point 3).
+        Region $region,
         ?float $tierMarkupPct = null,
         ?int $affiliateId = null,
         // ADR-126 decision 8: a joki review total, priced as its checkout will be.
@@ -701,7 +702,6 @@ final class CheckoutService
         ?PromoCustomer $promoCustomer = null,
         // ADR-141: the card checkout will price with, so the preview matches it.
         ?NightMarketOffer $nightMarket = null,
-        Region $region = Region::MY,
     ): CheckoutTotalPreview {
         $regionPrice = RegionPrice::at($region, now());
 
@@ -711,8 +711,9 @@ final class CheckoutService
             $packageMarkupPercent,
             $affiliateMarkupPct,
             $tierMarkupPct,
-            self::memberPricedIn($regionPrice, $membershipId),
-            $nightMarket,
+            $membershipId,
+            $regionPrice,
+            self::nightMarketIn($regionPrice, $nightMarket),
         );
 
         [, $pricing] = $this->applyPromo($promoCode, $promoCustomer, $affiliateId, $listed);
@@ -739,7 +740,7 @@ final class CheckoutService
             memberDiscountPercent: $pricing->memberDiscountPercent,
             nightMarketSavingMinor: $pricing->basis === PricingBasis::NightMarket ? $regionPrice->convert($pricing->normalSellingPriceSen) - $total->sellingPrice : 0,
             voucherDiscountMinor: $total->voucherDiscount,
-            voucherRemainingAfterMinor: $price->voucherPreview?->remainingAfterSen,
+            voucherRemainingAfterMinor: $price->voucherPreview?->remainingAfterMinor,
             transactionFeeMinor: $total->transactionFee,
             finalAmountMinor: $total->finalAmount,
             feeBaseMinor: $total->feeBase,

@@ -8,8 +8,11 @@ use App\Models\MembershipFeeRecord;
 use App\Models\MembershipPlan;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
+use App\Services\Payment\Charge;
+use App\Services\Region\Region;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use LogicException;
 
 /**
  * ADR-027 continued addendum decision 15, grilled 2026-08-29 — the
@@ -68,6 +71,11 @@ final class MembershipFeeService
         ?int $adminUserId,
         ?string $reason,
         string $idempotencyKey,
+        // ADR-154 2026-12-15 PR 5 addendum, point 8: the region the fee was paid in; an admin's manual payment is Malaysia's (Q8).
+        // Required (2026-12-16 PR 7 addendum, point 3).
+        Region $region,
+        // 5c: what the customer paid, for the receipt; the MYR book (`$amountSen`) when null.
+        ?Charge $paid = null,
     ): Membership {
         // Fast path (Q11): a replay of an already-recorded payment
         // returns the membership that payment activated/extended, never
@@ -83,11 +91,14 @@ final class MembershipFeeService
             return $existingRecord->membership;
         }
 
-        $plan = MembershipPlan::query()->findOrFail($planId);
+        $plan = MembershipPlan::query()->with('prices')->findOrFail($planId);
+        // Point 9: the quota a create or a reactivation starts with, in the region's currency.
+        $quota = $plan->priceIn($region->currency())['quota_minor']
+            ?? throw new LogicException("{$plan->name} has no {$region->currency()} price; initiate() offers only a priced plan.");
 
         try {
             /** @var array{0: Membership, 1: string} $result */
-            $result = DB::transaction(function () use ($affiliateId, $email, $plan, $amountSen, $adminUserId, $reason, $idempotencyKey) {
+            $result = DB::transaction(function () use ($affiliateId, $email, $plan, $amountSen, $adminUserId, $reason, $idempotencyKey, $region, $quota) {
                 $membership = Membership::query()
                     ->where('affiliate_id', $affiliateId)
                     ->where('email', $email)
@@ -100,9 +111,10 @@ final class MembershipFeeService
                             'affiliate_id' => $affiliateId,
                             'email' => $email,
                             'membership_plan_id' => $plan->id,
+                            'region' => $region->value,
                             'status' => MembershipStatus::Active,
                             'cycle_started_at' => now(),
-                            'quota_remaining_sen' => $plan->quota_sen,
+                            'quota_remaining_minor' => $quota,
                             'expires_at' => now()->addDays(self::CYCLE_DAYS),
                             'whatsapp_opt_in_code' => Membership::newOptInCode(),
                         ]);
@@ -128,7 +140,7 @@ final class MembershipFeeService
 
                 $transition = $isNew
                     ? 'subscription'
-                    : $this->applyTransition($membership, $plan);
+                    : $this->applyTransition($membership, $plan, $region, $quota);
 
                 // ADR-068 S12: the system (self-serve) path carries no
                 // admin-typed reason — derive one that names what
@@ -160,7 +172,8 @@ final class MembershipFeeService
         // create/transition, admin-recorded or self-serve alike, after
         // the transaction commits and off the request thread
         // (backend/AGENTS.md: never mail inline on a webhook path).
-        SendMembershipReceiptJob::dispatch($membership->id, $transition, $amountSen);
+        $paid ??= Charge::myr($amountSen);
+        SendMembershipReceiptJob::dispatch($membership->id, $transition, $paid->minor, $paid->currency);
 
         return $membership;
     }
@@ -168,21 +181,30 @@ final class MembershipFeeService
     /**
      * @return 'renewal'|'reactivation'
      */
-    private function applyTransition(Membership $membership, MembershipPlan $plan): string
+    private function applyTransition(Membership $membership, MembershipPlan $plan, Region $region, int $quota): string
     {
         if ($membership->expires_at === null || $membership->expires_at->isPast()) {
             // Q8 reactivation: lapsed/expired member pays again — same
             // row flips back to Active with a fresh cycle and full quota
             // (order-history linkage by email survives).
+            // ADR-154 2026-12-15 PR 5 addendum, point 8: the one moment the region may change.
             $membership->update([
                 'membership_plan_id' => $plan->id,
+                'region' => $region->value,
                 'status' => MembershipStatus::Active,
                 'cycle_started_at' => now(),
-                'quota_remaining_sen' => $plan->quota_sen,
+                'quota_remaining_minor' => $quota,
                 'expires_at' => now()->addDays(self::CYCLE_DAYS),
             ]);
 
             return 'reactivation';
+        }
+
+        // Point 8, under this transaction's lock: an active membership is
+        // extended only by a fee paid in its own region. Thrown, it rolls
+        // back before any ledger row (the attempt goes to needs-review).
+        if ($membership->regionEnum() !== $region) {
+            throw MembershipRegionMismatchException::between($membership->regionEnum(), $region);
         }
 
         // Q1/Q2 active renewal: extend the paid-through date; quota and

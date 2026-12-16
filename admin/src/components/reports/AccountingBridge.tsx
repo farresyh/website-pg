@@ -5,14 +5,23 @@
  * Summary's recognised revenue. Every line comes from the backend's one
  * `RecognisedRevenue` seam; nothing is computed here. "Unexplained
  * difference" must be 0 and is always shown, never hidden. The backend
- * returns null under an Affiliate filter (the Monthly Summary is
- * company-wide), and the bridge is then not rendered.
+ * returns null under an Affiliate or Region filter (the Monthly Summary is
+ * company-wide), and `BridgeHiddenNote` says so in its place.
  */
 
 import Link from "next/link";
 import { ChevronDown } from "@primeicons/react/chevron-down";
 import type { ReportAccountingBridge, ReportProfitBridge } from "@/lib/reports";
 import { formatRm } from "./format";
+
+/** In a bridge's place under a filter, so a missing bridge never reads as a broken one. */
+export function BridgeHiddenNote({ what }: { what: string }) {
+  return (
+    <p className="mb-6 text-theme-xs text-ink-muted">
+      The {what} matches the company&apos;s books, so it shows only with no affiliate or region filter.
+    </p>
+  );
+}
 
 type BridgeLine = { sign: "" | "−" | "+" | "="; label: string; note?: string; sen: number; strong?: boolean };
 

@@ -6,6 +6,8 @@ use App\Models\AccountingPeriodClose;
 use App\Models\AdminUser;
 use App\Models\FxQuote;
 use App\Models\GatewayPayout;
+use App\Models\MembershipCheckoutAttempt;
+use App\Models\MembershipPlan;
 use App\Models\Order;
 use App\Models\PaymentGateway;
 use App\Models\PaymentSettlement;
@@ -261,6 +263,28 @@ class GatewayPayoutSyncServiceTest extends TestCase
         $this->assertSame(2, SettledTransaction::query()->count());
     }
 
+    /** ADR-154 2026-12-15 PR 5 addendum, point 11: a foreign membership attempt carries its quote, so its conversion is checked too. */
+    public function test_a_foreign_membership_payment_beyond_the_buffer_is_alerted(): void
+    {
+        $quote = $this->sgdOrder('sg1')->fx_quote_id;
+        MembershipCheckoutAttempt::query()->create([
+            'affiliate_id' => $this->primaryAffiliate()->id, 'email' => 'm@example.com',
+            'membership_plan_id' => MembershipPlan::query()->value('id'),
+            'region' => 'SG', 'currency' => 'SGD', 'fx_quote_id' => $quote, 'fx_rate' => '0.3111000000',
+            'fee_sen' => 1016, 'total_charged_sen' => 1080, 'charge_fee_minor' => 316, 'charge_amount_minor' => 336,
+            'channel_code' => 'paynow_m', 'gateway' => 'hitpay', 'payment_ref' => 'sgm',
+            'subscription_number' => 'MS-SG0001', 'idempotency_key' => 'idem-sgm', 'status' => 'paid',
+        ]);
+        $this->payout('p1', 20.89, '2026-12-07T09:30:00+08:00', '2026-12-08');
+        $this->charges['p1'] = [[$this->sgdCharge('c1', 'sg1', 3.36, 10.69, 0.10), $this->sgdCharge('c2', 'sgm', 3.36, 10.40, 0.10)]];
+        $this->mock(BackupFailureAlerter::class)->shouldReceive('alert')->once()
+            ->withArgs(fn (string $context, string $message, string $area) => $area === 'FX' && str_contains($message, 'MS-SG0001') && ! str_contains($message, 'PG-sg1'));
+
+        $this->service()->sync('hitpay');
+
+        $this->assertSame(2, SettledTransaction::query()->whereNotNull('matched_id')->count());
+    }
+
     public function test_a_paid_payout_is_recorded_once_on_its_arrival_date_from_every_charge_page(): void
     {
         $this->order('r1', 1000, 19);
@@ -437,6 +461,20 @@ class GatewayPayoutSyncServiceTest extends TestCase
         $this->assertStringContainsString("now 'returned'", $lines);
         // The books are never reversed by the sync.
         $this->assertSame(1, PaymentSettlement::query()->count());
+    }
+
+    /** ADR-154 2026-12-15 PR 5 addendum, point 6: a payout short of its charges (a refund at the gateway) is alerted until accepted. */
+    public function test_a_payout_short_of_its_charges_is_alerted_until_accepted(): void
+    {
+        $this->order('r1', 1000, 19);
+        $this->payout('short', 4.81, '2026-12-08T09:30:00+08:00', '2026-12-09');
+        $this->charges['short'] = [[$this->charge('c1', 'r1', 10.00, 0.19)]];
+        $this->service()->sync('hitpay');
+
+        $this->assertStringContainsString('paid RM5.00 less than its charges', implode("\n", $this->service()->attentionLines()));
+
+        PaymentSettlement::query()->sole()->update(['accepted_at' => now()]);
+        $this->assertStringNotContainsString('less than its charges', implode("\n", $this->service()->attentionLines()));
     }
 
     /** Banks pay out on working days: a payout due on a Friday is late only after Tuesday (2026-12-12). */

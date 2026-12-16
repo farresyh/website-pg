@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextFetchEvent, NextRequest } from "next/server";
 import { createStaleCache } from "@/lib/stale-cache";
+import { REGION_HEADER, isRootOnlyPath, regionHref, splitRegionPath, type RegionCode } from "@/lib/region";
 
 /**
  * ADR-029 decision 3/9 — redirect execution. Next.js 16 deprecated and
@@ -63,36 +64,43 @@ const redirectRules = createStaleCache<Map<string, RedirectRule>>({ freshMs: FRE
  * 404 for such a host; this caches that verdict per host. The backend still
  * refuses such a host on every API call, so a stale verdict shows at most a
  * page that can't sell.
+ *
+ * ADR-154 2026-12-16 PR 7b addendum, point 5: the same call answers whether the
+ * brand sells in a prefixed region (a coded `unknown_storefront_region`), so the
+ * verdict is per host and region.
  */
-const hostVerdicts = createStaleCache<boolean>({ freshMs: FRESH_MS, staleLimitMs: STALE_LIMIT_MS });
+type Verdict = "ok" | "unknown_host" | "unknown_region";
 
-async function loadHostVerdict(host: string): Promise<boolean> {
+const verdicts = createStaleCache<Verdict>({ freshMs: FRESH_MS, staleLimitMs: STALE_LIMIT_MS });
+
+async function loadVerdict(host: string, region: RegionCode): Promise<Verdict> {
   try {
     const res = await fetch(`${API_BASE_URL}/api/catalog/storefront-status`, {
-      headers: { Accept: "application/json", "X-Storefront-Host": host },
+      headers: { Accept: "application/json", "X-Storefront-Host": host, "X-Storefront-Region": region },
       signal: AbortSignal.timeout(API_TIMEOUT_MS),
     });
-    // Only a *coded* 404 is a definitive "unknown host". A network blip
-    // or any other status keeps serving (degrade gracefully).
+    // Only a *coded* 404 is definitive. A network blip or any other status
+    // keeps serving (degrade gracefully): every API call refuses it anyway.
     if (res.status === 404) {
-      const body = await res.json().catch(() => null);
-      return body?.code !== "unknown_storefront_host";
+      const code = (await res.json().catch(() => null))?.code;
+      if (code === "unknown_storefront_host") return "unknown_host";
+      if (code === "unknown_storefront_region") return "unknown_region";
     }
   } catch {
     // Fall through: the same degrade as above.
   }
 
-  return true;
+  return "ok";
 }
 
-async function isKnownHost(host: string, background: Background): Promise<boolean> {
-  // The primary storefront never needs the backend host check (ADR-078
-  // decision 2). Strip any port before matching (local dev sends `host:3001`).
-  if (PRIMARY_HOSTS.has(host.toLowerCase().split(":")[0])) {
-    return true;
+function verdictFor(host: string, region: RegionCode, background: Background): Promise<Verdict> {
+  // The primary storefront never needs the host check (ADR-078 decision 2),
+  // only a foreign region's. Strip any port (local dev sends `host:3001`).
+  if (region === "MY" && PRIMARY_HOSTS.has(host.toLowerCase().split(":")[0])) {
+    return Promise.resolve("ok");
   }
 
-  return hostVerdicts.get(host, () => loadHostVerdict(host), background);
+  return verdicts.get(`${host}|${region}`, () => loadVerdict(host, region), background);
 }
 
 async function loadRedirectRules(previous = new Map<string, RedirectRule>()): Promise<Map<string, RedirectRule>> {
@@ -121,35 +129,64 @@ function recordHit(fromPath: string): void {
   });
 }
 
+/** The request headers a page sees: the region `proxy.ts` decided, never one the client sent. */
+function withRegion(request: NextRequest, region: RegionCode): { request: { headers: Headers } } {
+  const headers = new Headers(request.headers);
+  headers.set(REGION_HEADER, region);
+  return { request: { headers } };
+}
+
+/** No such page: Next's 404, in Malaysia's chrome. */
+function notFound(request: NextRequest): NextResponse {
+  return NextResponse.rewrite(new URL("/_region-not-found", request.url), withRegion(request, "MY"));
+}
+
 export async function proxy(request: NextRequest, event: NextFetchEvent) {
-  const { pathname } = request.nextUrl;
+  const { pathname, search } = request.nextUrl;
   const background: Background = (work) => event.waitUntil(work);
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host") ?? "";
+
+  // ADR-154 2026-12-16 PR 7 addendum, point 11: Malaysia lives at the root.
+  if (pathname === "/my" || pathname.startsWith("/my/")) {
+    return NextResponse.redirect(new URL((pathname.slice(3) || "/") + search, request.url), 308);
+  }
+
+  // `/sg/*` and `/ph/*` render the same routes; the region rides as a request header.
+  const { region, rest } = splitRegionPath(pathname);
+  if (region !== "MY" && isRootOnlyPath(rest)) {
+    return notFound(request);
+  }
 
   // ADR-060 PR-5 — an unrecognised custom domain gets the hard
   // "store unavailable" page, not the fallback storefront. Skipped for
   // the page itself (avoid a rewrite loop).
-  const checkHost = host !== "" && pathname !== "/store-unavailable";
+  const check = host !== "" && pathname !== "/store-unavailable";
 
-  const [known, rules] = await Promise.all([
-    checkHost ? isKnownHost(host, background) : true,
+  const [verdict, rules] = await Promise.all([
+    check ? verdictFor(host, region, background) : ("ok" as const),
     redirectRules.get("rules", loadRedirectRules, background),
   ]);
 
   // ADR-120 decision 14: a real 503 (what the page itself says), not a 200 a
   // crawler could index.
-  if (!known) {
-    return NextResponse.rewrite(new URL("/store-unavailable", request.url), { status: 503 });
+  if (verdict === "unknown_host") {
+    return NextResponse.rewrite(new URL("/store-unavailable", request.url), { status: 503, ...withRegion(request, "MY") });
+  }
+  if (verdict === "unknown_region") {
+    return notFound(request);
   }
 
-  const rule = rules.get(pathname);
+  // SEO redirects are written without a prefix and keep the visitor's region.
+  const rule = rules.get(rest);
 
   if (rule) {
-    recordHit(pathname);
-    return NextResponse.redirect(new URL(rule.to_path, request.url), rule.status_code);
+    recordHit(rest);
+    return NextResponse.redirect(new URL(regionHref(rule.to_path, region), request.url), rule.status_code);
   }
 
-  return NextResponse.next();
+  return region === "MY"
+    ? NextResponse.next(withRegion(request, region))
+    : NextResponse.rewrite(new URL(rest + search, request.url), withRegion(request, region));
 }
 
 /** `images/` is `public/`: a static file needs neither check (ADR-078 2026-11-08 addendum). */

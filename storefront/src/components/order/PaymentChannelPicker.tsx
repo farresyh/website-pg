@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { PaymentChannelIcon } from "@/components/icons/PaymentIcons";
 import { groupChannels, SecurePaymentNote } from "@/components/payment/PaymentMarks";
-import { channelFits } from "@/lib/payment-groups";
+import { channelFits, noMethodFits, type MethodFits } from "@/lib/payment-groups";
 import type { PaymentChannel } from "@/lib/payment-methods";
 import fpxBanks from "@/lib/fpx-banks.json";
 import { formatMoney } from "@/lib/money";
@@ -76,7 +76,7 @@ export default function PaymentChannelPicker({
   selected,
   bankCode,
   onSelect,
-  feeBaseSen = null,
+  fits = null,
 }: {
   channels: PaymentChannel[];
   selected: string | null;
@@ -84,14 +84,21 @@ export default function PaymentChannelPicker({
   bankCode: string | null;
   onSelect: (channelCode: string, bankCode?: string | null) => void;
   /**
-   * ADR-022 2026-12-11 PayLater addendum, decision 9: the order's fee base
-   * from the totals preview. A method whose minimum it misses is shown
-   * greyed with its minimum, never hidden; null while unknown.
+   * ADR-022 2026-12-11 PayLater addendum, decision 9, and ADR-154 PR 7b
+   * addendum, point 14: which method takes this order, from the totals
+   * preview. One that doesn't is shown greyed with its minimum, never
+   * hidden; null while unknown.
    */
-  feeBaseSen?: number | null;
+  fits?: MethodFits | null;
 }) {
+  const none = noMethodFits(channels, fits);
   return (
     <>
+      {none && (
+        <p role="status" className="mb-3 rounded-md border-2 border-ink bg-surface-container px-3 py-2 text-[13px] text-on-surface-variant">
+          This order is below every payment method&apos;s minimum ({formatMoney(none.minOrderMinor, none.currency)}). Please choose a bigger package.
+        </p>
+      )}
       {groupChannels(channels).map(({ channels: groupChannels, ...group }) => {
         // One channel in the group → the tile is its brand mark
         // alone (the group heading above already names the method,
@@ -117,16 +124,16 @@ export default function PaymentChannelPicker({
             )}
             <div className="flex flex-wrap gap-2">
               {buttonChannels.map((channel) => {
-                const fits = channelFits(channel, feeBaseSen);
+                const ok = channelFits(channel, fits);
                 return (
                 <button
                   key={channel.channelCode}
                   type="button"
-                  disabled={!fits}
-                  aria-describedby={fits ? undefined : `${channel.channelCode}-min`}
+                  disabled={!ok}
+                  aria-describedby={ok ? undefined : `${channel.channelCode}-min`}
                   onClick={() => onSelect(channel.channelCode)}
                   className={`inline-flex min-h-11 items-center gap-2.5 rounded-md border-2 px-3.5 py-2 text-[13px] font-semibold transition-all ${
-                    !fits
+                    !ok
                       ? "cursor-not-allowed border-ink/30 bg-surface-container opacity-60"
                       : selected === channel.channelCode
                         ? "border-primary bg-primary-fixed neo-sm"
@@ -147,9 +154,9 @@ export default function PaymentChannelPicker({
                   <span className={soloChannel ? "sr-only" : undefined}>
                     {channel.label}
                   </span>
-                  {!fits && (
+                  {!ok && (
                     <span id={`${channel.channelCode}-min`} className="text-[11px] font-medium text-on-surface-variant">
-                      Minimum {formatMoney(channel.minOrderMinor)}
+                      Minimum {formatMoney(channel.minOrderMinor, channel.currency)}
                     </span>
                   )}
                 </button>

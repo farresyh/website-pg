@@ -692,7 +692,7 @@ class TransactionRegisterControllerTest extends TestCase
         $membership = Membership::query()->create([
             'affiliate_id' => $this->primaryAffiliate()->id,
             'email' => 'member@example.com', 'membership_plan_id' => $plan->id, 'status' => 'active',
-            'cycle_started_at' => now(), 'quota_remaining_sen' => $plan->quota_sen, 'expires_at' => now()->addMonth(),
+            'cycle_started_at' => now(), 'quota_remaining_minor' => $plan->quota_sen, 'expires_at' => now()->addMonth(),
         ]);
         $record = MembershipFeeRecord::query()->create([
             'membership_id' => $membership->id, 'membership_plan_id' => $plan->id, 'amount_sen' => 890,
@@ -725,7 +725,7 @@ class TransactionRegisterControllerTest extends TestCase
         $membership = Membership::query()->create([
             'affiliate_id' => $this->primaryAffiliate()->id,
             'email' => 'member2@example.com', 'membership_plan_id' => $plan->id, 'status' => 'active',
-            'cycle_started_at' => now(), 'quota_remaining_sen' => $plan->quota_sen, 'expires_at' => now()->addMonth(),
+            'cycle_started_at' => now(), 'quota_remaining_minor' => $plan->quota_sen, 'expires_at' => now()->addMonth(),
         ]);
         MembershipCheckoutAttempt::query()->create([
             'gateway' => 'chip',

@@ -2,6 +2,8 @@
 
 namespace App\Services\Pricing;
 
+use App\Services\Payment\Charge;
+use App\Support\Money;
 use Illuminate\Http\JsonResponse;
 use RuntimeException;
 
@@ -16,7 +18,7 @@ final class PaymentAmountOutsideLimitsException extends RuntimeException
 {
     public function __construct(public readonly int $limitMinor, public readonly bool $aboveMaximum = false, string $currency = 'MYR')
     {
-        $amount = ($currency === 'MYR' ? 'RM' : "{$currency} ").number_format($limitMinor / 100, 2);
+        $amount = Money::format(new Charge($currency, $limitMinor));
 
         parent::__construct($aboveMaximum
             ? "This payment method takes at most {$amount}. Please choose another method."

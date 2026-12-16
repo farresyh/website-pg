@@ -95,6 +95,17 @@ final class ReportAssistantService
             or failed — already net of affiliate share, vouchers and combo legs, and of the real
             supplier cost on the order's cost_rate; never of CHIP fees, bank transfer fees or
             business expenses)
+          - region ('MY', 'SG' or 'PH': where the customer bought) and currency ('MYR', 'SGD',
+            'PHP'). Every sen column above is the MYR book, whatever the region.
+          - charged_minor (a foreign order only: what the customer paid in their own currency, in
+            its minor unit: cents for SGD, centavos for PHP; null for a Malaysian order)
+          - settled_sen (the MYR the payment gateway paid for this order, before its fee; null until
+            it settles)
+          - fx_difference_sen (a foreign order only: settled MYR less the booked MYR, the conversion
+            the gateway gave against our daily quote; null until settled, 0 for MYR). NOT inside
+            platform_profit: profit on foreign orders including FX = SUM(platform_profit) +
+            SUM(fx_difference_sen). The books file FX by settlement date, so a month's FX line can
+            differ from rows grouped by paid_at_kl.
           Use the Reports page's definitions, so answers match it:
             sales/revenue = SUM(net_sales) over every row, failed orders included (a failed
             retail order's money is kept as store credit; a refunded wallet order nets to 0);

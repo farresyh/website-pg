@@ -209,3 +209,9 @@ The 2026-11-01 addendum fixed the fee to the gateway's cut of what the customer 
 
 **Checked.** CHIP's fee is unchanged on every base from 0 to RM2,000 at each rate tested (1.2 million cases against the old code). A test proves surcharge = the gateway's cut for each rounding at 1–6.5%, with and without a flat fee, on bases up to RM300. It is still one seam: checkout, its preview, Membership and wallet top-up all price the fee through `CheckoutTotalService`; stored `transaction_fee` values are read, never recomputed, so past orders are untouched.
 
+
+### 2026-12-15 addendum — the lowest fee that covers the cut
+
+More than one fee can equal the gateway's cut of base + fee: a rounding tie, or a base just below a fee band (ADR-154 decision 17: PayNow at S$99.10 pays S$0.89 in the lower band or S$0.95 in the upper). The search started from an estimate and could land on the higher one, so the customer paid more and the gateway took it.
+
+**Decision (founder, 2026-12-15, PR 7-prep A4).** `CheckoutTotalService::grossedUpFee()` walks up from 0, so the fee is the least one equal to the cut. The gateway still takes exactly the fee and we still receive the whole base. A property test checks it against brute force for half-up, up, down, a minimum fee and bands. Against the old code on every base up to RM2,000: CHIP DuitNow (1%) and Curlec Touch 'n Go (1.5%, up) are unchanged; HitPay Touch 'n Go (1.9%, down) is 1 sen lower on 3,873 of 200,000 bases. Stored `transaction_fee` values are never recomputed.

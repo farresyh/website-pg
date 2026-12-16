@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -25,6 +26,44 @@ class MembershipPlan extends Model
         'quota_sen' => 'integer',
         'discount_percent' => 'decimal:2',
     ];
+
+    public function prices(): HasMany
+    {
+        return $this->hasMany(MembershipPlanPrice::class);
+    }
+
+    /**
+     * ADR-154 2026-12-15 PR 5 addendum, point 9: the plan's fee and quota in
+     * `$currency`, the one read of either. MYR is this row's own columns; a
+     * foreign currency is its listed price, or null where the plan is not
+     * sold in it.
+     *
+     * @return array{fee_minor: int, quota_minor: int}|null
+     */
+    public function priceIn(string $currency): ?array
+    {
+        if ($currency === 'MYR') {
+            return ['fee_minor' => (int) $this->fee_sen, 'quota_minor' => (int) $this->quota_sen];
+        }
+
+        $price = $this->prices->firstWhere('currency', $currency);
+
+        return $price === null ? null : ['fee_minor' => $price->fee_minor, 'quota_minor' => $price->quota_minor];
+    }
+
+    /**
+     * The plans sold in `$currency` (PR 5 addendum, point 9: no price there, not
+     * offered). The one list the membership endpoints, the brand's capabilities
+     * and the catalog's anchor plan read (2026-12-16 PR 7 addendum, point 8).
+     *
+     * @return Collection<int, self>
+     */
+    public static function pricedIn(string $currency): Collection
+    {
+        return static::query()->with('prices')->orderBy('id')->get()
+            ->filter(fn (self $plan) => $plan->priceIn($currency) !== null)
+            ->values();
+    }
 
     public function memberships(): HasMany
     {

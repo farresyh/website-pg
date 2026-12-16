@@ -35,7 +35,7 @@ export async function GET() {
   // ADR-120 decisions 1 + 4: the serving brand's own origin, tokens rendered.
   const origin = branding.canonicalOrigin;
   const summary = settings.default_meta_description
-    ? resolveSiteMeta(settings, branding.storeName).description
+    ? resolveSiteMeta(settings, branding.storeName, branding.region.code).description
     : branding.description || `${branding.storeName}: fast, secure game top-ups.`;
 
   const lines: string[] = [];

@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\PaymentMethod;
 use App\Services\Cache\NextRevalidation;
 use App\Services\Payment\PaymentSurface;
+use App\Services\Region\Region;
+use App\Support\StorefrontRegion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -42,9 +44,6 @@ class PaymentMethodCatalogController extends Controller
 
     private const CACHE_KEY = 'catalog.public.payment_methods';
 
-    /** Every currency a method can be charged in (ADR-154: `Region::currency()`). */
-    private const CURRENCIES = ['MYR', 'SGD', 'PHP'];
-
     public function index(Request $request): JsonResponse
     {
         $surface = PaymentSurface::tryFrom((string) $request->query('surface', PaymentSurface::Storefront->value));
@@ -52,10 +51,9 @@ class PaymentMethodCatalogController extends Controller
             return response()->json(['message' => 'Unknown surface.'], 422);
         }
 
-        $currency = strtoupper((string) $request->query('currency', 'MYR'));
-        if (! in_array($currency, self::CURRENCIES, true)) {
-            return response()->json(['message' => 'Unknown currency.'], 422);
-        }
+        // ADR-154 2026-12-16 PR 7 addendum, point 5: the request's region picks the currency, never
+        // the client, so the picker and checkout cannot disagree. A wallet top-up is Malaysia's (decision 5).
+        $currency = $surface === PaymentSurface::ResellerTopup ? Region::MY->currency() : app(StorefrontRegion::class)->currency();
 
         $channels = Cache::remember(
             self::CACHE_KEY.'.'.$surface->value.'.'.$currency,
@@ -93,8 +91,8 @@ class PaymentMethodCatalogController extends Controller
     public static function forgetCache(): void
     {
         foreach (PaymentSurface::cases() as $surface) {
-            foreach (self::CURRENCIES as $currency) {
-                Cache::forget(self::CACHE_KEY.'.'.$surface->value.'.'.$currency);
+            foreach (Region::cases() as $region) {
+                Cache::forget(self::CACHE_KEY.'.'.$surface->value.'.'.$region->currency());
             }
         }
         NextRevalidation::purge(); // ADR-071 PR2

@@ -4,42 +4,22 @@ namespace Tests\Feature\Services\Checkout;
 
 use App\Models\FxQuote;
 use App\Models\Order;
-use App\Services\Campaign\CampaignService;
-use App\Services\Checkout\CheckoutRequest;
-use App\Services\Checkout\CheckoutService;
-use App\Services\Membership\MembershipQuotaService;
-use App\Services\Notification\CustomerNotificationService;
 use App\Services\Order\OrderDraft;
-use App\Services\Order\OrderFactory;
-use App\Services\Order\OrderNumberService;
 use App\Services\Order\PaymentStatus;
 use App\Services\Order\PlacedVia;
 use App\Services\Payment\Charge;
-use App\Services\Payment\PaymentGateway;
-use App\Services\Payment\PaymentRequest;
-use App\Services\Payment\PaymentResponse;
-use App\Services\Payment\PaymentWebhookEvent;
 use App\Services\Pricing\CheckoutTotal;
-use App\Services\Pricing\CheckoutTotalService;
 use App\Services\Pricing\FeeRounding;
-use App\Services\Pricing\MembershipPricingService;
-use App\Services\Pricing\OrderPricingResolver;
 use App\Services\Pricing\PaymentMethodFeeConfig;
 use App\Services\Pricing\PricingBasis;
 use App\Services\Pricing\PricingResolution;
-use App\Services\Pricing\PricingService;
 use App\Services\Region\Region;
 use App\Services\Region\RegionClosedException;
 use App\Services\Region\RegionPrice;
-use App\Services\Voucher\InvalidVoucherException;
-use App\Services\Voucher\VoucherService;
-use App\Support\StorefrontBrand;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use LogicException;
-use RuntimeException;
 use Tests\Feature\Services\Payment\PaymentWindowTest;
+use Tests\Support\ForeignCheckout;
 use Tests\TestCase;
 
 /**
@@ -50,101 +30,8 @@ use Tests\TestCase;
  */
 class RegionCheckoutTest extends TestCase
 {
+    use ForeignCheckout;
     use RefreshDatabase;
-
-    /** HitPay's SGD mid of 2026-12-13 (the quote addendum's worked example). */
-    private const SGD_PER_MYR = '0.3107596386';
-
-    private const PHP_PER_MYR = '15.3486689053';
-
-    private function quote(string $currency, string $localPerMyr): FxQuote
-    {
-        return FxQuote::query()->create([
-            'currency' => $currency,
-            'local_per_myr' => $localPerMyr,
-            'source' => 'hitpay_probe',
-            'buffer_bps' => 50,
-            'valid_from' => now()->subHour(),
-            'valid_until' => now()->addDay(),
-        ]);
-    }
-
-    private function service(): CheckoutService
-    {
-        return new CheckoutService(
-            new OrderPricingResolver(new PricingService, new MembershipPricingService(new PricingService)),
-            new CheckoutTotalService,
-            new OrderFactory(new OrderNumberService),
-            app(VoucherService::class),
-            new MembershipQuotaService,
-            new StorefrontBrand,
-            new CampaignService,
-            app(CustomerNotificationService::class),
-        );
-    }
-
-    /** PayNow: 0.9%, at least S$0.20, rounded down (HitPay). */
-    private function payNow(): PaymentMethodFeeConfig
-    {
-        return new PaymentMethodFeeConfig(0.9, 0, FeeRounding::Down, minFeeMinor: 20, currency: 'SGD');
-    }
-
-    private function request(array $overrides = []): CheckoutRequest
-    {
-        return new CheckoutRequest(...array_merge([
-            'customerEmail' => 'buyer@example.com',
-            'customerName' => 'Buyer One',
-            'customerPhone' => null,
-            'playerId' => '123456',
-            'serverId' => '1234',
-            'costPriceSen' => 900,
-            'standardSellingPriceSen' => 1000,
-            'packageMarkupPercent' => 0.0,
-            'affiliateMarkupPct' => 0.0,
-            'paymentFeeConfig' => $this->payNow(),
-            'paymentMethod' => 'paynow',
-            'paymentGateway' => 'hitpay',
-            'channelCode' => 'paynow_a',
-            'idempotencyKey' => (string) Str::uuid(),
-            'affiliateId' => $this->primaryAffiliate()->id,
-            'region' => Region::SG,
-        ], $overrides));
-    }
-
-    private function gateway(): PaymentGateway
-    {
-        return new class implements PaymentGateway
-        {
-            public ?PaymentRequest $received = null;
-
-            public function createPayment(PaymentRequest $request): PaymentResponse
-            {
-                $this->received = $request;
-
-                return PaymentResponse::success(['payment_request_id' => 'hp-1']);
-            }
-
-            public function getPayment(string $paymentRequestId): PaymentResponse
-            {
-                throw new RuntimeException('not used');
-            }
-
-            public function cancelPayment(string $paymentRequestId): PaymentResponse
-            {
-                throw new RuntimeException('not used');
-            }
-
-            public function verifyWebhookSignature(Request $request): bool
-            {
-                throw new RuntimeException('not used');
-            }
-
-            public function parseWebhookEvent(array $payload): PaymentWebhookEvent
-            {
-                throw new RuntimeException('not used');
-            }
-        };
-    }
 
     public function test_a_singapore_order_is_charged_in_sgd_and_booked_in_myr_at_the_quote(): void
     {
@@ -213,25 +100,6 @@ class RegionCheckoutTest extends TestCase
         $this->assertSame($order->charge_fee_minor, $preview->transactionFeeMinor);
     }
 
-    public function test_a_foreign_order_takes_no_member_price_until_pr_5(): void
-    {
-        $this->quote('SGD', self::SGD_PER_MYR);
-        $membershipId = 999_999; // never read: a foreign order prices as a guest
-
-        $order = $this->service()->initiate($this->request(['membershipId' => $membershipId]), $this->gateway());
-
-        $this->assertSame(PricingBasis::Standard, $order->fresh()->pricing_basis);
-        $this->assertNull($order->membership_id);
-    }
-
-    public function test_a_foreign_order_refuses_a_voucher_until_pr_5(): void
-    {
-        $this->quote('SGD', self::SGD_PER_MYR);
-
-        $this->expectException(InvalidVoucherException::class);
-        $this->service()->initiate($this->request(['voucherCode' => 'ANYCODE']), $this->gateway());
-    }
-
     public function test_a_payment_method_in_another_currency_cannot_price_the_order(): void
     {
         $this->quote('SGD', self::SGD_PER_MYR);
@@ -293,7 +161,10 @@ class RegionCheckoutTest extends TestCase
                 $fee = mt_rand(0, 2_000);
                 $charge = new CheckoutTotal($selling, $voucher, $selling - $voucher, $fee, $selling - $voucher + $fee);
 
-                $booking = $price->book($pricing, $charge, $myrSen);
+                // The voucher books at the MYR it carries (PR 5 addendum, point 4), not the rate.
+                $voucherMyr = $voucher === 0 ? 0 : mt_rand(1, 3 * $myrSen);
+                $booking = $price->book($pricing, $charge, $myrSen, $voucherMyr);
+                $this->assertSame($voucherMyr, $booking->voucherDiscountSen);
                 $booked = $booking->pricing;
 
                 $this->assertSame($booking->finalAmountSen, $booked->sellingPriceSen - $booking->voucherDiscountSen + $booking->transactionFeeSen);

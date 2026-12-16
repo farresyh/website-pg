@@ -8,6 +8,7 @@ use App\Models\Membership;
 use App\Models\MembershipFeeRecord;
 use App\Models\MembershipPlan;
 use App\Services\Membership\MembershipFeeService;
+use App\Services\Region\Region;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
@@ -59,13 +60,13 @@ class MembershipFeeServiceTest extends TestCase
             $plan->fee_sen,
             $admin->id,
             null,
-            'fee-key-1',
+            'fee-key-1', Region::MY,
         );
 
         $this->assertSame('new@example.com', $membership->email);
         $this->assertSame($plan->id, $membership->membership_plan_id);
         $this->assertSame('active', $membership->status->value);
-        $this->assertSame($plan->quota_sen, $membership->quota_remaining_sen);
+        $this->assertSame($plan->quota_sen, $membership->quota_remaining_minor);
         $this->assertNotNull($membership->expires_at);
 
         $this->assertDatabaseHas('ledger_entries', [
@@ -96,7 +97,7 @@ class MembershipFeeServiceTest extends TestCase
             'membership_plan_id' => $plan->id,
             'status' => 'active',
             'cycle_started_at' => now()->subDays(10),
-            'quota_remaining_sen' => 2500,
+            'quota_remaining_minor' => 2500,
             'expires_at' => now()->addDays(20),
         ]);
         $originalCycle = $membership->cycle_started_at;
@@ -108,11 +109,11 @@ class MembershipFeeServiceTest extends TestCase
             $plan->fee_sen,
             $admin->id,
             null,
-            'fee-key-2',
+            'fee-key-2', Region::MY,
         );
 
         $this->assertSame($membership->id, $result->id);
-        $this->assertSame(2500, $result->fresh()->quota_remaining_sen); // Q2: quota untouched
+        $this->assertSame(2500, $result->fresh()->quota_remaining_minor); // Q2: quota untouched
         $this->assertTrue($result->fresh()->cycle_started_at->equalTo($originalCycle));
         $this->assertTrue($result->fresh()->expires_at->gt(now()->addDays(49))); // 20 + 30
     }
@@ -128,7 +129,7 @@ class MembershipFeeServiceTest extends TestCase
             'membership_plan_id' => $plan->id,
             'status' => 'active',
             'cycle_started_at' => now()->subDays(40),
-            'quota_remaining_sen' => 100,
+            'quota_remaining_minor' => 100,
             'expires_at' => now()->subDays(5),
         ]);
 
@@ -139,12 +140,12 @@ class MembershipFeeServiceTest extends TestCase
             $plan->fee_sen,
             $admin->id,
             null,
-            'fee-key-3',
+            'fee-key-3', Region::MY,
         );
 
         $this->assertSame($membership->id, $result->id);
         $this->assertSame('active', $result->status->value);
-        $this->assertSame($plan->quota_sen, $result->quota_remaining_sen);
+        $this->assertSame($plan->quota_sen, $result->quota_remaining_minor);
         $this->assertTrue($result->expires_at->gt(now()->addDays(29)));
     }
 
@@ -160,7 +161,7 @@ class MembershipFeeServiceTest extends TestCase
             'membership_plan_id' => $tier1->id,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => $tier1->quota_sen,
+            'quota_remaining_minor' => $tier1->quota_sen,
             'expires_at' => now()->addDays(10),
         ]);
 
@@ -171,7 +172,7 @@ class MembershipFeeServiceTest extends TestCase
             $tier2->fee_sen,
             $admin->id,
             null,
-            'fee-key-4',
+            'fee-key-4', Region::MY,
         );
 
         $this->assertSame($tier2->id, $result->fresh()->membership_plan_id);
@@ -182,8 +183,8 @@ class MembershipFeeServiceTest extends TestCase
         $plan = $this->plan('Tier 1');
         $admin = $this->admin();
 
-        $first = $this->service()->recordFeePaid($this->rid, 'dup@example.com', $plan->id, $plan->fee_sen, $admin->id, null, 'fee-key-5');
-        $second = $this->service()->recordFeePaid($this->rid, 'dup@example.com', $plan->id, $plan->fee_sen, $admin->id, null, 'fee-key-5');
+        $first = $this->service()->recordFeePaid($this->rid, 'dup@example.com', $plan->id, $plan->fee_sen, $admin->id, null, 'fee-key-5', Region::MY);
+        $second = $this->service()->recordFeePaid($this->rid, 'dup@example.com', $plan->id, $plan->fee_sen, $admin->id, null, 'fee-key-5', Region::MY);
 
         $this->assertSame($first->id, $second->id);
         $this->assertSame(1, MembershipFeeRecord::query()->where('idempotency_key', 'fee-key-5')->count());
@@ -202,7 +203,7 @@ class MembershipFeeServiceTest extends TestCase
             0,
             $admin->id,
             'founder waived',
-            'fee-key-6',
+            'fee-key-6', Region::MY,
         );
 
         $this->assertSame('active', $membership->status->value);

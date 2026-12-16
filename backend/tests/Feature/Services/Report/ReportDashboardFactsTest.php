@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\Reseller;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
+use App\Services\Report\ReportScope;
 use App\Services\Report\ReportService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -70,7 +71,7 @@ class ReportDashboardFactsTest extends TestCase
         $this->order(['paid_at' => $this->kl('2026-10-15 21:50')]);
         $this->order(['paid_at' => $this->kl('2026-10-15 00:05')]);
 
-        $hours = $this->reports->busyHours(...[...$this->range('2026-10-09', '2026-10-15'), null]);
+        $hours = $this->reports->busyHours(...[...$this->range('2026-10-09', '2026-10-15'), ReportScope::all()]);
 
         $this->assertCount(24, $hours);
         $this->assertSame(['hour' => 21, 'orders_count' => 2], $hours[21]);
@@ -84,7 +85,7 @@ class ReportDashboardFactsTest extends TestCase
         $this->order(['paid_at' => $this->kl('2026-10-15 10:00'), 'is_test' => true]);
         $this->order(['paid_at' => $this->kl('2026-10-01 10:00')]);
 
-        $hours = $this->reports->busyHours(...[...$this->range('2026-10-09', '2026-10-15'), null]);
+        $hours = $this->reports->busyHours(...[...$this->range('2026-10-09', '2026-10-15'), ReportScope::all()]);
 
         $this->assertSame(0, array_sum(array_column($hours, 'orders_count')));
     }
@@ -97,7 +98,7 @@ class ReportDashboardFactsTest extends TestCase
         $this->order(['final_amount' => 3000, 'paid_at' => $this->kl('2026-10-11 12:00')]);
         $this->order(['final_amount' => 2500, 'paid_at' => $this->kl('2026-10-11 23:30')]);
 
-        $best = $this->reports->highlights(...[...$this->range('2026-10-09', '2026-10-15'), null])['best_day'];
+        $best = $this->reports->highlights(...[...$this->range('2026-10-09', '2026-10-15'), ReportScope::all()])['best_day'];
 
         $this->assertSame(['date' => '2026-10-11', 'sales' => 5500, 'orders_count' => 2, 'is_all_time_record' => true], $best);
     }
@@ -107,7 +108,7 @@ class ReportDashboardFactsTest extends TestCase
         $this->order(['final_amount' => 9000, 'paid_at' => $this->kl('2026-09-01 12:00')]);
         $this->order(['final_amount' => 3000, 'paid_at' => $this->kl('2026-10-11 12:00')]);
 
-        $best = $this->reports->highlights(...[...$this->range('2026-10-09', '2026-10-15'), null])['best_day'];
+        $best = $this->reports->highlights(...[...$this->range('2026-10-09', '2026-10-15'), ReportScope::all()])['best_day'];
 
         $this->assertSame('2026-10-11', $best['date']);
         $this->assertFalse($best['is_all_time_record']);
@@ -117,7 +118,7 @@ class ReportDashboardFactsTest extends TestCase
     {
         $this->order();
 
-        $this->assertNull($this->reports->highlights(...[...$this->range('2026-10-15', '2026-10-15'), null])['best_day']);
+        $this->assertNull($this->reports->highlights(...[...$this->range('2026-10-15', '2026-10-15'), ReportScope::all()])['best_day']);
     }
 
     public function test_top_reseller_and_biggest_order(): void
@@ -129,7 +130,7 @@ class ReportDashboardFactsTest extends TestCase
         $this->order(['wallet_reseller_id' => $big->id, 'final_amount' => 1500]);
         $biggest = $this->order(['final_amount' => 28900]);
 
-        $facts = $this->reports->highlights(...[...$this->range('2026-10-09', '2026-10-15'), null]);
+        $facts = $this->reports->highlights(...[...$this->range('2026-10-09', '2026-10-15'), ReportScope::all()]);
 
         $this->assertSame(['reseller_id' => $big->id, 'reseller_name' => 'Kedai Gamer KL', 'sales' => 3000, 'orders_count' => 2], $facts['top_reseller']);
         $this->assertSame($biggest->order_number, $facts['biggest_order']['order_number']);
@@ -140,7 +141,7 @@ class ReportDashboardFactsTest extends TestCase
     {
         $this->assertSame(
             ['best_day' => null, 'top_reseller' => null, 'biggest_order' => null],
-            $this->reports->highlights(...[...$this->range('2026-10-09', '2026-10-15'), null]),
+            $this->reports->highlights(...[...$this->range('2026-10-09', '2026-10-15'), ReportScope::all()]),
         );
     }
 }

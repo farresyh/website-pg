@@ -41,7 +41,7 @@ export function useReport<T>({ filters, compare }: Pick<ReportTabProps, "filters
       current = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters.from, filters.to, filters.affiliateId, compare]);
+  }, [filters.from, filters.to, filters.affiliateId, filters.region, compare]);
 
   return state;
 }

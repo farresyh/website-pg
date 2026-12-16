@@ -226,6 +226,41 @@ class CheckoutTotalServiceTest extends TestCase
         $this->assertSame([95, 10095], $this->feeAndTotal($service->calculate(10000, 0, $this->payNow())));
     }
 
+    /**
+     * PR 7-prep A4: just below a band, two fees can both equal the gateway's
+     * cut. S$99.10 pays S$0.89 (total S$99.99, lower band), never S$0.95
+     * (total S$100.05, upper band): the customer pays the lowest fee that
+     * still covers the cut, and we still receive the whole base.
+     */
+    public function test_the_fee_is_the_lowest_one_that_covers_the_gateways_cut(): void
+    {
+        $this->assertSame([89, 9999], $this->feeAndTotal((new CheckoutTotalService)->calculate(9910, 0, $this->payNow())));
+    }
+
+    /** The fee is always the least fixed point, for every method shape: brute force agrees. */
+    public function test_the_fee_is_always_the_least_fee_equal_to_the_cut(): void
+    {
+        $configs = [
+            new PaymentMethodFeeConfig(1.5, 0),                                          // CHIP-style, half up
+            new PaymentMethodFeeConfig(1.0, 100, FeeRounding::Up),                       // percentage + flat, Curlec rounding
+            new PaymentMethodFeeConfig(1.5, 0, FeeRounding::Down, minFeeMinor: 30),      // HitPay with a minimum
+            $this->payNow(),
+        ];
+        mt_srand(154);
+        $service = new CheckoutTotalService;
+
+        foreach ($configs as $fee) {
+            for ($i = 0; $i < 400; $i++) {
+                $base = mt_rand(50, 300000);
+                $least = 0;
+                while ($fee->cutOf($base + $least) !== $least) {
+                    $least++;
+                }
+                $this->assertSame($least, $service->calculate($base, 0, $fee)->transactionFee, "base {$base}");
+            }
+        }
+    }
+
     public function test_qrph_fee_is_one_percent_or_twenty_pesos_whichever_is_higher(): void
     {
         $qrPh = new PaymentMethodFeeConfig(percentageRate: 1.0, flatFeeMinor: 0, rounding: FeeRounding::Down, minOrderMinor: 2000,
@@ -248,7 +283,7 @@ class CheckoutTotalServiceTest extends TestCase
             $this->fail('expected the S$5,000 ceiling to refuse the charge');
         } catch (PaymentAmountOutsideLimitsException $e) {
             $this->assertTrue($e->aboveMaximum);
-            $this->assertSame('This payment method takes at most SGD 5,000.00. Please choose another method.', $e->getMessage());
+            $this->assertSame('This payment method takes at most S$5,000.00. Please choose another method.', $e->getMessage());
         }
     }
 

@@ -2,6 +2,9 @@
 
 namespace Tests\Feature\Http\Controllers\Admin;
 
+use App\Models\Order;
+use App\Models\PaymentSettlement;
+use App\Models\SettledTransaction;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -111,5 +114,78 @@ class OrderFiltersTest extends TestCase
         $this->assertStringContainsString('KRS-PAID-EXPORT', $orders);
         $this->assertStringNotContainsString('KRS-UNPAID-EXPORT', $orders);
         $this->assertStringContainsString('payment: paid', $summary);
+    }
+
+    /** ADR-154 decision 28: an SGD order of S$3.36 booked at RM11.00, settled at RM10.69. */
+    private function settledSingaporeOrder(): Order
+    {
+        $order = $this->order([
+            'order_number' => 'PG-SG', 'payment_status' => PaymentStatus::Paid->value, 'delivery_status' => DeliveryStatus::Delivered->value,
+            'region' => 'SG', 'currency' => 'SGD', 'charge_selling_minor' => 306, 'charge_promo_minor' => 0, 'charge_voucher_minor' => 0,
+            'charge_fee_minor' => 30, 'charge_amount_minor' => 336,
+        ]);
+        $settlement = PaymentSettlement::query()->create([
+            'gateway' => 'hitpay', 'currency' => 'MYR', 'date_from' => '2026-12-18', 'date_to' => '2026-12-18',
+            'matched_gross_sen' => 0, 'matched_fee_sen' => 0, 'matched_net_sen' => 0,
+            'file_gross_sen' => 1069, 'file_fee_sen' => 0, 'file_net_sen' => 1069, 'adjustment_sen' => 0,
+            'status' => 'matched', 'original_filename' => 'x',
+        ]);
+        SettledTransaction::query()->create([
+            'gateway' => 'hitpay', 'transaction_id' => 't-sg', 'payment_ref' => 'r-sg', 'matched_type' => 'order', 'matched_id' => $order->id,
+            'local_gross_sen' => 1100, 'local_fee_sen' => 100, 'amount_sen' => 1069, 'fee_sen' => 10, 'net_amount_sen' => 1059,
+            'charge_currency' => 'SGD', 'charge_amount_minor' => 336, 'acquirer' => 'x', 'settled_on' => '2026-12-18', 'payment_settlement_id' => $settlement->id,
+        ]);
+
+        return $order;
+    }
+
+    public function test_region_filter_narrows_the_list_and_refuses_an_unknown_region(): void
+    {
+        $this->paid('PG-MY', DeliveryStatus::Delivered);
+        $this->settledSingaporeOrder();
+        $this->actingAsAdmin();
+
+        $this->assertSame(['PG-SG'], $this->numbers('?region=SG'));
+        $this->assertSame(['PG-MY'], $this->numbers('?region=MY'));
+        $this->assertSame(['PG-MY', 'PG-SG'], $this->numbers(''));
+        $this->getJson('/api/orders?region=ID')->assertStatus(422)->assertJsonValidationErrors('region');
+    }
+
+    public function test_a_foreign_order_detail_shows_its_charge_and_its_settled_fx_difference(): void
+    {
+        $sg = $this->settledSingaporeOrder();
+        $this->paid('PG-MY', DeliveryStatus::Delivered);
+        $this->actingAsAdmin();
+
+        $this->getJson("/api/orders/{$sg->id}")->assertOk()
+            ->assertJsonPath('charge.final', 'S$3.36')
+            ->assertJsonPath('charge.fee', 'S$0.30')
+            ->assertJsonPath('settlement.settled_sen', 1069)
+            ->assertJsonPath('settlement.fx_sen', -31);
+        $my = Order::query()->where('order_number', 'PG-MY')->sole();
+        $this->getJson("/api/orders/{$my->id}")->assertOk()->assertJsonPath('charge', null)->assertJsonPath('settlement', null);
+    }
+
+    public function test_export_carries_the_region_the_charge_and_the_fx_difference(): void
+    {
+        $this->paid('PG-MY', DeliveryStatus::Delivered);
+        $this->settledSingaporeOrder();
+        $this->actingAsAdmin();
+
+        $response = $this->get('/api/orders/export?region=SG')->assertOk();
+        $path = tempnam(sys_get_temp_dir(), 'export-test-');
+        file_put_contents($path, file_get_contents($response->getFile()->getPathname()));
+        $zip = new \ZipArchive;
+        $zip->open($path);
+        $orders = (string) $zip->getFromName('xl/worksheets/sheet2.xml');
+        $summary = (string) $zip->getFromName('xl/worksheets/sheet1.xml');
+        $zip->close();
+        unlink($path);
+
+        $this->assertStringContainsString('PG-SG', $orders);
+        $this->assertStringNotContainsString('PG-MY', $orders);
+        $this->assertStringContainsString('S$3.36', $orders);
+        $this->assertStringContainsString('<v>-0.31</v>', $orders);
+        $this->assertStringContainsString('Singapore', $summary);
     }
 }

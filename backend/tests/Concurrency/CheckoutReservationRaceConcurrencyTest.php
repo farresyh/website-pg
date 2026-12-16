@@ -62,7 +62,7 @@ class CheckoutReservationRaceConcurrencyTest extends TestCase
             'membership_plan_id' => MembershipPlan::query()->where('name', 'Tier 2')->firstOrFail()->id,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => 1500, // one member-priced order (1040) fits, two don't
+            'quota_remaining_minor' => 1500, // one member-priced order (1040) fits, two don't
             'expires_at' => now()->addDays(20),
         ]);
 
@@ -72,10 +72,10 @@ class CheckoutReservationRaceConcurrencyTest extends TestCase
         // other, the second sees 460 left and takes it as a partial member discount (ADR-027
         // 2026-12-07 addendum): two debits, 0 left. Either way the quota is never overspent.
         $this->assertContains('linked', $outcomes);
-        $debited = (int) MembershipQuotaDebit::query()->sum('amount_sen');
+        $debited = (int) MembershipQuotaDebit::query()->sum('amount_minor');
         $this->assertContains(MembershipQuotaDebit::query()->count(), [1, 2]);
         $this->assertLessThanOrEqual(1500, $debited, 'quota never overspent');
-        $this->assertSame(1500 - $debited, $membership->fresh()->quota_remaining_sen);
+        $this->assertSame(1500 - $debited, $membership->fresh()->quota_remaining_minor);
         $this->assertEveryLinkedOrderIsReserved();
     }
 

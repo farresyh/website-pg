@@ -10,6 +10,7 @@ use App\Models\AffiliateGame;
 use App\Models\AffiliateMarkupChange;
 use App\Models\Package;
 use App\Services\Pricing\PricingService;
+use App\Services\Region\Region;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -159,7 +160,7 @@ class PricingController extends Controller
      */
     private function visiblePackages(int $affiliateId): Collection
     {
-        $hiddenGameIds = AffiliateGame::hiddenGameIdsFor($affiliateId);
+        $hiddenGameIds = AffiliateGame::hiddenGameIdsFor($affiliateId, Region::MY);
 
         return Package::query()
             ->where('is_active', true)

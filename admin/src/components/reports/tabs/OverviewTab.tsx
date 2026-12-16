@@ -9,13 +9,14 @@ import {
   getReportDailyBreakdown,
   getReportSummary,
   getReportTrend,
+  isCompanyWide,
   marketRateNote, resellerRebateNote,
 } from "@/lib/reports";
 import { type TrendBucket, autoBucket, bucketRows } from "@/lib/report-buckets";
 import { KpiCard, Pending, ReportCard, ReportTable, SegmentedControl, previousLabelOf, useReport, type ReportTabProps } from "../ReportKit";
 import { TrendChart, formatBucketLabel } from "../TrendChart";
 import { HorizontalBarList, TabLink } from "../HorizontalBarList";
-import { AccountingBridge } from "../AccountingBridge";
+import { AccountingBridge, BridgeHiddenNote } from "../AccountingBridge";
 import { formatRm, formatRmTick, formatRmValue, toRm } from "../format";
 
 const BUCKETS: { value: TrendBucket; label: string }[] = [
@@ -91,6 +92,7 @@ export function OverviewTab(props: ReportTabProps) {
       )}
 
       {bridge.data?.bridge && <AccountingBridge bridge={bridge.data.bridge} />}
+      {!isCompanyWide(filters) && <BridgeHiddenNote what="bridge to Accounting" />}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <ReportCard

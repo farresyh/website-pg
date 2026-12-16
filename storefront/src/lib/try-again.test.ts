@@ -19,3 +19,9 @@ test("an older order without a package id still prefills the player", () => {
 test("no game, no link", () => {
   assert.equal(tryAgainHref({ ...uid, game: null }), null);
 });
+
+test("the status page has no prefix, so Try Again goes to the order's own region (ADR-154 PR 7b, point 4)", () => {
+  assert.equal(tryAgainHref({ ...uid, region: "SG" }), "/sg/order/mobile-legends?package=42&player_id=123456&server_id=1234");
+  assert.equal(tryAgainHref({ ...uid, region: "MY" }), "/order/mobile-legends?package=42&player_id=123456&server_id=1234");
+  assert.equal(tryAgainHref({ ...uid, region: "XX" }), "/order/mobile-legends?package=42&player_id=123456&server_id=1234");
+});

@@ -592,7 +592,7 @@ class CatalogControllerTest extends TestCase
             'membership_plan_id' => $tier1->id,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => 30000,
+            'quota_remaining_minor' => 30000,
             'expires_at' => now()->addDays(20),
         ]);
         $token = app(MembershipSessionTokenService::class)->issue($this->primaryAffiliate()->id, 'tier1-member@example.com');
@@ -635,7 +635,7 @@ class CatalogControllerTest extends TestCase
         $member = function (string $email, int $quota) use ($tier2): string {
             Membership::query()->create([
                 'affiliate_id' => $this->primaryAffiliate()->id, 'email' => $email, 'membership_plan_id' => $tier2->id,
-                'status' => 'active', 'cycle_started_at' => now(), 'quota_remaining_sen' => $quota, 'expires_at' => now()->addDays(20),
+                'status' => 'active', 'cycle_started_at' => now(), 'quota_remaining_minor' => $quota, 'expires_at' => now()->addDays(20),
             ]);
 
             return app(MembershipSessionTokenService::class)->issue($this->primaryAffiliate()->id, $email);
@@ -654,6 +654,13 @@ class CatalogControllerTest extends TestCase
 
         $full = $member('full@example.com', 5000);
         $this->getJson('/api/catalog/games/free-fire-global/packages', ['Authorization' => "Bearer {$full}"])->assertJsonPath('0.member_price_sen', 1030);
+
+        // PR 7-prep B1: the catalog follows checkout's quota rule, so a membership
+        // bought in another region shows no member price here (checkout gives none).
+        $abroad = $member('abroad@example.com', 5000);
+        Membership::query()->where('email', 'abroad@example.com')->update(['region' => 'SG']);
+        $foreign = $this->getJson('/api/catalog/games/free-fire-global/packages', ['Authorization' => "Bearer {$abroad}"])->json()[0];
+        $this->assertArrayNotHasKey('member_price_sen', $foreign);
     }
 
     /**

@@ -10,7 +10,7 @@ import PaymentChannelPicker from "@/components/order/PaymentChannelPicker";
 import Button from "@/components/ui/Button";
 import MembershipTransitionModal from "@/components/order/MembershipTransitionModal";
 import PaymentsUnavailableNotice from "@/components/order/PaymentsUnavailableNotice";
-import { formatMoney, toMinor } from "@/lib/money";
+import { formatIn, toMajor } from "@/lib/money";
 
 const CTA_LABEL: Record<SubscribePlan["relation"], string> = {
   subscribe: "Subscribe",
@@ -137,7 +137,8 @@ export default function MembershipSubscribe({
         // server's figures for this attempt ride on the marker.
         markCheckoutHere("membership", "membership", null, {
           ref: result.subscriptionNumber,
-          valueRm: result.totalChargedRm,
+          value: toMajor(result.totalCharged),
+          currency: result.totalCharged.currency,
           name: selectedPlan?.name ?? "Membership",
         });
         window.location.assign(result.checkoutUrl);
@@ -223,7 +224,7 @@ export default function MembershipSubscribe({
 
                 <div>
                   <p className="font-mono text-price font-bold">
-                    {formatMoney(toMinor(plan.feeRm))}
+                    {plan.fee.display}
                     <span
                       className={`font-display text-sm font-bold ${isHero ? "text-on-secondary-container/70" : "text-on-surface-variant"}`}
                     >
@@ -232,7 +233,7 @@ export default function MembershipSubscribe({
                     </span>
                   </p>
                   <p className={`mt-1 text-sm ${isHero ? "text-on-secondary-container/80" : "text-on-surface-variant"}`}>
-                    Up to {formatMoney(toMinor(plan.quotaRm), "MYR", { compact: true })} of member-priced top-ups each cycle.
+                    Up to {formatIn(plan.quota.currency, plan.quota.minor, { compact: true })} of member-priced top-ups each cycle.
                   </p>
                 </div>
 
@@ -270,7 +271,7 @@ export default function MembershipSubscribe({
       {selectedPlan && (
         <div ref={paymentPanel} className="flex flex-col gap-4 rounded-lg border-2 border-ink bg-surface-container-lowest p-6 neo">
           <p className="font-display text-sm font-bold">
-            Subscribing to {selectedPlan.name}: {formatMoney(toMinor(selectedPlan.feeRm))}/month
+            Subscribing to {selectedPlan.name}: {selectedPlan.fee.display}/month
           </p>
 
           <p className="font-display text-[11px] font-bold uppercase tracking-widest text-outline">Payment Method</p>
@@ -290,7 +291,7 @@ export default function MembershipSubscribe({
           )}
 
           <p className="text-xs text-outline">
-            {formatMoney(toMinor(selectedPlan.feeRm))}/month, plus the payment provider&apos;s fee shown at checkout.
+            {selectedPlan.fee.display}/month, plus the payment provider&apos;s fee shown at checkout.
           </p>
 
           {!paymentsEnabled && <PaymentsUnavailableNotice />}

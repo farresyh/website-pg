@@ -78,7 +78,7 @@ class BrandEmailLinksTest extends TestCase
         $plan = MembershipPlan::query()->where('name', 'Tier 1')->firstOrFail();
         $membership = Membership::query()->create([
             'affiliate_id' => $brand->id, 'email' => 'member@example.com', 'membership_plan_id' => $plan->id, 'status' => 'active',
-            'cycle_started_at' => now(), 'quota_remaining_sen' => $plan->quota_sen, 'expires_at' => now()->addDays(3), 'whatsapp_opt_in_code' => 'AB12CD',
+            'cycle_started_at' => now(), 'quota_remaining_minor' => $plan->quota_sen, 'expires_at' => now()->addDays(3), 'whatsapp_opt_in_code' => 'AB12CD',
         ]);
         $optIn = app(MembershipWhatsAppReminders::class)->optInFor($membership, $branding['links']);
 

@@ -58,15 +58,20 @@ final class CheckoutTotalService
      * A band and a minimum fee (ADR-154 2026-12-14 addendum, decision 4) are
      * part of the cut, so the fixed point is always in the band its own
      * total falls in.
+     *
+     * More than one fee can be a fixed point (a rounding tie, or just below a
+     * band: S$99.10 pays S$0.89 or S$0.95). Walking up from 0 on the
+     * monotonic cut reaches the least one, so the customer pays the lowest
+     * fee that still covers the cut (PR 7-prep A4).
      */
     private function grossedUpFee(int $feeBase, PaymentMethodFeeConfig $fee): int
     {
         $cut = $fee->cutOf(...);
 
-        $transactionFee = (int) round(($feeBase * $fee->percentageRate + 100 * $fee->flatFeeMinor) / (100 - $fee->percentageRate));
+        $transactionFee = 0;
 
-        // The estimate is within a couple of sen; the cut is monotonic, so this walks onto the fixed point.
-        for ($i = 0; $i < 20; $i++) {
+        // Each step adds at most the rate times the last step, so this settles in a few rounds.
+        for ($i = 0; $i < 50; $i++) {
             $next = $cut($feeBase + $transactionFee);
             if ($next === $transactionFee) {
                 return $transactionFee;

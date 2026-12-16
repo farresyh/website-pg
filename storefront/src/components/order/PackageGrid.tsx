@@ -3,17 +3,21 @@ import { CaretDown } from "@phosphor-icons/react/dist/ssr";
 import type { GamePackage } from "@/lib/catalog";
 import { calculateSavings, formatSavingsBadge } from "@/lib/membership-savings";
 import { DISPLAY_TIME_ZONE } from "@/lib/display-time";
-import { formatMoney, toMinor } from "@/lib/money";
+import type { Money } from "@/lib/money";
+import { useRegion } from "@/components/RegionLink";
 
 interface PackageGridProps {
   packages: GamePackage[];
   selectedId: number | null;
   onSelect: (id: number) => void;
-  /** 2026-09-20: a member's remaining monthly quota, shown as a strip.
-   * Since ADR-027's 2026-12-07 addendum the catalog's `memberPriceRm`
+  /** 2026-09-20: a member's remaining monthly quota, shown as a strip, in this
+   * region's currency only (`applicableQuota()`, ADR-154 PR 7b addendum point 13).
+   * Since ADR-027's 2026-12-07 addendum the catalog's `memberPrice`
    * already stops at it, so a card never needs its own quota note. */
-  quotaRemainingRm?: number | null;
+  quotaRemaining?: Money | null;
   quotaResetsAt?: string | null;
+  /** A membership held in another region ("Your membership is for Malaysia"): standard prices here. */
+  membershipElsewhere?: string | null;
 }
 
 // A popular game can have 60+ packages. Show a first screen, then a
@@ -31,7 +35,8 @@ const COLLAPSED_COUNT = 12;
  */
 type TabType = "all" | "direct" | "pass";
 
-function PackageGrid({ packages, selectedId, onSelect, quotaRemainingRm = null, quotaResetsAt = null }: PackageGridProps) {
+function PackageGrid({ packages, selectedId, onSelect, quotaRemaining = null, quotaResetsAt = null, membershipElsewhere = null }: PackageGridProps) {
+  const badgeFrom = useRegion().display?.savingsBadgeFrom ?? null;
   const [activeTab, setActiveTab] = useState<TabType>("all");
   const [expanded, setExpanded] = useState(false);
 
@@ -65,12 +70,17 @@ function PackageGrid({ packages, selectedId, onSelect, quotaRemainingRm = null, 
 
   return (
     <div>
-      {quotaRemainingRm != null && (
-        <p className="mb-3 rounded-md border-2 border-ink bg-secondary-fixed-dim px-3 py-2 font-display text-[12px] font-bold uppercase tracking-wide text-on-secondary-fixed-dim">
-          Member quota left this cycle: {formatMoney(toMinor(quotaRemainingRm))}
+      {membershipElsewhere != null && (
+        <p className="mb-3 text-[12px] text-on-surface-variant">
+          Your membership is for {membershipElsewhere}, so standard prices apply here.
         </p>
       )}
-      {quotaRemainingRm != null && quotaRemainingRm < 0.01 && (
+      {quotaRemaining != null && (
+        <p className="mb-3 rounded-md border-2 border-ink bg-secondary-fixed-dim px-3 py-2 font-display text-[12px] font-bold uppercase tracking-wide text-on-secondary-fixed-dim">
+          Member quota left this cycle: {quotaRemaining.display}
+        </p>
+      )}
+      {quotaRemaining != null && quotaRemaining.minor <= 0 && (
         <p className="-mt-1 mb-3 text-[12px] text-on-surface-variant">
           Member quota used up — standard prices apply
           {quotaResetsAt
@@ -110,17 +120,17 @@ function PackageGrid({ packages, selectedId, onSelect, quotaRemainingRm = null, 
           // savings figure — the actual charged price is always computed
           // server-side (this codebase's own money-never-trusted-from-
           // client rule); this number never feeds a checkout request.
-          // 2026-09-20 addendum: "Rule of 100" — below RM100 the % digit
-          // reads bigger, at/above it the RM digit does.
-          const savings = pkg.memberPriceRm != null ? calculateSavings(pkg.priceRm, pkg.memberPriceRm) : null;
-          const savingsLabel = savings ? formatSavingsBadge(pkg.priceRm, savings) : null;
+          // 2026-09-20 addendum: "Rule of 100" — below RM100 (in the region's
+          // currency, converted by the backend) the % digit reads bigger.
+          const savings = pkg.memberPrice != null ? calculateSavings(pkg.price, pkg.memberPrice) : null;
+          const savingsLabel = savings ? formatSavingsBadge(pkg.price, savings, badgeFrom) : null;
 
-          // Bug fix, 2026-08-30: `memberPriceRm` used to be shown as the
+          // Bug fix, 2026-08-30: `memberPrice` used to be shown as the
           // card's main price even for a non-member/anchor request — the
           // exact mismatch the founder caught live (card showed RM1.00,
           // Order Summary correctly charged RM1.05). Only a real,
           // authenticated member (`memberPricePersonalized`) actually
-          // pays `memberPriceRm`; everyone else must see the standard
+          // pays `memberPrice`; everyone else must see the standard
           // price as the primary number, with the member price shown
           // only as a comparison/upsell line — never swapped in.
           const isMemberPrice = pkg.memberPricePersonalized === true;

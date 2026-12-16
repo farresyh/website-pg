@@ -8,6 +8,18 @@ export interface MembershipPlan {
   fee_sen: number;
   quota_sen: number;
   discount_percent: string;
+  /** ADR-154 2026-12-15 PR 5 addendum, points 9–10: the plan's price in SGD / PHP, minor units. */
+  prices?: MembershipPlanPrice[];
+}
+
+export interface MembershipPlanPrice {
+  currency: string;
+  fee_minor: number;
+  quota_minor: number;
+}
+
+export function updateMembershipPlanPrice(planId: number, currency: string, values: Omit<MembershipPlanPrice, "currency">) {
+  return apiFetch<MembershipPlanPrice>(`/api/membership-plans/${planId}/prices/${currency}`, { method: "PUT", body: values });
 }
 
 export type UpdateMembershipPlanValues = Pick<MembershipPlan, "name" | "fee_sen" | "quota_sen" | "discount_percent">;
@@ -96,9 +108,10 @@ export interface MembershipListItem {
   status: MembershipStatus;
   cycle_started_at: string | null;
   expires_at: string | null;
-  quota_remaining_sen: number;
-  quota_used_sen: number;
-  quota_total_sen: number;
+  /** In the membership's own currency (ADR-154 PR 5, point 9); used/total are null when the plan has no price in it. */
+  quota_remaining: MoneyJson;
+  quota_used: MoneyJson | null;
+  quota_total: MoneyJson | null;
   orders_count: number;
   /** ADR-068 2026-11-29 addendum: the WhatsApp reminder opt-in (`stopped` = STOP or replaced by a newer number). */
   whatsapp_reminder: "on" | "stopped" | "none" | null;
@@ -144,6 +157,18 @@ export function recordMembershipPayment(values: RecordMembershipPaymentValues) {
 }
 
 // --- ADR-068 PR-3: per-member detail (/admin/membership/[id]) ---
+
+/** The API's money object: `display` is formatted by the backend's `Money::format`. */
+export interface MoneyJson {
+  minor: number;
+  currency: string;
+  display: string;
+}
+
+/** "used / total", or what is left when the plan has no price in the membership's currency. */
+export function formatMemberQuota(m: Pick<MembershipListItem, "quota_remaining" | "quota_used" | "quota_total">): string {
+  return m.quota_used && m.quota_total ? `${m.quota_used.display} / ${m.quota_total.display}` : `${m.quota_remaining.display} left`;
+}
 
 export function formatMemberRm(sen: number): string {
   return `RM ${(sen / 100).toFixed(2)}`;

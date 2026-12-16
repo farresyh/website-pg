@@ -15,6 +15,7 @@ use App\Services\PlayerValidation\PlayerValidatorRegistry;
 use App\Services\PlayerValidation\ProviderUnavailableException;
 use App\Services\PlayerValidation\UnsupportedPlayerValidatorException;
 use App\Support\MalaysiaTime;
+use App\Support\StorefrontRegion;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -46,6 +47,8 @@ class PublicPlayerCheckService
         private readonly PlayerValidatorRegistry $registry,
         private readonly CheckoutInputValidator $inputValidator,
         private readonly BackupFailureAlerter $alerter,
+        // ADR-154 2026-12-16 PR 7 addendum, point 7: the region's hidden games too.
+        private readonly StorefrontRegion $region,
     ) {}
 
     /**
@@ -55,7 +58,7 @@ class PublicPlayerCheckService
      */
     public function families(Affiliate $brand): array
     {
-        $hidden = AffiliateGame::hiddenGameIdsFor($brand->id);
+        $hidden = AffiliateGame::hiddenGameIdsFor($brand->id, $this->region->region());
 
         return PlayerValidatorProfile::query()
             ->whereNotNull('public_slug')
@@ -74,7 +77,7 @@ class PublicPlayerCheckService
     {
         $profile = PlayerValidatorProfile::query()->where('public_slug', $slug)->first();
 
-        return $profile === null ? null : $this->family($profile, AffiliateGame::hiddenGameIdsFor($brand->id));
+        return $profile === null ? null : $this->family($profile, AffiliateGame::hiddenGameIdsFor($brand->id, $this->region->region()));
     }
 
     /**
@@ -85,7 +88,7 @@ class PublicPlayerCheckService
     public function check(Affiliate $brand, string $slug, string $playerId, ?string $serverId): array
     {
         $profile = PlayerValidatorProfile::query()->where('public_slug', $slug)->firstOrFail();
-        $hidden = AffiliateGame::hiddenGameIdsFor($brand->id);
+        $hidden = AffiliateGame::hiddenGameIdsFor($brand->id, $this->region->region());
         $stores = $this->stores($profile, $hidden);
         $family = $this->family($profile, $hidden, $stores);
 

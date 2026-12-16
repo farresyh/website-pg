@@ -8,6 +8,7 @@ use App\Models\PaymentMethod;
 use App\Models\PlatformSettings;
 use App\Services\Membership\BuyerPromo;
 use App\Services\Payment\Charge;
+use App\Services\Region\RegionPrice;
 use App\Support\BrandIdentity;
 use App\Support\MalaysiaTime;
 use App\Support\Money;
@@ -41,8 +42,9 @@ final class OrderPaymentReceiptMessage
         // Decision 8: a label only, so the lines still sum to the total. The
         // saving is normal − selling (ADR-027 2026-12-07 addendum, decision 5):
         // `member_discount_percent` is the tier's cut of the markup, not a price saving.
-        if ((float) $order->member_discount_percent > 0 && $order->normal_selling_price > $order->selling_price) {
-            $lines[] = ['Member price (you saved '.self::rm($order->normal_selling_price - $order->selling_price).')', null];
+        $saving = (float) $order->member_discount_percent > 0 ? self::memberSaving($order) : null;
+        if ($saving !== null && $saving->minor > 0) {
+            $lines[] = ['Member price (you saved '.Money::format($saving).')', null];
         } elseif ($order->night_market_card_id !== null) {
             $lines[] = ['Night Market card', null];
         }
@@ -142,9 +144,15 @@ final class OrderPaymentReceiptMessage
         return (string) preg_replace('/([\\\\`*_\[\]()#|<>~!])/', '\\\\$1', $text);
     }
 
-    /** The member saving: member prices are Malaysian only (ADR-154 2026-12-14 4b addendum). */
-    private static function rm(int $sen): string
+    /**
+     * Standard less what was paid for the item, in the currency paid. A
+     * foreign order converts Standard at its own quote, the conversion its
+     * price was made with (PR 7-prep B3); `selling_price` is its MYR book.
+     */
+    private static function memberSaving(Order $order): Charge
     {
-        return Money::format(Charge::myr($sen));
+        $selling = $order->chargeMoney()['selling'];
+
+        return new Charge($selling->currency, RegionPrice::ofOrder($order)->convert((int) $order->normal_selling_price) - $selling->minor);
     }
 }

@@ -16,14 +16,14 @@ class MembershipQuotaDebit extends Model
     protected $fillable = [
         'order_id',
         'membership_id',
-        'amount_sen',
-        'restored_amount_sen',
+        'amount_minor',
+        'restored_amount_minor',
         'restored_at',
     ];
 
     protected $casts = [
-        'amount_sen' => 'integer',
-        'restored_amount_sen' => 'integer',
+        'amount_minor' => 'integer',
+        'restored_amount_minor' => 'integer',
         'restored_at' => 'datetime',
     ];
 }

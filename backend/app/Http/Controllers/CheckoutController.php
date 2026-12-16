@@ -42,6 +42,7 @@ use App\Services\Payment\PaymentQr;
 use App\Services\Payment\PaymentReconciliationService;
 use App\Services\Payment\PaymentSurface;
 use App\Services\Pricing\PaymentMethodFeeResolver;
+use App\Services\Region\Region;
 use App\Services\Tracking\PurchaseEvent;
 use App\Services\Tracking\TrackingContextRecorder;
 use App\Services\Voucher\InvalidVoucherException;
@@ -49,6 +50,7 @@ use App\Support\CustomerPhone;
 use App\Support\Money;
 use App\Support\PhoneNumber;
 use App\Support\StorefrontBrand;
+use App\Support\StorefrontRegion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -89,6 +91,8 @@ class CheckoutController extends Controller
         private readonly PaymentReconciliationService $reconciliation,
         private readonly CampaignService $campaigns,
         private readonly NightMarketCheckout $nightMarketCheckout,
+        // ADR-154 2026-12-16 PR 7 addendum, points 1 and 3: the region every new order is priced in.
+        private readonly StorefrontRegion $region,
     ) {}
 
     public function store(CreateCheckoutRequest $request, TrackingContextRecorder $tracking): JsonResponse
@@ -132,7 +136,7 @@ class CheckoutController extends Controller
         // (channel deactivated mid-request) fails via firstOrFail(), never a
         // silent fallback to some default gateway, since that would
         // misroute a real payment.
-        $paymentMethod = PaymentMethod::chargeableForChannel($data['channel_code'], PaymentSurface::Storefront)
+        $paymentMethod = PaymentMethod::chargeableForChannel($data['channel_code'], PaymentSurface::Storefront, $this->region->currency())
             ->firstOrFail();
         $gateway = $this->gatewayFactory->make($paymentMethod->gateway);
 
@@ -144,7 +148,7 @@ class CheckoutController extends Controller
         // worst. This is a retry (double-click, client timeout retry)
         // of an attempt already in flight or already finished, not a
         // new checkout to re-vet.
-        $payloadHash = self::payloadHash($data, $credentials, $joki);
+        $payloadHash = self::payloadHash($data, $this->region->region(), $credentials, $joki);
 
         $existing = Order::query()->where('checkout_idempotency_key', $data['idempotency_key'])->first();
         if ($existing !== null) {
@@ -202,11 +206,12 @@ class CheckoutController extends Controller
                 packageMarkupPercent: (float) $package->markup_percent,
                 affiliateMarkupPct: $terms['markup'],
                 tierMarkupPct: $terms['tier'],
-                paymentFeeConfig: $this->fees->resolve($data['channel_code'], PaymentSurface::Storefront),
+                paymentFeeConfig: $this->fees->resolve($data['channel_code'], PaymentSurface::Storefront, $this->region->currency()),
                 paymentMethod: $paymentMethod->category,
                 paymentGateway: $paymentMethod->gateway,
                 channelCode: $data['channel_code'],
                 idempotencyKey: $data['idempotency_key'],
+                region: $this->region->region(),
                 idempotencyPayloadHash: $payloadHash,
                 channelProperties: $data['channel_properties'] ?? [],
                 voucherCode: $data['voucher_code'] ?? null,
@@ -302,11 +307,12 @@ class CheckoutController extends Controller
                 affiliateMarkupPct: $terms['markup'],
                 tierMarkupPct: $terms['tier'],
                 affiliateId: $affiliate->id,
-                paymentFeeConfig: filled($data['channel_code'] ?? null) ? $this->fees->resolve($data['channel_code'], PaymentSurface::Storefront) : null,
+                paymentFeeConfig: filled($data['channel_code'] ?? null) ? $this->fees->resolve($data['channel_code'], PaymentSurface::Storefront, $this->region->currency()) : null,
                 membershipId: $membershipId,
                 voucherCode: $data['voucher_code'] ?? null,
                 customerEmail: $data['customer_email'] ?? '',
                 customerPhoneMsisdn: $previewPhone,
+                region: $this->region->region(),
                 pricing: $joki?->pricing,
                 promoCode: $promoCode,
                 promoCustomer: $promoCode === null ? null : PromoCustomer::at($game, $data['customer_email'], $previewPhone, $data['player_id'], $data['server_id'] ?? null),
@@ -324,21 +330,13 @@ class CheckoutController extends Controller
         }
 
         return response()->json([
-            // ADR-118 V4: before the promo; `promo_discount_sen` is the RM saved.
-            // ADR-154 2026-12-14 4c addendum, decision 2: the `*_money` objects below are the
-            // same amounts in the region's currency; these `*_sen` keys go with item 226.
-            'selling_price_sen' => $preview->sellingPriceMinor,
-            'promo_discount_sen' => $preview->promoDiscountMinor,
+            // ADR-154 2026-12-14 4c addendum, decision 2: every amount is a money object in
+            // the region's currency (`*_money`, from `CheckoutTotalPreview::money()`).
             'member_discount_percent' => $preview->memberDiscountPercent,
-            'voucher_discount_sen' => $preview->voucherDiscountMinor,
-            'transaction_fee_sen' => $preview->transactionFeeMinor,
-            'final_amount_sen' => $preview->finalAmountMinor,
-            // ADR-141 decision 22: the card's saving against the normal price, in RM (0 without a card).
-            'night_market_saving_sen' => $preview->nightMarketSavingMinor,
-            // ADR-022 2026-12-11 PayLater addendum, decision 9: what each method's limit is compared with.
-            'fee_base_sen' => $preview->feeBaseMinor,
             'channel_allowed' => $preview->channelAllowed,
             ...$preview->money(),
+            // ADR-154 2026-12-16 PR 7b addendum, point 14: every method's fit and fee for this order.
+            'methods' => $this->fees->eachOffered($preview->feeBaseMinor, PaymentSurface::Storefront, $preview->currency),
         ]);
     }
 
@@ -411,9 +409,17 @@ class CheckoutController extends Controller
      *
      * @param  array<string, mixed>  $data
      */
-    private static function payloadHash(array $data, ?LoginCredentials $credentials = null, ?JokiPurchase $joki = null): string
+    private static function payloadHash(array $data, Region $region, ?LoginCredentials $credentials = null, ?JokiPurchase $joki = null): string
     {
-        $payload = [
+        $payload = [];
+
+        // ADR-154 2026-12-16 PR 7 addendum, point 6: a replay under another region
+        // is a mismatch. Added only abroad, so a Malaysian order's hash is unchanged.
+        if ($region !== Region::MY) {
+            $payload['region'] = $region->value;
+        }
+
+        $payload += [
             'game_id' => (int) $data['game_id'],
             'package_id' => (int) $data['package_id'],
             'channel_code' => $data['channel_code'],
@@ -499,7 +505,7 @@ class CheckoutController extends Controller
         }
 
         try {
-            return $this->nightMarketCheckout->offer((int) $data['night_market_card_id'], $request->bearerToken(), $affiliate, $game, $package, $isJoki, $settings);
+            return $this->nightMarketCheckout->offer((int) $data['night_market_card_id'], $request->bearerToken(), $affiliate, $this->region->region(), $game, $package, $isJoki, $settings);
         } catch (NightMarketCardUnavailableException $e) {
             throw ValidationException::withMessages(['night_market_card_id' => [$e->getMessage()]]);
         }
@@ -555,7 +561,6 @@ class CheckoutController extends Controller
 
         return response()->json([
             'order_number' => $order->order_number,
-            'final_amount' => $order->final_amount,
             // ADR-154 2026-12-14 4c addendum, decision 2: what the customer is charged, in its currency.
             'final_amount_money' => Money::json($order->expectedCharge()),
             'payment_status' => $order->payment_status,
@@ -692,7 +697,7 @@ class CheckoutController extends Controller
      */
     private function isHiddenOnThisBrand(Game $game): bool
     {
-        return in_array($game->id, AffiliateGame::hiddenGameIdsFor($this->storefrontBrand->get()->id), true);
+        return in_array($game->id, AffiliateGame::hiddenGameIdsFor($this->storefrontBrand->get()->id, $this->region->region()), true);
     }
 
     /**
@@ -729,7 +734,7 @@ class CheckoutController extends Controller
             return [$game, $package, null];
         }
 
-        return [$game, $package, $this->jokiCheckout->resolve($package, (array) ($data['joki'] ?? []), $this->storefrontBrand->get())];
+        return [$game, $package, $this->jokiCheckout->resolve($package, (array) ($data['joki'] ?? []), $this->storefrontBrand->get(), $this->region->region())];
     }
 
     private function assertNotBlacklisted(string $playerId, string $email, ?CustomerPhone $phone, ?string $ip): void

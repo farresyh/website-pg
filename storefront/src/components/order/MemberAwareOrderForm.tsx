@@ -1,6 +1,7 @@
 import OrderForm from "@/components/order/OrderForm";
 import { getGamePackages, type GameDetail, type GamePackage } from "@/lib/catalog";
-import { getMe, type MembershipPlan } from "@/lib/membership";
+import { getMe, memberQuotaView, type MembershipPlan } from "@/lib/membership";
+import { requestRegion } from "@/lib/api-client";
 import { getServerMembershipToken } from "@/lib/membership-session-server";
 import type { PaymentChannel } from "@/lib/payment-methods";
 
@@ -48,7 +49,7 @@ export default async function MemberAwareOrderForm({ game, packages, paymentChan
     ? {
         tierName: memberInfo.membership?.tierName ?? null,
         email: memberInfo.email,
-        quotaRemainingRm: memberInfo.membership?.quotaRemainingRm ?? null,
+        ...memberQuotaView(memberInfo.membership, await requestRegion()),
         quotaResetsAt: memberInfo.membership?.quotaResetsAt ?? null,
       }
     : null;

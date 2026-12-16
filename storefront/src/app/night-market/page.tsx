@@ -10,7 +10,7 @@ export async function generateMetadata(_props: unknown, parent: ResolvingMetadat
   const branding = await getBranding();
   if (!branding.capabilities.nightMarket) return CLOSED_PAGE_META;
   return {
-    ...(await canonicalMetadata("/night-market", parent)),
+    ...(await canonicalMetadata("/night-market", parent, null, ["MY"])),
     title: `Night Market - ${branding.storeName}`,
     // Personal cards behind an email check: nothing for a search engine.
     robots: { index: false, follow: true },

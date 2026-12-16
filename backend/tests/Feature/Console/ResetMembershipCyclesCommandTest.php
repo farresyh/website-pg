@@ -24,7 +24,7 @@ class ResetMembershipCyclesCommandTest extends TestCase
             'membership_plan_id' => $plan->id,
             'status' => 'active',
             'cycle_started_at' => now(),
-            'quota_remaining_sen' => 500, // partially spent
+            'quota_remaining_minor' => 500, // partially spent
             'expires_at' => now()->addDays(60),
         ], $overrides));
     }
@@ -38,7 +38,7 @@ class ResetMembershipCyclesCommandTest extends TestCase
         $this->artisan('app:reset-membership-cycles')->assertExitCode(0);
 
         $fresh = $membership->fresh();
-        $this->assertSame($plan->quota_sen, $fresh->quota_remaining_sen);
+        $this->assertSame($plan->quota_sen, $fresh->quota_remaining_minor);
         $this->assertTrue($fresh->cycle_started_at->greaterThan(now()->subMinute()));
     }
 
@@ -50,7 +50,7 @@ class ResetMembershipCyclesCommandTest extends TestCase
         $this->artisan('app:reset-membership-cycles')->assertExitCode(0);
 
         $fresh = $membership->fresh();
-        $this->assertSame(500, $fresh->quota_remaining_sen);
+        $this->assertSame(500, $fresh->quota_remaining_minor);
     }
 
     public function test_ignores_an_expired_status_membership_even_if_its_cycle_elapsed(): void
@@ -60,7 +60,7 @@ class ResetMembershipCyclesCommandTest extends TestCase
 
         $this->artisan('app:reset-membership-cycles')->assertExitCode(0);
 
-        $this->assertSame(500, $membership->fresh()->quota_remaining_sen);
+        $this->assertSame(500, $membership->fresh()->quota_remaining_minor);
     }
 
     public function test_flips_an_active_membership_past_its_expiry_to_expired(): void
@@ -85,6 +85,6 @@ class ResetMembershipCyclesCommandTest extends TestCase
 
         $fresh = $membership->fresh();
         $this->assertSame('expired', $fresh->status->value);
-        $this->assertSame(500, $fresh->quota_remaining_sen);
+        $this->assertSame(500, $fresh->quota_remaining_minor);
     }
 }

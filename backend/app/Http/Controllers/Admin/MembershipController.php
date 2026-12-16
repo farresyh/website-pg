@@ -12,10 +12,15 @@ use App\Models\MembershipFeeRecord;
 use App\Models\MembershipReminder;
 use App\Models\Order;
 use App\Services\Membership\MembershipFeeService;
+use App\Services\Membership\MembershipRegionMismatchException;
 use App\Services\Notification\CustomerNotificationService;
 use App\Services\Order\PaymentStatus;
+use App\Services\Payment\Charge;
+use App\Services\Region\Region;
+use App\Support\Money;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 /**
  * ADR-027 continued addendum decision 15 / Phase 6.5 (grilled
@@ -41,7 +46,7 @@ class MembershipController extends Controller
     public function index(Request $request): JsonResponse
     {
         $query = Membership::query()
-            ->with(['membershipPlan:id,name,quota_sen', 'affiliate:id,business_name', 'whatsAppReminderSubscriptions'])
+            ->with(['membershipPlan:id,name,quota_sen', 'membershipPlan.prices', 'affiliate:id,business_name', 'whatsAppReminderSubscriptions'])
             ->withCount('orders');
 
         if ($affiliateId = $request->integer('affiliate_id')) {
@@ -106,7 +111,7 @@ class MembershipController extends Controller
      */
     public function show(Membership $membership): JsonResponse
     {
-        $membership->loadMissing(['membershipPlan:id,name,quota_sen', 'affiliate:id,business_name', 'whatsAppReminderSubscriptions'])
+        $membership->loadMissing(['membershipPlan:id,name,quota_sen', 'membershipPlan.prices', 'affiliate:id,business_name', 'whatsAppReminderSubscriptions'])
             ->loadCount('orders');
 
         $feePayments = MembershipFeeRecord::query()
@@ -213,31 +218,42 @@ class MembershipController extends Controller
 
     public function recordPayment(RecordMembershipPaymentRequest $request): JsonResponse
     {
-        $membership = $this->fees->recordFeePaid(
-            (int) $request->validated('affiliate_id'),
-            $request->validated('email'),
-            (int) $request->validated('membership_plan_id'),
-            (int) $request->validated('amount_sen'),
-            (int) $request->user()->id,
-            $request->validated('reason'),
-            $request->validated('idempotency_key'),
-        );
+        try {
+            $membership = $this->fees->recordFeePaid(
+                (int) $request->validated('affiliate_id'),
+                $request->validated('email'),
+                (int) $request->validated('membership_plan_id'),
+                (int) $request->validated('amount_sen'),
+                (int) $request->user()->id,
+                $request->validated('reason'),
+                $request->validated('idempotency_key'),
+                // Q8: an admin's manual payment is MYR.
+                Region::MY,
+            );
+        } catch (MembershipRegionMismatchException $e) {
+            // ADR-154 2026-12-15 PR 5 addendum, Q8: a manual payment is MYR, so never for a membership active abroad.
+            throw ValidationException::withMessages(['email' => $e->getMessage()]);
+        }
 
         return response()->json($this->present(
-            $membership->load(['membershipPlan:id,name,quota_sen', 'affiliate:id,business_name']),
+            $membership->load(['membershipPlan:id,name,quota_sen', 'membershipPlan.prices', 'affiliate:id,business_name']),
         ));
     }
 
     /**
      * The narrow registry shape — quota used is derived (plan quota
      * minus remaining), never a stored column, and effective status is
-     * computed (see index()'s own comment).
+     * computed (see index()'s own comment). Every quota figure is in the
+     * membership's own currency (ADR-154 PR 5 addendum, point 9; PR 7-prep
+     * B2); a plan with no price in it has no total, so no used figure.
      *
      * @return array<string, mixed>
      */
     private function present(Membership $membership): array
     {
-        $planQuotaSen = $membership->membershipPlan->quota_sen ?? 0;
+        $currency = $membership->regionEnum()->currency();
+        $remaining = (int) $membership->quota_remaining_minor;
+        $total = $membership->membershipPlan?->priceIn($currency)['quota_minor'] ?? null;
 
         return [
             'id' => $membership->id,
@@ -251,9 +267,9 @@ class MembershipController extends Controller
                 : 'active',
             'cycle_started_at' => $membership->cycle_started_at?->toIso8601String(),
             'expires_at' => $membership->expires_at?->toIso8601String(),
-            'quota_remaining_sen' => $membership->quota_remaining_sen,
-            'quota_used_sen' => max(0, $planQuotaSen - $membership->quota_remaining_sen),
-            'quota_total_sen' => $planQuotaSen,
+            'quota_remaining' => Money::json(new Charge($currency, $remaining)),
+            'quota_used' => $total === null ? null : Money::json(new Charge($currency, max(0, $total - $remaining))),
+            'quota_total' => $total === null ? null : Money::json(new Charge($currency, $total)),
             'orders_count' => $membership->orders_count ?? 0,
             'whatsapp_reminder' => $membership->relationLoaded('whatsAppReminderSubscriptions') ? $membership->whatsAppReminderState() : null,
         ];

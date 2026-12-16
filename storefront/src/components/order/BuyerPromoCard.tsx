@@ -1,6 +1,5 @@
 import Button from "@/components/ui/Button";
 import type { BuyerPromo } from "@/lib/track-order";
-import { formatMoney } from "@/lib/money";
 
 
 /** "Friday 8pm", in Malaysia time like the Night Market window itself. */
@@ -20,7 +19,8 @@ function opensLabel(iso: string): string {
  * delivered Standard-price order. Every number is the backend's
  * (`BuyerPromo`), never client math (ORD-9).
  */
-export default function BuyerPromoCard({ promo }: { promo: BuyerPromo }) {
+/** `membershipHref` is in the order's region: the status page has no prefix (ADR-154 PR 7b addendum, point 4). */
+export default function BuyerPromoCard({ promo, membershipHref }: { promo: BuyerPromo; membershipHref: string }) {
   const { membership, night_market: nightMarket } = promo;
 
   return (
@@ -28,11 +28,11 @@ export default function BuyerPromoCard({ promo }: { promo: BuyerPromo }) {
       {membership && (
         <div>
           <p className="mb-1.5 font-display text-sm font-bold uppercase tracking-wide">Membership</p>
-          {membership.saving_sen !== null && membership.member_price_sen !== null ? (
+          {membership.saving_money !== null && membership.member_price_money !== null ? (
             <p className="text-[13.5px] leading-snug">
               A <span className="font-bold">{membership.plan_name}</span> member would have paid{" "}
-              <span className="font-mono font-bold">{formatMoney(membership.member_price_sen)}</span> for this order, saving{" "}
-              <span className="font-bold">{formatMoney(membership.saving_sen)}</span>.
+              <span className="font-mono font-bold">{membership.member_price_money.display}</span> for this order, saving{" "}
+              <span className="font-bold">{membership.saving_money.display}</span>.
             </p>
           ) : (
             <p className="text-[13.5px] leading-snug">
@@ -40,9 +40,9 @@ export default function BuyerPromoCard({ promo }: { promo: BuyerPromo }) {
             </p>
           )}
           <p className="mt-1.5 text-[12.5px] opacity-80">
-            From {formatMoney(membership.fee_from_sen)}/month. Already a member? Sign in before checkout.
+            From {membership.fee_from_money.display}/month. Already a member? Sign in before checkout.
           </p>
-          <Button href="/membership" variant="outline" size="sm" className="mt-3 w-full">
+          <Button href={membershipHref} variant="outline" size="sm" className="mt-3 w-full">
             See Membership
           </Button>
         </div>

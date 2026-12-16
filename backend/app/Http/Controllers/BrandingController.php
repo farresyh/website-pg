@@ -8,8 +8,11 @@ use App\Models\AffiliateFooterSettings;
 use App\Models\Game;
 use App\Models\PlatformSettings;
 use App\Services\Cache\NextRevalidation;
+use App\Services\Region\Region;
+use App\Services\Region\RegionDisplay;
 use App\Support\BrandCapabilities;
 use App\Support\StorefrontBrand;
+use App\Support\StorefrontRegion;
 use App\Support\StorefrontThemes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
@@ -34,7 +37,10 @@ class BrandingController extends Controller
         'refund-policy' => 'refund_policy_content',
     ];
 
-    public function __construct(private readonly StorefrontBrand $brand) {}
+    public function __construct(
+        private readonly StorefrontBrand $brand,
+        private readonly StorefrontRegion $region,
+    ) {}
 
     public function show(BrandCapabilities $capabilities): JsonResponse
     {
@@ -111,6 +117,19 @@ class BrandingController extends Controller
         // cache above, so a toggle or a settings save needs no new purge here.
         $platform = PlatformSettings::current();
         $payload['capabilities'] = $capabilities->of($affiliate);
+        // ADR-154 2026-12-16 PR 7 addendum, points 4 and 13: the request's region,
+        // whether it can be priced now, and every region this brand sells in.
+        $payload['region'] = [
+            'code' => $this->region->region()->value,
+            'currency' => $this->region->currency(),
+            'open' => $this->region->isOpen(),
+            // PR 7b addendum, points 15–16: MYR amounts the copy uses, converted.
+            'display' => RegionDisplay::of($this->region),
+        ];
+        $payload['regions'] = array_values(array_map(
+            fn (Region $region) => $region->value,
+            array_filter(Region::cases(), fn (Region $region) => $affiliate->sellsIn($region)),
+        ));
         $payload['delivery_estimate'] = $platform->delivery_estimate;
         $payload['support_hours'] = $platform->support_hours;
 

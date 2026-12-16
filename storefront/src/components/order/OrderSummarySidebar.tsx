@@ -1,6 +1,7 @@
 import { memo } from "react";
 import { LockSimple, ShieldCheck } from "@phosphor-icons/react/dist/ssr";
 import Button from "@/components/ui/Button";
+import { useRegion } from "@/components/RegionLink";
 import type { CheckoutTotalPreview } from "@/lib/checkout";
 import type { Game, GamePackage } from "@/lib/catalog";
 import { formatMoney } from "@/lib/money";
@@ -33,8 +34,9 @@ function OrderSummarySidebar({
   ready,
   onReview,
 }: OrderSummarySidebarProps) {
+  const { currency } = useRegion();
   // ADR-154 2026-12-14 4c addendum: the server's amounts, as it shows them; before a preview, the package's price.
-  const total = preview ? preview.final_amount_money.display : (selectedPackage?.price.display ?? formatMoney(0));
+  const total = preview ? preview.final_amount_money.display : (selectedPackage?.price.display ?? formatMoney(0, currency));
 
   return (
     <div className="rounded-lg border-2 border-ink bg-surface-container-lowest p-5 neo-lg">
@@ -55,7 +57,7 @@ function OrderSummarySidebar({
       <div className="mb-4 flex flex-col gap-2 border-t border-dashed border-ink/40 pt-4 text-[13px]">
         <Row
           k="Package Price"
-          v={preview ? preview.selling_price_money.display : (selectedPackage?.price.display ?? formatMoney(0))}
+          v={preview ? preview.selling_price_money.display : (selectedPackage?.price.display ?? formatMoney(0, currency))}
           mono
         />
         {/* ADR-118 V4: so Package Price, the discounts and the fee add up to Total. */}

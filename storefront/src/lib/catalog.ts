@@ -1,6 +1,7 @@
 import type { FaqEntry } from "@/lib/faq-json-ld";
 import { z } from "zod";
-import { moneyOr, type Money } from "@/lib/money";
+import type { Money } from "@/lib/money";
+import { isRegionCode, type RegionCode } from "@/lib/region";
 import { apiFetch, ApiError } from "@/lib/api-client";
 import { parseResponse } from "@/lib/schema-validation";
 import { catalogCache, safeRead, scheduledCatalogCache } from "@/lib/cache";
@@ -67,8 +68,7 @@ const CatalogGameWireSchema = z.object({
   /** ADR-125 decision 6 — detail-only; empty for a Player ID game. */
   credential_fields: z.array(CredentialFieldWireSchema).optional(),
   credential_consent_text: z.string().nullable().optional(),
-  price_from_sen: z.number().nullable().optional(),
-  // ADR-154 2026-12-14 4c addendum: the same amount, ready to show (item 226 drops the sen key).
+  // ADR-154 2026-12-16 PR 7b addendum, point 11: money only; null with no package or a closed region.
   price_from_money: MoneyWireSchema.nullable().optional(),
   created_at: z.string().optional(),
   seo_title: z.string().nullable().optional(),
@@ -77,6 +77,8 @@ const CatalogGameWireSchema = z.object({
   schema_brand: z.string().nullable().optional(),
   schema_category: z.string().nullable().optional(),
   no_index: z.boolean().optional(),
+  // ADR-154 2026-12-16 PR 7b addendum, point 9: the brand's regions that sell this game (detail only).
+  regions: z.array(z.string()).optional(),
   /** ADR-140 decision 7: the next three exist only for a published game on the primary brand. */
   content_summary: z.string().nullable().optional(),
   content_published_at: z.string().nullable().optional(),
@@ -96,8 +98,8 @@ type CatalogGameWire = z.infer<typeof CatalogGameWireSchema>;
 const CatalogPackageWireSchema = z.object({
   id: z.number(),
   name: z.string(),
-  selling_price_sen: z.number(),
-  selling_price_money: MoneyWireSchema.optional(),
+  // ADR-154 2026-12-16 PR 7b addendum, point 11: money only, null while the region is closed.
+  selling_price_money: MoneyWireSchema.nullable(),
   /**
    * ADR-027's 2026-08-29 addendum, decisions 20/21: present only when
    * the membership feature is enabled — genuinely absent from the wire
@@ -105,10 +107,9 @@ const CatalogPackageWireSchema = z.object({
    * narrow-response-shape discipline), so this must stay `.optional()`
    * rather than `.nullable()`.
    */
-  member_price_sen: z.number().optional(),
-  member_price_money: MoneyWireSchema.optional(),
+  member_price_money: MoneyWireSchema.nullable().optional(),
   /**
-   * True only when `member_price_sen` reflects the caller's own
+   * True only when `member_price_money` reflects the caller's own
    * resolved membership tier (a valid session token was sent) — absent
    * for the anonymous "best tier" anchor. Bug fix, 2026-08-30: without
    * this, a logged-in Tier 1 member's storefront always showed Tier 2's
@@ -178,6 +179,8 @@ export interface GameDetail extends Game {
   credentialFields: CredentialField[];
   /** ADR-124 decision 8: the consent box text, the same text the order snapshots. Null for a Player ID game. */
   credentialConsentText: string | null;
+  /** The brand's regions that sell this game, the backend's rule (hreflang); absent on an older backend. */
+  regions: RegionCode[] | undefined;
 }
 
 export interface CredentialField {
@@ -198,13 +201,11 @@ export function isLoginGame(game: Pick<GameDetail, "credentialFields">): boolean
 export interface GamePackage {
   id: number;
   name: string;
-  /** The price as the API shows it; `priceRm` is the same amount for sums and tracking. */
+  /** In the region's currency. A package with no price (a closed region) is never listed (PR 7b addendum, point 11). */
   price: Money;
-  priceRm: number;
   /** ADR-027's 2026-08-29 addendum, decision 21 — absent when the membership feature is off. */
-  memberPriceRm?: number;
   memberPrice?: Money;
-  /** True only when `memberPriceRm` is this specific customer's real tier price, safe to use as a payable total. */
+  /** True only when `memberPrice` is this specific customer's real tier price, safe to use as a payable total. */
   memberPricePersonalized?: boolean;
   /** ADR-079: true when package has a numeric denomination (direct currency) */
   hasDenomination?: boolean;
@@ -219,7 +220,7 @@ function toGame(wire: CatalogGameWire): Game {
     name: wire.name,
     category: wire.category ?? "",
     imageUrl: wire.image_url,
-    priceFrom: wire.price_from_sen != null ? moneyOr(wire.price_from_money ?? undefined, wire.price_from_sen) : null,
+    priceFrom: wire.price_from_money ?? null,
     extraField: wire.extra_field,
     playerValidatorEnabled: wire.player_validator_enabled,
     addedAt: wire.created_at ?? "",
@@ -250,30 +251,32 @@ function toGameDetail(wire: CatalogGameWire): GameDetail {
     deliverySubtext: wire.delivery_subtext ?? "Automatic delivery",
     credentialFields: (wire.credential_fields ?? []).map(toCredentialField),
     credentialConsentText: wire.credential_consent_text ?? null,
+    regions: wire.regions?.filter(isRegionCode),
   };
 }
 
-function toPackage(wire: CatalogPackageWire): GamePackage {
+/** Null for a package the region cannot price now: a closed region lists nothing to buy, never a ringgit fallback. */
+function toPackage(wire: CatalogPackageWire): GamePackage | null {
+  if (wire.selling_price_money === null) return null;
   return {
     id: wire.id,
     name: wire.name,
-    price: moneyOr(wire.selling_price_money, wire.selling_price_sen),
-    priceRm: wire.selling_price_sen / 100,
-    memberPriceRm: wire.member_price_sen != null ? wire.member_price_sen / 100 : undefined,
-    memberPrice: wire.member_price_sen != null ? moneyOr(wire.member_price_money, wire.member_price_sen) : undefined,
+    price: wire.selling_price_money,
+    memberPrice: wire.member_price_money ?? undefined,
     memberPricePersonalized: wire.member_price_personalized === true,
     hasDenomination: wire.has_denomination === true,
     hasCatalogCode: wire.has_catalog_code === true,
   };
 }
 
-export async function listGames(): Promise<Game[]> {
+/** `region` reads another region than the request's (the sitemap lists each). */
+export async function listGames(region?: RegionCode): Promise<Game[]> {
   const path = "/api/catalog/games";
   return safeRead(
     "listGames",
     async () => {
-      // ADR-147: `price_from_sen` follows the cutoff-ranked pick, which moves with the clock.
-      const raw = await apiFetch<unknown>(path, { next: scheduledCatalogCache });
+      // ADR-147: `price_from_money` follows the cutoff-ranked pick, which moves with the clock.
+      const raw = await apiFetch<unknown>(path, { next: scheduledCatalogCache, region });
       const wire = parseResponse(z.array(CatalogGameWireSchema), raw, "CatalogGameWire[]", path);
       return wire.map(toGame);
     },
@@ -304,7 +307,7 @@ export async function getGame(slug: string): Promise<GameDetail | null> {
 }
 
 /**
- * `membershipToken` (ADR-027, optional) personalizes `member_price_sen`
+ * `membershipToken` (ADR-027, optional) personalizes `member_price_money`
  * to the caller's own tier instead of the anonymous "best tier"
  * anchor — see CatalogController::resolveMemberPlan(). Omit it for the
  * initial SSR fetch (no localStorage access server-side); OrderForm
@@ -313,7 +316,7 @@ export async function getGame(slug: string): Promise<GameDetail | null> {
 export async function getGamePackages(slug: string, membershipToken?: string): Promise<GamePackage[]> {
   const path = `/api/catalog/games/${encodeURIComponent(slug)}/packages`;
   // Only the anonymous SSR read is cacheable — a `membershipToken`
-  // personalizes `member_price_sen` to the caller's own tier, and the
+  // personalizes `member_price_money` to the caller's own tier, and the
   // Data Cache keys on URL only (not the Authorization header), so
   // caching the personalized response would leak one member's price to
   // everyone. The tokened variant stays per-request.
@@ -331,7 +334,7 @@ export async function getGamePackages(slug: string, membershipToken?: string): P
         : // ADR-147: which sibling is listed moves with each supplier's cutoff, with no save to purge it.
           await apiFetch<unknown>(path, { next: scheduledCatalogCache });
       const wire = parseResponse(z.array(CatalogPackageWireSchema), raw, "CatalogPackageWire[]", path);
-      return wire.map(toPackage);
+      return wire.map(toPackage).filter((pkg) => pkg !== null);
     },
     [],
   );

@@ -6,6 +6,8 @@ use App\Models\Affiliate;
 use App\Models\JokiSetting;
 use App\Models\Package;
 use App\Services\Pricing\OrderPricingResolver;
+use App\Services\Region\Region;
+use App\Services\Region\RegionalProduct;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -24,11 +26,12 @@ final class JokiCheckoutService
     ) {}
 
     /** @param  array<string, mixed>  $input  the request's validated `joki` block */
-    public function resolve(Package $package, array $input, Affiliate $brand): JokiPurchase
+    public function resolve(Package $package, array $input, Affiliate $brand, Region $region): JokiPurchase
     {
         $settings = JokiSetting::current();
 
-        if (! $brand->jokiEnabledEffective($settings)) {
+        // ADR-154 decision 4: joki is Malaysia's (2026-12-16 PR 7 addendum, point 7).
+        if (! $brand->jokiEnabledEffective($settings) || ! $region->sells(RegionalProduct::Joki)) {
             throw ValidationException::withMessages(['package_id' => ['Joki is not available on this store.']]);
         }
 

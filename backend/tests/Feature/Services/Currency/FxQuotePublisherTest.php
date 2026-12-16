@@ -99,13 +99,43 @@ class FxQuotePublisherTest extends TestCase
         $this->assertSame(50, $quote->buffer_bps);
         $this->assertSame('0.3108520000', $quote->cross_check_rate);
         $this->assertTrue($quote->valid_from->equalTo($this->at('2026-12-14 06:00')));
-        $this->assertTrue($quote->valid_until->equalTo($this->at('2026-12-15 06:00')));
+        // One run past HitPay's next day, so the handover never leaves a gap (PR 7-prep A3).
+        $this->assertTrue($quote->valid_until->equalTo($this->at('2026-12-15 06:15')));
 
         Http::assertSent(fn (HttpRequest $r) => $r->method() === 'POST' && $r['currency'] === 'MYR' && $r['amount'] === '10.00'
             && $r['generate_qr'] === 'true' && $r['expires_after'] === '5 mins' && str_starts_with($r['reference_number'], 'FXPROBE-SGD-'));
         Http::assertSent(fn (HttpRequest $r) => $r->method() === 'DELETE' && $r->url() === self::HITPAY.'/probe-SGD');
         $this->assertSame($quote->id, FxQuote::current('SGD', $this->at('2026-12-14 23:59'))?->id);
-        $this->assertNull(FxQuote::current('SGD', $this->at('2026-12-15 06:00')));
+        $this->assertNull(FxQuote::current('SGD', $this->at('2026-12-15 06:15')));
+    }
+
+    /** PR 7-prep A3: from 06:00 until the morning run publishes, yesterday's quote still prices; the new one takes over at once. */
+    public function test_the_handover_at_six_leaves_no_moment_without_a_quote(): void
+    {
+        $this->source('SG', 'hitpay_probe');
+        $publisher = app(FxQuotePublisher::class);
+        $publisher->run($this->at('2026-12-14 06:00'));
+        $yesterday = FxQuote::query()->sole();
+
+        $this->assertSame($yesterday->id, FxQuote::current('SGD', $this->at('2026-12-15 06:00:05'))?->id);
+
+        $this->hitpay['SGD'] = '0.3109000000';
+        $publisher->run($this->at('2026-12-15 06:00:10'));
+
+        $this->assertSame('0.3109000000', FxQuote::current('SGD', $this->at('2026-12-15 06:00:11'))->local_per_myr);
+    }
+
+    /** PR 7-prep: a buffer changed in Middleware is published on the next run, not the next morning. */
+    public function test_a_changed_buffer_is_published_on_the_next_run(): void
+    {
+        $this->source('SG', 'hitpay_probe');
+        $publisher = app(FxQuotePublisher::class);
+        $publisher->run($this->at('2026-12-14 07:45'));
+
+        RegionSetting::query()->whereKey('SG')->update(['buffer_bps' => 80]);
+        $publisher->run($this->at('2026-12-14 10:00'));
+
+        $this->assertSame(80, FxQuote::current('SGD', $this->at('2026-12-14 10:01'))->buffer_bps);
     }
 
     public function test_an_unchanged_rate_writes_no_second_row_and_a_changed_one_supersedes(): void
@@ -203,7 +233,8 @@ class FxQuotePublisherTest extends TestCase
         $this->hitpay['SGD'] = '0.3250000000'; // +4.6%
 
         $this->assertFalse($publisher->run($this->at('2026-12-14 06:00')));
-        $this->assertNull(FxQuote::current('SGD', $this->at('2026-12-14 06:00')));
+        // Yesterday's quote covers only the handover run; then checkout closes.
+        $this->assertNull(FxQuote::current('SGD', $this->at('2026-12-14 06:15')));
     }
 
     public function test_a_failed_probe_fails_the_run_and_alerts_once_a_day(): void

@@ -87,6 +87,10 @@ class BuyerPromoTest extends TestCase
                 'member_price_sen' => 2090,
                 'saving_sen' => 210,
                 'typical_saving_percent' => null,
+                // ADR-154 2026-12-16 PR 7 addendum, point 9: the same amounts in the order's currency.
+                'fee_from_money' => ['minor' => 690, 'currency' => 'MYR', 'display' => 'RM6.90'],
+                'member_price_money' => ['minor' => 2090, 'currency' => 'MYR', 'display' => 'RM20.90'],
+                'saving_money' => ['minor' => 210, 'currency' => 'MYR', 'display' => 'RM2.10'],
             ],
             'night_market' => ['open' => false, 'opens_at' => '2026-12-11T12:00:00.000000Z'],
         ], $this->promo($this->order()));
@@ -154,6 +158,16 @@ class BuyerPromoTest extends TestCase
 
         PlatformSettings::current()->update(['buyer_promo_enabled' => false]);
         $this->assertNull($this->promo($this->order()), 'master switch off');
+    }
+
+    /**
+     * PR 7-prep B4: membership and Night Market are Malaysia's (Night Market by
+     * the PR 5 addendum, point 12; the membership card until PR 7 prices it),
+     * so a foreign order gets no card on its status page, receipt or WhatsApp.
+     */
+    public function test_a_foreign_order_gets_nothing(): void
+    {
+        $this->assertNull($this->promo($this->order(['region' => 'SG', 'currency' => 'SGD', 'charge_amount_minor' => 336])));
     }
 
     public function test_a_third_party_affiliate_brand_gets_nothing(): void
