@@ -112,6 +112,7 @@ const sections: PanelNavSection[] = [
           { name: "Overview", href: "/admin/seo" },
           { name: "Global Settings", href: "/admin/seo/settings" },
           { name: "Meta Templates", href: "/admin/seo/templates" },
+          { name: "Regions", href: "/admin/seo/regions" },
           { name: "Game SEO", href: "/admin/seo/games" },
           { name: "Redirects", href: "/admin/seo/redirects" },
           { name: "FAQ", href: "/admin/seo/faq" },

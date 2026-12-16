@@ -457,3 +457,16 @@ Three refinements to the PR 7b addendum's points 13, 14 and 17, settled while bu
 3. **The popup asks a route, not the page** (point 17). `/api/region-hint` returns only `x-vercel-ip-country`, no-store and nothing kept, so no page renders per visitor and every page stays cacheable. It shows as a strip under the header, like the promo note, and covers nothing.
 
 Until PR 7b-3 (per-region SEO text from the admin), the home page's SEO blurb names the page's own country.
+
+### 2026-12-16 addendum — PR 7b-3: SEO text per region
+
+The founder chose per-region SEO text set in the admin (option B over a `{country}` token alone or per-game text per region), then settled the grill (2026-12-16). Two read-only forks then stress-tested the plan against the backend, the admin and the storefront; their findings are folded in below. **Status: Accepted.**
+
+1. **One set of SEO text per region, platform-wide.** The four text fields (default title and description, game title and description templates) are already central on the primary brand and every brand reads them (ADR-060 addendum); a region's set works the same way, for every brand that sells there. The OG image, pixel IDs and schema toggles stay per brand, as today.
+2. **Malaysia's text stays where it is; a foreign region's lives in `seo_region_texts`** (one row per region). No column or row is added to `affiliate_seo_settings`: it holds one row per brand, and its tracking-ID readers rely on that. No production data moves.
+3. **The backend picks the region's text; abroad a blank stays blank, never Malaysia's.** `/api/catalog/seo/settings` returns the same four keys for the request's region, cached per brand and region; a save clears every brand's and region's copy and purges the storefront. The storefront keeps one fallback chain.
+4. **The storefront's built-in text is per language**: Malaysia's Malay set as today, and one English set for Singapore and the Philippines (`page-meta.ts`) for the home page, the four legal pages and Track Order (their bodies are already English), and for a game page's last fallback. No default names a payment method or a delivery time.
+5. **`{country}` renders everywhere**, Malaysia included ("Malaysia", "Singapore", "the Philippines"). Tokens render in one pass, so a store name holding a token is left as typed (ADR-028 addendum decision 13).
+6. **The per-game override is Malaysia's.** Abroad it is skipped; the game's summary stays as its description, because it describes the game and its account region, not the store's (founder). The summaries are Malay today: an English summary field waits until a region opens (PRD §16).
+7. **Admin → SEO → Regions** lists Singapore and the Philippines always, so the text is ready before a brand switches a region on; the same validation rules as Malaysia's fields (`UpdateSeoSettingsRequest::textRules()`). The affiliate portal is unchanged.
+8. **Out of scope:** per-game text per region; Malaysia's `<html lang>` (PRD §16).

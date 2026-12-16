@@ -56,7 +56,7 @@ const jetbrainsMono = localFont({
  */
 export async function generateMetadata(): Promise<Metadata> {
   const [settings, branding] = await Promise.all([getSeoSettings(), getBranding()]);
-  const { title, description } = resolveSiteMeta(settings, branding.storeName);
+  const { title, description } = resolveSiteMeta(settings, branding.storeName, branding.region.code);
 
   return {
     metadataBase: new URL(branding.canonicalOrigin),

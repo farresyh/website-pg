@@ -8,9 +8,12 @@ use App\Models\AffiliateSeoSettings;
 use App\Models\CrawlerRule;
 use App\Models\Faq;
 use App\Models\Redirect;
+use App\Models\SeoRegionText;
 use App\Services\Cache\NextRevalidation;
+use App\Services\Region\Region;
 use App\Services\Tracking\TrackingDispatcher;
 use App\Support\StorefrontBrand;
+use App\Support\StorefrontRegion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -35,16 +38,20 @@ class SeoController extends Controller
 {
     private const CACHE_TTL_SECONDS = 60;
 
-    public function __construct(private readonly StorefrontBrand $brand) {}
+    public function __construct(
+        private readonly StorefrontBrand $brand,
+        private readonly StorefrontRegion $region,
+    ) {}
 
     public function settings(): JsonResponse
     {
         $affiliate = $this->brand->get();
+        $region = $this->region->region();
 
         $payload = Cache::remember(
-            "catalog.public.seo.{$affiliate->id}",
+            self::cacheKey($affiliate->id, $region),
             self::CACHE_TTL_SECONDS,
-            function () use ($affiliate) {
+            function () use ($affiliate, $region) {
                 $primary = Affiliate::query()->where('is_primary', true)->first();
                 $primarySettings = $primary ? AffiliateSeoSettings::query()->where('affiliate_id', $primary->id)->first() : null;
                 $affiliateSettings = ($primary && $affiliate->id === $primary->id)
@@ -57,12 +64,16 @@ class SeoController extends Controller
                 // token, so the primary's would put PekanGame's brand on a
                 // whitelabel share card. Each brand reads its own row
                 // (ADR-060 2026-11-03 addendum).
+                // ADR-154 PR 7b-3 addendum: the four text fields are the request
+                // region's, platform-wide; abroad a blank stays blank, never Malaysia's.
+                $text = self::regionText($region, $primarySettings);
+
                 return [
-                    'default_meta_title' => $primarySettings?->default_meta_title,
-                    'default_meta_description' => $primarySettings?->default_meta_description,
+                    'default_meta_title' => $text['default_meta_title'],
+                    'default_meta_description' => $text['default_meta_description'],
                     'default_og_image' => $affiliateSettings?->default_og_image,
-                    'meta_title_template' => $primarySettings?->meta_title_template,
-                    'meta_description_template' => $primarySettings?->meta_description_template,
+                    'meta_title_template' => $text['meta_title_template'],
+                    'meta_description_template' => $text['meta_description_template'],
                     'ga_measurement_id' => $affiliateSettings?->ga_measurement_id,
                     'fb_pixel_id' => $affiliateSettings?->fb_pixel_id,
                     'tiktok_pixel_id' => $affiliateSettings?->tiktok_pixel_id,
@@ -209,16 +220,38 @@ class SeoController extends Controller
         NextRevalidation::purge();
     }
 
+    /**
+     * The four text fields for `$region`: Malaysia's live on the primary's
+     * settings row, a foreign region's on its own `seo_region_texts` row.
+     *
+     * @return array<string, string|null>
+     */
+    private static function regionText(Region $region, ?AffiliateSeoSettings $primarySettings): array
+    {
+        $row = $region === Region::MY
+            ? $primarySettings
+            : SeoRegionText::query()->where('region', $region->value)->first();
+
+        return array_combine(SeoRegionText::FIELDS, array_map(fn (string $field) => $row?->{$field}, SeoRegionText::FIELDS));
+    }
+
+    private static function cacheKey(int $affiliateId, Region $region): string
+    {
+        return "catalog.public.seo.{$affiliateId}.{$region->value}";
+    }
+
     public static function forgetCache(int $affiliateId): void
     {
-        Cache::forget("catalog.public.seo.{$affiliateId}");
         Cache::forget("catalog.public.redirects.{$affiliateId}");
 
+        // The text is platform-wide: a primary or region save reaches every brand, in every region.
         $primary = Affiliate::query()->where('is_primary', true)->first();
-        if ($primary && $affiliateId === $primary->id) {
-            $otherAffiliates = Affiliate::query()->where('id', '!=', $primary->id)->pluck('id');
-            foreach ($otherAffiliates as $otherId) {
-                Cache::forget("catalog.public.seo.{$otherId}");
+        $affiliateIds = $primary && $affiliateId === $primary->id
+            ? Affiliate::query()->pluck('id')->all()
+            : [$affiliateId];
+        foreach ($affiliateIds as $id) {
+            foreach (Region::cases() as $region) {
+                Cache::forget(self::cacheKey($id, $region));
             }
         }
 

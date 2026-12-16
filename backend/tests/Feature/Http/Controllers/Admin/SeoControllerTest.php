@@ -156,12 +156,12 @@ class SeoControllerTest extends TestCase
     {
         $this->actingAsSuperAdmin();
         $affiliate = $this->primaryAffiliate();
-        Cache::put("catalog.public.seo.{$affiliate->id}", ['stale' => true], 60);
+        Cache::put("catalog.public.seo.{$affiliate->id}.MY", ['stale' => true], 60);
         Cache::put('catalog.public.crawler_rules', ['stale' => true], 60);
 
         $this->putJson('/api/seo/settings', ['default_meta_title' => 'Fresh'])->assertOk();
 
-        $this->assertFalse(Cache::has("catalog.public.seo.{$affiliate->id}"));
+        $this->assertFalse(Cache::has("catalog.public.seo.{$affiliate->id}.MY"));
         $this->assertFalse(Cache::has('catalog.public.crawler_rules'));
     }
 

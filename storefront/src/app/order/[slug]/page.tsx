@@ -35,7 +35,7 @@ export async function generateMetadata({ params }: OrderPageProps, parent: Resol
   const [game, settings, branding] = await Promise.all([getGame(slug), getSeoSettings(), getBranding()]);
   if (!game) return { title: `Top Up - ${branding.storeName}` };
 
-  const { title, description } = resolveGameMeta(game, settings, branding.storeName);
+  const { title, description } = resolveGameMeta(game, settings, branding.storeName, branding.region.code);
 
   return {
     ...(await canonicalMetadata(`/order/${game.slug}`, parent, game.seoOgImage, game.regions)),
@@ -68,7 +68,7 @@ export default async function OrderPage({ params }: OrderPageProps) {
   const origin = branding.canonicalOrigin;
   // ADR-154 PR 7b addendum, point 10: the page in the region it is shown in.
   const pageUrl = origin + regionHref(`/order/${game.slug}`, branding.region.code);
-  const { description } = resolveGameMeta(game, settings, branding.storeName);
+  const { description } = resolveGameMeta(game, settings, branding.storeName, branding.region.code);
 
   // ADR-120 decision 9: `offers` from the anonymous `packages` above —
   // the guest Standard price per brand, the same number every card shows

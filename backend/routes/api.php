@@ -1285,6 +1285,9 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::get('/overview', [AdminSeoController::class, 'overview']);
         Route::get('/settings', [AdminSeoController::class, 'settings']);
         Route::put('/settings', [AdminSeoController::class, 'updateSettings']);
+        // ADR-154 PR 7b-3 addendum: each foreign region's SEO text.
+        Route::get('/regions', [AdminSeoController::class, 'regions']);
+        Route::put('/regions/{region}', [AdminSeoController::class, 'updateRegion']);
 
         Route::get('/games', [GameSeoController::class, 'index']);
         Route::get('/games/{game}', [GameSeoController::class, 'show']);
