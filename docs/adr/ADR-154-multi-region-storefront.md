@@ -381,3 +381,40 @@ Before PR 7, four read-only forks audited the region work on staging (quote, pri
 **Corrections to this file.** Decision 6's `region_settings` holds `quote_source` and `buffer_bps` only (the enabled switch is the source being off; the intraday breaker was dropped by the 2026-12-13 quote addendum). The PR 5 addendum's point 11 says `RegionPrice::bookFee()` books into `OrderCharge`; it returns the attempt's columns as an array.
 
 **Left for PR 7 (PRD §16 item 117):** the region on every storefront path through one resolver, with no default to Malaysia; the catalog's `*_sen` keys, `priceRm` and the JSON-LD's MYR; the storefront member-quota line, which still turns money into ringgit and back.
+
+### 2026-12-16 addendum — PR 7: the region on every storefront path
+
+The founder settled four points (2026-12-15): only owned brands may switch a region on in PR 7; Night Market and Joki are hidden abroad (a direct visit says "Malaysia only"); with no valid quote the region's pages stay up without prices; the region popup works both ways. Three read-only forks then stress-tested the design (backend, storefront, customer surfaces) before any code; this addendum is the result. **Status: Accepted.**
+
+**One region per request**
+
+1. **`StorefrontRegion`** (request-scoped, beside `StorefrontBrand`) holds the region, whether it is open, and its `RegionPrice`. `ResolveStorefrontBrand` sets it from `X-Storefront-Region` after the brand, since the check needs the brand: a region the brand does not sell in is a coded 404 (`unknown_storefront_region`). No header is Malaysia. The quote is read once per request.
+2. **`Affiliate::sellsIn(Region)`** is the one rule for a brand's regions: Malaysia always; a foreign region only for an owned brand that lists it in `affiliates.regions` (decision 2). The admin form validates the codes from `Region::foreign()`. A third-party affiliate's earnings were traced and stay correct (`withBookedSellingPrice()` keeps the MYR markup); the owned-only gate is a business choice.
+3. **No silent Malaysia.** The region parameters that defaulted to `Region::MY` or `'MYR'` (`CheckoutRequest`, `previewTotal()`, the payment-method scopes and fee resolver, `ChargeablePaymentChannel`, `MembershipSubscriptionService::initiate()`, `MembershipFeeService::recordFeePaid()`, `OrderPricingResolver`) are required. Storefront callers pass `StorefrontRegion`; reseller and wallet callers pass Malaysia by name (decision 5). Anything after an order exists reads the record's region, never the request's.
+4. **A closed region answers, never crashes.** `RegionClosedException` renders once as a 503 `region_closed`. The catalog and hero return `*_money: null` when the region is closed; the branding payload carries `region: {code, currency, open}` outside its cache, so a page reads it once.
+5. **The payment-method list takes its currency from the region** for the storefront and membership surfaces, not from a `?currency=` the client picks, so the picker and checkout cannot disagree.
+6. **The checkout's idempotency hash includes the region**, so a replayed key under another region is a payload mismatch.
+
+**What a region sells**
+
+7. **`Region::sells(Product)`**: Joki, login top-up, Night Market and the reseller price list are Malaysia's (decisions 4, 5; PR 5 point 12). Every gate asks it with the request's region: `BrandCapabilities::of()` (menu, home, sitemap, footer), `AffiliateGame::hiddenGameIdsFor()` (catalog, checkout, Game ID Checker, sitemap; login games join the hidden set abroad), `EnsureBrandJokiEnabled`, `NightMarketController` and `NightMarketCheckout::offer()`, which refuses a card abroad with "Night Market is available in Malaysia only." The brand-level `*EnabledEffective()` stays for jobs that have no request.
+8. **Membership shows where a plan is priced:** `BrandCapabilities` reads `pricedPlans(currency)`, the same rule as the endpoints. `MembershipController::currency()` reads the region.
+9. **BuyerPromo's membership card works on a foreign order**, built on the order: the member price through `RegionPrice::ofOrder()`, the plan through `priceIn(order currency)`, the threshold compared in MYR, amounts through `Money::format`.
+
+**Addresses**
+
+10. **The order status page has no region prefix** (decision 27 already makes it the order's currency), so an order opens after its region is switched off. The membership checkout return carries the attempt's region (`Region::path()`: '' or `/sg`), so a subscriber lands on their own plans.
+11. **The storefront carries the region one way.** `proxy.ts` rewrites `/sg/*` and `/ph/*`, sets `x-storefront-region` on the request (and strips a client-sent one), checks the brand's regions for a prefixed path before rendering (a 404 otherwise), and matches SEO redirects with the prefix removed. The root layout passes the region to a context that SSR and the browser both read; `usePathname()` differs between them after a rewrite, so nothing renders from it. `apiFetch` sends `X-Storefront-Region` and a `__region` cache partition beside `__brand`. `/my/*` redirects (308) to the root.
+12. **One link seam:** `RegionLink` and `useRegionRouter()` prefix internal paths, lint blocks `next/link` and `useRouter` elsewhere, and admin-entered links go through it too.
+13. **SEO through `canonicalMetadata()`:** a canonical per region and `hreflang` (`en-MY` and `x-default` at the root, `en-SG`, `en-PH`) for the brand's regions only; one sitemap per brand listing each region's URLs.
+
+**The customer's money on screen**
+
+14. **A quota applies only in its own currency** (`applicableQuota(membership, currency)`): a Malaysian member on `/sg` sees standard prices and a line saying the membership is for Malaysia.
+15. **Every ringgit shim goes**, including those PRD item 117 missed: pixel tracking's fixed MYR, the RM100 savings badge, the membership landing's calculator, the catalog and hero `*_sen` readers, `priceRm`, and Malaysia-only copy shown abroad (the SEO blurb, page titles, the FPX hint). Malaysia-only screens (Joki, Night Market, the reseller price list) keep theirs.
+16. **The method picker follows decisions 18–19:** a method outside its minimum or maximum is hidden; with none left, "minimum S$0.50" and Buy is disabled; each method shows its fee in the region's currency.
+17. **The phone field defaults to the region's country**; the popup reads `x-vercel-ip-country` after mount, never redirects, and remembers a dismissal.
+
+**Gate before opening.** No brand switches a region on until the lawyer has checked the region clauses (decision 29): the legal pages are one text for every region today.
+
+**Build:** PR 7a, backend (points 1–10); PR 7b, storefront (points 11–17). 7a alone changes nothing a customer sees: with no header every request is Malaysia.
