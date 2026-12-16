@@ -34,6 +34,9 @@ final class CheckoutRequest
         public readonly string $paymentGateway,
         public readonly string $channelCode,
         public readonly string $idempotencyKey,
+        // ADR-154 PR 4b: the region the order is priced and charged in. Required,
+        // never a Malaysian default (2026-12-16 PR 7 addendum, point 3).
+        public readonly Region $region,
         public readonly array $channelProperties = [],
         public readonly ?string $voucherCode = null,
         public readonly ?string $supplierProductRef = null,
@@ -65,8 +68,5 @@ final class CheckoutRequest
         // ADR-141 decision 15: a Night Market card, already checked by NightMarketCheckout.
         // Never alongside a promo code (decision 17, refused before this is built).
         public readonly ?NightMarketOffer $nightMarket = null,
-        // ADR-154 PR 4b: the region the order is priced and charged in. Every
-        // caller is Malaysian until the region routes open (PR 7).
-        public readonly Region $region = Region::MY,
     ) {}
 }

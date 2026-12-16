@@ -14,6 +14,7 @@ use App\Services\Voucher\InvalidVoucherException;
 use App\Support\Money;
 use App\Support\PhoneNumber;
 use App\Support\StorefrontBrand;
+use App\Support\StorefrontRegion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Validation\ValidationException;
 
@@ -39,6 +40,7 @@ class VoucherPreviewController extends Controller
         private readonly CheckoutService $checkout,
         private readonly StorefrontBrand $storefrontBrand,
         private readonly JokiCheckoutService $jokiCheckout,
+        private readonly StorefrontRegion $region,
     ) {}
 
     public function store(PreviewVoucherRequest $request): JsonResponse
@@ -71,10 +73,11 @@ class VoucherPreviewController extends Controller
                 voucherCode: $data['voucher_code'],
                 customerEmail: $data['customer_email'],
                 customerPhoneMsisdn: $phone,
+                region: $this->region->region(),
                 tierMarkupPct: $terms['tier'],
                 affiliateId: $brand->id,
                 // ADR-126 F1: a joki package's own price is never read; the climb is priced by JokiCheckoutService.
-                pricing: $game->is_joki ? $this->jokiCheckout->resolve($package, (array) ($data['joki'] ?? []), $brand)->pricing : null,
+                pricing: $game->is_joki ? $this->jokiCheckout->resolve($package, (array) ($data['joki'] ?? []), $brand, $this->region->region())->pricing : null,
                 promoCode: $promoCode,
                 promoCustomer: $promoCode === null ? null : PromoCustomer::at($game, $data['customer_email'], $phone, $data['player_id'], $data['server_id'] ?? null),
             );

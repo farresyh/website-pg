@@ -6,6 +6,7 @@ use App\Http\Requests\Joki\JokiSelectionRules;
 use App\Rules\ChargeablePaymentChannel;
 use App\Rules\PossiblePhone;
 use App\Services\Payment\PaymentSurface;
+use App\Support\StorefrontRegion;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -41,7 +42,7 @@ class PreviewCheckoutTotalRequest extends FormRequest
                 'nullable',
                 'string',
                 'max:64',
-                new ChargeablePaymentChannel(PaymentSurface::Storefront),
+                new ChargeablePaymentChannel(PaymentSurface::Storefront, app(StorefrontRegion::class)->currency()),
             ],
             'voucher_code' => ['nullable', 'string', 'max:32'],
             'customer_email' => ['nullable', 'required_with:voucher_code,promo_code', 'email', 'max:255'],

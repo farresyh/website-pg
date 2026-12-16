@@ -38,6 +38,8 @@ export interface AffiliateRow {
   joki_enabled: boolean;
   /** ADR-141 decision 3: runs Night Market; owned brands only, and needs the global Night Market switch. */
   night_market_enabled: boolean;
+  /** ADR-154 decision 2: the foreign regions (`SG`, `PH`) this owned brand sells in; Malaysia is every brand's. */
+  regions: string[];
   /** ADR-080 decision 4: active consumer memberships on this brand — the form warns before Membership is turned off while this is > 0. */
   active_membership_count: number;
   deleted_at: string | null;
@@ -116,6 +118,8 @@ export interface CreateAffiliateValues {
   joki_enabled: boolean;
   /** ADR-141 decision 3: runs Night Market; owned brands only, and needs the global Night Market switch. */
   night_market_enabled: boolean;
+  /** ADR-154 decision 2: owned brands only; the backend forces it empty otherwise. */
+  regions: string[];
   tier_id: number | null;
   user_name: string;
   user_email: string;

@@ -8,6 +8,7 @@ use App\Services\Pricing\MembershipPricingService;
 use App\Services\Pricing\OrderPricingResolver;
 use App\Services\Pricing\PricingBasis;
 use App\Services\Pricing\PricingService;
+use App\Services\Region\RegionPrice;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -36,6 +37,7 @@ class OrderPricingResolverTest extends TestCase
             affiliateMarkupPct: 0.0,
             tierMarkupPct: null,
             membershipId: null,
+            region: RegionPrice::malaysia(),
         );
 
         $this->assertSame(PricingBasis::Standard, $resolution->basis);
@@ -62,6 +64,7 @@ class OrderPricingResolverTest extends TestCase
             affiliateMarkupPct: 10.0,
             tierMarkupPct: null,
             membershipId: null,
+            region: RegionPrice::malaysia(),
         );
 
         $this->assertSame(PricingBasis::Standard, $resolution->basis);
@@ -80,6 +83,7 @@ class OrderPricingResolverTest extends TestCase
             affiliateMarkupPct: 10.0,
             tierMarkupPct: 20.0,
             membershipId: null,
+            region: RegionPrice::malaysia(),
         );
 
         $this->assertSame(PricingBasis::Affiliate, $resolution->basis);
@@ -119,6 +123,7 @@ class OrderPricingResolverTest extends TestCase
             affiliateMarkupPct: 0.0,
             tierMarkupPct: null,
             membershipId: $membership->id,
+            region: RegionPrice::malaysia(),
         );
 
         $this->assertSame(PricingBasis::Member, $resolution->basis);
@@ -147,6 +152,7 @@ class OrderPricingResolverTest extends TestCase
             affiliateMarkupPct: 0.0,
             tierMarkupPct: null,
             membershipId: $membership->id,
+            region: RegionPrice::malaysia(),
         );
 
         $this->assertSame(PricingBasis::Standard, $resolution->basis);
@@ -165,6 +171,7 @@ class OrderPricingResolverTest extends TestCase
             affiliateMarkupPct: 0.0,
             tierMarkupPct: null,
             membershipId: 999999,
+            region: RegionPrice::malaysia(),
         );
 
         $this->assertSame(PricingBasis::Standard, $resolution->basis);

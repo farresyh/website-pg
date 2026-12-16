@@ -225,12 +225,12 @@ class ForeignMembershipTest extends TestCase
         $fees = app(MembershipFeeService::class);
         $this->member('SG', 0, ['expires_at' => now()->subDay(), 'status' => 'expired']);
 
-        $membership = $fees->recordFeePaid($this->primaryAffiliate()->id, 'buyer@example.com', $this->plan->id, 1990, null, null, 'MS-1');
+        $membership = $fees->recordFeePaid($this->primaryAffiliate()->id, 'buyer@example.com', $this->plan->id, 1990, null, null, 'MS-1', Region::MY);
         $this->assertSame(['MY', 30000], [$membership->region, $membership->quota_remaining_minor]);
 
         $this->member('SG', 100, ['email' => 'sg@example.com']);
         $this->expectException(MembershipRegionMismatchException::class);
-        $fees->recordFeePaid($this->primaryAffiliate()->id, 'sg@example.com', $this->plan->id, 1990, 1, 'manual', 'MS-2');
+        $fees->recordFeePaid($this->primaryAffiliate()->id, 'sg@example.com', $this->plan->id, 1990, 1, 'manual', 'MS-2', Region::MY);
     }
 
     public function test_a_cycle_refills_the_quota_in_the_memberships_currency(): void
@@ -296,9 +296,30 @@ class ForeignMembershipTest extends TestCase
         Queue::assertPushed(SendMembershipReceiptJob::class, fn (SendMembershipReceiptJob $job) => [$job->amountSen, $job->currency] === [630, 'SGD']);
     }
 
-    public function test_a_foreign_order_is_offered_no_membership_promo_until_pr_7(): void
+    /** ADR-154 2026-12-16 PR 7 addendum, point 9: the card is judged on the order and shown in its currency. */
+    public function test_a_foreign_orders_membership_promo_is_in_its_currency(): void
     {
-        $order = Order::factory()->create(['currency' => 'SGD', 'region' => 'SG', 'charge_amount_minor' => 336]);
+        $quote = $this->quote('SGD', self::SGD_PER_MYR);
+        $price = RegionPrice::at(Region::SG, now());
+        $order = Order::factory()->create([
+            'region' => 'SG', 'currency' => 'SGD', 'fx_quote_id' => $quote->id,
+            'cost_price' => 900, 'selling_price' => 1100, 'markup_percent' => 22.22, 'promo_discount_sen' => 0,
+            'charge_selling_minor' => $price->convert(1100), 'charge_promo_minor' => 0, 'charge_amount_minor' => $price->convert(1100),
+        ]);
+
+        $card = (new \ReflectionMethod(BuyerPromo::class, 'membership'))->invoke(app(BuyerPromo::class), $order, 0);
+
+        $this->assertSame(['SGD', 630], [$card['fee_from_money']['currency'], $card['fee_from_money']['minor']]);
+        $this->assertSame('SGD', $card['member_price_money']['currency']);
+        $this->assertSame($price->convert($card['member_price_sen']), $card['member_price_money']['minor']);
+        $this->assertSame($order->charge_selling_minor - $card['member_price_money']['minor'], $card['saving_money']['minor']);
+        $this->assertGreaterThan(0, $card['saving_money']['minor']);
+    }
+
+    public function test_a_foreign_order_with_no_plan_priced_in_its_currency_is_offered_no_membership(): void
+    {
+        $quote = $this->quote('PHP', self::PHP_PER_MYR);
+        $order = Order::factory()->create(['region' => 'PH', 'currency' => 'PHP', 'fx_quote_id' => $quote->id, 'charge_amount_minor' => 1700]);
 
         $this->assertNull((new \ReflectionMethod(BuyerPromo::class, 'membership'))->invoke(app(BuyerPromo::class), $order, 0));
     }

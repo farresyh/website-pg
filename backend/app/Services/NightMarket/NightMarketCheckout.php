@@ -8,6 +8,8 @@ use App\Models\NightMarketCard;
 use App\Models\Package;
 use App\Models\PlatformSettings;
 use App\Services\Membership\MembershipSessionTokenService;
+use App\Services\Region\Region;
+use App\Services\Region\RegionalProduct;
 use Illuminate\Support\Str;
 
 /**
@@ -29,10 +31,15 @@ final class NightMarketCheckout
 {
     public function __construct(private readonly MembershipSessionTokenService $sessionTokens) {}
 
-    public function offer(int $cardId, ?string $bearerToken, Affiliate $brand, Game $game, Package $package, bool $isJoki, PlatformSettings $settings): NightMarketOffer
+    public function offer(int $cardId, ?string $bearerToken, Affiliate $brand, Region $region, Game $game, Package $package, bool $isJoki, PlatformSettings $settings): NightMarketOffer
     {
         if (! $brand->nightMarketEnabledEffective($settings)) {
             throw new NightMarketCardUnavailableException('Night Market is not available on this store.');
+        }
+
+        // ADR-154 PR 5 addendum, point 12: refused where the card is offered (2026-12-16 PR 7 addendum, point 7).
+        if (! $region->sells(RegionalProduct::NightMarket)) {
+            throw new NightMarketCardUnavailableException('Night Market is available in Malaysia only.');
         }
 
         $week = NightMarketWeek::openKey(now());

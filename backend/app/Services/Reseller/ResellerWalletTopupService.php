@@ -17,6 +17,7 @@ use App\Services\Payment\PaymentResponse;
 use App\Services\Payment\PaymentSurface;
 use App\Services\Pricing\CheckoutTotalService;
 use App\Services\Pricing\PaymentMethodFeeResolver;
+use App\Services\Region\Region;
 use App\Support\MalaysiaTime;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -79,14 +80,14 @@ final class ResellerWalletTopupService
             );
         }
 
-        $paymentMethod = PaymentMethod::chargeableForChannel($channelCode, PaymentSurface::ResellerTopup)
+        $paymentMethod = PaymentMethod::chargeableForChannel($channelCode, PaymentSurface::ResellerTopup, Region::MY->currency())
             ->firstOrFail();
 
         // S6-style channel fee — through the same CheckoutTotalService
         // every order/membership charge uses, borne by the
         // reseller on top of the amount actually credited (ADR-073
         // decision 3(a)).
-        $feeConfig = $this->fees->resolve($channelCode, PaymentSurface::ResellerTopup);
+        $feeConfig = $this->fees->resolve($channelCode, PaymentSurface::ResellerTopup, Region::MY->currency());
         $totalChargedSen = $this->totals->calculate($amountSen, 0, $feeConfig)->finalAmount;
 
         // ADR-110 2026-10-29 addendum: before the lock below says "already pending",

@@ -20,6 +20,7 @@ use App\Services\Joki\JokiAssignmentService;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Pricing\OrderPricingResolver;
 use App\Services\Pricing\PricingBasis;
+use App\Services\Region\Region;
 use App\Services\Supplier\Manual\ManualSupplierStatusService;
 use App\Services\Supplier\Manual\SupplierGroupNotifier;
 use App\Services\Supplier\Manual\SupplierLoginLinkService;
@@ -129,8 +130,8 @@ class Adr126JokiCoreTest extends TestCase
             $this->getJson('/api/catalog/games/joki-mlbb', $headers)->assertNotFound();
         }
 
-        $this->assertContains($this->jokiGame()->id, AffiliateGame::hiddenGameIdsFor($brand->id));
-        $this->assertContains($this->jokiGame()->id, AffiliateGame::hiddenGameIdsFor($this->primaryAffiliate()->id));
+        $this->assertContains($this->jokiGame()->id, AffiliateGame::hiddenGameIdsFor($brand->id, Region::MY));
+        $this->assertContains($this->jokiGame()->id, AffiliateGame::hiddenGameIdsFor($this->primaryAffiliate()->id, Region::MY));
     }
 
     // --- Decision 15: the pool waits silently -------------------------------

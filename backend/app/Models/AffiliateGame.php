@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToAffiliate;
+use App\Services\Region\Region;
+use App\Services\Region\RegionalProduct;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -41,19 +43,27 @@ class AffiliateGame extends Model
      * (ADR-126 decision 2; it is sold only through `/joki`). The one place
      * the storefront's catalog, checkout and Game ID Checker and the
      * affiliate portal's catalog and pricing read it (ADR-123 decision 9).
+     * Abroad, login games join it (ADR-154 decision 4, 2026-12-16 PR 7
+     * addendum, point 7); the region is always named, never assumed.
      *
      * @return list<int>
      */
-    public static function hiddenGameIdsFor(int $affiliateId): array
+    public static function hiddenGameIdsFor(int $affiliateId, Region $region): array
     {
-        return static::withoutAffiliateScope()
+        $hidden = static::withoutAffiliateScope()
             ->where('affiliate_id', $affiliateId)
             ->where('is_visible', false)
             ->pluck('game_id')
-            ->merge(Game::query()->joki()->pluck('id'))
-            ->unique()
-            ->values()
-            ->all();
+            ->merge(Game::query()->joki()->pluck('id'));
+
+        if (! $region->sells(RegionalProduct::LoginTopUp)) {
+            // ponytail: read in PHP, since a login game is derived from its JSON schema
+            // (ADR-125 decision 5); the games table is small. A column if it ever is not.
+            $hidden = $hidden->merge(Game::query()->whereNotNull('validation_rules')->get(['id', 'validation_rules'])
+                ->filter(fn (Game $game) => $game->isLoginGame())->pluck('id'));
+        }
+
+        return $hidden->unique()->values()->all();
     }
 
     public function game(): BelongsTo

@@ -36,6 +36,7 @@ use App\Services\Pricing\MembershipPricingService;
 use App\Services\Pricing\OrderPricingResolver;
 use App\Services\Pricing\PaymentMethodFeeConfig;
 use App\Services\Pricing\PricingService;
+use App\Services\Region\Region;
 use App\Services\Voucher\VoucherService;
 use App\Support\StorefrontBrand;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -66,6 +67,7 @@ class CheckoutServiceTest extends TestCase
     private function request(array $overrides = []): CheckoutRequest
     {
         return new CheckoutRequest(...array_merge([
+            'region' => Region::MY,
             'customerEmail' => 'buyer@example.com',
             'customerName' => 'Buyer One',
             'customerPhone' => null,

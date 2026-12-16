@@ -21,7 +21,7 @@ final class PaymentMethodFeeResolver
 {
     public function __construct(private readonly PaymentGatewayFactory $gateways) {}
 
-    public function resolve(string $channelCode, PaymentSurface $surface, string $currency = 'MYR'): PaymentMethodFeeConfig
+    public function resolve(string $channelCode, PaymentSurface $surface, string $currency): PaymentMethodFeeConfig
     {
         $paymentMethod = PaymentMethod::chargeableForChannel($channelCode, $surface, $currency)
             ->first();

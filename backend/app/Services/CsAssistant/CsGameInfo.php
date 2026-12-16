@@ -4,6 +4,7 @@ namespace App\Services\CsAssistant;
 
 use App\Models\AffiliateGame;
 use App\Models\Game;
+use App\Services\Region\Region;
 
 /**
  * ADR-136 decision 17, the `game_info` tool, as changed by the 2026-11-03
@@ -21,7 +22,7 @@ final class CsGameInfo
             return ['games' => []];
         }
 
-        $hidden = $affiliateId === null ? [] : AffiliateGame::hiddenGameIdsFor($affiliateId);
+        $hidden = $affiliateId === null ? [] : AffiliateGame::hiddenGameIdsFor($affiliateId, Region::MY);
         $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $query).'%';
 
         $games = Game::query()

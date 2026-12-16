@@ -20,6 +20,7 @@ use App\Services\Order\PaymentStatus;
 use App\Services\Payment\OrderPaymentOutcomeService;
 use App\Services\Pricing\OrderPricingResolver;
 use App\Services\Pricing\PricingBasis;
+use App\Services\Region\RegionPrice;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\CheckoutControllerFixtures;
@@ -221,7 +222,7 @@ class NightMarketCheckoutTest extends TestCase
 
     public function test_the_basis_itself_refuses_a_promo_code(): void
     {
-        $pricing = app(OrderPricingResolver::class)->resolveStorefront(2000, 2300, 15.0, 0.0, null, null, new NightMarketOffer(1, 'verified@example.com', 750, false, NightMarketTerms::from(PlatformSettings::current())));
+        $pricing = app(OrderPricingResolver::class)->resolveStorefront(2000, 2300, 15.0, 0.0, null, null, RegionPrice::malaysia(), new NightMarketOffer(1, 'verified@example.com', 750, false, NightMarketTerms::from(PlatformSettings::current())));
 
         $this->assertSame(PricingBasis::NightMarket, $pricing->basis);
         $this->assertTrue(app(CampaignService::class)->refusedOn(new PromoCode, $pricing));

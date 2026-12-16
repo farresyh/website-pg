@@ -8,6 +8,7 @@ use App\Rules\ChargeablePaymentChannel;
 use App\Rules\PossiblePhone;
 use App\Services\Payment\Chip\FpxBankRedirect;
 use App\Services\Payment\PaymentSurface;
+use App\Support\StorefrontRegion;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -104,7 +105,7 @@ class CreateCheckoutRequest extends FormRequest
                 'required',
                 'string',
                 'max:64',
-                new ChargeablePaymentChannel(PaymentSurface::Storefront),
+                new ChargeablePaymentChannel(PaymentSurface::Storefront, app(StorefrontRegion::class)->currency()),
             ],
             // ADR-130: the bank picked on our page; only FPX has banks, and a
             // code off the list is refused (CHIP would accept it silently).

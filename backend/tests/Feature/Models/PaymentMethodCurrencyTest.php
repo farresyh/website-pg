@@ -25,9 +25,9 @@ class PaymentMethodCurrencyTest extends TestCase
     {
         $this->method(['channel_code' => 'paynow_a', 'method_key' => 'paynow', 'currency' => 'SGD']);
 
-        $this->assertFalse(PaymentMethod::chargeableForChannel('paynow_a', PaymentSurface::Storefront)->exists());
+        $this->assertFalse(PaymentMethod::chargeableForChannel('paynow_a', PaymentSurface::Storefront, 'MYR')->exists());
         $this->assertTrue(PaymentMethod::chargeableForChannel('paynow_a', PaymentSurface::Storefront, 'SGD')->exists());
-        $this->assertSame(0, PaymentMethod::query()->offered(PaymentSurface::Storefront)->count());
+        $this->assertSame(0, PaymentMethod::query()->offered(PaymentSurface::Storefront, 'MYR')->count());
         $this->assertSame(1, PaymentMethod::query()->offered(PaymentSurface::Storefront, 'SGD')->count());
     }
 

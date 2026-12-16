@@ -72,7 +72,8 @@ final class MembershipFeeService
         ?string $reason,
         string $idempotencyKey,
         // ADR-154 2026-12-15 PR 5 addendum, point 8: the region the fee was paid in; an admin's manual payment is Malaysia's (Q8).
-        Region $region = Region::MY,
+        // Required (2026-12-16 PR 7 addendum, point 3).
+        Region $region,
         // 5c: what the customer paid, for the receipt; the MYR book (`$amountSen`) when null.
         ?Charge $paid = null,
     ): Membership {

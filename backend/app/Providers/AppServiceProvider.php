@@ -66,6 +66,7 @@ use App\Services\Tracking\TrackingDispatcher;
 use App\Support\CurrentAffiliate;
 use App\Support\ResellerApiOpenApi;
 use App\Support\StorefrontBrand;
+use App\Support\StorefrontRegion;
 use Dedoc\Scramble\Scramble;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Events\ScheduledBackgroundTaskFinished;
@@ -126,6 +127,8 @@ class AppServiceProvider extends ServiceProvider
         // once by ResolveStorefrontBrand middleware, lazily falls back to
         // Affiliate::primary() everywhere it was not set.
         $this->app->scoped(StorefrontBrand::class);
+        // ADR-154 2026-12-16 PR 7 addendum, point 1: its region, set beside it.
+        $this->app->scoped(StorefrontRegion::class);
 
         // ADR-023 decision #6: the real checkout->fulfillment pipeline
         // runs against a real, separately-booted server process during

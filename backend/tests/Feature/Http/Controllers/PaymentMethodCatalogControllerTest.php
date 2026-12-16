@@ -3,6 +3,7 @@
 namespace Tests\Feature\Http\Controllers;
 
 use App\Models\AdminUser;
+use App\Models\Affiliate;
 use App\Models\PaymentMethod;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -78,12 +79,18 @@ class PaymentMethodCatalogControllerTest extends TestCase
 
         $this->assertSame(['AMBANK_FPX'], collect($this->getJson('/api/catalog/payment-methods')->json())->pluck('channel_code')->all());
 
-        $sgd = $this->getJson('/api/catalog/payment-methods?currency=sgd')->assertOk()->json();
+        // ADR-154 2026-12-16 PR 7 addendum, point 5: the region picks the currency, not a query.
+        $this->primaryAffiliate();
+        $this->getJson('/api/catalog/payment-methods', ['X-Storefront-Region' => 'SG'])->assertNotFound()->assertJsonPath('code', 'unknown_storefront_region');
+        Affiliate::primary()->update(['regions' => ['SG']]);
+
+        $sgd = $this->getJson('/api/catalog/payment-methods?currency=MYR', ['X-Storefront-Region' => 'SG'])->assertOk()->json();
         $this->assertSame(['paynow_a'], array_column($sgd, 'channel_code'));
         $this->assertSame(['QR Payment', 500000, 20], [$sgd[0]['category_label'], $sgd[0]['max_order_minor'], $sgd[0]['fee']['min_fee_minor']]);
         $this->assertEquals([['from_minor' => 10000, 'percentage_rate' => 0.65, 'flat_fee_minor' => 30]], $sgd[0]['fee']['bands']);
 
-        $this->getJson('/api/catalog/payment-methods?currency=USD')->assertStatus(422);
+        // A wallet top-up is Malaysia's whatever the region (decision 5).
+        $this->assertSame(['MYR'], array_unique(array_column($this->getJson('/api/catalog/payment-methods?surface=reseller_topup', ['X-Storefront-Region' => 'SG'])->json(), 'currency')));
     }
 
     /** Decision 10: the checkout's group order comes from PaymentCategory, then the label. */

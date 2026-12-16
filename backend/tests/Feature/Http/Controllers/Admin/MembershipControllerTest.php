@@ -9,6 +9,7 @@ use App\Models\MembershipCheckoutAttempt;
 use App\Models\MembershipPlan;
 use App\Models\MembershipReminder;
 use App\Services\Membership\MembershipFeeService;
+use App\Services\Region\Region;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Laravel\Sanctum\Sanctum;
@@ -221,7 +222,7 @@ class MembershipControllerTest extends TestCase
 
         // One admin-recorded fee (creates the membership).
         $membership = app(MembershipFeeService::class)->recordFeePaid(
-            $this->brand->id, 'detail@example.com', $plan->id, $plan->fee_sen, $admin->id, null, 'key-detail-1',
+            $this->brand->id, 'detail@example.com', $plan->id, $plan->fee_sen, $admin->id, null, 'key-detail-1', Region::MY,
         );
 
         // A failed self-serve attempt for the same email — must be visible.
@@ -257,7 +258,7 @@ class MembershipControllerTest extends TestCase
         $plan = $this->tier1();
 
         $membership = app(MembershipFeeService::class)->recordFeePaid(
-            $this->brand->id, 'selfserve@example.com', $plan->id, $plan->fee_sen, null, null, 'key-detail-2',
+            $this->brand->id, 'selfserve@example.com', $plan->id, $plan->fee_sen, null, null, 'key-detail-2', Region::MY,
         );
 
         $this->getJson("/api/memberships/{$membership->id}")

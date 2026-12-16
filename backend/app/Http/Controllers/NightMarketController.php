@@ -4,12 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\NightMarket\DealNightMarketCardsRequest;
 use App\Http\Requests\NightMarket\UpdateNightMarketAlertsRequest;
+use App\Models\Affiliate;
 use App\Models\PlatformSettings;
 use App\Services\Membership\MembershipSessionTokenService;
 use App\Services\NightMarket\NightMarketAlerts;
 use App\Services\NightMarket\NightMarketCards;
 use App\Services\NightMarket\NightMarketWeek;
+use App\Services\Region\RegionalProduct;
 use App\Support\StorefrontBrand;
+use App\Support\StorefrontRegion;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -29,6 +32,7 @@ class NightMarketController extends Controller
         private readonly NightMarketAlerts $alerts,
         private readonly MembershipSessionTokenService $sessionTokens,
         private readonly StorefrontBrand $brand,
+        private readonly StorefrontRegion $region,
     ) {}
 
     public function show(Request $request): JsonResponse
@@ -77,7 +81,7 @@ class NightMarketController extends Controller
     {
         $brand = $this->brand->get();
 
-        if (! $brand->nightMarketEnabledEffective()) {
+        if (! $this->sellsHere($brand)) {
             return response()->json(['message' => 'Night Market is not available.'], 403);
         }
 
@@ -94,7 +98,7 @@ class NightMarketController extends Controller
         $settings = PlatformSettings::current();
         $brand = $this->brand->get();
 
-        if (! $brand->nightMarketEnabledEffective($settings)) {
+        if (! $this->sellsHere($brand, $settings)) {
             return response()->json(['message' => 'Night Market is not available.'], 403);
         }
 
@@ -109,5 +113,11 @@ class NightMarketController extends Controller
         }
 
         return $then($brand, Str::lower($session['email']), $week, $settings);
+    }
+
+    /** ADR-154 PR 5 addendum, point 12: Night Market is Malaysia's (2026-12-16 PR 7 addendum, point 7). */
+    private function sellsHere(Affiliate $brand, ?PlatformSettings $settings = null): bool
+    {
+        return $brand->nightMarketEnabledEffective($settings) && $this->region->region()->sells(RegionalProduct::NightMarket);
     }
 }

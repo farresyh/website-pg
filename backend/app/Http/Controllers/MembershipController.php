@@ -19,15 +19,14 @@ use App\Services\Membership\MembershipWhatsAppReminders;
 use App\Services\Payment\Charge;
 use App\Services\Payment\Chip\FpxBankRedirect;
 use App\Services\Pricing\MembershipPricingService;
-use App\Services\Region\Region;
 use App\Services\Tracking\PurchaseEvent;
 use App\Services\Tracking\TrackingContextRecorder;
 use App\Support\Money;
 use App\Support\StorefrontBrand;
+use App\Support\StorefrontRegion;
 use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -51,6 +50,7 @@ class MembershipController extends Controller
         private readonly StorefrontBrand $brand,
         private readonly MembershipPricingService $membershipPricing,
         private readonly MembershipWhatsAppReminders $whatsAppReminders,
+        private readonly StorefrontRegion $region,
     ) {}
 
     /**
@@ -76,13 +76,13 @@ class MembershipController extends Controller
             return response()->json([]);
         }
 
-        $currency = self::currency();
+        $currency = $this->currency();
         $plans = Cache::store(config('cache.catalog_packages_store'))
             ->tags(['catalog.packages', 'catalog.public.membership.plans'])
             ->remember(
                 "catalog.public.membership.plans.{$currency}",
                 60,
-                fn () => self::pricedPlans($currency)
+                fn () => MembershipPlan::pricedIn($currency)
                     ->map(fn (MembershipPlan $plan) => [
                         'name' => $plan->name,
                         'fee_sen' => $plan->fee_sen,
@@ -109,9 +109,9 @@ class MembershipController extends Controller
 
         $offer = Cache::store(config('cache.catalog_packages_store'))
             ->tags(['catalog.packages', 'catalog.public.membership.offer'])
-            ->remember('catalog.public.membership.offer.'.self::currency().".{$brand->id}", 60, function () use ($subscriptions, $brand) {
-                $currency = self::currency();
-                $plans = self::pricedPlans($currency);
+            ->remember('catalog.public.membership.offer.'.$this->currency().".{$brand->id}", 60, function () use ($subscriptions, $brand) {
+                $currency = $this->currency();
+                $plans = MembershipPlan::pricedIn($currency);
                 $representative = $this->membershipPricing->representativePackage();
 
                 return [
@@ -127,9 +127,15 @@ class MembershipController extends Controller
                             ? $this->membershipPricing->realSavingsPercent($representative, (float) $plan->discount_percent)
                             : null,
                     ])->all(),
-                    'reward' => $this->membershipPricing->rewardPackages($brand->id),
+                    'reward' => $this->membershipPricing->rewardPackages($brand->id, $this->region->region()),
                 ];
             });
+
+        // ADR-154 2026-12-16 PR 7 addendum, point 15: the reward game's prices in the region's
+        // currency, converted after the cache like the catalog's (null while the region is closed).
+        if ($offer['reward'] !== null) {
+            $offer['reward']['packages'] = array_map(fn (array $package) => $this->region->withMoney($package, ['regular_sen']), $offer['reward']['packages']);
+        }
 
         return response()->json([...$offer, 'is_primary_brand' => (bool) $brand->is_primary]);
     }
@@ -231,8 +237,8 @@ class MembershipController extends Controller
         // admin preview and the real guest checkout both use.
         $representativePackage = $this->membershipPricing->representativePackage();
 
-        $currency = self::currency();
-        $plans = self::pricedPlans($currency)
+        $currency = $this->currency();
+        $plans = MembershipPlan::pricedIn($currency)
             ->map(fn (MembershipPlan $plan) => [
                 'id' => $plan->id,
                 'name' => $plan->name,
@@ -277,6 +283,7 @@ class MembershipController extends Controller
                 $request->validated('payment_method'),
                 $request->validated('channel_properties') ?? [],
                 $request->validated('idempotency_key'),
+                $this->region->region(),
             );
         } catch (MembershipAttemptClosedException $e) {
             // ADR-110 2026-10-29: same code the order checkout answers, so the storefront starts afresh.
@@ -302,21 +309,10 @@ class MembershipController extends Controller
         ], 201);
     }
 
-    /**
-     * ADR-154 2026-12-15 PR 5 addendum (5c): the currency the storefront
-     * sells membership in. Malaysia until PR 7 routes /sg and /ph here.
-     */
-    private static function currency(): string
+    /** ADR-154 2026-12-16 PR 7 addendum, point 8: membership sells in the request's region. */
+    private function currency(): string
     {
-        return Region::MY->currency();
-    }
-
-    /** @return Collection<int, MembershipPlan> the plans sold in `$currency` (point 9: no price there, not offered). */
-    private static function pricedPlans(string $currency): Collection
-    {
-        return MembershipPlan::query()->with('prices')->orderBy('id')->get()
-            ->filter(fn (MembershipPlan $plan) => $plan->priceIn($currency) !== null)
-            ->values();
+        return $this->region->currency();
     }
 
     /** @return array{fee_money: array<string, int|string>, quota_money: array<string, int|string>} */

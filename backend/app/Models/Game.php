@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Region\Region;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -160,7 +161,7 @@ class Game extends Model
     public function scopeTracked(Builder $query): Builder
     {
         return $query->where('is_active', true)
-            ->whereNotIn('id', AffiliateGame::hiddenGameIdsFor(Affiliate::primary()->id))
+            ->whereNotIn('id', AffiliateGame::hiddenGameIdsFor(Affiliate::primary()->id, Region::MY))
             ->where('no_index', false);
     }
 

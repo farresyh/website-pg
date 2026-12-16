@@ -11,7 +11,9 @@ use App\Models\Package;
 use App\Models\PaymentMethod;
 use App\Models\PlatformSettings;
 use App\Models\Supplier;
+use App\Services\Payment\Charge;
 use App\Services\Pricing\MembershipPricingService;
+use App\Support\Money;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Laravel\Sanctum\Sanctum;
@@ -141,8 +143,8 @@ class MembershipOfferTest extends TestCase
         $this->getJson('/api/membership/offer')->assertOk()->assertJsonPath('reward', [
             'unit' => 'Diamonds',
             'packages' => [
-                ['amount' => 140, 'regular_sen' => $regular('140 Diamonds')],
-                ['amount' => 70, 'regular_sen' => $regular('70 Diamonds')],
+                ['amount' => 140, 'regular_sen' => $regular('140 Diamonds'), 'regular_money' => Money::json(Charge::myr($regular('140 Diamonds')))],
+                ['amount' => 70, 'regular_sen' => $regular('70 Diamonds'), 'regular_money' => Money::json(Charge::myr($regular('70 Diamonds')))],
             ],
         ]);
     }

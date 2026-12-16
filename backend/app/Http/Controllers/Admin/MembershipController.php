@@ -16,6 +16,7 @@ use App\Services\Membership\MembershipRegionMismatchException;
 use App\Services\Notification\CustomerNotificationService;
 use App\Services\Order\PaymentStatus;
 use App\Services\Payment\Charge;
+use App\Services\Region\Region;
 use App\Support\Money;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -226,6 +227,8 @@ class MembershipController extends Controller
                 (int) $request->user()->id,
                 $request->validated('reason'),
                 $request->validated('idempotency_key'),
+                // Q8: an admin's manual payment is MYR.
+                Region::MY,
             );
         } catch (MembershipRegionMismatchException $e) {
             // ADR-154 2026-12-15 PR 5 addendum, Q8: a manual payment is MYR, so never for a membership active abroad.

@@ -99,7 +99,8 @@ final class MembershipSubscriptionService
         array $channelProperties,
         string $clientIdempotencyKey,
         // ADR-154 2026-12-15 PR 5 addendum, points 8–11: the storefront region subscribed from.
-        Region $region = Region::MY,
+        // Required (2026-12-16 PR 7 addendum, point 3).
+        Region $region,
     ): MembershipCheckoutAttempt {
         // ADR-131 decision 20: the top of initiate(), so its replay, dedup and fresh paths are all covered.
         $this->storefrontBrand->assertPaymentsEnabled();
@@ -331,7 +332,9 @@ final class MembershipSubscriptionService
         // fixfastapp.com lands back on pekangame.space/membership instead.
         // ADR-022 multi-gateway review addendum, decision 8: one return page
         // that asks the server, whatever the gateway reports on the way back.
-        $returnUrl = "{$this->storefrontBrand->url()}/membership?checkout=return";
+        // ADR-154 2026-12-16 PR 7 addendum, point 10: back to the plans of the region subscribed from.
+        $regionPath = Region::from($attempt->region ?? Region::MY->value)->path();
+        $returnUrl = "{$this->storefrontBrand->url()}{$regionPath}/membership?checkout=return";
         unset($channelProperties['success_return_url'], $channelProperties['failure_return_url']);
 
         [$attempt, $payment] = DB::transaction(function () use ($attempt, $channelProperties, $returnUrl) {

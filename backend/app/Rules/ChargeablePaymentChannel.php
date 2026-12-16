@@ -2,8 +2,8 @@
 
 namespace App\Rules;
 
-use App\Services\Payment\PaymentSurface;
 use App\Models\PaymentMethod;
+use App\Services\Payment\PaymentSurface;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 
@@ -15,11 +15,12 @@ use Illuminate\Contracts\Validation\ValidationRule;
  */
 final class ChargeablePaymentChannel implements ValidationRule
 {
-    public function __construct(private readonly PaymentSurface $surface) {}
+    /** @param  string  $currency  the request's region's (ADR-154 2026-12-16 PR 7 addendum, point 3) */
+    public function __construct(private readonly PaymentSurface $surface, private readonly string $currency) {}
 
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
-        if (! is_string($value) || ! PaymentMethod::chargeableForChannel($value, $this->surface)->exists()) {
+        if (! is_string($value) || ! PaymentMethod::chargeableForChannel($value, $this->surface, $this->currency)->exists()) {
             $fail('validation.exists')->translate();
         }
     }
