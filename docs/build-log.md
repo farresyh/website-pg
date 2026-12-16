@@ -3955,3 +3955,31 @@ Checks:
 - The dev DB was migrated with plain `migrate`; the `llm_report_membership_fees` view still reads.
 - Admin: tsc, lint and 31 tests. Storefront: tsc, lint and 124 tests.
 - Left to CI: MySQL rename and concurrency, because Docker was down.
+
+## 2026-12-16 — ADR-154 PR 7a: the region on every storefront request (backend)
+
+PR 7 was stress-tested before any code by three read-only forks (backend, storefront, customer surfaces); the result is the ADR-154 2026-12-16 PR 7 addendum. 7a is its backend half. With no `X-Storefront-Region` header every request is Malaysia, so nothing a customer sees changes until 7b adds the routes.
+
+Built:
+
+- `affiliates.regions` (JSON, foreign codes) and `Affiliate::sellsIn(Region)`: Malaysia always, abroad only for an owned brand that lists the region. Admin → Affiliates has a "Sell abroad" box per region from the enum; a third-party affiliate's list is forced empty, like its other owned-only switches.
+- `StorefrontRegion` (scoped, beside `StorefrontBrand`), set by `ResolveStorefrontBrand` after the brand: a region the brand does not sell in is a coded 404 `unknown_storefront_region`. Malaysia skips the brand lookup.
+- `RegionClosedException` renders itself as a 503 `region_closed`. The catalog, hero slides and the membership offer's reward prices go through `StorefrontRegion::withMoney()`, null while closed. Branding carries `region: {code, currency, open}` and the brand's `regions`, outside its cache.
+- No silent Malaysia: `CheckoutRequest::$region`, `previewTotal()`, `resolveStorefront()`, `scopeOffered()`, `scopeChargeableForChannel()`, `PaymentMethodFeeResolver::resolve()`, `ChargeablePaymentChannel`, `MembershipSubscriptionService::initiate()`, `MembershipFeeService::recordFeePaid()` and `AffiliateGame::hiddenGameIdsFor()` take the region or currency as a required argument. Reseller, wallet, bot, admin and the testing commands pass Malaysia by name.
+- The payment-method list takes its currency from the region (a wallet top-up is MYR); `?currency=` is gone.
+- `Region::sells(RegionalProduct)`: Joki, login top-up, Night Market and the reseller price list are Malaysia's. Asked by `BrandCapabilities`, `hiddenGameIdsFor()` (login games join the hidden set abroad), `EnsureBrandJokiEnabled`, `JokiCheckoutService`, `NightMarketController`, `NightMarketCheckout::offer()` ("Night Market is available in Malaysia only.") and the price list endpoint.
+- `MembershipPlan::pricedIn($currency)` is the one list of plans sold in a currency (membership endpoints, capabilities, the catalog's anchor plan, BuyerPromo).
+- BuyerPromo's membership card works on a foreign order: plans priced in the order's currency, the quota at the order's quote, the threshold in MYR, `*_money` in the order's currency, the link to the region's `/membership`.
+- The idempotency hash carries the region abroad (a Malaysian hash is unchanged). Catalog cache keys carry a foreign region; the hidden-game memo is keyed by brand and region.
+- The membership return URL carries the attempt's region (`Region::path()`); the order status URL stays unprefixed (decision 27).
+
+Gotchas:
+
+- With no header, the middleware first asked the brand whether it sells in Malaysia; a test app with no primary brand then 404'd every catalog call. Malaysia now needs no lookup.
+- `CatalogController` memoised its hidden games on the instance, which Laravel reuses across requests in one test app; keyed by brand and region now.
+
+Checks:
+
+- Backend: full suite 5,039 under a 3G memory config; new `StorefrontRegionTest` (no header, coded 404, owned only, closed region 503 and null prices, SGD catalog, login games and Joki hidden abroad, capabilities, Night Market refusal) and BuyerPromo in SGD.
+- Local server, curl: no header gives `region: MY`; `X-Storefront-Region: SG` on a brand without it is the coded 404, on branding and payment methods.
+- Admin: tsc, lint, tests. Dev DB migrated with plain `migrate`.
