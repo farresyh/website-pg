@@ -28,6 +28,7 @@ use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Membership\MembershipFeeService;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
+use App\Services\Region\Region;
 use App\Services\Voucher\VoucherService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
@@ -157,7 +158,7 @@ class MonthlyAccountingSummaryServiceTest extends TestCase
         $fees = app(MembershipFeeService::class);
         $pay = function (string $at, string $email, int $amount, string $key) use ($fees, $plan) {
             $this->travelTo($at);
-            $fees->recordFeePaid($this->primaryAffiliate()->id, $email, $plan->id, $amount, null, null, $key);
+            $fees->recordFeePaid($this->primaryAffiliate()->id, $email, $plan->id, $amount, null, null, $key, Region::MY);
         };
 
         $pay('2026-08-01 00:00:00', 'early@example.com', 2500, 'idem-august');

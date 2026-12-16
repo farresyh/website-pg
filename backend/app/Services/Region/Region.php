@@ -84,6 +84,18 @@ enum Region: string
         return $this === self::MY ? 0 : $this->stepMinor() - 1;
     }
 
+    /** The storefront's path prefix: '' for Malaysia at the root, '/sg' (decision 27). */
+    public function path(): string
+    {
+        return $this === self::MY ? '' : '/'.strtolower($this->value);
+    }
+
+    /** ADR-154 2026-12-16 PR 7 addendum, point 7: what a region sells. */
+    public function sells(RegionalProduct $product): bool
+    {
+        return $this === self::MY;
+    }
+
     /** @return list<self> the regions sold in another currency. */
     public static function foreign(): array
     {

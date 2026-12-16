@@ -2,9 +2,10 @@
 
 namespace App\Http\Requests\ResellerPortal;
 
-use App\Services\Payment\PaymentSurface;
 use App\Rules\ChargeablePaymentChannel;
 use App\Services\Payment\Chip\FpxBankRedirect;
+use App\Services\Payment\PaymentSurface;
+use App\Services\Region\Region;
 use App\Services\Reseller\ResellerWalletTopupService;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -33,7 +34,8 @@ class TopupRequest extends FormRequest
             'channel_code' => [
                 'required',
                 'string',
-                new ChargeablePaymentChannel(PaymentSurface::ResellerTopup),
+                // ADR-154 decision 5: a wallet top-up is Malaysia's.
+                new ChargeablePaymentChannel(PaymentSurface::ResellerTopup, Region::MY->currency()),
             ],
             // ADR-130: the bank picked on the portal.
             'fpx_bank_code' => FpxBankRedirect::rules(),

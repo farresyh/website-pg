@@ -10,6 +10,7 @@ use App\Services\Pricing\MembershipPricingService;
 use App\Services\Pricing\OrderPricingResolver;
 use App\Services\Pricing\PricingBasis;
 use App\Services\Pricing\PricingService;
+use App\Services\Region\RegionPrice;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use InvalidArgumentException;
 use Tests\TestCase;
@@ -44,7 +45,7 @@ class OrderPricingResolverNightMarketTest extends TestCase
 
     public function test_the_card_price_wins_over_standard(): void
     {
-        $r = $this->resolver()->resolveStorefront(2000, 2300, 15.0, 0.0, null, null, $this->offer());
+        $r = $this->resolver()->resolveStorefront(2000, 2300, 15.0, 0.0, null, null, RegionPrice::malaysia(), $this->offer());
 
         $this->assertSame(PricingBasis::NightMarket, $r->basis);
         $this->assertSame(2075, $r->sellingPriceSen);
@@ -70,7 +71,7 @@ class OrderPricingResolverNightMarketTest extends TestCase
         ]);
 
         // A 100% member discount prices at cost: cheaper than any card (which keeps the floor).
-        $r = $this->resolver()->resolveStorefront(2000, 2300, 15.0, 0.0, null, $membership->id, $this->offer());
+        $r = $this->resolver()->resolveStorefront(2000, 2300, 15.0, 0.0, null, $membership->id, RegionPrice::malaysia(), $this->offer());
 
         $this->assertSame(PricingBasis::Member, $r->basis);
         $this->assertNull($r->nightMarketCardId);
@@ -89,7 +90,7 @@ class OrderPricingResolverNightMarketTest extends TestCase
             'expires_at' => now()->addDays(30),
         ]);
 
-        $r = $this->resolver()->resolveStorefront(2000, 2300, 15.0, 0.0, null, $membership->id, $this->offer(900));
+        $r = $this->resolver()->resolveStorefront(2000, 2300, 15.0, 0.0, null, $membership->id, RegionPrice::malaysia(), $this->offer(900));
 
         $this->assertSame(PricingBasis::NightMarket, $r->basis);
         $this->assertNull($r->membershipId, 'a Night Market order never debits the member quota');
@@ -99,7 +100,7 @@ class OrderPricingResolverNightMarketTest extends TestCase
     public function test_a_package_the_card_cannot_discount_falls_back_to_standard(): void
     {
         // Margin 40 sen: under the RM0.50 minimum saving, so no card price.
-        $r = $this->resolver()->resolveStorefront(2000, 2040, 2.0, 0.0, null, null, $this->offer());
+        $r = $this->resolver()->resolveStorefront(2000, 2040, 2.0, 0.0, null, null, RegionPrice::malaysia(), $this->offer());
 
         $this->assertSame(PricingBasis::Standard, $r->basis);
         $this->assertNull($r->nightMarketCardId);
@@ -108,12 +109,12 @@ class OrderPricingResolverNightMarketTest extends TestCase
     public function test_a_card_is_refused_on_a_brand_with_a_tier_or_its_own_markup(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->resolver()->resolveStorefront(2000, 2300, 15.0, 0.0, 10.0, null, $this->offer());
+        $this->resolver()->resolveStorefront(2000, 2300, 15.0, 0.0, 10.0, null, RegionPrice::malaysia(), $this->offer());
     }
 
     public function test_a_card_is_refused_on_a_brand_with_its_own_markup(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->resolver()->resolveStorefront(2000, 2300, 15.0, 5.0, null, null, $this->offer());
+        $this->resolver()->resolveStorefront(2000, 2300, 15.0, 5.0, null, null, RegionPrice::malaysia(), $this->offer());
     }
 }

@@ -71,9 +71,10 @@ final class OrderPricingResolver
         float $affiliateMarkupPct,
         ?float $tierMarkupPct,
         ?int $membershipId,
-        ?NightMarketOffer $nightMarket = null,
         // ADR-154 2026-12-15 PR 5 addendum, points 7–8: the order's region, for the member's.
-        ?RegionPrice $region = null,
+        // Required (2026-12-16 PR 7 addendum, point 3).
+        RegionPrice $region,
+        ?NightMarketOffer $nightMarket = null,
     ): PricingResolution {
         if ($nightMarket !== null && ($tierMarkupPct !== null || $affiliateMarkupPct != 0.0)) {
             throw new InvalidArgumentException("A Night Market card is for an owned brand's Standard price only; this brand prices with a tier or its own markup (card {$nightMarket->cardId}).");
@@ -86,7 +87,7 @@ final class OrderPricingResolver
             $affiliateMarkupPct,
         );
 
-        $member = $this->resolveMember($membershipId, $costPriceSen, $packageMarkupPercent, $breakdown->sellingPrice, $region ?? RegionPrice::malaysia());
+        $member = $this->resolveMember($membershipId, $costPriceSen, $packageMarkupPercent, $breakdown->sellingPrice, $region);
 
         // ADR-141 decision 14: the lower of the member price (or Standard) and the card wins.
         // A tie keeps the member/Standard price, so the card stays unused.

@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Affiliate\Storefront\UpdateGameVisibilityRequest;
 use App\Models\AffiliateGame;
 use App\Models\Game;
+use App\Services\Region\Region;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -34,7 +35,7 @@ class StorefrontGameController extends Controller
             ->orderBy('name')
             ->get(['id', 'name', 'slug', 'category']);
 
-        $hidden = collect(AffiliateGame::hiddenGameIdsFor($affiliate->id))->flip();
+        $hidden = collect(AffiliateGame::hiddenGameIdsFor($affiliate->id, Region::MY))->flip();
 
         return response()->json([
             'games' => $games->map(fn (Game $g) => [
@@ -81,7 +82,7 @@ class StorefrontGameController extends Controller
     private function wouldHideLastVisibleGame(int $affiliateId, int $gameId): bool
     {
         $activeIds = Game::query()->where('is_active', true)->pluck('id');
-        $visibleIds = $activeIds->diff(AffiliateGame::hiddenGameIdsFor($affiliateId));
+        $visibleIds = $activeIds->diff(AffiliateGame::hiddenGameIdsFor($affiliateId, Region::MY));
 
         return $visibleIds->contains($gameId) && $visibleIds->count() <= 1;
     }

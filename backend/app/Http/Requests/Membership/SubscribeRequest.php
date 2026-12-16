@@ -2,10 +2,11 @@
 
 namespace App\Http\Requests\Membership;
 
-use App\Services\Payment\PaymentSurface;
 use App\Http\Requests\Tracking\TrackingContextRules;
 use App\Rules\ChargeablePaymentChannel;
 use App\Services\Payment\Chip\FpxBankRedirect;
+use App\Services\Payment\PaymentSurface;
+use App\Support\StorefrontRegion;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 
@@ -47,7 +48,7 @@ class SubscribeRequest extends FormRequest
             'payment_method' => [
                 'required',
                 'string',
-                new ChargeablePaymentChannel(PaymentSurface::Membership),
+                new ChargeablePaymentChannel(PaymentSurface::Membership, app(StorefrontRegion::class)->currency()),
             ],
             'idempotency_key' => ['required', 'string', 'max:64'],
             // ADR-130: the bank picked on our page (this request names the channel `payment_method`).

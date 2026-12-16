@@ -114,6 +114,8 @@ class AffiliateController extends Controller
         foreach (self::OWNED_BRAND_SWITCHES as $key) {
             $ownedOnly[$key] = $isOwned && (bool) ($data[$key] ?? false);
         }
+        // ADR-154 decision 2: a region abroad is switched on for an owned brand only.
+        $ownedOnly['regions'] = $isOwned ? array_values($data['regions'] ?? []) : [];
 
         // ADR-061 2026-10-30 addendum decisions 3 and 5: an owned brand has
         // no brand markup and no wholesale tier — it prices as the platform.
@@ -180,6 +182,7 @@ class AffiliateController extends Controller
         foreach (self::OWNED_BRAND_SWITCHES as $key) {
             $ownedOnly[$key] = $isOwned && (array_key_exists($key, $data) ? (bool) $data[$key] : (bool) $affiliate->{$key});
         }
+        $ownedOnly['regions'] = $isOwned ? array_values($data['regions'] ?? $affiliate->regions ?? []) : [];
 
         // ADR-061 2026-10-30 addendum decisions 3 and 4: an owned brand's
         // stored markup is forced to 0, and every admin markup change leaves
@@ -227,7 +230,8 @@ class AffiliateController extends Controller
 
         // ADR-126 decision 1: the storefront's "Joki Rank" menu and /joki read this brand's switch.
         // ADR-141 decision 3: so does Night Market, through the branding capabilities.
-        if ($affiliate->wasChanged(['joki_enabled', 'night_market_enabled'])) {
+        // ADR-154 decision 2: the storefront's region routes read the brand's regions.
+        if ($affiliate->wasChanged(['joki_enabled', 'night_market_enabled', 'regions'])) {
             NextRevalidation::purge();
         }
 
@@ -610,6 +614,7 @@ class AffiliateController extends Controller
             'membership_enabled' => (bool) $affiliate->membership_enabled,
             'joki_enabled' => (bool) $affiliate->joki_enabled,
             'night_market_enabled' => (bool) $affiliate->night_market_enabled,
+            'regions' => $affiliate->regions ?? [],
             // ADR-080 decision 4: the admin form warns before Membership
             // is turned off on a brand that still has active members.
             'active_membership_count' => (int) ($affiliate->active_membership_count ?? 0),

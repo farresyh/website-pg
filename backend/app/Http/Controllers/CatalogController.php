@@ -16,9 +16,10 @@ use App\Services\Membership\MembershipSessionTokenService;
 use App\Services\Membership\MembershipStatus;
 use App\Services\Pricing\MembershipPricingService;
 use App\Services\Pricing\PricingService;
-use App\Services\Region\RegionPrice;
+use App\Services\Region\Region;
 use App\Services\Reseller\ResellerCatalogService;
 use App\Support\StorefrontBrand;
+use App\Support\StorefrontRegion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -56,6 +57,8 @@ class CatalogController extends Controller
         private readonly MembershipSessionTokenService $membershipSessionTokens,
         private readonly StorefrontBrand $storefrontBrand,
         private readonly PackageAvailability $availability,
+        // ADR-154 2026-12-16 PR 7 addendum: the region prices and hides per request.
+        private readonly StorefrontRegion $region,
     ) {}
 
     public function index(): JsonResponse
@@ -67,7 +70,7 @@ class CatalogController extends Controller
         $brandId = $this->storefrontBrand->get()->id;
 
         $games = Cache::tags(['catalog.index', "catalog.index.brand.{$brandId}"])->remember(
-            self::indexCacheKey($brandId),
+            self::indexCacheKey($brandId, $this->region->region()),
             self::CACHE_TTL_SECONDS,
             function () {
                 $games = Game::query()
@@ -84,10 +87,8 @@ class CatalogController extends Controller
             },
         );
 
-        // ADR-154 2026-12-14 4c addendum, decision 3: money objects after the cache (MY until PR 7).
-        $region = RegionPrice::malaysia();
-
-        return response()->json(array_map(fn (array $game) => $region->withMoney($game, ['price_from_sen']), $games));
+        // ADR-154 2026-12-14 4c addendum, decision 3: money objects after the cache, in the request's region.
+        return response()->json(array_map(fn (array $game) => $this->region->withMoney($game, ['price_from_sen']), $games));
     }
 
     public function show(string $slug): JsonResponse
@@ -129,12 +130,15 @@ class CatalogController extends Controller
         $memberPlan = $membership?->membershipPlan;
         // ADR-027 2026-12-07 addendum, decision 4: the visitor's anchor is the
         // best tier within its full quota; a member's is their own remaining quota.
-        $anchorPlan = $memberPlan ?? ($membershipEnabled ? MembershipPlan::query()->orderByDesc('discount_percent')->first() : null);
-        $region = RegionPrice::malaysia();
-        // The same quota rule checkout prices with (`RegionPrice::memberQuotaInMyr()`).
+        // ADR-154 2026-12-16 PR 7 addendum, point 8: the anchor is a plan sold in this region.
+        $anchorPlan = $memberPlan ?? ($membershipEnabled ? MembershipPlan::pricedIn($this->region->currency())->sortByDesc('discount_percent')->first() : null);
+        // The same quota rule checkout prices with (`RegionPrice::memberQuotaInMyr()`);
+        // a closed region shows no price, so no member price either.
+        $price = $this->region->isOpen() ? $this->region->price() : null;
         $quotaSen = match (true) {
-            $membership !== null => $region->memberQuotaInMyr($membership),
-            $anchorPlan !== null => $region->planQuotaInMyr($anchorPlan),
+            $price === null => null,
+            $membership !== null => $price->memberQuotaInMyr($membership),
+            $anchorPlan !== null => $price->planQuotaInMyr($anchorPlan),
             default => null,
         };
 
@@ -144,7 +148,7 @@ class CatalogController extends Controller
             // whole catalog.
             ->tags(['catalog.packages', "catalog.packages.game.{$game->id}", "catalog.packages.brand.{$affiliate->id}"])
             ->remember(
-                self::packagesCacheKey($game->id, $memberPlan?->id, $affiliate->id),
+                self::packagesCacheKey($game->id, $memberPlan?->id, $affiliate->id, $this->region->region()),
                 self::CACHE_TTL_SECONDS,
                 // The caller's own tier when this request carried a valid
                 // membership session token; otherwise the anonymous "best
@@ -163,7 +167,7 @@ class CatalogController extends Controller
             );
 
         return response()->json(array_map(
-            fn (array $package) => $region->withMoney($this->withinQuota($package, $quotaSen), ['selling_price_sen', 'member_price_sen']),
+            fn (array $package) => $this->region->withMoney($this->withinQuota($package, $quotaSen), ['selling_price_sen', 'member_price_sen']),
             $packages,
         ));
     }
@@ -246,14 +250,18 @@ class CatalogController extends Controller
      *
      * @var list<int>|null
      */
-    private ?array $hiddenGameIds = null;
+    /** @var array<string, list<int>> per brand and region, so a reused controller never carries one into the next */
+    private array $hiddenGameIds = [];
 
     /**
      * @return list<int>
      */
     private function hiddenGameIds(): array
     {
-        return $this->hiddenGameIds ??= AffiliateGame::hiddenGameIdsFor($this->storefrontBrand->get()->id);
+        $brandId = $this->storefrontBrand->get()->id;
+        $region = $this->region->region();
+
+        return $this->hiddenGameIds["{$brandId}.{$region->value}"] ??= AffiliateGame::hiddenGameIdsFor($brandId, $region);
     }
 
     /**
@@ -569,15 +577,21 @@ class CatalogController extends Controller
         self::forgetIndexCache($brandId);
     }
 
-    private static function indexCacheKey(int $brandId): string
+    /** The region is in the key: it hides games (login top-up) and picks the anchor plan. Malaysia keeps its key. */
+    private static function indexCacheKey(int $brandId, Region $region): string
     {
-        return "catalog.public.games.index.brand.{$brandId}";
+        return "catalog.public.games.index.brand.{$brandId}".self::regionSuffix($region);
     }
 
-    private static function packagesCacheKey(int $gameId, ?int $membershipPlanId, int $brandId): string
+    private static function packagesCacheKey(int $gameId, ?int $membershipPlanId, int $brandId, Region $region): string
     {
-        $key = "catalog.public.games.{$gameId}.brand.{$brandId}.packages";
+        $key = "catalog.public.games.{$gameId}.brand.{$brandId}.packages".self::regionSuffix($region);
 
         return $membershipPlanId !== null ? "{$key}.tier.{$membershipPlanId}" : $key;
+    }
+
+    private static function regionSuffix(Region $region): string
+    {
+        return $region === Region::MY ? '' : '.region.'.$region->value;
     }
 }

@@ -93,8 +93,8 @@ final class CheckoutService
             $request->affiliateMarkupPct,
             $request->tierMarkupPct,
             $request->memberPricingApplies ? $request->membershipId : null,
-            self::nightMarketIn($region, $request->nightMarket),
             $region,
+            self::nightMarketIn($region, $request->nightMarket),
         );
 
         [$promo, $pricing] = $this->applyPromo($request->promoCode, $request->promoCustomer, $request->affiliateId, $listed);
@@ -691,6 +691,8 @@ final class CheckoutService
         string $customerEmail,
         // ADR-116 2026-12-13 addendum: the number as read, only to match a voucher's owner.
         ?string $customerPhoneMsisdn,
+        // Required: no Malaysian default (2026-12-16 PR 7 addendum, point 3).
+        Region $region,
         ?float $tierMarkupPct = null,
         ?int $affiliateId = null,
         // ADR-126 decision 8: a joki review total, priced as its checkout will be.
@@ -700,7 +702,6 @@ final class CheckoutService
         ?PromoCustomer $promoCustomer = null,
         // ADR-141: the card checkout will price with, so the preview matches it.
         ?NightMarketOffer $nightMarket = null,
-        Region $region = Region::MY,
     ): CheckoutTotalPreview {
         $regionPrice = RegionPrice::at($region, now());
 
@@ -711,8 +712,8 @@ final class CheckoutService
             $affiliateMarkupPct,
             $tierMarkupPct,
             $membershipId,
-            self::nightMarketIn($regionPrice, $nightMarket),
             $regionPrice,
+            self::nightMarketIn($regionPrice, $nightMarket),
         );
 
         [, $pricing] = $this->applyPromo($promoCode, $promoCustomer, $affiliateId, $listed);

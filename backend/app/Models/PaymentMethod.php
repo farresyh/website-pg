@@ -72,7 +72,7 @@ class PaymentMethod extends Model
      * offer from different sets. ADR-022 2026-12-04 addendum, decision 14:
      * always for one surface.
      */
-    public function scopeOffered(Builder $query, PaymentSurface $surface, string $currency = 'MYR'): Builder
+    public function scopeOffered(Builder $query, PaymentSurface $surface, string $currency): Builder
     {
         // Groups in PaymentCategory's display order (ADR-022 2026-12-11 PayLater addendum, decision 10).
         // ADR-154 2026-12-14 addendum, decision 4: one currency's methods. Reseller top-ups stay MYR;
@@ -178,7 +178,7 @@ class PaymentMethod extends Model
     }
 
     /** The same lookup for a new charge: only a method active and offered on that surface may take one. */
-    public function scopeChargeableForChannel(Builder $query, string $channelCode, PaymentSurface $surface, string $currency = 'MYR'): Builder
+    public function scopeChargeableForChannel(Builder $query, string $channelCode, PaymentSurface $surface, string $currency): Builder
     {
         // ADR-154 2026-12-14 addendum, decision 4: a method is chargeable only in its own currency.
         return $query->forChannel($channelCode)->where('is_active', true)->where($surface->column(), true)->where('currency', $currency)->showableOn($surface);

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -48,6 +49,20 @@ class MembershipPlan extends Model
         $price = $this->prices->firstWhere('currency', $currency);
 
         return $price === null ? null : ['fee_minor' => $price->fee_minor, 'quota_minor' => $price->quota_minor];
+    }
+
+    /**
+     * The plans sold in `$currency` (PR 5 addendum, point 9: no price there, not
+     * offered). The one list the membership endpoints, the brand's capabilities
+     * and the catalog's anchor plan read (2026-12-16 PR 7 addendum, point 8).
+     *
+     * @return Collection<int, self>
+     */
+    public static function pricedIn(string $currency): Collection
+    {
+        return static::query()->with('prices')->orderBy('id')->get()
+            ->filter(fn (self $plan) => $plan->priceIn($currency) !== null)
+            ->values();
     }
 
     public function memberships(): HasMany

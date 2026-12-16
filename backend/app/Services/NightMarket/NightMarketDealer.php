@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\Package;
 use App\Services\Catalog\PackageAvailability;
 use App\Services\Order\DeliveryStatus;
+use App\Services\Region\Region;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -255,7 +256,7 @@ final class NightMarketDealer
         $games = Game::query()
             ->where('is_active', true)
             ->notJoki()
-            ->whereNotIn('id', AffiliateGame::hiddenGameIdsFor($brand->id))
+            ->whereNotIn('id', AffiliateGame::hiddenGameIdsFor($brand->id, Region::MY))
             ->when($gameIds !== null, fn (Builder $q) => $q->whereKey($gameIds))
             ->with(['packages' => fn ($q) => $q->where('is_active', true)])
             ->get()

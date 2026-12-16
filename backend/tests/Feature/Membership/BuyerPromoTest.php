@@ -87,6 +87,10 @@ class BuyerPromoTest extends TestCase
                 'member_price_sen' => 2090,
                 'saving_sen' => 210,
                 'typical_saving_percent' => null,
+                // ADR-154 2026-12-16 PR 7 addendum, point 9: the same amounts in the order's currency.
+                'fee_from_money' => ['minor' => 690, 'currency' => 'MYR', 'display' => 'RM6.90'],
+                'member_price_money' => ['minor' => 2090, 'currency' => 'MYR', 'display' => 'RM20.90'],
+                'saving_money' => ['minor' => 210, 'currency' => 'MYR', 'display' => 'RM2.10'],
             ],
             'night_market' => ['open' => false, 'opens_at' => '2026-12-11T12:00:00.000000Z'],
         ], $this->promo($this->order()));

@@ -7,6 +7,7 @@ use App\Models\AffiliateGame;
 use App\Models\Order;
 use App\Models\Package;
 use App\Models\PlatformSettings;
+use App\Services\Region\Region;
 
 /**
  * ADR-027 decision 5, narrowed by its 2026-08-29 addendum decision 16:
@@ -136,10 +137,10 @@ final class MembershipPricingService
      *
      * @return array{unit: string, packages: list<array{amount: int, regular_sen: int}>}|null
      */
-    public function rewardPackages(int $brandId): ?array
+    public function rewardPackages(int $brandId, Region $region): ?array
     {
         $gameId = PlatformSettings::current()->membership_reward_game_id;
-        if ($gameId === null || in_array($gameId, AffiliateGame::hiddenGameIdsFor($brandId), true)) {
+        if ($gameId === null || in_array($gameId, AffiliateGame::hiddenGameIdsFor($brandId, $region), true)) {
             return null;
         }
 

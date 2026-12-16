@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Region\RegionalProduct;
 use App\Services\Reseller\PublicResellerPriceListService;
 use App\Support\StorefrontBrand;
+use App\Support\StorefrontRegion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -25,11 +27,13 @@ class PublicResellerPriceListController extends Controller
     public function __construct(
         private readonly StorefrontBrand $brand,
         private readonly PublicResellerPriceListService $service,
+        private readonly StorefrontRegion $region,
     ) {}
 
     public function index(Request $request): JsonResponse
     {
-        if (! $this->brand->get()->is_owned) {
+        // ADR-154 decision 5: the reseller price list is Malaysia's (2026-12-16 PR 7 addendum, point 7).
+        if (! $this->brand->get()->is_owned || ! $this->region->region()->sells(RegionalProduct::ResellerPriceList)) {
             // Same empty-array-means-off contract as MembershipController::
             // plans() — no 404 special case, the frontend just renders
             // "no page" for this shape.

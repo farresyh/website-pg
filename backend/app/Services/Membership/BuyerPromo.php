@@ -10,8 +10,13 @@ use App\Models\Package;
 use App\Models\PlatformSettings;
 use App\Services\NightMarket\NightMarketWeek;
 use App\Services\Order\PaymentStatus;
+use App\Services\Payment\Charge;
 use App\Services\Pricing\MembershipPricingService;
 use App\Services\Pricing\PricingBasis;
+use App\Services\Region\Region;
+use App\Services\Region\RegionalProduct;
+use App\Services\Region\RegionPrice;
+use App\Support\Money;
 
 /**
  * ADR-055 2026-12-08 addendum (PRD §16 item 150): Membership and Night
@@ -19,6 +24,11 @@ use App\Services\Pricing\PricingBasis;
  * decides who is eligible and what they would have saved; the order status
  * page, the payment receipt email and the WhatsApp delivered receipt all
  * read it. Only the saving is shown, never cost or margin.
+ *
+ * A foreign order (ADR-154 2026-12-16 PR 7 addendum, point 9) is judged on
+ * the order itself: the plans priced in its currency, the quota at its own
+ * quote, the threshold in MYR; the amounts are shown in its currency
+ * (`*_money`). Night Market is Malaysia's.
  */
 final class BuyerPromo
 {
@@ -26,7 +36,7 @@ final class BuyerPromo
 
     /**
      * @return array{
-     *     membership: array{plan_name: string, fee_from_sen: int, member_price_sen: ?int, saving_sen: ?int, typical_saving_percent: ?float}|null,
+     *     membership: array{plan_name: string, fee_from_sen: int, member_price_sen: ?int, saving_sen: ?int, typical_saving_percent: ?float, fee_from_money: array<string, int|string>, member_price_money: ?array<string, int|string>, saving_money: ?array<string, int|string>}|null,
      *     night_market: array{open: bool, opens_at: ?string}|null,
      * }|null
      */
@@ -38,12 +48,11 @@ final class BuyerPromo
             || $order->pricing_basis !== PricingBasis::Standard
             || $order->wallet_reseller_id !== null
             || $order->is_test
-            || $order->payment_status !== PaymentStatus::Paid
-            // Both cards are Malaysia's: Night Market by ADR-154's PR 5 addendum,
-            // point 12; membership until PR 7 prices it abroad (PR 7-prep B4).
-            || $order->isForeign()) {
+            || $order->payment_status !== PaymentStatus::Paid) {
             return null;
         }
+
+        $region = Region::from($order->region ?? Region::MY->value);
 
         // Brand, game and package are read fresh: callers eager-load them
         // with a few columns only (`affiliate:id,is_owned`, `game:id,name`),
@@ -53,7 +62,8 @@ final class BuyerPromo
         $membership = $brand !== null && $brand->membershipEnabledEffective($settings) && $game?->memberPricingApplies()
             ? $this->membership($order, (int) $settings->buyer_promo_min_saving_sen)
             : null;
-        $nightMarket = $brand !== null && $brand->nightMarketEnabledEffective($settings) ? $this->nightMarket() : null;
+        // ADR-154 PR 5 addendum, point 12: Night Market is Malaysia's.
+        $nightMarket = $brand !== null && $brand->nightMarketEnabledEffective($settings) && $region->sells(RegionalProduct::NightMarket) ? $this->nightMarket() : null;
 
         return $membership === null && $nightMarket === null ? null : ['membership' => $membership, 'night_market' => $nightMarket];
     }
@@ -76,9 +86,11 @@ final class BuyerPromo
 
         $origin = rtrim($origin, '/');
         $member = $promo['membership'];
+        // The membership page of the region the order was bought in (2026-12-16 PR 7 addendum, point 10).
+        $membershipUrl = $origin.Region::from($order->region ?? Region::MY->value)->path().'/membership';
 
-        if ($member !== null && $member['saving_sen'] !== null) {
-            return ['title' => 'Membership', 'text' => "A {$member['plan_name']} member pays ".self::rm($member['member_price_sen']).' for this order, saving '.self::rm($member['saving_sen']).'.', 'url' => "{$origin}/membership"];
+        if ($member !== null && $member['saving_money'] !== null) {
+            return ['title' => 'Membership', 'text' => "A {$member['plan_name']} member pays {$member['member_price_money']['display']} for this order, saving {$member['saving_money']['display']}.", 'url' => $membershipUrl];
         }
 
         if ($promo['night_market'] !== null) {
@@ -86,24 +98,26 @@ final class BuyerPromo
         }
 
         if ($member !== null && $member['typical_saving_percent'] !== null) {
-            return ['title' => 'Membership', 'text' => "Members save about {$member['typical_saving_percent']}% on a typical top-up.", 'url' => "{$origin}/membership"];
+            return ['title' => 'Membership', 'text' => "Members save about {$member['typical_saving_percent']}% on a typical top-up.", 'url' => $membershipUrl];
         }
 
         return null;
     }
 
-    /** @return array{plan_name: string, fee_from_sen: int, member_price_sen: ?int, saving_sen: ?int, typical_saving_percent: ?float}|null */
+    /** @return array<string, mixed>|null the shape `forOrder()` documents */
     private function membership(Order $order, int $minSavingSen): ?array
     {
-        $plans = once(fn () => MembershipPlan::query()->get(['name', 'fee_sen', 'quota_sen', 'discount_percent'])->all());
+        $currency = $order->currency ?? Region::MY->currency();
+        $plans = MembershipPlan::pricedIn($currency);
 
-        if ($plans === []) {
+        if ($plans->isEmpty()) {
             return null;
         }
 
         // ADR-055 decision 2: the top tier, by discount, never by name.
-        $top = collect($plans)->sortByDesc(fn ($plan) => (float) $plan->discount_percent)->first();
+        $top = $plans->sortByDesc(fn (MembershipPlan $plan) => (float) $plan->discount_percent)->first();
         $discount = (float) $top->discount_percent;
+        $price = RegionPrice::ofOrder($order);
 
         // Checkout prices a member from the package's own markup (combo
         // included); a Standard order keeps no markup snapshot of its own.
@@ -117,7 +131,7 @@ final class BuyerPromo
             $quote = $this->pricing->priceWithinQuota(
                 $paidSen,
                 $this->pricing->calculateMemberPrice($order->cost_price, (float) $markup, $discount),
-                (int) $top->quota_sen,
+                (int) $price->planQuotaInMyr($top),
             );
 
             if ($quote !== null && $paidSen - $quote['price_sen'] >= max(1, $minSavingSen)) {
@@ -132,12 +146,28 @@ final class BuyerPromo
             return null;
         }
 
+        // Shown in the order's currency: the member price at the order's own
+        // quote, the saving against what this order charged for the package.
+        $charged = $order->chargeMoney();
+        $memberLocal = $memberPriceSen === null ? null : $price->convert($memberPriceSen);
+        $savingLocal = $memberLocal === null ? null : $charged['selling']->minor - $charged['promo']->minor - $memberLocal;
+        if ($savingLocal !== null && $savingLocal <= 0) {
+            [$memberPriceSen, $saving, $memberLocal, $savingLocal] = [null, null, null, null];
+            $typical = $this->typicalSavingPercent($discount);
+            if ($typical === null) {
+                return null;
+            }
+        }
+
         return [
             'plan_name' => $top->name,
-            'fee_from_sen' => (int) collect($plans)->min('fee_sen'),
+            'fee_from_sen' => (int) $plans->min('fee_sen'),
             'member_price_sen' => $memberPriceSen,
             'saving_sen' => $saving,
             'typical_saving_percent' => $typical,
+            'fee_from_money' => Money::json(new Charge($currency, (int) $plans->min(fn (MembershipPlan $plan) => $plan->priceIn($currency)['fee_minor']))),
+            'member_price_money' => $memberLocal === null ? null : Money::json(new Charge($currency, $memberLocal)),
+            'saving_money' => $savingLocal === null ? null : Money::json(new Charge($currency, $savingLocal)),
         ];
     }
 
@@ -159,10 +189,5 @@ final class BuyerPromo
         $open = NightMarketWeek::openKey(now()) !== null;
 
         return ['open' => $open, 'opens_at' => $open ? null : NightMarketWeek::opensAt(now())->toISOString()];
-    }
-
-    private static function rm(int $sen): string
-    {
-        return 'RM'.number_format($sen / 100, 2);
     }
 }

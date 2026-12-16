@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Services\Affiliate\AffiliateDomainStatus;
 use App\Services\Affiliate\AffiliateStatus;
 use App\Services\Auth\AccountOwnerType;
+use App\Services\Region\Region;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
@@ -38,6 +39,7 @@ class Affiliate extends Model
         'membership_enabled',
         'joki_enabled',
         'night_market_enabled',
+        'regions',
         'notes',
         // The bank fields are deliberately not fillable: their one writer is
         // AffiliateBankDetailsService, which records every change and tells
@@ -63,6 +65,7 @@ class Affiliate extends Model
         'membership_enabled' => 'boolean',
         'joki_enabled' => 'boolean',
         'night_market_enabled' => 'boolean',
+        'regions' => 'array',
     ];
 
     public function orders(): HasMany
@@ -274,6 +277,17 @@ class Affiliate extends Model
     public function nightMarketEnabledEffective(?PlatformSettings $settings = null): bool
     {
         return $this->is_owned && $this->night_market_enabled && ($settings ?? PlatformSettings::current())->night_market_enabled;
+    }
+
+    /**
+     * ADR-154 decision 2 (2026-12-16 PR 7 addendum, point 2): the one rule for
+     * where this brand sells. Malaysia always; a foreign region only for an
+     * owned brand an admin switched it on for.
+     */
+    public function sellsIn(Region $region): bool
+    {
+        return $region === Region::MY
+            || ($this->is_owned && in_array($region->value, $this->regions ?? [], true));
     }
 
     public function membershipEnabledEffective(?PlatformSettings $settings = null): bool

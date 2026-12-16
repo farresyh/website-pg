@@ -31,7 +31,7 @@ class PaymentMethodFeeResolverTest extends TestCase
         $this->paymentMethod();
         $resolver = app(PaymentMethodFeeResolver::class);
 
-        $fee = $resolver->resolve('CARDS', PaymentSurface::Storefront);
+        $fee = $resolver->resolve('CARDS', PaymentSurface::Storefront, 'MYR');
 
         $this->assertSame(1.9, $fee->percentageRate);
         $this->assertSame(90, $fee->flatFeeMinor);
@@ -48,7 +48,7 @@ class PaymentMethodFeeResolverTest extends TestCase
         ]);
         $resolver = app(PaymentMethodFeeResolver::class);
 
-        $fee = $resolver->resolve('AMBANK_FPX', PaymentSurface::Storefront);
+        $fee = $resolver->resolve('AMBANK_FPX', PaymentSurface::Storefront, 'MYR');
 
         $this->assertSame(0.0, $fee->percentageRate);
         $this->assertSame(210, $fee->flatFeeMinor);
@@ -60,7 +60,7 @@ class PaymentMethodFeeResolverTest extends TestCase
 
         $this->expectException(\RuntimeException::class);
 
-        $resolver->resolve('BITCOIN', PaymentSurface::Storefront);
+        $resolver->resolve('BITCOIN', PaymentSurface::Storefront, 'MYR');
     }
 
     public function test_throws_for_an_inactive_channel(): void
@@ -70,7 +70,7 @@ class PaymentMethodFeeResolverTest extends TestCase
 
         $this->expectException(\RuntimeException::class);
 
-        $resolver->resolve('GRABPAY', PaymentSurface::Storefront);
+        $resolver->resolve('GRABPAY', PaymentSurface::Storefront, 'MYR');
     }
 
     /** PRD §16 item 180: a pending payment still resolves its switched-off method; a new charge does not. */
@@ -80,8 +80,8 @@ class PaymentMethodFeeResolverTest extends TestCase
         $this->paymentMethod(['channel_code' => 'GRABPAY', 'category' => 'ewallet', 'is_active' => false]);
 
         $this->assertSame('chip', PaymentMethod::forChannel('GRABPAY')->value('gateway'));
-        $this->assertNull(PaymentMethod::chargeableForChannel('GRABPAY', PaymentSurface::Storefront)->first());
-        $this->assertSame('CARDS', PaymentMethod::chargeableForChannel('CARDS', PaymentSurface::Storefront)->value('channel_code'));
+        $this->assertNull(PaymentMethod::chargeableForChannel('GRABPAY', PaymentSurface::Storefront, 'MYR')->first());
+        $this->assertSame('CARDS', PaymentMethod::chargeableForChannel('CARDS', PaymentSurface::Storefront, 'MYR')->value('channel_code'));
     }
 
     /** ADR-022 2026-12-04 addendum, decision 14: a method not offered on a surface takes no charge there. */
@@ -89,13 +89,13 @@ class PaymentMethodFeeResolverTest extends TestCase
     {
         $this->paymentMethod(['offered_reseller_topup' => false]);
 
-        $this->assertNotNull(PaymentMethod::chargeableForChannel('CARDS', PaymentSurface::Storefront)->first());
-        $this->assertNotNull(PaymentMethod::chargeableForChannel('CARDS', PaymentSurface::Membership)->first());
-        $this->assertNull(PaymentMethod::chargeableForChannel('CARDS', PaymentSurface::ResellerTopup)->first());
-        $this->assertNull(PaymentMethod::query()->offered(PaymentSurface::ResellerTopup)->first());
+        $this->assertNotNull(PaymentMethod::chargeableForChannel('CARDS', PaymentSurface::Storefront, 'MYR')->first());
+        $this->assertNotNull(PaymentMethod::chargeableForChannel('CARDS', PaymentSurface::Membership, 'MYR')->first());
+        $this->assertNull(PaymentMethod::chargeableForChannel('CARDS', PaymentSurface::ResellerTopup, 'MYR')->first());
+        $this->assertNull(PaymentMethod::query()->offered(PaymentSurface::ResellerTopup, 'MYR')->first());
 
         $this->expectException(\RuntimeException::class);
-        app(PaymentMethodFeeResolver::class)->resolve('CARDS', PaymentSurface::ResellerTopup);
+        app(PaymentMethodFeeResolver::class)->resolve('CARDS', PaymentSurface::ResellerTopup, 'MYR');
     }
 
     /**
@@ -133,8 +133,8 @@ class PaymentMethodFeeResolverTest extends TestCase
         $this->paymentMethod(['channel_code' => 'tng_b', 'category' => 'ewallet', 'gateway' => 'curlec', 'method_key' => 'tng_curlec']);
         $resolver = app(PaymentMethodFeeResolver::class);
 
-        $this->assertSame(FeeRounding::HalfUp, $resolver->resolve('CARDS', PaymentSurface::Storefront)->rounding);
-        $this->assertSame(FeeRounding::Down, $resolver->resolve('tng_a', PaymentSurface::Storefront)->rounding);
-        $this->assertSame(FeeRounding::Up, $resolver->resolve('tng_b', PaymentSurface::Storefront)->rounding);
+        $this->assertSame(FeeRounding::HalfUp, $resolver->resolve('CARDS', PaymentSurface::Storefront, 'MYR')->rounding);
+        $this->assertSame(FeeRounding::Down, $resolver->resolve('tng_a', PaymentSurface::Storefront, 'MYR')->rounding);
+        $this->assertSame(FeeRounding::Up, $resolver->resolve('tng_b', PaymentSurface::Storefront, 'MYR')->rounding);
     }
 }
