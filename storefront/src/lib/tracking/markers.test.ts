@@ -47,10 +47,10 @@ test("a stale marker is not claimed and is pruned on the next checkout", () => {
 
 test("the fixed membership key is replaced by a new subscription after a sent one", () => {
   const store = memoryStore();
-  markCheckout(store, "membership", "membership", null, 1000, { ref: "MS-1", valueRm: 20, name: "Gold" });
+  markCheckout(store, "membership", "membership", null, 1000, { ref: "MS-1", value: 20, currency: "MYR", name: "Gold" });
   claimPurchase(store, "membership", 2000);
-  markCheckout(store, "membership", "membership", null, 3000, { ref: "MS-2", valueRm: 35, name: "Platinum" });
-  assert.deepEqual(claimPurchase(store, "membership", 4000)?.detail, { ref: "MS-2", valueRm: 35, name: "Platinum" });
+  markCheckout(store, "membership", "membership", null, 3000, { ref: "MS-2", value: 35, currency: "MYR", name: "Platinum" });
+  assert.deepEqual(claimPurchase(store, "membership", 4000)?.detail, { ref: "MS-2", value: 35, currency: "MYR", name: "Platinum" });
 });
 
 test("blocked storage never throws into checkout", () => {

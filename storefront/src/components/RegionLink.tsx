@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useMemo, type ComponentProps } from "react";
 import { useSiteConfig } from "@/context/SiteConfigContext";
+import type { Branding } from "@/lib/branding";
 import { regionHref, splitRegionPath, type RegionCode } from "@/lib/region";
 
 /**
@@ -15,7 +16,7 @@ import { regionHref, splitRegionPath, type RegionCode } from "@/lib/region";
  * never `usePathname()`: after the proxy's rewrite the server sees `/membership`
  * and the browser `/sg/membership`.
  */
-export function useRegion(): { code: RegionCode; currency: string; open: boolean } {
+export function useRegion(): Branding["region"] {
   return useSiteConfig().branding.region;
 }
 

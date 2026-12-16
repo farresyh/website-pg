@@ -3,7 +3,7 @@
 import { SecurePaymentNote } from "@/components/payment/PaymentMarks";
 import type { JokiSelection } from "@/lib/joki";
 import { useEffect, useRef, useState } from "react";
-import RegionLink from "@/components/RegionLink";
+import RegionLink, { useRegion } from "@/components/RegionLink";
 import { ArrowRight, Crown, X } from "@phosphor-icons/react/dist/ssr";
 import Button from "@/components/ui/Button";
 import PhoneInput from "@/components/ui/PhoneInput";
@@ -13,7 +13,7 @@ import { previewVoucher, type VoucherPreviewResult } from "@/lib/vouchers";
 import { rememberedPromoCode } from "@/lib/promo";
 import type { CheckoutTotalPreview } from "@/lib/checkout";
 import type { Game, GamePackage } from "@/lib/catalog";
-import { formatIn, formatMoney, toMinor } from "@/lib/money";
+import { formatIn, type Money } from "@/lib/money";
 
 interface ReviewModalProps {
   open: boolean;
@@ -45,11 +45,11 @@ interface ReviewModalProps {
   /** ADR-055 second touchpoint (design preview) — same `showMembershipUpsell` gate OrderForm already computes for the sidebar card: false/omitted hides the strip entirely (no plans, or the visitor is already on the top tier). */
   showMembershipUpsell?: boolean;
   /** The top tier's member price for this package, RM — same value the sidebar card promotes. */
-  topTierMemberPriceRm?: number | null;
+  topTierMemberPrice?: Money | null;
   /** 2026-09-20 quota transparency: true once we know this visitor is a signed-in member (any tier). */
   isMember?: boolean;
   /** The member's remaining monthly quota, RM — says before "Confirm & Pay" where a partial member discount stops. */
-  quotaRemainingRm?: number | null;
+  quotaRemaining?: Money | null;
   /** ADR-126: a joki order's climb — the voucher preview prices it like checkout. */
   joki?: JokiSelection;
   /** ADR-118: the applied KOL promo code (OrderForm's totals preview validates it), its refusal, and the setter. Omitted on the joki form: no promo there (V2). */
@@ -108,9 +108,9 @@ export default function ReviewModal({
   onConfirm,
   onVoucherChange,
   showMembershipUpsell = false,
-  topTierMemberPriceRm = null,
+  topTierMemberPrice = null,
   isMember = false,
-  quotaRemainingRm = null,
+  quotaRemaining = null,
   joki,
   promoCode = null,
   previewFailed = false,
@@ -120,6 +120,7 @@ export default function ReviewModal({
   promoServerId = "",
   nightMarket = false,
 }: ReviewModalProps) {
+  const region = useRegion();
   const [tcChecked, setTcChecked] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
 
@@ -313,7 +314,7 @@ export default function ReviewModal({
     onVoucherChange(null);
   }
 
-  // Bug fix, 2026-08-30: only trust `memberPriceRm` as the real payable
+  // Bug fix, 2026-08-30: only trust `memberPrice` as the real payable
   // total when the backend flagged it as personalized to this logged-in
   // member's own tier (CatalogController::publicPackage()) — otherwise
   // it's the anonymous "best tier" anchor and would misstate what a
@@ -359,8 +360,8 @@ export default function ReviewModal({
   // ADR-027 2026-12-07 addendum: a member price above the remaining quota is
   // a partial one (a full one never exceeds it), so say where it stops.
   const memberPriceStopsAtQuota =
-    chargedAsMember && promoCode === null && preview !== null && quotaRemainingRm != null
-      && packagePrice > toMinor(quotaRemainingRm);
+    chargedAsMember && promoCode === null && preview !== null && quotaRemaining != null
+      && packagePrice > quotaRemaining.minor;
   const voucherDiscount = preview ? preview.voucher_discount_money.minor : fallbackDiscount;
   // ADR-118 V4: the customer sees the RM saved, never the percentage.
   const promoSaved = preview && promoCode ? preview.promo_discount_money.minor : 0;
@@ -463,7 +464,9 @@ export default function ReviewModal({
               required
             />
             <p className="mt-1.5 text-[11.5px] text-on-surface-variant">
-              Required for FPX banking verification &amp; instant WhatsApp delivery receipt.
+              {region.code === "MY"
+                ? "Required for FPX banking verification & instant WhatsApp delivery receipt."
+                : "Required for your payment & instant WhatsApp delivery receipt."}
             </p>
           </div>
 
@@ -598,7 +601,7 @@ export default function ReviewModal({
               <span>{show(-promoSaved)}</span>
             </div>
           )}
-          {!chargedAsMember && showMembershipUpsell && topTierMemberPriceRm !== null && (
+          {!chargedAsMember && showMembershipUpsell && topTierMemberPrice !== null && (
             <div className="flex min-h-[60px] items-center justify-between gap-3 rounded-lg border-2 border-ink bg-secondary-container px-3.5 py-2 text-on-secondary-container">
               <div className="flex items-center gap-2">
                 <Crown size={16} weight="fill" className="shrink-0 text-on-secondary-container/70" />
@@ -607,7 +610,7 @@ export default function ReviewModal({
                     Members Pay
                   </p>
                   <p className="font-mono text-xl font-bold leading-tight">
-                    {formatMoney(toMinor(topTierMemberPriceRm))}
+                    {topTierMemberPrice.display}
                   </p>
                 </div>
               </div>
@@ -642,7 +645,7 @@ export default function ReviewModal({
         )}
         {memberPriceStopsAtQuota && (
           <p className="mx-6 mb-4 rounded-md border-2 border-ink bg-surface-container px-3 py-2 text-[12.5px] leading-relaxed text-on-surface-variant">
-            Your member discount covers the first {formatMoney(toMinor(quotaRemainingRm!))} of this order, the quota you have left this cycle.
+            Your member discount covers the first {quotaRemaining!.display} of this order, the quota you have left this cycle.
           </p>
         )}
 

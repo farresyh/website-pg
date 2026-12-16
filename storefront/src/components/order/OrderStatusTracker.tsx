@@ -14,7 +14,7 @@ import { formatDisplayTime } from "@/lib/display-time";
 import RateOrderModal from "@/components/order/RateOrderModal";
 import BuyerPromoCard from "@/components/order/BuyerPromoCard";
 import PaymentQrCard from "@/components/order/PaymentQrCard";
-import { formatIn } from "@/lib/money";
+import { formatIn, toMajor } from "@/lib/money";
 
 type StageState = "done" | "active" | "pending" | "failed";
 
@@ -117,7 +117,7 @@ export default function OrderStatusTracker({ orderNumber }: { orderNumber: strin
         kind: marker.kind,
       },
       // What was paid, in its currency (Meta, TikTok and GA4 take any currency).
-      valueRm: order.final_amount_money.minor / 100,
+      value: toMajor(order.final_amount_money),
       currency: order.final_amount_money.currency,
       coupon: marker.coupon,
       orderNumber: order.order_number,

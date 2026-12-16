@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { REGIONS, isRootOnlyPath, regionHref, splitRegionPath } from "./region.ts";
+import { REGIONS, isRootOnlyPath, regionHref, splitRegionPath, suggestRegion } from "./region.ts";
 
 test("the prefix is a whole lower-case segment", () => {
   assert.deepEqual(splitRegionPath("/sg/order/mlbb"), { region: "SG", rest: "/order/mlbb" });
@@ -29,9 +29,18 @@ test("a brand has one sitemap, robots, llms and API, at the root", () => {
   }
 });
 
-test("each region mirrors the backend's Region (path, currency, phone country)", () => {
+test("each region mirrors the backend's Region (path, currency, phone country, label)", () => {
   assert.deepEqual(
-    Object.entries(REGIONS).map(([code, r]) => [code, r.prefix, r.currency, r.phoneCountry]),
-    [["MY", "", "MYR", "MY"], ["SG", "/sg", "SGD", "SG"], ["PH", "/ph", "PHP", "PH"]],
+    Object.entries(REGIONS).map(([code, r]) => [code, r.prefix, r.currency, r.phoneCountry, r.label]),
+    [["MY", "", "MYR", "MY", "Malaysia"], ["SG", "/sg", "SGD", "SG", "Singapore"], ["PH", "/ph", "PHP", "PH", "the Philippines"]],
   );
+});
+
+test("the popup suggests the visitor's own region, both ways, only where the brand sells", () => {
+  assert.equal(suggestRegion("MY", "PH", ["MY", "PH"]), "MY");
+  assert.equal(suggestRegion("SG", "MY", ["MY", "SG"]), "SG");
+  assert.equal(suggestRegion("SG", "MY", ["MY"]), null);
+  assert.equal(suggestRegion("MY", "MY", ["MY", "SG"]), null);
+  assert.equal(suggestRegion("US", "SG", ["MY", "SG"]), null);
+  assert.equal(suggestRegion(null, "SG", ["MY", "SG"]), null);
 });

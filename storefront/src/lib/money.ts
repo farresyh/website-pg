@@ -19,7 +19,7 @@ const CURRENCY: Record<Currency, { symbol: string; exponent: number }> = {
 };
 
 /** The symbol alone, for an amount the customer types (an input's prefix). */
-export function currencySymbol(currency: Currency = "MYR"): string {
+export function currencySymbol(currency: Currency): string {
   return CURRENCY[currency].symbol;
 }
 
@@ -28,7 +28,7 @@ export function currencySymbol(currency: Currency = "MYR"): string {
  * copy. Thousands are grouped ("RM1,234.50"), as the backend's
  * `App\Support\Money::format` writes the API's `display`.
  */
-export function formatMoney(minor: number, currency: Currency = "MYR", { compact = false } = {}): string {
+export function formatMoney(minor: number, currency: Currency, { compact = false } = {}): string {
   return format(minor, CURRENCY[currency].symbol, CURRENCY[currency].exponent, compact);
 }
 
@@ -52,9 +52,18 @@ export interface Money {
   display: string;
 }
 
-/** The API's money object, or one built from its old `*_sen` key. The catalog (until PR 7) and membership (until 5c's contract step) still send both. */
-export function moneyOr(money: Money | undefined, sen: number): Money {
-  return money ?? { minor: sen, currency: "MYR", display: formatMoney(sen) };
+/**
+ * ADR-154 2026-12-16 PR 7b addendum, point 12: a ringgit amount as a money
+ * object, for the Malaysia-only screens whose API still speaks sen (Joki,
+ * Night Market, the reseller price list). Every other amount comes from the API.
+ */
+export function myr(minor: number): Money {
+  return { minor, currency: "MYR", display: formatMoney(minor, "MYR") };
+}
+
+/** An amount in major units (S$12.50 → 12.5), for tracking values and JSON-LD prices. */
+export function toMajor(money: Pick<Money, "minor" | "currency">): number {
+  return money.minor / 10 ** (money.currency in CURRENCY ? CURRENCY[money.currency as Currency].exponent : 2);
 }
 
 /** A sum or difference of amounts in one currency, written the same way; a currency we do not sell in shows its code, as the backend does. */

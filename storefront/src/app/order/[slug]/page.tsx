@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { toMajor } from "@/lib/money";
 import { notFound } from "next/navigation";
 import RegionLink from "@/components/RegionLink";
 import type { Metadata, ResolvingMetadata } from "next";
@@ -72,12 +73,13 @@ export default async function OrderPage({ params }: OrderPageProps) {
   // ADR-120 decision 9: `offers` from the anonymous `packages` above —
   // the guest Standard price per brand, the same number every card shows
   // and checkout charges a guest (never a member/personalised price).
-  const prices = packages.map((pkg) => pkg.priceRm);
+  // ADR-154 PR 7b addendum, point 17: in the page's own currency.
+  const prices = packages.map((pkg) => toMajor(pkg.price));
   const offers =
     prices.length > 0
       ? {
           "@type": "AggregateOffer",
-          priceCurrency: "MYR",
+          priceCurrency: packages[0].price.currency,
           lowPrice: Math.min(...prices).toFixed(2),
           highPrice: Math.max(...prices).toFixed(2),
           offerCount: prices.length,

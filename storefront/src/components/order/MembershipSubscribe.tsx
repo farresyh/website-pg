@@ -10,7 +10,7 @@ import PaymentChannelPicker from "@/components/order/PaymentChannelPicker";
 import Button from "@/components/ui/Button";
 import MembershipTransitionModal from "@/components/order/MembershipTransitionModal";
 import PaymentsUnavailableNotice from "@/components/order/PaymentsUnavailableNotice";
-import { formatIn } from "@/lib/money";
+import { formatIn, toMajor } from "@/lib/money";
 
 const CTA_LABEL: Record<SubscribePlan["relation"], string> = {
   subscribe: "Subscribe",
@@ -137,7 +137,7 @@ export default function MembershipSubscribe({
         // server's figures for this attempt ride on the marker.
         markCheckoutHere("membership", "membership", null, {
           ref: result.subscriptionNumber,
-          valueRm: result.totalCharged.minor / 100,
+          value: toMajor(result.totalCharged),
           currency: result.totalCharged.currency,
           name: selectedPlan?.name ?? "Membership",
         });

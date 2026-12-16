@@ -180,6 +180,11 @@ const CheckoutTotalPreviewSchema = z.object({
   night_market_saving_money: MoneyWireSchema,
   /** ADR-022 2026-12-11 PayLater addendum, decision 9: the price after every discount, before the fee. */
   fee_base_money: MoneyWireSchema,
+  /** ADR-154 PR 7b addendum, point 14: per offered method, whether it takes this order and its fee. Optional for deploy skew. */
+  methods: z
+    .array(z.object({ channel_code: z.string(), fits: z.boolean(), transaction_fee_money: MoneyWireSchema.nullable() }))
+    .optional()
+    .default([]),
 });
 
 export type CheckoutTotalPreview = z.infer<typeof CheckoutTotalPreviewSchema>;

@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { apiFetch, requestRegion } from "@/lib/api-client";
 import { REGIONS, isRegionCode, type RegionCode } from "@/lib/region";
-import type { Currency } from "@/lib/money";
+import type { Currency, Money } from "@/lib/money";
+import { MoneySchema } from "@/lib/track-order";
 import { parseResponse } from "@/lib/schema-validation";
 import { catalogCache, safeRead } from "@/lib/cache";
 import { SITE_URL } from "@/lib/site";
@@ -78,7 +79,17 @@ const BrandingWireSchema = z.object({
   support_hours: z.string().nullable().optional(),
   // ADR-154 2026-12-16 PR 7 addendum, points 4 and 13: the request's region and
   // every region the brand sells in. Optional so an older backend parses (Malaysia).
-  region: z.object({ code: z.string(), open: z.boolean() }).optional(),
+  region: z
+    .object({
+      code: z.string(),
+      open: z.boolean(),
+      // PR 7b addendum, points 15–16: MYR amounts the copy uses, converted; null while closed.
+      display: z
+        .object({ savings_badge_from_money: MoneySchema, spend_picks_money: z.array(MoneySchema), spend_default_money: MoneySchema })
+        .nullable()
+        .optional(),
+    })
+    .optional(),
   regions: z.array(z.string()).optional(),
 });
 
@@ -93,6 +104,13 @@ export interface BrandCapabilities {
 }
 
 const NO_CAPABILITIES: BrandCapabilities = { membership: false, joki: false, nightMarket: false, priceList: false, checkId: false, pekanclip: false };
+
+/** The copy's MYR amounts in the region's currency (ADR-154 PR 7b addendum, points 15–16). */
+export interface RegionDisplay {
+  savingsBadgeFrom: Money;
+  spendPicks: Money[];
+  spendDefault: Money;
+}
 
 export interface Branding {
   storeName: string;
@@ -123,7 +141,7 @@ export interface Branding {
   /** When the WhatsApp team answers, e.g. "11am – 2am daily", or null when not set. */
   supportHours: string | null;
   /** The region this page is for; `open` false shows no price (ADR-154 PR 7 addendum, point 4). */
-  region: { code: RegionCode; currency: Currency; open: boolean };
+  region: { code: RegionCode; currency: Currency; open: boolean; display: RegionDisplay | null };
   /** Every region the brand sells in, Malaysia first: hreflang, the sitemap and the popup read it. */
   regions: RegionCode[];
 }
@@ -146,7 +164,7 @@ const BRANDING_FALLBACK: Branding = {
   capabilities: NO_CAPABILITIES,
   deliveryEstimate: null,
   supportHours: null,
-  region: { code: "MY", currency: "MYR", open: true },
+  region: { code: "MY", currency: "MYR", open: true, display: null },
   regions: ["MY"],
 };
 
@@ -192,7 +210,14 @@ export async function getBranding(region?: RegionCode): Promise<Branding> {
           : NO_CAPABILITIES,
         deliveryEstimate: wire.delivery_estimate?.trim() || null,
         supportHours: wire.support_hours?.trim() || null,
-        region: { code, currency: REGIONS[code].currency, open: wire.region?.open ?? true },
+        region: {
+          code,
+          currency: REGIONS[code].currency,
+          open: wire.region?.open ?? true,
+          display: wire.region?.display
+            ? { savingsBadgeFrom: wire.region.display.savings_badge_from_money, spendPicks: wire.region.display.spend_picks_money, spendDefault: wire.region.display.spend_default_money }
+            : null,
+        },
         regions: (wire.regions ?? ["MY"]).filter(isRegionCode),
       };
     },
@@ -206,7 +231,7 @@ export async function getBranding(region?: RegionCode): Promise<Branding> {
  */
 async function brandingFallback(region?: RegionCode): Promise<Branding> {
   const code = region ?? (await requestRegion());
-  return { ...BRANDING_FALLBACK, region: { code, currency: REGIONS[code].currency, open: code === "MY" }, regions: [...new Set<RegionCode>(["MY", code])] };
+  return { ...BRANDING_FALLBACK, region: { code, currency: REGIONS[code].currency, open: code === "MY", display: null }, regions: [...new Set<RegionCode>(["MY", code])] };
 }
 
 export type LegalPage = "terms" | "privacy" | "about-us" | "refund-policy";
