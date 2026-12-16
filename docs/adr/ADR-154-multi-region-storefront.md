@@ -447,3 +447,13 @@ Before any 7b code, three read-only forks traced the storefront (routing, proxy,
 15. **Thresholds are MYR, converted (founder).** The savings badge's RM100 is converted into the region's currency through `Presentment`, not "100 of any currency": PHP is worth less than MYR and SGD more. The same holds for Indonesia later.
 16. **The membership calculator's spend picks are MYR, converted and rounded (founder, on Claude's recommendation)**: the backend converts the MYR picks through `Presentment` and rounds them to a readable step (an illustration, not a charge), so a new region needs no new numbers.
 17. **Tracking, JSON-LD, BuyerPromo and the phone default read the money's own currency** or the region's country; pixel and `add_to_cart` values are the money in major units.
+
+### 2026-12-16 addendum — PR 7b-2: what the build settled
+
+Three refinements to the PR 7b addendum's points 13, 14 and 17, settled while building; none changes what a customer is charged. **Status: Accepted.**
+
+1. **A quota applies in its membership's region, not its currency** (point 13). The membership payload names its `region`, and `applicableQuota(membership, region)` compares regions: two regions could one day share a currency, and the region is what the membership was bought for. A member elsewhere sees "Your membership is for Malaysia, so standard prices apply here".
+2. **The picker reads the preview's `fits` only** (point 14). Each method's fee is returned, and the totals show the chosen method's fee as before; a fee on every tile is not built, as Malaysia's picker never showed one. A method the server says doesn't fit stays greyed with its minimum (decision 7 of the PayLater addendum), and with none fitting the picker names the smallest minimum; Buy stays disabled because no method can be picked.
+3. **The popup asks a route, not the page** (point 17). `/api/region-hint` returns only `x-vercel-ip-country`, no-store and nothing kept, so no page renders per visitor and every page stays cacheable. It shows as a strip under the header, like the promo note, and covers nothing.
+
+Until PR 7b-3 (per-region SEO text from the admin), the home page's SEO blurb names the page's own country.
