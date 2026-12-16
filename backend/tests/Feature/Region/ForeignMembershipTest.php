@@ -261,6 +261,8 @@ class ForeignMembershipTest extends TestCase
 
         $me = $this->getJson('/api/membership/me', ['Authorization' => "Bearer {$token}"])->assertOk();
         $me->assertJsonPath('membership.quota_remaining_money', ['minor' => 18750, 'currency' => 'SGD', 'display' => 'S$187.50']);
+        // ADR-154 PR 7b addendum, point 13: the storefront applies a quota only in its own region.
+        $me->assertJsonPath('membership.region', 'SG');
         $me->assertJsonPath('order_history.0.final_amount_money.display', 'S$3.36');
 
         // The storefront sells in Malaysia until PR 7: MYR objects equal the old keys.

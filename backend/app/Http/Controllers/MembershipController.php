@@ -376,6 +376,8 @@ class MembershipController extends Controller
             'status' => $membership->status->value,
             'expires_at' => $membership->expires_at->toISOString(),
             'cycle_started_at' => $membership->cycle_started_at->toISOString(),
+            // ADR-154 2026-12-16 PR 7b addendum, point 13: a quota applies only in its own region.
+            'region' => $membership->regionEnum()->value,
             'quota_remaining_sen' => $membership->quota_remaining_minor,
             // Point 8: the quota is held in the membership's own currency.
             'quota_remaining_money' => Money::json(new Charge($membership->regionEnum()->currency(), $membership->quota_remaining_minor)),

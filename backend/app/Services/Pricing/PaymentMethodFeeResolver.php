@@ -3,8 +3,10 @@
 namespace App\Services\Pricing;
 
 use App\Models\PaymentMethod;
+use App\Services\Payment\Charge;
 use App\Services\Payment\PaymentGatewayFactory;
 use App\Services\Payment\PaymentSurface;
+use App\Support\Money;
 use RuntimeException;
 
 /**
@@ -19,7 +21,10 @@ use RuntimeException;
  */
 final class PaymentMethodFeeResolver
 {
-    public function __construct(private readonly PaymentGatewayFactory $gateways) {}
+    public function __construct(
+        private readonly PaymentGatewayFactory $gateways,
+        private readonly CheckoutTotalService $total,
+    ) {}
 
     public function resolve(string $channelCode, PaymentSurface $surface, string $currency): PaymentMethodFeeConfig
     {
@@ -30,6 +35,40 @@ final class PaymentMethodFeeResolver
             throw new RuntimeException("No active payment method for channel_code: {$channelCode}");
         }
 
+        return $this->configFor($paymentMethod);
+    }
+
+    /**
+     * ADR-154 2026-12-16 PR 7b addendum, point 14: for each method offered,
+     * whether it takes this fee base and the fee it adds, by checkout's own
+     * calculation (minimum, maximum with the fee, bands, the gateway's
+     * rounding). The storefront's picker computes neither (ORD-9).
+     *
+     * @return list<array{channel_code: string, fits: bool, transaction_fee_money: array{minor: int, currency: string, display: string}|null}>
+     */
+    public function eachOffered(int $feeBaseMinor, PaymentSurface $surface, string $currency): array
+    {
+        return PaymentMethod::query()->offered($surface, $currency)->get()
+            ->map(function (PaymentMethod $method) use ($feeBaseMinor, $currency) {
+                try {
+                    // A fee base of 0 is a full voucher cover: no gateway, no fee (ADR-024 decision 5).
+                    $fee = $feeBaseMinor === 0 ? 0 : $this->total->calculate($feeBaseMinor, 0, $this->configFor($method))->transactionFee;
+                } catch (PaymentAmountOutsideLimitsException) {
+                    $fee = null;
+                }
+
+                return [
+                    'channel_code' => $method->channel_code,
+                    'fits' => $fee !== null,
+                    'transaction_fee_money' => $fee === null ? null : Money::json(new Charge($currency, $fee)),
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    private function configFor(PaymentMethod $paymentMethod): PaymentMethodFeeConfig
+    {
         return new PaymentMethodFeeConfig(
             percentageRate: (float) $paymentMethod->percentage_rate,
             flatFeeMinor: (int) $paymentMethod->flat_fee_minor,

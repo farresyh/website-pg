@@ -112,7 +112,7 @@ class CheckoutControllerPreviewTotalsTest extends TestCase
             'night_market_saving_sen' => 0,
             'fee_base_sen' => 0,
             'channel_allowed' => true,
-        ]));
+        ], fpxFeeSen: 0));
     }
 
     public function test_preview_totals_uses_the_authenticated_members_own_price(): void
@@ -220,8 +220,10 @@ class CheckoutControllerPreviewTotalsTest extends TestCase
      * @param  array<string, mixed>  $sen
      * @return array<string, mixed>
      */
-    private static function withMoney(array $sen): array
+    /** Every preview also names each method's fit and fee (ADR-154 PR 7b addendum, point 14); FPX_ABMB here. */
+    private static function withMoney(array $sen, ?int $fpxFeeSen = 210): array
     {
+        $sen['methods'] = [['channel_code' => 'FPX_ABMB', 'fits' => $fpxFeeSen !== null, 'transaction_fee_money' => $fpxFeeSen === null ? null : Money::json(Charge::myr($fpxFeeSen))]];
         foreach ($sen as $key => $value) {
             if (str_ends_with($key, '_sen')) {
                 $sen[substr($key, 0, -4).'_money'] = Money::json(Charge::myr($value));

@@ -10,6 +10,7 @@ use App\Models\Supplier;
 use App\Services\NightMarket\NightMarketCardUnavailableException;
 use App\Services\NightMarket\NightMarketCheckout;
 use App\Services\Region\Region;
+use App\Services\Region\RegionDisplay;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\ForeignCheckout;
 use Tests\TestCase;
@@ -49,7 +50,11 @@ class StorefrontRegionTest extends TestCase
         $this->primaryAffiliate();
         $this->game();
 
-        $this->getJson('/api/catalog/branding')->assertOk()->assertJsonPath('region', ['code' => 'MY', 'currency' => 'MYR', 'open' => true]);
+        $branding = $this->getJson('/api/catalog/branding')->assertOk();
+        $this->assertSame(['code' => 'MY', 'currency' => 'MYR', 'open' => true], array_diff_key($branding->json('region'), ['display' => 0]));
+        // PR 7b addendum, points 15–16: Malaysia's own MYR amounts, unchanged.
+        $this->assertSame(['RM100.00', 'RM300.00', 'RM600.00'], array_column($branding->json('region.display.spend_picks_money'), 'display'));
+        $this->assertSame(10000, $branding->json('region.display.savings_badge_from_money.minor'));
         $this->assertSame('MYR', $this->getJson('/api/catalog/games')->json('0.price_from_money.currency'));
     }
 
@@ -77,7 +82,7 @@ class StorefrontRegionTest extends TestCase
         $game = $this->game();
 
         $this->getJson('/api/catalog/branding', self::SG)->assertOk()
-            ->assertJsonPath('region', ['code' => 'SG', 'currency' => 'SGD', 'open' => false])
+            ->assertJsonPath('region', ['code' => 'SG', 'currency' => 'SGD', 'open' => false, 'display' => null])
             ->assertJsonPath('regions', ['MY', 'SG']);
         $listed = $this->getJson('/api/catalog/games', self::SG)->assertOk()->json('0');
         $this->assertSame(1000, $listed['price_from_sen']);
@@ -99,6 +104,20 @@ class StorefrontRegionTest extends TestCase
 
         $this->assertSame('SGD', $money['currency']);
         $this->assertTrue($this->getJson('/api/catalog/branding', self::SG)->json('region.open'));
+    }
+
+    /** PR 7b addendum, points 15–16: the copy's MYR amounts converted, the picks rounded to read at a glance. */
+    public function test_an_open_region_converts_the_copys_amounts_from_myr(): void
+    {
+        $this->sellInSingapore();
+        $this->quote('SGD', self::SGD_PER_MYR);
+
+        $display = $this->getJson('/api/catalog/branding', self::SG)->json('region.display');
+
+        $this->assertSame('SGD', $display['savings_badge_from_money']['currency']);
+        $this->assertSame(['S$30.00', 'S$95.00', 'S$200.00'], array_column($display['spend_picks_money'], 'display'));
+        $this->assertSame('S$95.00', $display['spend_default_money']['display']);
+        $this->assertSame([150000, 450000, 900000], array_map(fn (int $sen) => RegionDisplay::readable($sen, Region::PH), [153487, 460460, 920920]));
     }
 
     public function test_login_games_and_joki_are_malaysias(): void
