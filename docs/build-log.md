@@ -4041,3 +4041,29 @@ Checks:
   - `/sg/membership`: S$30 / S$90 / S$200 picks, "Under S$0.20 a day", no "sen".
   - `/sg/api/region-hint` 404s (root-only); `/api/region-hint` echoes the header.
   - No console errors.
+
+## 2026-12-17 — ADR-154 PR 7b-3: SEO text per region
+
+What shipped (ADR-154 PR 7b-3 addendum):
+- **Backend.** New table `seo_region_texts` (one row per foreign region, the four text fields). `/api/catalog/seo/settings` returns the request region's text: Malaysia's from the primary's settings row as before, SG/PH from their own row, null when blank, never Malaysia's. It is cached per brand and region (`catalog.public.seo.{id}.{region}`); `forgetCache` clears every region.
+- **Admin endpoints.** `GET /api/seo/regions` and `PUT /api/seo/regions/{region}` (SG, PH only; MY and unknown 404). They use the same validation as Malaysia's fields (`UpdateSeoSettingsRequest::textRules()`).
+- **Admin screen.** Admin → SEO → Regions has Singapore and Philippines tabs (PrimeReact Tabs). The placeholders show the English defaults.
+- **Storefront, built-in text.** `page-meta.ts` has an English set for SG/PH (home, about, terms, privacy, refund, track order) and the game page's last fallback, with `{country}`. One single-pass token renderer (`renderTemplate`, `metaTokens`) replaces `withStoreName`.
+- **Storefront, game pages.** `resolveSiteMeta` and `resolveGameMeta` take the region. Abroad the per-game override is skipped and the game summary stays, as the founder decided.
+
+Why: the two forks that stress-tested the plan found:
+- The text fields are platform-wide on the primary (ADR-060 addendum), not per brand. The plan's "per owned brand" wording was wrong; the design is one set per region.
+- The public SEO cache had no region in its key, so `/sg` and `/` would have served each other's text for up to 60s.
+- A region row on `affiliate_seo_settings` would break its eight tracking-ID readers, which read one row per brand. Hence the separate table.
+
+Deferred by the founder (PRD §16 item 117): an English game summary field before a region opens; Malaysia's `<html lang="ms">`.
+
+Checks:
+- Backend: full suite 5,047 passed (new `SeoRegionTextTest`: a blank SG sends null, never Malaysia's text; admin save, limits, 404s, cache clear). pint clean.
+- Storefront: tsc and eslint clean; 138 unit tests passed (new: no Malay word or "Malaysia" on any SG/PH page meta, the override skipped abroad, one-pass tokens). Build OK.
+- Admin: tsc, eslint and build OK. The Regions page was not opened in a browser locally (its endpoint is covered by the feature test).
+- Local run with SG switched on and an SG template saved (reverted afterwards):
+  - `/` and `/about-us` keep the Malay titles.
+  - `/sg` reads "PekanGame - Game Top Up in Singapore".
+  - `/sg/about-us`, `/sg/terms` and `/sg/track-order` read English.
+  - `/sg/order/mobile-legends` uses the saved SG template with "Singapore".
