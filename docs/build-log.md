@@ -3983,3 +3983,35 @@ Checks:
 - Backend: full suite 5,039 under a 3G memory config; new `StorefrontRegionTest` (no header, coded 404, owned only, closed region 503 and null prices, SGD catalog, login games and Joki hidden abroad, capabilities, Night Market refusal) and BuyerPromo in SGD.
 - Local server, curl: no header gives `region: MY`; `X-Storefront-Region: SG` on a brand without it is the coded 404, on branding and payment methods.
 - Admin: tsc, lint, tests. Dev DB migrated with plain `migrate`.
+
+## 2026-12-16 — ADR-154 PR 7b-1: the storefront's region on every path
+
+Before any 7b code, three read-only forks traced the storefront (routing, proxy, cache and SEO; links and navigation; money on screen). The result is the ADR-154 2026-12-16 PR 7b addendum: 7b split into 7b-1 (the region) and 7b-2 (the money). The founder settled two 7b-2 points: the savings badge's RM100 and the calculator's spend picks are MYR, converted (and rounded for the picks) into the region's currency, never "100 of any currency".
+
+What the forks found that the PR 7 addendum missed (all fixed here or planned for 7b-2):
+
+- The SSR branding cache was keyed per brand only, so `/sg` could get Malaysia's menu.
+- A closed region would show ringgit through `moneyOr()`'s fallback, with Buy live (7b-2).
+- Try Again on the unprefixed status page would drop the order's region.
+- Active tabs read `usePathname()`, which differs between server and browser after a rewrite.
+- The proxy matcher would serve `/sg/sitemap.xml` and `/sg/api/*`.
+- The method picker cannot apply a maximum or show a fee without copying the backend's fee formula (7b-2 asks the preview instead).
+
+Built:
+
+- `storefront/src/lib/region.ts`, the one region module: strict prefix match, `regionHref()` (skips externals, anchors, a prefixed path and `/order/status/*`), the root-only paths.
+- `proxy.ts`: strips a client region header and sets its own on every page; `/my` 308s to the root; a prefixed root-only path is a 404; the region verdict rides the host verdict's call (`storefront-status` with both headers, cached per host and region, fails open); SEO redirects match without the prefix and keep it.
+- `apiFetch`: `X-Storefront-Region` on every call, `__region` beside `__brand` on cached reads; server from the proxy's header, browser from the address bar; a read may name its region (the sitemap).
+- Branding carries `region` and `regions`; its fallback keeps the request's region, closed.
+- `RegionLink`, `useRegionRouter()`, `useRegionPathname()`, `useRegionHref()`; `Button` renders `RegionLink`, so hero hrefs follow. Lint blocks `next/link`, `useRouter`, `usePathname` and `window.location.assign("/…")` elsewhere.
+- Backend: `CustomerOrderPayload` carries `region`; the status page's Try Again, Buy Again and BuyerPromo membership link use it. The game payload carries `regions` (the catalog's own hidden-game rule per region) for `hreflang`. `HasChargeSet::regionEnum()` replaced four inline `Region::from($x->region ?? 'MY')`.
+- SEO: `canonicalMetadata()` gives the page in its region plus `hreflang` for the regions it exists in (Joki, Night Market and the price list pass Malaysia only); the sitemap reads each of the brand's regions by name.
+
+Gotcha: locally, switching a region on left the storefront's cached Malaysian branding (`regions: ["MY"]`) for its 300-second TTL, so the sitemap and `hreflang` lagged. Production purges it: an Affiliates save fires the revalidate webhook (`AffiliateController`).
+
+Checks:
+
+- Backend: Region and Membership suites (76 tests); the payload's region and the game's regions are asserted.
+- Storefront: tsc, lint, 130 unit tests (new `region.test.ts`, Try Again in the order's region, a region's sitemap rows).
+- Built storefront against a local backend, curl and Chrome: `/sg` 404 while the brand does not sell there; with SG on (local dev DB, reverted after) `/sg` renders with every link prefixed, no Joki or price list, canonical and `hreflang` right, a soft navigation stays in `/sg` with the right tab active and no hydration warning, and the browser's own reads send `X-Storefront-Region: SG`; `/my` 308s; `/sg/sitemap.xml`, `/sgame` and `/SG` 404; the sitemap lists the `/sg` pages without Joki or the price list.
+- Prices on `/sg` still show ringgit (no local quote, `moneyOr()`), which is 7b-2's first point; no region can open before 7b-2 and the lawyer gate.
