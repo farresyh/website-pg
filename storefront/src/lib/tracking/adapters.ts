@@ -23,14 +23,13 @@ export interface TrackItem {
 
 export type TrackEvent =
   | { name: "page_view" }
-  | { name: "view_item"; item: TrackItem }
+  // ADR-154 PR 7b addendum, point 17: every amount in its own currency, `value` in its major units.
+  | { name: "view_item"; item: TrackItem; currency: string }
   | { name: "player_check"; gameSlug: string; result: string }
-  | { name: "add_to_cart"; item: TrackItem; valueRm: number }
-  // ADR-154 2026-12-14 4c addendum: an amount from checkout is reported in the currency charged
-  // (`currency`, default MYR); `valueRm` is then in that currency's major units.
-  | { name: "begin_checkout"; item: TrackItem; valueRm: number; currency?: string; coupon: string | null; paymentType: string | null }
-  | { name: "add_payment_info"; item: TrackItem; valueRm: number; currency?: string; coupon: string | null; paymentType: string | null; orderNumber: string }
-  | { name: "purchase"; item: TrackItem; valueRm: number; currency?: string; coupon: string | null; orderNumber: string };
+  | { name: "add_to_cart"; item: TrackItem; value: number; currency: string }
+  | { name: "begin_checkout"; item: TrackItem; value: number; currency: string; coupon: string | null; paymentType: string | null }
+  | { name: "add_payment_info"; item: TrackItem; value: number; currency: string; coupon: string | null; paymentType: string | null; orderNumber: string }
+  | { name: "purchase"; item: TrackItem; value: number; currency: string; coupon: string | null; orderNumber: string };
 
 /** One call on a vendor global: `gtag(...args)`, `fbq(...args)`, `ttq.track(...)` / `ttq.page()`. */
 export interface VendorCall {
@@ -38,8 +37,6 @@ export interface VendorCall {
   method: "gtag" | "fbq" | "ttq.track" | "ttq.page" | "clarity";
   args: unknown[];
 }
-
-const CURRENCY = "MYR";
 
 /** One item id across every event, so GA4 item reports join view → purchase. */
 function itemId(item: TrackItem): string {
@@ -55,8 +52,8 @@ function gaItem(item: TrackItem) {
   };
 }
 
-function money(valueRm: number, currency: string = CURRENCY) {
-  return { value: Math.round(valueRm * 100) / 100, currency };
+function money(value: number, currency: string) {
+  return { value: Math.round(value * 100) / 100, currency };
 }
 
 function withCoupon(coupon: string | null) {
@@ -112,27 +109,27 @@ export function vendorCalls(event: TrackEvent, enabled: ReadonlySet<VendorKey>, 
       cl(["set", "player_check", event.result]);
       return calls;
     case "view_item":
-      ga(["event", "view_item", { currency: CURRENCY, items: [gaItem(event.item)] }]);
+      ga(["event", "view_item", { currency: event.currency, items: [gaItem(event.item)] }]);
       break;
     case "add_to_cart":
-      ga(["event", "add_to_cart", { ...money(event.valueRm), items: [gaItem(event.item)] }]);
+      ga(["event", "add_to_cart", { ...money(event.value, event.currency), items: [gaItem(event.item)] }]);
       break;
     case "begin_checkout":
-      ga(["event", "begin_checkout", { ...money(event.valueRm, event.currency), ...withCoupon(event.coupon), ...(event.paymentType ? { payment_type: event.paymentType } : {}), items: [gaItem(event.item)] }]);
+      ga(["event", "begin_checkout", { ...money(event.value, event.currency), ...withCoupon(event.coupon), ...(event.paymentType ? { payment_type: event.paymentType } : {}), items: [gaItem(event.item)] }]);
       break;
     case "add_payment_info":
-      ga(["event", "add_payment_info", { ...money(event.valueRm, event.currency), ...withCoupon(event.coupon), ...(event.paymentType ? { payment_type: event.paymentType } : {}), items: [gaItem(event.item)] }]);
+      ga(["event", "add_payment_info", { ...money(event.value, event.currency), ...withCoupon(event.coupon), ...(event.paymentType ? { payment_type: event.paymentType } : {}), items: [gaItem(event.item)] }]);
       break;
     case "purchase":
       if (!opts.skipGa4Purchase) {
-        ga(["event", "purchase", { transaction_id: event.orderNumber, ...money(event.valueRm, event.currency), ...withCoupon(event.coupon), items: [gaItem(event.item)] }]);
+        ga(["event", "purchase", { transaction_id: event.orderNumber, ...money(event.value, event.currency), ...withCoupon(event.coupon), items: [gaItem(event.item)] }]);
       }
       break;
   }
 
   const names = PAID_MEDIA_NAMES[event.name];
   if (!names || !("item" in event)) return calls;
-  const value = "valueRm" in event ? money(event.valueRm, "currency" in event ? event.currency : undefined) : {};
+  const value = "value" in event ? money(event.value, event.currency) : {};
   const eventId = "orderNumber" in event && event.name === "purchase" ? event.orderNumber : null;
   fb(["track", names.meta, { ...metaContent(event.item), ...value }, ...(eventId ? [{ eventID: eventId }] : [])]);
   tt("ttq.track", [names.tiktok, { ...tiktokContent(event.item), ...value }, ...(eventId ? [{ event_id: eventId }] : [])]);

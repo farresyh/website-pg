@@ -85,7 +85,7 @@ export default function MembershipClient({ paymentsEnabled = true, offer }: { pa
     track({
       name: "purchase",
       item: { gameSlug: "membership", gameName: "Membership", packageName: marker.detail.name, kind: "membership" },
-      valueRm: marker.detail.valueRm,
+      value: marker.detail.value,
       currency: marker.detail.currency,
       coupon: null,
       orderNumber: marker.detail.ref,

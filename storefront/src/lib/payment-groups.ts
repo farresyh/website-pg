@@ -19,17 +19,30 @@ export function groupChannels(channels: PaymentChannel[]): ChannelGroup[] {
   return groups;
 }
 
-/**
- * Decisions 6–9: whether a method takes this fee base (the price after every
- * discount, before the fee, from the totals preview). Unknown yet (null) or a
- * full voucher cover (0) always fits; the backend refuses regardless.
- */
-export function channelFits(channel: PaymentChannel, feeBaseSen: number | null): boolean {
-  return feeBaseSen === null || feeBaseSen === 0 || feeBaseSen >= channel.minOrderMinor;
+/** Which offered method takes this order, by channel code, from the totals preview's `methods`. */
+export type MethodFits = Record<string, boolean>;
+
+export function methodFits(methods: { channel_code: string; fits: boolean }[]): MethodFits {
+  return Object.fromEntries(methods.map((m) => [m.channel_code, m.fits]));
 }
 
+/**
+ * Decisions 6–9 and ADR-154 PR 7b addendum, point 14: the server says whether
+ * a method takes this order (minimum and maximum, after every discount); the
+ * storefront computes no limit. Unknown yet (null, or a method the preview
+ * did not list) fits; the backend refuses regardless.
+ */
+export function channelFits(channel: PaymentChannel, fits: MethodFits | null): boolean {
+  return fits?.[channel.channelCode] ?? true;
+}
+
+/** Point 14: when no method takes the order, the smallest minimum among them, for "Minimum S$x". */
+export function noMethodFits(channels: PaymentChannel[], fits: MethodFits | null): PaymentChannel | null {
+  if (fits === null || channels.length === 0 || channels.some((c) => channelFits(c, fits))) return null;
+  return channels.reduce((low, c) => (c.minOrderMinor < low.minOrderMinor ? c : low));
+}
 
 /** What the customer is told when their total drops under the method they had picked. */
 export function belowMinimumNote(channel: PaymentChannel): string {
-  return `${channel.label} needs at least ${formatMoney(channel.minOrderMinor)} after discounts, so it was unselected. Please choose another method.`;
+  return `${channel.label} needs at least ${formatMoney(channel.minOrderMinor, channel.currency)} after discounts, so it was unselected. Please choose another method.`;
 }

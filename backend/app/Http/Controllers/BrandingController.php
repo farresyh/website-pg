@@ -9,6 +9,7 @@ use App\Models\Game;
 use App\Models\PlatformSettings;
 use App\Services\Cache\NextRevalidation;
 use App\Services\Region\Region;
+use App\Services\Region\RegionDisplay;
 use App\Support\BrandCapabilities;
 use App\Support\StorefrontBrand;
 use App\Support\StorefrontRegion;
@@ -122,6 +123,8 @@ class BrandingController extends Controller
             'code' => $this->region->region()->value,
             'currency' => $this->region->currency(),
             'open' => $this->region->isOpen(),
+            // PR 7b addendum, points 15–16: MYR amounts the copy uses, converted.
+            'display' => RegionDisplay::of($this->region),
         ];
         $payload['regions'] = array_values(array_map(
             fn (Region $region) => $region->value,

@@ -4015,3 +4015,29 @@ Checks:
 - Storefront: tsc, lint, 130 unit tests (new `region.test.ts`, Try Again in the order's region, a region's sitemap rows).
 - Built storefront against a local backend, curl and Chrome: `/sg` 404 while the brand does not sell there; with SG on (local dev DB, reverted after) `/sg` renders with every link prefixed, no Joki or price list, canonical and `hreflang` right, a soft navigation stays in `/sg` with the right tab active and no hydration warning, and the browser's own reads send `X-Storefront-Region: SG`; `/my` 308s; `/sg/sitemap.xml`, `/sgame` and `/SG` 404; the sitemap lists the `/sg` pages without Joki or the price list.
 - Prices on `/sg` still show ringgit (no local quote, `moneyOr()`), which is 7b-2's first point; no region can open before 7b-2 and the lawyer gate.
+
+## 2026-12-16 — ADR-154 PR 7b-2: the customer's money on screen, in the region's currency
+
+What shipped (ADR-154 PR 7b addendum, points 11–17, and the PR 7b-2 addendum):
+- The catalog and hero wire schemas read only `*_money`; `moneyOr()`, `priceRm` and `memberPriceRm` are gone, so a leftover ringgit reader is a type error. A package with no price (a closed region) is not listed, so it cannot be bought.
+- `formatMoney()` and `currencySymbol()` take their currency. Joki, Night Market and the reseller price list pass `MYR` by name.
+- Membership reads only money objects. `/api/membership/me` names the membership's `region`, and `applicableQuota()` / `memberQuotaView()` apply a quota only in that region. A member elsewhere sees a line saying their membership is for another country.
+- The savings badge and the membership calculator use the backend's `branding.region.display`: RM100, and the RM100/300/600 spend picks, converted through `Presentment` (`RegionDisplay`). The picks are rounded to a readable step. The calculator runs in the offer's currency, and "sen a day" reads as an amount abroad.
+- The totals preview returns `methods`: per offered method, `fits` and `transaction_fee_money`, from `PaymentMethodFeeResolver::eachOffered()` (the same `CheckoutTotalService` calculation as checkout; a full voucher cover fits at fee 0). The picker and the Joki form follow `fits` and no longer compare a fee base with a minimum. With nothing fitting, the picker names the smallest minimum in the method's currency.
+- Tracking: every event carries its currency (`view_item` too), and `valueRm` is renamed `value`, in major units. The order page JSON-LD is priced in the page's currency. BuyerPromo reads `*_money`.
+- The phone field defaults to the region's country. The FPX hint and the SEO blurb's "Malaysia" show only in Malaysia (per-region SEO text is PR 7b-3).
+- A strip under the header suggests the visitor's own store from `/api/region-hint` (`x-vercel-ip-country`, no-store, nothing kept). It works both ways, only for a region the brand sells in, is a full-load link, and a dismissal is remembered.
+
+Gotchas:
+- In the local dev DB, `/sg/membership` 404s until a plan has an SGD price: the membership capability is "a plan priced in the region's currency" (`MembershipPlan::pricedIn`). This is by design.
+- The local dev DB has no SGD payment methods, so the `/sg` picker is empty there. The preview's `methods` was checked for Malaysia (FPX, FPX_SCN and DuitNow QR fit, with MYR fees) and is `[]` for SG.
+
+Checks:
+- Backend: full suite 5,041 passed. Region, pricing and preview tests: 103 passed. pint clean.
+- Storefront: tsc and eslint clean, 134 unit tests passed, build OK.
+- Local build against a local backend, with SG on for brand 1, a local SGD quote and SGD plan prices (all reverted afterwards):
+  - `/sg/order/mobile-legends`: S$ only, JSON-LD `SGD`, no RM anywhere.
+  - Root order page: RM with the member badge as before.
+  - `/sg/membership`: S$30 / S$90 / S$200 picks, "Under S$0.20 a day", no "sen".
+  - `/sg/api/region-hint` 404s (root-only); `/api/region-hint` echoes the header.
+  - No console errors.

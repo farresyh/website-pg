@@ -93,9 +93,10 @@ export const TrackedOrderSchema = z.object({
       membership: z
         .object({
           plan_name: z.string(),
-          fee_from_sen: z.number(),
-          member_price_sen: z.number().nullable(),
-          saving_sen: z.number().nullable(),
+          // ADR-154 PR 7b addendum, point 17: in the order's currency.
+          fee_from_money: MoneySchema,
+          member_price_money: MoneySchema.nullable(),
+          saving_money: MoneySchema.nullable(),
           typical_saving_percent: z.number().nullable(),
         })
         .nullable(),

@@ -335,6 +335,8 @@ class CheckoutController extends Controller
             'member_discount_percent' => $preview->memberDiscountPercent,
             'channel_allowed' => $preview->channelAllowed,
             ...$preview->money(),
+            // ADR-154 2026-12-16 PR 7b addendum, point 14: every method's fit and fee for this order.
+            'methods' => $this->fees->eachOffered($preview->feeBaseMinor, PaymentSurface::Storefront, $preview->currency),
         ]);
     }
 

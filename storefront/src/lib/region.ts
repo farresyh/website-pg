@@ -8,10 +8,10 @@ import type { Currency } from "@/lib/money";
  */
 export type RegionCode = "MY" | "SG" | "PH";
 
-export const REGIONS: Record<RegionCode, { prefix: string; currency: Currency; phoneCountry: string; hreflang: string }> = {
-  MY: { prefix: "", currency: "MYR", phoneCountry: "MY", hreflang: "en-MY" },
-  SG: { prefix: "/sg", currency: "SGD", phoneCountry: "SG", hreflang: "en-SG" },
-  PH: { prefix: "/ph", currency: "PHP", phoneCountry: "PH", hreflang: "en-PH" },
+export const REGIONS: Record<RegionCode, { prefix: string; currency: Currency; phoneCountry: string; hreflang: string; label: string }> = {
+  MY: { prefix: "", currency: "MYR", phoneCountry: "MY", hreflang: "en-MY", label: "Malaysia" },
+  SG: { prefix: "/sg", currency: "SGD", phoneCountry: "SG", hreflang: "en-SG", label: "Singapore" },
+  PH: { prefix: "/ph", currency: "PHP", phoneCountry: "PH", hreflang: "en-PH", label: "the Philippines" },
 };
 
 /** The request header `proxy.ts` sets; the backend reads it as `X-Storefront-Region`. */
@@ -55,4 +55,14 @@ export function regionHref(href: string, region: RegionCode): string {
 
   const prefix = REGIONS[region].prefix;
   return href === "/" ? prefix : /^\/[?#]/.test(href) ? prefix + href.slice(1) : prefix + href;
+}
+
+/**
+ * ADR-154 PR 7 addendum, point 17: the store to suggest to a visitor whose IP
+ * country (`x-vercel-ip-country`) is another region the brand sells in, both
+ * ways. Null when there is nothing to suggest. Never a redirect: the URL decides.
+ */
+export function suggestRegion(ipCountry: string | null, current: RegionCode, available: RegionCode[]): RegionCode | null {
+  const target = (Object.keys(REGIONS) as RegionCode[]).find((code) => REGIONS[code].phoneCountry === ipCountry);
+  return target && target !== current && available.includes(target) ? target : null;
 }

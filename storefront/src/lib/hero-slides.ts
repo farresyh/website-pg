@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { moneyOr, type Money } from "@/lib/money";
+import type { Money } from "@/lib/money";
 import { apiFetch } from "@/lib/api-client";
 import { parseResponse } from "@/lib/schema-validation";
 import { safeRead, scheduledCatalogCache } from "@/lib/cache";
@@ -21,7 +21,7 @@ const HeroSlideWireSchema = z.object({
   title: z.string().nullable(),
   description: z.string().nullable(),
   image_url: z.string().nullable(),
-  price_from_sen: z.number().nullable(),
+  // ADR-154 2026-12-16 PR 7b addendum, point 11: money only, null while the region is closed.
   price_from_money: MoneyWireSchema.nullable().optional(),
   primary_cta_label: z.string().nullable(),
   primary_cta_href: z.string().nullable(),
@@ -49,7 +49,7 @@ function toHeroSlide(wire: HeroSlideWire): HeroSlide {
     title: wire.title,
     description: wire.description,
     imageUrl: wire.image_url,
-    priceFrom: wire.price_from_sen != null ? moneyOr(wire.price_from_money ?? undefined, wire.price_from_sen) : null,
+    priceFrom: wire.price_from_money ?? null,
     primaryCta:
       wire.primary_cta_label && wire.primary_cta_href
         ? { label: wire.primary_cta_label, href: wire.primary_cta_href }

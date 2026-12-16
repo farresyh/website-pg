@@ -5,6 +5,7 @@ import "./globals.css";
 import WebVitals from "@/components/WebVitals";
 import Tracking from "@/components/Tracking";
 import PromoLinkCapture from "@/components/PromoLinkCapture";
+import RegionSuggest from "@/components/RegionSuggest";
 import PromoSavedNote from "@/components/PromoSavedNote";
 import { SearchProvider } from "@/context/SearchContext";
 import { SiteConfigProvider } from "@/context/SiteConfigContext";
@@ -118,6 +119,7 @@ export default async function RootLayout({
           <SearchProvider>
             <SiteHeader />
             <PromoSavedNote />
+            <RegionSuggest />
             {children}
             <BottomNav />
           </SearchProvider>

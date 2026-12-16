@@ -55,7 +55,7 @@ export default function PriceRows({
                   {tier.name}
                 </span>
                 <span className="font-mono text-[13.5px] tabular-nums text-on-surface sm:text-sm">
-                  {formatMoney(toMinor(pkg.pricesRmByTierId[tier.id] ?? 0))}
+                  {formatMoney(toMinor(pkg.pricesRmByTierId[tier.id] ?? 0), "MYR")}
                 </span>
               </div>
             ))}

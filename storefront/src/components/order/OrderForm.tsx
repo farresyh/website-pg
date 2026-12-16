@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { useRegionRouter } from "@/components/RegionLink";
+import { useRegion, useRegionRouter } from "@/components/RegionLink";
 import { ApiError } from "@/lib/api-client";
 import {
   validatePlayer,
@@ -17,9 +17,9 @@ import { getGamePackages, isLoginGame, type GameDetail, type GamePackage } from 
 import { loginIdentifier } from "@/components/order/LoginAccountFields";
 import { getMembershipToken } from "@/lib/membership-session";
 import { useMembershipToken } from "@/hooks/useMembershipToken";
-import { checkoutQuotaRm, getMe, type MembershipPlan } from "@/lib/membership";
+import { getMe, memberQuotaView, type MembershipPlan } from "@/lib/membership";
 import type { PaymentChannel } from "@/lib/payment-methods";
-import { belowMinimumNote } from "@/lib/payment-groups";
+import { belowMinimumNote, methodFits, type MethodFits } from "@/lib/payment-groups";
 import Button from "@/components/ui/Button";
 import Stepper, { type StepInfo } from "@/components/order/Stepper";
 import StepCard from "@/components/order/StepCard";
@@ -35,7 +35,8 @@ import { beforeLeaving, markCheckoutHere, track, trackingContext } from "@/lib/t
 import { useOncePerVisit } from "@/lib/tracking/useOncePerVisit";
 import type { TrackItem } from "@/lib/tracking/adapters";
 import { emptyPhone, phoneFields, savedPhone, type Phone } from "@/lib/phone";
-import { formatMoney } from "@/lib/money";
+import { REGIONS } from "@/lib/region";
+import { formatMoney, toMajor, type Money } from "@/lib/money";
 
 interface OrderFormProps {
   /** ADR-097 decision 9 — needs GameDetail (not the narrower Game), for zoneOptions. */
@@ -53,7 +54,7 @@ interface OrderFormProps {
    * `null` for a guest.
    */
   memberPackages?: GamePackage[] | null;
-  memberSession?: { tierName: string | null; email: string | null; quotaRemainingRm: number | null; quotaResetsAt: string | null } | null;
+  memberSession?: { tierName: string | null; email: string | null; quotaRemaining: Money | null; membershipElsewhere: string | null; quotaResetsAt: string | null } | null;
   ssrMembershipToken?: string | null;
   /** ADR-131 decision 20: false on a branded domain not yet approved for payments. */
   paymentsEnabled?: boolean;
@@ -80,6 +81,7 @@ export default function OrderForm({
   paymentsEnabled = true,
 }: OrderFormProps) {
   const router = useRegionRouter();
+  const region = useRegion();
   const membershipToken = useMembershipToken();
 
   // ADR-055 (bug fix, 2026-08-30) + ADR-071 PR2b: the `packages` prop is
@@ -105,7 +107,8 @@ export default function OrderForm({
     token: string;
     tierName: string | null;
     email: string | null;
-    quotaRemainingRm: number | null;
+    quotaRemaining: Money | null;
+    membershipElsewhere: string | null;
     quotaResetsAt: string | null;
   } | null>(
     ssrMembershipToken
@@ -113,7 +116,8 @@ export default function OrderForm({
           token: ssrMembershipToken,
           tierName: ssrMemberSession?.tierName ?? null,
           email: ssrMemberSession?.email ?? null,
-          quotaRemainingRm: ssrMemberSession?.quotaRemainingRm ?? null,
+          quotaRemaining: ssrMemberSession?.quotaRemaining ?? null,
+          membershipElsewhere: ssrMemberSession?.membershipElsewhere ?? null,
           quotaResetsAt: ssrMemberSession?.quotaResetsAt ?? null,
         }
       : null,
@@ -124,7 +128,9 @@ export default function OrderForm({
   // Quota transparency (2026-09-20): shown on PackageGrid + ReviewModal
   // so a member sees, before paying, how much member price is left and
   // where a partial discount stops (ADR-027 2026-12-07 addendum).
-  const quotaRemainingRm = activeSession?.quotaRemainingRm ?? null;
+  // In this region only (ADR-154 PR 7b addendum, point 13).
+  const quotaRemaining = activeSession?.quotaRemaining ?? null;
+  const membershipElsewhere = activeSession?.membershipElsewhere ?? null;
   const quotaResetsAt = activeSession?.quotaResetsAt ?? null;
 
   useEffect(() => {
@@ -152,13 +158,13 @@ export default function OrderForm({
             token: membershipToken,
             tierName: me.membership?.tierName ?? null,
             email: me.email,
-            quotaRemainingRm: checkoutQuotaRm(me.membership),
+            ...memberQuotaView(me.membership, region.code),
             quotaResetsAt: me.membership?.quotaResetsAt ?? null,
           });
         }
       })
       .catch(() => {
-        if (!cancelled) setMemberSession({ token: membershipToken, tierName: null, email: null, quotaRemainingRm: null, quotaResetsAt: null });
+        if (!cancelled) setMemberSession({ token: membershipToken, tierName: null, email: null, quotaRemaining: null, membershipElsewhere: null, quotaResetsAt: null });
       });
     return () => {
       cancelled = true;
@@ -188,14 +194,14 @@ export default function OrderForm({
     kind: nightMarketCard !== null ? "night_market" : "topup",
   });
   useEffect(() => {
-    trackOnce("view_item", () => track({ name: "view_item", item: { gameSlug: game.slug, gameName: game.name, kind: "topup" } }));
+    trackOnce("view_item", () => track({ name: "view_item", item: { gameSlug: game.slug, gameName: game.name, kind: "topup" }, currency: region.currency }));
     // A package that arrives already chosen (a Night Market card, a Try
     // Again): no click runs handleSelectPackage, so its add_to_cart is sent here.
     const preselected = initialPackages.find((p) => p.id === packageParam);
     if (preselected) {
       const kind = nightMarketCardId !== null && packageParam === nightMarketPackageId ? "night_market" : "topup";
       trackOnce("add_to_cart", () =>
-        track({ name: "add_to_cart", item: { gameSlug: game.slug, gameName: game.name, packageName: preselected.name, kind }, valueRm: preselected.priceRm }),
+        track({ name: "add_to_cart", item: { gameSlug: game.slug, gameName: game.name, packageName: preselected.name, kind }, value: toMajor(preselected.price), currency: preselected.price.currency }),
       );
     }
     // Once per mount (one visit); the guard also absorbs a StrictMode re-run.
@@ -204,7 +210,7 @@ export default function OrderForm({
   // What begin_checkout and add_payment_info carry, read from handlers
   // (openReview is memoized with no deps). Kept current by an effect below once the preview
   // total is known; the value is the total the server previewed.
-  const checkoutSnapshotRef = useRef<{ item: TrackItem; valueRm: number; currency: string; coupon: string | null; paymentType: string | null } | null>(null);
+  const checkoutSnapshotRef = useRef<{ item: TrackItem; value: number; currency: string; coupon: string | null; paymentType: string | null } | null>(null);
   const step1Ref = useRef<HTMLDivElement>(null);
   const step3Ref = useRef<HTMLDivElement>(null);
   // Brings a step into view without a manual scroll — mobile/tablet only
@@ -252,7 +258,7 @@ export default function OrderForm({
 
   const [customerEmail, setCustomerEmail] = useState("");
   const [customerName, setCustomerName] = useState("");
-  const [customerPhone, setCustomerPhone] = useState<Phone>(emptyPhone);
+  const [customerPhone, setCustomerPhone] = useState<Phone>(() => emptyPhone(REGIONS[region.code].phoneCountry));
 
   // ADR-068 decision 16: a signed-in member's contact email is their
   // verified membership email, full stop — shown locked so an order can
@@ -348,8 +354,8 @@ export default function OrderForm({
   // card's Tier 2 number must come from the anonymous SSR anchor instead —
   // `initialPackages` carries the "best tier" (highest discount) member
   // price on every package. null when membership is off / no anchor.
-  const selectedTier2MemberPriceRm = selectedPackage
-    ? initialPackages.find((p) => p.id === selectedPackage.id)?.memberPriceRm ?? null
+  const selectedTier2MemberPrice = selectedPackage
+    ? initialPackages.find((p) => p.id === selectedPackage.id)?.memberPrice ?? null
     : null;
 
   // ADR-055 decision 2/5: the promo card lives as its own card below the
@@ -362,7 +368,7 @@ export default function OrderForm({
   const topTier =
     membershipPlans.length > 0 ? membershipPlans.reduce((a, b) => (b.discountPercent > a.discountPercent ? b : a)) : null;
   const showMembershipUpsell =
-    selectedPackage !== null && topTier !== null && selectedTier2MemberPriceRm !== null && activeTierName !== topTier.name
+    selectedPackage !== null && topTier !== null && selectedTier2MemberPrice !== null && activeTierName !== topTier.name
     // A Night Market card is already this order's discount; no upsell beside it.
     && nightMarketCard === null;
 
@@ -392,15 +398,15 @@ export default function OrderForm({
   const currentPreview = totalPreview && totalPreview.key === totalPreviewKey ? totalPreview.result : null;
   const preview = channelCode ? currentPreview : null;
   // The last fee base for this package, kept across a channel change so tiles don't flicker.
-  const [feeBase, setFeeBase] = useState<{ packageId: number; sen: number } | null>(null);
-  const feeBaseSen = feeBase && selectedPackage && feeBase.packageId === selectedPackage.id ? feeBase.sen : null;
+  const [methodFitState, setMethodFitState] = useState<{ packageId: number; fits: MethodFits } | null>(null);
+  const fits = methodFitState && selectedPackage && methodFitState.packageId === selectedPackage.id ? methodFitState.fits : null;
   // Why a picked method was unselected (its minimum, decision 9).
   const [channelNote, setChannelNote] = useState<string | null>(null);
   useEffect(() => {
     checkoutSnapshotRef.current = selectedPackage
       ? {
           item: trackItem(selectedPackage.name),
-          valueRm: preview ? preview.final_amount_money.minor / 100 : selectedPackage.price.minor / 100,
+          value: preview ? toMajor(preview.final_amount_money) : toMajor(selectedPackage.price),
           currency: preview ? preview.final_amount_money.currency : selectedPackage.price.currency,
           coupon: promoCode,
           paymentType: selectedChannel?.label ?? null,
@@ -440,7 +446,7 @@ export default function OrderForm({
         .then((result) => {
           if (cancelled) return;
           setTotalPreview({ key: totalPreviewKey, result });
-          setFeeBase({ packageId: selectedPackage.id, sen: result.fee_base_money.minor });
+          setMethodFitState({ packageId: selectedPackage.id, fits: methodFits(result.methods) });
           // Decision 7: the total after discounts fell under the picked method's minimum.
           const picked = paymentChannels.find((c) => c.channelCode === channelCode);
           if (picked && !result.channel_allowed) {
@@ -530,7 +536,7 @@ export default function OrderForm({
   // scrolls up to Step 1 so the customer fills the ID in next.
   function handleSelectPackage(id: number) {
     const picked = packages.find((p) => p.id === id);
-    if (picked) trackOnce("add_to_cart", () => track({ name: "add_to_cart", item: trackItem(picked.name), valueRm: picked.priceRm }));
+    if (picked) trackOnce("add_to_cart", () => track({ name: "add_to_cart", item: trackItem(picked.name), value: toMajor(picked.price), currency: picked.price.currency }));
     setSelectedPackageId(id);
     if (!step1Continued) scrollToStep(step1Ref);
   }
@@ -675,8 +681,9 @@ export default function OrderForm({
             packages={packages}
             selectedId={selectedPackageId}
             onSelect={handleSelectPackage}
-            quotaRemainingRm={quotaRemainingRm}
+            quotaRemaining={quotaRemaining}
             quotaResetsAt={quotaResetsAt}
+            membershipElsewhere={membershipElsewhere}
           />
           {packages.length === 0 && <p className="text-sm text-on-surface-variant">No packages available for this game yet.</p>}
         </StepCard>
@@ -687,7 +694,7 @@ export default function OrderForm({
             channels={paymentChannels}
             selected={channelCode}
             bankCode={bankCode}
-            feeBaseSen={feeBaseSen}
+            fits={fits}
             onSelect={(code, bank) => {
               setChannelCode(code);
               setBankCode(bank ?? null);
@@ -719,12 +726,12 @@ export default function OrderForm({
             onReview={openReview}
           />
         </div>
-        {showMembershipUpsell && topTier && selectedPackage && selectedTier2MemberPriceRm !== null && (
+        {showMembershipUpsell && topTier && selectedPackage && selectedTier2MemberPrice !== null && (
           <MembershipPromoCard
             plan={topTier}
             packageName={selectedPackage.name}
-            sellingPriceRm={selectedPackage.priceRm}
-            memberPriceRm={selectedTier2MemberPriceRm}
+            sellingPrice={selectedPackage.price}
+            memberPrice={selectedTier2MemberPrice}
             activeTierName={activeTierName}
           />
         )}
@@ -738,7 +745,7 @@ export default function OrderForm({
           <div className="min-w-0 flex-1">
             <p className="font-display text-[10px] font-bold uppercase tracking-wide text-on-surface-variant">Total</p>
             <p className="font-mono text-lg font-bold text-primary-on-surface">
-              {preview ? preview.final_amount_money.display : (selectedPackage?.price.display ?? formatMoney(0))}
+              {preview ? preview.final_amount_money.display : (selectedPackage?.price.display ?? formatMoney(0, region.currency))}
             </p>
           </div>
           <Button onClick={openReview} disabled={!canPay} size="sm" className="shrink-0">
@@ -783,7 +790,7 @@ export default function OrderForm({
           promoPlayerId={accountValue}
           promoServerId={promoServerId}
           showMembershipUpsell={showMembershipUpsell}
-          topTierMemberPriceRm={selectedTier2MemberPriceRm}
+          topTierMemberPrice={selectedTier2MemberPrice}
           // Bug found live-testing: `activeSession` is set for anyone with
           // a *verified* membership-session token, which exists before a
           // real paid tier does (email OTP verification vs. actually
@@ -791,7 +798,7 @@ export default function OrderForm({
           // non-null once a real Membership row (with a plan) exists, so
           // it's the correct "is this an active paying member" check.
           isMember={activeTierName !== null}
-          quotaRemainingRm={quotaRemainingRm}
+          quotaRemaining={quotaRemaining}
         />
       )}
 
