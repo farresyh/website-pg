@@ -78,3 +78,8 @@ test("another brand's sitemap leaves out the legal pages", () => {
     ["https://ohahastore.com", "https://ohahastore.com/track-order"],
   );
 });
+
+test("a region's rows carry its prefix (ADR-154 PR 7b, point 9)", () => {
+  const rows = buildSitemapEntries({ origin: "https://pekangame.com", games: [{ slug: "mlbb", addedAt: "", noIndex: false }], priceList: false, checkIdSlugs: [], joki: false, legalPages: false, region: "SG" });
+  assert.deepEqual(rows.map((r) => r.url), ["https://pekangame.com/sg", "https://pekangame.com/sg/track-order", "https://pekangame.com/sg/order/mlbb"]);
+});

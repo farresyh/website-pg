@@ -2,7 +2,8 @@
 
 import { claimPurchaseHere, track } from "@/lib/tracking/track";
 import { useEffect, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { useRegionHref, useRegionRouter } from "@/components/RegionLink";
 import { Envelope, ShieldCheck, SignOut, SpinnerGap, WarningCircle } from "@phosphor-icons/react/dist/ssr";
 import { ApiError } from "@/lib/api-client";
 import { sendOtp, verifyOtp, getMe, getCheckoutStatus, type MembershipMe, type MembershipOffer } from "@/lib/membership";
@@ -39,7 +40,8 @@ const POST_PAYMENT_POLL_MAX = 10; // ~30s before we tell them to check their ema
  */
 export default function MembershipClient({ paymentsEnabled = true, offer }: { paymentsEnabled?: boolean; offer: MembershipOffer | null }) {
   const token = useMembershipToken();
-  const router = useRouter();
+  const router = useRegionRouter();
+  const inRegion = useRegionHref();
   const searchParams = useSearchParams();
   // "return" since ADR-022's multi-gateway review (decision 8); "success" / "failed" stay for links made before it.
   const checkoutParam = searchParams.get("checkout");
@@ -333,7 +335,7 @@ export default function MembershipClient({ paymentsEnabled = true, offer }: { pa
           <Button
             variant="outline"
             size="sm"
-            onClick={() => window.location.assign("/membership")}
+            onClick={() => window.location.assign(inRegion("/membership"))}
             className="self-start"
           >
             Check again

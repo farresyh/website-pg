@@ -1,7 +1,6 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import RegionLink, { useRegionPathname } from "@/components/RegionLink";
 import { useEffect, useState } from "react";
 import { MagnifyingGlass } from "@phosphor-icons/react/dist/ssr";
 import Logo from "@/components/ui/Logo";
@@ -36,7 +35,7 @@ const NAV_IDLE = "border-transparent hover:text-primary-on-surface";
 export default function SiteHeader() {
   const { query, setQuery } = useSearch();
   const { membershipEnabled, checkIdEnabled, jokiEnabled, nightMarketEnabled, branding } = useSiteConfig();
-  const pathname = usePathname();
+  const pathname = useRegionPathname();
   const [nightMarket, setNightMarket] = useState<{ open: boolean; tonight: boolean }>({ open: false, tonight: false });
 
   useEffect(() => {
@@ -58,18 +57,18 @@ export default function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b-2 border-ink bg-surface">
       {nightMarketEnabled && nightMarket.tonight && (
-        <Link
+        <RegionLink
           href="/night-market"
           className="block border-b-2 border-ink bg-nav px-4 py-1.5 text-center font-display text-xs font-bold uppercase tracking-wide text-on-nav"
         >
           Night Market opens tonight at 8 pm
-        </Link>
+        </RegionLink>
       )}
       <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-4 px-4 py-3">
-        <Link href="/" className="flex shrink-0 items-center gap-2">
+        <RegionLink href="/" className="flex shrink-0 items-center gap-2">
           <Logo maxHeight={48} maxWidth={180} src={branding.logoUrl} alt={branding.storeName} />
           <span className="font-display text-xl font-bold uppercase leading-none tracking-tight">{branding.storeName}</span>
-        </Link>
+        </RegionLink>
 
         <div className="hidden max-w-[420px] flex-1 items-center gap-2 rounded-full border-2 border-ink bg-surface-container-lowest px-4 py-2 focus-within:border-secondary lg:flex">
           <MagnifyingGlass size={16} className="shrink-0 text-outline" />
@@ -83,29 +82,29 @@ export default function SiteHeader() {
         </div>
 
         <nav className="hidden items-center gap-6 font-display text-[13px] font-bold uppercase tracking-wide text-on-surface-variant lg:flex">
-          <Link href="/#popular-picks" aria-current={productsActive ? "page" : undefined} className={navClass(productsActive)}>
+          <RegionLink href="/#popular-picks" aria-current={productsActive ? "page" : undefined} className={navClass(productsActive)}>
             All Products
-          </Link>
+          </RegionLink>
           {jokiEnabled && (
-            <Link
+            <RegionLink
               href="/joki"
               aria-current={pathname.startsWith("/joki") ? "page" : undefined}
               className={navClass(pathname.startsWith("/joki"))}
             >
               Joki Rank
-            </Link>
+            </RegionLink>
           )}
           {membershipEnabled && (
-            <Link
+            <RegionLink
               href="/membership"
               aria-current={pathname.startsWith("/membership") ? "page" : undefined}
               className={navClass(pathname.startsWith("/membership"))}
             >
               Membership
-            </Link>
+            </RegionLink>
           )}
           {nightMarketEnabled && (
-            <Link
+            <RegionLink
               href="/night-market"
               aria-current={pathname.startsWith("/night-market") ? "page" : undefined}
               className={`${navClass(pathname.startsWith("/night-market"))} relative`}
@@ -114,16 +113,16 @@ export default function SiteHeader() {
               {nightMarket.open && (
                 <span aria-label="Open now" className="absolute -right-2.5 -top-1 h-2 w-2 rounded-full bg-success ring-2 ring-surface" />
               )}
-            </Link>
+            </RegionLink>
           )}
           {checkIdEnabled && (
-            <Link
+            <RegionLink
               href="/check-id"
               aria-current={pathname.startsWith("/check-id") ? "page" : undefined}
               className={navClass(pathname.startsWith("/check-id"))}
             >
               Game ID Checker
-            </Link>
+            </RegionLink>
           )}
         </nav>
 

@@ -18,6 +18,9 @@ export const MoneySchema = z.object({ minor: z.number(), currency: z.string(), d
 
 export const TrackedOrderSchema = z.object({
   order_number: z.string(),
+  // ADR-154 2026-12-16 PR 7b addendum, point 4: the status page has no prefix,
+  // so its links take the order's region. Optional so an older push parses (Malaysia).
+  region: z.string().optional(),
   game: z.object({ name: z.string(), slug: z.string() }).nullable(),
   // ADR-022 2026-12-14 second addendum, decision 10: Try Again picks it again.
   package_id: z.number().nullable().optional(),

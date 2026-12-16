@@ -1,4 +1,4 @@
-import Link from "next/link";
+import RegionLink from "@/components/RegionLink";
 import type { ReactNode } from "react";
 
 interface BaseProps {
@@ -51,10 +51,10 @@ export default function Button({
 
   if ("href" in rest && rest.href) {
     return (
-      <Link href={rest.href} className={classes}>
+      <RegionLink href={rest.href} className={classes}>
         {startIcon}
         {children}
-      </Link>
+      </RegionLink>
     );
   }
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
+import RegionLink from "@/components/RegionLink";
 import { ArrowDown, ArrowRight, ArrowUp, CaretDown, Check, Diamond, Star } from "@phosphor-icons/react/dist/ssr";
 import type { MembershipOffer, MembershipOfferPlan, MembershipReward } from "@/lib/membership";
 import { comparePlans, perDayCeilingSen, rewardAmount, SPEND_DEFAULT_RM, SPEND_PICKS_RM, type PlanEstimate } from "@/lib/membership-calculator";
@@ -403,9 +403,9 @@ function faqs(plans: MembershipOfferPlan[]): { question: string; answer: React.R
       answer: (
         <>
           If your membership can&apos;t be switched on after you pay, we&apos;ll fix it or give you a store voucher for the fee. See our{" "}
-          <Link href="/refund-policy" className="font-semibold text-primary-on-surface underline underline-offset-2">
+          <RegionLink href="/refund-policy" className="font-semibold text-primary-on-surface underline underline-offset-2">
             Refund Policy
-          </Link>
+          </RegionLink>
           .
         </>
       ),

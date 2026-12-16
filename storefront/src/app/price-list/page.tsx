@@ -11,7 +11,7 @@ export async function generateMetadata(_props: unknown, parent: ResolvingMetadat
   const branding = await getBranding();
   if (!branding.capabilities.priceList) return CLOSED_PAGE_META;
   return {
-    ...(await canonicalMetadata("/price-list", parent)),
+    ...(await canonicalMetadata("/price-list", parent, null, ["MY"])),
     ...pageMeta("price-list", branding.storeName),
   };
 }

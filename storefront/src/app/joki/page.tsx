@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import RegionLink from "@/components/RegionLink";
 import { notFound } from "next/navigation";
 import type { Metadata, ResolvingMetadata } from "next";
 import { Trophy, Clock } from "@phosphor-icons/react/dist/ssr";
@@ -16,7 +16,7 @@ export async function generateMetadata(_props: unknown, parent: ResolvingMetadat
   if (!branding.capabilities.joki) return CLOSED_PAGE_META;
 
   return {
-    ...(await canonicalMetadata("/joki", parent, null)),
+    ...(await canonicalMetadata("/joki", parent, null, ["MY"])),
     title: `Joki Rank MLBB - ${branding.storeName}`,
     description: `Rank up in Mobile Legends with ${branding.storeName}: pick your rank and target, see the price at once, and follow the climb on Track Order.`,
   };
@@ -41,9 +41,9 @@ export default async function JokiPage() {
       <main className="pb-nav lg:pb-0">
         <div className="mx-auto max-w-[1200px] px-4 pt-5">
           <nav className="mb-4 flex items-center gap-2 font-display text-[11px] font-bold uppercase tracking-wide text-on-surface-variant">
-            <Link href="/" className="hover:text-primary-on-surface">
+            <RegionLink href="/" className="hover:text-primary-on-surface">
               Home
-            </Link>
+            </RegionLink>
             <span className="text-on-surface-variant/60">›</span>
             <span className="text-primary-on-surface">Joki Rank</span>
           </nav>

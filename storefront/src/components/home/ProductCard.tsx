@@ -1,5 +1,5 @@
 import Image from "next/image";
-import Link from "next/link";
+import RegionLink from "@/components/RegionLink";
 import PlaceholderTile from "@/components/ui/PlaceholderTile";
 import type { Game } from "@/lib/catalog";
 
@@ -12,7 +12,7 @@ import type { Game } from "@/lib/catalog";
  */
 export default function ProductCard({ game }: { game: Game }) {
   return (
-    <Link
+    <RegionLink
       href={`/order/${game.slug}`}
       className="group flex flex-col overflow-hidden rounded-lg border-2 border-ink bg-surface-container-lowest neo neo-hover transition-all"
     >
@@ -39,6 +39,6 @@ export default function ProductCard({ game }: { game: Game }) {
           </span>
         </div>
       </div>
-    </Link>
+    </RegionLink>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRegionRouter } from "@/components/RegionLink";
 import Image from "next/image";
 import { ArrowRight, GameController } from "@phosphor-icons/react/dist/ssr";
 import Button from "@/components/ui/Button";
@@ -25,7 +25,7 @@ const MAX_TILES = 6;
  * this slot on desktop later (item 187 PR 4).
  */
 export default function QuickCounterCard({ games }: { games: Game[] }) {
-  const router = useRouter();
+  const router = useRegionRouter();
 
   const tiles = games.slice(0, MAX_TILES);
 
