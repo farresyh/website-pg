@@ -140,6 +140,26 @@ export function getSeoSettings() {
   return apiFetch<SeoSettings>("/api/seo/settings");
 }
 
+/** ADR-154 PR 7b-3 addendum: a foreign region's SEO text, platform-wide like Malaysia's. */
+export interface SeoRegionText {
+  region: "SG" | "PH";
+  country: string;
+  default_meta_title: string | null;
+  default_meta_description: string | null;
+  meta_title_template: string | null;
+  meta_description_template: string | null;
+}
+
+export type SeoRegionTextValues = Omit<SeoRegionText, "region" | "country">;
+
+export function listSeoRegionTexts() {
+  return apiFetch<SeoRegionText[]>("/api/seo/regions");
+}
+
+export function updateSeoRegionText(region: SeoRegionText["region"], values: SeoRegionTextValues) {
+  return apiFetch<SeoRegionText>(`/api/seo/regions/${region}`, { method: "PUT", body: values });
+}
+
 export function updateSeoSettings(values: UpdateSeoSettingsValues) {
   return apiFetch<SeoSettings>("/api/seo/settings", { method: "PUT", body: values });
 }
