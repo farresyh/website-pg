@@ -12,7 +12,7 @@ export async function generateMetadata(_props: unknown, parent: ResolvingMetadat
   if (!branding.capabilities.priceList) return CLOSED_PAGE_META;
   return {
     ...(await canonicalMetadata("/price-list", parent, null, ["MY"])),
-    ...pageMeta("price-list", branding.storeName),
+    ...pageMeta("price-list", branding.storeName, branding.region.code),
   };
 }
 

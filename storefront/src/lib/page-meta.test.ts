@@ -7,12 +7,17 @@ import { PAGE_META_KEYS, legalPageRobots, pageMeta } from "./page-meta.ts";
 // can't back. The bug this replaces: four pages shared one hardcoded
 // description ("... Delivered in 3 minutes.") because they had none.
 
-const rendered = PAGE_META_KEYS.map((key) => ({ key, ...pageMeta(key, "PekanGame") }));
+// ADR-154 PR 7b-3: every rule holds for Malaysia's set and the English one abroad.
+const rendered = (["MY", "SG", "PH"] as const).flatMap((region) =>
+  PAGE_META_KEYS.map((key) => ({ key: `${region} ${key}`, region, ...pageMeta(key, "PekanGame", region) })),
+);
 
 test("no two pages share a title or a description", () => {
-  for (const field of ["title", "description"] as const) {
-    const values = rendered.map((page) => page[field]);
-    assert.equal(new Set(values).size, values.length, `a ${field} is used by two pages`);
+  for (const region of ["MY", "SG"] as const) {
+    for (const field of ["title", "description"] as const) {
+      const values = rendered.filter((page) => page.region === region).map((page) => page[field]);
+      assert.equal(new Set(values).size, values.length, `a ${region} ${field} is used by two pages`);
+    }
   }
 });
 
@@ -32,7 +37,7 @@ test("the store name is in every title and no token is left over", () => {
 
 test("an affiliate's pages carry its own name, never the platform's", () => {
   for (const key of PAGE_META_KEYS) {
-    const { title, description } = pageMeta(key, "Acme Resell");
+    const { title, description } = pageMeta(key, "Acme Resell", "MY");
     assert.ok(title.includes("Acme Resell"), `${key} title`);
     assert.doesNotMatch(`${title} ${description}`, /PekanGame/, `${key} leaks the platform name`);
   }
@@ -45,11 +50,22 @@ test("no page states a delivery time", () => {
 });
 
 test("the store name is substituted as plain text", () => {
-  const { title } = pageMeta("about-us", "A {store_name} B");
+  const { title } = pageMeta("about-us", "A {store_name} B", "MY");
   assert.ok(title.includes("A {store_name} B"));
 });
 
 test("legal pages are noindex on every brand but the primary", () => {
   assert.deepEqual(legalPageRobots(true), {});
   assert.deepEqual(legalPageRobots(false), { robots: { index: false, follow: true } });
+});
+
+test("abroad no page reads Malay or names Malaysia (ADR-154 PR 7b-3)", () => {
+  for (const { key, region, title, description } of rendered.filter((page) => page.region !== "MY")) {
+    assert.doesNotMatch(`${title} ${description}`, /Malaysia|Murah|Tanpa|Terma|Dasar|Semak|Kedai|Tentang|Kenali|bayar/i, key);
+    if (key.endsWith(" home")) assert.ok(title.includes(region === "SG" ? "Singapore" : "the Philippines"), key);
+  }
+});
+
+test("tokens render in one pass: a store name holding a token is left as typed", () => {
+  assert.equal(pageMeta("home", "A {country} B", "SG").title, "A {country} B - Game Top Up in Singapore");
 });

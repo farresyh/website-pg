@@ -14,7 +14,7 @@ export async function generateMetadata(_props: unknown, parent: ResolvingMetadat
   if (!branding.capabilities.checkId) return CLOSED_PAGE_META;
   return {
     ...(await canonicalMetadata("/check-id", parent)),
-    ...pageMeta("check-id", branding.storeName),
+    ...pageMeta("check-id", branding.storeName, branding.region.code),
     // ADR-123 decision 10: an affiliate brand's checker works but isn't indexed.
     robots: indexable ? undefined : { index: false, follow: true },
   };
