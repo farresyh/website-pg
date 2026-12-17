@@ -4,7 +4,8 @@ import { listGames } from "@/lib/catalog";
 import { listPlayerCheckFamilies } from "@/lib/player-check";
 import { resolveSiteMeta } from "@/lib/seo-meta";
 import { indexableGames } from "@/lib/indexable-games";
-import { gameLine } from "@/lib/llms-lines";
+import { buildLlmsTxt } from "@/lib/llms-lines";
+import { REGIONS } from "@/lib/region";
 
 /**
  * ADR-029 addendum 4 (2026-08-22, same session, founder request):
@@ -25,62 +26,47 @@ import { gameLine } from "@/lib/llms-lines";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const [branding, settings, games, playerCheck] = await Promise.all([
-    getBranding(),
-    getSeoSettings(),
-    listGames(),
-    listPlayerCheckFamilies(),
-  ]);
+  // ADR-140 2026-12-17 addendum (2), decision 4: the sitemap's region loop,
+  // each region read in its region by name.
+  const [branding, settings] = await Promise.all([getBranding("MY"), getSeoSettings()]);
 
-  // ADR-120 decisions 1 + 4: the serving brand's own origin, tokens rendered.
-  const origin = branding.canonicalOrigin;
-  const summary = settings.default_meta_description
-    ? resolveSiteMeta(settings, branding.storeName, branding.region.code).description
-    : branding.description || `${branding.storeName}: fast, secure game top-ups.`;
-
-  const lines: string[] = [];
-  lines.push(`# ${branding.storeName}`);
-  lines.push("");
-  lines.push(`> ${summary}`);
-  lines.push("");
-
-  // ADR-140 decision 4: the same rule as the sitemap, so a noindex game is not listed.
-  const listedGames = indexableGames(games);
-  if (listedGames.length > 0) {
-    lines.push("## Games");
-    for (const game of listedGames) {
-      lines.push(
-        gameLine({
-          origin,
+  const regions = await Promise.all(
+    branding.regions.map(async (code) => {
+      const [regional, games, playerCheck] = await Promise.all([getBranding(code), listGames(code), listPlayerCheckFamilies(code)]);
+      return {
+        label: REGIONS[code].label,
+        prefix: REGIONS[code].prefix,
+        currency: REGIONS[code].currency,
+        // ADR-140 decision 4: the same rule as the sitemap, so a noindex game is not listed.
+        games: indexableGames(games).map((game) => ({
           name: game.name,
           slug: game.slug,
           category: game.category,
           priceFrom: game.priceFrom?.display ?? null,
           summary: game.contentSummary,
-        }),
-      );
-    }
-    lines.push("");
-  }
+        })),
+        // ADR-123 decision 10: primary brand only, same rule as the sitemap.
+        checkId: regional.capabilities.checkId && playerCheck.indexable ? playerCheck.families : [],
+      };
+    }),
+  );
 
-  // ADR-123 decision 10: primary brand only, same rule as the sitemap.
-  if (branding.capabilities.checkId && playerCheck.indexable && playerCheck.families.length > 0) {
-    lines.push("## Game ID Checker");
-    lines.push(`- [Game ID Checker](${origin}/check-id): free lookup of a game account's nickname and the store that tops it up`);
-    for (const family of playerCheck.families) {
-      lines.push(`- [${family.name} ID Checker](${origin}/check-id/${family.slug})`);
-    }
-    lines.push("");
-  }
+  // ADR-120 decisions 1 + 4: the serving brand's own origin, tokens rendered.
+  const summary = settings.default_meta_description
+    ? resolveSiteMeta(settings, branding.storeName, "MY").description
+    : branding.description || `${branding.storeName}: fast, secure game top-ups.`;
 
-  lines.push("## Pages");
-  lines.push(`- [Track Order](${origin}/track-order): check the delivery status of a past order`);
-  lines.push(`- [About Us](${origin}/about-us)`);
-  lines.push(`- [Terms & Conditions](${origin}/terms)`);
-  lines.push(`- [Refund Policy](${origin}/refund-policy)`);
-  lines.push(`- [Privacy Policy](${origin}/privacy)`);
-
-  return new Response(lines.join("\n") + "\n", {
-    headers: { "Content-Type": "text/markdown; charset=utf-8" },
+  const body = buildLlmsTxt({
+    origin: branding.canonicalOrigin,
+    storeName: branding.storeName,
+    summary,
+    regions,
+    company: branding.company,
+    legalPages: branding.isPrimary,
+    deliveryEstimate: branding.deliveryEstimate,
+    supportEmail: branding.supportEmail,
+    supportPhone: branding.orderSupportPhone,
   });
+
+  return new Response(body, { headers: { "Content-Type": "text/markdown; charset=utf-8" } });
 }

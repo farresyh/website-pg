@@ -3,15 +3,13 @@ import { getBranding } from "@/lib/branding";
 import { REGIONS } from "@/lib/region";
 
 /**
- * On-page SEO keyword copy (ADR-071 PR0 fixed its dead "Read More" link).
- * An async Server Component fetching its own branding — same pattern as
- * SiteFooter/SiteHeader — so the copy substitutes the host-resolved
- * `store_name` (ADR-060) instead of a hardcoded "PekanGame", which
- * previously rendered unchanged on every affiliate whitelabel storefront.
+ * On-page SEO copy (ADR-071 PR0 fixed its dead "Read More" link). The brand's
+ * own name (ADR-060). ADR-140 2026-12-17 addendum (2), decision 6: the text is
+ * the region's home meta description, which the admin sets per region, so no
+ * claim lives in code (the old copy promised "the fastest", which nothing proves).
  */
-export default async function SeoBlurb() {
+export default async function SeoBlurb({ description }: { description: string }) {
   const branding = await getBranding();
-  // ADR-154 PR 7b: the page's own country; per-region SEO text from the admin is PR 7b-3.
   const country = REGIONS[branding.region.code].label;
 
   return (
@@ -21,8 +19,7 @@ export default async function SeoBlurb() {
           Top Up Games in {country} at {branding.storeName}
         </h2>
         <p className="max-w-[900px] text-[13px] leading-relaxed text-on-surface-variant">
-          {branding.storeName} offers the fastest top-up platform for gaming fans across {country}. Get the best
-          prices for all your favorite games.{" "}
+          {description}{" "}
           <RegionLink href="/about-us" className="font-bold text-primary-on-surface underline underline-offset-2">
             Read More ›
           </RegionLink>

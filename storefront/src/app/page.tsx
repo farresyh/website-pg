@@ -13,7 +13,8 @@ import { listHeroSlides } from "@/lib/hero-slides";
 import { listPaymentChannels } from "@/lib/payment-methods";
 import { listApprovedReviews } from "@/lib/review";
 import { listRecentPurchases } from "@/lib/recent-purchases";
-import { canonicalMetadata, jsonLdHtml } from "@/lib/seo";
+import { canonicalMetadata, getSeoSettings, jsonLdHtml } from "@/lib/seo";
+import { homeHeading, resolveSiteMeta } from "@/lib/seo-meta";
 import { faqPageJsonLd } from "@/lib/faq-json-ld";
 import { listFaqs } from "@/lib/faq";
 import { getBranding } from "@/lib/branding";
@@ -32,7 +33,7 @@ export async function generateMetadata(_props: unknown, parent: ResolvingMetadat
 }
 
 export default async function HomePage() {
-  const [games, slides, paymentChannels, reviews, faqs, branding, recentPurchases] = await Promise.all([
+  const [games, slides, paymentChannels, reviews, faqs, branding, recentPurchases, settings] = await Promise.all([
     listGames(),
     listHeroSlides(),
     listPaymentChannels(),
@@ -40,7 +41,13 @@ export default async function HomePage() {
     listFaqs(),
     getBranding(),
     listRecentPurchases(),
+    getSeoSettings(),
   ]);
+
+  // ADR-140 2026-12-17 addendum (2), decision 6: the region's home SEO text
+  // (admin, per region) is the visible h1 and the closing blurb, so the page
+  // says what its title and description say and nothing is hard-coded here.
+  const siteMeta = resolveSiteMeta(settings, branding.storeName, branding.region.code);
 
   // ADR-120 decision 13: the same items FaqSection renders, so the
   // structured data always matches visible text.
@@ -58,14 +65,14 @@ export default async function HomePage() {
     <>
       {faqJsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(faqJsonLd) }} />}
       <main className="pb-nav lg:pb-0">
-        <HeroSection games={games} slides={slides} facts={facts} recentPurchases={recentPurchases} />
+        <HeroSection heading={homeHeading(siteMeta.title, branding.storeName)} games={games} slides={slides} facts={facts} recentPurchases={recentPurchases} />
         <PopularPicksSection games={games} />
         <NewArrivalsSection games={games} />
         <WhyChooseUsSection storeName={branding.storeName} facts={facts} />
         <PaymentMethodsSection channels={paymentChannels} />
         <TestimonialsSection reviews={reviews} />
         <FaqSection items={faqs} />
-        <SeoBlurb />
+        <SeoBlurb description={siteMeta.description} />
       </main>
       <SiteFooter />
     </>

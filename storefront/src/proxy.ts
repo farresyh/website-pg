@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextFetchEvent, NextRequest } from "next/server";
 import { createStaleCache } from "@/lib/stale-cache";
 import { REGION_HEADER, isRootOnlyPath, regionHref, splitRegionPath, type RegionCode } from "@/lib/region";
+import { isServedPath, parseServedList, type ServedList } from "@/lib/served-path";
 
 /**
  * ADR-029 decision 3/9 — redirect execution. Next.js 16 deprecated and
@@ -69,7 +70,10 @@ const redirectRules = createStaleCache<Map<string, RedirectRule>>({ freshMs: FRE
  * brand sells in a prefixed region (a coded `unknown_storefront_region`), so the
  * verdict is per host and region.
  */
-type Verdict = "ok" | "unknown_host" | "unknown_region";
+type Verdict = { kind: "ok"; served: ServedList | null } | { kind: "unknown_host" } | { kind: "unknown_region" };
+
+/** Serve the page: no answer, or an answer without a served list (an older backend). */
+const SERVE: Verdict = { kind: "ok", served: null };
 
 const verdicts = createStaleCache<Verdict>({ freshMs: FRESH_MS, staleLimitMs: STALE_LIMIT_MS });
 
@@ -81,26 +85,30 @@ async function loadVerdict(host: string, region: RegionCode): Promise<Verdict> {
     });
     // Only a *coded* 404 is definitive. A network blip or any other status
     // keeps serving (degrade gracefully): every API call refuses it anyway.
+    const body = await res.json().catch(() => null);
     if (res.status === 404) {
-      const code = (await res.json().catch(() => null))?.code;
-      if (code === "unknown_storefront_host") return "unknown_host";
-      if (code === "unknown_storefront_region") return "unknown_region";
+      if (body?.code === "unknown_storefront_host") return { kind: "unknown_host" };
+      if (body?.code === "unknown_storefront_region") return { kind: "unknown_region" };
     }
+    // ADR-140 2026-12-17 addendum (2), decision 3: what the brand serves here.
+    if (res.ok) return { kind: "ok", served: parseServedList(body) };
   } catch {
     // Fall through: the same degrade as above.
   }
 
-  return "ok";
+  return SERVE;
 }
 
 function verdictFor(host: string, region: RegionCode, background: Background): Promise<Verdict> {
-  // The primary storefront never needs the host check (ADR-078 decision 2),
-  // only a foreign region's. Strip any port (local dev sends `host:3001`).
-  if (region === "MY" && PRIMARY_HOSTS.has(host.toLowerCase().split(":")[0])) {
-    return Promise.resolve("ok");
-  }
+  // One cached answer per host and region. The primary storefront needed no
+  // host check (ADR-078 decision 2); since ADR-140's 2026-12-17 addendum (2)
+  // it asks anyway, for the served list, from the same stale-while-revalidate
+  // cache, so a visitor waits only on an empty cache. All primary hostnames
+  // share one entry. Strip any port (local dev sends `host:3001`).
+  const bare = host.toLowerCase().split(":")[0];
+  const key = PRIMARY_HOSTS.has(bare) ? `primary|${region}` : `${bare}|${region}`;
 
-  return verdicts.get(`${host}|${region}`, () => loadVerdict(host, region), background);
+  return verdicts.get(key, () => loadVerdict(host, region), background);
 }
 
 async function loadRedirectRules(previous = new Map<string, RedirectRule>()): Promise<Map<string, RedirectRule>> {
@@ -163,16 +171,16 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
   const check = host !== "" && pathname !== "/store-unavailable";
 
   const [verdict, rules] = await Promise.all([
-    check ? verdictFor(host, region, background) : ("ok" as const),
+    check ? verdictFor(host, region, background) : SERVE,
     redirectRules.get("rules", loadRedirectRules, background),
   ]);
 
   // ADR-120 decision 14: a real 503 (what the page itself says), not a 200 a
   // crawler could index.
-  if (verdict === "unknown_host") {
+  if (verdict.kind === "unknown_host") {
     return NextResponse.rewrite(new URL("/store-unavailable", request.url), { status: 503, ...withRegion(request, "MY") });
   }
-  if (verdict === "unknown_region") {
+  if (verdict.kind === "unknown_region") {
     return notFound(request);
   }
 
@@ -182,6 +190,13 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
   if (rule) {
     recordHit(rest);
     return NextResponse.redirect(new URL(regionHref(rule.to_path, region), request.url), rule.status_code);
+  }
+
+  // ADR-140 2026-12-17 addendum (2), decision 3: after the redirects, so a
+  // retired slug still moves to its new page. In the visitor's region, so the
+  // 404 page links back to the store they were in.
+  if (verdict.kind === "ok" && verdict.served && !isServedPath(rest, verdict.served)) {
+    return NextResponse.rewrite(new URL("/_region-not-found", request.url), withRegion(request, region));
   }
 
   return region === "MY"

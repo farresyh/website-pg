@@ -91,6 +91,7 @@ const BrandingWireSchema = z.object({
     })
     .optional(),
   regions: z.array(z.string()).optional(),
+  company: z.object({ name: z.string().nullable(), reg_no: z.string().nullable(), address: z.string().nullable() }).nullable().optional(),
 });
 
 export interface BrandCapabilities {
@@ -144,6 +145,12 @@ export interface Branding {
   region: { code: RegionCode; currency: Currency; open: boolean; display: RegionDisplay | null };
   /** Every region the brand sells in, Malaysia first: hreflang, the sitemap and the popup read it. */
   regions: RegionCode[];
+  /**
+   * ADR-140 2026-12-17 addendum (2), decision 2: the operating company, on the
+   * primary brand only (null elsewhere). The one gate for Organization
+   * `legalName` and the `llms.txt` company facts.
+   */
+  company: { name: string; regNo: string | null; address: string | null } | null;
 }
 
 const BRANDING_FALLBACK: Branding = {
@@ -166,6 +173,7 @@ const BRANDING_FALLBACK: Branding = {
   supportHours: null,
   region: { code: "MY", currency: "MYR", open: true, display: null },
   regions: ["MY"],
+  company: null,
 };
 
 /**
@@ -219,6 +227,7 @@ export async function getBranding(region?: RegionCode): Promise<Branding> {
             : null,
         },
         regions: (wire.regions ?? ["MY"]).filter(isRegionCode),
+        company: wire.company?.name ? { name: wire.company.name, regNo: wire.company.reg_no, address: wire.company.address } : null,
       };
     },
     await brandingFallback(region),

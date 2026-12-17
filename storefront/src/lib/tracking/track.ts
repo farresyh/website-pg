@@ -53,7 +53,7 @@ function addScript(src: string): void {
   document.head.appendChild(el);
 }
 
-function loadGa4(id: string): void {
+function loadGa4(id: string, region: string | undefined): void {
   window.dataLayer = window.dataLayer ?? [];
   if (!window.gtag) {
     window.gtag = function gtag() {
@@ -63,6 +63,9 @@ function loadGa4(id: string): void {
     };
   }
   window.gtag("js", new Date());
+  // ADR-140 2026-12-17 addendum (2), decision 9: every GA4 event carries the
+  // storefront region (a custom dimension the founder registers in GA4).
+  if (region) window.gtag("set", { region });
   window.gtag("config", id);
   addScript(`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(id)}`);
 }
@@ -151,12 +154,12 @@ function dispatch(event: TrackEvent): void {
  * in `lib/seo.ts`). `skipGa4Purchase`: the server sends this brand's GA4
  * purchase (ADR-151 decision 9), so the browser sends Meta/TikTok only.
  */
-export function configureTracking(ids: TrackingIds, opts: { skipGa4Purchase?: boolean } = {}): void {
+export function configureTracking(ids: TrackingIds, opts: { skipGa4Purchase?: boolean; region?: string } = {}): void {
   if (configured) return;
   configured = true;
   skipGa4Purchase = opts.skipGa4Purchase ?? false;
   if (ids.ga4) {
-    loadGa4(ids.ga4);
+    loadGa4(ids.ga4, opts.region);
     enabled.add("ga4");
   }
   if (ids.meta) {
@@ -248,4 +251,9 @@ export function trackingContext(): TrackingContextBody | undefined {
   if (typeof window === "undefined") return undefined;
   const body = buildTrackingContext(document.cookie, window.location.pathname, storedTtclid());
   return Object.keys(body).length ? body : undefined;
+}
+
+/** ADR-140 2026-12-17 addendum (2), decision 9: a client navigation into another region's pages. */
+export function setTrackingRegion(region: string): void {
+  if (enabled.has("ga4")) window.gtag?.("set", { region });
 }
