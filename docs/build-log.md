@@ -4334,3 +4334,37 @@ Done in the admin through the founder's Chrome, with the founder's go-ahead for 
   - A save raised "This cache store does not support tagging" until `serve` ran with `CACHE_STORE=redis` (backend/AGENTS.md gotcha 5). The row had already saved, because the purge runs after `save()`.
 
 **Next.** Claude drafts the English text for the 18 published games from the Malay. The founder reviews it, and after release it is entered through the admin. The contract step drops `games.content_*` once this is on `main`.
+
+## 2026-12-17 — Release #1112: game content per locale (PR A), multi-region hardening, payout paid status
+
+The founder asked for it. PR #1112 (`staging`→`main`) was merged at 10:14 UTC, merge commit `5c5022c8`. It carries #1106 and #1109 (docs), #1107 (payout paid status per gateway), #1108 (multi-region hardening), #1110 (docs for the admin edits) and #1111 (PR A). Every CI check on the PR passed. On `main`, the deploy job succeeded; `docs-check` failed only on §14's release line, which this entry's PR fixes.
+
+It has one migration, `create_game_contents_table`.
+
+Prod checks:
+- The box is at `5c5022c`, and `/api/health` answers 200.
+- `game_contents` holds 36 rows, all `ms`: 18 published, 18 drafts. That is the count the read-only check gave before the release.
+- The public API for `mobile-legends-malaysia` returns `content.locale = "ms"` with the same Malay summary as before.
+
+## 2026-12-17 — English game content entered on prod, and two admin fixes
+
+The founder approved the English drafts and asked for them to be entered after release #1112. The work was done in the founder's Chrome on the prod admin.
+
+**English content.**
+- **What was drafted.** Claude drafted English for the 18 games with published Malay content, from the Malay text.
+  - It names no payment method and no delivery time. The FAQ says the payment methods for the buyer's country are shown at payment, and that delivery is automatic. PUBG's FAQ says its top-ups are manual and points to the time shown on the page.
+  - It keeps the Membership lines. Plans are priced in SGD and PHP, so Membership shows in a region once a brand sells there.
+- **How it was entered.** Each game went through `PUT /api/seo/games/{id}/content/en` with `published: true`, the same call the tab's Save makes, sent from the logged-in admin page. All 18 calls returned 200 with the English set published.
+- **Checks.**
+  - The admin API's stored summary, About and FAQ equal the approved file for all 18. The file's SHA-256 matched the text that was sent.
+  - Prod now has 18 published `ms` sets and 18 published `en` sets.
+  - Malaysia still serves the Malay content.
+  - SG answers "This store does not sell in that region", because no brand has SG/PH ticked. The English shows once one does.
+- **Where the approved text lives.** Outside the repo, at `~/Desktop/KEROX/Project/pekangame-en-game-content-approved-2026-12-17.json`.
+
+**Admin fixes** (agreed in the PR A grill):
+- **Shared FAQ 4**, "Is my payment secure?". "licensed FPX and e-wallet networks" became "licensed payment networks". Prod still has 5 FAQ rows, and the home page shows the new text.
+  - The Edit dialog's Save left a stray "Add Question" overlay again, a known cosmetic glitch. No row was added.
+- **Mobile Legends Malaysia (game 1).** The Delivery Subtext override "Average Delivery : 1-5 Minutes" was cleared, so `delivery_subtext` is now null. The API and `/order/mobile-legends-malaysia` now show the platform default "Average delivery: 1–10 minutes".
+  - The Edit Game dialog's help text still says a blank field means "1–3 minutes". That text is stale; the real fallback is Settings → Typical delivery time.
+- **PUBG "5-30 Minutes"** stays. The founder confirmed PUBG takes 5–30 minutes.

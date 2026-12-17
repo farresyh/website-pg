@@ -748,20 +748,17 @@ account; PekanGame's own sales stay supported, and the founder confirmed with
 CHIP that PajoStore may collect payments (2026-11-11). A reseller only buys
 stock through a Purchase Balance top-up. Switch history: build-log.
 
-**Latest release 2026-12-17 (`staging`→`main`, PR #1105, founder asked).** Merge `4e85b668`, no migration. It shipped:
-- #1102: the Reverb push reaches browsers again, because the CSP allows `wss://`.
-- #1103: the last `*_sen` keys are dropped from the catalog, hero slides and membership API.
-- #1104: Curlec settlement sync (item 220 PR B).
-- Docs: #1101.
+**Latest release 2026-12-17 (`staging`→`main`, PR #1112, founder asked).** Merge `5c5022c8`, one migration (`game_contents`, the 36 Malay content sets copied as `ms`). It shipped:
+- #1111: game content per locale (ADR-154 PR A): an English tab in Admin → SEO → Games for Singapore and the Philippines.
+- #1108: multi-region pre-launch hardening.
+- #1107: payout paid status per gateway (Curlec `processed`).
+- Docs: #1106, #1109, #1110.
 
-**Release before it, 2026-12-17 (PR #1100).** Merge `bd1d4f9a`, six migrations: ADR-154 PR 5 to 7b-3 and item 226 step 2, all shipped off.
+**Release before it, 2026-12-17 (PR #1105).** Merge `4e85b668`, no migration: Reverb CSP, the last `*_sen` keys, Curlec settlement sync.
 
-Earlier: #1087 (2026-12-15, Curlec checkout URL as `text`), #1085 (2026-12-14, decision 15 and item 226 step 1), #1081 (2026-12-14, the multi-region money core, shipped off). Details and prod checks: `build-log.md`.
+Earlier: #1100 (2026-12-17, ADR-154 PR 5 to 7b-3, shipped off), #1087 (2026-12-15, Curlec checkout URL as `text`), #1085 (2026-12-14, decision 15 and item 226 step 1), #1081 (2026-12-14, the multi-region money core, shipped off). Details and prod checks: `build-log.md`.
 
-**On `staging`, not released:**
-- #1107: a payout's paid status in its own gateway's words, so Curlec's `processed` no longer raises a false "bank returned it" line.
-- #1108: multi-region pre-launch hardening (ADR-154 2026-12-17 addendum).
-- Docs.
+**On `staging`, not released:** nothing.
 
 **Not yet seen on prod:**
 - the first rebate month and claim (ADR-139, from 2026-12-01);
@@ -924,7 +921,7 @@ before building.
 - **104** Reseller wallet top-up KPIs (how often, how much). Its trigger (item 28) has fallen.
 - **151** A partner sandbox (test-type reseller API key), its own money-critical ADR. Its trigger (item 146) has fallen.
 - **152** Refresh the admin sandbox (`/middleware/sandbox`) for wallet and combo orders; do it with item 151, which shares `FakeSupplierAdapter`.
-- **117** Multi-region storefront ([ADR-154](./adr/ADR-154-multi-region-storefront.md), Accepted 2026-12-08, founder): Singapore (SGD, PayNow) and the Philippines (PHP, QR Ph, GCash) through HitPay, per brand, owned brands first. Item 212 is done; the settlement-currency fields and the FX line are built with this item (ADR-154 decision 15). Before opening: English game content (PR A), and a trusted payer in Singapore makes the first payment. Phase 2 (USD by card) waits on Curlec's answers and item 214. Details below.
+- **117** Multi-region storefront ([ADR-154](./adr/ADR-154-multi-region-storefront.md), Accepted 2026-12-08, founder): Singapore (SGD, PayNow) and the Philippines (PHP, QR Ph, GCash) through HitPay, per brand, owned brands first. Item 212 is done; the settlement-currency fields and the FX line are built with this item (ADR-154 decision 15). Before opening: a trusted payer in Singapore makes the first payment (English game content is in, 2026-12-17). Phase 2 (USD by card) waits on Curlec's answers and item 214. Details below.
 - **194** Leader and agents on a Telegram bot ([ADR-143](./adr/ADR-143-leader-agent-telegram-bot.md), Proposed, founder, 2026-11-18): a reseller becomes a leader with their own agents (agent balances, leader markup, top-ups paid to the leader). Gated on the founder confirming demand with resellers. Details below.
 
 ## Details
@@ -965,7 +962,7 @@ before building.
      - [x] PR 7b-3: per-region SEO text in Admin → SEO (title, description, templates per region; English defaults with `{country}` for SG and PH; the per-game override stays Malaysia's), grilled and stress-tested first (founder chose option B, 2026-12-16)
      - [x] pre-launch hardening: a three-fork audit of `staging`, every finding fixed or kept with its reason; off closes a region at once, the probe twice a day, one "covered by voucher" rule (ADR-154 2026-12-17 pre-launch addendum; build-log 2026-12-17)
      - [x] PR A: game content per locale (ADR-140 2026-12-17 addendum, ADR-154 PR A addendum): `game_contents` with Malaysia's Malay copied as `ms`, `Region::locale()`, an English tab in Admin → SEO → Games, the storefront section's language and headings from the payload; abroad a blank or draft English set shows nothing
-     - [ ] before a region opens: the English summary, About and FAQ for the 18 games with published Malay content, drafted by Claude from the Malay, reviewed and published by the founder
+     - [x] the English summary, About and FAQ for the 18 games with published Malay content: drafted by Claude from the Malay, approved by the founder, published on prod 2026-12-17
      - [ ] once PR A is on `main`: drop `games.content_*` (the contract step, ADR-140 2026-12-17 addendum, decision 1)
      - [ ] SEO/GEO fixes from the 2026-12-17 audits (next session, PR B): Malaysia's `<html lang="ms">` and hreflang `ms-MY` (today `en`, `en-MY`, while its titles are Malay); a missing game or a closed page answers a real 404, not a 200 with `noindex`; `llms.txt` gains the company facts and the SG/PH stores; the Organization JSON-LD gains `legalName`, the company number and a contact point; the home page gets an `<h1>`; `/membership` joins the sitemap with its own description; the game breadcrumb stops linking to itself
      - [x] founder, in the admin (2026-12-17): the home title no longer repeats the brand; the meta description template no longer names FPX or a delivery time; delivery is 1–10 minutes everywhere (fact line and shared FAQ changed to match the game FAQs; build-log 2026-12-17)
