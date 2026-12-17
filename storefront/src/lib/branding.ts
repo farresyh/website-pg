@@ -2,7 +2,7 @@ import { z } from "zod";
 import { apiFetch, requestRegion } from "@/lib/api-client";
 import { REGIONS, isRegionCode, type RegionCode } from "@/lib/region";
 import type { Currency, Money } from "@/lib/money";
-import { MoneySchema } from "@/lib/track-order";
+import { MoneyWireSchema } from "@/lib/money";
 import { parseResponse } from "@/lib/schema-validation";
 import { catalogCache, safeRead } from "@/lib/cache";
 import { SITE_URL } from "@/lib/site";
@@ -85,7 +85,7 @@ const BrandingWireSchema = z.object({
       open: z.boolean(),
       // PR 7b addendum, points 15–16: MYR amounts the copy uses, converted; null while closed.
       display: z
-        .object({ savings_badge_from_money: MoneySchema, spend_picks_money: z.array(MoneySchema), spend_default_money: MoneySchema })
+        .object({ savings_badge_from_money: MoneyWireSchema, spend_picks_money: z.array(MoneyWireSchema), spend_default_money: MoneyWireSchema })
         .nullable()
         .optional(),
     })

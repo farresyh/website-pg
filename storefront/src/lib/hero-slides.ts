@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Money } from "@/lib/money";
+import { type Money, MoneyWireSchema } from "@/lib/money";
 import { apiFetch } from "@/lib/api-client";
 import { parseResponse } from "@/lib/schema-validation";
 import { safeRead, scheduledCatalogCache } from "@/lib/cache";
@@ -13,7 +13,6 @@ import { safeRead, scheduledCatalogCache } from "@/lib/cache";
  * ADR-044: schema is the source of truth for the wire shape below.
  */
 
-const MoneyWireSchema = z.object({ minor: z.number(), currency: z.string(), display: z.string() });
 
 const HeroSlideWireSchema = z.object({
   id: z.number(),

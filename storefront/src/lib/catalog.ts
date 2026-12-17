@@ -1,6 +1,6 @@
 import type { FaqEntry } from "@/lib/faq-json-ld";
 import { z } from "zod";
-import type { Money } from "@/lib/money";
+import { type Money, MoneyWireSchema } from "@/lib/money";
 import { isRegionCode, type RegionCode } from "@/lib/region";
 import { apiFetch, ApiError } from "@/lib/api-client";
 import { parseResponse } from "@/lib/schema-validation";
@@ -20,7 +20,6 @@ import { catalogCache, safeRead, scheduledCatalogCache } from "@/lib/cache";
  * (`z.infer`), not separately hand-written interfaces.
  */
 
-const MoneyWireSchema = z.object({ minor: z.number(), currency: z.string(), display: z.string() });
 
 /** ADR-125 decision 6: one login-form field on the wire (also the `/joki` catalog's, ADR-126). */
 export const CredentialFieldWireSchema = z.object({
