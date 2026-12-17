@@ -748,20 +748,17 @@ account; PekanGame's own sales stay supported, and the founder confirmed with
 CHIP that PajoStore may collect payments (2026-11-11). A reseller only buys
 stock through a Purchase Balance top-up. Switch history: build-log.
 
-**Latest release 2026-12-17 (`staging`→`main`, PR #1105, founder asked).** Merge `4e85b668`, no migration. It shipped:
-- #1102: the Reverb push reaches browsers again, because the CSP allows `wss://`.
-- #1103: the last `*_sen` keys are dropped from the catalog, hero slides and membership API.
-- #1104: Curlec settlement sync (item 220 PR B).
-- Docs: #1101.
+**Latest release 2026-12-17 (`staging`→`main`, PR #1112, founder asked).** Merge `5c5022c8`, one migration (`game_contents`, the 36 Malay content sets copied as `ms`). It shipped:
+- #1111: game content per locale (ADR-154 PR A): an English tab in Admin → SEO → Games for Singapore and the Philippines.
+- #1108: multi-region pre-launch hardening.
+- #1107: payout paid status per gateway (Curlec `processed`).
+- Docs: #1106, #1109, #1110.
 
-**Release before it, 2026-12-17 (PR #1100).** Merge `bd1d4f9a`, six migrations: ADR-154 PR 5 to 7b-3 and item 226 step 2, all shipped off.
+**Release before it, 2026-12-17 (PR #1105).** Merge `4e85b668`, no migration: Reverb CSP, the last `*_sen` keys, Curlec settlement sync.
 
-Earlier: #1087 (2026-12-15, Curlec checkout URL as `text`), #1085 (2026-12-14, decision 15 and item 226 step 1), #1081 (2026-12-14, the multi-region money core, shipped off). Details and prod checks: `build-log.md`.
+Earlier: #1100 (2026-12-17, ADR-154 PR 5 to 7b-3, shipped off), #1087 (2026-12-15, Curlec checkout URL as `text`), #1085 (2026-12-14, decision 15 and item 226 step 1), #1081 (2026-12-14, the multi-region money core, shipped off). Details and prod checks: `build-log.md`.
 
-**On `staging`, not released:**
-- #1107: a payout's paid status in its own gateway's words, so Curlec's `processed` no longer raises a false "bank returned it" line.
-- #1108: multi-region pre-launch hardening (ADR-154 2026-12-17 addendum).
-- Docs.
+**On `staging`, not released:** nothing.
 
 **Not yet seen on prod:**
 - the first rebate month and claim (ADR-139, from 2026-12-01);

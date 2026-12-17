@@ -4334,3 +4334,14 @@ Done in the admin through the founder's Chrome, with the founder's go-ahead for 
   - A save raised "This cache store does not support tagging" until `serve` ran with `CACHE_STORE=redis` (backend/AGENTS.md gotcha 5). The row had already saved, because the purge runs after `save()`.
 
 **Next.** Claude drafts the English text for the 18 published games from the Malay. The founder reviews it, and after release it is entered through the admin. The contract step drops `games.content_*` once this is on `main`.
+
+## 2026-12-17 — Release #1112: game content per locale (PR A), multi-region hardening, payout paid status
+
+The founder asked for it. PR #1112 (`staging`→`main`) was merged at 10:14 UTC, merge commit `5c5022c8`. It carries #1106 and #1109 (docs), #1107 (payout paid status per gateway), #1108 (multi-region hardening), #1110 (docs for the admin edits) and #1111 (PR A). Every CI check on the PR passed. On `main`, the deploy job succeeded; `docs-check` failed only on §14's release line, which this entry's PR fixes.
+
+It has one migration, `create_game_contents_table`.
+
+Prod checks:
+- The box is at `5c5022c`, and `/api/health` answers 200.
+- `game_contents` holds 36 rows, all `ms`: 18 published, 18 drafts. That is the count the read-only check gave before the release.
+- The public API for `mobile-legends-malaysia` returns `content.locale = "ms"` with the same Malay summary as before.
