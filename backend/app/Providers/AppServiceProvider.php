@@ -35,6 +35,7 @@ use App\Services\Payment\Chip\ChipCredentialResolver;
 use App\Services\Payment\Chip\ChipGateway;
 use App\Services\Payment\Curlec\CurlecCredentials;
 use App\Services\Payment\Curlec\CurlecGateway;
+use App\Services\Payment\Curlec\CurlecPayoutSource;
 use App\Services\Payment\Fake\FakePaymentGateway;
 use App\Services\Payment\HitPay\HitPayCredentials;
 use App\Services\Payment\HitPay\HitPayGateway;
@@ -317,9 +318,11 @@ class AppServiceProvider extends ServiceProvider
             );
         });
 
-        // ADR-022 2026-12-10 addendum: HitPay's payouts API, the settlement source of a "sync" gateway. Not in e2e (no network).
+        // ADR-022 2026-12-10 addendum: each "sync" gateway's payouts API, its settlement source. Not in e2e (no network).
         if (! $this->app->environment('e2e')) {
             $this->app->bind('payout-source.hitpay', HitPayPayoutSource::class);
+            // ADR-022 2026-12-11 Curlec addendum, decision 17 (PR B): its settlements API.
+            $this->app->bind('payout-source.curlec', CurlecPayoutSource::class);
         }
 
         $this->app->singleton(PaymentGatewayFactory::class);
