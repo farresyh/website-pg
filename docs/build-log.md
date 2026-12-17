@@ -4272,6 +4272,21 @@ Verified live:
 
 **Where the findings went.** Both audits are split into the next session's two PRs and the founder's admin edits, all listed in PRD §16 item 117. PR A is the English game content, with its scope still awaiting the founder. PR B is the SEO/GEO fixes.
 
+## 2026-12-17 — Admin edits on prod: SEO text, delivery time, region legal clauses
+
+Done in the admin through the founder's Chrome, with the founder's go-ahead for each item. Before and after values were checked on `pekangame.com` and the public API.
+
+- **Home title** (SEO → Global Settings): `{store_name} - Top Up Game Murah di Malaysia | {store_name}` became `Top Up Game Murah di Malaysia | {store_name}`. Live: `Top Up Game Murah di Malaysia | PekanGame`.
+- **Game meta description template** (SEO → Meta Templates): no longer names FPX or a delivery time (ADR-140). It now reads `Top up {game_name} di {store_name}. Masukkan ID, pilih pakej dan bayar terus tanpa daftar akaun.` It applies only to a game without its own description.
+- **Delivery time:** the founder chose 1–10 minutes, the figure in the FAQ of 17 games. So the per-game FAQs stay as they are, and the two lines that said 1–5 changed:
+  - the storefront fact line (Settings → Customers & orders): `Average delivery: 1–10 minutes`;
+  - the shared FAQ's first answer (SEO → FAQ): "within 1–10 minutes".
+- **Region legal clauses** (Settings → Legal pages): pasted the founder-approved blocks T1–T7 into Terms, R1–R2 into the Refund Policy and P1–P2 into the Privacy Policy (ADR-154 decision 29 as revised 2026-12-17). They were inserted through the Tiptap editor at the anchors the clauses file names. Two wording changes, because every brand renders the primary's legal text:
+  - "PekanGame" is `{store_name}`;
+  - "pekangame.com/sg and pekangame.com/ph" is "the /sg and /ph pages of this store".
+
+  The Privacy Policy's new section is unnumbered. Live on `/terms`, `/privacy` and `/refund-policy`.
+
 ## 2026-12-17 — PR A: game content per locale (ADR-140 and ADR-154 2026-12-17 addenda)
 
 **Why.** Before Singapore or the Philippines opens, a game page there must not show Malaysia's Malay About and FAQ. Their FAQPage JSON-LD also names DuitNow, FPX and Touch 'n Go (the 2026-12-17 GEO audit).
