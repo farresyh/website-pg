@@ -1,6 +1,6 @@
 # ADR-140: SEO meta strategy and per-game content — one meta rule per page type, a structured primary-only "About this game", and the one status that tracks it
 
-> **Standing (2026-11-22):** In force; revises ADR-120 decisions 5 and 6, ADR-043 decision 22 and ADR-029 decision 1. The **2026-11-22 addendum** keeps another brand from naming the primary: legal pages are noindex off the primary brand. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-17):** In force; revises ADR-120 decisions 5 and 6, ADR-043 decision 22 and ADR-029 decision 1. The **2026-11-22 addendum** keeps another brand from naming the primary: legal pages are noindex off the primary brand. The **2026-12-17 addendum** keeps game content per locale (`ms` for Malaysia, `en` for Singapore and the Philippines). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted (design only). Grilled with the founder in three rounds (`/mattpocock-skills:grilling`, Q1–Q17) after a live audit of Search Console, the code and the public catalog API, then stress-tested against real code (the findings are decisions 5, 7, 8 and 11). Build: two PRs into `staging` (PR 1 meta strategy, PR 2 game content), one branch each, after the founder has read this file. PRD §16 item 178.
 
@@ -112,3 +112,21 @@ The PR 2 build notes above define `Game::scopeTracked()` as "active, not `no_ind
 **Not changed.** Image URLs on `cdn.pekangame.space` (only visible in page source, the same depth of research as opening About Us; moving them onto each brand's domain would put every image through Vercel). CS entry #3's "halaman member" (only a member ever receives the code it is about). The order tracker's "beyond 10 minutes" support hint (a support rule, not a delivery promise).
 
 **Consequence to track.** After release: set the support hours in Settings → Platform, replace the Meta Templates and FAQ #1 wording in the admin, and run the four-domain live check (no other brand's name in any brand's HTML). A new owned brand or affiliate needs no setting beyond the toggles it already has.
+
+### 2026-12-17 addendum — game content per locale (ADR-154 PR A)
+
+**Status: Accepted** (founder, 2026-12-17). Before Singapore or the Philippines opens, a game page there must not show Malaysia's Malay About and FAQ, whose FAQPage JSON-LD names DuitNow, FPX and Touch 'n Go (the 2026-12-17 GEO audit, ADR-154). Three read-only forks stress-tested the plan against the backend, the storefront and the admin before the build; their findings are folded in below.
+
+1. **A game's content is kept per locale, in one table** (revises decision 6's storage). `game_contents` has one row per game and locale: `summary`, `about`, `faq`, `published_at`, with the same limits as decision 6 and unique on game and locale. Malaysia's Malay content moves there as `ms`, copied exactly (`published_at` kept, so no sitemap `lastmod` moves). The four `games.content_*` columns are dropped in a later release, after this one is live, because the old code still reads them during a zero-downtime deploy. No reader falls back to them.
+2. **Locale, not region.** Singapore and the Philippines share one English set (ADR-154 decision 3), so keying content by region would keep the same text twice and let it drift. `Region::locale()` is the one mapping: Malaysia `ms`, Singapore and the Philippines `en`. A new language (Indonesian) is a new value, with no schema change.
+3. **The seam stays one** (revises decision 7): `Game::publishedContentFor($brand, $region)` returns the content of the region's locale, for the primary brand only, once that locale is published. A blank or draft English set gives nothing abroad: no About, no FAQ or FAQPage JSON-LD, and the meta description falls to the region's SEO text (ADR-154 PR 7b-3 addendum, decision 3). It never falls back to Malay. The catalog loads every game's content with one query.
+4. **The payload names its locale**, and the storefront section takes its `lang` and its two headings from it ("Tentang {game}" and "Soalan Lazim" for `ms`, "About {game}" and "FAQ" for `en`). The storefront never derives a language from the region, so the mapping has one home.
+5. **Admin → SEO → Games → [game]** edits each locale in its own tab, each with its own Publish, and its own honest `published_at` (decision 4): saving one locale never moves the other's date. The list and the overview show a status per locale. The English tab carries a note, not a validation rule: the text is shown in two countries, so it names no payment method and no delivery time. A rule would need a second list of payment-method names, which change with the gateways. Add one only if a slip happens.
+6. **Who writes the English:** as decision 11. Claude drafts it from the published Malay text, the founder reviews it and publishes it in the admin. No translate button: this is a one-off for 18 games.
+
+**Rationale.** Content has one home and one seam, and the region-to-locale mapping one definition. Keeping Malay in the `games` columns beside an English table would give every reader, the status and the admin two branches for one concept.
+
+**Consequence to track.**
+- The contract migration drops `games.content_*` (and the model's fillable entries and casts) in the release after this one.
+- PR B reads the same `Region::locale()` for Malaysia's `<html lang>` and `hreflang`.
+- ADR-154 PR 7b-3 addendum point 6 ("the summary stays as the description abroad") is superseded: abroad the summary is the English one.

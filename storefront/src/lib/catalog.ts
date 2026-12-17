@@ -36,6 +36,10 @@ export function toCredentialField(f: z.infer<typeof CredentialFieldWireSchema>):
   return { key: f.key, label: f.label, type: f.type, options: f.options, required: f.required, secret: f.secret, isIdentifier: f.is_identifier };
 }
 
+/** ADR-140 2026-12-17 addendum: the languages game content is written in (`Region::locale()` on the backend). */
+export const CONTENT_LOCALES = ["ms", "en"] as const;
+export type ContentLocale = (typeof CONTENT_LOCALES)[number];
+
 const CatalogGameWireSchema = z.object({
   id: z.number(),
   slug: z.string(),
@@ -83,6 +87,10 @@ const CatalogGameWireSchema = z.object({
   content_published_at: z.string().nullable().optional(),
   content: z
     .object({
+      // ADR-140 2026-12-17 addendum, decision 4: the content's language, picked by the
+      // backend from the region. Optional for a backend that predates it, which
+      // only ever sent Malaysia's Malay (the storefront deploys first).
+      locale: z.enum(CONTENT_LOCALES).default("ms"),
       summary: z.string().nullable(),
       about: z.string().nullable(),
       faq: z.array(z.object({ question: z.string(), answer: z.string() })),
@@ -145,8 +153,9 @@ export interface Game {
   contentPublishedAt: string | null;
 }
 
-/** ADR-140 decision 6: what a published game's page shows. Absent unless primary brand and published. */
+/** ADR-140 decision 6: what a published game's page shows. Absent unless primary brand and the region's locale is published. */
 export interface GameContent {
+  locale: ContentLocale;
   summary: string | null;
   about: string | null;
   faq: FaqEntry[];
@@ -235,7 +244,9 @@ function toGameDetail(wire: CatalogGameWire): GameDetail {
     // The detail payload carries `content`, not the list's `content_summary`.
     contentSummary: wire.content?.summary ?? null,
     contentPublishedAt: wire.content?.published_at ?? null,
-    content: wire.content ? { summary: wire.content.summary, about: wire.content.about, faq: wire.content.faq } : null,
+    content: wire.content
+      ? { locale: wire.content.locale, summary: wire.content.summary, about: wire.content.about, faq: wire.content.faq }
+      : null,
     seoTitle: wire.seo_title ?? null,
     seoDescription: wire.seo_description ?? null,
     seoOgImage: wire.seo_og_image ?? null,

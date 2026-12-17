@@ -8,6 +8,7 @@ use App\Models\AffiliateBranding;
 use App\Models\AffiliateDomain;
 use App\Models\AffiliateGame;
 use App\Models\Game;
+use App\Models\GameContent;
 use App\Services\Affiliate\AffiliateDomainStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -22,7 +23,7 @@ use Tests\TestCase;
  * the storefront only for a published game on the primary brand, enforced at
  * one backend seam (`Game::publishedContentFor`, read by the catalog detail and
  * the index summary). The admin writes it through one endpoint; the status
- * (empty, draft, published) is derived from the fields and `content_published_at`.
+ * (empty, draft, published) is derived per locale row (`GameContent::status()`).
  */
 class Adr140GameContentTest extends TestCase
 {
@@ -38,18 +39,25 @@ class Adr140GameContentTest extends TestCase
         AffiliateBranding::query()->create(['affiliate_id' => $this->primaryAffiliate()->id, 'store_name' => 'PekanGame']);
     }
 
-    private function game(string $slug = 'valorant', array $attributes = []): Game
+    /** @param array<string, mixed> $content one `ms` content row's fields; none for an empty game */
+    private function game(string $slug = 'valorant', array $attributes = [], array $content = []): Game
     {
-        return Game::query()->create(array_merge(['name' => ucfirst($slug), 'slug' => $slug, 'is_active' => true], $attributes));
+        $game = Game::query()->create(array_merge(['name' => ucfirst($slug), 'slug' => $slug, 'is_active' => true], $attributes));
+        if ($content !== []) {
+            GameContent::query()->create(array_merge(['game_id' => $game->id, 'locale' => 'ms'], $content));
+        }
+
+        return $game;
     }
 
+    /** @return array<string, mixed> */
     private function contentFor(string $status): array
     {
         return $status === 'empty' ? [] : [
-            'content_summary' => 'Top up Valorant Points pantas.',
-            'content_about' => "Perenggan satu.\n\nPerenggan dua.",
-            'content_faq' => self::FAQ,
-            'content_published_at' => $status === 'published' ? '2026-11-12 03:00:00' : null,
+            'summary' => 'Top up Valorant Points pantas.',
+            'about' => "Perenggan satu.\n\nPerenggan dua.",
+            'faq' => self::FAQ,
+            'published_at' => $status === 'published' ? '2026-11-12 03:00:00' : null,
         ];
     }
 
@@ -85,7 +93,7 @@ class Adr140GameContentTest extends TestCase
     #[DataProvider('matrix')]
     public function test_content_reaches_only_a_published_game_on_the_primary_brand(string $brand, string $status, bool $expected): void
     {
-        $this->game('valorant', $this->contentFor($status));
+        $this->game('valorant', [], $this->contentFor($status));
         $headers = $this->brandHeaders($brand);
 
         $detail = $this->getJson('/api/catalog/games/valorant', $headers)->assertOk();
@@ -108,11 +116,12 @@ class Adr140GameContentTest extends TestCase
 
     public function test_the_status_is_derived_from_the_fields_and_the_publish_date(): void
     {
-        $this->assertSame('empty', $this->game('a')->contentStatus());
-        $this->assertSame('empty', $this->game('b', ['content_faq' => []])->contentStatus());
-        $this->assertSame('draft', $this->game('c', $this->contentFor('draft'))->contentStatus());
-        $this->assertSame('draft', $this->game('d', ['content_summary' => 'Only a summary'])->contentStatus());
-        $this->assertSame('published', $this->game('e', $this->contentFor('published'))->contentStatus());
+        $this->assertSame('empty', $this->game('a')->contentStatus('ms'));
+        $this->assertSame('empty', $this->game('b', [], ['faq' => []])->contentStatus('ms'));
+        $this->assertSame('draft', $this->game('c', [], $this->contentFor('draft'))->contentStatus('ms'));
+        $this->assertSame('draft', $this->game('d', [], ['summary' => 'Only a summary'])->contentStatus('ms'));
+        $this->assertSame('published', $this->game('e', [], $this->contentFor('published'))->contentStatus('ms'));
+        $this->assertSame('empty', $this->game('f', [], $this->contentFor('published'))->contentStatus('en'), 'another locale is its own status');
     }
 
     /**
@@ -145,7 +154,7 @@ class Adr140GameContentTest extends TestCase
 
     private function save(Game $game, array $body): TestResponse
     {
-        return $this->putJson("/api/seo/games/{$game->id}/content", array_merge(
+        return $this->putJson("/api/seo/games/{$game->id}/content/ms", array_merge(
             ['summary' => 'Ringkasan', 'about' => 'Tentang game ini.', 'faq' => self::FAQ, 'published' => false],
             $body,
         ));
@@ -156,12 +165,12 @@ class Adr140GameContentTest extends TestCase
         $this->actingAsSuperAdmin();
         $game = $this->game();
 
-        $this->save($game, [])->assertOk()->assertJsonPath('content_status', 'draft');
+        $this->save($game, [])->assertOk()->assertJsonPath('contents.0.status', 'draft');
 
-        $game->refresh();
-        $this->assertSame('Ringkasan', $game->content_summary);
-        $this->assertSame(self::FAQ, $game->content_faq);
-        $this->assertNull($game->content_published_at);
+        $content = $game->fresh()->contentIn('ms');
+        $this->assertSame('Ringkasan', $content->summary);
+        $this->assertSame(self::FAQ, $content->faq);
+        $this->assertNull($content->published_at);
         $this->getJson('/api/catalog/games/valorant')->assertJsonMissingPath('content');
     }
 
@@ -171,28 +180,28 @@ class Adr140GameContentTest extends TestCase
         $game = $this->game();
 
         Carbon::setTestNow('2026-11-12 03:00:00');
-        $this->save($game, ['published' => true])->assertOk()->assertJsonPath('content_status', 'published');
+        $this->save($game, ['published' => true])->assertOk()->assertJsonPath('contents.0.status', 'published');
         $this->getJson('/api/catalog/games/valorant')->assertJsonPath('content.summary', 'Ringkasan');
-        $this->assertSame('2026-11-12 03:00:00', $game->fresh()->content_published_at->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-11-12 03:00:00', $game->fresh()->contentIn('ms')->published_at->format('Y-m-d H:i:s'));
 
         Carbon::setTestNow('2026-11-13 04:00:00');
         $this->save($game, ['published' => true])->assertOk();
-        $this->assertSame('2026-11-12 03:00:00', $game->fresh()->content_published_at->format('Y-m-d H:i:s'), 'same content keeps the date');
+        $this->assertSame('2026-11-12 03:00:00', $game->fresh()->contentIn('ms')->published_at->format('Y-m-d H:i:s'), 'same content keeps the date');
 
         Carbon::setTestNow('2026-11-14 05:00:00');
         $this->save($game, ['published' => true, 'summary' => 'Ringkasan baharu'])->assertOk();
-        $this->assertSame('2026-11-14 05:00:00', $game->fresh()->content_published_at->format('Y-m-d H:i:s'), 'changed content moves the date');
+        $this->assertSame('2026-11-14 05:00:00', $game->fresh()->contentIn('ms')->published_at->format('Y-m-d H:i:s'), 'changed content moves the date');
         Carbon::setTestNow();
     }
 
     public function test_unpublishing_hides_it_again(): void
     {
         $this->actingAsSuperAdmin();
-        $game = $this->game('valorant', $this->contentFor('published'));
+        $game = $this->game('valorant', [], $this->contentFor('published'));
 
-        $this->save($game, ['published' => false])->assertOk()->assertJsonPath('content_status', 'draft');
+        $this->save($game, ['published' => false])->assertOk()->assertJsonPath('contents.0.status', 'draft');
 
-        $this->assertNull($game->fresh()->content_published_at);
+        $this->assertNull($game->fresh()->contentIn('ms')->published_at);
         $this->getJson('/api/catalog/games/valorant')->assertJsonMissingPath('content');
     }
 
@@ -204,7 +213,7 @@ class Adr140GameContentTest extends TestCase
         $this->save($game, ['summary' => null, 'about' => null, 'faq' => [], 'published' => true])
             ->assertStatus(422)
             ->assertJsonValidationErrors('published');
-        $this->assertNull($game->fresh()->content_published_at);
+        $this->assertNull($game->fresh()->contentIn('ms'));
     }
 
     public function test_the_limits_in_the_decision_are_enforced(): void

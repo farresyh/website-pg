@@ -4286,3 +4286,51 @@ Done in the admin through the founder's Chrome, with the founder's go-ahead for 
   - "pekangame.com/sg and pekangame.com/ph" is "the /sg and /ph pages of this store".
 
   The Privacy Policy's new section is unnumbered. Live on `/terms`, `/privacy` and `/refund-policy`.
+
+## 2026-12-17 — PR A: game content per locale (ADR-140 and ADR-154 2026-12-17 addenda)
+
+**Why.** Before Singapore or the Philippines opens, a game page there must not show Malaysia's Malay About and FAQ. Their FAQPage JSON-LD also names DuitNow, FPX and Touch 'n Go (the 2026-12-17 GEO audit).
+
+**Design checks before the build.** Three read-only forks stress-tested the plan against the backend, the storefront and the admin. Their corrections are in the ADR-140 addendum:
+- one query for every game's content, not one per game;
+- the migration copies the raw FAQ JSON and keeps `published_at`;
+- the payload names its locale, because `GameAbout` was hardcoded to Malay;
+- copy now, drop the old columns later, because the old code still reads them during a deploy.
+
+**What shipped.**
+- **Backend.**
+  - `game_contents` holds one row per game and locale. The migration copies `games.content_*` as `ms` with `INSERT … SELECT`. On prod it will copy 36 games, 18 published and 18 drafts, checked with a read-only SELECT.
+  - `Region::locale()` maps MY to `ms` and SG/PH to `en`, beside `locales()` and `forLocale()`.
+  - `Game::publishedContentFor($brand, $region)` stays the one seam, now with `locale` in its payload.
+  - The catalog eager-loads `contents`.
+  - The admin writes through `PUT /api/seo/games/{game}/content/{locale}`. The route takes only `Region::locales()` values.
+  - The admin list carries a status per locale and filters with `{locale}:{status}`. The overview counts per locale.
+  - `Game` no longer lists the old columns as fillable or casts them; the columns stay until the contract step.
+- **Storefront.**
+  - `GameAbout` takes its `lang` and headings from `content.locale` ("Tentang / Soalan Lazim" or "About / FAQ").
+  - The wire schema defaults a missing locale to `ms`. The storefront deploys before the backend, which only ever sent Malay.
+- **Admin.**
+  - Admin → SEO → Games → [game] has one tab per locale, labelled from the backend's regions. The new `GameContentEditor` has its own Publish and Save. The English tab carries the note: no payment method, no delivery time.
+  - The list has one status column per locale, and the overview one card per locale.
+
+**Verified.**
+- Backend suite: 5,071 tests green, plus new tests in `Adr140GameContentLocaleTest`:
+  - each region reads its locale;
+  - a blank or draft English set gives nothing abroad;
+  - one locale's save keeps the other's date;
+  - an unknown locale is a 404;
+  - an English save purges the SG index;
+  - one content query for the index;
+  - the list filter;
+  - the migration copies exactly.
+- Storefront and admin: `tsc` and lint clean.
+- Local browser check on the dev DB:
+  - `/order/pubg-mobile` shows Malay (`lang="ms"`, "Tentang", "Soalan Lazim", Malay FAQ JSON-LD).
+  - `/sg/…` and `/ph/…` show English (`lang="en"`, "About", "FAQ", English FAQ JSON-LD, English meta description).
+  - With the English set a draft, `/sg` has no section and no Malay text, and its description falls to the region's English template.
+  - The admin tabs, Publish and Save, the list's per-locale columns and filter, and the overview cards all worked against the local backend.
+- Gotchas hit locally:
+  - Herd answered 502, so the storefront was run against `localhost:8000`.
+  - A save raised "This cache store does not support tagging" until `serve` ran with `CACHE_STORE=redis` (backend/AGENTS.md gotcha 5). The row had already saved, because the purge runs after `save()`.
+
+**Next.** Claude drafts the English text for the 18 published games from the Malay. The founder reviews it, and after release it is entered through the admin. The contract step drops `games.content_*` once this is on `main`.

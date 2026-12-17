@@ -65,8 +65,9 @@ export function truncateAtWord(text: string, max: number): string {
  *
  * ADR-154 PR 7b-3 addendum: the settings are already the page's region's (the
  * backend picks them; abroad a blank is blank, never Malaysia's). The per-game
- * override is Malaysia's only, so abroad it is skipped; the summary describes
- * the game and its account region, so it stays (founder, 2026-12-16).
+ * override is Malaysia's only, so abroad it is skipped. The summary is the
+ * region's own language (ADR-140 2026-12-17 addendum): English abroad, and
+ * absent there until the English set is published, so it never shows Malay.
  */
 export function resolveGameMeta(
   game: { name: string; seoTitle: string | null; seoDescription: string | null; contentSummary?: string | null },

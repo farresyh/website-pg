@@ -49,9 +49,11 @@ export default function SeoOverviewPage() {
         </p>
       </div>
 
-      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-5">
         <StatCard label="Tracked Games" value={data.games.total} />
-        <StatCard label="Content Published" value={`${data.games.published} / ${data.games.total}`} />
+        {data.games.by_locale.map((row) => (
+          <StatCard key={row.locale} label={`Content published · ${row.regions}`} value={`${row.published} / ${data.games.total}`} />
+        ))}
         <StatCard label="Redirects" value={data.redirects.total} />
         <div className="rounded-lg border border-border bg-surface shadow-xs p-4">
           <p className="text-theme-xs text-ink-muted">Sitemap ({data.sitemap_url_count} URLs)</p>
@@ -64,7 +66,7 @@ export default function SeoOverviewPage() {
       <div className="rounded-lg border border-border bg-surface shadow-xs p-5">
         <h2 className="mb-4 text-sm font-semibold text-ink">Recommendations</h2>
         {data.recommendations.length === 0 ? (
-          <p className="text-sm text-ink-muted">Nothing outstanding — every tracked game has published page content.</p>
+          <p className="text-sm text-ink-muted">Nothing outstanding — every tracked game has published page content in every language.</p>
         ) : (
           <ul className="space-y-3">
             {data.recommendations.map((rec, i) => (

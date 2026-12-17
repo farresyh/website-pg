@@ -1292,7 +1292,9 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::get('/games', [GameSeoController::class, 'index']);
         Route::get('/games/{game}', [GameSeoController::class, 'show']);
         Route::put('/games/{game}', [GameSeoController::class, 'update']);
-        Route::put('/games/{game}/content', [GameContentController::class, 'update']); // ADR-140 decision 6
+        // ADR-140 decision 6 and its 2026-12-17 addendum: one locale's content.
+        Route::put('/games/{game}/content/{locale}', [GameContentController::class, 'update'])
+            ->whereIn('locale', Region::locales());
 
         Route::get('/redirects', [RedirectController::class, 'index']);
         Route::post('/redirects', [RedirectController::class, 'store']);
