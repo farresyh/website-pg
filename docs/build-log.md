@@ -4498,3 +4498,6 @@ Checked on prod right after:
 - PH: capabilities `membership: true`; payment methods QR Ph and GCash; Pass Santai ₱119 and Pass Sultan ₱349; `/ph/membership` 200; 5 Diamonds at ₱7.00, member price ₱6.00.
 
 The region is not counted as open until step 5: a first real payment in each country, then the order, webhook, MYR fee and later settlement checked in the database.
+## 2026-12-18 — The home `<h1>` is visually hidden
+
+The founder found the home `<h1>` from release #1116 ("Top Up Game Murah di Malaysia" above the hero banner) out of place in the home design. It stays in the page with the same text and is now `sr-only`, so search engines and screen readers still read it (ADR-140 2026-12-18 addendum). No other change.
