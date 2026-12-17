@@ -4157,3 +4157,16 @@ The accounting suite (186 tests) and the month-close, late-settlement and financ
 **After release:**
 - Read `charges('setl_UCCR31gLryv0aB')` on the box read-only first.
 - The founder then presses Sync now on Curlec's tab, which writes the books. December's settlements so far should be recorded and matched, and the "Curlec settlements cannot be read yet" line should leave the daily email.
+
+## 2026-12-17 — Release #1105: Reverb CSP, last `*_sen` keys, Curlec settlement sync
+
+The founder asked for it. PR #1105 (`staging`→`main`) was merged at 04:45 UTC, merge commit `4e85b668`, with no migration. It carries #1101 (docs for #1100), #1102 (Reverb CSP), #1103 (last `*_sen` keys) and #1104 (Curlec PR B). Every CI check on the PR passed. On `main`, the deploy job succeeded at 05:00 UTC; `docs-check` failed only on §14's release line, which this entry's PR fixes.
+
+Prod checks:
+- **Box:** at `4e85b66`, and Horizon is running.
+- **Reverb.** Headless Chromium on `pekangame.com/order/status/PG-ICMCMYWME6QW` opened `wss://api.pekangame.space/app/…` and received `pusher:connection_established`, then `subscription_succeeded` on `order.PG-ICMCMYWME6QW`, with no CSP error. The admin's live CSP now lists `wss://api.pekangame.space` too, so its Vercel build has the `NEXT_PUBLIC_REVERB_*` vars.
+- **Curlec, read-only.** `app('payout-source.curlec')` was run without recording anything:
+  - `payouts()` lists three settlements: 15 Dec RM1,242.89 `processed`, 16 Dec RM461.22 `processed`, and 17 Dec RM288.42 `created`. Today's is not processed yet; the sync records it once it is.
+  - `charges()` for the two processed settlements returns 23 and 12 rows. Gross, fee and net equal Curlec's credit, and every row matches an order whose `final_amount` and `gateway_fee_sen` sums are equal to the sen.
+  - `balanceSen()` = RM1,735.61.
+- **Not run by me:** Sync now on Admin → Accounting → Settlements → Curlec, which writes the books. It is the founder's to press.
