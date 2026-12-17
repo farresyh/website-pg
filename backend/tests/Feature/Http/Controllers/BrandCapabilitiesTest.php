@@ -15,6 +15,7 @@ use App\Models\ResellerTier;
 use App\Services\Joki\JokiCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Tests\Concerns\OffersMembershipPayment;
 use Tests\TestCase;
 
 /**
@@ -25,6 +26,7 @@ use Tests\TestCase;
  */
 class BrandCapabilitiesTest extends TestCase
 {
+    use OffersMembershipPayment;
     use RefreshDatabase;
 
     private const OWNED = 'owned.test';
@@ -34,6 +36,7 @@ class BrandCapabilitiesTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->offerMembershipPayment();
         Cache::flush();
 
         PlatformSettings::current()->update(['membership_enabled' => true, 'night_market_enabled' => true]);

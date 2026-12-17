@@ -12,6 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\OffersMembershipPayment;
 use Tests\TestCase;
 
 /**
@@ -20,6 +21,7 @@ use Tests\TestCase;
  */
 class SettingsControllerTest extends TestCase
 {
+    use OffersMembershipPayment;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -376,6 +378,7 @@ class SettingsControllerTest extends TestCase
      */
     public function test_bulk_markup_change_is_reflected_in_public_catalog_member_price(): void
     {
+        $this->offerMembershipPayment();
         $this->actingAsSuperAdmin();
         $game = $this->game();
         $this->package($game);

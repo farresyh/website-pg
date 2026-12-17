@@ -52,9 +52,10 @@ class MembershipPlan extends Model
     }
 
     /**
-     * The plans sold in `$currency` (PR 5 addendum, point 9: no price there, not
-     * offered). The one list the membership endpoints, the brand's capabilities
-     * and the catalog's anchor plan read (2026-12-16 PR 7 addendum, point 8).
+     * The plans with a price in `$currency` (PR 5 addendum, point 9: no price
+     * there, not offered). A price is not a sale: the storefront reads
+     * `SellableMembershipPlans::in()`, which also needs a method that can take
+     * the fee (ADR-154 2026-12-17 addendum, sold in).
      *
      * @return Collection<int, self>
      */

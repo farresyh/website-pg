@@ -4467,3 +4467,15 @@ After: `config('services.indexnow.key')` returns the key, `pekangame.com/indexno
   - SG: "Game Top Up Singapore: MLBB, Valorant & More | {store_name}" / "Top up Mobile Legends diamonds, Valorant Points, Free Fire and PUBG UC in Singapore at {store_name}. Enter your ID, pay in SGD. No account needed."
   - PH: the same with "Philippines" / "in the Philippines" and "PHP".
   - The games named all have an SG/PH or global server listing. No payment method or delivery time is named.
+
+## 2026-12-17 — Step 3 of opening SG/PH, and a plan shown only where it can be paid
+
+**Step 3 (prod, Middleware → Regions, founder's go-ahead).** SG and PH moved from `off` to `hitpay_probe` at 14:50 UTC (buffer 50 bps). The 15:05 UTC run (23:05 MYT) published the first quotes: SGD 0.3117509812 per RM1 (open.er-api 0.311758, gap ≈ 0.00%) and PHP 15.3507079407 (open.er-api 15.314844, +0.23%), both valid until 06:30 MYT. No brand sells abroad yet. The Regions page still says "Keep the HitPay probe off until HitPay confirms it"; HitPay has confirmed (ADR-154 pre-launch addendum).
+
+**Before step 4, read-only checks on prod.** The four plan prices abroad are entered and match the founder's decisions. The region legal clauses are live on `/terms`, `/refund-policy` and `/privacy`. PayNow, QR Ph and GCash exist and are off, each offered on the storefront only.
+
+**Finding.** The founder chose to open Membership abroad too. PayNow and QR Ph are QR methods, which ADR-022 decision 9 keeps on the storefront, so Singapore had no method that could pay a Pass. Membership showed wherever a plan was priced, so opening Singapore would have shown the member badge and the Pass with no way to pay.
+
+**Fix (ADR-154 2026-12-17 sold-in addendum).** `SellableMembershipPlans::in()` returns the plans priced in a currency that a method offered on Membership can pay. The brand's capabilities, the catalog's anchor plan, the three membership endpoints and the buyer promo read it; `lowestChargeMinor()` reads the same channels. Every payment-method change in Middleware now also flushes the membership lists and member prices. `SellableMembershipPlansTest` covers no method, a QR-only currency, GCash, a minimum above the fee, the lowest charge, and a Middleware switch opening a region at once (it fails without the cache flush). Tests that expect Membership now add a method through `OffersMembershipPayment`, since the test DB seeds none. Full backend suite: 5,084 passed locally, run without `GalleryImageControllerTest`'s dimension-limit test, which exhausts the local 512 MB limit (CI runs it).
+
+Singapore opens without Membership until §16 item 228 (a QR on the Membership page); the Philippines sells it through GCash.
