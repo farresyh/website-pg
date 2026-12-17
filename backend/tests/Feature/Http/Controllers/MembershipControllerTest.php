@@ -15,6 +15,7 @@ use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Tests\Concerns\OffersMembershipPayment;
 use Tests\TestCase;
 
 /**
@@ -26,11 +27,13 @@ use Tests\TestCase;
  */
 class MembershipControllerTest extends TestCase
 {
+    use OffersMembershipPayment;
     use RefreshDatabase;
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->offerMembershipPayment();
 
         // ADR-061: these endpoints resolve the platform storefront via
         // Affiliate::primary(), which fails loud when it is absent.

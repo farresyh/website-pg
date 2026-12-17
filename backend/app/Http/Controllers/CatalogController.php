@@ -14,6 +14,7 @@ use App\Services\Catalog\AvailabilitySnapshot;
 use App\Services\Catalog\PackageAvailability;
 use App\Services\Membership\MembershipSessionTokenService;
 use App\Services\Membership\MembershipStatus;
+use App\Services\Membership\SellableMembershipPlans;
 use App\Services\PlayerCheck\PublicPlayerCheckService;
 use App\Services\Pricing\MembershipPricingService;
 use App\Services\Pricing\PricingService;
@@ -61,6 +62,7 @@ class CatalogController extends Controller
         private readonly PackageAvailability $availability,
         // ADR-154 2026-12-16 PR 7 addendum: the region prices and hides per request.
         private readonly StorefrontRegion $region,
+        private readonly SellableMembershipPlans $membershipPlans,
     ) {}
 
     public function index(): JsonResponse
@@ -156,7 +158,7 @@ class CatalogController extends Controller
         // ADR-027 2026-12-07 addendum, decision 4: the visitor's anchor is the
         // best tier within its full quota; a member's is their own remaining quota.
         // ADR-154 2026-12-16 PR 7 addendum, point 8: the anchor is a plan sold in this region.
-        $anchorPlan = $memberPlan ?? ($membershipEnabled ? MembershipPlan::pricedIn($this->region->currency())->sortByDesc('discount_percent')->first() : null);
+        $anchorPlan = $memberPlan ?? ($membershipEnabled ? $this->membershipPlans->in($this->region->currency())->sortByDesc('discount_percent')->first() : null);
         // The same quota rule checkout prices with (`RegionPrice::memberQuotaInMyr()`);
         // a closed region shows no price, so no member price either.
         $price = $this->region->isOpen() ? $this->region->price() : null;

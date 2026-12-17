@@ -4441,3 +4441,41 @@ Storefront:
 - register the GA4 `region` dimension;
 - set up Bing Webmaster Tools;
 - write SG/PH home SEO text before opening.
+
+## 2026-12-17 — Release #1116: drop `games.content_*`, SEO/GEO for the primary brand
+
+The founder asked for it. PR #1116 (`staging`→`main`) was merged at 14:13 UTC, merge commit `19423c71`. It carries #1113 (docs), #1114 (ADR-140 contract step) and #1115 (PR B, SEO/GEO). Every CI check on the PR passed. On `main`, the deploy job succeeded; `docs-check` failed only on §14's release line, which this entry's PR fixes.
+
+Before merging, `origin/main`'s code was checked for reads of the dropped columns: the only hits were `GameSeoController`'s strip list and the catalog's wire keys built from `game_contents`, so the deploy window was safe.
+
+Prod checks:
+- The box is at `19423c7`; `/api/health` answers 200. Forge switched `current` a few minutes after the deploy job reported success.
+- Migration `2026_12_23_100000_drop_content_columns_from_games_table` ran (batch 111); `games` has no `content_*` column left. `game_contents` still holds 36 `ms` (18 published) and 18 `en` (18 published).
+- `pekangame.com`: home 200 with one `<h1>` ("Top Up Game Murah di Malaysia"), `/order/mobile-legends-malaysia` 200 with Product, BreadcrumbList, FAQPage, Organization and WebSite JSON-LD, `/order/no-such-game-xyz` 404, `/llms.txt` and `/sitemap.xml` 200.
+- `/indexnow-key.txt` and `/sg` answer 404, as expected: `INDEXNOW_KEY` is not set and no region is open.
+
+**`INDEXNOW_KEY` set on prod** (the founder's go-ahead, after release). Claude ran over SSH:
+- appended `INDEXNOW_KEY=<32 hex>` to `/home/forge/api.pekangame.space/.env`, after a copy to `.env.bak-20261217-indexnow`; the line was absent before;
+- `php artisan config:cache` and `php artisan horizon:terminate`.
+
+After: `config('services.indexnow.key')` returns the key, `pekangame.com/indexnow-key.txt` answers 200 with it (404 before), and Horizon is running. The key is public by design. Submissions start with the next content publish, game slug change or region change.
+
+**The rest of the post-release tasks**, done in the founder's Chrome with the founder's go-ahead:
+- **GA4.** Custom dimension `Region` (scope Event, parameter `region`) on the PekanGame property, whose web stream is `https://pekangame.com`.
+- **Bing Webmaster Tools.** `https://pekangame.com/` imported from Search Console (the founder approved Bing's view-only GSC access). The URL-prefix property it came from has no sitemap, so `https://pekangame.com/sitemap.xml` was submitted in Bing directly ("Processing"). Google already has it on the domain property `sc-domain:pekangame.com` (submitted 7 Oct, read 17 Dec, Success, 45 pages).
+- **SG/PH home SEO text.** Admin → SEO → Region SEO Text, home title and description only; the game templates stay blank (English default). Prod `seo_region_texts` now holds:
+  - SG: "Game Top Up Singapore: MLBB, Valorant & More | {store_name}" / "Top up Mobile Legends diamonds, Valorant Points, Free Fire and PUBG UC in Singapore at {store_name}. Enter your ID, pay in SGD. No account needed."
+  - PH: the same with "Philippines" / "in the Philippines" and "PHP".
+  - The games named all have an SG/PH or global server listing. No payment method or delivery time is named.
+
+## 2026-12-17 — Step 3 of opening SG/PH, and a plan shown only where it can be paid
+
+**Step 3 (prod, Middleware → Regions, founder's go-ahead).** SG and PH moved from `off` to `hitpay_probe` at 14:50 UTC (buffer 50 bps). The 15:05 UTC run (23:05 MYT) published the first quotes: SGD 0.3117509812 per RM1 (open.er-api 0.311758, gap ≈ 0.00%) and PHP 15.3507079407 (open.er-api 15.314844, +0.23%), both valid until 06:30 MYT. No brand sells abroad yet. The Regions page still says "Keep the HitPay probe off until HitPay confirms it"; HitPay has confirmed (ADR-154 pre-launch addendum).
+
+**Before step 4, read-only checks on prod.** The four plan prices abroad are entered and match the founder's decisions. The region legal clauses are live on `/terms`, `/refund-policy` and `/privacy`. PayNow, QR Ph and GCash exist and are off, each offered on the storefront only.
+
+**Finding.** The founder chose to open Membership abroad too. PayNow and QR Ph are QR methods, which ADR-022 decision 9 keeps on the storefront, so Singapore had no method that could pay a Pass. Membership showed wherever a plan was priced, so opening Singapore would have shown the member badge and the Pass with no way to pay.
+
+**Fix (ADR-154 2026-12-17 sold-in addendum).** `SellableMembershipPlans::in()` returns the plans priced in a currency that a method offered on Membership can pay. The brand's capabilities, the catalog's anchor plan, the three membership endpoints and the buyer promo read it; `lowestChargeMinor()` reads the same channels. Every payment-method change in Middleware now also flushes the membership lists and member prices. `SellableMembershipPlansTest` covers no method, a QR-only currency, GCash, a minimum above the fee, the lowest charge, and a Middleware switch opening a region at once (it fails without the cache flush). Tests that expect Membership now add a method through `OffersMembershipPayment`, since the test DB seeds none. Full backend suite: 5,084 passed locally, run without `GalleryImageControllerTest`'s dimension-limit test, which exhausts the local 512 MB limit (CI runs it).
+
+Singapore opens without Membership until §16 item 228 (a QR on the Membership page); the Philippines sells it through GCash.

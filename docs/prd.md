@@ -748,15 +748,14 @@ account; PekanGame's own sales stay supported, and the founder confirmed with
 CHIP that PajoStore may collect payments (2026-11-11). A reseller only buys
 stock through a Purchase Balance top-up. Switch history: build-log.
 
-**Latest release 2026-12-17 (`staging`→`main`, PR #1112, founder asked).** Merge `5c5022c8`, one migration (`game_contents`, the 36 Malay content sets copied as `ms`). It shipped:
-- #1111: game content per locale (ADR-154 PR A): an English tab in Admin → SEO → Games for Singapore and the Philippines.
-- #1108: multi-region pre-launch hardening.
-- #1107: payout paid status per gateway (Curlec `processed`).
-- Docs: #1106, #1109, #1110.
+**Latest release 2026-12-17 (`staging`→`main`, PR #1116, founder asked).** Merge `19423c71`, one migration (`games.content_*` dropped, ADR-140 contract step). It shipped:
+- #1115: SEO/GEO for the primary brand across regions (ADR-140 2026-12-17 addendum (2)): a real 404 for unserved pages, the Organization graph, `llms.txt` per region, sitemap hreflang, related-game links, the home `<h1>`, the GA4 `region` parameter, IndexNow (off until `INDEXNOW_KEY` is set).
+- #1114: `games.content_*` dropped; content lives in `game_contents`.
+- Docs: #1113.
 
-**Release before it, 2026-12-17 (PR #1105).** Merge `4e85b668`, no migration: Reverb CSP, the last `*_sen` keys, Curlec settlement sync.
+**Release before it, 2026-12-17 (PR #1112).** Merge `5c5022c8`, one migration (`game_contents`): game content per locale (PR A), multi-region hardening, payout paid status.
 
-Earlier: #1100 (2026-12-17, ADR-154 PR 5 to 7b-3, shipped off), #1087 (2026-12-15, Curlec checkout URL as `text`), #1085 (2026-12-14, decision 15 and item 226 step 1), #1081 (2026-12-14, the multi-region money core, shipped off). Details and prod checks: `build-log.md`.
+Earlier: #1105 (2026-12-17, Reverb CSP, the last `*_sen` keys, Curlec settlement sync), #1100 (2026-12-17, ADR-154 PR 5 to 7b-3, shipped off), #1087 (2026-12-15, Curlec checkout URL as `text`), #1085 (2026-12-14, decision 15 and item 226 step 1), #1081 (2026-12-14, the multi-region money core, shipped off). Details and prod checks: `build-log.md`.
 
 **On `staging`, not released:** nothing.
 
@@ -922,6 +921,7 @@ before building.
 - **151** A partner sandbox (test-type reseller API key), its own money-critical ADR. Its trigger (item 146) has fallen.
 - **152** Refresh the admin sandbox (`/middleware/sandbox`) for wallet and combo orders; do it with item 151, which shares `FakeSupplierAdapter`.
 - **117** Multi-region storefront ([ADR-154](./adr/ADR-154-multi-region-storefront.md), Accepted 2026-12-08, founder): Singapore (SGD, PayNow) and the Philippines (PHP, QR Ph, GCash) through HitPay, per brand, owned brands first. Item 212 is done; the settlement-currency fields and the FX line are built with this item (ADR-154 decision 15). Before opening: a trusted payer in Singapore makes the first payment (English game content is in, 2026-12-17). Phase 2 (USD by card) waits on Curlec's answers and item 214. Details below.
+- **228** Pay a Pass with a QR (PayNow, QR Ph) on the Membership page (founder, 2026-12-17; [ADR-154](./adr/ADR-154-multi-region-storefront.md) 2026-12-17 sold-in addendum). Needs an [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) addendum relaxing decision 9 and a grill (money path): `PaymentQr` and its image endpoint serve an order only; a membership attempt needs its own QR state, a waiting page reusing `PaymentQrCard`, and a first real PayNow payment. Until then Singapore sells no Pass.
 - **194** Leader and agents on a Telegram bot ([ADR-143](./adr/ADR-143-leader-agent-telegram-bot.md), Proposed, founder, 2026-11-18): a reseller becomes a leader with their own agents (agent balances, leader markup, top-ups paid to the leader). Gated on the founder confirming demand with resellers. Details below.
 
 ## Details
@@ -949,6 +949,7 @@ before building.
      - [x] PR 5b, membership backend (plan price per currency, region, quota, attempt charge set; build-log 2026-12-15)
      - [x] PR 5c, membership API and storefront as money objects (expand), the admin screen for a plan's SGD/PHP price, and the membership messages in the membership's currency (build-log 2026-12-15)
      - [x] the founder entered the four plan prices abroad in Admin → Membership → Prices abroad (checked on prod 2026-12-17)
+     - [ ] a plan shows only where a method can pay it (ADR-154 2026-12-17 sold-in addendum): Singapore opens without Membership until item 228; the Philippines sells it through GCash once GCash is ticked for Membership
      - [x] PR 5c step 2, once 5c is on `main`: the membership API drops its `*_sen` money keys (as item 226 step 2); with the line below in one PR (build-log 2026-12-17)
      - [x] PR 6, Reports, Orders, the export, the order detail and the Report Assistant by region (ADR-154 2026-12-15 PR 6 addendum; build-log 2026-12-15)
      - [x] PR 7a: the membership API and checkout take the storefront's region; BuyerPromo's membership card on a foreign order, in its currency; a Night Market card refused abroad where it is offered (ADR-154 2026-12-16 PR 7 addendum, points 7–9; build-log 2026-12-16)
@@ -965,7 +966,7 @@ before building.
      - [x] the English summary, About and FAQ for the 18 games with published Malay content: drafted by Claude from the Malay, approved by the founder, published on prod 2026-12-17
      - [x] the contract step: `games.content_*` dropped (ADR-140 2026-12-17 addendum, decision 1)
      - [x] PR B, SEO/GEO for the primary brand in every region (ADR-140 2026-12-17 addendum (2)): a real 404 from the proxy, `llms.txt` per region with the company facts, Organization `legalName` and contact, the home `<h1>` and blurb from the admin's region text, `/membership` and hreflang in the sitemap, related links on every game page, IndexNow, the GA4 `region` parameter. Malaysia stays `lang="en"` / `en-MY` (founder, 2026-12-17)
-     - [ ] founder, after PR B is released: set `INDEXNOW_KEY` on the backend (8–128 hex characters); register `region` as a GA4 custom dimension; add the site to Bing Webmaster Tools; draft the SG and PH home SEO text in Admin → SEO before opening (it is now also the home `<h1>` and blurb)
+     - [x] after PR B's release: `INDEXNOW_KEY`, the GA4 `region` dimension, Bing Webmaster Tools and the SG/PH home SEO text (also the home `<h1>` and blurb), all done 2026-12-17
      - [x] founder, in the admin (2026-12-17): the home title no longer repeats the brand; the meta description template no longer names FPX or a delivery time; delivery is 1–10 minutes everywhere (fact line and shared FAQ changed to match the game FAQs; build-log 2026-12-17)
      - [x] PR 7b-1: canonical, `hreflang` and the sitemap per region and brand through `canonicalMetadata()`; the game payload names its regions (PR 7b addendum, point 9)
      - [x] the approved region clauses are in the admin's legal pages (Terms, Refund Policy, Privacy Policy; 2026-12-17, build-log) (decision 29 as revised 2026-12-17)

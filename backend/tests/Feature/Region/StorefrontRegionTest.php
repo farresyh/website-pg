@@ -12,6 +12,7 @@ use App\Services\NightMarket\NightMarketCheckout;
 use App\Services\Region\Region;
 use App\Services\Region\RegionDisplay;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\OffersMembershipPayment;
 use Tests\Support\ForeignCheckout;
 use Tests\TestCase;
 
@@ -24,6 +25,7 @@ use Tests\TestCase;
 class StorefrontRegionTest extends TestCase
 {
     use ForeignCheckout;
+    use OffersMembershipPayment;
     use RefreshDatabase;
 
     private const SG = ['X-Storefront-Region' => 'SG'];
@@ -143,6 +145,7 @@ class StorefrontRegionTest extends TestCase
         $this->sellInSingapore();
         $this->primaryAffiliate()->update(['night_market_enabled' => true, 'membership_enabled' => true]);
         PlatformSettings::current()->update(['night_market_enabled' => true, 'membership_enabled' => true]);
+        $this->offerMembershipPayment();
 
         $this->assertTrue($this->getJson('/api/catalog/branding')->json('capabilities.night_market'));
         $this->assertTrue($this->getJson('/api/catalog/branding')->json('capabilities.membership'));

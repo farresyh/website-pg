@@ -16,6 +16,7 @@ use App\Services\Membership\MembershipStatus;
 use App\Services\Membership\MembershipSubscriptionException;
 use App\Services\Membership\MembershipSubscriptionService;
 use App\Services\Membership\MembershipWhatsAppReminders;
+use App\Services\Membership\SellableMembershipPlans;
 use App\Services\Payment\Charge;
 use App\Services\Payment\Chip\FpxBankRedirect;
 use App\Services\Pricing\MembershipPricingService;
@@ -51,6 +52,7 @@ class MembershipController extends Controller
         private readonly MembershipPricingService $membershipPricing,
         private readonly MembershipWhatsAppReminders $whatsAppReminders,
         private readonly StorefrontRegion $region,
+        private readonly SellableMembershipPlans $membershipPlans,
     ) {}
 
     /**
@@ -82,7 +84,7 @@ class MembershipController extends Controller
             ->remember(
                 "catalog.public.membership.plans.{$currency}",
                 60,
-                fn () => MembershipPlan::pricedIn($currency)
+                fn () => $this->membershipPlans->in($currency)
                     ->map(fn (MembershipPlan $plan) => [
                         'name' => $plan->name,
                         'fee_money' => self::planMoney($plan, $currency)['fee_money'],
@@ -110,7 +112,7 @@ class MembershipController extends Controller
             ->tags(['catalog.packages', 'catalog.public.membership.offer'])
             ->remember('catalog.public.membership.offer.'.$this->currency().".{$brand->id}", 60, function () use ($subscriptions, $brand) {
                 $currency = $this->currency();
-                $plans = MembershipPlan::pricedIn($currency);
+                $plans = $this->membershipPlans->in($currency);
                 $representative = $this->membershipPricing->representativePackage();
 
                 return [
@@ -234,7 +236,7 @@ class MembershipController extends Controller
         $representativePackage = $this->membershipPricing->representativePackage();
 
         $currency = $this->currency();
-        $plans = MembershipPlan::pricedIn($currency)
+        $plans = $this->membershipPlans->in($currency)
             ->map(fn (MembershipPlan $plan) => [
                 'id' => $plan->id,
                 'name' => $plan->name,

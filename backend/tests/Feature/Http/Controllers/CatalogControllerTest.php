@@ -19,6 +19,7 @@ use App\Services\Membership\MembershipSessionTokenService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Laravel\Sanctum\Sanctum;
+use Tests\Concerns\OffersMembershipPayment;
 use Tests\TestCase;
 
 /**
@@ -31,11 +32,13 @@ use Tests\TestCase;
  */
 class CatalogControllerTest extends TestCase
 {
+    use OffersMembershipPayment;
     use RefreshDatabase;
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->offerMembershipPayment();
 
         // ADR-061: these endpoints resolve the platform storefront via
         // Affiliate::primary(), which fails loud when it is absent.

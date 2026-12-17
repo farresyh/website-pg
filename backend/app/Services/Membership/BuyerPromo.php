@@ -32,7 +32,10 @@ use App\Support\Money;
  */
 final class BuyerPromo
 {
-    public function __construct(private readonly MembershipPricingService $pricing) {}
+    public function __construct(
+        private readonly MembershipPricingService $pricing,
+        private readonly SellableMembershipPlans $membershipPlans,
+    ) {}
 
     /**
      * @return array{
@@ -108,7 +111,7 @@ final class BuyerPromo
     private function membership(Order $order, int $minSavingSen): ?array
     {
         $currency = $order->currency ?? Region::MY->currency();
-        $plans = MembershipPlan::pricedIn($currency);
+        $plans = $this->membershipPlans->in($currency);
 
         if ($plans->isEmpty()) {
             return null;
