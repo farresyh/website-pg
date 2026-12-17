@@ -4193,3 +4193,51 @@ Tests:
 - Admin tsc and eslint are clean.
 
 Until this is released, the daily email carries three false "bank returned it" lines for Curlec. Nothing in the books is wrong.
+
+## 2026-12-17 — Multi-region pre-launch hardening (ADR-154 2026-12-17 addendum)
+
+**Why.** The founder asked whether the multi-region work is maintainable, reliable and free of patches stacked on patches. Three read-only forks audited `staging` (`fbb2063f`), one per layer: pricing and checkout; books, settlement and vouchers; readers and hygiene. No money was booked wrong, and nothing was reachable, since no brand sells abroad. The main session verified every finding in the code before fixing it.
+
+**What changed.**
+
+Fixes:
+- Switching a region's source off now closes it at once. `FxQuote::current()` reads no quote while the source is off. Before this, the quote stayed sellable until about 06:15 the next day.
+- The publisher compares against only a quote from the last 48 hours. A region left off for weeks could otherwise never reopen after a move of more than 3%.
+- The probe runs at 06:05 and 14:00 instead of every 15 minutes from 06:00 to 08:00, which cuts HitPay's unpaid probe charges from 18 to 4 a day. This follows HitPay's answer: the rate is fixed at 06:00 SGT, and once a day is enough. `fx-quote-publish` moved to `5-59/15`, and the handover is now 30 minutes.
+- One rule, `isCoveredByVoucher()`, reads the charge in its own currency. It is used by checkout, `requestPayment()`, `fundingSource()` and the receipt. A few centavos left to pay used to book as MYR 0 and would have hung at Pending.
+- A foreign member's renewal links in WhatsApp and email now include `/sg` or `/ph`.
+- The 15-minute pending-attempt reuse now matches on region too, so an RM link is never handed to a subscribe from `/sg`.
+- The register's order row shows a foreign order's charge (currency and `amount_foreign`) beside its MYR book.
+
+Hygiene:
+- One `Order::memberQuotaDebitMinor()`.
+- One `RegionPrice::renameToMoney()`.
+- The storefront's six copies of the money schema are now one `MoneyWireSchema`, and its enums come from `CURRENCIES` and `REGION_CODES`.
+- `StorefrontRegion` is injected rather than resolved inline.
+
+Tests added:
+- A book-balance property test runs across the Standard, Member and Affiliate bases.
+- A quote published between the preview and payment sets the price.
+- Off closes at once.
+- An old quote does not block publishing.
+- The probe windows.
+- Renewal links abroad.
+- The cross-region attempt is refused.
+- Centavos left to pay are not covered by voucher.
+- The register's foreign columns.
+
+**Founder decisions recorded in the addendum.**
+- Singapore plan prices are 1:1 with Malaysia's figures: S$6.90 / S$335 and S$19.90 / S$605.
+- Philippine plan prices are ₱119 / ₱5,500 and ₱349 / ₱10,000.
+- The founder approves the legal text in place of a lawyer. The clauses were benchmarked against SEAGM and Joytify, since Codashop blocks automated reads.
+- Refunds abroad are a voucher by default, with a bank transfer in certain verified cases. The code still refuses a foreign cash refund until a real case needs one.
+- The accountant confirmed the IFRIC 22 treatment.
+- QR Ph refunds are closed.
+
+**Kept on purpose, with reasons in the addendum.**
+- The `MYR` defaults on `VoucherService` stay, because they fail closed.
+- The `SendMembershipReceiptJob` default stays, because jobs already in the queue rely on it.
+- `orders.fx_quote_id` gets no foreign key, because of sqlite view gotcha 10, and no quote is ever deleted.
+- The files already over 500 lines are not split.
+
+**Gotcha.** A foreign quote in a test now needs its region's source switched on (`ForeignCheckout::quote()` does this), because `current()` reads none while off.

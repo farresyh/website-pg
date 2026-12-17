@@ -1,6 +1,6 @@
 # ADR-154: Multi-region storefront — Singapore and the Philippines in their own currency, priced from MYR through one daily quote, with the books in MYR
 
-> **Standing (2026-12-15):** In force. Revises [ADR-022](./ADR-022-multi-gateway-payment-strategy.md) decision 15 of the 2026-12-04 addendum (HitPay amounts are no longer MYR-only) and, by the 2026-12-13 quote addendum, its decision 3 (PayNow and QR Ph as national QR rails: since ADR-022's 2026-12-14 addendum, as our own QR, never HitPay's page), [ADR-116](./ADR-116-customer-order-notifications-over-whatsapp.md) decision 8 (a phone number is canonicalised once, with the order's region) and [ADR-068](./ADR-068-self-serve-membership-subscription-payment.md) (a membership plan has a price per currency). The daily quote is HitPay's own rate, read by a probe, priced at × 1.01 and valid for HitPay's day (2026-12-13 quote addendum, revising decisions 7–9 and 11). The money core is built in 4a/4b/4c; the MYR book is derived with `selling_price` as the remainder, correcting decision 13's identity; a foreign order takes no member price or voucher until PR 5 (2026-12-14 addendum). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line. PR 4c is three PRs (payment window, backend display, storefront), with money objects beside the old keys and one public price mapper (2026-12-14 4c addendum).
+> **Standing (2026-12-17):** In force. The 2026-12-17 pre-launch addendum is the latest: the probe twice a day, off closes at once, 1:1 SGD plan prices, the founder approves the legal text. Revises [ADR-022](./ADR-022-multi-gateway-payment-strategy.md) decision 15 of the 2026-12-04 addendum (HitPay amounts are no longer MYR-only) and, by the 2026-12-13 quote addendum, its decision 3 (PayNow and QR Ph as national QR rails: since ADR-022's 2026-12-14 addendum, as our own QR, never HitPay's page), [ADR-116](./ADR-116-customer-order-notifications-over-whatsapp.md) decision 8 (a phone number is canonicalised once, with the order's region) and [ADR-068](./ADR-068-self-serve-membership-subscription-payment.md) (a membership plan has a price per currency). The daily quote is HitPay's own rate, read by a probe, priced at × 1.01 and valid for HitPay's day (2026-12-13 quote addendum, revising decisions 7–9 and 11). The money core is built in 4a/4b/4c; the MYR book is derived with `selling_price` as the remainder, correcting decision 13's identity; a foreign order takes no member price or voucher until PR 5 (2026-12-14 addendum). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line. PR 4c is three PRs (payment window, backend display, storefront), with money objects beside the old keys and one public price mapper (2026-12-14 4c addendum).
 
 **Status:** Accepted (design), 2026-12-08. Grilled with the founder in Malay in seven rounds (Q1–Q31), then stress-tested and code-traced by four read-only forks (checkout and pricing; ledger, vouchers, membership and settlement; downstream readers; architecture and abuse). Their findings are folded in below. Opens PRD §16 item 117, parked on 2026-11-01. Build waits for item 212 (HitPay payout sync), which must carry the settlement-currency fields of decision 15.
 
@@ -470,3 +470,68 @@ The founder chose per-region SEO text set in the admin (option B over a `{countr
 6. **The per-game override is Malaysia's.** Abroad it is skipped; the game's summary stays as its description, because it describes the game and its account region, not the store's (founder). The summaries are Malay today: an English summary field waits until a region opens (PRD §16).
 7. **Admin → SEO → Regions** lists Singapore and the Philippines always, so the text is ready before a brand switches a region on; the same validation rules as Malaysia's fields (`UpdateSeoSettingsRequest::textRules()`). The affiliate portal is unchanged.
 8. **Out of scope:** per-game text per region; Malaysia's `<html lang>` (PRD §16).
+
+### 2026-12-17 addendum — pre-launch hardening: a three-fork audit, HitPay's probe answer, and the founder's launch decisions
+
+**Status: Accepted** (founder, 2026-12-17).
+
+The founder asked for a check that the multi-region work is maintainable, reliable and not patched on patch. Three read-only forks audited `staging` at `fbb2063f`, one per layer: pricing and checkout; books, settlement and vouchers; readers and hygiene. They found no money booked wrong today, and nothing reachable, since no brand sells abroad. The main session verified each finding below in the code before fixing it. In the same session, HitPay answered the probe question and the founder settled the remaining launch decisions.
+
+**Fixed.**
+
+1. **Off means closed at once.**
+   - The issue: `FxQuote::current()` read only `fx_quotes`, so switching a region's source to off in Middleware left its quote sellable until the next morning, up to about 20 hours.
+   - The fix is in the read, not in the switch. `current()` returns no quote while the region's source is off, so every path (checkout, catalog, membership, the admin page) closes together. Switching back on restores the day's quote, still within HitPay's day.
+   - The switch purges the storefront's cached prices.
+2. **The publisher can no longer lock itself closed.**
+   - With no cross-check (open.er-api down, or the `open_er_api` source itself), a rate is compared only with a quote from the last 48 hours. Before this, it was compared with the last quote ever published.
+   - The failure this prevents: a region left off for weeks while the rate moved more than 3% could never publish again.
+3. **The probe runs twice a day, on HitPay's answer (2026-12-17).**
+   - HitPay confirmed that a daily create-and-delete MYR request with `generate_qr` is fine, and that once a day is enough. Its rate refreshes once, at 06:00 SGT, and holds until the next morning. One request per currency is needed: `paynow_online` for SGD, and `qrph_netbank` (or `gcash_qr`, the same rate) for PHP. Each request leaves an unpaid charge in HitPay, which nothing reads, because the payout sync reads only charges in a payout.
+   - On the founder's choice, the probe now runs at 06:05 and once more at 14:00 as a check. A failed morning probe retries on every run until the day has a quote. Revises the 2026-12-13 quote addendum, decision 5, which probed every 15 minutes from 06:00 to 08:00: 9 probes a day per currency.
+   - `fx-quote-publish` runs at :05, :20, :35 and :50, so the morning probe lands after HitPay's refresh. A quote's handover is two runs (30 minutes), covering the probe and one retry.
+   - The "rate not refreshed" alert now fires when the day's first rate equals yesterday's, on a weekday. The 14:00 check publishes HitPay's refresh if it lands late.
+   - HitPay's alternative, a real MYR request priced at pay time, is not taken. Decision 8 shows the customer's own currency on every page, before payment.
+4. **"Covered by a voucher" is one rule, judged in the currency charged.**
+   - The issue: checkout decided full cover in local units, but `requestPayment()`, `Order::fundingSource()` and the receipt read the MYR book (`final_amount === 0`). A charge of a few centavos books as MYR 0, so such an order would have skipped the gateway and hung at Pending.
+   - The fix: `HasChargeSet::isCoveredByVoucher()` (`expectedCharge()->minor === 0`) is the one rule, and all four places read it.
+5. **A foreign member's renewal links open their own region's page.** The WhatsApp final reminder and the reminder email add `regionEnum()->path()`, as `BuyerPromo` already did.
+6. **A pending membership attempt is reused only within its region.**
+   - The issue: the 15-minute reuse matched on brand and email and returned before the region check, so a subscribe from `/sg` could be handed an open RM link.
+   - Now it matches the region too. A subscribe while another region's payment is still open is refused with its own message (PR 5 addendum, point 8). The earlier message wrongly said "your membership is in…".
+7. **One reader for the member quota debit.** `Order::memberQuotaDebitMinor()` holds the "null charge column means Malaysia" rule, the same convention as `expectedCharge()`. Checkout no longer repeats `member_quota_minor ?? member_quota_sen`.
+8. **One money wire schema and one region list in the storefront.**
+   - `MoneyWireSchema` lives in `money.ts`, and six copies are removed.
+   - The API enums read `CURRENCIES` and `REGION_CODES`, so adding a region is one edit.
+   - In the backend, `RegionPrice::renameToMoney()` is the one `*_sen` → `*_money` rule for both an open and a closed region. The hero and payment-method controllers take `StorefrontRegion` by injection.
+9. **The accountant's register names a foreign order's charge.** A foreign order row's `currency` and `amount_foreign` show what the payer was charged (for example, SGD 3.36), as a supplier transfer row does. Every `*_sen` column stays the MYR book.
+10. **No GCash minimum.** Point 4 is the fix for the stranded order: a charge above zero now goes to HitPay. If HitPay refuses a tiny amount, the founder sets a minimum on the method in Middleware.
+11. **Tests:**
+    - Every basis a foreign order can be priced on (Standard, Member, Affiliate) balances the book with the cost and the affiliate's MYR unmoved. A member's debit is booked once in the region's units. Night Market and Fixed (joki) are Malaysia's, and a reseller wallet is never foreign.
+    - A quote published between the preview and paying is the price charged.
+
+**Kept on purpose.**
+- `VoucherService::preview()` and `redeem()` keep their `MYR` default. Every live caller passes the currency, a wrong one fails closed (`assertUsable`), and requiring it would rewrite 64 test calls for no behaviour change.
+- `SendMembershipReceiptJob`'s default keeps jobs queued before the field existed working.
+- `orders.fx_quote_id` gets no foreign key. Quotes are never deleted, and a key on `orders` rebuilds the table under the `llm_report_*` views on the sqlite dev DB (backend gotcha 10).
+- `CheckoutService`, `CheckoutController` and `CatalogController` were over about 500 lines before this work. The rule is to add nothing more to them, not to split them now.
+
+**Founder's launch decisions (2026-12-17).**
+- **Membership prices abroad are 1:1 in Singapore, not converted** (revises the PR 5 addendum, point 10). A Singapore player spends in S$ the figures a Malaysian spends in RM: Pass Santai S$6.90 with an S$335 quota, Pass Sultan S$19.90 with an S$605 quota, the same fee-to-quota ratio as Malaysia.
+- **Membership prices in the Philippines are round prices** at or above Malaysia's ratio. ₱1 is about RM0.065 and Philippine price levels track the rate, so 1:1 would make a pass worth about RM0.45. The prices are Pass Santai ₱119 / ₱5,500 and Pass Sultan ₱349 / ₱10,000.
+- The founder enters all four in Admin → Membership → Prices abroad.
+- **The legal pages are approved by the founder, not a lawyer** (revises decision 29 and the PR 7 addendum's gate).
+  - The region clauses were benchmarked against SEAGM and Joytify's published terms; Codashop's could not be read.
+  - Malaysian law and courts, one English set, and a carve-out for the buyer's mandatory consumer rights are common practice there.
+  - The founder pastes the agreed text into the admin's legal pages before a region opens. No PR is needed.
+- **Refunds abroad are a voucher by default; in certain cases we verify, an unused balance may be paid out by bank transfer** (clause wording, founder).
+  - The code still refuses a cash refund of a foreign voucher (`VoucherService::refundInCash()`). The payout is built only if a verified case ever needs it, as with a HitPay dashboard refund (PR 5 addendum, point 6).
+  - The voucher stays a non-monetary item because the customer holds no right to cash.
+- **The accountant confirmed the voucher treatment** (PR 5 addendum, point 4: non-monetary, used at its carrying MYR, IFRIC 22).
+- **QR Ph refunds: closed.** No refund goes through HitPay.
+
+**Rationale.** Each fix moves a rule to where every reader already routes: the quote read, the charge set, the order, and the money module. None adds a second path beside an old one. The decisions that are the founder's (prices, the legal gate, the refund wording) are recorded here so the code and the clauses say the same thing.
+
+**Consequence to track.**
+- Only non-code gates remain before a region opens: plan prices entered, the legal text pasted, the probe switched on, a brand's region switched on, and a first real SGD payment by a trusted payer.
+- The English game summary field (PR 7b-3 addendum, point 6) is the one remaining build.
