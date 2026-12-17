@@ -4501,3 +4501,7 @@ The region is not counted as open until step 5: a first real payment in each cou
 ## 2026-12-18 — The home `<h1>` is visually hidden
 
 The founder found the home `<h1>` from release #1116 ("Top Up Game Murah di Malaysia" above the hero banner) out of place in the home design. It stays in the page with the same text and is now `sr-only`, so search engines and screen readers still read it (ADR-140 2026-12-18 addendum). No other change.
+
+## 2026-12-18 — PayNow, QR Ph and GCash get their own marks
+
+The three methods opened for Singapore and the Philippines showed the neutral glyph, since the storefront had no mark for them. None of the three owners publishes a logo kit: ABS's PayNow page has only banners and linkage lockups, the BSP QR Ph page is gone, and GCash has no press kit. GCash's mark is the one in gcash.com's own header. PayNow's wordmark (PNG) and QR Ph's logo (SVG) were supplied by the founder. All three are matched by `method_key` in `PaymentIcons.tsx`, the one component every picker, the homepage and the footer use.
