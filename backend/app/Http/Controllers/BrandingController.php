@@ -133,7 +133,7 @@ class BrandingController extends Controller
         // ADR-140 2026-12-17 addendum (2), decision 2: the one "primary only"
         // gate for the operating company's identity (Organization JSON-LD,
         // llms.txt). Null on every other brand, which never names it.
-        $payload['company'] = $affiliate->is_primary ? $platform->sellerBlock() : null;
+        $payload['company'] = $affiliate->is_primary && filled($platform->company_legal_name) ? $platform->sellerBlock() : null;
         $payload['delivery_estimate'] = $platform->delivery_estimate;
         $payload['support_hours'] = $platform->support_hours;
 

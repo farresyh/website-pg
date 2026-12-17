@@ -53,6 +53,8 @@ class Adr140SeoGeoPrimaryTest extends TestCase
             'name' => 'LWF Group Sdn. Bhd.', 'reg_no' => '202601038896 (1700991-K)', 'address' => 'Kuala Lumpur',
         ]);
         $this->getJson('/api/catalog/branding', ['X-Storefront-Host' => $this->affiliateHost()])->assertOk()->assertJsonPath('company', null);
+        PlatformSettings::current()->update(['company_legal_name' => null]);
+        $this->getJson('/api/catalog/branding')->assertOk()->assertJsonPath('company', null);
     }
 
     public function test_storefront_status_lists_what_the_brand_serves_in_the_region(): void
@@ -80,7 +82,7 @@ class Adr140SeoGeoPrimaryTest extends TestCase
         $this->get('/api/catalog/seo/indexnow-key')->assertNotFound();
 
         config(['services.indexnow.key' => 'abc123def456']);
-        $this->get('/api/catalog/seo/indexnow-key')->assertOk()->assertSee('abc123def456');
+        $this->getJson('/api/catalog/seo/indexnow-key')->assertOk()->assertExactJson(['key' => 'abc123def456']);
         $this->get('/api/catalog/seo/indexnow-key', ['X-Storefront-Host' => $this->affiliateHost()])->assertNotFound();
     }
 
