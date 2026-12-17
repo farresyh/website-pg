@@ -881,6 +881,7 @@ before building.
 - **220** Curlec for Touch 'n Go, GrabPay and Boost ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-11 Curlec addenda). Released in #1052; the founder set it up and switched Touch 'n Go and GrabPay on 2026-12-11 (HitPay's rows off). Touch 'n Go is paid end to end (4 orders, webhook received, fee read back). Open: the first GrabPay payment; Boost on (its mark is #1054, released). The fee rounding gap (Curlec rounds its fee up, our surcharge rounded to the nearest sen) is fixed by #1056 (released #1063) (build-log 2026-12-11 and 2026-12-12). PR B: `CurlecPayoutSource`, built after the first two settlements (2026-12-15 and 16) matched our orders to the sen and reached Maybank the same day; released in #1105. The founder's first Sync now (2026-12-17) recorded the three settlements so far, all matched; a false "bank returned it" line for Curlec's `processed` status is fixed by #1107 (on staging). Open: whether Curlec emails customers a confirmation as "LWF GROUP SDN BHD".
 
 **B. Needs a short grill / ADR addendum first**
+- **229** Every feature outside checkout, checked against multi-region (founder, 2026-12-18; [ADR-154](./adr/ADR-154-multi-region-storefront.md)). ADR-154 traced checkout end to end, and vouchers, membership, reports, BuyerPromo and the Malaysia-only gates; the rest was never checked for a SG or PH order. Read-only audit first, one fork per area, then a report, then fixes or ADR addenda. Details below.
 - **225** CHIP's DuitNow QR without CHIP's page (founder, 2026-12-14; [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-14 addendum, decision 5): today `dnqr` sends the customer to CHIP's hosted page. First check whether CHIP's API returns the QR itself (as HitPay's `generate_qr` does); if it does, show it on the same QR page as PayNow and QR Ph; if not, record why it stays.
 
 **C. Founder actions (no code)**
@@ -1367,6 +1368,24 @@ before building.
      35). Open: the founder's questions above (build-log
      2026-12-09).
 
+
+229. **Every feature outside checkout, checked against multi-region (founder, 2026-12-18).**
+     ADR-154 traced the customer's checkout to our books, plus vouchers and
+     compensation, membership, Reports and Orders, BuyerPromo, and the gates
+     that keep Night Market, Joki, login top-up and the reseller price list
+     Malaysian. The founder asked to check every other feature: does it meet a
+     SG or PH order, a foreign member or a foreign voucher, and does it do the
+     right thing? Read-only first, then one report, then fixes (code, test or
+     ADR addendum). Areas:
+     - [ ] KOL campaigns and promo codes: no end-to-end test of a code on a SGD or PHP order (discount in MYR before conversion, `charge_promo_minor`, budget in MYR, "new customer" across regions); the campaign pages' figures for foreign orders
+     - [ ] membership beyond the storefront: admin member screens, renewals, reminders, the member quota on reports, item 228
+     - [ ] vouchers beyond checkout: admin issue and merge, cash refund refusal, voucher reports
+     - [ ] resellers: Purchase Balance, the portal, the Reseller REST API, the WhatsApp bot, rebates (all MYR by design; confirm nothing reads a foreign order wrongly) and the public API docs (docs-site)
+     - [ ] affiliates: earnings, withdrawals and the portal for an owned brand that sells abroad
+     - [ ] customer messages: WhatsApp and email wording, amounts and links for a foreign order or member
+     - [ ] Customer Analytics (no region filter), the dashboard, and the Report Assistant
+     - [ ] accounting: the month-end pack, the FX line, the close proof with foreign orders
+     - [ ] PekanClip, the CS assistant, pixel tracking and SEO surfaces not covered by ADR-140's PR B
 
 219. **Seller optimizer through the founder's Chrome (found 2026-12-09, designed and built 2026-12-10).**
      Since run 61 (2026-12-09 11:00 UTC), `member.digiflazz.com` answers
