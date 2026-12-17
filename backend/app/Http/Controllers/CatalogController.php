@@ -76,7 +76,7 @@ class CatalogController extends Controller
                 $games = Game::query()
                     ->where('is_active', true)
                     ->whereNotIn('id', $this->hiddenGameIds())
-                    ->with(['packages' => fn ($query) => $query->where('is_active', true)])
+                    ->with(['packages' => fn ($query) => $query->where('is_active', true), 'contents'])
                     ->orderBy('sort_order')
                     ->orderBy('name')
                     ->get();
@@ -238,6 +238,7 @@ class CatalogController extends Controller
             ->where('slug', $slug)
             ->where('is_active', true)
             ->whereNotIn('id', $this->hiddenGameIds())
+            ->with('contents')
             ->first();
     }
 
@@ -353,7 +354,7 @@ class CatalogController extends Controller
                         && ! in_array($game->id, $this->hiddenGameIds($region), true),
                 ),
             )),
-            // ADR-140 decision 7: absent unless primary brand and published.
+            // ADR-140 decision 7 (2026-12-17 addendum): absent unless primary brand and the region's locale is published.
             ...$this->contentDetailFields($game),
         ];
     }
@@ -363,7 +364,7 @@ class CatalogController extends Controller
      */
     private function contentListFields(Game $game): array
     {
-        $content = $game->publishedContentFor($this->storefrontBrand->get());
+        $content = $game->publishedContentFor($this->storefrontBrand->get(), $this->region->region());
 
         return $content === null ? [] : [
             'content_summary' => $content['summary'],
@@ -376,7 +377,7 @@ class CatalogController extends Controller
      */
     private function contentDetailFields(Game $game): array
     {
-        $content = $game->publishedContentFor($this->storefrontBrand->get());
+        $content = $game->publishedContentFor($this->storefrontBrand->get(), $this->region->region());
 
         return $content === null ? [] : ['content' => $content];
     }

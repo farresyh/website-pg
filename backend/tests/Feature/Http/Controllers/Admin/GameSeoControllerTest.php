@@ -4,6 +4,7 @@ namespace Tests\Feature\Http\Controllers\Admin;
 
 use App\Models\AdminUser;
 use App\Models\Game;
+use App\Models\GameContent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -27,33 +28,40 @@ class GameSeoControllerTest extends TestCase
         ], $overrides));
     }
 
+    /** @param array<string, mixed> $fields */
+    private function content(Game $game, array $fields, string $locale = 'ms'): void
+    {
+        GameContent::query()->create(array_merge(['game_id' => $game->id, 'locale' => $locale], $fields));
+    }
+
     // ADR-140 decision 8: the list's status is the content status, not "title and
     // description filled" (which read "missing" for every game after ADR-120).
     public function test_index_marks_the_content_status_of_each_game(): void
     {
         $this->actingAsSuperAdmin();
         $this->game('empty-game');
-        $this->game('draft-game', ['content_summary' => 'Ringkasan']);
-        $this->game('published-game', ['content_summary' => 'Ringkasan', 'content_published_at' => '2026-11-12 03:00:00']);
+        $this->content($this->game('draft-game'), ['summary' => 'Ringkasan']);
+        $this->content($this->game('published-game'), ['summary' => 'Ringkasan', 'published_at' => '2026-11-12 03:00:00']);
 
         $response = $this->getJson('/api/seo/games');
 
         $response->assertOk();
         $byStatus = collect($response->json())->pluck('content_status', 'slug');
-        $this->assertSame('empty', $byStatus['empty-game']);
-        $this->assertSame('draft', $byStatus['draft-game']);
-        $this->assertSame('published', $byStatus['published-game']);
+        $this->assertSame(['ms' => 'empty', 'en' => 'empty'], $byStatus['empty-game']);
+        $this->assertSame(['ms' => 'draft', 'en' => 'empty'], $byStatus['draft-game']);
+        $this->assertSame(['ms' => 'published', 'en' => 'empty'], $byStatus['published-game']);
         $this->assertArrayNotHasKey('seo_status', $response->json('0'));
-        $this->assertArrayNotHasKey('content_about', $response->json('0'), 'the list never carries the bodies');
+        $this->assertArrayNotHasKey('contents', $response->json('0'), 'the list never carries the bodies');
+        $this->assertArrayNotHasKey('content_about', $response->json('0'));
     }
 
     public function test_index_filters_by_content_status(): void
     {
         $this->actingAsSuperAdmin();
         $this->game('empty-game');
-        $this->game('draft-game', ['content_summary' => 'Ringkasan']);
+        $this->content($this->game('draft-game'), ['summary' => 'Ringkasan']);
 
-        $response = $this->getJson('/api/seo/games?filter=empty');
+        $response = $this->getJson('/api/seo/games?filter=ms:empty');
 
         $response->assertOk();
         $this->assertCount(1, $response->json());
@@ -63,13 +71,19 @@ class GameSeoControllerTest extends TestCase
     public function test_show_carries_the_content_and_its_status(): void
     {
         $this->actingAsSuperAdmin();
-        $game = $this->game('valorant', ['content_summary' => 'Ringkasan', 'content_faq' => [['question' => 'Q?', 'answer' => 'A.']]]);
+        $game = $this->game('valorant');
+        $this->content($game, ['summary' => 'Ringkasan', 'faq' => [['question' => 'Q?', 'answer' => 'A.']]]);
 
         $this->getJson("/api/seo/games/{$game->id}")
             ->assertOk()
-            ->assertJsonPath('content_status', 'draft')
-            ->assertJsonPath('content_summary', 'Ringkasan')
-            ->assertJsonPath('content_faq.0.question', 'Q?');
+            ->assertJsonPath('contents.0.locale', 'ms')
+            ->assertJsonPath('contents.0.regions', ['Malaysia'])
+            ->assertJsonPath('contents.0.status', 'draft')
+            ->assertJsonPath('contents.0.summary', 'Ringkasan')
+            ->assertJsonPath('contents.0.faq.0.question', 'Q?')
+            ->assertJsonPath('contents.1.locale', 'en')
+            ->assertJsonPath('contents.1.status', 'empty')
+            ->assertJsonMissingPath('content_summary');
     }
 
     public function test_index_search_matches_by_name(): void
