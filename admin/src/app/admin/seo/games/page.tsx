@@ -23,20 +23,19 @@ import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
-import { listGameSeo, type GameSeoListItem, type GameContentStatus } from "@/lib/seo";
+import { CONTENT_STATUS_TAG } from "@/components/seo/GameContentEditor";
+import { listGameSeo, localeName, type GameSeoListItem, type GameContentStatus } from "@/lib/seo";
 
-const FILTER_OPTIONS: { value: string; label: string }[] = [
-  { value: "", label: "All" },
-  { value: "empty", label: "Empty" },
-  { value: "draft", label: "Draft" },
-  { value: "published", label: "Published" },
-];
+const STATUSES: GameContentStatus[] = ["empty", "draft", "published"];
 
-const STATUS_TAG: Record<GameContentStatus, { severity: "success" | "warn" | "danger"; label: string }> = {
-  published: { severity: "success", label: "Published" },
-  draft: { severity: "warn", label: "Draft" },
-  empty: { severity: "danger", label: "Empty" },
-};
+/** "All", then each locale × status, e.g. "English: Empty" → `en:empty` (ADR-140 2026-12-17 addendum). */
+function filterOptions(locales: string[]): { value: string; label: string }[] {
+  return [
+    { value: "", label: "All" },
+    ...locales.flatMap((locale) => STATUSES.map((status) => ({ value: `${locale}:${status}`, label: `${localeName(locale)}: ${CONTENT_STATUS_TAG[status].label}` }))),
+  ];
+}
+
 
 export default function GameSeoListPage() {
   return (
@@ -55,9 +54,13 @@ function GameSeoListPageInner() {
   const [filter, setFilter] = useState(searchParams.get("filter") ?? "");
 
   const list = useListQuery(session ? JSON.stringify({ debouncedSearch, filter }) : null, () =>
-    listGameSeo({ search: debouncedSearch || undefined, filter: (filter || undefined) as GameContentStatus | undefined }),
+    listGameSeo({ search: debouncedSearch || undefined, filter: filter || undefined }),
   );
   const games = list.data;
+  // The locales come from the backend's rows; kept once seen, so a filter that matches nothing keeps its options.
+  const [locales, setLocales] = useState<string[]>([]);
+  const firstRow = games?.[0];
+  if (firstRow && locales.length === 0) setLocales(Object.keys(firstRow.content_status));
   const error = listErrorMessage(list.error, "Could not load games.");
 
   useEffect(() => {
@@ -81,8 +84,8 @@ function GameSeoListPageInner() {
         <div className="w-64">
           <Input placeholder="Search games…" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
-        <div className="w-48">
-          <SimpleSelect value={filter} onChange={setFilter} options={FILTER_OPTIONS} />
+        <div className="w-56">
+          <SimpleSelect value={filter} onChange={setFilter} options={filterOptions(locales)} />
         </div>
       </div>
 
@@ -94,8 +97,11 @@ function GameSeoListPageInner() {
                 <DataTableTHead className="border-b border-border">
                   <DataTableTHeadRow>
                     <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Game</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Last published</DataTableTHeadCell>
-                    <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Status</DataTableTHeadCell>
+                    {locales.map((locale) => (
+                      <DataTableTHeadCell key={locale} className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">
+                        {localeName(locale)}
+                      </DataTableTHeadCell>
+                    ))}
                     <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Noindex</DataTableTHeadCell>
                     <DataTableTHeadCell className="px-5 py-3 text-start text-theme-xs font-medium text-ink-muted">Actions</DataTableTHeadCell>
                   </DataTableTHeadRow>
@@ -107,10 +113,14 @@ function GameSeoListPageInner() {
                     return (
                       <DataTableRow key={game.id}>
                         <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-ink">{game.name}</DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{game.content_published_at ? new Date(game.content_published_at).toLocaleDateString("en-GB") : "—"}</DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm">
-                          <Tag severity={STATUS_TAG[game.content_status].severity}>{STATUS_TAG[game.content_status].label}</Tag>
-                        </DataTableCell>
+                        {locales.map((locale) => {
+                          const status = CONTENT_STATUS_TAG[game.content_status[locale] ?? "empty"];
+                          return (
+                            <DataTableCell key={locale} className="px-5 py-4 text-theme-sm">
+                              <Tag severity={status.severity}>{status.label}</Tag>
+                            </DataTableCell>
+                          );
+                        })}
                         <DataTableCell className="px-5 py-4 text-theme-sm">
                           {game.no_index ? <Tag severity="secondary">Noindex</Tag> : <span className="text-ink-subtle">—</span>}
                         </DataTableCell>

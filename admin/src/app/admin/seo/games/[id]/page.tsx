@@ -1,10 +1,10 @@
 "use client";
 
 /**
- * ADR-140 decisions 6, 8 and 12: a game's own page content (summary, about, FAQ,
- * published or not) above the per-game SEO exceptions, on the PrimeReact kit.
- * The content shows on the primary brand's storefront only, and only once
- * published; the backend decides that, this screen just writes it.
+ * ADR-140 decisions 6, 8 and 12 and the 2026-12-17 addendum: a game's own page
+ * content, one tab per locale (`GameContentEditor`), above the per-game SEO
+ * exceptions, on the PrimeReact kit. The backend decides who sees the content;
+ * this screen just writes it.
  */
 
 import { useEffect, useState } from "react";
@@ -12,54 +12,21 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { Label } from "@/components/ui/label";
 import SharedTextNote from "@/components/seo/SharedTextNote";
+import GameContentEditor, { CONTENT_STATUS_TAG } from "@/components/seo/GameContentEditor";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Tag } from "@/components/ui/tag";
 import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsPanels, TabsTab } from "@/components/ui/tabs";
 import { ImageUrlInput } from "@/components/gallery/ImageUrlInput";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
-import {
-  getGameSeo,
-  updateGameContent,
-  updateGameSeo,
-  type GameContentStatus,
-  type GameFaqItem,
-  type GameSeoDetail,
-} from "@/lib/seo";
-
-const SUMMARY_MAX = 300;
-const ABOUT_MAX = 2000;
-const FAQ_MAX_ITEMS = 8;
-const QUESTION_MAX = 150;
-const ANSWER_MAX = 500;
-
-const STATUS_TAG: Record<GameContentStatus, { severity: "success" | "warn" | "danger"; label: string }> = {
-  published: { severity: "success", label: "Published" },
-  draft: { severity: "warn", label: "Draft" },
-  empty: { severity: "danger", label: "Empty" },
-};
+import { getGameSeo, localeName, updateGameSeo, type GameSeoDetail } from "@/lib/seo";
 
 const CARD = "rounded-lg border border-border bg-surface p-5";
-
-interface ContentForm {
-  summary: string;
-  about: string;
-  faq: GameFaqItem[];
-  published: boolean;
-}
-
-function contentFormOf(game: GameSeoDetail): ContentForm {
-  return {
-    summary: game.content_summary ?? "",
-    about: game.content_about ?? "",
-    faq: game.content_faq ?? [],
-    published: game.content_status === "published",
-  };
-}
 
 export default function GameSeoEditPage() {
   const router = useRouter();
@@ -68,10 +35,9 @@ export default function GameSeoEditPage() {
 
   const session = useClientSession();
   const [game, setGame] = useState<GameSeoDetail | null>(null);
-  const [content, setContent] = useState<ContentForm | null>(null);
+  const [tab, setTab] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [savingSeo, setSavingSeo] = useState(false);
-  const [savingContent, setSavingContent] = useState(false);
 
   useEffect(() => {
     const s = getClientSession();
@@ -82,32 +48,11 @@ export default function GameSeoEditPage() {
     getGameSeo(gameId)
       .then((loaded) => {
         setGame(loaded);
-        setContent(contentFormOf(loaded));
+        setTab(loaded.contents[0]?.locale ?? null);
       })
       .catch((err: unknown) => setError(err instanceof ApiError ? err.message : "Could not load game."));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameId]);
-
-  async function handleSaveContent() {
-    if (!game || !content) return;
-    setSavingContent(true);
-    try {
-      const updated = await updateGameContent(gameId, {
-        summary: content.summary.trim() || null,
-        about: content.about.trim() || null,
-        // A half-filled row is a mistake the server would refuse; a blank one is just an unused row.
-        faq: content.faq.filter((item) => item.question.trim() !== "" || item.answer.trim() !== ""),
-        published: content.published,
-      });
-      setGame(updated);
-      setContent(contentFormOf(updated));
-      notify.success(updated.content_status === "published" ? "Content saved and published" : "Content saved as a draft");
-    } catch (err) {
-      notify.error("Could not save content", err instanceof ApiError ? err.message : "Action failed.");
-    } finally {
-      setSavingContent(false);
-    }
-  }
 
   async function handleSaveSeo() {
     if (!session || !game) return;
@@ -130,16 +75,9 @@ export default function GameSeoEditPage() {
     }
   }
 
-  function setFaqItem(index: number, patch: Partial<GameFaqItem>) {
-    if (!content) return;
-    setContent({ ...content, faq: content.faq.map((item, i) => (i === index ? { ...item, ...patch } : item)) });
-  }
-
-  if (!session || !game || !content) {
+  if (!session || !game || !tab) {
     return <p className="text-sm text-ink-muted">{error ?? "Loading…"}</p>;
   }
-
-  const status = STATUS_TAG[game.content_status];
 
   return (
     <div>
@@ -147,110 +85,39 @@ export default function GameSeoEditPage() {
         <Link href="/admin/seo/games" className="text-sm text-cyan-ink hover:underline">← Back to Game SEO</Link>
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <h1 className="text-xl font-semibold text-ink">{game.name}</h1>
-          <Tag severity={status.severity}>{status.label}</Tag>
-          {game.content_published_at && (
-            <span className="text-xs text-ink-muted">Last published {new Date(game.content_published_at).toLocaleString("en-GB")}</span>
-          )}
+          {game.contents.map((entry) => (
+            <Tag key={entry.locale} severity={CONTENT_STATUS_TAG[entry.status].severity}>
+              {localeName(entry.locale)}: {CONTENT_STATUS_TAG[entry.status].label}
+            </Tag>
+          ))}
         </div>
       </div>
 
       {error && <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{error}</p>}
 
       <div className="space-y-6">
-        <div className={CARD}>
-          <h2 className="text-sm font-semibold text-ink">Page content</h2>
-          {/* ADR-140 decision 7: primary brand only, and only once published. */}
-          <p className="mb-4 mt-1 text-sm text-ink-muted">
-            Shown on this game&apos;s page on the main PekanGame storefront only, under the reviews, once published. A draft stays hidden.
-            Write in Malay and keep gaming terms in English. Plain text; a blank line starts a new paragraph.
-          </p>
-
-          <div className="space-y-4">
-            <div>
-              <Label htmlFor="content_summary">Summary ({content.summary.length}/{SUMMARY_MAX})</Label>
-              <Textarea
-                id="content_summary"
-                maxLength={SUMMARY_MAX}
-                rows={3}
-                value={content.summary}
-                onChange={(e) => setContent({ ...content, summary: e.target.value })}
-              />
-              <p className="mt-1 text-xs text-ink-muted">One or two sentences. Also the meta description (cut at about 155 characters), the AI summary and the llms.txt line.</p>
-            </div>
-
-            <div>
-              <Label htmlFor="content_about">About ({content.about.length}/{ABOUT_MAX})</Label>
-              <Textarea
-                id="content_about"
-                maxLength={ABOUT_MAX}
-                rows={9}
-                value={content.about}
-                onChange={(e) => setContent({ ...content, about: e.target.value })}
-              />
-            </div>
-
-            <div>
-              <div className="mb-2 flex items-center justify-between">
-                <Label>FAQ ({content.faq.length}/{FAQ_MAX_ITEMS})</Label>
-                <Button
-                  type="button"
-                  variant="outlined"
-                  disabled={content.faq.length >= FAQ_MAX_ITEMS}
-                  onClick={() => setContent({ ...content, faq: [...content.faq, { question: "", answer: "" }] })}
-                >
-                  Add question
-                </Button>
-              </div>
-              {content.faq.length === 0 && <p className="text-sm text-ink-muted">No questions yet.</p>}
-              <div className="space-y-3">
-                {content.faq.map((item, index) => (
-                  <div key={index} className="rounded-xl border border-border p-4">
-                    <Label htmlFor={`faq_question_${index}`}>Question ({item.question.length}/{QUESTION_MAX})</Label>
-                    <Input
-                      id={`faq_question_${index}`}
-                      maxLength={QUESTION_MAX}
-                      value={item.question}
-                      onChange={(e) => setFaqItem(index, { question: e.target.value })}
-                    />
-                    <div className="mt-3">
-                      <Label htmlFor={`faq_answer_${index}`}>Answer ({item.answer.length}/{ANSWER_MAX})</Label>
-                      <Textarea
-                        id={`faq_answer_${index}`}
-                        maxLength={ANSWER_MAX}
-                        rows={3}
-                        value={item.answer}
-                        onChange={(e) => setFaqItem(index, { answer: e.target.value })}
-                      />
-                    </div>
-                    <div className="mt-3 flex justify-end">
-                      <Button
-                        type="button"
-                        variant="outlined"
-                        onClick={() => setContent({ ...content, faq: content.faq.filter((_, i) => i !== index) })}
-                      >
-                        Remove
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between border-t border-border pt-4">
-              <div>
-                <span className="text-sm text-ink">Published</span>
-                <p className="text-xs text-ink-muted">Off keeps it a draft. Saving published content changes the sitemap date only when the text changed.</p>
-              </div>
-              <Switch checked={content.published} onChange={(v) => setContent({ ...content, published: v })} ariaLabel="Published" />
-            </div>
-          </div>
-
-          <div className="mt-5 flex justify-end">
-            <Button type="button" onClick={handleSaveContent} disabled={savingContent}>
-              {savingContent ? "Saving…" : "Save content"}
-            </Button>
-          </div>
-        </div>
+        {/* ADR-140 2026-12-17 addendum: one tab per content locale, each saved and published on its own. */}
+        <Tabs value={tab} onValueChange={(e) => setTab(String(e.value))}>
+          <TabsList>
+            {game.contents.map((entry) => (
+              <TabsTab key={entry.locale} value={entry.locale}>
+                {localeName(entry.locale)} ({entry.regions.join(", ")})
+              </TabsTab>
+            ))}
+            <TabsIndicator />
+          </TabsList>
+          <TabsPanels>
+            {game.contents.map((entry) => (
+              <TabsPanel key={entry.locale} value={entry.locale}>
+                <GameContentEditor
+                  gameId={gameId}
+                  entry={entry}
+                  onSaved={(updated) => setGame({ ...game, contents: updated.contents })}
+                />
+              </TabsPanel>
+            ))}
+          </TabsPanels>
+        </Tabs>
 
         <div className={CARD}>
           <h2 className="text-sm font-semibold text-ink">Meta overrides</h2>
