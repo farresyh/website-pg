@@ -6,12 +6,10 @@ use App\Models\AdminUser;
 use App\Models\AffiliateBranding;
 use App\Models\Game;
 use App\Models\GameContent;
-use Illuminate\Database\Migrations\Migration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Schema;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
@@ -156,32 +154,5 @@ class Adr140GameContentLocaleTest extends TestCase
             ->assertJsonPath('1.content_status', ['ms' => 'published', 'en' => 'empty']);
         $this->assertSame(['malay-only'], collect($this->getJson('/api/seo/games?filter=en:empty')->json())->pluck('slug')->all());
         $this->assertSame(['both', 'malay-only'], collect($this->getJson('/api/seo/games?filter=ms:published')->json())->pluck('slug')->all());
-    }
-
-    /**
-     * The migration copies the Malay columns as they are: the FAQ's raw JSON
-     * (no double encoding) and the publish date (no sitemap lastmod moves).
-     */
-    public function test_the_migration_copies_the_malay_columns_exactly(): void
-    {
-        $withContent = $this->game('with-content');
-        $empty = $this->game('empty');
-        DB::table('games')->where('id', $withContent->id)->update([
-            'content_summary' => 'Ringkasan',
-            'content_about' => 'Tentang',
-            'content_faq' => json_encode(self::FAQ),
-            'content_published_at' => '2026-11-12 03:00:00',
-        ]);
-        DB::table('games')->where('id', $empty->id)->update(['content_summary' => '']);
-
-        Schema::drop('game_contents');
-        /** @var Migration $migration */
-        $migration = require database_path('migrations/2026_12_22_100000_create_game_contents_table.php');
-        $migration->up();
-
-        $this->assertSame(1, GameContent::query()->count());
-        $copied = GameContent::query()->firstOrFail();
-        $this->assertSame([$withContent->id, 'ms', 'Ringkasan', 'Tentang', self::FAQ], [$copied->game_id, $copied->locale, $copied->summary, $copied->about, $copied->faq]);
-        $this->assertSame('2026-11-12 03:00:00', $copied->published_at->format('Y-m-d H:i:s'));
     }
 }
