@@ -534,4 +534,4 @@ The founder asked for a check that the multi-region work is maintainable, reliab
 
 **Consequence to track.**
 - Only non-code gates remain before a region opens: plan prices entered, the legal text pasted, the probe switched on, a brand's region switched on, and a first real SGD payment by a trusted payer.
-- The English game summary field (PR 7b-3 addendum, point 6) is the one remaining build.
+- The English game summary field (PR 7b-3 addendum, point 6) is the one remaining build. Later the same day, a GEO audit proposed widening it to summary, About and FAQ, and a technical SEO audit added a fixes PR; both are open in PRD §16 item 117.
