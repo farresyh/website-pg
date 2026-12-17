@@ -10,6 +10,7 @@ use App\Models\AffiliateDomain;
 use App\Models\CustomerNotification;
 use App\Models\Membership;
 use App\Models\MembershipPlan;
+use App\Models\MembershipPlanPrice;
 use App\Models\MembershipReminder;
 use App\Models\MessageSubscription;
 use App\Models\PlatformSettings;
@@ -244,6 +245,24 @@ class MembershipWhatsAppReminderTest extends TestCase
         PlatformSettings::current()->update(['membership_whatsapp_reminders_enabled' => false]);
         $this->getJson('/api/membership/me', $token)->assertOk()
             ->assertJsonPath('membership.whatsapp_reminder', ['available' => false, 'on' => false, 'opt_in_code' => null]);
+    }
+
+    /** ADR-154 2026-12-17 pre-launch addendum, point 5: a foreign member's renewal links open their own region's page. */
+    public function test_a_foreign_members_renewal_links_open_their_regions_membership_page(): void
+    {
+        $membership = $this->member();
+        MembershipPlanPrice::query()->create(['membership_plan_id' => $membership->membership_plan_id, 'currency' => 'SGD', 'fee_minor' => 1990, 'quota_minor' => 60500]);
+        $membership->update(['region' => 'SG']);
+        $this->optIn($membership);
+
+        $this->travelToMyt('2026-12-07 10:00');
+        $reminder = MembershipReminder::query()->create(['membership_id' => $membership->id, 'kind' => 'before', 'expires_at' => $membership->expires_at, 'status' => 'queued']);
+        (new SendMembershipReminderJob($reminder->id))->handle(app(TransactionalMailer::class), app(MembershipReminderService::class));
+        $this->assertStringContainsString('https://pekangame.com/sg/membership', Http::recorded()[0][0]['html']);
+
+        $this->travelToMyt('2026-12-09 10:00');
+        $this->artisan('app:send-membership-reminders')->assertSuccessful();
+        $this->assertStringContainsString('Renew for S$19.90 to keep your member prices: https://pekangame.com/sg/membership', $this->notifications('membership_final')->sole()->message);
     }
 
     public function test_the_h3_email_carries_the_opt_in_button_until_the_member_opts_in(): void

@@ -167,6 +167,27 @@ class ForeignMembershipTest extends TestCase
         $this->assertSame($attempt->fee_sen, LedgerEntry::query()->where('type', 'membership_fee')->sole()->amount);
     }
 
+    /** 2026-12-17 pre-launch addendum, point 6: a fresh RM attempt is never handed back to a subscribe from /sg; the subscribe is refused (PR 5 point 8). */
+    public function test_a_pending_attempt_of_another_region_is_not_reused(): void
+    {
+        $this->quote('SGD', self::SGD_PER_MYR);
+        $this->sgdMethod();
+        $ringgit = MembershipCheckoutAttempt::query()->create([
+            'affiliate_id' => $this->primaryAffiliate()->id, 'email' => 'buyer@example.com', 'membership_plan_id' => $this->plan->id,
+            'fee_sen' => $this->plan->fee_sen, 'total_charged_sen' => $this->plan->fee_sen + 100, 'channel_code' => 'fpx', 'gateway' => 'chip',
+            'subscription_number' => 'MS-MY-1', 'idempotency_key' => 'idem-my', 'status' => MembershipCheckoutAttemptStatus::Pending->value,
+            'checkout_url' => 'https://gate.chip-in.asia/p/ringgit',
+        ]);
+
+        try {
+            $this->subscribe(Region::SG);
+            $this->fail('expected the open Malaysian payment to refuse the subscribe');
+        } catch (MembershipAttemptClosedException $e) {
+            $this->assertStringContainsString('payment in Malaysia is still open', $e->getMessage());
+        }
+        $this->assertSame([$ringgit->id], MembershipCheckoutAttempt::query()->pluck('id')->all());
+    }
+
     public function test_a_region_with_no_quote_is_closed_and_writes_no_attempt(): void
     {
         $this->sgdMethod();
