@@ -252,7 +252,7 @@ class ForeignMembershipTest extends TestCase
         $this->assertSame(['region' => 'MY', 'currency' => 'MYR', 'fee_sen' => 1990, 'total_charged_sen' => 2090], $columns);
     }
 
-    /** 5c: the membership API carries each amount as a money object beside its old key (expand). */
+    /** 5c: the membership API carries each amount only as a money object (5c step 2 dropped the `*_sen` keys). */
     public function test_the_membership_api_carries_money_objects_in_the_membership_currency(): void
     {
         $member = $this->member('SG', 18750);
@@ -265,10 +265,11 @@ class ForeignMembershipTest extends TestCase
         $me->assertJsonPath('membership.region', 'SG');
         $me->assertJsonPath('order_history.0.final_amount_money.display', 'S$3.36');
 
-        // The storefront sells in Malaysia until PR 7: MYR objects equal the old keys.
+        $this->assertSame([], preg_grep('/_sen$/', array_keys($me->json('membership'))));
         $offer = $this->getJson('/api/membership/offer')->assertOk();
         $tier2 = collect($offer->json('plans'))->firstWhere('id', $member->membership_plan_id);
-        $this->assertSame([$tier2['fee_sen'], $tier2['quota_sen'], $tier2['lowest_charge_sen']], [$tier2['fee_money']['minor'], $tier2['quota_money']['minor'], $tier2['lowest_charge_money']['minor']]);
+        $this->assertSame([], preg_grep('/_sen$/', array_keys($tier2)));
+        $this->assertSame([1990, 'MYR'], [$tier2['fee_money']['minor'], $tier2['fee_money']['currency']]);
         $this->assertSame('RM19.90', $tier2['fee_money']['display']);
         $this->assertSame('RM19.90', collect($this->getJson('/api/membership/plans')->json())->firstWhere('name', 'Tier 2')['fee_money']['display']);
     }
@@ -313,7 +314,7 @@ class ForeignMembershipTest extends TestCase
 
         $this->assertSame(['SGD', 630], [$card['fee_from_money']['currency'], $card['fee_from_money']['minor']]);
         $this->assertSame('SGD', $card['member_price_money']['currency']);
-        $this->assertSame($price->convert($card['member_price_sen']), $card['member_price_money']['minor']);
+        $this->assertSame([], preg_grep('/_sen$/', array_keys($card)));
         $this->assertSame($order->charge_selling_minor - $card['member_price_money']['minor'], $card['saving_money']['minor']);
         $this->assertGreaterThan(0, $card['saving_money']['minor']);
     }

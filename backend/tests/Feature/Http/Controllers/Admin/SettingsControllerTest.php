@@ -385,6 +385,6 @@ class SettingsControllerTest extends TestCase
         $this->postJson('/api/settings/platform/bulk-markup', ['markup_percent' => 20])->assertOk();
 
         // Effective markup 20% * (1-0.8) = 4% -> round(1000 * 1.04) = 1040.
-        $this->getJson("/api/catalog/games/{$game->slug}/packages")->assertJsonPath('0.member_price_sen', 1040);
+        $this->getJson("/api/catalog/games/{$game->slug}/packages")->assertJsonPath('0.member_price_money.minor', 1040);
     }
 }

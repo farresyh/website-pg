@@ -211,13 +211,7 @@ final class MembershipSubscriptionService
         }
     }
 
-    /** ADR-055 2026-11-07 addendum: the least a customer can pay for this plan today. */
-    public function lowestChargeSen(MembershipPlan $plan): int
-    {
-        return $this->lowestChargeMinor($plan, 'MYR') ?? $plan->fee_sen;
-    }
-
-    /** The same in `$currency` (ADR-154 2026-12-15 PR 5 addendum, point 9); null where the plan has no price there. */
+    /** ADR-055 2026-11-07 addendum: the least a customer can pay for this plan today, in `$currency` (ADR-154 2026-12-15 PR 5 addendum, point 9); null where the plan has no price there. */
     public function lowestChargeMinor(MembershipPlan $plan, string $currency): ?int
     {
         $fee = $plan->priceIn($currency)['fee_minor'] ?? null;
