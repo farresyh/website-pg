@@ -1379,7 +1379,7 @@ before building.
      ADR addendum). Areas:
      - [ ] KOL campaigns and promo codes: no end-to-end test of a code on a SGD or PHP order (discount in MYR before conversion, `charge_promo_minor`, budget in MYR, "new customer" across regions); the campaign pages' figures for foreign orders
      - [ ] membership beyond the storefront: admin member screens, renewals, reminders, the member quota on reports, item 228
-     - [ ] vouchers beyond checkout: admin issue and merge, cash refund refusal, voucher reports
+     - [ ] vouchers beyond checkout: an admin-created voucher (gift, marketing) is MYR only, so a SG or PH buyer cannot get one; a MYR code on a foreign order is refused as invalid (ADR-154 2026-12-15 PR 5 addendum, point 5: "waits until a promotion abroad needs it"). Decide whether the admin picks a currency (needs an addendum); also admin merge, the cash refund refusal and voucher reports for foreign vouchers
      - [ ] resellers: Purchase Balance, the portal, the Reseller REST API, the WhatsApp bot, rebates (all MYR by design; confirm nothing reads a foreign order wrongly) and the public API docs (docs-site)
      - [ ] affiliates: earnings, withdrawals and the portal for an owned brand that sells abroad
      - [ ] customer messages: WhatsApp and email wording, amounts and links for a foreign order or member
