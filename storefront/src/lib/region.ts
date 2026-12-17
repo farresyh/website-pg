@@ -20,11 +20,20 @@ export const REGIONS: Record<RegionCode, { prefix: string; currency: Currency; p
 /** The request header `proxy.ts` sets; the backend reads it as `X-Storefront-Region`. */
 export const REGION_HEADER = "x-storefront-region";
 
-/** Lower case only, and a whole segment: `/sgame` and `/phone` are not regions. */
-const PREFIX = /^\/(sg|ph)(?=\/|\?|#|$)/;
+/**
+ * Lower case only, and a whole segment: `/sgame` and `/phone` are not regions.
+ * Built from `REGIONS` (ADR-140 2026-12-17 addendum (2), decision 10), so a new
+ * region is one entry above.
+ */
+const PREFIX = new RegExp(
+  `^/(${Object.values(REGIONS)
+    .map((r) => r.prefix.slice(1))
+    .filter(Boolean)
+    .join("|")})(?=/|\\?|#|$)`,
+);
 
 /** Paths with one file per brand, at the root: never served under a prefix. */
-const ROOT_ONLY = /^\/(api|_next|images)(\/|$)|^\/(sitemap\.xml|robots\.txt|llms\.txt|favicon\.ico|icon|store-unavailable)$/;
+const ROOT_ONLY = /^\/(api|_next|images)(\/|$)|^\/(sitemap\.xml|robots\.txt|llms\.txt|indexnow-key\.txt|favicon\.ico|icon|store-unavailable)$/;
 
 /** Its own region (point 10 of the PR 7 addendum): links to it carry no prefix. */
 const UNPREFIXED = /^\/order\/status(\/|$)/;

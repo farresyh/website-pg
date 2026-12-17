@@ -12,6 +12,7 @@ use App\Models\OrderCredential;
 use App\Models\Package;
 use App\Models\SupplierProduct;
 use App\Services\Catalog\GameFulfilmentRule;
+use App\Services\Seo\IndexNow;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -154,6 +155,10 @@ class GameController extends Controller
         $game->update($request->validated());
         if ($game->wasChanged('credential_max_days')) {
             OrderCredential::refreshExpiry($game->id);
+        }
+        // ADR-140 2026-12-17 addendum (2), decision 8: a page appeared, went, or moved.
+        if ($game->wasChanged(['is_active', 'slug'])) {
+            IndexNow::submit(array_values(array_unique(['/order/'.$game->getOriginal('slug'), '/order/'.$game->slug])));
         }
         self::forgetIndexCache();
         // ADR-125 decision 37: the packages listing carries

@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { listGames } from "@/lib/catalog";
 import { getBranding } from "@/lib/branding";
 import { listPlayerCheckFamilies } from "@/lib/player-check";
-import { buildSitemapEntries } from "@/lib/sitemap-entries";
+import { buildSitemapEntries, withHreflang } from "@/lib/sitemap-entries";
 import type { RegionCode } from "@/lib/region";
 
 /**
@@ -23,13 +23,14 @@ export const dynamic = "force-dynamic";
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // ADR-154 2026-12-16 PR 7b addendum, point 9: one sitemap per brand, at the
   // root, listing each region's own pages, each read in its region by name.
-  const { regions } = await getBranding("MY");
-  const perRegion = await Promise.all(regions.map((region) => regionEntries(region)));
+  const { regions, canonicalOrigin } = await getBranding("MY");
+  const perRegion = await Promise.all(regions.map(async (region) => ({ region, entries: await regionEntries(region) })));
 
-  return perRegion.flat();
+  // ADR-140 2026-12-17 addendum (2), decision 5: each page names its other regions.
+  return withHreflang(canonicalOrigin, perRegion);
 }
 
-async function regionEntries(region: RegionCode): Promise<MetadataRoute.Sitemap> {
+async function regionEntries(region: RegionCode) {
   const [branding, games, playerCheck] = await Promise.all([getBranding(region), listGames(region), listPlayerCheckFamilies(region)]);
   const { capabilities } = branding;
 
@@ -44,6 +45,7 @@ async function regionEntries(region: RegionCode): Promise<MetadataRoute.Sitemap>
     // ADR-123 decision 10: the Game ID Checker is listed on the primary brand only.
     checkIdSlugs: capabilities.checkId && playerCheck.indexable ? playerCheck.families.map((family) => family.slug) : [],
     joki: capabilities.joki,
+    membership: capabilities.membership,
     // The shared legal text names the operating company: indexed on the primary brand only.
     legalPages: branding.isPrimary,
   });

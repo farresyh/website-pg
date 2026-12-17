@@ -134,7 +134,14 @@ export async function canonicalMetadata(
 
   return {
     alternates: { canonical, ...(regions.length > 1 ? { languages: hreflang(path, regions) } : {}) },
-    openGraph: { url: canonical, images: ogImage ? [{ url: ogImage }] : inheritedImages },
+    // ADR-140 2026-12-17 addendum (2), decision 5: the page's region and brand.
+    openGraph: {
+      url: canonical,
+      images: ogImage ? [{ url: ogImage }] : inheritedImages,
+      type: "website",
+      siteName: branding.storeName,
+      locale: REGIONS[regions.includes(region) ? region : "MY"].hreflang.replace("-", "_"),
+    },
   };
 }
 

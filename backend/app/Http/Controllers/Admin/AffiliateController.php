@@ -16,6 +16,7 @@ use App\Models\AffiliateImpersonationSession;
 use App\Models\AffiliateMarkupChange;
 use App\Models\AffiliateMembershipTier;
 use App\Models\AffiliateUser;
+use App\Models\Game;
 use App\Services\Affiliate\AffiliateInviteService;
 use App\Services\Affiliate\AffiliateStatus;
 use App\Services\Affiliate\AffiliateSubscriptionService;
@@ -29,6 +30,7 @@ use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
 use App\Services\Membership\MembershipStatus;
 use App\Services\Partner\PartnerReadinessService;
+use App\Services\Seo\IndexNow;
 use App\Services\Withdrawal\WithdrawalStatus;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -233,6 +235,10 @@ class AffiliateController extends Controller
         // ADR-154 decision 2: the storefront's region routes read the brand's regions.
         if ($affiliate->wasChanged(['joki_enabled', 'night_market_enabled', 'regions'])) {
             NextRevalidation::purge();
+        }
+        // ADR-140 2026-12-17 addendum (2), decision 8: a region opening on the primary is a set of new pages.
+        if ($affiliate->is_primary && $affiliate->wasChanged('regions')) {
+            IndexNow::submit(['/', ...Game::query()->where('is_active', true)->orderBy('slug')->pluck('slug')->map(fn (string $slug) => '/order/'.$slug)->all()]);
         }
 
         return response()->json($this->detailShape($affiliate->fresh()));

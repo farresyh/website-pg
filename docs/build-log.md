@@ -4383,3 +4383,61 @@ Code changes:
 - The copy migration's test was removed. It needs the old columns, the copy has run on prod, and its result was checked above.
 
 The catalog index keeps its `content_summary` / `content_published_at` wire keys. They are built from `game_contents`, not from these columns.
+
+## 2026-12-17 — PR B: SEO/GEO for the primary brand across regions (ADR-140 2026-12-17 addendum (2), PRD §16 item 117)
+
+**Why.** Search Console (read 2026-12-17): 16 pages indexed, 33 "Discovered – currently not indexed".
+- Googlebot fetched about 2 HTML pages a day, 37% of them the home page.
+- Almost every game page it did fetch was indexed.
+- There are 5 external links, 3 of them from our own brands.
+- Game pages linked only 4 other games.
+
+So the block is crawl demand, not page quality. The founder rejected `noindex` for the thin variants and asked for the cause to be fixed instead.
+
+**What shipped.**
+
+Backend:
+- The branding payload carries `company` on the primary brand (from `sellerBlock()`). It is null on other brands and when no legal name is set. A change to any company field purges the storefront.
+- `storefront-status` lists what the brand serves in the region: game slugs, Game ID Checker families and capabilities. These come from the same rules the pages read.
+- IndexNow is added:
+  - `IndexNow::submit()` and `SubmitIndexNowJob`, on the `revalidation` queue.
+  - It runs on a content publish or unpublish, on a game's `is_active` or slug change, and when the primary's regions change.
+  - Key endpoint: `/api/catalog/seo/indexnow-key`. It answers on the primary only, and only with `INDEXNOW_KEY` set.
+- `Region::foreign()` is derived from `cases()`, and `locale()` is now an explicit `match`.
+
+Storefront:
+- `proxy.ts` answers a real 404 for a game, family or feature page the brand doesn't serve. The check runs after SEO redirects. When the API fails, the page is served.
+- Organization and WebSite graph. The primary's Organization adds `legalName`, the SSM number, address, `areaServed` and a contact point.
+- `llms.txt` has one section per region. Company facts and legal pages appear on the primary only.
+- Sitemap: `/membership` is listed and every page carries its hreflang alternates.
+- Game page:
+  - "other regions" and "more games" links after the FAQ;
+  - breadcrumb is Home (the region's root) → game;
+  - offer `eligibleRegion` and `seller`.
+- Home page: a visible `<h1>`, and the blurb from the region's SEO title and description. The hard-coded "fastest" is gone.
+- `og:locale`, `og:site_name` and `og:type`.
+- GA4 events carry a `region` parameter.
+- `/indexnow-key.txt` route.
+- The region-prefix pattern is built from `REGIONS`.
+
+**Verified.**
+- Backend tests: `Adr140SeoGeoPrimaryTest` plus the related route, CORS and branding tests.
+- Storefront: 158 unit tests, `tsc`, lint and build.
+- Local build against a local backend:
+  - `/order/no-such-game`, `/check-id/no-such-xyz` and `/night-market` (off locally) answer 404.
+  - Served pages and `/order/status/X` answer 200.
+  - The home page has one `<h1>`.
+  - JSON-LD, sitemap and `llms.txt` render as designed.
+  - Screenshot of the related links checked.
+
+**Gotchas.**
+- A page's `notFound()` cannot send a 404 in Next 16 once the root `loading.tsx` streams, hence the proxy.
+- The primary's Malaysian pages used to skip the status call. They now share one stale-while-revalidate entry per region, so a visitor waits only on an empty cache.
+- Validator families don't cover every game: Valorant has none. So "other regions" groups by slug stem, e.g. `valorant-malaysia` ↔ `valorant-singapore`.
+- CI's Playwright caught a real bug. A game switched on in the admin answered 404 for up to the cache window, because the proxy's cached list predated it (`admin-login-topup` creates a game and opens it at once). A 404 is now decided only on a list no older than 2 s: `StaleCache.current()` reloads it if needed. That also caps junk-path load at one status call per host and region per 2 s. Reproduced locally: the full e2e suite fails without the fix and passes 16/16 with it.
+
+**Founder, after release.** These are listed in item 117:
+- set `INDEXNOW_KEY`;
+- register the GA4 `region` dimension;
+- set up Bing Webmaster Tools;
+- write SG/PH home SEO text before opening.

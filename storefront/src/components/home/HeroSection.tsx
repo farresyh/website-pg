@@ -8,11 +8,14 @@ import type { RecentPurchase } from "@/lib/recent-purchases";
 import { heroTrustItems, type HighlightFacts } from "@/lib/home-highlights";
 
 export default function HeroSection({
+  heading,
   games,
   slides,
   facts,
   recentPurchases,
 }: {
+  /** ADR-140 2026-12-17 addendum (2), decision 6: the page's one h1. */
+  heading: string;
   games: Game[];
   slides: HeroSlide[];
   facts: HighlightFacts;
@@ -20,6 +23,7 @@ export default function HeroSection({
 }) {
   return (
     <section className="mx-auto max-w-[1200px] px-4 py-8 lg:py-10">
+      <h1 className="mb-4 font-display text-lg font-bold uppercase tracking-tight text-on-surface sm:text-xl">{heading}</h1>
       <div className="grid gap-5 lg:grid-cols-[2fr_1fr] lg:items-stretch">
         <HeroSlider slides={slides} />
         <QuickCounterCard games={games} />

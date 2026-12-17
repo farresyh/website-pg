@@ -13,7 +13,7 @@ import SiteHeader from "@/components/layout/SiteHeader";
 import BottomNav from "@/components/layout/BottomNav";
 import { getBranding } from "@/lib/branding";
 import { getSeoSettings, jsonLdHtml } from "@/lib/seo";
-import { spacedBrandName } from "@/lib/brand-name";
+import { organizationJsonLd } from "@/lib/organization-json-ld";
 import { resolveSiteMeta } from "@/lib/seo-meta";
 import { getTheme, themeCss as buildThemeCss } from "@/lib/theme-presets";
 
@@ -78,33 +78,16 @@ export default async function RootLayout({
   const themeCss = buildThemeCss(getTheme(branding.theme));
 
   // ADR-029 addendum decision 12: Organization JSON-LD, toggled per
-  // reseller_seo_settings.schema_organization_enabled.
-  // ADR-120 decision 11: url/logo/sameAs from the brand's own data.
-  // WhatsApp is a chat link, not a profile page, so it isn't an identity.
-  const sameAs = Object.entries(branding.socialLinks)
-    .filter(([network, link]) => network !== "whatsapp" && !!link && /^https?:\/\//.test(link))
-    .map(([, link]) => link as string);
-  // ADR-140 decision 4: people type "pekan game", so the platform's own brand also names its spaced form.
-  const alternateName = branding.isPrimary ? spacedBrandName(branding.storeName) : null;
-  const organizationJsonLd = settings.schema_organization_enabled
-    ? {
-        "@context": "https://schema.org",
-        "@type": "Organization",
-        name: branding.storeName,
-        ...(alternateName ? { alternateName } : {}),
-        url: branding.canonicalOrigin,
-        ...(branding.logoUrl ? { logo: branding.logoUrl } : {}),
-        ...(branding.supportEmail ? { email: branding.supportEmail } : {}),
-        ...(sameAs.length > 0 ? { sameAs } : {}),
-      }
-    : null;
+  // reseller_seo_settings.schema_organization_enabled; the nodes are built in
+  // one place (`organizationJsonLd`, ADR-140 2026-12-17 addendum (2)).
+  const orgJsonLd = settings.schema_organization_enabled ? organizationJsonLd(branding) : null;
 
   return (
     <html lang="en" className={`${spaceGrotesk.variable} ${inter.variable} ${jetbrainsMono.variable}`}>
       <head>
         <style id="pg-theme-preset" dangerouslySetInnerHTML={{ __html: themeCss }} />
-        {organizationJsonLd && (
-          <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(organizationJsonLd) }} />
+        {orgJsonLd && (
+          <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdHtml(orgJsonLd) }} />
         )}
       </head>
       <body>

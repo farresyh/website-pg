@@ -163,8 +163,9 @@ class SettingsController extends Controller
 
         // ADR-140 2026-11-22 addendum (2) and ADR-141 decision 34: every storefront
         // shows these; the backend reads them fresh, so only the storefront's Data
-        // Cache holds them.
-        if ($settings->wasChanged(['delivery_estimate', 'support_hours', 'recent_purchases_ticker_enabled'])) {
+        // Cache holds them. The company fields are the primary's Organization
+        // JSON-LD and llms.txt (2026-12-17 addendum (2), decision 2).
+        if ($settings->wasChanged(['delivery_estimate', 'support_hours', 'recent_purchases_ticker_enabled', 'company_legal_name', 'company_reg_no', 'company_address'])) {
             NextRevalidation::purge();
         }
 
