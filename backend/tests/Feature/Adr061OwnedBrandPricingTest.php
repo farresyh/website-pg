@@ -255,7 +255,7 @@ class Adr061OwnedBrandPricingTest extends TestCase
 
         $this->getJson('/api/catalog/games/free-fire-global/packages', ['X-Storefront-Host' => self::HOST])
             ->assertOk()
-            ->assertJsonPath('0.selling_price_sen', 1200);
+            ->assertJsonPath('0.selling_price_money.minor', 1200);
     }
 
     public function test_a_third_party_brand_still_prices_through_its_tier_and_markup(): void

@@ -4067,3 +4067,93 @@ Checks:
   - `/sg` reads "PekanGame - Game Top Up in Singapore".
   - `/sg/about-us`, `/sg/terms` and `/sg/track-order` read English.
   - `/sg/order/mobile-legends` uses the saved SG template with "Singapore".
+
+## 2026-12-17 — Release #1100: multi-region PR 5 to 7b-3, shipped off
+
+The founder asked for the release. PR #1100 (`staging`→`main`) was merged at 18:24 UTC 2026-12-16, merge commit `bd1d4f9a`. It carries #1088–#1099: item 226 step 2, ADR-154 PR 5 (5a–5c), PR 6, PR 7-prep, 7a, 7b-1, 7b-2 and 7b-3. Every CI check on the PR passed. On `main`, the deploy job succeeded at 18:44:28 UTC; `docs-check` failed only on §14's latest-release line, which this entry's PR fixes.
+
+Prod checks (read-only):
+- Box: `current` → `releases/85998743` at `bd1d4f9`. The six migrations `2026_12_17_100000` … `2026_12_21_100000` ran in batch 109, including the membership quota `*_sen` → `*_minor` rename. Horizon is running, and the recent log shows no ERROR or CRITICAL lines.
+- Storefront in headless Chromium: `/`, `/membership`, `/order/mobile-legends-malaysia` and `/track-order` load with RM prices and no page error. `/sg` is 404 because no brand sells there. `/order/status/PG-ICMCMYWME6QW` renders Paid and Delivered.
+
+Gotcha: the status page broke during the deploy gap. The founder saw "This page couldn't load" on `/order/status/…` at 18:44 UTC.
+- **Cause:** Vercel serves the new storefront within minutes of the merge, but the backend deploys only after CI, about 20 minutes later. During that gap the new storefront's `TrackedOrderSchema` required `buyer_promo.membership.fee_from_money` (PR 7b-2). The old backend still sent only `fee_from_sen`, so a status page with a membership card failed to parse.
+- **Duration:** it resolved by itself once the backend deployed. The page was rechecked after the deploy and renders.
+- **Lesson:** a release in which the storefront starts to require a field the backend adds breaks for that window. Such a field must be optional on read until the backend is on `main`.
+
+Also seen: the storefront CSP's `connect-src` has no `wss://api.pekangame.space`, so the browser blocks the Reverb push on the status page, which falls back to polling. This predates the release (the CSP comes from item 209).
+## 2026-12-17 — Reverb push unblocked: `wss://` in the storefront and admin CSP
+
+Found while checking release #1100. Chrome's console on `/order/status/…` showed the Reverb socket `wss://api.pekangame.space/app/…` blocked by `connect-src`. The CSP (added 2026-09-16, ADR-101) lists `https://api.pekangame.space`, and that does not let Chrome open `wss://`. Since then no browser has received a Reverb push. Read-only on the box: `reverb:start` is running and answers a handshake with `101`, but there were 0 established connections on port 8080.
+
+Effect while blocked:
+- The order status page fell back to its poll.
+- Admin → Orders needed Refresh.
+- Middleware → Price Sync and Backups sat on their last state until reopened. ADR-047 dropped their poll.
+
+Fix: `reverbOrigin()` in `storefront/src/lib/csp.ts` derives the socket origin from the same `NEXT_PUBLIC_REVERB_*` vars `echo.ts` connects with. `admin/next.config.ts` derives it the same way, and `connect-src` names it in both apps. The partner portal has no Reverb client. `csp.test.ts` covers wss, ws with a port, and unset.
+
+Checks: storefront `csp.test.ts` passes 4 tests. tsc and eslint are clean for both apps, and the storefront build passes. With prod-like env, both configs emit `connect-src 'self' https://api.pekangame.space wss://api.pekangame.space`. After the release, a real browser must show the push landing and connections on port 8080.
+
+## 2026-12-17 — The last `*_sen` keys leave the public catalog, hero and membership API (PR 5c step 2, catalog step)
+
+Both triggers fired when release #1100 put 5c and 7b-2 on `main` (PRD item 117).
+
+What changed:
+- **Catalog and hero.** `RegionPrice::withMoney()` now writes the `*_money` object *in place of* the `*_sen` key. The `*_sen` key was MYR even on `/sg`. A null price stays null under its new name. `StorefrontRegion`'s closed-region branch does the same. This covers the game list (`price_from`), packages (`selling_price`, `member_price`), hero slides (`price_from`) and the membership offer's reward packages (`regular`).
+- **Membership API.** These keys are dropped:
+  - `plans`, `offer` and `subscribe-options`: `fee_sen`, `quota_sen`, `lowest_charge_sen`
+  - `subscribe`: `fee_sen` and `total_charged_sen`
+  - `me`: `quota_remaining_sen`, which carried the membership's local minor units under a `_sen` name
+- **Unused code.** `MembershipSubscriptionService::lowestChargeSen()` lost its last caller and is removed.
+- **Order status page.** The membership card (`BuyerPromo`) drops `fee_from_sen`, `member_price_sen` and `saving_sen`.
+
+Readers checked first: no storefront schema or component reads any of these keys (comments only). The admin and partner portal call their own endpoints, not these. The one e2e reader (`membership-subscribe.spec.ts`, `total_charged_sen`) now reads `total_charged_money.minor`. The storefront deploys before the backend, but it no longer reads these keys, so the deploy gap seen in release #1100 cannot recur here.
+
+Tests: 27 assertions in 11 files now read the money objects. New checks assert that no `*_sen` key is left on the catalog list, a hero slide, the membership `me` and `offer` payloads, and a foreign order's membership card. The closed-region test now asserts that `price_from_sen` is absent; before this change it asserted MYR 1000 under `/sg`.
+
+## 2026-12-17 — Curlec settlement sync (item 220 PR B, ADR-022 2026-12-11 Curlec addendum, decision 17)
+
+**Evidence first** (read-only on production; Curlec API GETs only):
+- Curlec had 71 paid orders since 2026-12-11, worth RM3,776.39, with 0 settlements recorded.
+- Two settlements, both `processed`, `fees` 0, `tax` 0, currency MYR, each with a UTR:
+
+| Settlement | Created | Malaysia time | Credit | Rows | Amount | Fee |
+|---|---|---|---|---|---|---|
+| `setl_UCCR31gLryv0aB` | 2026-12-15 05:01 UTC | 13:01 | RM1,242.89 | 23 | RM1,261.94 | RM19.05 |
+| `setl_UCaxTloS8mEap2` | 2026-12-16 05:00 UTC | 13:00 | RM461.22 | 12 | RM468.29 | RM7.07 |
+
+- Every recon row is `type = payment`, and every `order_id` is an order's `payment_ref`: 35 of 35 matched.
+- Summed per settlement, our `final_amount` and `gateway_fee_sen` equal Curlec's `amount` and `fee` to the sen. #1056's fee rounding holds, and there is no SST.
+- The day boundary is Malaysia's. Payments up to Sunday 23:40 MYT went into Tuesday's settlement, and Monday's payments from 00:20 MYT into Wednesday's.
+- The founder saw both settlements reach Maybank the same day (15 and 16 Dec). This proves decision 17's date rule: a settlement's book date is its `created_at` as a Malaysia date.
+- `GET /v1/balance` gives MYR `balance` RM2,015.30, the 36 paid but not yet settled orders net of fees.
+
+**Built:**
+- `CurlecPayoutSource` sits behind the `PayoutSource` seam, bound as `payout-source.curlec`. `GatewayPayoutSyncService`, the daily task, Sync now, the month-end confirm and the admin tab are unchanged and now cover Curlec.
+- `payouts()` reads `/v1/settlements?from=` and treats `processed` as paid.
+- `charges()` reads the settlement's own day from `/v1/settlements/{id}`, not the book date (a confirmed bank date may differ). It then reads `recon/combined` for that day and keeps only the rows with that `settlement_id`.
+- A row must be a `payment` in MYR with `credit = amount − fee`. Anything else makes the payout unrecordable and alerted: a refund, adjustment or transfer, or a mismatched credit.
+- A row with no `order_id` matches by `order_receipt`, our reference.
+- `payoutMinimumSen()` is 0, and `balanceSen()` reads `/v1/balance`.
+- Paging steps by the rows each page actually held until an empty page. A server cap below `count` then costs one request, never a row (the test fakes a cap of 50).
+
+**Gotcha fixed:**
+- `phpunit.xml` and `phpunit.concurrency.xml` blanked HitPay's keys but not Curlec's. A local run therefore saw the real `CURLEC_KEY_*` from `backend/.env` and tried to reach Curlec; `preventStrayRequests` stopped it.
+- Both files now force `CURLEC_KEY_ID`, `CURLEC_KEY_SECRET` and `CURLEC_WEBHOOK_SECRET` blank. CI was unaffected, since it has no keys.
+
+Tests: `CurlecPayoutSyncTest` has 7 tests, using production's shapes:
+- the payout is recorded on its Malaysia date and matched
+- the close guard lifts, and a second run records nothing
+- only its own rows are read across capped pages
+- a `created` settlement waits
+- a refund line is unrecordable and alerted
+- a bad credit is never guessed
+- a missing `order_id` is matched by receipt
+- a settlement on 30 Dec waits for the bank date
+
+The accounting suite (186 tests) and the month-close, late-settlement and financial-scenario tests pass.
+
+**After release:**
+- Read `charges('setl_UCCR31gLryv0aB')` on the box read-only first.
+- The founder then presses Sync now on Curlec's tab, which writes the books. December's settlements so far should be recorded and matched, and the "Curlec settlements cannot be read yet" line should leave the daily email.

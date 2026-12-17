@@ -73,6 +73,7 @@ class StorefrontRegion
         foreach ($senKeys as $key) {
             if (array_key_exists($key, $row)) {
                 $row[substr($key, 0, -4).'_money'] = null;
+                unset($row[$key]);
             }
         }
 

@@ -85,7 +85,7 @@ class StorefrontRegionTest extends TestCase
             ->assertJsonPath('region', ['code' => 'SG', 'currency' => 'SGD', 'open' => false, 'display' => null])
             ->assertJsonPath('regions', ['MY', 'SG']);
         $listed = $this->getJson('/api/catalog/games', self::SG)->assertOk()->json('0');
-        $this->assertSame(1000, $listed['price_from_sen']);
+        $this->assertArrayNotHasKey('price_from_sen', $listed);
         $this->assertNull($listed['price_from_money']);
         $this->assertNull($this->getJson("/api/catalog/games/{$game->slug}/packages", self::SG)->json('0.selling_price_money'));
 

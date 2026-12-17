@@ -43,7 +43,7 @@ test("verified member picks a tier -> pays -> membership active", async ({ page,
     .click();
   await page.getByRole("button", { name: "Maybank2u" }).click();
 
-  let subscribeJson: { subscription_number: string; total_charged_sen: number } | undefined;
+  let subscribeJson: { subscription_number: string; total_charged_money: { minor: number } } | undefined;
   await page.route("**/api/membership/subscribe", async (route) => {
     const response = await route.fetch();
     subscribeJson = await response.json();
@@ -63,7 +63,7 @@ test("verified member picks a tier -> pays -> membership active", async ({ page,
       reference: subscribeJson.subscription_number,
       id: `e2e-purchase-${subscribeJson.subscription_number}`,
       status: "paid",
-      purchase: { total: subscribeJson.total_charged_sen },
+      purchase: { total: subscribeJson.total_charged_money.minor },
     },
   });
   expect(webhook.ok()).toBeTruthy();

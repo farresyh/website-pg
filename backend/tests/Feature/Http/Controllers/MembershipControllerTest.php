@@ -84,7 +84,7 @@ class MembershipControllerTest extends TestCase
 
         $response->assertJsonPath('membership.tier_name', 'Tier 2');
         $response->assertJsonPath('membership.status', 'active');
-        $response->assertJsonPath('membership.quota_remaining_sen', 15000);
+        $response->assertJsonPath('membership.quota_remaining_money.minor', 15000);
         // Ends in 20 days, before a 30-day refill (covered below).
         $response->assertJsonPath('membership.quota_resets_at', null);
         $this->assertNotNull($response->json('membership.expires_at'));
@@ -268,9 +268,9 @@ class MembershipControllerTest extends TestCase
         $this->assertSame(['Tier 1', 'Tier 2'], array_column($plans, 'name'));
         foreach ($plans as $plan) {
             $this->assertArrayHasKey('name', $plan);
-            $this->assertArrayHasKey('fee_sen', $plan);
+            $this->assertArrayHasKey('fee_money', $plan);
             $this->assertArrayHasKey('discount_percent', $plan);
-            $this->assertArrayNotHasKey('quota_sen', $plan);
+            $this->assertArrayNotHasKey('quota_money', $plan);
             $this->assertArrayNotHasKey('id', $plan);
             $this->assertArrayNotHasKey('created_at', $plan);
             $this->assertArrayNotHasKey('updated_at', $plan);

@@ -85,7 +85,6 @@ class MembershipController extends Controller
                 fn () => MembershipPlan::pricedIn($currency)
                     ->map(fn (MembershipPlan $plan) => [
                         'name' => $plan->name,
-                        'fee_sen' => $plan->fee_sen,
                         'fee_money' => self::planMoney($plan, $currency)['fee_money'],
                         'discount_percent' => (float) $plan->discount_percent,
                     ])
@@ -118,9 +117,6 @@ class MembershipController extends Controller
                     'plans' => $plans->map(fn (MembershipPlan $plan) => [
                         'id' => $plan->id,
                         'name' => $plan->name,
-                        'fee_sen' => $plan->fee_sen,
-                        'lowest_charge_sen' => $subscriptions->lowestChargeSen($plan),
-                        'quota_sen' => $plan->quota_sen,
                         ...self::planMoney($plan, $currency),
                         'lowest_charge_money' => Money::json(new Charge($currency, $subscriptions->lowestChargeMinor($plan, $currency))),
                         'real_savings_percent' => $representative !== null
@@ -242,8 +238,6 @@ class MembershipController extends Controller
             ->map(fn (MembershipPlan $plan) => [
                 'id' => $plan->id,
                 'name' => $plan->name,
-                'fee_sen' => $plan->fee_sen,
-                'quota_sen' => $plan->quota_sen,
                 ...self::planMoney($plan, $currency),
                 'discount_percent' => (float) $plan->discount_percent,
                 'real_savings_percent' => $representativePackage !== null
@@ -301,8 +295,6 @@ class MembershipController extends Controller
             'checkout_url' => $attempt->status === MembershipCheckoutAttemptStatus::Pending
                 ? FpxBankRedirect::applyToUrl($attempt->checkout_url, $request->validated('fpx_bank_code'))
                 : $attempt->checkout_url,
-            'fee_sen' => $attempt->fee_sen,
-            'total_charged_sen' => $attempt->total_charged_sen,
             // ADR-154 2026-12-15 PR 5 addendum (5c): what the customer is charged, in its currency.
             'fee_money' => Money::json($attempt->feeCharge()),
             'total_charged_money' => Money::json($attempt->expectedCharge()),
@@ -378,7 +370,6 @@ class MembershipController extends Controller
             'cycle_started_at' => $membership->cycle_started_at->toISOString(),
             // ADR-154 2026-12-16 PR 7b addendum, point 13: a quota applies only in its own region.
             'region' => $membership->regionEnum()->value,
-            'quota_remaining_sen' => $membership->quota_remaining_minor,
             // Point 8: the quota is held in the membership's own currency.
             'quota_remaining_money' => Money::json(new Charge($membership->regionEnum()->currency(), $membership->quota_remaining_minor)),
             'quota_resets_at' => $this->quotaResetsAt($membership)?->toISOString(),

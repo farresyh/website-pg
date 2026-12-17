@@ -102,10 +102,10 @@ class MembershipOfferTest extends TestCase
         $first = $this->getJson('/api/membership/offer')->assertOk()->json('plans.0');
 
         $this->assertSame($plan->id, $first['id']);
-        $this->assertSame(33500, $first['quota_sen']);
-        $this->assertSame(690, $first['fee_sen']);
+        $this->assertSame(33500, $first['quota_money']['minor']);
+        $this->assertSame(690, $first['fee_money']['minor']);
         // DuitNow's 1% beats FPX's RM1 on RM6.90: what the customer really pays at the least.
-        $this->assertSame(697, $first['lowest_charge_sen']);
+        $this->assertSame(697, $first['lowest_charge_money']['minor']);
         $this->assertSame(4.5, $first['real_savings_percent']);
     }
 
@@ -114,7 +114,7 @@ class MembershipOfferTest extends TestCase
         PaymentMethod::query()->where('channel_code', 'dnqr')->update(['is_active' => false]);
         MembershipPlan::query()->where('name', 'Tier 1')->update(['fee_sen' => 690]);
 
-        $this->getJson('/api/membership/offer')->assertOk()->assertJsonPath('plans.0.lowest_charge_sen', 790);
+        $this->getJson('/api/membership/offer')->assertOk()->assertJsonPath('plans.0.lowest_charge_money.minor', 790);
     }
 
     public function test_only_the_primary_brand_is_flagged_for_its_mascot(): void
@@ -143,8 +143,8 @@ class MembershipOfferTest extends TestCase
         $this->getJson('/api/membership/offer')->assertOk()->assertJsonPath('reward', [
             'unit' => 'Diamonds',
             'packages' => [
-                ['amount' => 140, 'regular_sen' => $regular('140 Diamonds'), 'regular_money' => Money::json(Charge::myr($regular('140 Diamonds')))],
-                ['amount' => 70, 'regular_sen' => $regular('70 Diamonds'), 'regular_money' => Money::json(Charge::myr($regular('70 Diamonds')))],
+                ['amount' => 140, 'regular_money' => Money::json(Charge::myr($regular('140 Diamonds')))],
+                ['amount' => 70, 'regular_money' => Money::json(Charge::myr($regular('70 Diamonds')))],
             ],
         ]);
     }
@@ -178,6 +178,6 @@ class MembershipOfferTest extends TestCase
         PaymentMethod::query()->where('channel_code', 'dnqr')->update(['min_order_minor' => 1000]);
         MembershipPlan::query()->where('name', 'Tier 1')->update(['fee_sen' => 690]);
 
-        $this->getJson('/api/membership/offer')->assertOk()->assertJsonPath('plans.0.lowest_charge_sen', 790);
+        $this->getJson('/api/membership/offer')->assertOk()->assertJsonPath('plans.0.lowest_charge_money.minor', 790);
     }
 }

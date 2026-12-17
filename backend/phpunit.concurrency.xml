@@ -39,6 +39,9 @@
         <env name="CHIP_BRAND_ID" value="" force="true"/>
         <env name="HITPAY_API_KEY" value="" force="true"/>
         <env name="HITPAY_SALT" value="" force="true"/>
+        <env name="CURLEC_KEY_ID" value="" force="true"/>
+        <env name="CURLEC_KEY_SECRET" value="" force="true"/>
+        <env name="CURLEC_WEBHOOK_SECRET" value="" force="true"/>
         <env name="GAMEVION_API_KEY" value="" force="true"/>
         <env name="GAMEVION_BEARER_TOKEN" value="" force="true"/>
         <env name="GEMINI_API_KEY" value="" force="true"/>
