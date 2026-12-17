@@ -4441,3 +4441,29 @@ Storefront:
 - register the GA4 `region` dimension;
 - set up Bing Webmaster Tools;
 - write SG/PH home SEO text before opening.
+
+## 2026-12-17 — Release #1116: drop `games.content_*`, SEO/GEO for the primary brand
+
+The founder asked for it. PR #1116 (`staging`→`main`) was merged at 14:13 UTC, merge commit `19423c71`. It carries #1113 (docs), #1114 (ADR-140 contract step) and #1115 (PR B, SEO/GEO). Every CI check on the PR passed. On `main`, the deploy job succeeded; `docs-check` failed only on §14's release line, which this entry's PR fixes.
+
+Before merging, `origin/main`'s code was checked for reads of the dropped columns: the only hits were `GameSeoController`'s strip list and the catalog's wire keys built from `game_contents`, so the deploy window was safe.
+
+Prod checks:
+- The box is at `19423c7`; `/api/health` answers 200. Forge switched `current` a few minutes after the deploy job reported success.
+- Migration `2026_12_23_100000_drop_content_columns_from_games_table` ran (batch 111); `games` has no `content_*` column left. `game_contents` still holds 36 `ms` (18 published) and 18 `en` (18 published).
+- `pekangame.com`: home 200 with one `<h1>` ("Top Up Game Murah di Malaysia"), `/order/mobile-legends-malaysia` 200 with Product, BreadcrumbList, FAQPage, Organization and WebSite JSON-LD, `/order/no-such-game-xyz` 404, `/llms.txt` and `/sitemap.xml` 200.
+- `/indexnow-key.txt` and `/sg` answer 404, as expected: `INDEXNOW_KEY` is not set and no region is open.
+
+**`INDEXNOW_KEY` set on prod** (the founder's go-ahead, after release). Claude ran over SSH:
+- appended `INDEXNOW_KEY=<32 hex>` to `/home/forge/api.pekangame.space/.env`, after a copy to `.env.bak-20261217-indexnow`; the line was absent before;
+- `php artisan config:cache` and `php artisan horizon:terminate`.
+
+After: `config('services.indexnow.key')` returns the key, `pekangame.com/indexnow-key.txt` answers 200 with it (404 before), and Horizon is running. The key is public by design. Submissions start with the next content publish, game slug change or region change.
+
+**The rest of the post-release tasks**, done in the founder's Chrome with the founder's go-ahead:
+- **GA4.** Custom dimension `Region` (scope Event, parameter `region`) on the PekanGame property, whose web stream is `https://pekangame.com`.
+- **Bing Webmaster Tools.** `https://pekangame.com/` imported from Search Console (the founder approved Bing's view-only GSC access). The URL-prefix property it came from has no sitemap, so `https://pekangame.com/sitemap.xml` was submitted in Bing directly ("Processing"). Google already has it on the domain property `sc-domain:pekangame.com` (submitted 7 Oct, read 17 Dec, Success, 45 pages).
+- **SG/PH home SEO text.** Admin → SEO → Region SEO Text, home title and description only; the game templates stay blank (English default). Prod `seo_region_texts` now holds:
+  - SG: "Game Top Up Singapore: MLBB, Valorant & More | {store_name}" / "Top up Mobile Legends diamonds, Valorant Points, Free Fire and PUBG UC in Singapore at {store_name}. Enter your ID, pay in SGD. No account needed."
+  - PH: the same with "Philippines" / "in the Philippines" and "PHP".
+  - The games named all have an SG/PH or global server listing. No payment method or delivery time is named.

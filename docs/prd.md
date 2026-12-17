@@ -748,15 +748,14 @@ account; PekanGame's own sales stay supported, and the founder confirmed with
 CHIP that PajoStore may collect payments (2026-11-11). A reseller only buys
 stock through a Purchase Balance top-up. Switch history: build-log.
 
-**Latest release 2026-12-17 (`staging`→`main`, PR #1112, founder asked).** Merge `5c5022c8`, one migration (`game_contents`, the 36 Malay content sets copied as `ms`). It shipped:
-- #1111: game content per locale (ADR-154 PR A): an English tab in Admin → SEO → Games for Singapore and the Philippines.
-- #1108: multi-region pre-launch hardening.
-- #1107: payout paid status per gateway (Curlec `processed`).
-- Docs: #1106, #1109, #1110.
+**Latest release 2026-12-17 (`staging`→`main`, PR #1116, founder asked).** Merge `19423c71`, one migration (`games.content_*` dropped, ADR-140 contract step). It shipped:
+- #1115: SEO/GEO for the primary brand across regions (ADR-140 2026-12-17 addendum (2)): a real 404 for unserved pages, the Organization graph, `llms.txt` per region, sitemap hreflang, related-game links, the home `<h1>`, the GA4 `region` parameter, IndexNow (off until `INDEXNOW_KEY` is set).
+- #1114: `games.content_*` dropped; content lives in `game_contents`.
+- Docs: #1113.
 
-**Release before it, 2026-12-17 (PR #1105).** Merge `4e85b668`, no migration: Reverb CSP, the last `*_sen` keys, Curlec settlement sync.
+**Release before it, 2026-12-17 (PR #1112).** Merge `5c5022c8`, one migration (`game_contents`): game content per locale (PR A), multi-region hardening, payout paid status.
 
-Earlier: #1100 (2026-12-17, ADR-154 PR 5 to 7b-3, shipped off), #1087 (2026-12-15, Curlec checkout URL as `text`), #1085 (2026-12-14, decision 15 and item 226 step 1), #1081 (2026-12-14, the multi-region money core, shipped off). Details and prod checks: `build-log.md`.
+Earlier: #1105 (2026-12-17, Reverb CSP, the last `*_sen` keys, Curlec settlement sync), #1100 (2026-12-17, ADR-154 PR 5 to 7b-3, shipped off), #1087 (2026-12-15, Curlec checkout URL as `text`), #1085 (2026-12-14, decision 15 and item 226 step 1), #1081 (2026-12-14, the multi-region money core, shipped off). Details and prod checks: `build-log.md`.
 
 **On `staging`, not released:** nothing.
 
@@ -965,7 +964,7 @@ before building.
      - [x] the English summary, About and FAQ for the 18 games with published Malay content: drafted by Claude from the Malay, approved by the founder, published on prod 2026-12-17
      - [x] the contract step: `games.content_*` dropped (ADR-140 2026-12-17 addendum, decision 1)
      - [x] PR B, SEO/GEO for the primary brand in every region (ADR-140 2026-12-17 addendum (2)): a real 404 from the proxy, `llms.txt` per region with the company facts, Organization `legalName` and contact, the home `<h1>` and blurb from the admin's region text, `/membership` and hreflang in the sitemap, related links on every game page, IndexNow, the GA4 `region` parameter. Malaysia stays `lang="en"` / `en-MY` (founder, 2026-12-17)
-     - [ ] founder, after PR B is released: set `INDEXNOW_KEY` on the backend (8–128 hex characters); register `region` as a GA4 custom dimension; add the site to Bing Webmaster Tools; draft the SG and PH home SEO text in Admin → SEO before opening (it is now also the home `<h1>` and blurb)
+     - [x] after PR B's release: `INDEXNOW_KEY`, the GA4 `region` dimension, Bing Webmaster Tools and the SG/PH home SEO text (also the home `<h1>` and blurb), all done 2026-12-17
      - [x] founder, in the admin (2026-12-17): the home title no longer repeats the brand; the meta description template no longer names FPX or a delivery time; delivery is 1–10 minutes everywhere (fact line and shared FAQ changed to match the game FAQs; build-log 2026-12-17)
      - [x] PR 7b-1: canonical, `hreflang` and the sitemap per region and brand through `canonicalMetadata()`; the game payload names its regions (PR 7b addendum, point 9)
      - [x] the approved region clauses are in the admin's legal pages (Terms, Refund Policy, Privacy Policy; 2026-12-17, build-log) (decision 29 as revised 2026-12-17)
