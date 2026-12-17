@@ -4111,3 +4111,49 @@ What changed:
 Readers checked first: no storefront schema or component reads any of these keys (comments only). The admin and partner portal call their own endpoints, not these. The one e2e reader (`membership-subscribe.spec.ts`, `total_charged_sen`) now reads `total_charged_money.minor`. The storefront deploys before the backend, but it no longer reads these keys, so the deploy gap seen in release #1100 cannot recur here.
 
 Tests: 27 assertions in 11 files now read the money objects. New checks assert that no `*_sen` key is left on the catalog list, a hero slide, the membership `me` and `offer` payloads, and a foreign order's membership card. The closed-region test now asserts that `price_from_sen` is absent; before this change it asserted MYR 1000 under `/sg`.
+
+## 2026-12-17 — Curlec settlement sync (item 220 PR B, ADR-022 2026-12-11 Curlec addendum, decision 17)
+
+**Evidence first** (read-only on production; Curlec API GETs only):
+- Curlec had 71 paid orders since 2026-12-11, worth RM3,776.39, with 0 settlements recorded.
+- Two settlements, both `processed`, `fees` 0, `tax` 0, currency MYR, each with a UTR:
+
+| Settlement | Created | Malaysia time | Credit | Rows | Amount | Fee |
+|---|---|---|---|---|---|---|
+| `setl_UCCR31gLryv0aB` | 2026-12-15 05:01 UTC | 13:01 | RM1,242.89 | 23 | RM1,261.94 | RM19.05 |
+| `setl_UCaxTloS8mEap2` | 2026-12-16 05:00 UTC | 13:00 | RM461.22 | 12 | RM468.29 | RM7.07 |
+
+- Every recon row is `type = payment`, and every `order_id` is an order's `payment_ref`: 35 of 35 matched.
+- Summed per settlement, our `final_amount` and `gateway_fee_sen` equal Curlec's `amount` and `fee` to the sen. #1056's fee rounding holds, and there is no SST.
+- The day boundary is Malaysia's. Payments up to Sunday 23:40 MYT went into Tuesday's settlement, and Monday's payments from 00:20 MYT into Wednesday's.
+- The founder saw both settlements reach Maybank the same day (15 and 16 Dec). This proves decision 17's date rule: a settlement's book date is its `created_at` as a Malaysia date.
+- `GET /v1/balance` gives MYR `balance` RM2,015.30, the 36 paid but not yet settled orders net of fees.
+
+**Built:**
+- `CurlecPayoutSource` sits behind the `PayoutSource` seam, bound as `payout-source.curlec`. `GatewayPayoutSyncService`, the daily task, Sync now, the month-end confirm and the admin tab are unchanged and now cover Curlec.
+- `payouts()` reads `/v1/settlements?from=` and treats `processed` as paid.
+- `charges()` reads the settlement's own day from `/v1/settlements/{id}`, not the book date (a confirmed bank date may differ). It then reads `recon/combined` for that day and keeps only the rows with that `settlement_id`.
+- A row must be a `payment` in MYR with `credit = amount − fee`. Anything else makes the payout unrecordable and alerted: a refund, adjustment or transfer, or a mismatched credit.
+- A row with no `order_id` matches by `order_receipt`, our reference.
+- `payoutMinimumSen()` is 0, and `balanceSen()` reads `/v1/balance`.
+- Paging steps by the rows each page actually held until an empty page. A server cap below `count` then costs one request, never a row (the test fakes a cap of 50).
+
+**Gotcha fixed:**
+- `phpunit.xml` and `phpunit.concurrency.xml` blanked HitPay's keys but not Curlec's. A local run therefore saw the real `CURLEC_KEY_*` from `backend/.env` and tried to reach Curlec; `preventStrayRequests` stopped it.
+- Both files now force `CURLEC_KEY_ID`, `CURLEC_KEY_SECRET` and `CURLEC_WEBHOOK_SECRET` blank. CI was unaffected, since it has no keys.
+
+Tests: `CurlecPayoutSyncTest` has 7 tests, using production's shapes:
+- the payout is recorded on its Malaysia date and matched
+- the close guard lifts, and a second run records nothing
+- only its own rows are read across capped pages
+- a `created` settlement waits
+- a refund line is unrecordable and alerted
+- a bad credit is never guessed
+- a missing `order_id` is matched by receipt
+- a settlement on 30 Dec waits for the bank date
+
+The accounting suite (186 tests) and the month-close, late-settlement and financial-scenario tests pass.
+
+**After release:**
+- Read `charges('setl_UCCR31gLryv0aB')` on the box read-only first.
+- The founder then presses Sync now on Curlec's tab, which writes the books. December's settlements so far should be recorded and matched, and the "Curlec settlements cannot be read yet" line should leave the daily email.
