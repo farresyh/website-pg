@@ -4082,3 +4082,20 @@ Gotcha: the status page broke during the deploy gap. The founder saw "This page 
 - **Lesson:** a release in which the storefront starts to require a field the backend adds breaks for that window. Such a field must be optional on read until the backend is on `main`.
 
 Also seen: the storefront CSP's `connect-src` has no `wss://api.pekangame.space`, so the browser blocks the Reverb push on the status page, which falls back to polling. This predates the release (the CSP comes from item 209).
+
+## 2026-12-17 — The last `*_sen` keys leave the public catalog, hero and membership API (PR 5c step 2, catalog step)
+
+Both triggers fired when release #1100 put 5c and 7b-2 on `main` (PRD item 117).
+
+What changed:
+- **Catalog and hero.** `RegionPrice::withMoney()` now writes the `*_money` object *in place of* the `*_sen` key. The `*_sen` key was MYR even on `/sg`. A null price stays null under its new name. `StorefrontRegion`'s closed-region branch does the same. This covers the game list (`price_from`), packages (`selling_price`, `member_price`), hero slides (`price_from`) and the membership offer's reward packages (`regular`).
+- **Membership API.** These keys are dropped:
+  - `plans`, `offer` and `subscribe-options`: `fee_sen`, `quota_sen`, `lowest_charge_sen`
+  - `subscribe`: `fee_sen` and `total_charged_sen`
+  - `me`: `quota_remaining_sen`, which carried the membership's local minor units under a `_sen` name
+- **Unused code.** `MembershipSubscriptionService::lowestChargeSen()` lost its last caller and is removed.
+- **Order status page.** The membership card (`BuyerPromo`) drops `fee_from_sen`, `member_price_sen` and `saving_sen`.
+
+Readers checked first: no storefront schema or component reads any of these keys (comments only). The admin and partner portal call their own endpoints, not these. The one e2e reader (`membership-subscribe.spec.ts`, `total_charged_sen`) now reads `total_charged_money.minor`. The storefront deploys before the backend, but it no longer reads these keys, so the deploy gap seen in release #1100 cannot recur here.
+
+Tests: 27 assertions in 11 files now read the money objects. New checks assert that no `*_sen` key is left on the catalog list, a hero slide, the membership `me` and `offer` payloads, and a foreign order's membership card. The closed-region test now asserts that `price_from_sen` is absent; before this change it asserted MYR 1000 under `/sg`.
