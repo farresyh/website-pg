@@ -4479,3 +4479,7 @@ After: `config('services.indexnow.key')` returns the key, `pekangame.com/indexno
 **Fix (ADR-154 2026-12-17 sold-in addendum).** `SellableMembershipPlans::in()` returns the plans priced in a currency that a method offered on Membership can pay. The brand's capabilities, the catalog's anchor plan, the three membership endpoints and the buyer promo read it; `lowestChargeMinor()` reads the same channels. Every payment-method change in Middleware now also flushes the membership lists and member prices. `SellableMembershipPlansTest` covers no method, a QR-only currency, GCash, a minimum above the fee, the lowest charge, and a Middleware switch opening a region at once (it fails without the cache flush). Tests that expect Membership now add a method through `OffersMembershipPayment`, since the test DB seeds none. Full backend suite: 5,084 passed locally, run without `GalleryImageControllerTest`'s dimension-limit test, which exhausts the local 512 MB limit (CI runs it).
 
 Singapore opens without Membership until §16 item 228 (a QR on the Membership page); the Philippines sells it through GCash.
+
+## 2026-12-18 — The home `<h1>` is visually hidden
+
+The founder found the home `<h1>` from release #1116 ("Top Up Game Murah di Malaysia" above the hero banner) out of place in the home design. It stays in the page with the same text and is now `sr-only`, so search engines and screen readers still read it (ADR-140 2026-12-18 addendum). No other change.
