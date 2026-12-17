@@ -110,6 +110,11 @@ class LateSettlementAlertTest extends TestCase
                 return true;
             }
 
+            public function isPaidStatus(string $status): bool
+            {
+                return $status === 'paid';
+            }
+
             public function payoutMinimumSen(): int
             {
                 return 500;

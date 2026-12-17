@@ -65,7 +65,7 @@ final class HitPayPayoutSource implements PayoutSource
                     currency: strtoupper((string) ($payout['currency'] ?? '')),
                     amountSen: HitPayGateway::sen($payout['amount'] ?? null),
                     status: (string) ($payout['status'] ?? ''),
-                    isPaid: ($payout['status'] ?? '') === 'paid',
+                    isPaid: $this->isPaidStatus((string) ($payout['status'] ?? '')),
                     arrivalDate: empty($payout['arrival_date']) ? null : Carbon::parse((string) $payout['arrival_date']),
                     createdAt: $createdAt,
                 );
@@ -77,6 +77,11 @@ final class HitPayPayoutSource implements PayoutSource
         }
 
         return $payouts;
+    }
+
+    public function isPaidStatus(string $status): bool
+    {
+        return $status === 'paid';
     }
 
     /** HitPay pays out only from RM5 (2026-12-05 addendum). */

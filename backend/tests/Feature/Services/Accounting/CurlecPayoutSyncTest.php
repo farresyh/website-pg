@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Services\Accounting;
 
+use App\Models\AdminUser;
 use App\Models\GatewayPayout;
 use App\Models\Order;
 use App\Models\PaymentGateway;
@@ -14,6 +15,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /**
@@ -134,6 +136,12 @@ class CurlecPayoutSyncTest extends TestCase
         $this->assertSame([], $this->service()->unreadableBefore(now()), 'the close guard lifts once Curlec settlements can be read');
         $this->assertSame(201530, PaymentGateway::query()->where('gateway_key', 'curlec')->value('last_sync_balance_sen'));
 
+        // Curlec's paid status is `processed`, not HitPay's `paid`: no "bank returned it" alarm,
+        // and the admin list shows it paid (found on production after the first Sync now, 2026-12-17).
+        $this->assertSame([], $this->service()->attentionLines());
+        Sanctum::actingAs(AdminUser::factory()->create(['role' => 'super_admin']));
+        $this->getJson('/api/accounting/settlements/payouts?gateway=curlec')->assertOk()->assertJsonPath('payouts.0.is_paid', true);
+
         // Idempotent: a second run records nothing.
         $this->assertSame(['seen' => 1, 'recorded' => 0], $this->service()->sync('curlec'));
         $this->assertSame(2, SettledTransaction::query()->count());
@@ -163,6 +171,10 @@ class CurlecPayoutSyncTest extends TestCase
 
         $this->assertSame(['seen' => 1, 'recorded' => 0], $this->service()->sync('curlec'));
         $this->assertNull(GatewayPayout::query()->sole()->payment_settlement_id);
+
+        // Two working days after its date, still `created`: late.
+        Carbon::setTestNow('2026-12-22 06:00:00');
+        $this->assertNotEmpty(array_filter($this->service()->attentionLines(), fn ($l) => str_contains($l, "still 'created'")));
     }
 
     public function test_a_refund_adjustment_or_transfer_line_makes_the_payout_unrecordable(): void
