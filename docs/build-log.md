@@ -4454,4 +4454,10 @@ Prod checks:
 - `pekangame.com`: home 200 with one `<h1>` ("Top Up Game Murah di Malaysia"), `/order/mobile-legends-malaysia` 200 with Product, BreadcrumbList, FAQPage, Organization and WebSite JSON-LD, `/order/no-such-game-xyz` 404, `/llms.txt` and `/sitemap.xml` 200.
 - `/indexnow-key.txt` and `/sg` answer 404, as expected: `INDEXNOW_KEY` is not set and no region is open.
 
-**Founder, next:** `INDEXNOW_KEY`, the GA4 `region` dimension, Bing Webmaster Tools, SG/PH home SEO text (item 117).
+**`INDEXNOW_KEY` set on prod** (the founder's go-ahead, after release). Claude ran over SSH:
+- appended `INDEXNOW_KEY=<32 hex>` to `/home/forge/api.pekangame.space/.env`, after a copy to `.env.bak-20261217-indexnow`; the line was absent before;
+- `php artisan config:cache` and `php artisan horizon:terminate`.
+
+After: `config('services.indexnow.key')` returns the key, `pekangame.com/indexnow-key.txt` answers 200 with it (404 before), and Horizon is running. The key is public by design. Submissions start with the next content publish, game slug change or region change.
+
+**Founder, next:** the GA4 `region` dimension, Bing Webmaster Tools, SG/PH home SEO text (item 117).
