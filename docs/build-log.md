@@ -4368,3 +4368,18 @@ The founder approved the English drafts and asked for them to be entered after r
 - **Mobile Legends Malaysia (game 1).** The Delivery Subtext override "Average Delivery : 1-5 Minutes" was cleared, so `delivery_subtext` is now null. The API and `/order/mobile-legends-malaysia` now show the platform default "Average delivery: 1–10 minutes".
   - The Edit Game dialog's help text still says a blank field means "1–3 minutes". That text is stale; the real fallback is Settings → Typical delivery time.
 - **PUBG "5-30 Minutes"** stays. The founder confirmed PUBG takes 5–30 minutes.
+
+## 2026-12-17 — Contract step: `games.content_*` dropped (ADR-140 2026-12-17 addendum, decision 1)
+
+Release #1112 copied the four content columns into `game_contents` as the `ms` set. Nothing has read or written them since. Migration `2026_12_23_100000_drop_content_columns_from_games_table` now drops them; its `down()` restores the shape only.
+
+Prod checks before the drop, read-only:
+- All 36 games with old-column content have an identical `ms` row: summary, About, FAQ (decoded) and `published_at`.
+- No `llm_report_*` view reads the columns. The local sqlite dev DB migrated cleanly with its views in place.
+
+Code changes:
+- `GameSeoController` no longer strips the columns from the detail payload.
+- `Adr140DropDeadSeoColumnsTest` asserts the columns are gone.
+- The copy migration's test was removed. It needs the old columns, the copy has run on prod, and its result was checked above.
+
+The catalog index keeps its `content_summary` / `content_published_at` wire keys. They are built from `game_contents`, not from these columns.

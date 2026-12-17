@@ -20,9 +20,6 @@ use Illuminate\Support\Arr;
  */
 class GameSeoController extends Controller
 {
-    /** The old content columns stay on `games` until the contract release; no reader sends them. */
-    private const DROPPED_CONTENT_COLUMNS = ['content_summary', 'content_about', 'content_faq', 'content_published_at'];
-
     /**
      * `filter` — `{locale}:{status}` (ADR-140 decision 8 and its 2026-12-17
      * addendum), e.g. `en:empty`; omit for all. The per-game SEO fields are
@@ -77,7 +74,7 @@ class GameSeoController extends Controller
     {
         $game->loadMissing('contents');
 
-        return array_merge(Arr::except($game->toArray(), [...self::DROPPED_CONTENT_COLUMNS, 'contents']), [
+        return array_merge(Arr::except($game->toArray(), ['contents']), [
             'contents' => array_map(function (string $locale) use ($game) {
                 $content = $game->contentIn($locale);
 
