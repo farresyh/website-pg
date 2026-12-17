@@ -748,14 +748,13 @@ account; PekanGame's own sales stay supported, and the founder confirmed with
 CHIP that PajoStore may collect payments (2026-11-11). A reseller only buys
 stock through a Purchase Balance top-up. Switch history: build-log.
 
-**Latest release 2026-12-17 (`staging`→`main`, PR #1116, founder asked).** Merge `19423c71`, one migration (`games.content_*` dropped, ADR-140 contract step). It shipped:
-- #1115: SEO/GEO for the primary brand across regions (ADR-140 2026-12-17 addendum (2)): a real 404 for unserved pages, the Organization graph, `llms.txt` per region, sitemap hreflang, related-game links, the home `<h1>`, the GA4 `region` parameter, IndexNow (off until `INDEXNOW_KEY` is set).
-- #1114: `games.content_*` dropped; content lives in `game_contents`.
-- Docs: #1113.
+**Latest release 2026-12-17 (`staging`→`main`, PR #1119, founder asked).** Merge `bfbf73c1`, no migration. It shipped:
+- #1118: a membership plan is sold only where a method can pay it (ADR-154 2026-12-17 sold-in addendum).
+- Docs: #1117.
 
-**Release before it, 2026-12-17 (PR #1112).** Merge `5c5022c8`, one migration (`game_contents`): game content per locale (PR A), multi-region hardening, payout paid status.
+**Release before it, 2026-12-17 (PR #1116).** Merge `19423c71`, one migration (`games.content_*` dropped): SEO/GEO for the primary brand across regions (PR B).
 
-Earlier: #1105 (2026-12-17, Reverb CSP, the last `*_sen` keys, Curlec settlement sync), #1100 (2026-12-17, ADR-154 PR 5 to 7b-3, shipped off), #1087 (2026-12-15, Curlec checkout URL as `text`), #1085 (2026-12-14, decision 15 and item 226 step 1), #1081 (2026-12-14, the multi-region money core, shipped off). Details and prod checks: `build-log.md`.
+Earlier: #1112 (2026-12-17, game content per locale, multi-region hardening), #1105 (2026-12-17, Reverb CSP, the last `*_sen` keys, Curlec settlement sync), #1100 (2026-12-17, ADR-154 PR 5 to 7b-3, shipped off), #1087 (2026-12-15, Curlec checkout URL as `text`), #1085 (2026-12-14, decision 15 and item 226 step 1), #1081 (2026-12-14, the multi-region money core, shipped off). Details and prod checks: `build-log.md`.
 
 **On `staging`, not released:** nothing.
 
@@ -949,7 +948,7 @@ before building.
      - [x] PR 5b, membership backend (plan price per currency, region, quota, attempt charge set; build-log 2026-12-15)
      - [x] PR 5c, membership API and storefront as money objects (expand), the admin screen for a plan's SGD/PHP price, and the membership messages in the membership's currency (build-log 2026-12-15)
      - [x] the founder entered the four plan prices abroad in Admin → Membership → Prices abroad (checked on prod 2026-12-17)
-     - [ ] a plan shows only where a method can pay it (ADR-154 2026-12-17 sold-in addendum): Singapore opens without Membership until item 228; the Philippines sells it through GCash once GCash is ticked for Membership
+     - [x] a plan shows only where a method can pay it (ADR-154 2026-12-17 sold-in addendum): Singapore opens without Membership until item 228; the Philippines sells it through GCash once GCash is ticked for Membership
      - [x] PR 5c step 2, once 5c is on `main`: the membership API drops its `*_sen` money keys (as item 226 step 2); with the line below in one PR (build-log 2026-12-17)
      - [x] PR 6, Reports, Orders, the export, the order detail and the Report Assistant by region (ADR-154 2026-12-15 PR 6 addendum; build-log 2026-12-15)
      - [x] PR 7a: the membership API and checkout take the storefront's region; BuyerPromo's membership card on a foreign order, in its currency; a Night Market card refused abroad where it is offered (ADR-154 2026-12-16 PR 7 addendum, points 7–9; build-log 2026-12-16)

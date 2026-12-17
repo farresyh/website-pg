@@ -4479,3 +4479,9 @@ After: `config('services.indexnow.key')` returns the key, `pekangame.com/indexno
 **Fix (ADR-154 2026-12-17 sold-in addendum).** `SellableMembershipPlans::in()` returns the plans priced in a currency that a method offered on Membership can pay. The brand's capabilities, the catalog's anchor plan, the three membership endpoints and the buyer promo read it; `lowestChargeMinor()` reads the same channels. Every payment-method change in Middleware now also flushes the membership lists and member prices. `SellableMembershipPlansTest` covers no method, a QR-only currency, GCash, a minimum above the fee, the lowest charge, and a Middleware switch opening a region at once (it fails without the cache flush). Tests that expect Membership now add a method through `OffersMembershipPayment`, since the test DB seeds none. Full backend suite: 5,084 passed locally, run without `GalleryImageControllerTest`'s dimension-limit test, which exhausts the local 512 MB limit (CI runs it).
 
 Singapore opens without Membership until §16 item 228 (a QR on the Membership page); the Philippines sells it through GCash.
+
+## 2026-12-17 — Release #1119: a membership plan sold only where it can be paid
+
+The founder asked for it. PR #1119 (`staging`→`main`) was merged at 16:41 UTC, merge commit `bfbf73c1`, carrying #1117 (docs) and #1118 (the sold-in fix). Every CI check on the PR passed; on `main` the deploy job succeeded and `docs-check` failed only on §14's release line, which this entry's PR fixes. No migration.
+
+Prod checks: the box is at `bfbf73c`. Malaysia is unchanged: the branding capabilities say `membership: true`, `/api/membership/plans` lists Pass Santai and Pass Sultan, and the first Mobile Legends package still carries a member price (RM0.97). `joki: false` is the platform's own Joki switch (`joki_settings.is_enabled = 0`), not this release.
