@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildCsp } from "./csp.ts";
+import { buildCsp, reverbOrigin } from "./csp.ts";
 import { VENDORS } from "./tracking/vendors.ts";
 
 // ADR-151 decision 3: a vendor's hosts can't be missing from the policy.
@@ -29,4 +29,12 @@ test("the API origin is reachable and eval is dev-only", () => {
   assert.ok(directive(prod, "connect-src").includes("https://api.pekangame.space"));
   assert.ok(!directive(prod, "script-src").includes("'unsafe-eval'"));
   assert.ok(directive(buildCsp({ isDev: true, apiOrigin: null }), "script-src").includes("'unsafe-eval'"));
+});
+
+test("the Reverb socket is allowed (an https source does not cover wss)", () => {
+  const socketOrigin = reverbOrigin({ NEXT_PUBLIC_REVERB_HOST: "api.pekangame.space", NEXT_PUBLIC_REVERB_PORT: "443", NEXT_PUBLIC_REVERB_SCHEME: "https" });
+  assert.equal(socketOrigin, "wss://api.pekangame.space");
+  assert.ok(directive(buildCsp({ isDev: false, apiOrigin: "https://api.pekangame.space", socketOrigin }), "connect-src").includes(socketOrigin));
+  assert.equal(reverbOrigin({ NEXT_PUBLIC_REVERB_HOST: "localhost", NEXT_PUBLIC_REVERB_PORT: "8080", NEXT_PUBLIC_REVERB_SCHEME: "http" }), "ws://localhost:8080");
+  assert.equal(reverbOrigin({}), null);
 });

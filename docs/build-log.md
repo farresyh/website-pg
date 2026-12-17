@@ -4082,3 +4082,15 @@ Gotcha: the status page broke during the deploy gap. The founder saw "This page 
 - **Lesson:** a release in which the storefront starts to require a field the backend adds breaks for that window. Such a field must be optional on read until the backend is on `main`.
 
 Also seen: the storefront CSP's `connect-src` has no `wss://api.pekangame.space`, so the browser blocks the Reverb push on the status page, which falls back to polling. This predates the release (the CSP comes from item 209).
+## 2026-12-17 — Reverb push unblocked: `wss://` in the storefront and admin CSP
+
+Found while checking release #1100. Chrome's console on `/order/status/…` showed the Reverb socket `wss://api.pekangame.space/app/…` blocked by `connect-src`. The CSP (added 2026-09-16, ADR-101) lists `https://api.pekangame.space`, and that does not let Chrome open `wss://`. Since then no browser has received a Reverb push. Read-only on the box: `reverb:start` is running and answers a handshake with `101`, but there were 0 established connections on port 8080.
+
+Effect while blocked:
+- The order status page fell back to its poll.
+- Admin → Orders needed Refresh.
+- Middleware → Price Sync and Backups sat on their last state until reopened. ADR-047 dropped their poll.
+
+Fix: `reverbOrigin()` in `storefront/src/lib/csp.ts` derives the socket origin from the same `NEXT_PUBLIC_REVERB_*` vars `echo.ts` connects with. `admin/next.config.ts` derives it the same way, and `connect-src` names it in both apps. The partner portal has no Reverb client. `csp.test.ts` covers wss, ws with a port, and unset.
+
+Checks: storefront `csp.test.ts` passes 4 tests. tsc and eslint are clean for both apps, and the storefront build passes. With prod-like env, both configs emit `connect-src 'self' https://api.pekangame.space wss://api.pekangame.space`. After the release, a real browser must show the push landing and connections on port 8080.
