@@ -39,11 +39,6 @@ class Game extends Model
         'schema_brand',
         'schema_category',
         'no_index',
-        // ADR-140 decision 6: written only by Admin\GameContentController.
-        'content_summary',
-        'content_about',
-        'content_faq',
-        'content_published_at',
     ];
 
     protected $casts = [
@@ -57,8 +52,6 @@ class Game extends Model
         'player_validator_enabled' => 'boolean',
         'member_pricing_enabled' => 'boolean',
         'no_index' => 'boolean',
-        'content_faq' => 'array',
-        'content_published_at' => 'datetime',
     ];
 
     public static function uniqueSlug(string $name): string
@@ -165,41 +158,52 @@ class Game extends Model
             ->where('no_index', false);
     }
 
-    /** Any of the three content fields has something in it. */
-    public function hasContent(): bool
+    /**
+     * ADR-140 2026-12-17 addendum: the game's content, one row per locale.
+     *
+     * @return HasMany<GameContent, $this>
+     */
+    public function contents(): HasMany
     {
-        return filled($this->content_summary) || filled($this->content_about) || ! empty($this->content_faq);
+        return $this->hasMany(GameContent::class);
     }
 
-    /** ADR-140 decision 6: derived, never stored. */
-    public function contentStatus(): string
+    /** The content in one locale, from the loaded relation (eager-load `contents` for a list). */
+    public function contentIn(string $locale): ?GameContent
     {
-        if ($this->content_published_at !== null) {
-            return 'published';
-        }
+        return $this->contents->firstWhere('locale', $locale);
+    }
 
-        return $this->hasContent() ? 'draft' : 'empty';
+    /** ADR-140 decision 6: derived, never stored; no row is `empty`. */
+    public function contentStatus(string $locale): string
+    {
+        return $this->contentIn($locale)?->status() ?? 'empty';
     }
 
     /**
-     * ADR-140 decision 7: the one seam that decides who sees a game's content.
-     * Only the primary brand, and only once published; an affiliate, a draft and an
-     * empty game get null, so no surface (page, index summary, llms.txt, JSON-LD,
-     * sitemap lastmod) can leak it. Plain arrays only, so it is safe in a cache.
+     * ADR-140 decision 7 and its 2026-12-17 addendum, decision 3: the one seam
+     * that decides who sees a game's content. Only the primary brand, only the
+     * region's locale, and only once that locale is published; anything else
+     * gets null, so no surface (page, index summary, llms.txt, JSON-LD, sitemap
+     * lastmod) can leak a draft, reach an affiliate, or show another language.
+     * Plain arrays only, so it is safe in a cache.
      *
-     * @return array{summary: ?string, about: ?string, faq: list<array{question: string, answer: string}>, published_at: string}|null
+     * @return array{locale: string, summary: ?string, about: ?string, faq: list<array{question: string, answer: string}>, published_at: string}|null
      */
-    public function publishedContentFor(Affiliate $brand): ?array
+    public function publishedContentFor(Affiliate $brand, Region $region): ?array
     {
-        if (! $brand->is_primary || $this->content_published_at === null) {
+        $content = $brand->is_primary ? $this->contentIn($region->locale()) : null;
+
+        if ($content?->published_at === null) {
             return null;
         }
 
         return [
-            'summary' => $this->content_summary,
-            'about' => $this->content_about,
-            'faq' => array_values($this->content_faq ?? []),
-            'published_at' => $this->content_published_at->toISOString(),
+            'locale' => $content->locale,
+            'summary' => $content->summary,
+            'about' => $content->about,
+            'faq' => array_values($content->faq ?? []),
+            'published_at' => $content->published_at->toISOString(),
         ];
     }
 

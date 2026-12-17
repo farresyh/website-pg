@@ -96,6 +96,27 @@ enum Region: string
         return $this === self::MY;
     }
 
+    /**
+     * ADR-140 2026-12-17 addendum, decision 2: the language of a game's content
+     * here. Singapore and the Philippines share one English set (decision 3).
+     */
+    public function locale(): string
+    {
+        return $this === self::MY ? 'ms' : 'en';
+    }
+
+    /** @return list<string> every content locale, Malaysia's first. */
+    public static function locales(): array
+    {
+        return array_values(array_unique(array_map(fn (self $region) => $region->locale(), self::cases())));
+    }
+
+    /** @return list<self> the regions that show this locale's content. */
+    public static function forLocale(string $locale): array
+    {
+        return array_values(array_filter(self::cases(), fn (self $region) => $region->locale() === $locale));
+    }
+
     /** @return list<self> the regions sold in another currency. */
     public static function foreign(): array
     {

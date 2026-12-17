@@ -23,6 +23,13 @@ interface PayoutSource
     public function payouts(Carbon $since): array;
 
     /**
+     * Whether a payout `status` as the gateway words it means the money has
+     * left for the bank (HitPay `paid`, Curlec `processed`). Every reader of a
+     * stored payout's status asks this, never a literal.
+     */
+    public function isPaidStatus(string $status): bool;
+
+    /**
      * Below this balance the gateway holds money by design and pays nothing
      * out (HitPay: RM5), so the late-settlement alert waits. 0 when the
      * gateway has no minimum (ADR-022 2026-12-11 Curlec addendum, decision 18).

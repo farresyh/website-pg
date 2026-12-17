@@ -4157,3 +4157,180 @@ The accounting suite (186 tests) and the month-close, late-settlement and financ
 **After release:**
 - Read `charges('setl_UCCR31gLryv0aB')` on the box read-only first.
 - The founder then presses Sync now on Curlec's tab, which writes the books. December's settlements so far should be recorded and matched, and the "Curlec settlements cannot be read yet" line should leave the daily email.
+
+## 2026-12-17 — Release #1105: Reverb CSP, last `*_sen` keys, Curlec settlement sync
+
+The founder asked for it. PR #1105 (`staging`→`main`) was merged at 04:45 UTC, merge commit `4e85b668`, with no migration. It carries #1101 (docs for #1100), #1102 (Reverb CSP), #1103 (last `*_sen` keys) and #1104 (Curlec PR B). Every CI check on the PR passed. On `main`, the deploy job succeeded at 05:00 UTC; `docs-check` failed only on §14's release line, which this entry's PR fixes.
+
+Prod checks:
+- **Box:** at `4e85b66`, and Horizon is running.
+- **Reverb.** Headless Chromium on `pekangame.com/order/status/PG-ICMCMYWME6QW` opened `wss://api.pekangame.space/app/…` and received `pusher:connection_established`, then `subscription_succeeded` on `order.PG-ICMCMYWME6QW`, with no CSP error. The admin's live CSP now lists `wss://api.pekangame.space` too, so its Vercel build has the `NEXT_PUBLIC_REVERB_*` vars.
+- **Curlec, read-only.** `app('payout-source.curlec')` was run without recording anything:
+  - `payouts()` lists three settlements: 15 Dec RM1,242.89 `processed`, 16 Dec RM461.22 `processed`, and 17 Dec RM288.42 `created`. Today's is not processed yet; the sync records it once it is.
+  - `charges()` for the two processed settlements returns 23 and 12 rows. Gross, fee and net equal Curlec's credit, and every row matches an order whose `final_amount` and `gateway_fee_sen` sums are equal to the sen.
+  - `balanceSen()` = RM1,735.61.
+- **Not run by me:** Sync now on Admin → Accounting → Settlements → Curlec, which writes the books. It is the founder's to press.
+## 2026-12-17 — Curlec's first Sync now, and the "paid" status fixed per gateway
+
+**Sync now (founder, 05:13 UTC):**
+- Three Curlec settlements were recorded, all `matched` with adjustment 0:
+  - 15 Dec, RM1,242.89, 23 rows
+  - 16 Dec, RM461.22, 12 rows
+  - 17 Dec, RM288.42, 10 rows (`processed` by the time of the click)
+- `unreadableBefore()` is now empty, so the close guard no longer blocks a month with Curlec payments.
+- Of 72 paid Curlec orders, 45 are settled. The rest were paid after Tuesday's cutoff.
+
+**Bug found in the same check.** `attentionLines()` read a stored payout as paid only when its status was the literal `'paid'`, which is HitPay's word. Curlec's word is `processed`. Every recorded Curlec settlement therefore produced "recorded but its status is now 'processed': check whether the bank returned it", and a `created` one would never have been flagged late. The admin payouts tab also showed `processed` as a grey tag instead of Paid.
+
+**Fix:**
+- `PayoutSource::isPaidStatus()` is added to the seam: HitPay `paid`, Curlec `processed`.
+- `GatewayPayoutSyncService::isPaid()` is the one reader. Both attention checks, the admin list's new `is_paid`, and each source's own `ReportedPayout::isPaid` go through it.
+- The panel reads `is_paid`. No payout-status literal is left outside the two sources.
+
+Tests:
+- `CurlecPayoutSyncTest` asserts no attention line for a recorded Curlec settlement, `is_paid` true on the admin list, and a `created` settlement flagged two working days after its date.
+- The accounting suite passes 186 tests, and `GatewayPayoutControllerTest` passes.
+- Admin tsc and eslint are clean.
+
+Until this is released, the daily email carries three false "bank returned it" lines for Curlec. Nothing in the books is wrong.
+
+## 2026-12-17 — Multi-region pre-launch hardening (ADR-154 2026-12-17 addendum)
+
+**Why.** The founder asked whether the multi-region work is maintainable, reliable and free of patches stacked on patches. Three read-only forks audited `staging` (`fbb2063f`), one per layer: pricing and checkout; books, settlement and vouchers; readers and hygiene. No money was booked wrong, and nothing was reachable, since no brand sells abroad. The main session verified every finding in the code before fixing it.
+
+**What changed.**
+
+Fixes:
+- Switching a region's source off now closes it at once. `FxQuote::current()` reads no quote while the source is off. Before this, the quote stayed sellable until about 06:15 the next day.
+- The publisher compares against only a quote from the last 48 hours. A region left off for weeks could otherwise never reopen after a move of more than 3%.
+- The probe runs at 06:05 and 14:00 instead of every 15 minutes from 06:00 to 08:00, which cuts HitPay's unpaid probe charges from 18 to 4 a day. This follows HitPay's answer: the rate is fixed at 06:00 SGT, and once a day is enough. `fx-quote-publish` moved to `5-59/15`, and the handover is now 30 minutes.
+- One rule, `isCoveredByVoucher()`, reads the charge in its own currency. It is used by checkout, `requestPayment()`, `fundingSource()` and the receipt. A few centavos left to pay used to book as MYR 0 and would have hung at Pending.
+- A foreign member's renewal links in WhatsApp and email now include `/sg` or `/ph`.
+- The 15-minute pending-attempt reuse now matches on region too, so an RM link is never handed to a subscribe from `/sg`.
+- The register's order row shows a foreign order's charge (currency and `amount_foreign`) beside its MYR book.
+
+Hygiene:
+- One `Order::memberQuotaDebitMinor()`.
+- One `RegionPrice::renameToMoney()`.
+- The storefront's six copies of the money schema are now one `MoneyWireSchema`, and its enums come from `CURRENCIES` and `REGION_CODES`.
+- `StorefrontRegion` is injected rather than resolved inline.
+
+Tests added:
+- A book-balance property test runs across the Standard, Member and Affiliate bases.
+- A quote published between the preview and payment sets the price.
+- Off closes at once.
+- An old quote does not block publishing.
+- The probe windows.
+- Renewal links abroad.
+- The cross-region attempt is refused.
+- Centavos left to pay are not covered by voucher.
+- The register's foreign columns.
+
+**Founder decisions recorded in the addendum.**
+- Singapore plan prices are 1:1 with Malaysia's figures: S$6.90 / S$335 and S$19.90 / S$605.
+- Philippine plan prices are ₱119 / ₱5,500 and ₱349 / ₱10,000.
+- The founder approves the legal text in place of a lawyer. The clauses were benchmarked against SEAGM and Joytify, since Codashop blocks automated reads.
+- Refunds abroad are a voucher by default, with a bank transfer in certain verified cases. The code still refuses a foreign cash refund until a real case needs one.
+- The accountant confirmed the IFRIC 22 treatment.
+- QR Ph refunds are closed.
+
+**Kept on purpose, with reasons in the addendum.**
+- The `MYR` defaults on `VoucherService` stay, because they fail closed.
+- The `SendMembershipReceiptJob` default stays, because jobs already in the queue rely on it.
+- `orders.fx_quote_id` gets no foreign key, because of sqlite view gotcha 10, and no quote is ever deleted.
+- The files already over 500 lines are not split.
+
+**Gotcha.** A foreign quote in a test now needs its region's source switched on (`ForeignCheckout::quote()` does this), because `current()` reads none while off.
+
+## 2026-12-17 — Launch gates, and two read-only SEO/GEO audits
+
+**Launch gates moved today.**
+- **Plan prices abroad:** the founder entered all four in Admin → Membership → Prices abroad. Checked on prod: Pass Santai S$6.90 / S$335 and ₱119 / ₱5,500; Pass Sultan S$19.90 / S$605 and ₱349 / ₱10,000.
+- **Legal clauses:** the region clauses are approved by the founder and kept in a file the founder holds, outside the repo. They are not pasted into the admin legal pages yet. Claude in Chrome was not connected in this session, so the paste waits for the founder or the next session.
+- **#1107 and #1108:** merged to `staging`. CI was green on both, and the full backend suite passed locally (5,063 tests).
+
+**Two audits ran on `staging` `174aac34`, read-only, with live GET checks.**
+
+*GEO audit (LLM search).*
+
+Solid:
+- Every AI crawler tested gets HTTP 200 and the full server-rendered page: GPTBot, OAI-SearchBot, ChatGPT-User, PerplexityBot, ClaudeBot, Google-Extended and Bingbot.
+- Prices, delivery and payment methods are in the server HTML.
+- The Product, AggregateOffer, AggregateRating, FAQPage and Breadcrumb JSON-LD are all present.
+
+The finding that matters before a region opens: a game's published content is gated by brand only, not by region. `/sg` and `/ph` would show the Malay About and FAQ, including FAQ JSON-LD that names DuitNow, FPX and Touch 'n Go.
+
+*Technical SEO audit.*
+
+Solid:
+- Canonicals, redirects (www, http, trailing slash, `/my`), robots.txt, LCP image priority and local fonts.
+
+Verified live:
+- A missing game page answers 200 with `noindex`: a soft 404, because `notFound()` runs after `loading.tsx` streams.
+- The home title repeats the brand.
+- Malaysia's hreflang is `en-MY` on Malay pages.
+
+**Where the findings went.** Both audits are split into the next session's two PRs and the founder's admin edits, all listed in PRD §16 item 117. PR A is the English game content, with its scope still awaiting the founder. PR B is the SEO/GEO fixes.
+
+## 2026-12-17 — Admin edits on prod: SEO text, delivery time, region legal clauses
+
+Done in the admin through the founder's Chrome, with the founder's go-ahead for each item. Before and after values were checked on `pekangame.com` and the public API.
+
+- **Home title** (SEO → Global Settings): `{store_name} - Top Up Game Murah di Malaysia | {store_name}` became `Top Up Game Murah di Malaysia | {store_name}`. Live: `Top Up Game Murah di Malaysia | PekanGame`.
+- **Game meta description template** (SEO → Meta Templates): no longer names FPX or a delivery time (ADR-140). It now reads `Top up {game_name} di {store_name}. Masukkan ID, pilih pakej dan bayar terus tanpa daftar akaun.` It applies only to a game without its own description.
+- **Delivery time:** the founder chose 1–10 minutes, the figure in the FAQ of 17 games. So the per-game FAQs stay as they are, and the two lines that said 1–5 changed:
+  - the storefront fact line (Settings → Customers & orders): `Average delivery: 1–10 minutes`;
+  - the shared FAQ's first answer (SEO → FAQ): "within 1–10 minutes".
+- **Region legal clauses** (Settings → Legal pages): pasted the founder-approved blocks T1–T7 into Terms, R1–R2 into the Refund Policy and P1–P2 into the Privacy Policy (ADR-154 decision 29 as revised 2026-12-17). They were inserted through the Tiptap editor at the anchors the clauses file names. Two wording changes, because every brand renders the primary's legal text:
+  - "PekanGame" is `{store_name}`;
+  - "pekangame.com/sg and pekangame.com/ph" is "the /sg and /ph pages of this store".
+
+  The Privacy Policy's new section is unnumbered. Live on `/terms`, `/privacy` and `/refund-policy`.
+
+## 2026-12-17 — PR A: game content per locale (ADR-140 and ADR-154 2026-12-17 addenda)
+
+**Why.** Before Singapore or the Philippines opens, a game page there must not show Malaysia's Malay About and FAQ. Their FAQPage JSON-LD also names DuitNow, FPX and Touch 'n Go (the 2026-12-17 GEO audit).
+
+**Design checks before the build.** Three read-only forks stress-tested the plan against the backend, the storefront and the admin. Their corrections are in the ADR-140 addendum:
+- one query for every game's content, not one per game;
+- the migration copies the raw FAQ JSON and keeps `published_at`;
+- the payload names its locale, because `GameAbout` was hardcoded to Malay;
+- copy now, drop the old columns later, because the old code still reads them during a deploy.
+
+**What shipped.**
+- **Backend.**
+  - `game_contents` holds one row per game and locale. The migration copies `games.content_*` as `ms` with `INSERT … SELECT`. On prod it will copy 36 games, 18 published and 18 drafts, checked with a read-only SELECT.
+  - `Region::locale()` maps MY to `ms` and SG/PH to `en`, beside `locales()` and `forLocale()`.
+  - `Game::publishedContentFor($brand, $region)` stays the one seam, now with `locale` in its payload.
+  - The catalog eager-loads `contents`.
+  - The admin writes through `PUT /api/seo/games/{game}/content/{locale}`. The route takes only `Region::locales()` values.
+  - The admin list carries a status per locale and filters with `{locale}:{status}`. The overview counts per locale.
+  - `Game` no longer lists the old columns as fillable or casts them; the columns stay until the contract step.
+- **Storefront.**
+  - `GameAbout` takes its `lang` and headings from `content.locale` ("Tentang / Soalan Lazim" or "About / FAQ").
+  - The wire schema defaults a missing locale to `ms`. The storefront deploys before the backend, which only ever sent Malay.
+- **Admin.**
+  - Admin → SEO → Games → [game] has one tab per locale, labelled from the backend's regions. The new `GameContentEditor` has its own Publish and Save. The English tab carries the note: no payment method, no delivery time.
+  - The list has one status column per locale, and the overview one card per locale.
+
+**Verified.**
+- Backend suite: 5,071 tests green, plus new tests in `Adr140GameContentLocaleTest`:
+  - each region reads its locale;
+  - a blank or draft English set gives nothing abroad;
+  - one locale's save keeps the other's date;
+  - an unknown locale is a 404;
+  - an English save purges the SG index;
+  - one content query for the index;
+  - the list filter;
+  - the migration copies exactly.
+- Storefront and admin: `tsc` and lint clean.
+- Local browser check on the dev DB:
+  - `/order/pubg-mobile` shows Malay (`lang="ms"`, "Tentang", "Soalan Lazim", Malay FAQ JSON-LD).
+  - `/sg/…` and `/ph/…` show English (`lang="en"`, "About", "FAQ", English FAQ JSON-LD, English meta description).
+  - With the English set a draft, `/sg` has no section and no Malay text, and its description falls to the region's English template.
+  - The admin tabs, Publish and Save, the list's per-locale columns and filter, and the overview cards all worked against the local backend.
+- Gotchas hit locally:
+  - Herd answered 502, so the storefront was run against `localhost:8000`.
+  - A save raised "This cache store does not support tagging" until `serve` ran with `CACHE_STORE=redis` (backend/AGENTS.md gotcha 5). The row had already saved, because the purge runs after `save()`.
+
+**Next.** Claude drafts the English text for the 18 published games from the Malay. The founder reviews it, and after release it is entered through the admin. The contract step drops `games.content_*` once this is on `main`.

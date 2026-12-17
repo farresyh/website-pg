@@ -211,6 +211,8 @@ export interface GatewayPayout {
   currency: string;
   amount_sen: number | null;
   status: string;
+  /** The status in the gateway's own words means paid (HitPay `paid`, Curlec `processed`). */
+  is_paid: boolean;
   arrival_date: string | null;
   created_at: string | null;
   /** Set once the payout is recorded as a settlement. */

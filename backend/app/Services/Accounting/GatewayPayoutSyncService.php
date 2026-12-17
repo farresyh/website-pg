@@ -201,9 +201,9 @@ final class GatewayPayoutSyncService
             $name = MonthEndPackLabels::gatewayName($payout->gateway).' payout '.$payout->external_id.' (RM'.number_format(($payout->amount_sen ?? 0) / 100, 2).')';
             if ($payout->unrecordable_reason !== null && $payout->payment_settlement_id === null) {
                 $lines[] = "{$name} can't be recorded: {$payout->unrecordable_reason}";
-            } elseif ($payout->payment_settlement_id !== null && $payout->status !== 'paid') {
+            } elseif ($payout->payment_settlement_id !== null && ! $this->isPaid($payout)) {
                 $lines[] = "{$name} is recorded but its status is now '{$payout->status}': check whether the bank returned it.";
-            } elseif ($payout->payment_settlement_id === null && $payout->status !== 'paid' && $payout->arrival_date !== null && $payout->arrival_date->copy()->addWeekdays(2)->toDateString() < $today) {
+            } elseif ($payout->payment_settlement_id === null && ! $this->isPaid($payout) && $payout->arrival_date !== null && $payout->arrival_date->copy()->addWeekdays(2)->toDateString() < $today) {
                 // Weekdays: banks pay out on working days (2026-12-12). A weekday public holiday can still alert early.
                 $lines[] = "{$name} is still '{$payout->status}' two working days after its arrival date {$payout->arrival_date->toDateString()}.";
             } elseif (($settlement = $short->get($payout->payment_settlement_id)) !== null) {
@@ -214,6 +214,12 @@ final class GatewayPayoutSyncService
         }
 
         return $lines;
+    }
+
+    /** Whether a stored payout's status means paid, in its own gateway's words. */
+    public function isPaid(GatewayPayout $payout): bool
+    {
+        return $this->gateways->payoutSource($payout->gateway)?->isPaidStatus($payout->status) ?? false;
     }
 
     private function record(PayoutSource $source, GatewayPayout $payout, Carbon $bookDate, ?Carbon $bankCreditedOn, ?int $adminUserId, bool $throwUnrecordable): bool

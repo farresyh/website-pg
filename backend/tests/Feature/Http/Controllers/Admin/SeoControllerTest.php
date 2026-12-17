@@ -5,6 +5,7 @@ namespace Tests\Feature\Http\Controllers\Admin;
 use App\Models\AdminUser;
 use App\Models\Affiliate;
 use App\Models\Game;
+use App\Models\GameContent;
 use App\Models\Redirect;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -35,11 +36,15 @@ class SeoControllerTest extends TestCase
 
     private function tracked(string $slug, string $status): Game
     {
-        return $this->game($slug, match ($status) {
-            'published' => ['content_summary' => 'Ringkasan', 'content_published_at' => '2026-11-12 03:00:00'],
-            'draft' => ['content_summary' => 'Ringkasan'],
-            default => [],
-        });
+        $game = $this->game($slug);
+        if ($status !== 'empty') {
+            GameContent::query()->create([
+                'game_id' => $game->id, 'locale' => 'ms', 'summary' => 'Ringkasan',
+                'published_at' => $status === 'published' ? '2026-11-12 03:00:00' : null,
+            ]);
+        }
+
+        return $game;
     }
 
     // ADR-140 decision 8: one status (empty, draft, published) over the "tracked"
@@ -58,9 +63,8 @@ class SeoControllerTest extends TestCase
 
         $response->assertOk();
         $this->assertSame(3, $response->json('games.total'));
-        $this->assertSame(1, $response->json('games.published'));
-        $this->assertSame(1, $response->json('games.draft'));
-        $this->assertSame(1, $response->json('games.empty'));
+        $response->assertJsonPath('games.by_locale.0', ['locale' => 'ms', 'regions' => 'Malaysia', 'published' => 1, 'draft' => 1, 'empty' => 1]);
+        $response->assertJsonPath('games.by_locale.1', ['locale' => 'en', 'regions' => 'Singapore, the Philippines', 'published' => 0, 'draft' => 0, 'empty' => 3]);
     }
 
     public function test_overview_asks_for_content_not_for_the_seo_overrides(): void
@@ -72,9 +76,10 @@ class SeoControllerTest extends TestCase
 
         $recommendations = $this->getJson('/api/seo/overview')->assertOk()->json('recommendations');
 
-        $this->assertCount(1, $recommendations);
-        $this->assertSame('/admin/seo/games?filter=empty', $recommendations[0]['link']);
-        $this->assertStringContainsString('no page content', $recommendations[0]['message']);
+        $this->assertCount(2, $recommendations);
+        $this->assertSame(['warning', '/admin/seo/games?filter=ms:empty'], [$recommendations[0]['severity'], $recommendations[0]['link']]);
+        $this->assertStringContainsString('no page content for Malaysia', $recommendations[0]['message']);
+        $this->assertSame(['info', '/admin/seo/games?filter=en:empty'], [$recommendations[1]['severity'], $recommendations[1]['link']]);
         $this->assertStringNotContainsString('SEO title', $recommendations[0]['message']);
     }
 
@@ -82,7 +87,8 @@ class SeoControllerTest extends TestCase
     {
         $this->actingAsSuperAdmin();
         $this->primaryAffiliate();
-        $this->tracked('published-game', 'published');
+        $game = $this->tracked('published-game', 'published');
+        GameContent::query()->create(['game_id' => $game->id, 'locale' => 'en', 'summary' => 'Summary', 'published_at' => '2026-12-18 03:00:00']);
 
         $this->getJson('/api/seo/overview')->assertOk()->assertJsonPath('recommendations', []);
     }

@@ -124,10 +124,13 @@ final class MembershipSubscriptionService
 
         // S4 — a different request, but a fresh pending attempt for this
         // member already has a live CHIP purchase: hand back that one
-        // rather than open a second the member could also pay.
+        // rather than open a second the member could also pay. Only one of the
+        // same region: an RM link is never handed to a subscribe from /sg
+        // (ADR-154 2026-12-17 pre-launch addendum, point 6).
         $recent = MembershipCheckoutAttempt::query()
             ->where('affiliate_id', $affiliateId)
             ->where('email', $email)
+            ->where('region', $region->value)
             ->where('status', MembershipCheckoutAttemptStatus::Pending->value)
             ->where('created_at', '>=', now()->subMinutes(self::DEDUP_WINDOW_MINUTES))
             ->latest('id')
@@ -204,10 +207,12 @@ final class MembershipSubscriptionService
             ->where('status', MembershipCheckoutAttemptStatus::Pending->value)
             ->where('region', '!=', $region->value)
             ->value('region');
-        $other = $active !== null && $active !== $region->value ? $active : $pending;
 
-        if ($other !== null) {
-            throw new MembershipAttemptClosedException('Your membership is in '.Region::from($other)->label().'. It can be renewed there, or here once it ends.');
+        if ($active !== null && $active !== $region->value) {
+            throw new MembershipAttemptClosedException('Your membership is in '.Region::from($active)->label().'. It can be renewed there, or here once it ends.');
+        }
+        if ($pending !== null) {
+            throw new MembershipAttemptClosedException('A membership payment in '.Region::from($pending)->label().' is still open. Finish it there, or try here again once it expires.');
         }
     }
 

@@ -20,17 +20,21 @@ use RuntimeException;
  * every run is idempotent.
  *
  * - HitPay keeps one rate from 06:00 SGT (= MYT) for its whole day, so a
- *   quote is valid from publication until the next 06:00, plus one run
- *   (`HANDOVER_MINUTES`) so the morning probe's own duration never leaves a
+ *   quote is valid from publication until the next 06:00, plus two runs
+ *   (`HANDOVER_MINUTES`) so the morning probe and one retry never leave a
  *   moment with no quote; the newer quote takes over the moment it is
  *   published (`FxQuote::current()` picks the latest `valid_from`).
  * - A source or buffer changed in Middleware is published on the next run.
- * - Probed on every run from 06:00 to 08:00 (HitPay's refresh may land late),
- *   once at 14:00 as a check, and on any run while the day has no quote.
+ * - Probed twice a day (ADR-154 2026-12-17 pre-launch addendum, point 3, on
+ *   HitPay's answer that once a day is enough): from 06:05, on every run until
+ *   the day has a quote, and once at 14:00 as a check. Each probe leaves an
+ *   unpaid charge at HitPay, so no other run probes.
  *   A new row is written only when the rate changed or the day has none.
  * - A HitPay rate more than 2% from open.er-api is not published. With
- *   open.er-api down it is published unless it moved more than 3% from the
- *   previous quote. Nothing published = that region's checkout is closed.
+ *   open.er-api down it is published unless it moved more than 3% from a
+ *   quote of the last 48 hours (point 2: an older one says nothing about
+ *   today, and comparing with it could close the region for good).
+ *   Nothing published = that region's checkout is closed.
  */
 final class FxQuotePublisher
 {
@@ -38,8 +42,13 @@ final class FxQuotePublisher
 
     private const PREVIOUS_MAX = 0.03;
 
-    /** One run of `fx-quote-publish` (every 15 minutes). */
-    private const HANDOVER_MINUTES = 15;
+    /** Two runs of `fx-quote-publish` (every 15 minutes, from :05): the morning probe and one retry. */
+    private const HANDOVER_MINUTES = 30;
+
+    /** HitPay refreshes at 06:00; the morning probe waits five minutes for it. */
+    private const MORNING_PROBE_MINUTE = 6 * 60 + 5;
+
+    private const PREVIOUS_FRESH_HOURS = 48;
 
     public function __construct(
         private readonly CurrencyRateService $rates,
@@ -71,18 +80,17 @@ final class FxQuotePublisher
         $current = FxQuote::current($currency, $now);
         $hasToday = $current !== null && $current->valid_from->greaterThanOrEqualTo($dayStart);
         $minute = $now->hour * 60 + $now->minute;
-        $morning = $minute >= 6 * 60 && $minute < 8 * 60;
         $midday = $minute >= 14 * 60 && $minute < 14 * 60 + 15;
 
         $settingChanged = $hasToday && ($current->source !== $setting->quote_source || $current->buffer_bps !== $setting->buffer_bps);
 
-        if ($hasToday && ! $morning && ! $midday && ! $settingChanged) {
+        if ($hasToday ? ! $midday && ! $settingChanged : $minute >= 6 * 60 && $minute < self::MORNING_PROBE_MINUTE) {
             return;
         }
 
         $rate = $this->read($currency, $setting->quote_source);
         $check = $setting->quote_source === RegionSetting::SOURCE_HITPAY_PROBE ? $this->rates->liveRate('MYR', $currency) : null;
-        $this->guard($currency, $rate, $check);
+        $this->guard($currency, $rate, $check, $now);
 
         $changed = ! $hasToday || $settingChanged || ! self::same($current->local_per_myr, $rate);
         if ($changed) {
@@ -103,11 +111,11 @@ final class FxQuotePublisher
             }
         }
 
-        // Still yesterday's rate at the end of the morning on a weekday: HitPay may not have refreshed.
-        if ($minute >= 7 * 60 + 45 && $minute < 8 * 60 && $now->isWeekday()) {
+        // The day's first rate still equal to yesterday's on a weekday: HitPay may not have refreshed.
+        if (! $hasToday && $now->isWeekday()) {
             $yesterday = FxQuote::query()->where('currency', $currency)->where('valid_from', '<', $dayStart->utc())->orderByDesc('valid_from')->first();
             if ($yesterday !== null && self::same($yesterday->local_per_myr, $rate)) {
-                $this->alertOnce($currency, 'stale', $now, "{$currency} rate not refreshed", "HitPay's {$currency} rate is still {$rate}, the same as yesterday, at 07:45. It is published, since it is what HitPay settles at; check HitPay if it repeats.");
+                $this->alertOnce($currency, 'stale', $now, "{$currency} rate not refreshed", "HitPay's {$currency} rate is still {$rate}, the same as yesterday, at {$now->format('H:i')}. It is published, since it is what HitPay settles at; the 14:00 check publishes HitPay's refresh if it lands later.");
             }
         }
     }
@@ -128,7 +136,7 @@ final class FxQuotePublisher
         return $gateway->dailyRate($currency);
     }
 
-    private function guard(string $currency, string $rate, ?float $check): void
+    private function guard(string $currency, string $rate, ?float $check, CarbonImmutable $now): void
     {
         if ($check !== null) {
             if (abs((float) $rate / $check - 1) > self::CROSS_CHECK_MAX) {
@@ -138,7 +146,9 @@ final class FxQuotePublisher
             return;
         }
 
-        $previous = FxQuote::query()->where('currency', $currency)->orderByDesc('valid_from')->first();
+        $previous = FxQuote::query()->where('currency', $currency)
+            ->where('valid_from', '>=', $now->subHours(self::PREVIOUS_FRESH_HOURS)->utc())
+            ->orderByDesc('valid_from')->first();
         if ($previous !== null && abs((float) $rate / (float) $previous->local_per_myr - 1) > self::PREVIOUS_MAX) {
             throw new RuntimeException("{$currency} rate {$rate} moved more than 3% from the previous quote ({$previous->local_per_myr}) with no cross-check available.");
         }

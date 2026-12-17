@@ -28,41 +28,47 @@ class SeoController extends Controller
     {
         $affiliate = Affiliate::primary();
 
-        // ADR-140 decision 8: one status over the tracked games (active, not noindex),
-        // the set the sitemap lists. The per-game SEO overrides are exceptions and
-        // never count as "missing"; this replaces the old title/description/OG-image
-        // recommendations, which told the founder to fill what ADR-120 left blank.
-        $byStatus = Game::query()->tracked()
-            ->get(['id', 'content_summary', 'content_about', 'content_faq', 'content_published_at'])
-            ->countBy(fn (Game $game) => $game->contentStatus());
-        $published = $byStatus->get('published', 0);
-        $draft = $byStatus->get('draft', 0);
-        $empty = $byStatus->get('empty', 0);
-        $total = $published + $draft + $empty;
+        // ADR-140 decision 8 and its 2026-12-17 addendum: one status per locale over
+        // the tracked games (active, not noindex), the set the sitemap lists. The
+        // per-game SEO overrides are exceptions and never count as "missing".
+        $games = Game::query()->tracked()->with('contents')->get(['id']);
+        $total = $games->count();
         $redirectCount = Redirect::query()->where('affiliate_id', $affiliate->id)->count();
 
+        $byLocale = [];
         $recommendations = [];
-        if ($empty > 0) {
-            $recommendations[] = [
-                'severity' => 'warning',
-                'message' => "{$empty} active game(s) have no page content.",
-                'link' => '/admin/seo/games?filter=empty',
+        foreach (Region::locales() as $locale) {
+            $byStatus = $games->countBy(fn (Game $game) => $game->contentStatus($locale));
+            $regions = implode(', ', array_map(fn (Region $region) => $region->label(), Region::forLocale($locale)));
+            $row = [
+                'locale' => $locale,
+                'regions' => $regions,
+                'published' => $byStatus->get('published', 0),
+                'draft' => $byStatus->get('draft', 0),
+                'empty' => $byStatus->get('empty', 0),
             ];
-        }
-        if ($draft > 0) {
-            $recommendations[] = [
-                'severity' => 'info',
-                'message' => "{$draft} game(s) have a draft that is not published.",
-                'link' => '/admin/seo/games?filter=draft',
-            ];
+            $byLocale[] = $row;
+
+            if ($row['empty'] > 0) {
+                $recommendations[] = [
+                    'severity' => $locale === Region::MY->locale() ? 'warning' : 'info',
+                    'message' => "{$row['empty']} active game(s) have no page content for {$regions}.",
+                    'link' => "/admin/seo/games?filter={$locale}:empty",
+                ];
+            }
+            if ($row['draft'] > 0) {
+                $recommendations[] = [
+                    'severity' => 'info',
+                    'message' => "{$row['draft']} game(s) have a draft for {$regions} that is not published.",
+                    'link' => "/admin/seo/games?filter={$locale}:draft",
+                ];
+            }
         }
 
         return response()->json([
             'games' => [
                 'total' => $total,
-                'published' => $published,
-                'draft' => $draft,
-                'empty' => $empty,
+                'by_locale' => $byLocale,
             ],
             'redirects' => ['total' => $redirectCount],
             'sitemap_url' => '/sitemap.xml',

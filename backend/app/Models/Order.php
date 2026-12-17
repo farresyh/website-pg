@@ -379,11 +379,22 @@ class Order extends Model
      * the register and the orders workbook label it: a reseller's wallet,
      * a voucher that covered all of it, or the gateway it was paid on.
      */
+    /**
+     * The member quota this order debits, in the membership's own units. Like
+     * every charge column, `member_quota_minor` is null on a Malaysian order,
+     * whose units are its MYR book (ADR-154 2026-12-15 PR 5 addendum, point 7;
+     * 2026-12-17 pre-launch addendum, point 7: one reader, no fallback elsewhere).
+     */
+    public function memberQuotaDebitMinor(): ?int
+    {
+        return $this->member_quota_minor ?? $this->member_quota_sen;
+    }
+
     public function fundingSource(): ?string
     {
         return match (true) {
             $this->wallet_reseller_id !== null => 'reseller_wallet',
-            (int) $this->final_amount === 0 => 'voucher',
+            $this->isCoveredByVoucher() => 'voucher',
             default => $this->payment_gateway,
         };
     }

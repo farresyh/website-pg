@@ -7,6 +7,7 @@ use App\Models\FxQuote;
 use App\Models\MembershipCheckoutAttempt;
 use App\Models\Order;
 use App\Models\PaymentHandoff;
+use App\Services\Accounting\TransactionRegisterService;
 use App\Services\Notification\OrderPaymentReceiptMessage;
 use App\Services\Notification\OrderStatusCard;
 use App\Services\Order\CustomerOrderPayload;
@@ -210,5 +211,35 @@ class CustomerMoneyAndQrTest extends TestCase
         $this->assertNull($row['member_price_money']);
         $this->assertSame(['name', 'selling_price_money', 'member_price_money'], array_keys($row));
         $this->assertArrayNotHasKey('selling_price_money', RegionPrice::malaysia()->withMoney(['name' => 'x'], ['selling_price_sen']));
+    }
+
+    /** 2026-12-17 pre-launch addendum, point 4: centavos left to pay are not "covered by voucher", though they book as MYR 0. */
+    public function test_a_charge_left_in_local_units_is_not_covered_by_voucher_even_at_myr_zero(): void
+    {
+        $left = $this->sgOrder(['final_amount' => 0, 'selling_price' => 0, 'transaction_fee' => 0, 'voucher_discount' => 1000,
+            'region' => 'PH', 'currency' => 'PHP', 'channel_code' => 'gcash_a', 'charge_selling_minor' => 1505, 'charge_voucher_minor' => 1500,
+            'charge_fee_minor' => 0, 'charge_amount_minor' => 5]);
+        $covered = $this->sgOrder(['final_amount' => 0, 'charge_selling_minor' => 336, 'charge_voucher_minor' => 336, 'charge_fee_minor' => 0, 'charge_amount_minor' => 0]);
+        $malaysian = $this->sgOrder(['final_amount' => 0, 'region' => 'MY', 'currency' => 'MYR', 'charge_selling_minor' => null,
+            'charge_promo_minor' => null, 'charge_voucher_minor' => null, 'charge_fee_minor' => null, 'charge_amount_minor' => null]);
+
+        $this->assertFalse($left->isCoveredByVoucher());
+        $this->assertSame('hitpay', $left->fundingSource());
+        $this->assertTrue($covered->isCoveredByVoucher());
+        $this->assertSame('voucher', $covered->fundingSource());
+        $this->assertTrue($malaysian->isCoveredByVoucher());
+    }
+
+    /** 2026-12-17 pre-launch addendum, point 9: the accountant's register names a foreign order's charge beside its MYR book. */
+    public function test_the_register_names_a_foreign_orders_charge_beside_its_myr_book(): void
+    {
+        $this->sgOrder(['payment_status' => PaymentStatus::Paid->value, 'paid_at' => now(), 'order_number' => 'PG-SGREG']);
+        $this->sgOrder(['payment_status' => PaymentStatus::Paid->value, 'paid_at' => now(), 'order_number' => 'PG-MYREG', 'region' => 'MY', 'currency' => 'MYR',
+            'charge_selling_minor' => null, 'charge_promo_minor' => null, 'charge_voucher_minor' => null, 'charge_fee_minor' => null, 'charge_amount_minor' => null]);
+
+        $rows = collect(app(TransactionRegisterService::class)->rows(now()->subDay(), now()->addDay(), 'order'))->keyBy('reference');
+
+        $this->assertSame(['SGD', '3.36', 1081], [$rows['PG-SGREG']['currency'], $rows['PG-SGREG']['amount_foreign'], $rows['PG-SGREG']['charged_sen']]);
+        $this->assertSame(['MYR', null], [$rows['PG-MYREG']['currency'], $rows['PG-MYREG']['amount_foreign']]);
     }
 }

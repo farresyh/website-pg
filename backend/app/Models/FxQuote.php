@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\Region\Region;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 
@@ -27,10 +28,19 @@ class FxQuote extends Model
         ];
     }
 
-    /** The quote a price is computed with at $at: the latest one whose window holds it. */
+    /**
+     * The quote a price is computed with at $at: the latest one whose window
+     * holds it. None while the region's source is off: switching a region off
+     * in Middleware closes its checkout at once, not when the quote expires
+     * (ADR-154 2026-12-17 pre-launch addendum, point 1).
+     */
     public static function current(string $currency, CarbonInterface $at): ?self
     {
         $at = $at->toImmutable()->utc();
+        $region = Region::fromCurrency($currency);
+        if ($region !== null && RegionSetting::query()->whereKey($region->value)->value('quote_source') === RegionSetting::SOURCE_OFF) {
+            return null;
+        }
 
         return self::query()
             ->where('currency', $currency)

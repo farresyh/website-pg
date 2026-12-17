@@ -496,10 +496,11 @@ class TaskSchedule
             ->withoutOverlapping($overlap);
 
         // ADR-154 2026-12-13 quote addendum, decision 5: the SGD/PHP selling quote.
-        // Every 15 minutes (the minute marks are the same in MYT); each run decides
-        // whether to probe, so a missed run is repaired by the next.
+        // Every 15 minutes from :05 (the minute marks are the same in MYT), so the
+        // morning probe lands at 06:05, after HitPay's 06:00 refresh (2026-12-17
+        // pre-launch addendum, point 3); each run decides whether to probe.
         $schedule->command('app:publish-fx-quotes')
-            ->cron('*/15 * * * *')
+            ->cron('5-59/15 * * * *')
             ->name('fx-quote-publish')
             ->withoutOverlapping($overlap);
 

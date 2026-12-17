@@ -6,7 +6,10 @@ import type { Currency } from "@/lib/money";
  * here. Mirrors the backend's `Region` (`path()`, `currency()`, `phoneCountry()`);
  * region.test.ts pins it.
  */
-export type RegionCode = "MY" | "SG" | "PH";
+/** Every region, the backend's `Region` cases; the API's enums read this list. */
+export const REGION_CODES = ["MY", "SG", "PH"] as const;
+
+export type RegionCode = (typeof REGION_CODES)[number];
 
 export const REGIONS: Record<RegionCode, { prefix: string; currency: Currency; phoneCountry: string; hreflang: string; label: string }> = {
   MY: { prefix: "", currency: "MYR", phoneCountry: "MY", hreflang: "en-MY", label: "Malaysia" },

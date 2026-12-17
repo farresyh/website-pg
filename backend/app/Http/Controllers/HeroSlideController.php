@@ -40,7 +40,7 @@ class HeroSlideController extends Controller
     /** ADR-014: same 60s TTL/invalidate-on-write discipline as CatalogController. */
     private const CACHE_TTL_SECONDS = 60;
 
-    public function __construct(private readonly StorefrontBrand $brand) {}
+    public function __construct(private readonly StorefrontBrand $brand, private readonly StorefrontRegion $region) {}
 
     public function index(): JsonResponse
     {
@@ -78,9 +78,7 @@ class HeroSlideController extends Controller
         );
 
         // ADR-154 2026-12-14 4c addendum, decision 3: money objects after the cache, in the request's region.
-        $region = app(StorefrontRegion::class);
-
-        return response()->json(array_map(fn (array $slide) => $region->withMoney($slide, ['price_from_sen']), $slides));
+        return response()->json(array_map(fn (array $slide) => $this->region->withMoney($slide, ['price_from_sen']), $slides));
     }
 
     /**
