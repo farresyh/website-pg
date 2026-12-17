@@ -4501,3 +4501,9 @@ The region is not counted as open until step 5: a first real payment in each cou
 ## 2026-12-18 — The home `<h1>` is visually hidden
 
 The founder found the home `<h1>` from release #1116 ("Top Up Game Murah di Malaysia" above the hero banner) out of place in the home design. It stays in the page with the same text and is now `sr-only`, so search engines and screen readers still read it (ADR-140 2026-12-18 addendum). No other change.
+
+## 2026-12-18 — Session close: SG payment verified, docs brought up to the launch
+
+**Step 5, Singapore.** The founder's trusted payer paid PG-1YEJHHVPARIU with PayNow at 17:13:57 UTC on 2026-12-17: 42 Diamonds on Mobile Legends Malaysia (the buyer's MLBB account is Malaysian, which is why an SG visitor buys the Malaysian game). HitPay's paid webhook arrived a second later (`payment_gateways.last_paid_webhook_at` 17:13:58), and the order was delivered at 17:14:21. The order charged S$1.02 + fee S$0.20 = S$1.22 at quote 2 (0.3117509812, HitPay probe) and booked RM3.27 + RM0.64 = RM3.91. HitPay's charge page shows `exchange_rate` 3.172131 (0.12% off the quote ÷ 1.01, inside the buffer), RM3.87 converted, fee RM0.64 and net RM3.23. The 4 sen between RM3.91 and RM3.87 is HitPay's 1% conversion, the FX line ADR-154 decision 15 expects; net RM3.23 is still above the package's MYR price of RM3.20. The settlement row and the FX line come with the first HitPay payout (§16 item 117).
+
+**Docs.** PRD §14, §15 and item 117 rewritten for the launch: SG and PH open on PekanGame, the three HitPay methods on, delivery 1–10 minutes, what is left (first PHP payment, first payout check). Middleware → Regions no longer says to keep the probe off until HitPay confirms it; HitPay confirmed on 2026-12-17.
