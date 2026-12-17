@@ -4460,4 +4460,10 @@ Prod checks:
 
 After: `config('services.indexnow.key')` returns the key, `pekangame.com/indexnow-key.txt` answers 200 with it (404 before), and Horizon is running. The key is public by design. Submissions start with the next content publish, game slug change or region change.
 
-**Founder, next:** the GA4 `region` dimension, Bing Webmaster Tools, SG/PH home SEO text (item 117).
+**The rest of the post-release tasks**, done in the founder's Chrome with the founder's go-ahead:
+- **GA4.** Custom dimension `Region` (scope Event, parameter `region`) on the PekanGame property, whose web stream is `https://pekangame.com`.
+- **Bing Webmaster Tools.** `https://pekangame.com/` imported from Search Console (the founder approved Bing's view-only GSC access). The URL-prefix property it came from has no sitemap, so `https://pekangame.com/sitemap.xml` was submitted in Bing directly ("Processing"). Google already has it on the domain property `sc-domain:pekangame.com` (submitted 7 Oct, read 17 Dec, Success, 45 pages).
+- **SG/PH home SEO text.** Admin → SEO → Region SEO Text, home title and description only; the game templates stay blank (English default). Prod `seo_region_texts` now holds:
+  - SG: "Game Top Up Singapore: MLBB, Valorant & More | {store_name}" / "Top up Mobile Legends diamonds, Valorant Points, Free Fire and PUBG UC in Singapore at {store_name}. Enter your ID, pay in SGD. No account needed."
+  - PH: the same with "Philippines" / "in the Philippines" and "PHP".
+  - The games named all have an SG/PH or global server listing. No payment method or delivery time is named.
