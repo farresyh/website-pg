@@ -3,9 +3,9 @@
 namespace App\Support;
 
 use App\Models\Affiliate;
-use App\Models\MembershipPlan;
 use App\Models\PlatformSettings;
 use App\Services\Joki\JokiCatalog;
+use App\Services\Membership\SellableMembershipPlans;
 use App\Services\PlayerCheck\PublicPlayerCheckService;
 use App\Services\Region\RegionalProduct;
 use App\Services\Reseller\PublicResellerPriceListService;
@@ -29,7 +29,8 @@ use App\Services\Reseller\PublicResellerPriceListService;
  * another brand never names the primary).
  * Each also asks the request's region (ADR-154 2026-12-16 PR 7 addendum,
  * points 7–8): Joki, Night Market and the price list are Malaysia's, and
- * Membership shows where a plan is priced in the region's currency.
+ * Membership shows where a plan is sold in the region's currency: priced there
+ * and payable by a method offered on Membership (`SellableMembershipPlans`).
  * `BrandCapabilitiesTest` holds every flag equal to its endpoint.
  */
 final readonly class BrandCapabilities
@@ -39,6 +40,7 @@ final readonly class BrandCapabilities
         private PublicResellerPriceListService $priceList,
         private JokiCatalog $joki,
         private StorefrontRegion $region,
+        private SellableMembershipPlans $membershipPlans,
     ) {}
 
     /** @return array{membership: bool, joki: bool, night_market: bool, price_list: bool, check_id: bool, pekanclip: bool} */
@@ -47,7 +49,7 @@ final readonly class BrandCapabilities
         $region = $this->region->region();
 
         return [
-            'membership' => $brand->membershipEnabledEffective() && MembershipPlan::pricedIn($region->currency())->isNotEmpty(),
+            'membership' => $brand->membershipEnabledEffective() && $this->membershipPlans->in($region->currency())->isNotEmpty(),
             'joki' => $brand->jokiEnabledEffective() && $region->sells(RegionalProduct::Joki) && $this->joki->calculator() !== null,
             // ADR-141 decision 3: the same gate as NightMarketController.
             'night_market' => $brand->nightMarketEnabledEffective() && $region->sells(RegionalProduct::NightMarket),

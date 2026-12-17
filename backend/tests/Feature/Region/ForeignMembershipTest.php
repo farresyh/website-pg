@@ -33,6 +33,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
+use Tests\Concerns\OffersMembershipPayment;
 use Tests\Support\ForeignCheckout;
 use Tests\TestCase;
 
@@ -45,6 +46,7 @@ use Tests\TestCase;
 class ForeignMembershipTest extends TestCase
 {
     use ForeignCheckout;
+    use OffersMembershipPayment;
     use RefreshDatabase;
 
     private MembershipPlan $plan;
@@ -287,6 +289,7 @@ class ForeignMembershipTest extends TestCase
         $me->assertJsonPath('order_history.0.final_amount_money.display', 'S$3.36');
 
         $this->assertSame([], preg_grep('/_sen$/', array_keys($me->json('membership'))));
+        $this->offerMembershipPayment();
         $offer = $this->getJson('/api/membership/offer')->assertOk();
         $tier2 = collect($offer->json('plans'))->firstWhere('id', $member->membership_plan_id);
         $this->assertSame([], preg_grep('/_sen$/', array_keys($tier2)));
@@ -324,6 +327,7 @@ class ForeignMembershipTest extends TestCase
     public function test_a_foreign_orders_membership_promo_is_in_its_currency(): void
     {
         $quote = $this->quote('SGD', self::SGD_PER_MYR);
+        $this->sgdMethod();
         $price = RegionPrice::at(Region::SG, now());
         $order = Order::factory()->create([
             'region' => 'SG', 'currency' => 'SGD', 'fx_quote_id' => $quote->id,

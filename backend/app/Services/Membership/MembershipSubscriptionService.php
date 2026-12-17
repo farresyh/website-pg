@@ -49,6 +49,7 @@ final class MembershipSubscriptionService
         private readonly CheckoutTotalService $totals,
         private readonly MembershipFeeService $membershipFees,
         private readonly StorefrontBrand $storefrontBrand,
+        private readonly SellableMembershipPlans $sellable,
     ) {}
 
     /**
@@ -225,11 +226,8 @@ final class MembershipSubscriptionService
             return null;
         }
 
-        // Only a method whose order limit takes this fee (ADR-022 2026-12-11 PayLater addendum, decision 8).
-        return PaymentMethod::query()
-            ->offered(PaymentSurface::Membership, $currency)
-            ->pluck('channel_code')
-            ->filter(fn (string $channelCode) => $this->fees->resolve($channelCode, PaymentSurface::Membership, $currency)->allowsAmount($fee))
+        // The same channels that decide whether the plan is sold here (ADR-154 2026-12-17 addendum, sold in).
+        return $this->sellable->payableChannels($plan, $currency)
             ->map(fn (string $channelCode) => $this->chargeMinor($fee, $channelCode, $currency))
             ->min() ?? $fee;
     }

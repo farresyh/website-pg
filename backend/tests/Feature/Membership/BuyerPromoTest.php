@@ -23,12 +23,14 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Mail\Markdown;
 use Illuminate\Support\Facades\Queue;
+use Tests\Concerns\OffersMembershipPayment;
 use Tests\Concerns\ReadsCustomerPhone;
 use Tests\TestCase;
 
 /** ADR-055 2026-12-08 addendum (PRD §16 item 150): Membership and Night Market shown to a Standard-price buyer. */
 class BuyerPromoTest extends TestCase
 {
+    use OffersMembershipPayment;
     use ReadsCustomerPhone;
     use RefreshDatabase;
 
@@ -39,6 +41,7 @@ class BuyerPromoTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->offerMembershipPayment();
 
         // Tuesday 10:00 Malaysia: Night Market closed, opens Friday 20:00.
         $this->travelTo(CarbonImmutable::parse('2026-12-08 10:00:00', 'Asia/Kuala_Lumpur'));

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\PaymentMethod;
-use App\Services\Cache\NextRevalidation;
 use App\Services\Payment\PaymentSurface;
 use App\Services\Region\Region;
 use App\Support\StorefrontRegion;
@@ -95,6 +94,9 @@ class PaymentMethodCatalogController extends Controller
                 Cache::forget(self::CACHE_KEY.'.'.$surface->value.'.'.$region->currency());
             }
         }
-        NextRevalidation::purge(); // ADR-071 PR2
+        // ADR-154 2026-12-17 addendum (sold in): a method's switches decide which
+        // plans are sold, so the membership lists and member prices go too.
+        // This also purges the storefront (ADR-071 PR2).
+        CatalogController::forgetPackagesCacheForMembership();
     }
 }
