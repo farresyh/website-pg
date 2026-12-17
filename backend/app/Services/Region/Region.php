@@ -102,7 +102,12 @@ enum Region: string
      */
     public function locale(): string
     {
-        return $this === self::MY ? 'ms' : 'en';
+        // Explicit per region (ADR-140 2026-12-17 addendum (2), decision 10):
+        // a new region must choose its language, not inherit English.
+        return match ($this) {
+            self::MY => 'ms',
+            self::SG, self::PH => 'en',
+        };
     }
 
     /** @return list<string> every content locale, Malaysia's first. */
@@ -120,6 +125,6 @@ enum Region: string
     /** @return list<self> the regions sold in another currency. */
     public static function foreign(): array
     {
-        return [self::SG, self::PH];
+        return array_values(array_filter(self::cases(), fn (self $region) => $region !== self::MY));
     }
 }

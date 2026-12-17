@@ -217,6 +217,13 @@ return [
      * on its 60s TTL. `revalidate_url` is the storefront origin +
      * `/api/revalidate`.
      */
+    // ADR-140 2026-12-17 addendum (2), decision 8: blank = off. The key is
+    // public by design (served at /indexnow-key.txt on the primary brand).
+    'indexnow' => [
+        'key' => env('INDEXNOW_KEY'),
+        'endpoint' => env('INDEXNOW_ENDPOINT', 'https://api.indexnow.org/indexnow'),
+    ],
+
     'next' => [
         'revalidate_url' => env('NEXT_REVALIDATE_URL'),
         'revalidate_secret' => env('NEXT_REVALIDATE_SECRET'),

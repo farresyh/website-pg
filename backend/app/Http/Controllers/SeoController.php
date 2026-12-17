@@ -16,6 +16,7 @@ use App\Support\StorefrontBrand;
 use App\Support\StorefrontRegion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -143,6 +144,19 @@ class SeoController extends Controller
      * default covers every bot automatically, including ones added to
      * `crawler_rules` later, with zero per-row duplication.
      */
+    /**
+     * ADR-140 2026-12-17 addendum (2), decision 8: the IndexNow key file's
+     * text, served by the storefront at `/indexnow-key.txt`. The primary
+     * brand only, the one whose pages `IndexNow::submit()` names.
+     */
+    public function indexNowKey(): Response
+    {
+        $key = config('services.indexnow.key');
+        abort_unless($this->brand->get()->is_primary && is_string($key) && $key !== '', 404);
+
+        return response($key, 200, ['Content-Type' => 'text/plain; charset=utf-8']);
+    }
+
     public function robots(): JsonResponse
     {
         // Crawler rules are platform-central (`CrawlerRule` is not
