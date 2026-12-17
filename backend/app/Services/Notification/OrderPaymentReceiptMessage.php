@@ -78,7 +78,7 @@ final class OrderPaymentReceiptMessage
             'data' => [
                 ...$branding,
                 // The inbox preview line (fourth addendum).
-                'preheader' => $order->final_amount === 0
+                'preheader' => $order->isCoveredByVoucher()
                     ? "Order {$order->order_number} is covered by your voucher. Thanks for your order."
                     : "{$total} paid for order {$order->order_number}. Thanks for your order.",
                 'orderNumber' => $order->order_number,
@@ -87,13 +87,13 @@ final class OrderPaymentReceiptMessage
                 'player' => self::markdown(($order->isLoginOrder() ? 'Login ' : 'Player ID ').$order->publicPlayerLabel()),
                 'lines' => array_map(fn (array $l) => [$l[0], $l[1] === null ? '' : $line($l[1])], self::amountLines($order, $receipt->after_failure)),
                 'total' => $total,
-                'opening' => $order->final_amount === 0
+                'opening' => $order->isCoveredByVoucher()
                     ? 'Your voucher covered this order in full.'
                     : "We've received your payment of **{$total}**.",
                 'reviewNote' => $receipt->after_failure
                     ? 'Your payment arrived after this order had already closed, so our team is reviewing it. The status page shows the latest, and we will contact you on WhatsApp.'
                     : null,
-                'method' => $order->final_amount === 0
+                'method' => $order->isCoveredByVoucher()
                     ? 'Voucher'
                     : (PaymentMethod::customerLabel($order->channel_code, $order->payment_method) ?? 'Online payment'),
                 'trackUrl' => $links ? BrandIdentity::orderStatusUrlAt($branding['storeUrl'], $order->order_number) : null,
