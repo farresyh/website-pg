@@ -38,13 +38,27 @@ const apiOrigin = process.env.NEXT_PUBLIC_API_URL
 // loosens dev/e2e, not the deployed policy.
 const isDev = process.env.NODE_ENV !== "production";
 
+/**
+ * ADR-047: the Reverb socket, from the env vars `src/lib/echo.ts` connects
+ * with. An `https://` source does not let Chrome open `wss://`, so without
+ * this Orders, Price Sync and Backups never received a push (2026-09-16 on).
+ * Same derivation as the storefront's `reverbOrigin()`.
+ */
+const reverbTls = (process.env.NEXT_PUBLIC_REVERB_SCHEME ?? "https") === "https";
+const reverbPort = process.env.NEXT_PUBLIC_REVERB_PORT;
+const socketOrigin = process.env.NEXT_PUBLIC_REVERB_HOST
+  ? `${reverbTls ? "wss" : "ws"}://${process.env.NEXT_PUBLIC_REVERB_HOST}${
+      reverbPort && reverbPort !== (reverbTls ? "443" : "80") ? `:${reverbPort}` : ""
+    }`
+  : null;
+
 const cspDirectives = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob: https://cdn.pekangame.space${apiOrigin ? ` ${apiOrigin}` : ""}`,
   "font-src 'self'",
-  `connect-src 'self'${apiOrigin ? ` ${apiOrigin}` : ""}`,
+  `connect-src 'self'${apiOrigin ? ` ${apiOrigin}` : ""}${socketOrigin ? ` ${socketOrigin}` : ""}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { buildCsp } from "./src/lib/csp";
+import { buildCsp, reverbOrigin } from "./src/lib/csp";
 
 /**
  * `next/image` refuses any remote host not listed here (HTTP 400 from
@@ -32,7 +32,7 @@ const isDev = process.env.NODE_ENV !== "production";
 
 // ADR-101 decision 8 + ADR-151 decision 3: the policy and its reasoning
 // live in src/lib/csp.ts, built from the tracking vendor registry.
-const cspDirectives = buildCsp({ isDev, apiOrigin });
+const cspDirectives = buildCsp({ isDev, apiOrigin, socketOrigin: reverbOrigin(process.env) });
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
