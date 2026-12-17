@@ -4241,3 +4241,33 @@ Tests added:
 - The files already over 500 lines are not split.
 
 **Gotcha.** A foreign quote in a test now needs its region's source switched on (`ForeignCheckout::quote()` does this), because `current()` reads none while off.
+
+## 2026-12-17 — Launch gates, and two read-only SEO/GEO audits
+
+**Launch gates moved today.**
+- **Plan prices abroad:** the founder entered all four in Admin → Membership → Prices abroad. Checked on prod: Pass Santai S$6.90 / S$335 and ₱119 / ₱5,500; Pass Sultan S$19.90 / S$605 and ₱349 / ₱10,000.
+- **Legal clauses:** the region clauses are approved by the founder and kept in a file the founder holds, outside the repo. They are not pasted into the admin legal pages yet. Claude in Chrome was not connected in this session, so the paste waits for the founder or the next session.
+- **#1107 and #1108:** merged to `staging`. CI was green on both, and the full backend suite passed locally (5,063 tests).
+
+**Two audits ran on `staging` `174aac34`, read-only, with live GET checks.**
+
+*GEO audit (LLM search).*
+
+Solid:
+- Every AI crawler tested gets HTTP 200 and the full server-rendered page: GPTBot, OAI-SearchBot, ChatGPT-User, PerplexityBot, ClaudeBot, Google-Extended and Bingbot.
+- Prices, delivery and payment methods are in the server HTML.
+- The Product, AggregateOffer, AggregateRating, FAQPage and Breadcrumb JSON-LD are all present.
+
+The finding that matters before a region opens: a game's published content is gated by brand only, not by region. `/sg` and `/ph` would show the Malay About and FAQ, including FAQ JSON-LD that names DuitNow, FPX and Touch 'n Go.
+
+*Technical SEO audit.*
+
+Solid:
+- Canonicals, redirects (www, http, trailing slash, `/my`), robots.txt, LCP image priority and local fonts.
+
+Verified live:
+- A missing game page answers 200 with `noindex`: a soft 404, because `notFound()` runs after `loading.tsx` streams.
+- The home title repeats the brand.
+- Malaysia's hreflang is `en-MY` on Malay pages.
+
+**Where the findings went.** Both audits are split into the next session's two PRs and the founder's admin edits, all listed in PRD §16 item 117. PR A is the English game content, with its scope still awaiting the founder. PR B is the SEO/GEO fixes.
