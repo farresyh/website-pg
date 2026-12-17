@@ -4498,3 +4498,7 @@ Checked on prod right after:
 - PH: capabilities `membership: true`; payment methods QR Ph and GCash; Pass Santai ₱119 and Pass Sultan ₱349; `/ph/membership` 200; 5 Diamonds at ₱7.00, member price ₱6.00.
 
 The region is not counted as open until step 5: a first real payment in each country, then the order, webhook, MYR fee and later settlement checked in the database.
+
+## 2026-12-18 — PayNow, QR Ph and GCash get their own marks
+
+The three methods opened for Singapore and the Philippines showed the neutral glyph, since the storefront had no mark for them. None of the three owners publishes a logo kit: ABS's PayNow page has only banners and linkage lockups, the BSP QR Ph page is gone, and GCash has no press kit. GCash's mark is the one in gcash.com's own header. PayNow's wordmark (PNG) and QR Ph's logo (SVG) were supplied by the founder. All three are matched by `method_key` in `PaymentIcons.tsx`, the one component every picker, the homepage and the footer use.
