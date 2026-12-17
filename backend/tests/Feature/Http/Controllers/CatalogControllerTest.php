@@ -111,7 +111,9 @@ class CatalogControllerTest extends TestCase
 
         $response->assertOk();
         // Platform Owner affiliate markup_pct=0 (ADR-013) — selling_price equals standard_selling_price in MVP.
-        $this->assertSame(300, $response->json()[0]['price_from_sen']);
+        $this->assertSame(300, $response->json()[0]['price_from_money']['minor']);
+        // PRD item 117: the old MYR key is gone, so no client can read MYR abroad.
+        $this->assertArrayNotHasKey('price_from_sen', $response->json()[0]);
     }
 
     public function test_index_price_from_is_null_when_no_active_packages_exist(): void
@@ -121,7 +123,7 @@ class CatalogControllerTest extends TestCase
         $response = $this->getJson('/api/catalog/games');
 
         $response->assertOk();
-        $this->assertNull($response->json()[0]['price_from_sen']);
+        $this->assertNull($response->json()[0]['price_from_money']);
     }
 
     public function test_show_returns_an_active_game_by_slug_with_seo_fields(): void
@@ -230,7 +232,7 @@ class CatalogControllerTest extends TestCase
         $packages = $response->json();
         $this->assertCount(1, $packages);
         $this->assertSame('50 Diamonds', $packages[0]['name']);
-        $this->assertSame(300, $packages[0]['selling_price_sen']);
+        $this->assertSame(300, $packages[0]['selling_price_money']['minor']);
         foreach (['cost_price', 'standard_selling_price', 'markup_percent', 'supplier_id', 'supplier_package_ref'] as $secretField) {
             $this->assertArrayNotHasKey($secretField, $packages[0]);
         }
@@ -283,7 +285,7 @@ class CatalogControllerTest extends TestCase
 
         $response->assertOk();
         // The standard price, not 300 + 10%.
-        $this->assertSame(300, $response->json()[0]['selling_price_sen']);
+        $this->assertSame(300, $response->json()[0]['selling_price_money']['minor']);
     }
 
     /**
@@ -319,12 +321,12 @@ class CatalogControllerTest extends TestCase
         // Brand: wholesale base round(1000 * 1.20) = 1200, + 10% margin = 1320.
         $this->getJson('/api/catalog/games/free-fire-global/packages', ['X-Storefront-Host' => 'shop.acme.com'])
             ->assertOk()
-            ->assertJsonPath('0.selling_price_sen', 1320);
+            ->assertJsonPath('0.selling_price_money.minor', 1320);
 
         // Primary storefront (no header): standard 1200, markup_pct 0 — unchanged.
         $this->getJson('/api/catalog/games/free-fire-global/packages')
             ->assertOk()
-            ->assertJsonPath('0.selling_price_sen', 1200);
+            ->assertJsonPath('0.selling_price_money.minor', 1200);
     }
 
     /**
@@ -354,7 +356,7 @@ class CatalogControllerTest extends TestCase
         $packages = $response->json();
         $this->assertCount(1, $packages);
         $this->assertSame($cheaper->id, $packages[0]['id']);
-        $this->assertSame(550, $packages[0]['selling_price_sen']);
+        $this->assertSame(550, $packages[0]['selling_price_money']['minor']);
     }
 
     /**
@@ -412,7 +414,7 @@ class CatalogControllerTest extends TestCase
         $packages = $response->json();
         $this->assertCount(1, $packages);
         $this->assertSame($cheaper->id, $packages[0]['id']);
-        $this->assertSame(550, $packages[0]['selling_price_sen']);
+        $this->assertSame(550, $packages[0]['selling_price_money']['minor']);
     }
 
     /**
@@ -535,7 +537,7 @@ class CatalogControllerTest extends TestCase
         $response = $this->getJson('/api/catalog/games/free-fire-global/packages');
 
         $response->assertOk();
-        $this->assertArrayNotHasKey('member_price_sen', $response->json()[0]);
+        $this->assertArrayNotHasKey('member_price_money', $response->json()[0]);
     }
 
     /**
@@ -560,7 +562,7 @@ class CatalogControllerTest extends TestCase
 
         $response->assertOk();
         // Tier 2 (seeded 80% discount): effective markup 15% * (1-0.8) = 3% -> round(1000 * 1.03) = 1030.
-        $this->assertSame(1030, $response->json()[0]['member_price_sen']);
+        $this->assertSame(1030, $response->json()[0]['member_price_money']['minor']);
     }
 
     /**
@@ -599,7 +601,7 @@ class CatalogControllerTest extends TestCase
 
         // Anonymous request still gets Tier 2's anchor, unaffected.
         $anonymous = $this->getJson('/api/catalog/games/free-fire-global/packages');
-        $anonymous->assertJsonPath('0.member_price_sen', 1030);
+        $anonymous->assertJsonPath('0.member_price_money.minor', 1030);
         $this->assertArrayNotHasKey('member_price_personalized', $anonymous->json()[0]);
 
         // The Tier 1 member's own request gets their real tier's price, flagged as personalized.
@@ -607,11 +609,11 @@ class CatalogControllerTest extends TestCase
             '/api/catalog/games/free-fire-global/packages',
             ['Authorization' => "Bearer {$token}"],
         );
-        $memberResponse->assertJsonPath('0.member_price_sen', 1075);
+        $memberResponse->assertJsonPath('0.member_price_money.minor', 1075);
         $memberResponse->assertJsonPath('0.member_price_personalized', true);
 
         // Re-querying anonymously afterward must still be Tier 2's anchor — no cache bleed between the two.
-        $this->getJson('/api/catalog/games/free-fire-global/packages')->assertJsonPath('0.member_price_sen', 1030);
+        $this->getJson('/api/catalog/games/free-fire-global/packages')->assertJsonPath('0.member_price_money.minor', 1030);
     }
 
     /**
@@ -642,25 +644,25 @@ class CatalogControllerTest extends TestCase
         };
 
         // 120 × 500 ÷ 1030 = 58.25 → 58 saved.
-        $this->getJson('/api/catalog/games/free-fire-global/packages')->assertJsonPath('0.member_price_sen', 1092);
+        $this->getJson('/api/catalog/games/free-fire-global/packages')->assertJsonPath('0.member_price_money.minor', 1092);
 
         $short = $member('short@example.com', 200); // 120 × 200 ÷ 1030 = 23.3 → 23
         $this->getJson('/api/catalog/games/free-fire-global/packages', ['Authorization' => "Bearer {$short}"])
-            ->assertJsonPath('0.member_price_sen', 1127)->assertJsonPath('0.member_price_personalized', true);
+            ->assertJsonPath('0.member_price_money.minor', 1127)->assertJsonPath('0.member_price_personalized', true);
 
         $empty = $member('empty@example.com', 0);
         $none = $this->getJson('/api/catalog/games/free-fire-global/packages', ['Authorization' => "Bearer {$empty}"])->json()[0];
-        $this->assertArrayNotHasKey('member_price_sen', $none);
+        $this->assertArrayNotHasKey('member_price_money', $none);
 
         $full = $member('full@example.com', 5000);
-        $this->getJson('/api/catalog/games/free-fire-global/packages', ['Authorization' => "Bearer {$full}"])->assertJsonPath('0.member_price_sen', 1030);
+        $this->getJson('/api/catalog/games/free-fire-global/packages', ['Authorization' => "Bearer {$full}"])->assertJsonPath('0.member_price_money.minor', 1030);
 
         // PR 7-prep B1: the catalog follows checkout's quota rule, so a membership
         // bought in another region shows no member price here (checkout gives none).
         $abroad = $member('abroad@example.com', 5000);
         Membership::query()->where('email', 'abroad@example.com')->update(['region' => 'SG']);
         $foreign = $this->getJson('/api/catalog/games/free-fire-global/packages', ['Authorization' => "Bearer {$abroad}"])->json()[0];
-        $this->assertArrayNotHasKey('member_price_sen', $foreign);
+        $this->assertArrayNotHasKey('member_price_money', $foreign);
     }
 
     /**
@@ -682,7 +684,7 @@ class CatalogControllerTest extends TestCase
         Sanctum::actingAs(AdminUser::factory()->create(['role' => 'super_admin']));
         $this->patchJson('/api/membership-plans/enabled', ['membership_enabled' => true])->assertOk();
 
-        $this->getJson('/api/catalog/games/free-fire-global/packages')->assertJsonPath('0.member_price_sen', 1030);
+        $this->getJson('/api/catalog/games/free-fire-global/packages')->assertJsonPath('0.member_price_money.minor', 1030);
 
         $tier2 = MembershipPlan::query()->orderByDesc('discount_percent')->first();
         $this->putJson("/api/membership-plans/{$tier2->id}", [
@@ -692,7 +694,7 @@ class CatalogControllerTest extends TestCase
         ])->assertOk();
 
         // Effective markup 15% * (1-0.9) = 1.5% -> round(1000 * 1.015) = 1015.
-        $this->getJson('/api/catalog/games/free-fire-global/packages')->assertJsonPath('0.member_price_sen', 1015);
+        $this->getJson('/api/catalog/games/free-fire-global/packages')->assertJsonPath('0.member_price_money.minor', 1015);
     }
 
     /**
@@ -710,12 +712,12 @@ class CatalogControllerTest extends TestCase
 
         Sanctum::actingAs(AdminUser::factory()->create(['role' => 'super_admin']));
         $this->patchJson('/api/membership-plans/enabled', ['membership_enabled' => true])->assertOk();
-        $this->getJson('/api/catalog/games/free-fire-global/packages')->assertJsonPath('0.member_price_sen', 1030);
+        $this->getJson('/api/catalog/games/free-fire-global/packages')->assertJsonPath('0.member_price_money.minor', 1030);
 
         $this->patchJson('/api/membership-plans/enabled', ['membership_enabled' => false])->assertOk();
 
         $response = $this->getJson('/api/catalog/games/free-fire-global/packages');
-        $this->assertArrayNotHasKey('member_price_sen', $response->json()[0]);
+        $this->assertArrayNotHasKey('member_price_money', $response->json()[0]);
     }
 
     /**
@@ -739,13 +741,13 @@ class CatalogControllerTest extends TestCase
 
         Sanctum::actingAs(AdminUser::factory()->create(['role' => 'super_admin']));
         $this->patchJson('/api/membership-plans/enabled', ['membership_enabled' => true])->assertOk();
-        $this->getJson('/api/catalog/games/free-fire-global/packages')->assertJsonPath('0.member_price_sen', 1030);
+        $this->getJson('/api/catalog/games/free-fire-global/packages')->assertJsonPath('0.member_price_money.minor', 1030);
 
         // Real admin edit: package markup 15% -> 10% (through the real endpoint, not the model directly).
         $this->patchJson("/api/packages/{$package->id}/markup", ['markup_percent' => 10])->assertOk();
 
         // Effective markup 10% * (1-0.8) = 2% -> round(1000 * 1.02) = 1020.
-        $this->getJson('/api/catalog/games/free-fire-global/packages')->assertJsonPath('0.member_price_sen', 1020);
+        $this->getJson('/api/catalog/games/free-fire-global/packages')->assertJsonPath('0.member_price_money.minor', 1020);
     }
 
     /**

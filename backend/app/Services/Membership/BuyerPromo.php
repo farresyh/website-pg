@@ -36,7 +36,7 @@ final class BuyerPromo
 
     /**
      * @return array{
-     *     membership: array{plan_name: string, fee_from_sen: int, member_price_sen: ?int, saving_sen: ?int, typical_saving_percent: ?float, fee_from_money: array<string, int|string>, member_price_money: ?array<string, int|string>, saving_money: ?array<string, int|string>}|null,
+     *     membership: array{plan_name: string, typical_saving_percent: ?float, fee_from_money: array<string, int|string>, member_price_money: ?array<string, int|string>, saving_money: ?array<string, int|string>}|null,
      *     night_market: array{open: bool, opens_at: ?string}|null,
      * }|null
      */
@@ -161,9 +161,6 @@ final class BuyerPromo
 
         return [
             'plan_name' => $top->name,
-            'fee_from_sen' => (int) $plans->min('fee_sen'),
-            'member_price_sen' => $memberPriceSen,
-            'saving_sen' => $saving,
             'typical_saving_percent' => $typical,
             'fee_from_money' => Money::json(new Charge($currency, (int) $plans->min(fn (MembershipPlan $plan) => $plan->priceIn($currency)['fee_minor']))),
             'member_price_money' => $memberLocal === null ? null : Money::json(new Charge($currency, $memberLocal)),

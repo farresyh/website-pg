@@ -46,6 +46,17 @@ class HeroSlideControllerTest extends TestCase
         $this->assertSame(['Active Slide'], collect($response->json())->pluck('title')->all());
     }
 
+    /** PRD item 117: a slide's price is a money object only; the MYR `price_from_sen` is gone. */
+    public function test_a_slide_price_is_a_money_object_only(): void
+    {
+        $this->make(['price_from_sen' => 990]);
+
+        $slide = $this->getJson('/api/catalog/hero-slides')->assertOk()->json('0');
+
+        $this->assertSame(['minor' => 990, 'currency' => 'MYR', 'display' => 'RM9.90'], $slide['price_from_money']);
+        $this->assertArrayNotHasKey('price_from_sen', $slide);
+    }
+
     public function test_index_excludes_a_slide_before_its_start_date(): void
     {
         $this->make(['title' => 'Future Slide', 'starts_at' => now()->addDay()]);

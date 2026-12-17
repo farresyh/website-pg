@@ -206,6 +206,9 @@ class CustomerMoneyAndQrTest extends TestCase
         $row = RegionPrice::malaysia()->withMoney(['selling_price_sen' => 1050, 'member_price_sen' => null, 'name' => 'x'], ['selling_price_sen', 'member_price_sen']);
 
         $this->assertSame(['minor' => 1050, 'currency' => 'MYR', 'display' => 'RM10.50'], $row['selling_price_money']);
-        $this->assertArrayNotHasKey('member_price_money', $row);
+        // A null price stays null under its new name; the MYR `*_sen` keys are gone (PRD item 117).
+        $this->assertNull($row['member_price_money']);
+        $this->assertSame(['name', 'selling_price_money', 'member_price_money'], array_keys($row));
+        $this->assertArrayNotHasKey('selling_price_money', RegionPrice::malaysia()->withMoney(['name' => 'x'], ['selling_price_sen']));
     }
 }

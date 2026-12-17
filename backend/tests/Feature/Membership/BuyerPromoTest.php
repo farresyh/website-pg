@@ -83,9 +83,6 @@ class BuyerPromoTest extends TestCase
         $this->assertSame([
             'membership' => [
                 'plan_name' => 'Pass Sultan',
-                'fee_from_sen' => 690,
-                'member_price_sen' => 2090,
-                'saving_sen' => 210,
                 'typical_saving_percent' => null,
                 // ADR-154 2026-12-16 PR 7 addendum, point 9: the same amounts in the order's currency.
                 'fee_from_money' => ['minor' => 690, 'currency' => 'MYR', 'display' => 'RM6.90'],
@@ -102,8 +99,8 @@ class BuyerPromoTest extends TestCase
 
         $member = $this->promo($this->order())['membership'];
 
-        $this->assertNull($member['saving_sen']);
-        $this->assertNull($member['member_price_sen']);
+        $this->assertNull($member['saving_money']);
+        $this->assertNull($member['member_price_money']);
         // The median package (the only one): 1 − 2090/2300.
         $this->assertSame(9.1, $member['typical_saving_percent']);
     }
@@ -113,7 +110,7 @@ class BuyerPromoTest extends TestCase
         // Paid 2300 − 150 = 2150; a member pays 2090, saving only 60.
         $member = $this->promo($this->order(['promo_discount_sen' => 150]))['membership'];
 
-        $this->assertNull($member['saving_sen']);
+        $this->assertNull($member['saving_money']);
         $this->assertNotNull($member['typical_saving_percent']);
     }
 
@@ -122,7 +119,7 @@ class BuyerPromoTest extends TestCase
         MembershipPlan::query()->where('name', 'Pass Sultan')->update(['quota_sen' => 1000]);
 
         // priceWithinQuota: 210 × 1000 / 2090 = 100 sen, under the threshold.
-        $this->assertNull($this->promo($this->order())['membership']['saving_sen']);
+        $this->assertNull($this->promo($this->order())['membership']['saving_money']);
     }
 
     public function test_night_market_reads_open_inside_its_window(): void
@@ -205,7 +202,7 @@ class BuyerPromoTest extends TestCase
 
     public function test_the_status_page_payload_carries_it_so_a_live_update_keeps_the_card(): void
     {
-        $this->assertSame(210, CustomerOrderPayload::for($this->order()->fresh())['buyer_promo']['membership']['saving_sen']);
+        $this->assertSame(210, CustomerOrderPayload::for($this->order()->fresh())['buyer_promo']['membership']['saving_money']['minor']);
         $this->assertNull(CustomerOrderPayload::for($this->order(['pricing_basis' => PricingBasis::Member])->fresh())['buyer_promo']);
     }
 

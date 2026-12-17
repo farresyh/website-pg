@@ -109,11 +109,11 @@ class PackageAvailabilityTest extends TestCase
         $this->pair();
 
         $this->atWib('22:00');
-        $before = collect($this->getJson('/api/catalog/games')->json())->firstWhere('slug', 'mlbb')['price_from_sen'];
+        $before = collect($this->getJson('/api/catalog/games')->json())->firstWhere('slug', 'mlbb')['price_from_money']['minor'];
 
         $this->atWib('23:50');
         $this->flushCatalogCache();
-        $during = collect($this->getJson('/api/catalog/games')->json())->firstWhere('slug', 'mlbb')['price_from_sen'];
+        $during = collect($this->getJson('/api/catalog/games')->json())->firstWhere('slug', 'mlbb')['price_from_money']['minor'];
 
         $this->assertGreaterThan($before, $during);
     }

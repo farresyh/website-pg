@@ -157,8 +157,11 @@ final readonly class RegionPrice
     }
 
     /**
-     * Beside every `*_sen` price in a public row, its `*_money` object, in
-     * this region's currency. Keys missing from the row are skipped.
+     * In place of every `*_sen` price in a public row, its `*_money` object,
+     * in this region's currency. Keys missing from the row are skipped; a null
+     * price stays null. The
+     * `*_sen` key goes: it is MYR even abroad, and no client reads it
+     * (ADR-154 PRD item 117, the catalog and hero contract step).
      *
      * @param  array<string, mixed>  $row
      * @param  list<string>  $senKeys
@@ -167,9 +170,12 @@ final readonly class RegionPrice
     public function withMoney(array $row, array $senKeys): array
     {
         foreach ($senKeys as $key) {
-            if (isset($row[$key]) && is_int($row[$key])) {
-                $row[substr($key, 0, -4).'_money'] = $this->money($row[$key]);
+            if (! array_key_exists($key, $row)) {
+                continue;
             }
+            // A null price (a game with no active package) stays null under its new name.
+            $row[substr($key, 0, -4).'_money'] = is_int($row[$key]) ? $this->money($row[$key]) : null;
+            unset($row[$key]);
         }
 
         return $row;

@@ -186,8 +186,8 @@ class MembershipSubscriptionControllerTest extends TestCase
         ], ['Authorization' => "Bearer {$token}"]);
 
         $response->assertCreated()
-            ->assertJsonPath('fee_sen', $tier->fee_sen)
-            ->assertJsonPath('total_charged_sen', $tier->fee_sen + 100); // flat fpx fee added on top
+            ->assertJsonPath('fee_money.minor', $tier->fee_sen)
+            ->assertJsonPath('total_charged_money.minor', $tier->fee_sen + 100); // flat fpx fee added on top
 
         $this->assertStringContainsString('gate.chip-in.asia', $response->json('checkout_url'));
 
@@ -283,7 +283,7 @@ class MembershipSubscriptionControllerTest extends TestCase
             'total_charged_sen' => 1, // ignored
         ], ['Authorization' => "Bearer {$token}"]);
 
-        $response->assertCreated()->assertJsonPath('fee_sen', $tier->fee_sen);
+        $response->assertCreated()->assertJsonPath('fee_money.minor', $tier->fee_sen);
         $this->assertSame($tier->fee_sen, MembershipCheckoutAttempt::query()->firstOrFail()->fee_sen);
     }
 
@@ -352,7 +352,7 @@ class MembershipSubscriptionControllerTest extends TestCase
         $response->assertJsonPath('current_plan_id', null);
         foreach ($response->json('plans') as $plan) {
             $this->assertSame('subscribe', $plan['relation']);
-            $this->assertArrayHasKey('quota_sen', $plan);
+            $this->assertArrayHasKey('quota_money', $plan);
             $this->assertArrayHasKey('id', $plan);
         }
     }
