@@ -100,6 +100,28 @@ class RegionCheckoutTest extends TestCase
         $this->assertSame($order->charge_fee_minor, $preview->transactionFeeMinor);
     }
 
+    /**
+     * 2026-12-17 pre-launch addendum, point 11: a quote published between the
+     * preview and paying is the price charged. No quote id comes from the
+     * client, so checkout prices at its own moment, never the preview's.
+     */
+    public function test_a_quote_published_after_the_preview_is_the_price_checkout_charges(): void
+    {
+        $this->quote('PHP', self::PHP_PER_MYR);
+        $gcash = new PaymentMethodFeeConfig(2.3, 0, FeeRounding::Down, currency: 'PHP');
+        $preview = $this->service()->previewTotal(costPriceSen: 900, standardSellingPriceSen: 1000, packageMarkupPercent: 0.0, affiliateMarkupPct: 0.0,
+            paymentFeeConfig: $gcash, membershipId: null, voucherCode: null, customerEmail: 'buyer@example.com', customerPhoneMsisdn: null, region: Region::PH);
+
+        $this->travel(1)->minutes();
+        $newer = $this->quote('PHP', '15.6000000000');
+        $order = $this->service()->initiate($this->request(['region' => Region::PH, 'paymentFeeConfig' => $gcash]), $this->gateway());
+
+        $this->assertSame(15600, $preview->sellingPriceMinor);
+        $this->assertSame($newer->id, $order->fx_quote_id);
+        $this->assertSame(RegionPrice::at(Region::PH, now())->convert(1000), $order->charge_selling_minor);
+        $this->assertGreaterThan($preview->sellingPriceMinor, $order->charge_selling_minor);
+    }
+
     public function test_a_payment_method_in_another_currency_cannot_price_the_order(): void
     {
         $this->quote('SGD', self::SGD_PER_MYR);
@@ -142,6 +164,11 @@ class RegionCheckoutTest extends TestCase
      * the MYR book is balanced to the sen, the fee is never negative, and
      * the profit moves by exactly the booked price's difference.
      */
+    /**
+     * Every basis a foreign order can be priced on (2026-12-17 pre-launch addendum,
+     * point 11): Night Market and Fixed (joki) are Malaysia's (`Region::sells()`),
+     * and a reseller wallet is never foreign (the test below).
+     */
     public function test_the_book_balances_for_every_charge(): void
     {
         mt_srand(1542);
@@ -153,9 +180,14 @@ class RegionCheckoutTest extends TestCase
         foreach ($regions as [$region, $quote]) {
             $price = RegionPrice::at($region, now());
 
-            for ($i = 0; $i < 500; $i++) {
+            for ($i = 0; $i < 600; $i++) {
                 $myrSen = mt_rand(50, 2_000_000);
-                $pricing = new PricingResolution($myrSen - 40, $myrSen, $myrSen, 30, 10, PricingBasis::Affiliate);
+                $basis = [PricingBasis::Standard, PricingBasis::Member, PricingBasis::Affiliate][$i % 3];
+                $affiliateProfit = $basis === PricingBasis::Affiliate ? 10 : 0;
+                $member = $basis === PricingBasis::Member;
+                $pricing = new PricingResolution($myrSen - 40, $member ? $myrSen + 50 : $myrSen, $myrSen, 40 - $affiliateProfit, $affiliateProfit, $basis,
+                    normalSellingPriceSen: $member ? $myrSen + 50 : null, membershipId: $member ? 7 : null, memberDiscountPercent: $member ? 50.0 : null,
+                    memberQuotaSen: $member ? $myrSen : null);
                 $selling = $price->convert($myrSen);
                 $voucher = mt_rand(0, 3) === 0 ? mt_rand(0, $selling) : 0;
                 $fee = mt_rand(0, 2_000);
@@ -170,7 +202,12 @@ class RegionCheckoutTest extends TestCase
                 $this->assertSame($booking->finalAmountSen, $booked->sellingPriceSen - $booking->voucherDiscountSen + $booking->transactionFeeSen);
                 $this->assertGreaterThanOrEqual(0, $booking->transactionFeeSen);
                 $this->assertSame($booked->sellingPriceSen, $booked->costPriceSen + $booked->platformProfitSen + $booked->affiliateProfitSen);
-                $this->assertSame(10, $booked->affiliateProfitSen);
+                // The buffer and the rounding are the platform's; the affiliate keeps its MYR, the cost does not move.
+                $this->assertSame($affiliateProfit, $booked->affiliateProfitSen);
+                $this->assertSame($myrSen - 40, $booked->costPriceSen);
+                $this->assertSame([$basis, $pricing->membershipId, $pricing->normalSellingPriceSen], [$booked->basis, $booked->membershipId, $booked->normalSellingPriceSen]);
+                // A member's quota debit is booked once, in the region's units, on this quote (PR 5 point 7).
+                $this->assertSame($member ? $price->convert($myrSen) : null, $booking->charge->memberQuotaMinor);
                 $this->assertSame($charge->finalAmount, $booking->charge->amountMinor);
                 $this->assertSame($quote->id, $booking->charge->fxQuoteId);
             }

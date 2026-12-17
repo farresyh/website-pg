@@ -169,12 +169,26 @@ final readonly class RegionPrice
      */
     public function withMoney(array $row, array $senKeys): array
     {
+        return self::renameToMoney($row, $senKeys, $this);
+    }
+
+    /**
+     * The one `*_sen` → `*_money` rule: each key present is replaced by its
+     * money object at `$price`, or by null when there is no price (a closed
+     * region, `StorefrontRegion::withMoney()`) or no amount (a game with no
+     * active package). A missing key stays missing.
+     *
+     * @param  array<string, mixed>  $row
+     * @param  list<string>  $senKeys
+     * @return array<string, mixed>
+     */
+    public static function renameToMoney(array $row, array $senKeys, ?self $price): array
+    {
         foreach ($senKeys as $key) {
             if (! array_key_exists($key, $row)) {
                 continue;
             }
-            // A null price (a game with no active package) stays null under its new name.
-            $row[substr($key, 0, -4).'_money'] = is_int($row[$key]) ? $this->money($row[$key]) : null;
+            $row[substr($key, 0, -4).'_money'] = $price !== null && is_int($row[$key]) ? $price->money($row[$key]) : null;
             unset($row[$key]);
         }
 

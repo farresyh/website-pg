@@ -23,6 +23,7 @@ use App\Services\Reseller\WalletEntryType;
 use App\Services\Reseller\WalletTopupAttemptStatus;
 use App\Services\Withdrawal\WithdrawalStatus;
 use App\Support\MalaysiaTime;
+use App\Support\Money;
 use Carbon\CarbonInterface;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Carbon;
@@ -161,7 +162,9 @@ final class TransactionRegisterService
                 'reference' => $order->order_number,
                 'description' => 'Order '.$order->order_number,
                 'supplier' => $order->supplier?->name,
-                'currency' => 'MYR',
+                // ADR-154 2026-12-17 pre-launch addendum, point 9: a foreign order names what the payer
+                // was charged, as a supplier transfer does; every *_sen column stays the MYR book.
+                'currency' => $order->expectedCharge()->currency,
                 'gross_sen' => $order->selling_price,
                 // ADR-083 2026-11-25 addendum, decision 10: what the customer was charged, and how it got there.
                 'voucher_applied_sen' => (int) $order->voucher_discount,
@@ -185,7 +188,7 @@ final class TransactionRegisterService
                 // ADR-134 decision 13: the rate that cost is at, market before ADR-134, landed after.
                 'cost_rate' => self::recognisedInPaidMonth($order) ? $order->cost_rate : null,
                 'net_sen' => self::recognisedInPaidMonth($order) ? (int) ($realizedProfitByOrderId[$order->id] ?? 0) : 0,
-                'amount_foreign' => null,
+                'amount_foreign' => $order->isForeign() ? Money::decimal($order->expectedCharge()) : null,
                 'status' => 'active',
                 // 2026-09-30 audit fix: a reseller wallet-paid order's
                 // `gross_sen` is spend from an *already-collected* wallet
