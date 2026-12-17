@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Middleware\UpdateRegionSettingRequest;
 use App\Models\FxQuote;
 use App\Models\RegionSetting;
+use App\Services\Cache\NextRevalidation;
 use App\Services\Region\Region;
 use Illuminate\Http\JsonResponse;
 
@@ -41,6 +42,10 @@ class RegionController extends Controller
     public function update(UpdateRegionSettingRequest $request, RegionSetting $region): JsonResponse
     {
         $region->update($request->validated());
+        if ($region->wasChanged('quote_source')) {
+            // Switched off: FxQuote::current() closes checkout at once; the storefront's cached prices follow.
+            NextRevalidation::purge();
+        }
 
         return $this->index();
     }
