@@ -99,16 +99,26 @@ async function loadVerdict(host: string, region: RegionCode): Promise<Verdict> {
   return SERVE;
 }
 
+function verdictKey(host: string, region: RegionCode): string {
+  const bare = host.toLowerCase().split(":")[0];
+  return PRIMARY_HOSTS.has(bare) ? `primary|${region}` : `${bare}|${region}`;
+}
+
+/**
+ * A page the cached list does not name may have been added since (a game
+ * switched on a second ago), so a 404 is decided on a list at most this old,
+ * loaded now if need be. It also caps the API calls a burst of junk paths can
+ * cause at one per host and region per window.
+ */
+const NOT_FOUND_LIST_MAX_AGE_MS = 2_000;
+
 function verdictFor(host: string, region: RegionCode, background: Background): Promise<Verdict> {
   // One cached answer per host and region. The primary storefront needed no
   // host check (ADR-078 decision 2); since ADR-140's 2026-12-17 addendum (2)
   // it asks anyway, for the served list, from the same stale-while-revalidate
   // cache, so a visitor waits only on an empty cache. All primary hostnames
   // share one entry. Strip any port (local dev sends `host:3001`).
-  const bare = host.toLowerCase().split(":")[0];
-  const key = PRIMARY_HOSTS.has(bare) ? `primary|${region}` : `${bare}|${region}`;
-
-  return verdicts.get(key, () => loadVerdict(host, region), background);
+  return verdicts.get(verdictKey(host, region), () => loadVerdict(host, region), background);
 }
 
 async function loadRedirectRules(previous = new Map<string, RedirectRule>()): Promise<Map<string, RedirectRule>> {
@@ -196,7 +206,10 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
   // retired slug still moves to its new page. In the visitor's region, so the
   // 404 page links back to the store they were in.
   if (verdict.kind === "ok" && verdict.served && !isServedPath(rest, verdict.served)) {
-    return NextResponse.rewrite(new URL("/_region-not-found", request.url), withRegion(request, region));
+    const recheck = await verdicts.current(verdictKey(host, region), () => loadVerdict(host, region), NOT_FOUND_LIST_MAX_AGE_MS);
+    if (recheck.kind === "ok" && recheck.served && !isServedPath(rest, recheck.served)) {
+      return NextResponse.rewrite(new URL("/_region-not-found", request.url), withRegion(request, region));
+    }
   }
 
   return region === "MY"

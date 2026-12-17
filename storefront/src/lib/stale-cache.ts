@@ -19,6 +19,12 @@ interface StaleCacheOptions {
 export interface StaleCache<T> {
   /** `background` keeps the refresh alive after the response has gone. */
   get(key: string, load: (previous?: T) => Promise<T>, background: (work: Promise<unknown>) => void): Promise<T>;
+  /**
+   * A value no older than `maxAgeMs`, waiting for a load when the cached one is
+   * older. For an answer that must not rest on a stale value (the proxy's 404,
+   * ADR-140 2026-12-17 addendum (2)); `maxAgeMs` bounds how often it loads.
+   */
+  current(key: string, load: (previous?: T) => Promise<T>, maxAgeMs: number): Promise<T>;
 }
 
 export function createStaleCache<T>({ freshMs, staleLimitMs, now = Date.now }: StaleCacheOptions): StaleCache<T> {
@@ -51,6 +57,13 @@ export function createStaleCache<T>({ freshMs, staleLimitMs, now = Date.now }: S
         background(refresh(key, load));
         return entry.value;
       }
+
+      return refresh(key, load);
+    },
+
+    async current(key, load, maxAgeMs) {
+      const entry = entries.get(key);
+      if (entry && now() - entry.at < maxAgeMs) return entry.value;
 
       return refresh(key, load);
     },

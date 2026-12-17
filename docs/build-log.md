@@ -4434,6 +4434,7 @@ Storefront:
 - A page's `notFound()` cannot send a 404 in Next 16 once the root `loading.tsx` streams, hence the proxy.
 - The primary's Malaysian pages used to skip the status call. They now share one stale-while-revalidate entry per region, so a visitor waits only on an empty cache.
 - Validator families don't cover every game: Valorant has none. So "other regions" groups by slug stem, e.g. `valorant-malaysia` ↔ `valorant-singapore`.
+- CI's Playwright caught a real bug. A game switched on in the admin answered 404 for up to the cache window, because the proxy's cached list predated it (`admin-login-topup` creates a game and opens it at once). A 404 is now decided only on a list no older than 2 s: `StaleCache.current()` reloads it if needed. That also caps junk-path load at one status call per host and region per 2 s. Reproduced locally: the full e2e suite fails without the fix and passes 16/16 with it.
 
 **Founder, after release.** These are listed in item 117:
 - set `INDEXNOW_KEY`;
