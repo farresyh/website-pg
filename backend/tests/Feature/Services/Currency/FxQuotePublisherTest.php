@@ -90,7 +90,7 @@ class FxQuotePublisherTest extends TestCase
     {
         $this->source('SG', 'hitpay_probe');
 
-        $this->assertTrue(app(FxQuotePublisher::class)->run($this->at('2026-12-14 06:00')));
+        $this->assertTrue(app(FxQuotePublisher::class)->run($this->at('2026-12-14 06:05')));
 
         $quote = FxQuote::query()->sole();
         $this->assertSame('SGD', $quote->currency);
@@ -98,15 +98,15 @@ class FxQuotePublisherTest extends TestCase
         $this->assertSame('hitpay_probe', $quote->source);
         $this->assertSame(50, $quote->buffer_bps);
         $this->assertSame('0.3108520000', $quote->cross_check_rate);
-        $this->assertTrue($quote->valid_from->equalTo($this->at('2026-12-14 06:00')));
-        // One run past HitPay's next day, so the handover never leaves a gap (PR 7-prep A3).
-        $this->assertTrue($quote->valid_until->equalTo($this->at('2026-12-15 06:15')));
+        $this->assertTrue($quote->valid_from->equalTo($this->at('2026-12-14 06:05')));
+        // Two runs past HitPay's next day: the morning probe and one retry never leave a gap (PR 7-prep A3, 2026-12-17 point 3).
+        $this->assertTrue($quote->valid_until->equalTo($this->at('2026-12-15 06:30')));
 
         Http::assertSent(fn (HttpRequest $r) => $r->method() === 'POST' && $r['currency'] === 'MYR' && $r['amount'] === '10.00'
             && $r['generate_qr'] === 'true' && $r['expires_after'] === '5 mins' && str_starts_with($r['reference_number'], 'FXPROBE-SGD-'));
         Http::assertSent(fn (HttpRequest $r) => $r->method() === 'DELETE' && $r->url() === self::HITPAY.'/probe-SGD');
         $this->assertSame($quote->id, FxQuote::current('SGD', $this->at('2026-12-14 23:59'))?->id);
-        $this->assertNull(FxQuote::current('SGD', $this->at('2026-12-15 06:15')));
+        $this->assertNull(FxQuote::current('SGD', $this->at('2026-12-15 06:30')));
     }
 
     /** PR 7-prep A3: from 06:00 until the morning run publishes, yesterday's quote still prices; the new one takes over at once. */
@@ -114,15 +114,29 @@ class FxQuotePublisherTest extends TestCase
     {
         $this->source('SG', 'hitpay_probe');
         $publisher = app(FxQuotePublisher::class);
-        $publisher->run($this->at('2026-12-14 06:00'));
+        $publisher->run($this->at('2026-12-14 06:05'));
         $yesterday = FxQuote::query()->sole();
 
-        $this->assertSame($yesterday->id, FxQuote::current('SGD', $this->at('2026-12-15 06:00:05'))?->id);
+        $this->assertSame($yesterday->id, FxQuote::current('SGD', $this->at('2026-12-15 06:05:05'))?->id);
 
         $this->hitpay['SGD'] = '0.3109000000';
-        $publisher->run($this->at('2026-12-15 06:00:10'));
+        $publisher->run($this->at('2026-12-15 06:05:10'));
 
-        $this->assertSame('0.3109000000', FxQuote::current('SGD', $this->at('2026-12-15 06:00:11'))->local_per_myr);
+        $this->assertSame('0.3109000000', FxQuote::current('SGD', $this->at('2026-12-15 06:05:11'))->local_per_myr);
+    }
+
+    /** 2026-12-17 point 3: HitPay refreshes at 06:00, so no probe runs before 06:05; yesterday's quote still prices. */
+    public function test_nothing_is_probed_between_six_and_five_past(): void
+    {
+        $this->source('SG', 'hitpay_probe');
+        $publisher = app(FxQuotePublisher::class);
+        $publisher->run($this->at('2026-12-14 06:05'));
+        Http::assertSentCount(3);
+
+        $publisher->run($this->at('2026-12-15 06:00'));
+
+        Http::assertSentCount(3);
+        $this->assertNotNull(FxQuote::current('SGD', $this->at('2026-12-15 06:00')));
     }
 
     /** PR 7-prep: a buffer changed in Middleware is published on the next run, not the next morning. */
@@ -130,7 +144,7 @@ class FxQuotePublisherTest extends TestCase
     {
         $this->source('SG', 'hitpay_probe');
         $publisher = app(FxQuotePublisher::class);
-        $publisher->run($this->at('2026-12-14 07:45'));
+        $publisher->run($this->at('2026-12-14 07:50'));
 
         RegionSetting::query()->whereKey('SG')->update(['buffer_bps' => 80]);
         $publisher->run($this->at('2026-12-14 10:00'));
@@ -138,20 +152,22 @@ class FxQuotePublisherTest extends TestCase
         $this->assertSame(80, FxQuote::current('SGD', $this->at('2026-12-14 10:01'))->buffer_bps);
     }
 
-    public function test_an_unchanged_rate_writes_no_second_row_and_a_changed_one_supersedes(): void
+    /** 2026-12-17 point 3: a day with a quote is probed only once more, at 14:00; an unchanged rate writes no row. */
+    public function test_a_day_with_a_quote_is_probed_only_at_the_1400_check(): void
     {
         $this->source('SG', 'hitpay_probe');
         $publisher = app(FxQuotePublisher::class);
 
-        $publisher->run($this->at('2026-12-14 06:00'));
-        $publisher->run($this->at('2026-12-14 06:15'));
+        $publisher->run($this->at('2026-12-14 06:05'));
+        foreach (['06:20', '06:35', '07:50', '10:05', '13:50', '14:20', '23:50'] as $time) {
+            $publisher->run($this->at("2026-12-14 {$time}"));
+        }
+        Http::assertSentCount(3); // create, cross-check, delete: one probe
+
+        $publisher->run($this->at('2026-12-14 14:05'));
+
+        Http::assertSentCount(6);
         $this->assertSame(1, FxQuote::query()->count());
-
-        $this->hitpay['SGD'] = '0.3109000000'; // HitPay's refresh landed after 06:00
-        $publisher->run($this->at('2026-12-14 06:30'));
-
-        $this->assertSame(2, FxQuote::query()->count());
-        $this->assertSame('0.3109000000', FxQuote::current('SGD', $this->at('2026-12-14 07:00'))->local_per_myr);
     }
 
     /** ADR-154 2026-12-14 4c addendum, decision 1: a new quote purges the storefront's cached prices; an unchanged one does not. */
@@ -162,8 +178,8 @@ class FxQuotePublisherTest extends TestCase
         $this->source('SG', 'hitpay_probe');
         $publisher = app(FxQuotePublisher::class);
 
-        $publisher->run($this->at('2026-12-14 06:00'));
-        $publisher->run($this->at('2026-12-14 06:15'));
+        $publisher->run($this->at('2026-12-14 06:05'));
+        $publisher->run($this->at('2026-12-14 14:05'));
 
         Queue::assertPushed(PurgeNextCatalogCache::class, 1);
     }
@@ -172,7 +188,7 @@ class FxQuotePublisherTest extends TestCase
     {
         $this->source('SG', 'hitpay_probe');
         $publisher = app(FxQuotePublisher::class);
-        $publisher->run($this->at('2026-12-14 07:45'));
+        $publisher->run($this->at('2026-12-14 07:50'));
         Http::assertSentCount(3); // create, cross-check, delete
 
         $publisher->run($this->at('2026-12-14 10:00'));
@@ -193,12 +209,12 @@ class FxQuotePublisherTest extends TestCase
     {
         $this->source('SG', 'hitpay_probe');
         $publisher = app(FxQuotePublisher::class);
-        $publisher->run($this->at('2026-12-14 06:00'));
+        $publisher->run($this->at('2026-12-14 06:05'));
 
         $this->hitpay['SGD'] = '0.3120000000';
-        $publisher->run($this->at('2026-12-14 14:00'));
+        $publisher->run($this->at('2026-12-14 14:05'));
 
-        $this->assertSame('0.3120000000', FxQuote::current('SGD', $this->at('2026-12-14 14:01'))->local_per_myr);
+        $this->assertSame('0.3120000000', FxQuote::current('SGD', $this->at('2026-12-14 14:06'))->local_per_myr);
         $this->alerter->shouldHaveReceived('alert')->once()->withArgs(fn ($context) => str_contains($context, 'changed during the day'));
     }
 
@@ -207,9 +223,9 @@ class FxQuotePublisherTest extends TestCase
         $this->source('SG', 'hitpay_probe');
         $this->openEr['SGD'] = 0.3200; // HitPay 2.9% below
 
-        $this->assertFalse(app(FxQuotePublisher::class)->run($this->at('2026-12-14 06:00')));
+        $this->assertFalse(app(FxQuotePublisher::class)->run($this->at('2026-12-14 06:05')));
 
-        $this->assertNull(FxQuote::current('SGD', $this->at('2026-12-14 06:00')));
+        $this->assertNull(FxQuote::current('SGD', $this->at('2026-12-14 06:05')));
         $this->alerter->shouldHaveReceived('alert')->once();
     }
 
@@ -218,7 +234,7 @@ class FxQuotePublisherTest extends TestCase
         $this->source('SG', 'hitpay_probe');
         $this->openEr = null;
 
-        $this->assertTrue(app(FxQuotePublisher::class)->run($this->at('2026-12-14 06:00')));
+        $this->assertTrue(app(FxQuotePublisher::class)->run($this->at('2026-12-14 06:05')));
 
         $this->assertNull(FxQuote::query()->sole()->cross_check_rate);
     }
@@ -227,14 +243,28 @@ class FxQuotePublisherTest extends TestCase
     {
         $this->source('SG', 'hitpay_probe');
         $publisher = app(FxQuotePublisher::class);
-        $publisher->run($this->at('2026-12-13 06:00'));
+        $publisher->run($this->at('2026-12-13 06:05'));
 
         $this->openEr = null;
         $this->hitpay['SGD'] = '0.3250000000'; // +4.6%
 
-        $this->assertFalse($publisher->run($this->at('2026-12-14 06:00')));
-        // Yesterday's quote covers only the handover run; then checkout closes.
-        $this->assertNull(FxQuote::current('SGD', $this->at('2026-12-14 06:15')));
+        $this->assertFalse($publisher->run($this->at('2026-12-14 06:05')));
+        // Yesterday's quote covers only the handover runs; then checkout closes.
+        $this->assertNull(FxQuote::current('SGD', $this->at('2026-12-14 06:30')));
+    }
+
+    /** 2026-12-17 point 2: a quote older than 48 hours says nothing about today, so a region off for weeks can reopen. */
+    public function test_with_open_er_down_a_quote_older_than_48_hours_does_not_block_publishing(): void
+    {
+        $this->source('SG', 'hitpay_probe');
+        $publisher = app(FxQuotePublisher::class);
+        $publisher->run($this->at('2026-11-20 06:05'));
+
+        $this->openEr = null;
+        $this->hitpay['SGD'] = '0.3250000000'; // +4.6% since
+
+        $this->assertTrue($publisher->run($this->at('2026-12-14 06:05')));
+        $this->assertSame('0.3250000000', FxQuote::current('SGD', $this->at('2026-12-14 06:06'))->local_per_myr);
     }
 
     public function test_a_failed_probe_fails_the_run_and_alerts_once_a_day(): void
@@ -243,20 +273,20 @@ class FxQuotePublisherTest extends TestCase
         $this->hitpayDown = true;
         $publisher = app(FxQuotePublisher::class);
 
-        $this->assertFalse($publisher->run($this->at('2026-12-14 06:00')));
-        $this->assertFalse($publisher->run($this->at('2026-12-14 06:15')));
+        $this->assertFalse($publisher->run($this->at('2026-12-14 06:05')));
+        $this->assertFalse($publisher->run($this->at('2026-12-14 06:20')));
 
         $this->assertSame(0, FxQuote::query()->count());
         $this->alerter->shouldHaveReceived('alert')->once();
     }
 
-    public function test_a_weekday_rate_still_equal_to_yesterdays_at_the_end_of_the_morning_alerts(): void
+    public function test_a_weekday_first_rate_still_equal_to_yesterdays_alerts(): void
     {
         $this->source('SG', 'hitpay_probe');
         $publisher = app(FxQuotePublisher::class);
-        $publisher->run($this->at('2026-12-14 06:00')); // Monday
+        $publisher->run($this->at('2026-12-14 06:05')); // Monday
 
-        $publisher->run($this->at('2026-12-15 07:45')); // Tuesday, same rate
+        $publisher->run($this->at('2026-12-15 06:05')); // Tuesday, same rate
 
         $this->assertSame(2, FxQuote::query()->count()); // published anyway: it is what HitPay settles at
         $this->alerter->shouldHaveReceived('alert')->once()->withArgs(fn ($context) => str_contains($context, 'not refreshed'));
@@ -266,7 +296,7 @@ class FxQuotePublisherTest extends TestCase
     {
         $this->source('PH', 'open_er_api');
 
-        $this->assertTrue(app(FxQuotePublisher::class)->run($this->at('2026-12-14 06:00')));
+        $this->assertTrue(app(FxQuotePublisher::class)->run($this->at('2026-12-14 06:05')));
 
         $quote = FxQuote::query()->sole();
         $this->assertSame('15.3632690000', $quote->local_per_myr);
