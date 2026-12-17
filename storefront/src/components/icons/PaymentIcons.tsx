@@ -15,7 +15,8 @@ import { Bank, Wallet } from "@phosphor-icons/react/dist/ssr";
  * e-wallet with no mark of its own gets a neutral glyph, never a
  * processor's artwork (the old lockup said "Pay with CHIP").
  */
-type Mark = { src: string; width: number; height: number; alt: string };
+/** `named`: a wordmark that already reads as the method's name, so no label goes beside it. */
+type Mark = { src: string; width: number; height: number; alt: string; named?: boolean };
 
 const MARKS: Record<"fpx" | "duitnow" | "card" | "tng" | "grab" | "boost" | "paynow" | "qrph" | "gcash", Mark> = {
   fpx: { src: "/images/payments/fpx.png", width: 1300, height: 710, alt: "FPX: Pay with Online Banking" },
@@ -24,8 +25,8 @@ const MARKS: Record<"fpx" | "duitnow" | "card" | "tng" | "grab" | "boost" | "pay
   tng: { src: "/images/payments/tng.webp", width: 240, height: 240, alt: "Touch 'n Go eWallet" },
   grab: { src: "/images/payments/grabpay.svg", width: 94, height: 84, alt: "GrabPay" },
   boost: { src: "/images/payments/boost.png", width: 240, height: 240, alt: "Boost" },
-  paynow: { src: "/images/payments/paynow.png", width: 2000, height: 382, alt: "PayNow" },
-  qrph: { src: "/images/payments/qrph.svg", width: 3000, height: 710, alt: "QR Ph" },
+  paynow: { src: "/images/payments/paynow.png", width: 2000, height: 382, alt: "PayNow", named: true },
+  qrph: { src: "/images/payments/qrph.svg", width: 3000, height: 710, alt: "QR Ph", named: true },
   gcash: { src: "/images/payments/gcash.svg", width: 72, height: 61, alt: "GCash" },
 };
 
@@ -50,6 +51,15 @@ const MARK_BY_CATEGORY: Record<string, Mark> = {
   card: MARKS.card,
 };
 
+function markFor(methodKey?: string | null, category?: string): Mark | null {
+  return MARK_BY_METHOD[methodKey ?? ""] ?? MARK_BY_CATEGORY[category ?? ""] ?? null;
+}
+
+/** Whether a method's mark already spells its name (a wordmark), so a label beside it would repeat it. */
+export function markShowsName(methodKey?: string | null, category?: string): boolean {
+  return markFor(methodKey, category)?.named === true;
+}
+
 export function PaymentChannelIcon({
   methodKey,
   category,
@@ -59,7 +69,7 @@ export function PaymentChannelIcon({
   category?: string;
   className?: string;
 }) {
-  const mark = MARK_BY_METHOD[methodKey ?? ""] ?? MARK_BY_CATEGORY[category ?? ""] ?? null;
+  const mark = markFor(methodKey, category);
 
   if (mark) {
     return (
