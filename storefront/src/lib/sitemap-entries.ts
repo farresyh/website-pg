@@ -32,6 +32,8 @@ export interface SitemapInput {
   checkIdSlugs: string[];
   /** ADR-126: /joki renders on this brand. */
   joki: boolean;
+  /** ADR-140 2026-12-17 addendum (2), decision 5: /membership renders here (`capabilities.membership`). */
+  membership?: boolean;
   /** The legal pages are indexed on the primary brand only (`legalPageRobots`). */
   legalPages: boolean;
   /** ADR-154 PR 7b addendum, point 9: the region these rows are for; the rest of the input is that region's. Default Malaysia. */
@@ -41,9 +43,11 @@ export interface SitemapInput {
 export interface SitemapEntry {
   url: string;
   lastModified?: Date;
+  /** hreflang → URL, when the same page exists in more than one region (decision 5). */
+  alternates?: { languages: Record<string, string> };
 }
 
-export function buildSitemapEntries({ origin, games, priceList, checkIdSlugs, joki, legalPages, region = "MY" }: SitemapInput): SitemapEntry[] {
+export function buildSitemapEntries({ origin, games, priceList, checkIdSlugs, joki, membership = false, legalPages, region = "MY" }: SitemapInput): SitemapEntry[] {
   const url = (path: string) => origin + regionHref(path, region);
   const entries: SitemapEntry[] = [
     { url: origin + REGIONS[region].prefix },
@@ -60,10 +64,45 @@ export function buildSitemapEntries({ origin, games, priceList, checkIdSlugs, jo
 
   if (joki) entries.push({ url: url("/joki") });
 
+  if (membership) entries.push({ url: url("/membership") });
+
   for (const game of indexableGames(games)) {
     const date = game.contentPublishedAt || game.addedAt;
     entries.push({ url: url(`/order/${game.slug}`), ...(date ? { lastModified: new Date(date) } : {}) });
   }
 
   return entries;
+}
+
+/**
+ * ADR-140 2026-12-17 addendum (2), decision 5: each region's rows, with the
+ * hreflang alternates of every page that exists in more than one region. The
+ * same rule as a page's own `<link rel="alternate">` (`hreflang()` in
+ * lib/seo.ts): `x-default` is Malaysia's page, at the root.
+ */
+export function withHreflang(origin: string, perRegion: { region: RegionCode; entries: SitemapEntry[] }[]): SitemapEntry[] {
+  const pathOf = (entry: SitemapEntry) => entry.url.slice(origin.length) || "/";
+  const restOf = (path: string, region: RegionCode) => path.slice(REGIONS[region].prefix.length) || "/";
+
+  const regionsByRest = new Map<string, RegionCode[]>();
+  for (const { region, entries } of perRegion) {
+    for (const entry of entries) {
+      const rest = restOf(pathOf(entry), region);
+      regionsByRest.set(rest, [...(regionsByRest.get(rest) ?? []), region]);
+    }
+  }
+
+  return perRegion.flatMap(({ region, entries }) =>
+    entries.map((entry) => {
+      const rest = restOf(pathOf(entry), region);
+      const regions = regionsByRest.get(rest) ?? [];
+      if (regions.length < 2) return entry;
+
+      const href = (r: RegionCode) => origin + (rest === "/" ? REGIONS[r].prefix || "" : regionHref(rest, r));
+      const languages: Record<string, string> = { "x-default": regions.includes("MY") ? href("MY") : href(regions[0]) };
+      for (const r of regions) languages[REGIONS[r].hreflang] = href(r);
+
+      return { ...entry, alternates: { languages } };
+    }),
+  );
 }

@@ -99,3 +99,17 @@ test("keys don't share values or loads", async () => {
   assert.equal(await cache.get("a", async () => "for a", run), "for a");
   assert.equal(await cache.get("b", async () => "for b", run), "for b");
 });
+
+// ADR-140 2026-12-17 addendum (2): the proxy's 404 never rests on an old list.
+test("current() waits for a new value once the cached one is older than asked", async () => {
+  const { cache, run, advance } = setup();
+  await cache.get("k", async () => "old", run);
+
+  advance(50);
+  assert.equal(await cache.current("k", async () => "new", 60), "old");
+
+  advance(20);
+  assert.equal(await cache.current("k", async () => "new", 60), "new");
+  // The refreshed value is what later readers get.
+  assert.equal(await cache.get("k", async () => "unused", run), "new");
+});

@@ -143,6 +143,19 @@ class SeoController extends Controller
      * default covers every bot automatically, including ones added to
      * `crawler_rules` later, with zero per-row duplication.
      */
+    /**
+     * ADR-140 2026-12-17 addendum (2), decision 8: the IndexNow key file's
+     * text (as JSON), served by the storefront at `/indexnow-key.txt`. The primary
+     * brand only, the one whose pages `IndexNow::submit()` names.
+     */
+    public function indexNowKey(): JsonResponse
+    {
+        $key = config('services.indexnow.key');
+        abort_unless($this->brand->get()->is_primary && is_string($key) && $key !== '', 404);
+
+        return response()->json(['key' => $key]);
+    }
+
     public function robots(): JsonResponse
     {
         // Crawler rules are platform-central (`CrawlerRule` is not

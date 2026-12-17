@@ -71,6 +71,7 @@ class RouteAccessTest extends TestCase
             'GET api/catalog/reseller-price-list',
             'GET api/catalog/reviews',
             'GET api/catalog/seo/faqs',
+            'GET api/catalog/seo/indexnow-key',
             'GET api/catalog/seo/redirects',
             'GET api/catalog/seo/robots',
             'GET api/catalog/seo/settings',

@@ -1,6 +1,6 @@
 # ADR-140: SEO meta strategy and per-game content — one meta rule per page type, a structured primary-only "About this game", and the one status that tracks it
 
-> **Standing (2026-12-17):** In force; revises ADR-120 decisions 5 and 6, ADR-043 decision 22 and ADR-029 decision 1. The **2026-11-22 addendum** keeps another brand from naming the primary: legal pages are noindex off the primary brand. The **2026-12-17 addendum** keeps game content per locale (`ms` for Malaysia, `en` for Singapore and the Philippines). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-17):** In force; the **2026-12-17 addendum (2)** sets PR B: SEO/GEO pushed for the primary brand in every region, a real 404 from the proxy, region-aware `llms.txt` and internal links; revises ADR-120 decisions 5 and 6, ADR-043 decision 22 and ADR-029 decision 1. The **2026-11-22 addendum** keeps another brand from naming the primary: legal pages are noindex off the primary brand. The **2026-12-17 addendum** keeps game content per locale (`ms` for Malaysia, `en` for Singapore and the Philippines). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted (design only). Grilled with the founder in three rounds (`/mattpocock-skills:grilling`, Q1–Q17) after a live audit of Search Console, the code and the public catalog API, then stress-tested against real code (the findings are decisions 5, 7, 8 and 11). Build: two PRs into `staging` (PR 1 meta strategy, PR 2 game content), one branch each, after the founder has read this file. PRD §16 item 178.
 
@@ -130,3 +130,56 @@ The PR 2 build notes above define `Game::scopeTracked()` as "active, not `no_ind
 - The contract migration drops `games.content_*` (and the model's fillable entries and casts) in the release after this one.
 - PR B reads the same `Region::locale()` for Malaysia's `<html lang>` and `hreflang`.
 - ADR-154 PR 7b-3 addendum point 6 ("the summary stays as the description abroad") is superseded: abroad the summary is the English one.
+
+### 2026-12-17 addendum (2) — PR B: SEO/GEO for the primary brand across regions
+
+**Context.** Two read-only audits on 2026-12-17 (GEO and technical SEO) were followed by a three-layer stress test (storefront, backend, analytics) and a Search Console read.
+
+Search Console:
+- It knows 56 pages: 16 indexed, 33 "Discovered – currently not indexed", and 3 "Crawled – currently not indexed".
+- Googlebot fetched 142 HTML pages in 70 days, about 2 a day, and 37% of those were the home page. Every response was 200, with an average of 461 ms.
+- Almost every game page Google did fetch was indexed. Free Fire Singapore was fetched five times and not indexed. It has no content of its own and is near-identical to Free Fire Malaysia.
+- There are 5 external links in total, and 3 of them come from our own brands.
+
+The block is crawl demand, which follows authority and links. It is not page quality. So the fix is links and content, not `noindex`; the founder rejected hiding the pages.
+
+**Decisions (founder, 2026-12-17).**
+
+1. **The SEO/GEO push is the primary brand's (PekanGame), in every region it sells in: MY now, SG and PH next, ID later.**
+   - Other owned brands and affiliates keep today's SEO: their own canonical origin (ADR-120), their own sitemap, and they stay indexable.
+   - Malaysia stays `lang="en"` / `en-MY`, because the storefront's interface is English. The Malay blocks carry `lang="ms"`. Translating the interface would be a separate project.
+2. **One gate for "primary only".**
+   - The public branding payload carries `company` (legal name, registration number, address, from `PlatformSettings::sellerBlock()`) for the primary brand and `null` for any other.
+   - The storefront's Organization JSON-LD and `llms.txt` company block render only when it is set. No new `isPrimary` checks.
+   - A change to the company fields purges the storefront, like the other public settings.
+3. **A real 404 is decided in `proxy.ts`, never in the page.** In Next 16 a page's `notFound()` runs after the root `loading.tsx` has started streaming, so it can only send 200 with `noindex`.
+   - The storefront-status verdict, already cached per host and region in the proxy, also carries what the brand serves in that region: its game slugs, its check-id slugs and its capabilities.
+   - The proxy answers 404 for a game, check-id or capability page outside that list, after SEO redirects.
+   - If the status API fails, the proxy falls back to serving the page (today's soft 404). The page's own `notFound()` stays as a second layer.
+4. **`llms.txt` follows the sitemap's region loop.** It has one section per region the brand sells in, with that region's currency, its prefixed URLs and its English or Malay summaries.
+   - On the primary brand it also carries a facts block: company, contact, "no account needed", automatic delivery with the time shown per game, and store-credit refunds with a link.
+   - Legal pages are listed on the primary only, matching the 2026-11-22 addendum.
+5. **Structured data and meta, per region.**
+   - Organization gains `legalName`, `identifier`, `address` and `contactPoint` on the primary.
+   - Offers gain `eligibleRegion` and `seller`.
+   - The game breadcrumb is Home (the region's root) → game. The category step is dropped, because there is no category page.
+   - `og:locale`, `og:site_name` and `og:type` come from the one canonical-metadata helper.
+   - The sitemap lists `/membership` wherever `capabilities.membership` is true, and every entry carries its hreflang alternates.
+6. **The home page has one visible `<h1>`:** the region's home SEO title without the brand. The hard-coded home SEO blurb moves to the region's SEO text in the admin, so no unprovable claim like "fastest" stays in code.
+7. **Internal links.** Every game page ends, after About and FAQ and before the footer, with:
+   - "Other regions": the same game family in the brand's other catalogs;
+   - "More games": the same category.
+   Both are server-rendered and in the region's catalog. The price list links every game.
+8. **IndexNow.** The backend pings IndexNow (Bing and others) when a game's content is published, a brand's regions change, or the catalog changes. The key file is served from the storefront root, for the primary brand only.
+9. **GA4 events carry a `region` parameter.** The founder registers it as a custom dimension in GA4.
+10. **A new region is one entry.**
+    - `Region::foreign()` is computed from `cases()`, and `Region::locale()` is an explicit `match`.
+    - The storefront's region-prefix pattern is built from `REGIONS`.
+    - Adding ID for SEO is then the enum entry and its configuration. Payment and FX for ID are separate work.
+
+**Not in PR B.**
+- `noindex` on thin variants, rejected: the cause is crawl demand.
+- "Request indexing", which the founder deferred.
+- SG/PH cookie consent and privacy wording, a legal decision before opening.
+- Bing Webmaster and the `/sg/` and `/ph/` Search Console properties, which are dashboard tasks for the founder.
+- The 18 Malay content drafts: Claude drafts them after PR B and the founder reviews them.

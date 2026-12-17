@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { resolveGameMeta, resolveSiteMeta, truncateAtWord, type SeoTextSettings } from "./seo-meta.ts";
+import { homeHeading, resolveGameMeta, resolveSiteMeta, truncateAtWord, type SeoTextSettings } from "./seo-meta.ts";
 import { pageMeta } from "./page-meta.ts";
 
 const EMPTY: SeoTextSettings = {
@@ -85,4 +85,12 @@ test("the region's own template renders {country}; a blank region falls to the E
   const sg = resolveGameMeta({ name: "ML", seoTitle: null, seoDescription: null }, { ...EMPTY, meta_title_template: "{game_name} in {country}" }, "PekanGame", "PH");
   assert.equal(sg.title, "ML in the Philippines");
   assert.deepEqual(resolveSiteMeta(EMPTY, "PekanGame", "SG"), pageMeta("home", "PekanGame", "SG"));
+});
+
+// ADR-140 2026-12-17 addendum (2), decision 6.
+test("the home heading is the title without the brand", () => {
+  assert.equal(homeHeading("Top Up Game Murah di Malaysia | PekanGame", "PekanGame"), "Top Up Game Murah di Malaysia");
+  assert.equal(homeHeading("PekanGame – Game Top-Up in Singapore", "PekanGame"), "Game Top-Up in Singapore");
+  assert.equal(homeHeading("Game Top-Up at PekanGame", "PekanGame"), "Game Top-Up at PekanGame");
+  assert.equal(homeHeading("PekanGame", "PekanGame"), "PekanGame");
 });

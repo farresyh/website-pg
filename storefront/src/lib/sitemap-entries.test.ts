@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildSitemapEntries } from "./sitemap-entries.ts";
+import { buildSitemapEntries, withHreflang } from "./sitemap-entries.ts";
 import { indexableGames } from "./indexable-games.ts";
 
 // ADR-140 decision 4: an honest sitemap. A page's `lastmod` is only sent when
@@ -82,4 +82,28 @@ test("another brand's sitemap leaves out the legal pages", () => {
 test("a region's rows carry its prefix (ADR-154 PR 7b, point 9)", () => {
   const rows = buildSitemapEntries({ origin: "https://pekangame.com", games: [{ slug: "mlbb", addedAt: "", noIndex: false }], priceList: false, checkIdSlugs: [], joki: false, legalPages: false, region: "SG" });
   assert.deepEqual(rows.map((r) => r.url), ["https://pekangame.com/sg", "https://pekangame.com/sg/track-order", "https://pekangame.com/sg/order/mlbb"]);
+});
+
+// ADR-140 2026-12-17 addendum (2), decision 5.
+test("membership is listed only where the brand offers it", () => {
+  assert.equal(buildSitemapEntries(base).some((e) => e.url.endsWith("/membership")), false);
+  assert.equal(buildSitemapEntries({ ...base, membership: true }).some((e) => e.url === `${ORIGIN}/membership`), true);
+});
+
+test("a page in several regions names each, a region-only page names none", () => {
+  const games = (slugs: string[]) => slugs.map((slug) => ({ slug, addedAt: "", noIndex: false }));
+  const entries = withHreflang(ORIGIN, [
+    { region: "MY", entries: buildSitemapEntries({ ...base, games: games(["pubg-mobile-global", "free-fire-malaysia"]) }) },
+    { region: "SG", entries: buildSitemapEntries({ ...base, region: "SG", legalPages: false, games: games(["pubg-mobile-global", "free-fire-singapore"]) }) },
+  ]);
+
+  const pubgSg = entries.find((e) => e.url === `${ORIGIN}/sg/order/pubg-mobile-global`);
+  assert.deepEqual(pubgSg?.alternates?.languages, {
+    "x-default": `${ORIGIN}/order/pubg-mobile-global`,
+    "en-MY": `${ORIGIN}/order/pubg-mobile-global`,
+    "en-SG": `${ORIGIN}/sg/order/pubg-mobile-global`,
+  });
+  assert.deepEqual(entries.find((e) => e.url === ORIGIN)?.alternates?.languages, { "x-default": ORIGIN, "en-MY": ORIGIN, "en-SG": `${ORIGIN}/sg` });
+  assert.equal(entries.find((e) => e.url.endsWith("/free-fire-malaysia"))?.alternates, undefined);
+  assert.equal(entries.find((e) => e.url.endsWith("/terms"))?.alternates, undefined);
 });

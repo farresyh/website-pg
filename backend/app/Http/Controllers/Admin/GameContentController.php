@@ -8,6 +8,7 @@ use App\Http\Controllers\GameController;
 use App\Http\Requests\Seo\UpdateGameContentRequest;
 use App\Models\Game;
 use App\Models\GameContent;
+use App\Services\Seo\IndexNow;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Validation\ValidationException;
 
@@ -43,7 +44,13 @@ class GameContentController extends Controller
             $content->published_at = now();
         }
 
+        // What a crawler sees changes only when published_at moved or the set
+        // was taken down (ADR-140 2026-12-17 addendum (2), decision 8).
+        $visibleChange = $content->isDirty('published_at');
         $content->save();
+        if ($visibleChange) {
+            IndexNow::submit(['/order/'.$game->slug]);
+        }
 
         // Same purge as GameSeoController::update: the catalog index (every brand
         // and region) and the storefront's Next cache show the summary.

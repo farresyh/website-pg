@@ -23,9 +23,17 @@ class Adr140DropDeadSeoColumnsTest extends TestCase
         }
     }
 
+    /** ADR-140 2026-12-17 addendum, decision 1: the content lives in `game_contents` now. */
+    public function test_the_old_content_columns_are_gone_from_games(): void
+    {
+        foreach (['content_summary', 'content_about', 'content_faq', 'content_published_at'] as $column) {
+            $this->assertFalse(Schema::hasColumn('games', $column), $column);
+        }
+    }
+
     public function test_the_game_seo_columns_that_are_used_remain(): void
     {
-        foreach (['seo_title', 'seo_description', 'seo_og_image', 'schema_brand', 'schema_category', 'no_index', 'content_summary', 'content_about', 'content_faq', 'content_published_at'] as $column) {
+        foreach (['seo_title', 'seo_description', 'seo_og_image', 'schema_brand', 'schema_category', 'no_index'] as $column) {
             $this->assertTrue(Schema::hasColumn('games', $column), $column);
         }
     }

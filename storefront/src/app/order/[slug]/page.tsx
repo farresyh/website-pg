@@ -10,12 +10,15 @@ import ProductHeaderCard from "@/components/order/ProductHeaderCard";
 import GameFactLine from "@/components/order/GameFactLine";
 import GameReviewsSection from "@/components/order/GameReviewsSection";
 import GameAbout from "@/components/order/GameAbout";
-import { getGame, getGamePackages } from "@/lib/catalog";
+import RelatedGames from "@/components/order/RelatedGames";
+import { getGame, getGamePackages, listGames } from "@/lib/catalog";
+import { indexableGames } from "@/lib/indexable-games";
+import { relatedGames } from "@/lib/related-games";
 import { listPaymentChannels } from "@/lib/payment-methods";
 import { listPlans } from "@/lib/membership";
 import { getGameReviews } from "@/lib/review";
 import { getBranding } from "@/lib/branding";
-import { regionHref } from "@/lib/region";
+import { REGIONS, regionHref } from "@/lib/region";
 import { canonicalMetadata, getSeoSettings, jsonLdHtml } from "@/lib/seo";
 import { faqPageJsonLd } from "@/lib/faq-json-ld";
 import { resolveGameMeta } from "@/lib/seo-meta";
@@ -54,7 +57,7 @@ export default async function OrderPage({ params }: OrderPageProps) {
   // SSR variant (OrderForm re-fetches personalized once a membership
   // token is known). ADR-055 decision 7: plans server-side, not a
   // client round trip — `[]` when the membership kill switch is off.
-  const [game, settings, branding, packages, paymentChannels, membershipPlans, gameReviews] = await Promise.all([
+  const [game, settings, branding, packages, paymentChannels, membershipPlans, gameReviews, catalog] = await Promise.all([
     getGame(slug),
     getSeoSettings(),
     getBranding(),
@@ -62,6 +65,7 @@ export default async function OrderPage({ params }: OrderPageProps) {
     listPaymentChannels(),
     listPlans(),
     getGameReviews(slug),
+    listGames(),
   ]);
   if (!game) notFound();
 
@@ -85,6 +89,9 @@ export default async function OrderPage({ params }: OrderPageProps) {
           offerCount: prices.length,
           availability: "https://schema.org/InStock",
           url: pageUrl,
+          // ADR-140 2026-12-17 addendum (2), decision 5: where this price applies, and who sells it.
+          eligibleRegion: { "@type": "Country", name: REGIONS[branding.region.code].label.replace(/^the /, "") },
+          seller: { "@type": "Organization", name: branding.storeName, url: origin },
         }
       : null;
   // ADR-120 decision 10: only with real, approved, brand-scoped reviews —
@@ -124,9 +131,10 @@ export default async function OrderPage({ params }: OrderPageProps) {
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",
         itemListElement: [
-          { "@type": "ListItem", position: 1, name: "Home", item: origin },
-          { "@type": "ListItem", position: 2, name: game.category, item: pageUrl },
-          { "@type": "ListItem", position: 3, name: game.name, item: pageUrl },
+          // ADR-140 2026-12-17 addendum (2), decision 5: the region's home, then the
+          // game. No category step: there is no category page to point at.
+          { "@type": "ListItem", position: 1, name: "Home", item: origin + REGIONS[branding.region.code].prefix },
+          { "@type": "ListItem", position: 2, name: game.name, item: pageUrl },
         ],
       }
     : null;
@@ -174,6 +182,7 @@ export default async function OrderPage({ params }: OrderPageProps) {
 
         <GameReviewsSection gameName={game.name} data={gameReviews} />
         {game.content && <GameAbout gameName={game.name} content={game.content} />}
+        <RelatedGames gameName={game.name} {...relatedGames(game, indexableGames(catalog))} />
       </main>
       <SiteFooter />
     </>

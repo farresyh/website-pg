@@ -14,10 +14,12 @@ use App\Services\Catalog\AvailabilitySnapshot;
 use App\Services\Catalog\PackageAvailability;
 use App\Services\Membership\MembershipSessionTokenService;
 use App\Services\Membership\MembershipStatus;
+use App\Services\PlayerCheck\PublicPlayerCheckService;
 use App\Services\Pricing\MembershipPricingService;
 use App\Services\Pricing\PricingService;
 use App\Services\Region\Region;
 use App\Services\Reseller\ResellerCatalogService;
+use App\Support\BrandCapabilities;
 use App\Support\StorefrontBrand;
 use App\Support\StorefrontRegion;
 use Illuminate\Http\JsonResponse;
@@ -89,6 +91,29 @@ class CatalogController extends Controller
 
         // ADR-154 2026-12-14 4c addendum, decision 3: money objects after the cache, in the request's region.
         return response()->json(array_map(fn (array $game) => $this->region->withMoney($game, ['price_from_sen']), $games));
+    }
+
+    /**
+     * ADR-060 PR-5: the storefront `proxy.ts` asks this per host and region; the
+     * `storefront.brand` middleware already answered a coded 404 for an unknown
+     * host or a region the brand does not sell in. ADR-140 2026-12-17 addendum
+     * (2), decision 3: it also names what the brand serves here, so the proxy
+     * answers a real 404 for any other game, check-id family or feature page.
+     * The same rules as the pages: `findActiveGame()`, the families the
+     * Game ID Checker lists, and `BrandCapabilities`.
+     */
+    public function storefrontStatus(BrandCapabilities $capabilities, PublicPlayerCheckService $playerChecks): JsonResponse
+    {
+        $brand = $this->storefrontBrand->get();
+
+        return response()->json([
+            'ok' => true,
+            'served' => [
+                'games' => Game::query()->where('is_active', true)->whereNotIn('id', $this->hiddenGameIds())->orderBy('slug')->pluck('slug')->all(),
+                'check_id' => array_column($playerChecks->families($brand), 'slug'),
+                'capabilities' => $capabilities->of($brand),
+            ],
+        ]);
     }
 
     public function show(string $slug): JsonResponse

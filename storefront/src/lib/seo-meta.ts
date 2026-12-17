@@ -92,3 +92,18 @@ export function resolveGameMeta(
       ) ?? builtIn.description,
   };
 }
+
+/**
+ * ADR-140 2026-12-17 addendum (2), decision 6: the home page's visible `<h1>`,
+ * the region's home title with the brand taken off either end ("Top Up Game
+ * Murah di Malaysia | PekanGame" → "Top Up Game Murah di Malaysia"). The
+ * title itself when the brand is all it would leave.
+ */
+export function homeHeading(title: string, storeName: string): string {
+  const brand = storeName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const stripped = title
+    .replace(new RegExp(`\\s*[|–—:-]\\s*${brand}\\s*$`, "i"), "")
+    .replace(new RegExp(`^\\s*${brand}\\s*[|–—:-]\\s*`, "i"), "")
+    .trim();
+  return stripped || title.trim();
+}
