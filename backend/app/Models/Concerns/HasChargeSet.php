@@ -29,6 +29,17 @@ trait HasChargeSet
         return Region::from($this->region ?? Region::MY->value);
     }
 
+    /**
+     * Nothing left to pay a gateway, judged in the currency charged (ADR-154
+     * 2026-12-17 pre-launch addendum, point 4): a few centavos book as MYR 0,
+     * so the MYR book alone cannot say it. Checkout, the payment request, the
+     * funding source and the receipt all ask this.
+     */
+    public function isCoveredByVoucher(): bool
+    {
+        return $this->expectedCharge()->minor === 0;
+    }
+
     public function isForeign(): bool
     {
         return $this->charge_amount_minor !== null;

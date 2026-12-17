@@ -3,6 +3,7 @@
 namespace Tests\Support;
 
 use App\Models\FxQuote;
+use App\Models\RegionSetting;
 use App\Services\Campaign\CampaignService;
 use App\Services\Checkout\CheckoutRequest;
 use App\Services\Checkout\CheckoutService;
@@ -37,6 +38,9 @@ trait ForeignCheckout
 
     protected function quote(string $currency, string $localPerMyr): FxQuote
     {
+        // A quote is published only from a source that is on (FxQuote::current() reads none while off).
+        RegionSetting::query()->whereKey(Region::fromCurrency($currency)->value)->update(['quote_source' => RegionSetting::SOURCE_HITPAY_PROBE]);
+
         return FxQuote::query()->create([
             'currency' => $currency,
             'local_per_myr' => $localPerMyr,

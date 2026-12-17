@@ -44,7 +44,7 @@ class PaymentMethodCatalogController extends Controller
 
     private const CACHE_KEY = 'catalog.public.payment_methods';
 
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, StorefrontRegion $region): JsonResponse
     {
         $surface = PaymentSurface::tryFrom((string) $request->query('surface', PaymentSurface::Storefront->value));
         if ($surface === null) {
@@ -53,7 +53,7 @@ class PaymentMethodCatalogController extends Controller
 
         // ADR-154 2026-12-16 PR 7 addendum, point 5: the request's region picks the currency, never
         // the client, so the picker and checkout cannot disagree. A wallet top-up is Malaysia's (decision 5).
-        $currency = $surface === PaymentSurface::ResellerTopup ? Region::MY->currency() : app(StorefrontRegion::class)->currency();
+        $currency = $surface === PaymentSurface::ResellerTopup ? Region::MY->currency() : $region->currency();
 
         $channels = Cache::remember(
             self::CACHE_KEY.'.'.$surface->value.'.'.$currency,

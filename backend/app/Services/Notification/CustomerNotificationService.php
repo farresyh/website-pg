@@ -333,7 +333,7 @@ final class CustomerNotificationService
             dedupeKey: $this->membershipFinalKey($membership),
             to: $to,
             message: "*{$brand['name']}*: Your {$plan->name} membership ends on {$membership->expiresOn()->toFormattedDayDateString()}. "
-                .'Renew for '.Money::format($membership->planFee())." to keep your member prices: https://{$brand['host']}/membership\n\n".self::STOP_FOOTER,
+                .'Renew for '.Money::format($membership->planFee())." to keep your member prices: https://{$brand['host']}{$membership->regionEnum()->path()}/membership\n\n".self::STOP_FOOTER,
             orderId: null,
             voucherId: null,
             subscriptionId: $subscription->id,

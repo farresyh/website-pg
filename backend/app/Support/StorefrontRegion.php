@@ -65,19 +65,7 @@ class StorefrontRegion
      */
     public function withMoney(array $row, array $senKeys): array
     {
-        $price = $this->resolve();
-        if ($price !== false) {
-            return $price->withMoney($row, $senKeys);
-        }
-
-        foreach ($senKeys as $key) {
-            if (array_key_exists($key, $row)) {
-                $row[substr($key, 0, -4).'_money'] = null;
-                unset($row[$key]);
-            }
-        }
-
-        return $row;
+        return RegionPrice::renameToMoney($row, $senKeys, $this->resolve() ?: null);
     }
 
     private function resolve(): RegionPrice|false

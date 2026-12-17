@@ -1,5 +1,6 @@
 import { isPossiblePhone } from "./phone";
 import { z } from "zod";
+import { MoneyWireSchema } from "@/lib/money";
 import { apiFetch } from "@/lib/api-client";
 import { parseResponse } from "@/lib/schema-validation";
 import type { JokiSelection } from "@/lib/joki";
@@ -162,7 +163,6 @@ export async function submitCheckout(payload: CheckoutPayload, membershipToken?:
  * the real total — computed by `CheckoutTotalService`, the exact same
  * formula the real charge uses (`CheckoutController::previewTotal()`).
  */
-const MoneyWireSchema = z.object({ minor: z.number(), currency: z.string(), display: z.string() });
 
 const CheckoutTotalPreviewSchema = z.object({
   member_discount_percent: z.number().nullable(),

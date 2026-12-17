@@ -324,7 +324,7 @@ final class CheckoutService
             // (final_amount 0) never has a gateway leg — since M-6 it can
             // sit at Pending/Failed with payment_ref null, and a replayed
             // idempotency key must not send it to CHIP as a RM0 purchase.
-            if ($locked->payment_ref !== null || $locked->final_amount === 0) {
+            if ($locked->payment_ref !== null || $locked->isCoveredByVoucher()) {
                 return [$locked, false];
             }
 
@@ -489,7 +489,7 @@ final class CheckoutService
 
         if ($order->membership_id !== null
             // ADR-154 2026-12-15 PR 5 addendum, point 7: in the membership's units, booked once on the order's quote.
-            && ! $this->membershipQuota->decrement($order->membership_id, $order->id, $order->member_quota_minor ?? $order->member_quota_sen, Region::from($order->region)->quotaShortfallMinor())) {
+            && ! $this->membershipQuota->decrement($order->membership_id, $order->id, $order->memberQuotaDebitMinor(), Region::from($order->region)->quotaShortfallMinor())) {
             $this->vouchers->restore($order->id);
 
             return false;

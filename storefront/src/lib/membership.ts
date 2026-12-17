@@ -3,8 +3,8 @@ import { trackingContext } from "@/lib/tracking/track";
 import { apiFetch } from "@/lib/api-client";
 import { parseResponse } from "@/lib/schema-validation";
 import { catalogCache, safeRead } from "@/lib/cache";
-import type { Money } from "@/lib/money";
-import { REGIONS, type RegionCode } from "@/lib/region";
+import { type Money, MoneyWireSchema } from "@/lib/money";
+import { REGION_CODES, REGIONS, type RegionCode } from "@/lib/region";
 
 /**
  * ADR-027's 2026-08-29 addendum, decisions 23/24/25/27 — the
@@ -18,7 +18,6 @@ import { REGIONS, type RegionCode } from "@/lib/region";
  * money object in the membership's currency. Only the money objects are read
  * (PR 7b addendum, point 11); the old `*_sen` keys go with 5c's step 2.
  */
-const MoneyWireSchema = z.object({ minor: z.number(), currency: z.string(), display: z.string() });
 
 const VerifyOtpWireSchema = z.object({ token: z.string() });
 
@@ -155,7 +154,7 @@ const MembershipWireSchema = z.object({
   expires_at: z.string(),
   cycle_started_at: z.string(),
   // ADR-154 PR 7b addendum, point 13. Optional for deploy skew: an older backend's membership is Malaysia's.
-  region: z.enum(["MY", "SG", "PH"]).optional(),
+  region: z.enum(REGION_CODES).optional(),
   quota_remaining_money: MoneyWireSchema,
   // ADR-027 2026-12-07 addendum; optional for deploy skew.
   quota_resets_at: z.string().nullable().optional().default(null),

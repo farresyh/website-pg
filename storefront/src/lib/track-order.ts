@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MoneyWireSchema } from "@/lib/money";
 import { apiFetch, apiFetchText } from "@/lib/api-client";
 import { parseResponse } from "@/lib/schema-validation";
 
@@ -14,7 +15,6 @@ import { parseResponse } from "@/lib/schema-validation";
  * schemas that could silently drift apart.
  */
 /** ADR-154 2026-12-14 4c addendum: an amount as the API gives it (`Money` in lib/money). */
-export const MoneySchema = z.object({ minor: z.number(), currency: z.string(), display: z.string() });
 
 export const TrackedOrderSchema = z.object({
   order_number: z.string(),
@@ -45,17 +45,17 @@ export const TrackedOrderSchema = z.object({
   // ADR-154 2026-12-14 4c addendum: each amount in the currency paid, ready
   // to show; the old ringgit keys are no longer read (item 226).
   // ADR-118 V18: `selling_price` is after the KOL promo.
-  selling_price_money: MoneySchema,
-  voucher_discount_money: MoneySchema,
-  promo_discount_money: MoneySchema,
-  transaction_fee_money: MoneySchema,
-  final_amount_money: MoneySchema,
+  selling_price_money: MoneyWireSchema,
+  voucher_discount_money: MoneyWireSchema,
+  promo_discount_money: MoneyWireSchema,
+  transaction_fee_money: MoneyWireSchema,
+  final_amount_money: MoneyWireSchema,
   // ADR-022 2026-12-14 second addendum, decisions 6–8: the page watches a
   // Pending order until its window ends, and shows our own QR. `payload` is
   // null once the QR has ended while the order is still Pending.
   payment_expires_at: z.string().nullable().optional(),
   payment_qr: z
-    .object({ payload: z.string().nullable(), method: z.string().nullable(), amount: MoneySchema, expires_at: z.string() })
+    .object({ payload: z.string().nullable(), method: z.string().nullable(), amount: MoneyWireSchema, expires_at: z.string() })
     .nullable()
     .optional(),
   payment_status: z.enum(["pending", "paid", "failed"]),
@@ -94,9 +94,9 @@ export const TrackedOrderSchema = z.object({
         .object({
           plan_name: z.string(),
           // ADR-154 PR 7b addendum, point 17: in the order's currency.
-          fee_from_money: MoneySchema,
-          member_price_money: MoneySchema.nullable(),
-          saving_money: MoneySchema.nullable(),
+          fee_from_money: MoneyWireSchema,
+          member_price_money: MoneyWireSchema.nullable(),
+          saving_money: MoneyWireSchema.nullable(),
           typical_saving_percent: z.number().nullable(),
         })
         .nullable(),

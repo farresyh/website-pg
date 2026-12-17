@@ -4,7 +4,15 @@
  * literals (eslint.config.mjs). Amounts are in minor units (sen), as the API
  * will return them (`{minor, currency, display}`, ADR-154).
  */
-export type Currency = "MYR" | "SGD" | "PHP";
+import { z } from "zod";
+
+/** Every currency a region sells in (ADR-154); the API's enums read this list. */
+export const CURRENCIES = ["MYR", "SGD", "PHP"] as const;
+
+export type Currency = (typeof CURRENCIES)[number];
+
+/** The API's money object (`App\\Support\\Money::json()`): every wire schema reads this one. */
+export const MoneyWireSchema = z.object({ minor: z.number(), currency: z.string(), display: z.string() });
 
 /**
  * Each currency's symbol and decimals: the backend's `Region::symbol()` and

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Currency } from "@/lib/money";
+import { CURRENCIES, type Currency } from "@/lib/money";
 import { apiFetch } from "@/lib/api-client";
 import { parseResponse } from "@/lib/schema-validation";
 import { catalogCache, safeRead } from "@/lib/cache";
@@ -37,7 +37,7 @@ const PaymentChannelWireSchema = z.object({
   category_label: z.string(),
   method_key: z.string().nullable(),
   min_order_minor: z.number().int().nonnegative(),
-  currency: z.enum(["MYR", "SGD", "PHP"]),
+  currency: z.enum(CURRENCIES),
 });
 
 /** ADR-022 2026-12-04 addendum, decision 14: where the list is shown. */
