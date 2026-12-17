@@ -47,6 +47,7 @@ class GatewayPayoutController extends Controller
                 'currency' => $p->currency,
                 'amount_sen' => $p->amount_sen,
                 'status' => $p->status,
+                'is_paid' => $this->payouts->isPaid($p),
                 'arrival_date' => $p->arrival_date?->toDateString(),
                 'created_at' => $p->gateway_created_at?->toIso8601String(),
                 'payment_settlement_id' => $p->payment_settlement_id,

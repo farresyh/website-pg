@@ -4170,3 +4170,26 @@ Prod checks:
   - `charges()` for the two processed settlements returns 23 and 12 rows. Gross, fee and net equal Curlec's credit, and every row matches an order whose `final_amount` and `gateway_fee_sen` sums are equal to the sen.
   - `balanceSen()` = RM1,735.61.
 - **Not run by me:** Sync now on Admin → Accounting → Settlements → Curlec, which writes the books. It is the founder's to press.
+## 2026-12-17 — Curlec's first Sync now, and the "paid" status fixed per gateway
+
+**Sync now (founder, 05:13 UTC):**
+- Three Curlec settlements were recorded, all `matched` with adjustment 0:
+  - 15 Dec, RM1,242.89, 23 rows
+  - 16 Dec, RM461.22, 12 rows
+  - 17 Dec, RM288.42, 10 rows (`processed` by the time of the click)
+- `unreadableBefore()` is now empty, so the close guard no longer blocks a month with Curlec payments.
+- Of 72 paid Curlec orders, 45 are settled. The rest were paid after Tuesday's cutoff.
+
+**Bug found in the same check.** `attentionLines()` read a stored payout as paid only when its status was the literal `'paid'`, which is HitPay's word. Curlec's word is `processed`. Every recorded Curlec settlement therefore produced "recorded but its status is now 'processed': check whether the bank returned it", and a `created` one would never have been flagged late. The admin payouts tab also showed `processed` as a grey tag instead of Paid.
+
+**Fix:**
+- `PayoutSource::isPaidStatus()` is added to the seam: HitPay `paid`, Curlec `processed`.
+- `GatewayPayoutSyncService::isPaid()` is the one reader. Both attention checks, the admin list's new `is_paid`, and each source's own `ReportedPayout::isPaid` go through it.
+- The panel reads `is_paid`. No payout-status literal is left outside the two sources.
+
+Tests:
+- `CurlecPayoutSyncTest` asserts no attention line for a recorded Curlec settlement, `is_paid` true on the admin list, and a `created` settlement flagged two working days after its date.
+- The accounting suite passes 186 tests, and `GatewayPayoutControllerTest` passes.
+- Admin tsc and eslint are clean.
+
+Until this is released, the daily email carries three false "bank returned it" lines for Curlec. Nothing in the books is wrong.

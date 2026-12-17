@@ -95,7 +95,7 @@ export function GatewayPayoutsPanel({ gateway, name, onRecorded }: { gateway: st
                   </td>
                   <td className={TD}>{p.arrival_date ?? "—"}</td>
                   <td className={TD}>
-                    <Tag severity={p.status === "paid" ? "success" : "secondary"}>{p.status === "paid" ? "Paid" : p.status === "request_pending" ? "Pending" : p.status.replace(/_/g, " ")}</Tag>
+                    <Tag severity={p.is_paid ? "success" : "secondary"}>{p.is_paid ? "Paid" : p.status === "request_pending" ? "Pending" : p.status.replace(/_/g, " ")}</Tag>
                   </td>
                   <td className={TD}>
                     <PayoutState payout={p} onConfirm={() => setConfirming(p)} />

@@ -60,7 +60,7 @@ final class CurlecPayoutSource implements PayoutSource
                     currency: strtoupper((string) ($settlement['currency'] ?? 'MYR')),
                     amountSen: self::sen($settlement['amount'] ?? null),
                     status: (string) ($settlement['status'] ?? ''),
-                    isPaid: ($settlement['status'] ?? '') === 'processed',
+                    isPaid: $this->isPaidStatus((string) ($settlement['status'] ?? '')),
                     arrivalDate: self::malaysiaDate($createdAt),
                     createdAt: $createdAt,
                 );
@@ -68,6 +68,12 @@ final class CurlecPayoutSource implements PayoutSource
         }
 
         return $payouts;
+    }
+
+    /** A settlement is `created`, then `processed` once sent to the bank (or `failed`). */
+    public function isPaidStatus(string $status): bool
+    {
+        return $status === 'processed';
     }
 
     /** Curlec settles whatever it holds; there is no minimum (decision 18). */
