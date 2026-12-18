@@ -883,7 +883,6 @@ before building.
 - **220** Curlec for Touch 'n Go, GrabPay and Boost ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-11 Curlec addenda). Released in #1052; the founder set it up and switched Touch 'n Go and GrabPay on 2026-12-11 (HitPay's rows off). Touch 'n Go is paid end to end (4 orders, webhook received, fee read back). Open: the first GrabPay payment; Boost on (its mark is #1054, released). The fee rounding gap (Curlec rounds its fee up, our surcharge rounded to the nearest sen) is fixed by #1056 (released #1063) (build-log 2026-12-11 and 2026-12-12). PR B: `CurlecPayoutSource`, built after the first two settlements (2026-12-15 and 16) matched our orders to the sen and reached Maybank the same day; released in #1105. The founder's first Sync now (2026-12-17) recorded the three settlements so far, all matched; a false "bank returned it" line for Curlec's `processed` status is fixed by #1107 (on staging). Open: whether Curlec emails customers a confirmation as "LWF GROUP SDN BHD".
 
 **B. Needs a short grill / ADR addendum first**
-- **229** Every feature outside checkout, checked against multi-region (founder, 2026-12-18; [ADR-154](./adr/ADR-154-multi-region-storefront.md)). Audited and fixed (links, staff and portal screens, tests); two founder decisions left: a gift voucher abroad, and an owned portal brand's hidden games per region. Details below.
 - **225** CHIP's DuitNow QR without CHIP's page (founder, 2026-12-14; [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-14 addendum, decision 5): today `dnqr` sends the customer to CHIP's hosted page. First check whether CHIP's API returns the QR itself (as HitPay's `generate_qr` does); if it does, show it on the same QR page as PayNow and QR Ph; if not, record why it stays.
 
 **C. Founder actions (no code)**
@@ -1376,28 +1375,6 @@ before building.
      2026-12-09).
 
 
-229. **Every feature outside checkout, checked against multi-region (founder, 2026-12-18).**
-     ADR-154 traced the customer's checkout to our books, plus vouchers and
-     compensation, membership, Reports and Orders, BuyerPromo, and the gates
-     that keep Night Market, Joki, login top-up and the reseller price list
-     Malaysian. The founder asked to check every other feature for a SG or PH
-     order, a foreign member or a foreign voucher. The audit (2026-12-18, one
-     fork per area) found no wrong money anywhere; the gaps were links and
-     staff screens, fixed through shared seams (build-log 2026-12-18):
-     - [x] KOL campaigns and promo codes: a code on a SGD order discounts in SGD and spends its MYR budget (`RegionCheckoutTest`); the campaign pages read the MYR book, as Reports do
-     - [x] membership beyond the storefront: the receipt's "Manage membership" opened Malaysia's plans; every regional link now goes through `BrandIdentity::pageUrlAt()` (`RegionalStoreLinksTest`)
-     - [x] vouchers beyond checkout: the admin list and detail show a foreign voucher's own units, and the Refund button follows `Voucher::cashRefundRefusal()`, the rule the refund obeys; merge refuses mixed currencies; store credit splits by region on Reports
-     - [x] resellers: MYR only by design (a wallet order is never foreign, `RegionCheckoutTest`); nothing reads a foreign order
-     - [x] affiliates: only an owned brand sells abroad (`Affiliate::sellsIn()`), and OhahaStore and SabiqMarket are owned brands with a portal login, so the portal shows a foreign order's charge (`Order::chargeDisplay()`)
-     - [x] customer messages: voucher WhatsApp names the store of the voucher's region (`pekangame.com/ph`); order and member messages were already in the currency paid
-     - [x] Customer Analytics has a region filter and shows a foreign order's charge; the Report Assistant's membership-fee view has `region`, equal to Reports (`ReportRegionFilterTest`)
-     - [x] accounting: every pack line reads the MYR book; the FX line waits for the first HitPay payout (item 117)
-     - [x] PekanClip, pixel tracking and SEO: nothing region-specific is wrong; the CS assistant's region goes to item 158
-
-     **Open, the founder's decision (each an ADR-154 addendum if yes):**
-     - A gift or marketing voucher abroad: an admin-created voucher is MYR only (PR 5 addendum, point 5, "waits until a promotion abroad needs it"), so a SG or PH buyer cannot be given one.
-     - An owned brand's portal manages which games it hides in Malaysia only (`hiddenGameIdsFor(…, Region::MY)`); if an admin opens SG or PH for OhahaStore or SabiqMarket, their foreign storefront shows the default catalog.
-
 219. **Seller optimizer through the founder's Chrome (found 2026-12-09, designed and built 2026-12-10).**
      Since run 61 (2026-12-09 11:00 UTC), `member.digiflazz.com` answers
      403 with `cf-mitigated: challenge` to the box. On 2026-12-10 Digiflazz
@@ -1427,6 +1404,7 @@ before building.
 
 ## Recently closed (full detail in `docs/build-log.md` or, before 2026-11-20, `docs/build-log-archive.md`; why in `docs/adr.md`)
 
+- **229** 2026-12-18: every feature outside checkout checked against multi-region ([ADR-154](./adr/ADR-154-multi-region-storefront.md)). No wrong money; regional links, the vouchers page, Customer Analytics, the partner portal and the Report Assistant fixed at shared seams, with the missing tests (KOL code on a SGD order). The founder kept admin-created vouchers MYR only, and no game hidden per region: a brand's own hidden list applies in every region, and only joki and login top-up stay Malaysian (ADR-154). The CS assistant's region is a condition before item 158's Live. Details: build-log 2026-12-18.
 - **227** 2026-12-17: refunds of a foreign charge ([ADR-154](./adr/ADR-154-multi-region-storefront.md) PR 5 addendum, points 1–6). A refund is a voucher in the charge currency for what was paid less the fee, never cash. A HitPay dashboard refund raises the settlement alert. Released in #1100 (PR 5a, #1091).
 - **226** 2026-12-17: the customer API's old `*_sen` money keys dropped for order, checkout and voucher preview ([ADR-154](./adr/ADR-154-multi-region-storefront.md) 4c addendum, decision 2). Step 1 was released in #1085 and step 2 (#1089) in #1100. The catalog, hero and membership `*_sen` keys go in their own step (item 117).
 - **224** 2026-12-13: brand emails link only on our sending domain ([ADR-116](./adr/ADR-116-customer-order-notifications-over-whatsapp.md) 2026-12-13 addendum, founder's option (a)): the rule follows the domain, not `is_owned`, in one place for every brand email; OhahaStore and SabiqMarket lose their links too. On staging. Details: build-log 2026-12-13.
