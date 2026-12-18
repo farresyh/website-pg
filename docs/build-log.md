@@ -4610,3 +4610,17 @@ The founder asked (the "Dependency audit" workflow failed on #1135). One PR, loc
 - **Left open, on purpose:** docs-site `css-what` ≤ 8.0.0 (moderate) under `svgo@4.1.0`, the latest svgo, which still takes `css-select@6` → `css-what@7`. npm's only offer is `--force` down to Astro 5; an `overrides` would force a major onto a package that never asked for it. It parses only our own SVGs at build time of a static site. Revisit when svgo moves to `css-select@7`.
 
 Checks: `composer audit` clean, `npm audit` clean in five lockfiles (docs-site: the one above), the backend suite, tsc and eslint in the three Next apps (one storefront `exhaustive-deps` warning, there before), docs-site build.
+
+## 2026-12-19 — Plunk primary again, Resend as the fallback (ADR-027 2026-12-19 addendum)
+
+The founder asked: removing Plunk on 2026-12-12 (`a559bf0b`) was an oversight; Plunk re-enabled the project, and its pay-as-you-go plan (€0.001 an email, no daily cap) suits better than Resend's Free 100 a day. Grilled the same day (four questions, every recommended option taken).
+
+- `TransactionalMailer` keeps every method; callers are unchanged. Behind it, `MailProvider` with `PlunkProvider` (`/v1/send`, `from {name, email}`, `body`, the shape removed on 2026-12-12, checked against Plunk's docs today) and `ResendProvider` (`/emails`). The fallback rule lives once, in `send()`: any Plunk failure sends through Resend; a 409 to a keyed request is still "already accepted"; only both failing throws `MailSendException`.
+- A connection error, 401, 403, 429 or 5xx from Plunk opens a 10-minute skip window (`Cache::add`, so once per window) and queues `AlertEmailFallbackJob`, which alerts every admin through `BackupFailureAlerter` (area `Email`). Queued, because the alerter sends through the mailer.
+- Settings → Platform, "Send email through Plunk first" (`platform_settings.email_plunk_enabled`, default on; migration `2026_12_25_100009`).
+- One sender for both: `services.mail_sender` (`MAIL_SENDER_EMAIL` / `MAIL_SENDER_NAME`), because the ADR-116 link rule reads the sending domain. Defaults equal prod's values (prod has `PLUNK_FROM_EMAIL` on `pekangame.com` and no `RESEND_FROM_EMAIL`), so prod needs no `.env` change; `PLUNK_FROM_*` is no longer read. Prod's `PLUNK_API_KEY` is still set (key names checked read-only), so Plunk is primary as soon as this deploys.
+- A provider with no key is skipped; `phpunit.xml`, `phpunit.concurrency.xml` and the e2e boot script blank `PLUNK_API_KEY`, so every existing Resend fake still holds.
+
+Checks: 14 mailer tests (Plunk shape, 422 falls back without skipping, 403 skips for the window and alerts once then Plunk again, timeout, keyed 409, both failing, switch off, container wiring); removing the skip check or the fallback fails them. Full backend suite, admin tsc and eslint.
+
+**Before release (founder):** confirm `pekangame.com` is still verified in Plunk and the key works, and set a monthly spend cap in Plunk.
