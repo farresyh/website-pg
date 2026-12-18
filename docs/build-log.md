@@ -4535,3 +4535,18 @@ Gotchas: the local full suite ran out of PHP's 512 MB on `GalleryImageController
 ## 2026-12-18 — `cn()` keeps the design's font sizes
 
 Found while building item 229's `ChargeNote`: the kit's `cn()` (tailwind-merge) knew only Tailwind's own font sizes, so it read `text-theme-sm` as a colour and dropped it whenever a `text-ink…` followed. Every Select trigger and Tabs tab in the admin and the partner portal rendered at 16px instead of the 14px they ask for. `cn()` now extends tailwind-merge with the `--text-*` tokens of `tokens.css` (`FONT_SIZE_TOKENS`), and `utils.test.ts` holds that list equal to the tokens, so a new size token cannot be dropped silently. A scan of every `cn()` call in both apps found nothing else losing a size. Measured on the local admin: Select and Tabs went from 16px/24px to 14px/20px, the same as the inputs beside them. The founder approved the visible change.
+
+## 2026-12-18 — Seller optimizer: a SKU whose seller is gone; "Off at supplier" split from our own panel switch
+
+**Why.** Runs #103–#105 stopped within a minute at the product list ("a row without id, code, product_id, seller, price or status"); the last complete run was #101 (2026-12-17 15:00 UTC). Read in the founder's Chrome (GET only): four Free Fire Indonesia codes (`FF_ID_3640_PG2`, `FF_ID_4000_PG1`, `FF_ID_7290_PG2`, `FF_ID_9800_PG2`) had seller `-` and price `null`; three had been moved to Tujudua Official by run #97, which then withdrew those seller SKUs. By the evening the panel showed sellers on all four again. The same day the founder asked why "Off at supplier" keeps growing. On prod: 138 rows, 137 Digiflazz (`supplier_sync`) and 1 Gamevion. Against the panel: 110 are switched off by us in the Digiflazz buyer panel (`status` false; 87 Mobile Legends Indonesia, mostly 2026-11-20 to 24), 27 have their seller off (run #101 found no available seller for 17 of them).
+
+**Built (ADR-146 and ADR-147 2026-12-18 addenda).**
+- `PanelClient` reads the no-seller shape (seller `-`, price `null`, every other field present) as a SKU with no current seller; any other incomplete row still stops the run.
+- `SellerOptimizer` gives that SKU the last price sync's price (`raw_price`) as its current price and skips the panel price check; `SellerChoice` skips a SKU with no reference price as `no_reference_price`. The stress test found that a missing price read as 0 would have refused every replacement through the rise cap.
+- `DigiflazzAdapter` writes `status_raw = off_in_panel` when `buyer_product_status` is false. Every `status_raw` reader asks only for `active`, so none changed. The package keeps `supplier_sync` and resells at the next sync once switched on in the panel.
+- `OffAtSupplierController` returns `off_in_panel` and the label "Switched off in your supplier panel"; the stat card counts only the supplier's. The admin lists those rows in a folded section.
+- Not built, by the founder's decision: a minimum saving before a switch.
+
+**Checks.** New tests: the no-seller SKU switches as `current_unavailable` from `-` at its synced price, the no-reference skip, an incomplete row still stops, the adapter's `off_in_panel`, the controller's flag, label and count. Targeted suites 187 passed; admin `tsc`, lint, 34 unit tests and build pass.
+
+**Note.** Run #99's estimate of RM823.73 a month is real: PUBG codes with high volume (`PUBGG_1800_PG1`, 165 units in 30 days, IDR 12,278 cheaper).
