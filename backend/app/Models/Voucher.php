@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\Payment\Charge;
+use App\Services\Region\Region;
 use App\Support\CustomerPhone;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -75,6 +76,12 @@ class Voucher extends Model
     public function isForeign(): bool
     {
         return $this->charge_remaining_minor !== null;
+    }
+
+    /** The region whose store spends this voucher: the one selling in its currency (PR 5 addendum, point 3). */
+    public function regionEnum(): Region
+    {
+        return Region::fromCurrency($this->currency ?? Region::MY->currency()) ?? Region::MY;
     }
 
     /** What the customer holds, in the voucher's own units. */

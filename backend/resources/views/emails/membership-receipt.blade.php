@@ -1,4 +1,4 @@
-@props(['tier', 'opening', 'amountLine', 'expires', 'whatsappUrl' => null, 'whatsappPhone' => null, 'whatsappText' => null, 'storeName' => 'PekanGame', 'logoUrl' => null, 'storeUrl' => null, 'links' => false])
+@props(['tier', 'opening', 'amountLine', 'expires', 'whatsappUrl' => null, 'whatsappPhone' => null, 'whatsappText' => null, 'storeName' => 'PekanGame', 'logoUrl' => null, 'storeUrl' => null, 'links' => false, 'membershipUrl' => null])
 <x-mail::message :storeName="$storeName" :logoUrl="$logoUrl" :storeUrl="$storeUrl" :links="$links">
 # {{ $tier }} Membership Receipt
 
@@ -7,8 +7,8 @@
 **{{ $amountLine }}**  
 Active through: **{{ $expires }}**
 
-@if ($links)
-<x-mail::button :url="$storeUrl.'/membership'">
+@if ($links && $membershipUrl)
+<x-mail::button :url="$membershipUrl">
 Manage membership
 </x-mail::button>
 @else

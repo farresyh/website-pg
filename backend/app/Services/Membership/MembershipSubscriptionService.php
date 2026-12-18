@@ -21,6 +21,7 @@ use App\Services\Region\Region;
 use App\Services\Region\RegionPrice;
 use App\Services\Tracking\PurchaseEvent;
 use App\Services\Tracking\TrackingDispatcher;
+use App\Support\BrandIdentity;
 use App\Support\StorefrontBrand;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -330,8 +331,7 @@ final class MembershipSubscriptionService
         // ADR-022 multi-gateway review addendum, decision 8: one return page
         // that asks the server, whatever the gateway reports on the way back.
         // ADR-154 2026-12-16 PR 7 addendum, point 10: back to the plans of the region subscribed from.
-        $regionPath = $attempt->regionEnum()->path();
-        $returnUrl = "{$this->storefrontBrand->url()}{$regionPath}/membership?checkout=return";
+        $returnUrl = BrandIdentity::pageUrlAt($this->storefrontBrand->url(), $attempt->regionEnum(), BrandIdentity::MEMBERSHIP).'?checkout=return';
         unset($channelProperties['success_return_url'], $channelProperties['failure_return_url']);
 
         [$attempt, $payment] = DB::transaction(function () use ($attempt, $channelProperties, $returnUrl) {

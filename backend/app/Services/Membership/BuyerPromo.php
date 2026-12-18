@@ -16,6 +16,7 @@ use App\Services\Pricing\PricingBasis;
 use App\Services\Region\Region;
 use App\Services\Region\RegionalProduct;
 use App\Services\Region\RegionPrice;
+use App\Support\BrandIdentity;
 use App\Support\Money;
 
 /**
@@ -90,14 +91,14 @@ final class BuyerPromo
         $origin = rtrim($origin, '/');
         $member = $promo['membership'];
         // The membership page of the region the order was bought in (2026-12-16 PR 7 addendum, point 10).
-        $membershipUrl = $origin.$order->regionEnum()->path().'/membership';
+        $membershipUrl = BrandIdentity::pageUrlAt($origin, $order->regionEnum(), BrandIdentity::MEMBERSHIP);
 
         if ($member !== null && $member['saving_money'] !== null) {
             return ['title' => 'Membership', 'text' => "A {$member['plan_name']} member pays {$member['member_price_money']['display']} for this order, saving {$member['saving_money']['display']}.", 'url' => $membershipUrl];
         }
 
         if ($promo['night_market'] !== null) {
-            return ['title' => 'Night Market', 'text' => 'Discount cards picked for you, every Friday 8pm to Sunday.', 'url' => "{$origin}/night-market"];
+            return ['title' => 'Night Market', 'text' => 'Discount cards picked for you, every Friday 8pm to Sunday.', 'url' => BrandIdentity::pageUrlAt($origin, Region::MY, BrandIdentity::NIGHT_MARKET)];
         }
 
         if ($member !== null && $member['typical_saving_percent'] !== null) {

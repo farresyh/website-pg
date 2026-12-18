@@ -173,6 +173,34 @@ class CustomerWhatsAppNotificationTest extends TestCase
         Queue::assertNothingPushed();
     }
 
+    /** Item 229: a foreign voucher spends only on its own region's store, so the message names that store. */
+    public function test_a_foreign_voucher_message_names_the_store_of_its_region(): void
+    {
+        Queue::fake();
+        config(['services.storefront.url' => 'https://pekangame.com']);
+        $order = $this->failedOrder(['currency' => 'PHP', 'region' => 'PH']);
+        $voucher = Voucher::query()->create([
+            'order_id' => $order->id,
+            'affiliate_id' => $order->affiliate_id,
+            'code' => 'VC-PH-STORE',
+            'customer_email' => $order->customer_email,
+            'customer_phone' => $order->customer_phone,
+            'currency' => 'PHP',
+            'amount' => 1000,
+            'remaining' => 1000,
+            'charge_amount_minor' => 13500,
+            'charge_remaining_minor' => 13500,
+            'status' => 'active',
+            'reason' => 'test',
+        ]);
+
+        app(CustomerNotificationService::class)->voucherIssued($voucher);
+
+        $message = CustomerNotification::query()->sole()->message;
+        $this->assertStringContainsString('Use it at checkout on pekangame.com/ph with the same email', $message);
+        $this->assertStringContainsString('₱135.00', $message);
+    }
+
     public function test_a_test_order_never_messages_anyone(): void
     {
         Queue::fake();

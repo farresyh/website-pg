@@ -18,6 +18,7 @@ use App\Services\Fulfillment\LateFailureReopenService;
 use App\Services\Membership\BuyerPromo;
 use App\Services\Membership\MembershipReminderService;
 use App\Services\Order\DeliveryStatus;
+use App\Services\Region\Region;
 use App\Support\BrandIdentity;
 use App\Support\MalaysiaTime;
 use App\Support\Money;
@@ -280,7 +281,7 @@ final class CustomerNotificationService
             event: self::EVENT_NIGHT_MARKET_OPEN,
             dedupeKey: self::EVENT_NIGHT_MARKET_OPEN.":{$subscription->affiliate_id}:{$week}:{$address}",
             to: $to,
-            message: "*{$brand['name']}* Night Market is open. Your four cards are ready until Sunday 11:59 pm: https://{$brand['host']}/night-market\n\n".self::STOP_FOOTER,
+            message: "*{$brand['name']}* Night Market is open. Your four cards are ready until Sunday 11:59 pm: ".BrandIdentity::pageUrlAt($brand['origin'], Region::MY, BrandIdentity::NIGHT_MARKET)."\n\n".self::STOP_FOOTER,
             orderId: null,
             voucherId: null,
             subscriptionId: $subscription->id,
@@ -333,7 +334,7 @@ final class CustomerNotificationService
             dedupeKey: $this->membershipFinalKey($membership),
             to: $to,
             message: "*{$brand['name']}*: Your {$plan->name} membership ends on {$membership->expiresOn()->toFormattedDayDateString()}. "
-                .'Renew for '.Money::format($membership->planFee())." to keep your member prices: https://{$brand['host']}{$membership->regionEnum()->path()}/membership\n\n".self::STOP_FOOTER,
+                .'Renew for '.Money::format($membership->planFee()).' to keep your member prices: '.BrandIdentity::pageUrlAt($brand['origin'], $membership->regionEnum(), BrandIdentity::MEMBERSHIP)."\n\n".self::STOP_FOOTER,
             orderId: null,
             voucherId: null,
             subscriptionId: $subscription->id,
@@ -609,7 +610,7 @@ final class CustomerNotificationService
                 .($order->delivery_status === DeliveryStatus::PartiallyDelivered ? 'part of your order' : 'your order')
                 ." {$order->order_number} couldn't be completed, "
                 .'so '.Money::format($redemption->restoredCharge())." has been returned to your voucher *{$voucher->code}*.\n\n"
-                ."You can use it again at checkout on {$brand['host']}.",
+                .'You can use it again at checkout on '.BrandIdentity::of($order->affiliate_id)->storeAddress($voucher->regionEnum()).'.',
             orderId: $order->id,
             voucherId: $voucher->id,
         );
@@ -639,7 +640,7 @@ final class CustomerNotificationService
         }
 
         $lines[] = '';
-        $lines[] = "Use it at checkout on {$brand['host']} with the same email or phone number"
+        $lines[] = 'Use it at checkout on '.BrandIdentity::of($voucher->affiliate_id)->storeAddress($voucher->regionEnum()).' with the same email or phone number'
             .($order !== null ? ' you ordered with.' : ' this voucher was issued to.');
 
         // ADR-024 decision 7: a partly-voucher-paid order that fails gets a new
