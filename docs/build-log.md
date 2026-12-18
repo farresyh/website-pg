@@ -4535,3 +4535,11 @@ Gotchas: the local full suite ran out of PHP's 512 MB on `GalleryImageController
 ## 2026-12-18 — `cn()` keeps the design's font sizes
 
 Found while building item 229's `ChargeNote`: the kit's `cn()` (tailwind-merge) knew only Tailwind's own font sizes, so it read `text-theme-sm` as a colour and dropped it whenever a `text-ink…` followed. Every Select trigger and Tabs tab in the admin and the partner portal rendered at 16px instead of the 14px they ask for. `cn()` now extends tailwind-merge with the `--text-*` tokens of `tokens.css` (`FONT_SIZE_TOKENS`), and `utils.test.ts` holds that list equal to the tokens, so a new size token cannot be dropped silently. A scan of every `cn()` call in both apps found nothing else losing a size. Measured on the local admin: Select and Tabs went from 16px/24px to 14px/20px, the same as the inputs beside them. The founder approved the visible change.
+
+## 2026-12-18 — Release #1129: item 229 fixes, `cn()` font sizes
+
+The founder asked for it. PR #1129 (`staging`→`main`) was merged at 10:22 UTC, merge commit `3056d60f`, carrying #1125–#1128. Every CI check on the PR passed; on `main` the deploy job succeeded and `docs-check` failed only on §14's release line, which this entry's PR fixes. One migration: `2026_12_24_100000_add_region_to_llm_report_membership_fees_view` (batch 112).
+
+Prod checks: the box is at `3056d60`, `/api/health` 200, `llm_report_membership_fees` has `region`. Vercel deployed all four frontends.
+
+Same day, Curlec's customer receipts: the founder asked to switch them off, since Resend sends our own. The Curlec dashboard has no such switch (Notification settings are the merchant's; Branding sets the name), and Curlec's FAQ says customer receipts are required by its partner banks and cannot be disabled. The S2S create call has no `notify` field (Razorpay's `notify.email` is documented for Payment Links only), and it refuses a payment without an email (`CurlecGateway`). So Curlec's receipt stays; only its Brand Name ("LWF GROUP SDN BHD") could be changed.
