@@ -4582,3 +4582,13 @@ Prod checks (read-only): the box is at `20d495a`, `/api/health` 200. Run #106 (1
 **Checks.** The OAuth flow end to end (register, signed-out redirect, wrong code refused, Allow, token, tools, the role change and the switch ending access, revoke, pruning); every tool answering with no raw email, name or phone; every allowed view free of secret and raw-contact columns; the SQL tool refusing writes and raw tables. The MCP and view tests also pass on MySQL. Admin: tsc, eslint, node tests.
 
 **Gotcha.** The `mcp` guard caches the resolved admin within one test; real calls resolve afresh, so the test forgets guards before each call.
+
+## 2026-12-18 — MCP `query-reports`: the missing settlement index, MySQL dialect, the database's own error
+
+The founder connected the Claude app (it works) and their agent reported two failures at about 23:50 MYT: `SELECT COUNT(*) FROM llm_report_orders` failed while the same query with `WHERE paid_at_kl >= …` passed, and `ILIKE` failed. Both answered only "The tool failed".
+
+- **The count was a timeout, not the LIMIT** (`mcp_calls` and the log: MySQL 3024, 10 s exceeded). `chip_settled_transactions` had no index on `(matched_type, matched_id)`, so the view's `settled_sen` and `fx_difference_sen` scanned all 1,925 rows for each of 2,821 orders: 4.9 s for one of the two, about 4.6 s even for December alone. The columns came with item 229; the Report Assistant (Gemini) paid the same cost. Fixed with the index (migration `2026_12_25_100008`).
+- **`ILIKE`** is PostgreSQL; the tool's description now says MySQL 8 (LIKE is case-insensitive, `DATE_FORMAT`, no `::`).
+- **A refused query now returns the driver's own message** (syntax, unknown column, timeout) as a tool error, so the agent can correct itself. Never Laravel's message, which names the host, port and user. Values in a driver message come only from views the agent may already read.
+
+Checks: the MCP tool and view parity tests on sqlite and MySQL (18 pass), a new test that a failing query names the column and not the connection.
