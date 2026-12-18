@@ -2,6 +2,7 @@
 
 use App\Models\AdminUser;
 use App\Models\AffiliateUser;
+use App\Models\McpAdmin;
 
 return [
 
@@ -56,6 +57,12 @@ return [
             'driver' => 'sanctum',
             'provider' => 'affiliate_users',
         ],
+
+        // ADR-155: the MCP server's OAuth access tokens (Passport), resolved to McpAdmin.
+        'mcp' => [
+            'driver' => 'passport',
+            'provider' => 'mcp_admins',
+        ],
     ],
 
     /*
@@ -85,6 +92,11 @@ return [
         'affiliate_users' => [
             'driver' => 'eloquent',
             'model' => AffiliateUser::class,
+        ],
+
+        'mcp_admins' => [
+            'driver' => 'eloquent',
+            'model' => McpAdmin::class,
         ],
     ],
 
