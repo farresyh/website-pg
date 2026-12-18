@@ -4529,6 +4529,6 @@ The founder asked whether every feature outside checkout works for a SG or PH cu
 
 Why the portal matters now: on prod, only PekanGame sells abroad and it has no portal login, but OhahaStore and SabiqMarket are owned brands with one, so an admin switching a region on for them would have shown a foreign order's RM book as "Customer paid".
 
-Left to the founder (item 229): a gift or marketing voucher abroad (admin vouchers are MYR only, ADR-154 PR 5 addendum point 5), and an owned portal brand's hidden games per region. The CS assistant's region (its lookup answers for Malaysia) became a condition before item 158's Live.
+The founder's decisions the same day: admin-created vouchers stay MYR only (ADR-154 PR 5 addendum point 5 unchanged), and no game is hidden per region. The audit report had said an owned portal brand hides games in Malaysia only; that was wrong. `AffiliateGame::hiddenGameIdsFor()` applies the brand's own hidden list in every region and adds only joki and login games abroad, so the portal's `Region::MY` only picks which list it shows. No change. The CS assistant's region (its lookup answers for Malaysia) became a condition before item 158's Live. Item 229 closed.
 
 Gotchas: the local full suite ran out of PHP's 512 MB on `GalleryImageControllerTest` (image fixtures), not a code issue; `php -d memory_limit=2G artisan test`. Running `scripts/sync-shared-files.mjs` also brought `admin/src/lib/phone.ts` up to its storefront source, a comment-only drift already on `staging`.
