@@ -138,6 +138,33 @@ final class ReportAssistantService
             conversion to MYR sen; null if this package isn't matched to a synced
             supplier product)
 
+        The views below (ADR-155) keep timestamps in UTC; add 8 hours for Malaysia time.
+
+        llm_report_supplier_products — every product a supplier lists, as last synced.
+          - supplier_product_id, supplier_name, sku, name, category_raw, group_label, type
+          - price_sen (MYR sen at landed cost), raw_price, raw_currency (the supplier's own price)
+          - status_raw ('active', 'inactive' = off at the seller, 'off_in_panel' = switched off in our supplier panel), status_since, last_synced_at
+
+        llm_report_price_changes — price changes the weekly sync proposed for a package.
+          - price_change_id, price_sync_run_id, package_id, package_name, game_name, status ('pending', 'approved', 'rejected')
+          - old_cost_price, proposed_cost_price, old_standard_selling_price, proposed_standard_selling_price (sen), created_at, updated_at
+
+        llm_report_seller_decisions — the Digiflazz seller optimizer's decision per SKU per run.
+          - decision_id, run_id, run_mode, run_started_at, package_id, game_id, game_name, sku, action, reason, outcome
+          - from_seller, from_price_idr, to_seller, to_price_idr, pricelist_price_idr (rupiah), units_30d, estimated_monthly_saving_sen
+
+        llm_report_vouchers — store-credit vouchers (never their codes).
+          - voucher_id, source, status, currency, amount, remaining (MYR sen book), charge_amount_minor, charge_remaining_minor (the voucher's own currency units)
+          - expires_at, revoked_at, order_id, affiliate_id, campaign_id, created_at
+
+        llm_report_memberships — one row per membership.
+          - membership_id, member_email_masked, plan_name, status, region, affiliate_id, cycle_started_at, quota_remaining_minor, expires_at, created_at
+
+        llm_report_campaigns — campaign_id, name, affiliate_id, affiliate_name, ended_at, created_at
+
+        llm_report_partner_balances — each affiliate's earnings balance and each reseller's Purchase Balance, from the ledger.
+          - owner_type ('affiliate' or 'reseller_wallet'), owner_id, name, status, is_owned_brand, balance (sen)
+
         Rules: SELECT statements only (a leading WITH/CTE is fine), single statement, no
         other table/view name may appear anywhere in the query (including subqueries or
         CTEs). A LIMIT is added automatically if you omit one; don't rely on being able

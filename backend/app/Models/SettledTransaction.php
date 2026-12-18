@@ -31,7 +31,8 @@ class SettledTransaction extends Model
      * detail read it; the `llm_report_orders` view keeps a frozen copy that
      * `LlmReportViewParityTest` holds to it.
      */
-    public const FX_DIFFERENCE_SQL = "CASE WHEN charge_currency <> 'MYR' AND local_gross_sen IS NOT NULL THEN amount_sen - local_gross_sen ELSE 0 END";
+    // Both columns are BIGINT UNSIGNED: MySQL refuses a negative difference (an FX loss) unless cast first (found 2026-12-18).
+    public const FX_DIFFERENCE_SQL = "CASE WHEN charge_currency <> 'MYR' AND local_gross_sen IS NOT NULL THEN CAST(amount_sen AS SIGNED) - CAST(local_gross_sen AS SIGNED) ELSE 0 END";
 
     protected $fillable = [
         'gateway',

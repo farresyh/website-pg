@@ -16,7 +16,9 @@ use App\Models\McpAdmin;
 use App\Models\McpCall;
 use App\Models\Order;
 use App\Services\Order\DeliveryStatus;
+use App\Services\ReportAssistant\SqlGuard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -101,6 +103,21 @@ class AdminMcpToolsTest extends TestCase
 
         $this->assertSame(['customer_email' => 'j••••@gmail.com', 'member_email' => 'a••••@x.com', 'phone' => $clean['a']['b']['phone'], 'final_amount' => 1000], $clean['a']['b']);
         $this->assertStringNotContainsString('0123456', $clean['a']['b']['phone']);
+    }
+
+    /** Decision 10, for every view the SQL tool may read, now and when one is added. */
+    public function test_no_report_view_has_a_secret_or_raw_contact_column(): void
+    {
+        foreach (SqlGuard::ALLOWED_TABLES as $view) {
+            $columns = Schema::getColumnListing($view);
+            $this->assertNotEmpty($columns, $view);
+            foreach ($columns as $column) {
+                $this->assertDoesNotMatchRegularExpression(
+                    '/^(code|email|phone|customer_email|customer_phone|customer_phone_msisdn|customer_name|member_email|player_id|server_id|contact_name)$|password|secret|token|api_config|credential|bank|note|reason_text|kyc/',
+                    $column, "{$view}.{$column}",
+                );
+            }
+        }
     }
 
     public function test_every_tool_says_it_only_reads(): void

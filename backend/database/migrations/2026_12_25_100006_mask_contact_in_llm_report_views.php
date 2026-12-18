@@ -13,7 +13,10 @@ use Illuminate\Support\Facades\DB;
  * keys the member). The email mask is ContactMask::email()'s; the phone keeps
  * its last 3 digits. Both views are otherwise frozen copies of their latest
  * versions (2026-12-18 orders, 2026-12-24 membership fees);
- * `LlmReportViewParityTest` holds the masks to ContactMask.
+ * `LlmReportViewParityTest` holds the masks to ContactMask. One fix rides
+ * along: the FX difference casts its BIGINT UNSIGNED columns, which MySQL
+ * would refuse to subtract into a negative (an FX loss), as
+ * SettledTransaction::FX_DIFFERENCE_SQL now does too.
  */
 return new class extends Migration
 {
@@ -81,7 +84,7 @@ return new class extends Migration
         $affiliateColumns = 'CASE WHEN orders.wallet_reseller_id IS NULL THEN orders.affiliate_id END AS affiliate_id,
                 CASE WHEN orders.wallet_reseller_id IS NULL THEN affiliates.business_name END AS affiliate_name,';
         $settled = fn (string $expr) => "(SELECT SUM({$expr}) FROM chip_settled_transactions st WHERE st.matched_type = 'order' AND st.matched_id = orders.id)";
-        $fx = "CASE WHEN st.charge_currency <> 'MYR' AND st.local_gross_sen IS NOT NULL THEN st.amount_sen - st.local_gross_sen ELSE 0 END";
+        $fx = "CASE WHEN st.charge_currency <> 'MYR' AND st.local_gross_sen IS NOT NULL THEN CAST(st.amount_sen AS SIGNED) - CAST(st.local_gross_sen AS SIGNED) ELSE 0 END";
         $region = $withRegion ? "orders.region,
                 orders.currency,
                 orders.charge_amount_minor AS charged_minor,
