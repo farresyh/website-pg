@@ -4516,3 +4516,7 @@ The three methods opened for Singapore and the Philippines showed the neutral gl
 The founder asked for it. PR #1124 (`staging`→`main`) was merged at 04:43 UTC, merge commit `f497ad17`, carrying #1120–#1123. Every CI check on the PR passed; on `main` the deploy job succeeded and `docs-check` failed only on §14's release line, which this entry's PR fixes. No migration.
 
 Prod checks: the box is at `f497ad1`, `/api/health` 200. On `pekangame.com`, `/sg` and `/ph` the home `<h1>` is `sr-only` with each region's text; the payment section shows DuitNow QR, GrabPay and Touch 'n Go in Malaysia, PayNow in Singapore, QR Ph and GCash in the Philippines; `paynow.png`, `qrph.svg` and `gcash.svg` return 200.
+
+## 2026-12-18 — `cn()` keeps the design's font sizes
+
+Found while building item 229's `ChargeNote`: the kit's `cn()` (tailwind-merge) knew only Tailwind's own font sizes, so it read `text-theme-sm` as a colour and dropped it whenever a `text-ink…` followed. Every Select trigger and Tabs tab in the admin and the partner portal rendered at 16px instead of the 14px they ask for. `cn()` now extends tailwind-merge with the `--text-*` tokens of `tokens.css` (`FONT_SIZE_TOKENS`), and `utils.test.ts` holds that list equal to the tokens, so a new size token cannot be dropped silently. A scan of every `cn()` call in both apps found nothing else losing a size. Measured on the local admin: Select and Tabs went from 16px/24px to 14px/20px, the same as the inputs beside them. The founder approved the visible change.
