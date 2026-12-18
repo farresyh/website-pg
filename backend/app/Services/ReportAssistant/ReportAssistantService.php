@@ -202,8 +202,7 @@ final class ReportAssistantService
 
         if (($plan['needs_query'] ?? false) === true && ! empty($plan['sql'])) {
             try {
-                $sql = $this->guard->sanitize((string) $plan['sql'], self::ROW_LIMIT);
-                $rows = array_map(fn ($row) => (array) $row, DB::connection($this->connectionName())->select($sql));
+                ['sql' => $sql, 'rows' => $rows] = $this->runQuery((string) $plan['sql'], self::ROW_LIMIT);
                 $rowCount = count($rows);
             } catch (UnsafeSqlException $e) {
                 $queryError = $e->getMessage();
@@ -226,6 +225,33 @@ final class ReportAssistantService
         ]);
 
         return ['answer' => $answer, 'sql' => $sql, 'row_count' => $rowCount];
+    }
+
+    /**
+     * One guarded, read-only query over the llm_report_* views: SqlGuard,
+     * then the `report_assistant` credential, at most 10 seconds on MySQL.
+     * Shared with the admin MCP server's SQL tool (ADR-155 decision 11).
+     *
+     * @return array{sql: string, rows: list<array<string, mixed>>}
+     *
+     * @throws UnsafeSqlException
+     */
+    public function runQuery(string $sql, int $rowLimit): array
+    {
+        $sql = $this->guard->sanitize($sql, $rowLimit);
+        $db = DB::connection($this->connectionName());
+
+        if ($db->getDriverName() === 'mysql') {
+            $db->statement('SET SESSION max_execution_time = 10000');
+        }
+
+        return ['sql' => $sql, 'rows' => array_map(fn ($row) => (array) $row, $db->select($sql))];
+    }
+
+    /** The views' columns, as the planner and the MCP SQL tool describe them. */
+    public static function describeViews(): string
+    {
+        return self::schemaDescription();
     }
 
     /**

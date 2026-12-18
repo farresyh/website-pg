@@ -3,6 +3,7 @@
 namespace App\Mcp\Tools;
 
 use App\Models\McpCall;
+use Illuminate\Validation\ValidationException;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Tool;
@@ -19,6 +20,12 @@ abstract class AdminTool extends Tool
     /** The answer, as plain data. A list counts as its rows. */
     abstract protected function answer(Request $request): array;
 
+    /** Every admin tool tells the client it only reads (decision 8). */
+    public function annotations(): array
+    {
+        return ['readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false];
+    }
+
     final public function handle(Request $request): Response
     {
         $started = hrtime(true);
@@ -26,11 +33,11 @@ abstract class AdminTool extends Tool
         $error = null;
 
         try {
-            $data = $this->answer($request);
+            $data = McpRedactor::clean($this->answer($request));
             $rows = array_is_list($data) ? count($data) : null;
 
             return Response::json($data);
-        } catch (ToolRefusal $e) {
+        } catch (ToolRefusal|ValidationException $e) {
             $error = $e->getMessage();
 
             return Response::error($error);

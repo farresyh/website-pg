@@ -22,12 +22,14 @@ import PurchaseBalanceSection from "@/components/settings/PurchaseBalanceSection
 import ResellerInactivitySection from "@/components/settings/ResellerInactivitySection";
 import BulkMarkupSection from "@/components/settings/BulkMarkupSection";
 import NightMarketSection from "@/components/settings/NightMarketSection";
+import McpSection from "@/components/settings/McpSection";
 
 const TABS = [
   { key: "store", label: "Store" },
   { key: "customers", label: "Customers & orders" },
   { key: "resellers", label: "Resellers" },
   { key: "pricing", label: "Pricing" },
+  { key: "agents", label: "AI agents" },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 
@@ -112,6 +114,9 @@ export default function SettingsPage() {
               <BulkMarkupSection />
               <NightMarketSection platform={data.platform} onSaved={saved} />
             </div>
+          </TabsPanel>
+          <TabsPanel value="agents">
+            <McpSection />
           </TabsPanel>
         </TabsPanels>
       </Tabs>

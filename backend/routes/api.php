@@ -27,6 +27,7 @@ use App\Http\Controllers\Admin\HeroSlideController as AdminHeroSlideController;
 use App\Http\Controllers\Admin\JokiAdminController;
 use App\Http\Controllers\Admin\JokiAssignmentController;
 use App\Http\Controllers\Admin\ManualQueueController;
+use App\Http\Controllers\Admin\McpSettingsController;
 use App\Http\Controllers\Admin\MembershipController as AdminMembershipController;
 use App\Http\Controllers\Admin\MembershipPlanController;
 use App\Http\Controllers\Admin\MonthCloseController;
@@ -958,6 +959,10 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::put('/reseller-dormancy-policy', [SettingsController::class, 'updateResellerDormancyPolicy'])->middleware('mfa.stepup');
         // ADR-141 decisions 13 and 18: the Night Market switch and its price settings.
         Route::put('/night-market-policy', [SettingsController::class, 'updateNightMarketPolicy'])->middleware('mfa.stepup');
+        // ADR-155 decision 14: the admin MCP switch, behind step-up; Revoke needs none.
+        Route::get('/mcp', [McpSettingsController::class, 'show']);
+        Route::put('/mcp', [McpSettingsController::class, 'update'])->middleware('mfa.stepup');
+        Route::delete('/mcp/agents/{clientId}', [McpSettingsController::class, 'revoke']);
         Route::post('/platform/bulk-markup', [SettingsController::class, 'bulkMarkup']);
     });
 

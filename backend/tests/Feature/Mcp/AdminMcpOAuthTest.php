@@ -136,6 +136,36 @@ class AdminMcpOAuthTest extends TestCase
         $this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])->assertUnauthorized();
     }
 
+    public function test_settings_list_the_agent_and_revoke_ends_it(): void
+    {
+        $clientId = $this->register();
+        $admin = $this->signIn();
+        $this->get($this->authorizeUrl($clientId));
+        $redirect = $this->post('/oauth/authorize', $this->approval($clientId, $this->totp($admin, 1)))->headers->get('Location');
+        parse_str((string) parse_url($redirect, PHP_URL_QUERY), $query);
+        $token = $this->postJson('/oauth/token', ['grant_type' => 'authorization_code', 'client_id' => $clientId, 'redirect_uri' => self::CALLBACK, 'code' => $query['code'], 'code_verifier' => $this->verifier])->json('access_token');
+
+        $this->getJson('/api/settings/mcp')->assertOk()->assertJsonPath('mcp_enabled', true)
+            ->assertJsonPath('agents.0.client_id', $clientId)->assertJsonPath('agents.0.name', 'Claude');
+        // The switch takes a step-up; Revoke does not.
+        $this->putJson('/api/settings/mcp', ['mcp_enabled' => false])->assertForbidden();
+        $this->deleteJson("/api/settings/mcp/agents/{$clientId}")->assertOk()->assertJsonCount(0, 'agents');
+
+        $this->mcp($token, 'tools/list')->assertUnauthorized();
+    }
+
+    public function test_a_client_never_allowed_is_pruned_after_a_day(): void
+    {
+        $kept = $this->register();
+        $this->travel(2)->days();
+        $fresh = $this->register();
+
+        $this->artisan('app:prune-mcp-oauth')->assertSuccessful();
+
+        $this->assertDatabaseMissing('oauth_clients', ['id' => $kept]);
+        $this->assertDatabaseHas('oauth_clients', ['id' => $fresh]);
+    }
+
     private function register(): string
     {
         return $this->postJson('/oauth/register', ['client_name' => 'Claude', 'redirect_uris' => [self::CALLBACK]])

@@ -2,6 +2,12 @@
 
 namespace App\Mcp\Servers;
 
+use App\Mcp\Tools\AccountingMonth;
+use App\Mcp\Tools\GetOrder;
+use App\Mcp\Tools\OperationsStatus;
+use App\Mcp\Tools\OrdersNeedingAttention;
+use App\Mcp\Tools\QueryReports;
+use App\Mcp\Tools\SalesReport;
 use App\Mcp\Tools\SystemHealth;
 use Laravel\Mcp\Server;
 use Laravel\Mcp\Server\Attributes\Instructions;
@@ -15,6 +21,12 @@ use Laravel\Mcp\Server\Attributes\Version;
 class AdminServer extends Server
 {
     protected array $tools = [
+        SalesReport::class,
+        GetOrder::class,
+        OrdersNeedingAttention::class,
+        OperationsStatus::class,
+        AccountingMonth::class,
         SystemHealth::class,
+        QueryReports::class,
     ];
 }
