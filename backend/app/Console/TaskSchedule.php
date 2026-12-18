@@ -94,6 +94,7 @@ class TaskSchedule
         'clip-snapshot-pruning',
         'clipper-unverified-discard',
         'order-payment-receipt-sweep',
+        'mcp-oauth-pruning',
     ];
 
     public static function isCritical(string $name): bool
@@ -354,6 +355,12 @@ class TaskSchedule
         $schedule->command('model:prune', ['--model' => [SupplierBalanceReading::class]])
             ->daily()
             ->name('supplier-balance-reading-pruning')
+            ->withoutOverlapping($overlap);
+
+        // ADR-155 decision 17 — never-allowed MCP clients, dead tokens, calls past 90 days.
+        $schedule->command('app:prune-mcp-oauth')
+            ->daily()
+            ->name('mcp-oauth-pruning')
             ->withoutOverlapping($overlap);
 
         // ADR-125 decision 50 — a supplier login link past its expiry.

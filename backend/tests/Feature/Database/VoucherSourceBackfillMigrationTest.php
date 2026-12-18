@@ -45,9 +45,13 @@ class VoucherSourceBackfillMigrationTest extends TestCase
         $cashTarget->update(['status' => 'merged']);
         $this->mergeInto($chained, $cashTarget);
 
+        // llm_report_vouchers (ADR-155) reads the column; drop the views around the rerun.
+        $views = require database_path('migrations/2026_12_25_100007_create_llm_report_ops_views.php');
+        $views->down();
         $migration = require database_path('migrations/2026_11_17_100000_add_source_and_cash_refunds_to_vouchers.php');
         $migration->down();
         $migration->up();
+        $views->up();
 
         $source = fn (Voucher $v) => Voucher::query()->whereKey($v->id)->value('source');
         $this->assertSame('customer_cash', $source($paid));

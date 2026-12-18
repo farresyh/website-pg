@@ -752,15 +752,13 @@ account; PekanGame's own sales stay supported, and the founder confirmed with
 CHIP that PajoStore may collect payments (2026-11-11). Since 2026-12-17 `paynow_a` (SGD), `qrph_a` and `gcash_a` (PHP) are on (HitPay), sold only in their region. A reseller only buys
 stock through a Purchase Balance top-up. Switch history: build-log.
 
-**Latest release 2026-12-18 (`staging`→`main`, PR #1129, founder asked).** Merge `3056d60f`; one migration (`llm_report_membership_fees` view gains `region`). It shipped:
-- #1126: item 229, multi-region outside checkout: every regional link through `BrandIdentity::pageUrlAt()` (the membership receipt's link for SG/PH members), voucher WhatsApp names the region's store, Customer Analytics region filter, `Order::chargeDisplay()` and the voucher's own units and refund rule.
-- #1127: the admin and the partner portal show a foreign order's or voucher's own currency.
-- #1128: `cn()` keeps the design's font sizes (Select and Tabs at 14px).
-- Docs: #1125.
+**Latest release 2026-12-18 (`staging`→`main`, PR #1132, founder asked).** Merge `20d495a8`, no migration. It shipped:
+- #1131: the seller optimizer reads a SKU whose seller is gone (seller `-`, no price) and switches it from the last synced price; Price Sync's "Off at supplier" splits off what we switched off in our own Digiflazz panel (`off_in_panel`, a folded section, not in the count) (ADR-146 and ADR-147 2026-12-18 addenda).
+- Docs: #1130 (release record of #1129, docs audit).
 
-**Release before it, 2026-12-18 (PR #1124).** Merge `f497ad17`, no migration: the home `<h1>` visually hidden, PayNow, QR Ph and GCash marks (#1120–#1123).
+**Release before it, 2026-12-18 (PR #1129).** Merge `3056d60f`; one migration (`llm_report_membership_fees` view gains `region`): item 229, multi-region outside checkout (#1126), a foreign order's or voucher's own currency in the admin and the portal (#1127), `cn()` keeps the design's font sizes (#1128).
 
-Earlier: #1119 (2026-12-17, a membership plan sold only where a method can pay it), #1116 (2026-12-17, SEO/GEO for the primary brand, `games.content_*` dropped), #1112 (2026-12-17, game content per locale, multi-region hardening), #1105 (2026-12-17, Reverb CSP, the last `*_sen` keys, Curlec settlement sync), #1100 (2026-12-17, ADR-154 PR 5 to 7b-3, shipped off), #1087 (2026-12-15, Curlec checkout URL as `text`), #1085 (2026-12-14, decision 15 and item 226 step 1), #1081 (2026-12-14, the multi-region money core, shipped off). Details and prod checks: `build-log.md`.
+Earlier: #1124 (2026-12-18, the home `<h1>` visually hidden, PayNow, QR Ph and GCash marks), #1119 (2026-12-17, a membership plan sold only where a method can pay it), #1116 (2026-12-17, SEO/GEO for the primary brand, `games.content_*` dropped), #1112 (2026-12-17, game content per locale, multi-region hardening), #1105 (2026-12-17, Reverb CSP, the last `*_sen` keys, Curlec settlement sync), #1100 (2026-12-17, ADR-154 PR 5 to 7b-3, shipped off), #1087 (2026-12-15, Curlec checkout URL as `text`), #1085 (2026-12-14, decision 15 and item 226 step 1), #1081 (2026-12-14, the multi-region money core, shipped off). Details and prod checks: `build-log.md`.
 
 **On `staging`, not released:** nothing.
 
@@ -822,7 +820,8 @@ Status: 🟢 built and in use · 🟡 built, not fully in use (the row says what
 | Digiflazz Seller Optimizer | 🟡 Picks each SKU's cheapest available seller in the Digiflazz buyer panel at 06:00, 19:00 and 23:00 MYT and saves it for games set to Auto or Trusted list; Manual games are reported only. Settings: `/middleware/seller-optimizer`. Which games are Auto: §14. The panel sits behind a Cloudflare challenge the server can't pass, so every panel call goes through the PekanGame Seller Relay Chrome extension (`seller-relay-extension/`) in the founder's own Chrome: the schedule and Run now queue a run, which starts once a registered Chrome is ready and waits up to 3 hours for one. No panel cookie is stored on the server. A relayed call is kept until Chrome answers it, so a call lost mid-way is sent again. A run stops when the Mac running that Chrome sleeps; the next run starts again from the first SKU (§16 item 219). A SKU whose seller withdrew it (seller `-`, no price) gets a new seller, the rise cap measured from its last synced price, or is skipped when it has none. | ADR-146 |
 | Supplier Management (SUPP-1..5) | 🟢 CRUD, encrypted credentials, balance refresh. One low-balance rule, `SupplierBufferService` (ADR-115), drives the chip, the Dashboard, `/admin/balance` and a daily email. Switching an API supplier off takes its packages and combos off sale. A manual supplier can be on only with an active WhatsApp group (`/admin/suppliers`). | ADR-046, ADR-069, ADR-115, ADR-125, ADR-138 |
 | Orders Management (ORD-1..11) | 🟢 Checkout and fulfilment, Resend (one seam), ORD-10 reconciliation, manual Check from Supplier/Gateway, one compensation guard. KPI cards, toolbar and Excel export; Processing = processing + pending, with a Payment filter. A manual queue handles manual-supplier orders. A late supplier result is kept, emailed and shown, and every reference sent is registered. A super admin can reopen a delivered order or combo leg that the supplier failed late. A daily email lists deliveries at a loss. | ADR-017, ADR-024, ADR-026, ADR-092, ADR-096, ADR-102, ADR-103, ADR-105, ADR-106, ADR-108, ADR-111, ADR-125 |
-| Reports (RPT-1..4) | 🟢 7 tabs: paid sales with a Bridge to Accounting; ledger profit filed by recognition; Compare on every tab; channels, including API vs Bot; failed and compensated; the rebate line; best sellers by product snapshot. An affiliate's figures are its storefront orders only. LLM assistant at `/admin/reports/assistant` (super_admin). | ADR-086, ADR-087, ADR-088, ADR-104, ADR-127 |
+| Reports (RPT-1..4) | 🟢 7 tabs: paid sales with a Bridge to Accounting; ledger profit filed by recognition; Compare on every tab; channels, including API vs Bot; failed and compensated; the rebate line; best sellers by product snapshot. An affiliate's figures are its storefront orders only. LLM assistant at `/admin/reports/assistant` (super_admin); its views carry customer contact masked, never raw. | ADR-086, ADR-087, ADR-088, ADR-104, ADR-127, ADR-155 |
+| Admin MCP server (AI agents) | 🟡 Built, not released, and off until the founder switches it on (item 230). Read-only MCP server at `api.…/mcp` for the founder's AI agents (the Claude app's custom connector). Sign-in is OAuth through the admin panel's own login: only an active super_admin with MFA, a fresh authenticator code on every Allow, Claude's callbacks only. Tools: sales sections from `ReportService`, an order by number, orders needing attention, operations (health, suppliers, price sync, seller optimizer), the accounting month, health, and one guarded SELECT over the report views (ten, widened from three). Contact is masked and secrets, voucher codes and customer-written text never leave (`McpRedactor`). Admin → Settings → AI agents has the switch (off by default, step-up), the connected agents and Revoke; every call is logged 90 days. | ADR-155 |
 | Withdrawals (WTH-1..6) | 🟢 The platform opens one payout ticket per affiliate each Malaysia month (ADR-132). Maker-checker at RM 2,000. A payout is recorded with bank proof, transfer day and reference behind step-up, through one writer. A monthly Commission Statement (PDF and CSV) per affiliate (ADR-152). PekanClip payouts share the payout seam. | ADR-059, ADR-083, ADR-132, ADR-152 |
 | Vouchers (VCH-1..6) | 🟢 Store credit, used at checkout (partial or full cover). Typed expiry, a double-submit key, merge. Super Admin only at RM 500 and above (VCH-6). An admin-issued (marketing) voucher is for an owned brand only, needs an expiry (default from a panel setting) and may name a KOL campaign; it is charged to the marketing voucher envelope when issued, and its unspent part returns to that envelope and the platform ledger on revoke or expiry (daily task, and before every month close). Compensation vouchers touch neither. `vouchers.source` splits customer cash from gift credit: customer cash can be paid out by bank transfer (super_admin, step-up) and never revoked; gift credit can be revoked, with a reason. | ADR-004, ADR-024, ADR-035, ADR-036, ADR-153 |
 | Marketing Campaigns — KOL promo codes | 🟢 Percentage-off promo codes per campaign: one discount per customer per brand, a margin floor, and `?promo=` links. Monthly fees, fixed and/or a share of sales, with a frozen statement each month. What a marketing voucher paid is not the KOL's sales, and a voucher given for a campaign counts in its CAC. The campaign scorecard is in Admin → Customers → Campaigns, its table split Active / Ended (active first). Running campaigns: §14. | ADR-118, ADR-153 |
@@ -894,6 +893,7 @@ before building.
 - **85** Membership WhatsApp reminder: released, switch on; `night_market_alerts` dropped (released 2026-12-10). Open: the first real member's opt-in and reminder, checked in the database. Details below.
 - **158** Grade the CS assistant's drafts; PR 4 (Live) is built once a category meets the Live gate ([ADR-136](./adr/ADR-136-customer-support-assistant.md)). Details below.
 - **11** Sentry (error tracking) is still not set up. Details below.
+- **230** Admin MCP server ([ADR-155](./adr/ADR-155-admin-mcp-server.md)): built; before it is switched on, the founder adds the Passport keys, grants the new report views, and a Cloudflare rule lets Claude reach `/mcp` and `/oauth`. Details below.
 
 **D. Waiting on a trigger: don't build early**
 - **206** e-Invoicing: exempt below RM3M a year (accountant, 2026-12-09); revisit as annual turnover nears RM3M or when a reseller asks for an invoice. Details below.
@@ -908,7 +908,7 @@ before building.
 - **162** Gamevion v2 API, when the founder decides to use Gamevion ([ADR-137](./adr/ADR-137-gamevion-v2-api.md)); needs a new API key and item 177 first. Details below.
 - **177** Gamevion's price sync no longer fits its 300 s job; fix before Gamevion is switched back on. Details below.
 - **169** Send `max_price` to suppliers for reseller-wallet orders only ([ADR-137](./adr/ADR-137-gamevion-v2-api.md) 2026-11-07 and 2026-11-15 addenda): losses over RM20 in a Malaysia month or over RM5 on one order; the daily loss email says when.
-- **219** Seller optimizer through the founder's Chrome ([ADR-146](./adr/ADR-146-digiflazz-seller-optimizer.md) 2026-12-10 and 2026-12-11 addenda): installed on the founder's Mac, extension 1.0.1; Live since 2026-12-13 (run #79 complete). Runs #103–#105 stopped on a SKU whose seller was gone (ADR-146 2026-12-18 addendum, not released). Closes after a week of complete Live runs from that release; the Mac must be awake at run times. Details below.
+- **219** Seller optimizer through the founder's Chrome ([ADR-146](./adr/ADR-146-digiflazz-seller-optimizer.md) 2026-12-10 and 2026-12-11 addenda): installed on the founder's Mac, extension 1.0.1; Live since 2026-12-13 (run #79 complete). Runs #103–#105 stopped on a SKU whose seller was gone; fixed by the ADR-146 2026-12-18 addendum, released in #1132. Closes after a week of complete Live runs from that release; the Mac must be awake at run times. Details below.
 - **160** An admin editor for an affiliate's default OG image (ADR-060 2026-11-03 addendum), when an affiliate asks.
 - **139** FPX bank-down status on the bank grid (ADR-130 decision 9), only if real payments show customers failing at a down bank; advisory and fail-open.
 - **4** Bot-host resize, when capacity calls for it.
@@ -1406,9 +1406,18 @@ before building.
      serves a run. Evidence: build-log 2026-12-09 to 2026-12-13.
      Runs #103–#105 (2026-12-18) stopped at the product list: four Free
      Fire Indonesia codes had lost their seller (seller `-`, price null).
-     Fixed by the ADR-146 2026-12-18 addendum (on its PR, not released);
+     Fixed by the ADR-146 2026-12-18 addendum (released in #1132);
      Mac sleep also stopped the 06:00 runs on 16 and 17 Dec. The week of
      complete Live runs restarts from that release.
+
+230. **Admin MCP server** ([ADR-155](./adr/ADR-155-admin-mcp-server.md), founder,
+     2026-12-18; grilled Q1–Q21, stress-tested S1–S14). Built on
+     `feature/admin-mcp-server` (build-log 2026-12-18). Before switching it on:
+     - [ ] the release, with its migrations (Passport tables, the switch, the call log, the masked and widened report views)
+     - [ ] the founder generates Passport keys on the box and puts them in the prod `.env` (`PASSPORT_PRIVATE_KEY`, `PASSPORT_PUBLIC_KEY`)
+     - [ ] the founder grants `report_assistant` SELECT on the seven new views
+     - [ ] a Cloudflare WAF skip rule for `/mcp`, `/oauth/*` and `/.well-known/oauth-*` on `api.` (set from the founder's Chrome, rule shown first)
+     - [ ] switch on in Admin → Settings → AI agents, connect the Claude app, ask it a question, and check `mcp_calls`
 
 ## Recently closed (full detail in `docs/build-log.md` or, before 2026-11-20, `docs/build-log-archive.md`; why in `docs/adr.md`)
 

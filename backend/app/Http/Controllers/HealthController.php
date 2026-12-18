@@ -2,15 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\Cache\PhpCodeCache;
 use App\Services\OpenWa\OpenWaClient;
 use App\Services\OpenWa\OpenWaSessionStatus;
-use App\Services\Scheduling\SchedulerLiveness;
+use App\Services\Ops\HealthChecks;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Queue;
-use Laravel\Horizon\Contracts\MasterSupervisorRepository;
-use Throwable;
 
 /**
  * ADR-014: distinct from Laravel's own built-in `/up` route (which
@@ -20,31 +15,14 @@ use Throwable;
  * infra health-check endpoint (nothing here reveals customer/order
  * data).
  *
- * `horizon` (2026-09-29 pre-release review): a reachable Redis doesn't
- * mean anything is working the queue. With Horizon down no order is
- * fulfilled and its own LongWait alert dies with it, so this endpoint
- * (the uptime monitor's target) has to catch it. Only checked when the
- * queue actually runs on Redis — sync/database drivers have no Horizon.
- *
- * `scheduler` (ADR-122): cron can stop, or one task can be held off by a
- * stuck lock, and nothing inside the app can alert on that.
- *
- * `php_code_cache` (ADR-066 2026-11-08 addendum): a full OPcache leaves the
- * site working and every API call about four times slower, which nothing
- * else reports.
+ * The checks themselves (Horizon, the scheduler, the PHP code cache):
+ * HealthChecks, shared with the admin MCP server (ADR-155).
  */
 class HealthController extends Controller
 {
-    public function check(SchedulerLiveness $liveness, PhpCodeCache $codeCache): JsonResponse
+    public function check(HealthChecks $health): JsonResponse
     {
-        $checks = [
-            'database' => $this->checkDatabase(),
-            'queue' => $this->checkQueue(),
-            'horizon' => config('queue.default') !== 'redis' || $this->checkHorizon(),
-            'scheduler' => $this->checkScheduler($liveness),
-            'php_code_cache' => ! $codeCache->isFull(),
-        ];
-
+        $checks = $health->run();
         $healthy = ! in_array(false, $checks, true);
 
         return response()->json(
@@ -79,49 +57,5 @@ class HealthController extends Controller
             ['status' => $healthy ? 'ok' : 'degraded', 'sessions' => $sessions],
             $healthy ? 200 : 503,
         );
-    }
-
-    private function checkDatabase(): bool
-    {
-        try {
-            DB::connection()->getPdo();
-
-            return true;
-        } catch (Throwable) {
-            return false;
-        }
-    }
-
-    private function checkHorizon(): bool
-    {
-        try {
-            return app(MasterSupervisorRepository::class)->all() !== [];
-        } catch (Throwable) {
-            return false;
-        }
-    }
-
-    /**
-     * ADR-122: false when a critical scheduled task missed its due runs.
-     * Task names stay on the admin Dashboard, off this public endpoint.
-     */
-    private function checkScheduler(SchedulerLiveness $liveness): bool
-    {
-        try {
-            return $liveness->criticalTasksHealthy();
-        } catch (Throwable) {
-            return false;
-        }
-    }
-
-    private function checkQueue(): bool
-    {
-        try {
-            Queue::size();
-
-            return true;
-        } catch (Throwable) {
-            return false;
-        }
     }
 }

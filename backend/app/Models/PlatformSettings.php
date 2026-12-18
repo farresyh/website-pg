@@ -58,6 +58,7 @@ class PlatformSettings extends Model
         'marketing_voucher_envelope_id',
         'marketing_voucher_expiry_months',
         'first_financial_year_end',
+        'mcp_enabled',
         'campaign_min_margin_percent',
         'campaign_qualified_min_sen',
         'campaign_target_cac_sen',
@@ -91,6 +92,7 @@ class PlatformSettings extends Model
         'whatsapp_notifications_enabled' => 'boolean',
         'payment_receipt_email_enabled' => 'boolean',
         'buyer_promo_enabled' => 'boolean',
+        'mcp_enabled' => 'boolean',
         'buyer_promo_whatsapp_enabled' => 'boolean',
         'buyer_promo_min_saving_sen' => 'integer',
         'credential_close_grace_hours' => 'integer',
@@ -191,6 +193,7 @@ class PlatformSettings extends Model
             'marketing_voucher_expiry_months' => 3,
             // ADR-083 2026-12-09 addendum, decision 25: 31 December 2026 until the company secretary confirms.
             'first_financial_year_end' => '2026-12-31',
+            'mcp_enabled' => false,
             'balance_cap_default_sen' => 10_000_000,
             'partner_applications_open' => false,
             // ADR-148 S6: PekanClip sign-ups stay closed until the founder opens them.

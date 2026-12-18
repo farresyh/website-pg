@@ -1,6 +1,11 @@
 <?php
 
+use App\Providers\AdminMcpServiceProvider;
+use App\Providers\AppServiceProvider;
+use App\Providers\HorizonServiceProvider;
+
 return [
-    App\Providers\AppServiceProvider::class,
-    App\Providers\HorizonServiceProvider::class,
+    AppServiceProvider::class,
+    HorizonServiceProvider::class,
+    AdminMcpServiceProvider::class,
 ];
