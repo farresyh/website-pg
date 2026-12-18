@@ -12,6 +12,7 @@ use App\Services\Order\DeliveryStatus;
 use App\Services\Region\Region;
 use App\Services\Report\ReportScope;
 use App\Services\Report\ReportService;
+use App\Support\ContactMask;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -113,5 +114,23 @@ class LlmReportViewParityTest extends TestCase
         }
         $row = DB::table('llm_report_orders')->where('order_id', $sg->id)->first();
         $this->assertSame(['SG', 'SGD', 336, 1069, -11], [$row->region, $row->currency, (int) $row->charged_minor, (int) $row->settled_sen, (int) $row->fx_difference_sen]);
+    }
+
+    /** ADR-155 decision 9: the views mask contact as ContactMask does, and key a buyer by their first order. */
+    public function test_the_views_mask_customer_contact(): void
+    {
+        $first = Order::factory()->delivered()->create(['paid_at' => '2026-09-15 10:00:00', 'customer_email' => 'johnny@gmail.com', 'customer_phone' => '+60 12-345 6789', 'customer_phone_msisdn' => '60123456789']);
+        $second = Order::factory()->delivered()->create(['paid_at' => '2026-09-15 10:00:00', 'customer_email' => 'johnny@gmail.com', 'customer_phone_msisdn' => null]);
+
+        $rows = DB::table('llm_report_orders')->whereIn('order_id', [$first->id, $second->id])->orderBy('order_id')->get();
+
+        $this->assertSame(ContactMask::email('johnny@gmail.com'), $rows[0]->customer_email_masked);
+        $this->assertSame('••••789', $rows[0]->customer_phone_masked);
+        $this->assertNull($rows[1]->customer_phone_masked);
+        $this->assertSame([$first->id, $first->id], $rows->pluck('customer_key')->map(fn ($k) => (int) $k)->all());
+        foreach (['customer_email', 'customer_phone'] as $raw) {
+            $this->assertObjectNotHasProperty($raw, $rows[0]);
+        }
+        $this->assertNotContains('member_email', DB::getSchemaBuilder()->getColumnListing('llm_report_membership_fees'));
     }
 }
