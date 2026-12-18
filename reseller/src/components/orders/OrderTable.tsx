@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { OrderListItem } from "@/lib/portal";
 import { compensationNote, dateAndTime, deliveryBadge, formatRm, paymentBadge } from "@/lib/format";
 import { Badge, CopyId, GameCell, buttonClass } from "@/components/composites";
+import { ChargeNote } from "@/components/ui/charge-note";
 
 /**
  * Orders for either role: a table from `md`, tappable cards below it, with
@@ -59,7 +60,10 @@ export default function OrderTable({ orders, ownerType }: { orders: OrderListIte
                   <td className="max-w-[280px]">
                     <GameCell game={order.game?.name} pkg={order.package_name} />
                   </td>
-                  <td className="whitespace-nowrap text-right text-sm font-semibold text-ink">{formatRm(order.final_amount)}</td>
+                  <td className="whitespace-nowrap text-right text-sm font-semibold text-ink">
+                    {formatRm(order.final_amount)}
+                    <ChargeNote label="Paid" value={order.charge?.final} className="font-normal" />
+                  </td>
                   {affiliate && (
                     <td className="whitespace-nowrap text-right text-sm font-semibold text-ink">
                       {order.affiliate_profit == null ? <span className="text-ink-subtle">—</span> : `+ ${formatRm(order.affiliate_profit)}`}
@@ -106,7 +110,10 @@ function OrderCard({ order, affiliate }: { order: OrderListItem; affiliate: bool
     >
       <span className="flex items-center justify-between gap-2">
         <span className="truncate font-mono text-xs font-medium text-ink-muted">{order.order_number}</span>
-        <span className="text-[15px] font-semibold text-ink">{formatRm(order.final_amount)}</span>
+        <span className="text-right text-[15px] font-semibold text-ink">
+          {formatRm(order.final_amount)}
+          <ChargeNote label="Paid" value={order.charge?.final} className="font-normal" />
+        </span>
       </span>
       <span className="flex flex-col">
         <span className="truncate text-sm font-semibold text-ink">{order.game?.name ?? "—"}</span>

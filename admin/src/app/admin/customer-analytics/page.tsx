@@ -52,7 +52,7 @@ import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { DATE_RANGE_PRESETS, type DateRangePreset, KL_TIMEZONE, resolveDateRange } from "@/lib/date-range";
 import { ApiError } from "@/lib/api-client";
-import { type ReportAffiliate, listReportAffiliates } from "@/lib/reports";
+import { type ReportAffiliate, type ReportRegion, listReportAffiliates, listReportRegions } from "@/lib/reports";
 import { type ResellerRow, listResellers } from "@/lib/resellers";
 import {
   type CustomerAnalyticsRow,
@@ -66,6 +66,7 @@ import {
 
 const AFFILIATE_ALL = "all";
 const RESELLER_ALL = "all";
+const REGION_ALL = "all";
 const SEGMENT_ALL = "all";
 
 const sortOptions: { label: string; value: CustomerSort }[] = [
@@ -108,6 +109,8 @@ export default function CustomerAnalyticsPage() {
   const [affiliateId, setAffiliateId] = useState<string>(AFFILIATE_ALL);
   const [resellers, setResellers] = useState<ResellerRow[]>([]);
   const [resellerId, setResellerId] = useState<string>(RESELLER_ALL);
+  const [regions, setRegions] = useState<ReportRegion[]>([]);
+  const [region, setRegion] = useState<string>(REGION_ALL);
   const [rangePreset, setRangePreset] = useState<DateRangePreset>("all");
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
@@ -135,6 +138,7 @@ export default function CustomerAnalyticsPage() {
     to,
     affiliateId: affiliateId === AFFILIATE_ALL ? undefined : Number(affiliateId),
     resellerId: resellerId === RESELLER_ALL ? undefined : Number(resellerId),
+    region: region === REGION_ALL ? undefined : region,
   };
   const listFilters: CustomerListQuery = {
     ...statFilters,
@@ -164,6 +168,7 @@ export default function CustomerAnalyticsPage() {
   useEffect(() => {
     if (!session) return;
     listReportAffiliates().then(setAffiliates).catch(() => undefined);
+    listReportRegions().then(setRegions).catch(() => undefined);
     listResellers().then((res) => setResellers(res.resellers)).catch(() => undefined);
   }, [session]);
 
@@ -193,6 +198,11 @@ export default function CustomerAnalyticsPage() {
   const resellerOptions = [
     { label: "All Resellers", value: RESELLER_ALL },
     ...resellers.map((r) => ({ label: r.business_name, value: String(r.id) })),
+  ];
+
+  const regionOptions = [
+    { label: "All regions", value: REGION_ALL },
+    ...regions.map((r) => ({ label: `${r.label} (${r.currency})`, value: r.region })),
   ];
 
   return (
@@ -258,6 +268,7 @@ export default function CustomerAnalyticsPage() {
         )}
         <FilterSelect label="Affiliate" value={affiliateId} onChange={onFilter(setAffiliateId)} options={affiliateOptions} />
         <FilterSelect label="Reseller" value={resellerId} onChange={onFilter(setResellerId)} options={resellerOptions} />
+        <FilterSelect label="Region" value={region} onChange={onFilter(setRegion)} options={regionOptions} />
         <FilterSelect label="Segment" value={segment} onChange={onFilter(setSegment)} options={segmentOptions} />
         <FilterSelect label="Sort" value={sort} onChange={onFilter((v: string) => setSort(v as CustomerSort))} options={sortOptions} />
         <Input

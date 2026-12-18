@@ -19,6 +19,10 @@ export interface Voucher {
   customer_email: string;
   amount: number;
   remaining: number;
+  /** Item 229: a foreign voucher as its customer holds it (`amount` / `remaining` stay the RM book); null in Malaysia. */
+  charge: { amount: string; remaining: string } | null;
+  /** The backend's one cash-refund rule (`Voucher::cashRefundRefusal()`): customer cash, RM, active, a balance left. */
+  can_cash_refund: boolean;
   status: VoucherStatus;
   /** §16 item 84: `expired` for an active voucher past `expires_at`; use this for display and merge eligibility. */
   display_status: VoucherStatus;

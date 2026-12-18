@@ -11,6 +11,7 @@ import { dateAndTime, deliveryBadge, formatRm, paymentBadge } from "@/lib/format
 import { useSupportContacts, whatsAppLink } from "@/hooks/useSupportContacts";
 import { Badge, CopyId, ErrorNote, GameThumb, Skeleton, buttonClass } from "@/components/composites";
 import { PortalIcon, type PortalIconName } from "@/components/shell/PortalIcon";
+import { ChargeNote } from "@/components/ui/charge-note";
 
 /**
  * An order as its partner sees it (ADR-128): state, then what happened to
@@ -78,7 +79,7 @@ export default function OrderDetailPage() {
         <>
           <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-border bg-border shadow-xs md:grid-cols-4">
             <Summary label="Game · package" value={order.game?.name ?? "—"} sub={order.package_name ?? "—"} />
-            <Summary label={affiliate ? "Customer paid" : "Amount"} value={formatRm(order.final_amount)} sub={affiliate ? order.payment_method ?? "—" : "From your Purchase Balance"} money />
+            <Summary label={affiliate ? "Customer paid" : "Amount"} value={formatRm(order.final_amount)} sub={affiliate ? [order.charge && `Paid ${order.charge.final}`, order.payment_method ?? "—"].filter(Boolean).join(" · ") : "From your Purchase Balance"} money />
             <Summary label="Player" value={order.player_id ?? "—"} sub={order.server_id ? `Server ${order.server_id}` : undefined} mono />
             <Summary label="Placed" value={dateAndTime(order.created_at).date} sub={`${dateAndTime(order.created_at).time} MYT`} />
           </dl>
@@ -107,10 +108,10 @@ export default function OrderDetailPage() {
               <DetailCard icon="wallet" title="Money">
                 <KeyValues
                   rows={[
-                    ["Customer paid", formatRm(order.final_amount)],
+                    ["Customer paid", <span key="paid">{formatRm(order.final_amount)}<ChargeNote label="In their currency" value={order.charge?.final} /></span>],
                     ["Voucher discount", order.voucher_discount ? `− ${formatRm(order.voucher_discount)}` : "None"],
                     ...(order.promo_discount ? [["Promo discount", `− ${formatRm(order.promo_discount)}`] as [string, React.ReactNode]] : []),
-                    ["Payment fee", order.transaction_fee ? formatRm(order.transaction_fee) : "None"],
+                    ["Payment fee", order.transaction_fee ? <span key="fee">{formatRm(order.transaction_fee)}<ChargeNote label="In their currency" value={order.charge?.fee} /></span> : "None"],
                     ["Your markup", `${order.affiliate_markup_pct ?? 0}%`],
                     ["Paid", order.paid_at ? `${dateAndTime(order.paid_at).date} · ${dateAndTime(order.paid_at).time}` : "Not paid"],
                   ]}

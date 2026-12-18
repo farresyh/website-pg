@@ -43,6 +43,7 @@ import {
   downloadCashRefundProof,
 } from "@/lib/vouchers";
 import { listAffiliates } from "@/lib/affiliates";
+import { ChargeNote } from "@/components/ui/charge-note";
 import CreateVoucherModal, { type VoucherBrandOption } from "@/components/vouchers/CreateVoucherModal";
 import MergeVouchersModal from "@/components/vouchers/MergeVouchersModal";
 import VoucherRevokeModal from "@/components/vouchers/VoucherRevokeModal";
@@ -199,7 +200,7 @@ export default function VouchersPage() {
 
   if (selected) {
     const { voucher, stats } = selected;
-    const canRefund = isSuperAdmin && voucher.source === "customer_cash" && voucher.display_status === "active" && voucher.remaining > 0;
+    const canRefund = isSuperAdmin && voucher.can_cash_refund;
 
     return (
       <div>
@@ -381,6 +382,8 @@ export default function VouchersPage() {
               <p className="mt-1 text-lg font-semibold text-ink">
                 {isRm ? formatRm(stats[key]) : key === "success_rate" ? `${stats[key]}%` : stats[key]}
               </p>
+              {/* Item 229: the RM is the voucher's book; the customer spends it in the voucher's own currency. */}
+              <ChargeNote label="Customer's" value={key === "original" ? voucher.charge?.amount : key === "remaining" ? voucher.charge?.remaining : null} />
             </div>
           ))}
         </div>
@@ -541,8 +544,14 @@ export default function VouchersPage() {
                         </DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{v.affiliate?.business_name ?? "—"}</DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{v.customer_email}</DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{formatRm(v.amount)}</DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{formatRm(v.remaining)}</DataTableCell>
+                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">
+                          {formatRm(v.amount)}
+                          <ChargeNote label="Customer's" value={v.charge?.amount} />
+                        </DataTableCell>
+                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">
+                          {formatRm(v.remaining)}
+                          <ChargeNote label="Customer's" value={v.charge?.remaining} />
+                        </DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm">
                           <Tag severity={statusSeverity[v.display_status]}>{v.display_status}</Tag>
                         </DataTableCell>

@@ -13,7 +13,7 @@ export interface Phone {
   number: string;
 }
 
-/** ADR-154: every storefront is Malaysia's today; a region route will pass its own. */
+/** Malaysia's; a region's order form passes its own (`REGIONS[code].phoneCountry`, ADR-154 PR 7b addendum, point 17). */
 export const DEFAULT_PHONE_COUNTRY = "MY";
 
 export function emptyPhone(country: string = DEFAULT_PHONE_COUNTRY): Phone {
