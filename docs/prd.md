@@ -749,15 +749,17 @@ account; PekanGame's own sales stay supported, and the founder confirmed with
 CHIP that PajoStore may collect payments (2026-11-11). Since 2026-12-17 `paynow_a` (SGD), `qrph_a` and `gcash_a` (PHP) are on (HitPay), sold only in their region. A reseller only buys
 stock through a Purchase Balance top-up. Switch history: build-log.
 
-**Latest release 2026-12-17 (`staging`→`main`, PR #1119, founder asked).** Merge `bfbf73c1`, no migration. It shipped:
-- #1118: a membership plan is sold only where a method can pay it (ADR-154 2026-12-17 sold-in addendum).
-- Docs: #1117.
+**Latest release 2026-12-18 (`staging`→`main`, PR #1124, founder asked).** Merge `f497ad17`, no migration. It shipped:
+- #1121: the home `<h1>` visually hidden (ADR-140 2026-12-18 addendum).
+- #1122: PayNow, QR Ph and GCash marks.
+- #1123: Middleware → Regions drops the pre-confirmation probe hint; docs, item 229.
+- Docs: #1120.
 
-**Release before it, 2026-12-17 (PR #1116).** Merge `19423c71`, one migration (`games.content_*` dropped): SEO/GEO for the primary brand across regions (PR B).
+**Release before it, 2026-12-17 (PR #1119).** Merge `bfbf73c1`, no migration: a membership plan is sold only where a method can pay it (#1118).
 
-Earlier: #1112 (2026-12-17, game content per locale, multi-region hardening), #1105 (2026-12-17, Reverb CSP, the last `*_sen` keys, Curlec settlement sync), #1100 (2026-12-17, ADR-154 PR 5 to 7b-3, shipped off), #1087 (2026-12-15, Curlec checkout URL as `text`), #1085 (2026-12-14, decision 15 and item 226 step 1), #1081 (2026-12-14, the multi-region money core, shipped off). Details and prod checks: `build-log.md`.
+Earlier: #1116 (2026-12-17, SEO/GEO for the primary brand, `games.content_*` dropped), #1112 (2026-12-17, game content per locale, multi-region hardening), #1105 (2026-12-17, Reverb CSP, the last `*_sen` keys, Curlec settlement sync), #1100 (2026-12-17, ADR-154 PR 5 to 7b-3, shipped off), #1087 (2026-12-15, Curlec checkout URL as `text`), #1085 (2026-12-14, decision 15 and item 226 step 1), #1081 (2026-12-14, the multi-region money core, shipped off). Details and prod checks: `build-log.md`.
 
-**On `staging`, not released:** #1121 (the home `<h1>` visually hidden, ADR-140 2026-12-18 addendum), #1122 (PayNow, QR Ph and GCash marks) and docs (#1120, this session close).
+**On `staging`, not released:** nothing.
 
 **Not yet seen on prod:**
 - the first rebate month and claim (ADR-139, from 2026-12-01);
