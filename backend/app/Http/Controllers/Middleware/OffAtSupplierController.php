@@ -7,6 +7,7 @@ use App\Http\Requests\Middleware\BulkOffAtSupplierRequest;
 use App\Models\Package;
 use App\Models\SupplierProduct;
 use App\Services\Catalog\PackageActivation;
+use App\Services\Supplier\Digiflazz\DigiflazzAdapter;
 use App\Services\Supplier\SupplierPackageStatusService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -21,6 +22,10 @@ use Illuminate\Http\JsonResponse;
  * status and cutoff at the supplier. Dismiss stays: an admin's "never
  * sell this on its own again" (the reason becomes `admin`, restorable from
  * Manually Dismissed Packages).
+ *
+ * ADR-147 2026-12-18 addendum: a product we switched off in our own
+ * supplier panel is flagged `off_in_panel` and left out of the stat card.
+ * It keeps `supplier_sync`, so switching it on there resells it.
  */
 class OffAtSupplierController extends Controller
 {
@@ -42,6 +47,15 @@ class OffAtSupplierController extends Controller
         return Package::query()->where('is_active', false)->whereIn('deactivated_reason', self::REASONS);
     }
 
+    /** The stat card: off because of the supplier, not because we switched the product off in its panel. */
+    public static function countAtSupplier(): int
+    {
+        return self::query()->whereNotExists(fn ($q) => $q->from('supplier_products')
+            ->whereColumn('supplier_products.supplier_id', 'packages.supplier_id')
+            ->whereColumn('supplier_products.external_ref', 'packages.supplier_package_ref')
+            ->where('supplier_products.status_raw', DigiflazzAdapter::OFF_IN_PANEL))->count();
+    }
+
     public function index(): JsonResponse
     {
         $packages = self::query()->with('game:id,name', 'supplier:id,name')->orderByDesc('deactivated_at')->get();
@@ -54,6 +68,7 @@ class OffAtSupplierController extends Controller
 
         return response()->json($packages->map(function (Package $package) use ($products) {
             $product = $products->get("{$package->supplier_id}|{$package->supplier_package_ref}");
+            $offInPanel = $product?->status_raw === DigiflazzAdapter::OFF_IN_PANEL;
 
             return [
                 'id' => $package->id,
@@ -62,7 +77,8 @@ class OffAtSupplierController extends Controller
                 'game' => $package->game?->only(['id', 'name']),
                 'supplier' => $package->supplier?->only(['id', 'name']),
                 'deactivated_reason' => $package->deactivated_reason,
-                'reason_label' => self::LABELS[$package->deactivated_reason] ?? $package->deactivated_reason,
+                'reason_label' => $offInPanel ? 'Switched off in your supplier panel' : (self::LABELS[$package->deactivated_reason] ?? $package->deactivated_reason),
+                'off_in_panel' => $offInPanel,
                 'deactivated_at' => $package->deactivated_at?->toIso8601String(),
                 // The supplier's own word on the product, from the last sync that saw it.
                 'supplier_status' => $product?->status_raw,

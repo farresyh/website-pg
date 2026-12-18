@@ -1,6 +1,6 @@
 # ADR-147: Supplier cutoff and Price Sync revamp — one "sellable now" seam, cutoff as a preference, automatic sibling failover, resell at once
 
-> **Standing (2026-11-22):** In force (Accepted after a grill and a three-layer money stress test, both 2026-11-22). Revises [ADR-067](./ADR-067-digiflazz-adapter-completion.md) decision 7 (cutoff no longer discarded), retires [ADR-100](./ADR-100-pending-reactivation-auto-approve.md)'s triggers (cutoff window and streak), extends [ADR-105](./ADR-105-order-resend-profit-recompute-correctness.md) (its money core shared with an automatic failover) and [ADR-138](./ADR-138-package-sale-lifecycle.md) (a status breaker beside the price breaker). [ADR-146](./ADR-146-digiflazz-seller-optimizer.md) reads cutoff through this ADR's seam. The **2026-11-22 addendum** settles how decisions 9–14 work (failover and hold requeue to NotStarted with a fresh reference; hold only when the window ends within the cap).
+> **Standing (2026-12-18):** In force (Accepted after a grill and a three-layer money stress test, both 2026-11-22). Revises [ADR-067](./ADR-067-digiflazz-adapter-completion.md) decision 7 (cutoff no longer discarded), retires [ADR-100](./ADR-100-pending-reactivation-auto-approve.md)'s triggers (cutoff window and streak), extends [ADR-105](./ADR-105-order-resend-profit-recompute-correctness.md) (its money core shared with an automatic failover) and [ADR-138](./ADR-138-package-sale-lifecycle.md) (a status breaker beside the price breaker). [ADR-146](./ADR-146-digiflazz-seller-optimizer.md) reads cutoff through this ADR's seam. The **2026-11-22 addendum** settles how decisions 9–14 work (failover and hold requeue to NotStarted with a fresh reference; hold only when the window ends within the cap). The **2026-12-18 addendum** marks a product we switched off in our own Digiflazz panel `off_in_panel` and lists it apart from the supplier's, still reselling at the next sync once switched on.
 
 **Status:** Accepted, 2026-11-22. PRD §16 item 202. Raised by the founder in Malay after the first dormancy run (2026-11-21): every Digiflazz seller has a daily cutoff, and the original integration set it aside. Audited by three read-only forks (pipeline, sale gates, downstream readers), grilled in four rounds (Q1–Q17, Q13b–d), then stress-tested by three more forks (checkout and pricing; fulfillment, ledger and compensation; sync and downstream). The stress test changed decisions 2, 6, 7, 9, 11, 12 and 14, and Q2 was reopened and reversed. The founder agreed every decision below.
 
@@ -127,3 +127,19 @@ Three forks, read-only, against code and prod:
 4. **The storefront's package listing and `price_from_sen` use the 60-second cache** (`scheduledCatalogCache`), since the cutoff-ranked pick moves with the clock and no save purges it. Storefront 60 s plus backend 60 s stays inside the 5-minute buffer.
 5. **"Off at supplier"** lists packages off for `supplier_sync`, `supplier_issue` or `unfunded`, with the reason, how long, the supplier's status for the product and its cutoff. Dismiss (single and bulk) sets the reason to `admin`; Approve and its routes are removed. The stat card counts the same query. `PendingReactivationFinder` stays as the auto-approver's own query.
 6. **Product Manager** shows a product's cutoff under its ID, as the supplier gives it (WIB).
+
+### 2026-12-18 addendum — "Off at supplier" tells our own panel switch from the supplier's
+
+**Status:** Accepted, 2026-12-18. Raised by the founder in Malay ("makin hari makin banyak item dekat Off at Supplier"), stress-tested against prod and the code the same day.
+
+**What we found.** Of the 137 Digiflazz packages listed under "Off at supplier" on 2026-12-18, 110 were off because *we* had switched the product off in our own Digiflazz buyer panel (`buyer_product_status` false; most on 2026-11-20 to 24, e.g. 87 Mobile Legends Indonesia codes), and 27 because their seller was off. ADR-067 decision 3 maps both to `inactive`, so the list read as 137 supplier problems.
+
+**Decision.**
+1. **`DigiflazzAdapter` writes `status_raw = off_in_panel`** when `buyer_product_status` is false, whatever the seller says; `inactive` stays for a seller that is off. Every reader of `status_raw` asks only whether it is `active` (price sync, `PackageActivation`, `PendingReactivationFinder`, the Product Manager, the game's supplier flag), so a third value changes none of them.
+2. **The package keeps `supplier_sync`.** Switching the product on in the panel resells it at the next sync, the same path as decision 15. No new package reason, so no new way back and no reason that has to follow the panel's state.
+3. **"Off at supplier" flags `off_in_panel`** and labels it "Switched off in your supplier panel". The admin lists those rows apart, folded; the stat card counts only the supplier's.
+4. **Not "Dismissed".** A dismissed package (`admin`) never comes back by itself, so a product switched on again in the panel would stay off.
+
+**Rejected.** A new package reason: it needs its own way back and its own move between reasons whenever the panel and the seller change, which is the patching the founder asked to avoid.
+
+**Consequence to track.** The first sync after the release moves 110 rows from `inactive` to `off_in_panel`, which restarts their "At supplier" time once (display only; package dates are unchanged).

@@ -278,12 +278,20 @@ final class SellerOptimizer
 
             $states = $rows->map(function (array $p) use ($client, $packages, $run, $pricelist, $isOurs) {
                 if (! $isOurs($p)) {
-                    return new SkuState($p['code'], $p['seller'], $p['sellerSkuId'], $p['price'], [], false);
+                    return new SkuState($p['code'], $p['seller'], $p['sellerSkuId'], $p['price'] ?? 0, [], false);
                 }
 
                 $offers = $client->sellers($p['id']);
                 $run->skus_read++;
                 $this->snapshot($p['code'], $offers);
+                // ADR-146 2026-12-18 addendum: a SKU with no seller has no panel price to check. The rise
+                // cap then measures from the last price sync's price for it; with none, 0 skips it (SellerChoice).
+                if ($p['price'] === null) {
+                    $reference = $pricelist->get($p['code']);
+
+                    return new SkuState($p['code'], $p['seller'], null, $reference === null ? 0 : (int) round((float) $reference), $offers, true);
+                }
+
                 $this->checkPrice($run, $packages[$p['code']], $p, $pricelist->get($p['code']));
 
                 return new SkuState($p['code'], $p['seller'], $p['sellerSkuId'], $p['price'], $offers, true);

@@ -7,6 +7,8 @@
  * A package goes back on sale by itself once its supplier path clears
  * (decision 15), so there is no Approve; Dismiss is the admin's "never
  * sell this on its own again" (restorable from Manually Dismissed Packages).
+ * A product we switched off in our own supplier panel (ADR-147 2026-12-18
+ * addendum) is listed apart, folded: it comes back when switched on there.
  */
 
 import { useEffect, useState } from "react";
@@ -53,6 +55,8 @@ export default function OffAtSupplierSection({
   // Only rows still listed can be acted on after a reload.
   const selected = new Set((items ?? []).filter((p) => picked.has(p.id)).map((p) => p.id));
   const [busy, setBusy] = useState(false);
+  const atSupplier = (items ?? []).filter((p) => !p.off_in_panel);
+  const inPanel = (items ?? []).filter((p) => p.off_in_panel);
 
   useEffect(() => {
     if (list.error) onError(list.error instanceof ApiError ? list.error.message : "Could not load packages off at supplier.");
@@ -87,23 +91,11 @@ export default function OffAtSupplierSection({
     });
   }
 
-  return (
-    <>
-      <div className="mb-3 flex items-center justify-between">
-        <div>
-          <h2 className="text-section-title font-semibold text-ink">Off at Supplier</h2>
-          <p className="text-theme-xs text-ink-subtle">Goes back on sale by itself when the supplier lists it again. Dismiss keeps it off for good.</p>
-        </div>
-        {selected.size > 0 && (
-          <Button size="small" variant="outlined" disabled={busy} onClick={() => dismiss(Array.from(selected))}>
-            Dismiss Selected ({selected.size})
-          </Button>
-        )}
-      </div>
-
+  function table(rows: OffAtSupplierPackage[], empty: string) {
+    return (
       <div className="mb-8 overflow-hidden rounded-lg border border-border bg-surface">
         <div className="max-w-full overflow-x-auto">
-          <DataTable data={items ?? []} dataKey="id" loading={list.loading}>
+          <DataTable data={rows} dataKey="id" loading={list.loading}>
             <DataTableTableContainer>
               <DataTableTable>
                 <DataTableTHead className="border-b border-border">
@@ -154,9 +146,37 @@ export default function OffAtSupplierSection({
               </DataTableTable>
             </DataTableTableContainer>
           </DataTable>
-          {items?.length === 0 && <p className="p-6 text-center text-sm text-ink-muted">No package is off at its supplier.</p>}
+          {items && rows.length === 0 && empty && <p className="p-6 text-center text-sm text-ink-muted">{empty}</p>}
         </div>
       </div>
+    );
+  }
+
+  return (
+    <>
+      <div className="mb-3 flex items-center justify-between">
+        <div>
+          <h2 className="text-section-title font-semibold text-ink">Off at Supplier</h2>
+          <p className="text-theme-xs text-ink-subtle">Goes back on sale by itself when the supplier lists it again. Dismiss keeps it off for good.</p>
+        </div>
+        {selected.size > 0 && (
+          <Button size="small" variant="outlined" disabled={busy} onClick={() => dismiss(Array.from(selected))}>
+            Dismiss Selected ({selected.size})
+          </Button>
+        )}
+      </div>
+
+      {table(atSupplier, "No package is off at its supplier.")}
+
+      {inPanel.length > 0 && (
+        <details className="mb-8">
+          <summary className="mb-3 cursor-pointer text-theme-sm font-medium text-ink">
+            Switched off in your supplier panel ({inPanel.length})
+            <span className="ml-2 text-theme-xs font-normal text-ink-subtle">Goes back on sale by itself when you switch it on in the panel.</span>
+          </summary>
+          {table(inPanel, "")}
+        </details>
+      )}
     </>
   );
 }

@@ -1,6 +1,6 @@
 # ADR-146: Digiflazz seller optimizer — the backend picks each SKU's seller in the Digiflazz buyer panel, cheapest first, on a schedule
 
-> **Standing (2026-12-12):** In force (Accepted after a grill and a money code trace, both 2026-11-21); reads cutoff through [ADR-147](./ADR-147-supplier-cutoff-and-price-sync-revamp.md). The 2026-11-23 addendum settles Phase 1 (a background command, not the price-sync lane). The 2026-11-28 addendum keeps the session cookie the panel renews (revises decision 8) and records that Digiflazz allows automated use (S4). The 2026-11-29 addendum accepts Phase 2 (Live): it revises decisions 2, 7, 11, 14 and 17, and withdraws the ADR-138 exemption (cost follows through the ordinary price sync). The 2026-12-10 addendum sends the panel calls through a Chrome extension in the founder's browser, since Cloudflare blocks the server; it revises decision 8 and the 2026-11-28 addendum (no stored cookie). The 2026-12-11 addendum keeps a relayed call until it is answered, so a call Chrome lost mid-way is sent again. The 2026-12-12 addendum makes the relay read an answer before deleting it, so an answer stored mid-wait is no longer wiped.
+> **Standing (2026-12-18):** In force (Accepted after a grill and a money code trace, both 2026-11-21); reads cutoff through [ADR-147](./ADR-147-supplier-cutoff-and-price-sync-revamp.md). The 2026-11-23 addendum settles Phase 1 (a background command, not the price-sync lane). The 2026-11-28 addendum keeps the session cookie the panel renews (revises decision 8) and records that Digiflazz allows automated use (S4). The 2026-11-29 addendum accepts Phase 2 (Live): it revises decisions 2, 7, 11, 14 and 17, and withdraws the ADR-138 exemption (cost follows through the ordinary price sync). The 2026-12-10 addendum sends the panel calls through a Chrome extension in the founder's browser, since Cloudflare blocks the server; it revises decision 8 and the 2026-11-28 addendum (no stored cookie). The 2026-12-11 addendum keeps a relayed call until it is answered, so a call Chrome lost mid-way is sent again. The 2026-12-12 addendum makes the relay read an answer before deleting it, so an answer stored mid-wait is no longer wiped. The 2026-12-18 addendum reads a SKU whose seller is gone (seller `-`, no price) as one needing a new seller, the rise cap measured from the last synced price, instead of stopping the run.
 
 **Status:** Accepted, 2026-11-21. PRD §16 item 200. Discussed with the founder in Malay, grilled the same day (three rounds, questions S1–S11), then stress-tested at the founder's request. The founder agreed every decision below. Decisions 15–24 come from the grill. The stress test revised decisions 5, 7 and 19 and added 25. The money code trace is recorded under its own heading.
 
@@ -259,3 +259,18 @@ Built on `feature/digiflazz-seller-optimizer-p1` (PRD §16 item 200). The panel 
 **Evidence.** A stress test against Redis, 1,000 calls per version, Chrome answering in 0–250 ms with 10% of answers sent twice: `pull` lost 9 answers, read-then-delete lost none and paired none wrongly. A feature test stores the answer inside the read and fails on `pull`.
 
 **Consequence to track.** A full Dry run through Chrome reaches the end of the SKU list (run #60 read 1,261 SKUs).
+
+### 2026-12-18 addendum — a SKU whose seller is gone gets a new seller
+
+**Status:** Accepted, 2026-12-18. Agreed with the founder in Malay after runs #103–#105 stopped, and stress-tested against the code. PRD §16 item 219.
+
+**What happened.** From 2026-12-18 every run stopped within a minute at the product list: "a row without id, code, product_id, seller, price or status". Read in the founder's Chrome (GET only): four Free Fire Indonesia codes (`FF_ID_3640_PG2`, `FF_ID_4000_PG1`, `FF_ID_7290_PG2`, `FF_ID_9800_PG2`) had a code but seller `-` and price `null`, after their seller withdrew the seller SKU the optimizer had saved (run #97). One such row stopped all 1,260 SKUs.
+
+**Decision.**
+1. **`PanelClient` reads that one shape** (seller `-` and price `null`, every other field present) as a SKU with no current seller. Any other incomplete row still stops the run (decision 11).
+2. **The choice treats it as `current_unavailable`** and moves it to a seller under the usual rules (Auto and Trusted list save; Manual reports only).
+3. **The rise cap is measured from the last price sync's price for the SKU** (`supplier_products.raw_price`), since the panel has none. With no such price the SKU is skipped as `no_reference_price`: no seller is bought at a rise we can't measure. Found by the stress test: a missing price read as 0 would refuse every seller through the cap.
+4. **No panel price check for it**: there is no panel price to compare.
+5. **No minimum saving for a switch** (founder): a switch costs one panel call, and runs happen three times a day.
+
+**Consequence to track.** A run reaches the end when a seller withdraws a SKU, and that SKU's switch shows reason `current_unavailable` from seller `-`.
