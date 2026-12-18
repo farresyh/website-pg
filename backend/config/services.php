@@ -236,13 +236,25 @@ return [
         'graph_version' => env('META_CAPI_GRAPH_VERSION', 'v24.0'),
     ],
 
-    // TransactionalMailer (ADR-027 2026-12-12 addendum: Resend). The sender
-    // domain must be verified in Resend; pekangame.com is (2026-12-12).
+    // TransactionalMailer (ADR-027 2026-12-19 addendum): Plunk first, Resend
+    // as the fallback, one sender for both (decision 5: the ADR-116 link
+    // rule reads the sending domain). The domain must be verified in both;
+    // pekangame.com is.
+    'mail_sender' => [
+        'email' => env('MAIL_SENDER_EMAIL', 'noreply@pekangame.com'),
+        'name' => env('MAIL_SENDER_NAME', 'PekanGame'),
+    ],
+
+    'plunk' => [
+        'base_url' => env('PLUNK_BASE_URL', 'https://next-api.useplunk.com'),
+        'api_key' => env('PLUNK_API_KEY'),
+        'timeout' => (int) env('PLUNK_TIMEOUT_SECONDS', 10),
+        'connect_timeout' => (int) env('PLUNK_CONNECT_TIMEOUT_SECONDS', 5),
+    ],
+
     'resend' => [
         'base_url' => env('RESEND_BASE_URL', 'https://api.resend.com'),
         'api_key' => env('RESEND_API_KEY'),
-        'from_email' => env('RESEND_FROM_EMAIL', 'noreply@pekangame.com'),
-        'from_name' => env('RESEND_FROM_NAME', 'PekanGame'),
         'timeout' => (int) env('RESEND_TIMEOUT_SECONDS', 10),
         'connect_timeout' => (int) env('RESEND_CONNECT_TIMEOUT_SECONDS', 5),
     ],
