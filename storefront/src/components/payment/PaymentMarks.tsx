@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { LockSimple } from "@phosphor-icons/react/dist/ssr";
-import { PaymentChannelIcon } from "@/components/icons/PaymentIcons";
+import { PaymentChannelIcon, markShowsName } from "@/components/icons/PaymentIcons";
 import { type ChannelGroup } from "@/lib/payment-groups";
 import fpxBanks from "@/lib/fpx-banks.json";
 
@@ -15,7 +15,8 @@ export { groupChannels, type ChannelGroup } from "@/lib/payment-groups";
 /**
  * The marks for one group: FPX shows our own bank logos, every other kind its
  * channels' marks. `labelled` puts each channel's name beside its mark, for a
- * square or stacked mark that would sit alone in a wide plate (homepage).
+ * square or stacked mark that would sit alone in a wide plate (homepage); a
+ * wordmark that already spells the name gets none.
  */
 export function GroupMarks({ group, className = "h-6 w-auto", labelled = false }: { group: ChannelGroup; className?: string; labelled?: boolean }) {
   if (group.key === "fpx") {
@@ -38,7 +39,7 @@ export function GroupMarks({ group, className = "h-6 w-auto", labelled = false }
   return (
     <>
       {group.channels.map((channel) =>
-        labelled ? (
+        labelled && !markShowsName(channel.methodKey, channel.category) ? (
           <span key={channel.channelCode} className="flex items-center gap-2.5">
             <PaymentChannelIcon methodKey={channel.methodKey} category={channel.category} className={className} />
             {/* The plate is white in every theme, so the name stays dark whatever the theme's ink is. */}

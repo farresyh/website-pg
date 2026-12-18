@@ -2,9 +2,9 @@
 
 /**
  * ADR-154 2026-12-13 quote addendum, decisions 2, 7 and 13: each foreign
- * region's quote source and buffer, and its selling quote. The HitPay probe
- * stays off until HitPay confirms the daily probe is acceptable. With no
- * valid quote, that region's checkout is closed.
+ * region's quote source and buffer, and its selling quote. HitPay confirmed
+ * the daily probe on 2026-12-17 (pre-launch addendum). With no valid quote,
+ * that region's checkout is closed.
  */
 
 import React, { useCallback, useEffect, useState } from "react";
@@ -159,7 +159,7 @@ export default function RegionsPage() {
         <h1 className="text-page-title font-semibold text-ink">Regions</h1>
         <p className="mt-1 text-sm text-ink-muted">
           The daily selling quote for each foreign region (ADR-154). HitPay settles at its own daily rate ÷ 1.01; prices
-          are computed from the quote × 1.01 plus the buffer. Keep the HitPay probe off until HitPay confirms it.
+          are computed from the quote × 1.01 plus the buffer. Switching a region off closes its checkout at once.
         </p>
       </div>
 

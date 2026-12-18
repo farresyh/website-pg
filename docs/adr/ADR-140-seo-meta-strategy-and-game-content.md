@@ -1,6 +1,6 @@
 # ADR-140: SEO meta strategy and per-game content — one meta rule per page type, a structured primary-only "About this game", and the one status that tracks it
 
-> **Standing (2026-12-17):** In force; the **2026-12-17 addendum (2)** sets PR B: SEO/GEO pushed for the primary brand in every region, a real 404 from the proxy, region-aware `llms.txt` and internal links; revises ADR-120 decisions 5 and 6, ADR-043 decision 22 and ADR-029 decision 1. The **2026-11-22 addendum** keeps another brand from naming the primary: legal pages are noindex off the primary brand. The **2026-12-17 addendum** keeps game content per locale (`ms` for Malaysia, `en` for Singapore and the Philippines). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-18):** In force; the **2026-12-18 addendum** keeps the home `<h1>` but visually hidden. The **2026-12-17 addendum (2)** sets PR B: SEO/GEO pushed for the primary brand in every region, a real 404 from the proxy, region-aware `llms.txt` and internal links; revises ADR-120 decisions 5 and 6, ADR-043 decision 22 and ADR-029 decision 1. The **2026-11-22 addendum** keeps another brand from naming the primary: legal pages are noindex off the primary brand. The **2026-12-17 addendum** keeps game content per locale (`ms` for Malaysia, `en` for Singapore and the Philippines). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted (design only). Grilled with the founder in three rounds (`/mattpocock-skills:grilling`, Q1–Q17) after a live audit of Search Console, the code and the public catalog API, then stress-tested against real code (the findings are decisions 5, 7, 8 and 11). Build: two PRs into `staging` (PR 1 meta strategy, PR 2 game content), one branch each, after the founder has read this file. PRD §16 item 178.
 
@@ -183,3 +183,15 @@ The block is crawl demand, which follows authority and links. It is not page qua
 - SG/PH cookie consent and privacy wording, a legal decision before opening.
 - Bing Webmaster and the `/sg/` and `/ph/` Search Console properties, which are dashboard tasks for the founder.
 - The 18 Malay content drafts: Claude drafts them after PR B and the founder reviews them.
+
+### 2026-12-18 addendum — the home `<h1>` is visually hidden
+
+**Status:** Accepted, founder's decision, 2026-12-18.
+
+**Context.** Decision 6 of the 2026-12-17 addendum (2) put a visible `<h1>` above the home hero: the region's home SEO title without the brand. Live, it sat between the header and the hero banner, a line the home design has no place for. The founder wants it gone from view without losing what it gives search.
+
+**Decision.** The `<h1>` stays in the page, with the same text from the same source, and is visually hidden (`sr-only`). Search engines, AI crawlers and screen readers still read it as the page's one top heading. Decision 6 is otherwise unchanged.
+
+**Rationale.** A visually hidden heading is a standard accessibility pattern and is read like any other text in the DOM. Its text is the page's own SEO title, not text stuffed for crawlers, so it does not risk being read as hidden spam. A visible heading is a slightly stronger signal; the founder chose the design over that margin.
+
+**Consequence to track.** If the home design later gains a natural place for a heading, show it there again rather than adding a second `<h1>`.

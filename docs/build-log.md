@@ -4479,3 +4479,34 @@ After: `config('services.indexnow.key')` returns the key, `pekangame.com/indexno
 **Fix (ADR-154 2026-12-17 sold-in addendum).** `SellableMembershipPlans::in()` returns the plans priced in a currency that a method offered on Membership can pay. The brand's capabilities, the catalog's anchor plan, the three membership endpoints and the buyer promo read it; `lowestChargeMinor()` reads the same channels. Every payment-method change in Middleware now also flushes the membership lists and member prices. `SellableMembershipPlansTest` covers no method, a QR-only currency, GCash, a minimum above the fee, the lowest charge, and a Middleware switch opening a region at once (it fails without the cache flush). Tests that expect Membership now add a method through `OffersMembershipPayment`, since the test DB seeds none. Full backend suite: 5,084 passed locally, run without `GalleryImageControllerTest`'s dimension-limit test, which exhausts the local 512 MB limit (CI runs it).
 
 Singapore opens without Membership until §16 item 228 (a QR on the Membership page); the Philippines sells it through GCash.
+
+## 2026-12-17 — Release #1119: a membership plan sold only where it can be paid
+
+The founder asked for it. PR #1119 (`staging`→`main`) was merged at 16:41 UTC, merge commit `bfbf73c1`, carrying #1117 (docs) and #1118 (the sold-in fix). Every CI check on the PR passed; on `main` the deploy job succeeded and `docs-check` failed only on §14's release line, which this entry's PR fixes. No migration.
+
+Prod checks: the box is at `bfbf73c`. Malaysia is unchanged: the branding capabilities say `membership: true`, `/api/membership/plans` lists Pass Santai and Pass Sultan, and the first Mobile Legends package still carries a member price (RM0.97). `joki: false` is the platform's own Joki switch (`joki_settings.is_enabled = 0`), not this release.
+
+## 2026-12-17 — Step 4: Singapore and the Philippines open on PekanGame
+
+The founder asked for it, after release #1119. Done in the admin panel on prod, around 17:20 UTC:
+- Middleware → Payment Methods: PayNow (`paynow_a`, SGD), QR Ph (`qrph_a`, PHP) and GCash (`gcash_a`, PHP) switched on; GCash also offered on Membership. PayNow and QR Ph stay storefront only (QR).
+- Admin → Affiliates → PekanGame: Singapore and the Philippines ticked. `affiliates.regions` is now `["SG", "PH"]`.
+
+Checked on prod right after:
+- `/sg`, `/ph` and both Mobile Legends order pages return 200; the home h1 is each region's SEO text.
+- SG: capabilities `membership: false`; payment methods PayNow only; `/api/membership/plans` empty; `/sg/membership` is 404; 14 Diamonds at S$0.34 with no member price.
+- PH: capabilities `membership: true`; payment methods QR Ph and GCash; Pass Santai ₱119 and Pass Sultan ₱349; `/ph/membership` 200; 5 Diamonds at ₱7.00, member price ₱6.00.
+
+The region is not counted as open until step 5: a first real payment in each country, then the order, webhook, MYR fee and later settlement checked in the database.
+## 2026-12-18 — The home `<h1>` is visually hidden
+
+The founder found the home `<h1>` from release #1116 ("Top Up Game Murah di Malaysia" above the hero banner) out of place in the home design. It stays in the page with the same text and is now `sr-only`, so search engines and screen readers still read it (ADR-140 2026-12-18 addendum). No other change.
+
+## 2026-12-18 — PayNow, QR Ph and GCash get their own marks
+
+The three methods opened for Singapore and the Philippines showed the neutral glyph, since the storefront had no mark for them. None of the three owners publishes a logo kit: ABS's PayNow page has only banners and linkage lockups, the BSP QR Ph page is gone, and GCash has no press kit. GCash's mark is the one in gcash.com's own header. PayNow's wordmark (PNG) and QR Ph's logo (SVG) were supplied by the founder. All three are matched by `method_key` in `PaymentIcons.tsx`, the one component every picker, the homepage and the footer use.
+## 2026-12-18 — Session close: SG payment verified, docs brought up to the launch
+
+**Step 5, Singapore.** The founder's trusted payer paid PG-1YEJHHVPARIU with PayNow at 17:13:57 UTC on 2026-12-17: 42 Diamonds on Mobile Legends Malaysia (the buyer's MLBB account is Malaysian, which is why an SG visitor buys the Malaysian game). HitPay's paid webhook arrived a second later (`payment_gateways.last_paid_webhook_at` 17:13:58), and the order was delivered at 17:14:21. The order charged S$1.02 + fee S$0.20 = S$1.22 at quote 2 (0.3117509812, HitPay probe) and booked RM3.27 + RM0.64 = RM3.91. HitPay's charge page shows `exchange_rate` 3.172131 (0.12% off the quote ÷ 1.01, inside the buffer), RM3.87 converted, fee RM0.64 and net RM3.23. The 4 sen between RM3.91 and RM3.87 is HitPay's 1% conversion, the FX line ADR-154 decision 15 expects; net RM3.23 is still above the package's MYR price of RM3.20. The settlement row and the FX line come with the first HitPay payout (§16 item 117).
+
+**Docs.** PRD §14, §15 and item 117 rewritten for the launch: SG and PH open on PekanGame, the three HitPay methods on, delivery 1–10 minutes, what is left (first PHP payment, first payout check). Middleware → Regions no longer says to keep the probe off until HitPay confirms it; HitPay confirmed on 2026-12-17.
