@@ -22,6 +22,7 @@ export default function PlatformSettingsSection({
   const [maintenanceMessage, setMaintenanceMessage] = useState(platform.maintenance_message ?? "");
   const [whatsappEnabled, setWhatsappEnabled] = useState(platform.whatsapp_notifications_enabled);
   const [receiptEmail, setReceiptEmail] = useState(platform.payment_receipt_email_enabled);
+  const [plunkFirst, setPlunkFirst] = useState(platform.email_plunk_enabled);
   const [buyerPromo, setBuyerPromo] = useState(platform.buyer_promo_enabled);
   const [buyerPromoWhatsapp, setBuyerPromoWhatsapp] = useState(platform.buyer_promo_whatsapp_enabled);
   const [minSavingRm, setMinSavingRm] = useState(String(platform.buyer_promo_min_saving_sen / 100));
@@ -58,6 +59,7 @@ export default function PlatformSettingsSection({
         vip_spend_threshold_sen: vipThresholdSen,
         whatsapp_notifications_enabled: whatsappEnabled,
         payment_receipt_email_enabled: receiptEmail,
+        email_plunk_enabled: plunkFirst,
         buyer_promo_enabled: buyerPromo,
         buyer_promo_whatsapp_enabled: buyerPromoWhatsapp,
         buyer_promo_min_saving_sen: minSavingSen,
@@ -179,6 +181,20 @@ export default function PlatformSettingsSection({
             </p>
           </div>
           <Switch checked={receiptEmail} onChange={setReceiptEmail} />
+        </div>
+      </div>
+
+      <div className="rounded-lg border border-border bg-surface shadow-xs p-5">
+        <div className="flex items-center justify-between gap-4">
+          <div>
+            <h3 className="text-sm font-semibold text-ink">Send email through Plunk first</h3>
+            <p className="text-theme-xs text-ink-muted">
+              Every email goes through Plunk, and through Resend when Plunk fails. After an account or connection failure Plunk is
+              skipped for 10 minutes and every admin gets one alert. Turn off to send through Resend only (Free plan: 100 emails a
+              day).
+            </p>
+          </div>
+          <Switch checked={plunkFirst} onChange={setPlunkFirst} />
         </div>
       </div>
 
