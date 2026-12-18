@@ -57,7 +57,8 @@ final class ReportAssistantService
           - recognised_at_kl (Asia/Kuala_Lumpur datetime the order became revenue: delivered, or a
             partial delivery settled; null while it is not yet delivered, or if it failed)
           - placed_via, one of: {placed_via_values} (the channel: storefront checkout, Reseller API, reseller WhatsApp bot)
-          - customer_email, customer_phone
+          - customer_email_masked, customer_phone_masked (masked: never the full contact, ADR-155)
+          - customer_key (one value per buyer email: count DISTINCT customer_key for unique or repeat customers)
           - game_id, game_name, package_id, package_name
           - payment_method (e.g. fpx)
           - pricing_basis, one of: {pricing_basis_values} ('standard' = retail storefront,
@@ -121,7 +122,7 @@ final class ReportAssistantService
         actually booked (ledger type=membership_fee).
           - fee_id, created_at_kl (Asia/Kuala_Lumpur datetime), amount (sen, the MYR book in every region)
           - membership_id, affiliate_id, affiliate_name
-          - member_email, region (the membership's current region: 'MY', 'SG' or 'PH'), plan_id, plan_name
+          - member_email_masked (masked), region (the membership's current region: 'MY', 'SG' or 'PH'), plan_id, plan_name
 
         llm_report_catalog — one row per Package, CURRENT catalog state (not historical —
         a package's cost/price can change over time via the weekly price sync; this is
@@ -136,6 +137,33 @@ final class ReportAssistantService
           - raw_price, raw_currency (the supplier's own listed price/currency before
             conversion to MYR sen; null if this package isn't matched to a synced
             supplier product)
+
+        The views below (ADR-155) keep timestamps in UTC; add 8 hours for Malaysia time.
+
+        llm_report_supplier_products — every product a supplier lists, as last synced.
+          - supplier_product_id, supplier_name, sku, name, category_raw, group_label, type
+          - price_sen (MYR sen at landed cost), raw_price, raw_currency (the supplier's own price)
+          - status_raw ('active', 'inactive' = off at the seller, 'off_in_panel' = switched off in our supplier panel), status_since, last_synced_at
+
+        llm_report_price_changes — price changes the weekly sync proposed for a package.
+          - price_change_id, price_sync_run_id, package_id, package_name, game_name, status ('pending', 'approved', 'rejected')
+          - old_cost_price, proposed_cost_price, old_standard_selling_price, proposed_standard_selling_price (sen), created_at, updated_at
+
+        llm_report_seller_decisions — the Digiflazz seller optimizer's decision per SKU per run.
+          - decision_id, run_id, run_mode, run_started_at, package_id, game_id, game_name, sku, action, reason, outcome
+          - from_seller, from_price_idr, to_seller, to_price_idr, pricelist_price_idr (rupiah), units_30d, estimated_monthly_saving_sen
+
+        llm_report_vouchers — store-credit vouchers (never their codes).
+          - voucher_id, source, status, currency, amount, remaining (MYR sen book, also for a foreign voucher)
+          - expires_at, revoked_at, order_id, affiliate_id, campaign_id, created_at
+
+        llm_report_memberships — one row per membership.
+          - membership_id, member_email_masked, plan_name, status, region, affiliate_id, cycle_started_at, quota_remaining_minor, expires_at, created_at
+
+        llm_report_campaigns — campaign_id, name, affiliate_id, affiliate_name, ended_at, created_at
+
+        llm_report_partner_balances — each affiliate's earnings balance and each reseller's Purchase Balance, from the ledger.
+          - owner_type ('affiliate' or 'reseller_wallet'), owner_id, name, status, is_owned_brand, balance (sen)
 
         Rules: SELECT statements only (a leading WITH/CTE is fine), single statement, no
         other table/view name may appear anywhere in the query (including subqueries or
@@ -201,8 +229,7 @@ final class ReportAssistantService
 
         if (($plan['needs_query'] ?? false) === true && ! empty($plan['sql'])) {
             try {
-                $sql = $this->guard->sanitize((string) $plan['sql'], self::ROW_LIMIT);
-                $rows = array_map(fn ($row) => (array) $row, DB::connection($this->connectionName())->select($sql));
+                ['sql' => $sql, 'rows' => $rows] = $this->runQuery((string) $plan['sql'], self::ROW_LIMIT);
                 $rowCount = count($rows);
             } catch (UnsafeSqlException $e) {
                 $queryError = $e->getMessage();
@@ -225,6 +252,33 @@ final class ReportAssistantService
         ]);
 
         return ['answer' => $answer, 'sql' => $sql, 'row_count' => $rowCount];
+    }
+
+    /**
+     * One guarded, read-only query over the llm_report_* views: SqlGuard,
+     * then the `report_assistant` credential, at most 10 seconds on MySQL.
+     * Shared with the admin MCP server's SQL tool (ADR-155 decision 11).
+     *
+     * @return array{sql: string, rows: list<array<string, mixed>>}
+     *
+     * @throws UnsafeSqlException
+     */
+    public function runQuery(string $sql, int $rowLimit): array
+    {
+        $sql = $this->guard->sanitize($sql, $rowLimit);
+        $db = DB::connection($this->connectionName());
+
+        if ($db->getDriverName() === 'mysql') {
+            $db->statement('SET SESSION max_execution_time = 10000');
+        }
+
+        return ['sql' => $sql, 'rows' => array_map(fn ($row) => (array) $row, $db->select($sql))];
+    }
+
+    /** The views' columns, as the planner and the MCP SQL tool describe them. */
+    public static function describeViews(): string
+    {
+        return self::schemaDescription();
     }
 
     /**

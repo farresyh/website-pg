@@ -7,11 +7,12 @@
  * logs in against Laravel directly; see lib/login.ts.
  */
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { ApiError } from "@/lib/api-client";
+import { API_BASE_URL, ApiError } from "@/lib/api-client";
 import { login, resumeSession, submitLoginCode, type LoginStep } from "@/lib/login";
+import { safeLoginNext } from "@/lib/login-next";
 
 type Screen =
   | { kind: "credentials" }
@@ -30,18 +31,25 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // ADR-155: an agent's OAuth sign-in comes back to its authorize page; everything else to the dashboard.
+  const proceed = useCallback(() => {
+    const next = safeLoginNext(new URLSearchParams(window.location.search).get("next"), API_BASE_URL);
+    if (next) window.location.assign(next);
+    else router.push("/admin");
+  }, [router]);
+
   // A live API session (another tab, or the gate cookie was cleared) skips the form.
   useEffect(() => {
     resumeSession().then((alive) => {
-      if (alive) router.replace("/admin");
+      if (alive) proceed();
     });
-  }, [router]);
+  }, [proceed]);
 
   function next(step: LoginStep) {
     setCode("");
     if (step.kind === "done") {
       if (step.recoveryCodes?.length) setScreen({ kind: "recovery", codes: step.recoveryCodes });
-      else router.push("/admin");
+      else proceed();
     } else {
       setScreen(step);
     }
@@ -168,7 +176,7 @@ export default function LoginPage() {
                 </li>
               ))}
             </ul>
-            <Button type="button" className="w-full" onClick={() => router.push("/admin")}>
+            <Button type="button" className="w-full" onClick={proceed}>
               I&apos;ve saved them — continue
             </Button>
           </div>

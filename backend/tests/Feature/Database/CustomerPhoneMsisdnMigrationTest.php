@@ -16,6 +16,9 @@ class CustomerPhoneMsisdnMigrationTest extends TestCase
 
     public function test_existing_orders_keep_the_number_they_were_always_read_as(): void
     {
+        // The masked report view (ADR-155) reads the column; put the earlier view back around the rerun.
+        $views = require database_path('migrations/2026_12_25_100006_mask_contact_in_llm_report_views.php');
+        $views->down();
         $migration = require database_path('migrations/2026_12_13_100000_add_customer_phone_msisdn.php');
         $migration->down();
 
@@ -33,6 +36,7 @@ class CustomerPhoneMsisdnMigrationTest extends TestCase
         }
 
         $migration->up();
+        $views->up();
 
         foreach ($phones as $raw => $msisdn) {
             $this->assertSame($msisdn, Order::query()->findOrFail($ids[$raw])->customer_phone_msisdn, $raw);

@@ -21,10 +21,15 @@ final class SqlGuard
     /**
      * The ONLY tables/views a generated query may reference — must
      * match exactly the views created by the
-     * create_llm_report_views migration (ADR-087 decision 1/3). Never
+     * create_llm_report_views migration (ADR-087 decision 1/3) and the
+     * ADR-155 decision 12 views (create_llm_report_ops_views). Never
      * add a raw table here.
      */
-    public const ALLOWED_TABLES = ['llm_report_orders', 'llm_report_membership_fees', 'llm_report_catalog'];
+    public const ALLOWED_TABLES = [
+        'llm_report_orders', 'llm_report_membership_fees', 'llm_report_catalog',
+        'llm_report_supplier_products', 'llm_report_price_changes', 'llm_report_seller_decisions',
+        'llm_report_vouchers', 'llm_report_memberships', 'llm_report_campaigns', 'llm_report_partner_balances',
+    ];
 
     /**
      * Keywords that have no legitimate place in a read-only, single-
