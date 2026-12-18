@@ -16,6 +16,7 @@ use App\Services\Report\ReportScope;
 use App\Services\Report\ReportService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
@@ -142,6 +143,15 @@ class ReportRegionFilterTest extends TestCase
         $this->assertSame(890 + 630 + 319, $this->reports->membershipBreakdown($from, $to, ReportScope::all())['membership_fee_revenue']);
         $this->assertSame(319, $this->reports->outstandingStoreCredit(new ReportScope(region: Region::PH)));
         $this->assertSame(890 + 630 + 319, $this->reports->outstandingStoreCredit(ReportScope::all()));
+
+        // Item 229: the Report Assistant's view splits fees by region as this page does.
+        foreach (Region::cases() as $region) {
+            $this->assertSame(
+                $this->reports->membershipBreakdown($from, $to, new ReportScope(region: $region))['membership_fee_revenue'],
+                (int) DB::table('llm_report_membership_fees')->where('region', $region->value)->sum('amount'),
+                $region->value,
+            );
+        }
     }
 
     public function test_company_lines_exist_only_unfiltered(): void

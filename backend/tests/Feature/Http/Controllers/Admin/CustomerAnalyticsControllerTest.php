@@ -67,6 +67,23 @@ class CustomerAnalyticsControllerTest extends TestCase
         $this->assertSame('VIP', $customers[0]['segment_label']);
     }
 
+    /** Item 229: region narrows the orders counted, as Reports' region filter does; a foreign order shows what its customer paid. */
+    public function test_customers_filter_by_region_and_history_shows_the_charge(): void
+    {
+        $this->actingAsAdmin();
+        $this->order(['customer_email' => 'my@example.com']);
+        $this->order(['customer_email' => 'sg@example.com', 'region' => 'SG', 'currency' => 'SGD', 'final_amount' => 1080,
+            'charge_amount_minor' => 336, 'charge_selling_minor' => 300, 'charge_fee_minor' => 36, 'charge_promo_minor' => 0, 'charge_voucher_minor' => 0]);
+
+        $customers = $this->getJson('/api/customer-analytics/customers?region=SG')->assertOk()->json('data');
+        $this->assertSame(['sg@example.com'], array_column($customers, 'customer_email'));
+        $this->getJson('/api/customer-analytics/customers?region=ID')->assertUnprocessable();
+
+        $history = $this->getJson('/api/customer-analytics/customers/'.urlencode('sg@example.com'))->assertOk()->json('order_history.data.0');
+        $this->assertSame([1080, 'S$3.36'], [$history['final_amount'], $history['charge']['final']]);
+        $this->assertNull($this->getJson('/api/customer-analytics/customers/'.urlencode('my@example.com'))->json('order_history.data.0.charge'));
+    }
+
     /** ADR-049 addendum — reseller_id filters exactly like affiliate_id does. */
     public function test_customers_filters_by_reseller_id(): void
     {

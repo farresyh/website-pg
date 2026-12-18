@@ -261,6 +261,7 @@ final class CustomerAnalyticsService
             // A reseller-wallet order is its Reseller's, never its brand's (Order::scopeSoldByAffiliate()).
             ['affiliate_id = ? AND wallet_reseller_id IS NULL', $filters->affiliateId],
             ['wallet_reseller_id = ?', $filters->resellerId],
+            ['region = ?', $filters->region?->value],
         ] as [$sql, $value]) {
             if ($value !== null) {
                 $parts[] = $sql;
@@ -495,6 +496,8 @@ final class CustomerAnalyticsService
                     ? 'Reseller: '.($order->walletReseller?->business_name ?? 'Unknown Reseller')
                     : ($order->affiliate?->business_name ?? 'Unknown Affiliate'),
                 'final_amount' => $order->final_amount,
+                // Item 229: a foreign order as its customer paid it, beside the MYR book.
+                'charge' => $order->chargeDisplay(),
                 'affiliate_profit' => $entries !== null ? (int) $entries->where('owner_type', LedgerOwnerType::Affiliate->value)->sum('amount') : null,
                 'system_profit' => $entries !== null ? (int) $entries->where('owner_type', LedgerOwnerType::Platform->value)->sum('amount') : null,
                 'delivery_status' => $order->delivery_status,

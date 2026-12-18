@@ -112,4 +112,20 @@ class OrderControllerTest extends TestCase
             ->assertOk()
             ->assertJsonPath('affiliate_profit', null);
     }
+
+    /** Item 229: an owned brand with a portal login may sell abroad; its portal shows what the customer paid. */
+    public function test_a_foreign_order_shows_what_its_customer_paid(): void
+    {
+        $affiliate = $this->primaryAffiliate();
+        $token = AffiliateUser::query()->create([
+            'owner_type' => 'affiliate', 'owner_id' => $affiliate->id,
+            'name' => 'Owner', 'email' => 'owner@affiliate.test', 'password' => 'password', 'is_active' => true,
+        ])->createToken('affiliate')->plainTextToken;
+        $order = Order::factory()->forAffiliate($affiliate)->create(['region' => 'PH', 'currency' => 'PHP', 'final_amount' => 700,
+            'charge_amount_minor' => 10700, 'charge_selling_minor' => 10000, 'charge_fee_minor' => 700, 'charge_promo_minor' => 0, 'charge_voucher_minor' => 0]);
+
+        $this->assertSame('₱107.00', $this->withToken($token)->getJson('/api/affiliate/orders')->json('data.0.charge.final'));
+        $this->withToken($token)->getJson("/api/affiliate/orders/{$order->order_number}")
+            ->assertOk()->assertJsonPath('final_amount', 700)->assertJsonPath('charge.fee', '₱7.00');
+    }
 }

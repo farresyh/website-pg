@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Affiliate;
 use App\Models\AffiliateBranding;
+use App\Services\Region\Region;
 
 /**
  * The brand a customer sees in a message — the one lookup shared by
@@ -18,6 +19,11 @@ use App\Models\AffiliateBranding;
  */
 final readonly class BrandIdentity
 {
+    /** Regional storefront pages a message links to (`pageUrlAt`). */
+    public const MEMBERSHIP = '/membership';
+
+    public const NIGHT_MARKET = '/night-market';
+
     public function __construct(
         public string $name,
         public ?string $logoUrl,
@@ -61,5 +67,29 @@ final readonly class BrandIdentity
     public static function orderStatusUrlAt(string $origin, string $orderNumber): string
     {
         return rtrim($origin, '/').'/order/status/'.rawurlencode($orderNumber);
+    }
+
+    /** A storefront page of this brand in a region, for a message (WhatsApp, email). */
+    public function pageUrl(Region $region, string $path): string
+    {
+        return self::pageUrlAt($this->origin, $region, $path);
+    }
+
+    /**
+     * The one builder of a link to a regional storefront page (`/membership`,
+     * `/night-market`): Malaysia at the root, '/sg' and '/ph' prefixed
+     * (ADR-154 decision 27, 2026-12-16 PR 7 addendum point 10). The order
+     * status page is the one page outside the prefix (`orderStatusUrlAt`).
+     * `RegionalStoreLinksTest` keeps every such link on this builder.
+     */
+    public static function pageUrlAt(string $origin, Region $region, string $path): string
+    {
+        return rtrim($origin, '/').$region->path().'/'.ltrim($path, '/');
+    }
+
+    /** The store as a customer types it, in their region: `pekangame.com/sg`. */
+    public function storeAddress(Region $region): string
+    {
+        return $this->host().$region->path();
     }
 }

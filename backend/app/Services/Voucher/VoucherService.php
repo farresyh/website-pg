@@ -405,24 +405,11 @@ final class VoucherService
         $refund = AccountingFileStore::storeThen($proof, config('filesystems.accounting_disk'), 'accounting/voucher-cash-refunds', $transferredOn, fn (?string $path) => DB::transaction(function () use ($voucher, $adminUserId, $transferredOn, $bank, $reason, $path) {
             $locked = Voucher::query()->lockForUpdate()->findOrFail($voucher->id);
 
-            if (! $locked->isCustomerCash()) {
-                throw new InvalidVoucherException("Voucher {$locked->code} is gift credit, not a customer's own money, so it can't be refunded in cash.");
-            }
-
-            // ADR-154 2026-12-15 PR 5 addendum, points 1 and 4: abroad, a voucher only, so it stays non-monetary.
-            if ($locked->isForeign()) {
-                throw new InvalidVoucherException("Voucher {$locked->code} is in {$locked->currency}, so it can only be spent, not refunded in cash.");
-            }
-
-            if ($locked->status !== 'active' || $locked->isExpired()) {
-                throw new InvalidVoucherException("Voucher {$locked->code} is not active, so it can't be refunded.");
+            if (($refusal = $locked->cashRefundRefusal()) !== null) {
+                throw new InvalidVoucherException($refusal);
             }
 
             $this->assertNoOpenRedemption($locked);
-
-            if ($locked->remaining <= 0) {
-                throw new InvalidVoucherException("Voucher {$locked->code} has no balance left to refund.");
-            }
 
             $late = Order::query()->whereIn('id', $this->sourceOrderIds($locked))->withLateSupplierResult()->value('order_number');
             if ($late !== null) {

@@ -16,6 +16,7 @@ use App\Services\Supplier\SupplierAdapterFactory;
 use App\Services\Supplier\SupplierOutcome;
 use App\Support\ContactMask;
 use App\Support\CustomerPhone;
+use App\Support\Money;
 use Database\Factories\OrderFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -772,6 +773,19 @@ class Order extends Model
             'fee' => new Charge($this->currency, (int) $this->charge_fee_minor),
             'final' => $this->expectedCharge(),
         ];
+    }
+
+    /**
+     * ADR-154 decision 28: a foreign order's money as the customer paid it,
+     * formatted, beside the MYR book every staff and partner screen shows.
+     * Null for a Malaysian order. Admin Orders, Customer Analytics and the
+     * partner portal all show it from here (item 229).
+     *
+     * @return array{selling: string, promo: string, voucher: string, fee: string, final: string}|null
+     */
+    public function chargeDisplay(): ?array
+    {
+        return $this->isForeign() ? array_map(Money::format(...), $this->chargeMoney()) : null;
     }
 
     public function isAlreadyCompensated(): bool

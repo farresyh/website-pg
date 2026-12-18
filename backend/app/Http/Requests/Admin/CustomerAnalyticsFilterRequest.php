@@ -5,6 +5,7 @@ namespace App\Http\Requests\Admin;
 use App\Services\CustomerAnalytics\CustomerAnalyticsService;
 use App\Services\CustomerAnalytics\CustomerFilters;
 use App\Services\CustomerAnalytics\CustomerSegment;
+use App\Services\Region\Region;
 use App\Services\Report\ReportService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -31,6 +32,7 @@ class CustomerAnalyticsFilterRequest extends FormRequest
             'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
             'affiliate_id' => ['nullable', 'integer', 'min:1'],
             'reseller_id' => ['nullable', 'integer', 'min:1'],
+            'region' => ['nullable', Rule::enum(Region::class)],
             'segment' => ['nullable', Rule::enum(CustomerSegment::class)],
             'search' => ['nullable', 'string', 'min:2', 'max:255'],
             'sort' => ['nullable', Rule::in(CustomerAnalyticsService::SORTS)],
@@ -53,6 +55,7 @@ class CustomerAnalyticsFilterRequest extends FormRequest
             resellerId: $this->filled('reseller_id') ? $this->integer('reseller_id') : null,
             segment: $this->filled('segment') ? CustomerSegment::from($this->validated('segment')) : null,
             search: $this->filled('search') ? $this->validated('search') : null,
+            region: $this->filled('region') ? Region::from($this->validated('region')) : null,
         );
     }
 
