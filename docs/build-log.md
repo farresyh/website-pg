@@ -4624,3 +4624,11 @@ The founder asked: removing Plunk on 2026-12-12 (`a559bf0b`) was an oversight; P
 Checks: 14 mailer tests (Plunk shape, 422 falls back without skipping, 403 skips for the window and alerts once then Plunk again, timeout, keyed 409, both failing, switch off, container wiring); removing the skip check or the fallback fails them. Full backend suite, admin tsc and eslint.
 
 **Before release (founder):** confirm `pekangame.com` is still verified in Plunk and the key works, and set a monthly spend cap in Plunk.
+
+## 2026-12-19 — Release #1140: Plunk primary with Resend fallback, dependency audit, MCP query-reports fix
+
+The founder asked. PR #1140 (`staging`→`main`) merged at 17:46 UTC (2026-12-18), merge commit `cefa462f`, carrying #1136–#1139. Every check passed, the six "Dependency audit" jobs included; on `main`, `deploy` passed and `docs-check` failed on §14 until this record.
+
+Prod checks (read-only): the box is at `cefa462`, `/api/health` 200, migrations `2026_12_25_100008` and `100009` ran (batch 114). The index `chip_settled_transactions_matched_type_matched_id_index` exists; `SELECT COUNT(*) …, SUM(settled_sen IS NOT NULL) FROM llm_report_orders` on the `report_assistant` connection took 0.25 s (over 10 s before), and the same MCP call logged 255 ms, no error (`mcp_calls` #19; the reply did not reach this Claude Code session through the claude.ai connector, a client-side hang, not the server). Mail: `email_plunk_enabled` true, Plunk and Resend keys set, sender `noreply@pekangame.com`, no skip window open, no `mail.fallback` in the log yet. `mcp_enabled` is true (the PRD still said off; corrected here).
+
+Open for the founder (item 231): confirm `pekangame.com` is verified in Plunk and set a monthly spend cap. Until then a Plunk refusal still reaches the customer through Resend.
