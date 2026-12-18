@@ -94,6 +94,8 @@ export interface OffAtSupplierPackage {
   supplier: { id: number; name: string } | null;
   deactivated_reason: "supplier_sync" | "supplier_issue" | "unfunded";
   reason_label: string;
+  /** Switched off by us in our own supplier panel, not by the supplier (ADR-147 2026-12-18 addendum). */
+  off_in_panel: boolean;
   deactivated_at: string | null;
   /** The supplier's own status for the product at the last sync that saw it. */
   supplier_status: string | null;
