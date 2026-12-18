@@ -49,6 +49,8 @@ export interface OrderListItem {
   game: { name: string; slug: string } | null;
   package_name: string | null;
   final_amount: number;
+  /** Item 229: an owned brand's foreign order as its customer paid it (`final_amount` stays the RM book); null in Malaysia. */
+  charge?: { final: string; fee: string } | null;
   // What the affiliate was actually credited (ADR-108 2026-10-04
   // addendum) — null when the order earned nothing (failed, unpaid…).
   affiliate_profit?: number | null;

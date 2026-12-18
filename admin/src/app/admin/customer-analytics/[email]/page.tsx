@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/datatable";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
+import { ChargeNote } from "@/components/ui/charge-note";
 import { ApiError } from "@/lib/api-client";
 import { KL_TIMEZONE } from "@/lib/date-range";
 import { type CustomerDetail, type CustomerSegment, getCustomerDetail } from "@/lib/customer-analytics";
@@ -384,6 +385,7 @@ export default function CustomerDetailPage() {
                         </DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">
                           {formatRm(row.final_amount)}
+                          <ChargeNote label="Paid" value={row.charge?.final} />
                         </DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">
                           {row.affiliate_profit === null ? "—" : formatRm(row.affiliate_profit)}
