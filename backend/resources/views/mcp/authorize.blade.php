@@ -34,7 +34,7 @@
     <li>customer email and phone are always masked</li>
     <li>it can't change anything</li>
   </ul>
-  <p class="who">Every call is logged. Revoke it any time in Admin → Settings → Connected agents.</p>
+  <p class="who">Every call is logged. Revoke it any time in Admin → Settings → AI agents.</p>
 
   @if ($errors->any())
     <div class="error" role="alert">{{ $errors->first() }}</div>
