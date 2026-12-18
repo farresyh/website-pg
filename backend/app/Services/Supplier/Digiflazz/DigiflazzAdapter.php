@@ -80,6 +80,9 @@ final class DigiflazzAdapter implements SupplierAdapter
     /** ADR-147 decision 14: "Sedang Cut Off", a scheduled window with a known end. */
     public const CUTOFF_RC = '58';
 
+    /** `SupplierProduct.status_raw` for a product we switched off in our own buyer panel (ADR-147 2026-12-18 addendum). */
+    public const OFF_IN_PANEL = 'off_in_panel';
+
     /**
      * Public + static so every caller that needs this classification
      * (this adapter's own submitTransaction(), DigiflazzWebhookController
@@ -455,7 +458,10 @@ final class DigiflazzAdapter implements SupplierAdapter
      * uniformly across suppliers. ADR-067 decision 3: an item is
      * 'active' only when BOTH flags are true — a seller disabling a
      * product makes it dead even if we left it enabled in the buyer
-     * area.
+     * area. ADR-147 2026-12-18 addendum: one we switched off in the
+     * buyer area is `off_in_panel`, so "Off at Supplier" can tell our own
+     * choice from the supplier's; every reader still asks only whether
+     * the status is 'active'.
      *
      * ADR-067 decision 4 (+ its region addendum): `groupLabel` is
      * `brand` joined with `type`. Digiflazz's `category` is a flat
@@ -470,8 +476,11 @@ final class DigiflazzAdapter implements SupplierAdapter
      */
     private function normalizeProduct(array $item): SupplierCatalogItem
     {
-        $isActive = ($item['buyer_product_status'] ?? false)
-            && ($item['seller_product_status'] ?? false);
+        $status = match (true) {
+            ! ($item['buyer_product_status'] ?? false) => self::OFF_IN_PANEL,
+            ! ($item['seller_product_status'] ?? false) => 'inactive',
+            default => 'active',
+        };
 
         $brand = $item['brand'] ?? null;
         $type = $item['type'] ?? null;
@@ -481,7 +490,7 @@ final class DigiflazzAdapter implements SupplierAdapter
             name: $item['product_name'] ?? null,
             category: $item['category'] ?? null,
             price: isset($item['price']) ? (float) $item['price'] : null,
-            status: $isActive ? 'active' : 'inactive',
+            status: $status,
             groupLabel: $this->groupLabel($brand, $type),
             type: $type,
             // ADR-069 decision 10 — Digiflazz quotes in Indonesian

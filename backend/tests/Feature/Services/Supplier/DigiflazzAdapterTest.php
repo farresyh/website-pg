@@ -218,8 +218,11 @@ class DigiflazzAdapterTest extends TestCase
      * ADR-025's own floor/swing guard downstream depends on an
      * inactive-at-source item never masquerading as 'active' —
      * buyer_product_status=false must map to a distinct status string.
+     * ADR-147 2026-12-18 addendum: switched off by us in the panel is
+     * `off_in_panel`, whatever the seller says, so "Off at Supplier"
+     * can tell our own choice from the supplier's.
      */
-    public function test_list_products_maps_an_inactive_product_status(): void
+    public function test_list_products_maps_a_product_switched_off_in_our_panel(): void
     {
         Http::fake([
             'api.digiflazz.com/*' => Http::response([
@@ -227,13 +230,17 @@ class DigiflazzAdapterTest extends TestCase
                     'product_name' => 'Retired SKU', 'category' => 'Games', 'brand' => 'X',
                     'buyer_sku_code' => 'old10', 'price' => 1000,
                     'buyer_product_status' => false, 'seller_product_status' => true,
+                ], [
+                    'product_name' => 'Retired, seller off too', 'category' => 'Games', 'brand' => 'X',
+                    'buyer_sku_code' => 'old11', 'price' => 1000,
+                    'buyer_product_status' => false, 'seller_product_status' => false,
                 ]],
             ], 200),
         ]);
 
         $result = $this->adapter()->listProducts();
 
-        $this->assertSame('inactive', $result->data[0]->status);
+        $this->assertSame(['off_in_panel', 'off_in_panel'], [$result->data[0]->status, $result->data[1]->status]);
     }
 
     /**

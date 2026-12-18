@@ -83,6 +83,34 @@ class OffAtSupplierControllerTest extends TestCase
         $this->assertArrayNotHasKey('cost_price', $rows[$unlisted->id]);
     }
 
+    /**
+     * ADR-147 2026-12-18 addendum: a product we switched off in our own
+     * supplier panel is flagged and labelled as ours, and the stat card counts
+     * only the supplier's. It keeps `supplier_sync`, so switching it on in
+     * the panel resells it at the next sync, as before.
+     */
+    public function test_a_product_switched_off_in_our_panel_is_flagged_and_left_out_of_the_count(): void
+    {
+        $supplier = $this->supplier();
+        $game = $this->game();
+        $sellerOff = $this->deactivatedBySync($supplier, $game, 'GV733');
+        $ours = $this->deactivatedBySync($supplier, $game, 'GV734');
+        foreach (['GV733' => 'inactive', 'GV734' => 'off_in_panel'] as $ref => $status) {
+            SupplierProduct::query()->create(['supplier_id' => $supplier->id, 'external_ref' => $ref, 'name' => $ref, 'status_raw' => $status, 'last_synced_at' => now()]);
+        }
+
+        $this->actingAsAdmin();
+        $rows = collect($this->getJson('/api/middleware/price-sync/off-at-supplier')->assertOk()->json())->keyBy('id');
+
+        $this->assertFalse($rows[$sellerOff->id]['off_in_panel']);
+        $this->assertSame('Not listed as available', $rows[$sellerOff->id]['reason_label']);
+        $this->assertTrue($rows[$ours->id]['off_in_panel']);
+        $this->assertSame('Switched off in your supplier panel', $rows[$ours->id]['reason_label']);
+        $this->assertSame('supplier_sync', $ours->refresh()->deactivated_reason);
+
+        $this->getJson('/api/middleware/price-sync/stats')->assertOk()->assertJsonPath('off_at_supplier_count', 1);
+    }
+
     public function test_approve_is_gone(): void
     {
         $package = $this->deactivatedBySync($this->supplier(), $this->game());

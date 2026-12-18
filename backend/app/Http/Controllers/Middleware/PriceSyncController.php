@@ -53,7 +53,7 @@ class PriceSyncController extends Controller
             'total_games' => Game::query()->count(),
             'active_packages' => Package::query()->where('is_active', true)->count(),
             // ADR-147 decision 20: replaces the Pending Reactivation count.
-            'off_at_supplier_count' => OffAtSupplierController::query()->count(),
+            'off_at_supplier_count' => OffAtSupplierController::countAtSupplier(),
             'pending_price_change_count' => PendingPriceChange::query()->where('status', 'pending')->count(),
             'last_sync_status' => $lastRun?->status,
             'last_sync_at' => $lastRun?->finished_at ?? $lastRun?->created_at,
