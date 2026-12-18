@@ -87,6 +87,8 @@ class OrderController extends Controller
             'game' => $order->game !== null ? ['name' => $order->game->name, 'slug' => $order->game->slug] : null,
             'package_name' => $order->package?->name,
             'final_amount' => $order->final_amount,
+            // Item 229: what the customer paid, in their currency, when it was not RM (an owned brand abroad).
+            'charge' => $order->chargeDisplay(),
             'affiliate_profit' => $earned['affiliate'] ?? null,
             'payment_status' => $order->payment_status->value,
             'delivery_status' => $order->delivery_status->value,

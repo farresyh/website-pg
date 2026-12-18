@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Services\Payment\Charge;
 use App\Services\Region\Region;
 use App\Support\CustomerPhone;
+use App\Support\Money;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -123,6 +124,44 @@ class Voucher extends Model
     protected function displayStatus(): Attribute
     {
         return Attribute::get(fn (): string => $this->status === 'active' && $this->isExpired() ? 'expired' : $this->status);
+    }
+
+    /**
+     * Item 229: a foreign voucher as its customer holds it, formatted, beside
+     * the MYR book the admin's totals read. Null for a Malaysian voucher.
+     *
+     * @return array{amount: string, remaining: string}|null
+     */
+    protected function charge(): Attribute
+    {
+        return Attribute::get(fn (): ?array => ! $this->isForeign() ? null : [
+            'amount' => Money::format($this->faceValue()),
+            'remaining' => Money::format(new Charge($this->currency, $this->localRemaining())),
+        ]);
+    }
+
+    /**
+     * Why this voucher cannot be paid out in cash, from its own state; null
+     * when it can. `VoucherService::refundInCash()` asks it first and the
+     * admin's Refund button reads it (`can_cash_refund`), so the rule lives
+     * once. The checks that need a query (an open use, a late supplier
+     * result) stay in the service.
+     */
+    public function cashRefundRefusal(): ?string
+    {
+        return match (true) {
+            ! $this->isCustomerCash() => "Voucher {$this->code} is gift credit, not a customer's own money, so it can't be refunded in cash.",
+            // ADR-154 2026-12-15 PR 5 addendum, points 1 and 4: abroad, a voucher only, so it stays non-monetary.
+            $this->isForeign() => "Voucher {$this->code} is in {$this->currency}, so it can only be spent, not refunded in cash.",
+            $this->status !== 'active' || $this->isExpired() => "Voucher {$this->code} is not active, so it can't be refunded.",
+            $this->remaining <= 0 => "Voucher {$this->code} has no balance left to refund.",
+            default => null,
+        };
+    }
+
+    protected function canCashRefund(): Attribute
+    {
+        return Attribute::get(fn (): bool => $this->cashRefundRefusal() === null);
     }
 
     /**

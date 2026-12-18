@@ -2,8 +2,13 @@
 
 namespace Tests\Feature\Services\Checkout;
 
+use App\Models\Campaign;
 use App\Models\FxQuote;
+use App\Models\Game;
 use App\Models\Order;
+use App\Models\PromoCode;
+use App\Models\PromoCodeRedemption;
+use App\Services\Campaign\PromoCustomer;
 use App\Services\Order\OrderDraft;
 use App\Services\Order\PaymentStatus;
 use App\Services\Order\PlacedVia;
@@ -59,6 +64,33 @@ class RegionCheckoutTest extends TestCase
         $this->assertTrue($order->expectedCharge()->equals(new Charge('SGD', 336)));
         $this->assertTrue($gateway->received->charge->equals(new Charge('SGD', 336)));
         $this->assertSame('SG', $gateway->received->country);
+    }
+
+    /**
+     * Item 229: a KOL code abroad. The customer sees the 5% off in SGD; the
+     * code's budget, the redemption and the profit take its MYR book, so the
+     * campaign panel and its RM budget stay in one currency.
+     */
+    public function test_a_kol_promo_on_a_singapore_order_discounts_in_sgd_and_spends_its_budget_in_myr(): void
+    {
+        $this->quote('SGD', self::SGD_PER_MYR);
+        $game = Game::query()->create(['name' => 'MLBB', 'slug' => 'mlbb', 'is_active' => true]);
+        $campaign = Campaign::query()->create(['affiliate_id' => $this->primaryAffiliate()->id, 'name' => 'KOL SG']);
+        $code = PromoCode::query()->create(['campaign_id' => $campaign->id, 'code' => 'KOLSG', 'discount_percent' => 5, 'budget_sen' => 100_000, 'is_active' => true]);
+
+        $order = Order::query()->findOrFail($this->service()->initiate($this->request([
+            'gameId' => $game->id,
+            'promoCode' => 'KOLSG',
+            'promoCustomer' => PromoCustomer::at($game, 'buyer@example.com', null, '123456', '1234'),
+        ]), $this->gateway())->id);
+
+        // RM10.00 → S$3.16; 5% off is S$0.16; + S$0.20 fee = S$3.20.
+        $this->assertSame([300, 16, 20, 320], [$order->charge_selling_minor, $order->charge_promo_minor, $order->charge_fee_minor, $order->charge_amount_minor]);
+        $this->assertSame($code->id, $order->promo_code_id);
+        $this->assertGreaterThan(0, $order->promo_discount_sen);
+        $this->assertSame($order->final_amount, $order->selling_price - $order->voucher_discount + $order->transaction_fee);
+        $this->assertSame($order->selling_price, $order->cost_price + $order->platform_profit + $order->affiliate_profit);
+        $this->assertSame($order->promo_discount_sen, PromoCodeRedemption::query()->where('order_id', $order->id)->sole()->amount_sen);
     }
 
     /** ADR-022 2026-12-14 second addendum, decisions 1–3: PayNow's own 10-minute window, sent and kept. */

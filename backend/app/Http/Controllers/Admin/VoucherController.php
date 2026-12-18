@@ -58,7 +58,7 @@ class VoucherController extends Controller
             ->withExists('mergesAsTarget')
             ->orderBy('created_at', 'desc')
             ->get()
-            ->each->append('display_status');
+            ->each->append(['display_status', 'charge', 'can_cash_refund']);
 
         // §16 item 84: active vs expired by `display_status`, since expiry is `expires_at` alone.
         $active = $vouchers->where('display_status', 'active');
@@ -155,7 +155,7 @@ class VoucherController extends Controller
         $committed = $voucher->redemptions->where('status', 'committed')->count();
 
         return response()->json([
-            'voucher' => $voucher->append('display_status'),
+            'voucher' => $voucher->append(['display_status', 'charge', 'can_cash_refund']),
             // ADR-004 2026-11-12 addendum, decision 4: what the admin checks before a cash refund.
             'refund_source_orders' => $voucher->isCustomerCash()
                 ? Order::query()->whereIn('id', $this->vouchers->sourceOrderIds($voucher))

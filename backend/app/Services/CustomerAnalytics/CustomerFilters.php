@@ -2,6 +2,7 @@
 
 namespace App\Services\CustomerAnalytics;
 
+use App\Services\Region\Region;
 use Carbon\CarbonImmutable;
 
 /**
@@ -24,6 +25,8 @@ final readonly class CustomerFilters
         public ?CustomerSegment $segment = null,
         public ?string $search = null,
         public bool $brandScoped = false,
+        // Item 229: the region the orders were bought in, as Reports' `ReportScope`.
+        public ?Region $region = null,
     ) {}
 
     /** ADR-149: one Affiliate's own customers, lifetime figures included. */
@@ -34,6 +37,6 @@ final readonly class CustomerFilters
 
     public function withoutListFilters(): self
     {
-        return new self($this->from, $this->toExclusive, $this->affiliateId, $this->resellerId, brandScoped: $this->brandScoped);
+        return new self($this->from, $this->toExclusive, $this->affiliateId, $this->resellerId, brandScoped: $this->brandScoped, region: $this->region);
     }
 }
