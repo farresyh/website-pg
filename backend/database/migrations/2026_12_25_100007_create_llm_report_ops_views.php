@@ -8,7 +8,8 @@ use Illuminate\Support\Facades\DB;
  * as tables. One migration, so prod grants `report_assistant` once (S13).
  * Never a voucher code (it is spendable credit), customer contact (masked
  * as ContactMask::email()), notes or bank details (decision 10).
- * Timestamps are UTC.
+ * Timestamps are UTC. A voucher's own currency units stay out: only
+ * VoucherService and the customer surfaces read them (ADR-154).
  */
 return new class extends Migration
 {
@@ -46,8 +47,7 @@ return new class extends Migration
             LEFT JOIN games ON games.id = d.game_id');
 
         DB::statement('CREATE VIEW llm_report_vouchers AS
-            SELECT v.id AS voucher_id, v.source, v.status, v.currency, v.amount, v.remaining,
-                v.charge_amount_minor, v.charge_remaining_minor, v.expires_at, v.revoked_at,
+            SELECT v.id AS voucher_id, v.source, v.status, v.currency, v.amount, v.remaining, v.expires_at, v.revoked_at,
                 v.order_id, v.affiliate_id, v.campaign_id, v.created_at
             FROM vouchers v');
 

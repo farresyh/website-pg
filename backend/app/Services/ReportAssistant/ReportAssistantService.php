@@ -154,7 +154,7 @@ final class ReportAssistantService
           - from_seller, from_price_idr, to_seller, to_price_idr, pricelist_price_idr (rupiah), units_30d, estimated_monthly_saving_sen
 
         llm_report_vouchers — store-credit vouchers (never their codes).
-          - voucher_id, source, status, currency, amount, remaining (MYR sen book), charge_amount_minor, charge_remaining_minor (the voucher's own currency units)
+          - voucher_id, source, status, currency, amount, remaining (MYR sen book, also for a foreign voucher)
           - expires_at, revoked_at, order_id, affiliate_id, campaign_id, created_at
 
         llm_report_memberships — one row per membership.
