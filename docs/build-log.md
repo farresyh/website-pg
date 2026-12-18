@@ -4560,3 +4560,19 @@ Same day, Curlec's customer receipts: the founder asked to switch them off, sinc
 **Checks.** New tests: the no-seller SKU switches as `current_unavailable` from `-` at its synced price, the no-reference skip, an incomplete row still stops, the adapter's `off_in_panel`, the controller's flag, label and count. Targeted suites 187 passed; admin `tsc`, lint, 34 unit tests and build pass.
 
 **Note.** Run #99's estimate of RM823.73 a month is real: PUBG codes with high volume (`PUBGG_1800_PG1`, 165 units in 30 days, IDR 12,278 cheaper).
+
+## 2026-12-18 — Admin MCP server (ADR-155, item 230)
+
+**Why.** The founder wants their AI agents (mainly the Claude app's custom connector) to read what the admin panel knows, read-only, signed in through the admin panel, super admin only. Grilled Q1–Q18, then stress-tested against the code before building (the founder asked): S1–S14 changed six decisions and added three (Q19–Q21).
+
+**Built (one branch, one PR).**
+- `laravel/mcp` 1.4 with Passport 13 for OAuth 2.1. Passport's own routes are off; `routes/ai.php` registers the metadata, open client registration, token, and authorize/approve/deny behind `EnsureMcpAuthorizer`: MCP switched on, an active super_admin with MFA, the 7-day admin login limit as a redirect to the admin login, and a fresh TOTP or recovery code on approve. `McpAuthorizationController` turns off Passport's skip for a client allowed before, so Allow always asks. A separate `McpAdmin` model on `admin_users` holds Passport's trait (Sanctum's on `AdminUser` clashes). Redirect URIs: Claude's own and localhost only, each domain ending in `/` because the package matches by prefix (`claude.ai.evil…` passed otherwise).
+- `/mcp` (`auth:mcp`, `EnsureMcpCaller` re-checks the admin and the switch on every call). Tools: `sales-report` (18 `ReportService` sections), `get-order`, `orders-needing-attention`, `operations-status`, `accounting-month`, `system-health` (health checks moved to `HealthChecks`, shared with `/api/health`), `query-reports` (one SELECT through `SqlGuard` and `report_assistant`, 500 rows, 10 s on MySQL, shared with the Report Assistant through `runQuery()`). Every answer passes `McpRedactor`; every call goes to `mcp_calls`.
+- The Report Assistant views: `llm_report_orders` and `llm_report_membership_fees` carry masked contact plus `customer_key`, never raw (so Gemini no longer sees full emails either); seven new views (supplier products, price changes, seller decisions, vouchers without codes, memberships, campaigns, partner balances).
+- Admin → Settings → AI agents: the switch (step-up), the server address, connected agents with Revoke. The admin login follows `?next=` only to the API's `/oauth/authorize`. A daily task deletes never-allowed clients, dead tokens and calls past 90 days.
+
+**Found on the way, fixed here.** `SettledTransaction::FX_DIFFERENCE_SQL` and the orders view subtracted two `BIGINT UNSIGNED` columns; MySQL refuses the negative result of an FX loss (found running the view tests on MySQL). Prod has no foreign settlement yet (checked read-only: no non-MYR row in `chip_settled_transactions`), so nothing broke. Both cast to signed first.
+
+**Checks.** The OAuth flow end to end (register, signed-out redirect, wrong code refused, Allow, token, tools, the role change and the switch ending access, revoke, pruning); every tool answering with no raw email, name or phone; every allowed view free of secret and raw-contact columns; the SQL tool refusing writes and raw tables. The MCP and view tests also pass on MySQL. Admin: tsc, eslint, node tests.
+
+**Gotcha.** The `mcp` guard caches the resolved admin within one test; real calls resolve afresh, so the test forgets guards before each call.
