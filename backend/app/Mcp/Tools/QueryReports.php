@@ -5,6 +5,7 @@ namespace App\Mcp\Tools;
 use App\Services\ReportAssistant\ReportAssistantService;
 use App\Services\ReportAssistant\UnsafeSqlException;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Database\QueryException;
 use Laravel\Mcp\Request;
 
 /**
@@ -18,6 +19,7 @@ class QueryReports extends AdminTool
     public function description(): string
     {
         return 'Run one read-only SQL SELECT over the PekanGame report views, for questions the other tools do not answer. '
+            .'MySQL 8 SQL: LIKE (already case-insensitive), not ILIKE; DATE_FORMAT, not to_char; no :: casts. '
             .'At most '.self::ROW_LIMIT.' rows and 10 seconds; aggregate in SQL. '
             ."The views:\n".ReportAssistantService::describeViews();
     }
@@ -30,6 +32,11 @@ class QueryReports extends AdminTool
             return app(ReportAssistantService::class)->runQuery($sql, self::ROW_LIMIT)['rows'];
         } catch (UnsafeSqlException $e) {
             throw new ToolRefusal($e->getMessage());
+        } catch (QueryException $e) {
+            // The driver's own message (syntax, unknown column, timeout) lets the
+            // agent fix its query; never Laravel's, which names the host and user.
+            // Values in it come only from the views the agent may already read.
+            throw new ToolRefusal('The database refused the query: '.($e->errorInfo[2] ?? 'unknown error'));
         }
     }
 

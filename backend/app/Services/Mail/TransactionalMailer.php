@@ -2,33 +2,37 @@
 
 namespace App\Services\Mail;
 
+use App\Jobs\AlertEmailFallbackJob;
 use App\Models\Affiliate;
+use App\Models\PlatformSettings;
 use App\Support\BrandIdentity;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Mail\Markdown;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Every transactional email the platform sends goes through here: the
  * membership OTP, customer receipts, partner and admin mail (ADR-027's
- * 2026-08-29 addendum, decisions 27/29; provider moved from Plunk to
- * Resend in its 2026-12-12 addendum after Plunk disabled the project).
- * Resend's API (resend.com/docs/api-reference/emails/send-email):
- * `POST {base_url}/emails`, `Authorization: Bearer <key>`, JSON
- * `from` ("Name <email>", domain verified in Resend), `to`, `subject`,
- * `html`. Same short-timeout discipline as ChipGateway/GamevionAdapter:
- * this can be called on a customer-facing verify request, never left
- * to hang indefinitely.
+ * 2026-08-29 addendum, decisions 27/29). Since its 2026-12-19 addendum
+ * two providers sit behind this one seam: Plunk first, Resend as the
+ * fallback. No caller knows there are two.
  */
 final class TransactionalMailer
 {
+    /** Decision 3: how long Plunk is skipped after a provider-level failure. */
+    public const PRIMARY_SKIP_SECONDS = 600;
+
+    public const PRIMARY_SKIP_CACHE_KEY = 'mail:primary-skipped';
+
+    /** Decision 3: answers about the provider, not about one request. */
+    private const PROVIDER_LEVEL_STATUSES = [401, 403, 429];
+
     public function __construct(
-        private readonly string $baseUrl,
-        private readonly string $apiKey,
+        private readonly MailProvider $primary,
+        private readonly MailProvider $fallback,
         private readonly string $fromEmail,
         private readonly string $fromName,
-        private readonly int $timeoutSeconds = 10,
-        private readonly int $connectTimeoutSeconds = 5,
     ) {}
 
     public function sendOtpEmail(string $to, string $code, ?Affiliate $affiliate = null): void
@@ -85,47 +89,85 @@ final class TransactionalMailer
     }
 
     /**
-     * The transactional-send primitive — `POST {base_url}/emails` with
-     * the verified sender. Every feature-specific email (membership OTP,
-     * the ADR-058 affiliate set-password invite) formats its own
-     * subject/body and calls this. Same short-timeout discipline as
-     * ChipGateway/GamevionAdapter.
+     * The transactional-send primitive. Every feature-specific email formats
+     * its own subject/body and calls this.
      *
      * `$fromName`: a customer email passes its brand's name (ADR-116
      * 2026-12-06 addendum, decision 7); partner and admin email leave it
      * null and go out as the configured "PekanGame".
      *
-     * `$idempotencyKey`: Resend sends a request carrying a key at most once
-     * per 24 hours. A retry with the same key returns the first answer; a
-     * reuse it will not replay (still in flight, or a changed payload) is a
-     * 409. So with a key, 409 means "already accepted" and is not a failure
-     * (ADR-116 2026-12-06 second addendum, A).
+     * `$idempotencyKey`: each provider sends a request carrying a key at
+     * most once per 24 hours, and a reuse can answer 409. So with a key, 409
+     * means "already accepted" and is not a failure (ADR-116 2026-12-06
+     * second addendum, A). The two providers do not share key spaces.
+     *
+     * Any failure of Plunk sends the same email through Resend at once
+     * (ADR-027 2026-12-19 addendum, decision 2); a timeout can mean Plunk
+     * took it, so a duplicate is possible and accepted. Only when Resend
+     * fails too does this throw.
+     *
+     * @throws MailSendException
      */
     public function send(string $to, string $subject, string $body, ?string $fromName = null, ?string $idempotencyKey = null): void
     {
+        // displayName() strips quotes and angle brackets, so the name cannot break either provider's from.
+        $name = self::displayName($fromName) ?? $this->fromName;
+        $primaryError = null;
+
+        if ($this->primaryInUse()) {
+            $primaryError = $this->attempt($this->primary, $name, $to, $subject, $body, $idempotencyKey);
+            if ($primaryError === null) {
+                return;
+            }
+            Log::warning('mail.fallback', ['provider' => $this->primary->name(), 'error' => $primaryError]);
+        }
+
+        $error = $this->attempt($this->fallback, $name, $to, $subject, $body, $idempotencyKey);
+        if ($error !== null) {
+            throw new MailSendException('Email send failed: '.($primaryError === null ? '' : "{$primaryError}; ").$error);
+        }
+    }
+
+    /** Plunk has a key, the panel switch is on (decision 4) and no skip window is open (decision 3). */
+    private function primaryInUse(): bool
+    {
+        return $this->primary->isConfigured()
+            && PlatformSettings::current()->email_plunk_enabled
+            && ! Cache::has(self::PRIMARY_SKIP_CACHE_KEY);
+    }
+
+    /** @return ?string null when the provider took the email, else what went wrong */
+    private function attempt(MailProvider $provider, string $name, string $to, string $subject, string $body, ?string $idempotencyKey): ?string
+    {
+        $isPrimary = $provider === $this->primary;
+
         try {
-            $response = Http::baseUrl($this->baseUrl)
-                ->withToken($this->apiKey)
-                ->withHeaders($idempotencyKey === null ? [] : ['Idempotency-Key' => $idempotencyKey])
-                ->timeout($this->timeoutSeconds)
-                ->connectTimeout($this->connectTimeoutSeconds)
-                ->post('/emails', [
-                    // displayName() strips quotes and angle brackets, so the name cannot break this form.
-                    'from' => (self::displayName($fromName) ?? $this->fromName)." <{$this->fromEmail}>",
-                    'to' => [$to],
-                    'subject' => $subject,
-                    'html' => $body,
-                ]);
+            $response = $provider->post($this->fromEmail, $name, $to, $subject, $body, $idempotencyKey);
         } catch (ConnectionException $e) {
-            throw new MailSendException("Email send failed: {$e->getMessage()}", previous: $e);
+            if ($isPrimary) {
+                $this->skipPrimary("connection failed: {$e->getMessage()}");
+            }
+
+            return "{$provider->name()}: {$e->getMessage()}";
         }
 
-        if ($idempotencyKey !== null && $response->status() === 409) {
-            return;
+        if ($response->successful() || ($idempotencyKey !== null && $response->status() === 409)) {
+            return null;
         }
 
-        if (! $response->successful()) {
-            throw new MailSendException("Email send failed: HTTP {$response->status()} {$response->body()}");
+        $error = "{$provider->name()}: HTTP {$response->status()} {$response->body()}";
+        if ($isPrimary && ($response->serverError() || in_array($response->status(), self::PROVIDER_LEVEL_STATUSES, true))) {
+            $this->skipPrimary("HTTP {$response->status()} {$response->body()}");
+        }
+
+        return $error;
+    }
+
+    /** Decision 6: one alert per skip window, not per email; `add` opens the window only once. */
+    private function skipPrimary(string $reason): void
+    {
+        if (Cache::add(self::PRIMARY_SKIP_CACHE_KEY, true, self::PRIMARY_SKIP_SECONDS)) {
+            AlertEmailFallbackJob::dispatch($this->primary->name(), $this->fallback->name(), $reason);
         }
     }
 

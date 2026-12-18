@@ -29,6 +29,8 @@ use App\Services\Affiliate\Domain\VercelDomainProvider;
 use App\Services\CircuitBreaker\CircuitBreaker;
 use App\Services\Fraud\CheckoutVelocityGuard;
 use App\Services\Llm\ChatModels;
+use App\Services\Mail\PlunkProvider;
+use App\Services\Mail\ResendProvider;
 use App\Services\Mail\TransactionalMailer;
 use App\Services\OpenWa\OpenWaClient;
 use App\Services\Payment\Chip\ChipCredentialResolver;
@@ -333,21 +335,22 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->bind(PaymentGateway::class, fn ($app) => $app->make('payment-gateway.chip'));
 
-        // ADR-027's 2026-08-29 addendum, decision 27/29 — the only
-        // email-sending vendor bound here, so a direct class binding
-        // (not a string-keyed factory slot like the multi-gateway
-        // pattern above, which exists because Payment/Supplier
-        // genuinely have several swappable implementations).
+        // ADR-027's 2026-08-29 addendum, decision 27/29; its 2026-12-19
+        // addendum: Plunk first, Resend as the fallback, both behind the
+        // one mailer (the order is fixed, so no factory slot).
         $this->app->bind(TransactionalMailer::class, function () {
-            $config = config('services.resend');
+            $provider = fn (string $class, array $c) => new $class(
+                baseUrl: $c['base_url'],
+                apiKey: (string) $c['api_key'],
+                timeoutSeconds: $c['timeout'],
+                connectTimeoutSeconds: $c['connect_timeout'],
+            );
 
             return new TransactionalMailer(
-                baseUrl: $config['base_url'],
-                apiKey: (string) $config['api_key'],
-                fromEmail: $config['from_email'],
-                fromName: $config['from_name'],
-                timeoutSeconds: $config['timeout'],
-                connectTimeoutSeconds: $config['connect_timeout'],
+                primary: $provider(PlunkProvider::class, config('services.plunk')),
+                fallback: $provider(ResendProvider::class, config('services.resend')),
+                fromEmail: config('services.mail_sender.email'),
+                fromName: config('services.mail_sender.name'),
             );
         });
 

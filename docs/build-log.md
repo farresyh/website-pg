@@ -4582,3 +4582,45 @@ Prod checks (read-only): the box is at `20d495a`, `/api/health` 200. Run #106 (1
 **Checks.** The OAuth flow end to end (register, signed-out redirect, wrong code refused, Allow, token, tools, the role change and the switch ending access, revoke, pruning); every tool answering with no raw email, name or phone; every allowed view free of secret and raw-contact columns; the SQL tool refusing writes and raw tables. The MCP and view tests also pass on MySQL. Admin: tsc, eslint, node tests.
 
 **Gotcha.** The `mcp` guard caches the resolved admin within one test; real calls resolve afresh, so the test forgets guards before each call.
+
+## 2026-12-18 — Release #1135: the admin MCP server (off), the FX difference on MySQL
+
+The founder asked. PR #1135 (`staging`→`main`) merged at 15:10 UTC, merge commit `39ab22a7`, carrying #1133 and #1134. Every required check passed; the "Dependency audit" workflow failed on advisories already in the lockfiles (composer: Symfony, Guzzle, Livewire, Pulse; npm: `semver` in three apps, `astro`, `css-what` and `vite` in docs-site), not a required check; the founder wants their own PR next session. On `main`, `deploy` passed; `docs-check` failed on §14 until this record.
+
+Prod checks (read-only): the box is at `39ab22a`, `/api/health` 200, the seven `2026_12_25_*` migrations ran (batch 113). `mcp_enabled` is false. `llm_report_orders` carries `customer_email_masked`, `customer_phone_masked`, `customer_key` and no raw contact; 10 report views. `/.well-known/oauth-protected-resource/mcp` 200; `/oauth/authorize` 403 (switch off); `app:prune-mcp-oauth` scheduled daily.
+
+**Until the Passport keys are in the `.env`,** every `/mcp` request answers 500 ("Invalid key supplied", `CryptKey`): the `mcp` guard builds its resource server before it looks at the token. No data leaves; it becomes 401 once the keys are set (item 230's checklist).
+
+## 2026-12-18 — MCP `query-reports`: the missing settlement index, MySQL dialect, the database's own error
+
+The founder connected the Claude app (it works) and their agent reported two failures at about 23:50 MYT: `SELECT COUNT(*) FROM llm_report_orders` failed while the same query with `WHERE paid_at_kl >= …` passed, and `ILIKE` failed. Both answered only "The tool failed".
+
+- **The count was a timeout, not the LIMIT** (`mcp_calls` and the log: MySQL 3024, 10 s exceeded). `chip_settled_transactions` had no index on `(matched_type, matched_id)`, so the view's `settled_sen` and `fx_difference_sen` scanned all 1,925 rows for each of 2,821 orders: 4.9 s for one of the two, about 4.6 s even for December alone. The columns came with item 229; the Report Assistant (Gemini) paid the same cost. Fixed with the index (migration `2026_12_25_100008`).
+- **`ILIKE`** is PostgreSQL; the tool's description now says MySQL 8 (LIKE is case-insensitive, `DATE_FORMAT`, no `::`).
+- **A refused query now returns the driver's own message** (syntax, unknown column, timeout) as a tool error, so the agent can correct itself. Never Laravel's message, which names the host, port and user. Values in a driver message come only from views the agent may already read.
+
+Checks: the MCP tool and view parity tests on sqlite and MySQL (18 pass), a new test that a failing query names the column and not the connection.
+
+## 2026-12-19 — Dependency audit: composer and npm advisories
+
+The founder asked (the "Dependency audit" workflow failed on #1135). One PR, lockfiles only, plus one `composer.json` line.
+
+- **Composer: 35 advisories in 10 packages → 0.** Symfony 8.2.1 → 8.2.2 (http-foundation, http-kernel, mime, mailer, routing, error-handler), Laravel 13.48, Reverb 1.15 (new since 2026-12-18, a high), Pulse 1.12, Livewire 4.4.13, Guzzle 7.19.1. A plain `composer update` took Guzzle to **8** (psr7 3, promises 3): every supplier, gateway and LLM call rides it, and 7.19.1 carries the same fix. App code already imports `GuzzleHttp\*` (ClaudeChatModel, RedxGameValidator, SupplierRequestLogger, PanelRelay) without declaring it, so `composer.json` now requires `guzzlehttp/guzzle: ^7.19.1`. Guzzle 8 is its own PR when wanted. Reverb's config is not published and Pulse's matches 1.12's keys; neither brings a migration.
+- **npm, no `--force`:** admin, storefront, reseller (`cross-spawn` critical, `typescript-eslint`, `minimatch`, `semver`, dev-only) and `backend/` (`vite`, `shell-quote` critical, `nanoid`, `source-map-js`; missed in the 2026-12-18 plan) → 0. docs-site: `astro` 7.3.2 → 7.5.2 (exact pin, Starlight 0.42 takes `^7.2.10`) and `vite`.
+- **Left open, on purpose:** docs-site `css-what` ≤ 8.0.0 (moderate) under `svgo@4.1.0`, the latest svgo, which still takes `css-select@6` → `css-what@7`. npm's only offer is `--force` down to Astro 5; an `overrides` would force a major onto a package that never asked for it. It parses only our own SVGs at build time of a static site. Revisit when svgo moves to `css-select@7`.
+
+Checks: `composer audit` clean, `npm audit` clean in five lockfiles (docs-site: the one above), the backend suite, tsc and eslint in the three Next apps (one storefront `exhaustive-deps` warning, there before), docs-site build.
+
+## 2026-12-19 — Plunk primary again, Resend as the fallback (ADR-027 2026-12-19 addendum)
+
+The founder asked: removing Plunk on 2026-12-12 (`a559bf0b`) was an oversight; Plunk re-enabled the project, and its pay-as-you-go plan (€0.001 an email, no daily cap) suits better than Resend's Free 100 a day. Grilled the same day (four questions, every recommended option taken).
+
+- `TransactionalMailer` keeps every method; callers are unchanged. Behind it, `MailProvider` with `PlunkProvider` (`/v1/send`, `from {name, email}`, `body`, the shape removed on 2026-12-12, checked against Plunk's docs today) and `ResendProvider` (`/emails`). The fallback rule lives once, in `send()`: any Plunk failure sends through Resend; a 409 to a keyed request is still "already accepted"; only both failing throws `MailSendException`.
+- A connection error, 401, 403, 429 or 5xx from Plunk opens a 10-minute skip window (`Cache::add`, so once per window) and queues `AlertEmailFallbackJob`, which alerts every admin through `BackupFailureAlerter` (area `Email`). Queued, because the alerter sends through the mailer.
+- Settings → Platform, "Send email through Plunk first" (`platform_settings.email_plunk_enabled`, default on; migration `2026_12_25_100009`).
+- One sender for both: `services.mail_sender` (`MAIL_SENDER_EMAIL` / `MAIL_SENDER_NAME`), because the ADR-116 link rule reads the sending domain. Defaults equal prod's values (prod has `PLUNK_FROM_EMAIL` on `pekangame.com` and no `RESEND_FROM_EMAIL`), so prod needs no `.env` change; `PLUNK_FROM_*` is no longer read. Prod's `PLUNK_API_KEY` is still set (key names checked read-only), so Plunk is primary as soon as this deploys.
+- A provider with no key is skipped; `phpunit.xml`, `phpunit.concurrency.xml` and the e2e boot script blank `PLUNK_API_KEY`, so every existing Resend fake still holds.
+
+Checks: 14 mailer tests (Plunk shape, 422 falls back without skipping, 403 skips for the window and alerts once then Plunk again, timeout, keyed 409, both failing, switch off, container wiring); removing the skip check or the fallback fails them. Full backend suite, admin tsc and eslint.
+
+**Before release (founder):** confirm `pekangame.com` is still verified in Plunk and the key works, and set a monthly spend cap in Plunk.

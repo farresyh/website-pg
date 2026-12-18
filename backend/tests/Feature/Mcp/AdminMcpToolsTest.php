@@ -91,6 +91,15 @@ class AdminMcpToolsTest extends TestCase
         $this->assertSame(1, Order::query()->where('order_number', 'PG-MCPTEST0001')->count());
     }
 
+    public function test_a_failing_query_says_what_the_database_said_without_the_connection(): void
+    {
+        $response = AdminServer::actingAs($this->admin, 'mcp')
+            ->tool(QueryReports::class, ['sql' => 'SELECT no_such_column FROM llm_report_orders']);
+
+        $response->assertHasErrors(['no_such_column']);
+        $response->assertDontSee(['Connection:', 'Host:', 'SQLSTATE[']);
+    }
+
     public function test_the_redactor_drops_secrets_and_masks_contact_at_any_depth(): void
     {
         $clean = McpRedactor::clean(['a' => ['b' => [
