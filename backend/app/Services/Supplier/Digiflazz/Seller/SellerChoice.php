@@ -204,6 +204,11 @@ final class SellerChoice
             return $free ? $switch('cheaper') : $switch('pair_order');
         }
 
+        // ADR-146 2026-12-18 addendum: a SKU whose seller is gone and has no last price can't measure a rise.
+        if ($from <= 0) {
+            return $skip('no_reference_price', $to);
+        }
+
         // Decisions 4 and 22: a rise to replace a seller that can't serve, never past the cap.
         if ($to->priceIdr * 100 > $from * (100 + $this->riseCapPct)) {
             return $skip('rise_cap', $to);

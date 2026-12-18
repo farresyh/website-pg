@@ -28,6 +28,9 @@ final class PanelClient
 
     public const GAMES_CATEGORY = 'Games';
 
+    /** The panel's seller name on a SKU that has none. */
+    public const NO_SELLER = '-';
+
     private const PER_PAGE = 100;
 
     private const PACE_MS = 500;
@@ -42,7 +45,7 @@ final class PanelClient
      * Every SKU in the panel's Games category (all our Digiflazz packages
      * sit there, checked on prod 2026-11-23).
      *
-     * @return list<array{id: string, code: string, product: string, seller: string, sellerSkuId: ?string, price: int, enabled: bool, raw: array<string, mixed>}>
+     * @return list<array{id: string, code: string, product: string, seller: string, sellerSkuId: ?string, price: ?int, enabled: bool, raw: array<string, mixed>}> price null: no seller (NO_SELLER)
      */
     public function gameProducts(): array
     {
@@ -70,7 +73,11 @@ final class PanelClient
                     continue;
                 }
 
-                if (! is_string($row['id'] ?? null) || ! is_string($row['code'] ?? null) || ! is_string($row['seller'] ?? null) || ! is_numeric($row['price'] ?? null) || ! is_bool($row['status'] ?? null) || ! is_string($row['product_id'] ?? null)) {
+                // A SKU whose seller withdrew its seller SKU: seller "-", no price (4 rows on 2026-12-18,
+                // ADR-146 2026-12-18 addendum). Read as a SKU with no current seller, so it gets a new one.
+                $sellerGone = is_array($row) && ($row['seller'] ?? null) === self::NO_SELLER && array_key_exists('price', $row) && $row['price'] === null;
+
+                if (! is_string($row['id'] ?? null) || ! is_string($row['code'] ?? null) || ! is_string($row['seller'] ?? null) || (! $sellerGone && ! is_numeric($row['price'] ?? null)) || ! is_bool($row['status'] ?? null) || ! is_string($row['product_id'] ?? null)) {
                     throw PanelException::shape('product list', 'a row without id, code, product_id, seller, price or status');
                 }
 
@@ -79,8 +86,8 @@ final class PanelClient
                 // on/off switch for the code in the panel.
                 $products[] = [
                     'id' => $row['id'], 'code' => $row['code'], 'product' => $row['product_id'], 'seller' => $row['seller'],
-                    'sellerSkuId' => is_string($row['seller_sku_id'] ?? null) && $row['seller_sku_id'] !== '' ? $row['seller_sku_id'] : null,
-                    'price' => (int) $row['price'], 'enabled' => $row['status'], 'raw' => $row,
+                    'sellerSkuId' => ! $sellerGone && is_string($row['seller_sku_id'] ?? null) && $row['seller_sku_id'] !== '' ? $row['seller_sku_id'] : null,
+                    'price' => $sellerGone ? null : (int) $row['price'], 'enabled' => $row['status'], 'raw' => $row,
                 ];
             }
         } while ($page++ < $last);

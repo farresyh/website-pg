@@ -43,6 +43,9 @@ class SellerOptimizerTest extends TestCase
 
     private bool $pg2Enabled = true;
 
+    /** The panel row Digiflazz shows once its seller withdrew the seller SKU: seller "-", no price (seen live 2026-12-18). */
+    private bool $pg2SellerGone = false;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -94,7 +97,9 @@ class SellerOptimizerTest extends TestCase
                 $path === '/api/v1/buyer/product/category' => Http::response(['data' => [['id' => 'C0', 'name' => 'Pulsa'], ['id' => 'G1', 'name' => 'Games']]]),
                 $path === '/api/v1/buyer/product/category/G1/page' => Http::response(['data' => [
                     ['id' => 'P1', 'code' => 'HTP_GB_20_PG1', 'product_id' => 'PRD1', 'seller' => 'JAWA IMO', 'seller_sku_id' => 'sku-JAWA IMO', 'price' => 8042, 'status' => true],
-                    ['id' => 'P2', 'code' => 'HTP_GB_20_PG2', 'product_id' => 'PRD1', 'seller' => $this->pg2Seller, 'seller_sku_id' => 'sku-'.$this->pg2Seller, 'price' => 8017, 'status' => $this->pg2Enabled],
+                    $this->pg2SellerGone
+                        ? ['id' => 'P2', 'code' => 'HTP_GB_20_PG2', 'product_id' => 'PRD1', 'seller' => '-', 'seller_sku_id' => null, 'price' => null, 'status' => true]
+                        : ['id' => 'P2', 'code' => 'HTP_GB_20_PG2', 'product_id' => 'PRD1', 'seller' => $this->pg2Seller, 'seller_sku_id' => 'sku-'.$this->pg2Seller, 'price' => 8017, 'status' => $this->pg2Enabled],
                     ['id' => 'P9', 'code' => 'NOT_OURS_PG1', 'product_id' => 'PRD9', 'seller' => 'Cheap', 'price' => 1, 'status' => true],
                     // A product slot with no SKU and no seller (seen live 2026-11-23: 6 of 1,595 rows).
                     ['id' => 'P0', 'code' => '', 'product_id' => 'PRD0', 'seller' => '-', 'price' => null, 'status' => false],
@@ -248,7 +253,8 @@ class SellerOptimizerTest extends TestCase
         $this->assertSame('completed', $this->optimizer()->runRequested($this->supplier)->status);
     }
 
-    public function test_a_sku_we_could_sell_without_a_price_still_stops_the_run(): void
+    /** Decision 11: only the known no-seller shape is read; a row missing its fields still stops the run. */
+    public function test_an_incomplete_product_row_still_stops_the_run(): void
     {
         $this->package('HTP_GB_20_PG1', 8042);
         Http::fake(fn (Request $request) => match (parse_url($request->url(), PHP_URL_PATH)) {
@@ -296,6 +302,43 @@ class SellerOptimizerTest extends TestCase
 
         $this->assertSame(1, $run->skus_read, 'an admin-off package is not read');
         $this->assertFalse(DigiflazzSellerDecision::query()->where('run_id', $run->id)->where('sku', 'HTP_GB_20_PG2')->exists());
+    }
+
+    /**
+     * ADR-146 2026-12-18 addendum: a SKU whose seller withdrew its seller SKU
+     * (seller "-", price null) no longer stops the run. Its current seller
+     * can't serve, so it gets a new one, the rise cap measured from the last
+     * price sync's price for it; there is no panel price to check.
+     */
+    public function test_a_sku_whose_seller_is_gone_gets_a_new_seller_within_the_rise_cap(): void
+    {
+        $this->package('HTP_GB_20_PG1', 8042);
+        $this->package('HTP_GB_20_PG2', 8017);
+        $this->pg2SellerGone = true;
+        $this->fakePanel();
+
+        $run = HttpPanelRelay::runOnce($this->supplier);
+
+        $this->assertSame('completed', $run->status, (string) $run->stop_reason);
+        $fix = DigiflazzSellerDecision::query()->where('sku', 'HTP_GB_20_PG2')->where('action', 'switch')->sole();
+        $this->assertSame(['current_unavailable', '-', 8017, 'AgenH2H com'], [$fix->reason, $fix->from_seller, $fix->from_price_idr, $fix->to_seller]);
+        $this->assertFalse(DigiflazzSellerDecision::query()->where('sku', 'HTP_GB_20_PG2')->where('action', 'mismatch')->exists());
+    }
+
+    /** With no last price to measure a rise from, no seller is bought blind. */
+    public function test_a_sku_whose_seller_is_gone_with_no_reference_price_is_skipped(): void
+    {
+        $this->package('HTP_GB_20_PG1', 8042);
+        $this->package('HTP_GB_20_PG2', 8017);
+        SupplierProduct::query()->where('external_ref', 'HTP_GB_20_PG2')->update(['raw_price' => null]);
+        $this->pg2SellerGone = true;
+        $this->fakePanel();
+
+        $run = HttpPanelRelay::runOnce($this->supplier);
+
+        $this->assertSame('completed', $run->status);
+        $skip = DigiflazzSellerDecision::query()->where('sku', 'HTP_GB_20_PG2')->sole();
+        $this->assertSame(['skip', 'no_reference_price'], [$skip->action, $skip->reason]);
     }
 
     /** The panel's pair is its product: codes with different prefixes on one product are one pair. */
