@@ -4563,6 +4563,6 @@ Same day, Curlec's customer receipts: the founder asked to switch them off, sinc
 
 ## 2026-12-18 — Release #1132: the seller optimizer's no-seller SKU, "Off at supplier" split
 
-The founder agreed (release before the MCP work). PR #1132 (`staging`→`main`) merged at 12:57 UTC, merge commit `20d495a8`, carrying #1130 and #1131. Every CI check on the PR passed; on `main` the deploy job succeeded and `docs-check` failed only on §14's latest release, which this entry's PR fixes.
+The founder agreed (release before the MCP work). PR #1132 (`staging`→`main`) merged at 12:54 UTC, merge commit `20d495a8`, carrying #1130 and #1131. Every CI check on the PR passed; on `main` the deploy job succeeded and `docs-check` failed only on §14's latest release, which this entry's PR fixes.
 
 Prod checks (read-only): the box is at `20d495a`, `/api/health` 200. Run #106 (11:12 UTC, started by the founder before the release, old code) read 1,260 SKUs and made 478 switches: the Free Fire sellers were back. The 13:00 UTC price sync ran on the old code, so no `off_in_panel` row exists yet; `supplier_products` holds 2,697 active and 136 inactive, and the Off at supplier count reads 116. The first run and sync on the new code are still to be seen (item 219 counts its week from this release).
