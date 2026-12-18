@@ -13,6 +13,7 @@
         "brick/math": "^0.18",
         "dedoc/scramble": "^0.13.42",
         "giggsey/libphonenumber-for-php-lite": "^9.0",
+        "guzzlehttp/guzzle": "^7.19.1",
         "intervention/image": "^3.0",
         "laravel/framework": "^13.8",
         "laravel/horizon": "^5.48",
