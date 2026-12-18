@@ -4590,3 +4590,13 @@ The founder asked. PR #1135 (`staging`→`main`) merged at 15:10 UTC, merge comm
 Prod checks (read-only): the box is at `39ab22a`, `/api/health` 200, the seven `2026_12_25_*` migrations ran (batch 113). `mcp_enabled` is false. `llm_report_orders` carries `customer_email_masked`, `customer_phone_masked`, `customer_key` and no raw contact; 10 report views. `/.well-known/oauth-protected-resource/mcp` 200; `/oauth/authorize` 403 (switch off); `app:prune-mcp-oauth` scheduled daily.
 
 **Until the Passport keys are in the `.env`,** every `/mcp` request answers 500 ("Invalid key supplied", `CryptKey`): the `mcp` guard builds its resource server before it looks at the token. No data leaves; it becomes 401 once the keys are set (item 230's checklist).
+
+## 2026-12-18 — MCP `query-reports`: the missing settlement index, MySQL dialect, the database's own error
+
+The founder connected the Claude app (it works) and their agent reported two failures at about 23:50 MYT: `SELECT COUNT(*) FROM llm_report_orders` failed while the same query with `WHERE paid_at_kl >= …` passed, and `ILIKE` failed. Both answered only "The tool failed".
+
+- **The count was a timeout, not the LIMIT** (`mcp_calls` and the log: MySQL 3024, 10 s exceeded). `chip_settled_transactions` had no index on `(matched_type, matched_id)`, so the view's `settled_sen` and `fx_difference_sen` scanned all 1,925 rows for each of 2,821 orders: 4.9 s for one of the two, about 4.6 s even for December alone. The columns came with item 229; the Report Assistant (Gemini) paid the same cost. Fixed with the index (migration `2026_12_25_100008`).
+- **`ILIKE`** is PostgreSQL; the tool's description now says MySQL 8 (LIKE is case-insensitive, `DATE_FORMAT`, no `::`).
+- **A refused query now returns the driver's own message** (syntax, unknown column, timeout) as a tool error, so the agent can correct itself. Never Laravel's message, which names the host, port and user. Values in a driver message come only from views the agent may already read.
+
+Checks: the MCP tool and view parity tests on sqlite and MySQL (18 pass), a new test that a failing query names the column and not the connection.
