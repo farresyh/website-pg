@@ -17,6 +17,8 @@ export interface CustomerAnalyticsFilters {
   affiliateId?: number;
   /** ADR-049 addendum — independently combinable with affiliateId, mirrors Reports' own reseller filter. */
   resellerId?: number;
+  /** Item 229: the region the orders were bought in, as Reports' region filter. */
+  region?: string;
 }
 
 /** The list-only filters: they pick which customers show, never the stat cards. */
@@ -76,6 +78,7 @@ function filterQuery(filters: CustomerListQuery) {
     to: filters.to,
     affiliate_id: filters.affiliateId,
     reseller_id: filters.resellerId,
+    region: filters.region,
     segment: filters.segment,
     search: filters.search,
     sort: filters.sort,
@@ -85,8 +88,8 @@ function filterQuery(filters: CustomerListQuery) {
 }
 
 export function getCustomerAnalyticsSummary(filters: CustomerAnalyticsFilters, signal?: AbortSignal) {
-  const { from, to, affiliateId, resellerId } = filters;
-  return apiFetch<CustomerAnalyticsSummary>(`/api/customer-analytics/summary${filterQuery({ from, to, affiliateId, resellerId })}`, { signal });
+  const { from, to, affiliateId, resellerId, region } = filters;
+  return apiFetch<CustomerAnalyticsSummary>(`/api/customer-analytics/summary${filterQuery({ from, to, affiliateId, resellerId, region })}`, { signal });
 }
 
 export function getCustomerAnalyticsCustomers(query: CustomerListQuery, signal?: AbortSignal) {
@@ -132,6 +135,8 @@ export interface CustomerOrderHistoryRow {
   /** ADR-050 addendum — "Reseller: {name}" for a wallet order, the affiliate's business_name otherwise. */
   source_name: string;
   final_amount: number;
+  /** Item 229: a foreign order as its customer paid it (`final_amount` stays the RM book); null in Malaysia. */
+  charge: { final: string } | null;
   affiliate_profit: number | null;
   system_profit: number | null;
   delivery_status: string;

@@ -7,6 +7,7 @@ use App\Models\Membership;
 use App\Services\Mail\TransactionalMailer;
 use App\Services\Membership\MembershipWhatsAppReminders;
 use App\Services\Payment\Charge;
+use App\Support\BrandIdentity;
 use App\Support\Money;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -79,6 +80,8 @@ final class SendMembershipReceiptJob implements ShouldQueue
                 'opening' => $opening,
                 'amountLine' => $amountLine,
                 'expires' => $expires,
+                // The membership page of the member's own region (ADR-154 PR 7 addendum, point 10).
+                'membershipUrl' => $branding['links'] ? BrandIdentity::pageUrlAt($branding['storeUrl'], $membership->regionEnum(), BrandIdentity::MEMBERSHIP) : null,
                 // ADR-068 2026-11-29 addendum, decision 21: none hides the opt-in.
                 ...app(MembershipWhatsAppReminders::class)->optInFor($membership, $branding['links']),
                 ...$branding,

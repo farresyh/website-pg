@@ -38,7 +38,7 @@ const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 // Verbatim copy (no banner) — they carry `'use client'` as the first line
 // and `@/` imports that resolve identically in the portal.
 const KIT = [
-  "button", "datatable", "dialog", "input", "label", "option-select",
+  "button", "charge-note", "datatable", "dialog", "input", "label", "option-select",
   "download-menu", "phone-input", "popover", "select", "switch", "tabs", "tag", "textarea", "toast",
 ].map((name) => ({
   source: `admin/src/components/ui/${name}.tsx`,

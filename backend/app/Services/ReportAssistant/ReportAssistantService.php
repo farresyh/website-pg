@@ -119,9 +119,9 @@ final class ReportAssistantService
 
         llm_report_membership_fees — one row per membership subscription/renewal fee
         actually booked (ledger type=membership_fee).
-          - fee_id, created_at_kl (Asia/Kuala_Lumpur datetime), amount (sen)
+          - fee_id, created_at_kl (Asia/Kuala_Lumpur datetime), amount (sen, the MYR book in every region)
           - membership_id, affiliate_id, affiliate_name
-          - member_email, plan_id, plan_name
+          - member_email, region (the membership's current region: 'MY', 'SG' or 'PH'), plan_id, plan_name
 
         llm_report_catalog — one row per Package, CURRENT catalog state (not historical —
         a package's cost/price can change over time via the weekly price sync; this is

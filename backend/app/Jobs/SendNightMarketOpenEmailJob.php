@@ -5,6 +5,8 @@ namespace App\Jobs;
 use App\Jobs\Concerns\RetriesCustomerEmail;
 use App\Models\MessageSubscription;
 use App\Services\Mail\TransactionalMailer;
+use App\Services\Region\Region;
+use App\Support\BrandIdentity;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -51,7 +53,7 @@ final class SendNightMarketOpenEmailJob implements ShouldQueue
                 "Night Market is open on {$branding['storeName']}",
                 'emails.night-market-open',
                 [
-                    'openUrl' => $branding['links'] ? $branding['storeUrl'].'/night-market' : null,
+                    'openUrl' => $branding['links'] ? BrandIdentity::pageUrlAt($branding['storeUrl'], Region::MY, BrandIdentity::NIGHT_MARKET) : null,
                     'unsubscribeUrl' => URL::signedRoute('night-market.unsubscribe', ['alert' => $subscription->id]),
                     ...$branding,
                 ],

@@ -308,6 +308,9 @@ class ForeignMembershipTest extends TestCase
         app()->call([new SendMembershipReceiptJob($member->id, 'subscription', 630, 'SGD'), 'handle']);
 
         Http::assertSent(fn ($request) => str_contains($request['html'], 'Amount paid: S$6.30'));
+        // Item 229: "Manage membership" opens the member's own region, never Malaysia's plans.
+        Http::assertSent(fn ($request) => str_contains($request['html'], 'https://pekangame.com/sg/membership')
+            && ! str_contains($request['html'], 'https://pekangame.com/membership'));
         $this->assertSame('S$6.30', Money::format($member->planFee()));
         $this->assertSame('RM19.90', Money::format($this->member('MY', 1, ['email' => 'my@example.com'])->planFee()));
     }

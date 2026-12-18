@@ -23,6 +23,7 @@ use App\Services\Voucher\InvalidVoucherException;
 use App\Services\Voucher\VoucherService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Laravel\Sanctum\Sanctum;
 use LogicException;
 use Tests\Support\ForeignCheckout;
 use Tests\TestCase;
@@ -185,6 +186,25 @@ class ForeignVoucherTest extends TestCase
         app(VoucherService::class)->refundInCash($voucher, $this->adminId, now()->toDateString(), [
             'bank_name' => 'B', 'bank_account_no' => '1', 'bank_account_holder' => 'H', 'bank_reference' => 'R',
         ], UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf'), 'r');
+    }
+
+    /** Item 229: the admin sees a foreign voucher in its own currency, and no Refund button, from the one rule the refund obeys. */
+    public function test_the_admin_sees_a_foreign_voucher_in_its_currency_and_no_cash_refund(): void
+    {
+        $sg = $this->sgdVoucher(1000, 3220);
+        $sg->update(['charge_remaining_minor' => 250, 'remaining' => 805]);
+        $my = Voucher::query()->create(['source' => Voucher::SOURCE_CUSTOMER_CASH, 'affiliate_id' => $this->primaryAffiliate()->id, 'code' => 'VC-MY-1',
+            'customer_email' => 'buyer@example.com', 'amount' => 500, 'remaining' => 500, 'status' => 'active', 'reason' => 'test']);
+        Sanctum::actingAs(AdminUser::query()->findOrFail($this->adminId));
+
+        $rows = collect($this->getJson('/api/vouchers')->assertOk()->json('vouchers'))->keyBy('code');
+        $this->assertSame(['amount' => 'S$10.00', 'remaining' => 'S$2.50'], $rows[$sg->code]['charge']);
+        $this->assertFalse($rows[$sg->code]['can_cash_refund']);
+        $this->assertNull($rows['VC-MY-1']['charge']);
+        $this->assertTrue($rows['VC-MY-1']['can_cash_refund']);
+        $this->assertFalse($this->getJson("/api/vouchers/{$sg->id}")->json('voucher.can_cash_refund'));
+        $this->assertSame($sg->fresh()->cashRefundRefusal(), "Voucher {$sg->code} is in SGD, so it can only be spent, not refunded in cash.");
+        $this->assertNull($my->fresh()->cashRefundRefusal());
     }
 
     /** A foreign order as checkout books it: S$3.16 − S$1.00 voucher + S$0.20 fee = S$2.36; MYR 1017 − 322 + 64 = 759. */
