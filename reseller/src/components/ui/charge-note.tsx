@@ -13,8 +13,7 @@ function ChargeNote({ label, value, className }: { label: string; value: string 
     if (!value) return null;
 
     return (
-        // The size stays outside `cn()`: tailwind-merge reads `text-theme-xs` as a colour and drops it.
-        <span className={`text-theme-xs text-ink-muted ${cn('block', className)}`}>
+        <span className={cn('block text-theme-xs text-ink-muted', className)}>
             {label} <span className="font-mono">{value}</span>
         </span>
     );
