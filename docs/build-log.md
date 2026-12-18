@@ -4600,3 +4600,13 @@ The founder connected the Claude app (it works) and their agent reported two fai
 - **A refused query now returns the driver's own message** (syntax, unknown column, timeout) as a tool error, so the agent can correct itself. Never Laravel's message, which names the host, port and user. Values in a driver message come only from views the agent may already read.
 
 Checks: the MCP tool and view parity tests on sqlite and MySQL (18 pass), a new test that a failing query names the column and not the connection.
+
+## 2026-12-19 — Dependency audit: composer and npm advisories
+
+The founder asked (the "Dependency audit" workflow failed on #1135). One PR, lockfiles only, plus one `composer.json` line.
+
+- **Composer: 35 advisories in 10 packages → 0.** Symfony 8.2.1 → 8.2.2 (http-foundation, http-kernel, mime, mailer, routing, error-handler), Laravel 13.48, Reverb 1.15 (new since 2026-12-18, a high), Pulse 1.12, Livewire 4.4.13, Guzzle 7.19.1. A plain `composer update` took Guzzle to **8** (psr7 3, promises 3): every supplier, gateway and LLM call rides it, and 7.19.1 carries the same fix. App code already imports `GuzzleHttp\*` (ClaudeChatModel, RedxGameValidator, SupplierRequestLogger, PanelRelay) without declaring it, so `composer.json` now requires `guzzlehttp/guzzle: ^7.19.1`. Guzzle 8 is its own PR when wanted. Reverb's config is not published and Pulse's matches 1.12's keys; neither brings a migration.
+- **npm, no `--force`:** admin, storefront, reseller (`cross-spawn` critical, `typescript-eslint`, `minimatch`, `semver`, dev-only) and `backend/` (`vite`, `shell-quote` critical, `nanoid`, `source-map-js`; missed in the 2026-12-18 plan) → 0. docs-site: `astro` 7.3.2 → 7.5.2 (exact pin, Starlight 0.42 takes `^7.2.10`) and `vite`.
+- **Left open, on purpose:** docs-site `css-what` ≤ 8.0.0 (moderate) under `svgo@4.1.0`, the latest svgo, which still takes `css-select@6` → `css-what@7`. npm's only offer is `--force` down to Astro 5; an `overrides` would force a major onto a package that never asked for it. It parses only our own SVGs at build time of a static site. Revisit when svgo moves to `css-select@7`.
+
+Checks: `composer audit` clean, `npm audit` clean in five lockfiles (docs-site: the one above), the backend suite, tsc and eslint in the three Next apps (one storefront `exhaustive-deps` warning, there before), docs-site build.
