@@ -4582,3 +4582,11 @@ Prod checks (read-only): the box is at `20d495a`, `/api/health` 200. Run #106 (1
 **Checks.** The OAuth flow end to end (register, signed-out redirect, wrong code refused, Allow, token, tools, the role change and the switch ending access, revoke, pruning); every tool answering with no raw email, name or phone; every allowed view free of secret and raw-contact columns; the SQL tool refusing writes and raw tables. The MCP and view tests also pass on MySQL. Admin: tsc, eslint, node tests.
 
 **Gotcha.** The `mcp` guard caches the resolved admin within one test; real calls resolve afresh, so the test forgets guards before each call.
+
+## 2026-12-18 — Release #1135: the admin MCP server (off), the FX difference on MySQL
+
+The founder asked. PR #1135 (`staging`→`main`) merged at 15:10 UTC, merge commit `39ab22a7`, carrying #1133 and #1134. Every required check passed; the "Dependency audit" workflow failed on advisories already in the lockfiles (composer: Symfony, Guzzle, Livewire, Pulse; npm: `semver` in three apps, `astro`, `css-what` and `vite` in docs-site), not a required check; the founder wants their own PR next session. On `main`, `deploy` passed; `docs-check` failed on §14 until this record.
+
+Prod checks (read-only): the box is at `39ab22a`, `/api/health` 200, the seven `2026_12_25_*` migrations ran (batch 113). `mcp_enabled` is false. `llm_report_orders` carries `customer_email_masked`, `customer_phone_masked`, `customer_key` and no raw contact; 10 report views. `/.well-known/oauth-protected-resource/mcp` 200; `/oauth/authorize` 403 (switch off); `app:prune-mcp-oauth` scheduled daily.
+
+**Until the Passport keys are in the `.env`,** every `/mcp` request answers 500 ("Invalid key supplied", `CryptKey`): the `mcp` guard builds its resource server before it looks at the token. No data leaves; it becomes 401 once the keys are set (item 230's checklist).
