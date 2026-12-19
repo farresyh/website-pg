@@ -36,6 +36,7 @@ import {
   updatePaymentMethodWindow,
   updatePaymentMethodSurfaces,
   testPaymentMethod,
+  previewPaymentMethod,
   feeLimitsSummary,
   PAYMENT_SURFACES,
   type PaymentSurfaceField,
@@ -188,6 +189,7 @@ export default function PaymentMethodsPage() {
 
   const [category, setCategory] = useState<string>("all");
   const [testingId, setTestingId] = useState<number | null>(null);
+  const [previewingId, setPreviewingId] = useState<number | null>(null);
 
   useEffect(() => {
     const s = getClientSession();
@@ -269,6 +271,23 @@ export default function PaymentMethodsPage() {
       notify.error("Could not test channel", err instanceof ApiError ? err.message : "Action failed.");
     } finally {
       setTestingId(null);
+    }
+  }
+
+  async function handlePreview(method: PaymentMethod) {
+    if (!session) return;
+    // Opened before the request, so the browser does not block it as a pop-up.
+    const tab = window.open("about:blank", "_blank");
+    setPreviewingId(method.id);
+    try {
+      const { url } = await previewPaymentMethod(method.id);
+      if (tab) tab.location.href = url;
+      else notify.warn("Allow pop-ups to open the payment page", url);
+    } catch (err) {
+      tab?.close();
+      notify.error("Could not open the payment page", err instanceof ApiError ? err.message : "Action failed.");
+    } finally {
+      setPreviewingId(null);
     }
   }
 
@@ -374,9 +393,14 @@ export default function PaymentMethodsPage() {
                           )}
                         </DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm">
-                          <Button size="small" variant="outlined" disabled={testingId === method.id} onClick={() => handleTest(method)}>
-                            {testingId === method.id ? "Testing…" : "Test"}
-                          </Button>
+                          <div className="flex gap-2">
+                            <Button size="small" variant="outlined" disabled={testingId === method.id} onClick={() => handleTest(method)}>
+                              {testingId === method.id ? "Testing…" : "Test"}
+                            </Button>
+                            <Button size="small" variant="text" disabled={previewingId === method.id} onClick={() => handlePreview(method)}>
+                              {previewingId === method.id ? "Opening…" : "Open payment page"}
+                            </Button>
+                          </div>
                         </DataTableCell>
                       </DataTableRow>
                     );
