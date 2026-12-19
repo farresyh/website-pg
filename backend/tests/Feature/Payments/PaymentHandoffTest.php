@@ -4,6 +4,10 @@ namespace Tests\Feature\Payments;
 
 use App\Http\Controllers\Payments\PaymentHandoffController;
 use App\Models\PaymentHandoff;
+use App\Services\Payment\Charge;
+use App\Services\Payment\PaymentCustomer;
+use App\Services\Payment\PaymentGatewayFactory;
+use App\Services\Payment\PaymentRequest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -115,5 +119,40 @@ class PaymentHandoffTest extends TestCase
     public function test_the_return_of_an_unknown_token_goes_home(): void
     {
         $this->post('/api/payments/return/'.str_repeat('b', 43))->assertStatus(303)->assertRedirect(rtrim((string) config('services.storefront.url'), '/'));
+    }
+
+    /** ADR-022 2026-12-19 Fiuu addendum, decision 5. */
+    public function test_a_seamless_handoff_is_our_page_its_fields_never_run_and_only_fiuu_is_reachable(): void
+    {
+        config(['services.fiuu.merchant_id' => 'pekangame', 'services.fiuu.verify_key' => 'verify-1', 'services.fiuu.secret_key' => 'secret-1']);
+        $created = app(PaymentGatewayFactory::class)->make('fiuu')->createPayment(new PaymentRequest(
+            referenceId: 'PG-ABC123', charge: Charge::myr(110), country: 'MY', channelCode: 'tng_f',
+            payableUntil: now()->addMinutes(15), returnUrl: 'https://pekangame.com/order/status/PG-ABC123',
+            customer: new PaymentCustomer(referenceId: 'PG-ABC123', givenNames: '</script><script>alert(1)</script>', email: 'a@example.com', mobileNumber: '+60123456789'),
+        ));
+
+        $page = $this->get($created->data['actions'][0]['value'])->assertOk();
+
+        $hash = base64_encode(hash('sha256', PaymentHandoffController::SEAMLESS_SCRIPT, true));
+        $this->assertSame("default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-{$hash}'; connect-src https://www.onlinepayment.com.my; form-action https://m.tngdigital.com.my https://partner-api.grab.com https://pay.fiuu.com; base-uri 'none'; frame-ancestors 'none'", $page->headers->get('Content-Security-Policy'));
+        $this->assertStringContainsString('no-store', $page->headers->get('Cache-Control'));
+        $this->assertSame('no-referrer', $page->headers->get('Referrer-Policy'));
+        $html = $page->getContent();
+        $this->assertStringContainsString('<script type="application/json" id="handoff-data">', $html);
+        // A customer's name cannot close the data block.
+        $this->assertStringNotContainsString('</script><script>alert(1)', $html);
+        $this->assertStringContainsString('"allow":["m.tngdigital.com.my/","partner-api.grab.com/","pay.fiuu.com/RMS/tng/"],"method":"POST"', $html);
+        $this->assertStringNotContainsString('verify-1', $html);
+        $this->assertStringNotContainsString('secret-1', $html);
+        $this->assertStringNotContainsString('verify-1', json_encode($created->data));
+    }
+
+    public function test_any_handoff_past_its_payment_window_sends_the_customer_to_the_status_page(): void
+    {
+        $handoff = PaymentHandoff::remember('curlec', 'o1', PaymentHandoff::KIND_FORM, self::EGHL, ['Amount' => '1.00'], 'https://pekangame.com/order/status/PG-1', null, now()->addMinute());
+
+        $this->get("/api/payments/handoff/{$handoff->token}")->assertOk();
+        $this->travel(2)->minutes();
+        $this->get("/api/payments/handoff/{$handoff->token}")->assertRedirect('https://pekangame.com/order/status/PG-1');
     }
 }
