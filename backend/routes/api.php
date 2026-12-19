@@ -1359,6 +1359,7 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::patch('/{payment_method}/surfaces', [PaymentMethodController::class, 'updateSurfaces']);
         Route::patch('/{payment_method}/window', [PaymentMethodController::class, 'updateWindow']);
         Route::post('/{payment_method}/test', [PaymentMethodController::class, 'test']);
+        Route::post('/{payment_method}/preview', [PaymentMethodController::class, 'preview']);
     });
 
     // MUI-5 — Validators: admin-created profiles, each bound to a real

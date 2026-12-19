@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Str;
@@ -15,6 +16,10 @@ use Illuminate\Support\Str;
  * - `url`: the customer goes straight to `target` (a wallet's own page).
  * - `form`: our hand-off page posts `fields` to `target`; never the gateway's HTML.
  * - `qr`: `target` is a QR's EMV payload, drawn on our own page (ADR-022 2026-12-14 addendum).
+ * - `seamless`: our hand-off page's own script posts `fields` to `target` and follows the
+ *   wallet address it answers, if its host is allowed (ADR-022 2026-12-19 Fiuu addendum, decision 5).
+ *
+ * `expires_at`, when set, is the payment's window: the hand-off page refuses after it.
  */
 class PaymentHandoff extends Model
 {
@@ -26,19 +31,23 @@ class PaymentHandoff extends Model
 
     public const KIND_QR = 'qr';
 
-    protected $fillable = ['token', 'gateway', 'payment_ref', 'kind', 'target', 'fields', 'return_url'];
+    public const KIND_SEAMLESS = 'seamless';
+
+    protected $fillable = ['token', 'gateway', 'payment_ref', 'kind', 'target', 'fields', 'return_url', 'expires_at'];
 
     protected $hidden = ['fields'];
 
     protected $casts = [
         'fields' => 'encrypted:array',
+        'expires_at' => 'datetime',
     ];
 
     /**
      * @param  array<string, string>|null  $fields
      * @param  string|null  $token  one made earlier by newToken(), when the gateway was already given its return URL
+     * @param  CarbonInterface|null  $expiresAt  the payment's window, after which the page refuses
      */
-    public static function remember(string $gateway, string $paymentRef, string $kind, string $target, ?array $fields = null, ?string $returnUrl = null, ?string $token = null): self
+    public static function remember(string $gateway, string $paymentRef, string $kind, string $target, ?array $fields = null, ?string $returnUrl = null, ?string $token = null, ?CarbonInterface $expiresAt = null): self
     {
         if ($existing = self::for($gateway, $paymentRef)) {
             return $existing;
@@ -53,6 +62,7 @@ class PaymentHandoff extends Model
                 'target' => $target,
                 'fields' => $fields,
                 'return_url' => $returnUrl,
+                'expires_at' => $expiresAt,
             ]);
         } catch (UniqueConstraintViolationException) {
             // A concurrent replay wrote it first: theirs wins.
@@ -69,6 +79,11 @@ class PaymentHandoff extends Model
     public static function for(string $gateway, string $paymentRef): ?self
     {
         return self::query()->where('gateway', $gateway)->where('payment_ref', $paymentRef)->first();
+    }
+
+    public function hasExpired(): bool
+    {
+        return $this->expires_at !== null && $this->expires_at->isPast();
     }
 
     /** Where the checkout sends the customer: the wallet itself, or our page that posts the form. */

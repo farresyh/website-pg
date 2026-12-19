@@ -3,6 +3,7 @@
 namespace Tests\Feature\Http\Controllers\Middleware;
 
 use App\Models\AdminUser;
+use App\Models\PaymentHandoff;
 use App\Models\PaymentMethod;
 use App\Services\Payment\PaymentGateway;
 use App\Services\Payment\PaymentRequest;
@@ -11,6 +12,7 @@ use App\Services\Payment\PaymentWebhookEvent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\Sanctum;
 use RuntimeException;
 use Tests\TestCase;
@@ -368,5 +370,23 @@ class PaymentMethodControllerTest extends TestCase
         $second = $this->getJson('/api/middleware/payment-methods');
         $second->assertOk();
         $this->assertSame('AMBANK_FPX', $second->json()[0]['channel_code']);
+    }
+
+    /** ADR-022 2026-12-19 Fiuu addendum, decision 20: the Test proves the keys; the preview opens a real hand-off. */
+    public function test_a_fiuu_row_is_tested_by_its_keys_and_previewed_by_a_real_handoff(): void
+    {
+        // The preview has no customer phone: the Middleware contact stands in, as for Membership.
+        config(['services.fiuu.merchant_id' => 'pekangame', 'services.fiuu.verify_key' => 'verify-1', 'services.fiuu.secret_key' => 'secret-1', 'services.fiuu.default_contact' => '0123334444']);
+        Http::fake(['https://api.fiuu.com/RMS/query/q_oid_batch.php' => Http::response(['ErrorCode' => 'Q203', 'ErrorDesc' => 'Transaction record not found.'])]);
+        $this->actingAsAdmin();
+        $method = $this->paymentMethod(['channel_code' => 'tng_f', 'method_key' => 'tng', 'label' => "Touch 'n Go eWallet", 'category' => 'ewallet', 'gateway' => 'fiuu', 'percentage_rate' => 1.5, 'flat_fee_minor' => 0]);
+
+        $this->postJson("/api/middleware/payment-methods/{$method->id}/test")->assertOk()->assertJsonPath('last_test_result', 'success');
+        $this->assertSame(0, PaymentHandoff::query()->count());
+
+        $url = $this->postJson("/api/middleware/payment-methods/{$method->id}/preview")->assertOk()->json('url');
+        $handoff = PaymentHandoff::query()->sole();
+        $this->assertSame(route('payments.handoff', ['token' => $handoff->token]), $url);
+        $this->assertSame('1.00', $handoff->fields['post']['mpsamount']);
     }
 }

@@ -186,4 +186,34 @@ class PaymentMethodController extends Controller
 
         return response()->json($paymentMethod->fresh());
     }
+
+    /**
+     * ADR-022 2026-12-19 Fiuu addendum, decision 20: a real RM1 payment for
+     * this channel, opened in a new tab so the founder sees where the
+     * customer lands, without paying. Its reference matches no record, so a
+     * payment made by mistake raises the "not applied" alert.
+     */
+    public function preview(PaymentMethod $paymentMethod, PaymentGatewayFactory $gatewayFactory): JsonResponse
+    {
+        $reference = 'TEST'.Str::upper(Str::random(12));
+        $response = $gatewayFactory->make($paymentMethod->gateway)->createPayment(new PaymentRequest(
+            referenceId: $reference,
+            charge: Charge::myr(100),
+            country: 'MY',
+            channelCode: $paymentMethod->channel_code,
+            payableUntil: PaymentMethod::payableUntil($paymentMethod->channel_code),
+            channelProperties: ['success_return_url' => url('/'), 'failure_return_url' => url('/')],
+            description: "Payment Methods preview: {$paymentMethod->channel_code}",
+            customer: new PaymentCustomer(referenceId: $reference, givenNames: 'Test Customer', email: 'channel-test@pekangame.space'),
+            customerReference: $reference,
+            returnUrl: url('/'),
+            clientIp: request()->ip(),
+            userAgent: request()->userAgent(),
+        ));
+        $url = $response->success ? ($response->data['actions'][0]['value'] ?? null) : null;
+
+        return $url === null
+            ? response()->json(['message' => $response->success ? 'This channel has no page to open.' : "[{$response->errorCode}] {$response->errorMessage}"], 422)
+            : response()->json(['url' => $url]);
+    }
 }

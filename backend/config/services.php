@@ -162,6 +162,19 @@ return [
         'connect_timeout' => (int) env('CURLEC_CONNECT_TIMEOUT_SECONDS', 5),
     ],
 
+    // ADR-022 2026-12-19 Fiuu addendum: Touch 'n Go and GrabPay through Seamless, run by our hand-off script.
+    // The Middleware row wins per field (decision 20); these fill the rest.
+    'fiuu' => [
+        'api_url' => env('FIUU_API_URL', 'https://api.fiuu.com'),
+        'merchant_id' => env('FIUU_MERCHANT_ID'),
+        'verify_key' => env('FIUU_VERIFY_KEY'),
+        'secret_key' => env('FIUU_SECRET_KEY'),
+        // Decision 7: the contact sent when the customer gave no phone (Membership).
+        'default_contact' => env('FIUU_DEFAULT_CONTACT'),
+        'timeout' => (int) env('FIUU_TIMEOUT_SECONDS', 15),
+        'connect_timeout' => (int) env('FIUU_CONNECT_TIMEOUT_SECONDS', 5),
+    ],
+
     /**
      * ADR-087 — Admin Reports LLM Assistant. Gemini REST API
      * (generativelanguage.googleapis.com), Flash tier per decision 4

@@ -16,9 +16,12 @@ use App\Services\Payment\HitPay\HitPayCredentials;
 use App\Services\Payment\PaymentGatewayCredentials;
 use App\Services\Pricing\FeeRounding;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
 use Mockery;
+use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
 
 /** ADR-022 2026-12-04 addendum, decisions 10, 12, 13: verify, parse, route by (hitpay, our reference); one controller for every gateway since the multi-gateway review's decision 10. */
@@ -302,6 +305,11 @@ class HitPayWebhookControllerTest extends TestCase
             public function feeRounding(): FeeRounding
             {
                 return $this->real->feeRounding();
+            }
+
+            public function acknowledge(Request $request, JsonResponse $answer): Response
+            {
+                return $this->real->acknowledge($request, $answer);
             }
 
             public function fields(): array
