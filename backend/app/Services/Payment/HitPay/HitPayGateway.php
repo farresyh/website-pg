@@ -209,15 +209,7 @@ final class HitPayGateway implements PaymentGateway
     /** A HitPay decimal (string or number) in minor units (two decimals), without float arithmetic. */
     public static function sen(mixed $value): ?int
     {
-        if ($value === null || $value === '') {
-            return null;
-        }
-        $text = is_string($value) ? trim($value) : sprintf('%.2f', $value);
-        if (! preg_match('/^(\d+)(?:\.(\d{1,2}))?$/', $text, $m)) {
-            return null;
-        }
-
-        return (int) $m[1] * 100 + (int) str_pad($m[2] ?? '0', 2, '0');
+        return Money::minor($value);
     }
 
     /**

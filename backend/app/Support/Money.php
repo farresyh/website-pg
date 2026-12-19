@@ -32,6 +32,25 @@ final class Money
         return number_format($charge->minor / 10 ** self::decimals($charge->currency), self::decimals($charge->currency), '.', '');
     }
 
+    /**
+     * "1.10" → 110: a gateway's decimal amount as sen, read from its text so
+     * no float ever rounds it. Null for anything that is not a plain
+     * non-negative amount of at most two decimals (ADR-022 2026-12-19 Fiuu
+     * addendum, decision 12; was `HitPayGateway::sen()`).
+     */
+    public static function minor(mixed $value): ?int
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        $text = is_string($value) ? trim($value) : sprintf('%.2f', $value);
+        if (! preg_match('/^(\d+)(?:\.(\d{1,2}))?$/', $text, $m)) {
+            return null;
+        }
+
+        return (int) $m[1] * 100 + (int) str_pad($m[2] ?? '0', 2, '0');
+    }
+
     private static function decimals(string $currency): int
     {
         return Region::fromCurrency($currency)?->exponent() ?? 2;
