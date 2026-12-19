@@ -6,6 +6,9 @@ use App\Services\Accounting\PayoutSource;
 use App\Services\Pricing\FeeRounding;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Container\Container;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Resolves a PaymentGateway implementation by name, keyed on
@@ -94,6 +97,12 @@ final class PaymentGatewayFactory
         }
 
         return false;
+    }
+
+    /** Decision 14 of the Fiuu addendum: the webhook's answer in the form `$gateway` needs. */
+    public function acknowledge(string $gateway, Request $request, JsonResponse $answer): Response
+    {
+        return $this->declared($gateway)?->acknowledge($request, $answer) ?? $answer;
     }
 
     /** How `$gateway` rounds its cut (build-log 2026-12-11); half up, today's rule, for an undeclared gateway. */

@@ -100,6 +100,13 @@ export function testPaymentMethod(id: number) {
   });
 }
 
+/** A real RM1 payment for the channel: where the customer would land, to look at without paying. */
+export function previewPaymentMethod(id: number) {
+  return apiFetch<{ url: string }>(`/api/middleware/payment-methods/${id}/preview`, {
+    method: "POST",
+  });
+}
+
 /** A row's amount in its own currency: "RM1.00", "SGD 0.20". */
 export function formatMethodMinor(minor: number, currency: string): string {
   return `${currency === "MYR" ? "RM" : `${currency} `}${(minor / 100).toFixed(2)}`;

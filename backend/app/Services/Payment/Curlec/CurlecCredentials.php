@@ -5,7 +5,10 @@ namespace App\Services\Payment\Curlec;
 use App\Models\PaymentGateway;
 use App\Services\Payment\PaymentGatewayCredentials;
 use App\Services\Pricing\FeeRounding;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Curlec's declaration for the Middleware credentials screen and its
@@ -52,6 +55,11 @@ final class CurlecCredentials implements PaymentGatewayCredentials
     public function feeRounding(): FeeRounding
     {
         return FeeRounding::Up;
+    }
+
+    public function acknowledge(Request $request, JsonResponse $answer): Response
+    {
+        return $answer;
     }
 
     public function fields(): array

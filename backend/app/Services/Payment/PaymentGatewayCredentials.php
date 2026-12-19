@@ -3,6 +3,9 @@
 namespace App\Services\Payment;
 
 use App\Services\Pricing\FeeRounding;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * ADR-022 2026-12-04 addendum, decision 18: what a gateway's adapter
@@ -55,6 +58,12 @@ interface PaymentGatewayCredentials
      * 2026-12-11: CHIP half up, HitPay down, Curlec up).
      */
     public function feeRounding(): FeeRounding;
+
+    /**
+     * ADR-022 2026-12-19 Fiuu addendum, decision 14: the webhook's answer as
+     * this gateway needs it. Every gateway but Fiuu passes `$answer` through.
+     */
+    public function acknowledge(Request $request, JsonResponse $answer): Response;
 
     /**
      * The fields stored in `payment_gateways.api_config`, in display order.

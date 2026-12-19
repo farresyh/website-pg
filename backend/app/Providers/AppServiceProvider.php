@@ -39,6 +39,8 @@ use App\Services\Payment\Curlec\CurlecCredentials;
 use App\Services\Payment\Curlec\CurlecGateway;
 use App\Services\Payment\Curlec\CurlecPayoutSource;
 use App\Services\Payment\Fake\FakePaymentGateway;
+use App\Services\Payment\Fiuu\FiuuCredentials;
+use App\Services\Payment\Fiuu\FiuuGateway;
 use App\Services\Payment\HitPay\HitPayCredentials;
 use App\Services\Payment\HitPay\HitPayGateway;
 use App\Services\Payment\HitPay\HitPayPayoutSource;
@@ -320,6 +322,25 @@ class AppServiceProvider extends ServiceProvider
             );
         });
 
+        // ADR-022 2026-12-19 Fiuu addendum: Touch 'n Go and GrabPay through Seamless. Faked for e2e like the others (decision 22).
+        $this->app->bind('payment-gateway.'.FiuuGateway::KEY, function ($app) {
+            if ($app->environment('e2e')) {
+                return new FakePaymentGateway;
+            }
+
+            $credentials = $app->make(FiuuCredentials::class)->resolve();
+
+            return new FiuuGateway(
+                apiUrl: $credentials['api_url'],
+                merchantId: $credentials['merchant_id'],
+                verifyKey: $credentials['verify_key'],
+                secretKey: $credentials['secret_key'],
+                defaultContact: $credentials['default_contact'],
+                timeoutSeconds: config('services.fiuu.timeout'),
+                connectTimeoutSeconds: config('services.fiuu.connect_timeout'),
+            );
+        });
+
         // ADR-022 2026-12-10 addendum: each "sync" gateway's payouts API, its settlement source. Not in e2e (no network).
         if (! $this->app->environment('e2e')) {
             $this->app->bind('payout-source.hitpay', HitPayPayoutSource::class);
@@ -329,7 +350,7 @@ class AppServiceProvider extends ServiceProvider
 
         $this->app->singleton(PaymentGatewayFactory::class);
         // ADR-022 2026-12-04 addendum, decision 18: each gateway's credential declaration.
-        $this->app->tag([ChipCredentialResolver::class, HitPayCredentials::class, CurlecCredentials::class], 'payment-gateway-credentials');
+        $this->app->tag([ChipCredentialResolver::class, HitPayCredentials::class, CurlecCredentials::class, FiuuCredentials::class], 'payment-gateway-credentials');
         // ADR-136 decision 33: one resolver, so a test's fake model sticks.
         $this->app->singleton(ChatModels::class);
 
