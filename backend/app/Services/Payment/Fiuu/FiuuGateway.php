@@ -250,7 +250,8 @@ final class FiuuGateway implements PaymentGateway
             'in_progress' => false,
             'failure_is_final' => false,
             'ended_by_expiry' => false,
-            'paid_on' => $paid === null ? null : self::instant($paid['BillingDate'] ?? null),
+            // BillingDate is when the transaction was made, not paid (prod, 2026-12-19): paid_at falls back to now.
+            'paid_on' => null,
             // Decision 16: the fee comes with the settlement (PR B), never the status answer.
             'fee_sen' => null,
             'transaction_id' => $paid === null ? null : (string) ($paid['TranID'] ?? ''),
@@ -268,6 +269,8 @@ final class FiuuGateway implements PaymentGateway
     private static function charge(mixed $amount, mixed $currency): ?Charge
     {
         $minor = Money::minor(is_string($amount) ? $amount : null);
+        // Fiuu's real notification says `RM`, its status API `MYR` (prod, 2026-12-19); `skey` is over what was posted.
+        $currency = $currency === 'RM' ? 'MYR' : $currency;
 
         return $minor === null || ! is_string($currency) || $currency === '' ? null : new Charge($currency, $minor);
     }

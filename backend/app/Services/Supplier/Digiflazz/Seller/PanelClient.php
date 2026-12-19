@@ -189,7 +189,10 @@ final class PanelClient
 
             $response = $this->relay->send($method, $path, $data, ['X-CSRF-TOKEN' => $this->csrf, 'Accept' => 'application/json', 'X-Requested-With' => 'XMLHttpRequest']);
 
-            if ($response->status() !== 429 || $backoff === null) {
+            // A 429, or a passing 5xx on a read (run #109, 2026-12-19: one 500 stopped a run 450 SKUs in).
+            // A save is never repeated on a 5xx: it may already have been taken.
+            $retry = $response->status() === 429 || ($method === 'get' && $response->serverError());
+            if (! $retry || $backoff === null) {
                 break;
             }
 
