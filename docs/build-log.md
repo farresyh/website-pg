@@ -4685,3 +4685,7 @@ Open for the founder (item 231): confirm `pekangame.com` is verified in Plunk an
 **Gotchas.**
 - The full suite exhausts phpunit's 512M `memory_limit` near `GalleryImageControllerTest` when run in one local process; that test passes alone. Run locally with a temporary config at 3G.
 - zsh does not word-split an unquoted `$var`; a loop over "a b c" strings needs `${=var}`.
+
+## 2026-12-19 — Release #1144: Fiuu Seamless PR A (rows off)
+
+`staging`→`main` on the founder's word, merge `378cb477`: #1143 (Fiuu PR A), #1142 (ADR-022 Fiuu addendum), #1141 (docs). CI green; the deploy job ran. Read-only check on prod: release `378cb47` live, migration `2026_12_26_100000_add_fiuu_seamless` ran (batch 115), `tng_f` and `grab_f` off with a RM2,000 limit, Curlec's `tng_b` and `grab_b` still on, the three new columns present, `/api/health` 200. The founder decided go-live does not wait for Fiuu's Website approval (ADR addendum build notes). Next: Fiuu keys in Middleware, then one real Touch 'n Go order on an iPhone before switching.
