@@ -1,6 +1,6 @@
-# ADR-022: Multi-gateway payment strategy — each payment method names its gateway (CHIP, HitPay, Curlec)
+# ADR-022: Multi-gateway payment strategy — each payment method names its gateway (CHIP, HitPay, Curlec, Fiuu)
 
-> **Standing (2026-12-15):** In force. Current decision: each payment method names its gateway, and every gateway plugs in through shared seams, with settlement per gateway (2026-12-04 addendum). CHIP takes FPX and DuitNow QR; HitPay takes Touch 'n Go, straight to the wallet (2026-12-04 and 2026-12-05 addenda). A started payment keeps its gateway (2026-11-14). A HitPay payout is recorded when `paid` and booked on the bank statement's date: `arrival_date`, or the date the founder confirms near a month end (2026-12-10 addendum). Curlec takes Touch 'n Go, GrabPay and Boost through S2S Redirect and our own hand-off, beside HitPay as the fallback (2026-12-11 Curlec addendum). Grab PayLater on HitPay, built off until HitPay confirms game credits and that the merchant bears no default; per-method order limits on the fee base; one category seam; marks by `method_key` (2026-12-11 PayLater addendum). PayLater has no maximum and waits on dispute recording; a payout is late after two working days (2026-12-12 addendum). A dispute is recorded by hand, closes only its order's store credit, books to 4040 and offsets the payout; PayLater holds through the December close, then a PekanGame-only pilot (2026-12-12 dispute addendum). Reversed or superseded: the Xendit decisions (2026-09-01 addendum) and the payout framing ([ADR-059](./ADR-059-reseller-portal.md) decision 6). The original title said "CHIP for Malaysia-local, Xendit retained for international + split-payment". A HitPay request may be in SGD or PHP and its amount is read in that currency ([ADR-154](./ADR-154-multi-region-storefront.md), revising decision 15 of the 2026-12-04 addendum). PayNow and QR Ph, the national QR rails of ADR-154's regions, may use HitPay's hosted page: an exception to decision 3 (2026-12-13 addendum). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line. PayNow and QR Ph abroad are shown as our own QR, never HitPay's page (2026-12-14 addendum, replacing the 2026-12-13 hosted-page exception). The payment window is set per method and kept on the order; a gateway that never reports expiry is expired by reconciliation at that window; a QR is shown on the order status page for any gateway (2026-12-14 second addendum, revising decision 8 of the 2026-12-04 addendum and the Curlec addendum's decision 10).
+> **Standing (2026-12-19):** In force. Current decision: each payment method names its gateway, and every gateway plugs in through shared seams, with settlement per gateway (2026-12-04 addendum). CHIP takes FPX and DuitNow QR; HitPay takes Touch 'n Go, straight to the wallet (2026-12-04 and 2026-12-05 addenda). A started payment keeps its gateway (2026-11-14). A HitPay payout is recorded when `paid` and booked on the bank statement's date: `arrival_date`, or the date the founder confirms near a month end (2026-12-10 addendum). Curlec takes Touch 'n Go, GrabPay and Boost through S2S Redirect and our own hand-off, beside HitPay as the fallback (2026-12-11 Curlec addendum). Grab PayLater on HitPay, built off until HitPay confirms game credits and that the merchant bears no default; per-method order limits on the fee base; one category seam; marks by `method_key` (2026-12-11 PayLater addendum). PayLater has no maximum and waits on dispute recording; a payout is late after two working days (2026-12-12 addendum). A dispute is recorded by hand, closes only its order's store credit, books to 4040 and offsets the payout; PayLater holds through the December close, then a PekanGame-only pilot (2026-12-12 dispute addendum). Reversed or superseded: the Xendit decisions (2026-09-01 addendum) and the payout framing ([ADR-059](./ADR-059-reseller-portal.md) decision 6). The original title said "CHIP for Malaysia-local, Xendit retained for international + split-payment". A HitPay request may be in SGD or PHP and its amount is read in that currency ([ADR-154](./ADR-154-multi-region-storefront.md), revising decision 15 of the 2026-12-04 addendum). PayNow and QR Ph, the national QR rails of ADR-154's regions, may use HitPay's hosted page: an exception to decision 3 (2026-12-13 addendum). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line. PayNow and QR Ph abroad are shown as our own QR, never HitPay's page (2026-12-14 addendum, replacing the 2026-12-13 hosted-page exception). The payment window is set per method and kept on the order; a gateway that never reports expiry is expired by reconciliation at that window; a QR is shown on the order status page for any gateway (2026-12-14 second addendum, revising decision 8 of the 2026-12-04 addendum and the Curlec addendum's decision 10). Fiuu takes Touch 'n Go and GrabPay through Seamless, run by our own script on the hand-off page, replacing Curlec's rows (kept as the fallback); a second Paid with a different transaction id raises an alert for every gateway (2026-12-19 addendum).
 
 **Status:** Accepted — 2026-07-30 (grilled with the founder one decision at a time via `/mattpocock-skills:grilling`, following primary-source research on CHIP and HitPay). **Superseded in part by this ADR's own 2026-09-01 addendum: decision 4 (retain Xendit) is reversed and decision 3 (CHIP scope) narrowed — the system is now CHIP-only, Xendit deleted. The seam and the rest of the 2026-08-03 addendum stand.** **Decision 2's "split-payment / payout API" framing is superseded by [ADR-059](./ADR-059-reseller-portal.md) decision 6:** reseller payout is a plain manual bank transfer (WTH-1..5), no CHIP Send / Disbursement integration.
 
@@ -806,3 +806,121 @@ PR 1b built decision 24 and the CHIP half of decision 25 of the 2026-12-04 adden
 ### 2026-12-15 second addendum — decision 7's `payment_qr` after the QR ends
 
 By [ADR-154](./ADR-154-multi-region-storefront.md)'s 2026-12-15 addendum, point 3: while the order is still Pending, `payment_qr` stays after the QR ends, with `payload` null, so the status page can say "QR expired" after a reload (decision 8). It is null once the order leaves Pending and for an order with no QR.
+
+### 2026-12-19 addendum — Fiuu takes Touch 'n Go and GrabPay through Seamless, run by our own hand-off script
+
+**Status of this addendum: Accepted** (grilled with the founder Q1–Q11 and D1–D6 in Malay, 2026-12-19; live-probed on the Fiuu account, nothing paid; stress-tested by three reviewers, one per layer, whose top findings were re-checked in code). It reuses every decision of the 2026-12-11 Curlec addendum unless a decision below says otherwise. Curlec stays built and configured; only its wallet rows are switched off.
+
+**Context.**
+- **Why Fiuu.** Fiuu (formerly Razer Merchant Services) opens Indonesia and the Philippines to a Malaysian company, but only after 6 months of transaction history counted from the first Fiuu transaction (Fiuu support, 2026-12-17 and 2026-12-18). The motive is starting that clock; fees are close to Curlec's.
+- **Account.** Merchant `pekangame`, active since 2026-12-14. Fees exclude SST because Fiuu is SST-exempt: Touch 'n Go 1.5%, GrabPay and Boost 1.4%, ShopeePay 1.3%, DuitNow QR 1.05%, FPX 1% (min RM1.20, max RM2). T+2 MYR settlement. RM2,000 per transaction by default.
+- **What Fiuu offers for a no-gateway-page flow.**
+  - The hosted page and `/RMS/pay/pekangame/{CHANNEL}.php` both show Fiuu's page with a Pay button: they fail decision 17 of the 2026-12-04 addendum.
+  - The Direct Server API needs our PCI DSS AoC (Fiuu, 2026-12-18), which we do not have.
+  - Seamless (Fiuu's JavaScript plugin on a registered domain) is the remaining route.
+- **Live probes, nothing paid (build-log 2026-12-19).**
+  - Seamless is one browser `POST` to `https://www.onlinepayment.com.my/MOLPay/API/seamless/index.php` (`mps*` form fields). Fiuu answers JSON `{"status":true,"gateURL":…,"redirect":…}`, and the plugin only navigates to `gateURL`.
+  - The same `POST` from our own few-line script, with no jQuery, no plugin and no device fingerprint, gets the same answer.
+  - It needs the **Extended VCode**, `md5(amount + merchantID + orderid + verify_key + currency)`. The basic formula answers P03.
+  - A changed amount with the original vcode answers P03.
+  - An unregistered origin answers P07. `api.pekangame.space` was accepted while its Website entry was still Pending, with `Referrer-Policy: no-referrer`.
+  - Per wallet:
+    - Touch 'n Go: `gateURL` on `m.tngdigital.com.my`, TNG's own cashier ("Payment To: LWF GROUP SDN. BHD.").
+    - GrabPay: `gateURL` on `partner-api.grab.com` plus a `redirect` object of OAuth parameters, which lands on Grab's login.
+    - ShopeePay: `gateURL` on Fiuu's own domain, which shows Fiuu's QR page ("Powered by Fiuu"), on an iPhone too (`app_url: null`).
+    - Boost: no `gateURL`, only `queryURL` and `redirect:false`. The plugin does nothing.
+  - A second `POST` with the same `orderid` before payment creates a second Fiuu transaction. P09 only stops a second capture of the same `orderid` and amount.
+- **Spec (API spec v13.97, 2026-09-25):**
+  - Three server calls, each URL sent per request and registered per domain:
+    - Return URL, a browser `POST`.
+    - Notification URL, `nbcb=2`.
+    - Callback URL, `nbcb=1`, for a late status. It must answer the body `CBTOKEN:MPSTATOK`.
+  - All are form-encoded. Status `00` is paid, `11` failed, `22` pending.
+  - `skey = md5(paydate + merchantID + md5(tranID + orderid + status + merchantID + amount + currency) + appcode + secret_key)`. The secret key is not the verify key.
+  - Status requery: `q_by_oid` (7 days, 10/s), `q_by_tid` (180 days).
+  - The Settlement Report API (`api.fiuu.com/RMS/API/settlement/report.php`, token `md5(merchantID + verify_key + date)`) lists each batch (net, commission, batch reference, date, bank account) with its transactions and the refund and chargeback records it excludes.
+  - The reconciliation API carries `TransactionGatewayFee`. The notification carries no fee.
+
+**Decisions (founder, 2026-12-19).**
+
+*Routing and offer*
+1. **Rows.** Fiuu gets a Touch 'n Go and a GrabPay row (`gateway = fiuu`, `category = ewallet`, the same `method_key` as the Curlec and HitPay rows, channel codes keeping their method prefix). Through the one-action switch (Curlec decision 3), they replace Curlec's rows, which stay as the fallback. Curlec's code, credentials and Middleware screen stay. Boost stays on Curlec. ShopeePay is out of this addendum (PRD §16 item 233).
+2. **Surfaces:** storefront, every affiliate domain and Membership, never reseller top-up (Curlec decision 2).
+3. **Order limit:** RM2,000 on each Fiuu row, through the per-method order limits (2026-12-11 PayLater addendum), so a larger order is never offered a method Fiuu would refuse.
+
+*Payment flow (`FiuuGateway`)*
+4. **The browser creates the Fiuu transaction, through our own script.**
+   - `createPayment()` makes no call to Fiuu. It computes the Extended VCode server-side and stores a hand-off of a new kind, `seamless`, holding the form fields.
+   - The verify key and secret key never leave the server. The page carries only the vcode, which is good for one `orderid` at one amount.
+   - Fiuu's plugin is never loaded. If Fiuu ever refuses our script, its plugin is the fallback, on a page outside the API origin.
+5. **The `seamless` hand-off page** is served by the existing `/api/payments/handoff/{token}`, in its own branch of `PaymentHandoffController::go()`, which switches on the kind explicitly.
+   - The fields sit in a non-executing `<script type="application/json">` block.
+   - One inline script, allowed by its hash, `POST`s them and checks the answer: `status === true` and a `gateURL` on an allow-listed host (`m.tngdigital.com.my`, `partner-api.grab.com`). Grab's `redirect` object becomes the query string of its `gateURL`. Then it calls `location.replace()`.
+   - Anything else shows a plain "this payment method is unavailable, go back and choose another" with a link to the order status page. Fiuu's error code is logged; nothing is guessed.
+   - Its CSP is `default-src 'none'; script-src 'sha256-…'; connect-src https://www.onlinepayment.com.my; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`, with `no-store`, `no-referrer` and `noindex` as today.
+   - Only our own hashed markup runs on the API origin, which carries the admin session cookie (Curlec decision 8).
+   - The page refuses once the record's `payment_expires_at` has passed and sends the customer to the status page. This rule is for every kind.
+6. **`orderid` = our reference** (`order_number` or `subscription_number`), and **`payment_ref` = the same value.** `PaymentEventRouter::matchByKey()` already routes on it, and Fiuu's settlement rows carry it. The 40-character limit is checked at create.
+   - Fiuu's `tranID` arrives with the notification. It is kept with the payment's evidence, so a settlement row can match on either key and a re-check older than 7 days can use `q_by_tid`. No `tranID` column is added to `orders`.
+7. **Required customer fields.** Checkout sends name, email and the normalised phone. Membership has no phone, so it sends the Middleware contact for payments without a phone (Curlec PR A notes); Fiuu P04 blocks fake numbers. A create missing either fails clearly.
+8. **Return.** `returnurl` = the neutral `/api/payments/return/{token}` (Curlec PR A notes). It reads no body and answers 303 to the brand's order status or Membership page. Fiuu's Cancel URL points at the same route.
+9. **Status (adapter only):**
+   - `00` → Paid. `11` → Failed only once the payment window has passed. `22`, or "no such order yet" from `q_by_oid`, → Pending.
+   - A browser that never reached Fiuu leaves no Fiuu transaction. That must read Pending, never a failed lookup, so the window ends it and every held voucher, member quota, promo or Night Market card comes back.
+   - `reportsExpiry()` is false. `PaymentGatewayFactory::lookup()` ends a Pending attempt at its window (2026-12-15 addendum, point 3).
+   - A late `00` after that takes the existing Paid-after-Failed → NeedsReview path.
+   - `getPayment()` always returns the stored hand-off as its action, whatever Fiuu says. The checkout response calls it before Fiuu has heard of the payment.
+10. **A second Paid with a different transaction id raises the unmatched-payment alert, for every gateway.** Two tabs, or a reload, can make two Fiuu transactions for one order, and today a second Paid is "already processed" in silence. The router compares the incoming transaction id with the one already applied.
+11. **No cancel** (2026-12-04 decision 9): `cancelPayment()` reports failure. Fiuu's "Void Pending Non-Cash API" is checked at build time; if it voids a pending wallet transaction, it is used so holds return early (ADR-135).
+12. **Amounts:** integer sen. One shared `Money::minor(string)` turns `"1.10"` into 110 for Fiuu, HitPay and `CurlecPayoutSource`, replacing two private copies. MYR only; any other currency is an amount mismatch.
+
+*Webhook*
+13. **`POST /api/webhooks/fiuu`, through the shared controller and `PaymentEventRouter`**, for both the notification and the callback.
+    - The controller reads a form body when the request is not JSON, which is one gateway-neutral line. Without it every Fiuu notification would parse as empty and be dropped.
+    - `skey` is checked from the posted strings as sent, never re-formatted.
+    - Acts on Paid only; the poll (`q_by_oid`) does the rest.
+14. **A gateway may shape its acknowledgement.** The controller returns a `Response`, and `PaymentGatewayCredentials` gains an optional acknowledgement hook that passes today's JSON through by default. Fiuu answers `CBTOKEN:MPSTATOK` to `nbcb=1`. The `treq=1` back-post IPN is not used.
+15. **Fiuu declares that it may disable its webhook after failures** (Curlec decision 14). Once `skey` is valid, "no matching record" and "amount mismatch" answer 2xx and raise the existing alert. Only a bad `skey` answers 401. Fiuu's own retry rule was asked on 2026-12-19; the answer can only make this stricter, never looser.
+
+*Money and books*
+16. **Fee:** the panel rate per row (1.5 for Touch 'n Go, 1.4 for GrabPay; no SST). `feeRounding()` declares Up until the first settlement's real fees show Fiuu's rule; correcting it is one line (the #1056 gap). The notification carries no fee. Until the settlement is read, an order's gateway fee is null, as for Curlec. The difference to what the customer paid is payment-processing gain in the settlement's month (ADR-083 decision 7, as revised by the 2026-12-10 addendum).
+17. **Settlement (`FiuuPayoutSource`, PR B)** follows Curlec decision 17:
+    - one batch (`BatchReferenceNumber`) is a payout;
+    - its rows come from the Settlement Report API;
+    - the fee is the row's, falling back to the reconciliation API's `TransactionGatewayFee`;
+    - rows match on `orderid`, falling back to `tranID`;
+    - a refund or chargeback record makes the payout unrecordable, which blocks the close.
+    - Its date is proven against the first 2–3 batches reaching Maybank.
+18. **Go-live in December** (founder, D3). Touch 'n Go has orders every day, so 2–3 settlements arrive within days. The general close guard (Curlec decision 19) blocks the December close until PR B can read Fiuu's settlements, so a late PR B delays the close and never books wrong numbers.
+19. **Curlec's credentials stay until its last settlement is recorded.** Removing them early makes its payout source unconfigured, which blocks the close.
+
+*Operations*
+20. **Middleware:** Merchant ID, Verify Key and Secret Key, encrypted, with `.env` fallback.
+    - The Test checks that the keys are present and that `q_by_oid` answers with them. A server cannot create a Seamless transaction.
+    - A second button opens a real RM1 Touch 'n Go hand-off in a new tab, for an eye check without paying.
+21. **Fiuu's portal:** `api.pekangame.space` is registered as Website (Pending, asked 2026-12-19) and as Return, Notify, Callback and Cancel URL (all allowed). Affiliate domains need no entry: Fiuu only ever sees the API domain. `pekangame.com` stays registered; `127.0.0.1.nip.io` is revoked.
+22. **Hygiene.**
+    - `fiuu` is a gateway key with its own adapter folder, guarded by `NoChipLiteralOutsideItsAdapterTest`.
+    - Under `APP_ENV=e2e` it binds the fake gateway.
+    - `backend/AGENTS.md` (checked by `check-docs.mjs`), `foundation-security.md` §5 (`skey`, the hand-off script, its CSP) and PRD §15 name it.
+23. **Go live as Curlec did** (Curlec decision 23).
+    - Ship off.
+    - Once Fiuu allows the Website entry, the founder makes one real Touch 'n Go payment, followed end to end: notification, Paid, the return, the status page, then the settlement.
+    - Then the one-action switch moves Touch 'n Go and GrabPay to Fiuu.
+    - The questions sent to Fiuu on 2026-12-19 (Website approval, ShopeePay Jump App, Boost on Seamless, FX markup, whether the 6 months count from any channel, fee rounding, notification retries) do not block, except the Website approval.
+
+**Build order.**
+- **PR A:** decisions 1–16 and 18–23: adapter, `seamless` hand-off, the form-body and acknowledgement changes to the shared controller, the second-Paid alert, `Money::minor`, the rows, Middleware, docs. Test-first for vcode, status, `skey`, a mismatched amount that never delivers, the keys never appearing in a hand-off response, and the webhook answers.
+- **PR B:** `FiuuPayoutSource` (decision 17), after 2–3 real settlements and before the December close.
+
+**Rationale.**
+- It is the only way Fiuu offers to reach the wallet with no Fiuu page and no PCI scope. It is proven on the live account for the two wallets it covers.
+- Our own script on the existing hand-off keeps three rules intact: no third-party script, no gateway page, and nothing but our markup on the admin cookie's origin. Fiuu's plugin would need `'unsafe-eval'`, a new origin, and a registration for every affiliate domain.
+- The stress test found that the seams the HitPay and Curlec builds made gateway-neutral take Fiuu unchanged: router, outcome service, `lookup()`, close guard, webhook-silence watch, labels and pack.
+- It also found three places where a literal reuse would have gone wrong silently: a form-encoded webhook read as empty, a callback never acknowledged, and a browser that never reached Fiuu left Pending forever with its holds. One new general rule came out of it: alert on a second Paid.
+
+**Consequence to track.**
+- The endpoint our script calls is the plugin's, not a documented API. If Fiuu changes its answer, the hand-off fails loudly and the one-action switch returns the wallets to Curlec. Fiuu was not asked about the script (founder, Q8).
+- Fiuu's answers: Website approval, ShopeePay Jump App (item 233), Boost on Seamless, the FX markup, whether the 6 months count from any channel, fee rounding, notification retries.
+- The first real payment and the first 2–3 settlements: the fee against the panel rate, the rounding rule, and the batch date against Maybank.
+- Cross-border channels (Indonesia, the Philippines, Singapore) need their own addendum once Fiuu reviews the account after 6 months.
