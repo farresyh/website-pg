@@ -1,6 +1,6 @@
 # ADR-146: Digiflazz seller optimizer — the backend picks each SKU's seller in the Digiflazz buyer panel, cheapest first, on a schedule
 
-> **Standing (2026-12-18):** In force (Accepted after a grill and a money code trace, both 2026-11-21); reads cutoff through [ADR-147](./ADR-147-supplier-cutoff-and-price-sync-revamp.md). The 2026-11-23 addendum settles Phase 1 (a background command, not the price-sync lane). The 2026-11-28 addendum keeps the session cookie the panel renews (revises decision 8) and records that Digiflazz allows automated use (S4). The 2026-11-29 addendum accepts Phase 2 (Live): it revises decisions 2, 7, 11, 14 and 17, and withdraws the ADR-138 exemption (cost follows through the ordinary price sync). The 2026-12-10 addendum sends the panel calls through a Chrome extension in the founder's browser, since Cloudflare blocks the server; it revises decision 8 and the 2026-11-28 addendum (no stored cookie). The 2026-12-11 addendum keeps a relayed call until it is answered, so a call Chrome lost mid-way is sent again. The 2026-12-12 addendum makes the relay read an answer before deleting it, so an answer stored mid-wait is no longer wiped. The 2026-12-18 addendum reads a SKU whose seller is gone (seller `-`, no price) as one needing a new seller, the rise cap measured from the last synced price, instead of stopping the run.
+> **Standing (2026-12-19):** In force (Accepted after a grill and a money code trace, both 2026-11-21); reads cutoff through [ADR-147](./ADR-147-supplier-cutoff-and-price-sync-revamp.md). The 2026-11-23 addendum settles Phase 1 (a background command, not the price-sync lane). The 2026-11-28 addendum keeps the session cookie the panel renews (revises decision 8) and records that Digiflazz allows automated use (S4). The 2026-11-29 addendum accepts Phase 2 (Live): it revises decisions 2, 7, 11, 14 and 17, and withdraws the ADR-138 exemption (cost follows through the ordinary price sync). The 2026-12-10 addendum sends the panel calls through a Chrome extension in the founder's browser, since Cloudflare blocks the server; it revises decision 8 and the 2026-11-28 addendum (no stored cookie). The 2026-12-11 addendum keeps a relayed call until it is answered, so a call Chrome lost mid-way is sent again. The 2026-12-12 addendum makes the relay read an answer before deleting it, so an answer stored mid-wait is no longer wiped. The 2026-12-18 addendum reads a SKU whose seller is gone (seller `-`, no price) as one needing a new seller, the rise cap measured from the last synced price, instead of stopping the run.
 
 **Status:** Accepted, 2026-11-21. PRD §16 item 200. Discussed with the founder in Malay, grilled the same day (three rounds, questions S1–S11), then stress-tested at the founder's request. The founder agreed every decision below. Decisions 15–24 come from the grill. The stress test revised decisions 5, 7 and 19 and added 25. The money code trace is recorded under its own heading.
 
@@ -274,3 +274,12 @@ Built on `feature/digiflazz-seller-optimizer-p1` (PRD §16 item 200). The panel 
 5. **No minimum saving for a switch** (founder): a switch costs one panel call, and runs happen three times a day.
 
 **Consequence to track.** A run reaches the end when a seller withdraws a SKU, and that SKU's switch shows reason `current_unavailable` from seller `-`.
+
+### 2026-12-19 addendum — a passing panel 5xx on a read is retried
+
+**Context.** Run #109 (prod, 2026-12-19) stopped 450 SKUs in because the panel answered HTTP 500 for one seller list (`/api/v1/buyer/product/seller/pVmM1X`). The same read answered 200 three times in a row minutes later (checked through the founder's Chrome), so the panel had a passing fault and the run lost the remaining SKUs for it.
+
+**Decision.** A read (`GET`) that answers 5xx gets the same back-off as a 429 (S4: 5, 15 and 45 s), then stops the run as before if it still fails. A save (`POST`) is never repeated on a 5xx, because the panel may already have taken it; it still stops the run.
+
+**Consequence to track.** A panel outage now holds a run up to about a minute per read before it stops; the stop reason is unchanged.
+

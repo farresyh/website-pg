@@ -39,6 +39,9 @@ class SellerOptimizerTest extends TestCase
 
     private int $sellerCalls = 0;
 
+    /** How many seller reads the panel answers 500 before it answers again (run #109, 2026-12-19). */
+    private int $sellerServerErrors = 0;
+
     private string $pg2Seller = 'AgenH2H com';
 
     private bool $pg2Enabled = true;
@@ -106,6 +109,11 @@ class SellerOptimizerTest extends TestCase
                 ], 'meta' => ['current_page' => 1, 'last_page' => 1, 'total' => 3]]),
                 str_starts_with($path, '/api/v1/buyer/product/seller/') => (function () use ($path) {
                     $this->sellerCalls++;
+                    if ($this->sellerServerErrors > 0) {
+                        $this->sellerServerErrors--;
+
+                        return Http::response('Server Error', 500);
+                    }
 
                     return Http::response(['data' => $this->sellers[basename($path)] ?? $this->fail("unexpected seller read {$path}")]);
                 })(),
@@ -207,6 +215,31 @@ class SellerOptimizerTest extends TestCase
 
         $this->assertSame('session_expired', $run->status);
         $this->assertStringContainsString('Cloudflare', $run->stop_reason);
+    }
+
+    /** Run #109 (prod, 2026-12-19): one 500 on one seller list stopped a run 450 SKUs in; the same read answered 200 minutes later. */
+    public function test_a_passing_panel_server_error_on_a_read_is_retried_and_the_run_goes_on(): void
+    {
+        $this->package('HTP_GB_20_PG1', 8042);
+        $this->sellerServerErrors = 2;
+        $this->fakePanel();
+
+        $run = HttpPanelRelay::runOnce($this->supplier);
+
+        $this->assertSame('completed', $run->status, (string) $run->stop_reason);
+        Sleep::assertSlept(fn ($duration) => (int) $duration->totalSeconds === 5);
+    }
+
+    public function test_a_panel_server_error_that_lasts_still_stops_the_run(): void
+    {
+        $this->package('HTP_GB_20_PG1', 8042);
+        $this->sellerServerErrors = 99;
+        $this->fakePanel();
+
+        $run = HttpPanelRelay::runOnce($this->supplier);
+
+        $this->assertSame('stopped', $run->status);
+        $this->assertStringContainsString('HTTP 500', $run->stop_reason);
     }
 
     public function test_an_unexpected_seller_shape_stops_the_run(): void
