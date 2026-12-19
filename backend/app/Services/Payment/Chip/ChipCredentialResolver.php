@@ -5,7 +5,10 @@ namespace App\Services\Payment\Chip;
 use App\Models\PaymentGateway;
 use App\Services\Payment\PaymentGatewayCredentials;
 use App\Services\Pricing\FeeRounding;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * ADR-110 PR-C — the one place that reads `payment_gateways` (DB,
@@ -61,6 +64,11 @@ final class ChipCredentialResolver implements PaymentGatewayCredentials
     public function feeRounding(): FeeRounding
     {
         return FeeRounding::HalfUp;
+    }
+
+    public function acknowledge(Request $request, JsonResponse $answer): Response
+    {
+        return $answer;
     }
 
     public function fields(): array

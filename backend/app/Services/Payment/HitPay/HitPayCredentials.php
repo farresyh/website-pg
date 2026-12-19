@@ -5,7 +5,10 @@ namespace App\Services\Payment\HitPay;
 use App\Models\PaymentGateway;
 use App\Services\Payment\PaymentGatewayCredentials;
 use App\Services\Pricing\FeeRounding;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * HitPay's declaration for the Middleware credentials screen and its
@@ -50,6 +53,11 @@ final class HitPayCredentials implements PaymentGatewayCredentials
     public function feeRounding(): FeeRounding
     {
         return FeeRounding::Down;
+    }
+
+    public function acknowledge(Request $request, JsonResponse $answer): Response
+    {
+        return $answer;
     }
 
     public function fields(): array
