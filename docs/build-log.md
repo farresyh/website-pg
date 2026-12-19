@@ -4685,3 +4685,9 @@ Open for the founder (item 231): confirm `pekangame.com` is verified in Plunk an
 **Gotchas.**
 - The full suite exhausts phpunit's 512M `memory_limit` near `GalleryImageControllerTest` when run in one local process; that test passes alone. Run locally with a temporary config at 3G.
 - zsh does not word-split an unquoted `$var`; a loop over "a b c" strings needs `${=var}`.
+
+## 2026-12-19 — Fix: Fiuu's real notification says `RM`, not `MYR`
+
+**What happened.** The founder made the first two real Touch 'n Go payments on Fiuu (`tng_f` on), one from a computer and one from a phone; the phone went straight into the TNG app. Both orders (PG-6KZFMPPUXSIP, PG-FXTSOHYMNLJU, RM1.09) ended Paid and Delivered, but each notification raised "Payment webhook not applied (amount mismatch)". The log showed `expected MYR 109, received RM 109`: Fiuu's notification posts `currency=RM`, while its spec and status API say `MYR`. The status poll (which reads `MYR`) paid both orders, so nothing was lost or delivered twice. Found in the same check: `paid_at` came from the status answer's `BillingDate`, which is when the transaction was made (1 second after the order), not when it was paid.
+
+**Fix.** `FiuuGateway` reads `RM` as `MYR` (the `skey` is still checked over the posted `RM`), and the status answer no longer gives a paid time, so `paid_at` is when we learn of the payment; the notification's `paydate` is still used. Tests: a signed notification in `RM` pays its order with no alert.

@@ -151,6 +151,8 @@ class FiuuGatewayTest extends TestCase
         $this->assertSame(PaymentStatus::Paid, $paid->status);
         $this->assertTrue(Charge::myr(110)->equals($paid->data['charge']));
         $this->assertSame('1', $paid->data['transaction_id']);
+        // BillingDate is when the transaction was made, not paid: the order's paid_at falls back to when we learn of it.
+        $this->assertNull($paid->data['paid_on']);
 
         // A closed TNG QR is `11` within a minute; the customer may still pay a new one.
         $closed = $this->gateway()->getPayment('PG-ABC123');
@@ -215,6 +217,15 @@ class FiuuGatewayTest extends TestCase
 
         $this->assertSame(PaymentStatus::Pending, $this->gateway()->parseWebhookEvent(self::notification(['status' => '11']))->status);
         $this->assertSame(PaymentStatus::Pending, $this->gateway()->parseWebhookEvent(self::notification(['status' => '22']))->status);
+    }
+
+    /** Prod, 2026-12-19 (PG-6KZFMPPUXSIP, PG-FXTSOHYMNLJU): Fiuu's real notification says `RM`, its status API `MYR`. */
+    public function test_a_notification_in_rm_is_myr_and_still_signed_over_rm(): void
+    {
+        $posted = self::notification(['currency' => 'RM']);
+
+        $this->assertTrue($this->gateway()->verifyWebhookSignature(Request::create('/', 'POST', $posted)));
+        $this->assertTrue(Charge::myr(110)->equals($this->gateway()->parseWebhookEvent($posted)->charge));
     }
 
     public function test_there_is_no_cancel(): void
