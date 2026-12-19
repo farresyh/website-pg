@@ -71,6 +71,16 @@ class FiuuWebhookControllerTest extends TestCase
         $this->assertSame([], $this->alerts);
     }
 
+    public function test_a_real_notification_in_rm_pays_its_order_without_an_alert(): void
+    {
+        $order = $this->order();
+
+        $this->deliver(['currency' => 'RM'])->assertOk()->assertJson(['message' => 'ok']);
+
+        $this->assertSame(PaymentStatus::Paid, $order->fresh()->payment_status);
+        $this->assertSame([], $this->alerts);
+    }
+
     public function test_the_callback_is_answered_with_fiuus_token(): void
     {
         $this->order();

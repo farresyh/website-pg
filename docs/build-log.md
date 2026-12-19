@@ -4685,3 +4685,16 @@ Open for the founder (item 231): confirm `pekangame.com` is verified in Plunk an
 **Gotchas.**
 - The full suite exhausts phpunit's 512M `memory_limit` near `GalleryImageControllerTest` when run in one local process; that test passes alone. Run locally with a temporary config at 3G.
 - zsh does not word-split an unquoted `$var`; a loop over "a b c" strings needs `${=var}`.
+
+## 2026-12-19 — Release #1144: Fiuu Seamless PR A (rows off)
+
+`staging`→`main` on the founder's word, merge `378cb477`: #1143 (Fiuu PR A), #1142 (ADR-022 Fiuu addendum), #1141 (docs). CI green; the deploy job ran. Read-only check on prod: release `378cb47` live, migration `2026_12_26_100000_add_fiuu_seamless` ran (batch 115), `tng_f` and `grab_f` off with a RM2,000 limit, Curlec's `tng_b` and `grab_b` still on, the three new columns present, `/api/health` 200. The founder decided go-live does not wait for Fiuu's Website approval (ADR addendum build notes). Next: Fiuu keys in Middleware, then one real Touch 'n Go order on an iPhone before switching.
+## 2026-12-19 — Fix: Fiuu's real notification says `RM`, not `MYR`
+
+**What happened.** The founder made the first two real Touch 'n Go payments on Fiuu (`tng_f` on), one from a computer and one from a phone; the phone went straight into the TNG app. Both orders (PG-6KZFMPPUXSIP, PG-FXTSOHYMNLJU, RM1.09) ended Paid and Delivered, but each notification raised "Payment webhook not applied (amount mismatch)". The log showed `expected MYR 109, received RM 109`: Fiuu's notification posts `currency=RM`, while its spec and status API say `MYR`. The status poll (which reads `MYR`) paid both orders, so nothing was lost or delivered twice. Found in the same check: `paid_at` came from the status answer's `BillingDate`, which is when the transaction was made (1 second after the order), not when it was paid.
+
+**Fix.** `FiuuGateway` reads `RM` as `MYR` (the `skey` is still checked over the posted `RM`), and the status answer no longer gives a paid time, so `paid_at` is when we learn of the payment; the notification's `paydate` is still used. Tests: a signed notification in `RM` pays its order with no alert.
+
+## 2026-12-19 — Fix: a passing Digiflazz panel 500 no longer stops a seller optimizer run (ADR-146 2026-12-19 addendum)
+
+Run #109 stopped 450 SKUs in on one HTTP 500 for `pVmM1X`'s seller list. Checked through the founder's Chrome (read-only GET, the optimizer's own call): the same read answered 200 three times. `PanelClient::send()` now backs a read's 5xx off like a 429 (5, 15, 45 s) before stopping; a save is never repeated on a 5xx. Tests: two 500s then 200 completes the run; a lasting 500 still stops it with `HTTP 500`. Earlier stops that week were different causes (Chrome not answering, #108 and #102; a product-list row shape, #103–#105, with #106 and #107 completing after).
