@@ -185,6 +185,8 @@ final class CurlecGateway implements PaymentGateway
             charge: self::charge($payment),
             paidOn: isset($payment['created_at']) ? (int) $payment['created_at'] : null,
             feeSen: isset($payment['fee']) ? (int) $payment['fee'] : null,
+            // Fiuu addendum, decision 10: one Curlec order can carry several payment attempts.
+            transactionId: isset($payment['id']) ? (string) $payment['id'] : null,
         );
     }
 

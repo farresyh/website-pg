@@ -11,6 +11,7 @@ use App\Services\Payment\PaymentGatewayFactory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * ADR-022 multi-gateway review addendum, decision 10: every payment
@@ -31,7 +32,12 @@ class PaymentWebhookController extends Controller
         private readonly BackupFailureAlerter $alerter,
     ) {}
 
-    public function handle(Request $request, string $gateway): JsonResponse
+    public function handle(Request $request, string $gateway): Response
+    {
+        return $this->gateways->acknowledge($gateway, $request, $this->answer($request, $gateway));
+    }
+
+    private function answer(Request $request, string $gateway): JsonResponse
     {
         $adapter = $this->gateways->make($gateway);
 
@@ -41,7 +47,8 @@ class PaymentWebhookController extends Controller
             return response()->json(['message' => 'invalid signature'], 401);
         }
 
-        $event = $adapter->parseWebhookEvent($request->json()->all());
+        // Fiuu addendum, decision 13: Fiuu posts form fields, every other gateway JSON.
+        $event = $adapter->parseWebhookEvent($request->isJson() ? $request->json()->all() : $request->request->all());
 
         if ($event->status !== PaymentStatus::Paid && $this->gateways->webhookActsOnPaidOnly($gateway)) {
             return response()->json(['message' => 'ignored']);

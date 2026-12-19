@@ -5,6 +5,7 @@ namespace App\Services\Payment;
 use App\Models\MembershipCheckoutAttempt;
 use App\Models\Order;
 use App\Models\WalletTopupAttempt;
+use App\Services\Backup\BackupFailureAlerter;
 use App\Services\Membership\MembershipCheckoutAttemptStatus;
 use App\Services\Membership\MembershipSubscriptionService;
 use App\Services\Order\PaymentStatus;
@@ -12,6 +13,7 @@ use App\Services\Reseller\ResellerWalletService;
 use App\Services\Reseller\WalletTopupAttemptStatus;
 use App\Services\Reseller\WalletTopupEndCause;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Log;
 
@@ -46,20 +48,22 @@ final class PaymentEventRouter
         private readonly OrderPaymentOutcomeService $paymentOutcomes,
         private readonly MembershipSubscriptionService $subscriptions,
         private readonly ResellerWalletService $wallets,
+        private readonly BackupFailureAlerter $alerter,
+        private readonly PaymentGatewayFactory $gateways,
     ) {}
 
     public function route(string $gateway, PaymentWebhookEvent $event): JsonResponse
     {
         $order = $this->matchOrder($gateway, $event);
         if ($order !== null) {
-            return $this->handleOrder($order, $event);
+            return $this->handleOrder($gateway, $order, $event);
         }
 
         // ADR-068 decision 3 / S2: a self-serve membership subscription,
         // matched on our own `subscription_number`.
         $attempt = $this->matchByKey(MembershipCheckoutAttempt::query()->where('gateway', $gateway), 'subscription_number', 'payment_ref', $event);
         if ($attempt !== null) {
-            return $this->handleMembershipAttempt($attempt, $event);
+            return $this->handleMembershipAttempt($gateway, $attempt, $event);
         }
 
         // PR-G planning addendum decision 11: a self-serve wallet top-up,
@@ -120,7 +124,7 @@ final class PaymentEventRouter
         return $order;
     }
 
-    private function handleOrder(Order $order, PaymentWebhookEvent $event): JsonResponse
+    private function handleOrder(string $gateway, Order $order, PaymentWebhookEvent $event): JsonResponse
     {
         Log::withContext([
             'order_number' => $order->order_number,
@@ -141,6 +145,10 @@ final class PaymentEventRouter
             default => null,
         };
 
+        if (in_array($outcome, [OrderPaymentOutcome::Fulfilling, OrderPaymentOutcome::FlaggedForReview, OrderPaymentOutcome::AlreadyProcessed], true)) {
+            $this->claimTransaction($gateway, $order, $order->order_number, $event);
+        }
+
         return match ($outcome) {
             null, OrderPaymentOutcome::Failed => response()->json(['message' => 'acknowledged']),
             OrderPaymentOutcome::AlreadyProcessed => response()->json(['message' => 'already processed']),
@@ -155,7 +163,7 @@ final class PaymentEventRouter
      * status, then hand a paid event to the one shared seam, which
      * cross-checks the amount against the attempt's frozen snapshot.
      */
-    private function handleMembershipAttempt(MembershipCheckoutAttempt $attempt, PaymentWebhookEvent $event): JsonResponse
+    private function handleMembershipAttempt(string $gateway, MembershipCheckoutAttempt $attempt, PaymentWebhookEvent $event): JsonResponse
     {
         Log::withContext([
             'subscription_number' => $attempt->subscription_number,
@@ -164,6 +172,10 @@ final class PaymentEventRouter
         ]);
 
         if ($attempt->status === MembershipCheckoutAttemptStatus::Paid) {
+            if ($event->status === PaymentStatus::Paid) {
+                $this->claimTransaction($gateway, $attempt, $attempt->subscription_number, $event);
+            }
+
             return response()->json(['message' => 'already processed']);
         }
 
@@ -175,7 +187,12 @@ final class PaymentEventRouter
             return response()->json(['message' => 'acknowledged']);
         }
 
-        return $this->attemptPaidResponse($this->subscriptions->applyPaid($attempt, $event->charge, $event->feeSen));
+        $outcome = $this->subscriptions->applyPaid($attempt, $event->charge, $event->feeSen);
+        if ($outcome !== AttemptPaymentOutcome::AmountMismatch) {
+            $this->claimTransaction($gateway, $attempt, $attempt->subscription_number, $event);
+        }
+
+        return $this->attemptPaidResponse($outcome);
     }
 
     /**
@@ -205,6 +222,36 @@ final class PaymentEventRouter
         }
 
         return $this->attemptPaidResponse($this->wallets->applyPaid($attempt, $event->charge, $event->feeSen));
+    }
+
+    /**
+     * ADR-022 2026-12-19 Fiuu addendum, decision 10: the first paid
+     * transaction a record hears of is its own; another one means the
+     * customer paid twice (two tabs, a reload), which is alerted, never
+     * silent. The claim is one conditional update, so two answers racing
+     * each other still leave exactly one owner and one alert.
+     * ponytail: webhook only; a Paid applied by the poll is claimed by its own webhook when that arrives.
+     */
+    private function claimTransaction(string $gateway, Model $record, string $reference, PaymentWebhookEvent $event): void
+    {
+        if ($event->transactionId === null) {
+            return;
+        }
+        $row = $record->newQuery()->whereKey($record->getKey());
+        if ((clone $row)->whereNull('payment_transaction_id')->update(['payment_transaction_id' => $event->transactionId]) === 1) {
+            return;
+        }
+        $applied = (string) (clone $row)->value('payment_transaction_id');
+        if ($applied === $event->transactionId) {
+            return;
+        }
+
+        Log::error('A second paid transaction for one record', ['reference' => $reference, 'applied' => $applied, 'second' => $event->transactionId]);
+        $this->alerter->alert(
+            'Paid twice',
+            sprintf('%s reports a second paid transaction for "%s": %s (the one applied is %s). Nothing was delivered twice. Check it in the gateway dashboard; the extra payment is made good as store credit (ADR-004), never refunded to the payment method.', $this->gateways->displayName($gateway), $reference, $event->transactionId, $applied),
+            'Payments',
+        );
     }
 
     /** ADR-135 decision 11: the attempt's own seam decided; this only maps it to the reply. */

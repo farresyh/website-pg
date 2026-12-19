@@ -22,5 +22,8 @@ final class PaymentWebhookEvent
         // ADR-127 F1/F2: CHIP's own paid time (Unix) and fee, when it sent them.
         public readonly ?int $paidOn = null,
         public readonly ?int $feeSen = null,
+        // ADR-022 2026-12-19 Fiuu addendum, decision 10: the gateway's id for this one
+        // payment, when one record can be paid by more than one (Fiuu's `tranID`).
+        public readonly ?string $transactionId = null,
     ) {}
 }
