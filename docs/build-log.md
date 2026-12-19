@@ -4665,3 +4665,23 @@ Open for the founder (item 231): confirm `pekangame.com` is verified in Plunk an
 **Founder actions 2026-12-19.**
 - Registered `api.pekangame.space` in Fiuu as Website (Pending) and as Return, Notify, Callback and Cancel URL (all allowed).
 - Emailed Fiuu (ticket 3172602) asking for the Website approval and about ShopeePay Jump App, Boost on Seamless, the FX markup, whether the 6 months count from any channel, fee rounding and notification retries.
+
+## 2026-12-19 — Fiuu Seamless PR A built: adapter, `seamless` hand-off, form webhook, second-Paid alert (PRD §16 item 232; ADR-022 2026-12-19 addendum)
+
+**What shipped (rows off).**
+- `FiuuGateway` and `FiuuCredentials`: create makes no Fiuu call; it signs the Extended VCode and stores a `seamless` hand-off. Status reads `q_oid_batch` (24 hours), then `q_by_oid` (7 days); no Fiuu transaction is Pending. The webhook is form-encoded, checked by `skey` over the strings as posted. The callback is answered `CBTOKEN:MPSTATOK` through a new `acknowledge()` on every gateway declaration (passthrough for CHIP, HitPay and Curlec).
+- `PaymentHandoffController`: a `seamless` branch (JSON data block, one hashed script, `connect-src` of Fiuu's Seamless host, `form-action` of the allowed wallet hosts). Any hand-off now refuses after its payment window (`payment_handoffs.expires_at`).
+- `PaymentWebhookController` reads a form body when the request is not JSON.
+- Decision 10: `payment_transaction_id` on `orders` and `membership_checkout_attempts`. The router claims it with one conditional update and alerts "Paid twice" when a second transaction arrives. Fiuu and Curlec send the id.
+- `Money::minor()` replaces `HitPayGateway::sen()`'s body.
+- Migration `2026_12_26_100000_add_fiuu_seamless`: the two columns, `expires_at`, and the `tng_f` (1.5%) and `grab_f` (1.4%) rows, off, RM2,000 limit, on production only.
+- Middleware: "Open payment page" (`POST /api/middleware/payment-methods/{id}/preview`) opens a real RM1 hand-off for any row; Test checks Fiuu's keys by a status query.
+
+**Real-browser check, nothing paid.** Our rendered hand-off page was served as `https://api.pekangame.space/…` in Playwright Chromium with its real CSP. Each run made one more unpaid probe transaction (`PGT…T` / `PGT…G`, RM1.10).
+- Computer, Touch 'n Go: straight to `m.tngdigital.com.my` (TNG's cashier).
+- Phone, GrabPay: `partner-api.grab.com` → Grab's login.
+- Phone, Touch 'n Go: Fiuu answered differently from the computer: `gateURL` on `pay.fiuu.com/RMS/tng/intermediate_eTNG-EWALLET.php` plus a `redirect` object. The first script refused it (host not allowed) and showed the fallback. Fiuu's own plugin, read from its unpacked source without running it, `POST`s that object as a form (GET only for a list that includes GrabPay). The script now does the same, under an allow-list of host and path. The phone then lands on Fiuu's page ("Do not close or refresh", a 10-minute countdown, "Open Touch 'N Go App", "Powered by Fiuu"), which opens TNG's own "Open TNG eWallet app" page in a new tab. No CSP violation in any run. WebKit is not installed locally, so Safari is unchecked: the go-live payment is to be made on an iPhone.
+
+**Gotchas.**
+- The full suite exhausts phpunit's 512M `memory_limit` near `GalleryImageControllerTest` when run in one local process; that test passes alone. Run locally with a temporary config at 3G.
+- zsh does not word-split an unquoted `$var`; a loop over "a b c" strings needs `${=var}`.

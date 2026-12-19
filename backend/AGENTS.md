@@ -36,10 +36,13 @@ Laravel-specific, loaded only when working inside `backend/`.
   and `PaymentGateway`
   (`ChipGateway` for FPX and DuitNow QR, `CurlecGateway` for Touch 'n Go
   and GrabPay since 2026-12-11 (Boost built, off), `HitPayGateway` for the
-  same wallets as the fallback (rows off); each payment method names its gateway and
-  `PaymentGatewayFactory` resolves it, ADR-022 2026-12-04 and 2026-12-11
-  Curlec addenda). A gateway whose page has to be posted is sent through
-  our own hand-off (`PaymentHandoff`), never its HTML.
+  same wallets as the fallback (rows off), `FiuuGateway` built for Touch 'n
+  Go and GrabPay through Seamless (rows off until the first real payment);
+  each payment method names its gateway and
+  `PaymentGatewayFactory` resolves it, ADR-022 2026-12-04, 2026-12-11
+  Curlec and 2026-12-19 Fiuu addenda). A gateway whose page has to be posted is sent through
+  our own hand-off (`PaymentHandoff`), never its HTML; Fiuu's is started by
+  our own hashed script on that page, never Fiuu's plugin.
   Add a new supplier/gateway by implementing the interface, not by branching
   inside a controller or service. The factory resolves by `Supplier.driver`
   (an API supplier's driver is its slug); a supplier with no API is
