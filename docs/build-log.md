@@ -4632,3 +4632,36 @@ The founder asked. PR #1140 (`staging`→`main`) merged at 17:46 UTC (2026-12-18
 Prod checks (read-only): the box is at `cefa462`, `/api/health` 200, migrations `2026_12_25_100008` and `100009` ran (batch 114). The index `chip_settled_transactions_matched_type_matched_id_index` exists; `SELECT COUNT(*) …, SUM(settled_sen IS NOT NULL) FROM llm_report_orders` on the `report_assistant` connection took 0.25 s (over 10 s before), and the same MCP call logged 255 ms, no error (`mcp_calls` #19; the reply did not reach this Claude Code session through the claude.ai connector, a client-side hang, not the server). Mail: `email_plunk_enabled` true, Plunk and Resend keys set, sender `noreply@pekangame.com`, no skip window open, no `mail.fallback` in the log yet. `mcp_enabled` is true (the PRD still said off; corrected here).
 
 Open for the founder (item 231): confirm `pekangame.com` is verified in Plunk and set a monthly spend cap. Until then a Plunk refusal still reaches the customer through Resend.
+
+## 2026-12-19 — Fiuu Seamless designed: Touch 'n Go and GrabPay through our own hand-off script (PRD §16 items 232, 233; ADR-022 2026-12-19 addendum)
+
+**Why.** The founder wants Fiuu's 6-month transaction history to start, because Fiuu only reviews Indonesia and the Philippines after it (Fiuu ticket 3172602, 2026-12-17 and 18). Fiuu's hosted page shows its own Pay page, and its Direct Server API needs a PCI DSS AoC, so only Seamless remained.
+
+**Probes on the live `pekangame` account, nothing paid.** A Playwright Chromium served a local page as `https://pekangame.com/…` through `context.route()` (that domain is allowed in Fiuu's Registered Domain), then called Fiuu.
+- The plugin's click is one `POST` to `www.onlinepayment.com.my/MOLPay/API/seamless/index.php`. The answer is JSON `{status, gateURL, redirect}`, and the plugin only navigates to `gateURL`.
+- Our own `fetch` with the same fields, with no plugin, jQuery or `MPFP2` fingerprint, got the same answer. So did a page served as `api.pekangame.space` with `referrerPolicy: no-referrer`, while that Website entry was still Pending.
+- Error codes:
+  - The basic vcode answers P03. The Extended VCode (with currency) is required.
+  - A changed amount (RM0.10 against a vcode for RM1.10) answers P03.
+  - An unregistered origin (`127.0.0.1.nip.io`, Pending) answered P07 on 2026-12-18.
+- Results per wallet:
+  - Touch 'n Go: TNG's cashier at `m.tngdigital.com.my`, with the QR made out to "LWF GROUP SDN. BHD.".
+  - GrabPay: `partner-api.grab.com`, Grab's login.
+  - ShopeePay: Fiuu's own QR page, on desktop and on the founder's iPhone (`app_url: null`).
+  - Boost: no `gateURL`; the plugin does nothing.
+- Reposting the same `orderid` before payment made a second Fiuu transaction.
+
+**Unpaid probe transactions** left to expire on the account: `PGT1797659471TNG`, `PGT1797659927TNG`, `PGT1797660295OWN`, the `PGT17976626…` batch and `PGT1797663840SHPM` (RM1.10 each, none paid).
+
+**Stress test.** Three read-only reviewers, one per layer, checked the design against `staging`. Their top findings were re-checked in code. They became decisions 5, 9, 10, 13, 14, 16 and 19 of the addendum:
+- `PaymentWebhookController.php:44` reads only JSON, so Fiuu's form-encoded notification would arrive as `[]` and be dropped.
+- `handle()` always returns JSON, but Fiuu's callback needs the plain text `CBTOKEN:MPSTATOK`.
+- `PaymentHandoffController.php:50` has a single script hash and no `connect-src`.
+- `getPayment()` is called before Fiuu knows the payment exists.
+- A second Paid on an already-Paid order raises no alert today.
+- If Fiuu is live in December, the close guard blocks the December close until PR B is built.
+- Fiuu's fee rounding is unknown, the same gap Curlec had in #1056.
+
+**Founder actions 2026-12-19.**
+- Registered `api.pekangame.space` in Fiuu as Website (Pending) and as Return, Notify, Callback and Cancel URL (all allowed).
+- Emailed Fiuu (ticket 3172602) asking for the Website approval and about ShopeePay Jump App, Boost on Seamless, the FX markup, whether the 6 months count from any channel, fee rounding and notification retries.
