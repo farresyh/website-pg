@@ -97,8 +97,9 @@ export const SUPPLIER_FIELD_DEFINITIONS: Record<string, SupplierField[]> = {
     // market rate must be confirmed before it saves (it prices the whole catalogue). Blank = −2 / +12.
     { key: "transfer_spread_min_pct", label: "Transfer Spread Min %", type: "number", placeholder: "-2 (blank = -2)" },
     { key: "transfer_spread_max_pct", label: "Transfer Spread Max %", type: "number", placeholder: "12 (blank = 12)" },
-    // ADR-115 2026-11-05 addendum: the buffer's lead time and margin; Low-balance Floor above is its floor.
-    { key: "topup_lead_days", label: "Top-up Lead Time (days)", type: "number", placeholder: "2 (blank = 2; Thu–Sun always cover through Monday)" },
+    // ADR-115 2026-12-20 addendum: how long the balance must last before a top-up lands, the urgent level, and the margin; Low-balance Floor above is its floor.
+    { key: "topup_cover_hours", label: "Buffer Cover (hours)", type: "number", placeholder: "24 (blank = 24; the busiest this many hours of the last 60 days)" },
+    { key: "urgent_cover_hours", label: "Urgent Level (hours)", type: "number", placeholder: "6 (blank = 6; a second email below the busiest this many hours)" },
     { key: "buffer_margin_pct", label: "Buffer Margin %", type: "number", placeholder: "0 (blank = 0; added on top of the busiest window)" },
     // ADR-138 decision 15: a drop this big is held at the old cost until it has stayed low for the hold time; more packages than the limit swinging in one run is treated as bad data.
     { key: "price_drop_hold_pct", label: "Price Drop Hold %", type: "number", placeholder: "30 (blank = 30)" },
@@ -137,8 +138,9 @@ export const SUPPLIER_FIELD_DEFINITIONS: Record<string, SupplierField[]> = {
     // market rate must be confirmed before it saves (it prices the whole catalogue). Blank = −2 / +12.
     { key: "transfer_spread_min_pct", label: "Transfer Spread Min %", type: "number", placeholder: "-2 (blank = -2)" },
     { key: "transfer_spread_max_pct", label: "Transfer Spread Max %", type: "number", placeholder: "12 (blank = 12)" },
-    // ADR-115 2026-11-05 addendum: the buffer's lead time and margin; Low-balance Floor above is its floor.
-    { key: "topup_lead_days", label: "Top-up Lead Time (days)", type: "number", placeholder: "2 (blank = 2; Thu–Sun always cover through Monday)" },
+    // ADR-115 2026-12-20 addendum: how long the balance must last before a top-up lands, the urgent level, and the margin; Low-balance Floor above is its floor.
+    { key: "topup_cover_hours", label: "Buffer Cover (hours)", type: "number", placeholder: "24 (blank = 24; the busiest this many hours of the last 60 days)" },
+    { key: "urgent_cover_hours", label: "Urgent Level (hours)", type: "number", placeholder: "6 (blank = 6; a second email below the busiest this many hours)" },
     { key: "buffer_margin_pct", label: "Buffer Margin %", type: "number", placeholder: "0 (blank = 0; added on top of the busiest window)" },
     // ADR-138 decision 15: a drop this big is held at the old cost until it has stayed low for the hold time; more packages than the limit swinging in one run is treated as bad data.
     { key: "price_drop_hold_pct", label: "Price Drop Hold %", type: "number", placeholder: "30 (blank = 30)" },
