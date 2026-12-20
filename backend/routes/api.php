@@ -953,6 +953,8 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::put('/platform', [SettingsController::class, 'updatePlatform']);
         // ADR-124 decision 10 — Customer Login Policy, behind step-up.
         Route::put('/customer-login-policy', [SettingsController::class, 'updateCustomerLoginPolicy'])->middleware('mfa.stepup');
+        // ADR-039 2026-12-20 addendum — where every ops alert goes, behind step-up.
+        Route::put('/alert-emails', [SettingsController::class, 'updateOpsAlertEmails'])->middleware('mfa.stepup');
         // ADR-131 decision 4 — the Purchase Balance limits.
         Route::put('/purchase-balance-policy', [SettingsController::class, 'updatePurchaseBalancePolicy'])->middleware('mfa.stepup');
         // ADR-142 decision 25: the reseller dormancy switch and its numbers.

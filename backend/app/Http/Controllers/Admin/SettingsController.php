@@ -12,6 +12,7 @@ use App\Http\Requests\Settings\UpdateBrandingRequest;
 use App\Http\Requests\Settings\UpdateCustomerLoginPolicyRequest;
 use App\Http\Requests\Settings\UpdateFooterSettingsRequest;
 use App\Http\Requests\Settings\UpdateNightMarketPolicyRequest;
+use App\Http\Requests\Settings\UpdateOpsAlertEmailsRequest;
 use App\Http\Requests\Settings\UpdatePlatformSettingsRequest;
 use App\Http\Requests\Settings\UpdatePurchaseBalancePolicyRequest;
 use App\Http\Requests\Settings\UpdateResellerDormancyPolicyRequest;
@@ -231,6 +232,20 @@ class SettingsController extends Controller
         if ($settings->wasChanged('credential_max_days')) {
             OrderCredential::refreshExpiry();
         }
+
+        return response()->json($settings);
+    }
+
+    /**
+     * ADR-039 2026-12-20 addendum: Settings → Platform "Alert emails", behind
+     * MFA step-up, since this list decides who hears every ops and security
+     * alert. Empty stores null: every active admin.
+     */
+    public function updateOpsAlertEmails(UpdateOpsAlertEmailsRequest $request): JsonResponse
+    {
+        $emails = $request->validated('ops_alert_emails');
+        $settings = PlatformSettings::current();
+        $settings->update(['ops_alert_emails' => $emails === [] ? null : $emails]);
 
         return response()->json($settings);
     }

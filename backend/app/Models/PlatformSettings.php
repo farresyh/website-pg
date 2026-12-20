@@ -83,6 +83,8 @@ class PlatformSettings extends Model
         'buyer_promo_enabled',
         'buyer_promo_whatsapp_enabled',
         'buyer_promo_min_saving_sen',
+        // ADR-039 2026-12-20 addendum: where every ops alert goes; null = every active admin.
+        'ops_alert_emails',
     ];
 
     protected $casts = [
@@ -93,6 +95,7 @@ class PlatformSettings extends Model
         'whatsapp_notifications_enabled' => 'boolean',
         'payment_receipt_email_enabled' => 'boolean',
         'email_plunk_enabled' => 'boolean',
+        'ops_alert_emails' => 'array',
         'buyer_promo_enabled' => 'boolean',
         'mcp_enabled' => 'boolean',
         'buyer_promo_whatsapp_enabled' => 'boolean',
