@@ -1,6 +1,6 @@
 # ADR-039: Database backups — app-level, host-agnostic backup/restore mechanism (BAK-1..5)
 
-> **Standing (2026-11-18):** In force; decisions 1 and 8 revised by ADR-144 (excluded tables keep their structure; the restore test demands every table, excluded ones empty). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-20):** In force; decisions 1 and 8 revised by ADR-144 (excluded tables keep their structure; the restore test demands every table, excluded ones empty); decision 7's recipients revised by the 2026-12-20 addendum (every ops alert goes to Settings → Platform "Alert emails", every active admin while it is empty). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted — grilled 2026-08-26, built same day (next session, same branch `feature/backups-adr`). All 11 decisions implemented and live-verified (browser, not just `php artisan test`) against the real local dev DB (sqlite).
 
@@ -140,3 +140,15 @@ Grilled with the founder on 2026-10-22 (questions Q1–Q9, every recommendation 
 ### 2026-11-18 addendum — a backup restores every table ([ADR-144](./ADR-144-prod-db-capacity-and-telemetry-hygiene.md))
 
 Decision 1's `exclude_tables` becomes `mysqldump --ignore-table`, which drops the table's structure too, so no backup held `player_validations` or `order_credentials`, and a real restore would have lacked both. Decision 8's test passed because it skipped them. ADR-144 decision 4: on MySQL a structure-only companion dump of the excluded tables rides in the same archive; `BackupRestorer` restores every dump in it; the restore test demands every live table and that each excluded table comes back empty. Older archives still restore, with a warning naming the tables they lack.
+
+### 2026-12-20 addendum — one "Alert emails" list for every ops alert (revises decision 7's recipients)
+
+**Context.** Decision 7 emails every admin. `BackupFailureAlerter` has since become the one path for every ops alert: supplier balance, backups, payments, accounting, seller optimizer, server, WhatsApp, Horizon, FX and security (account locked after wrong passwords or MFA codes). On production all three active admins are `super_admin`, so a role cannot pick the recipient. The founder (2026-12-20) wants every system alert at `business@pekangame.com` only.
+
+**Decisions (founder, 2026-12-20).**
+1. **Settings → Platform "Alert emails"** (`platform_settings.ops_alert_emails`, a list of up to 10 addresses, stored lowercase): every `BackupFailureAlerter` alert goes to that list, security alerts included.
+2. **Empty means every active admin**, today's behaviour. An alert is never sent to nobody, and a deployment before the list is filled changes nothing.
+3. **Saving needs MFA step-up** (`PUT /api/settings/alert-emails`, `mfa.stepup`), like the Customer Login Policy: this list decides who hears every security alert. The Platform form cannot change it. No email is sent when the list changes (founder: step-up is enough).
+4. Customer, affiliate and reseller emails are not affected: none of them goes through `BackupFailureAlerter`.
+
+**Consequence to track.** The other two admins no longer hear that their own account was locked; they find out at their next sign-in.
