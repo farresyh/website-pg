@@ -40,6 +40,8 @@ export interface PlatformSettings {
   // ADR-116 2026-12-06 addendum, decision 16 — the order payment receipt email.
   payment_receipt_email_enabled: boolean;
   email_plunk_enabled: boolean;
+  // ADR-039 2026-12-20 addendum — where every ops alert goes; null = every active admin.
+  ops_alert_emails: string[] | null;
   // ADR-055 2026-12-08 addendum (item 150) — Membership and Night Market shown to buyers.
   buyer_promo_enabled: boolean;
   buyer_promo_whatsapp_enabled: boolean;
@@ -182,6 +184,11 @@ export function updateFooterSettings(values: UpdateFooterValues) {
 
 export function updatePlatformSettings(values: UpdatePlatformValues) {
   return apiFetch<PlatformSettings>("/api/settings/platform", { method: "PUT", body: values });
+}
+
+/** ADR-039 2026-12-20 addendum — behind MFA step-up; api-client shows the prompt. An empty list = every active admin. */
+export function updateOpsAlertEmails(emails: string[]) {
+  return apiFetch<PlatformSettings>("/api/settings/alert-emails", { method: "PUT", body: { ops_alert_emails: emails } });
 }
 
 /** ADR-124 decision 10 — behind MFA step-up; api-client shows the prompt. */

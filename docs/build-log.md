@@ -4702,3 +4702,27 @@ Run #109 stopped 450 SKUs in on one HTTP 500 for `pVmM1X`'s seller list. Checked
 ## 2026-12-19 — Release #1147: Fiuu `RM` currency fix, seller optimizer 5xx retry
 
 `staging`→`main` at the founder's ask; merge `02d0e759`, no migration. Ships #1146 (Fiuu notification `currency=RM` read as MYR; seller optimizer retries a read's 5xx) and #1145 (docs). Before it, every Fiuu payment was paid by the status poll while its notification was refused as an amount mismatch: by 20:30 MYT five Fiuu orders (two founder tests, three customers on affiliates 5 and 6, RM0.48 to RM43.80) were all paid and delivered with `payment_transaction_id` null, and the log held 10 mismatch lines. Fiuu approved `api.pekangame.space` as Website at 14:14 (the portal lists it five times; asked Fiuu to tidy it and to switch off its buyer receipt and merchant "Payment Success" emails, which the portal has no setting for).
+
+## 2026-12-20 — Low-balance alert per clock hour, one email per shortage; "Alert emails" for every ops alert (ADR-115 and ADR-039 2026-12-20 addenda)
+
+**Why.** The founder: the Digiflazz "balance is too low" email kept coming while the balance was enough. Production (read-only): almost one email a day from 6 to 16 Dec, most at 00:00–00:25 MYT, each to all three admins. Two causes in the design: the claim reset at every Malaysia midnight, and the Thursday jump to a five-day window, built on a two-day top-up lead time. Wise top-ups actually land the same day, weekends too. A replay of 10 Nov – 19 Dec through the old rule gave 23 emails.
+
+**What changed.**
+- `SupplierBufferService`: drawdowns per clock hour for 60 days, refunded ones left out (a refund gives back every drawdown under its reference). Forecast = the busiest `topup_cover_hours` (default 24); urgent = the busiest `urgent_cover_hours` (default 6). `topup_lead_days` and the weekend rule are gone. Past hours are cached until the hour turns.
+- `SupplierBufferAlert`: one email per shortage; it ends only 10% above the required figure. One urgent email per shortage (`low_balance_urgent_alerted_at`).
+- `BackupFailureAlerter::recipients()`: Settings → Platform "Alert emails" (`platform_settings.ops_alert_emails`), or every active admin while empty. `PUT /api/settings/alert-emails`, behind MFA step-up.
+- `/admin/balance`: "Needed for 24 hours", an Urgent state, the urgent level. Middleware → Suppliers: "Buffer Cover (hours)" and "Urgent Level (hours)" replace "Top-up Lead Time (days)".
+- Migration `2026_12_27_100000_add_buffer_urgent_alert_and_ops_alert_emails`.
+
+**Verified.**
+- The production ledger of 10 Nov – 19 Dec replayed every 15 minutes through `SupplierBufferAlert` on a throwaway local database: 4 emails (3 warnings, 1 urgent), against 23.
+- Backend suite green; admin `tsc`, lint and tests green.
+- Browser, local: `/admin/balance` in its short and urgent states; Settings → "Alert emails" sent the two typed lines as `["Founder@PekanGame.com","ops@example.com"]` and was refused 403 `mfa_not_enabled` for an admin without MFA (lowercasing is the server's, covered by `SettingsControllerTest`).
+
+**Gotchas.**
+- The ledger index this read needs, `sle_supplier_type_created_idx`, already existed (migration of 2026-11-07); the stress test first missed it by reading only the table's create migration.
+- Netting a refund in its own hour was wrong: a 24-hour window could hold the drawdown and not the refund. Leaving refunded drawdowns out is exact.
+- Laravel's `ConvertEmptyStringsToNull` turns a blank line into `null` before `prepareForValidation()`, so the request filters both.
+- `30M × 1.1` in floating point is just above 33M; the 10% band is compared as `balance × 100 ≥ required × 110`.
+
+**After release (founder).** Settings → Store → "Alert emails": `business@pekangame.com`, then save (MFA code).

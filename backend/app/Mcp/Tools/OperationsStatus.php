@@ -14,7 +14,7 @@ use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Server\Attributes\Description;
 
-#[Description('How the store is running right now: backend health, each supplier (balance, low-balance flag, circuit breaker, buffer days), the last price sync, packages off at the supplier, pending price changes, and the last seller optimizer runs. Money is the supplier\'s own currency unless a field says MYR.')]
+#[Description('How the store is running right now: backend health, each supplier (balance, low-balance flag, circuit breaker, the low-balance buffer: required and urgent levels over the busiest hours), the last price sync, packages off at the supplier, pending price changes, and the last seller optimizer runs. Money is the supplier\'s own currency unless a field says MYR.')]
 class OperationsStatus extends AdminTool
 {
     protected function answer(Request $request): array

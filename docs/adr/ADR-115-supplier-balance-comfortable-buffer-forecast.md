@@ -1,6 +1,6 @@
 # ADR-115: Supplier balance comfortable-buffer forecast — learned, per-supplier top-up threshold
 
-> **Standing (2026-12-05):** In force. Its polled balance is the hourly reading of [ADR-083](./ADR-083-internal-accounting-financial-reconciliation.md)'s 2026-12-04 addendum; the webhook no longer writes it (decision 6's second check point has one writer fewer). The 2026-11-05 addendum revises decisions 4–10 and settles the 2026-10-13 addendum's open points (the busiest 60-day window instead of p90, weekend cover, the higher of floor and forecast, one email a day). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-20):** In force. The 2026-12-20 addendum revises the 2026-11-05 addendum's decisions 1, 2, 4 and 7: the busiest 24 clock hours instead of a day window with weekend cover, refunded drawdowns left out, one email per shortage (ending 10% above the line) plus one urgent email; recipients are ADR-039's "Alert emails". Its polled balance is the hourly reading of [ADR-083](./ADR-083-internal-accounting-financial-reconciliation.md)'s 2026-12-04 addendum. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Parked — grilled 2026-09-28 (`/mattpocock-skills:grilling`, 3 rounds), fully designed and decided below, **build deliberately deferred**. No automatic trigger to start building (decision 10) — the founder will say when.
 
@@ -193,3 +193,30 @@ data:
 60 days and ties up capital the founder needs, revisit decision 1 (for
 example, the second-busiest window). Malaysian public holidays are the next
 gap if a transfer is ever late because of one.
+
+### 2026-12-20 addendum — per clock hour, 24 hours of cover, one email per shortage plus an urgent one
+
+**Context.** The founder (2026-12-20): the low-balance email "keeps coming" while the balance is in fact enough. Checked on production, read-only, over 10 Nov – 19 Dec (40 days):
+- The email went out almost every day (log, 6–16 Dec), most of them at 00:00–00:25 Malaysia time. Decision 7 of the 2026-11-05 addendum resets the claim at each Malaysia midnight, so the first order after midnight sends a new email while the balance is still short. Every email went to all three active admins.
+- Thursday at midnight the window jumped from 2 days to 5 (decision 2), so the required figure doubled (IDR 64 M → 120 M) with nothing having changed. On 10 Dec it asked for IDR 120 M against a balance of IDR 110 M; the next five days spent IDR 55 M.
+- Decision 2's premise does not hold: all eight Digiflazz top-ups since 2 Nov went by Wise and landed the same day, weekends included (Sun 15 and 22 Nov, Sat 28 Nov). On 17 Dec the polled balance rose by IDR 130 M at 11:25 MYT, before the transfer was even recorded (13:36). The founder: Wise is instant, and Digiflazz confirms the receipt within about 10 minutes.
+- `REFUND` has a writer since the 2026-12-01 addenda of ADR-102 / ADR-127 (`SupplierFundingService::recordOrderRefund()`); decision 4 of the 2026-11-05 addendum said it had none.
+- Replaying the 40 days through the old rule: 23 emails, and still 2 days where the balance would have run out first.
+
+The founder asked for a stress test before the build. The decisions below are what it settled (founder, 2026-12-20, in Malay).
+
+**Decisions.** These revise decisions 1, 2, 4 and 7 of the 2026-11-05 addendum.
+1. **Clock hours, not Malaysia days.** Spend is summed per clock hour (UTC) for the last 60 days. The forecast is the busiest run of `topup_cover_hours` hours (supplier setting, default **24**) in those 60 days. The 60 days stay, so two paydays always sit inside the history.
+2. **No lead time in days and no weekend rule.** `topup_lead_days` and "Thursday to Sunday through Monday" are removed. `topup_cover_hours` is how long the balance must last before a top-up can land, including the time the founder needs to notice (asleep, away). If top-ups ever become slow, raise it in Middleware → Suppliers.
+3. **A refunded drawdown is not spend.** A refund gives back every drawdown under its reference, so those drawdowns are left out in their own hour. Netting the refund in its own hour was rejected: a window could hold the drawdown but not its refund, which comes hours later.
+4. **One email per shortage, not per day.** The shortage starts when the balance falls below the required figure (`low_balance_alerted_at` claimed) and ends only when it is back at the required figure **plus 10%** (both claims cleared). The 10% band means a small refund or a polled correction near the line cannot end the shortage and start a new email on the next order. A real top-up clears it. Nothing is sent on recovery.
+5. **An urgent email, once per shortage.** It goes when the balance falls below the busiest `urgent_cover_hours` (default **6**, never more than the cover hours) × the margin. It has its own claim, `low_balance_urgent_alerted_at`. A drop straight past both levels sends only the urgent email.
+6. **Past hours are cached until the hour turns**; only the current hour is read each time. The cost per check stays the same however many orders a supplier has. A row stamped just before the hour turned, or a refund of a past hour's drawdown, shows from the next hour (the late refund errs on the safe side). The index `sle_supplier_type_created_idx` already covers the read.
+7. **Unchanged:** the floor (`low_balance_threshold`), `buffer_margin_pct`, the lower of the polled balance and the ledger, the three check points, one assessment for every reader (email, Dashboard chip and briefing, `/admin/balance`, MCP `operations-status`, daily log).
+8. **Who gets the email** is now ADR-039's "Alert emails" setting (its 2026-12-20 addendum), not every admin.
+
+**Replay.** The production ledger of 10 Nov – 19 Dec, replayed every 15 minutes through `SupplierBufferAlert` itself (a throwaway local database): 4 emails (Tue 10 Nov 20:15, urgent 23:30; Sat 14 Nov 20:30; Wed 16 Dec 21:30), against 23. In the same data each warning came at least 35 hours before the balance would have run out without a top-up, and no hour was short without an email.
+
+**Consequence to track.**
+- An email at 23:00 leaves about a day before the balance can run out. If a top-up ever takes longer (a Wise review, a Digiflazz delay on a holiday), raise `topup_cover_hours`.
+- With an empty history and a floor, the urgent level is zero: only the floor email can fire.

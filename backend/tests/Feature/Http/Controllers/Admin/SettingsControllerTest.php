@@ -390,4 +390,38 @@ class SettingsControllerTest extends TestCase
         // Effective markup 20% * (1-0.8) = 4% -> round(1000 * 1.04) = 1040.
         $this->getJson("/api/catalog/games/{$game->slug}/packages")->assertJsonPath('0.member_price_money.minor', 1040);
     }
+
+    /** ADR-039 2026-12-20 addendum: where every ops alert goes, behind MFA step-up. */
+    public function test_alert_emails_need_a_step_up_and_are_stored_lowercase(): void
+    {
+        $this->actingAsSuperAdmin();
+        $this->putJson('/api/settings/alert-emails', ['ops_alert_emails' => ['a@example.com']])->assertForbidden();
+
+        $this->actingAsSteppedUp(AdminUser::factory()->superAdmin()->create());
+        $this->putJson('/api/settings/alert-emails', ['ops_alert_emails' => [' Business@Example.com ', '']])->assertOk()
+            ->assertJsonPath('ops_alert_emails', ['business@example.com']);
+        $this->assertSame(['business@example.com'], PlatformSettings::current()->ops_alert_emails);
+
+        $this->putJson('/api/settings/alert-emails', ['ops_alert_emails' => []])->assertOk();
+        $this->assertNull(PlatformSettings::current()->ops_alert_emails, 'empty means every active admin');
+    }
+
+    public function test_alert_emails_refuse_a_bad_or_repeated_address(): void
+    {
+        $this->actingAsSteppedUp(AdminUser::factory()->superAdmin()->create());
+
+        $this->putJson('/api/settings/alert-emails', ['ops_alert_emails' => ['not-an-email']])->assertUnprocessable();
+        $this->putJson('/api/settings/alert-emails', ['ops_alert_emails' => ['a@example.com', 'A@example.com']])->assertUnprocessable();
+        $this->putJson('/api/settings/alert-emails', [])->assertUnprocessable();
+    }
+
+    public function test_the_platform_form_cannot_change_alert_emails(): void
+    {
+        $this->actingAsSuperAdmin();
+        PlatformSettings::current()->update(['ops_alert_emails' => ['keep@example.com']]);
+
+        $this->putJson('/api/settings/platform', ['ops_alert_emails' => ['other@example.com']]);
+
+        $this->assertSame(['keep@example.com'], PlatformSettings::current()->ops_alert_emails);
+    }
 }
