@@ -4757,3 +4757,22 @@ Run #109 stopped 450 SKUs in on one HTTP 500 for `pVmM1X`'s seller list. Checked
 - Gotcha: typing "/" in a CHIP portal field moves focus to the brand search box, cutting a typed URL; fill the fields programmatically.
 
 **Open.** The founder answers CHIP's email; CHIP approves the brands and decides on the methods.
+
+## 2026-12-21 — Security check of production; request context on log lines, 90-day log, dependency advisories (ADR-156)
+
+**Why.** The founder asked for a read-only check: has anyone tried to get in or bypass the system, and how exposed are we. Findings (read-only, nothing changed on prod):
+
+- 32,271 scanner requests from 4,942 IPs straight to the box IP (2026-10-30 to 12-21), all answered 444 or 400 by the catch-all. `.env` / `.git` probes through Cloudflare to `api.` were refused by the nginx dot-file rule. A direct-to-origin call to `api.` fails Cloudflare's mTLS (400). Ports 2785, 8080, 6379, 3306 are closed from the internet. SSH is key-only; the only logins were the founder's IP and DigitalOcean's console.
+- One admin login try as `test@example.com` (the seeder account, not on prod) from a QY Japan hosting IP, 2026-12-08, refused. Seven CHIP webhooks with a bad signature on 2026-12-20 11:06–11:08 UTC, refused; the two CHIP orders created around them are Failed with no `paid_at`. Their sender could not be told: the line had no IP.
+- Open, outside this PR: `bot.pekangame.space` answers on the box IP without passing Cloudflare Access (OpenWA's API still needs its key); super_admin #3 has no MFA and none required; the box has needed a reboot for a kernel and libc update since 2026-12-09; Plunk answers `PROJECT_DISABLED` (72 errors in the log).
+- Not a finding: the `/api/reports/trend?from=0002-…` memory errors were all on 2026-11-09, fixed that day (`e5f62618`, `ReportService::klDay()`).
+
+**What (one PR).**
+- `composer.lock`: phpseclib 4.0.4 → 4.0.5, jmespath 2.9.2 → 2.9.4 (held with `--with`; a plain update takes 2.11), for the six advisories of the 2026-12-21 weekly audit.
+- `AddRequestLogContext` on `RouteMatched` puts `ip`, `method` and the route pattern into `Context`; `dontReport(ResellerApiException)`; the `daily` channel moves to `storage/logs/daily/` with 90 days by default. ADR-156.
+
+**Gotchas.** Logging `path()` would have written the hand-off token, the supplier login link token and order numbers into the log; the pattern is logged instead. A global middleware runs before routing, so it can't see the pattern: hence `RouteMatched`. `Context::hydrate()` flushes on every job, checked in `vendor/`, so no IP carries from one job to the next. The handoff route only matches a 43-character token; a test with a short token never matched a route.
+
+**Checks.** `RequestLogContextTest` (a real log line carries ip/method/route; no token in Context) and `RejectionLogTest::test_a_rejection_is_never_reported_as_an_exception` were red before the change, green after; full backend suite; `composer audit` clean.
+
+**After release (founder, a production write):** add `LOG_STACK=daily` to `/home/forge/api.pekangame.space/.env`, then `php artisan config:cache` in `current/backend`.

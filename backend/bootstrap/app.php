@@ -204,6 +204,12 @@ return Application::configure(basePath: dirname(__DIR__))
             fn (Request $request) => $request->is('api/*'),
         );
 
+        // ADR-156 decision 2: a Reseller API rejection is a planned 4xx
+        // answer, never a server error, so it is not reported (an ERROR with
+        // a stack trace per keyless scanner hit). A known reseller's
+        // rejection is still logged once, by ResellerApiRejectionLog below.
+        $exceptions->dontReport(ResellerApiException::class);
+
         // ADR-084 PR-1 decision 3 — the Reseller API's uniform 4xx
         // envelope: `{ error: <STABLE_CODE>, message, details? }`. Our own
         // `ResellerApiException` renders everywhere; the framework

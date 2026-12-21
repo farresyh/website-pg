@@ -10,6 +10,7 @@ use App\Services\Reseller\ResellerApiKeyService;
 use App\Services\Reseller\ResellerDeactivationReason;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Mockery;
@@ -88,6 +89,22 @@ class RejectionLogTest extends TestCase
         $this->getJson('/api/reseller/v1/catalog', ['Authorization' => 'Bearer pgrk_not-real'])->assertUnauthorized();
 
         Log::shouldNotHaveReceived('warning');
+    }
+
+    /**
+     * A rejection is a planned 4xx answer, never a server error: the
+     * framework must not also report it as an ERROR with a stack trace
+     * (prod logged 34 of those for keyless scanner hits, 2026-12).
+     */
+    public function test_a_rejection_is_never_reported_as_an_exception(): void
+    {
+        Exceptions::fake();
+        [, $key] = $this->reseller(withTier: false);
+
+        $this->getJson('/api/reseller/v1/catalog')->assertUnauthorized();
+        $this->getJson('/api/reseller/v1/catalog', ['Authorization' => "Bearer {$key}"])->assertStatus(422);
+
+        Exceptions::assertNothingReported();
     }
 
     public function test_does_not_log_a_successful_request(): void
