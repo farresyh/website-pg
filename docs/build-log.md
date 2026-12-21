@@ -4783,4 +4783,8 @@ Run #109 stopped 450 SKUs in on one HTTP 500 for `pVmM1X`'s seller list. Checked
 
 Prod checks (read-only): the box serves release `86383672` at `0869865`; migration `2026_12_27_100000_add_buffer_urgent_alert_and_ops_alert_emails` ran (batch 116); `AddRequestLogContext` is registered; phpseclib 4.0.5; `/api/health` ok on database, queue, Horizon, scheduler and the PHP code cache.
 
-**After release (founder):** Settings → Store → "Alert emails" = `business@pekangame.com` (MFA); `LOG_STACK=daily` in the site-root `.env`, then `config:cache`; then the box reboot pending since 2026-12-09, planned for 05:00 MYT (the quietest hour: 10 paid orders in 30 days).
+**After release.**
+- Founder: Settings → Store → "Alert emails" = `business@pekangame.com` (MFA). Checked: `ops_alert_emails` = `["business@pekangame.com"]`, `BackupFailureAlerter::recipients()` returns only it.
+- Founder: `LOG_STACK=single` → `daily` in the site-root `.env` (backup taken first), then `config:cache`. Checked: `logging.channels.stack.channels` = `["daily"]`, 90 days; `releases/*/backend/storage` resolves to the shared `~/api.pekangame.space/storage`. One unsigned POST to `/api/webhooks/chip` from the founder's IP answered 401 and wrote, in `storage/logs/daily/laravel-2026-12-21.log`: `Rejected payment webhook: invalid signature {"gateway":"chip"} {"ip":"161.142.139.162","method":"POST","route":"api/webhooks/{gateway}"}`: the real client IP behind Cloudflare.
+- With the founder's go-ahead: deleted two `.env` copies at the site root, `.env.bak-20261221` (from the step above) and `.env.bak-20261217-indexnow`; `.env` left (115 lines).
+- Open: the box reboot pending since 2026-12-09 (kernel 6.8.0-155, libc6), planned for 05:00 MYT (the quietest hour: 10 paid orders in 30 days).
