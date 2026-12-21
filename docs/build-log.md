@@ -4726,3 +4726,15 @@ Run #109 stopped 450 SKUs in on one HTTP 500 for `pVmM1X`'s seller list. Checked
 - `30M × 1.1` in floating point is just above 33M; the 10% band is compared as `balance × 100 ≥ required × 110`.
 
 **After release (founder).** Settings → Store → "Alert emails": `business@pekangame.com`, then save (MFA code).
+
+## 2026-12-21 — ADR-004 addendum: the Refund Policy offers a refund to the original payment method (CHIP's condition), no system change (PRD §16 item 235)
+
+**Why.** CHIP's reply on our application for more payment methods asks for every storefront brand on its merchant portal (only PekanGame is declared) and a Refund Policy saying a card payment is refunded only to the original card and an FPX or DuitNow QR customer may choose a refund to the original payment method, a voucher being optional. The live policy (checked on all four brands, 2026-12-21) said "We do not refund payments to the original payment method".
+
+**Decision (founder).** Publish CHIP's wording for good, with no system change: the voucher is issued as today; a customer who asks for the refund is paid by hand (gateway dashboard or bank transfer) and the voucher is closed through `refundInCash()`. Build a refund-to-method flow only when manual refunds become frequent. ADR-004 2026-12-21 addendum.
+
+**Checked read-only on prod.** 50 order vouchers all time (36 since 2026-11-12), 1 cash refund (2026-11-20). The policy is one template on the primary brand (`refund_policy_content`, `{store_name}` substituted per brand), so one edit covers every brand. Its Singapore and Philippines section promised a bank-transfer payout of a foreign voucher, which `refundInCash()` refuses (ADR-154 2026-12-15 PR 5 addendum); the new text drops it.
+
+**Docs.** `backend/AGENTS.md` (the ADR-004 line, and the gateway line still had Touch 'n Go on Curlec and Fiuu off), ADR-004 banner and index row, PRD §14 and §16 item 235.
+
+**Founder, next.** Paste the new policy in Settings → Store, declare the three brands on CHIP's portal, answer CHIP.
