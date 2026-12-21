@@ -15,12 +15,14 @@ Laravel-specific, loaded only when working inside `backend/`.
   Anything that moves money (withdrawal approval, an admin-issued voucher,
   order profit) goes through it. A compensation voucher (issued for an
   order) writes no ledger row (ADR-024 2026-10-12 addendum).
-- **No refund to the payment method** (ADR-004) — a failed/refundable order
-  becomes a store-credit `Voucher`, not a reversed payment. A 2026-10-22 plan to
-  refund to the original payment method was withdrawn 2026-11-01. Since the
+- **No refund in code to the payment method** (ADR-004) — a failed/refundable
+  order becomes a store-credit `Voucher`, not a reversed payment. Since the
   2026-11-12 addendum a Super Admin may pay a `customer_cash` voucher's balance
-  out by bank transfer (`VoucherService::refundInCash()`, the one writer): it
-  closes the voucher; it is never a new kind of compensation. `vouchers.source`
+  out (`VoucherService::refundInCash()`, the one writer): it closes the voucher;
+  it is never a new kind of compensation. Since the 2026-12-21 addendum the
+  published policy lets the customer choose a refund to the original payment
+  method; the admin pays it by hand (gateway dashboard or bank transfer) and
+  closes the voucher through `refundInCash()`. No gateway refund API is built. `vouchers.source`
   is written only by `issue()` and `merge()`; revoke is for `gift` vouchers only.
   A voucher's `amount` / `remaining` are always its MYR book; a foreign voucher
   (a foreign order's compensation) keeps its own units in `charge_*_minor`, is
@@ -34,10 +36,10 @@ Laravel-specific, loaded only when working inside `backend/`.
   (`gamevion.cloud`, ADR-137) but is unfunded and has no package on;
   resolved per-order by `supplier_id` via `SupplierAdapterFactory`, ADR-031)
   and `PaymentGateway`
-  (`ChipGateway` for FPX and DuitNow QR, `CurlecGateway` for Touch 'n Go
-  and GrabPay since 2026-12-11 (Boost built, off), `HitPayGateway` for the
-  same wallets as the fallback (rows off), `FiuuGateway` built for Touch 'n
-  Go and GrabPay through Seamless (rows off until the first real payment);
+  (`ChipGateway` for FPX and DuitNow QR, `CurlecGateway` for GrabPay
+  since 2026-12-11 (Touch 'n Go until 2026-12-19; Boost built, off), `HitPayGateway` for the
+  same wallets as the fallback (rows off), `FiuuGateway` for Touch 'n Go
+  through Seamless since 2026-12-19 (Curlec's `tng_b` off; its GrabPay row off);
   each payment method names its gateway and
   `PaymentGatewayFactory` resolves it, ADR-022 2026-12-04, 2026-12-11
   Curlec and 2026-12-19 Fiuu addenda). A gateway whose page has to be posted is sent through

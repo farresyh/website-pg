@@ -753,7 +753,7 @@ PayLater row stays off); the founder asked Curlec its fee, default and dispute
 terms and whether it can be switched off (2026-12-18, §16 item 220). On 2026-11-05 CHIP's compliance team declined further methods
 and said reseller or affiliate payment collection is not supported under our
 account; PekanGame's own sales stay supported, and the founder confirmed with
-CHIP that PajoStore may collect payments (2026-11-11). Since 2026-12-17 `paynow_a` (SGD), `qrph_a` and `gcash_a` (PHP) are on (HitPay), sold only in their region. A reseller only buys
+CHIP that PajoStore may collect payments (2026-11-11). CHIP's 2026-12-21 reply on the methods asks for every brand on its merchant portal and a refund to the original payment method in the Refund Policy (§16 item 235). Since 2026-12-17 `paynow_a` (SGD), `qrph_a` and `gcash_a` (PHP) are on (HitPay), sold only in their region. A reseller only buys
 stock through a Purchase Balance top-up. Switch history: build-log.
 
 **Latest release 2026-12-19 (`staging`→`main`, PR #1147, founder asked).** Merge `02d0e759`; no migration. It shipped:
@@ -901,6 +901,7 @@ before building.
 - **117** Multi-region storefront ([ADR-154](./adr/ADR-154-multi-region-storefront.md)): open on PekanGame in SG and PH since 2026-12-17; the first SGD payment is verified. Left: a trusted payer's first PHP payment (QR Ph or GCash), then the first HitPay payout's check (each charge's `home_currency_amount` and the FX line, about −1% of the booked MYR). Phase 2 (USD by card) waits on Curlec's answers and item 214. Details below.
 - **85** Membership WhatsApp reminder: released, switch on; `night_market_alerts` dropped (released 2026-12-10). Open: the first real member's opt-in and reminder, checked in the database. Details below.
 - **158** Grade the CS assistant's drafts; PR 4 (Live) is built once a category meets the Live gate ([ADR-136](./adr/ADR-136-customer-support-assistant.md)). Details below.
+- **235** CHIP's 2026-12-21 reply on the extra payment methods ([ADR-004](./adr/ADR-004-no-cash-refunds-ever.md) 2026-12-21 addendum). Done 2026-12-21: the Refund Policy offers a refund to the original payment method as the customer's choice (one template, every brand), Terms and About Us aligned; OhahaStore, SabiqMarket and PajoStore added as brands on CHIP's portal (Pending Approval), PekanGame's brand now links `/refund-policy`. Open: the founder answers CHIP, then CHIP's brand approvals and its decision on the methods.
 - **11** Sentry (error tracking) is still not set up. Details below.
 - **230** Admin MCP server ([ADR-155](./adr/ADR-155-admin-mcp-server.md)): released and switched on 2026-12-18 (Passport keys set, the new report views granted; no Cloudflare rule was needed, Claude reaches `/mcp` and `/oauth` as is). Open: record the Cloudflare finding as an ADR-155 addendum. Details below.
 

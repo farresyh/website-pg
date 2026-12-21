@@ -4740,3 +4740,20 @@ Run #109 stopped 450 SKUs in on one HTTP 500 for `pVmM1X`'s seller list. Checked
 - §16 "Recently closed": the 23 items closed from 2026-11-06 to 2026-11-20 moved verbatim to `build-log-archive.md` ("PRD §16 closed items moved 2026-12-21"); both headers updated.
 
 **Not done.** §16's "Last full re-check" stays 2026-12-12: this audit re-checked the items above, not every open item.
+
+## 2026-12-21 — ADR-004 addendum: the Refund Policy offers a refund to the original payment method (CHIP's condition), no system change (PRD §16 item 235)
+
+**Why.** CHIP's reply on our application for more payment methods asks for every storefront brand on its merchant portal (only PekanGame is declared) and a Refund Policy saying a card payment is refunded only to the original card and an FPX or DuitNow QR customer may choose a refund to the original payment method, a voucher being optional. The live policy (checked on all four brands, 2026-12-21) said "We do not refund payments to the original payment method".
+
+**Decision (founder).** Publish CHIP's wording for good, with no system change: the voucher is issued as today; a customer who asks for the refund is paid by hand (gateway dashboard or bank transfer) and the voucher is closed through `refundInCash()`. Build a refund-to-method flow only when manual refunds become frequent. ADR-004 2026-12-21 addendum.
+
+**Checked read-only on prod.** 50 order vouchers all time (36 since 2026-11-12), 1 cash refund (2026-11-20). The policy is one template on the primary brand (`refund_policy_content`, `{store_name}` substituted per brand), so one edit covers every brand. Its Singapore and Philippines section promised a bank-transfer payout of a foreign voucher, which `refundInCash()` refuses (ADR-154 2026-12-15 PR 5 addendum); the new text drops it.
+
+**Docs.** `backend/AGENTS.md` (the ADR-004 line, and the gateway line still had Touch 'n Go on Curlec and Fiuu off), ADR-004 banner and index row, PRD §14 and §16 item 235.
+
+**Done the same day (founder's go-ahead, through the founder's Chrome).**
+- Settings → Store: the Refund Policy published (refund to the original payment method or a voucher; card only to the original card; refund of the voucher's unused balance within 7 working days; SG/PH voucher-only). Terms' refund summary, its SG/PH line and its "cannot be exchanged for cash" line, and About Us's store-credit line aligned with it. Checked live on all four brands through `/api/catalog/legal/*` and each storefront; no "bank transfer" promise is left. Privacy needed no change.
+- CHIP portal → Settings → Brands: OhahaStore, SabiqMarket and PajoStore added (Games, own website, `/refund-policy`, `/privacy`, the shared support number and email, each brand's own logo); all three Pending Approval. PekanGame's brand had its Refund Policy link on `/terms`; now `/refund-policy`.
+- Gotcha: typing "/" in a CHIP portal field moves focus to the brand search box, cutting a typed URL; fill the fields programmatically.
+
+**Open.** The founder answers CHIP's email; CHIP approves the brands and decides on the methods.
