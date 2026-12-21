@@ -935,6 +935,7 @@ before building.
 - **151** A partner sandbox (test-type reseller API key), its own money-critical ADR. Its trigger (item 146) has fallen.
 - **152** Refresh the admin sandbox (`/middleware/sandbox`) for wallet and combo orders; do it with item 151, which shares `FakeSupplierAdapter`.
 - **228** Pay a Pass with a QR (PayNow, QR Ph) on the Membership page (founder, 2026-12-17; [ADR-154](./adr/ADR-154-multi-region-storefront.md) 2026-12-17 sold-in addendum). Needs an [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) addendum relaxing decision 9 and a grill (money path): `PaymentQr` and its image endpoint serve an order only; a membership attempt needs its own QR state, a waiting page reusing `PaymentQrCard`, and a first real PayNow payment. Until then Singapore sells no Pass.
+- **234** Self-serve reseller sign-up: add money and choose a tier, then straight into the portal (founder, 2026-12-21; modelled on a competitor's flow walked through 2026-12-21). Reworks [ADR-133](./adr/ADR-133-partner-onboarding.md)'s manual screening; touches the wallet top-up seam, so it needs an ADR-133 addendum, a grill and a code trace. After item 232. Details below.
 - **194** Leader and agents on a Telegram bot ([ADR-143](./adr/ADR-143-leader-agent-telegram-bot.md), Proposed, founder, 2026-11-18): a reseller becomes a leader with their own agents (agent balances, leader markup, top-ups paid to the leader). Gated on the founder confirming demand with resellers. Details below.
 
 ## Details
@@ -1426,6 +1427,56 @@ before building.
      - [ ] the founder grants `report_assistant` SELECT on the seven new views
      - [ ] a Cloudflare WAF skip rule for `/mcp`, `/oauth/*` and `/.well-known/oauth-*` on `api.` (set from the founder's Chrome, rule shown first)
      - [ ] switch on in Admin → Settings → AI agents, connect the Claude app, ask it a question, and check `mcp_calls`
+
+234. **Self-serve reseller sign-up** (founder, 2026-12-21). Not designed;
+     findings and open questions only, for the grill.
+     - **Today ([ADR-133](./adr/ADR-133-partner-onboarding.md)):** stage 1
+       form, the founder screens it, a stage-2 link for documents (the
+       CHIP list, [ADR-131](./adr/ADR-131-chip-activation-conditions.md)
+       condition 4), then approval with a tier. Dormancy
+       ([ADR-142](./adr/ADR-142-reseller-dormancy-auto-deactivation.md))
+       already deactivates a reseller with no transaction for 7 days from
+       approval. Scale on 2026-12-20: six reseller accounts ever; two never
+       ordered (one deactivated for dormancy, one new).
+     - **The founder's ask:** sign up, documents, then **add money and
+       choose a tier** (each tier its own minimum first top-up; the chosen
+       tier holds for the first month; a few sample prices per tier shown
+       on the step), then straight into the portal or API. The minimum top-up
+       stops sign-ups that never order. A sign-up that does not pay within
+       3 days is switched off and has to ask to be switched back on.
+     - **The competitor's flow (walked through 2026-12-21 on a real sign-up,
+       stopped before payment).** Four steps: (1) business name, name,
+       email, WhatsApp, password (10+ characters), terms, Turnstile; an
+       email link valid 24 hours opens a page with a confirm button (the
+       GET alone creates nothing), then the applicant is signed in;
+       (2) one document: the SSM e-Info profile showing the owner (not the
+       certificate), or with no SSM an IC or passport plus a selfie holding
+       it; FPX top-ups must come from the applicant's own account, other
+       names are refunded; (3) add money: RM100 to RM5,000, all of it
+       spendable credit, no joining or monthly fee ("nothing is taken on the
+       1st"; they had a monthly fee before), the method charge shown and
+       paid by the partner (FPX RM1, FPX B2B RM2.50, DuitNow QR 0.9%,
+       USDT 0.5–0.8%, or a manual transfer over WhatsApp); can sign out
+       and pay later, no deadline shown; (4) after the payment clears they
+       **still approve by hand**, usually the same day, then an
+       authenticator app is required at every sign-in. Partner prices are
+       visible only after approval; a failed order is refunded to credit.
+     - **Open for the grill:** (a) approve automatically or by hand after
+       payment, and who checks the documents; (b) cutting the documents to
+       one needs CHIP's written agreement (condition 4), and a payer-name
+       match needs the gateway to return the payer's name; (c) a decline
+       after payment: refund through Close account (ADR-131) or a new path;
+       (d) the tier from month 2: kept until the admin changes it, or by
+       monthly sales from the 1st ([ADR-073](./adr/ADR-073-reseller-wallet.md)
+       tier changes wait for the 1st; [ADR-139](./adr/ADR-139-reseller-milestone-rebate.md)
+       already rewards volume); a tier bought once by one large deposit
+       would otherwise keep its price however little is ordered; (e) the
+       3-day rule: an unpaid application expires (sign up again) or a
+       created account is deactivated (ADR-142's seam with a first-top-up
+       period); (f) sample prices come from the public price list
+       ([ADR-091](./adr/ADR-091-public-reseller-price-list-page.md)), never a
+       `markup_percent`; (g) the portal has no MFA (descoped with
+       ADR-059); whether this item adds it.
 
 ## Recently closed (full detail in `docs/build-log.md` or, before 2026-11-20, `docs/build-log-archive.md`; why in `docs/adr.md`)
 
