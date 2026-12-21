@@ -4710,7 +4710,7 @@ Run #109 stopped 450 SKUs in on one HTTP 500 for `pVmM1X`'s seller list. Checked
 **What changed.**
 - `SupplierBufferService`: drawdowns per clock hour for 60 days, refunded ones left out (a refund gives back every drawdown under its reference). Forecast = the busiest `topup_cover_hours` (default 24); urgent = the busiest `urgent_cover_hours` (default 6). `topup_lead_days` and the weekend rule are gone. Past hours are cached until the hour turns.
 - `SupplierBufferAlert`: one email per shortage; it ends only 10% above the required figure. One urgent email per shortage (`low_balance_urgent_alerted_at`).
-- `BackupFailureAlerter::recipients()`: Settings → Platform "Alert emails" (`platform_settings.ops_alert_emails`), or every active admin while empty. `PUT /api/settings/alert-emails`, behind MFA step-up.
+- `BackupFailureAlerter::recipients()`: Settings → Store "Alert emails" (`platform_settings.ops_alert_emails`), or every active admin while empty. `PUT /api/settings/alert-emails`, behind MFA step-up.
 - `/admin/balance`: "Needed for 24 hours", an Urgent state, the urgent level. Middleware → Suppliers: "Buffer Cover (hours)" and "Urgent Level (hours)" replace "Top-up Lead Time (days)".
 - Migration `2026_12_27_100000_add_buffer_urgent_alert_and_ops_alert_emails`.
 
@@ -4726,6 +4726,20 @@ Run #109 stopped 450 SKUs in on one HTTP 500 for `pVmM1X`'s seller list. Checked
 - `30M × 1.1` in floating point is just above 33M; the 10% band is compared as `balance × 100 ≥ required × 110`.
 
 **After release (founder).** Settings → Store → "Alert emails": `business@pekangame.com`, then save (MFA code).
+
+## 2026-12-21 — Docs audit after #1150: Fiuu live for Touch 'n Go, Settings tab names, §16 closed items archived
+
+**Why.** The founder asked for a check that the docs carry no outdated or contradictory facts. `check-docs.mjs` passed; the findings below are meaning, which it cannot check.
+
+**Checked read-only on prod (2026-12-21).** `tng_f` on since 2026-12-19 10:20 UTC (Middleware Test passed at the same time) and Curlec's `tng_b` off since 10:20 UTC the same day; `grab_b` on, `grab_f` off. Fiuu orders: 21 paid, 8 failed (first paid 2026-12-19 10:22 UTC, latest 2026-12-21). Paid orders in PHP: 0; in SGD: 2. Seller optimizer runs #113–#120: #115, #118 and #120 complete, the rest stopped on "Chrome stopped answering for 120 seconds" (the Mac asleep, item 219).
+
+**Fixed.**
+- Fiuu's Touch 'n Go go-live was recorded only in PRD §10's Fiuu row. §5, §14 (opening and payment methods), §10's Curlec row and §16 items 220 and 232 still said Touch 'n Go ran on Curlec and Fiuu was off; rewritten to the prod state.
+- The Settings tabs were renamed on 2026-12-07 (Store, Customers & orders, Resellers, Pricing, AI agents; no "Platform" tab). Texts written after that still said "Settings → Platform": "Alert emails" (PRD §9, ADR-039 2026-12-20 addendum and its banner, this log's 2026-12-20 entry) is on **Store**; "Send email through Plunk first" (PRD §10, §16 item 231, ADR-027 2026-12-19 addendum) and the order payment receipt switch (PRD §7.1, §15) are on **Customers & orders**. Older ADRs and log entries keep the name they had when written.
+- §14 "On `staging`, not released" said nothing while #1148 and #1149 were there.
+- §16 "Recently closed": the 23 items closed from 2026-11-06 to 2026-11-20 moved verbatim to `build-log-archive.md` ("PRD §16 closed items moved 2026-12-21"); both headers updated.
+
+**Not done.** §16's "Last full re-check" stays 2026-12-12: this audit re-checked the items above, not every open item.
 
 ## 2026-12-21 — ADR-004 addendum: the Refund Policy offers a refund to the original payment method (CHIP's condition), no system change (PRD §16 item 235)
 
