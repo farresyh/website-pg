@@ -4698,3 +4698,81 @@ Open for the founder (item 231): confirm `pekangame.com` is verified in Plunk an
 ## 2026-12-19 — Fix: a passing Digiflazz panel 500 no longer stops a seller optimizer run (ADR-146 2026-12-19 addendum)
 
 Run #109 stopped 450 SKUs in on one HTTP 500 for `pVmM1X`'s seller list. Checked through the founder's Chrome (read-only GET, the optimizer's own call): the same read answered 200 three times. `PanelClient::send()` now backs a read's 5xx off like a 429 (5, 15, 45 s) before stopping; a save is never repeated on a 5xx. Tests: two 500s then 200 completes the run; a lasting 500 still stops it with `HTTP 500`. Earlier stops that week were different causes (Chrome not answering, #108 and #102; a product-list row shape, #103–#105, with #106 and #107 completing after).
+
+## 2026-12-19 — Release #1147: Fiuu `RM` currency fix, seller optimizer 5xx retry
+
+`staging`→`main` at the founder's ask; merge `02d0e759`, no migration. Ships #1146 (Fiuu notification `currency=RM` read as MYR; seller optimizer retries a read's 5xx) and #1145 (docs). Before it, every Fiuu payment was paid by the status poll while its notification was refused as an amount mismatch: by 20:30 MYT five Fiuu orders (two founder tests, three customers on affiliates 5 and 6, RM0.48 to RM43.80) were all paid and delivered with `payment_transaction_id` null, and the log held 10 mismatch lines. Fiuu approved `api.pekangame.space` as Website at 14:14 (the portal lists it five times; asked Fiuu to tidy it and to switch off its buyer receipt and merchant "Payment Success" emails, which the portal has no setting for).
+
+## 2026-12-20 — Low-balance alert per clock hour, one email per shortage; "Alert emails" for every ops alert (ADR-115 and ADR-039 2026-12-20 addenda)
+
+**Why.** The founder: the Digiflazz "balance is too low" email kept coming while the balance was enough. Production (read-only): almost one email a day from 6 to 16 Dec, most at 00:00–00:25 MYT, each to all three admins. Two causes in the design: the claim reset at every Malaysia midnight, and the Thursday jump to a five-day window, built on a two-day top-up lead time. Wise top-ups actually land the same day, weekends too. A replay of 10 Nov – 19 Dec through the old rule gave 23 emails.
+
+**What changed.**
+- `SupplierBufferService`: drawdowns per clock hour for 60 days, refunded ones left out (a refund gives back every drawdown under its reference). Forecast = the busiest `topup_cover_hours` (default 24); urgent = the busiest `urgent_cover_hours` (default 6). `topup_lead_days` and the weekend rule are gone. Past hours are cached until the hour turns.
+- `SupplierBufferAlert`: one email per shortage; it ends only 10% above the required figure. One urgent email per shortage (`low_balance_urgent_alerted_at`).
+- `BackupFailureAlerter::recipients()`: Settings → Store "Alert emails" (`platform_settings.ops_alert_emails`), or every active admin while empty. `PUT /api/settings/alert-emails`, behind MFA step-up.
+- `/admin/balance`: "Needed for 24 hours", an Urgent state, the urgent level. Middleware → Suppliers: "Buffer Cover (hours)" and "Urgent Level (hours)" replace "Top-up Lead Time (days)".
+- Migration `2026_12_27_100000_add_buffer_urgent_alert_and_ops_alert_emails`.
+
+**Verified.**
+- The production ledger of 10 Nov – 19 Dec replayed every 15 minutes through `SupplierBufferAlert` on a throwaway local database: 4 emails (3 warnings, 1 urgent), against 23.
+- Backend suite green; admin `tsc`, lint and tests green.
+- Browser, local: `/admin/balance` in its short and urgent states; Settings → "Alert emails" sent the two typed lines as `["Founder@PekanGame.com","ops@example.com"]` and was refused 403 `mfa_not_enabled` for an admin without MFA (lowercasing is the server's, covered by `SettingsControllerTest`).
+
+**Gotchas.**
+- The ledger index this read needs, `sle_supplier_type_created_idx`, already existed (migration of 2026-11-07); the stress test first missed it by reading only the table's create migration.
+- Netting a refund in its own hour was wrong: a 24-hour window could hold the drawdown and not the refund. Leaving refunded drawdowns out is exact.
+- Laravel's `ConvertEmptyStringsToNull` turns a blank line into `null` before `prepareForValidation()`, so the request filters both.
+- `30M × 1.1` in floating point is just above 33M; the 10% band is compared as `balance × 100 ≥ required × 110`.
+
+**After release (founder).** Settings → Store → "Alert emails": `business@pekangame.com`, then save (MFA code).
+
+## 2026-12-21 — Docs audit after #1150: Fiuu live for Touch 'n Go, Settings tab names, §16 closed items archived
+
+**Why.** The founder asked for a check that the docs carry no outdated or contradictory facts. `check-docs.mjs` passed; the findings below are meaning, which it cannot check.
+
+**Checked read-only on prod (2026-12-21).** `tng_f` on since 2026-12-19 10:20 UTC (Middleware Test passed at the same time) and Curlec's `tng_b` off since 10:20 UTC the same day; `grab_b` on, `grab_f` off. Fiuu orders: 21 paid, 8 failed (first paid 2026-12-19 10:22 UTC, latest 2026-12-21). Paid orders in PHP: 0; in SGD: 2. Seller optimizer runs #113–#120: #115, #118 and #120 complete, the rest stopped on "Chrome stopped answering for 120 seconds" (the Mac asleep, item 219).
+
+**Fixed.**
+- Fiuu's Touch 'n Go go-live was recorded only in PRD §10's Fiuu row. §5, §14 (opening and payment methods), §10's Curlec row and §16 items 220 and 232 still said Touch 'n Go ran on Curlec and Fiuu was off; rewritten to the prod state.
+- The Settings tabs were renamed on 2026-12-07 (Store, Customers & orders, Resellers, Pricing, AI agents; no "Platform" tab). Texts written after that still said "Settings → Platform": "Alert emails" (PRD §9, ADR-039 2026-12-20 addendum and its banner, this log's 2026-12-20 entry) is on **Store**; "Send email through Plunk first" (PRD §10, §16 item 231, ADR-027 2026-12-19 addendum) and the order payment receipt switch (PRD §7.1, §15) are on **Customers & orders**. Older ADRs and log entries keep the name they had when written.
+- §14 "On `staging`, not released" said nothing while #1148 and #1149 were there.
+- §16 "Recently closed": the 23 items closed from 2026-11-06 to 2026-11-20 moved verbatim to `build-log-archive.md` ("PRD §16 closed items moved 2026-12-21"); both headers updated.
+
+**Not done.** §16's "Last full re-check" stays 2026-12-12: this audit re-checked the items above, not every open item.
+
+## 2026-12-21 — ADR-004 addendum: the Refund Policy offers a refund to the original payment method (CHIP's condition), no system change (PRD §16 item 235)
+
+**Why.** CHIP's reply on our application for more payment methods asks for every storefront brand on its merchant portal (only PekanGame is declared) and a Refund Policy saying a card payment is refunded only to the original card and an FPX or DuitNow QR customer may choose a refund to the original payment method, a voucher being optional. The live policy (checked on all four brands, 2026-12-21) said "We do not refund payments to the original payment method".
+
+**Decision (founder).** Publish CHIP's wording for good, with no system change: the voucher is issued as today; a customer who asks for the refund is paid by hand (gateway dashboard or bank transfer) and the voucher is closed through `refundInCash()`. Build a refund-to-method flow only when manual refunds become frequent. ADR-004 2026-12-21 addendum.
+
+**Checked read-only on prod.** 50 order vouchers all time (36 since 2026-11-12), 1 cash refund (2026-11-20). The policy is one template on the primary brand (`refund_policy_content`, `{store_name}` substituted per brand), so one edit covers every brand. Its Singapore and Philippines section promised a bank-transfer payout of a foreign voucher, which `refundInCash()` refuses (ADR-154 2026-12-15 PR 5 addendum); the new text drops it.
+
+**Docs.** `backend/AGENTS.md` (the ADR-004 line, and the gateway line still had Touch 'n Go on Curlec and Fiuu off), ADR-004 banner and index row, PRD §14 and §16 item 235.
+
+**Done the same day (founder's go-ahead, through the founder's Chrome).**
+- Settings → Store: the Refund Policy published (refund to the original payment method or a voucher; card only to the original card; refund of the voucher's unused balance within 7 working days; SG/PH voucher-only). Terms' refund summary, its SG/PH line and its "cannot be exchanged for cash" line, and About Us's store-credit line aligned with it. Checked live on all four brands through `/api/catalog/legal/*` and each storefront; no "bank transfer" promise is left. Privacy needed no change.
+- CHIP portal → Settings → Brands: OhahaStore, SabiqMarket and PajoStore added (Games, own website, `/refund-policy`, `/privacy`, the shared support number and email, each brand's own logo); all three Pending Approval. PekanGame's brand had its Refund Policy link on `/terms`; now `/refund-policy`.
+- Gotcha: typing "/" in a CHIP portal field moves focus to the brand search box, cutting a typed URL; fill the fields programmatically.
+
+**Open.** The founder answers CHIP's email; CHIP approves the brands and decides on the methods.
+
+## 2026-12-21 — Security check of production; request context on log lines, 90-day log, dependency advisories (ADR-156)
+
+**Why.** The founder asked for a read-only check: has anyone tried to get in or bypass the system, and how exposed are we. Findings (read-only, nothing changed on prod):
+
+- 32,271 scanner requests from 4,942 IPs straight to the box IP (2026-10-30 to 12-21), all answered 444 or 400 by the catch-all. `.env` / `.git` probes through Cloudflare to `api.` were refused by the nginx dot-file rule. A direct-to-origin call to `api.` fails Cloudflare's mTLS (400). Ports 2785, 8080, 6379, 3306 are closed from the internet. SSH is key-only; the only logins were the founder's IP and DigitalOcean's console.
+- One admin login try as `test@example.com` (the seeder account, not on prod) from a QY Japan hosting IP, 2026-12-08, refused. Seven CHIP webhooks with a bad signature on 2026-12-20 11:06–11:08 UTC, refused; the two CHIP orders created around them are Failed with no `paid_at`. Their sender could not be told: the line had no IP.
+- Open, outside this PR: `bot.pekangame.space` answers on the box IP without passing Cloudflare Access (OpenWA's API still needs its key); super_admin #3 has no MFA and none required; the box has needed a reboot for a kernel and libc update since 2026-12-09; Plunk answers `PROJECT_DISABLED` (72 errors in the log).
+- Not a finding: the `/api/reports/trend?from=0002-…` memory errors were all on 2026-11-09, fixed that day (`e5f62618`, `ReportService::klDay()`).
+
+**What (one PR).**
+- `composer.lock`: phpseclib 4.0.4 → 4.0.5, jmespath 2.9.2 → 2.9.4 (held with `--with`; a plain update takes 2.11), for the six advisories of the 2026-12-21 weekly audit.
+- `AddRequestLogContext` on `RouteMatched` puts `ip`, `method` and the route pattern into `Context`; `dontReport(ResellerApiException)`; the `daily` channel moves to `storage/logs/daily/` with 90 days by default. ADR-156.
+
+**Gotchas.** Logging `path()` would have written the hand-off token, the supplier login link token and order numbers into the log; the pattern is logged instead. A global middleware runs before routing, so it can't see the pattern: hence `RouteMatched`. `Context::hydrate()` flushes on every job, checked in `vendor/`, so no IP carries from one job to the next. The handoff route only matches a 43-character token; a test with a short token never matched a route.
+
+**Checks.** `RequestLogContextTest` (a real log line carries ip/method/route; no token in Context) and `RejectionLogTest::test_a_rejection_is_never_reported_as_an_exception` were red before the change, green after; full backend suite; `composer audit` clean.
+
+**After release (founder, a production write):** add `LOG_STACK=daily` to `/home/forge/api.pekangame.space/.env`, then `php artisan config:cache` in `current/backend`.

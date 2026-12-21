@@ -8,20 +8,24 @@ use App\Models\Order;
 use App\Models\Supplier;
 use App\Services\Accounting\SupplierFundingService;
 use App\Services\Backup\BackupFailureAlerter;
+use App\Services\Supplier\SupplierAdapter;
 use App\Services\Supplier\SupplierBufferAlert;
 use App\Services\Supplier\SupplierBufferService;
+use App\Services\Supplier\SupplierOrderRequest;
+use App\Services\Supplier\SupplierResponse;
+use App\Services\Supplier\SupplierStatusCheckRequest;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Mockery;
-use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
- * ADR-115 2026-11-05 addendum: the buffer is the busiest window of the last
- * 60 Malaysia days, the window runs through Monday from Thursday, and the
- * required balance is the higher of the admin's floor and that forecast.
+ * ADR-115 2026-12-20 addendum: the buffer is the busiest 24 hours of the
+ * last 60 days, counted per clock hour, net of refunds; the required balance
+ * is the higher of the admin's floor and that forecast; one email per
+ * shortage, one more at the urgent level.
  */
 class SupplierBufferTest extends TestCase
 {
@@ -37,11 +41,11 @@ class SupplierBufferTest extends TestCase
     }
 
     /** A drawdown at a Malaysia wall-clock time (stored in UTC, as the app does). */
-    private function spend(Supplier $supplier, float $idr, string $malaysiaTime): void
+    private function spend(Supplier $supplier, float $idr, string $malaysiaTime, ?int $orderId = null): void
     {
         DB::table('supplier_ledger_entries')->insert([
             'supplier_id' => $supplier->id, 'type' => 'ORDER_DRAWDOWN', 'amount' => -$idr, 'currency' => 'IDR',
-            'reference_type' => 'order', 'reference_id' => random_int(1, PHP_INT_MAX),
+            'reference_type' => 'order', 'reference_id' => $orderId ?? random_int(1, PHP_INT_MAX), 'supplier_reference' => 'ref-'.($orderId ?? 'x'),
             'created_at' => Carbon::parse($malaysiaTime, 'Asia/Kuala_Lumpur')->utc(),
         ]);
     }
@@ -75,83 +79,109 @@ class SupplierBufferTest extends TestCase
         $this->app->instance(BackupFailureAlerter::class, Mockery::spy(BackupFailureAlerter::class));
     }
 
-    public function test_the_forecast_is_the_busiest_window_with_quiet_days_counted_as_zero(): void
+    /** The supplier gave back an order's charge, recorded as SupplierFundingService::recordOrderRefund() does. */
+    private function refund(Supplier $supplier, float $idr, int $orderId, string $malaysiaTime): void
     {
-        $this->at('2026-11-04 12:00'); // Wednesday: a 2-day window
+        DB::table('supplier_ledger_entries')->insert([
+            'supplier_id' => $supplier->id, 'type' => 'REFUND', 'amount' => $idr, 'currency' => 'IDR',
+            'reference_type' => 'order', 'reference_id' => $orderId, 'supplier_reference' => "ref-{$orderId}",
+            'created_at' => Carbon::parse($malaysiaTime, 'Asia/Kuala_Lumpur')->utc(),
+        ]);
+    }
+
+    public function test_the_forecast_is_the_busiest_24_hours_with_quiet_hours_counted_as_zero(): void
+    {
+        $this->at('2026-11-04 12:00');
         $s = $this->supplier();
-        $this->spend($s, 5_000_000, '2026-10-31 10:00');
-        $this->spend($s, 2_000_000, '2026-11-01 10:00');
-        $this->spend($s, 6_000_000, '2026-10-20 10:00'); // alone: its neighbours are empty
-        $this->spend($s, 99_000_000, '2026-09-04 10:00'); // 61 days back: outside the window
+        $this->spend($s, 5_000_000, '2026-10-31 20:00');
+        $this->spend($s, 2_000_000, '2026-11-01 19:00'); // 23 hours later: inside one 24-hour window
+        $this->spend($s, 3_000_000, '2026-11-01 21:00'); // 25 hours after the first: not with it
+        $this->spend($s, 99_000_000, '2026-09-04 10:00'); // over 60 days back
 
         $buffer = $this->assess($s);
 
-        $this->assertSame(2, $buffer->windowDays);
+        $this->assertSame(24, $buffer->coverHours);
         $this->assertEqualsWithDelta(7_000_000, $buffer->forecast, 0.01);
-        $this->assertSame('2026-10-31', $buffer->busiestFrom?->toDateString());
-        $this->assertSame('2026-11-01', $buffer->busiestTo?->toDateString());
+        $this->assertSame('2026-10-31T12:00:00+00:00', $buffer->busiestFrom?->toIso8601String(), 'the window starts at the first spend hour (20:00 MYT)');
+        $this->assertSame('2026-11-01T12:00:00+00:00', $buffer->busiestTo?->toIso8601String());
+        $this->assertSame('2026-11-05T04:00:00+00:00', $buffer->coversUntil->toIso8601String(), 'now + 24 hours');
     }
 
-    /** @return array<string, array{string, int, string}> */
-    public static function weekdays(): array
+    public function test_the_day_of_the_week_no_longer_matters(): void
     {
-        return [
-            'Monday' => ['2026-11-09 12:00', 2, '2026-11-10'],
-            'Wednesday' => ['2026-11-11 12:00', 2, '2026-11-12'],
-            'Thursday' => ['2026-11-12 12:00', 5, '2026-11-16'],
-            'Friday' => ['2026-11-13 12:00', 4, '2026-11-16'],
-            'Saturday' => ['2026-11-14 12:00', 3, '2026-11-16'],
-            'Sunday' => ['2026-11-15 12:00', 2, '2026-11-16'],
-        ];
+        $s = $this->supplier();
+        $this->spend($s, 4_000_000, '2026-11-10 10:00');
+
+        $this->at('2026-11-11 12:00'); // Wednesday
+        $wednesday = $this->assess($s);
+        $this->at('2026-11-12 12:00'); // Thursday: used to jump to a five-day window
+        $thursday = $this->assess($s);
+
+        $this->assertSame($wednesday->required, $thursday->required);
+        $this->assertSame(24, $thursday->coverHours);
     }
 
-    #[DataProvider('weekdays')]
-    public function test_from_thursday_the_window_runs_through_monday(string $now, int $days, string $until): void
+    public function test_cover_and_urgent_hours_come_from_the_supplier_settings(): void
     {
-        $this->at($now);
-        $s = $this->supplier(['low_balance_threshold' => '1']);
+        $this->at('2026-11-04 12:00');
+        $s = $this->supplier(['topup_cover_hours' => '12', 'urgent_cover_hours' => '2']);
+        $this->spend($s, 1_000_000, '2026-11-03 08:00');
+        $this->spend($s, 1_000_000, '2026-11-03 09:00');
+        $this->spend($s, 1_000_000, '2026-11-03 19:00');
 
         $buffer = $this->assess($s);
 
-        $this->assertSame($days, $buffer->windowDays);
-        $this->assertSame($until, $buffer->coversUntil->toDateString());
+        $this->assertSame(12, $buffer->coverHours);
+        $this->assertSame(2, $buffer->urgentHours);
+        $this->assertEqualsWithDelta(3_000_000, $buffer->forecast, 0.01, '08:00–19:59 fits in 12 hours');
+        $this->assertEqualsWithDelta(2_000_000, $buffer->urgent, 0.01, 'the busiest 2 hours: 08:00 and 09:00');
     }
 
-    public function test_the_window_is_never_shorter_than_the_lead_time(): void
+    public function test_urgent_hours_never_exceed_the_cover_hours(): void
     {
-        $this->at('2026-11-15 12:00'); // Sunday: through Monday is 2 days
-        $s = $this->supplier(['low_balance_threshold' => '1', 'topup_lead_days' => '3']);
+        $this->at('2026-11-04 12:00');
+        $s = $this->supplier(['low_balance_threshold' => '1', 'topup_cover_hours' => '4', 'urgent_cover_hours' => '10']);
 
-        $this->assertSame(3, $this->assess($s)->windowDays);
+        $this->assertSame(4, $this->assess($s)->urgentHours);
     }
 
-    public function test_the_weekday_and_the_day_buckets_follow_malaysia_midnight_not_utc(): void
+    public function test_a_refunded_drawdown_is_not_spend_even_when_the_refund_comes_hours_later(): void
     {
-        $s = $this->supplier(['low_balance_threshold' => '1']);
-        $this->spend($s, 1_000_000, '2026-11-12 23:30'); // Thursday night MYT = Thursday 15:30 UTC
-        $this->spend($s, 4_000_000, '2026-11-13 00:30'); // Friday 00:30 MYT = Thursday 16:30 UTC
+        $this->at('2026-11-04 12:00');
+        $s = $this->supplier();
+        $this->spend($s, 5_000_000, '2026-11-02 10:00', orderId: 7);
+        $this->refund($s, 5_000_000, 7, '2026-11-02 15:00');
+        $this->spend($s, 3_000_000, '2026-11-03 10:00', orderId: 8);
 
-        $this->at('2026-11-11 23:59');
-        $this->assertSame(2, $this->assess($s)->windowDays, 'still Wednesday in Malaysia');
+        $this->assertEqualsWithDelta(3_000_000, $this->assess($s)->forecast, 0.01);
+    }
 
-        $this->at('2026-11-12 00:00');
-        $this->assertSame(5, $this->assess($s)->windowDays, 'Thursday in Malaysia although UTC still says Wednesday');
+    public function test_spend_in_the_current_hour_is_seen_at_once_and_past_hours_are_cached(): void
+    {
+        $this->at('2026-11-04 12:10');
+        $s = $this->supplier();
+        $this->spend($s, 1_000_000, '2026-11-04 10:00');
+        $this->assertEqualsWithDelta(1_000_000, $this->assess($s)->forecast, 0.01);
 
-        $this->at('2026-11-17 12:00'); // Tuesday, 2-day window
-        $buffer = $this->assess($s);
-        $this->assertSame('2026-11-12', $buffer->busiestFrom?->toDateString());
-        $this->assertEqualsWithDelta(5_000_000, $buffer->forecast, 0.01, 'the two drawdowns fall on Thursday and Friday');
+        $this->spend($s, 2_000_000, '2026-11-04 12:20'); // this hour: read live
+        $this->assertEqualsWithDelta(3_000_000, $this->assess($s)->forecast, 0.01);
+
+        DB::table('supplier_ledger_entries')->where('created_at', '<', Carbon::parse('2026-11-04 12:00', 'Asia/Kuala_Lumpur')->utc())->delete();
+        $this->assertEqualsWithDelta(3_000_000, $this->assess($s)->forecast, 0.01, 'past hours come from the cache until the hour turns');
+
+        $this->at('2026-11-04 13:05');
+        $this->assertEqualsWithDelta(2_000_000, $this->assess($s)->forecast, 0.01, 'a new hour reads the past again');
     }
 
     public function test_required_is_the_higher_of_the_floor_and_the_forecast_with_its_margin(): void
     {
         $this->at('2026-11-04 12:00');
         $s = $this->supplier(['low_balance_threshold' => '10000000', 'buffer_margin_pct' => '20']);
-        $this->spend($s, 8_000_000, '2026-11-03 10:00');
+        $this->spend($s, 8_000_000, '2026-11-03 13:00');
 
         $this->assertEqualsWithDelta(10_000_000, $this->assess($s)->required, 0.01, 'floor wins over 8M × 1.2 = 9.6M');
 
-        $this->spend($s, 2_000_000, '2026-11-04 09:00');
+        $this->spend($s, 2_000_000, '2026-11-04 12:05'); // this hour, 23 hours after the first
         $this->assertEqualsWithDelta(12_000_000, $this->assess($s)->required, 0.01, 'forecast 10M × 1.2 rises above the floor');
     }
 
@@ -182,28 +212,82 @@ class SupplierBufferTest extends TestCase
         $this->assertTrue($buffer->isShort());
     }
 
-    public function test_one_email_per_malaysia_day_while_short_and_none_on_recovery(): void
+    /** The founder's complaint (2026-12-20): a new email after every order while short, from each Malaysia midnight. */
+    public function test_one_email_per_shortage_however_long_it_lasts(): void
     {
         $this->at('2026-11-04 09:00');
-        $s = $this->supplier(['low_balance_threshold' => '30000000']);
+        $s = $this->supplier(['low_balance_threshold' => '30000000']); // balance 20M, nothing spent: never urgent
         $alert = app(SupplierBufferAlert::class);
 
         $alert->check($s->fresh());
         $alert->check($s->fresh());
+        $this->at('2026-11-05 00:30'); // past Malaysia midnight, still short
+        $s->update(['balance' => 19_000_000]);
+        $alert->check($s->fresh());
+
         $this->alerter()->shouldHaveReceived('alert')->once();
         $this->assertNotNull($s->fresh()->low_balance_alerted_at);
-
-        $this->at('2026-11-05 08:00'); // next Malaysia day, still short: a reminder
-        $alert->check($s->fresh());
-        $this->alerter()->shouldHaveReceived('alert')->twice();
-
-        $s->update(['balance' => 50_000_000]); // topped up
-        $alert->check($s->fresh());
-        $this->alerter()->shouldHaveReceived('alert')->twice();
-        $this->assertNull($s->fresh()->low_balance_alerted_at, 'recovery clears the claim, sends nothing');
     }
 
-    public function test_a_claim_already_taken_today_by_another_check_sends_nothing(): void
+    public function test_the_shortage_ends_only_ten_percent_above_the_required_figure(): void
+    {
+        $this->at('2026-11-04 09:00');
+        $s = $this->supplier(['low_balance_threshold' => '30000000']);
+        $alert = app(SupplierBufferAlert::class);
+        $alert->check($s->fresh());
+
+        $s->update(['balance' => 32_000_000]); // a refund lifts it just over the line: not short, still the same shortage
+        $alert->check($s->fresh());
+        $this->assertNotNull($s->fresh()->low_balance_alerted_at);
+        $s->update(['balance' => 29_000_000]);
+        $alert->check($s->fresh());
+        $this->alerter()->shouldHaveReceived('alert')->once();
+
+        $s->update(['balance' => 33_000_000]); // a top-up: 30M + 10%
+        $alert->check($s->fresh());
+        $this->assertNull($s->fresh()->low_balance_alerted_at, 'the shortage is over, nothing sent on recovery');
+        $this->alerter()->shouldHaveReceived('alert')->once();
+
+        $s->update(['balance' => 29_000_000]); // a new shortage
+        $alert->check($s->fresh());
+        $this->alerter()->shouldHaveReceived('alert')->twice();
+    }
+
+    public function test_an_urgent_email_follows_once_when_the_balance_falls_below_the_busiest_six_hours(): void
+    {
+        $this->at('2026-11-04 12:00');
+        $s = $this->supplier([], ['balance' => 9_000_000]);
+        $this->spend($s, 8_000_000, '2026-11-03 10:00'); // busiest 6 hours: 8M
+        $this->spend($s, 2_000_000, '2026-11-03 20:00'); // busiest 24 hours: 10M
+        $alert = app(SupplierBufferAlert::class);
+
+        $alert->check($s->fresh());
+        $this->alerter()->shouldHaveReceived('alert')->with('Digiflazz balance is too low', Mockery::any(), 'Supplier balance')->once();
+
+        $s->update(['balance' => 7_000_000]);
+        $alert->check($s->fresh());
+        $s->update(['balance' => 6_000_000]);
+        $alert->check($s->fresh());
+
+        $this->alerter()->shouldHaveReceived('alert')->with('URGENT: Digiflazz balance may run out soon', Mockery::any(), 'Supplier balance')->once();
+        $this->alerter()->shouldHaveReceived('alert')->twice();
+    }
+
+    public function test_a_drop_straight_past_the_urgent_level_sends_only_the_urgent_email(): void
+    {
+        $this->at('2026-11-04 12:00');
+        $s = $this->supplier([], ['balance' => 1_000_000]);
+        $this->spend($s, 8_000_000, '2026-11-03 10:00');
+
+        app(SupplierBufferAlert::class)->check($s->fresh());
+        app(SupplierBufferAlert::class)->check($s->fresh());
+
+        $this->alerter()->shouldHaveReceived('alert')->with('URGENT: Digiflazz balance may run out soon', Mockery::any(), 'Supplier balance')->once();
+        $this->alerter()->shouldHaveReceived('alert')->once();
+        $this->assertNotNull($s->fresh()->low_balance_alerted_at);
+    }
+
+    public function test_a_claim_already_taken_by_another_check_sends_nothing(): void
     {
         $this->at('2026-11-04 09:00');
         $s = $this->supplier(['low_balance_threshold' => '30000000']);
@@ -237,31 +321,31 @@ class SupplierBufferTest extends TestCase
     {
         $this->at('2026-11-04 08:00');
         $s = $this->supplier(['low_balance_threshold' => '30000000']);
-        $this->app->bind('supplier-adapter.digiflazz', fn () => new class implements \App\Services\Supplier\SupplierAdapter
+        $this->app->bind('supplier-adapter.digiflazz', fn () => new class implements SupplierAdapter
         {
-            public function checkBalance(): \App\Services\Supplier\SupplierResponse
+            public function checkBalance(): SupplierResponse
             {
-                return \App\Services\Supplier\SupplierResponse::success(['balance' => 20_000_000]);
+                return SupplierResponse::success(['balance' => 20_000_000]);
             }
 
-            public function listProducts(): \App\Services\Supplier\SupplierResponse
+            public function listProducts(): SupplierResponse
             {
-                return \App\Services\Supplier\SupplierResponse::success([]);
+                return SupplierResponse::success([]);
             }
 
-            public function createOrder(\App\Services\Supplier\SupplierOrderRequest $request): \App\Services\Supplier\SupplierResponse
+            public function createOrder(SupplierOrderRequest $request): SupplierResponse
             {
-                return \App\Services\Supplier\SupplierResponse::success([]);
+                return SupplierResponse::success([]);
             }
 
-            public function checkStatus(\App\Services\Supplier\SupplierStatusCheckRequest $request): \App\Services\Supplier\SupplierResponse
+            public function checkStatus(SupplierStatusCheckRequest $request): SupplierResponse
             {
-                return \App\Services\Supplier\SupplierResponse::success([]);
+                return SupplierResponse::success([]);
             }
 
-            public function validatePlayer(string $playerId, ?string $serverId): \App\Services\Supplier\SupplierResponse
+            public function validatePlayer(string $playerId, ?string $serverId): SupplierResponse
             {
-                return \App\Services\Supplier\SupplierResponse::success([]);
+                return SupplierResponse::success([]);
             }
         });
         // fully configured for the sweep's own gate
@@ -277,7 +361,7 @@ class SupplierBufferTest extends TestCase
         $this->at('2026-11-04 12:00');
         $s = $this->supplier(['low_balance_threshold' => '1000000'], ['balance' => 5_000_000]);
         $this->spend($s, 7_000_000, '2026-11-03 10:00');
-        $this->spend($s, 100_000, '2026-11-04 10:00'); // forecast 7.1M (3–4 Nov) > balance 5M > floor 1M; no TOPUP, so the ledger is not in use
+        $this->spend($s, 100_000, '2026-11-04 10:00'); // 24 hours apart: forecast 7M > balance 5M > floor 1M; no TOPUP, so the ledger is not in use
 
         $admin = AdminUser::factory()->create(['role' => 'super_admin']);
         $this->actingAs($admin, 'sanctum');
@@ -289,8 +373,8 @@ class SupplierBufferTest extends TestCase
         $this->getJson('/api/dashboard/supplier-buffers')->assertOk()
             ->assertJsonPath('0.supplier_id', $s->id)
             ->assertJsonPath('0.is_short', true)
-            ->assertJsonPath('0.window_days', 2)
-            ->assertJsonPath('0.busiest_from', '2026-11-03')
-            ->assertJsonPath('0.covers_until', '2026-11-05');
+            ->assertJsonPath('0.cover_hours', 24)
+            ->assertJsonPath('0.busiest_from', '2026-11-03T02:00:00+00:00')
+            ->assertJsonPath('0.covers_until', '2026-11-05T04:00:00+00:00');
     }
 }

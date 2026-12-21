@@ -3,6 +3,7 @@
 namespace Tests\Feature\Services\Backup;
 
 use App\Models\AdminUser;
+use App\Models\PlatformSettings;
 use App\Services\Backup\BackupFailureAlerter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -35,6 +36,27 @@ class BackupFailureAlerterTest extends TestCase
         Http::assertSent(fn ($request) => $request['to'] === ['active-one@example.com']);
         Http::assertSent(fn ($request) => $request['to'] === ['active-two@example.com']);
         Http::assertNotSent(fn ($request) => $request['to'] === ['inactive@example.com']);
+    }
+
+    /** ADR-039 2026-12-20 addendum: Settings → Platform "Alert emails" replaces every admin. */
+    public function test_alerts_only_the_configured_alert_emails_when_set(): void
+    {
+        Http::fake(['api.resend.com/*' => Http::response(['success' => true], 200)]);
+        AdminUser::factory()->create(['email' => 'other-admin@example.com', 'is_active' => true]);
+        PlatformSettings::current()->update(['ops_alert_emails' => ['founder@example.com']]);
+
+        app(BackupFailureAlerter::class)->alert('Backup run failed', 'something broke');
+
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($request) => $request['to'] === ['founder@example.com']);
+    }
+
+    public function test_an_empty_alert_list_falls_back_to_every_active_admin(): void
+    {
+        AdminUser::factory()->create(['email' => 'active-one@example.com', 'is_active' => true]);
+        PlatformSettings::current()->update(['ops_alert_emails' => null]);
+
+        $this->assertSame(['active-one@example.com'], BackupFailureAlerter::recipients());
     }
 
     public function test_one_recipients_send_failure_does_not_block_the_others(): void

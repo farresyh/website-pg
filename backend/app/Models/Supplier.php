@@ -3,8 +3,8 @@
 namespace App\Models;
 
 use App\Jobs\CheckSupplierBufferJob;
-use Illuminate\Database\Eloquent\Builder;
 use App\Services\Supplier\SupplierConfigSchema;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -47,6 +47,7 @@ class Supplier extends Model
         'last_price_sync_at',
         'price_sync_alerted_at',
         'low_balance_alerted_at',
+        'low_balance_urgent_alerted_at',
         'balance_checked_at',
         'drift_alerted_at',
     ];
@@ -68,6 +69,7 @@ class Supplier extends Model
         'last_price_sync_at' => 'datetime',
         'price_sync_alerted_at' => 'datetime',
         'low_balance_alerted_at' => 'datetime',
+        'low_balance_urgent_alerted_at' => 'datetime',
         'balance_checked_at' => 'datetime',
         'drift_alerted_at' => 'datetime',
     ];

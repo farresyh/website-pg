@@ -65,11 +65,14 @@ return [
             'replace_placeholders' => true,
         ],
 
+        // ADR-156 decision 3: production keeps 90 days (`LOG_STACK=daily`).
+        // Own folder: Forge's logrotate takes `storage/logs/*.log` weekly,
+        // two copies, and would rotate these files a second time.
         'daily' => [
             'driver' => 'daily',
-            'path' => storage_path('logs/laravel.log'),
+            'path' => storage_path('logs/daily/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
-            'days' => env('LOG_DAILY_DAYS', 14),
+            'days' => env('LOG_DAILY_DAYS', 90),
             'replace_placeholders' => true,
         ],
 

@@ -3,6 +3,7 @@
 namespace App\Services\Backup;
 
 use App\Models\AdminUser;
+use App\Models\PlatformSettings;
 use App\Services\Mail\MailSendException;
 use App\Services\Mail\TransactionalMailer;
 use Illuminate\Support\Facades\Log;
@@ -24,6 +25,10 @@ use Illuminate\Support\Facades\Log;
  * reaching an inbox. The old `App\Mail\BackupFailedMail` Mailable +
  * its blade view were deleted with this change — this was their only
  * caller, confirmed via a repo-wide grep before removing them.
+ *
+ * ADR-039 2026-12-20 addendum: every ops alert goes to Settings → Platform
+ * "Alert emails"; while that list is empty, to every active admin, so an
+ * alert is never sent to nobody.
  */
 class BackupFailureAlerter
 {
@@ -37,7 +42,7 @@ class BackupFailureAlerter
     {
         Log::critical("[{$area}] {$context}: {$message}");
 
-        $recipients = AdminUser::query()->where('is_active', true)->pluck('email');
+        $recipients = self::recipients();
 
         foreach ($recipients as $email) {
             try {
@@ -60,5 +65,13 @@ class BackupFailureAlerter
                 Log::critical("[{$area}] failed to send failure alert to {$email}: {$e->getMessage()}");
             }
         }
+    }
+
+    /** @return list<string> */
+    public static function recipients(): array
+    {
+        $configured = PlatformSettings::current()->ops_alert_emails ?? [];
+
+        return $configured !== [] ? array_values($configured) : AdminUser::query()->where('is_active', true)->pluck('email')->all();
     }
 }

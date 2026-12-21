@@ -18,6 +18,7 @@ import FooterSettingsSection from "@/components/settings/FooterSettingsSection";
 import CompanyDetailsSection from "@/components/settings/CompanyDetailsSection";
 import PlatformSettingsSection from "@/components/settings/PlatformSettingsSection";
 import CustomerLoginPolicySection from "@/components/settings/CustomerLoginPolicySection";
+import AlertEmailsSection from "@/components/settings/AlertEmailsSection";
 import PurchaseBalanceSection from "@/components/settings/PurchaseBalanceSection";
 import ResellerInactivitySection from "@/components/settings/ResellerInactivitySection";
 import BulkMarkupSection from "@/components/settings/BulkMarkupSection";
@@ -95,6 +96,7 @@ export default function SettingsPage() {
               <StoreBrandingSection branding={data.branding} onSaved={saved} />
               <FooterSettingsSection footer={data.footer} storeName={data.branding.store_name} onSaved={saved} />
               <CompanyDetailsSection platform={data.platform} onSaved={saved} />
+              <AlertEmailsSection platform={data.platform} onSaved={saved} />
             </div>
           </TabsPanel>
           <TabsPanel value="customers">

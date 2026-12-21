@@ -6,6 +6,7 @@ use App\Events\OrderStatusUpdated;
 use App\Listeners\Backup\LogAndAlertBackupFailure;
 use App\Listeners\Broadcasting\LogFailedBroadcastJob;
 use App\Listeners\Horizon\AlertOnLongQueueWait;
+use App\Listeners\Logging\AddRequestLogContext;
 use App\Listeners\Reseller\DispatchResellerOrderWebhook;
 use App\Listeners\Reseller\SendResellerBotOrderNotification;
 use App\Listeners\Scheduling\RecordScheduledTaskHeartbeat;
@@ -79,6 +80,7 @@ use Illuminate\Console\Events\ScheduledTaskFailed;
 use Illuminate\Console\Events\ScheduledTaskFinished;
 use Illuminate\Http\Request;
 use Illuminate\Queue\Events\JobFailed;
+use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
@@ -598,6 +600,9 @@ class AppServiceProvider extends ServiceProvider
         BackupRun::observe(BackupRunObserver::class);
         AffiliateSubscription::observe(AffiliateSubscriptionObserver::class);
         AffiliateMembershipTier::observe(AffiliateMembershipTierObserver::class);
+
+        // ADR-156 decision 1: ip, method and route pattern on every request's log lines.
+        Event::listen(RouteMatched::class, [AddRequestLogContext::class, 'handle']);
 
         // ADR-122 — per-task scheduler heartbeat, read by /api/health.
         Event::listen(ScheduledTaskFinished::class, [RecordScheduledTaskHeartbeat::class, 'handleFinished']);

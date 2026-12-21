@@ -1,10 +1,10 @@
 "use client";
 
 /**
- * Balance — what we hold at each supplier, whether it lasts until a top-up
- * started today would land (ADR-115 2026-11-05 addendum: the busiest window
- * of the last 60 Malaysia days, through Monday from Thursday, never below the
- * admin's floor), and what every Reseller has prepaid. Supplier balances are
+ * Balance — what we hold at each supplier, whether it covers its busiest 24
+ * hours of the last 60 days (ADR-115 2026-12-20 addendum: per clock hour,
+ * never below the admin's floor, an urgent level below the busiest 6 hours),
+ * and what every Reseller has prepaid. Supplier balances are
  * in their own currency; Reseller wallets are MYR sen — never added together.
  * Layout follows Campaigns/Reports: header, KPI cards, ReportCards.
  * The buffer figures are SupplierBufferService's; no calculation here.
@@ -33,9 +33,9 @@ function formatChecked(iso: string | null): string {
   return new Date(iso).toLocaleString("en-MY", { timeZone: MALAYSIA, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
-/** A Malaysia calendar day (Y-m-d) as "Mon 10 Nov". */
-function formatDay(ymd: string): string {
-  return new Date(`${ymd}T12:00:00+08:00`).toLocaleDateString("en-MY", { timeZone: MALAYSIA, weekday: "short", day: "numeric", month: "short" });
+/** An instant as Malaysia time, "Mon 10 Nov, 14:00". */
+function formatHour(iso: string): string {
+  return new Date(iso).toLocaleString("en-MY", { timeZone: MALAYSIA, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
 function BufferCards({ buffer }: { buffer: SupplierBuffer }) {
@@ -45,27 +45,30 @@ function BufferCards({ buffer }: { buffer: SupplierBuffer }) {
   });
   const balance = amount(buffer.balance, buffer.balance_myr);
   const required = amount(buffer.required, buffer.required_myr);
-  const until = formatDay(buffer.covers_until);
+  const urgent = amount(buffer.urgent, buffer.urgent_myr);
   const byFloor = buffer.floor !== null && buffer.required <= buffer.floor;
-  const window =
-    buffer.busiest_from && buffer.busiest_to
-      ? `busiest ${buffer.window_days} days of the last 60: ${formatDay(buffer.busiest_from)} – ${formatDay(buffer.busiest_to)}, ${formatSupplierBalance(buffer.forecast, buffer.currency)}`
-      : `no spend in the last 60 days`;
+  const window = buffer.busiest_from
+    ? `busiest ${buffer.cover_hours} hours of the last 60 days (from ${formatHour(buffer.busiest_from)}), ${formatSupplierBalance(buffer.forecast, buffer.currency)}`
+    : "no spend in the last 60 days";
+  const status = buffer.is_urgent ? "Urgent" : buffer.is_short ? "Top up now" : "Enough";
 
   return (
     <ReportCard
       title={buffer.name}
-      subtitle={`Must last until the end of ${until}, when a top-up started today would land.`}
-      actions={<Tag severity={buffer.is_short ? "warn" : "success"}>{buffer.is_short ? "Top up now" : "Enough"}</Tag>}
+      subtitle={`Must cover the busiest ${buffer.cover_hours} hours seen in the last 60 days, the time a top-up may take to reach you.`}
+      actions={<Tag severity={buffer.is_urgent ? "danger" : buffer.is_short ? "warn" : "success"}>{status}</Tag>}
     >
       {buffer.is_short && (
-        <p className="mb-4 rounded-lg bg-warning-surface px-4 py-3 text-sm text-warning-ink">
-          The balance is below what the next {buffer.window_days} days may need. Top up now; an email has gone to every admin (at most one a day).
+        <p className={`mb-4 rounded-lg px-4 py-3 text-sm ${buffer.is_urgent ? "bg-danger-surface text-danger-ink" : "bg-warning-surface text-warning-ink"}`}>
+          {buffer.is_urgent
+            ? `The balance is below what the busiest ${buffer.urgent_hours} hours spent: a busy stretch could empty it. Top up now.`
+            : `The balance is below what the busiest ${buffer.cover_hours} hours spent. Top up now.`}{" "}
+          One email per shortage, one more at the urgent level; none again until a top-up brings it back.
         </p>
       )}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <KpiCard lead label="Balance" value={balance.value} sub={[balance.myr, "lower of polled and ledger"].filter(Boolean).join(" · ")} />
-        <KpiCard lead label={`Needed until ${until}`} value={required.value} sub={[required.myr, byFloor ? "your floor" : "busiest window"].filter(Boolean).join(" · ")} />
+        <KpiCard lead label={`Needed for ${buffer.cover_hours} hours`} value={required.value} sub={[required.myr, byFloor ? "your floor" : "busiest window"].filter(Boolean).join(" · ")} />
         <KpiCard
           label={buffer.is_short ? "Short by" : "Headroom"}
           value={formatSupplierBalance(Math.abs(buffer.balance - buffer.required), buffer.currency)}
@@ -74,7 +77,8 @@ function BufferCards({ buffer }: { buffer: SupplierBuffer }) {
       </div>
       <p className="mt-4 text-theme-xs text-ink-muted">
         How it is worked out: the higher of your floor ({buffer.floor === null ? "not set" : formatSupplierBalance(buffer.floor, buffer.currency)}) and the {window}
-        {buffer.margin_pct > 0 ? `, plus ${buffer.margin_pct}%` : ""}. From Thursday the window runs through Monday. Floor, lead time and margin:{" "}
+        {buffer.margin_pct > 0 ? `, plus ${buffer.margin_pct}%` : ""}; refunded orders are left out. Urgent below {urgent.value}
+        {urgent.myr ? ` (${urgent.myr})` : ""}, the busiest {buffer.urgent_hours} hours. Floor, hours and margin:{" "}
         <Link href="/middleware/suppliers" className="underline">
           Middleware → Suppliers
         </Link>

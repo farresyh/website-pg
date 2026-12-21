@@ -1,6 +1,6 @@
 # ADR-004 (D4): No cash refunds, ever
 
-> **Standing (2026-11-12):** In force. The 2026-10-22 revision (refund to the original payment method, PRD §16 item 129) was withdrawn by the founder on 2026-11-01: storefront orders stay voucher-only. The 2026-11-12 addendum lets a super_admin pay a failed-order voucher's balance out by bank transfer, as a way of closing the voucher, and stops revoke from touching a customer's own money. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-21):** In force. The 2026-12-21 addendum publishes a refund to the original payment method as the customer's choice (CHIP's condition), handled by hand through `refundInCash()` with no system change; the voucher stays the only compensation record. The 2026-11-12 addendum lets a super_admin pay a failed-order voucher's balance out, and stops revoke from touching a customer's own money. The 2026-10-22 revision was withdrawn on 2026-11-01. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted — 2026-07-23
 
@@ -41,3 +41,17 @@
 **VC-FO21NVDK.** It stays as history (the founder's rule for small leftovers from since-fixed code). The RM6.54 is November 2026 breakage. If the customer asks, an admin issues a new voucher for RM6.54 with the reason "replaces VC-FO21NVDK, revoked by mistake". Its admin-issued cost then offsets the breakage.
 
 **Consequence to track.** A late supplier Success that arrives after the transfer leaves the customer with the item and the cash, and the cash cannot be recovered. Accepted: the refund screen shows the supplier's last response and the admin checks the supplier before paying (0 of 14 compensated orders had a late result on 2026-11-12). A transfer made on the last day of a month and recorded on the 1st is refused, the same as a closure. Its one-day difference is written in that month's close note.
+
+### 2026-12-21 addendum — the published policy offers a refund to the original payment method; the system stays as it is
+
+**Context.** CHIP's reply to our application for more payment methods (received 2026-12-21) asks for two things before its review continues: every storefront brand declared on its merchant portal (only PekanGame is), and a Refund Policy on every storefront saying that (a) a card payment, Google Pay included, is refunded only to the original card, and (b) an FPX or DuitNow QR customer may choose a refund to the original payment method, with a store voucher as an optional alternative. The published policy (one template for every brand, `refund_policy_content` on the primary brand, Settings → Store) says "We do not refund payments to the original payment method for storefront orders." The 2026-11-01 addendum withdrew the last such wording once CHIP had approved FPX and DuitNow QR.
+
+**Decision (founder, 2026-12-21).**
+1. **The published policy follows CHIP's wording, for good.** A customer whose order cannot be delivered may choose a refund to the original payment method or a store voucher; a card payment is refunded only to the original card. Unlike the 2026-10-22 wording, this is not withdrawn after CHIP approves.
+2. **No system change.** The voucher stays the only compensation record (2026-11-12 addendum, decision 1): it is issued as today. When a customer asks for the refund instead, a super_admin pays the voucher's remaining balance back through the gateway's own dashboard refund or a bank transfer to the payer, then closes the voucher with `VoucherService::refundInCash()` (gateway or bank, reference and proof as the record). Accounting is unchanged: it is the same cash-out row.
+3. **Foreign-currency orders stay voucher-only.** A foreign voucher is never refunded in cash (ADR-154 2026-12-15 PR 5 addendum) and CHIP takes no SGD or PHP; the policy's Singapore and Philippines section says so, without the "pay out by bank transfer" sentence the code does not allow.
+4. **Trigger to build a refund-to-method flow** (gateway refund API, a customer choice at the order page): refunds by hand become frequent enough to cost real admin time, or a gateway refund cannot be recorded through `refundInCash()`'s fields.
+
+**Rationale.** Cash refunds are rare: production on 2026-12-21 has 50 order vouchers all time (36 since 2026-11-12, about six a week) and one cash refund (2026-11-20). A manual path that already exists and already balances the books covers the promise. Building gateway refund APIs for four gateways now would be work with no measured need. The figure was measured while the policy offered no refund; once it does, more customers may ask, which is what the trigger in decision 4 watches.
+
+**Consequence to track.** The promise is now public: a refund request must be answered within the time the policy states, by hand. `refundInCash()`'s refusals (a reserved redemption, a late supplier result, a foreign voucher) still apply; a refused case is settled with the customer by the admin.

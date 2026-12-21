@@ -125,10 +125,10 @@ export interface DashboardHealth {
 
 
 /**
- * ADR-115 2026-11-05 addendum: what a supplier must hold to last until a
- * top-up started today lands. Mirrors SupplierBuffer::toArray(); amounts in
- * the supplier's own currency, `*_myr` at the landed rate; dates are
- * Malaysia calendar days (Y-m-d).
+ * ADR-115 2026-12-20 addendum: what a supplier must hold to cover its busiest
+ * `cover_hours` (default 24) of the last 60 days, and the urgent level (its
+ * busiest `urgent_hours`). Mirrors SupplierBuffer::toArray(); amounts in the
+ * supplier's own currency, `*_myr` at the landed rate; times are ISO instants.
  */
 export interface SupplierBuffer {
   supplier_id: number;
@@ -139,13 +139,17 @@ export interface SupplierBuffer {
   forecast: number;
   margin_pct: number;
   required: number;
-  window_days: number;
+  urgent: number;
+  cover_hours: number;
+  urgent_hours: number;
   covers_until: string;
   busiest_from: string | null;
   busiest_to: string | null;
   balance_myr: number | null;
   required_myr: number | null;
+  urgent_myr: number | null;
   is_short: boolean;
+  is_urgent: boolean;
 }
 
 /** Only watched suppliers: an active API supplier with a floor or some spend. */

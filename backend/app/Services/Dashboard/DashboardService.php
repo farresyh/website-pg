@@ -98,9 +98,9 @@ final class DashboardService
                 cooldownSeconds: $breakerConfig['cooldown_seconds'],
             );
 
-            // ADR-115 2026-11-05 addendum, decision 8: the same rule the
-            // email and /admin/balance read — below the higher of the floor
-            // and the busiest-window forecast. Not watched = never low.
+            // ADR-115 (2026-12-20 addendum): the same rule the email and
+            // /admin/balance read — below the higher of the floor and the
+            // busiest-24-hours forecast. Not watched = never low.
             $balance = $supplier->displayBalance();
             $lowBalance = $supplier->is_active && ($this->buffers->assess($supplier)?->isShort() ?? false);
 
