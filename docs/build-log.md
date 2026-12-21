@@ -4737,4 +4737,9 @@ Run #109 stopped 450 SKUs in on one HTTP 500 for `pVmM1X`'s seller list. Checked
 
 **Docs.** `backend/AGENTS.md` (the ADR-004 line, and the gateway line still had Touch 'n Go on Curlec and Fiuu off), ADR-004 banner and index row, PRD §14 and §16 item 235.
 
-**Founder, next.** Paste the new policy in Settings → Store, declare the three brands on CHIP's portal, answer CHIP.
+**Done the same day (founder's go-ahead, through the founder's Chrome).**
+- Settings → Store: the Refund Policy published (refund to the original payment method or a voucher; card only to the original card; refund of the voucher's unused balance within 7 working days; SG/PH voucher-only). Terms' refund summary, its SG/PH line and its "cannot be exchanged for cash" line, and About Us's store-credit line aligned with it. Checked live on all four brands through `/api/catalog/legal/*` and each storefront; no "bank transfer" promise is left. Privacy needed no change.
+- CHIP portal → Settings → Brands: OhahaStore, SabiqMarket and PajoStore added (Games, own website, `/refund-policy`, `/privacy`, the shared support number and email, each brand's own logo); all three Pending Approval. PekanGame's brand had its Refund Policy link on `/terms`; now `/refund-policy`.
+- Gotcha: typing "/" in a CHIP portal field moves focus to the brand search box, cutting a typed URL; fill the fields programmatically.
+
+**Open.** The founder answers CHIP's email; CHIP approves the brands and decides on the methods.
