@@ -4776,3 +4776,11 @@ Run #109 stopped 450 SKUs in on one HTTP 500 for `pVmM1X`'s seller list. Checked
 **Checks.** `RequestLogContextTest` (a real log line carries ip/method/route; no token in Context) and `RejectionLogTest::test_a_rejection_is_never_reported_as_an_exception` were red before the change, green after; full backend suite; `composer audit` clean.
 
 **After release (founder, a production write):** add `LOG_STACK=daily` to `/home/forge/api.pekangame.space/.env`, then `php artisan config:cache` in `current/backend`.
+
+## 2026-12-21 — Release #1154: low-balance alert per hour and "Alert emails", security logging (ADR-156), dependency advisories
+
+`staging`→`main` at the founder's ask; merge `08698654`. Ships #1149 and #1153, docs #1148, #1150, #1151, #1152. Every check on the release PR passed; on `main` every deploy-gating job passed and `docs-check` failed only on §14 naming #1147, which this record fixes.
+
+Prod checks (read-only): the box serves release `86383672` at `0869865`; migration `2026_12_27_100000_add_buffer_urgent_alert_and_ops_alert_emails` ran (batch 116); `AddRequestLogContext` is registered; phpseclib 4.0.5; `/api/health` ok on database, queue, Horizon, scheduler and the PHP code cache.
+
+**After release (founder):** Settings → Store → "Alert emails" = `business@pekangame.com` (MFA); `LOG_STACK=daily` in the site-root `.env`, then `config:cache`; then the box reboot pending since 2026-12-09, planned for 05:00 MYT (the quietest hour: 10 paid orders in 30 days).
