@@ -13,6 +13,7 @@ use App\Models\WalletTopupReceipt;
 use App\Services\Accounting\AccountingFileStore;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
+use App\Services\PartnerApplication\SelfServeActivation;
 use App\Services\Payment\AttemptPaymentOutcome;
 use App\Services\Payment\Charge;
 use App\Services\Reseller\Bot\ResellerBotWalletTopupNotifier;
@@ -43,6 +44,7 @@ final class ResellerWalletService
     public function __construct(
         private readonly LedgerService $ledger,
         private readonly ResellerBotWalletTopupNotifier $botNotifier,
+        private readonly SelfServeActivation $selfServe,
     ) {}
 
     public function balance(Reseller $reseller): int
@@ -356,6 +358,13 @@ final class ResellerWalletService
                 return false;
             }
 
+            // ADR-133 2026-12-23 addendum: a self-serve first top-up takes its application's lock
+            // before the credit, so two first payments of one account queue on that one row
+            // (SelfServeFirstTopupConcurrencyTest found the deadlock when it came after).
+            if ($locked->first_tier_id !== null) {
+                $this->selfServe->lockApplication($locked);
+            }
+
             $this->ledger->credit(
                 LedgerOwnerType::ResellerWallet,
                 $locked->reseller_id,
@@ -366,6 +375,12 @@ final class ResellerWalletService
             );
 
             $locked->update(['status' => WalletTopupAttemptStatus::Paid->value, 'gateway_fee_sen' => $gatewayFeeSen]);
+
+            // ADR-133 2026-12-23 addendum: a self-serve first top-up opens its account, in this
+            // transaction, so the credit and the tier it paid for commit together.
+            if ($locked->first_tier_id !== null) {
+                $this->selfServe->onFirstTopupPaid($locked);
+            }
 
             return true;
         });

@@ -20,6 +20,7 @@ class WalletTopupAttempt extends Model
 
     protected $fillable = [
         'reseller_id',
+        'first_tier_id',
         'reference',
         'amount_sen',
         'total_charged_sen',

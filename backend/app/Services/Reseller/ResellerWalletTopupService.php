@@ -5,6 +5,7 @@ namespace App\Services\Reseller;
 use App\Models\LedgerAccount;
 use App\Models\PaymentMethod;
 use App\Models\Reseller;
+use App\Models\ResellerTier;
 use App\Models\WalletTopupAttempt;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Order\PaymentStatus;
@@ -53,6 +54,11 @@ final class ResellerWalletTopupService
     ) {}
 
     /**
+     * `$firstTier` (ADR-133 2026-12-23 addendum, decisions 5–8): a self-serve account's first
+     * top-up, from the Pay step only. Its amount must be that tier's fixed first amount, and the
+     * attempt remembers the tier, so whichever first payment lands opens the account on the tier
+     * it paid for (`SelfServeActivation`). Refused once a top-up has been paid.
+     *
      * @param  array<string, mixed>  $channelProperties
      */
     public function initiate(
@@ -60,6 +66,7 @@ final class ResellerWalletTopupService
         int $amountSen,
         string $channelCode,
         array $channelProperties,
+        ?ResellerTier $firstTier = null,
     ): WalletTopupAttempt {
         // ADR-142 decision 17: a deactivated account takes no new money, from the portal or the bot.
         // A top-up already paid still credits (completeTopup() never refuses, ADR-131 decision 6).
@@ -72,6 +79,10 @@ final class ResellerWalletTopupService
             throw new NoResellerTierAssignedException(
                 'Your account has no pricing set up yet, so you cannot add balance. Contact PekanGame to set it up.',
             );
+        }
+
+        if ($firstTier !== null && ($firstTier->self_serve_first_topup_sen === null || $amountSen !== $firstTier->self_serve_first_topup_sen)) {
+            throw new InvalidWalletTopupAmountException('The first payment for '.$firstTier->name.' is a fixed amount.');
         }
 
         if ($amountSen < self::MIN_AMOUNT_SEN) {
@@ -96,7 +107,7 @@ final class ResellerWalletTopupService
         // call is made while the wallet account is locked.
         $this->failPendingIfFinal($reseller);
 
-        $attempt = DB::transaction(function () use ($reseller, $amountSen, $totalChargedSen, $channelCode, $paymentMethod) {
+        $attempt = DB::transaction(function () use ($reseller, $amountSen, $totalChargedSen, $channelCode, $paymentMethod, $firstTier) {
             // Lock this reseller's own wallet ledger_accounts row as a
             // pure mutex (it holds no balance itself) — serializes the
             // "is there already a pending attempt" check + insert for
@@ -110,6 +121,11 @@ final class ResellerWalletTopupService
 
             $existingPending = self::livePending($reseller)->first();
 
+            // Under the wallet mutex: a paid top-up already opened the account.
+            if ($firstTier !== null && WalletTopupAttempt::query()->where('reseller_id', $reseller->id)->where('status', WalletTopupAttemptStatus::Paid->value)->exists()) {
+                throw new InvalidWalletTopupAmountException('This account is already open. Add balance from the portal.');
+            }
+
             if ($existingPending !== null) {
                 throw new PendingWalletTopupAlreadyExistsException($existingPending);
             }
@@ -120,6 +136,7 @@ final class ResellerWalletTopupService
 
             return WalletTopupAttempt::query()->create([
                 'reseller_id' => $reseller->id,
+                'first_tier_id' => $firstTier?->id,
                 'reference' => self::generateReference(),
                 'amount_sen' => $amountSen,
                 'total_charged_sen' => $totalChargedSen,

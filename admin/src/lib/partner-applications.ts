@@ -6,7 +6,7 @@ import { apiFetch } from "@/lib/api-client";
  * (`PartnerApplicationService`); this only forwards the admin's choice.
  */
 
-export type ApplicationStatus = "email_pending" | "new" | "invited" | "documents_submitted" | "approved" | "declined";
+export type ApplicationStatus = "email_pending" | "new" | "invited" | "documents_submitted" | "awaiting_payment" | "approved" | "declined";
 export type ApplicantType = "company" | "individual";
 
 export interface ApplicationRow {
@@ -72,6 +72,8 @@ export const STATUS_LABELS: Record<ApplicationStatus, string> = {
   new: "New",
   invited: "Waiting for documents",
   documents_submitted: "Documents submitted",
+  // ADR-133 2026-12-23 addendum: a self-serve applicant pressed Pay; the account opens when the first top-up is paid.
+  awaiting_payment: "Waiting for payment",
   approved: "Approved",
   declined: "Declined",
 };
@@ -81,6 +83,7 @@ export const STATUS_SEVERITY: Record<ApplicationStatus, "secondary" | "warn" | "
   new: "info",
   invited: "warn",
   documents_submitted: "review",
+  awaiting_payment: "warn",
   approved: "success",
   declined: "danger",
 };

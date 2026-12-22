@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Onboarding;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Onboarding\PayStageTwoRequest;
 use App\Http\Requests\Onboarding\SaveStageTwoRequest;
 use App\Http\Requests\Onboarding\StoreStageOneRequest;
 use App\Http\Requests\Onboarding\SubmitStageTwoRequest;
@@ -14,7 +15,13 @@ use App\Models\PlatformSettings;
 use App\Services\PartnerApplication\PartnerApplicationDocuments;
 use App\Services\PartnerApplication\PartnerApplicationNotice;
 use App\Services\PartnerApplication\PartnerApplicationService;
+use App\Services\PartnerApplication\SelfServeSignupService;
+use App\Services\Payment\Chip\FpxBankRedirect;
 use App\Services\PlayerCheck\TurnstileVerifier;
+use App\Services\Reseller\InvalidWalletTopupAmountException;
+use App\Services\Reseller\PendingWalletTopupAlreadyExistsException;
+use App\Services\Reseller\WalletTopupAttemptStatus;
+use App\Services\Reseller\WalletTopupCheckoutFailedException;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -99,6 +106,36 @@ class PartnerApplicationController extends Controller
         return response()->json(['message' => 'Thanks, your documents are submitted. We will review them and email you.']);
     }
 
+    /**
+     * ADR-133 2026-12-23 addendum, decisions 5–7: the self-serve Pay. Answers like the portal's
+     * Add Balance (`WalletController::topup()`): the checkout to open, or why it cannot start.
+     */
+    public function pay(PayStageTwoRequest $request, string $token, SelfServeSignupService $signup): JsonResponse
+    {
+        try {
+            $attempt = $signup->startPayment(
+                $this->resolve($token),
+                (int) $request->validated('reseller_tier_id'),
+                $request->validated('channel_code'),
+                $request->validated('channel_properties') ?? [],
+            );
+        } catch (InvalidWalletTopupAmountException|PendingWalletTopupAlreadyExistsException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        } catch (WalletTopupCheckoutFailedException $e) {
+            return response()->json(['message' => $e->getMessage()], 502);
+        }
+
+        return response()->json([
+            'reference' => $attempt->reference,
+            'checkout_url' => $attempt->status === WalletTopupAttemptStatus::Pending
+                ? FpxBankRedirect::applyToUrl($attempt->checkout_url, $request->validated('fpx_bank_code'))
+                : $attempt->checkout_url,
+            'amount_sen' => $attempt->amount_sen,
+            'total_charged_sen' => $attempt->total_charged_sen,
+            'expires_at' => $attempt->expires_at?->toIso8601String(),
+        ], 201);
+    }
+
     private function resolve(string $token): PartnerApplication
     {
         $application = strlen($token) === 64 ? $this->applications->findByStageTwoToken($token) : null;
@@ -111,6 +148,7 @@ class PartnerApplicationController extends Controller
     private function shape(PartnerApplication $application): array
     {
         return [
+            'status' => $application->status->value,
             'applicant_type' => $application->applicant_type,
             'owner_name' => $application->owner_name,
             'business_name' => $application->business_name,

@@ -22,6 +22,10 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * Price List page (`PublicResellerPriceListController`) — at most 3
  * `true` at once (enforced in Store/UpdateResellerTierRequest, not a DB
  * constraint), display order is the existing `sort_order`.
+ *
+ * ADR-133 2026-12-23 addendum, decision 4: `self_serve_first_topup_sen` is the
+ * fixed first top-up a self-serve sign-up pays to open its account on this
+ * tier; null = not offered at sign-up. Independent of `show_on_price_list`.
  */
 class ResellerTier extends Model
 {
@@ -33,12 +37,14 @@ class ResellerTier extends Model
         'is_active',
         'sort_order',
         'show_on_price_list',
+        'self_serve_first_topup_sen',
     ];
 
     protected $casts = [
         'markup_percent' => 'decimal:2',
         'is_active' => 'boolean',
         'show_on_price_list' => 'boolean',
+        'self_serve_first_topup_sen' => 'integer',
     ];
 
     public function resellers(): HasMany

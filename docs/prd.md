@@ -1436,7 +1436,8 @@ before building.
 234. **Self-serve reseller sign-up** (founder, 2026-12-21). Designed in the
      [ADR-133](./adr/ADR-133-partner-onboarding.md) 2026-12-23 addendum
      (decisions 1–14); not built. Build order, each its own PR, test-first:
-     - [ ] backend: `reseller_tiers.self_serve_first_topup_sen` and its admin form; the application password and the "onboarding" answer on the portal login (one lockout); the computed step; Pay provisions with the tier and starts the first `initiate()`; the paid path moves the application to `approved` and alerts; the tier switch before the first top-up; the concurrency test (decisions 3–8)
+     - [x] PR 1a, the money half: `reseller_tiers.self_serve_first_topup_sen` and its admin field; Pay provisions with the tier and starts the first `initiate()` (amount from the tier, `first_tier_id` on the attempt); the paid path sets the tier that payment bought, moves the application to `approved`, invites and alerts; the tier switch before the first top-up; the two-process race test; Admin → Applications "Waiting for payment" (build-log 2026-12-23). Inert until PR 1b sets `self_serve`
+     - [ ] PR 1b: the application password and the "onboarding" answer on the portal login (one lockout); the computed step; new sign-ups and Invite directly set `self_serve` (decisions 2–3, 13)
      - [ ] the API-key gate on "Documents reviewed", the dormancy variant line, the 30-day close of unpaid self-serve accounts, the derived "onboarding" state in the admin list, rebate broadcasts and counts (decisions 9–11)
      - [ ] the onboarding pages: sign-up with password, sign-in landing on the step, documents, tier and pay with sample prices; the reseller terms page with the two clauses, drafted by Claude and approved by the founder (decisions 2–5, 12)
      - [ ] cleanup once the nine open applications close: delete the `new` screening, `invited` stage-2 link and hand `approve()` paths (decision 13)
