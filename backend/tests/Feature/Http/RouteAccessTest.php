@@ -138,6 +138,7 @@ class RouteAccessTest extends TestCase
             'POST api/webhooks/{gateway}',
             'PUT api/night-market/alerts',
             'PUT api/onboarding/stage-two/{token}',
+            'PUT api/onboarding/stage-two/{token}/password',
         ], $public);
     }
 

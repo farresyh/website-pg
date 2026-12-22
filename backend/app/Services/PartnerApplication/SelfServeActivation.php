@@ -47,7 +47,15 @@ final class SelfServeActivation
 
         $reseller = Reseller::withTrashed()->findOrFail($paid->reseller_id);
         $this->tierChanges->setFirstTier($reseller, $paid->first_tier_id);
+        $user = AffiliateUser::query()->where('owner_type', AccountOwnerType::Reseller->value)->where('owner_id', $reseller->id)->orderBy('id')->first();
+        // Decision 3: the sign-up password becomes the portal login (already a hash, kept as is);
+        // only an applicant without one (Invite directly) gets the set-password email.
+        $passwordMoved = $user !== null && $application->password !== null;
+        if ($passwordMoved) {
+            $user->forceFill(['password' => $application->password])->save();
+        }
         $application->update([
+            'password' => null,
             'status' => Status::Approved,
             'active_email' => null,
             'token_hash' => null,
@@ -55,10 +63,9 @@ final class SelfServeActivation
             'decided_at' => now(),
         ]);
 
-        $user = AffiliateUser::query()->where('owner_type', AccountOwnerType::Reseller->value)->where('owner_id', $reseller->id)->orderBy('id')->first();
         $tierName = $reseller->fresh()->tier?->name ?? 'its tier';
-        DB::afterCommit(function () use ($user, $reseller, $paid, $tierName) {
-            if ($user !== null) {
+        DB::afterCommit(function () use ($user, $passwordMoved, $reseller, $paid, $tierName) {
+            if ($user !== null && ! $passwordMoved) {
                 rescue(
                     fn () => $this->invites->sendInvite($user),
                     fn (Throwable $e) => Log::warning('Self-serve reseller invite failed after payment', ['affiliate_user_id' => $user->id, 'error' => $e->getMessage()]),

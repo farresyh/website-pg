@@ -4825,3 +4825,18 @@ Closes the reboot left open by the security check and release #1154 above.
 **Gotchas.** `SelfServeFirstTopupConcurrencyTest` (two first payments for different tiers, two real processes) deadlocked when the application lock came after the ledger credit; taking it right after the attempt's lock (order attempt → application → reseller) fixed it, four green runs in a row. `PaymentGatewayFactory` is final: bind `payment-gateway.chip` in tests, as `ResellerWalletTopupServiceTest` does.
 
 **Checks.** `SelfServeSignupTest` (11, red before the code, green after), the concurrency test plus the two existing top-up races on MySQL, the related suites (140), the full backend suite; `first_tier_id` has its own index on MySQL (`SHOW INDEX`); admin `tsc` and `eslint` on the changed files. Local dev DB migrated.
+
+## 2026-12-23 — Item 234 PR 1b: sign up with a password, RedX-style sign-in to the onboarding step (ADR-133 2026-12-23 addendum, decisions 1–3, 11, 13)
+
+**What.** Backend only; the pages that use it come in PR 3.
+- `partner_applications.password` (hashed, hidden). A stage-1 sign-up that sends a password is `self_serve`; confirming its email puts it straight at the documents (`invited`, onboarding link emailed), with no screening. Without a password the old screened flow is unchanged.
+- "Invite directly" now creates a `self_serve` application (documents, then Pay); with no password, its owner gets the set-password email once paid.
+- The one portal login, `POST /api/affiliate/login`, first asks `PartnerApplicationService::signInToOnboarding()`: an unpaid self-serve applicant with the right password gets `{onboarding: true, onboarding_token, step}` and never a portal token. A wrong password falls through to the ordinary failure, so both count toward the one 15-minute lockout.
+- `step` (`documents`, `pay`, `payment_pending`; `submit` for the old flow) is computed from what is stored, never a column; `GET /api/onboarding/stage-two/{token}` shows it too.
+- Forgot password before payment emails a fresh onboarding link, never a portal reset; `PUT /api/onboarding/stage-two/{token}/password` sets the new one.
+- At the first paid top-up, `SelfServeActivation` moves the application's hash to the portal login and clears it on the application; the set-password email goes only to an account without one.
+- A self-serve application cannot take the old `submit` to the founder's review.
+
+**Release note.** Invite directly is self-serve from this PR, and the applicant's page has no Pay button until PR 3. Release 1b and PR 3 together, never 1b alone.
+
+**Checks.** `SelfServeLoginTest` (9, red first), the partner/portal-auth/wallet suites (631), the full backend suite; the old-flow tests now say so (`self_serve = false`, an application from before self-serve). Local dev DB migrated.
