@@ -6,8 +6,11 @@ use App\Models\AffiliateUser;
 use App\Models\PartnerApplication;
 use App\Models\Reseller;
 use App\Models\ResellerTier;
+use App\Models\WalletTopupAttempt;
 use App\Services\PartnerApplication\PartnerApplicationStatus as Status;
 use App\Services\Reseller\ResellerProvisioningService;
+use App\Services\Reseller\ResellerTierChangeService;
+use App\Services\Reseller\WalletTopupAttemptStatus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -20,6 +23,9 @@ use Illuminate\Validation\ValidationException;
  *
  *   email_pending ─verify→ new ─send link→ invited ─submit→ documents_submitted ─approve→ approved
  *         Invite directly ───────────────────↗          any open status ─decline→ declined
+ *
+ * Self-serve (ADR-133 2026-12-23 addendum): invited ─Pay→ awaiting_payment ─first paid top-up→ approved
+ * (`submitForPayment()` here, the activation in `SelfServeActivation`).
  */
 final class PartnerApplicationService
 {
@@ -31,6 +37,7 @@ final class PartnerApplicationService
         private readonly PartnerApplicationMailer $mailer,
         private readonly PartnerApplicationDocuments $documents,
         private readonly ResellerProvisioningService $provisioning,
+        private readonly ResellerTierChangeService $tierChanges,
     ) {}
 
     /**
@@ -131,7 +138,7 @@ final class PartnerApplicationService
     {
         return PartnerApplication::query()
             ->where('token_hash', self::hash($token))
-            ->where('status', Status::Invited)
+            ->whereIn('status', [Status::Invited, Status::AwaitingPayment])
             ->where('token_expires_at', '>', now())
             ->first();
     }
@@ -152,29 +159,86 @@ final class PartnerApplicationService
     public function submitStageTwo(PartnerApplication $application): PartnerApplication
     {
         return $this->transition($application, [Status::Invited], function (PartnerApplication $locked) {
-            $errors = [];
-            if (blank($locked->owner_address)) {
-                $errors['owner_address'] = ['Enter your address.'];
-            }
-            if ($locked->isCompany() && blank($locked->business_address)) {
-                $errors['business_address'] = ['Enter your business address.'];
-            }
-            foreach ($this->documents->missingKinds($locked) as $kind) {
-                $errors['documents.'.$kind] = ['This document is required.'];
-            }
-            if ($errors !== []) {
-                throw ValidationException::withMessages($errors);
-            }
+            $this->assertStageTwoComplete($locked);
 
             $locked->update([
                 'status' => Status::DocumentsSubmitted,
-                'stage2_notice_version' => PartnerApplicationNotice::VERSION,
-                'stage2_consented_at' => now(),
-                'submitted_at' => now(),
+                ...self::stageTwoSubmitted(),
                 'token_hash' => null,
                 'token_expires_at' => null,
             ]);
         });
+    }
+
+    /**
+     * ADR-133 2026-12-23 addendum, decisions 6 and 8: the self-serve Pay. The first press submits
+     * the documents and provisions the reseller with the chosen tier (no invite yet; the link stays
+     * live so the applicant can come back to pay); a later press before any payment switches the
+     * tier at once. The caller then starts the first top-up for the returned reseller.
+     */
+    public function submitForPayment(PartnerApplication $application, int $tierId): Reseller
+    {
+        $reseller = null;
+
+        $this->transition($application, [Status::Invited, Status::AwaitingPayment], function (PartnerApplication $locked) use ($tierId, &$reseller) {
+            if (! $locked->self_serve) {
+                throw ValidationException::withMessages(['status' => ['This application is reviewed by our team; we will email you.']]);
+            }
+            $tier = ResellerTier::query()->whereKey($tierId)->where('is_active', true)->whereNotNull('self_serve_first_topup_sen')->first();
+            if ($tier === null) {
+                throw ValidationException::withMessages(['reseller_tier_id' => ['Choose one of the tiers offered.']]);
+            }
+
+            if ($locked->status === Status::AwaitingPayment) {
+                $reseller = $locked->reseller;
+                if (WalletTopupAttempt::query()->where('reseller_id', $reseller->id)->where('status', WalletTopupAttemptStatus::Paid->value)->exists()) {
+                    throw ValidationException::withMessages(['status' => ['Your first payment is in. Sign in to the portal.']]);
+                }
+                $this->tierChanges->setFirstTier($reseller, $tier->id);
+
+                return;
+            }
+
+            $this->assertStageTwoComplete($locked);
+            if (AffiliateUser::query()->whereRaw('LOWER(email) = ?', [$locked->email])->exists()) {
+                throw self::emailInUse();
+            }
+
+            $reseller = $this->provisioning->provision([
+                'business_name' => $locked->business_name ?: $locked->owner_name,
+                'contact_name' => $locked->owner_name,
+                'email' => $locked->email,
+                'phone' => $locked->phone,
+                'reseller_tier_id' => $tier->id,
+            ], sendInvite: false);
+
+            $locked->update(['status' => Status::AwaitingPayment, 'reseller_id' => $reseller->id, ...self::stageTwoSubmitted()]);
+        });
+
+        return $reseller->fresh();
+    }
+
+    private function assertStageTwoComplete(PartnerApplication $application): void
+    {
+        $errors = [];
+        if (blank($application->owner_address)) {
+            $errors['owner_address'] = ['Enter your address.'];
+        }
+        if ($application->isCompany() && blank($application->business_address)) {
+            $errors['business_address'] = ['Enter your business address.'];
+        }
+        foreach ($this->documents->missingKinds($application) as $kind) {
+            $errors['documents.'.$kind] = ['This document is required.'];
+        }
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private static function stageTwoSubmitted(): array
+    {
+        return ['stage2_notice_version' => PartnerApplicationNotice::VERSION, 'stage2_consented_at' => now(), 'submitted_at' => now()];
     }
 
     /** One short email, no reasons, sent once (decision 6). Data is deleted 90 days later. */

@@ -64,6 +64,34 @@ final class ResellerTierChangeService
     }
 
     /**
+     * ADR-133 2026-12-23 addendum, decision 8: a self-serve account's tier before it has
+     * ever been paid for is still its first tier, so a switch is effective at once and
+     * rewrites the initial history row, never a change waiting for the 1st (`change()`).
+     * The caller holds the precondition under its own lock: the Pay step (no paid top-up)
+     * or the first paid top-up's activation (the tier that payment bought).
+     */
+    public function setFirstTier(Reseller $reseller, int $tierId): void
+    {
+        DB::transaction(function () use ($reseller, $tierId) {
+            $locked = Reseller::query()->lockForUpdate()->findOrFail($reseller->id);
+            $this->pending($locked)->delete();
+
+            if ($locked->reseller_tier_id === $tierId) {
+                return;
+            }
+
+            $locked->update(['reseller_tier_id' => $tierId]);
+            $initial = ResellerWalletTierChange::query()->where('reseller_id', $locked->id)->whereNull('from_tier_id')->orderBy('id')->first();
+            if ($initial === null) {
+                $this->recordInitial($locked);
+
+                return;
+            }
+            $initial->update(['to_tier_id' => $tierId, 'effective_on' => now(MalaysiaTime::TIMEZONE)->toDateString(), 'applied_at' => now()]);
+        });
+    }
+
+    /**
      * ADR-139 decision 7: the tier a month is rewarded on — the latest change
      * effective on or before its 1st; for a reseller who joined later in the
      * month (decision 31), its first tier.

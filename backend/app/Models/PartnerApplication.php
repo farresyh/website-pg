@@ -18,7 +18,7 @@ class PartnerApplication extends Model
     public const TYPE_INDIVIDUAL = 'individual';
 
     protected $fillable = [
-        'status', 'source', 'applicant_type',
+        'status', 'source', 'self_serve', 'applicant_type',
         'owner_name', 'business_name', 'email', 'active_email', 'phone',
         'experience', 'monthly_sales_range', 'main_games', 'order_channel', 'heard_from',
         'stage1_notice_version', 'stage1_consented_at', 'email_verified_at',
@@ -32,6 +32,7 @@ class PartnerApplication extends Model
 
     protected $casts = [
         'status' => PartnerApplicationStatus::class,
+        'self_serve' => 'boolean',
         'stage1_consented_at' => 'datetime',
         'email_verified_at' => 'datetime',
         'token_expires_at' => 'datetime',

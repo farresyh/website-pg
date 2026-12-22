@@ -35,17 +35,20 @@ final class ResellerProvisioningService
      * the caller's transaction commits, and a mail failure is logged, never undoes the approval;
      * the admin's "Resend invite" covers it.
      *
+     * `$sendInvite` false (ADR-133 2026-12-23 addendum, decision 6, the self-serve Pay): the login is
+     * made without an invite; the first paid top-up sends it (`SelfServeActivation`).
+     *
      * @param  array{business_name: string, contact_name: string, email: string, phone?: ?string, reseller_tier_id: ?int, notes?: ?string, internal_reason?: ?string}  $details
      */
-    public function provision(array $details, bool $inviteAfterCommit = false): Reseller
+    public function provision(array $details, bool $inviteAfterCommit = false, bool $sendInvite = true): Reseller
     {
         if (($details['reseller_tier_id'] ?? null) === null) {
             throw new InvalidArgumentException('A reseller is provisioned with a tier.');
         }
 
-        return DB::transaction(function () use ($details, $inviteAfterCommit) {
+        return DB::transaction(function () use ($details, $inviteAfterCommit, $sendInvite) {
             $reseller = $this->create($details);
-            $this->addPortalUser($reseller, $details['contact_name'], $details['email'], $inviteAfterCommit);
+            $this->addPortalUser($reseller, $details['contact_name'], $details['email'], $inviteAfterCommit, $sendInvite);
 
             return $reseller;
         });
@@ -55,9 +58,9 @@ final class ResellerProvisioningService
      * A portal login with no password yet, and its set-password invite. The invite is sent inside
      * the transaction on purpose: if the email provider fails, no half-made user is left behind.
      */
-    public function addPortalUser(Reseller $reseller, string $name, string $email, bool $inviteAfterCommit = false): AffiliateUser
+    public function addPortalUser(Reseller $reseller, string $name, string $email, bool $inviteAfterCommit = false, bool $sendInvite = true): AffiliateUser
     {
-        return DB::transaction(function () use ($reseller, $name, $email, $inviteAfterCommit) {
+        return DB::transaction(function () use ($reseller, $name, $email, $inviteAfterCommit, $sendInvite) {
             $user = AffiliateUser::query()->create([
                 'owner_type' => AccountOwnerType::Reseller->value,
                 'owner_id' => $reseller->id,
@@ -66,6 +69,10 @@ final class ResellerProvisioningService
                 'password' => null,
                 'is_active' => true,
             ]);
+
+            if (! $sendInvite) {
+                return $user;
+            }
 
             if ($inviteAfterCommit) {
                 DB::afterCommit(fn () => rescue(
