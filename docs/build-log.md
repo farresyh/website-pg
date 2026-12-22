@@ -4791,3 +4791,19 @@ Prod checks (read-only): the box serves release `86383672` at `0869865`; migrati
 - super_admin #3: the founder set `mfa_required` (checked: 1); MFA setup is forced at the next login.
 - PHP 8.4.28 → 8.4.29 (the 2026-12-17 security release, flagged by Forge), by the founder in the DigitalOcean console: `apt-get install --only-upgrade 'php8.4-*'`, keeping the local `php.ini` and php-fpm logrotate files at each prompt. Checked: CLI and php-fpm on 8.4.29 (fpm restarted 15:29 UTC), `memory_limit` 512M and upload 12M unchanged, `/api/health` ok, catalog 200. needrestart also restarted the supervisor daemons: Horizon at 15:29:53, and OpenWA, whose two sessions were back `ready` by 15:30:38 UTC. Kernel 6.8.0-155 waits for the reboot.
 - Open: the box reboot pending since 2026-12-09 (kernel 6.8.0-155, libc6), planned for 05:00 MYT (the quietest hour: 10 paid orders in 30 days).
+
+## 2026-12-23 — Item 234 PR 1a: self-serve Pay opens a reseller account on the tier it paid for (ADR-133 2026-12-23 addendum)
+
+**What.** The money half of the self-serve sign-up, backend plus two admin fields; no applicant page yet (PR 3) and no application password yet (PR 1b).
+- `reseller_tiers.self_serve_first_topup_sen` (admin tier form, "First top-up at self-serve sign-up (RM)", empty = not offered; validated RM10 to `topup_max_sen`).
+- `POST /api/onboarding/stage-two/{token}/pay` (`PayStageTwoRequest`: consent, tier, channel; no amount). `PartnerApplicationService::submitForPayment()` checks the documents with the same rule as submit (`assertStageTwoComplete()`, extracted), provisions the reseller with the tier and no invite (`provision(..., sendInvite: false)`), and moves the application to the new `awaiting_payment` status; a later press before any payment switches the tier at once (`ResellerTierChangeService::setFirstTier()`, rewriting the initial history row). `SelfServeSignupService` then starts the first top-up through the one `initiate()`, at the tier's amount, with `firstTier`.
+- `wallet_topup_attempts.first_tier_id`: `initiate()` refuses a first top-up whose amount is not that tier's, or once a top-up is paid. In `completeTopup()`, an attempt with `first_tier_id` locks its application **before** the credit, then `SelfServeActivation` (only while the application is `awaiting_payment`) sets the tier that payment bought, moves the application to `approved`, and after commit sends the set-password invite and an "New self-serve reseller" alert to Alert emails.
+- `partner_applications.self_serve` (default false): Pay is refused without it, so the nine open applications finish the old way. Nothing sets it yet (PR 1b).
+- The retention prune now also removes an `awaiting_payment` application whose reseller was closed 90 days ago.
+- Admin → Applications shows "Waiting for payment".
+
+**Why the tier lives on the attempt.** A tier switch in one tab while an S checkout is still payable in another could have bought Tier SS pricing for RM100 (or SSS for RM100 with a late bank payment). The paid attempt now decides the tier, so the amount always matches the tier, and a second, late first payment is credited and changes nothing else.
+
+**Gotchas.** `SelfServeFirstTopupConcurrencyTest` (two first payments for different tiers, two real processes) deadlocked when the application lock came after the ledger credit; taking it right after the attempt's lock (order attempt → application → reseller) fixed it, four green runs in a row. `PaymentGatewayFactory` is final: bind `payment-gateway.chip` in tests, as `ResellerWalletTopupServiceTest` does.
+
+**Checks.** `SelfServeSignupTest` (11, red before the code, green after), the concurrency test plus the two existing top-up races on MySQL, the related suites (140), the full backend suite; `first_tier_id` has its own index on MySQL (`SHOW INDEX`); admin `tsc` and `eslint` on the changed files. Local dev DB migrated.
