@@ -37,6 +37,8 @@ export interface ResellerRow {
   readiness?: Readiness | null;
   /** ADR-133 decision 12: "on_file" = approved from an application still held; "none" = an internal account; "outside_system" = documents collected outside the system. */
   kyc: "on_file" | "none" | "outside_system";
+  /** A self-serve account that pressed Pay and has not paid yet (ADR-133 2026-12-23 addendum). */
+  onboarding: boolean;
   internal_reason: string | null;
   /** ADR-139 decision 7: a change on a reseller with a tier waits for the next 1st (KL). */
   pending_tier_change: { to_tier_id: number; to_tier_name: string | null; effective_on: string } | null;
