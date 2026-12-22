@@ -52,6 +52,8 @@ export interface ResellerTier {
   sort_order: number;
   /** ADR-091: opts this tier into the public Reseller Price List page — at most 3 tiers across the ladder. */
   show_on_price_list: boolean;
+  /** ADR-133 2026-12-23 addendum: the fixed first top-up at self-serve sign-up, in sen; null = not offered. */
+  self_serve_first_topup_sen: number | null;
   resellers_count: number;
 }
 
@@ -151,6 +153,7 @@ export interface ResellerTierValues {
   is_active: boolean;
   sort_order: number;
   show_on_price_list: boolean;
+  self_serve_first_topup_sen: number | null;
 }
 
 export function createResellerTier(values: ResellerTierValues) {

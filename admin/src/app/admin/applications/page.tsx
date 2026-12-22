@@ -49,6 +49,7 @@ const TABS: { value: ApplicationStatus | "all"; label: string }[] = [
   { value: "new", label: "New" },
   { value: "invited", label: "Waiting for documents" },
   { value: "email_pending", label: "Email not confirmed" },
+  { value: "awaiting_payment", label: "Waiting for payment" },
   { value: "approved", label: "Approved" },
   { value: "declined", label: "Declined" },
   { value: "all", label: "All" },

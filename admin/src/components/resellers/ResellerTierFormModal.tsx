@@ -32,6 +32,9 @@ function Fields({ onClose, onSubmit, editing }: Omit<Props, "isOpen">) {
   const [isActive, setIsActive] = useState(editing?.is_active ?? true);
   const [sortOrder, setSortOrder] = useState(String(editing?.sort_order ?? 0));
   const [showOnPriceList, setShowOnPriceList] = useState(editing?.show_on_price_list ?? false);
+  const [firstTopup, setFirstTopup] = useState(
+    editing?.self_serve_first_topup_sen != null ? String(editing.self_serve_first_topup_sen / 100) : "",
+  );
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -43,6 +46,10 @@ function Fields({ onClose, onSubmit, editing }: Omit<Props, "isOpen">) {
     const sort = parseInt(sortOrder, 10);
 
     if (!editing && (!Number.isFinite(markupPct) || markupPct < 0)) return setError("Enter a valid markup %.");
+    const firstTopupRm = firstTopup.trim() === "" ? null : Number(firstTopup);
+    if (firstTopupRm !== null && (!Number.isFinite(firstTopupRm) || firstTopupRm <= 0)) {
+      return setError("Enter the first top-up in RM, or leave it empty.");
+    }
 
     setSubmitting(true);
     try {
@@ -53,6 +60,7 @@ function Fields({ onClose, onSubmit, editing }: Omit<Props, "isOpen">) {
         is_active: isActive,
         sort_order: Number.isFinite(sort) ? sort : 0,
         show_on_price_list: showOnPriceList,
+        self_serve_first_topup_sen: firstTopupRm === null ? null : Math.round(firstTopupRm * 100),
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
@@ -104,6 +112,13 @@ function Fields({ onClose, onSubmit, editing }: Omit<Props, "isOpen">) {
         <p className="-mt-2 text-theme-xs text-ink-muted">
           Up to 3 tiers can be shown at once. Column order follows Sort order above.
         </p>
+        <div>
+          <Label htmlFor="tier_first_topup">First top-up at self-serve sign-up (RM)</Label>
+          <Input id="tier_first_topup" inputMode="decimal" value={firstTopup} onChange={(e) => setFirstTopup(e.target.value)} placeholder="Not offered" />
+          <p className="mt-1 text-theme-xs text-ink-muted">
+            A new reseller can choose this tier at sign-up by paying this amount, all of it Purchase Balance. Leave empty to keep the tier admin-assigned only.
+          </p>
+        </div>
 
         <div className="flex items-center justify-end gap-3 pt-2">
           <Button type="button" variant="outlined" onClick={onClose} disabled={submitting}>
