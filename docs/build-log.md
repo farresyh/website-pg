@@ -4792,6 +4792,24 @@ Prod checks (read-only): the box serves release `86383672` at `0869865`; migrati
 - PHP 8.4.28 → 8.4.29 (the 2026-12-17 security release, flagged by Forge), by the founder in the DigitalOcean console: `apt-get install --only-upgrade 'php8.4-*'`, keeping the local `php.ini` and php-fpm logrotate files at each prompt. Checked: CLI and php-fpm on 8.4.29 (fpm restarted 15:29 UTC), `memory_limit` 512M and upload 12M unchanged, `/api/health` ok, catalog 200. needrestart also restarted the supervisor daemons: Horizon at 15:29:53, and OpenWA, whose two sessions were back `ready` by 15:30:38 UTC. Kernel 6.8.0-155 waits for the reboot.
 - Open: the box reboot pending since 2026-12-09 (kernel 6.8.0-155, libc6), planned for 05:00 MYT (the quietest hour: 10 paid orders in 30 days).
 
+## 2026-12-22 — Box reboot for kernel 6.8.0-155: after-reboot checks
+
+The reboot scheduled on 2026-12-21 (`shutdown -r` at 21:00 UTC, 05:00 MYT) ran. Checked read-only on the box and on prod at about 15:56 UTC:
+
+- **Kernel and boot:** `uname -r` = `6.8.0-155-generic`; boot at 2026-12-21 21:00:34 UTC (`last -x reboot`: the previous boot was 6.8.0-151 on 2026-11-20); `/var/run/reboot-required` is gone.
+- **Services:** nginx, php8.4-fpm, redis-server and supervisor active; `horizon:status` running; Horizon, Reverb, Pulse and OpenWA (`node dist/main`) under supervisor. Memory 1.4 GB available of 3.9 GB, disk 18%.
+- **Health:** `/api/health` 200; `/api/health/whatsapp` ok, `reseller-bot` and `customer-support` both `ready`.
+- **Log:** the only errors around the reboot are 329 `Connection refused [tcp://127.0.0.1:6379]` from 21:00:04 to 21:00:28 UTC, while the box shut down (Redis stopped before PHP). None after boot. The scheduler logged at 01:00, 02:00 and 03:00 UTC (accounting, reseller inactivity). `failed_jobs` since boot: 0.
+- **Orders:** no order was paid from 20:50 UTC until 01:20 UTC, so the reboot met no payment. The 15 paid from 01:20 to 07:00 UTC were all delivered, most within a few minutes.
+
+**Not the reboot, noted so the process times are not misread:**
+- php-fpm and supervisord (so every daemon) show a start time of 2026-12-22 06:28 UTC, not boot. Unattended upgrades installed the krb5 libraries at 06:28:11, and needrestart restarted the services that use them. The scheduler and the queue ran before that.
+- Order 3020 (paid 01:34 UTC, combo) waited 2.6 hours for its second leg (delivered 04:12 UTC): a supplier pending, hours after the boot.
+- Order 3065 (paid 12:36 UTC, MLBB Indonesia Weekly Diamond Pass, Digiflazz) was still `delivery_status = pending` at 15:56 UTC: the first seller refused it (rc 55, failover to a sibling package), the next attempt was finalized as failed at 12:53, and the latest reference is pending at Digiflazz (rc 03, last update 14:30 UTC). This is in the normal pending flow, not stuck in our queue; the founder follows it up with the customer.
+- The Fiuu "Payments not settled" CRITICAL at 01:00 UTC (33 payments) is expected until item 232 PR B (`FiuuPayoutSource`) ships.
+
+Closes the reboot left open by the security check and release #1154 above.
+
 ## 2026-12-23 — Item 234 PR 1a: self-serve Pay opens a reseller account on the tier it paid for (ADR-133 2026-12-23 addendum)
 
 **What.** The money half of the self-serve sign-up, backend plus two admin fields; no applicant page yet (PR 3) and no application password yet (PR 1b).
