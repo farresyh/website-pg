@@ -790,7 +790,7 @@ hosts 308-redirect to it since 2026-10-08). `api.`, `admin.`, `reseller.`,
 **Infrastructure:**
 - Backend runs on the `pekangame-prod-lwf` DigitalOcean droplet, with the
   managed MySQL cluster `topup-prod-mysql` (2 GiB since 2026-12-06, ADR-144) in the same DO team (ADR-114).
-- The box waits for a reboot (checked 2026-12-12): unattended upgrades on 2026-12-09 installed a new kernel, and it still runs 6.8.0-151. The founder does it in a patch window (ADR-145 runbook).
+- The box runs kernel 6.8.0-155 since its reboot on 2026-12-21 21:00 UTC (checked 2026-12-22); no reboot is pending.
 - The 4 frontends are on Vercel in `sin1`.
 - Cloudflare sits in front of `api.`.
 
