@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Onboarding;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Onboarding\PayStageTwoRequest;
 use App\Http\Requests\Onboarding\SaveStageTwoRequest;
+use App\Http\Requests\Onboarding\SetOnboardingPasswordRequest;
 use App\Http\Requests\Onboarding\StoreStageOneRequest;
 use App\Http\Requests\Onboarding\SubmitStageTwoRequest;
 use App\Http\Requests\Onboarding\UploadDocumentRequest;
@@ -99,6 +100,14 @@ class PartnerApplicationController extends Controller
         return response()->json($this->shape($application->fresh()));
     }
 
+    /** ADR-133 2026-12-23 addendum, decision 3: the new password from a forgot-password onboarding link. */
+    public function setPassword(SetOnboardingPasswordRequest $request, string $token): JsonResponse
+    {
+        $this->applications->setOnboardingPassword($this->resolve($token), $request->validated('password'));
+
+        return response()->json(['message' => 'Your password is set. Sign in with it to carry on.']);
+    }
+
     public function submit(SubmitStageTwoRequest $request, string $token): JsonResponse
     {
         $this->applications->submitStageTwo($this->resolve($token));
@@ -149,6 +158,7 @@ class PartnerApplicationController extends Controller
     {
         return [
             'status' => $application->status->value,
+            'step' => $this->applications->step($application),
             'applicant_type' => $application->applicant_type,
             'owner_name' => $application->owner_name,
             'business_name' => $application->business_name,
