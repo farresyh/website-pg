@@ -939,7 +939,8 @@ before building.
 - **151** A partner sandbox (test-type reseller API key), its own money-critical ADR. Its trigger (item 146) has fallen.
 - **152** Refresh the admin sandbox (`/middleware/sandbox`) for wallet and combo orders; do it with item 151, which shares `FakeSupplierAdapter`.
 - **228** Pay a Pass with a QR (PayNow, QR Ph) on the Membership page (founder, 2026-12-17; [ADR-154](./adr/ADR-154-multi-region-storefront.md) 2026-12-17 sold-in addendum). Needs an [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) addendum relaxing decision 9 and a grill (money path): `PaymentQr` and its image endpoint serve an order only; a membership attempt needs its own QR state, a waiting page reusing `PaymentQrCard`, and a first real PayNow payment. Until then Singapore sells no Pass.
-- **234** Self-serve reseller sign-up: add money and choose a tier, then straight into the portal (founder, 2026-12-21; modelled on a competitor's flow walked through 2026-12-21). Reworks [ADR-133](./adr/ADR-133-partner-onboarding.md)'s manual screening; touches the wallet top-up seam, so it needs an ADR-133 addendum, a grill and a code trace. After item 232. Details below.
+- **234** Self-serve reseller sign-up ([ADR-133](./adr/ADR-133-partner-onboarding.md) 2026-12-23 addendum, grilled Q1–Q24 and stress-tested; founder, 2026-12-21): sign up with a password, documents, choose a tier and pay its fixed first top-up (S RM100, SS RM300, SSS RM500, all balance), then straight into the portal; no hand approval; an unfinished sign-up signs in and lands on its step. Designed, not built; after item 232. Details below.
+- **236** Portal MFA for affiliates and resellers (founder, 2026-12-23, left out of item 234; descoped with [ADR-059](./adr/ADR-059-reseller-portal.md)). Needs its own ADR and grill.
 - **194** Leader and agents on a Telegram bot ([ADR-143](./adr/ADR-143-leader-agent-telegram-bot.md), Proposed, founder, 2026-11-18): a reseller becomes a leader with their own agents (agent balances, leader markup, top-ups paid to the leader). Gated on the founder confirming demand with resellers. Details below.
 
 ## Details
@@ -1432,55 +1433,13 @@ before building.
      - [ ] a Cloudflare WAF skip rule for `/mcp`, `/oauth/*` and `/.well-known/oauth-*` on `api.` (set from the founder's Chrome, rule shown first)
      - [ ] switch on in Admin → Settings → AI agents, connect the Claude app, ask it a question, and check `mcp_calls`
 
-234. **Self-serve reseller sign-up** (founder, 2026-12-21). Not designed;
-     findings and open questions only, for the grill.
-     - **Today ([ADR-133](./adr/ADR-133-partner-onboarding.md)):** stage 1
-       form, the founder screens it, a stage-2 link for documents (the
-       CHIP list, [ADR-131](./adr/ADR-131-chip-activation-conditions.md)
-       condition 4), then approval with a tier. Dormancy
-       ([ADR-142](./adr/ADR-142-reseller-dormancy-auto-deactivation.md))
-       already deactivates a reseller with no transaction for 7 days from
-       approval. Scale on 2026-12-20: six reseller accounts ever; two never
-       ordered (one deactivated for dormancy, one new).
-     - **The founder's ask:** sign up, documents, then **add money and
-       choose a tier** (each tier its own minimum first top-up; the chosen
-       tier holds for the first month; a few sample prices per tier shown
-       on the step), then straight into the portal or API. The minimum top-up
-       stops sign-ups that never order. A sign-up that does not pay within
-       3 days is switched off and has to ask to be switched back on.
-     - **The competitor's flow (walked through 2026-12-21 on a real sign-up,
-       stopped before payment).** Four steps: (1) business name, name,
-       email, WhatsApp, password (10+ characters), terms, Turnstile; an
-       email link valid 24 hours opens a page with a confirm button (the
-       GET alone creates nothing), then the applicant is signed in;
-       (2) one document: the SSM e-Info profile showing the owner (not the
-       certificate), or with no SSM an IC or passport plus a selfie holding
-       it; FPX top-ups must come from the applicant's own account, other
-       names are refunded; (3) add money: RM100 to RM5,000, all of it
-       spendable credit, no joining or monthly fee ("nothing is taken on the
-       1st"; they had a monthly fee before), the method charge shown and
-       paid by the partner (FPX RM1, FPX B2B RM2.50, DuitNow QR 0.9%,
-       USDT 0.5–0.8%, or a manual transfer over WhatsApp); can sign out
-       and pay later, no deadline shown; (4) after the payment clears they
-       **still approve by hand**, usually the same day, then an
-       authenticator app is required at every sign-in. Partner prices are
-       visible only after approval; a failed order is refunded to credit.
-     - **Open for the grill:** (a) approve automatically or by hand after
-       payment, and who checks the documents; (b) cutting the documents to
-       one needs CHIP's written agreement (condition 4), and a payer-name
-       match needs the gateway to return the payer's name; (c) a decline
-       after payment: refund through Close account (ADR-131) or a new path;
-       (d) the tier from month 2: kept until the admin changes it, or by
-       monthly sales from the 1st ([ADR-073](./adr/ADR-073-reseller-wallet.md)
-       tier changes wait for the 1st; [ADR-139](./adr/ADR-139-reseller-milestone-rebate.md)
-       already rewards volume); a tier bought once by one large deposit
-       would otherwise keep its price however little is ordered; (e) the
-       3-day rule: an unpaid application expires (sign up again) or a
-       created account is deactivated (ADR-142's seam with a first-top-up
-       period); (f) sample prices come from the public price list
-       ([ADR-091](./adr/ADR-091-public-reseller-price-list-page.md)), never a
-       `markup_percent`; (g) the portal has no MFA (descoped with
-       ADR-059); whether this item adds it.
+234. **Self-serve reseller sign-up** (founder, 2026-12-21). Designed in the
+     [ADR-133](./adr/ADR-133-partner-onboarding.md) 2026-12-23 addendum
+     (decisions 1–14); not built. Build order, each its own PR, test-first:
+     - [ ] backend: `reseller_tiers.self_serve_first_topup_sen` and its admin form; the application password and the "onboarding" answer on the portal login (one lockout); the computed step; Pay provisions with the tier and starts the first `initiate()`; the paid path moves the application to `approved` and alerts; the tier switch before the first top-up; the concurrency test (decisions 3–8)
+     - [ ] the API-key gate on "Documents reviewed", the dormancy variant line, the 30-day close of unpaid self-serve accounts, the derived "onboarding" state in the admin list, rebate broadcasts and counts (decisions 9–11)
+     - [ ] the onboarding pages: sign-up with password, sign-in landing on the step, documents, tier and pay with sample prices; the reseller terms page with the two clauses, drafted by Claude and approved by the founder (decisions 2–5, 12)
+     - [ ] cleanup once the nine open applications close: delete the `new` screening, `invited` stage-2 link and hand `approve()` paths (decision 13)
 
 ## Recently closed (full detail in `docs/build-log.md` or, before 2026-11-20, `docs/build-log-archive.md`; why in `docs/adr.md`)
 
