@@ -1,4 +1,8 @@
 <x-mail::message>
+@if ($neverPaid ?? false)
+Your first payment hasn't been made yet.
+
+@endif
 @if ($deactivated)
 # Your reseller account has been deactivated
 

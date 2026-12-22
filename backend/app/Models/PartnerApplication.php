@@ -26,6 +26,7 @@ class PartnerApplication extends Model
         'owner_address', 'business_address', 'tax_number',
         'stage2_notice_version', 'stage2_consented_at', 'submitted_at',
         'decided_at', 'decided_by_admin_id', 'reseller_id',
+        'documents_reviewed_at', 'documents_reviewed_by_admin_id',
     ];
 
     protected $hidden = ['token_hash', 'password'];
@@ -40,6 +41,7 @@ class PartnerApplication extends Model
         'stage2_consented_at' => 'datetime',
         'submitted_at' => 'datetime',
         'decided_at' => 'datetime',
+        'documents_reviewed_at' => 'datetime',
     ];
 
     public function documents(): HasMany

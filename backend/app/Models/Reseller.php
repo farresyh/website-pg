@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Services\Auth\AccountOwnerType;
+use App\Services\PartnerApplication\PartnerApplicationStatus;
 use App\Services\Reseller\ResellerDeactivationReason;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -75,6 +77,21 @@ class Reseller extends Model
     public function partnerApplication(): HasOne
     {
         return $this->hasOne(PartnerApplication::class);
+    }
+
+    /**
+     * ADR-133 2026-12-23 addendum, decision 11: a self-serve account that pressed Pay and has not
+     * paid yet. Derived from its application (`awaiting_payment` until the first paid top-up), never
+     * a stored column. Kept out of the rebate broadcasts and counted apart in the admin list.
+     */
+    public function scopeOnboarding(Builder $query): void
+    {
+        $query->whereHas('partnerApplication', fn ($q) => $q->where('status', PartnerApplicationStatus::AwaitingPayment));
+    }
+
+    public function scopeNotOnboarding(Builder $query): void
+    {
+        $query->whereDoesntHave('partnerApplication', fn ($q) => $q->where('status', PartnerApplicationStatus::AwaitingPayment));
     }
 
     /** ADR-074 decision 1: this account's Reseller API credentials. */

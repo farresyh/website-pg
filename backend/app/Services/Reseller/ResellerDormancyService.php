@@ -174,14 +174,15 @@ final class ResellerDormancyService
     {
         $offOn = $anchor->addDays($days)->locale('ms')->translatedFormat('j F Y');
         $balance = 'RM'.ResellerBotReplyFormatter::formatSen($balanceSen);
+        $neverPaid = $this->neverToppedUp($reseller);
 
         $this->tell(
             $reseller,
             ResellerDormancyNotice::WARNING,
             $anchor,
-            "「 AMARAN AKAUN 」\n\nTiada transaksi dalam akaun reseller anda sejak beberapa hari. Akaun akan dinyahaktifkan pada {$offOn} jika tiada order atau tambah baki sebelum itu.\n\nBaki Pembelian anda ({$balance}) kekal selamat.",
+            "「 AMARAN AKAUN 」\n\n".($neverPaid ? "Bayaran pertama anda belum dibuat.\n\n" : '')."Tiada transaksi dalam akaun reseller anda sejak beberapa hari. Akaun akan dinyahaktifkan pada {$offOn} jika tiada order atau tambah baki sebelum itu.\n\nBaki Pembelian anda ({$balance}) kekal selamat.",
             'Your PekanGame reseller account will be deactivated soon',
-            ['offOn' => $anchor->addDays($days)->format('j F Y'), 'days' => $days, 'balance' => $balance, 'deactivated' => false],
+            ['offOn' => $anchor->addDays($days)->format('j F Y'), 'days' => $days, 'balance' => $balance, 'deactivated' => false, 'neverPaid' => $neverPaid],
         );
     }
 
@@ -194,10 +195,17 @@ final class ResellerDormancyService
             $reseller,
             ResellerDormancyNotice::DEACTIVATED,
             $anchor,
-            "「 AKAUN DINYAHAKTIFKAN 」\n\n".($denial?->messageMs ?? '')."\n\nBaki Pembelian anda ({$balance}) kekal selamat.",
+            "「 AKAUN DINYAHAKTIFKAN 」\n\n".(($neverPaid = $this->neverToppedUp($reseller)) ? "Bayaran pertama anda belum dibuat.\n\n" : '').($denial?->messageMs ?? '')."\n\nBaki Pembelian anda ({$balance}) kekal selamat.",
             'Your PekanGame reseller account has been deactivated',
-            ['days' => $days, 'balance' => $balance, 'deactivated' => true, 'wayBack' => $denial?->message ?? ''],
+            ['days' => $days, 'balance' => $balance, 'deactivated' => true, 'wayBack' => $denial?->message ?? '', 'neverPaid' => $neverPaid],
         );
+    }
+
+    /** ADR-133 2026-12-23 addendum, decision 10: the variant line for an account with no top-up ever. */
+    private function neverToppedUp(Reseller $reseller): bool
+    {
+        return ! LedgerEntry::query()->where('owner_type', LedgerOwnerType::ResellerWallet->value)->where('owner_id', $reseller->id)
+            ->where('type', WalletEntryType::Topup->value)->exists();
     }
 
     /**

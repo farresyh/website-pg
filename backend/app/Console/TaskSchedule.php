@@ -88,6 +88,7 @@ class TaskSchedule
         'night-market-weekly-alert',
         'night-market-open-notify',
         'reseller-dormancy',
+        'unpaid-self-serve-close',
         'server-patch-check',
         'digiflazz-seller-optimizer',
         'digiflazz-seller-optimizer-requested',
@@ -237,6 +238,13 @@ class TaskSchedule
         $schedule->command('app:deactivate-dormant-resellers')
             ->dailyAt('02:00')
             ->name('reseller-dormancy')
+            ->withoutOverlapping($overlap);
+
+        // ADR-133 2026-12-23 addendum, decision 10: after the dormancy run, close self-serve
+        // accounts that never paid and have been off for 30 days.
+        $schedule->command('app:close-unpaid-self-serve-resellers')
+            ->dailyAt('02:30')
+            ->name('unpaid-self-serve-close')
             ->withoutOverlapping($overlap);
 
         // ADR-139 decision 7: a tier change takes effect at 00:00 KL on the
