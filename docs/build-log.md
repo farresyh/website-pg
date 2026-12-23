@@ -5028,3 +5028,9 @@ Gotchas in PrimeReact 11.1:
 - `LocaleProvider` sets the global language during render, which React warns about; the language is set in an effect.
 
 Checked in Chromium (desktop and phone size, ms/id/en): pick, type, Escape, outside click, weekday of four months per language.
+
+## 2026-12-24 — PekanClip: new TikTok app icon submitted; status audit of the docs (item 203)
+
+- **TikTok:** the founder submitted a revision of PekanGame Clippers (App ID 7711415671317415957) with the logo v2.1 icon (1024 px PNG); the other fields shown on the draft match the approved submission. TikTok's docs: a change to a Live app needs review, and the draft does not touch the live configuration.
+- **First real connect on production:** clipper 2 (the founder) signed up and connected TikTok with the Production credentials, 2026-12-24 05:39 MYT.
+- **Docs corrected against prod:** PRD §14, §15 and item 203 still said sign-up was blocked, "not launched" and RM2/RM200; ADR-148's header still had App Review and the consent open. H1 and H2 record the date picker and the launch video.
