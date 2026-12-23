@@ -17,14 +17,14 @@ export async function generateMetadata(): Promise<Metadata> {
     page: "/",
     status,
     title: meta.title,
-    description: status ? fill(meta.description, ruleVars(status.rules)) : meta.descriptionPlain,
+    description: status ? fill(meta.description, ruleVars(status.rules, locale)) : meta.descriptionPlain,
   });
 }
 
 export default async function ClipLandingPage() {
   const [locale, status] = await Promise.all([serverLocale(), clipStatus()]);
   const t = dictionary(locale);
-  const vars = status ? ruleVars(status.rules) : null;
+  const vars = status ? ruleVars(status.rules, locale) : null;
   // G7: for AI engines (Google shows FAQ results only for government and health sites). The
   // answers are the visible FAQ text; an answer needing a figure is left out without one.
   const faq = t.landing.faq

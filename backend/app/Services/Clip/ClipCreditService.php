@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
  * ADR-148 PR 5: the one writer of clip money: credits (S9), reversals (decisions 34, 37, T1)
  * and the catch-up on restore or on clearing a hold (S12, C5).
  *
- * A credit is a target, never an increment: `floor(counted_views × rate ÷ 1000) − net credited`,
+ * A credit is a target, never an increment: `worthSen(clip, counted views) − net credited`,
  * capped by the campaign's budget left. Every path takes the same lock order, the campaign's
  * clip-terms row, then the clip, then (for a reversal) the clipper's ledger account (T2, S10),
  * and reads "budget used" only after the terms lock (the REPEATABLE READ gotcha of 2026-11-16).
@@ -94,8 +94,9 @@ final class ClipCreditService
             $clip->forceFill(['missing_checks' => 0, 'counted_views' => max($before, $views)])->save();
 
             // C5: a spike is what THIS check's new views are worth, not what is owed: a clip
-            // capped by a full budget keeps an owed amount that grows without any spike.
-            $growthSen = intdiv($clip->counted_views * $clip->rate_per_1k_sen, 1000) - intdiv($before * $clip->rate_per_1k_sen, 1000);
+            // capped by a full budget keeps an owed amount that grows without any spike. By
+            // worthSen(), so reaching a high minimum counts in full and views past the cap do not (M3).
+            $growthSen = self::worthSen($clip, $clip->counted_views) - self::worthSen($clip, $before);
             $owed = $this->owedSen($clip);
             if ($owed > 0 && $clip->held_at === null) {
                 if ($growthSen > PlatformSettings::current()->clip_spike_hold_sen && ! self::likeRatePasses($views, $likes)) {
@@ -221,10 +222,25 @@ final class ClipCreditService
             && $likes * 10_000 >= $views * PlatformSettings::current()->clip_spike_like_pass_bp;
     }
 
+    /**
+     * What a clip is worth at a view count, on the terms frozen on it at submit (M1, M2): nothing
+     * below its minimum views, then `floor(views × rate ÷ 1000)` from the first view, up to its
+     * cap. The one place a clip's price is computed; 0 means no limit.
+     */
+    public static function worthSen(Clip $clip, ?int $views): int
+    {
+        if ($views === null || $views < $clip->min_views) {
+            return 0;
+        }
+        $sen = intdiv($views * $clip->rate_per_1k_sen, 1000);
+
+        return $clip->max_per_clip_sen > 0 ? min($sen, $clip->max_per_clip_sen) : $sen;
+    }
+
     /** S9: what the clip is owed now, before the budget cap. */
     private function owedSen(Clip $clip): int
     {
-        return intdiv($clip->counted_views * $clip->rate_per_1k_sen, 1000) - $this->netCreditedSen($clip->id);
+        return self::worthSen($clip, $clip->counted_views) - $this->netCreditedSen($clip->id);
     }
 
     private function credit(CampaignClipTerms $terms, Clip $clip, int $owed, string $key, ?int $by = null, ?string $reason = null): void

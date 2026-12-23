@@ -136,7 +136,7 @@ class ClipperPayoutPlanTest extends TestCase
 
     public function test_below_the_malaysian_minimum_waits(): void
     {
-        $this->earningClip(4_000);
+        $this->earningClip(1_999);
         $this->at('2026-11-30 16:10:00');
 
         $this->assertSame('below_min', $this->plan()['skip']);
@@ -181,14 +181,14 @@ class ClipperPayoutPlanTest extends TestCase
     {
         $x = $this->earningClip(6_000);
         app(ClipCreditService::class)->sendToReview($x->id);
-        $this->earningClip(4_000);
+        $this->earningClip(1_500);
         $this->at('2026-11-30 16:10:00');
 
         $list = app(ClipperPayoutService::class)->worklist();
 
         $this->assertSame('2026-12', $list['period']);
         $this->assertSame(1, $list['below_min']['count']);
-        $this->assertSame(10_000, $list['below_min']['balance']);
+        $this->assertSame(7_500, $list['below_min']['balance']);
         $this->assertSame(6_000, $list['below_min']['held_for_review']);
         $this->assertSame([], $list['skipped']);
         $this->assertSame(0, Withdrawal::query()->count());

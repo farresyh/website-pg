@@ -32,7 +32,7 @@ export async function GET(): Promise<Response> {
     "PekanClip is run by PekanGame (https://pekangame.com), operated by LWF Group Sdn. Bhd., Malaysia.",
     "",
     "## Facts",
-    `- Pay: ${fill(t.meta.ogRate, vars)}, set per campaign within a total campaign budget; paid in Malaysian ringgit.`,
+    `- Pay: ${fill(t.meta.ogRate, vars)}, set per campaign within a total campaign budget; a clip usually needs ${vars.minViews} views to be paid and earns up to ${vars.cap}; paid in Malaysian ringgit.`,
     `- Who can join: people aged 18 or over living in Malaysia or Indonesia. Sign-ups are ${status.open ? "open" : "paused for now"}.`,
     "- Platforms: TikTok, posted publicly on the clipper's own connected account. YouTube Shorts is coming soon, once YouTube approves our access.",
     `- Views: read from the platforms' official APIs about every 12 hours for ${rules.tracking_days} days; the highest count read is the one paid.`,

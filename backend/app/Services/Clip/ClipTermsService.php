@@ -31,8 +31,8 @@ final class ClipTermsService
 
     public const MAX_RATE_SEN = 500;
 
-    /** Decisions 4, 5 and 24: what a new campaign's form starts from. */
-    public const DEFAULTS = ['budget_sen' => 20_000, 'rate_per_1k_sen' => 200, 'hashtags' => ['#PekanGame'], 'platforms' => self::PLATFORMS];
+    /** Decisions 4, 5 and 24, 2026-12-24 addendum M5: what a new campaign's form starts from. */
+    public const DEFAULTS = ['budget_sen' => 100_000, 'rate_per_1k_sen' => 100, 'min_views' => 5_000, 'max_per_clip_sen' => 10_000, 'hashtags' => ['#PekanGame'], 'platforms' => self::PLATFORMS];
 
     /**
      * Create or replace the terms. Opening needs the KOL's OK on file (decision 27), a budget
@@ -50,6 +50,12 @@ final class ClipTermsService
             $used = $terms->exists ? $this->usedSen($terms) : 0;
             if ($data['budget_sen'] < $used) {
                 $this->reject('budget_sen', sprintf('The budget cannot go below RM%s, already credited to clippers.', number_format($used / 100, 2)));
+            }
+
+            // M2: a cap below what the minimum views are worth would never pay the rate shown.
+            $atMinimum = intdiv($data['min_views'] * $data['rate_per_1k_sen'], 1000);
+            if ($data['max_per_clip_sen'] > 0 && $data['max_per_clip_sen'] < $atMinimum) {
+                $this->reject('max_per_clip_sen', sprintf('The most a clip can earn cannot be below RM%s, what the minimum views are worth.', number_format($atMinimum / 100, 2)));
             }
 
             if ($data['is_open']) {
@@ -72,6 +78,8 @@ final class ClipTermsService
                 'platforms' => array_values($data['platforms']),
                 'budget_sen' => $data['budget_sen'],
                 'rate_per_1k_sen' => $data['rate_per_1k_sen'],
+                'min_views' => $data['min_views'],
+                'max_per_clip_sen' => $data['max_per_clip_sen'],
                 'is_open' => $data['is_open'],
                 // Decision 30: clips must be posted after the first opening; a later close and reopen keeps it.
                 'opened_at' => $terms->opened_at ?? ($data['is_open'] ? now() : null),

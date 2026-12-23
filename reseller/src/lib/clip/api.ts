@@ -62,6 +62,10 @@ export interface SignUpAnswers {
 export interface ClipRules {
   rate_min_sen: number;
   rate_max_sen: number;
+  /** A new campaign's usual terms (2026-12-24 addendum M5); each campaign shows its own. */
+  default_rate_sen: number;
+  default_min_views: number;
+  default_max_per_clip_sen: number;
   tracking_days: number;
   payout_first_day: number;
   payout_last_day: number;
@@ -210,6 +214,9 @@ export interface CampaignCard {
   hashtags: string[];
   platforms: string[];
   rate_per_1k_sen: number;
+  /** 0 = no minimum, no cap. */
+  min_views: number;
+  max_per_clip_sen: number;
   budget_sen: number;
   budget_left_sen: number;
   budget_used_percent: number;
@@ -232,6 +239,9 @@ export interface ClipRowData {
   submitted_at: string;
   tracking_ends_at: string;
   counted_views: number | null;
+  /** The clip's own limits, frozen at submit; 0 = none. */
+  min_views: number;
+  max_per_clip_sen: number;
   earned_sen: number;
   status: ClipStatus;
   counting_day: number | null;

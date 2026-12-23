@@ -56,7 +56,7 @@ class ClipperSiteApiTest extends TestCase
         $this->assertSame([85, 1_000, 1], [$cards[1]['budget_used_percent'], $cards[1]['budget_left_sen'], $cards[1]['your_clips']]);
         $this->assertNotContains($closed->id, array_column($cards, 'id'));
         // T19: nothing about the KOL fee, sales or profit.
-        $this->assertSame([], array_diff(array_keys($cards[0]), ['id', 'title', 'kol_name', 'cover_image_url', 'hashtags', 'platforms', 'rate_per_1k_sen', 'budget_sen', 'budget_left_sen', 'budget_used_percent', 'status', 'your_clips']));
+        $this->assertSame([], array_diff(array_keys($cards[0]), ['id', 'title', 'kol_name', 'cover_image_url', 'hashtags', 'platforms', 'rate_per_1k_sen', 'min_views', 'max_per_clip_sen', 'budget_sen', 'budget_left_sen', 'budget_used_percent', 'status', 'your_clips']));
     }
 
     public function test_the_landing_page_lists_at_most_four_open_campaigns_without_signing_in(): void
@@ -91,7 +91,7 @@ class ClipperSiteApiTest extends TestCase
         $closed = $this->openCampaign(['is_open' => false]);
         $this->getJson("/api/clipper/campaigns/{$closed->id}")->assertNotFound();
         // Closed, but I have clips there: still reachable from My clips.
-        app(ClipTermsService::class)->save($this->campaign, [...$this->campaign->clipTerms->only(['title', 'kol_name', 'brief', 'source_links', 'hashtags', 'platforms', 'budget_sen', 'rate_per_1k_sen']), 'is_open' => false], AdminUser::factory()->superAdmin()->create());
+        app(ClipTermsService::class)->save($this->campaign, [...$this->campaign->clipTerms->only(['title', 'kol_name', 'brief', 'source_links', 'hashtags', 'platforms', 'min_views', 'max_per_clip_sen', 'budget_sen', 'rate_per_1k_sen']), 'is_open' => false], AdminUser::factory()->superAdmin()->create());
         $this->getJson("/api/clipper/campaigns/{$this->campaign->id}")->assertOk()->assertJsonPath('campaign.status', 'closed');
     }
 
@@ -129,7 +129,7 @@ class ClipperSiteApiTest extends TestCase
             ->assertJsonPath('metrics.earned_this_month_sen', 6_000)
             ->assertJsonPath('metrics.clips_submitted', 1)
             ->assertJsonPath('next_payout.period', '2026-12')
-            ->assertJsonPath('next_payout.min_sen', 5_000)
+            ->assertJsonPath('next_payout.min_sen', 2_000)
             ->assertJsonPath('next_payout.method.bank_account_no', '••••7890')
             ->assertJsonPath('has_connected_account', true)
             ->assertJsonCount(1, 'recent_clips')
@@ -140,7 +140,8 @@ class ClipperSiteApiTest extends TestCase
     {
         $this->getJson('/api/clipper/status')->assertOk()->assertJson(['rules' => [
             'rate_min_sen' => 100, 'rate_max_sen' => 500, 'tracking_days' => 30, 'payout_first_day' => 1, 'payout_last_day' => 7,
-            'payout_min_my_sen' => 5_000, 'payout_min_foreign_sen' => 10_000, 'tt_fee_sen' => 1_468, 'platform_fee' => false,
+            'default_rate_sen' => 100, 'default_min_views' => 5_000, 'default_max_per_clip_sen' => 10_000,
+            'payout_min_my_sen' => 2_000, 'payout_min_foreign_sen' => 10_000, 'tt_fee_sen' => 1_468, 'platform_fee' => false,
             'support_email' => 'business@pekangame.com',
         ]]);
     }

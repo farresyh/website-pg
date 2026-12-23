@@ -4987,3 +4987,14 @@ Every screen shot from the current code on sample data at 1440 and 390 px, besid
 - **Copy for a TikTok-first launch:** the submit form, the first step and the link error no longer name Shorts, My clips lost its platform filter, and the landing's last call no longer says the first campaign is still to open.
 
 Checked in Chromium: no label breaks over two lines from 320 to 1440 px in the three languages, no sideways scroll, a language change on a public and a signed-in page. Sample data, not production.
+
+## 2026-12-24 — PekanClip: minimum views and a cap per clip, RM1 default, RM20 payout minimum (item 203, ADR-148 M1–M10)
+
+The founder's payout terms, stress-tested first (ADR-148 2026-12-24 payout-terms addendum holds the why and the accounting).
+
+- **Backend:** migration `2026_12_29_100000_add_clip_minimum_views_and_cap` adds `min_views` and `max_per_clip_sen` to `campaign_clip_terms` and `clips` (0 = none, every existing row), and moves the stored Malaysian payout minimum from RM50 to RM20 unless an admin had changed it. `ClipCreditService::worthSen()` is the one price of a clip. No accounting code changed: every reader takes the ledger rows.
+- **Admin:** two fields on the clip terms card; the clips table shows "needs 5,000" and "cap reached". **Bug fixed on the way:** `counted_views` is null after a disconnect (C7) but the panel typed it as a number, so the PekanClip clips table would crash on such a clip, and prod's only clip is one.
+- **Site:** calculator (starts at RM1, applies the minimum and the cap, up to 200,000 views), examples, "Get paid for your views" (was "for every view"), "From RM1", a new FAQ, the limits on the campaign page and the submit form, a reason on each clip row, Terms version 3.
+- **Prod, read-only, the same day:** sign-ups are already on, against what §14 and item 203 said; one closed test clipper, one rejected clip, net clip credits RM0.00; the only clip terms are the ended demo's (campaign 13), which keep no limits.
+
+Tests first: four on the credit rule, one on the panel's check, one on the site's calculator. Clip concurrency suite passed on MySQL. Checked in Chromium at 1440 and 390 px on sample data (landing in ms and id, Terms, campaign, clips, overview) and the calculator at 4,000 / 5,000 / 25,000 / 100,000 / 200,000 views. The admin card was type-checked and built, not opened in a browser. Locally `GalleryImageControllerTest::test_store_rejects_a_file_over_the_dimension_limit` runs out of the suite's 512 MB; it is unrelated and left to CI.

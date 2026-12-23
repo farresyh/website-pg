@@ -21,6 +21,8 @@ class CampaignClipTerms extends Model
         'hashtags' => 'array',
         'budget_sen' => 'integer',
         'rate_per_1k_sen' => 'integer',
+        'min_views' => 'integer',
+        'max_per_clip_sen' => 'integer',
         'is_open' => 'boolean',
         'opened_at' => 'datetime',
     ];

@@ -25,6 +25,8 @@ class Clip extends Model
             'campaign_id' => 'integer',
             'clipper_platform_account_id' => 'integer',
             'rate_per_1k_sen' => 'integer',
+            'min_views' => 'integer',
+            'max_per_clip_sen' => 'integer',
             'counted_views' => 'integer',
             'last_checked_at' => 'datetime',
             'missing_checks' => 'integer',

@@ -280,6 +280,17 @@ const CLIP_BADGE: Record<ClipRowData["status"], BadgeKind> = {
   unavailable: "unavailable",
 };
 
+/** A campaign's minimum views and cap per clip, in words; nothing when it has neither. */
+export function ClipLimits({ campaign, className }: { campaign: CampaignCardData; className?: string }) {
+  const { t } = useClip();
+  const c = t.site.campaign;
+  const text = [
+    campaign.min_views > 0 && fill(c.minRule, { n: views(campaign.min_views) }),
+    campaign.max_per_clip_sen > 0 && fill(c.maxRule, { amount: rm(campaign.max_per_clip_sen) }),
+  ].filter(Boolean).join(" ");
+  return text ? <p className={className}>{text}</p> : null;
+}
+
 /**
  * F4: a clip as a row, or a compact card where its container is narrow (mobile, or the campaign
  * page's "Your clips here" column): a container query, not the screen width. Views can be "—" (C7).
@@ -306,6 +317,14 @@ export function ClipRow({
           : clip.status === "unavailable" && clip.unavailable_day
             ? fill(c.goneOnDay, { n: clip.unavailable_day })
             : null;
+  // M7: RM0.00 below the minimum, or an amount that stopped, says why.
+  const live = ["counting", "in_review", "final"].includes(clip.status);
+  const limit =
+    live && clip.counted_views !== null && clip.counted_views < clip.min_views
+      ? fill(c.toMinimum, { n: views(clip.counted_views), min: views(clip.min_views) })
+      : live && clip.max_per_clip_sen > 0 && clip.earned_sen >= clip.max_per_clip_sen
+        ? fill(c.capReached, { amount: rm(clip.max_per_clip_sen) })
+        : null;
 
   return (
     <li className="@container">
@@ -330,6 +349,7 @@ export function ClipRow({
             </span>
             {meta && <span>· {meta}</span>}
           </div>
+          {limit && <p className="mt-1 text-xs font-semibold">{limit}</p>}
           {clip.status === "rejected" && clip.status_reason && (
             <p className="mt-1 text-xs text-pc-danger">{clip.status_reason}</p>
           )}
