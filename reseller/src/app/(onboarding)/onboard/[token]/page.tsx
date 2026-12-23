@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ErrorNote, Panel } from "@/components/composites";
 import NoticeBox from "@/components/application/NoticeBox";
+import PayStep from "@/components/application/PayStep";
 import { Field } from "@/components/storefront/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,11 +24,12 @@ import {
 } from "@/lib/application";
 
 /**
- * ADR-133 decisions 7–8: stage 2, reached only through the link emailed to the applicant. Answers
- * and files are saved as they go, so the applicant can leave and come back until they submit;
- * submitting locks the application and the link stops working.
+ * ADR-133 decisions 7–8: stage 2, reached through the emailed link or, for a self-serve sign-up,
+ * the sign-in (2026-12-23 addendum, decision 3). Answers and files are saved as they go. A
+ * self-serve applicant then chooses a tier and pays (`PayStep`); an old-flow one submits, which
+ * locks the application and the link stops working.
  */
-const LINK_GONE = "This link has expired or was already used. If you still need to send your documents, reply to our email and we will send you a new link.";
+const LINK_GONE = "This link has expired or was already used. If you signed up with a password, sign in again to carry on; otherwise reply to our email and we will send you a new link.";
 
 export default function StageTwoPage() {
   const { token } = useParams<{ token: string }>();
@@ -134,6 +136,7 @@ export default function StageTwoPage() {
   }
 
   const isCompany = application.applicant_type === "company";
+  const selfServe = application.self_serve;
   const fieldError = (key: string) => fieldErrors[key]?.[0];
   const missing = application.required_documents.filter((kind) => !application.documents.some((d) => d.kind === kind));
   const expires = application.expires_at ? new Date(application.expires_at).toLocaleDateString("en-MY", { day: "numeric", month: "long", year: "numeric" }) : null;
@@ -141,10 +144,13 @@ export default function StageTwoPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-[26px] font-[650] leading-8 tracking-[-0.02em] text-ink">Finish your application, {application.owner_name}</h1>
+        <h1 className="text-[26px] font-[650] leading-8 tracking-[-0.02em] text-ink">
+          {selfServe ? "Finish signing up" : "Finish your application"}, {application.owner_name}
+        </h1>
         <p className="mt-2 text-sm text-ink-muted">
           We need your address and a few documents to verify you{isCompany && application.business_name ? ` and ${application.business_name}` : ""}. Your progress is
           saved as you go{expires ? `; this link works until ${expires}` : ""}.
+          {selfServe && " When your documents are in, choose a tier and make your first payment to open your account."}
         </p>
       </div>
 
@@ -235,17 +241,31 @@ export default function StageTwoPage() {
         </div>
       </Panel>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" onClick={submit} disabled={busy !== null || !consent || missing.length > 0}>
-          {busy === "submit" ? "Submitting…" : "Submit application"}
-        </Button>
-        {missing.length > 0 ? (
-          <span className="text-theme-xs text-ink-subtle">Still needed: {missing.map((k) => DOCUMENT_LABELS[k].title).join(", ")}.</span>
+      {selfServe ? (
+        application.step === "documents" ? (
+          <p className="text-theme-xs text-ink-subtle">
+            {missing.length > 0
+              ? `Still needed before you can pay: ${missing.map((k) => DOCUMENT_LABELS[k].title).join(", ")}.`
+              : "Fill in your address and save to carry on."}
+          </p>
         ) : (
-          !consent && <span className="text-theme-xs text-ink-subtle">Tick the privacy box to submit.</span>
-        )}
-      </div>
-      <p className="text-theme-xs text-ink-subtle">After you submit, you can no longer change your answers or documents.</p>
+          <PayStep token={token} application={application} privacyConsent={consent} />
+        )
+      ) : (
+        <>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button type="button" onClick={submit} disabled={busy !== null || !consent || missing.length > 0}>
+            {busy === "submit" ? "Submitting…" : "Submit application"}
+          </Button>
+          {missing.length > 0 ? (
+            <span className="text-theme-xs text-ink-subtle">Still needed: {missing.map((k) => DOCUMENT_LABELS[k].title).join(", ")}.</span>
+          ) : (
+            !consent && <span className="text-theme-xs text-ink-subtle">Tick the privacy box to submit.</span>
+          )}
+        </div>
+        <p className="text-theme-xs text-ink-subtle">After you submit, you can no longer change your answers or documents.</p>
+        </>
+      )}
     </div>
   );
 }

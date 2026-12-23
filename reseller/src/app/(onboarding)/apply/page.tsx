@@ -20,8 +20,9 @@ import {
 } from "@/lib/application";
 
 /**
- * ADR-133 decision 3: stage 1 of the reseller application. No document is asked here; the founder
- * screens these answers first. The email is confirmed by a link before the application counts.
+ * ADR-133 decision 3 and the 2026-12-23 addendum, decision 2: the self-serve sign-up. A password
+ * makes it self-serve: once the email is confirmed the applicant sends documents, chooses a tier
+ * and pays; no screening. The email is confirmed by a link before the application counts.
  */
 const EMPTY = {
   applicant_type: "company" as ApplicantType,
@@ -34,6 +35,8 @@ const EMPTY = {
   main_games: "",
   order_channel: "",
   heard_from: "",
+  password: "",
+  password_confirmation: "",
 };
 
 export default function ApplyPage() {
@@ -55,6 +58,8 @@ export default function ApplyPage() {
   const set = (key: keyof typeof EMPTY, value: string) => setForm((f) => ({ ...f, [key]: value }));
   const isCompany = form.applicant_type === "company";
   const fieldError = (key: string) => fieldErrors[key]?.[0];
+  const passwordMismatch = form.password_confirmation !== "" && form.password !== form.password_confirmation;
+  const passwordOk = form.password.length >= 8 && form.password === form.password_confirmation;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -99,8 +104,8 @@ export default function ApplyPage() {
       <Panel title="Check your email">
         <div className="space-y-3 p-5 text-sm text-ink-muted">
           <p>
-            We sent a link to <b className="font-semibold text-ink">{sentTo}</b>. Open it within 24 hours to confirm your email; your
-            application reaches us only after that.
+            We sent a link to <b className="font-semibold text-ink">{sentTo}</b>. Open it within 24 hours to confirm your email; then
+            you can send your documents.
           </p>
           <p>No email? Check your spam folder, or send the form again to get a new link.</p>
         </div>
@@ -118,15 +123,21 @@ export default function ApplyPage() {
     );
   }
 
-  const ready = consent && token !== null && !submitting;
+  const ready = consent && token !== null && !submitting && passwordOk;
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-[26px] font-[650] leading-8 tracking-[-0.02em] text-ink">Become a PekanGame reseller</h1>
         <p className="mt-2 text-sm text-ink-muted">
-          Tell us about you and your business. We review every application, and if it is a fit we email you a link to send your
-          documents. No documents are needed at this step.
+          Sign up, confirm your email, send your documents, then choose a tier and make your first payment. That payment is your
+          Purchase Balance, and your account opens as soon as it is paid.
+        </p>
+        <p className="mt-2 text-sm text-ink-muted">
+          Already signed up?{" "}
+          <a href={status.portal_login_url} className="font-semibold text-cyan-ink underline underline-offset-2">
+            Sign in to carry on
+          </a>
         </p>
       </div>
 
@@ -163,6 +174,12 @@ export default function ApplyPage() {
               </Field>
               <Field label="Phone (WhatsApp)">
                 <Input type="tel" value={form.phone} onChange={(e) => set("phone", e.target.value)} autoComplete="tel" required error={Boolean(fieldError("phone"))} hint={fieldError("phone")} />
+              </Field>
+              <Field label="Password" hint={fieldError("password") ?? "At least 8 characters. You sign in to the partner portal with it."}>
+                <Input type="password" value={form.password} onChange={(e) => set("password", e.target.value)} autoComplete="new-password" minLength={8} required error={Boolean(fieldError("password"))} />
+              </Field>
+              <Field label="Confirm password">
+                <Input type="password" value={form.password_confirmation} onChange={(e) => set("password_confirmation", e.target.value)} autoComplete="new-password" required error={passwordMismatch} hint={passwordMismatch ? "The passwords do not match." : undefined} />
               </Field>
             </div>
           </div>
@@ -217,9 +234,10 @@ export default function ApplyPage() {
 
         <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" disabled={!ready}>
-            {submitting ? "Sending…" : "Send application"}
+            {submitting ? "Signing up…" : "Sign up"}
           </Button>
-          {!consent && <span className="text-theme-xs text-ink-subtle">Tick the privacy box to continue.</span>}
+          {!passwordOk && <span className="text-theme-xs text-ink-subtle">Choose a password of at least 8 characters.</span>}
+          {passwordOk && !consent && <span className="text-theme-xs text-ink-subtle">Tick the privacy box to continue.</span>}
           {consent && token === null && turnstileConfigured && !verifyFailed && <span className="text-theme-xs text-ink-subtle">Checking your browser…</span>}
         </div>
       </form>
