@@ -114,6 +114,11 @@ export const id: Dictionary = {
   signup: {
     title: "Buat akun PekanClip Anda",
     lead: "Belum perlu kata sandi: kami kirim tautan lewat email untuk mengaturnya, sekaligus memverifikasi email Anda.",
+    step: "Langkah {n} dari 2",
+    detailsTitle: "Data Anda",
+    continueEmail: "Lanjutkan dengan email",
+    changeEmail: "Ubah",
+    haveAccount: "Sudah punya akun?",
     displayName: "Nama tampilan",
     email: "Email",
     phone: "Telepon (WhatsApp)",

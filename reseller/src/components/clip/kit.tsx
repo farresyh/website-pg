@@ -36,6 +36,17 @@ export function ButtonLink({ variant = "outline", className = "", ...props }: Re
   return <Link {...props} className={buttonClass(variant, className)} />;
 }
 
+/** "Continue with Google" on sign-up and sign-in, with Google's own coloured G. */
+export function GoogleButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <Button onClick={onClick} className="w-full">
+      {/* eslint-disable-next-line @next/next/no-img-element -- a static brand SVG */}
+      <img aria-hidden alt="" src="/images/clip/google.svg" className="size-5" />
+      {label}
+    </Button>
+  );
+}
+
 export function Card({
   children,
   className = "",
@@ -219,8 +230,9 @@ export const INPUT =
 export function PhoneField({ value, onChange, invalid, countryLabel }: { value: Phone; onChange: (value: Phone) => void; invalid?: boolean; countryLabel: string }) {
   const countries = phoneCountries();
   return (
-    <div className="flex gap-2">
-      <select className={`${INPUT} w-28 shrink-0`} value={value.country} onChange={(e) => onChange({ ...value, country: e.target.value })} aria-label={countryLabel}>
+    // The columns set the widths: a `w-28` on the select loses to `INPUT`'s own `w-full`.
+    <div className="grid grid-cols-[7rem_minmax(0,1fr)] gap-2">
+      <select className={INPUT} value={value.country} onChange={(e) => onChange({ ...value, country: e.target.value })} aria-label={countryLabel}>
         {countries.map((c) => (
           <option key={c.code} value={c.code}>
             {c.flag} {c.dialCode} {c.name}

@@ -4966,3 +4966,14 @@ The founder's test of "Continue with Google" on `/signup` failed before reaching
 Not a bug but worth knowing: the founder's two Gmail addresses are partner logins (affiliate users 1 and 3), so S1 refuses them on Google sign-in with the same generic message; a test needs another Google account.
 
 Found in the same test, not fixed yet (item 203): the sign-up's phone field. `PhoneField`'s country select gets `INPUT`'s `w-full` with `w-28`, the `w-full` wins, so the number box is squeezed out and overlaps Date of birth: an email sign-up cannot enter a phone.
+
+## 2026-12-24 — PekanClip: sign-up in two steps, the phone field, and Turnstile blocked by the CSP (item 203)
+
+Frontend only (`reseller/`); the register request is unchanged.
+
+- **Nobody could have signed up.** `/signup` needs a Turnstile token, but the app's CSP allowed `challenges.cloudflare.com` on the onboarding pages only (ADR-133), so on `clippers.` the script was refused and "Create account" never enabled, for email and Google alike. Read on prod headers the same day; never seen because sign-ups are closed. The whole `clippers.` host now gets the Turnstile policy, not `/signup` alone: the CSP belongs to the document first loaded, and the landing, `/login` and the Google return reach `/signup` by client navigation. The partner portal's policy is unchanged. `csp.test.ts` holds both.
+- **The phone field:** `INPUT`'s `w-full` won over the select's `w-28`. `PhoneField` now sets the widths with grid columns; the Profile page uses the same component.
+- **Two steps** (founder, 2026-12-24): Google or an email, then the profile and consents. A Google return opens step 2. Nothing is sent before the second submit; an email the server refuses returns to step 1 with the answers kept. An expired Google ticket now also clears the form's Google state (before, the page kept offering a dead ticket).
+- Google's coloured G on "Continue with Google" (sign-up and sign-in), `public/images/clip/google.svg`, from thesvg.org at the founder's ask.
+
+Checked in Chromium at 390 and 1280 px with a mocked API (both paths, a 422 on the email, an expired ticket), and with Cloudflare's always-pass test key arriving from `/login`. Not checked: a real sign-up on prod, which needs sign-ups open.

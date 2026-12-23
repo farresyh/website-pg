@@ -5,24 +5,27 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { localizedPath } from "@/lib/clip/locale-path";
 import { useClip, writeLocaleCookie } from "@/components/clip/ClipLocale";
-import { Button, Card, Field, INPUT, Notice, PhoneField } from "@/components/clip/kit";
+import { Button, Card, Field, GoogleButton, INPUT, Notice, PhoneField } from "@/components/clip/kit";
 import { DEFAULT_PHONE_COUNTRY } from "@/lib/phone";
 import TurnstileWidget, { turnstileConfigured } from "@/components/application/TurnstileWidget";
 import { ClipApiError, getSignupStatus, googleNonce, googleSession, pendingGoogleSignup, register, setPendingGoogleSignup, startGoogleSignIn, type GoogleSignup } from "@/lib/clip/api";
 import { setClipSession } from "@/lib/clip/session";
-import { COUNTRIES, LOCALE_LABELS, LOCALES } from "@/lib/clip/i18n";
-
+import { COUNTRIES, fill, LOCALE_LABELS, LOCALES } from "@/lib/clip/i18n";
 
 /**
  * ADR-148 decisions 7, 16, 19 and the 2026-12-01 addendum: sign-up asks for no password. The
  * emailed link sets it and confirms the email in one step. PR 7 (M7): after "Continue with
  * Google" for a new email, the form carries the Google ticket instead of the email; the account is
  * verified at once and signed in.
+ *
+ * Two steps (founder, 2026-12-24): Google or an email first, then the profile and the consents. Nothing
+ * is sent until the second step's submit; coming back from Google with a ticket opens it directly.
  */
 export default function ClipSignupPage() {
   const { locale, t } = useClip();
   const router = useRouter();
   const [google, setGoogle] = useState<GoogleSignup | null>(null);
+  const [emailChosen, setEmailChosen] = useState(false);
   const [open, setOpen] = useState<boolean | null>(null);
   // SEO/GEO addendum G3: after the launch, a closed sign-up is a pause, not "opening soon".
   const [launched, setLaunched] = useState(false);
@@ -54,9 +57,28 @@ export default function ClipSignupPage() {
     })();
   }, []);
 
-  function switchToEmail() {
+  /** Back to step 1. The answers stay; the Turnstile widget leaves with step 2, so its token goes too. */
+  function backToStart() {
     setPendingGoogleSignup(null);
     setGoogle(null);
+    setEmailChosen(false);
+    setToken(null);
+  }
+
+  function chooseEmail(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setFieldErrors({});
+    setEmailChosen(true);
+  }
+
+  async function chooseGoogle() {
+    setError(null);
+    try {
+      await startGoogleSignIn();
+    } catch {
+      setError(t.google.errors.google_failed);
+    }
   }
 
   const set = (key: keyof typeof form, value: string) => setForm((f) => ({ ...f, [key]: value }));
@@ -85,12 +107,13 @@ export default function ClipSignupPage() {
       setSent(true);
     } catch (err) {
       if (google && err instanceof ClipApiError && (err.reason === "google_expired" || err.reason === "email_in_use")) {
-        setPendingGoogleSignup(null);
+        backToStart();
         setError(t.google.errors[err.reason]);
         return;
       }
       if (err instanceof ClipApiError && err.status === 422 && err.errors) {
         setFieldErrors(err.errors);
+        if (err.errors.email) setEmailChosen(false);
         setError(t.signup.fixFields);
       } else if (err instanceof ClipApiError && err.status === 429) {
         setError(t.signup.tooMany);
@@ -126,45 +149,61 @@ export default function ClipSignupPage() {
     );
   }
 
+  const heading = (n: number, title: string, lead?: string) => (
+    <div>
+      <p className="text-sm text-pc-muted">{fill(t.signup.step, { n })}</p>
+      <h1 className="mt-1 font-pc-display text-[28px] font-bold tracking-[-0.02em] text-pc-ink">{title}</h1>
+      {lead && <p className="mt-2 text-sm text-pc-muted">{lead}</p>}
+    </div>
+  );
+
+  if (!google && !emailChosen) {
+    return (
+      <div className="mx-auto max-w-sm space-y-5">
+        {heading(1, t.signup.title)}
+        {error && <Notice tone="danger">{error}</Notice>}
+        <GoogleButton label={t.google.button} onClick={chooseGoogle} />
+        <p className="text-center text-xs text-pc-muted">{t.google.or}</p>
+        <form onSubmit={chooseEmail}>
+          <Card>
+            <div className="space-y-4 p-5">
+              <Field label={t.signup.email} error={fieldError("email")}>
+                <input className={INPUT} type="email" value={form.email} onChange={(e) => set("email", e.target.value)} autoComplete="email" required aria-invalid={Boolean(fieldError("email"))} />
+              </Field>
+              <Button type="submit" className="w-full">
+                {t.signup.continueEmail}
+              </Button>
+            </div>
+          </Card>
+        </form>
+        <p className="text-sm text-pc-muted">
+          {t.signup.haveAccount}{" "}
+          <Link href="/login" className="text-pc-primary underline underline-offset-2">
+            {t.nav.login}
+          </Link>
+        </p>
+      </div>
+    );
+  }
+
   const ready = acceptTerms && consent && token !== null && !submitting;
 
   return (
     <div className="mx-auto max-w-xl space-y-6">
-      <div>
-        <h1 className="font-pc-display text-[28px] font-bold tracking-[-0.02em] text-pc-ink">{t.signup.title}</h1>
-        <p className="mt-2 text-sm text-pc-muted">{t.signup.lead}</p>
-      </div>
+      {heading(2, t.signup.detailsTitle, google ? undefined : t.signup.lead)}
       {error && <Notice tone="danger">{error}</Notice>}
-      {!google && (
-        <>
-          <Button type="button" variant="outline" onClick={() => startGoogleSignIn().catch(() => setError(t.google.errors.google_failed))} className="w-full">
-            {t.google.button}
-          </Button>
-          <p className="text-center text-xs text-pc-muted">{t.google.or}</p>
-        </>
-      )}
+      <p className="text-sm text-pc-ink">
+        {google ? t.google.signupAs : `${t.signup.email}:`} <strong className="font-semibold break-all">{google ? google.email : form.email}</strong>{" "}
+        <button type="button" onClick={backToStart} className="text-pc-primary underline underline-offset-2">
+          {google ? t.google.useEmail : t.signup.changeEmail}
+        </button>
+      </p>
       <form onSubmit={submit} className="space-y-5" noValidate>
         <Card>
           <div className="grid gap-4 p-5 sm:grid-cols-2">
             <Field label={t.signup.displayName} error={fieldError("display_name")}>
               <input className={INPUT} value={form.display_name} onChange={(e) => set("display_name", e.target.value)} maxLength={80} required aria-invalid={Boolean(fieldError("display_name"))} />
             </Field>
-            {google ? (
-              <Field label={t.signup.email}>
-                <div className="space-y-1">
-                  <p className="text-sm text-pc-ink">
-                    {t.google.signupAs} <strong className="font-semibold">{google.email}</strong>
-                  </p>
-                  <button type="button" onClick={switchToEmail} className="text-xs text-pc-primary underline underline-offset-2">
-                    {t.google.useEmail}
-                  </button>
-                </div>
-              </Field>
-            ) : (
-              <Field label={t.signup.email} error={fieldError("email")}>
-                <input className={INPUT} type="email" value={form.email} onChange={(e) => set("email", e.target.value)} autoComplete="email" required aria-invalid={Boolean(fieldError("email"))} />
-              </Field>
-            )}
             <Field label={t.signup.phone} error={fieldError("phone")}>
               <PhoneField
                 value={{ country: form.phone_country, number: form.phone }}
