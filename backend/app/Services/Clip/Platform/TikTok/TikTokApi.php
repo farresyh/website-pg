@@ -2,6 +2,7 @@
 
 namespace App\Services\Clip\Platform\TikTok;
 
+use App\Services\Clip\Platform\ClipPlatformOAuth;
 use App\Services\Clip\Platform\ClipPlatformUnavailable;
 use App\Services\Clip\Platform\PlatformTokens;
 use App\Services\Clip\Platform\VideoStats;
@@ -21,7 +22,7 @@ use Illuminate\Support\Facades\Log;
  * Errors: TikTok answering with a refusal (a 4xx, or an `error` it names) is TikTokRefused; a
  * timeout, a 5xx or a 429 is ClipPlatformUnavailable (try later, change nothing).
  */
-final class TikTokApi
+final class TikTokApi implements ClipPlatformOAuth
 {
     public const AUTHORIZE_URL = 'https://www.tiktok.com/v2/auth/authorize/';
 
@@ -32,6 +33,11 @@ final class TikTokApi
 
     /** TikTok's `/v2/video/query/` limit. */
     public const QUERY_BATCH = 20;
+
+    public function scopes(): array
+    {
+        return self::SCOPES;
+    }
 
     public function authorizeUrl(string $state): string
     {
@@ -44,12 +50,17 @@ final class TikTokApi
         ]);
     }
 
-    /** @return array{open_id: string, tokens: PlatformTokens} */
-    public function exchangeCode(string $code): array
+    /** The token answer carries the account's `open_id`, kept as the tokens' account ID. */
+    public function exchangeCode(string $code): PlatformTokens
     {
         $body = $this->token(['grant_type' => 'authorization_code', 'code' => $code, 'redirect_uri' => config('services.tiktok.redirect_uri')]);
 
-        return ['open_id' => (string) $body['open_id'], 'tokens' => self::tokens($body)];
+        return self::tokens($body, (string) $body['open_id']);
+    }
+
+    public function account(PlatformTokens $tokens): array
+    {
+        return ['external_id' => (string) $tokens->accountId, ...$this->userInfo($tokens->accessToken)];
     }
 
     /** M3: TikTok returns a different refresh token every time; the caller must store it at once. */
@@ -158,7 +169,7 @@ final class TikTokApi
         return (array) $response->json();
     }
 
-    private static function tokens(array $body): PlatformTokens
+    private static function tokens(array $body, ?string $openId = null): PlatformTokens
     {
         $now = CarbonImmutable::now();
 
@@ -168,6 +179,7 @@ final class TikTokApi
             (string) $body['refresh_token'],
             $now->addSeconds((int) ($body['refresh_expires_in'] ?? 0)),
             array_values(array_filter(array_map('trim', explode(',', (string) ($body['scope'] ?? ''))))),
+            $openId,
         );
     }
 }

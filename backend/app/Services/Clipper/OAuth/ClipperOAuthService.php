@@ -7,9 +7,9 @@ use App\Models\Clipper;
 use App\Models\PlatformSettings;
 use App\Services\Clip\ClipperPlatformAccountService;
 use App\Services\Clip\ClipRefused;
+use App\Services\Clip\Platform\ClipPlatformOAuth;
+use App\Services\Clip\Platform\ClipPlatformRefused;
 use App\Services\Clip\Platform\ClipPlatformUnavailable;
-use App\Services\Clip\Platform\TikTok\TikTokApi;
-use App\Services\Clip\Platform\TikTok\TikTokRefused;
 use App\Services\Clipper\ClipperAccountService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -18,14 +18,14 @@ use RuntimeException;
 
 /**
  * ADR-148 PR 7: the two OAuth round trips of PekanClip, Google sign-in (M6, M7) and connecting
- * TikTok (M4), and the short-lived values that tie each to the browser that started it (M5).
+ * a platform account (M4; one flow for every platform through ClipPlatformOAuth, Y11), and the short-lived values that tie each to the browser that started it (M5).
  *
  * - `state`: random, single use, 10 minutes, in the cache with what the callback needs.
  * - Google: the start request carries a browser nonce (kept in the page's sessionStorage); only
  *   its hash is stored. The callback never puts a bearer token in a URL: it hands the page a
  *   one-time code (60 s) that is exchanged with the same nonce, so a callback URL replayed into
  *   someone else's browser signs nobody in (login CSRF).
- * - TikTok: the same pattern (security review 2026-12-06, connect CSRF). The state is bound to
+ * - A platform connect: the same pattern (security review 2026-12-06, connect CSRF). The state is bound to
  *   the signed-in clipper who asked for it and to a nonce from their tab. The callback exchanges
  *   nothing: it hands the page a one-time connect code, and only the tab that started (its
  *   nonce, and the same clipper's bearer token) can finish. A connect link sent to someone else
@@ -41,7 +41,6 @@ final class ClipperOAuthService
 
     public function __construct(
         private readonly GoogleSignIn $google,
-        private readonly TikTokApi $tiktok,
         private readonly ClipperPlatformAccountService $accounts,
         private readonly ClipperAccountService $clipperAccounts,
     ) {}
@@ -138,24 +137,24 @@ final class ClipperOAuthService
         return $saved !== null && hash_equals($saved['nonce'], self::hash($nonce)) ? $saved['email'] : null;
     }
 
-    public function startTikTok(Clipper $clipper, string $nonce): string
+    public function startConnect(Clipper $clipper, string $platform, ClipPlatformOAuth $oauth, string $nonce): string
     {
-        return $this->tiktok->authorizeUrl($this->put('state', ['purpose' => 'tiktok', 'clipper_id' => $clipper->id, 'nonce' => self::hash($nonce)], self::STATE_TTL));
+        return $oauth->authorizeUrl($this->put('state', ['purpose' => "connect:{$platform}", 'clipper_id' => $clipper->id, 'nonce' => self::hash($nonce)], self::STATE_TTL));
     }
 
-    /** @return string the clippers-site accounts page, with a one-time `tiktok` code or an `error` code */
-    public function tiktokCallback(?string $code, ?string $state, ?string $error): string
+    /** @return string the clippers-site accounts page, with a one-time `{platform}` code or an `error` code */
+    public function connectCallback(string $platform, ?string $code, ?string $state, ?string $error): string
     {
-        return $this->once($state, function () use ($code, $state, $error) {
+        return $this->once($state, function () use ($platform, $code, $state, $error) {
             $saved = $this->take('state', $state);
-            if (($saved['purpose'] ?? null) !== 'tiktok') {
+            if (($saved['purpose'] ?? null) !== "connect:{$platform}") {
                 return self::site('/accounts', ['error' => 'connect_expired']);
             }
             if ($error !== null || $code === null) {
                 return self::site('/accounts', ['error' => 'connect_cancelled']);
             }
 
-            return self::site('/accounts', ['tiktok' => $this->put('connect', [...$saved, 'code' => $code], self::CODE_TTL)]);
+            return self::site('/accounts', [$platform => $this->put('connect', [...$saved, 'code' => $code], self::CODE_TTL)]);
         });
     }
 
@@ -164,10 +163,10 @@ final class ClipperOAuthService
      *
      * @throws ClipRefused with the accounts page's error code
      */
-    public function finishTikTok(Clipper $clipper, string $connectCode, string $nonce): void
+    public function finishConnect(Clipper $clipper, string $platform, ClipPlatformOAuth $oauth, string $connectCode, string $nonce): void
     {
         $saved = $this->take('connect', $connectCode);
-        if ($saved === null || $saved['clipper_id'] !== $clipper->id || ! hash_equals($saved['nonce'], self::hash($nonce))) {
+        if ($saved === null || $saved['purpose'] !== "connect:{$platform}" || $saved['clipper_id'] !== $clipper->id || ! hash_equals($saved['nonce'], self::hash($nonce))) {
             throw new ClipRefused('connect_expired', 'This connection expired. Start again.');
         }
         if (! $clipper->isActive()) {
@@ -175,33 +174,32 @@ final class ClipperOAuthService
         }
 
         try {
-            $granted = $this->tiktok->exchangeCode($saved['code']);
-        } catch (TikTokRefused|ClipPlatformUnavailable $e) {
-            Log::warning('TikTok connect: code exchange failed', ['clipper_id' => $clipper->id, 'error' => $e->getMessage()]);
+            $tokens = $oauth->exchangeCode($saved['code']);
+        } catch (ClipPlatformRefused|ClipPlatformUnavailable $e) {
+            Log::warning('Clip platform connect: code exchange failed', ['platform' => $platform, 'clipper_id' => $clipper->id, 'error' => $e->getMessage()]);
 
-            throw new ClipRefused('connect_failed', 'TikTok did not complete the connection. Try again.');
+            throw new ClipRefused('connect_failed', 'The platform did not complete the connection. Try again.');
         }
-        $tokens = $granted['tokens'];
 
-        // M4: the user may untick a scope on TikTok's screen; both are needed, or nothing is kept.
-        if (array_diff(TikTokApi::SCOPES, $tokens->scopes) !== []) {
-            $this->tiktok->revoke($tokens->accessToken);
+        // M4: the user may untick a scope on the platform's screen; all are needed, or nothing is kept.
+        if (array_diff($oauth->scopes(), $tokens->scopes) !== []) {
+            $oauth->revoke($tokens->accessToken);
 
-            throw new ClipRefused('scope_missing', 'Allow both permissions on TikTok\'s screen, then try again.');
+            throw new ClipRefused('scope_missing', 'Allow every permission on the platform\'s screen, then try again.');
         }
 
         try {
-            $profile = $this->tiktok->userInfo($tokens->accessToken);
-            $this->accounts->connect($clipper, 'tiktok', $granted['open_id'], $profile['display_name'], $profile['avatar_url'], $tokens);
+            $account = $oauth->account($tokens);
+            $this->accounts->connect($clipper, $platform, $account['external_id'], $account['display_name'], $account['avatar_url'], $tokens);
         } catch (ClipRefused $e) {
-            $this->tiktok->revoke($tokens->accessToken);
+            $oauth->revoke($tokens->accessToken);
 
             throw $e;
-        } catch (TikTokRefused|ClipPlatformUnavailable $e) {
-            Log::warning('TikTok connect: profile read failed', ['clipper_id' => $clipper->id, 'error' => $e->getMessage()]);
-            $this->tiktok->revoke($tokens->accessToken);
+        } catch (ClipPlatformRefused|ClipPlatformUnavailable $e) {
+            Log::warning('Clip platform connect: profile read failed', ['platform' => $platform, 'clipper_id' => $clipper->id, 'error' => $e->getMessage()]);
+            $oauth->revoke($tokens->accessToken);
 
-            throw new ClipRefused('connect_failed', 'TikTok did not complete the connection. Try again.');
+            throw new ClipRefused('connect_failed', 'The platform did not complete the connection. Try again.');
         }
     }
 
