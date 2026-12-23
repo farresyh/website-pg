@@ -4944,3 +4944,25 @@ Build step 2 of the YouTube addendum, and the fix for T4 on TikTok today: a clip
 - No email to the clipper on such a disconnect (not in Y4); their Accounts page shows the account gone.
 
 Tests: `PlatformAccessCheckTest` (6: stale refreshed and marked, fresh skipped; gone disconnects; flagged healed or disconnected; another refusal or an outage changes nothing; the fuse holds and alerts once; an account with no real provider is left alone); `TikTokClipPlatformTest` +2 (only `invalid_grant`, in both of TikTok's error shapes, is gone; a successful read marks the account checked). Full suite 5191 passing; the local dev DB migrated.
+
+## 2026-12-24 — Release #1173: PekanClip TikTok-first launch readiness (item 203)
+
+`staging`→`main` at the founder's ask; merge `728f5850`. Ships #1164, #1165, #1166, #1167, #1169, #1170, #1172 and docs #1168, #1171. Every check on the release PR passed; on `main` every deploy-gating job and `deploy` passed, and `docs-check` failed only on §14 naming #1162, which this record fixes.
+
+Prod checks (read-only): the box serves release `86623604` at `728f585`; migration `2026_12_28_100003_add_access_checked_at_to_clipper_platform_accounts` ran (batch 118) and the column exists; `clip:check-platform-access` is scheduled hourly; `/api/health` 200; `clippers.pekangame.com` shows "YouTube Shorts akan datang".
+
+**Open after release.**
+- Sign-ups are still closed (`clipper_signups_open` off) and no campaign has open clip terms (only the ended demo, campaign 13). The founder tests a real TikTok connect on prod with the Production credentials, which means opening sign-ups (the launch).
+- The access check's hold above 5 revoked accounts in one run awaits the founder's confirmation (an ADR-148 addendum if kept).
+
+## 2026-12-24 — PekanClip: Google sign-in configured on prod (item 203)
+
+The founder's test of "Continue with Google" on `/signup` failed before reaching Google: `POST /api/clipper/oauth/google/start` answered 503, because `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REDIRECT_URI` had never been put on the prod `.env` (2026-12-23 published the consent screen only). The page shows it as `google_failed`.
+
+- Google Cloud `pekangame-clippers`, OAuth client "PekanClip web": its only redirect URI was the local one. `https://api.pekangame.space/api/clipper/oauth/google/callback` added and saved (founder approved); the localhost URI kept.
+- The founder put the three values on the prod `.env`, rebuilt the config cache and restarted Horizon.
+- Checked: the start endpoint now returns an `accounts.google.com` URL with the prod redirect URI and the client's ID.
+
+Not a bug but worth knowing: the founder's two Gmail addresses are partner logins (affiliate users 1 and 3), so S1 refuses them on Google sign-in with the same generic message; a test needs another Google account.
+
+Found in the same test, not fixed yet (item 203): the sign-up's phone field. `PhoneField`'s country select gets `INPUT`'s `w-full` with `w-28`, the `w-full` wins, so the number box is squeezed out and overlaps Date of birth: an email sign-up cannot enter a phone.
