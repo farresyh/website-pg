@@ -149,7 +149,7 @@ class ClipTrackingTest extends TestCase
     public function test_the_budget_caps_credits_and_a_raise_lets_a_clip_catch_up(): void
     {
         $terms = $this->campaign->clipTerms;
-        app(ClipTermsService::class)->save($this->campaign, [...$terms->only(['title', 'kol_name', 'brief', 'source_links', 'hashtags', 'platforms', 'rate_per_1k_sen', 'is_open']), 'budget_sen' => 1_000], $this->admin());
+        app(ClipTermsService::class)->save($this->campaign, [...$terms->only(['title', 'kol_name', 'brief', 'source_links', 'hashtags', 'platforms', 'min_views', 'max_per_clip_sen', 'rate_per_1k_sen', 'is_open']), 'budget_sen' => 1_000], $this->admin());
         $a = $this->clip(4_000);
         $b = $this->clip(2_000);
 
@@ -159,7 +159,7 @@ class ClipTrackingTest extends TestCase
         $this->assertSame(1_000, $this->used());
         $this->assertFalse(app(ClipTermsService::class)->acceptingClips($terms->refresh(), $this->campaign->refresh()));
 
-        app(ClipTermsService::class)->save($this->campaign, [...$terms->only(['title', 'kol_name', 'brief', 'source_links', 'hashtags', 'platforms', 'rate_per_1k_sen', 'is_open']), 'budget_sen' => 1_500], $this->admin());
+        app(ClipTermsService::class)->save($this->campaign, [...$terms->only(['title', 'kol_name', 'brief', 'source_links', 'hashtags', 'platforms', 'min_views', 'max_per_clip_sen', 'rate_per_1k_sen', 'is_open']), 'budget_sen' => 1_500], $this->admin());
         $this->check();
         $this->assertSame(400, $this->earned($b)); // S9: a target, so it catches up
         $this->assertSame(1_200, $this->used());
@@ -317,7 +317,7 @@ class ClipTrackingTest extends TestCase
     public function test_a_budget_capped_clip_is_not_held_as_a_spike(): void
     {
         $terms = $this->campaign->clipTerms;
-        app(ClipTermsService::class)->save($this->campaign, [...$terms->only(['title', 'kol_name', 'brief', 'source_links', 'hashtags', 'platforms', 'rate_per_1k_sen', 'is_open']), 'budget_sen' => 1_000], $this->admin());
+        app(ClipTermsService::class)->save($this->campaign, [...$terms->only(['title', 'kol_name', 'brief', 'source_links', 'hashtags', 'platforms', 'min_views', 'max_per_clip_sen', 'rate_per_1k_sen', 'is_open']), 'budget_sen' => 1_000], $this->admin());
         $clip = $this->clip(5_000);
         $this->check(); // 1,000 sen, the whole budget
         foreach ([9_000, 13_000, 16_000] as $views) { // owed grows past RM20; each check adds at most RM8
@@ -499,5 +499,77 @@ class ClipTrackingTest extends TestCase
 
         $this->assertSame(1, app(ClipTrackingService::class)->pruneSnapshots());
         $this->assertSame(1_000, $clip->refresh()->counted_views);
+    }
+
+    /** 2026-12-24 addendum M1: nothing below the campaign's minimum views; at it, paid from the first view. */
+    public function test_a_clip_earns_nothing_below_the_minimum_then_everything_from_the_first_view(): void
+    {
+        $clip = $this->limitedClip(minViews: 5_000, maxPerClipSen: 10_000, views: 4_999);
+        $this->check();
+        $this->assertSame([0, 0], [$this->earned($clip), $this->used()]);
+        $this->assertSame(0, LedgerEntry::query()->where('type', ClipCreditService::CREDIT)->count());
+
+        $this->views($clip, 5_000);
+        $this->check();
+        $this->assertSame(500, $this->earned($clip)); // 5,000 views at RM1, not one view's worth
+
+        $this->views($clip, 4_000); // a drop back under the minimum takes nothing back
+        $this->check();
+        $this->assertSame(500, $this->earned($clip));
+    }
+
+    /** M2: a clip stops at its cap, and the views past it are not a spike. */
+    public function test_a_clip_stops_at_its_cap_and_is_not_held_past_it(): void
+    {
+        PlatformSettings::current()->update(['clip_spike_hold_sen' => 100_000]);
+        $clip = $this->limitedClip(minViews: 5_000, maxPerClipSen: 10_000, views: 99_000);
+        $this->check();
+        $this->assertSame(9_900, $this->earned($clip));
+
+        PlatformSettings::current()->update(['clip_spike_hold_sen' => 2_000]);
+        $this->views($clip, 400_000); // worth RM1 more, not RM301
+        $this->check();
+        $this->assertSame(10_000, $this->earned($clip));
+        $this->assertNull($clip->refresh()->held_at);
+    }
+
+    /** M3: with a high minimum the views below it earn nothing, so the crossing check is the one a person must see. */
+    public function test_crossing_a_high_minimum_is_held_as_a_spike(): void
+    {
+        $clip = $this->limitedClip(minViews: 50_000, maxPerClipSen: 0, views: 49_999);
+        $this->check();
+        $this->views($clip, 50_001);
+        $this->check();
+        $this->assertNotNull($clip->refresh()->held_at);
+        $this->assertSame(0, $this->earned($clip));
+    }
+
+    /** M4: the limits are frozen at submit, like the rate; the campaign's budget still wins over the cap. */
+    public function test_a_clip_keeps_the_limits_it_was_submitted_under(): void
+    {
+        $clip = $this->limitedClip(minViews: 5_000, maxPerClipSen: 1_000, views: 9_000);
+        $this->setTerms(['min_views' => 20_000, 'max_per_clip_sen' => 0, 'budget_sen' => 800]);
+        $this->check();
+        $this->assertSame(800, $this->earned($clip));
+
+        $this->setTerms(['budget_sen' => 50_000]);
+        $this->views($clip, 90_000);
+        $this->check();
+        $this->assertSame(1_000, $this->earned($clip));
+    }
+
+    private function limitedClip(int $minViews, int $maxPerClipSen, int $views): Clip
+    {
+        $this->setTerms(['rate_per_1k_sen' => 100, 'min_views' => $minViews, 'max_per_clip_sen' => $maxPerClipSen]);
+
+        return $this->clip($views);
+    }
+
+    /** @param  array<string, mixed>  $changes */
+    private function setTerms(array $changes): void
+    {
+        $terms = $this->campaign->clipTerms()->firstOrFail();
+        app(ClipTermsService::class)->save($this->campaign, [...$terms->only(['title', 'kol_name', 'brief', 'source_links', 'hashtags', 'platforms', 'budget_sen', 'rate_per_1k_sen', 'min_views', 'max_per_clip_sen', 'is_open']), ...$changes], $this->admin());
+        $this->campaign->refresh();
     }
 }

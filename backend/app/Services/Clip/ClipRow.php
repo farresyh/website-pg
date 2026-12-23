@@ -29,6 +29,9 @@ final class ClipRow
             // F4: the counted (highest) views, null once deleted at disconnect (C7), and what the
             // clip earned net of reversals.
             'counted_views' => $clip->counted_views,
+            // M7: the clip's own frozen limits (0 = none), so RM0.00 below the minimum explains itself.
+            'min_views' => $clip->min_views,
+            'max_per_clip_sen' => $clip->max_per_clip_sen,
             'earned_sen' => $earnedSen,
             ...$view,
             // G7: the day an unavailable clip went missing, for "gone on day N".

@@ -67,18 +67,18 @@ class PekanClipAdminTest extends TestCase
 
     public function test_the_clippers_list_and_the_payout_worklist(): void
     {
-        $this->earningClip(4_000);
+        $this->earningClip(1_500);
         $this->at('2026-11-30 16:10:00');
         Sanctum::actingAs(AdminUser::factory()->create(['role' => 'admin']));
 
         $this->getJson('/api/pekanclip/clippers')
             ->assertOk()
-            ->assertJsonPath('data.0.balance_sen', 4_000)
+            ->assertJsonPath('data.0.balance_sen', 1_500)
             ->assertJsonPath('data.0.bank_set', true)
             ->assertJsonPath('data.0.clips', 1)
             ->assertJsonMissingPath('data.0.bank_account_no');
         $this->getJson('/api/pekanclip/payout-run')->assertOk()->assertJsonPath('below_min.count', 1);
-        $this->getJson('/api/pekanclip/clips')->assertOk()->assertJsonPath('data.0.earned_sen', 4_000);
+        $this->getJson('/api/pekanclip/clips')->assertOk()->assertJsonPath('data.0.earned_sen', 1_500);
 
         // Money and account actions are super admin.
         $this->postJson("/api/pekanclip/clippers/{$this->clipper->id}/suspend", ['reason' => 'x'])->assertForbidden();

@@ -9,5 +9,5 @@ namespace App\Services\Clipper;
 final class ClipperTerms
 {
     /** 2: TikTok consent addendum (2026-12-02): MY/ID only, 30 days from submission, no paid promotion. */
-    public const VERSION = 2;
+    public const VERSION = 3;
 }

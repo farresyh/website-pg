@@ -139,6 +139,8 @@ final class ClipSubmissionService
             'video_url' => $video->url,
             'posted_at' => $found->postedAt,
             'rate_per_1k_sen' => $terms->rate_per_1k_sen,
+            'min_views' => $terms->min_views,
+            'max_per_clip_sen' => $terms->max_per_clip_sen,
             'status' => ClipStatus::Tracking,
             'submitted_at' => $now,
             'tracking_ends_at' => $now->addDays(self::TRACKING_DAYS),
