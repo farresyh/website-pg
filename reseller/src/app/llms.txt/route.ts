@@ -34,7 +34,7 @@ export async function GET(): Promise<Response> {
     "## Facts",
     `- Pay: ${fill(t.meta.ogRate, vars)}, set per campaign within a total campaign budget; paid in Malaysian ringgit.`,
     `- Who can join: people aged 18 or over living in Malaysia or Indonesia. Sign-ups are ${status.open ? "open" : "paused for now"}.`,
-    "- Platforms: TikTok and YouTube Shorts, posted publicly on the clipper's own connected account.",
+    "- Platforms: TikTok, posted publicly on the clipper's own connected account. YouTube Shorts is coming soon, once YouTube approves our access.",
     `- Views: read from the platforms' official APIs about every 12 hours for ${rules.tracking_days} days; the highest count read is the one paid.`,
     `- Payouts: monthly, between day ${rules.payout_first_day} and day ${rules.payout_last_day}, once the approved balance reaches ${rmShort(rules.payout_min_my_sen)} (Malaysian bank) or ${rmShort(rules.payout_min_foreign_sen)} (bank abroad).`,
     "- No platform fee. Bought or fake views end the account.",
