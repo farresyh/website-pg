@@ -114,6 +114,11 @@ export const ms: Dictionary = {
   signup: {
     title: "Cipta akaun PekanClip anda",
     lead: "Tiada kata laluan lagi: kami emelkan pautan untuk menetapkannya, yang juga mengesahkan email anda.",
+    step: "Langkah {n} daripada 2",
+    detailsTitle: "Butiran anda",
+    continueEmail: "Teruskan dengan email",
+    changeEmail: "Tukar",
+    haveAccount: "Sudah ada akaun?",
     displayName: "Nama paparan",
     email: "Email",
     phone: "Telefon (WhatsApp)",

@@ -26,7 +26,7 @@ const apiOrigin = process.env.NEXT_PUBLIC_API_URL
 const isDev = process.env.NODE_ENV !== "production";
 
 // ADR-133 PR 3b: the public reseller application loads Cloudflare Turnstile (a script and its
-// iframe). Only those pages get the host; the signed-in portal still loads no third-party script.
+// iframe). Only those pages and the PekanClip host get it; the signed-in portal still loads no third-party script.
 const csp = (turnstile: boolean) => [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}${turnstile ? " https://challenges.cloudflare.com" : ""}`,
@@ -70,6 +70,13 @@ const nextConfig: NextConfig = {
         source,
         headers: [{ key: "Content-Security-Policy", value: csp(true) }],
       })),
+      // PekanClip's sign-up needs Turnstile too. The whole host, not `/signup`: the policy belongs to the
+      // document first loaded, and the landing, sign-in and Google return reach `/signup` without a new one.
+      {
+        source: "/(.*)",
+        has: [{ type: "host" as const, value: "clippers\\..*" }],
+        headers: [{ key: "Content-Security-Policy", value: csp(true) }],
+      },
     ];
   },
 };

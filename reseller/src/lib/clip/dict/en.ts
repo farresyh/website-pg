@@ -112,6 +112,11 @@ export const en = {
   signup: {
     title: "Create your PekanClip account",
     lead: "No password yet: we email you a link to set one, which also confirms your email.",
+    step: "Step {n} of 2",
+    detailsTitle: "Your details",
+    continueEmail: "Continue with email",
+    changeEmail: "Change",
+    haveAccount: "Already have an account?",
     displayName: "Display name",
     email: "Email",
     phone: "Phone (WhatsApp)",

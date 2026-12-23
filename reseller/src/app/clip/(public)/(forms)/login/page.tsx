@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useClip, writeLocaleCookie } from "@/components/clip/ClipLocale";
-import { Button, Card, Field, INPUT, Notice } from "@/components/clip/kit";
+import { Button, Card, Field, GoogleButton, INPUT, Notice } from "@/components/clip/kit";
 import { ClipApiError, login, startGoogleSignIn } from "@/lib/clip/api";
 import { setClipSession } from "@/lib/clip/session";
 import { safeNext } from "@/lib/clip/next-path";
@@ -57,9 +57,7 @@ export default function ClipLoginPage() {
     <div className="mx-auto max-w-sm space-y-5">
       <h1 className="font-pc-display text-[28px] font-bold tracking-[-0.02em] text-pc-ink">{t.login.title}</h1>
       {error && <Notice tone="danger">{error}</Notice>}
-      <Button type="button" variant="outline" onClick={google} className="w-full">
-        {t.google.button}
-      </Button>
+      <GoogleButton label={t.google.button} onClick={google} />
       <p className="text-center text-xs text-pc-muted">{t.google.or}</p>
       <form onSubmit={submit}>
         <Card>
