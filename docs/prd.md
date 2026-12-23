@@ -756,12 +756,12 @@ account; PekanGame's own sales stay supported, and the founder confirmed with
 CHIP that PajoStore may collect payments (2026-11-11). CHIP's 2026-12-21 reply on the methods asks for every brand on its merchant portal and a refund to the original payment method in the Refund Policy (§16 item 235). Since 2026-12-17 `paynow_a` (SGD), `qrph_a` and `gcash_a` (PHP) are on (HitPay), sold only in their region. A reseller only buys
 stock through a Purchase Balance top-up. Switch history: build-log.
 
-**Latest release 2026-12-24 (`staging`→`main`, PR #1173, founder asked).** Merge `728f5850`; one migration (`access_checked_at` on `clipper_platform_accounts`; ran on prod, batch 118). It readies PekanClip for its TikTok-first launch, §16 item 203 ([ADR-148](./adr/ADR-148-campaign-clippers.md) 2026-12-23 addenda):
-- #1169: public copy says TikTok, YouTube Shorts coming soon (Y1).
-- #1170: one connect seam for every platform (Y11).
-- #1172: the hourly access check, which disconnects an account whose access was revoked within a day, held when more than 5 look revoked in one run (Y4).
-- #1166, #1167: the PekanClip logo v2.1 and icons. #1164: item 234 cleanup. #1165: the seller optimizer stop names the panel's own answer (item 219).
-- Docs: #1168 (the YouTube and connect-seam addendum), #1171 (decision 15's answers, by the founder).
+**Latest release 2026-12-24 (`staging`→`main`, PR #1179, founder asked).** Merge `959f3fac`; one migration (minimum views and cap on `campaign_clip_terms` and `clips`, Malaysian clip payout minimum RM50 → RM20; ran on prod, batch 119). It opens PekanClip, §16 item 203 ([ADR-148](./adr/ADR-148-campaign-clippers.md) 2026-12-24 addenda):
+- #1175: two-step sign-up, the phone field, Turnstile on the clippers host. #1176: the FigCraft v2.1 bar and language dropdown.
+- #1177: payout terms M1–M10, Terms v3; the admin Clips page no longer crashes on a clip without a view count.
+- #1178: a new campaign offers only connected platforms. Docs: #1174.
+
+**Release before it, 2026-12-24 (PR #1173).** Merge `728f5850`; one migration (batch 118): PekanClip's TikTok-first copy, connect seam and access check (#1166, #1167, #1169, #1170, #1172), item 234 cleanup (#1164), the seller optimizer stop message (#1165); docs #1168, #1171.
 
 **Release before it, 2026-12-23 (PR #1162).** Merge `9bd0958d`; three migrations (batch 117): the self-serve reseller sign-up, §16 item 234 (#1158–#1161); docs #1155–#1157.
 
@@ -903,7 +903,7 @@ before building.
 - **225** CHIP's DuitNow QR without CHIP's page (founder, 2026-12-14; [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-14 addendum, decision 5): today `dnqr` sends the customer to CHIP's hosted page. First check whether CHIP's API returns the QR itself (as HitPay's `generate_qr` does); if it does, show it on the same QR page as PayNow and QR Ph; if not, record why it stays.
 
 **C. Founder actions (no code)**
-- **203** PekanClip launch ([ADR-148](./adr/ADR-148-campaign-clippers.md)): all eight build PRs are released and the site is public; sign-ups are switched on but blocked by the unreleased Turnstile fix; TikTok App Review is passed and Google sign-in is published; decision 15's answers are in (the founder, 2026-12-23); the launch is the next release; YouTube follows on its own track (ADR-148 2026-12-23 addendum; its connect seam is built) (security review and SEO/GEO released in #993). Details below.
+- **203** PekanClip launch ([ADR-148](./adr/ADR-148-campaign-clippers.md)): all eight build PRs are released and the site is public; sign-ups are open and no campaign takes clips yet (the founder opens the first); TikTok App Review is passed and Google sign-in is published; decision 15's answers are in (the founder, 2026-12-23); YouTube follows on its own track (ADR-148 2026-12-23 addendum; its connect seam is built) (security review and SEO/GEO released in #993). Details below.
 - **117** Multi-region storefront ([ADR-154](./adr/ADR-154-multi-region-storefront.md)): open on PekanGame in SG and PH since 2026-12-17; the first SGD payment is verified. Left: a trusted payer's first PHP payment (QR Ph or GCash), then the first HitPay payout's check (each charge's `home_currency_amount` and the FX line, about −1% of the booked MYR). Phase 2 (USD by card) waits on Curlec's answers and item 214. Details below.
 - **85** Membership WhatsApp reminder: released, switch on; `night_market_alerts` dropped (released 2026-12-10). Open: the first real member's opt-in and reminder, checked in the database. Details below.
 - **158** Grade the CS assistant's drafts; PR 4 (Live) is built once a category meets the Live gate ([ADR-136](./adr/ADR-136-customer-support-assistant.md)). Details below.
