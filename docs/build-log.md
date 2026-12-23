@@ -4871,3 +4871,14 @@ Closes the reboot left open by the security check and release #1154 above.
 **Auto-scroll.** The founder kept step 4 on one screen and asked that the page move on by itself after each choice (`lib/scroll-next.ts`, reduced motion respected). Checked in a real browser: choosing a tier puts the terms at the top, ticking them centres the Pay button. That check found a bug: an applicant signing in again lands on step 4 without having ticked step 3's privacy box, so Pay could never enable; step 4 now shows the privacy box in that case (rechecked: Pay enables).
 
 **Release.** The founder approved the two new terms clauses on 2026-12-23. Release 1a, 1b, 2 and 3 together.
+
+## 2026-12-23 — Release #1162: self-serve reseller sign-up (item 234)
+
+`staging`→`main` at the founder's ask; merge `9bd0958d`. Ships #1158, #1159, #1160, #1161 and docs #1155–#1157. Every check on the release PR passed; on `main` every deploy-gating job passed and `docs-check` failed only on §14 naming #1154, which this record fixes.
+
+Prod checks (read-only): the box serves release `86552023` at `9bd0958`; the three migrations `2026_12_28_100000`–`100002` ran (batch 117); `app:close-unpaid-self-serve-resellers` is scheduled (02:30 UTC); the onboarding routes and `POST partner-applications/{id}/documents-reviewed` are registered; `/api/health` ok on database, queue, Horizon, scheduler and the PHP code cache. `GET /api/onboarding/status`: open, `portal_login_url` `https://reseller.pekangame.space/login`. `onboarding.pekangame.space/apply` shows "Step 1 of 4" with the password fields and a working Turnstile (phone-width screenshot). No reseller is "onboarding" yet; the nine old applications (seven `new`, two `invited`) are all `self_serve = false` and finish the old way.
+
+**Open after release.**
+- No tier has `self_serve_first_topup_sen` yet (all five null), so a new applicant reaching step 4 is told sign-up payments are paused. The founder sets Tier S RM100, Tier SS RM300, Tier SSS RM500 in the admin tier form.
+- The stage-1 privacy notice (version 2026-11-01) still says the answers about reselling are collected "to assess your application"; the sign-up no longer asks them and there is no screening. A notice wording change is the founder's (PDPA).
+- The first real sign-up is watched end to end (pay, tier, invite-free login, "New self-serve reseller" alert), since no payment was made in testing.
