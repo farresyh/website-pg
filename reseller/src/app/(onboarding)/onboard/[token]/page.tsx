@@ -6,6 +6,7 @@ import { ErrorNote, Panel } from "@/components/composites";
 import NoticeBox from "@/components/application/NoticeBox";
 import PayStep from "@/components/application/PayStep";
 import StepHeader from "@/components/application/StepHeader";
+import { scrollNext, scrollTop } from "@/lib/scroll-next";
 import { Field } from "@/components/storefront/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -54,6 +55,8 @@ export default function StageTwoPage() {
   const [saved, setSaved] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [wizard, setWizard] = useState<WizardStep | null>(null);
+  // A returning applicant who lands on the pay step has not ticked step 3's privacy box this visit.
+  const [privacyOnPay, setPrivacyOnPay] = useState(false);
 
   function load(next: StageTwo) {
     setApplication(next);
@@ -65,6 +68,7 @@ export default function StageTwoPage() {
       (next) => {
         load(next);
         setWizard(firstStep(next));
+        setPrivacyOnPay(firstStep(next) === 4);
       },
       () => setApplication("gone"),
     );
@@ -79,6 +83,11 @@ export default function StageTwoPage() {
     } else {
       setError(err instanceof ApiError ? err.message : "Could not reach the server. Please try again.");
     }
+  }
+
+  function goTo(step: WizardStep) {
+    setWizard(step);
+    scrollTop();
   }
 
   const payload = () => ({
@@ -112,7 +121,9 @@ export default function StageTwoPage() {
     }
     setBusy(kind);
     try {
-      setApplication(await uploadDocument(token, kind, file));
+      const next = await uploadDocument(token, kind, file);
+      setApplication(next);
+      if (next.required_documents.every((k) => next.documents.some((d) => d.kind === k))) scrollNext(document.getElementById("signup-privacy"));
     } catch (err) {
       fail(err);
     } finally {
@@ -240,15 +251,25 @@ export default function StageTwoPage() {
         </Panel>
   );
   const privacyPanel = (
+        <div id="signup-privacy" className="scroll-mt-4">
         <Panel title="Privacy">
           <div className="space-y-4 p-5">
             <NoticeBox notice={application.notice} />
             <label className="flex items-start gap-2.5 text-sm text-ink">
-              <input type="checkbox" className="mt-1" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={consent}
+                onChange={(e) => {
+                  setConsent(e.target.checked);
+                  if (e.target.checked && selfServe) scrollNext(document.getElementById("signup-continue"), "center");
+                }}
+              />
               <span>I have read the privacy notice and agree to PekanGame using my details and documents as it describes. / Saya telah membaca notis privasi dan bersetuju.</span>
             </label>
           </div>
         </Panel>
+        </div>
   );
 
   // 2026-12-23 addendum (founder): a self-serve sign-up is one step per screen, like RedX, not one long page.
@@ -273,15 +294,20 @@ export default function StageTwoPage() {
             {privacyPanel}
           </>
         )}
-        {wizard === 4 && <PayStep token={token} application={application} privacyConsent={consent} />}
+        {wizard === 4 && (
+          <>
+            {privacyOnPay && !application.pending_payment && privacyPanel}
+            <PayStep token={token} application={application} privacyConsent={consent} />
+          </>
+        )}
         <div className="flex flex-col gap-2">
           {wizard === 2 && (
-            <Button type="button" onClick={async () => (await save()) && setWizard(3)} disabled={busy !== null || !addressDone} className="h-11 w-full text-sm">
+            <Button type="button" onClick={async () => (await save()) && goTo(3)} disabled={busy !== null || !addressDone} className="h-11 w-full text-sm">
               {busy === "save" ? "Saving…" : "Continue"}
             </Button>
           )}
           {wizard === 3 && (
-            <Button type="button" onClick={() => setWizard(4)} disabled={busy !== null || missing.length > 0 || !consent || application.step === "documents"} className="h-11 w-full text-sm">
+            <Button id="signup-continue" type="button" onClick={() => goTo(4)} disabled={busy !== null || missing.length > 0 || !consent || application.step === "documents"} className="h-11 w-full text-sm">
               Continue
             </Button>
           )}
@@ -292,7 +318,7 @@ export default function StageTwoPage() {
             </p>
           )}
           {wizard > 2 && !application.pending_payment && (
-            <button type="button" onClick={() => setWizard((wizard - 1) as WizardStep)} disabled={busy !== null} className="self-center text-sm font-semibold text-cyan-ink hover:underline">
+            <button type="button" onClick={() => goTo((wizard - 1) as WizardStep)} disabled={busy !== null} className="self-center text-sm font-semibold text-cyan-ink hover:underline">
               Back
             </button>
           )}

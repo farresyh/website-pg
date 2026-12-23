@@ -9,6 +9,7 @@ import { payFirstTopup, type StageTwo } from "@/lib/application";
 import { formatRm } from "@/lib/format";
 import { resellerTerms } from "@/lib/reseller-terms";
 import { listPaymentChannels, type PaymentChannel } from "@/lib/reseller-portal";
+import { scrollNext } from "@/lib/scroll-next";
 
 /**
  * ADR-133 2026-12-23 addendum, decisions 4, 5, 8 and 12: choose a tier, accept the reseller terms
@@ -92,7 +93,10 @@ export default function PayStep({ token, application, privacyConsent }: { token:
                       }`}
                     >
                       <span className="flex items-center gap-2">
-                        <input type="radio" name="tier" checked={checked} onChange={() => setTierId(tier.id)} className="h-4 w-4 accent-cyan-600" />
+                        <input type="radio" name="tier" checked={checked} onChange={() => {
+                            setTierId(tier.id);
+                            if (!terms) scrollNext(document.getElementById("signup-terms"));
+                          }} className="h-4 w-4 accent-cyan-600" />
                         <span className="text-sm font-semibold text-ink">{tier.name}</span>
                       </span>
                       <span className="text-theme-xs text-ink-muted">First payment {formatRm(tier.first_topup_sen)}</span>
@@ -137,6 +141,7 @@ export default function PayStep({ token, application, privacyConsent }: { token:
         </div>
       </Panel>
 
+      <div id="signup-terms" className="scroll-mt-4">
       <Panel title="Reseller terms">
         <div className="space-y-4 p-5">
           <ul className="space-y-2.5 rounded-lg border border-border bg-subtle px-4 py-3">
@@ -147,11 +152,15 @@ export default function PayStep({ token, application, privacyConsent }: { token:
             ))}
           </ul>
           <label className="flex items-start gap-2.5 text-sm text-ink">
-            <input type="checkbox" className="mt-1" checked={terms} onChange={(e) => setTerms(e.target.checked)} />
+            <input type="checkbox" className="mt-1" checked={terms} onChange={(e) => {
+              setTerms(e.target.checked);
+              if (e.target.checked) scrollNext(document.getElementById("signup-pay"), "center");
+            }} />
             <span>I accept the reseller terms. / Saya menerima terma reseller.</span>
           </label>
         </div>
       </Panel>
+      </div>
 
       <Panel title="Pay">
         <div className="space-y-4 p-5">
@@ -187,7 +196,7 @@ export default function PayStep({ token, application, privacyConsent }: { token:
               <span className="text-right">Shown on the payment page before you pay</span>
             </span>
           </div>
-          <Button type="button" onClick={pay} disabled={!ready} className="h-11 w-full text-sm">
+          <Button id="signup-pay" type="button" onClick={pay} disabled={!ready} className="h-11 w-full text-sm">
             {busy ? "Opening secure payment…" : chosen ? `Pay ${formatRm(chosen.first_topup_sen)}` : "Choose a tier to pay"}
           </Button>
           {!ready && !busy && (

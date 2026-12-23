@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ErrorNote, Panel } from "@/components/composites";
 import NoticeBox from "@/components/application/NoticeBox";
 import StepHeader from "@/components/application/StepHeader";
+import { scrollNext } from "@/lib/scroll-next";
 import TurnstileWidget, { turnstileConfigured } from "@/components/application/TurnstileWidget";
 import { Field } from "@/components/storefront/shared";
 import { Button } from "@/components/ui/button";
@@ -170,21 +171,34 @@ export default function ApplyPage() {
               <Input type="password" value={form.password} onChange={(e) => set("password", e.target.value)} autoComplete="new-password" minLength={8} required error={Boolean(fieldError("password"))} />
             </Field>
             <Field label="Confirm password">
-              <Input type="password" value={form.password_confirmation} onChange={(e) => set("password_confirmation", e.target.value)} autoComplete="new-password" required error={passwordMismatch} hint={passwordMismatch ? "The passwords do not match." : undefined} />
+              <Input type="password" value={form.password_confirmation} onChange={(e) => {
+                  set("password_confirmation", e.target.value);
+                  if (e.target.value.length >= 8 && e.target.value === form.password) scrollNext(document.getElementById("signup-privacy"));
+                }} autoComplete="new-password" required error={passwordMismatch} hint={passwordMismatch ? "The passwords do not match." : undefined} />
             </Field>
           </div>
         </Panel>
 
+        <div id="signup-privacy" className="scroll-mt-4">
         <Panel title="Privacy">
           <div className="space-y-4 p-5">
             <NoticeBox notice={status.notice} />
             <label className="flex items-start gap-2.5 text-sm text-ink">
-              <input type="checkbox" className="mt-1" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={consent}
+                onChange={(e) => {
+                  setConsent(e.target.checked);
+                  if (e.target.checked) scrollNext(document.getElementById("signup-continue"), "center");
+                }}
+              />
               <span>I have read the privacy notice and agree to PekanGame using my details as it describes. / Saya telah membaca notis privasi dan bersetuju.</span>
             </label>
             {fieldError("consent") && <p className="text-theme-xs text-danger-ink">{fieldError("consent")}</p>}
           </div>
         </Panel>
+        </div>
 
         {turnstileConfigured ? (
           <TurnstileWidget
@@ -201,7 +215,7 @@ export default function ApplyPage() {
         {verifyFailed && <ErrorNote message="The verification check could not load. Refresh the page and try again." />}
 
         <div className="flex flex-col gap-2">
-          <Button type="submit" disabled={!ready} className="h-11 w-full text-sm">
+          <Button id="signup-continue" type="submit" disabled={!ready} className="h-11 w-full text-sm">
             {submitting ? "Creating your account…" : "Continue"}
           </Button>
           {!passwordOk && <span className="text-theme-xs text-ink-subtle">Choose a password of at least 8 characters.</span>}

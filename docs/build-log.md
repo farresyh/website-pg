@@ -4868,4 +4868,6 @@ Closes the reboot left open by the security check and release #1154 above.
 
 **One step per screen.** After seeing the first build the founder asked for RedX's stepper instead of one long page: `StepHeader` ("Step N of 4", four bars) on `/apply` and on each self-serve stage-two step, a full-width Continue with Back under it, and the optional screening questions removed from the sign-up. Clicked through step 2 → 3 in a real browser; screenshots at 1280 and 390 wide.
 
-**Before release.** The founder approves the two new terms clauses. Release 1a, 1b, 2 and 3 together.
+**Auto-scroll.** The founder kept step 4 on one screen and asked that the page move on by itself after each choice (`lib/scroll-next.ts`, reduced motion respected). Checked in a real browser: choosing a tier puts the terms at the top, ticking them centres the Pay button. That check found a bug: an applicant signing in again lands on step 4 without having ticked step 3's privacy box, so Pay could never enable; step 4 now shows the privacy box in that case (rechecked: Pay enables).
+
+**Release.** The founder approved the two new terms clauses on 2026-12-23. Release 1a, 1b, 2 and 3 together.
