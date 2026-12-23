@@ -25,6 +25,10 @@ final class ClipperRules
         return [
             'rate_min_sen' => ClipTermsService::MIN_RATE_SEN,
             'rate_max_sen' => ClipTermsService::MAX_RATE_SEN,
+            // M5: the usual terms, for the landing's calculator; each campaign shows its own.
+            'default_rate_sen' => ClipTermsService::DEFAULTS['rate_per_1k_sen'],
+            'default_min_views' => ClipTermsService::DEFAULTS['min_views'],
+            'default_max_per_clip_sen' => ClipTermsService::DEFAULTS['max_per_clip_sen'],
             'tracking_days' => ClipSubmissionService::TRACKING_DAYS,
             'payout_first_day' => self::PAYOUT_FIRST_DAY,
             'payout_last_day' => self::PAYOUT_LAST_DAY,

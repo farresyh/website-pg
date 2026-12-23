@@ -38,6 +38,8 @@ type Form = {
   platforms: ClipPlatform[];
   budget: string;
   rate: string;
+  minViews: string;
+  maxPerClip: string;
   is_open: boolean;
 };
 
@@ -56,6 +58,8 @@ function toForm(data: ClipTermsPayload, campaignName: string): Form {
     platforms: t?.platforms ?? data.defaults.platforms,
     budget: rmInput(t?.budget_sen ?? data.defaults.budget_sen),
     rate: rmInput(t?.rate_per_1k_sen ?? data.defaults.rate_per_1k_sen),
+    minViews: String(t?.min_views ?? data.defaults.min_views),
+    maxPerClip: rmInput(t?.max_per_clip_sen ?? data.defaults.max_per_clip_sen),
     is_open: t?.is_open ?? false,
   };
 }
@@ -105,6 +109,8 @@ export default function ClipTermsCard({ campaignId, campaignName }: { campaignId
           platforms: form.platforms,
           budget_sen: toSen(form.budget) ?? -1,
           rate_per_1k_sen: toSen(form.rate) ?? -1,
+          min_views: /^\d[\d,]*$/.test(form.minViews.trim()) ? Number(form.minViews.replaceAll(",", "")) : -1,
+          max_per_clip_sen: toSen(form.maxPerClip) ?? -1,
           is_open: form.is_open,
         }),
       );
@@ -234,6 +240,18 @@ export default function ClipTermsCard({ campaignId, campaignName }: { campaignId
             <p className="mt-1 text-theme-xs text-ink-muted">
               {rm(minRate)} to {rm(maxRate)}. A change applies only to clips that enter after it.
             </p>
+          </div>
+          <div>
+            <Label htmlFor="ct-min-views">Minimum views per clip</Label>
+            <Input id="ct-min-views" inputMode="numeric" value={form.minViews} onChange={(e) => set("minViews", e.target.value)} required />
+            <p className="mt-1 text-theme-xs text-ink-muted">
+              A clip below it earns nothing; once it is reached, every view is paid from the first. 0 = no minimum. A change applies only to clips that enter after it.
+            </p>
+          </div>
+          <div>
+            <Label htmlFor="ct-max-clip">Most one clip can earn (RM)</Label>
+            <Input id="ct-max-clip" inputMode="decimal" value={form.maxPerClip} onChange={(e) => set("maxPerClip", e.target.value)} required />
+            <p className="mt-1 text-theme-xs text-ink-muted">Views past it are free. 0 = no cap. A change applies only to clips that enter after it.</p>
           </div>
           <div className="flex items-center gap-3 md:col-span-2">
             <Switch checked={form.is_open} onChange={(v) => set("is_open", v)} ariaLabel="Open for clips" />

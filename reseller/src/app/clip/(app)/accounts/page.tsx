@@ -135,15 +135,15 @@ export default function ClipAccountsPage() {
                     </div>
                   </div>
                 ) : (
-                  <div className="mt-3 flex gap-2">
+                  <div className="mt-3 flex items-center gap-4">
                     {acc.needs_reconnect && (
                       <Button variant="primary" onClick={connect} disabled={busy}>
                         {a.reconnect}
                       </Button>
                     )}
-                    <Button variant="text" onClick={() => setConfirming(acc.id)} disabled={busy}>
+                    <button type="button" onClick={() => setConfirming(acc.id)} disabled={busy} className="min-h-11 text-sm font-semibold text-pc-primary hover:underline disabled:text-pc-muted">
                       {a.remove}
-                    </Button>
+                    </button>
                   </div>
                 )}
               </li>

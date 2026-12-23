@@ -130,7 +130,7 @@ class ClipperPayoutCompletionTest extends TestCase
         $result = $this->payouts()->approve($ticket, $this->admin);
 
         $this->assertSame(WithdrawalStatus::Rejected, $result->status);
-        $this->assertStringContainsString('below the RM50.00 minimum', $result->refresh()->admin_note);
+        $this->assertStringContainsString('below the RM20.00 minimum', $result->refresh()->admin_note);
         $this->assertSame(0, LedgerEntry::query()->where('type', 'withdrawal')->count());
         $this->assertSame(6_000, $this->balance());
     }

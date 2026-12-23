@@ -19,7 +19,7 @@ export type ClipQueueItem = {
   declared_at: string;
   earlier_reviews: number;
   status: ClipStatusView;
-  counted_views: number;
+  counted_views: number | null;
   /** C6: the last check's counts, review staff only (TikTok's grant). Likes/comments null on YouTube. */
   latest_check: { checked_at: string; views: number | null; likes: number | null; comments: number | null } | null;
 };
@@ -66,7 +66,10 @@ export type CampaignClip = {
   account: string | null;
   video_url: string | null;
   rate_per_1k_sen: number;
-  counted_views: number;
+  min_views: number;
+  max_per_clip_sen: number;
+  /** Null once an unpaid clip's account was disconnected (C7). */
+  counted_views: number | null;
   earned_sen: number;
   submitted_at: string;
   last_checked_at: string | null;

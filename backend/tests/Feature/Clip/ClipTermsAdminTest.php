@@ -48,6 +48,8 @@ class ClipTermsAdminTest extends TestCase
             'platforms' => ['tiktok', 'youtube'],
             'budget_sen' => 20_000,
             'rate_per_1k_sen' => 200,
+            'min_views' => 5_000,
+            'max_per_clip_sen' => 10_000,
             'is_open' => false,
             ...$overrides,
         ];
@@ -69,10 +71,21 @@ class ClipTermsAdminTest extends TestCase
         $this->getJson($this->url())
             ->assertOk()
             ->assertJsonPath('terms', null)
-            ->assertJsonPath('defaults.budget_sen', 20_000)
-            ->assertJsonPath('defaults.rate_per_1k_sen', 200)
+            ->assertJsonPath('defaults.budget_sen', 100_000)
+            ->assertJsonPath('defaults.rate_per_1k_sen', 100)
+            ->assertJsonPath('defaults.min_views', 5_000)
+            ->assertJsonPath('defaults.max_per_clip_sen', 10_000)
             ->assertJsonPath('defaults.hashtags', ['#PekanGame'])
             ->assertJsonPath('accepting_clips', false);
+    }
+
+    public function test_a_new_campaign_starts_with_only_the_platforms_that_take_clips(): void
+    {
+        config(['clip.drivers' => ['tiktok' => 'fake', 'youtube' => null]]);
+        $this->getJson($this->url())->assertJsonPath('defaults.platforms', ['tiktok']);
+
+        config(['clip.drivers' => ['tiktok' => 'fake', 'youtube' => 'fake']]);
+        $this->getJson($this->url())->assertJsonPath('defaults.platforms', ['tiktok', 'youtube']);
     }
 
     public function test_terms_are_created_then_updated_and_record_who(): void
@@ -93,6 +106,14 @@ class ClipTermsAdminTest extends TestCase
         $this->putJson($this->url(), $this->terms(['rate_per_1k_sen' => 501]))->assertJsonValidationErrors('rate_per_1k_sen');
         $this->putJson($this->url(), $this->terms(['rate_per_1k_sen' => 100]))->assertOk();
         $this->putJson($this->url(), $this->terms(['rate_per_1k_sen' => 500]))->assertOk();
+    }
+
+    public function test_the_cap_is_never_below_what_the_minimum_views_are_worth(): void
+    {
+        // 5,000 views at RM2 are worth RM10.
+        $this->putJson($this->url(), $this->terms(['max_per_clip_sen' => 999]))->assertJsonValidationErrors('max_per_clip_sen');
+        $this->putJson($this->url(), $this->terms(['max_per_clip_sen' => 1_000]))->assertOk()->assertJsonPath('terms.max_per_clip_sen', 1_000);
+        $this->putJson($this->url(), $this->terms(['min_views' => 0, 'max_per_clip_sen' => 0]))->assertOk()->assertJsonPath('terms.min_views', 0);
     }
 
     public function test_fields_are_validated(): void

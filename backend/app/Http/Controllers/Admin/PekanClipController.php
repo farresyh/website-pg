@@ -50,6 +50,8 @@ class PekanClipController extends Controller
                 'video_url' => $clip->video_url,
                 'rate_per_1k_sen' => $clip->rate_per_1k_sen,
                 'counted_views' => $clip->counted_views,
+                'min_views' => $clip->min_views,
+                'max_per_clip_sen' => $clip->max_per_clip_sen,
                 'earned_sen' => $earned[$clip->id] ?? 0,
                 'submitted_at' => $clip->submitted_at->toISOString(),
                 'last_checked_at' => $clip->last_checked_at?->toISOString(),

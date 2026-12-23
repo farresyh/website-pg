@@ -60,17 +60,6 @@ export default function ClipClipsPage() {
 
       <div className="flex flex-wrap items-center gap-3">
         <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={s.search} aria-label={s.search} className={`${INPUT} max-w-xs`} />
-        <div className="flex gap-2" role="group" aria-label={t.site.campaign.platforms}>
-          {[
-            { key: undefined, label: s.allPlatforms },
-            { key: "tiktok", label: "TikTok" },
-            { key: "youtube", label: "Shorts" },
-          ].map((p) => (
-            <button key={p.label} type="button" aria-pressed={filters.platform === p.key} onClick={() => setFilters((f) => ({ ...f, platform: p.key }))} className={chip(filters.platform === p.key)}>
-              {p.label}
-            </button>
-          ))}
-        </div>
         <label className="ml-auto flex items-center gap-2 text-sm">
           <span className="font-semibold uppercase tracking-[0.06em] text-pc-muted">{s.sort}</span>
           <select

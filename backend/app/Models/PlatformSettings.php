@@ -213,7 +213,7 @@ class PlatformSettings extends Model
             'clip_spike_hold_sen' => 2000,
             // C6 (TikTok's 2026-12-06 grant): a spike at 3% likes per view or more is not held.
             'clip_spike_like_pass_bp' => 300,
-            'clip_payout_min_my_sen' => 5000,
+            'clip_payout_min_my_sen' => 2000,
             'clip_payout_min_foreign_sen' => 10000,
             'clip_tt_fee_sen' => 1468,
             'campaign_min_margin_percent' => 2.00,

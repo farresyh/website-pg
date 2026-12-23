@@ -80,7 +80,7 @@ export default function ClipReviewPage() {
                   ) : "—"}
                 </p>
                 <p className="text-ink-muted">
-                  {item.counted_views.toLocaleString()} views counted
+                  {item.counted_views?.toLocaleString() ?? "—"} views counted
                   <LastCheck check={item.latest_check} />
                 </p>
                 <p className="text-theme-xs text-ink-subtle">

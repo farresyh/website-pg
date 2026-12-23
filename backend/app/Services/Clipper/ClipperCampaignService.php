@@ -78,6 +78,8 @@ final class ClipperCampaignService
             'hashtags' => $terms->hashtags,
             'platforms' => $terms->platforms,
             'rate_per_1k_sen' => $terms->rate_per_1k_sen,
+            'min_views' => $terms->min_views,
+            'max_per_clip_sen' => $terms->max_per_clip_sen,
             'budget_sen' => $terms->budget_sen,
             'budget_left_sen' => $left,
             'budget_used_percent' => $usedPercent,

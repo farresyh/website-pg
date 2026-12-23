@@ -4944,3 +4944,68 @@ Build step 2 of the YouTube addendum, and the fix for T4 on TikTok today: a clip
 - No email to the clipper on such a disconnect (not in Y4); their Accounts page shows the account gone.
 
 Tests: `PlatformAccessCheckTest` (6: stale refreshed and marked, fresh skipped; gone disconnects; flagged healed or disconnected; another refusal or an outage changes nothing; the fuse holds and alerts once; an account with no real provider is left alone); `TikTokClipPlatformTest` +2 (only `invalid_grant`, in both of TikTok's error shapes, is gone; a successful read marks the account checked). Full suite 5191 passing; the local dev DB migrated.
+
+## 2026-12-24 — Release #1173: PekanClip TikTok-first launch readiness (item 203)
+
+`staging`→`main` at the founder's ask; merge `728f5850`. Ships #1164, #1165, #1166, #1167, #1169, #1170, #1172 and docs #1168, #1171. Every check on the release PR passed; on `main` every deploy-gating job and `deploy` passed, and `docs-check` failed only on §14 naming #1162, which this record fixes.
+
+Prod checks (read-only): the box serves release `86623604` at `728f585`; migration `2026_12_28_100003_add_access_checked_at_to_clipper_platform_accounts` ran (batch 118) and the column exists; `clip:check-platform-access` is scheduled hourly; `/api/health` 200; `clippers.pekangame.com` shows "YouTube Shorts akan datang".
+
+**Open after release.**
+- Sign-ups are still closed (`clipper_signups_open` off) and no campaign has open clip terms (only the ended demo, campaign 13). The founder tests a real TikTok connect on prod with the Production credentials, which means opening sign-ups (the launch).
+- The access check's hold above 5 revoked accounts in one run awaits the founder's confirmation (an ADR-148 addendum if kept).
+
+## 2026-12-24 — PekanClip: Google sign-in configured on prod (item 203)
+
+The founder's test of "Continue with Google" on `/signup` failed before reaching Google: `POST /api/clipper/oauth/google/start` answered 503, because `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REDIRECT_URI` had never been put on the prod `.env` (2026-12-23 published the consent screen only). The page shows it as `google_failed`.
+
+- Google Cloud `pekangame-clippers`, OAuth client "PekanClip web": its only redirect URI was the local one. `https://api.pekangame.space/api/clipper/oauth/google/callback` added and saved (founder approved); the localhost URI kept.
+- The founder put the three values on the prod `.env`, rebuilt the config cache and restarted Horizon.
+- Checked: the start endpoint now returns an `accounts.google.com` URL with the prod redirect URI and the client's ID.
+
+Not a bug but worth knowing: the founder's two Gmail addresses are partner logins (affiliate users 1 and 3), so S1 refuses them on Google sign-in with the same generic message; a test needs another Google account.
+
+Found in the same test, not fixed yet (item 203): the sign-up's phone field. `PhoneField`'s country select gets `INPUT`'s `w-full` with `w-28`, the `w-full` wins, so the number box is squeezed out and overlaps Date of birth: an email sign-up cannot enter a phone.
+
+## 2026-12-24 — PekanClip: sign-up in two steps, the phone field, and Turnstile blocked by the CSP (item 203)
+
+Frontend only (`reseller/`); the register request is unchanged.
+
+- **Nobody could have signed up.** `/signup` needs a Turnstile token, but the app's CSP allowed `challenges.cloudflare.com` on the onboarding pages only (ADR-133), so on `clippers.` the script was refused and "Create account" never enabled, for email and Google alike. Read on prod headers the same day; never seen because sign-ups are closed. The whole `clippers.` host now gets the Turnstile policy, not `/signup` alone: the CSP belongs to the document first loaded, and the landing, `/login` and the Google return reach `/signup` by client navigation. The partner portal's policy is unchanged. `csp.test.ts` holds both.
+- **The phone field:** `INPUT`'s `w-full` won over the select's `w-28`. `PhoneField` now sets the widths with grid columns; the Profile page uses the same component.
+- **Two steps** (founder, 2026-12-24): Google or an email, then the profile and consents. A Google return opens step 2. Nothing is sent before the second submit; an email the server refuses returns to step 1 with the answers kept. An expired Google ticket now also clears the form's Google state (before, the page kept offering a dead ticket).
+- Google's coloured G on "Continue with Google" (sign-up and sign-in), `public/images/clip/google.svg`, from thesvg.org at the founder's ask.
+
+Checked in Chromium at 390 and 1280 px with a mocked API (both paths, a 422 on the email, an expired ticket), and with Cloudflare's always-pass test key arriving from `/login`. Not checked: a real sign-up on prod, which needs sign-ups open.
+
+## 2026-12-24 — PekanClip: the eight screens checked against FigCraft v2.1, and what changed (item 203, ADR-148 V1–V5)
+
+Every screen shot from the current code on sample data at 1440 and 390 px, beside the handoff's PNGs (the handoff was itself traced from production on 2026-12-20). They matched except for the landing's bar, the language control and the nav glyphs.
+
+- **From the design:** the flat bar with the tabs on one ink line, the language dropdown (closes on Escape, an outside press or focus leaving it), the phone menu as one card, "View campaign" on Overview. Icons stay as they were (founder).
+- **Defects, most of them in the handoff too:** the rate and status badges stretched across the phone card in "Your campaigns"; the clip link field had two borders (`border-0` lost to `INPUT`'s `border-2`, the phone field's cause); the next-payout text sat on its divider; "All campaigns" sat on the cover, and the status showed twice; "Remove account" was out of line; "SUBMIT" was still uppercase (2026-12-04 refine).
+- **Copy for a TikTok-first launch:** the submit form, the first step and the link error no longer name Shorts, My clips lost its platform filter, and the landing's last call no longer says the first campaign is still to open.
+
+Checked in Chromium: no label breaks over two lines from 320 to 1440 px in the three languages, no sideways scroll, a language change on a public and a signed-in page. Sample data, not production.
+
+## 2026-12-24 — PekanClip: minimum views and a cap per clip, RM1 default, RM20 payout minimum (item 203, ADR-148 M1–M10)
+
+The founder's payout terms, stress-tested first (ADR-148 2026-12-24 payout-terms addendum holds the why and the accounting).
+
+- **Backend:** migration `2026_12_29_100000_add_clip_minimum_views_and_cap` adds `min_views` and `max_per_clip_sen` to `campaign_clip_terms` and `clips` (0 = none, every existing row), and moves the stored Malaysian payout minimum from RM50 to RM20 unless an admin had changed it. `ClipCreditService::worthSen()` is the one price of a clip. No accounting code changed: every reader takes the ledger rows.
+- **Admin:** two fields on the clip terms card; the clips table shows "needs 5,000" and "cap reached". **Bug fixed on the way:** `counted_views` is null after a disconnect (C7) but the panel typed it as a number, so the PekanClip clips table would crash on such a clip, and prod's only clip is one.
+- **Site:** calculator (starts at RM1, applies the minimum and the cap, up to 200,000 views), examples, "Get paid for your views" (was "for every view"), "From RM1", a new FAQ, the limits on the campaign page and the submit form, a reason on each clip row, Terms version 3.
+- **Prod, read-only, the same day:** sign-ups are already on, against what §14 and item 203 said; one closed test clipper, one rejected clip, net clip credits RM0.00; the only clip terms are the ended demo's (campaign 13), which keep no limits.
+
+Tests first: four on the credit rule, one on the panel's check, one on the site's calculator. Clip concurrency suite passed on MySQL. Checked in Chromium at 1440 and 390 px on sample data (landing in ms and id, Terms, campaign, clips, overview) and the calculator at 4,000 / 5,000 / 25,000 / 100,000 / 200,000 views. The admin card was type-checked and built, not opened in a browser. Locally `GalleryImageControllerTest::test_store_rejects_a_file_over_the_dimension_limit` runs out of the suite's 512 MB; it is unrelated and left to CI.
+
+## 2026-12-24 — PekanClip: the first campaign rehearsed end to end (item 203)
+
+On a throwaway copy (the E2E boot script, fake TikTok, sample data), through the real admin panel: new campaign with a RM0 fee → KOL OK → clip terms → open → three clips → review → payout ticket → December's clip lines.
+
+- Refused as they should be: opening without the KOL OK, a cap below the minimum's worth.
+- 4,100 views paid RM0.00; 4,999 RM0.00 then 5,000 RM5.00; 148,000 stopped at RM100.00. After review the 1 January ticket was RM109.00, and December showed accrued = payable = RM109.00.
+- **Fixed:** a new campaign ticked YouTube Shorts, which is not connected, so clippers were invited to submit links every submit refuses; the form now starts with the platforms that take clips. The minimum-views field refused "5,000" with a comma.
+- **Open:** nobody is told when a clip waits for review or is held (the panel has no count, no alert is sent), and a held clip earns nothing until a super admin approves it.
+- **Prod, read-only:** payout envelope Marketing Budget, TikTok, Google and Turnstile keys set, the four hourly clip jobs and the daily payout opener scheduled, no failed clip job.
+- **Live bug until the release:** production `/pekanclip/clips` shows "This page couldn't load". The released table calls `toLocaleString()` on a null view count; #1177 already fixes it (opened in Chromium with such a clip: the row shows "—").

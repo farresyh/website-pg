@@ -53,7 +53,7 @@ class ClipTermsController extends Controller
 
         return [
             'terms' => $terms === null ? null : [
-                ...$terms->only(['title', 'kol_name', 'cover_image_url', 'brief', 'must_include', 'source_links', 'hashtags', 'platforms', 'budget_sen', 'rate_per_1k_sen', 'is_open']),
+                ...$terms->only(['title', 'kol_name', 'cover_image_url', 'brief', 'must_include', 'source_links', 'hashtags', 'platforms', 'budget_sen', 'rate_per_1k_sen', 'min_views', 'max_per_clip_sen', 'is_open']),
                 'used_sen' => $this->clipTerms->usedSen($terms),
                 'updated_at' => $terms->updated_at?->toISOString(),
             ],
@@ -66,7 +66,7 @@ class ClipTermsController extends Controller
                 'uploaded_by' => $ok->uploader?->name,
                 'uploaded_at' => $ok->created_at?->toISOString(),
             ]),
-            'defaults' => ClipTermsService::DEFAULTS,
+            'defaults' => $this->clipTerms->formDefaults(),
             'rate_range_sen' => [ClipTermsService::MIN_RATE_SEN, ClipTermsService::MAX_RATE_SEN],
         ];
     }

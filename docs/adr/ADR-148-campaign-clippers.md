@@ -1,6 +1,6 @@
 # ADR-148: Campaign clippers — clippers clip a KOL campaign's content and are paid per 1,000 verified views, from a clip budget on the campaign
 
-> **Standing (2026-12-23):** In force (Status: Accepted for the core, 2026-12-01 addendum) — PekanClip at `clippers.pekangame.com`. The 2026-12-23 addendum connects YouTube through Google OAuth, launches on TikTok first, and puts every platform behind one connect seam with a daily access check. TikTok's written consent was granted 2026-12-02 (that addendum narrows scopes, fields and countries, and recalibrates the spike rule); like and comment counts granted 2026-12-06 as review signals (that addendum and the next record the §5a security review); the TikTok and YouTube integrations depend on TikTok's App Review and YouTube's API Compliance Audit. Extends [ADR-118](./ADR-118-marketing-campaigns.md) (a clip budget as the campaign's third component), [ADR-002](./ADR-002-ledger-based-balance-not-a-mutable-column.md) (a `clipper` ledger owner), [ADR-132](./ADR-132-affiliate-monthly-auto-payout.md) (the monthly payout ticket), [ADR-072](./ADR-072-reseller-system-split.md) and [ADR-133](./ADR-133-partner-onboarding.md) (a third account type and a third host of the partner portal), and [ADR-083](./ADR-083-internal-accounting-financial-reconciliation.md) (its own expense lines). The 2026-12-01 addendum's fixes (S1–S22) override decisions 17–44 and T1–T19 where they conflict; the 2026-12-02 addendum (F1–F11) settles the clipper site's design (storefront brand, an exception to ADR-038; no Join; money stages computed from the ledger).
+> **Standing (2026-12-24):** In force (Status: Accepted for the core, 2026-12-01 addendum) — PekanClip at `clippers.pekangame.com`. The 2026-12-24 payout-terms addendum adds a minimum and a cap per clip and new default figures (revises decisions 4, 5, 26, 31 and 38). The 2026-12-23 addendum connects YouTube through Google OAuth, launches on TikTok first, and puts every platform behind one connect seam with a daily access check. TikTok's written consent was granted 2026-12-02 (that addendum narrows scopes, fields and countries, and recalibrates the spike rule); like and comment counts granted 2026-12-06 as review signals (that addendum and the next record the §5a security review); the TikTok and YouTube integrations depend on TikTok's App Review and YouTube's API Compliance Audit. Extends [ADR-118](./ADR-118-marketing-campaigns.md) (a clip budget as the campaign's third component), [ADR-002](./ADR-002-ledger-based-balance-not-a-mutable-column.md) (a `clipper` ledger owner), [ADR-132](./ADR-132-affiliate-monthly-auto-payout.md) (the monthly payout ticket), [ADR-072](./ADR-072-reseller-system-split.md) and [ADR-133](./ADR-133-partner-onboarding.md) (a third account type and a third host of the partner portal), and [ADR-083](./ADR-083-internal-accounting-financial-reconciliation.md) (its own expense lines). The 2026-12-01 addendum's fixes (S1–S22) override decisions 17–44 and T1–T19 where they conflict; the 2026-12-24 addendum follows FigCraft v2.1 for the public bar and the language control; the 2026-12-02 addendum (F1–F11) settles the clipper site's design (storefront brand, an exception to ADR-038; no Join; money stages computed from the ledger).
 
 **Status:** Accepted for the core, 2026-12-01 (see that addendum); Proposed 2026-11-24. PRD §16 item 203 (group E). Researched with the founder in Malay on 2026-11-24 (R1–R6, below). Decisions 1–16 are the founder's, from the research. Decisions 17–44 were Claude's draft, grilled with the founder in five rounds the same day and settled. The money code-trace pass ran the same day (T1–T19 below). Still open before Accepted: TikTok's express written consent (2026-11-26 addendum).
 
@@ -68,7 +68,7 @@
 
 24. **Clip terms on the campaign**, edited on its admin page: **one budget for the whole campaign** (sen; default RM200; founder: when it is spent, it is spent), rate (sen per 1,000 views, RM1–RM5 enforced server-side), platforms, brief, source footage links, one required hashtag (set per campaign, default `#PekanGame`), open/closed.
 25. **The budget can be raised at any time, never below what has been credited.** When it is spent the campaign takes no new clips and further views earn nothing; the page shows "Budget penuh". The last credit is paid up to what is left (RM1.20 left on a RM3 credit pays RM1.20). Unused budget is not money and needs no entry.
-26. **No per-clip cap.** Clippers Farm retired per-clip caps and minimum-view thresholds for new campaigns (its guide, updated 2026-09-19). A view costs the same whichever clip earns it; the spike hold (decision 33) and review (decision 30) handle fraud.
+26. *(Revised by the 2026-12-24 payout-terms addendum, M1–M2.)* **No per-clip cap.** Clippers Farm retired per-clip caps and minimum-view thresholds for new campaigns (its guide, updated 2026-09-19). A view costs the same whichever clip earns it; the spike hold (decision 33) and review (decision 30) handle fraud.
 27. **The KOL's written OK is a file on the campaign** (screenshot of the WhatsApp or email, plus its date), stored on the private `r2_accounting` disk and opened by admins through a temporary link. The clip terms cannot be opened without it.
 28. **The rate is frozen on the clip when it enters tracking.** A later rate change applies only to clips that enter after it.
 29. **A campaign that ends** (ADR-118's end rules) takes no new clips; clips already tracking keep earning until their own 30 days end, while budget is left.
@@ -741,3 +741,44 @@ A code trace against the build (2026-12-23) found the seam fits (`ClipPlatform::
 - **A7. A DPO is required above 20,000 data subjects, or 10,000 with sensitive data (financial data included), or for regular and systematic monitoring.** The count against those thresholds is not taken yet.
 
 **Consequence to track.** The first payout gate (decision 15) is cleared by the founder. Open, none of them a launch gate: impairment of a banned or inactive clipper's negative balance (A3); a yearly paid total per clipper for CP58 before 31 March 2027 (A5); the DPO count (A7); the e-Invoice turnover watch (A6). The tax answers (A4–A6) are the founder's reading; an accountant's confirmation is still worth having before payouts grow.
+
+### 2026-12-24 addendum — the public bar and the language control follow FigCraft v2.1
+
+**Context.** The eight FigCraft v2.1 screens were compared with the code at 1440 and 390 px. They match except for the landing's bar, the language control and the navigation glyphs. The floating pill also broke Malay labels over two lines once the page scrolled.
+
+**Decision (founder, 2026-12-24).**
+- **V1. The public header is FigCraft's flat full-width bar**, the section tabs on one ink line. Replaces the floating pill (founder, 2026-12-04), its shrink on scroll included.
+- **V2. The language control is a dropdown** (BM / ID / EN closed, full names open) on the public pages and the signed-in shell. Replaces F10's three-button switch; what a choice does is unchanged (SEO/GEO addendum G2).
+- **V3. The navigation glyphs stay PrimeIcons** (2026-12-23), not the handoff's drawings.
+- **V4. "Your campaigns" on Overview says "View campaign"** and opens the campaign page, as FigCraft; it was "Submit clip", to the form.
+- **V5. Nothing a clipper uses names Shorts while only TikTok is open** (Y1): the link field, the disclosure tick, the first step and the link error name TikTok, and My clips has no platform filter (revises G6's filters until YouTube opens; the API keeps it). A campaign that lists YouTube still shows both in the submit form.
+
+**Consequence to track.** The YouTube build (Y10, Y14) brings back My clips' platform filter and the "TikTok or YouTube" wording of the first step and the link error.
+
+### 2026-12-24 addendum — payout terms: a minimum and a cap per clip, RM1 by default, RM20 to a Malaysian bank
+
+**Context.** The founder compared our rule (every view paid from the first, limited only by the campaign budget) with Motion Klip (a minimum per video or accumulated) and with Rinee's campaign (Rp3,000, about RM0.68, per 1,000 views; 10,000 views minimum; Rp500,000 maximum per clip). At the old defaults (RM2, RM200) one clip with 100,000 views took a whole budget. Decision 26 refused caps because a view costs the same whichever clip earns it; that misses that the views past a cap cost nothing. Campaign budgets will now be about RM1,000 to RM2,000.
+
+Tested on 53 of @pekangame's own TikTok videos (1.09 million views) at RM1: no limits RM1,091; the RM100 cap alone RM963; cap and 5,000 minimum RM940, with 23 videos paid nothing. So the cap does the saving and the minimum mainly filters weak clips.
+
+**Decision (founder, 2026-12-24).**
+- **M1. A campaign has a minimum number of views per clip** (`min_views`). Below it a clip earns nothing; once its counted views reach it, it is paid from the first view (revises decisions 26 and 31).
+- **M2. A campaign has a maximum one clip can earn** (`max_per_clip_sen`; revises decision 26). There is no cap per clipper: at these budgets a clipper would need ten clips of 100,000 views to use one up. For both, 0 means no limit. The panel refuses a cap below what the minimum views are worth.
+- **M3. One function prices a clip,** `ClipCreditService::worthSen()`: credits, restore, a cleared hold and the spike test all use it. The spike test compares the clip's worth before and after the check, so reaching a high minimum counts in full (a clip could otherwise pass a 50,000 minimum unseen) and views past the cap do not hold a clip.
+- **M4. Both limits are frozen on the clip at submit,** with the rate (decision 28). Clips from before this addendum have none.
+- **M5. A new campaign's form starts from** RM1 per 1,000 views, 5,000 views, RM100 per clip and a RM1,000 budget (revises decisions 4 and 5; the RM1–RM5 range stays). The landing's calculator and examples use the same values, from `/status`.
+- **M6. The Malaysian payout minimum is RM20** (was RM50; revises decision 38), because RM50 now takes 50,000 views and DuitNow is free. Abroad stays RM100, against the RM14.68 TT fee.
+- **M7. A clip says why it shows RM0.00 or stopped:** "3,200 / 5,000 views to be paid", "RM100.00 cap reached".
+- **M8. The budget stays first come, first served** (decision 25), in the order views are counted. Views below the minimum reserve nothing, so a clip that reaches it after the budget is used earns nothing. The campaign page, the FAQ and the Terms say so.
+- **M9. Terms version 3** points to the limits shown on the campaign and the payout minimum shown on the Earnings page, and types no figure, so a panel change never makes the Terms wrong.
+- **M10. TikTok:** the founder has already told TikTok about the rate range; nothing more is sent.
+
+**Accounting (stress test).**
+- A clip below its minimum is not a liability. IFRS for SMEs 21.4(a) and 21.6, on which MPERS is based, need an obligation at the reporting date the entity has no realistic alternative to settling; until the minimum is reached the clipper can claim nothing. The credit, and so the Advertising expense, is dated the check that reaches it. The rebate ladder does the same (`RebateLiability`: "reached").
+- Views from one month paid in the next because of this are bounded by the minimum's worth per clip, RM5 at the defaults: not material, as A1.
+- Every reader takes clipper money from the ledger rows (Monthly Summary, `CloseJournal`, Cash Position, Transaction Register, payout plan), and none recomputes it from views, so none changes. The roll-forward `payable_end = payable_start + accrued − paid` is unaffected.
+
+**Consequence to track.**
+- The hold (RM20) and the earnings review (RM10) are in ringgit, so at RM1 they are reached at 20,000 and 10,000 views, twice as many as before. Both are panel settings.
+- A clipper's first three clips still go to review even when they never reach the minimum: more review work for clips that pay nothing. Kept, because staff check the disclosure label there.
+- Terms §10 promises that a new version is accepted before continuing; there is no such step for an existing clipper. None is active today. Build it before the Terms change again with clippers on board.

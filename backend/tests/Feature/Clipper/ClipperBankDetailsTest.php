@@ -39,7 +39,7 @@ class ClipperBankDetailsTest extends TestCase
             ->assertJsonPath('bank.bank_country', 'MY')
             ->assertJsonPath('bank.swift_bic', null)
             ->assertJsonPath('bank.bank_account_no', fn ($v) => ! str_contains($v, '1234567890'))
-            ->assertJsonPath('min', 5000);
+            ->assertJsonPath('min', 2000);
 
         $row = DB::table('clippers')->find($clipper->id);
         $this->assertStringNotContainsString('Maybank', $row->bank_name);

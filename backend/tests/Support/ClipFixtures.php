@@ -60,6 +60,7 @@ trait ClipFixtures
         app(ClipTermsService::class)->save($campaign, [
             'title' => 'Best plays', 'kol_name' => 'KOL', 'brief' => 'Cut it.', 'source_links' => ['https://youtu.be/abc'],
             'hashtags' => ['#PekanGame'], 'platforms' => ['tiktok', 'youtube'], 'budget_sen' => 20_000, 'rate_per_1k_sen' => 200,
+            'min_views' => 0, 'max_per_clip_sen' => 0,
             'is_open' => true, ...$overrides,
         ], AdminUser::factory()->superAdmin()->create());
 

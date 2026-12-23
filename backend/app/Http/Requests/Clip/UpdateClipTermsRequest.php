@@ -32,6 +32,9 @@ class UpdateClipTermsRequest extends FormRequest
             'platforms.*' => ['distinct', 'in:'.implode(',', ClipTermsService::PLATFORMS)],
             'budget_sen' => ['required', 'integer', 'min:0', 'max:100000000'],
             'rate_per_1k_sen' => ['required', 'integer', 'min:'.ClipTermsService::MIN_RATE_SEN, 'max:'.ClipTermsService::MAX_RATE_SEN],
+            // 2026-12-24 addendum M1, M2: 0 means no limit.
+            'min_views' => ['required', 'integer', 'min:0', 'max:10000000'],
+            'max_per_clip_sen' => ['required', 'integer', 'min:0', 'max:100000000'],
             'is_open' => ['required', 'boolean'],
         ];
     }

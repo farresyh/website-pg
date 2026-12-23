@@ -252,18 +252,20 @@ export function NextPayoutCard({
               min: rm(next.min_sen),
             })}
       </p>
-      <div className="mt-auto flex items-center justify-between gap-3 border-t-2 border-pc-outline-variant pt-4">
-        <p className="min-w-0 font-pc-mono text-sm">
-          {next.method
-            ? `${next.method.bank_name} · ${next.method.bank_account_no ?? ""}`
-            : o.noBank}
-        </p>
-        <Link
-          href="/earnings#payout-details"
-          className="shrink-0 text-sm font-semibold text-pc-primary hover:underline"
-        >
-          {next.method ? o.change : o.addBank}
-        </Link>
+      <div className="mt-auto pt-4">
+        <div className="flex items-center justify-between gap-3 border-t-2 border-pc-outline-variant pt-4">
+          <p className="min-w-0 font-pc-mono text-sm">
+            {next.method
+              ? `${next.method.bank_name} · ${next.method.bank_account_no ?? ""}`
+              : o.noBank}
+          </p>
+          <Link
+            href="/earnings#payout-details"
+            className="shrink-0 text-sm font-semibold text-pc-primary hover:underline"
+          >
+            {next.method ? o.change : o.addBank}
+          </Link>
+        </div>
       </div>
     </Card>
   );
@@ -277,6 +279,17 @@ const CLIP_BADGE: Record<ClipRowData["status"], BadgeKind> = {
   rejected: "rejected",
   unavailable: "unavailable",
 };
+
+/** A campaign's minimum views and cap per clip, in words; nothing when it has neither. */
+export function ClipLimits({ campaign, className }: { campaign: CampaignCardData; className?: string }) {
+  const { t } = useClip();
+  const c = t.site.campaign;
+  const text = [
+    campaign.min_views > 0 && fill(c.minRule, { n: views(campaign.min_views) }),
+    campaign.max_per_clip_sen > 0 && fill(c.maxRule, { amount: rm(campaign.max_per_clip_sen) }),
+  ].filter(Boolean).join(" ");
+  return text ? <p className={className}>{text}</p> : null;
+}
 
 /**
  * F4: a clip as a row, or a compact card where its container is narrow (mobile, or the campaign
@@ -304,6 +317,14 @@ export function ClipRow({
           : clip.status === "unavailable" && clip.unavailable_day
             ? fill(c.goneOnDay, { n: clip.unavailable_day })
             : null;
+  // M7: RM0.00 below the minimum, or an amount that stopped, says why.
+  const live = ["counting", "in_review", "final"].includes(clip.status);
+  const limit =
+    live && clip.counted_views !== null && clip.counted_views < clip.min_views
+      ? fill(c.toMinimum, { n: views(clip.counted_views), min: views(clip.min_views) })
+      : live && clip.max_per_clip_sen > 0 && clip.earned_sen >= clip.max_per_clip_sen
+        ? fill(c.capReached, { amount: rm(clip.max_per_clip_sen) })
+        : null;
 
   return (
     <li className="@container">
@@ -328,6 +349,7 @@ export function ClipRow({
             </span>
             {meta && <span>· {meta}</span>}
           </div>
+          {limit && <p className="mt-1 text-xs font-semibold">{limit}</p>}
           {clip.status === "rejected" && clip.status_reason && (
             <p className="mt-1 text-xs text-pc-danger">{clip.status_reason}</p>
           )}
@@ -450,7 +472,7 @@ export function CampaignCardTile({ campaign }: { campaign: CampaignCardData }) {
   );
 }
 
-/** "Your campaigns" row on Overview: title, KOL, clips, rate, budget bar, status, Submit clip. */
+/** "Your campaigns" row on Overview: title, KOL, clips, rate, budget bar, status, View campaign. */
 export function CampaignRow({ campaign }: { campaign: CampaignCardData }) {
   const { t } = useClip();
   const s = t.site.campaigns;
@@ -465,16 +487,21 @@ export function CampaignRow({ campaign }: { campaign: CampaignCardData }) {
             : ""}
         </p>
       </div>
-      <RateBadge sen={campaign.rate_per_1k_sen} per={s.per} />
+      {/* The wrappers keep the badges at their own width: a bare grid item stretches on a phone. */}
+      <div>
+        <RateBadge sen={campaign.rate_per_1k_sen} per={s.per} />
+      </div>
       <BudgetBar
         usedPercent={campaign.budget_used_percent}
         leftSen={campaign.budget_left_sen}
         usedLabel={s.claimed}
         leftLabel={s.left}
       />
-      <CampaignStatusBadge status={campaign.status} />
-      <ButtonLink href={`/campaigns/${campaign.id}#submit`}>
-        {s.submitClip}
+      <div>
+        <CampaignStatusBadge status={campaign.status} />
+      </div>
+      <ButtonLink href={`/campaigns/${campaign.id}`}>
+        {s.viewCampaign}
       </ButtonLink>
     </li>
   );
