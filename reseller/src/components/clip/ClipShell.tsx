@@ -21,19 +21,12 @@ export default function ClipShell({ children }: { children: React.ReactNode }) {
   const signedIn = useClipSession() !== null;
   // The landing's section links (FigCraft v2 nav), on the front page only, in any language.
   const home = parseLocalizedPath(usePathname().replace(/^\/clip(?=\/|$)/, "") || "/")?.page === "/";
-  const [scrolled, setScrolled] = useState(false);
   const [menu, setMenu] = useState(false);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
-    onScroll();
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
-    window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("keydown", onKey);
-    };
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
   const sections: [string, string][] = home
@@ -47,23 +40,21 @@ export default function ClipShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen flex-col bg-pc-page font-pc-body text-pc-ink">
-      {/* Founder, 2026-12-04: a floating pill, kept in the brand (solid paper, ink border, hard shadow;
-          the design system has no blur or glass). It tightens once the page scrolls. */}
-      <header className="sticky top-0 z-30 px-3 pt-3 sm:px-6 sm:pt-4">
-        <div
-          className={`mx-auto flex items-center gap-2 rounded-full border-2 border-pc-ink bg-pc-card shadow-pc-4 transition-[max-width,padding] duration-300 sm:gap-3 ${scrolled ? "max-w-4xl py-1.5 pl-3 pr-1.5" : "max-w-6xl py-2 pl-4 pr-2"}`}
-        >
-          <ClipLogo href={localizedPath(locale, "/")} size={scrolled ? "sm" : "md"} />
+      {/* Founder, 2026-12-24 (FigCraft v2.1 "Tab Timeline"): a flat full-width bar, the section tabs on one
+          ink line. Replaces the floating pill of 2026-12-04. */}
+      <header className="sticky top-0 z-30 border-b border-pc-outline-variant bg-pc-page">
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6 lg:h-[78px]">
+          <ClipLogo href={localizedPath(locale, "/")} />
           {home && (
-            <nav aria-label="Sections" className="ml-4 hidden items-center gap-5 text-sm font-semibold lg:flex">
+            <nav aria-label="Sections" className="mx-auto mt-3 hidden h-[54px] items-center gap-3 self-start border-b border-pc-ink px-5 text-sm font-semibold lg:flex">
               {sections.map(([href, label]) => (
-                <a key={href} href={href} className="rounded-full px-2 py-1 hover:bg-pc-fixed hover:text-pc-on-fixed">
+                <a key={href} href={href} className="whitespace-nowrap rounded-[6px] px-3 py-2 hover:text-pc-primary focus-visible:outline-2 focus-visible:outline-pc-cyan">
                   {label}
                 </a>
               ))}
             </nav>
           )}
-          <nav className="ml-auto flex items-center gap-2 text-sm sm:gap-3">
+          <nav className={`flex shrink-0 items-center gap-2 text-sm sm:gap-3 ${home ? "ml-auto lg:ml-0" : "ml-auto"}`}>
             <span className="hidden sm:inline-flex">
               <LangSwitch />
             </span>
@@ -73,7 +64,7 @@ export default function ClipShell({ children }: { children: React.ReactNode }) {
               </ButtonLink>
             ) : (
               <>
-                <Link href="/login" className="hidden font-semibold text-pc-primary hover:underline md:inline">
+                <Link href="/login" className="hidden whitespace-nowrap font-semibold text-pc-primary hover:underline md:inline">
                   {t.nav.login}
                 </Link>
                 <ButtonLink href="/signup" variant="primary" className="rounded-full">
@@ -81,34 +72,34 @@ export default function ClipShell({ children }: { children: React.ReactNode }) {
                 </ButtonLink>
               </>
             )}
-            {/* Phones and tablets: everything the pill hides is one tap away. */}
+            {/* Phones and tablets: everything the bar hides is one tap away. */}
             <button
               type="button"
               onClick={() => setMenu((v) => !v)}
               aria-expanded={menu}
               aria-controls="clip-menu"
               aria-label={t.nav.menu}
-              className="grid size-10 place-items-center rounded-full border-2 border-pc-ink bg-pc-card lg:hidden"
+              className="grid size-11 place-items-center rounded-[6px] focus-visible:outline-2 focus-visible:outline-pc-cyan lg:hidden"
             >
-              <span aria-hidden className="font-pc-mono text-lg leading-none">{menu ? "✕" : "☰"}</span>
+              <span aria-hidden className="font-pc-mono text-2xl leading-none">{menu ? "✕" : "☰"}</span>
             </button>
           </nav>
         </div>
         {menu && (
-          <div id="clip-menu" className="mx-auto mt-2 max-w-6xl rounded-[20px] border-2 border-pc-ink bg-pc-card p-3 shadow-pc-4 lg:hidden">
+          <div id="clip-menu" className="absolute inset-x-4 top-full mt-2 rounded-[8px] border-2 border-pc-ink bg-pc-card p-3 lg:hidden">
             <nav className="flex flex-col">
               {sections.map(([href, label]) => (
-                <a key={href} href={href} onClick={() => setMenu(false)} className="rounded-[12px] px-3 py-3 font-semibold hover:bg-pc-fixed">
+                <a key={href} href={href} onClick={() => setMenu(false)} className="rounded-[6px] px-3 py-3 font-semibold hover:bg-pc-fixed">
                   {label}
                 </a>
               ))}
               {!signedIn && (
-                <Link href="/login" onClick={() => setMenu(false)} className="rounded-[12px] px-3 py-3 font-semibold text-pc-primary hover:bg-pc-fixed">
+                <Link href="/login" onClick={() => setMenu(false)} className="rounded-[6px] px-3 py-3 font-semibold text-pc-primary hover:bg-pc-fixed">
                   {t.nav.login}
                 </Link>
               )}
             </nav>
-            <div className="mt-2 flex items-center justify-between gap-3 border-t-2 border-pc-outline-variant px-3 pt-3">
+            <div className="mt-2 flex items-center justify-between gap-3 border-t border-pc-outline-variant pl-3 pt-2">
               <span className="text-xs font-semibold uppercase tracking-[0.08em] text-pc-muted">{t.nav.language}</span>
               <LangSwitch />
             </div>

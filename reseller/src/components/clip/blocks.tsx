@@ -252,18 +252,20 @@ export function NextPayoutCard({
               min: rm(next.min_sen),
             })}
       </p>
-      <div className="mt-auto flex items-center justify-between gap-3 border-t-2 border-pc-outline-variant pt-4">
-        <p className="min-w-0 font-pc-mono text-sm">
-          {next.method
-            ? `${next.method.bank_name} · ${next.method.bank_account_no ?? ""}`
-            : o.noBank}
-        </p>
-        <Link
-          href="/earnings#payout-details"
-          className="shrink-0 text-sm font-semibold text-pc-primary hover:underline"
-        >
-          {next.method ? o.change : o.addBank}
-        </Link>
+      <div className="mt-auto pt-4">
+        <div className="flex items-center justify-between gap-3 border-t-2 border-pc-outline-variant pt-4">
+          <p className="min-w-0 font-pc-mono text-sm">
+            {next.method
+              ? `${next.method.bank_name} · ${next.method.bank_account_no ?? ""}`
+              : o.noBank}
+          </p>
+          <Link
+            href="/earnings#payout-details"
+            className="shrink-0 text-sm font-semibold text-pc-primary hover:underline"
+          >
+            {next.method ? o.change : o.addBank}
+          </Link>
+        </div>
       </div>
     </Card>
   );
@@ -450,7 +452,7 @@ export function CampaignCardTile({ campaign }: { campaign: CampaignCardData }) {
   );
 }
 
-/** "Your campaigns" row on Overview: title, KOL, clips, rate, budget bar, status, Submit clip. */
+/** "Your campaigns" row on Overview: title, KOL, clips, rate, budget bar, status, View campaign. */
 export function CampaignRow({ campaign }: { campaign: CampaignCardData }) {
   const { t } = useClip();
   const s = t.site.campaigns;
@@ -465,16 +467,21 @@ export function CampaignRow({ campaign }: { campaign: CampaignCardData }) {
             : ""}
         </p>
       </div>
-      <RateBadge sen={campaign.rate_per_1k_sen} per={s.per} />
+      {/* The wrappers keep the badges at their own width: a bare grid item stretches on a phone. */}
+      <div>
+        <RateBadge sen={campaign.rate_per_1k_sen} per={s.per} />
+      </div>
       <BudgetBar
         usedPercent={campaign.budget_used_percent}
         leftSen={campaign.budget_left_sen}
         usedLabel={s.claimed}
         leftLabel={s.left}
       />
-      <CampaignStatusBadge status={campaign.status} />
-      <ButtonLink href={`/campaigns/${campaign.id}#submit`}>
-        {s.submitClip}
+      <div>
+        <CampaignStatusBadge status={campaign.status} />
+      </div>
+      <ButtonLink href={`/campaigns/${campaign.id}`}>
+        {s.viewCampaign}
       </ButtonLink>
     </li>
   );

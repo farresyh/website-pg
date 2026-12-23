@@ -4977,3 +4977,13 @@ Frontend only (`reseller/`); the register request is unchanged.
 - Google's coloured G on "Continue with Google" (sign-up and sign-in), `public/images/clip/google.svg`, from thesvg.org at the founder's ask.
 
 Checked in Chromium at 390 and 1280 px with a mocked API (both paths, a 422 on the email, an expired ticket), and with Cloudflare's always-pass test key arriving from `/login`. Not checked: a real sign-up on prod, which needs sign-ups open.
+
+## 2026-12-24 — PekanClip: the eight screens checked against FigCraft v2.1, and what changed (item 203, ADR-148 V1–V5)
+
+Every screen shot from the current code on sample data at 1440 and 390 px, beside the handoff's PNGs (the handoff was itself traced from production on 2026-12-20). They matched except for the landing's bar, the language control and the nav glyphs.
+
+- **From the design:** the flat bar with the tabs on one ink line, the language dropdown (closes on Escape, an outside press or focus leaving it), the phone menu as one card, "View campaign" on Overview. Icons stay as they were (founder).
+- **Defects, most of them in the handoff too:** the rate and status badges stretched across the phone card in "Your campaigns"; the clip link field had two borders (`border-0` lost to `INPUT`'s `border-2`, the phone field's cause); the next-payout text sat on its divider; "All campaigns" sat on the cover, and the status showed twice; "Remove account" was out of line; "SUBMIT" was still uppercase (2026-12-04 refine).
+- **Copy for a TikTok-first launch:** the submit form, the first step and the link error no longer name Shorts, My clips lost its platform filter, and the landing's last call no longer says the first campaign is still to open.
+
+Checked in Chromium: no label breaks over two lines from 320 to 1440 px in the three languages, no sideways scroll, a language change on a public and a signed-in page. Sample data, not production.

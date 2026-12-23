@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useClip } from "@/components/clip/ClipLocale";
-import { Badge, Button, ButtonLink, Card, Eyebrow, INPUT, Mono, rm } from "@/components/clip/kit";
+import { Badge, Button, ButtonLink, Card, Eyebrow, Mono, rm } from "@/components/clip/kit";
 import { ClipApiError, submitClip, type CampaignDetail, type ClipRowData, type ClipRules } from "@/lib/clip/api";
 import { fill } from "@/lib/clip/i18n";
 
@@ -33,6 +33,7 @@ export function SubmitClipForm({
 
   const tags = campaign.hashtags.join(" ");
   const platform = /youtu\.?be/i.test(link) ? "youtube" : /tiktok/i.test(link) ? "tiktok" : null;
+  const tikTokOnly = !campaign.platforms.includes("youtube");
   const open = campaign.status === "open" || campaign.status === "almost_full";
   const ready = ticks.every(Boolean) && link.trim() !== "" && state !== "checking" && open;
   const rate = rm(campaign.rate_per_1k_sen);
@@ -91,7 +92,7 @@ export function SubmitClipForm({
   }
 
   const tickLabels = [
-    platform === "youtube" ? s.tickYouTube : platform === "tiktok" ? s.tickTikTok : `${s.tickTikTok} / ${s.tickYouTube}`,
+    platform === "youtube" ? s.tickYouTube : platform === "tiktok" || tikTokOnly ? s.tickTikTok : `${s.tickTikTok} / ${s.tickYouTube}`,
     fill(s.tickHashtag, { tags }),
     s.tickOwn,
   ];
@@ -128,11 +129,11 @@ export function SubmitClipForm({
               inputMode="url"
               value={link}
               onChange={(e) => setLink(e.target.value)}
-              placeholder={s.placeholder}
+              placeholder={tikTokOnly ? s.placeholderTikTok : s.placeholder}
               aria-invalid={error !== null}
-              className={`${INPUT} border-0 shadow-none`}
+              className="h-11 min-w-0 flex-1 rounded-[6px] bg-transparent px-2 font-pc-body text-sm text-pc-ink placeholder:text-pc-outline focus-visible:outline-2 focus-visible:outline-pc-cyan"
             />
-            <button type="submit" disabled={!ready} className="shrink-0 rounded-[6px] border-2 border-pc-ink bg-pc-primary px-5 font-pc-body text-sm font-semibold uppercase text-pc-on-primary shadow-pc-2 disabled:border-pc-outline-variant disabled:bg-pc-high disabled:text-pc-muted disabled:shadow-none">
+            <button type="submit" disabled={!ready} className="shrink-0 rounded-[6px] border-2 border-pc-ink bg-pc-primary px-5 font-pc-body text-sm font-semibold text-pc-on-primary shadow-pc-2 disabled:border-pc-outline-variant disabled:bg-pc-high disabled:text-pc-muted disabled:shadow-none">
               {state === "checking" ? s.checking : s.submit}
             </button>
           </div>

@@ -1367,12 +1367,13 @@ before building.
      - [x] Search Console: the Domain property `sc-domain:pekangame.com` already covers `clippers.`; at the launch, submit `https://clippers.pekangame.com/sitemap.xml`
      - [x] TikTok App Review: Live in production 2026-12-22 (Login Kit, `user.info.basic` + `video.list`); Production credentials on the prod `.env` 2026-12-23; demo data removed (clip #1 rejected, campaign 13 ended, clipper 1 closed)
      - [x] Google sign-in published (OAuth consent screen In production, basic scopes, support email `business@pekangame.com`) 2026-12-23; brand verification (name and logo on the consent screen) goes with the YouTube OAuth verification
-     - [ ] YouTube (ADR-148 2026-12-23 addendum, Y1–Y14): build steps 1 and 2 are built, the one connect seam (Y11) and the daily access check (Y4); next Google OAuth `youtube.readonly`, the provider, the panel switch and `clippers.is_test`; then one demo for Google's OAuth verification and YouTube's API Compliance Audit, sent together. Not a launch gate (Y1)
+     - [ ] YouTube (ADR-148 2026-12-23 addendum, Y1–Y14): build steps 1 and 2 are built, the one connect seam (Y11) and the daily access check (Y4); next Google OAuth `youtube.readonly`, the provider, the panel switch and `clippers.is_test`; then one demo for Google's OAuth verification and YouTube's API Compliance Audit, sent together. The build also brings back My clips' platform filter and the "TikTok or YouTube" wording (V5). Not a launch gate (Y1)
      - [x] the "YouTube Shorts coming soon" copy on the landing, the share card and `llms.txt` (Y1)
      - [x] decision 15's answers (S21), before the first payout: answered by the founder 2026-12-23 (ADR-148 addendum of that date, A1–A7)
      - [ ] after the launch, before they matter: impairment of a banned or inactive clipper's negative balance at the month close (A3); a yearly paid total per clipper for CP58, before 31 March 2027 (A5); the DPO count against PDPA's thresholds (A7)
      - [x] sign-up can be completed (build-log 2026-12-24): the phone field, Turnstile blocked by the CSP on the `clippers.` host, and the form in two steps (Google or email, then the profile and consents)
-     - [ ] before opening sign-ups: release the line above to production; a visual check of the eight FigCraft v2 screens against live
+     - [x] the visual check of the eight FigCraft v2.1 screens, and what it found (ADR-148 2026-12-24 addendum, V1–V5)
+     - [ ] before opening sign-ups: release the two lines above to production
      - [ ] then the founder opens sign-ups (PekanClip → Settings): this is the launch, from which the public pages are indexed and pekangame.com's footer links to PekanClip
      - [ ] optional: the founder buys `pekanclip.com`; a Cloudflare 301 to `clippers.pekangame.com`
 
