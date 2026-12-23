@@ -5017,3 +5017,14 @@ On a throwaway copy (the E2E boot script, fake TikTok, sample data), through the
 Prod checks (read-only): the box serves release `86633361` at `959f3fa`; migration `2026_12_29_100000_add_clip_minimum_views_and_cap` ran (batch 119), its columns exist and the Malaysian payout minimum reads RM20; Horizon runs; no failed job since 2026-12-19. The clippers status API gives Terms v3, RM1, 5,000 views, RM100. In Chromium: `/`, `/signup`, `/login`, `/terms` load, sign-up step 2 shows its fields and the Turnstile box (nothing was submitted).
 
 **Open after release.** Nobody has completed a sign-up or a TikTok connect on production in these checks. The admin Clips page needs a signed-in look. No campaign has the KOL OK and clip terms yet.
+
+## 2026-12-24 — PekanClip sign-up: a birth-date picker in our own style (item 203)
+
+The founder found the browser's date popup dated. The field now uses PrimeReact's `DatePicker` (`reseller/src/components/clip/DobPicker.tsx`): it opens on the years, then month, then day; it can also be typed as DD/MM/YYYY; months and weekdays follow the page's language; dates under 18 years ago cannot be picked (the server still decides).
+
+Gotchas in PrimeReact 11.1:
+- It works out the week's offset once at mount, so a language set later put dates under the wrong weekday. The picker is remounted when the language changes.
+- With open-on-focus, Escape returns the focus to the field and reopens the popup. It opens on a click instead.
+- `LocaleProvider` sets the global language during render, which React warns about; the language is set in an effect.
+
+Checked in Chromium (desktop and phone size, ms/id/en): pick, type, Escape, outside click, weekday of four months per language.
