@@ -3,14 +3,15 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { CampaignStatusBadge, ClipList, ClipRow } from "@/components/clip/blocks";
+import { CampaignStatusBadge, ClipLimits, ClipList, ClipRow } from "@/components/clip/blocks";
 import { useClip } from "@/components/clip/ClipLocale";
-import { Button, buttonClass, Card, EmptyState, Eyebrow, Loading, Mono, Notice, RateBadge, rm, BudgetBar } from "@/components/clip/kit";
+import { Button, buttonClass, Card, EmptyState, Eyebrow, Loading, Mono, Notice, RateBadge, rm, BudgetBar, views } from "@/components/clip/kit";
 import { SubmitClipForm } from "@/components/clip/SubmitClipForm";
 import { useClipRules } from "@/components/clip/useClipRules";
 import { useClipSession } from "@/components/clip/useClipSession";
 import { ClipApiError, getCampaign, type CampaignDetail, type ClipRowData } from "@/lib/clip/api";
 import { fill } from "@/lib/clip/i18n";
+import { clipWorthSen } from "@/lib/clip/money";
 
 /**
  * ADR-148 F2, F5, G1, G5 (FigCraft v2 "04 Campaign details"): no Join. Facts, the budget bar, the
@@ -60,6 +61,8 @@ export default function ClipCampaignPage() {
     [c.platforms, campaign.platforms.map((p) => (p === "youtube" ? "Shorts" : "TikTok")).join(" · ")],
     [c.total, rm(campaign.budget_sen)],
     [c.left, rm(campaign.budget_left_sen)],
+    ...(campaign.min_views > 0 ? [[c.minViews, fill(c.minViewsValue, { n: views(campaign.min_views) })] as [string, string]] : []),
+    ...(campaign.max_per_clip_sen > 0 ? [[c.maxPerClip, rm(campaign.max_per_clip_sen)] as [string, string]] : []),
     [c.yours, String(campaign.your_clips ?? 0)],
   ];
 
@@ -146,9 +149,10 @@ export default function ClipCampaignPage() {
           <div className="mt-3 rounded-[6px] border-2 border-pc-ink bg-pc-container p-3 font-pc-mono text-sm">
             views ÷ 1,000 × {rm(campaign.rate_per_1k_sen)}
             <br />
-            <span className="text-pc-muted">{fill(c.example, { amount: rm(25 * campaign.rate_per_1k_sen) })}</span>
+            <span className="text-pc-muted">{fill(c.example, { amount: rm(clipWorthSen(25000, campaign.rate_per_1k_sen, campaign.min_views, campaign.max_per_clip_sen)) })}</span>
           </div>
           <p className="mt-3 text-sm text-pc-muted">{fill(c.formula, { rate: rm(campaign.rate_per_1k_sen), days })}</p>
+          <ClipLimits campaign={campaign} className="mt-3 text-sm font-semibold" />
         </Card>
       </div>
 

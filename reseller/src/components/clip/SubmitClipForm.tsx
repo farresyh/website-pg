@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { ClipLimits } from "@/components/clip/blocks";
 import { useClip } from "@/components/clip/ClipLocale";
 import { Badge, Button, ButtonLink, Card, Eyebrow, Mono, rm } from "@/components/clip/kit";
 import { ClipApiError, submitClip, type CampaignDetail, type ClipRowData, type ClipRules } from "@/lib/clip/api";
@@ -77,6 +78,11 @@ export function SubmitClipForm({
         <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
           <li>{fill(s.next1, { days: rules?.tracking_days ?? 30 })}</li>
           <li>{fill(s.next2, { rate })}</li>
+          {(campaign.min_views > 0 || campaign.max_per_clip_sen > 0) && (
+            <li>
+              <ClipLimits campaign={campaign} />
+            </li>
+          )}
           <li>{fill(s.next3, { days: rules?.tracking_days ?? 30 })}</li>
         </ul>
         <div className="mt-5 flex flex-wrap gap-3">
@@ -104,6 +110,7 @@ export function SubmitClipForm({
         <p className="mt-2 font-pc-mono text-sm text-pc-muted">
           {campaign.title} · {rate} / {t.site.campaigns.per}
         </p>
+        <ClipLimits campaign={campaign} className="mt-2 text-sm" />
         {!open && <p className="mt-3 text-sm font-semibold text-pc-danger">{t.site.campaign.closedNote}</p>}
         <fieldset className="mt-4 rounded-[8px] border-2 border-pc-ink p-4">
           <legend className="px-1">

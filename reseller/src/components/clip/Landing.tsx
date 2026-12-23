@@ -6,6 +6,7 @@ import { useClip } from "@/components/clip/ClipLocale";
 import { Badge, BudgetBar, ButtonLink, Eyebrow, Mono, PlatformChip, RateBadge, rm } from "@/components/clip/kit";
 import { getOpenCampaigns, getSignupStatus, type CampaignCard, type ClipRules, type ClipSiteStatus } from "@/lib/clip/api";
 import { fill } from "@/lib/clip/i18n";
+import { clipWorthSen } from "@/lib/clip/money";
 import { ruleVars } from "@/lib/clip/rules";
 
 /**
@@ -106,12 +107,15 @@ function FeaturedCampaign({ campaign }: { campaign: CampaignCard }) {
 }
 
 function Calculator({ rules }: { rules: ClipRules }) {
-  const { t } = useClip();
+  const { t, locale } = useClip();
   const [views, setViews] = useState(25000);
-  const [rateSen, setRateSen] = useState(Math.min(Math.max(200, rules.rate_min_sen), rules.rate_max_sen));
+  const [rateSen, setRateSen] = useState(rules.default_rate_sen);
   const [clips, setClips] = useState(4);
-  // The crediting rule per clip: floor(views × rate ÷ 1000), in sen (ADR-148 S9).
-  const monthSen = Math.floor((views * rateSen) / 1000) * clips;
+  const minViews = rules.default_min_views;
+  const maxSen = rules.default_max_per_clip_sen;
+  const clipSen = clipWorthSen(views, rateSen, minViews, maxSen);
+  const limit = views < minViews ? t.landing.calcBelow : maxSen > 0 && clipSen === maxSen ? t.landing.calcCapped : null;
+  const vars = ruleVars(rules, locale);
 
   const slider = (label: string, value: string, input: React.ReactNode) => (
     <label className="block">
@@ -126,7 +130,7 @@ function Calculator({ rules }: { rules: ClipRules }) {
   return (
     <div className="grid overflow-hidden rounded-[8px] border-2 border-pc-ink bg-pc-card shadow-pc-4 lg:grid-cols-[1.4fr_1fr]">
       <div className="space-y-6 p-6">
-        {slider(t.landing.calcViews, views.toLocaleString("en-MY"), <input type="range" min={1000} max={100000} step={1000} value={views} onChange={(e) => setViews(Number(e.target.value))} className="mt-3 w-full accent-pc-primary" />)}
+        {slider(t.landing.calcViews, views.toLocaleString("en-MY"), <input type="range" min={1000} max={200000} step={1000} value={views} onChange={(e) => setViews(Number(e.target.value))} className="mt-3 w-full accent-pc-primary" />)}
         {slider(
           t.landing.calcRate,
           rm(rateSen),
@@ -137,12 +141,17 @@ function Calculator({ rules }: { rules: ClipRules }) {
       <div className="flex flex-col justify-between bg-pc-ink p-6 text-pc-page">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.08em] opacity-70">{t.landing.calcMonth}</p>
-          <p className="mt-3 font-pc-mono text-[44px] font-bold leading-none text-pc-cyan">{rm(monthSen)}</p>
+          <p className="mt-3 font-pc-mono text-[44px] font-bold leading-none text-pc-cyan">{rm(clipSen * clips)}</p>
           <Mono className="mt-3 block text-xs opacity-80">
-            {views.toLocaleString("en-MY")} × {rm(rateSen)} ÷ 1,000 × {clips}
+            {rm(clipSen)} × {clips}
           </Mono>
+          {limit && (
+            <p role="status" className="mt-3 text-sm font-semibold text-pc-warning">
+              {fill(limit, vars)}
+            </p>
+          )}
         </div>
-        <p className="mt-6 text-xs leading-5 opacity-70">{fill(t.landing.calcNote, { days: rules.tracking_days })}</p>
+        <p className="mt-6 text-xs leading-5 opacity-70">{fill(t.landing.calcNote, vars)}</p>
       </div>
     </div>
   );
@@ -154,7 +163,7 @@ function Calculator({ rules }: { rules: ClipRules }) {
  * could not read it does the browser ask again.
  */
 export default function Landing({ initialStatus }: { initialStatus: ClipSiteStatus | null }) {
-  const { t } = useClip();
+  const { t, locale } = useClip();
   const [status, setStatus] = useState<ClipSiteStatus | null>(initialStatus);
   const [campaigns, setCampaigns] = useState<CampaignCard[] | null>(null);
 
@@ -164,12 +173,12 @@ export default function Landing({ initialStatus }: { initialStatus: ClipSiteStat
   }, [initialStatus]);
 
   const rules = status?.rules ?? null;
-  const vars = rules ? ruleVars(rules) : null;
+  const vars = rules ? ruleVars(rules, locale) : null;
   const text = (s: string) => (vars ? fill(s, vars) : s);
   const closed = status?.open === false;
   // G3: after the launch a closed sign-up is a pause, not "opening soon".
   const paused = closed && status?.launched === true;
-  const heroRate = campaigns?.[0]?.rate_per_1k_sen ?? (rules ? Math.min(Math.max(200, rules.rate_min_sen), rules.rate_max_sen) : null);
+  const heroRate = campaigns?.[0]?.rate_per_1k_sen ?? rules?.default_rate_sen ?? null;
 
   return (
     <div>
@@ -274,7 +283,7 @@ export default function Landing({ initialStatus }: { initialStatus: ClipSiteStat
                   {i === 0 && (
                     <div className="flex items-center gap-2">
                       <Badge kind="open">{t.site.campaigns.open}</Badge>
-                      <RateBadge sen={200} per={t.site.campaigns.per} />
+                      {rules?.default_rate_sen && <RateBadge sen={rules.default_rate_sen} per={t.site.campaigns.per} />}
                     </div>
                   )}
                   {i === 1 && (
@@ -282,9 +291,9 @@ export default function Landing({ initialStatus }: { initialStatus: ClipSiteStat
                       ✓ {t.landing.hashtagFound} · ✓ {t.landing.labelOn}
                     </p>
                   )}
-                  {i === 2 && (
+                  {i === 2 && rules?.default_rate_sen && (
                     <Mono className="text-xs">
-                      12,480 ÷ 1,000 × {rm(200)} = <span className="font-bold">{rm(Math.floor((12480 * 200) / 1000))}</span>
+                      12,480 ÷ 1,000 × {rm(rules.default_rate_sen)} = <span className="font-bold">{rm(clipWorthSen(12480, rules.default_rate_sen, rules.default_min_views, rules.default_max_per_clip_sen))}</span>
                     </Mono>
                   )}
                   <ExampleTag />
@@ -317,7 +326,7 @@ export default function Landing({ initialStatus }: { initialStatus: ClipSiteStat
                 ))}
               </ul>
             </div>
-            <Calculator rules={rules} />
+            {rules.default_rate_sen && <Calculator rules={rules} />}
           </div>
         </section>
       )}
