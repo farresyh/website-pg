@@ -901,7 +901,7 @@ before building.
 - **225** CHIP's DuitNow QR without CHIP's page (founder, 2026-12-14; [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-14 addendum, decision 5): today `dnqr` sends the customer to CHIP's hosted page. First check whether CHIP's API returns the QR itself (as HitPay's `generate_qr` does); if it does, show it on the same QR page as PayNow and QR Ph; if not, record why it stays.
 
 **C. Founder actions (no code)**
-- **203** PekanClip launch ([ADR-148](./adr/ADR-148-campaign-clippers.md)): all eight build PRs are released and the site is public with sign-ups closed; TikTok App Review is passed and Google sign-in is published; launch waits on the accountant's answers before the first payout; YouTube follows on its own track (ADR-148 2026-12-23 addendum; its connect seam is built) (security review and SEO/GEO released in #993). Details below.
+- **203** PekanClip launch ([ADR-148](./adr/ADR-148-campaign-clippers.md)): all eight build PRs are released and the site is public with sign-ups closed; TikTok App Review is passed and Google sign-in is published; decision 15's answers are in (the founder, 2026-12-23); the launch is the founder opening sign-ups; YouTube follows on its own track (ADR-148 2026-12-23 addendum; its connect seam is built) (security review and SEO/GEO released in #993). Details below.
 - **117** Multi-region storefront ([ADR-154](./adr/ADR-154-multi-region-storefront.md)): open on PekanGame in SG and PH since 2026-12-17; the first SGD payment is verified. Left: a trusted payer's first PHP payment (QR Ph or GCash), then the first HitPay payout's check (each charge's `home_currency_amount` and the FX line, about −1% of the booked MYR). Phase 2 (USD by card) waits on Curlec's answers and item 214. Details below.
 - **85** Membership WhatsApp reminder: released, switch on; `night_market_alerts` dropped (released 2026-12-10). Open: the first real member's opt-in and reminder, checked in the database. Details below.
 - **158** Grade the CS assistant's drafts; PR 4 (Live) is built once a category meets the Live gate ([ADR-136](./adr/ADR-136-customer-support-assistant.md)). Details below.
@@ -1367,7 +1367,8 @@ before building.
      - [x] Google sign-in published (OAuth consent screen In production, basic scopes, support email `business@pekangame.com`) 2026-12-23; brand verification (name and logo on the consent screen) goes with the YouTube OAuth verification
      - [ ] YouTube (ADR-148 2026-12-23 addendum, Y1–Y14): build step 1, the one connect seam (Y11), is built; next the daily access check (Y4), then Google OAuth `youtube.readonly`, the provider, the panel switch and `clippers.is_test`; then one demo for Google's OAuth verification and YouTube's API Compliance Audit, sent together. Not a launch gate (Y1)
      - [x] the "YouTube Shorts coming soon" copy on the landing, the share card and `llms.txt` (Y1)
-     - [ ] the accountant's answers (decision 15, S21), before the first payout
+     - [x] decision 15's answers (S21), before the first payout: answered by the founder 2026-12-23 (ADR-148 addendum of that date, A1–A7)
+     - [ ] after the launch, before they matter: impairment of a banned or inactive clipper's negative balance at the month close (A3); a yearly paid total per clipper for CP58, before 31 March 2027 (A5); the DPO count against PDPA's thresholds (A7)
      - [ ] then the founder opens sign-ups (PekanClip → Settings): this is the launch, from which the public pages are indexed and pekangame.com's footer links to PekanClip
      - [ ] optional: the founder buys `pekanclip.com`; a Cloudflare 301 to `clippers.pekangame.com`
 
