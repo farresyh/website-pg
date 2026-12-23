@@ -4931,6 +4931,10 @@ Build step 1 of the YouTube addendum: the TikTok-named connect code becomes one 
 
 Tests: `PlatformConnectSeamTest` (7, a fake second platform: connect through the shared routes, a TikTok state refused on another platform's callback, a missing scope revoked, unknown and unconfigured platforms closed, disconnect revokes through the seam, a refresh with no new refresh token keeps the old one, a refused refresh asks for a reconnect); `TikTokClipPlatformTest` and `ClipPlatformDisconnectTest` pass unchanged.
 
+## 2026-12-23 — PekanClip: decision 15's answers recorded (PRD §16 item 203)
+
+The founder answered decision 15's questions (accrual, the TT fee, a negative balance, withholding for Indonesian clippers, s.107D and CP58, e-Invoice, the DPO); recorded as ADR-148's 2026-12-23 decision-15 addendum (A1–A7), as the founder's answers, not the accountant's. Each condition checked the same day: Terms §8 puts the TT fee on the clipper; Terms §7 gives the right to take a reversal from future earnings; the Terms grant LWF no licence in a clip; `CloseJournal` splits each clipper's balance by sign. Found not built: impairment of a banned or inactive clipper's negative balance, and a yearly paid total per clipper for CP58; both added to item 203 with the DPO count.
+
 ## 2026-12-23 — PekanClip: the daily access check (PRD §16 item 203, ADR-148 Y4)
 
 Build step 2 of the YouTube addendum, and the fix for T4 on TikTok today: a clipper who revoked PekanClip on the platform kept their data here until a refresh happened to fail, and then the account was only flagged.
