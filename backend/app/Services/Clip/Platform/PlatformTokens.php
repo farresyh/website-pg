@@ -31,6 +31,8 @@ final readonly class PlatformTokens
             ...($this->refreshToken === null ? [] : ['refresh_token' => $this->refreshToken, 'refresh_expires_at' => $this->refreshExpiresAt]),
             'scopes' => implode(',', $this->scopes),
             'reauth_required_at' => null,
+            // A connect or refresh the platform just accepted proves the access (Y4).
+            'access_checked_at' => now(),
         ];
     }
 }

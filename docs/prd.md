@@ -1365,7 +1365,7 @@ before building.
      - [x] Search Console: the Domain property `sc-domain:pekangame.com` already covers `clippers.`; at the launch, submit `https://clippers.pekangame.com/sitemap.xml`
      - [x] TikTok App Review: Live in production 2026-12-22 (Login Kit, `user.info.basic` + `video.list`); Production credentials on the prod `.env` 2026-12-23; demo data removed (clip #1 rejected, campaign 13 ended, clipper 1 closed)
      - [x] Google sign-in published (OAuth consent screen In production, basic scopes, support email `business@pekangame.com`) 2026-12-23; brand verification (name and logo on the consent screen) goes with the YouTube OAuth verification
-     - [ ] YouTube (ADR-148 2026-12-23 addendum, Y1–Y14): build step 1, the one connect seam (Y11), is built; next the daily access check (Y4), then Google OAuth `youtube.readonly`, the provider, the panel switch and `clippers.is_test`; then one demo for Google's OAuth verification and YouTube's API Compliance Audit, sent together. Not a launch gate (Y1)
+     - [ ] YouTube (ADR-148 2026-12-23 addendum, Y1–Y14): build steps 1 and 2 are built, the one connect seam (Y11) and the daily access check (Y4); next Google OAuth `youtube.readonly`, the provider, the panel switch and `clippers.is_test`; then one demo for Google's OAuth verification and YouTube's API Compliance Audit, sent together. Not a launch gate (Y1)
      - [x] the "YouTube Shorts coming soon" copy on the landing, the share card and `llms.txt` (Y1)
      - [ ] the accountant's answers (decision 15, S21), before the first payout
      - [ ] then the founder opens sign-ups (PekanClip → Settings): this is the launch, from which the public pages are indexed and pekangame.com's footer links to PekanClip

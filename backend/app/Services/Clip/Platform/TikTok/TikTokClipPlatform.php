@@ -52,13 +52,19 @@ final class TikTokClipPlatform implements ClipPlatform
     {
         $token = $this->tokens->accessToken($account);
         try {
-            return $this->api->queryVideos($token, $videoIds);
+            $videos = $this->api->queryVideos($token, $videoIds);
+            $this->tokens->markChecked($account);
+
+            return $videos;
         } catch (TikTokRefused) {
             $token = $this->tokens->accessToken($account, rejected: $token);
         }
 
         try {
-            return $this->api->queryVideos($token, $videoIds);
+            $videos = $this->api->queryVideos($token, $videoIds);
+            $this->tokens->markChecked($account);
+
+            return $videos;
         } catch (TikTokRefused $e) {
             $this->tokens->requireReauth($account, $e->getMessage());
 

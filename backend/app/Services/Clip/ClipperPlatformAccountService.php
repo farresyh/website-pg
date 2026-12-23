@@ -110,7 +110,7 @@ final class ClipperPlatformAccountService
             $account->forceFill([
                 'external_id' => null, 'display_name' => null, 'avatar_url' => null,
                 'access_token' => null, 'access_expires_at' => null, 'refresh_token' => null, 'refresh_expires_at' => null,
-                'scopes' => null, 'reauth_required_at' => null, 'disconnected_at' => now(),
+                'scopes' => null, 'reauth_required_at' => null, 'access_checked_at' => null, 'disconnected_at' => now(),
             ])->save();
 
             return [$token, $screenshots];
