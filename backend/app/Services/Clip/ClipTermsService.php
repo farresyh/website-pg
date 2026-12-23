@@ -9,6 +9,7 @@ use App\Models\CampaignClipTerms;
 use App\Models\Clip;
 use App\Models\LedgerEntry;
 use App\Services\Accounting\AccountingFileStore;
+use App\Services\Clip\Platform\ClipPlatformRegistry;
 use App\Services\Ledger\LedgerOwnerType;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +34,19 @@ final class ClipTermsService
 
     /** Decisions 4, 5 and 24, 2026-12-24 addendum M5: what a new campaign's form starts from. */
     public const DEFAULTS = ['budget_sen' => 100_000, 'rate_per_1k_sen' => 100, 'min_views' => 5_000, 'max_per_clip_sen' => 10_000, 'hashtags' => ['#PekanGame'], 'platforms' => self::PLATFORMS];
+
+    /**
+     * DEFAULTS with only the platforms that take clips now (TikTok first, Y1): a campaign that
+     * lists an unconnected one invites clips every submit then refuses.
+     *
+     * @return array<string, mixed>
+     */
+    public function formDefaults(): array
+    {
+        $open = array_values(array_filter(self::PLATFORMS, fn (string $p) => app(ClipPlatformRegistry::class)->for($p) !== null));
+
+        return [...self::DEFAULTS, 'platforms' => $open ?: ['tiktok']];
+    }
 
     /**
      * Create or replace the terms. Opening needs the KOL's OK on file (decision 27), a budget

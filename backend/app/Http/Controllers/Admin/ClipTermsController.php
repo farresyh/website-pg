@@ -66,7 +66,7 @@ class ClipTermsController extends Controller
                 'uploaded_by' => $ok->uploader?->name,
                 'uploaded_at' => $ok->created_at?->toISOString(),
             ]),
-            'defaults' => ClipTermsService::DEFAULTS,
+            'defaults' => $this->clipTerms->formDefaults(),
             'rate_range_sen' => [ClipTermsService::MIN_RATE_SEN, ClipTermsService::MAX_RATE_SEN],
         ];
     }

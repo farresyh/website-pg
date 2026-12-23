@@ -4998,3 +4998,14 @@ The founder's payout terms, stress-tested first (ADR-148 2026-12-24 payout-terms
 - **Prod, read-only, the same day:** sign-ups are already on, against what §14 and item 203 said; one closed test clipper, one rejected clip, net clip credits RM0.00; the only clip terms are the ended demo's (campaign 13), which keep no limits.
 
 Tests first: four on the credit rule, one on the panel's check, one on the site's calculator. Clip concurrency suite passed on MySQL. Checked in Chromium at 1440 and 390 px on sample data (landing in ms and id, Terms, campaign, clips, overview) and the calculator at 4,000 / 5,000 / 25,000 / 100,000 / 200,000 views. The admin card was type-checked and built, not opened in a browser. Locally `GalleryImageControllerTest::test_store_rejects_a_file_over_the_dimension_limit` runs out of the suite's 512 MB; it is unrelated and left to CI.
+
+## 2026-12-24 — PekanClip: the first campaign rehearsed end to end (item 203)
+
+On a throwaway copy (the E2E boot script, fake TikTok, sample data), through the real admin panel: new campaign with a RM0 fee → KOL OK → clip terms → open → three clips → review → payout ticket → December's clip lines.
+
+- Refused as they should be: opening without the KOL OK, a cap below the minimum's worth.
+- 4,100 views paid RM0.00; 4,999 RM0.00 then 5,000 RM5.00; 148,000 stopped at RM100.00. After review the 1 January ticket was RM109.00, and December showed accrued = payable = RM109.00.
+- **Fixed:** a new campaign ticked YouTube Shorts, which is not connected, so clippers were invited to submit links every submit refuses; the form now starts with the platforms that take clips. The minimum-views field refused "5,000" with a comma.
+- **Open:** nobody is told when a clip waits for review or is held (the panel has no count, no alert is sent), and a held clip earns nothing until a super admin approves it.
+- **Prod, read-only:** payout envelope Marketing Budget, TikTok, Google and Turnstile keys set, the four hourly clip jobs and the daily payout opener scheduled, no failed clip job.
+- **Live bug until the release:** production `/pekanclip/clips` shows "This page couldn't load". The released table calls `toLocaleString()` on a null view count; #1177 already fixes it (opened in Chromium with such a clip: the row shows "—").
