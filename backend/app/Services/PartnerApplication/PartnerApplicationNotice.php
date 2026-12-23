@@ -7,12 +7,13 @@ use App\Models\PlatformSettings;
 /**
  * ADR-133 decision 10: the two PDPA notices, bilingual (Malay and English, PDPA section 7),
  * versioned in code. The version is stored with each consent, so any wording change gets a new
- * version. The recipients are listed by class, not by company (ADR-133 2026-11-01 addendum).
+ * version (2026-12-23: stage 1 rewritten for the self-serve sign-up, approved by the founder; stage 2
+ * unchanged). The recipients are listed by class, not by company (ADR-133 2026-11-01 addendum).
  * The data user's name and address are read live from the company details in Settings.
  */
 final class PartnerApplicationNotice
 {
-    public const VERSION = '2026-11-01';
+    public const VERSION = '2026-12-23';
 
     /**
      * @return array{version: string, en: string, ms: string}
@@ -38,15 +39,15 @@ final class PartnerApplicationNotice
     private static function stageOneEn(string $who, string $contact): string
     {
         return <<<TXT
-        Privacy notice: reseller application (stage 1)
+        Privacy notice: reseller sign-up (stage 1)
 
-        {$who} collects the details in this form (your name, business name, phone, email and your answers about your reselling) to assess your application to become a PekanGame reseller and to contact you about it.
+        {$who} collects the details in this form (your name, business name, phone and email) to open your PekanGame reseller account and to contact you about it.
 
-        Giving these details is voluntary, but without them we cannot assess your application. We do not ask for any document at this stage.
+        Giving these details is voluntary, but without them we cannot open your account. We do not ask for any document at this stage.
 
         Your details may be disclosed to: our payment service providers, on request, for compliance and verification; regulators, law enforcement and courts, where the law requires it; our professional advisers (lawyers, auditors, accountants), in confidence; and the service providers who store and send data for us (cloud storage and email), which may process it outside Malaysia.
 
-        If your application is declined, we delete it 90 days after the decision. A deleted record may remain in our database backups until they expire.
+        If your application is declined, or your sign-up is closed because the first payment was not made, we delete it 90 days after that. A deleted record may remain in our database backups until they expire.
 
         You may ask to access or correct your details, or to have them deleted, by writing to {$contact}.
         TXT;
@@ -55,15 +56,15 @@ final class PartnerApplicationNotice
     private static function stageOneMs(string $who, string $contact): string
     {
         return <<<TXT
-        Notis privasi: permohonan reseller (peringkat 1)
+        Notis privasi: pendaftaran reseller (peringkat 1)
 
-        {$who} mengumpul maklumat dalam borang ini (nama, nama perniagaan, telefon, emel dan jawapan anda tentang perniagaan reseller anda) untuk menilai permohonan anda menjadi reseller PekanGame dan untuk menghubungi anda tentangnya.
+        {$who} mengumpul maklumat dalam borang ini (nama, nama perniagaan, telefon dan emel) untuk membuka akaun reseller PekanGame anda dan untuk menghubungi anda tentangnya.
 
-        Pemberian maklumat ini adalah secara sukarela, tetapi tanpanya kami tidak dapat menilai permohonan anda. Kami tidak meminta sebarang dokumen pada peringkat ini.
+        Pemberian maklumat ini adalah secara sukarela, tetapi tanpanya kami tidak dapat membuka akaun anda. Kami tidak meminta sebarang dokumen pada peringkat ini.
 
         Maklumat anda mungkin didedahkan kepada: penyedia perkhidmatan pembayaran kami, apabila diminta, untuk tujuan pematuhan dan pengesahan; pihak berkuasa kawal selia, penguat kuasa undang-undang dan mahkamah, apabila dikehendaki oleh undang-undang; penasihat profesional kami (peguam, juruaudit, akauntan), secara sulit; dan penyedia perkhidmatan yang menyimpan dan menghantar data bagi pihak kami (storan awan dan emel), yang mungkin memproses data di luar Malaysia.
 
-        Jika permohonan anda ditolak, kami memadamkannya 90 hari selepas keputusan dibuat. Rekod yang telah dipadam mungkin kekal dalam salinan sandaran pangkalan data kami sehingga salinan itu luput.
+        Jika permohonan anda ditolak, atau pendaftaran anda ditutup kerana bayaran pertama tidak dibuat, kami memadamkannya 90 hari selepas itu. Rekod yang telah dipadam mungkin kekal dalam salinan sandaran pangkalan data kami sehingga salinan itu luput.
 
         Anda boleh meminta untuk mengakses atau membetulkan maklumat anda, atau memadamkannya, dengan menulis kepada {$contact}.
         TXT;

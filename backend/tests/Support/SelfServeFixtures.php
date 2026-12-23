@@ -90,8 +90,7 @@ trait SelfServeFixtures
     {
         $application = $this->applications->inviteDirectly([
             'applicant_type' => PartnerApplication::TYPE_COMPANY, 'owner_name' => 'Aina', 'business_name' => 'Aina Gaming Sdn Bhd',
-            'email' => $email, 'phone' => '0123456789', 'experience' => '2 years', 'monthly_sales_range' => '1k_5k',
-            'main_games' => 'MLBB', 'order_channel' => 'portal', 'heard_from' => 'a friend',
+            'email' => $email, 'phone' => '0123456789',
         ], AdminUser::factory()->superAdmin()->create()->id);
         $application->update(['self_serve' => $selfServe]);
         $this->applications->saveStageTwo($application, ['owner_address' => '1 Jalan A', 'business_address' => '2 Jalan B']);

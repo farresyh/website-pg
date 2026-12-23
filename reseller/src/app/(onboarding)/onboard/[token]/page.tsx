@@ -19,7 +19,6 @@ import {
   getStageTwo,
   MAX_FILE_BYTES,
   saveStageTwo,
-  submitStageTwo,
   uploadDocument,
   type DocumentKind,
   type StageTwo,
@@ -27,11 +26,10 @@ import {
 
 /**
  * ADR-133 decisions 7–8: stage 2, reached through the emailed link or, for a self-serve sign-up,
- * the sign-in (2026-12-23 addendum, decision 3). Answers and files are saved as they go. A
- * self-serve applicant then chooses a tier and pays (`PayStep`); an old-flow one submits, which
- * locks the application and the link stops working.
+ * the sign-in (2026-12-23 addendum, decision 3). Answers and files are saved as they go; the
+ * applicant then chooses a tier and pays (`PayStep`). One step per screen (founder, like RedX).
  */
-const LINK_GONE = "This link has expired or was already used. If you signed up with a password, sign in again to carry on; otherwise reply to our email and we will send you a new link.";
+const LINK_GONE = "This link has expired or was already used. Sign in on the partner portal to carry on, or use Forgot password there to get a new link.";
 
 type WizardStep = 2 | 3 | 4;
 
@@ -52,8 +50,6 @@ export default function StageTwoPage() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
-  const [saved, setSaved] = useState(false);
-  const [done, setDone] = useState<string | null>(null);
   const [wizard, setWizard] = useState<WizardStep | null>(null);
   // A returning applicant who lands on the pay step has not ticked step 3's privacy box this visit.
   const [privacyOnPay, setPrivacyOnPay] = useState(false);
@@ -102,7 +98,6 @@ export default function StageTwoPage() {
     setFieldErrors({});
     try {
       load(await saveStageTwo(token, payload()));
-      setSaved(true);
       return true;
     } catch (err) {
       fail(err);
@@ -143,38 +138,17 @@ export default function StageTwoPage() {
     }
   }
 
-  async function submit() {
-    setBusy("submit");
-    setError(null);
-    setFieldErrors({});
-    try {
-      await saveStageTwo(token, payload());
-      setDone((await submitStageTwo(token)).message);
-    } catch (err) {
-      fail(err);
-    } finally {
-      setBusy(null);
-    }
-  }
-
   if (application === null) return <p className="text-sm text-ink-muted">Loading…</p>;
   if (application === "gone") return <ErrorNote message={LINK_GONE} />;
-  if (done) {
-    return (
-      <Panel title="Documents submitted">
-        <p className="p-5 text-sm text-ink-muted">{done}</p>
-      </Panel>
-    );
-  }
+  if (wizard === null) return <p className="text-sm text-ink-muted">Loading…</p>;
 
   const isCompany = application.applicant_type === "company";
-  const selfServe = application.self_serve;
   const fieldError = (key: string) => fieldErrors[key]?.[0];
   const missing = application.required_documents.filter((kind) => !application.documents.some((d) => d.kind === kind));
   const expires = application.expires_at ? new Date(application.expires_at).toLocaleDateString("en-MY", { day: "numeric", month: "long", year: "numeric" }) : null;
 
   const detailsPanel = (
-        <Panel title={selfServe ? undefined : "Your details"}>
+        <Panel>
           <div className="space-y-4 p-5">
             <p className="text-theme-xs text-ink-subtle">
               Applying as {isCompany ? "a company" : "an individual"} · {application.email}
@@ -190,17 +164,11 @@ export default function StageTwoPage() {
             <Field label="Tax identification number (optional)">
               <Input value={answers.tax_number} onChange={(e) => setAnswers((a) => ({ ...a, tax_number: e.target.value }))} maxLength={50} />
             </Field>
-            {!selfServe && <div className="flex items-center gap-3">
-              <Button type="button" severity="secondary" onClick={save} disabled={busy !== null}>
-                {busy === "save" ? "Saving…" : "Save progress"}
-              </Button>
-              {saved && busy === null && <span className="text-theme-xs text-success-ink">Saved</span>}
-            </div>}
           </div>
         </Panel>
   );
   const documentsPanel = (
-        <Panel title={selfServe ? undefined : "Documents"}>
+        <Panel>
           <ul className="divide-y divide-border">
             {application.required_documents.map((kind) => {
               const files = application.documents.filter((d) => d.kind === kind);
@@ -262,7 +230,7 @@ export default function StageTwoPage() {
                 checked={consent}
                 onChange={(e) => {
                   setConsent(e.target.checked);
-                  if (e.target.checked && selfServe) scrollNext(document.getElementById("signup-continue"), "center");
+                  if (e.target.checked) scrollNext(document.getElementById("signup-continue"), "center");
                 }}
               />
               <span>I have read the privacy notice and agree to PekanGame using my details and documents as it describes. / Saya telah membaca notis privasi dan bersetuju.</span>
@@ -272,90 +240,55 @@ export default function StageTwoPage() {
         </div>
   );
 
-  // 2026-12-23 addendum (founder): a self-serve sign-up is one step per screen, like RedX, not one long page.
-  if (selfServe && wizard !== null) {
-    const addressDone = answers.owner_address.trim() !== "" && (!isCompany || answers.business_address.trim() !== "");
-    return (
-      <div className="space-y-6">
-        <StepHeader step={wizard} />
-        <div>
-          <h1 className="text-[26px] font-[650] leading-8 tracking-[-0.02em] text-ink">{WIZARD_TITLES[wizard]}</h1>
-          <p className="mt-2 text-sm text-ink-muted">
-            {wizard === 2 && `Where you${isCompany ? " and your business" : ""} are based. Your progress is saved as you go${expires ? `; this link works until ${expires}` : ""}.`}
-            {wizard === 3 && "We use these to verify you before your account opens. PDF, JPG or PNG, up to 10 MB each."}
-            {wizard === 4 && "Your tier sets your prices. Your first payment becomes your Purchase Balance, and your account opens as soon as it is paid."}
-          </p>
-        </div>
-        {error && <ErrorNote message={error} />}
-        {wizard === 2 && detailsPanel}
-        {wizard === 3 && (
-          <>
-            {documentsPanel}
-            {privacyPanel}
-          </>
-        )}
-        {wizard === 4 && (
-          <>
-            {privacyOnPay && !application.pending_payment && privacyPanel}
-            <PayStep token={token} application={application} privacyConsent={consent} />
-          </>
-        )}
-        <div className="flex flex-col gap-2">
-          {wizard === 2 && (
-            <Button type="button" onClick={async () => (await save()) && goTo(3)} disabled={busy !== null || !addressDone} className="h-11 w-full text-sm">
-              {busy === "save" ? "Saving…" : "Continue"}
-            </Button>
-          )}
-          {wizard === 3 && (
-            <Button id="signup-continue" type="button" onClick={() => goTo(4)} disabled={busy !== null || missing.length > 0 || !consent || application.step === "documents"} className="h-11 w-full text-sm">
-              Continue
-            </Button>
-          )}
-          {wizard === 2 && !addressDone && <p className="text-center text-theme-xs text-ink-subtle">Fill in your address{isCompany ? " and business address" : ""} to continue.</p>}
-          {wizard === 3 && (missing.length > 0 || !consent) && (
-            <p className="text-center text-theme-xs text-ink-subtle">
-              {missing.length > 0 ? `Still needed: ${missing.map((k) => DOCUMENT_LABELS[k].title).join(", ")}.` : "Tick the privacy box to continue."}
-            </p>
-          )}
-          {wizard > 2 && !application.pending_payment && (
-            <button type="button" onClick={() => goTo((wizard - 1) as WizardStep)} disabled={busy !== null} className="self-center text-sm font-semibold text-cyan-ink hover:underline">
-              Back
-            </button>
-          )}
-        </div>
-      </div>
-    );
-  }
-
+  const addressDone = answers.owner_address.trim() !== "" && (!isCompany || answers.business_address.trim() !== "");
   return (
     <div className="space-y-6">
+      <StepHeader step={wizard} />
       <div>
-        <h1 className="text-[26px] font-[650] leading-8 tracking-[-0.02em] text-ink">
-          Finish your application, {application.owner_name}
-        </h1>
+        <h1 className="text-[26px] font-[650] leading-8 tracking-[-0.02em] text-ink">{WIZARD_TITLES[wizard]}</h1>
         <p className="mt-2 text-sm text-ink-muted">
-          We need your address and a few documents to verify you{isCompany && application.business_name ? ` and ${application.business_name}` : ""}. Your progress is
-          saved as you go{expires ? `; this link works until ${expires}` : ""}.
+          {wizard === 2 && `Where you${isCompany ? " and your business" : ""} are based. Your progress is saved as you go${expires ? `; this link works until ${expires}` : ""}.`}
+          {wizard === 3 && "We use these to verify you before your account opens. PDF, JPG or PNG, up to 10 MB each."}
+          {wizard === 4 && "Your tier sets your prices. Your first payment becomes your Purchase Balance, and your account opens as soon as it is paid."}
         </p>
       </div>
-
       {error && <ErrorNote message={error} />}
-
-      {detailsPanel}
-      {documentsPanel}
-      {privacyPanel}
-
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" onClick={submit} disabled={busy !== null || !consent || missing.length > 0}>
-          {busy === "submit" ? "Submitting…" : "Submit application"}
-        </Button>
-        {missing.length > 0 ? (
-          <span className="text-theme-xs text-ink-subtle">Still needed: {missing.map((k) => DOCUMENT_LABELS[k].title).join(", ")}.</span>
-        ) : (
-          !consent && <span className="text-theme-xs text-ink-subtle">Tick the privacy box to submit.</span>
+      {wizard === 2 && detailsPanel}
+      {wizard === 3 && (
+        <>
+          {documentsPanel}
+          {privacyPanel}
+        </>
+      )}
+      {wizard === 4 && (
+        <>
+          {privacyOnPay && !application.pending_payment && privacyPanel}
+          <PayStep token={token} application={application} privacyConsent={consent} />
+        </>
+      )}
+      <div className="flex flex-col gap-2">
+        {wizard === 2 && (
+          <Button type="button" onClick={async () => (await save()) && goTo(3)} disabled={busy !== null || !addressDone} className="h-11 w-full text-sm">
+            {busy === "save" ? "Saving…" : "Continue"}
+          </Button>
+        )}
+        {wizard === 3 && (
+          <Button id="signup-continue" type="button" onClick={() => goTo(4)} disabled={busy !== null || missing.length > 0 || !consent || application.step === "documents"} className="h-11 w-full text-sm">
+            Continue
+          </Button>
+        )}
+        {wizard === 2 && !addressDone && <p className="text-center text-theme-xs text-ink-subtle">Fill in your address{isCompany ? " and business address" : ""} to continue.</p>}
+        {wizard === 3 && (missing.length > 0 || !consent) && (
+          <p className="text-center text-theme-xs text-ink-subtle">
+            {missing.length > 0 ? `Still needed: ${missing.map((k) => DOCUMENT_LABELS[k].title).join(", ")}.` : "Tick the privacy box to continue."}
+          </p>
+        )}
+        {wizard > 2 && !application.pending_payment && (
+          <button type="button" onClick={() => goTo((wizard - 1) as WizardStep)} disabled={busy !== null} className="self-center text-sm font-semibold text-cyan-ink hover:underline">
+            Back
+          </button>
         )}
       </div>
-      <p className="text-theme-xs text-ink-subtle">After you submit, you can no longer change your answers or documents.</p>
     </div>
   );
 }

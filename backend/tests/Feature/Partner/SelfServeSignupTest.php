@@ -57,19 +57,6 @@ class SelfServeSignupTest extends TestCase
         $this->assertSame(1, ResellerWalletTierChange::query()->where('reseller_id', $reseller->id)->count());
     }
 
-    public function test_pay_refuses_an_application_that_is_not_self_serve_and_changes_nothing(): void
-    {
-        $application = $this->readyApplication(selfServe: false);
-
-        $this->expectException(ValidationException::class);
-        try {
-            $this->pay($application, $this->tierS);
-        } finally {
-            $this->assertSame(Status::Invited, $application->fresh()->status);
-            $this->assertSame(0, Reseller::query()->count());
-        }
-    }
-
     public function test_pay_refuses_missing_documents_and_a_tier_not_offered(): void
     {
         $application = $this->readyApplication();

@@ -259,7 +259,6 @@ Route::prefix('onboarding')->middleware('throttle:onboarding')->group(function (
     Route::put('/stage-two/{token}', [OnboardingApplicationController::class, 'update']);
     Route::post('/stage-two/{token}/documents', [OnboardingApplicationController::class, 'upload']);
     Route::delete('/stage-two/{token}/documents/{document}', [OnboardingApplicationController::class, 'destroyDocument'])->whereNumber('document');
-    Route::post('/stage-two/{token}/submit', [OnboardingApplicationController::class, 'submit']);
     // ADR-133 2026-12-23 addendum: the self-serve Pay (first top-up at the tier's fixed amount).
     Route::put('/stage-two/{token}/password', [OnboardingApplicationController::class, 'setPassword'])->middleware('throttle:6,1,onboarding-password');
     Route::post('/stage-two/{token}/pay', [OnboardingApplicationController::class, 'pay'])->middleware('throttle:10,1,onboarding-pay');
@@ -1199,7 +1198,6 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
             Route::get('/{partnerApplication}', [PartnerApplicationController::class, 'show']);
             Route::post('/{partnerApplication}/send-link', [PartnerApplicationController::class, 'sendLink']);
             Route::post('/{partnerApplication}/decline', [PartnerApplicationController::class, 'decline']);
-            Route::post('/{partnerApplication}/approve', [PartnerApplicationController::class, 'approve']);
             Route::post('/{partnerApplication}/documents-reviewed', [PartnerApplicationController::class, 'documentsReviewed']);
             Route::delete('/{partnerApplication}', [PartnerApplicationController::class, 'destroy'])->middleware('mfa.stepup');
             Route::post('/{partnerApplication}/documents/{document}/link', [PartnerApplicationController::class, 'fileLink']);

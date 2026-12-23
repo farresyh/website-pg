@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
-/** ADR-133 decisions 2–11: the application's status machine, documents and approval. */
+/** ADR-133 decisions 2–11 and the 2026-12-23 addendum: the application's status machine and documents. */
 class PartnerApplicationServiceTest extends TestCase
 {
     use RefreshDatabase;
@@ -53,11 +53,7 @@ class PartnerApplicationServiceTest extends TestCase
             'business_name' => 'Aina Gaming Sdn Bhd',
             'email' => 'Aina@Example.test',
             'phone' => '0123456789',
-            'experience' => '2 years on Shopee',
-            'monthly_sales_range' => '1k_5k',
-            'main_games' => 'MLBB',
-            'order_channel' => 'api',
-            'heard_from' => 'a friend',
+            'password' => 'secret-pass-1',
         ], $overrides);
     }
 
@@ -71,23 +67,18 @@ class PartnerApplicationServiceTest extends TestCase
         return $m[1];
     }
 
-    private function submittedCompany(): PartnerApplication
+    /** An invited company with its details and every required document, ready to pay. */
+    private function readyCompany(): PartnerApplication
     {
         $application = $this->service->inviteDirectly($this->answers(), $this->adminId);
-        $application->update(['self_serve' => false]); // the founder-reviewed flow: an application from before self-serve
         $this->service->saveStageTwo($application, ['owner_address' => '1 Jalan A', 'business_address' => '2 Jalan B']);
         $this->documents->store($application, 'ssm', UploadedFile::fake()->create('ssm.pdf', 100, 'application/pdf'));
         $this->documents->store($application, 'bank_statement', UploadedFile::fake()->create('bank.pdf', 100, 'application/pdf'));
 
-        return $this->service->submitStageTwo($application);
+        return $application->fresh();
     }
 
-    private function tier(bool $active = true): ResellerTier
-    {
-        return ResellerTier::query()->create(['name' => 'T'.uniqid(), 'markup_percent' => 5, 'is_active' => $active, 'sort_order' => 1]);
-    }
-
-    public function test_stage_one_waits_for_the_email_link_then_counts_as_new(): void
+    public function test_stage_one_waits_for_the_email_link_then_goes_to_the_details(): void
     {
         $this->service->submitStageOne($this->answers());
 
@@ -96,8 +87,9 @@ class PartnerApplicationServiceTest extends TestCase
         $this->assertSame('aina@example.test', $application->email);
         $this->assertNotNull($application->stage1_consented_at);
 
-        $this->assertTrue($this->service->verifyEmail($this->lastToken('/apply/verify?token=')));
-        $this->assertSame(Status::New, $application->fresh()->status);
+        $this->assertIsString($this->service->verifyEmail($this->lastToken('/apply/verify?token=')));
+        $this->assertSame(Status::Invited, $application->fresh()->status);
+        $this->assertTrue($application->fresh()->self_serve);
         $this->assertNotNull($application->fresh()->email_verified_at);
     }
 
@@ -110,8 +102,8 @@ class PartnerApplicationServiceTest extends TestCase
 
         $this->assertSame(1, PartnerApplication::query()->count());
         $this->assertSame('Aina B', PartnerApplication::query()->sole()->owner_name);
-        $this->assertFalse($this->service->verifyEmail($first));
-        $this->assertTrue($this->service->verifyEmail($this->lastToken('/apply/verify?token=')));
+        $this->assertNull($this->service->verifyEmail($first));
+        $this->assertIsString($this->service->verifyEmail($this->lastToken('/apply/verify?token=')));
     }
 
     public function test_an_expired_email_link_does_nothing(): void
@@ -121,7 +113,7 @@ class PartnerApplicationServiceTest extends TestCase
 
         $this->travel(PartnerApplicationService::VERIFY_HOURS + 1)->hours();
 
-        $this->assertFalse($this->service->verifyEmail($token));
+        $this->assertNull($this->service->verifyEmail($token));
     }
 
     public function test_an_email_with_a_portal_login_or_an_open_application_is_refused(): void
@@ -178,27 +170,19 @@ class PartnerApplicationServiceTest extends TestCase
         $this->assertNull($this->service->findByStageTwoToken($token));
     }
 
-    public function test_submit_needs_each_required_document_for_the_applicant_type(): void
+    public function test_pay_waits_for_each_required_document_for_the_applicant_type(): void
     {
         $application = $this->service->inviteDirectly($this->answers(['applicant_type' => PartnerApplication::TYPE_INDIVIDUAL]), $this->adminId);
-        $application->update(['self_serve' => false]); // an application from before self-serve
         $this->service->saveStageTwo($application, ['owner_address' => '1 Jalan A']);
         $this->documents->store($application, 'ic_front', UploadedFile::fake()->image('front.jpg'));
 
-        try {
-            $this->service->submitStageTwo($application);
-            $this->fail('missing documents must block submit');
-        } catch (ValidationException $e) {
-            $this->assertEqualsCanonicalizing(['documents.ic_back', 'documents.bank_statement'], array_keys($e->errors()));
-        }
+        $this->assertSame('documents', $this->service->step($application->fresh()));
+        $this->assertEqualsCanonicalizing(['ic_back', 'bank_statement'], $this->documents->missingKinds($application->fresh()));
 
         $this->documents->store($application, 'ic_back', UploadedFile::fake()->image('back.jpg'));
         $this->documents->store($application, 'bank_statement', UploadedFile::fake()->create('b.pdf', 10, 'application/pdf'));
-        $submitted = $this->service->submitStageTwo($application);
 
-        $this->assertSame(Status::DocumentsSubmitted, $submitted->status);
-        $this->assertNull($submitted->token_hash);
-        $this->assertNotNull($submitted->stage2_consented_at);
+        $this->assertSame('pay', $this->service->step($application->fresh()));
     }
 
     public function test_document_kinds_and_limits(): void
@@ -223,55 +207,9 @@ class PartnerApplicationServiceTest extends TestCase
         $this->documents->store($application, 'ic_front', UploadedFile::fake()->image('ic.jpg'));
     }
 
-    public function test_approve_makes_one_reseller_with_the_tier_and_a_login_then_invites(): void
-    {
-        $application = $this->submittedCompany();
-        $tier = $this->tier();
-
-        $reseller = $this->service->approve($application, $tier->id, $this->adminId);
-
-        $this->assertSame($tier->id, $reseller->reseller_tier_id);
-        $this->assertSame('Aina Gaming Sdn Bhd', $reseller->business_name);
-        $this->assertDatabaseHas('affiliate_users', ['owner_type' => AccountOwnerType::Reseller->value, 'owner_id' => $reseller->id, 'email' => 'aina@example.test']);
-        $fresh = $application->fresh();
-        $this->assertSame(Status::Approved, $fresh->status);
-        $this->assertSame($reseller->id, $fresh->reseller_id);
-        $this->assertNull($fresh->active_email);
-        Http::assertSent(fn ($r) => $r['to'] === ['aina@example.test'] && str_contains($r['html'], 'set-password'));
-
-        $this->expectException(ValidationException::class);
-        $this->service->approve($application, $tier->id, $this->adminId);
-    }
-
-    public function test_a_failed_invite_does_not_undo_the_approval(): void
-    {
-        $application = $this->submittedCompany();
-        $this->mailResponse = Http::response('down', 500);
-
-        $reseller = $this->service->approve($application, $this->tier()->id, $this->adminId);
-
-        $this->assertSame(Status::Approved, $application->fresh()->status);
-        $this->assertTrue(Reseller::query()->whereKey($reseller->id)->exists());
-    }
-
-    public function test_approve_refuses_an_inactive_tier_and_changes_nothing(): void
-    {
-        $application = $this->submittedCompany();
-
-        try {
-            $this->service->approve($application, $this->tier(active: false)->id, $this->adminId);
-            $this->fail('an inactive tier must be refused');
-        } catch (ValidationException $e) {
-            $this->assertArrayHasKey('reseller_tier_id', $e->errors());
-        }
-
-        $this->assertSame(Status::DocumentsSubmitted, $application->fresh()->status);
-        $this->assertSame(0, Reseller::query()->count());
-    }
-
     public function test_decline_emails_a_confirmed_applicant_once_and_frees_the_email(): void
     {
-        $application = $this->submittedCompany();
+        $application = $this->readyCompany();
         $before = Http::recorded()->count();
 
         $this->service->decline($application, $this->adminId);
@@ -301,9 +239,10 @@ class PartnerApplicationServiceTest extends TestCase
 
     public function test_delete_data_removes_the_files_and_the_row_but_keeps_the_reseller(): void
     {
-        $application = $this->submittedCompany();
+        $application = $this->readyCompany();
         $paths = $application->documents()->pluck('path')->all();
-        $reseller = $this->service->approve($application, $this->tier()->id, $this->adminId);
+        $tier = ResellerTier::query()->create(['name' => 'Tier S', 'markup_percent' => 5, 'is_active' => true, 'sort_order' => 1, 'self_serve_first_topup_sen' => 100_00]);
+        $reseller = $this->service->submitForPayment($application, $tier->id);
 
         $this->service->deleteData($application);
 

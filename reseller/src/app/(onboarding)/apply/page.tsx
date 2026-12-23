@@ -28,11 +28,6 @@ const EMPTY = {
   business_name: "",
   email: "",
   phone: "",
-  experience: "",
-  monthly_sales_range: "",
-  main_games: "",
-  order_channel: "",
-  heard_from: "",
   password: "",
   password_confirmation: "",
 };
@@ -69,11 +64,6 @@ export default function ApplyPage() {
       await submitStageOne({
         ...form,
         business_name: isCompany ? form.business_name.trim() : form.business_name.trim() || null,
-        experience: form.experience.trim() || null,
-        monthly_sales_range: form.monthly_sales_range || null,
-        main_games: form.main_games.trim() || null,
-        order_channel: form.order_channel || null,
-        heard_from: form.heard_from.trim() || null,
         consent,
         turnstile_token: token,
       });

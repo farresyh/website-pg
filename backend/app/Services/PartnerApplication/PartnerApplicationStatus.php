@@ -2,13 +2,14 @@
 
 namespace App\Services\PartnerApplication;
 
-/** ADR-133 decision 2: one status spanning both stages of a reseller application. */
+/**
+ * ADR-133 decision 2: one status spanning both stages of a reseller application. The screened
+ * flow's `new` and `documents_submitted` were removed with it (2026-12-23 cleanup addendum).
+ */
 enum PartnerApplicationStatus: string
 {
     case EmailPending = 'email_pending';
-    case New = 'new';
     case Invited = 'invited';
-    case DocumentsSubmitted = 'documents_submitted';
     /** ADR-133 2026-12-23 addendum, decision 6: a self-serve applicant pressed Pay; the account exists, unpaid. */
     case AwaitingPayment = 'awaiting_payment';
     case Approved = 'approved';
