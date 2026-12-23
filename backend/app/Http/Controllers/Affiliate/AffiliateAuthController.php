@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Affiliate;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Onboarding\PartnerApplicationController as OnboardingApplicationController;
 use App\Http\Requests\Affiliate\AffiliateForgotPasswordRequest;
 use App\Http\Requests\Affiliate\AffiliateLoginRequest;
 use App\Http\Requests\Affiliate\AffiliateSetPasswordRequest;
@@ -47,7 +48,7 @@ class AffiliateAuthController extends Controller
             $throttle->clear();
             Log::info('Onboarding sign-in succeeded', ['email' => $email, 'ip' => $request->ip()]);
 
-            return response()->json(['onboarding' => true, ...$onboarding]);
+            return response()->json(['onboarding' => true, ...$onboarding, 'onboarding_url' => OnboardingApplicationController::onboardingUrl($onboarding['onboarding_token'])]);
         }
 
         $user = AffiliateUser::query()->where('email', $email)->first();

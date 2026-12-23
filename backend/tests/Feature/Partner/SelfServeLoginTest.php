@@ -101,7 +101,7 @@ class SelfServeLoginTest extends TestCase
     private function confirmed(): PartnerApplication
     {
         $this->applications->submitStageOne($this->answers());
-        $this->assertTrue($this->applications->verifyEmail($this->lastToken('token=')));
+        $this->assertIsString($this->applications->verifyEmail($this->lastToken('token=')), 'a self-serve confirmation answers with its stage-two token');
 
         return PartnerApplication::query()->sole();
     }

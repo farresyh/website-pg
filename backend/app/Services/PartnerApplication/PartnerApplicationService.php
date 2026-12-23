@@ -80,7 +80,11 @@ final class PartnerApplicationService
     }
 
     /** The email link: the application now counts and appears to the admin as `new`. */
-    public function verifyEmail(string $token): bool
+    /**
+     * False for a dead link; true for an old-flow application (it waits for screening); for a
+     * self-serve one, its new stage-two token, so the page can go straight to the documents.
+     */
+    public function verifyEmail(string $token): string|bool
     {
         return DB::transaction(function () use ($token) {
             $application = $this->lockByToken($token, Status::EmailPending);
@@ -99,7 +103,7 @@ final class PartnerApplicationService
             $application->update(['status' => Status::Invited, 'email_verified_at' => now(), ...self::tokenFields($stageTwo, now()->addDays(self::STAGE_TWO_DAYS))]);
             $this->mailer->stageTwoLink($application, $stageTwo);
 
-            return true;
+            return $stageTwo;
         });
     }
 
