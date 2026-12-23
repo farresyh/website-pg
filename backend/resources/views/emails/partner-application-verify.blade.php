@@ -1,7 +1,7 @@
 <x-mail::message>
 # Confirm your email
 
-Thanks for applying to become a PekanGame reseller, {{ $name }}. Confirm your email address so we can review your application.
+Thanks for signing up as a PekanGame reseller, {{ $name }}. Confirm your email address to carry on with your sign-up.
 
 <x-mail::button :url="$url">
 Confirm my email

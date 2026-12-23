@@ -24,7 +24,6 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 /**
@@ -205,24 +204,5 @@ class SelfServeLoginTest extends TestCase
 
         $this->assertStringContainsString('set-password', Http::recorded()->map(fn ($pair) => (string) ($pair[0]['html'] ?? ''))->implode("\n"));
         $this->assertSame(1, Reseller::query()->count());
-    }
-
-    public function test_a_self_serve_application_cannot_take_the_old_submit(): void
-    {
-        $application = $this->confirmed();
-        $this->withDocuments($application);
-
-        $this->expectException(ValidationException::class);
-        $this->applications->submitStageTwo($application->fresh());
-    }
-
-    public function test_a_sign_up_without_a_password_keeps_the_old_screened_flow(): void
-    {
-        $this->applications->submitStageOne($this->answers(['password' => null]));
-        $this->applications->verifyEmail($this->lastToken('token='));
-
-        $application = PartnerApplication::query()->sole();
-        $this->assertFalse($application->self_serve);
-        $this->assertSame(Status::New, $application->status);
     }
 }

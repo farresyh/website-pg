@@ -45,7 +45,7 @@ class PrunePartnerApplicationsCommandTest extends TestCase
         $closedOld = $this->application(Status::Approved, ['reseller_id' => $this->reseller(now()->subDays(91))->id]);
         $closedNew = $this->application(Status::Approved, ['reseller_id' => $this->reseller(now()->subDays(89))->id]);
         $openAccount = $this->application(Status::Approved, ['reseller_id' => $this->reseller(null)->id]);
-        $submitted = $this->application(Status::DocumentsSubmitted, ['submitted_at' => now()->subDays(200)]);
+        $invited = $this->application(Status::Invited, ['submitted_at' => now()->subDays(200)]);
         $unconfirmedOld = $this->application(Status::EmailPending);
         PartnerApplication::query()->whereKey($unconfirmedOld->id)->update(['updated_at' => now()->subDays(8)]);
         $unconfirmedNew = $this->application(Status::EmailPending);
@@ -57,7 +57,7 @@ class PrunePartnerApplicationsCommandTest extends TestCase
             $this->assertDatabaseMissing('partner_applications', ['id' => $application->id]);
             Storage::disk('local')->assertMissing("kyc/{$application->id}/f.pdf");
         }
-        foreach ([$declinedNew, $closedNew, $openAccount, $submitted, $unconfirmedNew] as $application) {
+        foreach ([$declinedNew, $closedNew, $openAccount, $invited, $unconfirmedNew] as $application) {
             $this->assertDatabaseHas('partner_applications', ['id' => $application->id]);
             Storage::disk('local')->assertExists("kyc/{$application->id}/f.pdf");
         }

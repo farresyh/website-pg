@@ -7,7 +7,6 @@ use App\Http\Requests\Onboarding\PayStageTwoRequest;
 use App\Http\Requests\Onboarding\SaveStageTwoRequest;
 use App\Http\Requests\Onboarding\SetOnboardingPasswordRequest;
 use App\Http\Requests\Onboarding\StoreStageOneRequest;
-use App\Http\Requests\Onboarding\SubmitStageTwoRequest;
 use App\Http\Requests\Onboarding\UploadDocumentRequest;
 use App\Http\Requests\Onboarding\VerifyEmailRequest;
 use App\Models\PartnerApplication;
@@ -73,15 +72,12 @@ class PartnerApplicationController extends Controller
 
     public function verify(VerifyEmailRequest $request): JsonResponse
     {
-        $verified = $this->applications->verifyEmail($request->validated('token'));
-        if ($verified === false) {
+        $stageTwo = $this->applications->verifyEmail($request->validated('token'));
+        if ($stageTwo === null) {
             return response()->json(['message' => 'This link has expired or was already used.', 'reason' => 'link_invalid'], 422);
         }
-        if (is_string($verified)) {
-            return response()->json(['message' => 'Thanks, your email is confirmed. Next, send your documents.', 'onboarding_url' => self::onboardingUrl($verified)]);
-        }
 
-        return response()->json(['message' => 'Thanks, your email is confirmed. We will review your application and contact you.']);
+        return response()->json(['message' => 'Thanks, your email is confirmed. Next, your details and documents.', 'onboarding_url' => self::onboardingUrl($stageTwo)]);
     }
 
     public function show(string $token): JsonResponse
@@ -116,13 +112,6 @@ class PartnerApplicationController extends Controller
         $this->applications->setOnboardingPassword($this->resolve($token), $request->validated('password'));
 
         return response()->json(['message' => 'Your password is set. Sign in with it to carry on.']);
-    }
-
-    public function submit(SubmitStageTwoRequest $request, string $token): JsonResponse
-    {
-        $this->applications->submitStageTwo($this->resolve($token));
-
-        return response()->json(['message' => 'Thanks, your documents are submitted. We will review them and email you.']);
     }
 
     /**
@@ -189,8 +178,7 @@ class PartnerApplicationController extends Controller
                 ->map(fn (PartnerApplicationDocument $d) => ['id' => $d->id, 'kind' => $d->kind, 'original_name' => $d->original_name, 'size_bytes' => $d->size_bytes])
                 ->all(),
             'notice' => PartnerApplicationNotice::stage(2),
-            'self_serve' => (bool) $application->self_serve,
-            ...($application->self_serve ? $this->payStep($application) : []),
+            ...$this->payStep($application),
         ];
     }
 

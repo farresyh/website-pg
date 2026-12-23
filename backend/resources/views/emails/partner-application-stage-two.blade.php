@@ -1,10 +1,10 @@
 <x-mail::message>
-# The next step of your reseller application
+# Carry on with your reseller sign-up
 
-Hi {{ $name }}, we would like to continue with your application. The next step asks for your address and a few documents, so we can verify you and open your account.
+Hi {{ $name }}, the next steps ask for your address and a few documents, so we can verify you, and then you choose a tier and make your first payment to open your account.
 
 <x-mail::button :url="$url">
-Continue my application
+Continue my sign-up
 </x-mail::button>
 
 You can save your progress and come back to it. The link works for 14 days and only for you, so please do not forward it.

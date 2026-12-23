@@ -123,7 +123,6 @@ class RouteAccessTest extends TestCase
             'POST api/onboarding/applications',
             'POST api/onboarding/stage-two/{token}/documents',
             'POST api/onboarding/stage-two/{token}/pay',
-            'POST api/onboarding/stage-two/{token}/submit',
             'POST api/onboarding/verify-email',
             'POST api/orders/{orderNumber}/review',
             'POST api/player-check/{slug}',
