@@ -5,6 +5,7 @@ namespace App\Services\Supplier\Digiflazz\Seller;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Sleep;
+use Illuminate\Support\Str;
 
 /**
  * ADR-146 decision 12: the Digiflazz buyer panel's own JSON API, read with
@@ -235,8 +236,11 @@ final class PanelClient
             throw PanelException::challenge();
         }
 
+        // The panel's own words, so the stop and its alert say why (runs #126 and #127, 2026-12-22: a bare "HTTP 400").
         if (! $response->successful()) {
-            throw PanelException::shape($step, "HTTP {$status}");
+            $said = Str::limit(Str::squish(strip_tags($response->body())), 300);
+
+            throw PanelException::shape($step, "HTTP {$status}".($said === '' ? '' : ": {$said}"));
         }
     }
 }

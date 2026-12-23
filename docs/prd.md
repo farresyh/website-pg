@@ -924,7 +924,7 @@ before building.
 - **162** Gamevion v2 API, when the founder decides to use Gamevion ([ADR-137](./adr/ADR-137-gamevion-v2-api.md)); needs a new API key and item 177 first. Details below.
 - **177** Gamevion's price sync no longer fits its 300 s job; fix before Gamevion is switched back on. Details below.
 - **169** Send `max_price` to suppliers for reseller-wallet orders only ([ADR-137](./adr/ADR-137-gamevion-v2-api.md) 2026-11-07 and 2026-11-15 addenda): losses over RM20 in a Malaysia month or over RM5 on one order; the daily loss email says when.
-- **219** Seller optimizer through the founder's Chrome ([ADR-146](./adr/ADR-146-digiflazz-seller-optimizer.md) 2026-12-10 and 2026-12-11 addenda): installed on the founder's Mac, extension 1.0.1; Live since 2026-12-13 (run #79 complete). Runs #103–#105 stopped on a SKU whose seller was gone; fixed by the ADR-146 2026-12-18 addendum, released in #1132. Closes after a week of complete Live runs from that release; the Mac must be awake at run times. Details below.
+- **219** Seller optimizer through the founder's Chrome ([ADR-146](./adr/ADR-146-digiflazz-seller-optimizer.md) 2026-12-10 and 2026-12-11 addenda): installed on the founder's Mac, extension 1.0.1; Live since 2026-12-13 (run #79 complete). Runs #103–#105 stopped on a SKU whose seller was gone; fixed by the ADR-146 2026-12-18 addendum, released in #1132. Runs #126–#127 (2026-12-22) stopped on a save the panel answered HTTP 400 with no reason kept; the founder's own switch in the panel went through and run #128 saved again, and the stop reason now carries the panel's answer. Closes after a week of complete Live runs from run #128; the Mac must be awake at run times. Details below.
 - **160** An admin editor for an affiliate's default OG image (ADR-060 2026-11-03 addendum), when an affiliate asks.
 - **139** FPX bank-down status on the bank grid (ADR-130 decision 9), only if real payments show customers failing at a down bank; advisory and fail-open.
 - **4** Bot-host resize, when capacity calls for it.
@@ -1427,6 +1427,15 @@ before building.
      Fixed by the ADR-146 2026-12-18 addendum (released in #1132);
      Mac sleep also stopped the 06:00 runs on 16 and 17 Dec. The week of
      complete Live runs restarts from that release.
+     Runs #126 and #127 (2026-12-22) both stopped at the same save,
+     `MLBB_GB_WDP_PG1` to HOMETOPUP, which the panel answered HTTP 400.
+     The body was dropped, so the reason is unknown; the same seller SKU
+     had been saved in runs #107 and #111. On 2026-12-23 the founder made
+     that switch by hand in the panel without an error, and Run now #128
+     saved again (87 switches, no 400, while still running). The stop
+     reason and its alert now end with the panel's own answer (tags
+     stripped, 300 characters). The week of complete Live runs restarts
+     from run #128.
 
 230. **Admin MCP server** ([ADR-155](./adr/ADR-155-admin-mcp-server.md), founder,
      2026-12-18; grilled Q1–Q21, stress-tested S1–S14). Released in
