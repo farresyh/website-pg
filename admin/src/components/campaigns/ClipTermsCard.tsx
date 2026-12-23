@@ -109,7 +109,7 @@ export default function ClipTermsCard({ campaignId, campaignName }: { campaignId
           platforms: form.platforms,
           budget_sen: toSen(form.budget) ?? -1,
           rate_per_1k_sen: toSen(form.rate) ?? -1,
-          min_views: /^\d+$/.test(form.minViews.trim()) ? Number(form.minViews) : -1,
+          min_views: /^\d[\d,]*$/.test(form.minViews.trim()) ? Number(form.minViews.replaceAll(",", "")) : -1,
           max_per_clip_sen: toSen(form.maxPerClip) ?? -1,
           is_open: form.is_open,
         }),

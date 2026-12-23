@@ -79,6 +79,15 @@ class ClipTermsAdminTest extends TestCase
             ->assertJsonPath('accepting_clips', false);
     }
 
+    public function test_a_new_campaign_starts_with_only_the_platforms_that_take_clips(): void
+    {
+        config(['clip.drivers' => ['tiktok' => 'fake', 'youtube' => null]]);
+        $this->getJson($this->url())->assertJsonPath('defaults.platforms', ['tiktok']);
+
+        config(['clip.drivers' => ['tiktok' => 'fake', 'youtube' => 'fake']]);
+        $this->getJson($this->url())->assertJsonPath('defaults.platforms', ['tiktok', 'youtube']);
+    }
+
     public function test_terms_are_created_then_updated_and_record_who(): void
     {
         $this->putJson($this->url(), $this->terms())->assertOk()->assertJsonPath('terms.budget_sen', 20_000);
