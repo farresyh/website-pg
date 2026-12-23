@@ -4853,3 +4853,17 @@ Closes the reboot left open by the security check and release #1154 above.
 **Why the application is closed too.** Found while building: a closed onboarding account left its application `awaiting_payment`, so the applicant could still sign in to onboarding and reach Pay on a closed account, and the email stayed blocked from applying again. Recorded in the ADR-133 PR 2 addendum.
 
 **Checks.** `SelfServeGatesTest` (6, red before the code); its fixtures moved to `Tests\Support\SelfServeFixtures`, shared with `SelfServeSignupTest`; the full backend suite; admin `tsc` and `eslint` on the changed files. Local dev DB migrated.
+
+## 2026-12-23 — Item 234 PR 3: the self-serve onboarding pages (ADR-133 2026-12-23 addendum, decisions 2–5, 12)
+
+**What.**
+- `/apply`: password and confirmation (required), the self-serve wording, "Already signed up? Sign in to carry on" (the portal login).
+- `/apply/verify`: a self-serve confirmation opens the documents page at once (`onboarding_url`).
+- `/onboard/[token]`: for a self-serve application, "Finish signing up"; once the documents and address are in, `PayStep`: the offered tiers with their first payment, a sample-price table, the reseller terms with an accept box, the payment methods, and "Pay RM…". A first payment still open shows "Your payment is not finished" with Continue payment. The old flow keeps its Submit.
+- Portal `/login`: the "onboarding" answer goes to its `onboarding_url`.
+- Reseller terms: one text (`reseller/src/lib/reseller-terms.ts`), also on the Purchase Balance page (was "Purchase Balance terms"), with the two new clauses.
+- Backend: `portal_login_url` on the status, `onboarding_url` on verify and on the onboarding sign-in, `self_serve`/`tiers`/`samples`/`pending_payment` on the stage-two answer, `PublicResellerPriceListService::samples()`, `WalletTopupAttempt::firstTier()`.
+
+**Checks.** `SelfServePagesTest` (5, red first), the Partner suite (93), the full backend suite; portal `tsc`, `eslint`, `npm test`. In a real browser on the local onboarding host: the sign-up form, the documents step, the pay step (Tier S RM100 and Tier SS RM300, sample prices from the local catalog), the payment-pending state (a local attempt with a fake link; no gateway call), and the portal login sending an unpaid applicant to its step. Before/after screenshots of each step were shared with the founder.
+
+**Before release.** The founder approves the two new terms clauses. Release 1a, 1b, 2 and 3 together.
