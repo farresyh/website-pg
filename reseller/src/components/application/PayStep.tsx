@@ -75,13 +75,12 @@ export default function PayStep({ token, application, privacyConsent }: { token:
 
   return (
     <div className="space-y-6">
-      <Panel title="Choose your tier">
+      <Panel>
         <div className="space-y-4 p-5">
           {tiers.length === 0 ? (
             <ErrorNote message="Sign-up payments are paused right now. Please contact us to open your account." />
           ) : (
             <>
-              <p className="text-sm text-ink-muted">Your tier sets your prices. Your first payment is that tier&apos;s amount, and all of it becomes your Purchase Balance.</p>
               <div className="grid gap-3 sm:grid-cols-3">
                 {tiers.map((tier) => {
                   const checked = tier.id === tierId;

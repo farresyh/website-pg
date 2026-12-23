@@ -4866,4 +4866,6 @@ Closes the reboot left open by the security check and release #1154 above.
 
 **Checks.** `SelfServePagesTest` (5, red first), the Partner suite (93), the full backend suite; portal `tsc`, `eslint`, `npm test`. In a real browser on the local onboarding host: the sign-up form, the documents step, the pay step (Tier S RM100 and Tier SS RM300, sample prices from the local catalog), the payment-pending state (a local attempt with a fake link; no gateway call), and the portal login sending an unpaid applicant to its step. Before/after screenshots of each step were shared with the founder.
 
+**One step per screen.** After seeing the first build the founder asked for RedX's stepper instead of one long page: `StepHeader` ("Step N of 4", four bars) on `/apply` and on each self-serve stage-two step, a full-width Continue with Back under it, and the optional screening questions removed from the sign-up. Clicked through step 2 → 3 in a real browser; screenshots at 1280 and 390 wide.
+
 **Before release.** The founder approves the two new terms clauses. Release 1a, 1b, 2 and 3 together.
