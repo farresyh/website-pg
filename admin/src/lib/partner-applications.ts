@@ -6,7 +6,7 @@ import { apiFetch } from "@/lib/api-client";
  * (`PartnerApplicationService`); this only forwards the admin's choice.
  */
 
-export type ApplicationStatus = "email_pending" | "new" | "invited" | "documents_submitted" | "approved" | "declined";
+export type ApplicationStatus = "email_pending" | "new" | "invited" | "documents_submitted" | "awaiting_payment" | "approved" | "declined";
 export type ApplicantType = "company" | "individual";
 
 export interface ApplicationRow {
@@ -48,6 +48,9 @@ export interface ApplicationDetail extends ApplicationRow {
   stage2_notice_version: string | null;
   stage2_consented_at: string | null;
   decided_at: string | null;
+  self_serve: boolean;
+  /** ADR-133 2026-12-23 addendum, decision 9: until set, a self-serve reseller gets no API key. */
+  documents_reviewed_at: string | null;
   reseller: { id: number; business_name: string; closed: boolean } | null;
   documents: ApplicationDocument[];
 }
@@ -72,6 +75,8 @@ export const STATUS_LABELS: Record<ApplicationStatus, string> = {
   new: "New",
   invited: "Waiting for documents",
   documents_submitted: "Documents submitted",
+  // ADR-133 2026-12-23 addendum: a self-serve applicant pressed Pay; the account opens when the first top-up is paid.
+  awaiting_payment: "Waiting for payment",
   approved: "Approved",
   declined: "Declined",
 };
@@ -81,6 +86,7 @@ export const STATUS_SEVERITY: Record<ApplicationStatus, "secondary" | "warn" | "
   new: "info",
   invited: "warn",
   documents_submitted: "review",
+  awaiting_payment: "warn",
   approved: "success",
   declined: "danger",
 };
@@ -125,6 +131,10 @@ export const declineApplication = (id: number) => apiFetch<ApplicationDetail>(`$
 
 export const approveApplication = (id: number, resellerTierId: number) =>
   apiFetch<ApplicationDetail>(`${base}/${id}/approve`, { method: "POST", body: { reseller_tier_id: resellerTierId } });
+
+/** Opens API keys for a self-serve reseller (ADR-133 2026-12-23 addendum, decision 9). */
+export const markDocumentsReviewed = (id: number) =>
+  apiFetch<ApplicationDetail>(`${base}/${id}/documents-reviewed`, { method: "POST" });
 
 /** Delete applicant data (a data-subject request). Behind MFA step-up; api-client shows the prompt. */
 export const deleteApplicationData = (id: number) => apiFetch<null>(`${base}/${id}`, { method: "DELETE" });

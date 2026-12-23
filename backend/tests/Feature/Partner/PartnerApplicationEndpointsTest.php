@@ -78,6 +78,8 @@ class PartnerApplicationEndpointsTest extends TestCase
             'applicant_type' => $type, 'owner_name' => 'Aina', 'business_name' => $type === 'company' ? 'Aina Gaming' : null,
             'email' => 'aina@example.test', 'phone' => '0123',
         ])->assertCreated();
+        // The founder-reviewed flow these tests cover is now only an application from before self-serve (ADR-133 2026-12-23 addendum).
+        PartnerApplication::query()->update(['self_serve' => false]);
 
         return $this->lastToken('/onboard/');
     }

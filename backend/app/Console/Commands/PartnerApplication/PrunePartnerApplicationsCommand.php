@@ -34,7 +34,8 @@ class PrunePartnerApplicationsCommand extends Command
         $due = PartnerApplication::query()
             ->where(fn ($q) => $q
                 ->where(fn ($q) => $q->where('status', Status::Declined)->where('decided_at', '<=', $cutoff))
-                ->orWhere(fn ($q) => $q->where('status', Status::Approved)
+                // ADR-133 2026-12-23 addendum: a self-serve account closed before its first payment too.
+                ->orWhere(fn ($q) => $q->whereIn('status', [Status::Approved, Status::AwaitingPayment])
                     ->whereHas('reseller', fn ($r) => $r->onlyTrashed()->where('deleted_at', '<=', $cutoff)))
                 ->orWhere(fn ($q) => $q->where('status', Status::EmailPending)->where('updated_at', '<=', now()->subDays(self::UNCONFIRMED_DAYS))))
             ->get();

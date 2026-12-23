@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Affiliate;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Onboarding\PartnerApplicationController as OnboardingApplicationController;
 use App\Http\Requests\Affiliate\AffiliateForgotPasswordRequest;
 use App\Http\Requests\Affiliate\AffiliateLoginRequest;
 use App\Http\Requests\Affiliate\AffiliateSetPasswordRequest;
@@ -11,6 +12,7 @@ use App\Models\AffiliateUser;
 use App\Services\Affiliate\AffiliateInviteService;
 use App\Services\Auth\AccountOwnerType;
 use App\Services\Backup\BackupFailureAlerter;
+use App\Services\PartnerApplication\PartnerApplicationService;
 use App\Services\Reseller\ResellerAccountStatus;
 use App\Support\AccountLoginThrottle;
 use Illuminate\Http\JsonResponse;
@@ -34,11 +36,20 @@ class AffiliateAuthController extends Controller
 {
     public function __construct(private readonly BackupFailureAlerter $alerter) {}
 
-    public function login(AffiliateLoginRequest $request, ResellerAccountStatus $accountStatus): JsonResponse
+    public function login(AffiliateLoginRequest $request, ResellerAccountStatus $accountStatus, PartnerApplicationService $applications): JsonResponse
     {
         $email = $request->validated('email');
         $throttle = new AccountLoginThrottle('affiliate', $email);
         $throttle->ensureNotLocked();
+
+        // ADR-133 2026-12-23 addendum, decision 13: an unpaid self-serve applicant signs in here
+        // too, behind the same lockout, and gets its onboarding step — never a portal token.
+        if (($onboarding = $applications->signInToOnboarding($email, $request->validated('password'))) !== null) {
+            $throttle->clear();
+            Log::info('Onboarding sign-in succeeded', ['email' => $email, 'ip' => $request->ip()]);
+
+            return response()->json(['onboarding' => true, ...$onboarding, 'onboarding_url' => OnboardingApplicationController::onboardingUrl($onboarding['onboarding_token'])]);
+        }
 
         $user = AffiliateUser::query()->where('email', $email)->first();
 
@@ -114,11 +125,17 @@ class AffiliateAuthController extends Controller
      * the email, and the mail goes out after the response, so neither the
      * wording nor the timing tells whether an account exists.
      */
-    public function forgotPassword(AffiliateForgotPasswordRequest $request, AffiliateInviteService $invites): JsonResponse
+    public function forgotPassword(AffiliateForgotPasswordRequest $request, AffiliateInviteService $invites, PartnerApplicationService $applications): JsonResponse
     {
         $email = $request->validated('email');
 
-        defer(function () use ($email, $invites) {
+        defer(function () use ($email, $invites, $applications) {
+            // ADR-133 2026-12-23 addendum, decision 3: before payment the answer is a fresh onboarding link.
+            if ($applications->sendOnboardingLink($email)) {
+                Log::info('Onboarding link sent for a forgotten password', ['email' => $email]);
+
+                return;
+            }
             $user = AffiliateUser::query()->where('email', $email)->first();
             // ADR-148 S3: a clipper resets on PekanClip, never through the portal's link.
             $status = $user === null || $user->owner_type === AccountOwnerType::Clipper ? Password::INVALID_USER : $invites->sendPasswordReset($user);

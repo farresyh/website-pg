@@ -74,6 +74,7 @@ class PartnerApplicationServiceTest extends TestCase
     private function submittedCompany(): PartnerApplication
     {
         $application = $this->service->inviteDirectly($this->answers(), $this->adminId);
+        $application->update(['self_serve' => false]); // the founder-reviewed flow: an application from before self-serve
         $this->service->saveStageTwo($application, ['owner_address' => '1 Jalan A', 'business_address' => '2 Jalan B']);
         $this->documents->store($application, 'ssm', UploadedFile::fake()->create('ssm.pdf', 100, 'application/pdf'));
         $this->documents->store($application, 'bank_statement', UploadedFile::fake()->create('bank.pdf', 100, 'application/pdf'));
@@ -180,6 +181,7 @@ class PartnerApplicationServiceTest extends TestCase
     public function test_submit_needs_each_required_document_for_the_applicant_type(): void
     {
         $application = $this->service->inviteDirectly($this->answers(['applicant_type' => PartnerApplication::TYPE_INDIVIDUAL]), $this->adminId);
+        $application->update(['self_serve' => false]); // an application from before self-serve
         $this->service->saveStageTwo($application, ['owner_address' => '1 Jalan A']);
         $this->documents->store($application, 'ic_front', UploadedFile::fake()->image('front.jpg'));
 

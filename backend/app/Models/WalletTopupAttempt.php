@@ -20,6 +20,7 @@ class WalletTopupAttempt extends Model
 
     protected $fillable = [
         'reseller_id',
+        'first_tier_id',
         'reference',
         'amount_sen',
         'total_charged_sen',
@@ -39,6 +40,12 @@ class WalletTopupAttempt extends Model
         'status' => WalletTopupAttemptStatus::class,
         'expires_at' => 'datetime',
     ];
+
+    /** ADR-133 2026-12-23 addendum: the tier a self-serve first top-up buys (null on any other top-up). */
+    public function firstTier(): BelongsTo
+    {
+        return $this->belongsTo(ResellerTier::class, 'first_tier_id');
+    }
 
     public function reseller(): BelongsTo
     {

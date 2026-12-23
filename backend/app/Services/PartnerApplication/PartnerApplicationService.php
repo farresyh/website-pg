@@ -6,9 +6,13 @@ use App\Models\AffiliateUser;
 use App\Models\PartnerApplication;
 use App\Models\Reseller;
 use App\Models\ResellerTier;
+use App\Models\WalletTopupAttempt;
 use App\Services\PartnerApplication\PartnerApplicationStatus as Status;
 use App\Services\Reseller\ResellerProvisioningService;
+use App\Services\Reseller\ResellerTierChangeService;
+use App\Services\Reseller\WalletTopupAttemptStatus;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -20,6 +24,9 @@ use Illuminate\Validation\ValidationException;
  *
  *   email_pending ─verify→ new ─send link→ invited ─submit→ documents_submitted ─approve→ approved
  *         Invite directly ───────────────────↗          any open status ─decline→ declined
+ *
+ * Self-serve (ADR-133 2026-12-23 addendum): invited ─Pay→ awaiting_payment ─first paid top-up→ approved
+ * (`submitForPayment()` here, the activation in `SelfServeActivation`).
  */
 final class PartnerApplicationService
 {
@@ -31,6 +38,7 @@ final class PartnerApplicationService
         private readonly PartnerApplicationMailer $mailer,
         private readonly PartnerApplicationDocuments $documents,
         private readonly ResellerProvisioningService $provisioning,
+        private readonly ResellerTierChangeService $tierChanges,
     ) {}
 
     /**
@@ -53,8 +61,12 @@ final class PartnerApplicationService
 
             $token = Str::random(64);
             $application = $open ?? new PartnerApplication(['source' => 'public']);
+            $password = $answers['password'] ?? null;
             $application->fill([
                 ...self::stageOneFields($answers),
+                // ADR-133 2026-12-23 addendum, decision 2: a password makes the sign-up self-serve.
+                'self_serve' => $password !== null,
+                'password' => $password,
                 'status' => Status::EmailPending,
                 'email' => $email,
                 'active_email' => $email,
@@ -68,7 +80,11 @@ final class PartnerApplicationService
     }
 
     /** The email link: the application now counts and appears to the admin as `new`. */
-    public function verifyEmail(string $token): bool
+    /**
+     * False for a dead link; true for an old-flow application (it waits for screening); for a
+     * self-serve one, its new stage-two token, so the page can go straight to the documents.
+     */
+    public function verifyEmail(string $token): string|bool
     {
         return DB::transaction(function () use ($token) {
             $application = $this->lockByToken($token, Status::EmailPending);
@@ -76,9 +92,18 @@ final class PartnerApplicationService
                 return false;
             }
 
-            $application->update(['status' => Status::New, 'email_verified_at' => now(), 'token_hash' => null, 'token_expires_at' => null]);
+            if (! $application->self_serve) {
+                $application->update(['status' => Status::New, 'email_verified_at' => now(), 'token_hash' => null, 'token_expires_at' => null]);
 
-            return true;
+                return true;
+            }
+
+            // Decision 1: no screening; the confirmed applicant goes straight to the documents.
+            $stageTwo = Str::random(64);
+            $application->update(['status' => Status::Invited, 'email_verified_at' => now(), ...self::tokenFields($stageTwo, now()->addDays(self::STAGE_TWO_DAYS))]);
+            $this->mailer->stageTwoLink($application, $stageTwo);
+
+            return $stageTwo;
         });
     }
 
@@ -102,6 +127,8 @@ final class PartnerApplicationService
             $application = PartnerApplication::query()->create([
                 ...self::stageOneFields($answers),
                 'source' => 'admin',
+                // Decision 11: Invite directly feeds the self-serve flow (documents, then Pay).
+                'self_serve' => true,
                 'status' => Status::Invited,
                 'email' => $email,
                 'active_email' => $email,
@@ -126,12 +153,91 @@ final class PartnerApplicationService
         });
     }
 
+    /**
+     * Decision 13: the portal login's answer for an unpaid self-serve applicant: a fresh onboarding
+     * link token (the previous one stops working) and the step to land on. Null when this email has
+     * no such application or the password is not its password.
+     *
+     * @return array{onboarding_token: string, step: string}|null
+     */
+    public function signInToOnboarding(string $email, string $password): ?array
+    {
+        return DB::transaction(function () use ($email, $password) {
+            $application = $this->lockUnpaidSelfServe($email);
+            if ($application === null || $application->password === null || ! Hash::check($password, $application->password)) {
+                return null;
+            }
+
+            $token = Str::random(64);
+            $application->update(self::tokenFields($token, now()->addDays(self::STAGE_TWO_DAYS)));
+
+            return ['onboarding_token' => $token, 'step' => $this->step($application)];
+        });
+    }
+
+    /** Decision 3: "forgot password" before payment emails a fresh onboarding link. False when there is no unpaid self-serve application. */
+    public function sendOnboardingLink(string $email): bool
+    {
+        return DB::transaction(function () use ($email) {
+            $application = $this->lockUnpaidSelfServe($email);
+            if ($application === null) {
+                return false;
+            }
+
+            $token = Str::random(64);
+            $application->update(self::tokenFields($token, now()->addDays(self::STAGE_TWO_DAYS)));
+            $this->mailer->stageTwoLink($application, $token);
+
+            return true;
+        });
+    }
+
+    /** Decision 3: a new password from the onboarding link, for an unpaid self-serve application. */
+    public function setOnboardingPassword(PartnerApplication $application, string $password): PartnerApplication
+    {
+        return $this->transition($application, [Status::Invited, Status::AwaitingPayment], function (PartnerApplication $locked) use ($password) {
+            if (! $locked->self_serve) {
+                throw ValidationException::withMessages(['password' => ['This application has no sign-in.']]);
+            }
+            $locked->update(['password' => $password]);
+        });
+    }
+
+    /** Where the applicant is (decision 13), computed from what is stored: documents, pay, payment_pending; submit for the old flow. */
+    public function step(PartnerApplication $application): string
+    {
+        if ($application->status === Status::AwaitingPayment) {
+            $pending = WalletTopupAttempt::query()->where('reseller_id', $application->reseller_id)
+                ->where('status', WalletTopupAttemptStatus::Pending->value)->where('expires_at', '>', now())->exists();
+
+            return $pending ? 'payment_pending' : 'pay';
+        }
+
+        try {
+            $this->assertStageTwoComplete($application);
+        } catch (ValidationException) {
+            return 'documents';
+        }
+
+        return $application->self_serve ? 'pay' : 'submit';
+    }
+
+    private function lockUnpaidSelfServe(string $email): ?PartnerApplication
+    {
+        return PartnerApplication::query()
+            ->where('active_email', self::normaliseEmail($email))
+            ->where('self_serve', true)
+            ->whereIn('status', [Status::Invited, Status::AwaitingPayment])
+            ->lockForUpdate()
+            ->first();
+    }
+
     /** The stage-2 application behind a live link, or null (unknown, used, expired or revoked). */
     public function findByStageTwoToken(string $token): ?PartnerApplication
     {
         return PartnerApplication::query()
             ->where('token_hash', self::hash($token))
-            ->where('status', Status::Invited)
+            ->whereIn('status', [Status::Invited, Status::AwaitingPayment])
             ->where('token_expires_at', '>', now())
             ->first();
     }
@@ -152,29 +258,90 @@ final class PartnerApplicationService
     public function submitStageTwo(PartnerApplication $application): PartnerApplication
     {
         return $this->transition($application, [Status::Invited], function (PartnerApplication $locked) {
-            $errors = [];
-            if (blank($locked->owner_address)) {
-                $errors['owner_address'] = ['Enter your address.'];
+            // A self-serve application opens by paying, never by the founder's review (ADR-133 2026-12-23 addendum).
+            if ($locked->self_serve) {
+                throw ValidationException::withMessages(['status' => ['This application opens with its first payment.']]);
             }
-            if ($locked->isCompany() && blank($locked->business_address)) {
-                $errors['business_address'] = ['Enter your business address.'];
-            }
-            foreach ($this->documents->missingKinds($locked) as $kind) {
-                $errors['documents.'.$kind] = ['This document is required.'];
-            }
-            if ($errors !== []) {
-                throw ValidationException::withMessages($errors);
-            }
+            $this->assertStageTwoComplete($locked);
 
             $locked->update([
                 'status' => Status::DocumentsSubmitted,
-                'stage2_notice_version' => PartnerApplicationNotice::VERSION,
-                'stage2_consented_at' => now(),
-                'submitted_at' => now(),
+                ...self::stageTwoSubmitted(),
                 'token_hash' => null,
                 'token_expires_at' => null,
             ]);
         });
+    }
+
+    /**
+     * ADR-133 2026-12-23 addendum, decisions 6 and 8: the self-serve Pay. The first press submits
+     * the documents and provisions the reseller with the chosen tier (no invite yet; the link stays
+     * live so the applicant can come back to pay); a later press before any payment switches the
+     * tier at once. The caller then starts the first top-up for the returned reseller.
+     */
+    public function submitForPayment(PartnerApplication $application, int $tierId): Reseller
+    {
+        $reseller = null;
+
+        $this->transition($application, [Status::Invited, Status::AwaitingPayment], function (PartnerApplication $locked) use ($tierId, &$reseller) {
+            if (! $locked->self_serve) {
+                throw ValidationException::withMessages(['status' => ['This application is reviewed by our team; we will email you.']]);
+            }
+            $tier = ResellerTier::query()->whereKey($tierId)->where('is_active', true)->whereNotNull('self_serve_first_topup_sen')->first();
+            if ($tier === null) {
+                throw ValidationException::withMessages(['reseller_tier_id' => ['Choose one of the tiers offered.']]);
+            }
+
+            if ($locked->status === Status::AwaitingPayment) {
+                $reseller = $locked->reseller;
+                if (WalletTopupAttempt::query()->where('reseller_id', $reseller->id)->where('status', WalletTopupAttemptStatus::Paid->value)->exists()) {
+                    throw ValidationException::withMessages(['status' => ['Your first payment is in. Sign in to the portal.']]);
+                }
+                $this->tierChanges->setFirstTier($reseller, $tier->id);
+
+                return;
+            }
+
+            $this->assertStageTwoComplete($locked);
+            if (AffiliateUser::query()->whereRaw('LOWER(email) = ?', [$locked->email])->exists()) {
+                throw self::emailInUse();
+            }
+
+            $reseller = $this->provisioning->provision([
+                'business_name' => $locked->business_name ?: $locked->owner_name,
+                'contact_name' => $locked->owner_name,
+                'email' => $locked->email,
+                'phone' => $locked->phone,
+                'reseller_tier_id' => $tier->id,
+            ], sendInvite: false);
+
+            $locked->update(['status' => Status::AwaitingPayment, 'reseller_id' => $reseller->id, ...self::stageTwoSubmitted()]);
+        });
+
+        return $reseller->fresh();
+    }
+
+    private function assertStageTwoComplete(PartnerApplication $application): void
+    {
+        $errors = [];
+        if (blank($application->owner_address)) {
+            $errors['owner_address'] = ['Enter your address.'];
+        }
+        if ($application->isCompany() && blank($application->business_address)) {
+            $errors['business_address'] = ['Enter your business address.'];
+        }
+        foreach ($this->documents->missingKinds($application) as $kind) {
+            $errors['documents.'.$kind] = ['This document is required.'];
+        }
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private static function stageTwoSubmitted(): array
+    {
+        return ['stage2_notice_version' => PartnerApplicationNotice::VERSION, 'stage2_consented_at' => now(), 'submitted_at' => now()];
     }
 
     /** One short email, no reasons, sent once (decision 6). Data is deleted 90 days later. */
@@ -195,6 +362,22 @@ final class PartnerApplicationService
             // An unconfirmed email may not be the applicant's: nothing is sent to it.
             if ($verified) {
                 $this->mailer->declined($locked);
+            }
+        });
+    }
+
+    /**
+     * 2026-12-23 addendum, decision 9: the founder has read a self-serve account's documents, so its
+     * reseller may now issue API keys. Once only; a bad document is answered with Close account.
+     */
+    public function markDocumentsReviewed(PartnerApplication $application, int $adminId): PartnerApplication
+    {
+        return $this->transition($application, [Status::AwaitingPayment, Status::Approved], function (PartnerApplication $locked) use ($adminId) {
+            if (! $locked->self_serve) {
+                throw ValidationException::withMessages(['status' => ['Only a self-serve application is reviewed this way; this one was approved by hand.']]);
+            }
+            if ($locked->documents_reviewed_at === null) {
+                $locked->update(['documents_reviewed_at' => now(), 'documents_reviewed_by_admin_id' => $adminId]);
             }
         });
     }

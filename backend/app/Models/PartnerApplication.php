@@ -18,7 +18,7 @@ class PartnerApplication extends Model
     public const TYPE_INDIVIDUAL = 'individual';
 
     protected $fillable = [
-        'status', 'source', 'applicant_type',
+        'status', 'source', 'self_serve', 'password', 'applicant_type',
         'owner_name', 'business_name', 'email', 'active_email', 'phone',
         'experience', 'monthly_sales_range', 'main_games', 'order_channel', 'heard_from',
         'stage1_notice_version', 'stage1_consented_at', 'email_verified_at',
@@ -26,18 +26,22 @@ class PartnerApplication extends Model
         'owner_address', 'business_address', 'tax_number',
         'stage2_notice_version', 'stage2_consented_at', 'submitted_at',
         'decided_at', 'decided_by_admin_id', 'reseller_id',
+        'documents_reviewed_at', 'documents_reviewed_by_admin_id',
     ];
 
-    protected $hidden = ['token_hash'];
+    protected $hidden = ['token_hash', 'password'];
 
     protected $casts = [
         'status' => PartnerApplicationStatus::class,
+        'self_serve' => 'boolean',
+        'password' => 'hashed',
         'stage1_consented_at' => 'datetime',
         'email_verified_at' => 'datetime',
         'token_expires_at' => 'datetime',
         'stage2_consented_at' => 'datetime',
         'submitted_at' => 'datetime',
         'decided_at' => 'datetime',
+        'documents_reviewed_at' => 'datetime',
     ];
 
     public function documents(): HasMany

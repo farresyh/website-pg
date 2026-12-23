@@ -122,6 +122,7 @@ class RouteAccessTest extends TestCase
             'POST api/night-market/cards/reroll',
             'POST api/onboarding/applications',
             'POST api/onboarding/stage-two/{token}/documents',
+            'POST api/onboarding/stage-two/{token}/pay',
             'POST api/onboarding/stage-two/{token}/submit',
             'POST api/onboarding/verify-email',
             'POST api/orders/{orderNumber}/review',
@@ -137,6 +138,7 @@ class RouteAccessTest extends TestCase
             'POST api/webhooks/{gateway}',
             'PUT api/night-market/alerts',
             'PUT api/onboarding/stage-two/{token}',
+            'PUT api/onboarding/stage-two/{token}/password',
         ], $public);
     }
 

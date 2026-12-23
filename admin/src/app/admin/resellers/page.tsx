@@ -85,16 +85,19 @@ function formatRm(sen: number): string {
 const TH = "px-5 py-3 text-start text-theme-xs font-medium text-ink-muted";
 const TD = "px-5 py-4 text-theme-sm text-ink-muted";
 
-type StatusFilter = "all" | "active" | "dormant" | "manual";
+type StatusFilter = "all" | "active" | "dormant" | "manual" | "onboarding";
 
 const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
   { value: "all", label: "All statuses" },
   { value: "active", label: "Active" },
   { value: "dormant", label: "Deactivated for inactivity" },
   { value: "manual", label: "Deactivated by an admin" },
+  { value: "onboarding", label: "Onboarding (not paid yet)" },
 ];
 
+// ADR-133 2026-12-23 addendum, decision 11: a self-serve account not paid yet shows only under its own filter.
 function matchesStatus(r: ResellerRow, f: StatusFilter): boolean {
+  if (f === "onboarding" || r.onboarding) return f === "onboarding" && r.onboarding;
   return f === "all" || (f === "active" ? r.is_active : !r.is_active && r.deactivation_reason === f);
 }
 
@@ -232,7 +235,9 @@ export default function ResellersPage() {
         <SimpleSelect
           value={statusFilter}
           onChange={(v) => setStatusFilter(v as StatusFilter)}
-          options={STATUS_FILTERS}
+          options={STATUS_FILTERS.map((o) =>
+            o.value === "onboarding" ? { ...o, label: `${o.label} · ${resellers.filter((r) => r.onboarding).length}` } : o,
+          )}
           className="w-60"
         />
         {dormancy && (

@@ -4776,3 +4776,98 @@ Run #109 stopped 450 SKUs in on one HTTP 500 for `pVmM1X`'s seller list. Checked
 **Checks.** `RequestLogContextTest` (a real log line carries ip/method/route; no token in Context) and `RejectionLogTest::test_a_rejection_is_never_reported_as_an_exception` were red before the change, green after; full backend suite; `composer audit` clean.
 
 **After release (founder, a production write):** add `LOG_STACK=daily` to `/home/forge/api.pekangame.space/.env`, then `php artisan config:cache` in `current/backend`.
+
+## 2026-12-21 — Release #1154: low-balance alert per hour and "Alert emails", security logging (ADR-156), dependency advisories
+
+`staging`→`main` at the founder's ask; merge `08698654`. Ships #1149 and #1153, docs #1148, #1150, #1151, #1152. Every check on the release PR passed; on `main` every deploy-gating job passed and `docs-check` failed only on §14 naming #1147, which this record fixes.
+
+Prod checks (read-only): the box serves release `86383672` at `0869865`; migration `2026_12_27_100000_add_buffer_urgent_alert_and_ops_alert_emails` ran (batch 116); `AddRequestLogContext` is registered; phpseclib 4.0.5; `/api/health` ok on database, queue, Horizon, scheduler and the PHP code cache.
+
+**After release.**
+- Founder: Settings → Store → "Alert emails" = `business@pekangame.com` (MFA). Checked: `ops_alert_emails` = `["business@pekangame.com"]`, `BackupFailureAlerter::recipients()` returns only it.
+- Founder: `LOG_STACK=single` → `daily` in the site-root `.env` (backup taken first), then `config:cache`. Checked: `logging.channels.stack.channels` = `["daily"]`, 90 days; `releases/*/backend/storage` resolves to the shared `~/api.pekangame.space/storage`. One unsigned POST to `/api/webhooks/chip` from the founder's IP answered 401 and wrote, in `storage/logs/daily/laravel-2026-12-21.log`: `Rejected payment webhook: invalid signature {"gateway":"chip"} {"ip":"161.142.139.162","method":"POST","route":"api/webhooks/{gateway}"}`: the real client IP behind Cloudflare.
+- With the founder's go-ahead: deleted two `.env` copies at the site root, `.env.bak-20261221` (from the step above) and `.env.bak-20261217-indexnow`; `.env` left (115 lines).
+- `bot.` origin closed to everything but Cloudflare (finding of the security check above). Authenticated Origin Pulls **Global** is on for the zone (Cloudflare dashboard, read-only check), so Cloudflare already presented its client certificate to `bot.`. With the founder's go-ahead, the AOP CA (`origin-pull.cloudflare.net`, to 2029) was copied to `/home/forge/bot.pekangame.space/cloudflare-aop-ca.pem` (its own copy, so `bot.` never depends on the `api.` site folder); the founder added `ssl_client_certificate` + `ssl_verify_client on` to the `bot.` site through Forge (⋯ → Edit Nginx configuration). Checked: a direct call to the box IP for `bot.` answers 400 on `/`, `/api/health` and `/api/sessions` (was 200, 200, 401); through Cloudflare it still redirects to Cloudflare Access; OpenWA `127.0.0.1:2785/api/health` ok and both sessions `ready` (the backend reaches OpenWA on loopback, untouched). Note: Global AOP is Cloudflare's shared certificate, the same for `api.`; a zone-level certificate of our own would close that, a separate change.
+- super_admin #3: the founder set `mfa_required` (checked: 1); MFA setup is forced at the next login.
+- PHP 8.4.28 → 8.4.29 (the 2026-12-17 security release, flagged by Forge), by the founder in the DigitalOcean console: `apt-get install --only-upgrade 'php8.4-*'`, keeping the local `php.ini` and php-fpm logrotate files at each prompt. Checked: CLI and php-fpm on 8.4.29 (fpm restarted 15:29 UTC), `memory_limit` 512M and upload 12M unchanged, `/api/health` ok, catalog 200. needrestart also restarted the supervisor daemons: Horizon at 15:29:53, and OpenWA, whose two sessions were back `ready` by 15:30:38 UTC. Kernel 6.8.0-155 waits for the reboot.
+- Open: the box reboot pending since 2026-12-09 (kernel 6.8.0-155, libc6), planned for 05:00 MYT (the quietest hour: 10 paid orders in 30 days).
+
+## 2026-12-22 — Box reboot for kernel 6.8.0-155: after-reboot checks
+
+The reboot scheduled on 2026-12-21 (`shutdown -r` at 21:00 UTC, 05:00 MYT) ran. Checked read-only on the box and on prod at about 15:56 UTC:
+
+- **Kernel and boot:** `uname -r` = `6.8.0-155-generic`; boot at 2026-12-21 21:00:34 UTC (`last -x reboot`: the previous boot was 6.8.0-151 on 2026-11-20); `/var/run/reboot-required` is gone.
+- **Services:** nginx, php8.4-fpm, redis-server and supervisor active; `horizon:status` running; Horizon, Reverb, Pulse and OpenWA (`node dist/main`) under supervisor. Memory 1.4 GB available of 3.9 GB, disk 18%.
+- **Health:** `/api/health` 200; `/api/health/whatsapp` ok, `reseller-bot` and `customer-support` both `ready`.
+- **Log:** the only errors around the reboot are 329 `Connection refused [tcp://127.0.0.1:6379]` from 21:00:04 to 21:00:28 UTC, while the box shut down (Redis stopped before PHP). None after boot. The scheduler logged at 01:00, 02:00 and 03:00 UTC (accounting, reseller inactivity). `failed_jobs` since boot: 0.
+- **Orders:** no order was paid from 20:50 UTC until 01:20 UTC, so the reboot met no payment. The 15 paid from 01:20 to 07:00 UTC were all delivered, most within a few minutes.
+
+**Not the reboot, noted so the process times are not misread:**
+- php-fpm and supervisord (so every daemon) show a start time of 2026-12-22 06:28 UTC, not boot. Unattended upgrades installed the krb5 libraries at 06:28:11, and needrestart restarted the services that use them. The scheduler and the queue ran before that.
+- Order 3020 (paid 01:34 UTC, combo) waited 2.6 hours for its second leg (delivered 04:12 UTC): a supplier pending, hours after the boot.
+- Order 3065 (paid 12:36 UTC, MLBB Indonesia Weekly Diamond Pass, Digiflazz) was still `delivery_status = pending` at 15:56 UTC: the first seller refused it (rc 55, failover to a sibling package), the next attempt was finalized as failed at 12:53, and the latest reference is pending at Digiflazz (rc 03, last update 14:30 UTC). This is in the normal pending flow, not stuck in our queue; the founder follows it up with the customer.
+- The Fiuu "Payments not settled" CRITICAL at 01:00 UTC (33 payments) is expected until item 232 PR B (`FiuuPayoutSource`) ships.
+
+Closes the reboot left open by the security check and release #1154 above.
+
+## 2026-12-23 — Item 234 PR 1a: self-serve Pay opens a reseller account on the tier it paid for (ADR-133 2026-12-23 addendum)
+
+**What.** The money half of the self-serve sign-up, backend plus two admin fields; no applicant page yet (PR 3) and no application password yet (PR 1b).
+- `reseller_tiers.self_serve_first_topup_sen` (admin tier form, "First top-up at self-serve sign-up (RM)", empty = not offered; validated RM10 to `topup_max_sen`).
+- `POST /api/onboarding/stage-two/{token}/pay` (`PayStageTwoRequest`: consent, tier, channel; no amount). `PartnerApplicationService::submitForPayment()` checks the documents with the same rule as submit (`assertStageTwoComplete()`, extracted), provisions the reseller with the tier and no invite (`provision(..., sendInvite: false)`), and moves the application to the new `awaiting_payment` status; a later press before any payment switches the tier at once (`ResellerTierChangeService::setFirstTier()`, rewriting the initial history row). `SelfServeSignupService` then starts the first top-up through the one `initiate()`, at the tier's amount, with `firstTier`.
+- `wallet_topup_attempts.first_tier_id`: `initiate()` refuses a first top-up whose amount is not that tier's, or once a top-up is paid. In `completeTopup()`, an attempt with `first_tier_id` locks its application **before** the credit, then `SelfServeActivation` (only while the application is `awaiting_payment`) sets the tier that payment bought, moves the application to `approved`, and after commit sends the set-password invite and an "New self-serve reseller" alert to Alert emails.
+- `partner_applications.self_serve` (default false): Pay is refused without it, so the nine open applications finish the old way. Nothing sets it yet (PR 1b).
+- The retention prune now also removes an `awaiting_payment` application whose reseller was closed 90 days ago.
+- Admin → Applications shows "Waiting for payment".
+
+**Why the tier lives on the attempt.** A tier switch in one tab while an S checkout is still payable in another could have bought Tier SS pricing for RM100 (or SSS for RM100 with a late bank payment). The paid attempt now decides the tier, so the amount always matches the tier, and a second, late first payment is credited and changes nothing else.
+
+**Gotchas.** `SelfServeFirstTopupConcurrencyTest` (two first payments for different tiers, two real processes) deadlocked when the application lock came after the ledger credit; taking it right after the attempt's lock (order attempt → application → reseller) fixed it, four green runs in a row. `PaymentGatewayFactory` is final: bind `payment-gateway.chip` in tests, as `ResellerWalletTopupServiceTest` does.
+
+**Checks.** `SelfServeSignupTest` (11, red before the code, green after), the concurrency test plus the two existing top-up races on MySQL, the related suites (140), the full backend suite; `first_tier_id` has its own index on MySQL (`SHOW INDEX`); admin `tsc` and `eslint` on the changed files. Local dev DB migrated.
+
+## 2026-12-23 — Item 234 PR 1b: sign up with a password, RedX-style sign-in to the onboarding step (ADR-133 2026-12-23 addendum, decisions 1–3, 11, 13)
+
+**What.** Backend only; the pages that use it come in PR 3.
+- `partner_applications.password` (hashed, hidden). A stage-1 sign-up that sends a password is `self_serve`; confirming its email puts it straight at the documents (`invited`, onboarding link emailed), with no screening. Without a password the old screened flow is unchanged.
+- "Invite directly" now creates a `self_serve` application (documents, then Pay); with no password, its owner gets the set-password email once paid.
+- The one portal login, `POST /api/affiliate/login`, first asks `PartnerApplicationService::signInToOnboarding()`: an unpaid self-serve applicant with the right password gets `{onboarding: true, onboarding_token, step}` and never a portal token. A wrong password falls through to the ordinary failure, so both count toward the one 15-minute lockout.
+- `step` (`documents`, `pay`, `payment_pending`; `submit` for the old flow) is computed from what is stored, never a column; `GET /api/onboarding/stage-two/{token}` shows it too.
+- Forgot password before payment emails a fresh onboarding link, never a portal reset; `PUT /api/onboarding/stage-two/{token}/password` sets the new one.
+- At the first paid top-up, `SelfServeActivation` moves the application's hash to the portal login and clears it on the application; the set-password email goes only to an account without one.
+- A self-serve application cannot take the old `submit` to the founder's review.
+
+**Release note.** Invite directly is self-serve from this PR, and the applicant's page has no Pay button until PR 3. Release 1b and PR 3 together, never 1b alone.
+
+**Checks.** `SelfServeLoginTest` (9, red first), the partner/portal-auth/wallet suites (631), the full backend suite; the old-flow tests now say so (`self_serve = false`, an application from before self-serve). Local dev DB migrated.
+
+## 2026-12-23 — Item 234 PR 2: API keys after the documents review, "onboarding" accounts, the 30-day close (ADR-133 2026-12-23 addendum, decisions 9–11)
+
+**What.** Backend plus two admin touches; nothing an applicant sees yet (PR 3).
+- `partner_applications.documents_reviewed_at` / `documents_reviewed_by_admin_id`, set by `POST /api/partner-applications/{id}/documents-reviewed` (self-serve applications only, once) and the "Documents reviewed" button on the application page. `ResellerApiKeyService::issue()`, the one seam for the admin and the portal, refuses a key (422 on `name`) while a self-serve application of that reseller is unreviewed. Old-flow resellers are not gated.
+- `Reseller::onboarding()` / `notOnboarding()`: the application is `awaiting_payment`. `RebateNotifier`'s three reseller queries skip onboarding accounts. The admin reseller list returns `onboarding` and shows those rows only under the new "Onboarding (not paid yet)" filter, with its count.
+- Dormancy: a warning or notice to an account with no top-up ever starts with "Your first payment hasn't been made yet" (email) / "Bayaran pertama anda belum dibuat." (WhatsApp).
+- `app:close-unpaid-self-serve-resellers` (daily 02:30 UTC, ROUTINE task `unpaid-self-serve-close`): `ResellerClosureService::closeNeverFunded()` closes an onboarding account deactivated 30 days ago with no ledger entry and no blocker, re-checked under the wallet lock. `close()` and it share one `lock()` and `retire()`.
+- Closing an onboarding account (either way) declines its application and clears its password, link and `active_email`.
+
+**Why the application is closed too.** Found while building: a closed onboarding account left its application `awaiting_payment`, so the applicant could still sign in to onboarding and reach Pay on a closed account, and the email stayed blocked from applying again. Recorded in the ADR-133 PR 2 addendum.
+
+**Checks.** `SelfServeGatesTest` (6, red before the code); its fixtures moved to `Tests\Support\SelfServeFixtures`, shared with `SelfServeSignupTest`; the full backend suite; admin `tsc` and `eslint` on the changed files. Local dev DB migrated.
+
+## 2026-12-23 — Item 234 PR 3: the self-serve onboarding pages (ADR-133 2026-12-23 addendum, decisions 2–5, 12)
+
+**What.**
+- `/apply`: password and confirmation (required), the self-serve wording, "Already signed up? Sign in to carry on" (the portal login).
+- `/apply/verify`: a self-serve confirmation opens the documents page at once (`onboarding_url`).
+- `/onboard/[token]`: for a self-serve application, "Finish signing up"; once the documents and address are in, `PayStep`: the offered tiers with their first payment, a sample-price table, the reseller terms with an accept box, the payment methods, and "Pay RM…". A first payment still open shows "Your payment is not finished" with Continue payment. The old flow keeps its Submit.
+- Portal `/login`: the "onboarding" answer goes to its `onboarding_url`.
+- Reseller terms: one text (`reseller/src/lib/reseller-terms.ts`), also on the Purchase Balance page (was "Purchase Balance terms"), with the two new clauses.
+- Backend: `portal_login_url` on the status, `onboarding_url` on verify and on the onboarding sign-in, `self_serve`/`tiers`/`samples`/`pending_payment` on the stage-two answer, `PublicResellerPriceListService::samples()`, `WalletTopupAttempt::firstTier()`.
+
+**Checks.** `SelfServePagesTest` (5, red first), the Partner suite (93), the full backend suite; portal `tsc`, `eslint`, `npm test`. In a real browser on the local onboarding host: the sign-up form, the documents step, the pay step (Tier S RM100 and Tier SS RM300, sample prices from the local catalog), the payment-pending state (a local attempt with a fake link; no gateway call), and the portal login sending an unpaid applicant to its step. Before/after screenshots of each step were shared with the founder.
+
+**One step per screen.** After seeing the first build the founder asked for RedX's stepper instead of one long page: `StepHeader` ("Step N of 4", four bars) on `/apply` and on each self-serve stage-two step, a full-width Continue with Back under it, and the optional screening questions removed from the sign-up. Clicked through step 2 → 3 in a real browser; screenshots at 1280 and 390 wide.
+
+**Auto-scroll.** The founder kept step 4 on one screen and asked that the page move on by itself after each choice (`lib/scroll-next.ts`, reduced motion respected). Checked in a real browser: choosing a tier puts the terms at the top, ticking them centres the Pay button. That check found a bug: an applicant signing in again lands on step 4 without having ticked step 3's privacy box, so Pay could never enable; step 4 now shows the privacy box in that case (rechecked: Pay enables).
+
+**Release.** The founder approved the two new terms clauses on 2026-12-23. Release 1a, 1b, 2 and 3 together.

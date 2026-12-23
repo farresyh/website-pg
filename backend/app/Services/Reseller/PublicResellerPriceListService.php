@@ -131,6 +131,29 @@ final class PublicResellerPriceListService
     }
 
     /**
+     * ADR-133 2026-12-23 addendum, decision 4: a few sample prices per tier for the self-serve pay
+     * step: the first packages of the first game, priced the same way as this page.
+     *
+     * @param  Collection<int, ResellerTier>  $tiers
+     * @return array{game: ?string, packages: list<array{name: string, prices: list<array{tier_id: int, price_sen: int}>}>}
+     */
+    public function samples(Collection $tiers, int $limit = 4): array
+    {
+        $rows = $this->catalog->listAvailable();
+        $game = $rows->isEmpty() ? null : Game::query()->whereIn('id', $rows->map(fn (array $row) => $row['package']->game_id)->unique())
+            ->orderBy('sort_order')->orderBy('id')->first(['id', 'name']);
+        if ($game === null || $tiers->isEmpty()) {
+            return ['game' => null, 'packages' => []];
+        }
+
+        return [
+            'game' => $game->name,
+            'packages' => $rows->filter(fn (array $row) => $row['package']->game_id === $game->id)->take($limit)
+                ->map(fn (array $row) => $this->packageRow($row['package'], $tiers))->values()->all(),
+        ];
+    }
+
+    /**
      * @param  Collection<int, ResellerTier>  $tiers
      * @return array{name: string, prices: list<array{tier_id: int, price_sen: int}>}
      */

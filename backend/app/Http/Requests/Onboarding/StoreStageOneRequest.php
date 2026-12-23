@@ -32,6 +32,8 @@ class StoreStageOneRequest extends FormRequest
             'main_games' => ['nullable', 'string', 'max:500'],
             'order_channel' => ['nullable', Rule::in(self::ORDER_CHANNELS)],
             'heard_from' => ['nullable', 'string', 'max:255'],
+            // ADR-133 2026-12-23 addendum, decision 2: a password makes the sign-up self-serve.
+            'password' => ['sometimes', 'nullable', 'string', 'min:8', 'max:255', 'confirmed'],
             'consent' => ['accepted'],
             'turnstile_token' => ['required', 'string', 'max:2048'],
         ];

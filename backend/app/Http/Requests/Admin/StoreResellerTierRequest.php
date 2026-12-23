@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Models\PlatformSettings;
 use App\Models\ResellerTier;
+use App\Services\Reseller\ResellerWalletTopupService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -34,6 +36,8 @@ class StoreResellerTierRequest extends FormRequest
             'is_active' => ['boolean'],
             'sort_order' => ['integer', 'min:0'],
             'show_on_price_list' => ['boolean'],
+            // ADR-133 2026-12-23 addendum, decision 4: the fixed first top-up at self-serve sign-up; null = not offered.
+            'self_serve_first_topup_sen' => ['nullable', 'integer', 'min:'.ResellerWalletTopupService::MIN_AMOUNT_SEN, 'max:'.PlatformSettings::current()->topup_max_sen],
         ];
     }
 

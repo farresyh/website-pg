@@ -9,6 +9,8 @@ enum PartnerApplicationStatus: string
     case New = 'new';
     case Invited = 'invited';
     case DocumentsSubmitted = 'documents_submitted';
+    /** ADR-133 2026-12-23 addendum, decision 6: a self-serve applicant pressed Pay; the account exists, unpaid. */
+    case AwaitingPayment = 'awaiting_payment';
     case Approved = 'approved';
     case Declined = 'declined';
 

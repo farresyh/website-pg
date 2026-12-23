@@ -756,19 +756,18 @@ account; PekanGame's own sales stay supported, and the founder confirmed with
 CHIP that PajoStore may collect payments (2026-11-11). CHIP's 2026-12-21 reply on the methods asks for every brand on its merchant portal and a refund to the original payment method in the Refund Policy (§16 item 235). Since 2026-12-17 `paynow_a` (SGD), `qrph_a` and `gcash_a` (PHP) are on (HitPay), sold only in their region. A reseller only buys
 stock through a Purchase Balance top-up. Switch history: build-log.
 
-**Latest release 2026-12-19 (`staging`→`main`, PR #1147, founder asked).** Merge `02d0e759`; no migration. It shipped:
-- #1146: Fiuu's notification currency `RM` is read as MYR (the first real payments were paid by the status poll but each notification was refused as an amount mismatch, with an alert); the Fiuu status answer no longer supplies a paid time. The seller optimizer retries a passing panel 5xx on a read (5, 15, 45 s) before it stops ([ADR-146](./adr/ADR-146-digiflazz-seller-optimizer.md) 2026-12-19 addendum; run #109).
-- Docs: #1145 (release record of #1144).
+**Latest release 2026-12-21 (`staging`→`main`, PR #1154, founder asked).** Merge `08698654`; one migration (`suppliers.low_balance_urgent_alerted_at`, `platform_settings.ops_alert_emails`; ran on prod, batch 116). It shipped:
+- #1149: the supplier buffer per clock hour, one low-balance email per shortage plus an urgent one, and Settings → Store "Alert emails" for every ops alert ([ADR-115](./adr/ADR-115-supplier-balance-comfortable-buffer-forecast.md) and [ADR-039](./adr/ADR-039-database-backups.md) 2026-12-20 addenda). The founder fills "Alert emails" (MFA step-up).
+- #1153: `ip`, `method` and the route pattern on every request's log line, a Reseller API 4xx not reported as an error, the 90-day `daily` log once prod sets `LOG_STACK=daily` ([ADR-156](./adr/ADR-156-security-event-logging.md)); phpseclib 4.0.5 and jmespath 2.9.4 for the 2026-12-21 advisories.
+- Docs: #1152 (ADR-004 addendum, item 235), #1151 (docs audit), #1150 (item 234 research), #1148 (release record of #1147).
+
+**Release before it, 2026-12-19 (PR #1147).** Merge `02d0e759`; no migration: #1146 Fiuu's notification currency `RM` read as MYR, the seller optimizer retries a passing panel 5xx on a read; docs #1145.
 
 **Release before it, 2026-12-19 (PR #1144).** Merge `378cb477`; one migration (`payment_handoffs.expires_at`, `payment_transaction_id` on orders and membership attempts, Fiuu's `tng_f` and `grab_f` rows, off; checked on prod). It shipped:
 - #1143: Fiuu Seamless PR A for Touch 'n Go and GrabPay, built and off ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-19 addendum, item 232): our own hand-off script, form-encoded webhook with callback acknowledgement, the second-Paid alert, Middleware "Open payment page". Curlec still takes both wallets.
 - Docs: #1142 (the Fiuu addendum), #1141 (release record of #1140).
 
-**Release before it, 2026-12-19 (PR #1140).** Merge `cefa462f`; two migrations: #1139 Plunk primary with Resend as the fallback (item 231), #1138 the dependency audit, #1137 MCP `query-reports` fix; docs #1136.
-
-Earlier: #1135 (2026-12-18, the admin MCP server, ADR-155, item 230), #1132 (2026-12-18, the seller optimizer reads a SKU whose seller is gone, "Off at supplier" split), #1129 (2026-12-18, item 229, multi-region outside checkout), #1124 (2026-12-18, the home `<h1>` visually hidden, PayNow, QR Ph and GCash marks), #1119 (2026-12-17, a membership plan sold only where a method can pay it), #1116 (2026-12-17, SEO/GEO for the primary brand, `games.content_*` dropped), #1112 (2026-12-17, game content per locale, multi-region hardening), #1105 (2026-12-17, Reverb CSP, the last `*_sen` keys, Curlec settlement sync), #1100 (2026-12-17, ADR-154 PR 5 to 7b-3, shipped off), #1087 (2026-12-15, Curlec checkout URL as `text`), #1085 (2026-12-14, decision 15 and item 226 step 1), #1081 (2026-12-14, the multi-region money core, shipped off). Details and prod checks: `build-log.md`.
-
-**On `staging`, not released:** #1149 (the supplier buffer per clock hour, one low-balance email per shortage plus an urgent one, and Settings → Store "Alert emails" for every ops alert; [ADR-115](./adr/ADR-115-supplier-balance-comfortable-buffer-forecast.md) and [ADR-039](./adr/ADR-039-database-backups.md) 2026-12-20 addenda) and docs #1148, #1150 and this audit. After release the founder fills "Alert emails" (MFA step-up).
+Earlier: #1140 (2026-12-19, Plunk primary with Resend as the fallback, item 231; the dependency audit; MCP `query-reports` fix), #1135 (2026-12-18, the admin MCP server, ADR-155, item 230), #1132 (2026-12-18, the seller optimizer reads a SKU whose seller is gone, "Off at supplier" split), #1129 (2026-12-18, item 229, multi-region outside checkout), #1124 (2026-12-18, the home `<h1>` visually hidden, PayNow, QR Ph and GCash marks), #1119 (2026-12-17, a membership plan sold only where a method can pay it), #1116 (2026-12-17, SEO/GEO for the primary brand, `games.content_*` dropped), #1112 (2026-12-17, game content per locale, multi-region hardening), #1105 (2026-12-17, Reverb CSP, the last `*_sen` keys, Curlec settlement sync), #1100 (2026-12-17, ADR-154 PR 5 to 7b-3, shipped off), #1087 (2026-12-15, Curlec checkout URL as `text`), #1085 (2026-12-14, decision 15 and item 226 step 1), #1081 (2026-12-14, the multi-region money core, shipped off). Details and prod checks: `build-log.md`.
 
 **Not yet seen on prod:**
 - the first rebate month and claim (ADR-139, from 2026-12-01);
@@ -791,7 +790,7 @@ hosts 308-redirect to it since 2026-10-08). `api.`, `admin.`, `reseller.`,
 **Infrastructure:**
 - Backend runs on the `pekangame-prod-lwf` DigitalOcean droplet, with the
   managed MySQL cluster `topup-prod-mysql` (2 GiB since 2026-12-06, ADR-144) in the same DO team (ADR-114).
-- The box waits for a reboot (checked 2026-12-12): unattended upgrades on 2026-12-09 installed a new kernel, and it still runs 6.8.0-151. The founder does it in a patch window (ADR-145 runbook).
+- The box runs kernel 6.8.0-155 since its reboot on 2026-12-21 21:00 UTC (checked 2026-12-22); no reboot is pending.
 - The 4 frontends are on Vercel in `sin1`.
 - Cloudflare sits in front of `api.`.
 
@@ -940,7 +939,8 @@ before building.
 - **151** A partner sandbox (test-type reseller API key), its own money-critical ADR. Its trigger (item 146) has fallen.
 - **152** Refresh the admin sandbox (`/middleware/sandbox`) for wallet and combo orders; do it with item 151, which shares `FakeSupplierAdapter`.
 - **228** Pay a Pass with a QR (PayNow, QR Ph) on the Membership page (founder, 2026-12-17; [ADR-154](./adr/ADR-154-multi-region-storefront.md) 2026-12-17 sold-in addendum). Needs an [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) addendum relaxing decision 9 and a grill (money path): `PaymentQr` and its image endpoint serve an order only; a membership attempt needs its own QR state, a waiting page reusing `PaymentQrCard`, and a first real PayNow payment. Until then Singapore sells no Pass.
-- **234** Self-serve reseller sign-up: add money and choose a tier, then straight into the portal (founder, 2026-12-21; modelled on a competitor's flow walked through 2026-12-21). Reworks [ADR-133](./adr/ADR-133-partner-onboarding.md)'s manual screening; touches the wallet top-up seam, so it needs an ADR-133 addendum, a grill and a code trace. After item 232. Details below.
+- **234** Self-serve reseller sign-up ([ADR-133](./adr/ADR-133-partner-onboarding.md) 2026-12-23 addendum, grilled Q1–Q24 and stress-tested; founder, 2026-12-21): sign up with a password, documents, choose a tier and pay its fixed first top-up (S RM100, SS RM300, SSS RM500, all balance), then straight into the portal; no hand approval; an unfinished sign-up signs in and lands on its step. PRs 1a, 1b, 2 and 3 on staging, to be released together; the old-flow cleanup follows. Details below.
+- **236** Portal MFA for affiliates and resellers (founder, 2026-12-23, left out of item 234; descoped with [ADR-059](./adr/ADR-059-reseller-portal.md)). Needs its own ADR and grill.
 - **194** Leader and agents on a Telegram bot ([ADR-143](./adr/ADR-143-leader-agent-telegram-bot.md), Proposed, founder, 2026-11-18): a reseller becomes a leader with their own agents (agent balances, leader markup, top-ups paid to the leader). Gated on the founder confirming demand with resellers. Details below.
 
 ## Details
@@ -1433,55 +1433,14 @@ before building.
      - [ ] a Cloudflare WAF skip rule for `/mcp`, `/oauth/*` and `/.well-known/oauth-*` on `api.` (set from the founder's Chrome, rule shown first)
      - [ ] switch on in Admin → Settings → AI agents, connect the Claude app, ask it a question, and check `mcp_calls`
 
-234. **Self-serve reseller sign-up** (founder, 2026-12-21). Not designed;
-     findings and open questions only, for the grill.
-     - **Today ([ADR-133](./adr/ADR-133-partner-onboarding.md)):** stage 1
-       form, the founder screens it, a stage-2 link for documents (the
-       CHIP list, [ADR-131](./adr/ADR-131-chip-activation-conditions.md)
-       condition 4), then approval with a tier. Dormancy
-       ([ADR-142](./adr/ADR-142-reseller-dormancy-auto-deactivation.md))
-       already deactivates a reseller with no transaction for 7 days from
-       approval. Scale on 2026-12-20: six reseller accounts ever; two never
-       ordered (one deactivated for dormancy, one new).
-     - **The founder's ask:** sign up, documents, then **add money and
-       choose a tier** (each tier its own minimum first top-up; the chosen
-       tier holds for the first month; a few sample prices per tier shown
-       on the step), then straight into the portal or API. The minimum top-up
-       stops sign-ups that never order. A sign-up that does not pay within
-       3 days is switched off and has to ask to be switched back on.
-     - **The competitor's flow (walked through 2026-12-21 on a real sign-up,
-       stopped before payment).** Four steps: (1) business name, name,
-       email, WhatsApp, password (10+ characters), terms, Turnstile; an
-       email link valid 24 hours opens a page with a confirm button (the
-       GET alone creates nothing), then the applicant is signed in;
-       (2) one document: the SSM e-Info profile showing the owner (not the
-       certificate), or with no SSM an IC or passport plus a selfie holding
-       it; FPX top-ups must come from the applicant's own account, other
-       names are refunded; (3) add money: RM100 to RM5,000, all of it
-       spendable credit, no joining or monthly fee ("nothing is taken on the
-       1st"; they had a monthly fee before), the method charge shown and
-       paid by the partner (FPX RM1, FPX B2B RM2.50, DuitNow QR 0.9%,
-       USDT 0.5–0.8%, or a manual transfer over WhatsApp); can sign out
-       and pay later, no deadline shown; (4) after the payment clears they
-       **still approve by hand**, usually the same day, then an
-       authenticator app is required at every sign-in. Partner prices are
-       visible only after approval; a failed order is refunded to credit.
-     - **Open for the grill:** (a) approve automatically or by hand after
-       payment, and who checks the documents; (b) cutting the documents to
-       one needs CHIP's written agreement (condition 4), and a payer-name
-       match needs the gateway to return the payer's name; (c) a decline
-       after payment: refund through Close account (ADR-131) or a new path;
-       (d) the tier from month 2: kept until the admin changes it, or by
-       monthly sales from the 1st ([ADR-073](./adr/ADR-073-reseller-wallet.md)
-       tier changes wait for the 1st; [ADR-139](./adr/ADR-139-reseller-milestone-rebate.md)
-       already rewards volume); a tier bought once by one large deposit
-       would otherwise keep its price however little is ordered; (e) the
-       3-day rule: an unpaid application expires (sign up again) or a
-       created account is deactivated (ADR-142's seam with a first-top-up
-       period); (f) sample prices come from the public price list
-       ([ADR-091](./adr/ADR-091-public-reseller-price-list-page.md)), never a
-       `markup_percent`; (g) the portal has no MFA (descoped with
-       ADR-059); whether this item adds it.
+234. **Self-serve reseller sign-up** (founder, 2026-12-21). Designed in the
+     [ADR-133](./adr/ADR-133-partner-onboarding.md) 2026-12-23 addendum
+     (decisions 1–14). Build order, each its own PR, test-first:
+     - [x] PR 1a, the money half: `reseller_tiers.self_serve_first_topup_sen` and its admin field; Pay provisions with the tier and starts the first `initiate()` (amount from the tier, `first_tier_id` on the attempt); the paid path sets the tier that payment bought, moves the application to `approved`, invites and alerts; the tier switch before the first top-up; the two-process race test; Admin → Applications "Waiting for payment" (build-log 2026-12-23). Inert until PR 1b sets `self_serve`
+     - [x] PR 1b: the application password and the "onboarding" answer on the portal login (one lockout); the computed step; forgot password before payment; new sign-ups and Invite directly set `self_serve`; the hash moves to the portal login at activation (build-log 2026-12-23). Release together with PR 3: until then Invite directly has no Pay page
+     - [x] PR 2: the API-key gate on "Documents reviewed", the dormancy variant line, the 30-day close of unpaid self-serve accounts, the derived "onboarding" state in the admin list, rebate broadcasts and counts (decisions 9–11; build-log 2026-12-23). Release with 1a, 1b and PR 3
+     - [x] PR 3, the onboarding pages: sign-up with password, sign-in landing on the step, documents, tier and pay with sample prices; the reseller terms with the two clauses (decisions 2–5, 12; build-log 2026-12-23). Terms wording approved by the founder 2026-12-23. Release 1a, 1b, 2 and 3 together
+     - [ ] cleanup once the nine open applications close: delete the `new` screening, `invited` stage-2 link and hand `approve()` paths (decision 13)
 
 ## Recently closed (full detail in `docs/build-log.md` or, before 2026-11-20, `docs/build-log-archive.md`; why in `docs/adr.md`)
 
