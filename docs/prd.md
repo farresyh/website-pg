@@ -1366,7 +1366,8 @@ before building.
      - [x] the payout envelope: Marketing Budget
      - [x] security review against `foundation-security.md` §5a: done 2026-12-06, every finding fixed in #990 and #991, released in #993
      - [x] SEO/GEO (ADR-148 SEO/GEO addendum): released in #993
-     - [x] Search Console: the Domain property `sc-domain:pekangame.com` already covers `clippers.`; at the launch, submit `https://clippers.pekangame.com/sitemap.xml`
+     - [x] Search Console: the Domain property `sc-domain:pekangame.com` already covers `clippers.`
+     - [ ] submit `https://clippers.pekangame.com/sitemap.xml` in Search Console (due since the launch, 2026-12-24)
      - [x] TikTok App Review: Live in production 2026-12-22 (Login Kit, `user.info.basic` + `video.list`); Production credentials on the prod `.env` 2026-12-23; demo data removed (clip #1 rejected, campaign 13 ended, clipper 1 closed)
      - [x] Google sign-in published (OAuth consent screen In production, basic scopes, support email `business@pekangame.com`) 2026-12-23; brand verification (name and logo on the consent screen) goes with the YouTube OAuth verification
      - [ ] YouTube (ADR-148 2026-12-23 addendum, Y1–Y14): build steps 1 and 2 are built, the one connect seam (Y11) and the daily access check (Y4); next Google OAuth `youtube.readonly`, the provider, the panel switch and `clippers.is_test`; then one demo for Google's OAuth verification and YouTube's API Compliance Audit, sent together. The build also brings back My clips' platform filter and the "TikTok or YouTube" wording (V5). Not a launch gate (Y1)
