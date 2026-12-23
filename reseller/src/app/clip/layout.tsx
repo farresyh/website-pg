@@ -9,7 +9,7 @@ import { serverLocale } from "@/lib/clip/server-locale";
  */
 export const metadata: Metadata = {
   title: "PekanClip",
-  description: "Clip PekanGame creator campaigns on TikTok and YouTube Shorts and get paid per 1,000 views.",
+  description: "Clip PekanGame creator campaigns on TikTok (YouTube Shorts coming soon) and get paid per 1,000 views.",
   robots: { index: false, follow: false },
   // The official logo kit v1.0 (founder, 2026-12-07), under /images/clip rather than the site root:
   // the root /favicon.ico is the portal's, and this layout only runs on the clippers host.
