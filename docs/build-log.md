@@ -4882,3 +4882,9 @@ Prod checks (read-only): the box serves release `86552023` at `9bd0958`; the thr
 - No tier has `self_serve_first_topup_sen` yet (all five null), so a new applicant reaching step 4 is told sign-up payments are paused. The founder sets Tier S RM100, Tier SS RM300, Tier SSS RM500 in the admin tier form.
 - The stage-1 privacy notice (version 2026-11-01) still says the answers about reselling are collected "to assess your application"; the sign-up no longer asks them and there is no screening. A notice wording change is the founder's (PDPA).
 - The first real sign-up is watched end to end (pay, tier, invite-free login, "New self-serve reseller" alert), since no payment was made in testing.
+
+## 2026-12-23 — Item 234 cleanup: the screened reseller application removed
+
+The founder decided every open application (production read-only: 3 approved, 15 declined, none `new` or `invited`) and set the first top-ups (Tier S RM100, SS RM300, SSS RM500; checked on production), so the old flow went (ADR-133 cleanup addendum): the `new` and `documents_submitted` statuses, the stage-2 Submit, the admin's Approve with a tier and its invite-after-commit, the screening answers in the sign-up, Invite directly and the admin screen (columns kept). Password required at sign-up. Stage-1 privacy notice rewritten and versioned `2026-12-23`, wording approved by the founder. The admin's Applications screen opens on All; "Send a new link" stays for `invited`.
+
+Checks: the Partner, self-serve, provisioning and route tests rewritten for the one flow (116 passing); the portal pages at 390 wide show the new notice version and no Submit; admin and portal `tsc`, `eslint` and tests clean.
