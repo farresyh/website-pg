@@ -1371,6 +1371,7 @@ before building.
      - [x] the "YouTube Shorts coming soon" copy on the landing, the share card and `llms.txt` (Y1)
      - [x] decision 15's answers (S21), before the first payout: answered by the founder 2026-12-23 (ADR-148 addendum of that date, A1–A7)
      - [ ] after the launch, before they matter: impairment of a banned or inactive clipper's negative balance at the month close (A3); a yearly paid total per clipper for CP58, before 31 March 2027 (A5); the DPO count against PDPA's thresholds (A7)
+     - [ ] before opening sign-ups (found 2026-12-24): the sign-up form's phone field is broken (`PhoneField`'s country select takes the whole width, so the number box is squeezed under Date of birth and cannot be typed in); the auth pages (sign-up, log in, set and forgot password) were never in the FigCraft v2 handoff, proposed as two steps (Google or email first, then the profile and consents); a visual check of the eight FigCraft v2 screens against live
      - [ ] then the founder opens sign-ups (PekanClip → Settings): this is the launch, from which the public pages are indexed and pekangame.com's footer links to PekanClip
      - [ ] optional: the founder buys `pekanclip.com`; a Cloudflare 301 to `clippers.pekangame.com`
 
