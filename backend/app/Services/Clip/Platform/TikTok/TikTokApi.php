@@ -31,6 +31,13 @@ final class TikTokApi implements ClipPlatformOAuth
     /** @var list<string> */
     public const SCOPES = ['user.info.basic', 'video.list'];
 
+    /**
+     * The OAuth error for a refresh token that is "invalid, expired, revoked, ... or was issued to
+     * another client" (TikTok's OAuth error page, read 2026-12-23). `invalid_client` (our own key)
+     * is not it. The last clause is why ClipPlatformAccessCheck has a fuse.
+     */
+    private const GRANT_GONE = 'invalid_grant';
+
     /** TikTok's `/v2/video/query/` limit. */
     public const QUERY_BATCH = 20;
 
@@ -129,7 +136,7 @@ final class TikTokApi implements ClipPlatformOAuth
             ...$grant,
         ]));
         if (isset($body['error']) && $body['error'] !== '') {
-            throw new TikTokRefused('TikTok token error: '.$body['error']);
+            throw new TikTokRefused('TikTok token error: '.$body['error'], accessGone: $body['error'] === self::GRANT_GONE);
         }
         if (! isset($body['access_token'], $body['refresh_token'])) {
             throw new ClipPlatformUnavailable('TikTok token response had no tokens.');
@@ -163,7 +170,9 @@ final class TikTokApi implements ClipPlatformOAuth
             throw new ClipPlatformUnavailable('TikTok answered '.$response->status());
         }
         if ($response->clientError()) {
-            throw new TikTokRefused('TikTok refused ('.$response->status().'): '.($response->json('error.code') ?? $response->json('error') ?? ''));
+            $error = $response->json('error');
+
+            throw new TikTokRefused('TikTok refused ('.$response->status().'): '.($response->json('error.code') ?? $error ?? ''), accessGone: $error === self::GRANT_GONE);
         }
 
         return (array) $response->json();

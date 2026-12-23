@@ -73,6 +73,54 @@ final class PlatformTokenStore
     }
 
     /**
+     * Y4: proves the account's access by refreshing its token, under the same lock as a refresh.
+     * A flagged account is tried too (a success clears the flag). Never deletes anything itself:
+     * the caller decides what a `gone` means (ClipPlatformAccessCheck's fuse).
+     *
+     * @return 'ok'|'gone'|'failed'|'skipped' gone: the platform says the grant is gone (`invalid_grant`)
+     */
+    public function check(ClipperPlatformAccount $account): string
+    {
+        $oauth = $this->platforms->oauth($account->platform);
+        if ($oauth === null) {
+            return 'skipped';
+        }
+
+        try {
+            return Cache::lock("clip-{$account->platform}-refresh:{$account->id}", 30)->block(15, function () use ($account, $oauth) {
+                $account->refresh();
+                if ($account->disconnected_at !== null || $account->refresh_token === null) {
+                    return 'skipped';
+                }
+                try {
+                    $tokens = $oauth->refresh($account->refresh_token);
+                } catch (ClipPlatformRefused $e) {
+                    Log::warning('Clip platform access check refused', ['account_id' => $account->id, 'platform' => $account->platform, 'gone' => $e->accessGone, 'why' => $e->getMessage()]);
+
+                    return $e->accessGone ? 'gone' : 'failed';
+                } catch (ClipPlatformUnavailable) {
+                    return 'failed';
+                }
+                try {
+                    $this->store($account, $tokens, $oauth);
+                } catch (ClipAccountNeedsReconnect) {
+                    return 'skipped'; // disconnected while the platform answered
+                }
+
+                return 'ok';
+            });
+        } catch (LockTimeoutException) {
+            return 'failed';
+        }
+    }
+
+    /** Y4: a call the platform answered with the account's token proves the access too. */
+    public function markChecked(ClipperPlatformAccount $account): void
+    {
+        ClipperPlatformAccount::query()->whereKey($account->id)->whereNull('disconnected_at')->update(['access_checked_at' => now()]);
+    }
+
+    /**
      * Stores a refreshed pair under the account's row lock, the lock disconnect() takes: a
      * disconnect that committed while the platform was answering wins, and the new token is
      * revoked rather than written back (security review 2026-12-06; Privacy §4: deleted at once).

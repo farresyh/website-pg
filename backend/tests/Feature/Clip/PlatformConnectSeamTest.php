@@ -7,15 +7,12 @@ use App\Models\ClipperPlatformAccount;
 use App\Services\Clip\ClipFingerprint;
 use App\Services\Clip\ClipperPlatformAccountService;
 use App\Services\Clip\Platform\ClipAccountNeedsReconnect;
-use App\Services\Clip\Platform\ClipPlatformOAuth;
-use App\Services\Clip\Platform\ClipPlatformRefused;
-use App\Services\Clip\Platform\ClipPlatformRegistry;
-use App\Services\Clip\Platform\PlatformTokens;
 use App\Services\Clip\Platform\PlatformTokenStore;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\Support\ClipFixtures;
+use Tests\Support\FakeClipOAuth;
 use Tests\TestCase;
 
 /**
@@ -33,24 +30,14 @@ class PlatformConnectSeamTest extends TestCase
 
     private Clipper $clipper;
 
-    private FakeOAuth $oauth;
+    private FakeClipOAuth $oauth;
 
     protected function setUp(): void
     {
         parent::setUp();
         Carbon::setTestNow(CarbonImmutable::parse('2026-12-23 04:00:00'));
         config(['services.clippers.url' => 'https://clippers.test']);
-        $this->oauth = new FakeOAuth;
-        $oauth = $this->oauth;
-        $this->app->instance(ClipPlatformRegistry::class, new class($oauth) extends ClipPlatformRegistry
-        {
-            public function __construct(private readonly FakeOAuth $fake) {}
-
-            public function oauth(string $platform): ?ClipPlatformOAuth
-            {
-                return $platform === 'youtube' ? $this->fake : parent::oauth($platform);
-            }
-        });
+        $this->oauth = FakeClipOAuth::install('youtube');
         $this->clipper = $this->clipper();
     }
 
@@ -131,7 +118,7 @@ class PlatformConnectSeamTest extends TestCase
 
     public function test_a_refused_refresh_asks_for_a_reconnect(): void
     {
-        $this->oauth->refuseRefresh = true;
+        $this->oauth->refresh = 'refused';
         $account = $this->youtubeAccount(expiresAt: now()->subMinute());
 
         try {
@@ -148,56 +135,5 @@ class PlatformConnectSeamTest extends TestCase
         $account->forceFill(['access_token' => 'access-1', 'access_expires_at' => $expiresAt ?? now()->addHour(), 'refresh_token' => 'refresh-1', 'refresh_expires_at' => null, 'scopes' => 'yt'])->save();
 
         return $account;
-    }
-}
-
-/** Stands in for a second OAuth platform; records what the seam asked of it. */
-final class FakeOAuth implements ClipPlatformOAuth
-{
-    /** @var list<string> */
-    public array $grantedScopes = ['yt'];
-
-    public bool $refuseRefresh = false;
-
-    /** @var list<string> */
-    public array $exchanged = [];
-
-    /** @var list<string> */
-    public array $revoked = [];
-
-    public function scopes(): array
-    {
-        return ['yt'];
-    }
-
-    public function authorizeUrl(string $state): string
-    {
-        return 'https://accounts.example/auth?'.http_build_query(['state' => $state]);
-    }
-
-    public function exchangeCode(string $code): PlatformTokens
-    {
-        $this->exchanged[] = $code;
-
-        return new PlatformTokens('access-1', CarbonImmutable::now()->addHour(), 'refresh-1', null, $this->grantedScopes);
-    }
-
-    public function account(PlatformTokens $tokens): array
-    {
-        return ['external_id' => 'UC-aina', 'display_name' => 'Aina Shorts', 'avatar_url' => null];
-    }
-
-    public function refresh(string $refreshToken): PlatformTokens
-    {
-        if ($this->refuseRefresh) {
-            throw new ClipPlatformRefused('invalid_grant');
-        }
-
-        return new PlatformTokens('access-2', CarbonImmutable::now()->addHour(), null, null, ['yt']);
-    }
-
-    public function revoke(string $token): void
-    {
-        $this->revoked[] = $token;
     }
 }

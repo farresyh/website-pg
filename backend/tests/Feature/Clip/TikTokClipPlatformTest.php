@@ -14,7 +14,9 @@ use App\Services\Clip\ClipStatus;
 use App\Services\Clip\ClipSubmissionService;
 use App\Services\Clip\ClipTrackingService;
 use App\Services\Clip\Platform\ClipAccountNeedsReconnect;
+use App\Services\Clip\Platform\ClipPlatformRefused;
 use App\Services\Clip\Platform\ClipPlatformUnavailable;
+use App\Services\Clip\Platform\TikTok\TikTokApi;
 use App\Services\Clip\Platform\TikTok\TikTokClipPlatform;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -332,6 +334,37 @@ class TikTokClipPlatformTest extends TestCase
         $this->assertStringStartsWith('https://www.tiktok.com/v2/auth/authorize/', $url);
         $this->assertSame(['ck', 'user.info.basic,video.list', 'code', 'https://api.test/api/clipper/oauth/tiktok/callback'], [$query['client_key'], $query['scope'], $query['response_type'], $query['redirect_uri']]);
         $this->assertSame(ClipFingerprint::of('tiktok', 'open-1'), $this->account->refresh()->account_hmac);
+    }
+
+    /** Y4: only `invalid_grant`, in either of TikTok's error shapes, means the grant is gone. */
+    public function test_only_invalid_grant_reads_as_access_gone(): void
+    {
+        $api = app(TikTokApi::class);
+        foreach ([
+            [Http::response(['error' => 'invalid_grant', 'error_description' => 'revoked']), true],
+            [Http::response(['error' => 'invalid_grant', 'error_description' => 'revoked'], 400), true],
+            [Http::response(['error' => 'invalid_client', 'error_description' => 'bad key']), false],
+            [Http::response(['error' => 'invalid_client'], 401), false],
+        ] as $i => [$answer, $gone]) {
+            $this->swapHttp();
+            Http::fake([self::TOKEN => $answer]);
+            try {
+                $api->refresh('refresh-1');
+                $this->fail("case {$i}: expected a refusal");
+            } catch (ClipPlatformRefused $e) {
+                $this->assertSame($gone, $e->accessGone, "case {$i}");
+            }
+        }
+    }
+
+    /** Y4: a read TikTok answered with the account's token counts as an access check. */
+    public function test_a_successful_read_marks_the_account_checked(): void
+    {
+        Http::fake([self::QUERY => Http::response(self::videos(['71' => [5, '#PekanGame']]))]);
+
+        $this->platform()->readVideos($this->account, ['71']);
+
+        $this->assertTrue($this->account->refresh()->access_checked_at->eq(now()));
     }
 
     /** Http::fake() appends stubs and the first match wins; start over with an empty set. */
