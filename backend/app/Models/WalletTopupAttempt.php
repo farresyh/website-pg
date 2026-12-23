@@ -41,6 +41,12 @@ class WalletTopupAttempt extends Model
         'expires_at' => 'datetime',
     ];
 
+    /** ADR-133 2026-12-23 addendum: the tier a self-serve first top-up buys (null on any other top-up). */
+    public function firstTier(): BelongsTo
+    {
+        return $this->belongsTo(ResellerTier::class, 'first_tier_id');
+    }
+
     public function reseller(): BelongsTo
     {
         // ADR-131 decision 17: a closed reseller is soft-deleted and its history keeps its name.

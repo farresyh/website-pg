@@ -3,25 +3,24 @@
 import { useEffect, useState } from "react";
 import { ErrorNote, Panel } from "@/components/composites";
 import NoticeBox from "@/components/application/NoticeBox";
+import StepHeader from "@/components/application/StepHeader";
+import { scrollNext } from "@/lib/scroll-next";
 import TurnstileWidget, { turnstileConfigured } from "@/components/application/TurnstileWidget";
 import { Field } from "@/components/storefront/shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { OptionSelect } from "@/components/ui/option-select";
-import { Textarea } from "@/components/ui/textarea";
 import { ApiError } from "@/lib/api-client";
 import {
   getApplicationStatus,
-  ORDER_CHANNELS,
-  SALES_RANGES,
   submitStageOne,
   type ApplicantType,
   type ApplicationStatus,
 } from "@/lib/application";
 
 /**
- * ADR-133 decision 3: stage 1 of the reseller application. No document is asked here; the founder
- * screens these answers first. The email is confirmed by a link before the application counts.
+ * ADR-133 decision 3 and the 2026-12-23 addendum, decision 2: the self-serve sign-up. A password
+ * makes it self-serve: once the email is confirmed the applicant sends documents, chooses a tier
+ * and pays; no screening. The email is confirmed by a link before the application counts.
  */
 const EMPTY = {
   applicant_type: "company" as ApplicantType,
@@ -34,6 +33,8 @@ const EMPTY = {
   main_games: "",
   order_channel: "",
   heard_from: "",
+  password: "",
+  password_confirmation: "",
 };
 
 export default function ApplyPage() {
@@ -55,6 +56,8 @@ export default function ApplyPage() {
   const set = (key: keyof typeof EMPTY, value: string) => setForm((f) => ({ ...f, [key]: value }));
   const isCompany = form.applicant_type === "company";
   const fieldError = (key: string) => fieldErrors[key]?.[0];
+  const passwordMismatch = form.password_confirmation !== "" && form.password !== form.password_confirmation;
+  const passwordOk = form.password.length >= 8 && form.password === form.password_confirmation;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -96,15 +99,18 @@ export default function ApplyPage() {
 
   if (sentTo) {
     return (
+      <div className="space-y-6">
+        <StepHeader step={1} />
       <Panel title="Check your email">
         <div className="space-y-3 p-5 text-sm text-ink-muted">
           <p>
-            We sent a link to <b className="font-semibold text-ink">{sentTo}</b>. Open it within 24 hours to confirm your email; your
-            application reaches us only after that.
+            We sent a link to <b className="font-semibold text-ink">{sentTo}</b>. Open it within 24 hours to confirm your email; then
+            you can send your documents.
           </p>
           <p>No email? Check your spam folder, or send the form again to get a new link.</p>
         </div>
       </Panel>
+      </div>
     );
   }
 
@@ -118,30 +124,28 @@ export default function ApplyPage() {
     );
   }
 
-  const ready = consent && token !== null && !submitting;
+  const ready = consent && token !== null && !submitting && passwordOk;
 
   return (
     <div className="space-y-6">
+      <StepHeader step={1} />
       <div>
-        <h1 className="text-[26px] font-[650] leading-8 tracking-[-0.02em] text-ink">Become a PekanGame reseller</h1>
-        <p className="mt-2 text-sm text-ink-muted">
-          Tell us about you and your business. We review every application, and if it is a fit we email you a link to send your
-          documents. No documents are needed at this step.
-        </p>
+        <h1 className="text-[26px] font-[650] leading-8 tracking-[-0.02em] text-ink">Create your reseller account</h1>
+        <p className="mt-2 text-sm text-ink-muted">Takes about two minutes. Next you add your details and documents, then choose a tier and pay.</p>
       </div>
 
       {error && <ErrorNote message={error} />}
 
       <form onSubmit={submit} className="space-y-6" noValidate>
-        <Panel title="About you">
+        <Panel>
           <div className="space-y-4 p-5">
             <fieldset>
-              <legend className="mb-1.5 text-theme-sm font-medium text-ink-muted">You are applying as</legend>
+              <legend className="mb-1.5 text-theme-sm font-medium text-ink-muted">You are signing up as</legend>
               <div className="flex flex-wrap gap-4 text-sm text-ink">
                 {(
                   [
                     ["company", "A company (registered with SSM)"],
-                    ["individual", "An individual (not registered yet)"],
+                    ["individual", "An individual"],
                   ] as const
                 ).map(([value, label]) => (
                   <label key={value} className="flex items-center gap-2">
@@ -151,55 +155,50 @@ export default function ApplyPage() {
                 ))}
               </div>
             </fieldset>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Your full name">
-                <Input value={form.owner_name} onChange={(e) => set("owner_name", e.target.value)} autoComplete="name" required error={Boolean(fieldError("owner_name"))} hint={fieldError("owner_name")} />
-              </Field>
-              <Field label={isCompany ? "Company name" : "Business or shop name (optional)"}>
-                <Input value={form.business_name} onChange={(e) => set("business_name", e.target.value)} autoComplete="organization" required={isCompany} error={Boolean(fieldError("business_name"))} hint={fieldError("business_name")} />
-              </Field>
-              <Field label="Email">
-                <Input type="email" value={form.email} onChange={(e) => set("email", e.target.value)} autoComplete="email" required error={Boolean(fieldError("email"))} />
-              </Field>
-              <Field label="Phone (WhatsApp)">
-                <Input type="tel" value={form.phone} onChange={(e) => set("phone", e.target.value)} autoComplete="tel" required error={Boolean(fieldError("phone"))} hint={fieldError("phone")} />
-              </Field>
-            </div>
-          </div>
-        </Panel>
-
-        <Panel title="Your reselling">
-          <div className="space-y-4 p-5">
-            <Field label="Your reselling experience (optional)" hint="How long, and on which platforms (for example Shopee, TikTok Shop, your own website).">
-              <Textarea value={form.experience} onChange={(e) => set("experience", e.target.value)} maxLength={2000} />
+            <Field label={isCompany ? "Company name" : "Business name (optional)"} hint={fieldError("business_name") ?? (isCompany ? "As registered with SSM." : "Your shop name is fine.")}>
+              <Input value={form.business_name} onChange={(e) => set("business_name", e.target.value)} autoComplete="organization" required={isCompany} error={Boolean(fieldError("business_name"))} />
             </Field>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Estimated monthly sales (optional)">
-                <OptionSelect value={form.monthly_sales_range} options={SALES_RANGES} onChange={(v) => set("monthly_sales_range", v)} placeholder="Choose a range" ariaLabel="Estimated monthly sales" />
-              </Field>
-              <Field label="How you plan to order (optional)">
-                <OptionSelect value={form.order_channel} options={ORDER_CHANNELS} onChange={(v) => set("order_channel", v)} placeholder="Choose one" ariaLabel="How you plan to order" />
-              </Field>
-              <Field label="Main games you sell (optional)">
-                <Input value={form.main_games} onChange={(e) => set("main_games", e.target.value)} maxLength={500} placeholder="For example MLBB, Free Fire" />
-              </Field>
-              <Field label="How did you hear about us? (optional)">
-                <Input value={form.heard_from} onChange={(e) => set("heard_from", e.target.value)} maxLength={255} />
-              </Field>
-            </div>
+            <Field label="Your name">
+              <Input value={form.owner_name} onChange={(e) => set("owner_name", e.target.value)} autoComplete="name" required error={Boolean(fieldError("owner_name"))} hint={fieldError("owner_name")} />
+            </Field>
+            <Field label="Email">
+              <Input type="email" value={form.email} onChange={(e) => set("email", e.target.value)} autoComplete="email" required error={Boolean(fieldError("email"))} />
+            </Field>
+            <Field label="WhatsApp number">
+              <Input type="tel" value={form.phone} onChange={(e) => set("phone", e.target.value)} autoComplete="tel" placeholder="012 345 6789" required error={Boolean(fieldError("phone"))} hint={fieldError("phone")} />
+            </Field>
+            <Field label="Password" hint={fieldError("password") ?? "At least 8 characters. You sign in to the partner portal with it."}>
+              <Input type="password" value={form.password} onChange={(e) => set("password", e.target.value)} autoComplete="new-password" minLength={8} required error={Boolean(fieldError("password"))} />
+            </Field>
+            <Field label="Confirm password">
+              <Input type="password" value={form.password_confirmation} onChange={(e) => {
+                  set("password_confirmation", e.target.value);
+                  if (e.target.value.length >= 8 && e.target.value === form.password) scrollNext(document.getElementById("signup-privacy"));
+                }} autoComplete="new-password" required error={passwordMismatch} hint={passwordMismatch ? "The passwords do not match." : undefined} />
+            </Field>
           </div>
         </Panel>
 
+        <div id="signup-privacy" className="scroll-mt-4">
         <Panel title="Privacy">
           <div className="space-y-4 p-5">
             <NoticeBox notice={status.notice} />
             <label className="flex items-start gap-2.5 text-sm text-ink">
-              <input type="checkbox" className="mt-1" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={consent}
+                onChange={(e) => {
+                  setConsent(e.target.checked);
+                  if (e.target.checked) scrollNext(document.getElementById("signup-continue"), "center");
+                }}
+              />
               <span>I have read the privacy notice and agree to PekanGame using my details as it describes. / Saya telah membaca notis privasi dan bersetuju.</span>
             </label>
             {fieldError("consent") && <p className="text-theme-xs text-danger-ink">{fieldError("consent")}</p>}
           </div>
         </Panel>
+        </div>
 
         {turnstileConfigured ? (
           <TurnstileWidget
@@ -215,13 +214,20 @@ export default function ApplyPage() {
         )}
         {verifyFailed && <ErrorNote message="The verification check could not load. Refresh the page and try again." />}
 
-        <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={!ready}>
-            {submitting ? "Sending…" : "Send application"}
+        <div className="flex flex-col gap-2">
+          <Button id="signup-continue" type="submit" disabled={!ready} className="h-11 w-full text-sm">
+            {submitting ? "Creating your account…" : "Continue"}
           </Button>
-          {!consent && <span className="text-theme-xs text-ink-subtle">Tick the privacy box to continue.</span>}
+          {!passwordOk && <span className="text-theme-xs text-ink-subtle">Choose a password of at least 8 characters.</span>}
+          {passwordOk && !consent && <span className="text-theme-xs text-ink-subtle">Tick the privacy box to continue.</span>}
           {consent && token === null && turnstileConfigured && !verifyFailed && <span className="text-theme-xs text-ink-subtle">Checking your browser…</span>}
         </div>
+        <p className="text-center text-sm text-ink-muted">
+          Already signed up?{" "}
+          <a href={status.portal_login_url} className="font-semibold text-cyan-ink underline underline-offset-2">
+            Sign in to carry on
+          </a>
+        </p>
       </form>
     </div>
   );

@@ -26,7 +26,13 @@ export default function VerifyApplicationEmailPage() {
     }
     setBusy(true);
     try {
-      setResult({ ok: true, message: (await verifyApplicationEmail(token)).message });
+      const verified = await verifyApplicationEmail(token);
+      // 2026-12-23 addendum: a self-serve sign-up goes straight on to its documents.
+      if (verified.onboarding_url) {
+        window.location.replace(verified.onboarding_url);
+        return;
+      }
+      setResult({ ok: true, message: verified.message });
     } catch (err) {
       setResult({ ok: false, message: err instanceof ApiError && err.status !== 422 ? err.message : LINK_GONE });
     } finally {
@@ -47,7 +53,7 @@ export default function VerifyApplicationEmailPage() {
       {result && <ErrorNote message={result.message} />}
       <Panel title="Confirm your email">
         <div className="space-y-4 p-5">
-          <p className="text-sm text-ink-muted">Confirm that this is your email so we can review your reseller application.</p>
+          <p className="text-sm text-ink-muted">Confirm that this is your email to carry on with your reseller sign-up.</p>
           {result ? (
             <a href="/apply" className="text-sm text-cyan-ink underline underline-offset-2">
               Back to the application form

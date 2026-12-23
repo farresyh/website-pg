@@ -21,6 +21,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 interface LoginPayload {
+  /** ADR-133 2026-12-23 addendum, decision 3: an unpaid self-serve sign-up gets its onboarding page, never a portal token. */
+  onboarding?: true;
+  onboarding_url?: string;
   token: string;
   affiliate_user: { id: number; owner_type: "affiliate" | "reseller"; owner_id: number; name: string; email: string };
   affiliate?: { business_name: string } | null;
@@ -56,6 +59,10 @@ export default function LoginPage() {
 
     try {
       const payload = await apiFetch<LoginPayload>("/api/affiliate/login", { method: "POST", body: { email, password } });
+      if (payload.onboarding && payload.onboarding_url) {
+        window.location.assign(payload.onboarding_url);
+        return;
+      }
       await fetch("/api/login", { method: "POST" });
 
       setClientSession({

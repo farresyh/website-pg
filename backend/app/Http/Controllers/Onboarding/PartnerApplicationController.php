@@ -13,6 +13,8 @@ use App\Http\Requests\Onboarding\VerifyEmailRequest;
 use App\Models\PartnerApplication;
 use App\Models\PartnerApplicationDocument;
 use App\Models\PlatformSettings;
+use App\Models\ResellerTier;
+use App\Models\WalletTopupAttempt;
 use App\Services\PartnerApplication\PartnerApplicationDocuments;
 use App\Services\PartnerApplication\PartnerApplicationNotice;
 use App\Services\PartnerApplication\PartnerApplicationService;
@@ -21,6 +23,7 @@ use App\Services\Payment\Chip\FpxBankRedirect;
 use App\Services\PlayerCheck\TurnstileVerifier;
 use App\Services\Reseller\InvalidWalletTopupAmountException;
 use App\Services\Reseller\PendingWalletTopupAlreadyExistsException;
+use App\Services\Reseller\PublicResellerPriceListService;
 use App\Services\Reseller\WalletTopupAttemptStatus;
 use App\Services\Reseller\WalletTopupCheckoutFailedException;
 use Illuminate\Http\JsonResponse;
@@ -36,6 +39,7 @@ class PartnerApplicationController extends Controller
     public function __construct(
         private readonly PartnerApplicationService $applications,
         private readonly PartnerApplicationDocuments $documents,
+        private readonly PublicResellerPriceListService $priceList,
     ) {}
 
     public function status(): JsonResponse
@@ -43,6 +47,8 @@ class PartnerApplicationController extends Controller
         return response()->json([
             'open' => PlatformSettings::current()->partner_applications_open,
             'notice' => PartnerApplicationNotice::stage(1),
+            // 2026-12-23 addendum, decision 3: an unfinished sign-up signs in on the portal's one login.
+            'portal_login_url' => rtrim((string) config('services.reseller_portal.url'), '/').'/login',
         ]);
     }
 
@@ -67,8 +73,12 @@ class PartnerApplicationController extends Controller
 
     public function verify(VerifyEmailRequest $request): JsonResponse
     {
-        if (! $this->applications->verifyEmail($request->validated('token'))) {
+        $verified = $this->applications->verifyEmail($request->validated('token'));
+        if ($verified === false) {
             return response()->json(['message' => 'This link has expired or was already used.', 'reason' => 'link_invalid'], 422);
+        }
+        if (is_string($verified)) {
+            return response()->json(['message' => 'Thanks, your email is confirmed. Next, send your documents.', 'onboarding_url' => self::onboardingUrl($verified)]);
         }
 
         return response()->json(['message' => 'Thanks, your email is confirmed. We will review your application and contact you.']);
@@ -145,6 +155,12 @@ class PartnerApplicationController extends Controller
         ], 201);
     }
 
+    /** The onboarding page for a stage-two token (the sign-in and the email confirmation lead here). */
+    public static function onboardingUrl(string $token): string
+    {
+        return rtrim((string) config('services.onboarding.url'), '/').'/onboard/'.$token;
+    }
+
     private function resolve(string $token): PartnerApplication
     {
         $application = strlen($token) === 64 ? $this->applications->findByStageTwoToken($token) : null;
@@ -173,6 +189,35 @@ class PartnerApplicationController extends Controller
                 ->map(fn (PartnerApplicationDocument $d) => ['id' => $d->id, 'kind' => $d->kind, 'original_name' => $d->original_name, 'size_bytes' => $d->size_bytes])
                 ->all(),
             'notice' => PartnerApplicationNotice::stage(2),
+            'self_serve' => (bool) $application->self_serve,
+            ...($application->self_serve ? $this->payStep($application) : []),
+        ];
+    }
+
+    /**
+     * Decisions 4 and 8: the tiers offered with their fixed first top-up and sample prices (never a
+     * markup), and the unfinished first payment to continue, if one is still payable.
+     *
+     * @return array<string, mixed>
+     */
+    private function payStep(PartnerApplication $application): array
+    {
+        $tiers = ResellerTier::query()->where('is_active', true)->whereNotNull('self_serve_first_topup_sen')
+            ->orderByDesc('sort_order')->orderByDesc('id')->get(['id', 'name', 'markup_percent', 'self_serve_first_topup_sen']);
+
+        $pending = $application->reseller_id === null ? null : WalletTopupAttempt::query()->with('firstTier:id,name')
+            ->where('reseller_id', $application->reseller_id)->where('status', WalletTopupAttemptStatus::Pending->value)
+            ->where('expires_at', '>', now())->latest('id')->first();
+
+        return [
+            'tiers' => $tiers->map(fn (ResellerTier $t) => ['id' => $t->id, 'name' => $t->name, 'first_topup_sen' => $t->self_serve_first_topup_sen])->values()->all(),
+            'samples' => $this->priceList->samples($tiers),
+            'pending_payment' => $pending === null ? null : [
+                'checkout_url' => $pending->checkout_url,
+                'amount_sen' => $pending->amount_sen,
+                'tier_name' => $pending->firstTier?->name,
+                'expires_at' => $pending->expires_at?->toIso8601String(),
+            ],
         ];
     }
 }

@@ -24,6 +24,7 @@ import { PortalIcon } from "@/components/shell/PortalIcon";
 import { PaymentMark, PoweredByChip } from "@/components/shell/PaymentMark";
 import { AmountField, StepsCard } from "@/components/money/MoneyForm";
 import FpxBankGrid, { HAS_FPX_BANKS } from "@/components/money/FpxBankGrid";
+import { resellerTerms } from "@/lib/reseller-terms";
 import PendingTopupCard from "@/components/money/PendingTopupCard";
 
 const FPX_CHANNEL = "fpx";
@@ -256,18 +257,8 @@ export default function BalancePage() {
             ]}
           />
           <StepsCard
-            title="Purchase Balance terms"
-            steps={[
-              { title: "Only for PekanGame", body: "The balance can only be used to buy on PekanGame. It cannot be withdrawn, cashed out or transferred to anyone." },
-              {
-                title: "Limits",
-                body: limits
-                  ? `Up to ${formatRm(limits.max_topup_sen)} per payment, and a balance of up to ${formatRm(limits.balance_cap_sen)}. Payments above these are not accepted.`
-                  : "Limits apply to each payment and to your total balance.",
-              },
-              { title: "Failed orders", body: "If an order cannot be delivered, the amount is returned to your Purchase Balance." },
-              { title: "Closing your account", body: "If your account is closed, any unused balance is refunded to the original payer." },
-            ]}
+            title="Reseller terms"
+            steps={resellerTerms(limits)}
           />
         </div>
       </div>
