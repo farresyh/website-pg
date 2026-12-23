@@ -5009,3 +5009,11 @@ On a throwaway copy (the E2E boot script, fake TikTok, sample data), through the
 - **Open:** nobody is told when a clip waits for review or is held (the panel has no count, no alert is sent), and a held clip earns nothing until a super admin approves it.
 - **Prod, read-only:** payout envelope Marketing Budget, TikTok, Google and Turnstile keys set, the four hourly clip jobs and the daily payout opener scheduled, no failed clip job.
 - **Live bug until the release:** production `/pekanclip/clips` shows "This page couldn't load". The released table calls `toLocaleString()` on a null view count; #1177 already fixes it (opened in Chromium with such a clip: the row shows "—").
+
+## 2026-12-24 — Release #1179: PekanClip opens (item 203)
+
+`staging`→`main` at the founder's ask; merge `959f3fac`. Ships #1175, #1176, #1177, #1178 and docs #1174. Every check on the release PR passed; on `main` every deploy-gating job and `deploy` passed, and `docs-check` failed only on §14 naming #1173, which this entry's PR fixes.
+
+Prod checks (read-only): the box serves release `86633361` at `959f3fa`; migration `2026_12_29_100000_add_clip_minimum_views_and_cap` ran (batch 119), its columns exist and the Malaysian payout minimum reads RM20; Horizon runs; no failed job since 2026-12-19. The clippers status API gives Terms v3, RM1, 5,000 views, RM100. In Chromium: `/`, `/signup`, `/login`, `/terms` load, sign-up step 2 shows its fields and the Turnstile box (nothing was submitted).
+
+**Open after release.** Nobody has completed a sign-up or a TikTok connect on production in these checks. The admin Clips page needs a signed-in look. No campaign has the KOL OK and clip terms yet.
