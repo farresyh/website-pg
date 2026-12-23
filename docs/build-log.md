@@ -4944,3 +4944,13 @@ Build step 2 of the YouTube addendum, and the fix for T4 on TikTok today: a clip
 - No email to the clipper on such a disconnect (not in Y4); their Accounts page shows the account gone.
 
 Tests: `PlatformAccessCheckTest` (6: stale refreshed and marked, fresh skipped; gone disconnects; flagged healed or disconnected; another refusal or an outage changes nothing; the fuse holds and alerts once; an account with no real provider is left alone); `TikTokClipPlatformTest` +2 (only `invalid_grant`, in both of TikTok's error shapes, is gone; a successful read marks the account checked). Full suite 5191 passing; the local dev DB migrated.
+
+## 2026-12-24 — Release #1173: PekanClip TikTok-first launch readiness (item 203)
+
+`staging`→`main` at the founder's ask; merge `728f5850`. Ships #1164, #1165, #1166, #1167, #1169, #1170, #1172 and docs #1168, #1171. Every check on the release PR passed; on `main` every deploy-gating job and `deploy` passed, and `docs-check` failed only on §14 naming #1162, which this record fixes.
+
+Prod checks (read-only): the box serves release `86623604` at `728f585`; migration `2026_12_28_100003_add_access_checked_at_to_clipper_platform_accounts` ran (batch 118) and the column exists; `clip:check-platform-access` is scheduled hourly; `/api/health` 200; `clippers.pekangame.com` shows "YouTube Shorts akan datang".
+
+**Open after release.**
+- Sign-ups are still closed (`clipper_signups_open` off) and no campaign has open clip terms (only the ended demo, campaign 13). The founder tests a real TikTok connect on prod with the Production credentials, which means opening sign-ups (the launch).
+- The access check's hold above 5 revoked accounts in one run awaits the founder's confirmation (an ADR-148 addendum if kept).

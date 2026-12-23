@@ -756,12 +756,14 @@ account; PekanGame's own sales stay supported, and the founder confirmed with
 CHIP that PajoStore may collect payments (2026-11-11). CHIP's 2026-12-21 reply on the methods asks for every brand on its merchant portal and a refund to the original payment method in the Refund Policy (§16 item 235). Since 2026-12-17 `paynow_a` (SGD), `qrph_a` and `gcash_a` (PHP) are on (HitPay), sold only in their region. A reseller only buys
 stock through a Purchase Balance top-up. Switch history: build-log.
 
-**Latest release 2026-12-23 (`staging`→`main`, PR #1162, founder asked).** Merge `9bd0958d`; three migrations (self-serve sign-up columns on `reseller_tiers`, `partner_applications`, `wallet_topup_attempts`; ran on prod, batch 117). It shipped the self-serve reseller sign-up, §16 item 234 ([ADR-133](./adr/ADR-133-partner-onboarding.md) 2026-12-23 addenda):
-- #1158 (PR 1a): Pay opens a reseller account on the tier its first top-up paid for, at a fixed amount per tier.
-- #1159 (PR 1b): sign up with a password; the portal login sends an unpaid applicant to its step.
-- #1160 (PR 2): API keys only after "Documents reviewed", "onboarding" accounts kept out of the rebate broadcasts and the default list, the 30-day close of unpaid accounts.
-- #1161 (PR 3): the onboarding pages, one step per screen (Step 1–4) with auto-scroll, and the reseller terms (wording approved by the founder).
-- Docs: #1157 (the design), #1156 (reboot checks), #1155 (release record of #1154).
+**Latest release 2026-12-24 (`staging`→`main`, PR #1173, founder asked).** Merge `728f5850`; one migration (`access_checked_at` on `clipper_platform_accounts`; ran on prod, batch 118). It readies PekanClip for its TikTok-first launch, §16 item 203 ([ADR-148](./adr/ADR-148-campaign-clippers.md) 2026-12-23 addenda); sign-ups stay closed until the founder opens them:
+- #1169: public copy says TikTok, YouTube Shorts coming soon (Y1).
+- #1170: one connect seam for every platform (Y11).
+- #1172: the hourly access check, which disconnects an account whose access was revoked within a day, held when more than 5 look revoked in one run (Y4).
+- #1166, #1167: the PekanClip logo v2.1 and icons. #1164: item 234 cleanup. #1165: the seller optimizer stop names the panel's own answer (item 219).
+- Docs: #1168 (the YouTube and connect-seam addendum), #1171 (decision 15's answers, by the founder).
+
+**Release before it, 2026-12-23 (PR #1162).** Merge `9bd0958d`; three migrations (batch 117): the self-serve reseller sign-up, §16 item 234 (#1158–#1161); docs #1155–#1157.
 
 **Release before it, 2026-12-21 (PR #1154).** Merge `08698654`; one migration (batch 116): #1149 the supplier buffer per clock hour and "Alert emails", #1153 request context on log lines and the 90-day log, phpseclib 4.0.5 and jmespath 2.9.4; docs #1148, #1150–#1152.
 
