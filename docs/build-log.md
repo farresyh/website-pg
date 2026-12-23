@@ -5009,3 +5009,14 @@ On a throwaway copy (the E2E boot script, fake TikTok, sample data), through the
 - **Open:** nobody is told when a clip waits for review or is held (the panel has no count, no alert is sent), and a held clip earns nothing until a super admin approves it.
 - **Prod, read-only:** payout envelope Marketing Budget, TikTok, Google and Turnstile keys set, the four hourly clip jobs and the daily payout opener scheduled, no failed clip job.
 - **Live bug until the release:** production `/pekanclip/clips` shows "This page couldn't load". The released table calls `toLocaleString()` on a null view count; #1177 already fixes it (opened in Chromium with such a clip: the row shows "—").
+
+## 2026-12-24 — PekanClip sign-up: a birth-date picker in our own style (item 203)
+
+The founder found the browser's date popup dated. The field now uses PrimeReact's `DatePicker` (`reseller/src/components/clip/DobPicker.tsx`): it opens on the years, then month, then day; it can also be typed as DD/MM/YYYY; months and weekdays follow the page's language; dates under 18 years ago cannot be picked (the server still decides).
+
+Gotchas in PrimeReact 11.1:
+- It works out the week's offset once at mount, so a language set later put dates under the wrong weekday. The picker is remounted when the language changes.
+- With open-on-focus, Escape returns the focus to the field and reopens the popup. It opens on a click instead.
+- `LocaleProvider` sets the global language during render, which React warns about; the language is set in an effect.
+
+Checked in Chromium (desktop and phone size, ms/id/en): pick, type, Escape, outside click, weekday of four months per language.
