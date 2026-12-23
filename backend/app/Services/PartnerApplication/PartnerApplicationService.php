@@ -363,6 +363,22 @@ final class PartnerApplicationService
     }
 
     /**
+     * 2026-12-23 addendum, decision 9: the founder has read a self-serve account's documents, so its
+     * reseller may now issue API keys. Once only; a bad document is answered with Close account.
+     */
+    public function markDocumentsReviewed(PartnerApplication $application, int $adminId): PartnerApplication
+    {
+        return $this->transition($application, [Status::AwaitingPayment, Status::Approved], function (PartnerApplication $locked) use ($adminId) {
+            if (! $locked->self_serve) {
+                throw ValidationException::withMessages(['status' => ['Only a self-serve application is reviewed this way; this one was approved by hand.']]);
+            }
+            if ($locked->documents_reviewed_at === null) {
+                $locked->update(['documents_reviewed_at' => now(), 'documents_reviewed_by_admin_id' => $adminId]);
+            }
+        });
+    }
+
+    /**
      * Approve (decision 11): the admin picks an active tier, the reseller and its login are made in
      * the same transaction, and the set-password invite goes out after commit.
      */

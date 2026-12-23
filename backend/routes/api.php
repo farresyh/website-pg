@@ -1200,6 +1200,7 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
             Route::post('/{partnerApplication}/send-link', [PartnerApplicationController::class, 'sendLink']);
             Route::post('/{partnerApplication}/decline', [PartnerApplicationController::class, 'decline']);
             Route::post('/{partnerApplication}/approve', [PartnerApplicationController::class, 'approve']);
+            Route::post('/{partnerApplication}/documents-reviewed', [PartnerApplicationController::class, 'documentsReviewed']);
             Route::delete('/{partnerApplication}', [PartnerApplicationController::class, 'destroy'])->middleware('mfa.stepup');
             Route::post('/{partnerApplication}/documents/{document}/link', [PartnerApplicationController::class, 'fileLink']);
         });

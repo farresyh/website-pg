@@ -28,6 +28,7 @@ import type { ResellerTier } from "@/lib/resellers";
 import {
   approveApplication,
   declineApplication,
+  markDocumentsReviewed,
   deleteApplicationData,
   DOCUMENT_LABELS,
   documentLink,
@@ -144,6 +145,11 @@ export default function ApplicationDetailView({
               {a.status === "new" ? "Send stage-2 link" : "Send a new link"}
             </Button>
           )}
+          {a.self_serve && a.reseller && !a.reseller.closed && !a.documents_reviewed_at && (
+            <Button size="small" variant="outlined" disabled={busy} onClick={() => run(() => markDocumentsReviewed(a.id), "Documents reviewed; API keys are open for this reseller")}>
+              Documents reviewed
+            </Button>
+          )}
           {open && (
             <Button size="small" variant="outlined" severity="danger" onClick={() => setConfirm("decline")}>
               Decline…
@@ -196,6 +202,7 @@ export default function ApplicationDetailView({
             {isCompany && <Row label="Business address">{a.business_address}</Row>}
             <Row label="Tax number">{a.tax_number}</Row>
             <Row label="Submitted">{when(a.submitted_at)}</Row>
+            {a.self_serve && <Row label="Documents reviewed">{a.documents_reviewed_at ? when(a.documents_reviewed_at) : "Not yet (no API keys until then)"}</Row>}
             {a.status === "invited" && <Row label="Link valid until">{when(a.link_expires_at)}</Row>}
           </dl>
           {a.documents.length === 0 ? (

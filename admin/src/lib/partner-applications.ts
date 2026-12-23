@@ -48,6 +48,9 @@ export interface ApplicationDetail extends ApplicationRow {
   stage2_notice_version: string | null;
   stage2_consented_at: string | null;
   decided_at: string | null;
+  self_serve: boolean;
+  /** ADR-133 2026-12-23 addendum, decision 9: until set, a self-serve reseller gets no API key. */
+  documents_reviewed_at: string | null;
   reseller: { id: number; business_name: string; closed: boolean } | null;
   documents: ApplicationDocument[];
 }
@@ -128,6 +131,10 @@ export const declineApplication = (id: number) => apiFetch<ApplicationDetail>(`$
 
 export const approveApplication = (id: number, resellerTierId: number) =>
   apiFetch<ApplicationDetail>(`${base}/${id}/approve`, { method: "POST", body: { reseller_tier_id: resellerTierId } });
+
+/** Opens API keys for a self-serve reseller (ADR-133 2026-12-23 addendum, decision 9). */
+export const markDocumentsReviewed = (id: number) =>
+  apiFetch<ApplicationDetail>(`${base}/${id}/documents-reviewed`, { method: "POST" });
 
 /** Delete applicant data (a data-subject request). Behind MFA step-up; api-client shows the prompt. */
 export const deleteApplicationData = (id: number) => apiFetch<null>(`${base}/${id}`, { method: "DELETE" });

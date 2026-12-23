@@ -19,6 +19,7 @@ use App\Services\Auth\AccountOwnerType;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
 use App\Services\Partner\PartnerReadinessService;
+use App\Services\PartnerApplication\PartnerApplicationStatus;
 use App\Services\Reseller\ResellerAccountStatus;
 use App\Services\Reseller\ResellerClosureService;
 use App\Services\Reseller\ResellerDeactivationReason;
@@ -59,6 +60,7 @@ class ResellerController extends Controller
         $resellers = Reseller::query()
             ->with(['tier' => fn ($q) => $q->withTrashed(), 'pendingTierChange.toTier'])
             ->withExists('partnerApplication')
+            ->withExists(['partnerApplication as onboarding' => fn ($q) => $q->where('status', PartnerApplicationStatus::AwaitingPayment)])
             ->orderBy('business_name')
             ->get();
 
@@ -252,6 +254,8 @@ class ResellerController extends Controller
                 default => 'outside_system',
             },
             'internal_reason' => $reseller->internal_reason,
+            // ADR-133 2026-12-23 addendum, decision 11: a self-serve account not paid yet (hidden by default).
+            'onboarding' => (bool) ($reseller->onboarding ?? Reseller::query()->whereKey($reseller->id)->onboarding()->exists()),
             'deleted_at' => $reseller->deleted_at,
             'wallet_balance_sen' => $walletBalanceSen,
             'balance_cap_sen' => $reseller->balance_cap_sen,

@@ -80,6 +80,15 @@ class PartnerApplicationController extends Controller
         return response()->json($this->detailShape($partnerApplication->fresh()));
     }
 
+    /** ADR-133 2026-12-23 addendum, decision 9: opens API keys for a self-serve reseller. */
+    public function documentsReviewed(Request $request, PartnerApplication $partnerApplication): JsonResponse
+    {
+        $application = $this->applications->markDocumentsReviewed($partnerApplication, $request->user()->id);
+        Log::info('Partner application documents reviewed', ['application_id' => $application->id, 'admin_user_id' => $request->user()->id]);
+
+        return response()->json($this->detailShape($application));
+    }
+
     /** Delete applicant data: a data-subject request. Behind step-up. */
     public function destroy(Request $request, PartnerApplication $partnerApplication): JsonResponse
     {
@@ -169,6 +178,8 @@ class PartnerApplicationController extends Controller
             'stage2_notice_version' => $a->stage2_notice_version,
             'stage2_consented_at' => $a->stage2_consented_at?->toISOString(),
             'decided_at' => $a->decided_at?->toISOString(),
+            'self_serve' => (bool) $a->self_serve,
+            'documents_reviewed_at' => $a->documents_reviewed_at?->toISOString(),
             'reseller' => $a->reseller ? ['id' => $a->reseller->id, 'business_name' => $a->reseller->business_name, 'closed' => $a->reseller->deleted_at !== null] : null,
             'documents' => $a->documents->map(fn (PartnerApplicationDocument $d) => [
                 'id' => $d->id,

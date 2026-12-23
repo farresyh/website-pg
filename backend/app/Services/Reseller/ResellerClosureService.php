@@ -3,7 +3,9 @@
 namespace App\Services\Reseller;
 
 use App\Models\LedgerAccount;
+use App\Models\LedgerEntry;
 use App\Models\Order;
+use App\Models\PartnerApplication;
 use App\Models\Reseller;
 use App\Models\ResellerApiKey;
 use App\Models\ResellerRebateMilestone;
@@ -13,6 +15,7 @@ use App\Models\WhatsAppGroup;
 use App\Services\Accounting\AccountingPeriod;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
+use App\Services\PartnerApplication\PartnerApplicationStatus;
 use App\Services\Rebate\UnspentRebate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -37,6 +40,8 @@ use Illuminate\Validation\ValidationException;
  */
 final class ResellerClosureService
 {
+    public const CLOSE_UNPAID_AFTER_DAYS = 30;
+
     public function __construct(
         private readonly LedgerService $ledger,
         private readonly UnspentRebate $unspentRebate,
@@ -94,13 +99,7 @@ final class ResellerClosureService
         $refunded = DB::transaction(function () use ($reseller, $adminUserId, $transferredOn, $bankReference) {
             // The mutex first: an order or a payment either commits before this and is then seen
             // below, or waits and finds an empty balance.
-            LedgerAccount::query()
-                ->where('owner_type', LedgerOwnerType::ResellerWallet->value)
-                ->where('owner_id', $reseller->id)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            $locked = Reseller::query()->lockForUpdate()->find($reseller->id);
+            $locked = $this->lock($reseller);
             if ($locked === null) {
                 throw ValidationException::withMessages(['reseller' => ['This account is already closed.']]);
             }
@@ -140,16 +139,7 @@ final class ResellerClosureService
                 );
             }
 
-            ResellerApiKey::query()->where('reseller_id', $locked->id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
-            foreach ($locked->users()->get() as $user) {
-                $user->tokens()->delete();
-                $user->update(['is_active' => false]);
-            }
-            WhatsAppGroup::query()->where('owner_type', WhatsAppGroup::OWNER_RESELLER)->where('owner_id', $locked->id)->update(['is_active' => false]);
-            ResellerWebhook::query()->where('reseller_id', $locked->id)->update(['is_active' => false]);
-
-            $this->accountStatus->deactivate($locked, ResellerDeactivationReason::Closed, $adminUserId);
-            $locked->delete();
+            $this->retire($locked, $adminUserId);
 
             return $refund;
         });
@@ -162,5 +152,73 @@ final class ResellerClosureService
         ]);
 
         return $refunded;
+    }
+
+    /**
+     * ADR-133 2026-12-23 addendum, decision 10: a self-serve account that never paid, deactivated
+     * for {@see CLOSE_UNPAID_AFTER_DAYS} days, is closed with nothing to refund. Re-checked under
+     * the wallet lock, so a payment that lands meanwhile wins. False when it no longer qualifies.
+     */
+    public function closeNeverFunded(Reseller $reseller): bool
+    {
+        $closed = DB::transaction(function () use ($reseller) {
+            $locked = $this->lock($reseller);
+            $qualifies = $locked !== null
+                && ! $locked->is_active
+                && $locked->deactivated_at !== null
+                && $locked->deactivated_at->lte(now()->subDays(self::CLOSE_UNPAID_AFTER_DAYS))
+                && Reseller::query()->whereKey($locked->id)->onboarding()->exists()
+                && $this->blockers($locked) === []
+                && $this->ledger->balance(LedgerOwnerType::ResellerWallet, $locked->id) === 0
+                && ! LedgerEntry::query()->where('owner_type', LedgerOwnerType::ResellerWallet->value)->where('owner_id', $locked->id)->exists();
+            if (! $qualifies) {
+                return false;
+            }
+
+            $this->retire($locked, null);
+
+            return true;
+        });
+
+        if ($closed) {
+            Log::info('Unpaid self-serve reseller closed', ['reseller_id' => $reseller->id]);
+        }
+
+        return $closed;
+    }
+
+    /** The mutex first: an order or a payment either commits before this and is then seen, or waits. */
+    private function lock(Reseller $reseller): ?Reseller
+    {
+        LedgerAccount::query()
+            ->where('owner_type', LedgerOwnerType::ResellerWallet->value)
+            ->where('owner_id', $reseller->id)
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        return Reseller::query()->lockForUpdate()->find($reseller->id);
+    }
+
+    /** Revoke every way in, deactivate and soft-delete; an unpaid self-serve application is closed too. */
+    private function retire(Reseller $locked, ?int $adminUserId): void
+    {
+        ResellerApiKey::query()->where('reseller_id', $locked->id)->whereNull('revoked_at')->update(['revoked_at' => now()]);
+        foreach ($locked->users()->get() as $user) {
+            $user->tokens()->delete();
+            $user->update(['is_active' => false]);
+        }
+        WhatsAppGroup::query()->where('owner_type', WhatsAppGroup::OWNER_RESELLER)->where('owner_id', $locked->id)->update(['is_active' => false]);
+        ResellerWebhook::query()->where('reseller_id', $locked->id)->update(['is_active' => false]);
+
+        // An account closed before its first payment: its sign-in and link stop working, its email may
+        // apply again, and the declined-data prune deletes the documents 90 days on.
+        PartnerApplication::query()->where('reseller_id', $locked->id)->where('status', PartnerApplicationStatus::AwaitingPayment)
+            ->update([
+                'status' => PartnerApplicationStatus::Declined->value, 'active_email' => null, 'password' => null,
+                'token_hash' => null, 'token_expires_at' => null, 'decided_at' => now(), 'decided_by_admin_id' => $adminUserId,
+            ]);
+
+        $this->accountStatus->deactivate($locked, ResellerDeactivationReason::Closed, $adminUserId);
+        $locked->delete();
     }
 }

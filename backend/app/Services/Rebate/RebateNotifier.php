@@ -53,7 +53,7 @@ final class RebateNotifier
             .'Jadual Program Rebate PekanGame yang baru berkuat kuasa mulai '.self::day($ladder->effective_from).'. '
             .'Semak ganjaran anda di portal:';
 
-        Reseller::query()->where('is_active', true)->where('rebate_eligible', true)->orderBy('id')
+        Reseller::query()->where('is_active', true)->where('rebate_eligible', true)->notOnboarding()->orderBy('id')
             ->each(fn (Reseller $r) => $this->send($r, self::EVENT_LADDER, "rebate-ladder:{$ladder->id}:{$r->id}", $text));
     }
 
@@ -70,7 +70,7 @@ final class RebateNotifier
 
             // ponytail: one standing per reseller with sales that month, like liveTotalSen; group the reach query if resellers reach the hundreds.
             foreach ($this->months->resellerIds($year, $m) as $id) {
-                $reseller = Reseller::query()->where('is_active', true)->where('rebate_eligible', true)->find($id);
+                $reseller = Reseller::query()->where('is_active', true)->where('rebate_eligible', true)->notOnboarding()->find($id);
                 $standing = $reseller === null ? null : $this->entitlement->standing($reseller, $year, $m);
                 if ($standing === null || ! $standing->earnsRebate()) {
                     continue;
@@ -100,7 +100,7 @@ final class RebateNotifier
             ->each(function ($rows) use ($now) {
                 $first = $rows->first();
                 $deadline = ResellerRebateMilestone::claimDeadline($first->period);
-                $reseller = Reseller::query()->where('is_active', true)->where('rebate_eligible', true)->find($first->reseller_id);
+                $reseller = Reseller::query()->where('is_active', true)->where('rebate_eligible', true)->notOnboarding()->find($first->reseller_id);
                 if ($reseller === null || $now->greaterThanOrEqualTo($deadline)) {
                     return;
                 }

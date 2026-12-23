@@ -4840,3 +4840,16 @@ Closes the reboot left open by the security check and release #1154 above.
 **Release note.** Invite directly is self-serve from this PR, and the applicant's page has no Pay button until PR 3. Release 1b and PR 3 together, never 1b alone.
 
 **Checks.** `SelfServeLoginTest` (9, red first), the partner/portal-auth/wallet suites (631), the full backend suite; the old-flow tests now say so (`self_serve = false`, an application from before self-serve). Local dev DB migrated.
+
+## 2026-12-23 — Item 234 PR 2: API keys after the documents review, "onboarding" accounts, the 30-day close (ADR-133 2026-12-23 addendum, decisions 9–11)
+
+**What.** Backend plus two admin touches; nothing an applicant sees yet (PR 3).
+- `partner_applications.documents_reviewed_at` / `documents_reviewed_by_admin_id`, set by `POST /api/partner-applications/{id}/documents-reviewed` (self-serve applications only, once) and the "Documents reviewed" button on the application page. `ResellerApiKeyService::issue()`, the one seam for the admin and the portal, refuses a key (422 on `name`) while a self-serve application of that reseller is unreviewed. Old-flow resellers are not gated.
+- `Reseller::onboarding()` / `notOnboarding()`: the application is `awaiting_payment`. `RebateNotifier`'s three reseller queries skip onboarding accounts. The admin reseller list returns `onboarding` and shows those rows only under the new "Onboarding (not paid yet)" filter, with its count.
+- Dormancy: a warning or notice to an account with no top-up ever starts with "Your first payment hasn't been made yet" (email) / "Bayaran pertama anda belum dibuat." (WhatsApp).
+- `app:close-unpaid-self-serve-resellers` (daily 02:30 UTC, ROUTINE task `unpaid-self-serve-close`): `ResellerClosureService::closeNeverFunded()` closes an onboarding account deactivated 30 days ago with no ledger entry and no blocker, re-checked under the wallet lock. `close()` and it share one `lock()` and `retire()`.
+- Closing an onboarding account (either way) declines its application and clears its password, link and `active_email`.
+
+**Why the application is closed too.** Found while building: a closed onboarding account left its application `awaiting_payment`, so the applicant could still sign in to onboarding and reach Pay on a closed account, and the email stayed blocked from applying again. Recorded in the ADR-133 PR 2 addendum.
+
+**Checks.** `SelfServeGatesTest` (6, red before the code); its fixtures moved to `Tests\Support\SelfServeFixtures`, shared with `SelfServeSignupTest`; the full backend suite; admin `tsc` and `eslint` on the changed files. Local dev DB migrated.
