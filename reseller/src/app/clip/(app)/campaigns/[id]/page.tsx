@@ -65,7 +65,7 @@ export default function ClipCampaignPage() {
 
   return (
     <div className="space-y-8 pb-16 lg:pb-0">
-      <Link href="/campaigns" className="text-sm font-semibold text-pc-primary hover:underline">
+      <Link href="/campaigns" className="block w-fit text-sm font-semibold text-pc-primary hover:underline">
         ← {c.back}
       </Link>
 
@@ -75,9 +75,6 @@ export default function ClipCampaignPage() {
             // eslint-disable-next-line @next/next/no-img-element -- an admin-set cover URL
             <img src={campaign.cover_image_url} alt="" className="absolute inset-0 size-full object-cover" />
           )}
-          <div className="absolute left-3 top-3">
-            <CampaignStatusBadge status={campaign.status} />
-          </div>
         </div>
         <div className="min-w-0 space-y-4">
           <div className="flex flex-wrap items-center gap-2">
