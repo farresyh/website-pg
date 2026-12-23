@@ -4915,6 +4915,12 @@ Logo v2.1 (the founder's handoff, `HANDOFF-PRODUCTION.md`): `pekanclip-horizonta
 
 The clipper shell's sidebar and mobile bottom nav drew a plain square for every item; the platform chip drew a coloured square. Now: the nav uses PrimeIcons (`th-large`, `megaphone`, `wallet`, `link`, `user`, `trophy`; `@primeicons/react` is already a portal dependency, and ADR-148 F1 bars PrimeReact components, not this icon set), "My clips" a clapper board (Lucide's, ISC, inline in `kit.tsx`, since PrimeIcons has none), and the chips the handoff's TikTok and YouTube Shorts SVGs (`public/images/clip/platform-*.svg`). Checked on the dev server: every sidebar and bottom-nav item renders its glyph, and both chips match the handoff board.
 
+## 2026-12-23 — PekanClip: "YouTube Shorts coming soon" on the public pages (PRD §16 item 203, ADR-148 Y1)
+
+PekanClip launches on TikTok first (ADR-148 2026-12-23 addendum, Y1), but every public surface still promised TikTok and YouTube Shorts as if both worked. In all three languages (ms, id, en) the meta title and description, the share card line (`/api/clip-og`), the sign-ups-closed text, the "official platform data" point, the platforms FAQ, the short lead, the stat strip and the layout's fallback description now say TikTok, with YouTube Shorts coming soon. `llms.txt` (reads the same meta description and FAQ) says the same. No key added or removed. The signed-in app keeps its own YouTube wording (the Accounts page already says connections open once YouTube approves our access); the footer's YouTube Terms and Google Privacy links stay.
+
+Checks: the dev server on `clippers.localhost:3002` (`/`, `/id`, `/en`) renders the new copy; the share card in each language fits its line in two rows; the strip at 1280 and 390 wide wraps with no overflow. `llms.txt` answers 404 until the launch (by design), so only its source was checked. Portal `tsc`, `eslint`, tests (31) and `next build` clean.
+
 ## 2026-12-23 — PekanClip: one connect seam for every platform (PRD §16 item 203, ADR-148 Y11)
 
 Build step 1 of the YouTube addendum: the TikTok-named connect code becomes one flow that names no platform, so YouTube (and later Instagram) is one implementation, not a copy (fixes T1–T3).
