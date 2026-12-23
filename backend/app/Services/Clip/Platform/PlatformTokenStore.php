@@ -1,38 +1,37 @@
 <?php
 
-namespace App\Services\Clip\Platform\TikTok;
+namespace App\Services\Clip\Platform;
 
 use App\Models\ClipperPlatformAccount;
-use App\Services\Clip\Platform\ClipAccountNeedsReconnect;
-use App\Services\Clip\Platform\ClipPlatformUnavailable;
-use App\Services\Clip\Platform\PlatformTokens;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * ADR-148 PR 7 (M3): a connected TikTok account's access token, refreshed when needed.
+ * ADR-148 PR 7 (M3), Y11: a connected account's access token, refreshed when needed, for every
+ * platform (only the refresh and revoke calls are the platform's, through ClipPlatformOAuth).
  *
  * TikTok rotates the refresh token on every refresh, and a replaced one fails later. Two workers
  * refreshing at once (the 12-hour check and a submission) would spend the same refresh token and
  * disconnect the clipper for nothing. So a refresh holds a per-account cache lock (Redis on
  * production), re-reads the row after taking it (another worker may have refreshed already), and
- * stores the new pair at once. No database row lock is held across the HTTP call.
+ * stores the new pair at once. No database row lock is held across the HTTP call. A platform that
+ * returns no new refresh token (Google) keeps the stored one (PlatformTokens::columns()).
  *
  * The one writer of an account's tokens after connect; connect and disconnect go through
  * ClipperPlatformAccountService.
  */
-final class TikTokTokenStore
+final class PlatformTokenStore
 {
-    /** Refresh a little before TikTok's expiry rather than fail a call on it. */
+    /** Refresh a little before the platform's expiry rather than fail a call on it. */
     private const EARLY_SECONDS = 300;
 
-    public function __construct(private readonly TikTokApi $api) {}
+    public function __construct(private readonly ClipPlatformRegistry $platforms) {}
 
     /**
-     * @param  string|null  $rejected  an access token TikTok just refused: refresh unless another
-     *                                 worker has already replaced it
+     * @param  string|null  $rejected  an access token the platform just refused: refresh unless
+     *                                 another worker has already replaced it
      *
      * @throws ClipAccountNeedsReconnect
      * @throws ClipPlatformUnavailable
@@ -44,9 +43,12 @@ final class TikTokTokenStore
         if ($rejected === null && ! $this->expiring($account)) {
             return $account->access_token;
         }
+        $oauth = $this->platforms->oauth($account->platform)
+            ?? throw new ClipPlatformUnavailable("No OAuth provider for {$account->platform}.");
 
         try {
-            return Cache::lock("clip-tiktok-refresh:{$account->id}", 30)->block(15, function () use ($account, $rejected) {
+            // The key keeps its pre-Y11 name for TikTok (`clip-tiktok-refresh:{id}`).
+            return Cache::lock("clip-{$account->platform}-refresh:{$account->id}", 30)->block(15, function () use ($account, $rejected, $oauth) {
                 $account->refresh();
                 $this->assertUsable($account);
                 $replaced = $rejected !== null && $account->access_token !== $rejected;
@@ -55,27 +57,27 @@ final class TikTokTokenStore
                 }
 
                 try {
-                    $tokens = $this->api->refresh($account->refresh_token);
-                } catch (TikTokRefused $e) {
+                    $tokens = $oauth->refresh($account->refresh_token);
+                } catch (ClipPlatformRefused $e) {
                     $this->requireReauth($account, $e->getMessage());
 
-                    throw new ClipAccountNeedsReconnect('TikTok refused the refresh token.');
+                    throw new ClipAccountNeedsReconnect("{$account->platform} refused the refresh token.");
                 }
-                $this->store($account, $tokens);
+                $this->store($account, $tokens, $oauth);
 
                 return $tokens->accessToken;
             });
         } catch (LockTimeoutException) {
-            throw new ClipPlatformUnavailable('Another TikTok token refresh is still running.');
+            throw new ClipPlatformUnavailable("Another {$account->platform} token refresh is still running.");
         }
     }
 
     /**
      * Stores a refreshed pair under the account's row lock, the lock disconnect() takes: a
-     * disconnect that committed while TikTok was answering wins, and the new token is revoked
-     * rather than written back (security review 2026-12-06; Privacy §4: deleted at once).
+     * disconnect that committed while the platform was answering wins, and the new token is
+     * revoked rather than written back (security review 2026-12-06; Privacy §4: deleted at once).
      */
-    private function store(ClipperPlatformAccount $account, PlatformTokens $tokens): void
+    private function store(ClipperPlatformAccount $account, PlatformTokens $tokens, ClipPlatformOAuth $oauth): void
     {
         $stored = DB::transaction(function () use ($account, $tokens) {
             $locked = ClipperPlatformAccount::query()->lockForUpdate()->findOrFail($account->id);
@@ -88,9 +90,9 @@ final class TikTokTokenStore
         });
 
         if (! $stored) {
-            $this->api->revoke($tokens->accessToken);
+            $oauth->revoke($tokens->accessToken);
 
-            throw new ClipAccountNeedsReconnect('The TikTok account was disconnected during a token refresh.');
+            throw new ClipAccountNeedsReconnect("The {$account->platform} account was disconnected during a token refresh.");
         }
         $account->refresh();
     }
@@ -99,13 +101,13 @@ final class TikTokTokenStore
     public function requireReauth(ClipperPlatformAccount $account, string $why): void
     {
         $account->forceFill(['reauth_required_at' => now()])->save();
-        Log::warning('TikTok account needs reconnecting', ['account_id' => $account->id, 'why' => $why]);
+        Log::warning('Clip platform account needs reconnecting', ['account_id' => $account->id, 'platform' => $account->platform, 'why' => $why]);
     }
 
     private function assertUsable(ClipperPlatformAccount $account): void
     {
         if ($account->disconnected_at !== null || $account->reauth_required_at !== null || $account->access_token === null || $account->refresh_token === null) {
-            throw new ClipAccountNeedsReconnect('The TikTok account must be reconnected.');
+            throw new ClipAccountNeedsReconnect("The {$account->platform} account must be reconnected.");
         }
     }
 

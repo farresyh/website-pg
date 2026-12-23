@@ -4,8 +4,8 @@ namespace App\Http\Requests\Clipper;
 
 use Illuminate\Foundation\Http\FormRequest;
 
-/** Security review 2026-12-06: the one-time code from the TikTok callback and the nonce that started it. */
-class ClipperTikTokFinishRequest extends FormRequest
+/** Security review 2026-12-06: the one-time code from a platform's connect callback and the nonce that started it. */
+class ClipperConnectFinishRequest extends FormRequest
 {
     public function authorize(): bool
     {
