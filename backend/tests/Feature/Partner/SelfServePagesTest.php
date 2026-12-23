@@ -61,7 +61,6 @@ class SelfServePagesTest extends TestCase
         $application = $this->readyApplication();
 
         $response = $this->getJson('/api/onboarding/stage-two/'.$this->token($application))->assertOk()
-            ->assertJsonPath('self_serve', true)
             ->assertJsonPath('step', 'pay')
             ->assertJsonPath('pending_payment', null);
 

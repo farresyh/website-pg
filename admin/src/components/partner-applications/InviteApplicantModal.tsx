@@ -19,12 +19,12 @@ import { Input } from "@/components/ui/input";
 import { SimpleSelect } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api-client";
-import { inviteApplicant, ORDER_CHANNEL_LABELS, type ApplicantType, type ApplicationDetail } from "@/lib/partner-applications";
+import { inviteApplicant, type ApplicantType, type ApplicationDetail } from "@/lib/partner-applications";
 
 /**
  * ADR-133 decision 6 (and its 2026-11-01 addendum): Invite directly replaces the old "Add Reseller".
- * Someone the founder knows skips the screening and gets the stage-2 link at once; the documents
- * then arrive through the same form as everyone else's, and approval makes the account.
+ * Someone the founder knows skips stage 1 and gets the stage-2 link at once, then follows the
+ * self-serve flow: details, documents, a tier and the first payment (ADR-133 2026-12-23 addendum).
  */
 function Fields({ onClose, onInvited }: { onClose: () => void; onInvited: (application: ApplicationDetail) => void }) {
   const [type, setType] = useState<ApplicantType>("company");
@@ -32,7 +32,6 @@ function Fields({ onClose, onInvited }: { onClose: () => void; onInvited: (appli
   const [businessName, setBusinessName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [channel, setChannel] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -48,7 +47,6 @@ function Fields({ onClose, onInvited }: { onClose: () => void; onInvited: (appli
           business_name: businessName.trim() || null,
           email: email.trim(),
           phone: phone.trim(),
-          order_channel: channel || null,
         }),
       );
     } catch (err) {
@@ -90,17 +88,9 @@ function Fields({ onClose, onInvited }: { onClose: () => void; onInvited: (appli
           <Input id="invite_phone" value={phone} onChange={(e) => setPhone(e.target.value)} required />
         </div>
       </div>
-      <div>
-        <Label htmlFor="invite_channel">How they plan to order (optional)</Label>
-        <SimpleSelect
-          options={[{ value: "", label: "Not known" }, ...Object.entries(ORDER_CHANNEL_LABELS).map(([value, label]) => ({ value, label }))]}
-          value={channel}
-          onChange={setChannel}
-        />
-      </div>
       <p className="text-theme-xs text-ink-muted">
-        We email them a link to send their address and documents (valid 14 days). You approve the account, with a tier, once
-        the documents are in.
+        We email them a link to send their address and documents (valid 14 days). They then choose a tier and pay their first
+        top-up, which opens the account.
       </p>
       <div className="flex items-center justify-end gap-3 pt-2">
         <Button type="button" variant="outlined" onClick={onClose} disabled={submitting}>

@@ -23,4 +23,16 @@ class ClipPlatformRegistry
             default => throw new RuntimeException("Unknown clip platform driver [{$driver}] for {$platform}."),
         };
     }
+
+    /**
+     * Y11: how an account on the platform is connected, refreshed and revoked. Null where no real
+     * provider is configured (the fake platform's accounts are made without OAuth).
+     */
+    public function oauth(string $platform): ?ClipPlatformOAuth
+    {
+        return match (config("clip.drivers.{$platform}")) {
+            'tiktok' => $platform === 'tiktok' ? app(TikTok\TikTokApi::class) : null,
+            default => null,
+        };
+    }
 }

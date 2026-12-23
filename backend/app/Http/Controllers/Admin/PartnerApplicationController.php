@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Admin\ApprovePartnerApplicationRequest;
 use App\Http\Requests\Admin\InvitePartnerApplicantRequest;
 use App\Http\Requests\Admin\UpdatePartnerApplicationSettingsRequest;
 use App\Models\AdminUser;
@@ -61,7 +60,7 @@ class PartnerApplicationController extends Controller
         return response()->json($this->detailShape($application), 201);
     }
 
-    /** Send stage-2 link (`new`), or Regenerate link (`invited`). */
+    /** Send a new link (`invited`): the old one stops working. */
     public function sendLink(PartnerApplication $partnerApplication): JsonResponse
     {
         return response()->json($this->detailShape($this->applications->sendStageTwoLink($partnerApplication)));
@@ -70,14 +69,6 @@ class PartnerApplicationController extends Controller
     public function decline(Request $request, PartnerApplication $partnerApplication): JsonResponse
     {
         return response()->json($this->detailShape($this->applications->decline($partnerApplication, $request->user()->id)));
-    }
-
-    public function approve(ApprovePartnerApplicationRequest $request, PartnerApplication $partnerApplication): JsonResponse
-    {
-        $reseller = $this->applications->approve($partnerApplication, (int) $request->validated('reseller_tier_id'), $request->user()->id);
-        Log::info('Partner application approved', ['application_id' => $partnerApplication->id, 'reseller_id' => $reseller->id, 'admin_user_id' => $request->user()->id]);
-
-        return response()->json($this->detailShape($partnerApplication->fresh()));
     }
 
     /** ADR-133 2026-12-23 addendum, decision 9: opens API keys for a self-serve reseller. */
@@ -151,7 +142,6 @@ class PartnerApplicationController extends Controller
             'business_name' => $a->business_name,
             'email' => $a->email,
             'phone' => $a->phone,
-            'monthly_sales_range' => $a->monthly_sales_range,
             'documents_count' => $a->documents_count ?? $a->documents()->count(),
             'created_at' => $a->created_at?->toISOString(),
             'submitted_at' => $a->submitted_at?->toISOString(),
@@ -164,10 +154,6 @@ class PartnerApplicationController extends Controller
         $a->load(['documents.views.admin:id,name', 'reseller:id,business_name,deleted_at']);
 
         return $this->rowShape($a) + [
-            'experience' => $a->experience,
-            'main_games' => $a->main_games,
-            'order_channel' => $a->order_channel,
-            'heard_from' => $a->heard_from,
             'email_verified_at' => $a->email_verified_at?->toISOString(),
             'stage1_notice_version' => $a->stage1_notice_version,
             'stage1_consented_at' => $a->stage1_consented_at?->toISOString(),

@@ -14,26 +14,19 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { SimpleSelect } from "@/components/ui/select";
 import { Tag } from "@/components/ui/tag";
 import { notify } from "@/components/ui/toast";
 import { StatusText } from "@/components/orders/StatusText";
 import { User } from "@primeicons/react/user";
-import { Building } from "@primeicons/react/building";
 import { File } from "@primeicons/react/file";
 import { InfoCircle } from "@primeicons/react/info-circle";
 import { ApiError } from "@/lib/api-client";
-import type { ResellerTier } from "@/lib/resellers";
 import {
-  approveApplication,
   declineApplication,
   markDocumentsReviewed,
   deleteApplicationData,
   DOCUMENT_LABELS,
   documentLink,
-  ORDER_CHANNEL_LABELS,
-  SALES_RANGE_LABELS,
   sendStageTwoLink,
   STATUS_LABELS,
   STATUS_SEVERITY,
@@ -68,24 +61,21 @@ function Card({ icon, title, children }: { icon: React.ReactNode; title: string;
   );
 }
 
-type Confirm = "approve" | "decline" | "delete" | null;
+type Confirm = "decline" | "delete" | null;
 
 export default function ApplicationDetailView({
   application,
-  tiers,
   onBack,
   onChanged,
   onDeleted,
 }: {
   application: ApplicationDetail;
-  tiers: ResellerTier[];
   onBack: () => void;
   onChanged: (application: ApplicationDetail) => void;
   onDeleted: () => void;
 }) {
   const a = application;
   const [confirm, setConfirm] = useState<Confirm>(null);
-  const [tierId, setTierId] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function run(action: () => Promise<ApplicationDetail | null>, success: string) {
@@ -135,14 +125,9 @@ export default function ApplicationDetailView({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {a.status === "documents_submitted" && (
-            <Button size="small" onClick={() => setConfirm("approve")}>
-              Approve…
-            </Button>
-          )}
-          {(a.status === "new" || a.status === "invited") && (
-            <Button size="small" variant="outlined" disabled={busy} onClick={() => run(() => sendStageTwoLink(a.id), a.status === "new" ? "Stage-2 link sent" : "New link sent; the old one no longer works")}>
-              {a.status === "new" ? "Send stage-2 link" : "Send a new link"}
+          {a.status === "invited" && (
+            <Button size="small" variant="outlined" disabled={busy} onClick={() => run(() => sendStageTwoLink(a.id), "New link sent; the old one no longer works")}>
+              Send a new link
             </Button>
           )}
           {a.self_serve && a.reseller && !a.reseller.closed && !a.documents_reviewed_at && (
@@ -184,16 +169,6 @@ export default function ApplicationDetailView({
             <Row label="Phone">{a.phone}</Row>
             <Row label="Received">{when(a.created_at)}</Row>
           </dl>
-        </Card>
-
-        <Card icon={<Building className="h-4 w-4 text-ink-muted" />} title="Reselling (self-declared, not verified)">
-          <dl className="space-y-2 text-sm">
-            <Row label="Monthly sales">{a.monthly_sales_range ? SALES_RANGE_LABELS[a.monthly_sales_range] : null}</Row>
-            <Row label="Plans to order by">{a.order_channel ? ORDER_CHANNEL_LABELS[a.order_channel] : null}</Row>
-            <Row label="Main games">{a.main_games}</Row>
-            <Row label="Heard from">{a.heard_from}</Row>
-          </dl>
-          {a.experience && <p className="mt-4 whitespace-pre-line rounded-lg bg-subtle px-3 py-2 text-sm text-ink">{a.experience}</p>}
         </Card>
 
         <Card icon={<File className="h-4 w-4 text-ink-muted" />} title="Stage 2: details and documents">
@@ -246,25 +221,11 @@ export default function ApplicationDetailView({
             <DialogPopup>
               <DialogHeader>
                 <DialogTitle>
-                  {confirm === "approve" && `Approve ${a.business_name || a.owner_name}?`}
                   {confirm === "decline" && `Decline ${a.business_name || a.owner_name}?`}
                   {confirm === "delete" && "Delete this applicant's data?"}
                 </DialogTitle>
               </DialogHeader>
               <DialogContent>
-                {confirm === "approve" && (
-                  <div>
-                    <Label htmlFor="approve_tier">Wallet tier</Label>
-                    <SimpleSelect
-                      options={[{ value: "", label: "Choose a tier" }, ...tiers.filter((t) => t.is_active).map((t) => ({ value: String(t.id), label: `${t.name} (+${t.markup_percent}% over cost)` }))]}
-                      value={tierId}
-                      onChange={setTierId}
-                    />
-                    <p className="mt-2 text-theme-xs text-ink-muted">
-                      Creates the reseller account and its portal login ({a.email}) and emails a set-password link.
-                    </p>
-                  </div>
-                )}
                 {confirm === "decline" && (
                   <p className="text-sm text-ink-muted">
                     {a.email_verified_at
@@ -283,11 +244,6 @@ export default function ApplicationDetailView({
                 <Button variant="outlined" onClick={() => setConfirm(null)}>
                   Cancel
                 </Button>
-                {confirm === "approve" && (
-                  <Button disabled={busy || tierId === ""} onClick={() => run(() => approveApplication(a.id, Number(tierId)), "Approved; set-password email sent")}>
-                    Approve
-                  </Button>
-                )}
                 {confirm === "decline" && (
                   <Button severity="danger" disabled={busy} onClick={() => run(() => declineApplication(a.id), "Application declined")}>
                     Decline

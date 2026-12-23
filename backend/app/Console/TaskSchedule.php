@@ -94,6 +94,7 @@ class TaskSchedule
         'digiflazz-seller-optimizer-requested',
         'clip-snapshot-pruning',
         'clipper-unverified-discard',
+        'clip-platform-access-check',
         'order-payment-receipt-sweep',
         'mcp-oauth-pruning',
     ];
@@ -290,6 +291,13 @@ class TaskSchedule
         $schedule->command('clipper:discard-unverified')
             ->hourly()
             ->name('clipper-unverified-discard')
+            ->withoutOverlapping($overlap);
+
+        // ADR-148 Y4: each connected account's access is proven at least every 24 hours; a revoked
+        // grant is disconnected (data deleted). Hourly so a missed run costs an hour, not a day.
+        $schedule->command('clip:check-platform-access')
+            ->hourly()
+            ->name('clip-platform-access-check')
             ->withoutOverlapping($overlap);
 
         // ADR-148 decision 43 and TikTok's 2026-12-06 grant: raw clip checks are kept no more

@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests\Admin;
 
-use App\Http\Requests\Onboarding\StoreStageOneRequest;
 use App\Models\PartnerApplication;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -24,7 +23,6 @@ class InvitePartnerApplicantRequest extends FormRequest
             'business_name' => ['nullable', 'required_if:applicant_type,'.PartnerApplication::TYPE_COMPANY, 'string', 'max:255'],
             'email' => ['required', 'email:rfc', 'max:255'],
             'phone' => ['required', 'string', 'max:30'],
-            'order_channel' => ['nullable', Rule::in(StoreStageOneRequest::ORDER_CHANNELS)],
         ];
     }
 }

@@ -31,12 +31,10 @@ import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
 import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
 import { ApiError } from "@/lib/api-client";
-import { listResellerTiers, type ResellerTier } from "@/lib/resellers";
 import {
   getApplication,
   getApplicationSettings,
   listApplications,
-  SALES_RANGE_LABELS,
   STATUS_LABELS,
   STATUS_SEVERITY,
   updateApplicationSettings,
@@ -45,14 +43,12 @@ import {
 } from "@/lib/partner-applications";
 
 const TABS: { value: ApplicationStatus | "all"; label: string }[] = [
-  { value: "documents_submitted", label: "Documents submitted" },
-  { value: "new", label: "New" },
+  { value: "all", label: "All" },
   { value: "invited", label: "Waiting for documents" },
-  { value: "email_pending", label: "Email not confirmed" },
   { value: "awaiting_payment", label: "Waiting for payment" },
   { value: "approved", label: "Approved" },
+  { value: "email_pending", label: "Email not confirmed" },
   { value: "declined", label: "Declined" },
-  { value: "all", label: "All" },
 ];
 
 const TH = "px-5 py-3 text-start text-theme-xs font-medium text-ink-muted";
@@ -62,10 +58,9 @@ function ApplicationsPageInner() {
   const searchParams = useSearchParams();
   const selectedId = Number(searchParams.get("application")) || null;
 
-  const [status, setStatus] = useState<ApplicationStatus | "all">("documents_submitted");
+  const [status, setStatus] = useState<ApplicationStatus | "all">("all");
   const [pageNumber, setPageNumber] = useState(1);
   const [selected, setSelected] = useState<ApplicationDetail | null>(null);
-  const [tiers, setTiers] = useState<ResellerTier[]>([]);
   const [open, setOpen] = useState<boolean | null>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -82,7 +77,6 @@ function ApplicationsPageInner() {
 
   useEffect(() => {
     getApplicationSettings().then((s) => setOpen(s.partner_applications_open), () => setOpen(null));
-    listResellerTiers().then((t) => setTiers(t.tiers), () => setTiers([]));
   }, []);
 
   useEffect(() => {
@@ -112,7 +106,6 @@ function ApplicationsPageInner() {
     return (
       <ApplicationDetailView
         application={selected}
-        tiers={tiers}
         onBack={back}
         onChanged={setSelected}
         onDeleted={back}
@@ -191,7 +184,6 @@ function ApplicationsPageInner() {
                   <DataTableTHeadRow>
                     <DataTableTHeadCell className={TH}>Applicant</DataTableTHeadCell>
                     <DataTableTHeadCell className={TH}>Contact</DataTableTHeadCell>
-                    <DataTableTHeadCell className={TH}>Monthly sales (self-declared)</DataTableTHeadCell>
                     <DataTableTHeadCell className={TH}>Documents</DataTableTHeadCell>
                     <DataTableTHeadCell className={TH}>Status</DataTableTHeadCell>
                     <DataTableTHeadCell className={TH}>Received</DataTableTHeadCell>
@@ -215,9 +207,6 @@ function ApplicationsPageInner() {
                           {a.email}
                           <p className="text-theme-xs text-ink-subtle">{a.phone}</p>
                         </DataTableCell>
-                        <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">
-                          {a.monthly_sales_range ? SALES_RANGE_LABELS[a.monthly_sales_range] : "—"}
-                        </DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{a.documents_count || "—"}</DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm">
                           <StatusText severity={STATUS_SEVERITY[a.status]}>{STATUS_LABELS[a.status]}</StatusText>
@@ -226,7 +215,7 @@ function ApplicationsPageInner() {
                           {a.created_at ? new Date(a.created_at).toLocaleString() : "—"}
                         </DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm">
-                          <Button size="small" variant={a.status === "documents_submitted" ? undefined : "outlined"} onClick={() => show(a.id)}>
+                          <Button size="small" variant="outlined" onClick={() => show(a.id)}>
                             View
                           </Button>
                         </DataTableCell>

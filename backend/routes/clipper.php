@@ -5,6 +5,7 @@ use App\Http\Controllers\Clipper\ClipperAccountsController;
 use App\Http\Controllers\Clipper\ClipperAuthController;
 use App\Http\Controllers\Clipper\ClipperHomeController;
 use App\Http\Controllers\Clipper\ClipperPayoutController;
+use App\Services\Clip\ClipTermsService;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -28,7 +29,8 @@ Route::post('/forgot-password', [ClipperAuthController::class, 'forgotPassword']
 Route::post('/oauth/google/start', [ClipperAuthController::class, 'googleStart'])->middleware('throttle:10,1,clipper-google-start');
 Route::get('/oauth/google/callback', [ClipperAuthController::class, 'googleCallback'])->middleware('throttle:20,1,clipper-oauth-callback');
 Route::post('/oauth/google/exchange', [ClipperAuthController::class, 'googleExchange'])->middleware('throttle:10,1,clipper-google-exchange');
-Route::get('/oauth/tiktok/callback', [ClipperAccountsController::class, 'tiktokCallback'])->middleware('throttle:20,1,clipper-oauth-callback');
+// Y11: one connect callback per platform; TikTok's registered redirect URL (`/oauth/tiktok/callback`) is unchanged.
+Route::get('/oauth/{platform}/callback', [ClipperAccountsController::class, 'callback'])->whereIn('platform', ClipTermsService::PLATFORMS)->middleware('throttle:20,1,clipper-oauth-callback');
 
 Route::middleware(['auth:affiliate', 'account.type:clipper'])->group(function () {
     Route::get('/me', [ClipperAuthController::class, 'me']);
@@ -44,9 +46,9 @@ Route::middleware(['auth:affiliate', 'account.type:clipper'])->group(function ()
     // ADR-148 PR 6 (W3): payouts and the payout bank details; PR 8 builds the pages.
     Route::get('/payouts', [ClipperPayoutController::class, 'show']);
     Route::put('/bank', [ClipperPayoutController::class, 'updateBank'])->middleware('throttle:5,1,clipper-bank');
-    // ADR-148 PR 7 (F11): connected accounts; TikTok through Login Kit.
+    // ADR-148 PR 7 (F11), Y11: connected accounts, one connect flow for every platform.
     Route::get('/accounts', [ClipperAccountsController::class, 'index']);
-    Route::post('/accounts/tiktok/connect', [ClipperAccountsController::class, 'connectTikTok'])->middleware('throttle:10,1,clipper-connect');
-    Route::post('/accounts/tiktok/finish', [ClipperAccountsController::class, 'finishTikTok'])->middleware('throttle:10,1,clipper-connect-finish');
+    Route::post('/accounts/{platform}/connect', [ClipperAccountsController::class, 'connect'])->whereIn('platform', ClipTermsService::PLATFORMS)->middleware('throttle:10,1,clipper-connect');
+    Route::post('/accounts/{platform}/finish', [ClipperAccountsController::class, 'finish'])->whereIn('platform', ClipTermsService::PLATFORMS)->middleware('throttle:10,1,clipper-connect-finish');
     Route::delete('/accounts/{account}', [ClipperAccountsController::class, 'disconnect'])->whereNumber('account')->middleware('throttle:10,1,clipper-disconnect');
 });

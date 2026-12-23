@@ -6,9 +6,9 @@ use App\Http\Controllers\Admin\PartnerApplicationController;
 use App\Models\AdminUser;
 use App\Models\PartnerApplication;
 use App\Models\PlatformSettings;
-use App\Models\Reseller;
 use App\Models\ResellerTier;
 use App\Services\PartnerApplication\PartnerApplicationNotice;
+use App\Services\PartnerApplication\PartnerApplicationService;
 use App\Services\PartnerApplication\PartnerApplicationStatus as Status;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
@@ -50,8 +50,8 @@ class PartnerApplicationEndpointsTest extends TestCase
     {
         return array_merge([
             'applicant_type' => 'company', 'owner_name' => 'Aina', 'business_name' => 'Aina Gaming',
-            'email' => 'aina@example.test', 'phone' => '0123456789', 'monthly_sales_range' => '1k_5k',
-            'order_channel' => 'api', 'consent' => true, 'turnstile_token' => 'tok',
+            'email' => 'aina@example.test', 'phone' => '0123456789', 'password' => 'secret-pass-1',
+            'password_confirmation' => 'secret-pass-1', 'consent' => true, 'turnstile_token' => 'tok',
         ], $overrides);
     }
 
@@ -78,18 +78,16 @@ class PartnerApplicationEndpointsTest extends TestCase
             'applicant_type' => $type, 'owner_name' => 'Aina', 'business_name' => $type === 'company' ? 'Aina Gaming' : null,
             'email' => 'aina@example.test', 'phone' => '0123',
         ])->assertCreated();
-        // The founder-reviewed flow these tests cover is now only an application from before self-serve (ADR-133 2026-12-23 addendum).
-        PartnerApplication::query()->update(['self_serve' => false]);
 
         return $this->lastToken('/onboard/');
     }
 
-    private function submitCompany(string $token): void
+    /** Details and every required document: the application is ready to pay. */
+    private function completeCompany(string $token): void
     {
         $this->putJson("/api/onboarding/stage-two/{$token}", ['owner_address' => '1 Jalan A', 'business_address' => '2 Jalan B'])->assertOk();
         $this->post("/api/onboarding/stage-two/{$token}/documents", ['kind' => 'ssm', 'file' => UploadedFile::fake()->create('ssm.pdf', 50, 'application/pdf')])->assertCreated();
         $this->post("/api/onboarding/stage-two/{$token}/documents", ['kind' => 'bank_statement', 'file' => UploadedFile::fake()->create('b.pdf', 50, 'application/pdf')])->assertCreated();
-        $this->postJson("/api/onboarding/stage-two/{$token}/submit", ['consent' => true])->assertOk();
     }
 
     // ---- public -----------------------------------------------------------
@@ -132,8 +130,9 @@ class PartnerApplicationEndpointsTest extends TestCase
         $this->postJson('/api/onboarding/applications', $this->stageOne())->assertStatus(202);
 
         $this->postJson('/api/onboarding/verify-email', ['token' => str_repeat('x', 64)])->assertStatus(422);
-        $this->postJson('/api/onboarding/verify-email', ['token' => $this->lastToken('/apply/verify?token=')])->assertOk();
-        $this->assertSame(Status::New, PartnerApplication::query()->sole()->status);
+        $this->postJson('/api/onboarding/verify-email', ['token' => $this->lastToken('/apply/verify?token=')])
+            ->assertOk()->assertJsonPath('onboarding_url', fn ($url) => str_starts_with($url, 'https://onboarding.test/onboard/'));
+        $this->assertSame(Status::Invited, PartnerApplication::query()->sole()->status);
     }
 
     public function test_stage_one_without_a_turnstile_secret_is_unavailable(): void
@@ -148,8 +147,8 @@ class PartnerApplicationEndpointsTest extends TestCase
     {
         $this->open();
 
-        $this->postJson('/api/onboarding/applications', $this->stageOne(['business_name' => null, 'consent' => false]))
-            ->assertUnprocessable()->assertJsonValidationErrors(['business_name', 'consent']);
+        $this->postJson('/api/onboarding/applications', $this->stageOne(['business_name' => null, 'consent' => false, 'password' => null]))
+            ->assertUnprocessable()->assertJsonValidationErrors(['business_name', 'consent', 'password']);
 
         $this->postJson('/api/onboarding/applications', $this->stageOne(['applicant_type' => 'individual', 'business_name' => null]))
             ->assertStatus(202);
@@ -166,10 +165,9 @@ class PartnerApplicationEndpointsTest extends TestCase
             ->assertJsonPath('required_documents', ['ssm', 'bank_statement']);
         $this->assertStringNotContainsString('kyc/', $response->getContent());
 
-        $this->submitCompany($token);
+        $this->completeCompany($token);
 
-        $this->assertSame(Status::DocumentsSubmitted, PartnerApplication::query()->sole()->status);
-        $this->getJson("/api/onboarding/stage-two/{$token}")->assertNotFound();
+        $this->getJson("/api/onboarding/stage-two/{$token}")->assertOk()->assertJsonPath('step', 'pay');
     }
 
     public function test_upload_checks_the_real_file_type_and_the_size(): void
@@ -205,23 +203,19 @@ class PartnerApplicationEndpointsTest extends TestCase
         $this->getJson('/api/partner-applications')->assertForbidden();
     }
 
-    public function test_admin_lists_approves_and_the_reseller_shows_kyc_on_file(): void
+    public function test_admin_lists_an_application_and_its_reseller_shows_kyc_on_file(): void
     {
         $token = $this->invitedToken();
-        $this->submitCompany($token);
+        $this->completeCompany($token);
         $application = PartnerApplication::query()->sole();
-        $tier = ResellerTier::query()->create(['name' => 'Gold', 'markup_percent' => 5, 'is_active' => true, 'sort_order' => 1]);
+        $tier = ResellerTier::query()->create(['name' => 'Gold', 'markup_percent' => 5, 'is_active' => true, 'sort_order' => 1, 'self_serve_first_topup_sen' => 100_00]);
 
-        $this->getJson('/api/partner-applications?status=documents_submitted')
+        $this->getJson('/api/partner-applications?status=invited')
             ->assertOk()->assertJsonPath('data.0.id', $application->id)->assertJsonPath('data.0.documents_count', 2)
-            ->assertJsonPath('counts.documents_submitted', 1);
+            ->assertJsonPath('counts.invited', 1);
 
-        $this->postJson("/api/partner-applications/{$application->id}/approve", [])->assertUnprocessable();
-        $this->postJson("/api/partner-applications/{$application->id}/approve", ['reseller_tier_id' => $tier->id])
-            ->assertOk()->assertJsonPath('status', 'approved');
+        $reseller = app(PartnerApplicationService::class)->submitForPayment($application, $tier->id);
 
-        $reseller = Reseller::query()->sole();
-        $this->getJson('/api/resellers')->assertOk()->assertJsonPath('resellers.0.kyc', 'on_file');
         $this->getJson("/api/resellers/{$reseller->id}")->assertOk()->assertJsonPath('kyc', 'on_file');
     }
 
@@ -241,7 +235,7 @@ class PartnerApplicationEndpointsTest extends TestCase
     public function test_a_kyc_file_opens_only_through_a_fresh_signed_link_and_each_view_is_logged(): void
     {
         $token = $this->invitedToken();
-        $this->submitCompany($token);
+        $this->completeCompany($token);
         $application = PartnerApplication::query()->sole();
         $document = $application->documents()->where('kind', 'ssm')->sole();
 
@@ -260,7 +254,7 @@ class PartnerApplicationEndpointsTest extends TestCase
     public function test_a_signed_link_stops_working_for_an_admin_who_was_deactivated(): void
     {
         $token = $this->invitedToken();
-        $this->submitCompany($token);
+        $this->completeCompany($token);
         $application = PartnerApplication::query()->sole();
         $document = $application->documents()->first();
         $admin = $this->admin();
@@ -274,7 +268,7 @@ class PartnerApplicationEndpointsTest extends TestCase
     public function test_delete_applicant_data_needs_step_up_and_removes_everything(): void
     {
         $token = $this->invitedToken();
-        $this->submitCompany($token);
+        $this->completeCompany($token);
         $application = PartnerApplication::query()->sole();
 
         $this->actingAsSteppedUp(AdminUser::factory()->superAdmin()->create());

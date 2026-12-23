@@ -52,6 +52,9 @@ class SellerOptimizerLiveTest extends TestCase
     /** @var list<string> codes whose save the panel refuses (422) */
     private array $refuse = [];
 
+    /** @var list<string> codes whose save the panel answers 400 (runs #126 and #127, 2026-12-22) */
+    private array $badRequest = [];
+
     private int $sellerReads = 0;
 
     /** Runs on each seller read: a price moving, or the clock, between the read and the save. */
@@ -106,6 +109,10 @@ class SellerOptimizerLiveTest extends TestCase
                 $item = $request->data()['products'][0];
                 $this->saves[] = ['code' => $item['code'], 'seller' => $item['seller']];
                 $this->assertSame([true, 'sku-'.$item['seller'], 7, 'Z'.$item['seller'], 'api', 'keep-me'], [$item['change'], $item['seller_sku_id'], $item['seller_sku_id_int'], $item['seller_sku_code'], $item['seller_connection_type'], $item['description']]);
+
+                if (in_array($item['code'], $this->badRequest, true)) {
+                    return Http::response("<html><body><h1>Seller   sedang\n gangguan</h1></body></html>", 400);
+                }
 
                 if (in_array($item['code'], $this->refuse, true)) {
                     return Http::response(['message' => 'The given data was invalid.', 'errors' => ['Produk dan Seller sudah ada sebelumnya']], 422);
@@ -256,6 +263,19 @@ class SellerOptimizerLiveTest extends TestCase
         // The same problem on the next run of the day sends no second email.
         $this->assertSame(['HTP_20_PG1' => 'rejected'], $this->outcomes($this->optimize()));
         Queue::assertNothingPushed();
+    }
+
+    public function test_an_unexpected_save_answer_stops_the_run_with_the_panels_own_words(): void
+    {
+        $this->holds('HTP_20_PG1', 'C');
+        $this->holds('HTP_20_PG2', 'B');
+        $this->badRequest = ['HTP_20_PG1'];
+        $this->fakePanel();
+
+        $run = $this->optimize();
+
+        $this->assertSame('stopped', $run->status);
+        $this->assertStringContainsString('update/multiple: HTTP 400: Seller sedang gangguan', $run->stop_reason);
     }
 
     public function test_a_save_the_panel_does_not_apply_is_caught_by_the_read_back(): void

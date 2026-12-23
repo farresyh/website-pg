@@ -28,19 +28,14 @@ export interface StageOneAnswers {
   business_name: string | null;
   email: string;
   phone: string;
-  experience: string | null;
-  monthly_sales_range: string | null;
-  main_games: string | null;
-  order_channel: string | null;
-  heard_from: string | null;
   password: string;
   password_confirmation: string;
   consent: boolean;
   turnstile_token: string;
 }
 
-/** Where the applicant is, computed by the server: `submit` is the old screened flow. */
-export type OnboardingStep = "documents" | "pay" | "payment_pending" | "submit";
+/** Where the applicant is, computed by the server. */
+export type OnboardingStep = "documents" | "pay" | "payment_pending";
 
 /** A tier offered at self-serve sign-up and its fixed first top-up (never its markup). */
 export interface SelfServeTier {
@@ -63,11 +58,10 @@ export interface PendingPayment {
 
 export interface StageTwo {
   step: OnboardingStep;
-  self_serve: boolean;
-  /** Self-serve only (ADR-133 2026-12-23 addendum, decisions 4, 5 and 8). */
-  tiers?: SelfServeTier[];
-  samples?: SamplePrices;
-  pending_payment?: PendingPayment | null;
+  /** ADR-133 2026-12-23 addendum, decisions 4, 5 and 8. */
+  tiers: SelfServeTier[];
+  samples: SamplePrices;
+  pending_payment: PendingPayment | null;
   applicant_type: ApplicantType;
   owner_name: string;
   business_name: string | null;
@@ -113,7 +107,7 @@ export const submitStageOne = (answers: StageOneAnswers) =>
 
 /** A self-serve confirmation answers with `onboarding_url`, the documents page to open next. */
 export const verifyApplicationEmail = (token: string) =>
-  apiFetch<{ message: string; onboarding_url?: string }>(`${base}/verify-email`, { method: "POST", body: { token } });
+  apiFetch<{ message: string; onboarding_url: string }>(`${base}/verify-email`, { method: "POST", body: { token } });
 
 export const getStageTwo = (token: string) => apiFetch<StageTwo>(`${base}/stage-two/${encodeURIComponent(token)}`);
 
@@ -129,9 +123,6 @@ export function uploadDocument(token: string, kind: DocumentKind, file: File): P
 
 export const deleteDocument = (token: string, id: number) =>
   apiFetch<StageTwo>(`${base}/stage-two/${encodeURIComponent(token)}/documents/${id}`, { method: "DELETE" });
-
-export const submitStageTwo = (token: string) =>
-  apiFetch<{ message: string }>(`${base}/stage-two/${encodeURIComponent(token)}/submit`, { method: "POST", body: { consent: true } });
 
 /** The self-serve Pay: the amount comes from the tier on the server, never from here. */
 export const payFirstTopup = (token: string, tierId: number, channelCode: string, fpxBankCode: string | null) =>

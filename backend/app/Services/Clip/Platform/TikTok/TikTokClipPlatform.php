@@ -6,6 +6,7 @@ use App\Models\ClipperPlatformAccount;
 use App\Services\Clip\ClipVideoLink;
 use App\Services\Clip\Platform\ClipAccountNeedsReconnect;
 use App\Services\Clip\Platform\ClipPlatform;
+use App\Services\Clip\Platform\PlatformTokenStore;
 use App\Services\Clip\Platform\PlatformVideo;
 use App\Services\Clip\Platform\VideoStats;
 
@@ -21,7 +22,7 @@ final class TikTokClipPlatform implements ClipPlatform
 {
     public function __construct(
         private readonly TikTokApi $api,
-        private readonly TikTokTokenStore $tokens,
+        private readonly PlatformTokenStore $tokens,
     ) {}
 
     public function findVideo(ClipperPlatformAccount $account, string $videoId): ?PlatformVideo
@@ -51,13 +52,19 @@ final class TikTokClipPlatform implements ClipPlatform
     {
         $token = $this->tokens->accessToken($account);
         try {
-            return $this->api->queryVideos($token, $videoIds);
+            $videos = $this->api->queryVideos($token, $videoIds);
+            $this->tokens->markChecked($account);
+
+            return $videos;
         } catch (TikTokRefused) {
             $token = $this->tokens->accessToken($account, rejected: $token);
         }
 
         try {
-            return $this->api->queryVideos($token, $videoIds);
+            $videos = $this->api->queryVideos($token, $videoIds);
+            $this->tokens->markChecked($account);
+
+            return $videos;
         } catch (TikTokRefused $e) {
             $this->tokens->requireReauth($account, $e->getMessage());
 

@@ -9,8 +9,8 @@ use App\Models\ClipReview;
 use App\Models\ClipSnapshot;
 use App\Models\LedgerEntry;
 use App\Models\Withdrawal;
+use App\Services\Clip\Platform\ClipPlatformRegistry;
 use App\Services\Clip\Platform\PlatformTokens;
-use App\Services\Clip\Platform\TikTok\TikTokApi;
 use App\Services\Clipper\ClipperPayoutService;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Withdrawal\WithdrawalStatus;
@@ -21,8 +21,8 @@ use Illuminate\Support\Facades\Storage;
 /**
  * ADR-148 decision 20, S7: the one writer of a clipper's connected platform accounts.
  * One platform account belongs to one clipper, ever (the unique HMAC is the race guard);
- * a clipper connects up to three per platform. The connect flows (TikTok Login Kit, PR 7;
- * the YouTube channel code, after the audit) call connect() once they have proven ownership.
+ * a clipper connects up to three per platform. The connect flow (ClipperOAuthService, one for
+ * every platform, Y11) calls connect() once the platform's OAuth has proven ownership.
  * Reconnecting the same account stores its new tokens and clears a reauth flag (PR 7, M3).
  */
 final class ClipperPlatformAccountService
@@ -80,7 +80,7 @@ final class ClipperPlatformAccountService
      *   clip's page is TikTok data); the review row itself (who, when, decision) stays. The
      *   files are deleted after commit, so a rollback never leaves a row pointing at nothing.
      * - The HMACs stay (S7, C11). The token is revoked at the platform after commit, best-effort.
-     * - The account row is locked, as TikTokTokenStore locks it before storing a refresh: one of
+     * - The account row is locked, as PlatformTokenStore locks it before storing a refresh: one of
      *   the two always sees the other, so a refreshed token is never left behind (or unrevoked).
      *
      * The one deletion path for a platform account's data: closing a clipper calls it per account.
@@ -110,7 +110,7 @@ final class ClipperPlatformAccountService
             $account->forceFill([
                 'external_id' => null, 'display_name' => null, 'avatar_url' => null,
                 'access_token' => null, 'access_expires_at' => null, 'refresh_token' => null, 'refresh_expires_at' => null,
-                'scopes' => null, 'reauth_required_at' => null, 'disconnected_at' => now(),
+                'scopes' => null, 'reauth_required_at' => null, 'access_checked_at' => null, 'disconnected_at' => now(),
             ])->save();
 
             return [$token, $screenshots];
@@ -120,8 +120,9 @@ final class ClipperPlatformAccountService
             Storage::disk(config('filesystems.accounting_disk'))->delete($screenshots);
         }
         $account->refresh();
-        if ($token !== null && $account->platform === 'tiktok') {
-            app(TikTokApi::class)->revoke($token);
+        // T1 (Y11): revoked at the account's own platform, whichever it is.
+        if ($token !== null) {
+            app(ClipPlatformRegistry::class)->oauth($account->platform)?->revoke($token);
         }
     }
 

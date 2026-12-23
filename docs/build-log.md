@@ -4871,3 +4871,76 @@ Closes the reboot left open by the security check and release #1154 above.
 **Auto-scroll.** The founder kept step 4 on one screen and asked that the page move on by itself after each choice (`lib/scroll-next.ts`, reduced motion respected). Checked in a real browser: choosing a tier puts the terms at the top, ticking them centres the Pay button. That check found a bug: an applicant signing in again lands on step 4 without having ticked step 3's privacy box, so Pay could never enable; step 4 now shows the privacy box in that case (rechecked: Pay enables).
 
 **Release.** The founder approved the two new terms clauses on 2026-12-23. Release 1a, 1b, 2 and 3 together.
+
+## 2026-12-23 — Release #1162: self-serve reseller sign-up (item 234)
+
+`staging`→`main` at the founder's ask; merge `9bd0958d`. Ships #1158, #1159, #1160, #1161 and docs #1155–#1157. Every check on the release PR passed; on `main` every deploy-gating job passed and `docs-check` failed only on §14 naming #1154, which this record fixes.
+
+Prod checks (read-only): the box serves release `86552023` at `9bd0958`; the three migrations `2026_12_28_100000`–`100002` ran (batch 117); `app:close-unpaid-self-serve-resellers` is scheduled (02:30 UTC); the onboarding routes and `POST partner-applications/{id}/documents-reviewed` are registered; `/api/health` ok on database, queue, Horizon, scheduler and the PHP code cache. `GET /api/onboarding/status`: open, `portal_login_url` `https://reseller.pekangame.space/login`. `onboarding.pekangame.space/apply` shows "Step 1 of 4" with the password fields and a working Turnstile (phone-width screenshot). No reseller is "onboarding" yet; the nine old applications (seven `new`, two `invited`) are all `self_serve = false` and finish the old way.
+
+**Open after release.**
+- No tier has `self_serve_first_topup_sen` yet (all five null), so a new applicant reaching step 4 is told sign-up payments are paused. The founder sets Tier S RM100, Tier SS RM300, Tier SSS RM500 in the admin tier form.
+- The stage-1 privacy notice (version 2026-11-01) still says the answers about reselling are collected "to assess your application"; the sign-up no longer asks them and there is no screening. A notice wording change is the founder's (PDPA).
+- The first real sign-up is watched end to end (pay, tier, invite-free login, "New self-serve reseller" alert), since no payment was made in testing.
+
+## 2026-12-23 — Item 234 cleanup: the screened reseller application removed
+
+The founder decided every open application (production read-only: 3 approved, 15 declined, none `new` or `invited`) and set the first top-ups (Tier S RM100, SS RM300, SSS RM500; checked on production), so the old flow went (ADR-133 cleanup addendum): the `new` and `documents_submitted` statuses, the stage-2 Submit, the admin's Approve with a tier and its invite-after-commit, the screening answers in the sign-up, Invite directly and the admin screen (columns kept). Password required at sign-up. Stage-1 privacy notice rewritten and versioned `2026-12-23`, wording approved by the founder. The admin's Applications screen opens on All; "Send a new link" stays for `invited`.
+
+Checks: the Partner, self-serve, provisioning and route tests rewritten for the one flow (116 passing); the portal pages at 390 wide show the new notice version and no Submit; admin and portal `tsc`, `eslint` and tests clean.
+
+## 2026-12-23 — Seller optimizer: a stop names the panel's own answer (PRD §16 item 219)
+
+Runs #126 and #127 (2026-12-22, 15:01 and 22:00 UTC) both stopped after 4 SKUs at the same save: `MLBB_GB_WDP_PG1` from Juragan Top Up to HOMETOPUP (seller SKU `g4KpGm`, Rp27,605). The panel answered `update/multiple` with HTTP 400. `PanelClient::guard()` kept only the status, so the reason was lost. Nothing was saved for that SKU. Every later run would have stopped at the same place, before any other SKU. The same seller SKU, with the same 00:00–00:01 cut-off, had been saved in runs #107 and #111. HOMETOPUP was not held by PG2 (moved to DAENG in run #117), and Chrome had answered. Checked on production (read-only).
+
+On 2026-12-23 the founder made the same switch by hand in the panel ("Pilih Seller"), with no error. Run now #128 then read PG1 on HOMETOPUP and saved again: 87 switches by 06:58 UTC with no 400, among them PG2 of the same product. The 400 was most likely passing and on Digiflazz's side, but that is unproven.
+
+Fix: an unexpected panel status now ends the stop reason (and the alert built from it) with the panel's body, tags stripped, whitespace squished and cut to 300 characters. A 400 on a save still stops the run (ADR-146 decision 11). Letting one refused save be `rejected` while the run goes on would revise that decision, so it waits for a real reason from the panel. Test: `SellerOptimizerLiveTest::test_an_unexpected_save_answer_stops_the_run_with_the_panels_own_words`; the Digiflazz seller suite passes (40 tests). The week of complete Live runs that closes item 219 restarts from run #128.
+
+## 2026-12-23 — PekanClip: TikTok live, demo data removed, Google sign-in published, logo v2.1 (PRD §16 item 203)
+
+TikTok's App Review passed: PekanGame Clippers is Live in production since 2026-12-22 20:51 (Login Kit, `user.info.basic` + `video.list`, the prod redirect URI), checked on the TikTok Developer portal.
+
+Production, each step approved by the founder:
+- Demo data removed through `/pekanclip`: clip #1 sent to review then rejected (its RM1.86 reversed, clipper 1's ledger sums to 0), demo campaign #13 ended (07:07 UTC), clipper 1 closed (07:08 UTC; its TikTok account disconnected, tokens and profile nulled, HMAC kept). One "clip rejected" email went to the founder's demo alias.
+- The founder put the Production TikTok client key and secret on the prod `.env`; the config cache was rebuilt 07:12 UTC. Checked: `services.tiktok.client_key` equals the Production key. Horizon still held the Sandbox key, so `php artisan horizon:terminate` ran (back 07:16 UTC, `/api/health` ok).
+
+Google Cloud project `pekangame-clippers`:
+- The OAuth consent screen was in Testing with one test user, so "Continue with Google" would have refused every real clipper. `business@pekangame.com` (a Google account on the Zoho address, no Gmail inbox) was added as Owner; Branding saved (support email `business@`, home, privacy and terms on `clippers.pekangame.com`, authorised domains `pekangame.com` and `pekangame.space`, no logo so no brand verification yet), then published: In production, "verification not required" for the basic scopes. Until the brand is verified the consent screen shows the domain, not "PekanClip".
+- YouTube Data API v3 enabled; an API key restricted to that API (to restrict to the prod IP before YouTube goes live). Tested with it: `channels.list` returns a channel's `description` without OAuth, and `videos.list` returns `paidProductPlacementDetails` for other people's videos (22 of 200 sponsor-search results were `true`).
+- Search Console: the Domain property `sc-domain:pekangame.com` already existed; the clippers sitemap is submitted at the launch.
+
+Logo v2.1 (the founder's handoff, `HANDOFF-PRODUCTION.md`): `pekanclip-horizontal.svg`, the favicons, the Apple touch icon and the PWA icons in `reseller/public/images/clip/` replaced; same paths, manifest and viewBox, so no code changed. Checked on the dev server: the header logo renders at 152×48 on 1440, the `/api/clip-og` card renders the new lockup, every icon path answers 200.
+## 2026-12-23 — PekanClip: nav and platform icons from the v2.1 handoff (PRD §16 item 203)
+
+The clipper shell's sidebar and mobile bottom nav drew a plain square for every item; the platform chip drew a coloured square. Now: the nav uses PrimeIcons (`th-large`, `megaphone`, `wallet`, `link`, `user`, `trophy`; `@primeicons/react` is already a portal dependency, and ADR-148 F1 bars PrimeReact components, not this icon set), "My clips" a clapper board (Lucide's, ISC, inline in `kit.tsx`, since PrimeIcons has none), and the chips the handoff's TikTok and YouTube Shorts SVGs (`public/images/clip/platform-*.svg`). Checked on the dev server: every sidebar and bottom-nav item renders its glyph, and both chips match the handoff board.
+
+## 2026-12-23 — PekanClip: "YouTube Shorts coming soon" on the public pages (PRD §16 item 203, ADR-148 Y1)
+
+PekanClip launches on TikTok first (ADR-148 2026-12-23 addendum, Y1), but every public surface still promised TikTok and YouTube Shorts as if both worked. In all three languages (ms, id, en) the meta title and description, the share card line (`/api/clip-og`), the sign-ups-closed text, the "official platform data" point, the platforms FAQ, the short lead, the stat strip and the layout's fallback description now say TikTok, with YouTube Shorts coming soon. `llms.txt` (reads the same meta description and FAQ) says the same. No key added or removed. The signed-in app keeps its own YouTube wording (the Accounts page already says connections open once YouTube approves our access); the footer's YouTube Terms and Google Privacy links stay.
+
+Checks: the dev server on `clippers.localhost:3002` (`/`, `/id`, `/en`) renders the new copy; the share card in each language fits its line in two rows; the strip at 1280 and 390 wide wraps with no overflow. `llms.txt` answers 404 until the launch (by design), so only its source was checked. Portal `tsc`, `eslint`, tests (31) and `next build` clean.
+
+## 2026-12-23 — PekanClip: one connect seam for every platform (PRD §16 item 203, ADR-148 Y11)
+
+Build step 1 of the YouTube addendum: the TikTok-named connect code becomes one flow that names no platform, so YouTube (and later Instagram) is one implementation, not a copy (fixes T1–T3).
+- `ClipPlatformOAuth` (scopes, authorize URL, exchange a code, the account the tokens belong to, refresh, revoke); `TikTokApi` implements it. `ClipPlatformRegistry::oauth()` resolves it from `config/clip.php`, null where no real provider is configured.
+- `PlatformTokenStore` replaces `TikTokTokenStore`, the same lock, re-read and row-locked store; its cache lock key keeps TikTok's old name. `ClipPlatformRefused` is the neutral refusal (`TikTokRefused` extends it).
+- `PlatformTokens`: the refresh token and its expiry may be null; a refresh that returns none keeps the stored one (Google). TikTok's `open_id` rides on the tokens as `accountId`, still read from the token answer.
+- `disconnect()` revokes at the account's own platform (T1). Routes are `accounts/{platform}/connect|finish` and `oauth/{platform}/callback`, limited to `ClipTermsService::PLATFORMS`; TikTok's URLs, its redirect URL and the `?tiktok=` code on the accounts page are unchanged, so the portal is untouched. The state's purpose is now `connect:{platform}`, so one platform's state cannot finish another's connect. FormRequests renamed `ClipperConnectStartRequest` / `ClipperConnectFinishRequest`.
+
+Tests: `PlatformConnectSeamTest` (7, a fake second platform: connect through the shared routes, a TikTok state refused on another platform's callback, a missing scope revoked, unknown and unconfigured platforms closed, disconnect revokes through the seam, a refresh with no new refresh token keeps the old one, a refused refresh asks for a reconnect); `TikTokClipPlatformTest` and `ClipPlatformDisconnectTest` pass unchanged.
+
+## 2026-12-23 — PekanClip: decision 15's answers recorded (PRD §16 item 203)
+
+The founder answered decision 15's questions (accrual, the TT fee, a negative balance, withholding for Indonesian clippers, s.107D and CP58, e-Invoice, the DPO); recorded as ADR-148's 2026-12-23 decision-15 addendum (A1–A7), as the founder's answers, not the accountant's. Each condition checked the same day: Terms §8 puts the TT fee on the clipper; Terms §7 gives the right to take a reversal from future earnings; the Terms grant LWF no licence in a clip; `CloseJournal` splits each clipper's balance by sign. Found not built: impairment of a banned or inactive clipper's negative balance, and a yearly paid total per clipper for CP58; both added to item 203 with the DPO count.
+
+## 2026-12-23 — PekanClip: the daily access check (PRD §16 item 203, ADR-148 Y4)
+
+Build step 2 of the YouTube addendum, and the fix for T4 on TikTok today: a clipper who revoked PekanClip on the platform kept their data here until a refresh happened to fail, and then the account was only flagged.
+- `clip:check-platform-access` (hourly, `ROUTINE`; `ClipPlatformAccessCheck`) refreshes every connected account not proven in the last 24 hours. `clipper_platform_accounts.access_checked_at` (new, nullable) is set by a connect, a refresh and a video read TikTok answered with the account's token. A flagged account is tried too: a success clears the flag.
+- A refresh the platform answers with `invalid_grant` (`ClipPlatformRefused::accessGone`; TikTok's OAuth error page, read 2026-12-23: "invalid, expired, revoked, ... or was issued to another client") disconnects the account through `disconnect()`, the one deletion path. `invalid_client`, any other refusal, an outage or a lock timeout change nothing.
+- **Fuse** (not in Y4, added at build): `invalid_grant` also answers a token issued to another client, so a swapped client key (as the Sandbox → Production swap on 2026-12-23) would make every account look revoked. Above 5 gone grants in one run nothing is disconnected; the founder gets one alert a day (`BackupFailureAlerter`, area PekanClip) and each run tries again.
+- No email to the clipper on such a disconnect (not in Y4); their Accounts page shows the account gone.
+
+Tests: `PlatformAccessCheckTest` (6: stale refreshed and marked, fresh skipped; gone disconnects; flagged healed or disconnected; another refusal or an outage changes nothing; the fuse holds and alerts once; an account with no real provider is left alone); `TikTokClipPlatformTest` +2 (only `invalid_grant`, in both of TikTok's error shapes, is gone; a successful read marks the account checked). Full suite 5191 passing; the local dev DB migrated.

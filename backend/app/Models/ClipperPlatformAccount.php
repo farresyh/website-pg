@@ -28,6 +28,7 @@ class ClipperPlatformAccount extends Model
             'access_expires_at' => 'datetime',
             'refresh_expires_at' => 'datetime',
             'reauth_required_at' => 'datetime',
+            'access_checked_at' => 'datetime',
             'connected_at' => 'datetime',
             'disconnected_at' => 'datetime',
         ];
