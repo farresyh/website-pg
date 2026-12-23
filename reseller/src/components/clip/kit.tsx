@@ -131,9 +131,22 @@ export function PlatformChip({ platform }: { platform: string }) {
   const label = platform === "youtube" ? "Shorts" : "TikTok";
   return (
     <span className="inline-flex h-6 items-center gap-1.5 rounded-[4px] border-2 border-pc-ink bg-pc-card px-1.5 font-pc-body text-xs font-semibold text-pc-ink">
-      <span aria-hidden className={`size-3 rounded-[2px] ${platform === "youtube" ? "bg-pc-danger" : "bg-pc-ink"}`} />
+      {/* eslint-disable-next-line @next/next/no-img-element -- a static brand SVG */}
+      <img aria-hidden alt="" src={`/images/clip/platform-${platform === "youtube" ? "youtube-shorts" : "tiktok"}.svg`} className="size-3.5" />
       {label}
     </span>
+  );
+}
+
+/** "My clips" in the nav (handoff v2.1 glyph; PrimeIcons has no clapper board). Lucide's clapperboard, ISC. */
+export function ClapperIcon({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z" />
+      <path d="m6.2 5.3 3.1 3.9" />
+      <path d="m12.4 3.4 3.1 4" />
+      <path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+    </svg>
   );
 }
 

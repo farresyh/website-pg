@@ -4911,3 +4911,6 @@ Google Cloud project `pekangame-clippers`:
 - Search Console: the Domain property `sc-domain:pekangame.com` already existed; the clippers sitemap is submitted at the launch.
 
 Logo v2.1 (the founder's handoff, `HANDOFF-PRODUCTION.md`): `pekanclip-horizontal.svg`, the favicons, the Apple touch icon and the PWA icons in `reseller/public/images/clip/` replaced; same paths, manifest and viewBox, so no code changed. Checked on the dev server: the header logo renders at 152×48 on 1440, the `/api/clip-og` card renders the new lockup, every icon path answers 200.
+## 2026-12-23 — PekanClip: nav and platform icons from the v2.1 handoff (PRD §16 item 203)
+
+The clipper shell's sidebar and mobile bottom nav drew a plain square for every item; the platform chip drew a coloured square. Now: the nav uses PrimeIcons (`th-large`, `megaphone`, `wallet`, `link`, `user`, `trophy`; `@primeicons/react` is already a portal dependency, and ADR-148 F1 bars PrimeReact components, not this icon set), "My clips" a clapper board (Lucide's, ISC, inline in `kit.tsx`, since PrimeIcons has none), and the chips the handoff's TikTok and YouTube Shorts SVGs (`public/images/clip/platform-*.svg`). Checked on the dev server: every sidebar and bottom-nav item renders its glyph, and both chips match the handoff board.
