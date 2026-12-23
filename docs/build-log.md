@@ -4914,3 +4914,13 @@ Logo v2.1 (the founder's handoff, `HANDOFF-PRODUCTION.md`): `pekanclip-horizonta
 ## 2026-12-23 — PekanClip: nav and platform icons from the v2.1 handoff (PRD §16 item 203)
 
 The clipper shell's sidebar and mobile bottom nav drew a plain square for every item; the platform chip drew a coloured square. Now: the nav uses PrimeIcons (`th-large`, `megaphone`, `wallet`, `link`, `user`, `trophy`; `@primeicons/react` is already a portal dependency, and ADR-148 F1 bars PrimeReact components, not this icon set), "My clips" a clapper board (Lucide's, ISC, inline in `kit.tsx`, since PrimeIcons has none), and the chips the handoff's TikTok and YouTube Shorts SVGs (`public/images/clip/platform-*.svg`). Checked on the dev server: every sidebar and bottom-nav item renders its glyph, and both chips match the handoff board.
+
+## 2026-12-23 — PekanClip: one connect seam for every platform (PRD §16 item 203, ADR-148 Y11)
+
+Build step 1 of the YouTube addendum: the TikTok-named connect code becomes one flow that names no platform, so YouTube (and later Instagram) is one implementation, not a copy (fixes T1–T3).
+- `ClipPlatformOAuth` (scopes, authorize URL, exchange a code, the account the tokens belong to, refresh, revoke); `TikTokApi` implements it. `ClipPlatformRegistry::oauth()` resolves it from `config/clip.php`, null where no real provider is configured.
+- `PlatformTokenStore` replaces `TikTokTokenStore`, the same lock, re-read and row-locked store; its cache lock key keeps TikTok's old name. `ClipPlatformRefused` is the neutral refusal (`TikTokRefused` extends it).
+- `PlatformTokens`: the refresh token and its expiry may be null; a refresh that returns none keeps the stored one (Google). TikTok's `open_id` rides on the tokens as `accountId`, still read from the token answer.
+- `disconnect()` revokes at the account's own platform (T1). Routes are `accounts/{platform}/connect|finish` and `oauth/{platform}/callback`, limited to `ClipTermsService::PLATFORMS`; TikTok's URLs, its redirect URL and the `?tiktok=` code on the accounts page are unchanged, so the portal is untouched. The state's purpose is now `connect:{platform}`, so one platform's state cannot finish another's connect. FormRequests renamed `ClipperConnectStartRequest` / `ClipperConnectFinishRequest`.
+
+Tests: `PlatformConnectSeamTest` (7, a fake second platform: connect through the shared routes, a TikTok state refused on another platform's callback, a missing scope revoked, unknown and unconfigured platforms closed, disconnect revokes through the seam, a refresh with no new refresh token keeps the old one, a refused refresh asks for a reconnect); `TikTokClipPlatformTest` and `ClipPlatformDisconnectTest` pass unchanged.
