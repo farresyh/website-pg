@@ -6,7 +6,13 @@ import { useEffect, useState } from "react";
 import { ClipLogo } from "@/components/clip/Brand";
 import { localizedPath } from "@/lib/clip/locale-path";
 import { useClip } from "@/components/clip/ClipLocale";
-import { rm } from "@/components/clip/kit";
+import { Link as LinkIcon } from "@primeicons/react/link";
+import { Megaphone } from "@primeicons/react/megaphone";
+import { ThLarge } from "@primeicons/react/th-large";
+import { Trophy } from "@primeicons/react/trophy";
+import { User } from "@primeicons/react/user";
+import { Wallet } from "@primeicons/react/wallet";
+import { ClapperIcon, rm } from "@/components/clip/kit";
 import { LangSwitch } from "@/components/clip/LangSwitch";
 import { useClipRules } from "@/components/clip/useClipRules";
 import { useClipSession } from "@/components/clip/useClipSession";
@@ -25,17 +31,17 @@ export const CLIP_NAV = (t: Dictionary) => [
   {
     group: t.site.shell.workspace,
     items: [
-      { href: "/dashboard", label: t.site.shell.overview },
-      { href: "/campaigns", label: t.nav.campaigns },
-      { href: "/clips", label: t.nav.clips },
+      { href: "/dashboard", label: t.site.shell.overview, Icon: ThLarge },
+      { href: "/campaigns", label: t.nav.campaigns, Icon: Megaphone },
+      { href: "/clips", label: t.nav.clips, Icon: ClapperIcon },
     ],
   },
-  { group: t.site.shell.money, items: [{ href: "/earnings", label: t.nav.earnings }] },
+  { group: t.site.shell.money, items: [{ href: "/earnings", label: t.nav.earnings, Icon: Wallet }] },
   {
     group: t.site.shell.account,
     items: [
-      { href: "/accounts", label: t.nav.accounts },
-      { href: "/profile", label: t.nav.profile },
+      { href: "/accounts", label: t.nav.accounts, Icon: LinkIcon },
+      { href: "/profile", label: t.nav.profile, Icon: User },
     ],
   },
 ];
@@ -86,7 +92,7 @@ export default function ClipAppShell({ children }: { children: React.ReactNode }
                     aria-current={active ? "page" : undefined}
                     className={`flex items-center gap-3 rounded-[6px] border-2 px-3 py-2.5 text-[15px] font-semibold ${active ? "border-pc-ink bg-pc-fixed text-pc-on-fixed shadow-pc-2" : "border-transparent text-pc-ink hover:bg-pc-container"}`}
                   >
-                    <span aria-hidden className={`size-5 rounded-[5px] border-2 ${active ? "border-pc-primary" : "border-pc-ink"}`} />
+                    <item.Icon className={`size-5 shrink-0 ${active ? "text-pc-primary" : "text-pc-ink"}`} />
                     {item.label}
                   </Link>
                 );
@@ -95,7 +101,7 @@ export default function ClipAppShell({ children }: { children: React.ReactNode }
           ))}
           <p className="px-1 pb-1 text-xs font-semibold uppercase tracking-[0.08em] text-pc-muted">{t.site.shell.later}</p>
           <span aria-disabled className="flex items-center gap-3 rounded-[6px] border-2 border-transparent px-3 py-2.5 text-[15px] text-pc-outline">
-            <span aria-hidden className="size-5 rounded-[5px] border-2 border-pc-outline" />
+            <Trophy className="size-5 shrink-0" />
             <span className="flex-1">{t.site.shell.leaderboard}</span>
             <span aria-hidden className="size-1.5 rounded-full bg-pc-outline-variant" />
           </span>
@@ -183,15 +189,15 @@ export default function ClipAppShell({ children }: { children: React.ReactNode }
         {!/^\/campaigns\/\d+$/.test(pathname) && (
           <nav aria-label={t.nav.menu} className="fixed inset-x-4 bottom-4 z-20 grid h-[68px] grid-cols-4 rounded-[34px] border-2 border-pc-ink bg-pc-ink px-2 shadow-pc-4 lg:hidden">
             {[
-              { href: "/dashboard", label: t.site.shell.overview },
-              { href: "/campaigns", label: t.nav.campaigns },
-              { href: "/clips", label: t.nav.clips },
-              { href: "/earnings", label: t.site.shell.money },
+              { href: "/dashboard", label: t.site.shell.overview, Icon: ThLarge },
+              { href: "/campaigns", label: t.nav.campaigns, Icon: Megaphone },
+              { href: "/clips", label: t.nav.clips, Icon: ClapperIcon },
+              { href: "/earnings", label: t.site.shell.money, Icon: Wallet },
             ].map((i) => {
               const active = isActive(pathname, i.href);
               return (
                 <Link key={i.href} href={i.href} aria-current={active ? "page" : undefined} className="flex flex-col items-center justify-center gap-1 text-[11px] font-semibold">
-                  <span aria-hidden className={`size-5 rounded-[5px] border-2 ${active ? "border-pc-cyan bg-pc-cyan" : "border-pc-page/70"}`} />
+                  <i.Icon className={`size-5 ${active ? "text-pc-cyan" : "text-pc-page/80"}`} />
                   <span className={active ? "text-pc-cyan" : "text-pc-page/80"}>{i.label}</span>
                 </Link>
               );
