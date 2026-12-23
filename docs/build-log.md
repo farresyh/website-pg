@@ -4897,6 +4897,20 @@ On 2026-12-23 the founder made the same switch by hand in the panel ("Pilih Sell
 
 Fix: an unexpected panel status now ends the stop reason (and the alert built from it) with the panel's body, tags stripped, whitespace squished and cut to 300 characters. A 400 on a save still stops the run (ADR-146 decision 11). Letting one refused save be `rejected` while the run goes on would revise that decision, so it waits for a real reason from the panel. Test: `SellerOptimizerLiveTest::test_an_unexpected_save_answer_stops_the_run_with_the_panels_own_words`; the Digiflazz seller suite passes (40 tests). The week of complete Live runs that closes item 219 restarts from run #128.
 
+## 2026-12-23 — PekanClip: TikTok live, demo data removed, Google sign-in published, logo v2.1 (PRD §16 item 203)
+
+TikTok's App Review passed: PekanGame Clippers is Live in production since 2026-12-22 20:51 (Login Kit, `user.info.basic` + `video.list`, the prod redirect URI), checked on the TikTok Developer portal.
+
+Production, each step approved by the founder:
+- Demo data removed through `/pekanclip`: clip #1 sent to review then rejected (its RM1.86 reversed, clipper 1's ledger sums to 0), demo campaign #13 ended (07:07 UTC), clipper 1 closed (07:08 UTC; its TikTok account disconnected, tokens and profile nulled, HMAC kept). One "clip rejected" email went to the founder's demo alias.
+- The founder put the Production TikTok client key and secret on the prod `.env`; the config cache was rebuilt 07:12 UTC. Checked: `services.tiktok.client_key` equals the Production key. Horizon still held the Sandbox key, so `php artisan horizon:terminate` ran (back 07:16 UTC, `/api/health` ok).
+
+Google Cloud project `pekangame-clippers`:
+- The OAuth consent screen was in Testing with one test user, so "Continue with Google" would have refused every real clipper. `business@pekangame.com` (a Google account on the Zoho address, no Gmail inbox) was added as Owner; Branding saved (support email `business@`, home, privacy and terms on `clippers.pekangame.com`, authorised domains `pekangame.com` and `pekangame.space`, no logo so no brand verification yet), then published: In production, "verification not required" for the basic scopes. Until the brand is verified the consent screen shows the domain, not "PekanClip".
+- YouTube Data API v3 enabled; an API key restricted to that API (to restrict to the prod IP before YouTube goes live). Tested with it: `channels.list` returns a channel's `description` without OAuth, and `videos.list` returns `paidProductPlacementDetails` for other people's videos (22 of 200 sponsor-search results were `true`).
+- Search Console: the Domain property `sc-domain:pekangame.com` already existed; the clippers sitemap is submitted at the launch.
+
+Logo v2.1 (the founder's handoff, `HANDOFF-PRODUCTION.md`): `pekanclip-horizontal.svg`, the favicons, the Apple touch icon and the PWA icons in `reseller/public/images/clip/` replaced; same paths, manifest and viewBox, so no code changed. Checked on the dev server: the header logo renders at 152×48 on 1440, the `/api/clip-og` card renders the new lockup, every icon path answers 200.
 ## 2026-12-23 — PekanClip: nav and platform icons from the v2.1 handoff (PRD §16 item 203)
 
 The clipper shell's sidebar and mobile bottom nav drew a plain square for every item; the platform chip drew a coloured square. Now: the nav uses PrimeIcons (`th-large`, `megaphone`, `wallet`, `link`, `user`, `trophy`; `@primeicons/react` is already a portal dependency, and ADR-148 F1 bars PrimeReact components, not this icon set), "My clips" a clapper board (Lucide's, ISC, inline in `kit.tsx`, since PrimeIcons has none), and the chips the handoff's TikTok and YouTube Shorts SVGs (`public/images/clip/platform-*.svg`). Checked on the dev server: every sidebar and bottom-nav item renders its glyph, and both chips match the handoff board.
