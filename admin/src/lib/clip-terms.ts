@@ -15,6 +15,9 @@ export type ClipTermsInput = {
   platforms: ClipPlatform[];
   budget_sen: number;
   rate_per_1k_sen: number;
+  /** 0 = no limit (ADR-148 2026-12-24 addendum). */
+  min_views: number;
+  max_per_clip_sen: number;
   is_open: boolean;
 };
 
@@ -25,7 +28,7 @@ export type ClipTermsPayload = {
   accepting_clips: boolean;
   campaign_ended: boolean;
   kol_oks: ClipKolOk[];
-  defaults: { budget_sen: number; rate_per_1k_sen: number; hashtags: string[]; platforms: ClipPlatform[] };
+  defaults: { budget_sen: number; rate_per_1k_sen: number; min_views: number; max_per_clip_sen: number; hashtags: string[]; platforms: ClipPlatform[] };
   rate_range_sen: [number, number];
 };
 

@@ -81,8 +81,14 @@ export default function ClipsTable({ campaignId, clipperId }: { campaignId?: num
             {c.counting_day !== null && <span className="ml-2 text-theme-xs text-ink-subtle">day {c.counting_day} of 30</span>}
             {c.status_reason && <span className="block text-theme-xs text-danger-ink">{c.status_reason}</span>}
           </span>],
-          [TD, c.counted_views.toLocaleString()],
-          [TD_STRONG, rm(c.earned_sen)],
+          [TD, <span key="v">
+            {c.counted_views?.toLocaleString() ?? "—"}
+            {c.counted_views !== null && c.counted_views < c.min_views && <span className="block text-theme-xs text-ink-subtle">needs {c.min_views.toLocaleString()}</span>}
+          </span>],
+          [TD_STRONG, <span key="e">
+            {rm(c.earned_sen)}
+            {c.max_per_clip_sen > 0 && c.earned_sen >= c.max_per_clip_sen && <span className="block text-theme-xs font-normal text-ink-subtle">cap reached</span>}
+          </span>],
           [TD, !superAdmin ? null : c.status === "unavailable"
             ? <Button size="small" variant="outlined" disabled={busy === c.id} onClick={() => void act(c, "restore")}>Restore</Button>
             : c.status === "counting" || c.status === "final"

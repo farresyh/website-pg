@@ -89,7 +89,7 @@ export default function PekanClipPayoutsPage() {
       <div className="mb-6">
         <h1 className="text-xl font-semibold text-ink">Payouts</h1>
         <p className="mt-1 text-sm text-ink-muted">
-          Tickets open on the 1st for every clipper over the minimum (RM50 to a Malaysian bank, RM100 abroad, where the clipper bears
+          Tickets open on the 1st for every clipper over the minimum (set in PekanClip settings, one for a Malaysian bank and one abroad, where the clipper bears
           the TT fee). Clear the review queue before the 1st: credits of clips still in review wait for next month.
         </p>
       </div>
