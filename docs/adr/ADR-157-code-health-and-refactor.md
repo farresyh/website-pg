@@ -1,0 +1,36 @@
+# ADR-157: Code health — CI-checked limits, and a refactor that changes no behaviour
+
+> **Standing (2026-12-25):** In force.
+
+**Status:** Accepted, 2026-12-25 (founder). The plan was stress-tested against the code before any refactor was written. Work order: PRD §16 item 237.
+
+## Context
+
+A full audit on 2026-12-25 found the code sound in structure (little dead code, 0.3–0.7% duplication in the backend, storefront and portal) and heavy in a few places:
+
+- `OrderFulfillmentService` 1,021 lines of code without comments, the admin Orders page 981, `ReportService` 929, `routes/api.php` 859.
+- The admin panel repeats itself: about 46 RM formatters, 76 files with the same dialog frame, about 312 lines shared by the Affiliates and Resellers pages.
+- `AGENTS.md` asked for files under about 500 lines and nothing checked it. The rules CI checks (colour tokens, generated copies, route access) held.
+
+## Decision
+
+1. **A rule that matters gets a check.** What cannot be checked is guidance and says so.
+2. **Size cap: 500 lines of code per file, comments and blank lines not counted.** Our comments carry the reasons and must not be the thing people cut. Files already over it are listed with their present size, which may only fall. Generated copies, dictionaries and theme data are exempt.
+3. **Larastan at level 1, no baseline.** The trial gave 12 findings there, one a real defect, against 825 at level 2, nearly all about Eloquent's types. A baseline of hundreds of ignored errors would hide the next real one. Raise the level only when the new one can start clean.
+4. **A refactor PR changes no behaviour.** No feature, API, database or visible change in it. A bug found on the way gets its own PR.
+5. **Extract on the third copy,** and only copies that behave the same. The RM formatters do not all: some print thousands separators, one brackets negatives, one says "unknown". Only the identical ones merge; making the rest look alike is a visible change for the founder to choose.
+6. **Public surfaces stay.** The methods of `OrderFulfillmentService` that others call keep their names and meaning; the inside moves out behind them. Queued jobs and listeners are never renamed or moved, because a job queued before the deploy names its class.
+7. **Split by responsibility, not by line count.** Moving `Order`'s methods into traits only hides the size. A group leaves the model when it has a meaning of its own; otherwise it stays.
+8. **Routes:** the first match wins, so a split is proved by an identical `route:list` before and after, plus `RouteAccessTest`.
+9. **Money core last, one PR per step,** each with the full suite, the MySQL concurrency suite and the browser tests, and each released apart from other work so it can be reverted alone.
+10. **Reports and accounting are not touched until the December close is done.** A moved figure in the middle of a close cannot be told from a wrong one.
+11. **Not in this work:** the supplier call that runs inside the order's row lock. Changing it changes behaviour; it needs its own ADR.
+
+## Rationale
+
+Checks come before the refactor so that what is cleaned stays clean. The order runs from low risk to high, so the method is proven on admin screens before it reaches paid orders.
+
+## Consequence to track
+
+- The list of oversized files is the progress measure. It should be empty, or hold only files we chose to keep, at the end.
+- A cap can push people to split badly. If a split makes a flow harder to follow, raise that file's limit and say why in the list.

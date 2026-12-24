@@ -875,6 +875,7 @@ feature.** Every open item, sorted by what it needs to finish. Re-verify
 before building.
 
 **A. Buildable now: code, no new design**
+- **237** Refactor and cleanup ([ADR-157](./adr/ADR-157-code-health-and-refactor.md)): checks first, then shared tools, admin pages, backend layout, checkout, and the money core last. Details below.
 - **220** Curlec for Touch 'n Go, GrabPay and Boost ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-11 Curlec addenda). Released in #1052; the founder set it up and switched Touch 'n Go and GrabPay on 2026-12-11 (HitPay's rows off). Touch 'n Go was on Fiuu from 2026-12-19 to 24 (item 232) and is back on `tng_b`. Touch 'n Go is paid end to end (4 orders, webhook received, fee read back). The first GrabPay payment was paid on 2026-12-17. Open: Boost on (its mark is #1054, released). The fee rounding gap (Curlec rounds its fee up, our surcharge rounded to the nearest sen) is fixed by #1056 (released #1063) (build-log 2026-12-11 and 2026-12-12). PR B: `CurlecPayoutSource`, built after the first two settlements (2026-12-15 and 16) matched our orders to the sen and reached Maybank the same day; released in #1105. The founder's first Sync now (2026-12-17) recorded the three settlements so far, all matched; a false "bank returned it" line for Curlec's `processed` status is fixed by #1107 (released). Curlec's own customer receipt cannot be switched off (Curlec FAQ, build-log 2026-12-18). Open: Grab's page offers "Pay in instalments" on a Curlec GrabPay payment, which ADR-022 assumed only HitPay's PayLater row could take; the founder asked Curlec (2026-12-18) the fee, who bears default, how disputes are deducted, whether the webhook tells it apart and whether it can be switched off. An ADR-022 addendum follows the answer.
 - **232** Fiuu takes Touch 'n Go and GrabPay through Seamless ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-19 addendum, grilled and stress-tested; founder, to start Fiuu's 6-month clock for Indonesia and the Philippines). Our own script on the existing hand-off page, Curlec's rows kept as the fallback. PR A released in #1144 (adapter, `seamless` hand-off, form-body webhook and callback acknowledgement, the second-Paid alert, rows, Middleware). Touch 'n Go ran on it 2026-12-19 to 23: 71 paid orders, RM2,644.14; #1147 fixed the notification's `RM` currency. **Off since 2026-12-24** (founder): Fiuu had settled nothing past its T+2 term, so Touch 'n Go went back to Curlec; both rows stay built. Open: Fiuu's written reason and the date of the first settlement; then PR B, `FiuuPayoutSource`, which needs 2–3 real settlements. **The December close waits on it** (decision 18's close guard).
 
@@ -1451,6 +1452,22 @@ before building.
      - [x] PR 2: the API-key gate on "Documents reviewed", the dormancy variant line, the 30-day close of unpaid self-serve accounts, the derived "onboarding" state in the admin list, rebate broadcasts and counts (decisions 9–11; build-log 2026-12-23). Release with 1a, 1b and PR 3
      - [x] PR 3, the onboarding pages: sign-up with password, sign-in landing on the step, documents, tier and pay with sample prices; the reseller terms with the two clauses (decisions 2–5, 12; build-log 2026-12-23). Terms wording approved by the founder 2026-12-23. Release 1a, 1b, 2 and 3 together
      - [x] cleanup once the nine open applications close: delete the `new` screening, `invited` stage-2 link and hand `approve()` paths (decision 13); stage-1 privacy notice version 2026-12-23
+
+237. **Refactor and cleanup** (founder, 2026-12-25). Rules:
+     [ADR-157](./adr/ADR-157-code-health-and-refactor.md). One PR per line, in
+     order; no behaviour changes.
+     - [x] 0.1 docs-only PRs skip the tests, `docs-check` stays green on `main`, Playwright gates the deploy (ADR-037 2026-12-25 addendum)
+     - [x] 0.2 the wallet limits guard, two package advisories, test memory
+     - [x] 0.3 this plan
+     - [ ] 0.4 backlog and vault tidy: finished items to Recently closed, a "waiting on others" group, no release numbers in the vault
+     - [ ] 0.5 the size cap in CI
+     - [ ] 0.6 Larastan level 1 in CI, its 12 findings fixed
+     - [ ] 0.7 browser tests for the flows phases 2 to 5 touch and no spec covers
+     - [ ] 1 admin shared tools: one RM formatter for the identical copies, one dialog frame, unused files deleted
+     - [ ] 2 admin pages: Orders, Affiliates with Resellers, Games, Vouchers, Product Manager, Price Sync
+     - [ ] 3 backend layout: `routes/api.php` by area, `AppServiceProvider`; `ReportService` and `TransactionRegisterService` after the December close
+     - [ ] 4 checkout screens: `OrderForm`, `ReviewModal`, `JokiOrderForm`; released on its own
+     - [ ] 5 money core: `OrderFulfillmentService`, `Order`, `OrderController`, `CheckoutController`; one step per release
 
 ## Recently closed (full detail in `docs/build-log.md` or, before 2026-11-20, `docs/build-log-archive.md`; why in `docs/adr.md`)
 
