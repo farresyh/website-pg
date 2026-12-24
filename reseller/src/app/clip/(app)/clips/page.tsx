@@ -10,7 +10,7 @@ import { getClips, type ClipFilters, type ClipRowData, type ClipTab } from "@/li
 
 /**
  * ADR-148 F4, G6 (FigCraft v2 "05 My clips"): tabs with counts (Held counts under In review),
- * a campaign search, platform chips and sort, all applied on the server.
+ * a campaign search, a platform filter (once they have clips on both, V5) and sort, all applied on the server.
  */
 export default function ClipClipsPage() {
   const { t } = useClip();
@@ -19,7 +19,7 @@ export default function ClipClipsPage() {
   const rules = useClipRules();
   const [filters, setFilters] = useState<ClipFilters>({ tab: "all", sort: "newest" });
   const [search, setSearch] = useState("");
-  const [data, setData] = useState<{ data: ClipRowData[]; counts: Record<ClipTab, number> } | null>(null);
+  const [data, setData] = useState<{ data: ClipRowData[]; counts: Record<ClipTab, number>; platforms: string[] } | null>(null);
   const [failed, setFailed] = useState(false);
 
   // The search waits for typing to pause.
@@ -60,6 +60,13 @@ export default function ClipClipsPage() {
 
       <div className="flex flex-wrap items-center gap-3">
         <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={s.search} aria-label={s.search} className={`${INPUT} max-w-xs`} />
+        {(data?.platforms.length ?? 0) > 1 && (
+          <select value={filters.platform ?? ""} onChange={(e) => setFilters((f) => ({ ...f, platform: e.target.value || undefined }))} aria-label={s.platform} className="h-10 rounded-[6px] border-2 border-pc-ink bg-pc-card px-2 text-sm">
+            <option value="">{s.platformAll}</option>
+            <option value="tiktok">TikTok</option>
+            <option value="youtube">YouTube Shorts</option>
+          </select>
+        )}
         <label className="ml-auto flex items-center gap-2 text-sm">
           <span className="font-semibold uppercase tracking-[0.06em] text-pc-muted">{s.sort}</span>
           <select
@@ -89,7 +96,7 @@ export default function ClipClipsPage() {
         <Notice tone="danger">{t.common.networkError}</Notice>
       ) : data === null ? (
         <Loading label={t.common.loading} />
-      ) : data.counts.all === 0 ? (
+      ) : data.platforms.length === 0 ? (
         <EmptyState title={t.site.overview.noClipsTitle} text={t.site.overview.noClipsText} action={<ButtonLink href="/campaigns">{t.site.overview.browse}</ButtonLink>} />
       ) : data.data.length === 0 ? (
         <EmptyState title={s.noMatchTitle} text={s.noMatchText} />

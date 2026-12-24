@@ -5059,3 +5059,13 @@ ADR-148 2026-12-24 step 3 addendum (Y15–Y20) holds the why.
 - **Merged to staging the same day:** #1182, #1183, #1184.
 
 Three new tests, written first. **Not checked:** the panel's new label in a browser, and Google's real API.
+
+## 2026-12-24 — PekanClip YouTube, build step 5: the copy, and why a clip is in review (item 203)
+
+- **Submit form:** each platform's own reason for the disclosure setting sits under the tick, with a link to its page; a YouTube link asks for the hashtag in the title or description.
+- **Review:** `review_note` (`disclosure`, `first_clips` or null) on every clip row. The clipper is told when YouTube's paid promotion box is off and how to tick it. Before, every clip in review said "your first 3 clips are always checked", whatever the reason.
+- **Privacy Policy (ms/id/en):** section 3 names Google OAuth, `youtube.readonly`, every field read, the like and comment counts, deletion, and `myaccount.google.com/permissions`. The Accounts page links it too once YouTube is open to the clipper.
+- **My clips:** a platform filter once a clipper has clips on both platforms.
+- **Merged to staging the same day:** #1185.
+
+ADR-148 step 5 addendum (Y23–Y25) holds the why. **Not checked:** the screens in a browser.

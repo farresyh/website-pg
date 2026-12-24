@@ -249,6 +249,8 @@ export interface ClipRowData {
   status: ClipStatus;
   counting_day: number | null;
   status_reason: string | null;
+  /** Y24: why it is in review, only when the clipper may know. */
+  review_note: "disclosure" | "first_clips" | null;
   unavailable_day: number | null;
 }
 
@@ -313,7 +315,7 @@ export const getOverview = (token: string) => request<Overview>("/overview", { t
 export const getCampaigns = (token: string) => request<{ campaigns: CampaignCard[] }>("/campaigns", { token });
 export const getCampaign = (token: string, id: number) => request<{ campaign: CampaignDetail; your_clips: ClipRowData[] }>(`/campaigns/${id}`, { token });
 export const getClips = (token: string, filters: ClipFilters) =>
-  request<{ data: ClipRowData[]; counts: Record<ClipTab, number> }>(`/clips${query(filters)}`, { token });
+  request<{ data: ClipRowData[]; counts: Record<ClipTab, number>; platforms: string[] }>(`/clips${query(filters)}`, { token });
 export const submitClip = (token: string, campaignId: number, link: string) =>
   request<{ clip: ClipRowData }>("/clips", {
     method: "POST",

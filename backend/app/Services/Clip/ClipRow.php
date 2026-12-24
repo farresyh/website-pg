@@ -34,10 +34,24 @@ final class ClipRow
             'max_per_clip_sen' => $clip->max_per_clip_sen,
             'earned_sen' => $earnedSen,
             ...$view,
+            'review_note' => in_array($view['status'], ['in_review', 'held'], true) ? self::reviewNote($clip) : null,
             // G7: the day an unavailable clip went missing, for "gone on day N".
             'unavailable_day' => $view['status'] === 'unavailable' && $clip->unavailable_at !== null
                 ? min((int) floor($clip->submitted_at->diffInDays($clip->unavailable_at, true)) + 1, ClipSubmissionService::TRACKING_DAYS)
                 : null,
         ];
+    }
+
+    /**
+     * Y24: why the clip is in review, only where the clipper may know: the box they can tick now,
+     * or their first clips (a published rule). Any other reason stays unnamed, so nobody learns
+     * to stay under a fraud check.
+     */
+    private static function reviewNote(Clip $clip): ?string
+    {
+        $reasons = $clip->reviews->firstWhere('id', $clip->open_review_id)->reasons ?? [];
+
+        return collect([ClipReviewReason::Disclosure, ClipReviewReason::FirstClips])
+            ->first(fn (ClipReviewReason $r) => in_array($r->value, $reasons, true))?->value;
     }
 }
