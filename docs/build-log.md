@@ -5156,3 +5156,11 @@ The founder asked whether a docs change needs the whole CI. 86 of the 231 PRs me
 - Docs: #1142 (the Fiuu addendum), #1141 (release record of #1140).
 
 Earlier: #1140 (2026-12-19, Plunk primary with Resend as the fallback, item 231; the dependency audit; MCP `query-reports` fix), #1135 (2026-12-18, the admin MCP server, ADR-155, item 230), #1132 (2026-12-18, the seller optimizer reads a SKU whose seller is gone, "Off at supplier" split), #1129 (2026-12-18, item 229, multi-region outside checkout), #1124 (2026-12-18, the home `<h1>` visually hidden, PayNow, QR Ph and GCash marks), #1119 (2026-12-17, a membership plan sold only where a method can pay it), #1116 (2026-12-17, SEO/GEO for the primary brand, `games.content_*` dropped), #1112 (2026-12-17, game content per locale, multi-region hardening), #1105 (2026-12-17, Reverb CSP, the last `*_sen` keys, Curlec settlement sync), #1100 (2026-12-17, ADR-154 PR 5 to 7b-3, shipped off), #1087 (2026-12-15, Curlec checkout URL as `text`), #1085 (2026-12-14, decision 15 and item 226 step 1), #1081 (2026-12-14, the multi-region money core, shipped off). Details and prod checks: `build-log.md`.
+
+## 2026-12-25 — Wallet guard, two package advisories, test memory (item 237)
+
+- **`ResellerWalletService::assertWithinLimits()`** threw a `LogicException` it never imported, so a call outside a transaction would have died with "class not found" instead of the guard's message. Both callers are inside a transaction, so no top-up was ever affected. Found by a Larastan trial; the test failed first.
+- **`openspout` 5.17.0** (high: a crafted XLSX exhausts memory; we read XLSX settlement files uploaded by an admin) and **`league/commonmark` 2.11.3** (medium). `composer audit` is clean.
+- **`es-toolkit` 1.53.1+** in the admin (high, under `recharts`). `npm audit` is clean there.
+- **Left open: `docs-site`'s `domutils` and `css-what`** (high and moderate: slow or crashing on deeply nested input), under `astro` → `svgo` 4.1.0, the newest `svgo`. They run only at build time on our own files. npm's only offer is an Astro downgrade by two majors, and forcing newer majors under `svgo` is untested by its authors. The weekly audit stays red for `docs-site` until `svgo` updates.
+- **`phpunit.xml` memory 512M → 1G:** the full suite no longer fitted locally, on unchanged `staging` too. It passes with 1G.

@@ -22,6 +22,7 @@ use App\Services\Reseller\WalletTopupAttemptStatus;
 use App\Services\Reseller\WalletTopupOverMaximumException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -261,5 +262,15 @@ class PurchaseBalanceLimitsTest extends TestCase
 
         $this->assertSame(700_000, app(ResellerWalletService::class)->balance($reseller)); // over the 500,000 cap, by design
         $this->assertSame(WalletTopupAttemptStatus::Paid, $attempt->fresh()->status);
+    }
+
+    public function test_the_limits_check_refuses_to_run_outside_a_transaction(): void
+    {
+        $reseller = $this->reseller();
+        DB::shouldReceive('transactionLevel')->once()->andReturn(0);
+
+        $this->expectException(\LogicException::class);
+
+        app(ResellerWalletService::class)->assertWithinLimits($reseller, 1000);
     }
 }
