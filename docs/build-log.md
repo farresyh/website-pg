@@ -5170,3 +5170,7 @@ Earlier: #1140 (2026-12-19, Plunk primary with Resend as the fallback, item 231;
 - ADR-157 and item 237 accepted. Their docs-only PR (#1197) was the first to skip the test jobs: mergeable in about a minute.
 - PRD §16: 230 and 234 closed; 218 and 231 moved to the founder's actions, where their open points are; 220, 232 and 235 moved to a new group W, because group A said "buildable now" and nothing can be built until Curlec, Fiuu and CHIP answer.
 - The vault no longer copies the latest release number; it says how to read it from git.
+
+## 2026-12-25 — The file size cap in CI (item 237, step 0.5)
+
+`scripts/check-file-size.mjs`: 500 lines of code a file, comments and blank lines not counted. The 15 files over it are listed with today's size, which may only fall. It runs inside `theme-preset-drift`, which the ruleset already requires, so no GitHub setting changed.
