@@ -5073,3 +5073,11 @@ ADR-148 step 5 addendum (Y23–Y25) holds the why. **Not checked:** the screens 
 ## 2026-12-24 — PekanClip: reviewers ask for a missing label instead of rejecting (item 203)
 
 A rejection is final, so a clipper who forgot the disclosure setting lost the video. The review queue has "Ask to fix label" (`POST /api/clips/{clip}/ask-label`): one email per review in ms/id/en, the same note on My clips, and a "Label asked" tag for the reviewer. The clip stays in review. Migration `2026_12_29_100002_add_label_asked_at_to_clip_reviews`. ADR-148 Y26. **Not checked:** the screens in a browser, and a real email.
+
+## 2026-12-24 — Release #1188; PekanClip's launch video in the hero (item 203)
+
+**Release #1188** (`09905a32`): #1180–#1187. Checked on prod, read-only: both migrations ran (batch 120), the YouTube switch is off and no driver is set, TikTok's driver is unchanged, Horizon runs (it reported inactive for a moment while the deploy restarted it), no failed job in 24 hours; the clippers pages, the store and the admin load; the Privacy Policy shows the new section 3; `ask-label` answers 401 signed out. **Not checked:** the signed-in screens. Google Cloud, the same day: YouTube Data API v3 enabled, the YouTube redirect URI added to the "PekanClip web" client.
+
+**Hero video.** The founder's launch video (1920×1080, 13.8 MB) replaces the placeholder: 1280×720, 3 MB, a poster, native controls, nothing downloaded until play. The proxy's matcher now skips `videos/`: without it the clippers host rewrote the file to a page that does not exist. Seen in Chromium at desktop and phone width; it plays.
+
+**The same day:** the founder opened the first campaign (16, "Ombong Live: Klip Momen Viral": RM1 per 1,000 views, 5,000 minimum, RM100 per clip, RM1,000 budget, TikTok), 19:33 MYT. The landing's campaign heading says "Mula klip" (id "Mulai klip"), not "potong".

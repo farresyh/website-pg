@@ -131,5 +131,5 @@ export const config = {
   // the image optimizer fetches it without the session cookie, so it must
   // not be sent to /login. `robots.txt`, `sitemap.xml` and `llms.txt` answer per host
   // themselves (ADR-148 SEO/GEO addendum G7).
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|images/|api/|robots\\.txt|sitemap\\.xml|llms\\.txt).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|images/|videos/|api/|robots\\.txt|sitemap\\.xml|llms\\.txt).*)"],
 };

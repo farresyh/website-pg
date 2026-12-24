@@ -38,35 +38,25 @@ function ExampleTag() {
   return <span className="rounded-[4px] border border-dashed border-pc-outline px-1.5 py-0.5 font-pc-mono text-[10px] uppercase tracking-[0.06em] text-pc-muted">{t.landing.example}</span>;
 }
 
-/** One dominant clip preview and one supporting frame; the mascot small, at the edge. */
-function HeroVisual({ rateSen }: { rateSen: number | null }) {
+/**
+ * The launch video (founder, 2026-12-24, H2) in the clip frame, the mascot behind its top edge, clear of the controls. It
+ * plays only when asked: it has music, and nobody downloads 3 MB to read the page.
+ */
+function HeroVisual() {
   const { t } = useClip();
   return (
-    <div className="relative mx-auto h-[380px] w-full max-w-[340px] sm:h-[460px] sm:max-w-[420px]">
-      <div aria-hidden className="absolute left-0 top-16 h-[250px] w-[150px] -rotate-6 rounded-[8px] border-2 border-pc-ink bg-pc-cyan sm:h-[300px] sm:w-[180px]">
-        <CropMarks />
-      </div>
-      <div className="absolute right-0 top-0 h-[360px] w-[230px] overflow-hidden rounded-[8px] border-2 border-pc-ink bg-pc-on-fixed shadow-pc-8 sm:h-[440px] sm:w-[280px]">
-        <CropMarks inset="left-4 top-4 right-4 bottom-4" />
-        <div className="absolute inset-x-6 top-14 flex flex-wrap items-center justify-between gap-2">
-          <Badge kind="open">{t.site.campaigns.open}</Badge>
-          {rateSen !== null && <RateBadge sen={rateSen} per={t.site.campaigns.per} />}
-        </div>
-        {/* A clearly labelled placeholder until creator art is cleared with the KOL (decision 13). */}
-        <div className="absolute inset-x-6 top-1/2 -translate-y-1/2 text-center">
-          <span aria-hidden className="mx-auto grid size-14 place-items-center rounded-full border-2 border-pc-cyan text-xl text-pc-cyan">▶</span>
-          <p className="mt-3 font-pc-display text-sm font-semibold text-pc-page">{t.landing.previewLabel}</p>
-          <p className="mt-1 font-pc-mono text-[10px] text-pc-page/60">{t.landing.previewNote}</p>
-        </div>
-        <div aria-hidden className="absolute inset-x-6 bottom-8">
-          <div className="h-1.5 overflow-hidden rounded-full bg-pc-page/20">
-            <div className="h-full w-2/5 bg-pc-cyan" />
-          </div>
-          <p className="mt-1.5 font-pc-mono text-[10px] text-pc-page/70">0:12 / 0:32</p>
-        </div>
-      </div>
+    <div className="relative mx-auto w-full max-w-[640px] pt-[84px] sm:pt-[104px]">
+      <video
+        controls
+        playsInline
+        preload="none"
+        poster="/images/clip/launch-poster.webp"
+        src="/videos/clip/launch-en-2026-12-24.mp4"
+        aria-label={t.landing.videoLabel}
+        className="relative z-10 aspect-video w-full rounded-[8px] border-2 border-pc-ink bg-pc-on-fixed shadow-pc-8"
+      />
       {/* eslint-disable-next-line @next/next/no-img-element -- a small static brand asset */}
-      <img src="/images/clip/mascot-phone.webp" alt="" aria-hidden className="absolute -bottom-2 left-6 h-[150px] object-contain sm:h-[180px]" />
+      <img src="/images/clip/mascot-phone.webp" alt="" aria-hidden className="absolute right-6 top-0 h-[88px] object-contain sm:h-[108px]" />
     </div>
   );
 }
@@ -178,7 +168,6 @@ export default function Landing({ initialStatus }: { initialStatus: ClipSiteStat
   const closed = status?.open === false;
   // G3: after the launch a closed sign-up is a pause, not "opening soon".
   const paused = closed && status?.launched === true;
-  const heroRate = campaigns?.[0]?.rate_per_1k_sen ?? rules?.default_rate_sen ?? null;
 
   return (
     <div>
@@ -221,7 +210,7 @@ export default function Landing({ initialStatus }: { initialStatus: ClipSiteStat
             rules && <Mono className="block text-sm text-pc-muted">{t.landing.heroLine}</Mono>
           )}
         </div>
-        <HeroVisual rateSen={heroRate} />
+        <HeroVisual />
       </section>
 
       {/* The rules strip (DATA from the server). */}
