@@ -1418,7 +1418,7 @@ before building.
      - [x] 0.4 backlog and vault tidy: finished items to Recently closed, a "waiting on others" group, no release numbers in the vault
      - [x] 0.5 the size cap in CI
      - [x] 0.6 Larastan level 1 in CI, its findings fixed
-     - [ ] 0.7 browser tests for the flows phases 2 to 5 touch and no spec covers
+     - [x] 0.7 browser tests: the seven admin pages open, a voucher goes through checkout (ADR-023 Trigger C)
      - [ ] 1 admin shared tools: one RM formatter for the identical copies, one dialog frame, unused files deleted
      - [ ] 2 admin pages: Orders, Affiliates with Resellers, Games, Vouchers, Product Manager, Price Sync
      - [ ] 3 backend layout: `routes/api.php` by area, `AppServiceProvider`, the portal's `lib/portal.ts`; `ReportService` and `TransactionRegisterService` after the December close

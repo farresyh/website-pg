@@ -5178,3 +5178,9 @@ Earlier: #1140 (2026-12-19, Plunk primary with Resend as the fallback, item 231;
 ## 2026-12-25 — Larastan in CI (item 237, step 0.6)
 
 Level 1, no baseline, nothing ignored; dev-only (the deploy installs `--no-dev`), a step in `backend-tests` before the suite, about 5 seconds. It found the wallet guard's missing import (fixed in #1196). The other findings were the checker's blind spots, not defects: it does not read `casts()` methods by default, so an enum looked like a string and the rest of `ClipCreditService`'s check looked unreachable (`parseModelCastsMethod` on); and four columns made in migration loops are declared with `@property` on their models.
+
+## 2026-12-25 — Browser tests before the split (item 237, step 0.7, ADR-023 Trigger C)
+
+`admin-refactor-smoke.spec` opens the seven admin pages to be split, with their main dialogs. `storefront-voucher.spec` pays with a voucher: the total on the button is the total charged, and the credit is spent after payment.
+
+**Found, not changed:** for the moment between applying a voucher and the server's quote (a 150 ms wait plus the request), the review modal shows the package price less the voucher, without the transaction fee, and Confirm & Pay can be pressed. The charge itself is always right. Waiting for the quote would change how checkout behaves, so it is the founder's call.

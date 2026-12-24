@@ -1,6 +1,6 @@
 # ADR-023: Playwright E2E policy — golden-path scope, growth triggers, and suite-hygiene rules
 
-> **Standing (2026-10-19):** In force; the 2026-10-18 addendum adds the Login Top-up golden path and the 2026-10-19 addendum the supplier WhatsApp bot golden path. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-25):** In force; decision 2 gains Trigger C (a screen about to be split, 2026-12-25 addendum); the 2026-10-18 addendum adds the Login Top-up golden path and the 2026-10-19 addendum the supplier WhatsApp bot golden path. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted — 2026-08-04 (grilled with the founder one decision at a time via `/mattpocock-skills:grilling`, before any `e2e/` file was written)
 
@@ -59,3 +59,9 @@ The e2e backend's `CACHE_STORE` moves from `database` to `array`. The database d
 ### 2026-10-19 addendum — supplier WhatsApp bot golden path (Trigger A)
 
 ADR-125 PR 2's supplier `.done` in a WhatsApp group is a new order-resolution mechanism, so it gets its own golden path: `e2e/tests/supplier-group-bot.spec.ts`. A signed webhook puts the group in the pending list, the admin links it in Partners → Suppliers, a guest checks out a login order, the post is queued on the bot session, and a signed `.done` delivers it at the agreed cost with the sender recorded. `E2ESeeder` adds "E2E Bot Supplier" and its own login game, so the Manual Queue spec never shares a queue with it. `boot-backend.sh` sets a bot session and `OPENWA_WEBHOOK_SECRET`. Nothing is sent: the e2e worker never runs the `whatsapp` or `default` lanes, and `OPENWA_BASE_URL` points at a closed port. The suite now has 8 specs.
+
+### 2026-12-25 addendum — Trigger C: a screen about to be split gets its test first
+
+Decision 2 said a refactor earns no new test because the golden paths already exercise the code. That holds for the backend. It does not hold for the screens ADR-157 splits: no spec opened six of the seven admin pages, and none put a voucher through the checkout modal. A page that fails to render passes type checks and PHPUnit.
+
+**Trigger C:** before a screen over the size cap is split, a spec must open it. Two specs cover all of ADR-157's list: `admin-refactor-smoke` (one login; each page loads, opens its main dialog, throws nothing) and `storefront-voucher` (the total shown is the total charged, and the credit is spent once paid). Nothing else is added under this trigger, and it does not reopen decision 2 for ordinary admin screens. Decision 4 applies as before.
