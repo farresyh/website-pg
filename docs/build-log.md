@@ -5127,6 +5127,36 @@ Nobody was told that a clip waited or was held (found in the 2026-12-24 rehearsa
 
 Test first. Checked in Chromium on the E2E backend with three waiting clips: the strip's link, the menu open, collapsed and on a phone, and 3 becoming 2 after an approval. No email or WhatsApp is sent for a waiting clip.
 
+## 2026-12-25 — CI: a docs-only PR runs `docs-check` only, and `docs-check` stops failing on `main` (item 237, ADR-037 addendum)
+
+The founder asked whether a docs change needs the whole CI. 86 of the 231 PRs merged into `staging` since 1 December touched docs only, and each waited about 11 minutes or more for tests that read no docs.
+
+- **`changes` job:** reads the PR's files; when all are `docs/**`, `AGENTS.md` or `CLAUDE.md`, the nine test jobs are skipped by `if:`, which GitHub counts as passed. `docs-site/` is not docs: it is built and deployed. A push to `main` always runs everything.
+- **`docs-check` was red on every one of the last 20 `main` runs** (the eight opened failed on nothing else): it wanted PRD §14 to name the release that had just merged. The other time-based check, "on staging" labels, could fail the same way. Both are gone; the PRD may no longer hold either kind of line.
+- **`playwright` gates the deploy now:** 102 of the last 102 runs passed, in about 3 minutes, inside the backend tests' 11.
+- PRD §14's release paragraphs moved here, verbatim, below.
+
+**Latest release 2026-12-24 (`staging`→`main`, PR #1192, founder asked).** Merge `c7678bfa`; no migration. PekanClip, §16 item 203:
+- #1191: public campaign list and briefs on `/campaigns`; the Privacy Policy states protection, Google's Limited Use terms, and cookies. #1190: the Earnings "still counting" figure. #1189: the hero launch video.
+
+**Release before it, 2026-12-24 (PR #1188).** Merge `09905a32`; two migrations, new columns only (batch 120): PekanClip's YouTube build, closed to clippers (#1184, #1185), disclosure copy and "Ask to fix label" (#1186, #1187), the birth-date picker (#1181); docs #1180, #1182, #1183.
+
+**Release before it, 2026-12-24 (PR #1179).** Merge `959f3fac`; one migration (batch 119): PekanClip's two-step sign-up, FigCraft v2.1 bar, payout terms M1–M10 (#1175–#1178); docs #1174.
+
+**Release before it, 2026-12-24 (PR #1173).** Merge `728f5850`; one migration (batch 118): PekanClip's TikTok-first copy, connect seam and access check (#1166, #1167, #1169, #1170, #1172), item 234 cleanup (#1164), the seller optimizer stop message (#1165); docs #1168, #1171.
+
+**Release before it, 2026-12-23 (PR #1162).** Merge `9bd0958d`; three migrations (batch 117): the self-serve reseller sign-up, §16 item 234 (#1158–#1161); docs #1155–#1157.
+
+**Release before it, 2026-12-21 (PR #1154).** Merge `08698654`; one migration (batch 116): #1149 the supplier buffer per clock hour and "Alert emails", #1153 request context on log lines and the 90-day log, phpseclib 4.0.5 and jmespath 2.9.4; docs #1148, #1150–#1152.
+
+**Release before it, 2026-12-19 (PR #1147).** Merge `02d0e759`; no migration: #1146 Fiuu's notification currency `RM` read as MYR, the seller optimizer retries a passing panel 5xx on a read; docs #1145.
+
+**Release before it, 2026-12-19 (PR #1144).** Merge `378cb477`; one migration (`payment_handoffs.expires_at`, `payment_transaction_id` on orders and membership attempts, Fiuu's `tng_f` and `grab_f` rows, off; checked on prod). It shipped:
+- #1143: Fiuu Seamless PR A for Touch 'n Go and GrabPay, built and off ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-19 addendum, item 232): our own hand-off script, form-encoded webhook with callback acknowledgement, the second-Paid alert, Middleware "Open payment page". Curlec still takes both wallets.
+- Docs: #1142 (the Fiuu addendum), #1141 (release record of #1140).
+
+Earlier: #1140 (2026-12-19, Plunk primary with Resend as the fallback, item 231; the dependency audit; MCP `query-reports` fix), #1135 (2026-12-18, the admin MCP server, ADR-155, item 230), #1132 (2026-12-18, the seller optimizer reads a SKU whose seller is gone, "Off at supplier" split), #1129 (2026-12-18, item 229, multi-region outside checkout), #1124 (2026-12-18, the home `<h1>` visually hidden, PayNow, QR Ph and GCash marks), #1119 (2026-12-17, a membership plan sold only where a method can pay it), #1116 (2026-12-17, SEO/GEO for the primary brand, `games.content_*` dropped), #1112 (2026-12-17, game content per locale, multi-region hardening), #1105 (2026-12-17, Reverb CSP, the last `*_sen` keys, Curlec settlement sync), #1100 (2026-12-17, ADR-154 PR 5 to 7b-3, shipped off), #1087 (2026-12-15, Curlec checkout URL as `text`), #1085 (2026-12-14, decision 15 and item 226 step 1), #1081 (2026-12-14, the multi-region money core, shipped off). Details and prod checks: `build-log.md`.
+
 ## 2026-12-25 — Wallet guard, two package advisories, test memory (item 237)
 
 - **`ResellerWalletService::assertWithinLimits()`** threw a `LogicException` it never imported, so a call outside a transaction would have died with "class not found" instead of the guard's message. Both callers are inside a transaction, so no top-up was ever affected. Found by a Larastan trial; the test failed first.
