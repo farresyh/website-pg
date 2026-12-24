@@ -199,9 +199,8 @@ banner). This file covers the whole repo.
   no feature; the third copy of the same code becomes one shared piece; before
   adding a feature to a file over the size cap, split the part you touch. A
   rule that matters gets a CI check; without one it is only guidance.
-- Validate input at system
-  boundaries (a FormRequest for every mutating backend route; Zod/equivalent
-  at the frontend's API boundary).
+- Validate input at system boundaries (a FormRequest for every mutating
+  backend route; Zod/equivalent at the frontend's API boundary).
 
 ## Branch Workflow (ADR-037)
 

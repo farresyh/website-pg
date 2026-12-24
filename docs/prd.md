@@ -757,6 +757,7 @@ stock through a Purchase Balance top-up. Switch history: build-log.
 
 **Not yet seen on prod:**
 - the first rebate month and claim (ADR-139, from 2026-12-01);
+- the first real self-serve reseller sign-up, paid through to the portal (ADR-133);
 - a step-up save by an MFA admin (ADR-131);
 - Google crawling the new game pages (ADR-140; checks on 25 Nov, 9 Dec and 6 Jan 2027, §16 item 178);
 - a KOL link in a real TikTok or Instagram browser (auto-apply, the saved note, the bank logos), and the membership page on a real phone;
