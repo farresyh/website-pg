@@ -1456,9 +1456,9 @@ before building.
 237. **Refactor and cleanup** (founder, 2026-12-25). Rules:
      [ADR-157](./adr/ADR-157-code-health-and-refactor.md). One PR per line, in
      order; no behaviour changes.
-     - [ ] 0.1 docs-only PRs skip the tests, `docs-check` stays green on `main`, Playwright gates the deploy (ADR-037 2026-12-25 addendum)
-     - [ ] 0.2 the wallet limits guard, two package advisories, test memory
-     - [ ] 0.3 this plan
+     - [x] 0.1 docs-only PRs skip the tests, `docs-check` stays green on `main`, Playwright gates the deploy (ADR-037 2026-12-25 addendum)
+     - [x] 0.2 the wallet limits guard, two package advisories, test memory
+     - [x] 0.3 this plan
      - [ ] 0.4 backlog and vault tidy: finished items to Recently closed, a "waiting on others" group, no release numbers in the vault
      - [ ] 0.5 the size cap in CI
      - [ ] 0.6 Larastan level 1 in CI, its 12 findings fixed

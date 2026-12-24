@@ -1,8 +1,8 @@
 # ADR-157: Code health — CI-checked limits, and a refactor that changes no behaviour
 
-> **Standing (2026-12-25):** In force once accepted; see Status.
+> **Standing (2026-12-25):** In force.
 
-**Status:** Proposed, 2026-12-25. Asked for by the founder; the plan was stress-tested against the code before any refactor was written. Work order: PRD §16 item 237.
+**Status:** Accepted, 2026-12-25 (founder). The plan was stress-tested against the code before any refactor was written. Work order: PRD §16 item 237.
 
 ## Context
 
