@@ -5039,7 +5039,7 @@ Checked in Chromium (desktop and phone size, ms/id/en): pick, type, Escape, outs
 
 - **Switch (founder, in the panel, 05:15 MYT):** `tng_b` on, `tng_f` off. Fiuu holds 71 paid orders of 2026-12-19 to 23, RM2,644.14, none settled past its T+2 term.
 - **Curlec's payouts, read on prod:** six settlements recorded with arrival dates 2026-12-15 to 22, one per working day, each about two working days after its payments (2026-12-22's RM5,272.99 covers the busy 18 December). No delay after the banks' RM10,000 cap of 2026-12-19.
-- **Item 225:** CHIP's documented API returns no QR data; it waits on CHIP's answer. Why, and the options not taken: ADR-022 2026-12-24 addendum.
+- **Item 225:** CHIP's documented API returns no QR data; the founder keeps CHIP's page and the item is closed. Why, and the options not taken: ADR-022 2026-12-24 addendum.
 
 ## 2026-12-24 — PekanClip YouTube, build step 3: connect a channel, read Shorts, test clippers only (item 203)
 

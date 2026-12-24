@@ -943,8 +943,8 @@ By [ADR-154](./ADR-154-multi-region-storefront.md)'s 2026-12-15 addendum, point 
 **Decision (founder, 2026-12-24).**
 1. **Curlec takes Touch 'n Go again** (`tng_b` on, `tng_f` off), so no more money waits at Fiuu, and its payouts are watched for a delay. Fiuu's rows stay built. This revises the 2026-12-19 addendum's choice of gateway, not its design.
 2. **Fiuu is not switched on again before it has settled what it holds** and given a written reason. PR B still needs 2–3 real settlements, and the close guard (decision 18) holds the December close until they can be read.
-3. **DuitNow QR stays on CHIP's page.** The founder asks CHIP whether the QR string can be returned to us. We do not read the QR out of CHIP's page: a change on their side would silently break our largest method, and it risks the account.
+3. **DuitNow QR stays on CHIP's page.** CHIP's documented API does not return the QR, and the founder leaves it as it is rather than ask CHIP further (item 225 closed). We do not read the QR out of CHIP's page: a change on their side would silently break our largest method, and it risks the account.
 
 **Rationale.** DuitNow QR on CHIP is the cheapest (1%) and fails less often than FPX (22% against 31% of attempts since 2026-11-24), so nothing shows its page loses customers. Moving it to HitPay costs 0.2 points more; Curlec returns QR data but has not enabled the method for us.
 
-**Consequence to track.** Fiuu's answer and first settlement; the December close; each Curlec payout against two working days; CHIP's answer.
+**Consequence to track.** Fiuu's answer and first settlement; the December close; each Curlec payout against two working days.
