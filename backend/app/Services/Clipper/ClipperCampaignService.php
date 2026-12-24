@@ -44,6 +44,27 @@ final class ClipperCampaignService
         return ($limit === null ? $cards : $cards->take($limit))->values()->all();
     }
 
+    /**
+     * P1–P3: one listed campaign for a visitor who is not signed in; null once it is closed or
+     * ended. Never the source links, only how many there are: those open after sign-in.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function publicDetail(int $campaignId): ?array
+    {
+        $terms = CampaignClipTerms::query()->where('campaign_id', $campaignId)->where('is_open', true)->with('campaign')->first();
+        if ($terms?->campaign === null || $terms->campaign->hasEnded()) {
+            return null;
+        }
+
+        return [
+            ...$this->card($terms),
+            'brief' => $terms->brief,
+            'must_include' => $terms->must_include,
+            'source_count' => count($terms->source_links ?? []),
+        ];
+    }
+
     /** One campaign with its brief; null when the clipper may not see it (never opened, or neither open nor theirs). */
     public function detail(int $campaignId, int $clipperId): ?array
     {

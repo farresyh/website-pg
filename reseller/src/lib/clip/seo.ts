@@ -9,12 +9,13 @@ const OG_LOCALE: Record<ClipLocale, string> = { ms: "ms_MY", id: "id_ID", en: "e
  * alternates of the same page in the other languages (G2, `x-default` the Malay page), the
  * share card drawn by `/api/clip-og` (G6), and `index` only once PekanClip has launched (G3).
  */
-export function clipPageMetadata(input: { locale: ClipLocale; page: PublicPage; status: ClipSiteStatus | null; title: string; description: string }): Metadata {
+export function clipPageMetadata(input: { locale: ClipLocale; page: PublicPage; status: ClipSiteStatus | null; title: string; description: string; cover?: string | null }): Metadata {
   const { locale, page, status, title, description } = input;
   const canonical = localizedPath(locale, page);
   const languages: Record<string, string> = Object.fromEntries(CLIP_LOCALES.map((l) => [l, localizedPath(l, page)]));
   languages["x-default"] = localizedPath("ms", page);
-  const image = { url: `/api/clip-og?lang=${locale}`, width: 1200, height: 630, alt: title };
+  // P2: a campaign shares its own cover; without one, the site card.
+  const image = input.cover ? { url: input.cover, alt: title } : { url: `/api/clip-og?lang=${locale}`, width: 1200, height: 630, alt: title };
   const launched = status?.launched === true;
 
   return {

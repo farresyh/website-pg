@@ -21,6 +21,7 @@ export async function GET(): Promise<Response> {
   const { rules } = status;
   const pages = CLIP_LOCALES.flatMap((l) => [
     `- [PekanClip (${LOCALE_LABELS_EN[l]})](${CLIPPERS_ORIGIN}${localizedPath(l, "/")})`,
+    `- [Open campaigns (${LOCALE_LABELS_EN[l]})](${CLIPPERS_ORIGIN}${localizedPath(l, "/campaigns")})`,
     `- [Terms (${LOCALE_LABELS_EN[l]})](${CLIPPERS_ORIGIN}${localizedPath(l, "/terms")})`,
     `- [Privacy Policy (${LOCALE_LABELS_EN[l]})](${CLIPPERS_ORIGIN}${localizedPath(l, "/privacy")})`,
   ]);

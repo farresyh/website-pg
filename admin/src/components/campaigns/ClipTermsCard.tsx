@@ -201,16 +201,17 @@ export default function ClipTermsCard({ campaignId, campaignName }: { campaignId
             </p>
           </div>
           <div className="md:col-span-2">
-            <Label htmlFor="ct-brief">Brief: what to clip</Label>
+            <Label htmlFor="ct-brief">Brief: what to clip (public)</Label>
             <Textarea id="ct-brief" value={form.brief} maxLength={5000} onChange={(e) => set("brief", e.target.value)} required />
           </div>
           <div className="md:col-span-2">
-            <Label htmlFor="ct-must">Must include (optional, one per line)</Label>
+            <Label htmlFor="ct-must">Must include (optional, one per line, public)</Label>
             <Textarea id="ct-must" value={form.must_include} maxLength={2000} onChange={(e) => set("must_include", e.target.value)} />
           </div>
           <div className="md:col-span-2">
             <Label htmlFor="ct-links">Source footage links (one per line, up to 10)</Label>
-            <Textarea id="ct-links" value={form.source_links} onChange={(e) => set("source_links", e.target.value)} placeholder="https://youtu.be/…" />
+            <Textarea id="ct-links" value={form.source_links} onChange={(e) => set("source_links", e.target.value)} placeholder="https://youtu.be/…" aria-describedby="ct-links-hint" />
+            <p id="ct-links-hint" className="mt-1 text-xs text-ink-muted">Only signed-in clippers see these. The brief and “Must include” are on the public campaign page, so keep links here.</p>
           </div>
           <div>
             <Label htmlFor="ct-hashtag">Required hashtags (up to 3, space between)</Label>

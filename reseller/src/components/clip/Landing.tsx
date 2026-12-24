@@ -1,12 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CampaignCardTile, CampaignStatusBadge } from "@/components/clip/blocks";
+import { Calculator } from "@/components/clip/Calculator";
 import { useClip } from "@/components/clip/ClipLocale";
 import { Badge, BudgetBar, ButtonLink, Eyebrow, Mono, PlatformChip, RateBadge, rm } from "@/components/clip/kit";
-import { getOpenCampaigns, getSignupStatus, type CampaignCard, type ClipRules, type ClipSiteStatus } from "@/lib/clip/api";
+import { getOpenCampaigns, getSignupStatus, type CampaignCard, type ClipSiteStatus } from "@/lib/clip/api";
 import { fill } from "@/lib/clip/i18n";
 import { clipWorthSen } from "@/lib/clip/money";
+import { localizedPath } from "@/lib/clip/locale-path";
 import { ruleVars } from "@/lib/clip/rules";
 
 /**
@@ -63,7 +66,7 @@ function HeroVisual() {
 
 /** One open campaign: a wide featured layout rather than a lone card in a grid. */
 function FeaturedCampaign({ campaign }: { campaign: CampaignCard }) {
-  const { t } = useClip();
+  const { t, locale } = useClip();
   const s = t.site.campaigns;
   return (
     <article className="mt-8 grid overflow-hidden rounded-[8px] border-2 border-pc-ink bg-pc-card shadow-pc-4 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
@@ -88,62 +91,11 @@ function FeaturedCampaign({ campaign }: { campaign: CampaignCard }) {
           <Mono className="text-sm text-pc-muted">{campaign.hashtags.join(" ")}</Mono>
         </div>
         <BudgetBar usedPercent={campaign.budget_used_percent} leftSen={campaign.budget_left_sen} usedLabel={s.claimed} leftLabel={s.left} />
-        <ButtonLink href={`/campaigns/${campaign.id}`} variant="primary" className="mt-auto self-start">
+        <ButtonLink href={localizedPath(locale, `/campaigns/${campaign.id}`)} variant="primary" className="mt-auto self-start">
           {s.viewBrief}
         </ButtonLink>
       </div>
     </article>
-  );
-}
-
-function Calculator({ rules }: { rules: ClipRules }) {
-  const { t, locale } = useClip();
-  const [views, setViews] = useState(25000);
-  const [rateSen, setRateSen] = useState(rules.default_rate_sen);
-  const [clips, setClips] = useState(4);
-  const minViews = rules.default_min_views;
-  const maxSen = rules.default_max_per_clip_sen;
-  const clipSen = clipWorthSen(views, rateSen, minViews, maxSen);
-  const limit = views < minViews ? t.landing.calcBelow : maxSen > 0 && clipSen === maxSen ? t.landing.calcCapped : null;
-  const vars = ruleVars(rules, locale);
-
-  const slider = (label: string, value: string, input: React.ReactNode) => (
-    <label className="block">
-      <span className="flex items-center justify-between text-sm font-semibold">
-        {label}
-        <Mono className="font-bold">{value}</Mono>
-      </span>
-      {input}
-    </label>
-  );
-
-  return (
-    <div className="grid overflow-hidden rounded-[8px] border-2 border-pc-ink bg-pc-card shadow-pc-4 lg:grid-cols-[1.4fr_1fr]">
-      <div className="space-y-6 p-6">
-        {slider(t.landing.calcViews, views.toLocaleString("en-MY"), <input type="range" min={1000} max={200000} step={1000} value={views} onChange={(e) => setViews(Number(e.target.value))} className="mt-3 w-full accent-pc-primary" />)}
-        {slider(
-          t.landing.calcRate,
-          rm(rateSen),
-          <input type="range" min={rules.rate_min_sen} max={rules.rate_max_sen} step={50} value={rateSen} onChange={(e) => setRateSen(Number(e.target.value))} className="mt-3 w-full accent-pc-primary" />,
-        )}
-        {slider(t.landing.calcClips, String(clips), <input type="range" min={1} max={20} value={clips} onChange={(e) => setClips(Number(e.target.value))} className="mt-3 w-full accent-pc-primary" />)}
-      </div>
-      <div className="flex flex-col justify-between bg-pc-ink p-6 text-pc-page">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.08em] opacity-70">{t.landing.calcMonth}</p>
-          <p className="mt-3 font-pc-mono text-[44px] font-bold leading-none text-pc-cyan">{rm(clipSen * clips)}</p>
-          <Mono className="mt-3 block text-xs opacity-80">
-            {rm(clipSen)} × {clips}
-          </Mono>
-          {limit && (
-            <p role="status" className="mt-3 text-sm font-semibold text-pc-warning">
-              {fill(limit, vars)}
-            </p>
-          )}
-        </div>
-        <p className="mt-6 text-xs leading-5 opacity-70">{fill(t.landing.calcNote, vars)}</p>
-      </div>
-    </div>
   );
 }
 
@@ -232,10 +184,10 @@ export default function Landing({ initialStatus }: { initialStatus: ClipSiteStat
             <Eyebrow className="text-pc-primary">{t.landing.openEyebrow}</Eyebrow>
             <h2 className={H2}>{t.landing.openTitle}</h2>
           </div>
-          {campaigns && campaigns.length > 1 && (
-            <a href="/campaigns" className="text-sm font-semibold text-pc-primary hover:underline">
+          {campaigns && campaigns.length > 0 && (
+            <Link href={localizedPath(locale, "/campaigns")} className="text-sm font-semibold text-pc-primary hover:underline">
               {t.landing.seeAll} →
-            </a>
+            </Link>
           )}
         </div>
         {campaigns === null ? null : campaigns.length === 0 ? (
@@ -250,7 +202,7 @@ export default function Landing({ initialStatus }: { initialStatus: ClipSiteStat
         ) : (
           <div className={`mt-8 grid gap-6 sm:grid-cols-2 ${campaigns.length >= 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
             {campaigns.map((c) => (
-              <CampaignCardTile key={c.id} campaign={c} />
+              <CampaignCardTile key={c.id} campaign={c} href={localizedPath(locale, `/campaigns/${c.id}`)} />
             ))}
           </div>
         )}

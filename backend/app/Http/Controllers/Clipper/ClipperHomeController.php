@@ -29,6 +29,18 @@ class ClipperHomeController extends Controller
         return response()->json(['campaigns' => $this->campaigns->marketplace(publicOnly: true, limit: 4)]);
     }
 
+    /** P1: the public campaign list, every campaign a clipper would see (no sign-in). */
+    public function browseCampaigns(): JsonResponse
+    {
+        return response()->json(['campaigns' => $this->campaigns->marketplace()]);
+    }
+
+    /** P2, P3: one campaign's public page, without its source links (no sign-in). */
+    public function browseCampaign(int $campaign): JsonResponse
+    {
+        return response()->json(['campaign' => $this->campaigns->publicDetail($campaign) ?? abort(404)]);
+    }
+
     public function campaigns(Request $request): JsonResponse
     {
         return response()->json(['campaigns' => $this->campaigns->marketplace($this->clipper($request)->id)]);
