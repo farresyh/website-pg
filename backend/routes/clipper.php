@@ -18,6 +18,9 @@ use Illuminate\Support\Facades\Route;
 Route::get('/status', [ClipperAuthController::class, 'status'])->middleware('throttle:60,1,clipper-status');
 // G1: the landing page's open campaigns (no sign-in; clip terms only, T19).
 Route::get('/open-campaigns', [ClipperHomeController::class, 'openCampaigns'])->middleware('throttle:60,1,clipper-open-campaigns');
+// P1–P3: the public campaign pages. The site reads them on its server, cached for a minute.
+Route::get('/browse-campaigns', [ClipperHomeController::class, 'browseCampaigns'])->middleware('throttle:120,1,clipper-browse');
+Route::get('/browse-campaigns/{campaign}', [ClipperHomeController::class, 'browseCampaign'])->whereNumber('campaign')->middleware('throttle:120,1,clipper-browse');
 Route::post('/register', [ClipperAuthController::class, 'register'])->middleware('throttle:clipper-register');
 Route::post('/login', [ClipperAuthController::class, 'login'])->middleware('throttle:5,1,clipper-login');
 Route::post('/set-password', [ClipperAuthController::class, 'setPassword'])->middleware('throttle:6,1,clipper-set-password');

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { SESSION_COOKIE_NAME } from "@/lib/auth";
 import { CLIP_SESSION_COOKIE } from "@/lib/clip/session";
-import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALE_HEADER, isClipLocale, isClippersHost, parseLocalizedPath } from "@/lib/clip/locale-path";
+import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALE_HEADER, isCampaignPage, isClipLocale, isClippersHost, parseLocalizedPath } from "@/lib/clip/locale-path";
 
 /**
  * Next.js 16 renamed `middleware.ts` to `proxy.ts` (same mechanism).
@@ -19,29 +19,35 @@ import { DEFAULT_LOCALE, LOCALE_COOKIE, LOCALE_HEADER, isClipLocale, isClippersH
  * ADR-148 (PekanClip): the `clippers.` host serves only the clipper pages, which live under
  * `/clip/*` and are reached by rewriting `/x` to `/clip/x` (so `/login`, `/set-password` and
  * `/forgot-password` there are the clipper ones). Every other host 404s `/clip`. Signed-out
- * visitors to `/home` go to `/login`; the backend still authorizes every call.
+ * visitors to `/dashboard` go to `/login`; the backend still authorizes every call.
  */
 // The public language pages (`/`, `/terms`, `/privacy` and their `/id`, `/en` forms) are parseLocalizedPath()'s.
 const CLIP_PUBLIC = new Set(["/signup", "/login", "/set-password", "/forgot-password", "/auth/google"]);
-const CLIP_SIGNED_IN = new Set(["/dashboard", "/campaigns", "/clips", "/earnings", "/accounts", "/profile"]);
-// ADR-148 G8: a campaign page, `/campaigns/<id>`.
-const isClipSignedIn = (path: string) => CLIP_SIGNED_IN.has(path) || /^\/campaigns\/\d+$/.test(path);
+const CLIP_SIGNED_IN = new Set(["/dashboard", "/clips", "/earnings", "/accounts", "/profile"]);
 
 function clipperHost(request: NextRequest): NextResponse {
   const { pathname } = request.nextUrl;
   const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
   const hasSession = request.cookies.has(CLIP_SESSION_COOKIE);
   // SEO/GEO addendum G2: a public page's language is in its URL; every other page's is the cookie.
-  const localized = parseLocalizedPath(path);
+  let localized = parseLocalizedPath(path);
+
+  // P1: `/campaigns` and `/campaigns/<id>` are one address for everyone. A signed-in clipper gets the
+  // panel's page (on the plain URL, in their cookie's language), anyone else the public one.
+  const campaign = localized !== null && isCampaignPage(localized.page);
+  if (campaign && hasSession && localized) {
+    if (localized.page !== path) return NextResponse.redirect(new URL(localized.page, request.url));
+    localized = null;
+  }
 
   // G8: the signed-in home moved from /home to /dashboard.
   if (path === "/home") {
     return NextResponse.redirect(new URL("/dashboard", request.url));
   }
-  if (localized === null && !CLIP_PUBLIC.has(path) && !isClipSignedIn(path)) {
+  if (localized === null && !campaign && !CLIP_PUBLIC.has(path) && !CLIP_SIGNED_IN.has(path)) {
     return new NextResponse("Not found", { status: 404 });
   }
-  if (isClipSignedIn(path) && !hasSession) {
+  if (CLIP_SIGNED_IN.has(path) && !hasSession) {
     // G8: come back here after signing in (the login page accepts only a signed-in clipper path).
     const login = new URL("/login", request.url);
     login.searchParams.set("next", path);
@@ -58,7 +64,8 @@ function clipperHost(request: NextRequest): NextResponse {
 
   const url = request.nextUrl.clone();
   const page = localized?.page ?? path;
-  url.pathname = page === "/" ? "/clip" : `/clip${page}`;
+  // The public campaign pages live under `/clip/browse`; `/clip/campaigns` is the panel's.
+  url.pathname = page === "/" ? "/clip" : `/clip${localized ? page.replace(/^\/campaigns/, "/browse") : page}`;
   const response = NextResponse.rewrite(url, { request: { headers } });
   if (localized) {
     // The page's URL chose the language: sign-up and the signed-in pages continue in it.
@@ -131,5 +138,5 @@ export const config = {
   // the image optimizer fetches it without the session cookie, so it must
   // not be sent to /login. `robots.txt`, `sitemap.xml` and `llms.txt` answer per host
   // themselves (ADR-148 SEO/GEO addendum G7).
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|images/|api/|robots\\.txt|sitemap\\.xml|llms\\.txt).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|images/|videos/|api/|robots\\.txt|sitemap\\.xml|llms\\.txt).*)"],
 };

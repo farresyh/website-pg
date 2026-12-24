@@ -1,12 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CampaignCardTile, CampaignStatusBadge } from "@/components/clip/blocks";
+import { Calculator } from "@/components/clip/Calculator";
 import { useClip } from "@/components/clip/ClipLocale";
 import { Badge, BudgetBar, ButtonLink, Eyebrow, Mono, PlatformChip, RateBadge, rm } from "@/components/clip/kit";
-import { getOpenCampaigns, getSignupStatus, type CampaignCard, type ClipRules, type ClipSiteStatus } from "@/lib/clip/api";
+import { getOpenCampaigns, getSignupStatus, type CampaignCard, type ClipSiteStatus } from "@/lib/clip/api";
 import { fill } from "@/lib/clip/i18n";
 import { clipWorthSen } from "@/lib/clip/money";
+import { localizedPath } from "@/lib/clip/locale-path";
 import { ruleVars } from "@/lib/clip/rules";
 
 /**
@@ -38,42 +41,32 @@ function ExampleTag() {
   return <span className="rounded-[4px] border border-dashed border-pc-outline px-1.5 py-0.5 font-pc-mono text-[10px] uppercase tracking-[0.06em] text-pc-muted">{t.landing.example}</span>;
 }
 
-/** One dominant clip preview and one supporting frame; the mascot small, at the edge. */
-function HeroVisual({ rateSen }: { rateSen: number | null }) {
+/**
+ * The launch video (founder, 2026-12-24, H2) in the clip frame, the mascot behind its top edge, clear of the controls. It
+ * plays only when asked: it has music, and nobody downloads 3 MB to read the page.
+ */
+function HeroVisual() {
   const { t } = useClip();
   return (
-    <div className="relative mx-auto h-[380px] w-full max-w-[340px] sm:h-[460px] sm:max-w-[420px]">
-      <div aria-hidden className="absolute left-0 top-16 h-[250px] w-[150px] -rotate-6 rounded-[8px] border-2 border-pc-ink bg-pc-cyan sm:h-[300px] sm:w-[180px]">
-        <CropMarks />
-      </div>
-      <div className="absolute right-0 top-0 h-[360px] w-[230px] overflow-hidden rounded-[8px] border-2 border-pc-ink bg-pc-on-fixed shadow-pc-8 sm:h-[440px] sm:w-[280px]">
-        <CropMarks inset="left-4 top-4 right-4 bottom-4" />
-        <div className="absolute inset-x-6 top-14 flex flex-wrap items-center justify-between gap-2">
-          <Badge kind="open">{t.site.campaigns.open}</Badge>
-          {rateSen !== null && <RateBadge sen={rateSen} per={t.site.campaigns.per} />}
-        </div>
-        {/* A clearly labelled placeholder until creator art is cleared with the KOL (decision 13). */}
-        <div className="absolute inset-x-6 top-1/2 -translate-y-1/2 text-center">
-          <span aria-hidden className="mx-auto grid size-14 place-items-center rounded-full border-2 border-pc-cyan text-xl text-pc-cyan">▶</span>
-          <p className="mt-3 font-pc-display text-sm font-semibold text-pc-page">{t.landing.previewLabel}</p>
-          <p className="mt-1 font-pc-mono text-[10px] text-pc-page/60">{t.landing.previewNote}</p>
-        </div>
-        <div aria-hidden className="absolute inset-x-6 bottom-8">
-          <div className="h-1.5 overflow-hidden rounded-full bg-pc-page/20">
-            <div className="h-full w-2/5 bg-pc-cyan" />
-          </div>
-          <p className="mt-1.5 font-pc-mono text-[10px] text-pc-page/70">0:12 / 0:32</p>
-        </div>
-      </div>
+    <div className="relative mx-auto w-full max-w-[640px] pt-[84px] sm:pt-[104px]">
+      <video
+        controls
+        playsInline
+        preload="none"
+        poster="/images/clip/launch-poster.webp"
+        src="/videos/clip/launch-en-2026-12-24.mp4"
+        aria-label={t.landing.videoLabel}
+        className="relative z-10 aspect-video w-full rounded-[8px] border-2 border-pc-ink bg-pc-on-fixed shadow-pc-8"
+      />
       {/* eslint-disable-next-line @next/next/no-img-element -- a small static brand asset */}
-      <img src="/images/clip/mascot-phone.webp" alt="" aria-hidden className="absolute -bottom-2 left-6 h-[150px] object-contain sm:h-[180px]" />
+      <img src="/images/clip/mascot-phone.webp" alt="" aria-hidden className="absolute right-6 top-0 h-[88px] object-contain sm:h-[108px]" />
     </div>
   );
 }
 
 /** One open campaign: a wide featured layout rather than a lone card in a grid. */
 function FeaturedCampaign({ campaign }: { campaign: CampaignCard }) {
-  const { t } = useClip();
+  const { t, locale } = useClip();
   const s = t.site.campaigns;
   return (
     <article className="mt-8 grid overflow-hidden rounded-[8px] border-2 border-pc-ink bg-pc-card shadow-pc-4 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
@@ -98,62 +91,11 @@ function FeaturedCampaign({ campaign }: { campaign: CampaignCard }) {
           <Mono className="text-sm text-pc-muted">{campaign.hashtags.join(" ")}</Mono>
         </div>
         <BudgetBar usedPercent={campaign.budget_used_percent} leftSen={campaign.budget_left_sen} usedLabel={s.claimed} leftLabel={s.left} />
-        <ButtonLink href={`/campaigns/${campaign.id}`} variant="primary" className="mt-auto self-start">
+        <ButtonLink href={localizedPath(locale, `/campaigns/${campaign.id}`)} variant="primary" className="mt-auto self-start">
           {s.viewBrief}
         </ButtonLink>
       </div>
     </article>
-  );
-}
-
-function Calculator({ rules }: { rules: ClipRules }) {
-  const { t, locale } = useClip();
-  const [views, setViews] = useState(25000);
-  const [rateSen, setRateSen] = useState(rules.default_rate_sen);
-  const [clips, setClips] = useState(4);
-  const minViews = rules.default_min_views;
-  const maxSen = rules.default_max_per_clip_sen;
-  const clipSen = clipWorthSen(views, rateSen, minViews, maxSen);
-  const limit = views < minViews ? t.landing.calcBelow : maxSen > 0 && clipSen === maxSen ? t.landing.calcCapped : null;
-  const vars = ruleVars(rules, locale);
-
-  const slider = (label: string, value: string, input: React.ReactNode) => (
-    <label className="block">
-      <span className="flex items-center justify-between text-sm font-semibold">
-        {label}
-        <Mono className="font-bold">{value}</Mono>
-      </span>
-      {input}
-    </label>
-  );
-
-  return (
-    <div className="grid overflow-hidden rounded-[8px] border-2 border-pc-ink bg-pc-card shadow-pc-4 lg:grid-cols-[1.4fr_1fr]">
-      <div className="space-y-6 p-6">
-        {slider(t.landing.calcViews, views.toLocaleString("en-MY"), <input type="range" min={1000} max={200000} step={1000} value={views} onChange={(e) => setViews(Number(e.target.value))} className="mt-3 w-full accent-pc-primary" />)}
-        {slider(
-          t.landing.calcRate,
-          rm(rateSen),
-          <input type="range" min={rules.rate_min_sen} max={rules.rate_max_sen} step={50} value={rateSen} onChange={(e) => setRateSen(Number(e.target.value))} className="mt-3 w-full accent-pc-primary" />,
-        )}
-        {slider(t.landing.calcClips, String(clips), <input type="range" min={1} max={20} value={clips} onChange={(e) => setClips(Number(e.target.value))} className="mt-3 w-full accent-pc-primary" />)}
-      </div>
-      <div className="flex flex-col justify-between bg-pc-ink p-6 text-pc-page">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.08em] opacity-70">{t.landing.calcMonth}</p>
-          <p className="mt-3 font-pc-mono text-[44px] font-bold leading-none text-pc-cyan">{rm(clipSen * clips)}</p>
-          <Mono className="mt-3 block text-xs opacity-80">
-            {rm(clipSen)} × {clips}
-          </Mono>
-          {limit && (
-            <p role="status" className="mt-3 text-sm font-semibold text-pc-warning">
-              {fill(limit, vars)}
-            </p>
-          )}
-        </div>
-        <p className="mt-6 text-xs leading-5 opacity-70">{fill(t.landing.calcNote, vars)}</p>
-      </div>
-    </div>
   );
 }
 
@@ -178,7 +120,6 @@ export default function Landing({ initialStatus }: { initialStatus: ClipSiteStat
   const closed = status?.open === false;
   // G3: after the launch a closed sign-up is a pause, not "opening soon".
   const paused = closed && status?.launched === true;
-  const heroRate = campaigns?.[0]?.rate_per_1k_sen ?? rules?.default_rate_sen ?? null;
 
   return (
     <div>
@@ -221,7 +162,7 @@ export default function Landing({ initialStatus }: { initialStatus: ClipSiteStat
             rules && <Mono className="block text-sm text-pc-muted">{t.landing.heroLine}</Mono>
           )}
         </div>
-        <HeroVisual rateSen={heroRate} />
+        <HeroVisual />
       </section>
 
       {/* The rules strip (DATA from the server). */}
@@ -243,10 +184,10 @@ export default function Landing({ initialStatus }: { initialStatus: ClipSiteStat
             <Eyebrow className="text-pc-primary">{t.landing.openEyebrow}</Eyebrow>
             <h2 className={H2}>{t.landing.openTitle}</h2>
           </div>
-          {campaigns && campaigns.length > 1 && (
-            <a href="/campaigns" className="text-sm font-semibold text-pc-primary hover:underline">
+          {campaigns && campaigns.length > 0 && (
+            <Link href={localizedPath(locale, "/campaigns")} className="text-sm font-semibold text-pc-primary hover:underline">
               {t.landing.seeAll} →
-            </a>
+            </Link>
           )}
         </div>
         {campaigns === null ? null : campaigns.length === 0 ? (
@@ -261,7 +202,7 @@ export default function Landing({ initialStatus }: { initialStatus: ClipSiteStat
         ) : (
           <div className={`mt-8 grid gap-6 sm:grid-cols-2 ${campaigns.length >= 4 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
             {campaigns.map((c) => (
-              <CampaignCardTile key={c.id} campaign={c} />
+              <CampaignCardTile key={c.id} campaign={c} href={localizedPath(locale, `/campaigns/${c.id}`)} />
             ))}
           </div>
         )}

@@ -227,6 +227,13 @@ export interface CampaignCard {
   your_clips?: number;
 }
 
+/** P2, P3: a campaign as its public page shows it: how many source links, never the links. */
+export interface PublicCampaign extends CampaignCard {
+  brief: string;
+  must_include: string | null;
+  source_count: number;
+}
+
 export interface CampaignDetail extends CampaignCard {
   brief: string;
   must_include: string | null;

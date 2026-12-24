@@ -40,11 +40,13 @@ final class ClipperOverviewService
         $tickets = Withdrawal::query()->where('owner_type', LedgerOwnerType::Clipper->value)->where('owner_id', $clipperId)
             ->groupBy('status')->selectRaw('status, SUM(amount) as total')->pluck('total', 'status')->map(fn ($v) => (int) $v);
         $pending = $tickets[WithdrawalStatus::Pending->value] ?? 0;
+        $ready = $amounts['balance_now'] - $amounts['reserve_now'] - $pending;
 
         return [
             'in_review_sen' => $amounts['reserve_now'],
-            'ready_sen' => $amounts['balance_now'] - $amounts['reserve_now'] - $pending,
-            'still_counting_sen' => $this->stillCountingSen($clipperId, $now),
+            'ready_sen' => $ready,
+            // Part of Ready, so never more than it: a counting clip's earlier credits may be paid out already.
+            'still_counting_sen' => min($this->stillCountingSen($clipperId, $now), max(0, $ready)),
             'in_payout_sen' => $pending + ($tickets[WithdrawalStatus::Approved->value] ?? 0),
             'paid_sen' => $tickets[WithdrawalStatus::Completed->value] ?? 0,
         ];

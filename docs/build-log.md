@@ -5073,3 +5073,42 @@ ADR-148 step 5 addendum (Y23–Y25) holds the why. **Not checked:** the screens 
 ## 2026-12-24 — PekanClip: reviewers ask for a missing label instead of rejecting (item 203)
 
 A rejection is final, so a clipper who forgot the disclosure setting lost the video. The review queue has "Ask to fix label" (`POST /api/clips/{clip}/ask-label`): one email per review in ms/id/en, the same note on My clips, and a "Label asked" tag for the reviewer. The clip stays in review. Migration `2026_12_29_100002_add_label_asked_at_to_clip_reviews`. ADR-148 Y26. **Not checked:** the screens in a browser, and a real email.
+
+## 2026-12-24 — Release #1188; PekanClip's launch video in the hero (item 203)
+
+**Release #1188** (`09905a32`): #1180–#1187. Checked on prod, read-only: both migrations ran (batch 120), the YouTube switch is off and no driver is set, TikTok's driver is unchanged, Horizon runs (it reported inactive for a moment while the deploy restarted it), no failed job in 24 hours; the clippers pages, the store and the admin load; the Privacy Policy shows the new section 3; `ask-label` answers 401 signed out. **Not checked:** the signed-in screens. Google Cloud, the same day: YouTube Data API v3 enabled, the YouTube redirect URI added to the "PekanClip web" client.
+
+**Hero video.** The founder's launch video (1920×1080, 13.8 MB) replaces the placeholder: 1280×720, 3 MB, a poster, native controls, nothing downloaded until play. The proxy's matcher now skips `videos/`: without it the clippers host rewrote the file to a page that does not exist. Seen in Chromium at desktop and phone width; it plays.
+
+**The same day:** the founder opened the first campaign (16, "Ombong Live: Klip Momen Viral": RM1 per 1,000 views, 5,000 minimum, RM100 per clip, RM1,000 budget, TikTok), 19:33 MYT. The landing's campaign heading says "Mula klip" (id "Mulai klip"), not "potong".
+
+## 2026-12-24 — PekanClip: the whole clipper journey rehearsed, two defects fixed (item 203)
+
+On a throwaway copy (its own sqlite, fake TikTok and YouTube, a local mail catcher), with campaign 16's real terms, in Chromium: a clipper at 390 px, the admin panel at 1366 px. This covers the screens the step 3 to 5 and "ask for the label" entries left as not checked.
+
+- **Sign-up to dashboard:** email form, Turnstile (Cloudflare's test key), the emailed link, password, sign-in. No console error.
+- **Submit:** refused as they should be: not a TikTok link, a YouTube link, someone else's video, a private one, one posted before the opening, a missing hashtag (the message names the missing ones), a duplicate. Four good clips taken; the first three went to review.
+- **Views and money:** 4,999 views RM0.00, then 5,000 RM5.00; a jump to 90,000 with a 0.1% like rate was held until approved, then RM90.00; a rejected clip went to RM0.00. The January ticket was RM95.00 and left out the RM9.00 still in review; a second run opened nothing.
+- **YouTube for a test clipper:** connected account, submit, "Paid promotion box off", "Ask to fix label" with its email and the clipper's note.
+- **Fixed:** Earnings said "Ready RM0.00, including RM95.00 from clips still counting" once a ticket was open; every clipper paid on the 1st would have seen it. `still_counting_sen` is now never more than Ready. No payout amount was wrong. Also the Refresh button on Clip Review was squeezed by the text beside it.
+- **Prod, read-only:** campaign 16 is open with its full budget; its cover and its Drive folder (the overlay files) open without signing in; both platform drivers are set and the YouTube switch is off; Horizon runs; the only failed job in 7 days is a WhatsApp number that does not exist.
+
+**Not checked:** a real clip on production (none submitted yet), Google's and TikTok's real APIs, and approving or recording a payout in the browser (the test admin has no MFA; the feature tests and the MySQL locking suite cover both and pass).
+
+## 2026-12-24 — PekanClip: public campaign list and briefs (item 203, ADR-148 P1–P4)
+
+The founder: a visitor who is not signed in cannot see what campaigns there are. `/campaigns` and `/campaigns/<id>` now answer everyone: the panel's page for a signed-in clipper, a public one for anyone else.
+
+- **Backend:** `GET /api/clipper/browse-campaigns` and `/browse-campaigns/{id}`, no sign-in, without the source links (only their count). The test pins the exact fields.
+- **Site:** `proxy.ts` chooses the page by the session cookie. `CampaignView` (the campaign block) and `Calculator` moved out of the panel page and the landing, so both sides show the same thing. Sitemap, `llms.txt`, canonical and language alternates, and the cover as the share image. The landing's cards and "See all campaigns" lead there, now from the first campaign on.
+- **Admin:** the brief and "Must include" are marked public; the source links say only signed-in clippers see them.
+- **Caught on the way:** the phone's sign-up bar was fixed and covered the footer's Terms and Privacy links, which TikTok wants visible; it is sticky and stops above them.
+
+Checked on a production build with sample data, in Chromium at 390 and 1366 px: list, brief, 404 for an ended campaign, sign-in returning to the same campaign with its form and links, a public language link opened while signed in, and no source URL in the public HTML or API. **Not checked:** a link preview in WhatsApp, and the admin hint in a browser (type-checked only).
+
+## 2026-12-24 — PekanClip: the Privacy Policy says what Google asks (item 203, ADR-148 Y13, Y14)
+
+Google Cloud `pekangame-clippers`: `youtube.readonly` added and logo v2.1 saved, then **Verify branding** refused with one finding: the Privacy Policy "does not have sufficient content". The page was reachable (817 words, no block), so the text was the gap. Against Google's list (support.google.com/cloud/answer/13806988, 13464321) and YouTube's Developer Policies §III.A, it lacked how data is protected, the Limited Use statement, and cookies and device storage.
+
+Added in ms/id/en, each checked against the code: a Limited Use paragraph in section 3, "How we protect it" (HTTPS; platform tokens and bank details encrypted; password hashed), "Cookies and browser storage", and where to complain with YouTube data deleted within 7 days of a request. It takes effect only when released; the branding check is run again after that. Google's finding names no missing part, so a pass is not certain.
+

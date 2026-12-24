@@ -74,6 +74,33 @@ class ClipperSiteApiTest extends TestCase
         $this->assertArrayNotHasKey('your_clips', $cards[0]);
     }
 
+    /** P1–P3: anyone reads every listed campaign and its brief; the source links need a sign-in. */
+    public function test_the_public_campaign_pages_need_no_sign_in_and_hold_the_source_links_back(): void
+    {
+        foreach (range(1, 5) as $i) {
+            $this->openCampaign();
+        }
+        $ended = $this->openCampaign();
+        $ended->forceFill(['ended_at' => now()->subDays(2)])->save();
+        $closed = $this->openCampaign(['is_open' => false]);
+
+        $ids = array_column($this->getJson('/api/clipper/browse-campaigns')->assertOk()->json('campaigns'), 'id');
+        $this->assertCount(6, $ids);
+        $this->assertNotContains($ended->id, $ids);
+        $this->assertNotContains($closed->id, $ids);
+
+        $shown = $this->getJson("/api/clipper/browse-campaigns/{$this->campaign->id}")->assertOk()
+            ->assertJsonPath('campaign.brief', 'Cut it.')->assertJsonPath('campaign.source_count', 1)->json('campaign');
+        $this->assertSame([
+            'id', 'title', 'kol_name', 'cover_image_url', 'hashtags', 'platforms', 'rate_per_1k_sen', 'min_views', 'max_per_clip_sen',
+            'budget_sen', 'budget_left_sen', 'budget_used_percent', 'status', 'brief', 'must_include', 'source_count',
+        ], array_keys($shown));
+
+        $this->getJson("/api/clipper/browse-campaigns/{$ended->id}")->assertNotFound();
+        $this->getJson("/api/clipper/browse-campaigns/{$closed->id}")->assertNotFound();
+        $this->getJson('/api/clipper/browse-campaigns/999999')->assertNotFound();
+    }
+
     public function test_a_campaign_page_shows_the_brief_and_only_this_clippers_clips(): void
     {
         $mine = $this->earningClip(6_000);
@@ -111,6 +138,8 @@ class ClipperSiteApiTest extends TestCase
         $ticket = app(ClipperPayoutService::class)->openMonthly($this->clipper->refresh());
         $this->assertSame(8_000, $ticket->amount);
         $this->assertSame([2_000, 0, 8_000, 0], array_values(array_intersect_key($ladder(), array_flip(['in_review_sen', 'ready_sen', 'in_payout_sen', 'paid_sen']))));
+        // "Of which still counting" is part of Ready: money already in a ticket is not in it.
+        $this->assertSame(0, $ladder()['still_counting_sen']);
 
         // Approved: debited, still In payout; Ready stays 0.
         $admin = AdminUser::factory()->superAdmin()->create();
