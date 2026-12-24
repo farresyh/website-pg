@@ -1,6 +1,6 @@
 # ADR-037: Staging/production git branch model + staging environment infra
 
-> **Standing (2026-12-06):** In force for the branch model (feature branches off `staging`, PRs into `staging`, `staging`→`main` releases), enforced by one GitHub ruleset since the 2026-10-22 addendum. The separate staging environment was deferred by the 2026-09-01 addendum: there is no staging server; a PR's Vercel Preview and CI stand in. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-25):** In force for the branch model (feature branches off `staging`, PRs into `staging`, `staging`→`main` releases), enforced by one GitHub ruleset since the 2026-10-22 addendum. The separate staging environment was deferred by the 2026-09-01 addendum: there is no staging server; a PR's Vercel Preview and CI stand in. Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted — grilled 2026-08-25. **Branch model (decisions 1-3, 12, 13) is built and in live use**, confirmed 2026-08-26: `AGENTS.md`'s Branch Workflow section exists, and the same session cut `fix/voucher-path-a-idempotency-guard` off `staging`, merged PR #1 into `staging` via a real `--no-ff` merge commit (`git log --pretty=format:"%H %P"` confirmed two parents), then cut `feature/voucher-merge` off a freshly-pulled `staging` for the next piece of work — the model working end-to-end for real, not just documented. **Decisions 4-11 (the actual staging deploy pipeline, shared-droplet Compose stack, `staging.<domain>` subdomain, CI `push:staging` trigger) remain unbuilt** — only decision 6's port-parameterization prerequisite has shipped so far (see Consequence to track below).
 
@@ -47,3 +47,14 @@ A targeted, read-only scan of the current codebase (grep for hardcoded domains, 
 3. **`ci.yml` drops `pull_request.paths-ignore`.** That filter existed only to save private-repo minutes (ADR-066's 2026-09-07 note). With required checks in place, it would leave every docs-only PR waiting on checks that never report.
 
 **Consequence to track.** A docs-only PR now waits for the full CI run, about 15 minutes, set by `backend-concurrency`. If the repo ever goes private again, decisions 2 and 3 have to be revisited together. Reinstating the filter would wedge docs PRs, and a private repo's rulesets need a paid plan.
+
+### 2026-12-25 addendum — a docs-only PR skips the test jobs; `playwright` gates the deploy
+
+**Found.** Since 1 December, 86 of 231 PRs into `staging` changed docs only and waited for the full CI. No test reads `docs/`. And `docs-check` failed on `main` after every release, because it compared the PRD with the release that had just happened.
+
+**Decision.**
+1. **A `changes` job decides; the test jobs carry `if:`.** Docs means `docs/**`, `AGENTS.md` and `CLAUDE.md`, nothing else. This replaces the 2026-10-22 consequence (a docs PR waits for the full run) without bringing `paths-ignore` back: a skipped job reports success to the ruleset, a workflow that never starts reports nothing.
+2. **It fails open.** Only an exact `true` skips the tests. A push to `main` never skips.
+3. **No skipping per app.** The admin, portal, storefront and docs site share generated files and the backend's API, so "only `admin/` changed" does not prove the rest is safe.
+4. **A check may depend only on what the PR contains, never on when it runs.** The two that depended on the last release are removed. `docs-check` stays out of the ruleset and the deploy gate: a docs slip must not hold a money hotfix. Merging still waits for it by procedure (CI green).
+5. **`playwright` joins the deploy job's `needs:`**, reversing ADR-020 decision 9 on this point. It has the record (102 of 102) and costs no waiting. It is the only test that drives checkout in a browser, which the refactor (PRD §16 item 237) needs. It is not in the ruleset yet, so a PR can still merge with it red; decision 2 of 2026-10-22 said the two lists match, and they do again once the founder approves that setting.
