@@ -1384,7 +1384,7 @@ before building.
      - [ ] one real clip through campaign 16 on production: a public TikTok submit, then its first 12-hour view check. Everything else was rehearsed 2026-12-24 (build-log), but only with the fake platform
      - [ ] TikTok's review of the new app icon (logo v2.1), submitted by the founder 2026-12-24; the approval was for the old "PC" icon. If TikTok asks, record the demo video again: it shows the old logo
      - [x] the landing's hero plays the founder's landscape launch video (H2), on request, not by itself
-     - [ ] proposed, not approved: a waiting count on the panel's Review menu; today nobody is told that a clip waits or is held
+     - [x] how many clips wait for review, on the PekanClip panel's Review menu and in the Dashboard's "need action" strip (founder, 2026-12-25)
      - [ ] an "accept the new Terms" step for existing clippers, before the Terms next change with clippers on board
      - [ ] optional: the founder buys `pekanclip.com`; a Cloudflare 301 to `clippers.pekangame.com`
 

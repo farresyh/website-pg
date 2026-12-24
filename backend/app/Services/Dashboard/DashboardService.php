@@ -3,6 +3,7 @@
 namespace App\Services\Dashboard;
 
 use App\Models\BackupRun;
+use App\Models\Clip;
 use App\Models\LedgerEntry;
 use App\Models\Order;
 use App\Models\PaymentMethod;
@@ -302,6 +303,8 @@ final class DashboardService
         $amber = [
             'withdrawals_to_process' => Withdrawal::query()->whereIn('status', [WithdrawalStatus::Pending, WithdrawalStatus::Approved])->count(),
             'price_changes_pending' => PendingPriceChange::query()->where('status', 'pending')->count(),
+            // ADR-148 decision 30: a waiting clip is left out of the payout, and a held one earns nothing.
+            'clips_to_review' => Clip::query()->awaitingReview()->count(),
             'whatsapp_links_pending' => WhatsAppPendingLink::query()->count(),
             'backup_failed' => (int) $backupFailed,
             'customer_whatsapp_disconnected' => (int) ($openWaCsSession !== null && $openWaCsSession['status'] !== 'connected'),

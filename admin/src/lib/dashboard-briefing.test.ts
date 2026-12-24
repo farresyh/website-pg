@@ -44,3 +44,13 @@ test("supplier group items point at the screen that fixes them (ADR-125)", () =>
   });
   assert.equal(describeAttention({ key: "manual_supplier_without_group", level: "amber", count: 1, subject: null }).text, "1 active supplier with no WhatsApp group");
 });
+
+test("clips waiting for review open the PekanClip review queue (ADR-148)", () => {
+  assert.deepEqual(describeAttention({ key: "clips_to_review", level: "amber", count: 3, subject: null }), {
+    badge: "PekanClip",
+    tone: "warning",
+    text: "3 clips to review",
+    href: "/pekanclip",
+  });
+  assert.equal(describeAttention({ key: "clips_to_review", level: "amber", count: 1, subject: null }).text, "1 clip to review");
+});
