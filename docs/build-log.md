@@ -5112,3 +5112,7 @@ Google Cloud `pekangame-clippers`: `youtube.readonly` added and logo v2.1 saved,
 
 Added in ms/id/en, each checked against the code: a Limited Use paragraph in section 3, "How we protect it" (HTTPS; platform tokens and bank details encrypted; password hashed), "Cookies and browser storage", and where to complain with YouTube data deleted within 7 days of a request. It takes effect only when released; the branding check is run again after that. Google's finding names no missing part, so a pass is not certain.
 
+**Released 2026-12-24 23:56 in #1192, no migration.** On production: `/campaigns` and the briefs of campaigns 16 and 13 answer 200 signed out, without a source URL. Google's branding check, run again after the release, passed.
+
+**2026-12-25, YouTube demo, part 1 (Y12, Y13).** Recorded on production with the founder's test clipper: Google sign-in, @pekangame connected through the full consent screen (client ID, unverified-app screen, "View your YouTube account"), a Short submitted to campaign 13 and accepted (clip 2, in review). Campaign 13 is closed again; its clip keeps counting. A first Google sign-in with a partner's email was refused, as S1 intends. Still open: the first view check (due from 12:30 MYT on 25 December), a short part 2 showing it, then Google's verification and YouTube's audit.
+
