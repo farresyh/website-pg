@@ -149,6 +149,38 @@ class ClipReviewTest extends TestCase
             && str_contains($r['html'], 'https://clippers.example.test/clips'));
     }
 
+    /** Y26: a missing label is asked for once, before anyone rejects; the clip stays in review and keeps its money. */
+    public function test_an_admin_asks_the_clipper_to_fix_the_label_once(): void
+    {
+        Http::fake(['*' => Http::response(['success' => true])]);
+        $clip = $this->queuedClip('ms');
+        $this->postJson("/api/clips/{$clip->id}/ask-label")->assertUnauthorized();
+
+        $this->actingAsAdmin();
+        $this->getJson('/api/clips/review-queue')->assertJsonPath('data.0.label_asked_at', null);
+        $this->postJson("/api/clips/{$clip->id}/ask-label")->assertOk();
+
+        Http::assertSent(fn (HttpRequest $r) => str_contains($r->url(), 'api.resend.com')
+            && $r['subject'] === 'Sila hidupkan label pada klip anda'
+            && str_contains($r['html'], 'Disclose commercial content')
+            && str_contains($r['html'], 'https://clippers.example.test/clips'));
+        $clip->refresh();
+        $this->assertSame(ClipStatus::Tracking, $clip->status);
+        $this->assertNull($clip->openReview->decided_at);
+        $this->assertNotNull($this->getJson('/api/clips/review-queue')->json('data.0.label_asked_at'));
+
+        $this->postJson("/api/clips/{$clip->id}/ask-label")->assertStatus(422)->assertJsonPath('reason', 'label_already_asked');
+        Http::assertSentCount(1);
+
+        // First clips alone would say "first_clips"; the thing to fix wins (Y24).
+        $this->actingAsClipper($clip->clipper);
+        $this->getJson('/api/clipper/clips')->assertJsonPath('data.0.status', 'in_review')->assertJsonPath('data.0.review_note', 'disclosure');
+
+        $this->actingAsAdmin();
+        $this->postJson("/api/clips/{$clip->id}/review", ['decision' => 'approve', 'disclosure_label_seen' => true])->assertOk();
+        $this->postJson("/api/clips/{$clip->id}/ask-label")->assertStatus(422)->assertJsonPath('reason', 'no_open_review');
+    }
+
     public function test_the_review_numbers_are_panel_settings_for_a_super_admin(): void
     {
         Sanctum::actingAs(AdminUser::factory()->superAdmin()->create());

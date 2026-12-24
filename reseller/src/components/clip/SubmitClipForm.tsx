@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ClipLimits } from "@/components/clip/blocks";
+import { ClipLimits, DISCLOSURE_HELP, DisclosureFix } from "@/components/clip/blocks";
 import { useClip } from "@/components/clip/ClipLocale";
 import { Badge, Button, ButtonLink, Card, Eyebrow, Mono, rm } from "@/components/clip/kit";
 import { ClipApiError, submitClip, type CampaignDetail, type ClipRowData, type ClipRules } from "@/lib/clip/api";
@@ -51,7 +51,7 @@ export function SubmitClipForm({
       onSubmitted(clip);
     } catch (err) {
       const code = err instanceof ClipApiError ? (err.reason ?? "") : "network";
-      const known = (s.errors as Record<string, string>)[code];
+      const known = (s.errors as Record<string, string>)[code === "not_a_link" && !tikTokOnly ? "not_a_link_any" : code];
       const detail = code === "hashtag_missing" && err instanceof Error ? (err.message.match(/#[\p{L}\p{N}_]+/gu) ?? []).join(" ") : "";
       setError({ code, message: known ? fill(known, { detail: detail || tags }) : err instanceof ClipApiError ? err.message : t.common.networkError });
       setState("idle");
@@ -72,8 +72,9 @@ export function SubmitClipForm({
         <h2 className="font-pc-display text-2xl font-semibold">{s.doneTitle}</h2>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Badge kind={review ? "in_review" : "counting"}>{t.site.clip[review ? "in_review" : "counting"]}</Badge>
-          <span className="text-sm text-pc-muted">{review ? fill(s.doneReview, { n: rules?.first_clips_reviewed ?? 3 }) : s.doneCounting}</span>
+          <span className="text-sm text-pc-muted">{!review ? s.doneCounting : done.review_note === "first_clips" ? fill(s.doneReview, { n: rules?.first_clips_reviewed ?? 3 }) : s.doneInReview}</span>
         </div>
+        {done.review_note === "disclosure" && <DisclosureFix platform={done.platform} className="mt-3 rounded-[6px] border-2 border-pc-ink bg-pc-low p-3 text-sm" />}
         <Eyebrow className="mt-5">{s.next}</Eyebrow>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
           <li>{fill(s.next1, { days: rules?.tracking_days ?? 30 })}</li>
@@ -99,9 +100,10 @@ export function SubmitClipForm({
 
   const tickLabels = [
     platform === "youtube" ? s.tickYouTube : platform === "tiktok" || tikTokOnly ? s.tickTikTok : `${s.tickTikTok} / ${s.tickYouTube}`,
-    fill(s.tickHashtag, { tags }),
+    fill(platform === "youtube" ? s.tickHashtagYouTube : s.tickHashtag, { tags }),
     s.tickOwn,
   ];
+  const whyDisclose = (["tiktok", "youtube"] as const).filter((p) => (platform ? p === platform : p === "tiktok" || !tikTokOnly));
 
   return (
     <Card className="p-5 md:p-6">
@@ -117,15 +119,26 @@ export function SubmitClipForm({
             <Eyebrow>{s.tickAll}</Eyebrow>
           </legend>
           {tickLabels.map((label, i) => (
-            <label key={i} className="mt-2 flex items-start gap-3 text-sm">
-              <input
-                type="checkbox"
-                className="mt-0.5 size-5 shrink-0 accent-pc-primary"
-                checked={ticks[i]}
-                onChange={(e) => setTicks((v) => v.map((x, j) => (j === i ? e.target.checked : x)))}
-              />
-              <span>{label}</span>
-            </label>
+            <div key={i}>
+              <label className="mt-2 flex items-start gap-3 text-sm">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 size-5 shrink-0 accent-pc-primary"
+                  checked={ticks[i]}
+                  onChange={(e) => setTicks((v) => v.map((x, j) => (j === i ? e.target.checked : x)))}
+                />
+                <span>{label}</span>
+              </label>
+              {i === 0 &&
+                whyDisclose.map((p) => (
+                  <p key={p} className="mt-1 pl-8 text-xs text-pc-muted">
+                    {p === "tiktok" ? s.whyTikTok : s.whyYouTube}{" "}
+                    <a href={DISCLOSURE_HELP[p]} target="_blank" rel="noopener noreferrer" className="font-semibold text-pc-primary underline">
+                      {p === "tiktok" ? s.readTikTok : s.readYouTube} ↗
+                    </a>
+                  </p>
+                ))}
+            </div>
           ))}
         </fieldset>
         <label className="mt-4 block">

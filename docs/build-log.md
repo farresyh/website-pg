@@ -5009,3 +5009,67 @@ On a throwaway copy (the E2E boot script, fake TikTok, sample data), through the
 - **Open:** nobody is told when a clip waits for review or is held (the panel has no count, no alert is sent), and a held clip earns nothing until a super admin approves it.
 - **Prod, read-only:** payout envelope Marketing Budget, TikTok, Google and Turnstile keys set, the four hourly clip jobs and the daily payout opener scheduled, no failed clip job.
 - **Live bug until the release:** production `/pekanclip/clips` shows "This page couldn't load". The released table calls `toLocaleString()` on a null view count; #1177 already fixes it (opened in Chromium with such a clip: the row shows "—").
+
+## 2026-12-24 — Release #1179: PekanClip opens (item 203)
+
+`staging`→`main` at the founder's ask; merge `959f3fac`. Ships #1175, #1176, #1177, #1178 and docs #1174. Every check on the release PR passed; on `main` every deploy-gating job and `deploy` passed, and `docs-check` failed only on §14 naming #1173, which this entry's PR fixes.
+
+Prod checks (read-only): the box serves release `86633361` at `959f3fa`; migration `2026_12_29_100000_add_clip_minimum_views_and_cap` ran (batch 119), its columns exist and the Malaysian payout minimum reads RM20; Horizon runs; no failed job since 2026-12-19. The clippers status API gives Terms v3, RM1, 5,000 views, RM100. In Chromium: `/`, `/signup`, `/login`, `/terms` load, sign-up step 2 shows its fields and the Turnstile box (nothing was submitted).
+
+**Open after release.** Nobody has completed a sign-up or a TikTok connect on production in these checks. The admin Clips page needs a signed-in look. No campaign has the KOL OK and clip terms yet.
+
+## 2026-12-24 — PekanClip sign-up: a birth-date picker in our own style (item 203)
+
+The founder found the browser's date popup dated. The field now uses PrimeReact's `DatePicker` (`reseller/src/components/clip/DobPicker.tsx`): it opens on the years, then month, then day; it can also be typed as DD/MM/YYYY; months and weekdays follow the page's language; dates under 18 years ago cannot be picked (the server still decides).
+
+Gotchas in PrimeReact 11.1:
+- It works out the week's offset once at mount, so a language set later put dates under the wrong weekday. The picker is remounted when the language changes.
+- With open-on-focus, Escape returns the focus to the field and reopens the popup. It opens on a click instead.
+- `LocaleProvider` sets the global language during render, which React warns about; the language is set in an effect.
+
+Checked in Chromium (desktop and phone size, ms/id/en): pick, type, Escape, outside click, weekday of four months per language.
+
+## 2026-12-24 — PekanClip: new TikTok app icon submitted; status audit of the docs (item 203)
+
+- **TikTok:** the founder submitted a revision of PekanGame Clippers (App ID 7711415671317415957) with the logo v2.1 icon (1024 px PNG); the other fields shown on the draft match the approved submission. TikTok's docs: a change to a Live app needs review, and the draft does not touch the live configuration.
+- **First real connect on production:** clipper 2 (the founder) signed up and connected TikTok with the Production credentials, 2026-12-24 05:39 MYT.
+- **Docs corrected against prod:** PRD §14, §15 and item 203 still said sign-up was blocked, "not launched" and RM2/RM200; ADR-148's header still had App Review and the consent open. H1 and H2 record the date picker and the launch video.
+
+## 2026-12-24 — Touch 'n Go back on Curlec; CHIP's DuitNow QR checked (items 232, 225)
+
+- **Switch (founder, in the panel, 05:15 MYT):** `tng_b` on, `tng_f` off. Fiuu holds 71 paid orders of 2026-12-19 to 23, RM2,644.14, none settled past its T+2 term.
+- **Curlec's payouts, read on prod:** six settlements recorded with arrival dates 2026-12-15 to 22, one per working day, each about two working days after its payments (2026-12-22's RM5,272.99 covers the busy 18 December). No delay after the banks' RM10,000 cap of 2026-12-19.
+- **Item 225:** CHIP's documented API returns no QR data; the founder keeps CHIP's page and the item is closed. Why, and the options not taken: ADR-022 2026-12-24 addendum.
+
+## 2026-12-24 — PekanClip YouTube, build step 3: connect a channel, read Shorts, test clippers only (item 203)
+
+ADR-148 2026-12-24 step 3 addendum (Y15–Y20) holds the why.
+
+- **Backend:** `YouTubeApi` and `YouTubeClipPlatform` behind the two clip seams; `PlatformGrantRevoker`; the "refused token, refresh once, then reconnect" rule moved from TikTok's provider into `PlatformTokenStore::withToken()`, shared by both. Migration `2026_12_29_100001_add_youtube_switch_and_test_clippers` (`platform_settings.clip_youtube_open`, `clippers.is_test`, both false).
+- **Panel:** Settings has the YouTube Shorts switch; Clippers has "Mark as test" (super admin).
+- **Site:** the Accounts page connects either platform; YouTube still says "coming soon" to a clipper it is not open to. The connect errors no longer name TikTok.
+- **Caught on the way:** once the driver was set on prod, a new campaign would have ticked YouTube by default while only test clippers could submit (the trap fixed for TikTok the same day); the default now follows the switch.
+
+12 new tests, written first. Backend suite 5,219 passed (without `test_store_rejects_a_file_over_the_dimension_limit`, which runs out of memory locally); clip concurrency suite passed on MySQL; admin and portal type-check, lint, tests and builds passed. **Not checked:** the new screens in a browser, and anything against Google's real API.
+
+## 2026-12-24 — PekanClip YouTube, build step 4: the 3-minute limit and the Disclosure flag (item 203)
+
+- **Submit:** a YouTube video over 3 minutes, or a live stream (no length yet), is refused with `video_too_long`, in ms/id/en. TikTok, which gives no length here, is unchanged.
+- **Disclosure:** when YouTube says the paid promotion box is off, at submit or at a 12-hour check, the clip goes to the review queue once as "Paid promotion box off". ADR-148 step 4 addendum (Y21, Y22).
+- **Merged to staging the same day:** #1182, #1183, #1184.
+
+Three new tests, written first. **Not checked:** the panel's new label in a browser, and Google's real API.
+
+## 2026-12-24 — PekanClip YouTube, build step 5: the copy, and why a clip is in review (item 203)
+
+- **Submit form:** each platform's own reason for the disclosure setting sits under the tick, with a link to its page; a YouTube link asks for the hashtag in the title or description.
+- **Review:** `review_note` (`disclosure`, `first_clips` or null) on every clip row. The clipper is told when YouTube's paid promotion box is off and how to tick it. Before, every clip in review said "your first 3 clips are always checked", whatever the reason.
+- **Privacy Policy (ms/id/en):** section 3 names Google OAuth, `youtube.readonly`, every field read, the like and comment counts, deletion, and `myaccount.google.com/permissions`. The Accounts page links it too once YouTube is open to the clipper.
+- **My clips:** a platform filter once a clipper has clips on both platforms.
+- **Merged to staging the same day:** #1185.
+
+ADR-148 step 5 addendum (Y23–Y25) holds the why. **Not checked:** the screens in a browser.
+
+## 2026-12-24 — PekanClip: reviewers ask for a missing label instead of rejecting (item 203)
+
+A rejection is final, so a clipper who forgot the disclosure setting lost the video. The review queue has "Ask to fix label" (`POST /api/clips/{clip}/ask-label`): one email per review in ms/id/en, the same note on My clips, and a "Label asked" tag for the reviewer. The clip stays in review. Migration `2026_12_29_100002_add_label_asked_at_to_clip_reviews`. ADR-148 Y26. **Not checked:** the screens in a browser, and a real email.

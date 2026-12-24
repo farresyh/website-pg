@@ -446,6 +446,14 @@ return [
         'redirect_uri' => env('GOOGLE_REDIRECT_URI'),
     ],
 
+    // ADR-148 Y2: connecting a YouTube channel, on the same Google client as sign-in (one project
+    // for both of Google's reviews). Its redirect URI is registered on that client too.
+    'youtube' => [
+        'client_id' => env('GOOGLE_CLIENT_ID'),
+        'client_secret' => env('GOOGLE_CLIENT_SECRET'),
+        'redirect_uri' => env('YOUTUBE_REDIRECT_URI'),
+    ],
+
     // ADR-133: the public reseller application (`/apply`, `/onboard/{token}`), served by the
     // portal app on its own host. Links in the applicant emails point here.
     'onboarding' => [

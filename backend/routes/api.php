@@ -1038,6 +1038,8 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
         Route::patch('/settings', [PekanClipController::class, 'updateSettings']);
         Route::post('/clippers/{clipper}/suspend', [PekanClipController::class, 'suspend']);
         Route::post('/clippers/{clipper}/reactivate', [PekanClipController::class, 'reactivate']);
+        // Y10: a test clipper reaches YouTube before it opens.
+        Route::post('/clippers/{clipper}/test', [PekanClipController::class, 'markTest']);
         // ADR-148 2026-12-06 addendum: close on the clipper's request (Terms §9).
         Route::post('/clippers/{clipper}/close', [PekanClipController::class, 'close']);
         // Decision 34, S12, K7, K8: restore an unavailable clip; spot-check any live clip.
@@ -1049,6 +1051,7 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
     Route::middleware('admin.role:super_admin,admin')->group(function () {
         Route::get('/clips/review-queue', [ClipReviewController::class, 'queue']);
         Route::post('/clips/{clip}/review', [ClipReviewController::class, 'decide']);
+        Route::post('/clips/{clip}/ask-label', [ClipReviewController::class, 'askLabel']);
         Route::get('/clip-reviews/{review}/screenshot', [ClipReviewController::class, 'screenshot']);
     });
 

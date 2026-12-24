@@ -8,6 +8,7 @@ use App\Http\Requests\Clipper\ClipperConnectStartRequest;
 use App\Models\ClipperPlatformAccount;
 use App\Services\Clip\ClipperPlatformAccountService;
 use App\Services\Clip\ClipRefused;
+use App\Services\Clip\ClipTermsService;
 use App\Services\Clip\Platform\ClipPlatformOAuth;
 use App\Services\Clip\Platform\ClipPlatformRegistry;
 use App\Services\Clipper\OAuth\ClipperOAuthService;
@@ -43,18 +44,20 @@ class ClipperAccountsController extends Controller
                     'connected_at' => $a->connected_at?->toIso8601String(),
                     'needs_reconnect' => $a->reauth_required_at !== null,
                 ]),
+            // Y10: the platforms this clipper may connect now.
+            'platforms' => array_values(array_filter(ClipTermsService::PLATFORMS, fn (string $p) => $this->platforms->isOpen($p, $clipper))),
             'max_per_platform' => ClipperPlatformAccountService::MAX_PER_PLATFORM,
         ]);
     }
 
     public function connect(ClipperConnectStartRequest $request, string $platform): JsonResponse
     {
-        return response()->json(['url' => $this->oauth->startConnect($request->user()->clipperOwner(), $platform, $this->oauthFor($platform), $request->validated('nonce'))]);
+        return response()->json(['url' => $this->oauth->startConnect($request->user()->clipperOwner(), $platform, $this->oauthFor($request, $platform), $request->validated('nonce'))]);
     }
 
     public function finish(ClipperConnectFinishRequest $request, string $platform): JsonResponse
     {
-        $this->oauth->finishConnect($request->user()->clipperOwner(), $platform, $this->oauthFor($platform), $request->validated('code'), $request->validated('nonce'));
+        $this->oauth->finishConnect($request->user()->clipperOwner(), $platform, $this->oauthFor($request, $platform), $request->validated('code'), $request->validated('nonce'));
 
         return response()->json(['connected' => $platform]);
     }
@@ -75,10 +78,10 @@ class ClipperAccountsController extends Controller
         return response()->json(['message' => 'Disconnected.']);
     }
 
-    /** Open only where the platform's provider is configured (TikTok: Sandbox locally, production after App Review, C1). */
-    private function oauthFor(string $platform): ClipPlatformOAuth
+    /** Open only where the platform's provider is configured (C1) and open to this clipper (Y10). */
+    private function oauthFor(Request $request, string $platform): ClipPlatformOAuth
     {
-        return $this->platforms->oauth($platform)
+        return ($this->platforms->isOpen($platform, $request->user()->clipperOwner()) ? $this->platforms->oauth($platform) : null)
             ?? throw new ClipRefused('platform_unavailable', 'This platform is not open for clips yet.');
     }
 }

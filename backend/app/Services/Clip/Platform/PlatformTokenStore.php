@@ -27,7 +27,42 @@ final class PlatformTokenStore
     /** Refresh a little before the platform's expiry rather than fail a call on it. */
     private const EARLY_SECONDS = 300;
 
-    public function __construct(private readonly ClipPlatformRegistry $platforms) {}
+    public function __construct(
+        private readonly ClipPlatformRegistry $platforms,
+        private readonly PlatformGrantRevoker $grants,
+    ) {}
+
+    /**
+     * M2: one call with the account's token. A refused token is retried once with a refreshed one;
+     * refused again, the account needs a reconnect and this throws, so a token problem never looks
+     * like an empty answer. A call the platform answered proves the access (Y4).
+     *
+     * @template T
+     *
+     * @param  callable(string): T  $call
+     * @return T
+     *
+     * @throws ClipAccountNeedsReconnect
+     * @throws ClipPlatformUnavailable
+     */
+    public function withToken(ClipperPlatformAccount $account, callable $call): mixed
+    {
+        $token = $this->accessToken($account);
+        try {
+            $answer = $call($token);
+        } catch (ClipPlatformRefused) {
+            try {
+                $answer = $call($this->accessToken($account, rejected: $token));
+            } catch (ClipPlatformRefused $e) {
+                $this->requireReauth($account, $e->getMessage());
+
+                throw new ClipAccountNeedsReconnect("{$account->platform} refused a fresh access token.");
+            }
+        }
+        $this->markChecked($account);
+
+        return $answer;
+    }
 
     /**
      * @param  string|null  $rejected  an access token the platform just refused: refresh unless
@@ -63,7 +98,7 @@ final class PlatformTokenStore
 
                     throw new ClipAccountNeedsReconnect("{$account->platform} refused the refresh token.");
                 }
-                $this->store($account, $tokens, $oauth);
+                $this->store($account, $tokens);
 
                 return $tokens->accessToken;
             });
@@ -102,7 +137,7 @@ final class PlatformTokenStore
                     return 'failed';
                 }
                 try {
-                    $this->store($account, $tokens, $oauth);
+                    $this->store($account, $tokens);
                 } catch (ClipAccountNeedsReconnect) {
                     return 'skipped'; // disconnected while the platform answered
                 }
@@ -115,7 +150,7 @@ final class PlatformTokenStore
     }
 
     /** Y4: a call the platform answered with the account's token proves the access too. */
-    public function markChecked(ClipperPlatformAccount $account): void
+    private function markChecked(ClipperPlatformAccount $account): void
     {
         ClipperPlatformAccount::query()->whereKey($account->id)->whereNull('disconnected_at')->update(['access_checked_at' => now()]);
     }
@@ -125,7 +160,7 @@ final class PlatformTokenStore
      * disconnect that committed while the platform was answering wins, and the new token is
      * revoked rather than written back (security review 2026-12-06; Privacy §4: deleted at once).
      */
-    private function store(ClipperPlatformAccount $account, PlatformTokens $tokens, ClipPlatformOAuth $oauth): void
+    private function store(ClipperPlatformAccount $account, PlatformTokens $tokens): void
     {
         $stored = DB::transaction(function () use ($account, $tokens) {
             $locked = ClipperPlatformAccount::query()->lockForUpdate()->findOrFail($account->id);
@@ -138,7 +173,7 @@ final class PlatformTokenStore
         });
 
         if (! $stored) {
-            $oauth->revoke($tokens->accessToken);
+            $this->grants->revoke($account->clipper_id, $account->platform, $tokens->accessToken, $tokens->refreshToken);
 
             throw new ClipAccountNeedsReconnect("The {$account->platform} account was disconnected during a token refresh.");
         }

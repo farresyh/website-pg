@@ -9,10 +9,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Tag } from "@/components/ui/tag";
+import { notify } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api-client";
 import { useClientSession } from "@/hooks/useClientSession";
 import { PLATFORM_LABEL } from "@/lib/clip-terms";
-import { REASON_LABEL, likeRate, listClipQueue, type ClipQueuePage, type ClipQueueItem } from "@/lib/clips";
+import { REASON_LABEL, askClipLabel, likeRate, listClipQueue, type ClipQueuePage, type ClipQueueItem } from "@/lib/clips";
 import ClipReviewDialog from "@/components/clips/ClipReviewDialog";
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "—");
@@ -22,6 +23,7 @@ export default function ClipReviewPage() {
   const [page, setPage] = useState(1);
   const [queue, setQueue] = useState<ClipQueuePage | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [asking, setAsking] = useState<number | null>(null);
   const [open, setOpen] = useState<{ item: ClipQueueItem; decision: "approve" | "reject" } | null>(null);
 
   const load = useCallback(() => {
@@ -37,6 +39,19 @@ export default function ClipReviewPage() {
     if (session) void load();
   }, [session, load]);
 
+  async function askLabel(item: ClipQueueItem) {
+    setAsking(item.clip_id);
+    try {
+      await askClipLabel(item.clip_id);
+      notify.success("Clipper asked", `${item.clipper.display_name} is emailed how to turn the label on. The clip stays here.`);
+      await load();
+    } catch (err) {
+      notify.error("Not sent", err instanceof ApiError ? err.message : "Try again.");
+    } finally {
+      setAsking(null);
+    }
+  }
+
   return (
     <div>
       <div className="mb-6 flex items-center justify-between">
@@ -45,6 +60,7 @@ export default function ClipReviewPage() {
           <p className="mt-1 text-sm text-ink-muted">
             PekanClip clips waiting for a person. Open each clip on the platform, check the disclosure label, the brief, and
             whether likes and comments look normal for its views (very few likes, or a “Promoted” label, means bought views).
+            If only the disclosure label is missing, ask the clipper to turn it on: a rejection is final.
           </p>
         </div>
         <Button size="small" variant="outlined" onClick={() => void load()}>Refresh</Button>
@@ -67,6 +83,7 @@ export default function ClipReviewPage() {
                     <Tag key={r} severity="info">{REASON_LABEL[r]}</Tag>
                   ))}{" "}
                   {item.earlier_reviews > 0 && <Tag severity="secondary">Reviewed before</Tag>}{" "}
+                  {item.label_asked_at && <Tag severity="warn">Label asked {when(item.label_asked_at)}</Tag>}{" "}
                   {item.status === "held" && <Tag severity="warn">Held: earns nothing until approved</Tag>}
                   {item.status === "unavailable" && <Tag severity="secondary">Unavailable: approving does not restore it</Tag>}
                   {item.status === "rejected" && <Tag severity="danger">Rejected</Tag>}
@@ -91,6 +108,9 @@ export default function ClipReviewPage() {
                 {/* B5: clearing a hold credits money, so only a super admin approves a held clip. */}
                 {(item.status !== "held" || session?.role === "super_admin") && (
                   <Button size="small" onClick={() => setOpen({ item, decision: "approve" })}>Approve</Button>
+                )}
+                {!item.label_asked_at && (item.status === "in_review" || item.status === "held") && (
+                  <Button size="small" variant="outlined" disabled={asking !== null} onClick={() => void askLabel(item)}>Ask to fix label</Button>
                 )}
                 <Button size="small" variant="outlined" severity="danger" onClick={() => setOpen({ item, decision: "reject" })}>Reject</Button>
               </div>

@@ -4,6 +4,7 @@ namespace Tests\Feature\Clip;
 
 use App\Models\Clipper;
 use App\Models\ClipperPlatformAccount;
+use App\Models\PlatformSettings;
 use App\Services\Clip\ClipFingerprint;
 use App\Services\Clip\ClipperPlatformAccountService;
 use App\Services\Clip\Platform\ClipAccountNeedsReconnect;
@@ -39,6 +40,7 @@ class PlatformConnectSeamTest extends TestCase
         config(['services.clippers.url' => 'https://clippers.test']);
         $this->oauth = FakeClipOAuth::install('youtube');
         $this->clipper = $this->clipper();
+        PlatformSettings::current()->update(['clip_youtube_open' => true]);
     }
 
     public function test_a_second_platform_connects_through_the_same_routes_and_callback(): void

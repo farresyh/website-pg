@@ -77,7 +77,7 @@ final class TikTokApi implements ClipPlatformOAuth
     }
 
     /** Best-effort (M8): a failure is logged, the local data is deleted regardless. */
-    public function revoke(string $accessToken): void
+    public function revoke(string $accessToken, ?string $refreshToken = null): void
     {
         try {
             Http::asForm()->timeout(10)->post(self::API.'/oauth/revoke/', [
@@ -88,6 +88,11 @@ final class TikTokApi implements ClipPlatformOAuth
         } catch (\Throwable $e) {
             Log::warning('TikTok token revoke failed', ['error' => $e->getMessage()]);
         }
+    }
+
+    public function revokeEndsEveryGrant(): bool
+    {
+        return false;
     }
 
     /** @return array{display_name: ?string, avatar_url: ?string} */

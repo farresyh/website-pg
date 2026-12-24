@@ -160,6 +160,7 @@ class ClipSubmissionTest extends TestCase
     {
         $campaign = $this->openCampaign();
         [, , $id] = $this->ready();
+        PlatformSettings::current()->update(['clip_youtube_open' => true]);
 
         $this->postJson('/api/clipper/clips', $this->form($campaign->id, 'https://youtu.be/abcdefghijk'))
             ->assertStatus(422)->assertJsonPath('reason', 'no_connected_account');

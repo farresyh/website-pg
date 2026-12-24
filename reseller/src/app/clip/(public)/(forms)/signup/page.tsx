@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { localizedPath } from "@/lib/clip/locale-path";
 import { useClip, writeLocaleCookie } from "@/components/clip/ClipLocale";
 import { Button, Card, Field, GoogleButton, INPUT, Notice, PhoneField } from "@/components/clip/kit";
+import { DobPicker } from "@/components/clip/DobPicker";
 import { DEFAULT_PHONE_COUNTRY } from "@/lib/phone";
 import TurnstileWidget, { turnstileConfigured } from "@/components/application/TurnstileWidget";
 import { ClipApiError, getSignupStatus, googleNonce, googleSession, pendingGoogleSignup, register, setPendingGoogleSignup, startGoogleSignIn, type GoogleSignup } from "@/lib/clip/api";
@@ -213,7 +214,7 @@ export default function ClipSignupPage() {
               />
             </Field>
             <Field label={t.signup.dob} hint={t.signup.dobHint} error={fieldError("date_of_birth")}>
-              <input className={INPUT} type="date" value={form.date_of_birth} onChange={(e) => set("date_of_birth", e.target.value)} required aria-invalid={Boolean(fieldError("date_of_birth"))} />
+              <DobPicker value={form.date_of_birth} onChange={(v) => set("date_of_birth", v)} locale={locale} label={t.signup.dob} invalid={Boolean(fieldError("date_of_birth"))} />
             </Field>
             <Field label={t.signup.country} error={fieldError("country")}>
               <select className={INPUT} value={form.country} onChange={(e) => set("country", e.target.value)} aria-label={t.signup.country}>

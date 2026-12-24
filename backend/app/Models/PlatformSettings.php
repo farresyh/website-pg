@@ -46,6 +46,7 @@ class PlatformSettings extends Model
         'company_address',
         'partner_applications_open',
         'clipper_signups_open',
+        'clip_youtube_open',
         'clip_review_first_n',
         'clip_review_sample_percent',
         'clip_review_earnings_sen',
@@ -111,6 +112,7 @@ class PlatformSettings extends Model
         'partner_applications_open' => 'boolean',
         'clipper_signups_open' => 'boolean',
         'clipper_launched_at' => 'datetime',
+        'clip_youtube_open' => 'boolean',
         'clip_review_first_n' => 'integer',
         'clip_review_sample_percent' => 'integer',
         'clip_review_earnings_sen' => 'integer',
@@ -205,6 +207,8 @@ class PlatformSettings extends Model
             'partner_applications_open' => false,
             // ADR-148 S6: PekanClip sign-ups stay closed until the founder opens them.
             'clipper_signups_open' => false,
+            // Y10: YouTube stays with test clippers until its two reviews pass.
+            'clip_youtube_open' => false,
             // ADR-148 decision 30 (a), (d): a clipper's first clips, then a sample, go to review.
             'clip_review_first_n' => 3,
             'clip_review_sample_percent' => 10,
