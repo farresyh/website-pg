@@ -81,7 +81,7 @@ export const id: Dictionary = {
       ["Apa yang boleh saya klip?", "Hanya video sumber yang diberikan kampanye, diedit oleh Anda, tanpa mengubah apa yang dikatakan kreator."],
     ],
     openEyebrow: "Dibuka sekarang",
-    openTitle: "Pilih kreator. Mulai potong.",
+    openTitle: "Pilih kreator. Mulai klip.",
     openEmpty: "Belum ada kampanye yang dibuka. Kampanye baru tampil di sini saat dibuka.",
     seeCampaigns: "Lihat kampanye terbuka",
     ctaTitle: "Siap untuk klip?",

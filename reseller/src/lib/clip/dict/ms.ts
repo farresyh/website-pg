@@ -81,7 +81,7 @@ export const ms: Dictionary = {
       ["Apa yang boleh saya clip?", "Hanya video sumber yang diberi oleh kempen, disunting oleh anda, tanpa mengubah apa yang dikatakan kreator."],
     ],
     openEyebrow: "Dibuka sekarang",
-    openTitle: "Pilih kreator. Mula potong.",
+    openTitle: "Pilih kreator. Mula klip.",
     openEmpty: "Tiada kempen dibuka sekarang. Kempen baharu disenaraikan di sini apabila dibuka.",
     seeCampaigns: "Lihat kempen dibuka",
     ctaTitle: "Sedia untuk clip?",
