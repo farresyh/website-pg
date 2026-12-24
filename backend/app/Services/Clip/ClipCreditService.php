@@ -67,10 +67,10 @@ final class ClipCreditService
      * `$comments` are risk signals only (TikTok's 2026-12-06 grant): kept on the snapshot for
      * the reviewer, never part of what is owed.
      */
-    public function applyCheck(int $clipId, ?int $views, ?bool $hashtagPresent, ?int $likes = null, ?int $comments = null): void
+    public function applyCheck(int $clipId, ?int $views, ?bool $hashtagPresent, ?int $likes = null, ?int $comments = null, ?bool $paidPromotion = null): void
     {
         $campaignId = self::campaignIdOf($clipId);
-        DB::transaction(function () use ($campaignId, $clipId, $views, $hashtagPresent, $likes, $comments) {
+        DB::transaction(function () use ($campaignId, $clipId, $views, $hashtagPresent, $likes, $comments, $paidPromotion) {
             [$terms, $clip] = $this->lock($campaignId, $clipId);
             if ($clip->status !== ClipStatus::Tracking || now()->gte($clip->tracking_ends_at)) {
                 return;
@@ -87,6 +87,10 @@ final class ClipCreditService
                 return;
             }
 
+            // Y7: a flag for a person, not a refusal; asked once, so an approved clip is not asked again.
+            if ($paidPromotion === false && ! ClipReviewQueue::everOpened($clip, ClipReviewReason::Disclosure)) {
+                ClipReviewQueue::open($clip, ClipReviewReason::Disclosure);
+            }
             if ($clip->counted_views > 0 && $views * 10 < $clip->counted_views * 9) {
                 ClipReviewQueue::open($clip, ClipReviewReason::Drop);
             }

@@ -9,7 +9,9 @@ use App\Models\Clipper;
 use App\Models\ClipperPlatformAccount;
 use App\Models\PlatformSettings;
 use App\Services\Clip\ClipperPlatformAccountService;
+use App\Services\Clip\ClipReviewService;
 use App\Services\Clip\ClipTermsService;
+use App\Services\Clip\ClipTrackingService;
 use App\Services\Clip\Platform\ClipPlatformUnavailable;
 use App\Services\Clip\Platform\PlatformTokenStore;
 use App\Services\Clip\Platform\YouTube\YouTubeClipPlatform;
@@ -79,6 +81,8 @@ class YouTubeClipPlatformTest extends TestCase
             'id' => $id,
             'snippet' => ['channelId' => 'UC-aina', 'title' => 'Clutch', 'description' => 'gg #PekanGame', 'publishedAt' => '2026-12-24T05:00:00Z'],
             'status' => ['privacyStatus' => 'public'],
+            'contentDetails' => ['duration' => 'PT45S'],
+            'paidProductPlacementDetails' => ['hasPaidProductPlacement' => true],
             'statistics' => ['viewCount' => (string) $views, 'likeCount' => '7', 'commentCount' => '2'],
         ], $over);
     }
@@ -193,7 +197,7 @@ class YouTubeClipPlatformTest extends TestCase
         $this->assertCount(60, $stats);
         $this->assertSame([1200, "Clutch\ngg #PekanGame", 7, 2], [$stats['video1']->views, $stats['video1']->caption, $stats['video1']->likes, $stats['video1']->comments]);
         Http::assertSentCount(2);
-        Http::assertSent(fn (Request $r) => $r->hasHeader('Authorization', 'Bearer access-1') && $r['part'] === 'snippet,statistics,status');
+        Http::assertSent(fn (Request $r) => $r->hasHeader('Authorization', 'Bearer access-1') && $r['part'] === 'snippet,statistics,status,contentDetails,paidProductPlacementDetails');
         $this->assertNotNull($account->refresh()->access_checked_at);
     }
 
@@ -258,6 +262,80 @@ class YouTubeClipPlatformTest extends TestCase
             ->push(['error' => 'invalid_client'], 401)]);
 
         $this->assertSame(['gone', 'failed', 'failed'], array_map(fn () => app(PlatformTokenStore::class)->check($account), range(1, 3)));
+    }
+
+    /** Y5: at most 3 minutes; a live stream reads as P0D and is not a Short either. */
+    public function test_a_video_over_three_minutes_or_with_no_length_is_refused_at_submit(): void
+    {
+        $campaign = $this->openCampaign();
+        $this->channel();
+        $durations = ['PT3M1S', 'PT1H', 'P1DT5S', 'P0D', null];
+        Http::fake([self::VIDEOS => Http::sequence(array_map(fn ($d) => Http::response(['items' => [self::video('abcdefghijk', 5, ['contentDetails' => ['duration' => $d]])]]), [...$durations, 'PT3M']))]);
+
+        foreach ($durations as $_) {
+            $this->submitShort($campaign->id)->assertStatus(422)->assertJsonPath('reason', 'video_too_long');
+        }
+        $this->submitShort($campaign->id)->assertSuccessful();
+    }
+
+    /** Y7: YouTube says the paid promotion box is off: accepted, but a person looks, once. */
+    public function test_a_video_without_the_paid_promotion_box_goes_to_review_once(): void
+    {
+        $this->noRoutineReviews();
+        $campaign = $this->openCampaign();
+        $this->channel();
+        $off = ['paidProductPlacementDetails' => ['hasPaidProductPlacement' => false]];
+        Http::fake([self::VIDEOS => Http::response(['items' => [self::video('abcdefghijk', 5, $off)]])]);
+
+        $this->submitShort($campaign->id)->assertSuccessful();
+        $clip = Clip::query()->sole();
+        $this->assertSame(['disclosure'], $clip->openReview->reasons);
+
+        app(ClipReviewService::class)->decide($clip, AdminUser::factory()->superAdmin()->create(), true, null, true, null);
+        $this->check(1);
+        $this->assertNull($clip->refresh()->open_review_id);
+        $this->assertSame(5, $clip->counted_views);
+    }
+
+    public function test_a_box_turned_off_after_submit_is_caught_at_the_next_check(): void
+    {
+        $this->noRoutineReviews();
+        $campaign = $this->openCampaign();
+        $this->channel();
+        $box = true;
+        Http::fake([self::VIDEOS => function () use (&$box) {
+            return Http::response(['items' => [self::video('abcdefghijk', 5, ['paidProductPlacementDetails' => $box === null ? ['hasPaidProductPlacement' => null] : ['hasPaidProductPlacement' => $box]])]]);
+        }]);
+
+        $this->submitShort($campaign->id)->assertSuccessful();
+        $clip = Clip::query()->sole();
+        $box = null; // not said is not "off"
+        $this->check(1);
+        $this->assertNull($clip->refresh()->open_review_id);
+
+        $box = false;
+        $this->check(2);
+        $this->assertSame(['disclosure'], $clip->refresh()->openReview->reasons);
+    }
+
+    private function noRoutineReviews(): void
+    {
+        PlatformSettings::current()->update(['clip_review_first_n' => 0, 'clip_review_sample_percent' => 0]);
+    }
+
+    /** The n-th 12-hour check, with a token still valid then. */
+    private function check(int $n): void
+    {
+        Carbon::setTestNow(CarbonImmutable::parse('2026-12-24 04:00:00')->addHours(13 * $n));
+        ClipperPlatformAccount::query()->update(['access_expires_at' => now()->addHour()]);
+        $this->assertSame(1, app(ClipTrackingService::class)->run()['checked']);
+    }
+
+    private function submitShort(int $campaignId): TestResponse
+    {
+        $this->actingAsClipper($this->clipper);
+
+        return $this->postJson('/api/clipper/clips', ['campaign_id' => $campaignId, 'link' => self::LINK, 'declared_disclosure' => true, 'declared_hashtag' => true, 'declared_own_public' => true]);
     }
 
     public function test_only_test_clippers_reach_youtube_until_the_switch_is_on(): void

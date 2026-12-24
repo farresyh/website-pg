@@ -20,6 +20,8 @@ enum ClipReviewReason: string
     case Drop = 'drop';
     /** Decision 33: gone, private or without its hashtag at one check (two in a row makes it unavailable). */
     case Missing = 'missing';
+    /** Y7: the platform says the paid promotion box is off, once per clip. */
+    case Disclosure = 'disclosure';
     /** Decision 11: an admin's spot check of a clip outside the queue. */
     case SpotCheck = 'spot_check';
 }

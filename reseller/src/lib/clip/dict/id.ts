@@ -391,6 +391,7 @@ export const id: Dictionary = {
         not_a_link: "Itu bukan tautan video TikTok.",
         not_your_video: "Video ini bukan dari akun Anda yang terhubung.",
         video_private: "Video ini tidak publik. Jadikan publik, lalu kirim lagi.",
+        video_too_long: "Hanya Shorts hingga 3 menit yang dihitung. Siaran langsung tidak dihitung.",
         already_submitted: "Video ini sudah pernah dikirim.",
         hashtag_missing: "Hashtag wajib tidak ada di caption: {detail}",
         posted_before_open: "Video ini diunggah sebelum kampanye dibuka.",

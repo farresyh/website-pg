@@ -389,6 +389,7 @@ export const en = {
         not_a_link: "That isn't a TikTok video link.",
         not_your_video: "This video isn't from one of your connected accounts.",
         video_private: "This video isn't public. Make it public, then submit again.",
+        video_too_long: "Only Shorts of up to 3 minutes count. Live streams don't.",
         already_submitted: "This video has already been submitted.",
         hashtag_missing: "A required hashtag isn't in the caption: {detail}",
         posted_before_open: "This video was posted before the campaign opened.",

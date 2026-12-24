@@ -78,6 +78,7 @@ final class ClipTrackingService
                     $video === null ? null : ClipHashtag::allPresent($video->caption, $clip->campaign->clipTerms?->hashtags ?? []),
                     $video?->likes,
                     $video?->comments,
+                    $video?->paidPromotion,
                 );
                 $checked++;
             }

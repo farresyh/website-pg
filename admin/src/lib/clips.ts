@@ -2,7 +2,7 @@ import { apiFetch, apiUpload } from "@/lib/api-client";
 import type { ClipPlatform } from "@/lib/clip-terms";
 
 /** ADR-148 PR 4: the clip review queue (decisions 11, 12, 30). */
-export type ClipReviewReason = "first_clips" | "sample" | "earnings" | "spike" | "drop" | "missing" | "spot_check";
+export type ClipReviewReason = "first_clips" | "sample" | "earnings" | "spike" | "drop" | "missing" | "disclosure" | "spot_check";
 
 export type ClipQueueItem = {
   clip_id: number;
@@ -39,6 +39,7 @@ export const REASON_LABEL: Record<ClipReviewReason, string> = {
   spike: "Spike, held",
   drop: "Views dropped >10%",
   missing: "Gone or hashtag missing",
+  disclosure: "Paid promotion box off",
   spot_check: "Spot check",
 };
 
