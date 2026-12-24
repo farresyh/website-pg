@@ -5112,3 +5112,5 @@ Google Cloud `pekangame-clippers`: `youtube.readonly` added and logo v2.1 saved,
 
 Added in ms/id/en, each checked against the code: a Limited Use paragraph in section 3, "How we protect it" (HTTPS; platform tokens and bank details encrypted; password hashed), "Cookies and browser storage", and where to complain with YouTube data deleted within 7 days of a request. It takes effect only when released; the branding check is run again after that. Google's finding names no missing part, so a pass is not certain.
 
+**Released 2026-12-24 23:56 in #1192, no migration.** On production: `/campaigns` and the briefs of campaigns 16 and 13 answer 200 signed out, without a source URL. Google's branding check, run again after the release, passed.
+

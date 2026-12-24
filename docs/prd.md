@@ -755,9 +755,10 @@ account; PekanGame's own sales stay supported, and the founder confirmed with
 CHIP that PajoStore may collect payments (2026-11-11). CHIP's 2026-12-21 reply on the methods asks for every brand on its merchant portal and a refund to the original payment method in the Refund Policy (§16 item 235). Since 2026-12-17 `paynow_a` (SGD), `qrph_a` and `gcash_a` (PHP) are on (HitPay), sold only in their region. A reseller only buys
 stock through a Purchase Balance top-up. Switch history: build-log.
 
-**Latest release 2026-12-24 (`staging`→`main`, PR #1188, founder asked).** Merge `09905a32`; two migrations, new columns only (YouTube switch, test clippers, `label_asked_at`; ran on prod, batch 120). PekanClip, §16 item 203 ([ADR-148](./adr/ADR-148-campaign-clippers.md) 2026-12-24 addenda):
-- #1184, #1185: YouTube connect, Shorts reading, the 3-minute limit and the Disclosure flag. Closed: no `CLIP_YOUTUBE_DRIVER` on prod, the panel switch off.
-- #1186: disclosure explained at submit, the review reason shown, Privacy Policy section 3. #1187: "Ask to fix label". #1181: the birth-date picker. Docs: #1180, #1182, #1183.
+**Latest release 2026-12-24 (`staging`→`main`, PR #1192, founder asked).** Merge `c7678bfa`; no migration. PekanClip, §16 item 203:
+- #1191: public campaign list and briefs on `/campaigns`; the Privacy Policy states protection, Google's Limited Use terms, and cookies. #1190: the Earnings "still counting" figure. #1189: the hero launch video.
+
+**Release before it, 2026-12-24 (PR #1188).** Merge `09905a32`; two migrations, new columns only (batch 120): PekanClip's YouTube build, closed to clippers (#1184, #1185), disclosure copy and "Ask to fix label" (#1186, #1187), the birth-date picker (#1181); docs #1180, #1182, #1183.
 
 **Release before it, 2026-12-24 (PR #1179).** Merge `959f3fac`; one migration (batch 119): PekanClip's two-step sign-up, FigCraft v2.1 bar, payout terms M1–M10 (#1175–#1178); docs #1174.
 
