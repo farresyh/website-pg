@@ -297,13 +297,13 @@ export const DISCLOSURE_HELP = {
   youtube: "https://support.google.com/youtube/answer/154235",
 };
 
-/** Y23: YouTube says the paid promotion box is off; the clipper can still tick it. */
-export function DisclosureFix({ className }: { className?: string }) {
+/** Y24, Y26: the disclosure setting looks off (YouTube says so, or a reviewer asked); it can still be turned on. */
+export function DisclosureFix({ platform, className }: { platform: string; className?: string }) {
   const { t } = useClip();
   return (
     <p className={className}>
-      {t.site.clip.disclosureOff}{" "}
-      <a href={DISCLOSURE_HELP.youtube} target="_blank" rel="noopener noreferrer" className="font-semibold text-pc-primary underline">
+      {platform === "tiktok" ? t.site.clip.disclosureOffTikTok : t.site.clip.disclosureOff}{" "}
+      <a href={platform === "tiktok" ? DISCLOSURE_HELP.tiktok : DISCLOSURE_HELP.youtube} target="_blank" rel="noopener noreferrer" className="font-semibold text-pc-primary underline">
         {t.site.clip.disclosureHow} ↗
       </a>
     </p>
@@ -369,7 +369,7 @@ export function ClipRow({
             {meta && <span>· {meta}</span>}
           </div>
           {limit && <p className="mt-1 text-xs font-semibold">{limit}</p>}
-          {clip.review_note === "disclosure" && <DisclosureFix className="mt-1 text-xs" />}
+          {clip.review_note === "disclosure" && <DisclosureFix platform={clip.platform} className="mt-1 text-xs" />}
           {clip.status === "rejected" && clip.status_reason && (
             <p className="mt-1 text-xs text-pc-danger">{clip.status_reason}</p>
           )}

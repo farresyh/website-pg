@@ -5069,3 +5069,7 @@ Three new tests, written first. **Not checked:** the panel's new label in a brow
 - **Merged to staging the same day:** #1185.
 
 ADR-148 step 5 addendum (Y23–Y25) holds the why. **Not checked:** the screens in a browser.
+
+## 2026-12-24 — PekanClip: reviewers ask for a missing label instead of rejecting (item 203)
+
+A rejection is final, so a clipper who forgot the disclosure setting lost the video. The review queue has "Ask to fix label" (`POST /api/clips/{clip}/ask-label`): one email per review in ms/id/en, the same note on My clips, and a "Label asked" tag for the reviewer. The clip stays in review. Migration `2026_12_29_100002_add_label_asked_at_to_clip_reviews`. ADR-148 Y26. **Not checked:** the screens in a browser, and a real email.

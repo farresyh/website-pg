@@ -75,6 +75,28 @@ final class ClipperMailCopy
         ],
     ];
 
+    /** Y26: the reviewer did not see the disclosure label; `:campaign` is filled in. */
+    private const ASK_LABEL = [
+        'ms' => [
+            'subject' => 'Sila hidupkan label pada klip anda',
+            'tiktok' => 'Kami tidak nampak label pendedahan pada klip anda untuk kempen ":campaign". Di TikTok, buka video itu, tekan "...", pilih Ad settings dan hidupkan "Disclose commercial content". TikTok kata tetapan ini tidak mengubah cara video anda diedarkan.',
+            'youtube' => 'Kami tidak nampak label promosi berbayar pada klip anda untuk kempen ":campaign". Di YouTube Studio, buka video itu, pilih "More options" dan tandakan kotak promosi berbayar.',
+            'after' => ' Klip anda kekal dalam semakan, dan pendapatannya dibayar selepas kami meluluskannya. Anda tidak perlu menghantarnya semula.',
+        ],
+        'id' => [
+            'subject' => 'Mohon aktifkan label pada klip Anda',
+            'tiktok' => 'Kami tidak melihat label pengungkapan pada klip Anda untuk kampanye ":campaign". Di TikTok, buka video itu, ketuk "...", pilih Ad settings, lalu aktifkan "Disclose commercial content". TikTok menyatakan pengaturan ini tidak mengubah cara video Anda didistribusikan.',
+            'youtube' => 'Kami tidak melihat label promosi berbayar pada klip Anda untuk kampanye ":campaign". Di YouTube Studio, buka video itu, pilih "More options", lalu centang kotak promosi berbayar.',
+            'after' => ' Klip Anda tetap dalam review, dan penghasilannya dibayar setelah kami menyetujuinya. Anda tidak perlu mengirimnya lagi.',
+        ],
+        'en' => [
+            'subject' => 'Please turn on the label on your clip',
+            'tiktok' => 'We could not see the disclosure label on your clip for the ":campaign" campaign. On TikTok, open the video, tap "...", choose Ad settings and turn on "Disclose commercial content". TikTok says this setting does not change how your video is distributed.',
+            'youtube' => 'We could not see the paid promotion label on your clip for the ":campaign" campaign. In YouTube Studio, open the video, choose "More options" and tick the paid promotion box.',
+            'after' => ' Your clip stays in review, and what it earns is paid once we approve it. You do not need to submit it again.',
+        ],
+    ];
+
     /**
      * ADR-148 PR 6 (W3, decision 42): bank details changed, a payout ticket opened, a payout sent.
      * `:gross`, `:fee`, `:sent` and `:account` are filled in.
@@ -144,6 +166,20 @@ final class ClipperMailCopy
             'greeting' => $s['greeting'],
             'body' => strtr($s["{$key}_body"], [':campaign' => $campaign, ':reason' => (string) $reason]),
             'button' => $s['button'],
+        ];
+    }
+
+    /** @return array{subject: string, greeting: string, body: string, button: string} */
+    public static function askLabel(string $language, string $platform, string $campaign): array
+    {
+        $language = isset(self::ASK_LABEL[$language]) ? $language : 'en';
+        $s = self::ASK_LABEL[$language];
+
+        return [
+            'subject' => $s['subject'],
+            'greeting' => self::REVIEW[$language]['greeting'],
+            'body' => strtr($s[$platform], [':campaign' => $campaign]).$s['after'],
+            'button' => self::REVIEW[$language]['button'],
         ];
     }
 

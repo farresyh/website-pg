@@ -30,6 +30,7 @@ class ClipReviewController extends Controller
                 'review_id' => $clip->open_review_id,
                 'reasons' => $clip->openReview?->reasons ?? [],
                 'opened_at' => $clip->openReview?->opened_at?->toISOString(),
+                'label_asked_at' => $clip->openReview?->label_asked_at?->toISOString(),
                 'clipper' => ['id' => $clip->clipper_id, 'display_name' => $clip->clipper->display_name, 'country' => $clip->clipper->country],
                 'campaign' => ['id' => $clip->campaign_id, 'title' => $clip->campaign->clipTerms?->title, 'hashtags' => $clip->campaign->clipTerms?->hashtags ?? []],
                 'platform' => $clip->platform,
@@ -67,6 +68,13 @@ class ClipReviewController extends Controller
         );
 
         return response()->json(['review_id' => $review->id, 'decision' => $review->decision]);
+    }
+
+    public function askLabel(Clip $clip): JsonResponse
+    {
+        $this->reviews->askLabel($clip);
+
+        return response()->json(['asked' => true]);
     }
 
     public function screenshot(ClipReview $review): StreamedResponse
