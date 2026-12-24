@@ -76,6 +76,8 @@ class RouteAccessTest extends TestCase
             'GET api/catalog/seo/robots',
             'GET api/catalog/seo/settings',
             'GET api/catalog/storefront-status',
+            'GET api/clipper/browse-campaigns',
+            'GET api/clipper/browse-campaigns/{campaign}',
             'GET api/clipper/oauth/google/callback',
             'GET api/clipper/oauth/{platform}/callback',
             'GET api/clipper/open-campaigns',
