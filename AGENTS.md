@@ -195,9 +195,12 @@ banner). This file covers the whole repo.
   files or tests to the repo root.
 - Always read a file before editing it. Never commit secrets, credentials,
   or `.env` files.
-- Keep files under ~500 lines where reasonable. Validate input at system
-  boundaries (a FormRequest for every mutating backend route; Zod/equivalent
-  at the frontend's API boundary).
+- **Refactor rules (ADR-157):** a refactor PR changes no behaviour and carries
+  no feature; the third copy of the same code becomes one shared piece; before
+  adding a feature to a file over the size cap, split the part you touch. A
+  rule that matters gets a CI check; without one it is only guidance.
+- Validate input at system boundaries (a FormRequest for every mutating
+  backend route; Zod/equivalent at the frontend's API boundary).
 
 ## Branch Workflow (ADR-037)
 

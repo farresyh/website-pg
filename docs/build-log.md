@@ -5164,3 +5164,9 @@ Earlier: #1140 (2026-12-19, Plunk primary with Resend as the fallback, item 231;
 - **`es-toolkit` 1.53.1+** in the admin (high, under `recharts`). `npm audit` is clean there.
 - **Left open: `docs-site`'s `domutils` and `css-what`** (high and moderate: slow or crashing on deeply nested input), under `astro` → `svgo` 4.1.0, the newest `svgo`. They run only at build time on our own files. npm's only offer is an Astro downgrade by two majors, and forcing newer majors under `svgo` is untested by its authors. The weekly audit stays red for `docs-site` until `svgo` updates.
 - **`phpunit.xml` memory 512M → 1G:** the full suite no longer fitted locally, on unchanged `staging` too. It passes with 1G.
+
+## 2026-12-25 — Refactor plan accepted; backlog and vault tidied (item 237)
+
+- ADR-157 and item 237 accepted. Their docs-only PR (#1197) was the first to skip the test jobs: mergeable in about a minute.
+- PRD §16: 230 and 234 closed; 218 and 231 moved to the founder's actions, where their open points are; 220, 232 and 235 moved to a new group W, because group A said "buildable now" and nothing can be built until Curlec, Fiuu and CHIP answer.
+- The vault no longer copies the latest release number; it says how to read it from git.

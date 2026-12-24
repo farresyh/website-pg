@@ -1,6 +1,6 @@
 # ADR-155: Admin MCP server — read-only admin data for the founder's AI agents, OAuth through the admin login, super_admin only
 
-> **Standing (2026-12-18):** In force. Extends [ADR-087](./ADR-087-admin-reports-llm-assistant.md) (its read-only views and `report_assistant` credential become one tool of several, and the views widen), uses [ADR-121](./ADR-121-admin-mfa-and-session-login.md)'s admin login and MFA, and takes up the Laravel-side MCP that [ADR-136](./ADR-136-customer-support-assistant.md) decision 20 left as a later option.
+> **Standing (2026-12-25):** In force. Extends [ADR-087](./ADR-087-admin-reports-llm-assistant.md) (its read-only views and `report_assistant` credential become one tool of several, and the views widen), uses [ADR-121](./ADR-121-admin-mfa-and-session-login.md)'s admin login and MFA, and takes up the Laravel-side MCP that [ADR-136](./ADR-136-customer-support-assistant.md) decision 20 left as a later option.
 
 **Status:** Accepted, 2026-12-18. Asked for by the founder in Malay: give the founder's own agents (mainly the Claude app, through "Add custom connector") a view of what the admin panel knows. Grilled the same day, Q1–Q18; every recommendation below was agreed, Q4 after a clarification and Q16 left to the build. Then stress-tested against the code before any build (the founder asked): findings S1–S14 changed decisions 2, 9, 10, 11, 12 and added 17–19 (Q19–Q21 agreed).
 
@@ -53,3 +53,7 @@
 - The first connection from the Claude app passes Cloudflare and the Allow page.
 - A business rule change that a view repeats (for example Net Sales, ADR-087's parity test) now has more views to keep in step; each new view gets a parity test against its service where one exists.
 - Passport adds `oauth_*` tables and keys; a lost key pair signs every agent out, and nothing else.
+
+### 2026-12-25 addendum — no Cloudflare rule is needed
+
+Decision 15 planned a rule that skips bot checks for `/mcp`, `/oauth/*` and `/.well-known/oauth-*`. At the switch-on on 2026-12-18 the Claude app connected through Cloudflare as it stood, so no rule was made. Fewer exceptions is safer: add the rule only if a call is refused by Cloudflare.
