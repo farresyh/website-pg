@@ -116,13 +116,14 @@ banner). This file covers the whole repo.
    When `build-log.md` grows long, move its oldest entries verbatim to
    `build-log-archive.md` and update both headers and every pointer to them.
    `node scripts/check-docs.mjs` checks the mechanical rules (ADR index rows,
-   Standing words, Last addendum dates, links, PRD §16 Details, an "on staging" label on a PR older than the latest release, §14's
-   latest release against `origin/main`, every class name cited in the AGENTS files and
+   Standing words, Last addendum dates, links, PRD §16 Details, no release
+   history or "on staging" label in the PRD (git holds both), every class name cited in the AGENTS files and
    `foundation-security.md` still existing, every payment gateway named in
    `backend/AGENTS.md`); CI runs it as `docs-check`. It cannot check meaning:
    a docs audit still reads the content against code and prod.
 8. **Commit** (granular), **push**, **open a PR into `staging`**. CI green is
-   the only merge gate. When CI fails, read the actual PR page
+   the only merge gate. A PR that touches only `docs/`, `AGENTS.md` or
+   `CLAUDE.md` runs `docs-check` alone; the other jobs show as skipped. When CI fails, read the actual PR page
    (`gh pr view <n> --json mergeable,statusCheckRollup`) before theorizing —
    a "CI problem" has been a plain merge conflict before. For stacked PRs,
    retarget every downstream PR to its final base *before* merging a parent
@@ -134,7 +135,7 @@ banner). This file covers the whole repo.
   status, `git fetch` and diff `origin/main..origin/staging`. Local branch refs
   go stale silently, and a doc or memory "LIVE PROD" label can be wrong.
 - A push to `main` auto-deploys the backend (CI `deploy` job → Forge hook,
-  gated on every CI job except `playwright` and `docs-check`, ADR-066); the four frontends auto-deploy from `main`
+  gated on every CI job except `docs-check`, ADR-066, ADR-037 2026-12-25 addendum); the four frontends auto-deploy from `main`
   on Vercel. A `staging`→`main` release happens only when the founder asks.
 - A fix merged to `staging` is **not** live. If a bug was patched in prod data
   but its code fix is still staging-only, the bug can recur — say so plainly
