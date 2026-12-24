@@ -287,14 +287,37 @@ class YouTubeClipPlatformTest extends TestCase
         $off = ['paidProductPlacementDetails' => ['hasPaidProductPlacement' => false]];
         Http::fake([self::VIDEOS => Http::response(['items' => [self::video('abcdefghijk', 5, $off)]])]);
 
-        $this->submitShort($campaign->id)->assertSuccessful();
+        $this->submitShort($campaign->id)->assertSuccessful()->assertJsonPath('clip.review_note', 'disclosure');
         $clip = Clip::query()->sole();
         $this->assertSame(['disclosure'], $clip->openReview->reasons);
+        $this->getJson('/api/clipper/clips')->assertJsonPath('data.0.review_note', 'disclosure')->assertJsonPath('platforms', ['youtube']);
 
         app(ClipReviewService::class)->decide($clip, AdminUser::factory()->superAdmin()->create(), true, null, true, null);
         $this->check(1);
         $this->assertNull($clip->refresh()->open_review_id);
         $this->assertSame(5, $clip->counted_views);
+        $this->getJson('/api/clipper/clips')->assertJsonPath('data.0.review_note', null);
+    }
+
+    /** Y24: the clipper is told what they can fix; the checks they could learn to avoid stay unnamed. */
+    public function test_a_clipper_sees_only_the_review_reasons_they_may_know(): void
+    {
+        $campaign = $this->openCampaign();
+        $this->channel();
+        Http::fake([self::VIDEOS => Http::response(['items' => [self::video('abcdefghijk', 5, ['paidProductPlacementDetails' => ['hasPaidProductPlacement' => false]])]])]);
+
+        // One of the first clips AND the box is off: the one to act on wins.
+        $this->submitShort($campaign->id)->assertSuccessful()->assertJsonPath('clip.review_note', 'disclosure');
+
+        $review = Clip::query()->sole()->openReview;
+        foreach ([['first_clips'], ['first_clips', 'spike']] as $reasons) {
+            $review->forceFill(['reasons' => $reasons])->save();
+            $this->getJson('/api/clipper/clips')->assertJsonPath('data.0.review_note', 'first_clips');
+        }
+        foreach (['sample', 'earnings', 'spike', 'drop', 'missing', 'spot_check'] as $reason) {
+            $review->forceFill(['reasons' => [$reason]])->save();
+            $this->getJson('/api/clipper/clips')->assertJsonPath('data.0.status', 'in_review')->assertJsonPath('data.0.review_note', null);
+        }
     }
 
     public function test_a_box_turned_off_after_submit_is_caught_at_the_next_check(): void

@@ -816,3 +816,14 @@ Tested on 53 of @pekangame's own TikTok videos (1.09 million views) at RM1: no l
 - **Y22. Only a clear "off" raises the Disclosure flag.** A missing `hasPaidProductPlacement` is not a "no". The flag joins the first-clips or sample review when there is one, and once asked, in an open or a decided review, it is not asked again.
 
 **Consequence to track.** The flag holds the clip's money out of a payout while the review is open, as every open review does; it does not stop views from being credited. The switch stays off until both of Google's reviews pass (Y10, Y13).
+
+### 2026-12-24 addendum — YouTube build step 5: what a clipper is told about disclosure
+
+**Context.** The founder worries that clippers believe the disclosure setting lowers their views and will not clip, and asked whether their tick alone frees us from it. It does not: TikTok's consent (2026-12-02) covers clips with the setting on, "self-declared, checked by staff", and any breach revokes it; YouTube Help holds brands and creators responsible, and its API tells us when the box is off. TikTok's support page, read in a browser 2026-12-24, says the setting does not affect a post's distribution in feeds, that an undisclosed post may be restricted or removed, and that it can be turned on after posting. YouTube Help says the box can be ticked after upload and that undisclosed content may be removed; it says nothing on reach.
+
+**Decision (founder, 2026-12-24).**
+- **Y23. Disclosure stays required and checked** (decisions 10, 11, Y7); what changes is how it is explained. The submit form gives each platform's own reason beside the tick, with a link to its page. Only TikTok's gets the "does not change distribution" line; we claim nothing about YouTube's reach.
+- **Y24. A clipper is told why a clip is in review only when they may know:** the box is off (they can fix it) or it is one of their first clips (a published rule). Any other reason reads as a plain "In review", so nobody learns to stay under a fraud check. The box wins when both apply.
+- **Y25. My clips shows its platform filter once a clipper has clips on both platforms** (V5), whatever the YouTube switch says. The first step says "Connect your account".
+
+**Consequence to track.** After the launch, count how many clippers stop at the submit form before changing the rule again. A missing label should be asked for before a clip is rejected, since a rejection is final: the "ask to fix the label" action is the next change.

@@ -55,7 +55,12 @@ class ClipController extends Controller
         };
 
         // ponytail: filtered in memory over the clipper's own clips (dozens); paginate in SQL if one clipper ever has thousands.
-        return response()->json(['data' => $rows->values(), 'counts' => $counts]);
+        return response()->json([
+            'data' => $rows->values(),
+            'counts' => $counts,
+            // V5: the platforms this clipper has clips on, whatever the filters; one needs no filter.
+            'platforms' => Clip::query()->where('clipper_id', $clipper->id)->distinct()->orderBy('platform')->pluck('platform'),
+        ]);
     }
 
     public function store(SubmitClipRequest $request): JsonResponse

@@ -193,6 +193,14 @@ export default function ClipAccountsPage() {
         <Card className="p-5 md:p-6">
           <Eyebrow>{a.seeTitle}</Eyebrow>
           <p className="mt-2 text-sm">{a.see}</p>
+          {(open.includes("youtube") || (accounts ?? []).some((acc) => acc.platform === "youtube")) && (
+            <p className="mt-3 text-sm">
+              {a.youtubeGoogle}{" "}
+              <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer" className="font-semibold text-pc-primary underline">
+                myaccount.google.com/permissions
+              </a>
+            </p>
+          )}
         </Card>
         <Card className="p-5 md:p-6">
           <Eyebrow>{a.neverTitle}</Eyebrow>

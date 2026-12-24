@@ -291,6 +291,25 @@ export function ClipLimits({ campaign, className }: { campaign: CampaignCardData
   return text ? <p className={className}>{text}</p> : null;
 }
 
+/** Where each platform says what its disclosure setting does and how to turn it on after posting. */
+export const DISCLOSURE_HELP = {
+  tiktok: "https://www.tiktok.com/support/faq_detail?id=7636670088170904085",
+  youtube: "https://support.google.com/youtube/answer/154235",
+};
+
+/** Y23: YouTube says the paid promotion box is off; the clipper can still tick it. */
+export function DisclosureFix({ className }: { className?: string }) {
+  const { t } = useClip();
+  return (
+    <p className={className}>
+      {t.site.clip.disclosureOff}{" "}
+      <a href={DISCLOSURE_HELP.youtube} target="_blank" rel="noopener noreferrer" className="font-semibold text-pc-primary underline">
+        {t.site.clip.disclosureHow} ↗
+      </a>
+    </p>
+  );
+}
+
 /**
  * F4: a clip as a row, or a compact card where its container is narrow (mobile, or the campaign
  * page's "Your clips here" column): a container query, not the screen width. Views can be "—" (C7).
@@ -350,6 +369,7 @@ export function ClipRow({
             {meta && <span>· {meta}</span>}
           </div>
           {limit && <p className="mt-1 text-xs font-semibold">{limit}</p>}
+          {clip.review_note === "disclosure" && <DisclosureFix className="mt-1 text-xs" />}
           {clip.status === "rejected" && clip.status_reason && (
             <p className="mt-1 text-xs text-pc-danger">{clip.status_reason}</p>
           )}
