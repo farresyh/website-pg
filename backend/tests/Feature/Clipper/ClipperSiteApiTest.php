@@ -111,6 +111,8 @@ class ClipperSiteApiTest extends TestCase
         $ticket = app(ClipperPayoutService::class)->openMonthly($this->clipper->refresh());
         $this->assertSame(8_000, $ticket->amount);
         $this->assertSame([2_000, 0, 8_000, 0], array_values(array_intersect_key($ladder(), array_flip(['in_review_sen', 'ready_sen', 'in_payout_sen', 'paid_sen']))));
+        // "Of which still counting" is part of Ready: money already in a ticket is not in it.
+        $this->assertSame(0, $ladder()['still_counting_sen']);
 
         // Approved: debited, still In payout; Ready stays 0.
         $admin = AdminUser::factory()->superAdmin()->create();

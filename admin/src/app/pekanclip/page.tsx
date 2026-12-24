@@ -63,7 +63,7 @@ export default function ClipReviewPage() {
             If only the disclosure label is missing, ask the clipper to turn it on: a rejection is final.
           </p>
         </div>
-        <Button size="small" variant="outlined" onClick={() => void load()}>Refresh</Button>
+        <Button size="small" variant="outlined" className="ml-4 shrink-0" onClick={() => void load()}>Refresh</Button>
       </div>
 
       {error && <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{error}</p>}
