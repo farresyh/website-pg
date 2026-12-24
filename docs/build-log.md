@@ -5034,3 +5034,9 @@ Checked in Chromium (desktop and phone size, ms/id/en): pick, type, Escape, outs
 - **TikTok:** the founder submitted a revision of PekanGame Clippers (App ID 7711415671317415957) with the logo v2.1 icon (1024 px PNG); the other fields shown on the draft match the approved submission. TikTok's docs: a change to a Live app needs review, and the draft does not touch the live configuration.
 - **First real connect on production:** clipper 2 (the founder) signed up and connected TikTok with the Production credentials, 2026-12-24 05:39 MYT.
 - **Docs corrected against prod:** PRD §14, §15 and item 203 still said sign-up was blocked, "not launched" and RM2/RM200; ADR-148's header still had App Review and the consent open. H1 and H2 record the date picker and the launch video.
+
+## 2026-12-24 — Touch 'n Go back on Curlec; CHIP's DuitNow QR checked (items 232, 225)
+
+- **Switch (founder, in the panel, 05:15 MYT):** `tng_b` on, `tng_f` off. Fiuu holds 71 paid orders of 2026-12-19 to 23, RM2,644.14, none settled past its T+2 term.
+- **Curlec's payouts, read on prod:** six settlements recorded with arrival dates 2026-12-15 to 22, one per working day, each about two working days after its payments (2026-12-22's RM5,272.99 covers the busy 18 December). No delay after the banks' RM10,000 cap of 2026-12-19.
+- **Item 225:** CHIP's documented API returns no QR data; the founder keeps CHIP's page and the item is closed. Why, and the options not taken: ADR-022 2026-12-24 addendum.
