@@ -5116,3 +5116,13 @@ Added in ms/id/en, each checked against the code: a Limited Use paragraph in sec
 
 **2026-12-25, YouTube demo, part 1 (Y12, Y13).** Recorded on production with the founder's test clipper: Google sign-in, @pekangame connected through the full consent screen (client ID, unverified-app screen, "View your YouTube account"), a Short submitted to campaign 13 and accepted (clip 2, in review). Campaign 13 is closed again; its clip keeps counting. A first Google sign-in with a partner's email was refused, as S1 intends. Still open: the first view check (due from 12:30 MYT on 25 December), a short part 2 showing it, then Google's verification and YouTube's audit.
 
+
+## 2026-12-25 — PekanClip: how many clips wait, on the Review menu and the Dashboard (item 203)
+
+Nobody was told that a clip waited or was held (found in the 2026-12-24 rehearsal). The founder, who works mostly in the Admin Panel, asked for the count there too.
+
+- **Dashboard:** `clips_to_review`, an amber item in the status strip ("3 clips to review"), opens the queue.
+- **PekanClip panel:** the count beside Review, read on load, every minute, and right after a decision or a "send to review" made in that tab. Nothing shows at 0. It is the queue's own `meta.total`, so there is no new endpoint.
+- `Clip::awaitingReview()` is the one rule behind the queue and the Dashboard's count.
+
+Test first. Checked in Chromium on the E2E backend with three waiting clips: the strip's link, the menu open, collapsed and on a phone, and 3 becoming 2 after an approval. No email or WhatsApp is sent for a waiting clip.

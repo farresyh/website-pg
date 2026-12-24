@@ -44,6 +44,8 @@ export function describeAttention(item: AttentionItem): { badge: string | null; 
       return { badge: "Withdrawals", tone: "warning", text: `${n} to process`, href: "/admin/withdrawals" };
     case "price_changes_pending":
       return { badge: "Price sync", tone: "warning", text: `${n} ${n === 1 ? "change" : "changes"} to review`, href: "/middleware/price-sync" };
+    case "clips_to_review":
+      return { badge: "PekanClip", tone: "warning", text: `${n} ${n === 1 ? "clip" : "clips"} to review`, href: "/pekanclip" };
     case "whatsapp_links_pending":
       return { badge: "WhatsApp", tone: "warning", text: `${n} ${n === 1 ? "group" : "groups"} to link`, href: "/admin/resellers" };
     // ADR-125 decision 21: a manual supplier has no drift check, so a missing drawdown shows here.

@@ -47,6 +47,13 @@ export const REASON_LABEL: Record<ClipReviewReason, string> = {
 
 export const listClipQueue = (page = 1) => apiFetch<ClipQueuePage>(`/api/clips/review-queue?page=${page}`);
 
+/** Fired after a change to the queue made here, so the menu's count follows at once. */
+export const CLIP_QUEUE_CHANGED = "clip-queue-changed";
+function queueChanged<T>(result: T): T {
+  window.dispatchEvent(new Event(CLIP_QUEUE_CHANGED));
+  return result;
+}
+
 export type ClipDecision = { decision: "approve" | "reject"; reject_reason: string; disclosure_label_seen: boolean; screenshot: File | null };
 
 export function decideClip(clipId: number, d: ClipDecision) {
@@ -55,7 +62,7 @@ export function decideClip(clipId: number, d: ClipDecision) {
   form.append("disclosure_label_seen", d.disclosure_label_seen ? "1" : "0");
   if (d.decision === "reject") form.append("reject_reason", d.reject_reason);
   if (d.screenshot) form.append("screenshot", d.screenshot);
-  return apiUpload<{ review_id: number; decision: string }>(`/api/clips/${clipId}/review`, form);
+  return apiUpload<{ review_id: number; decision: string }>(`/api/clips/${clipId}/review`, form).then(queueChanged);
 }
 
 export const askClipLabel = (clipId: number) => apiFetch<{ asked: boolean }>(`/api/clips/${clipId}/ask-label`, { method: "POST" });
@@ -93,4 +100,4 @@ export const listClips = (filter: { campaign_id?: number; clipper_id?: number },
 
 export const restoreClip = (clipId: number) => apiFetch<{ restored: boolean }>(`/api/pekanclip/clips/${clipId}/restore`, { method: "POST" });
 
-export const sendClipToReview = (clipId: number) => apiFetch<{ queued: boolean }>(`/api/pekanclip/clips/${clipId}/send-to-review`, { method: "POST" });
+export const sendClipToReview = (clipId: number) => apiFetch<{ queued: boolean }>(`/api/pekanclip/clips/${clipId}/send-to-review`, { method: "POST" }).then(queueChanged);

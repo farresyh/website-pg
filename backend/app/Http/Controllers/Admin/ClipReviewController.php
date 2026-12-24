@@ -19,7 +19,7 @@ class ClipReviewController extends Controller
 
     public function queue(): JsonResponse
     {
-        $page = Clip::query()->whereNotNull('open_review_id')
+        $page = Clip::query()->awaitingReview()
             ->with(['openReview', 'reviews', 'latestSnapshot', 'clipper:id,display_name,country', 'campaign.clipTerms:id,campaign_id,title,hashtags', 'platformAccount:id,display_name'])
             ->withCount(['reviews as earlier_reviews_count' => fn ($q) => $q->whereNotNull('decided_at')])
             ->orderBy('open_review_id')->paginate(25);
