@@ -1416,12 +1416,12 @@ before building.
      - [x] 0.2 the wallet limits guard, two package advisories, test memory
      - [x] 0.3 this plan
      - [x] 0.4 backlog and vault tidy: finished items to Recently closed, a "waiting on others" group, no release numbers in the vault
-     - [ ] 0.5 the size cap in CI
+     - [x] 0.5 the size cap in CI
      - [ ] 0.6 Larastan level 1 in CI, its 12 findings fixed
      - [ ] 0.7 browser tests for the flows phases 2 to 5 touch and no spec covers
      - [ ] 1 admin shared tools: one RM formatter for the identical copies, one dialog frame, unused files deleted
      - [ ] 2 admin pages: Orders, Affiliates with Resellers, Games, Vouchers, Product Manager, Price Sync
-     - [ ] 3 backend layout: `routes/api.php` by area, `AppServiceProvider`; `ReportService` and `TransactionRegisterService` after the December close
+     - [ ] 3 backend layout: `routes/api.php` by area, `AppServiceProvider`, the portal's `lib/portal.ts`; `ReportService` and `TransactionRegisterService` after the December close
      - [ ] 4 checkout screens: `OrderForm`, `ReviewModal`, `JokiOrderForm`; released on its own
      - [ ] 5 money core: `OrderFulfillmentService`, `Order`, `OrderController`, `CheckoutController`; one step per release
 

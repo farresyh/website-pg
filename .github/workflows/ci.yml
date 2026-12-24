@@ -272,6 +272,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      # ADR-157's size cap. Here because this job is required and needs only Node.
+      - run: node scripts/check-file-size.mjs --self-test
+      - run: node scripts/check-file-size.mjs
       # Job name kept: it is a required check in the branch ruleset (ADR-037).
       - run: node scripts/sync-shared-files.mjs
       - name: Fail if a reseller copy is stale

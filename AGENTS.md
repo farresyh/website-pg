@@ -197,8 +197,9 @@ banner). This file covers the whole repo.
   or `.env` files.
 - **Refactor rules (ADR-157):** a refactor PR changes no behaviour and carries
   no feature; the third copy of the same code becomes one shared piece; before
-  adding a feature to a file over the size cap, split the part you touch. A
-  rule that matters gets a CI check; without one it is only guidance.
+  adding a feature to a file over the size cap (500 lines of code, comments
+  not counted, `scripts/check-file-size.mjs` in CI), split the part you touch.
+  A rule that matters gets a CI check; without one it is only guidance.
 - Validate input at system boundaries (a FormRequest for every mutating
   backend route; Zod/equivalent at the frontend's API boundary).
 
