@@ -77,6 +77,8 @@ jobs:
       - run: composer install --no-progress --prefer-dist
       - run: cp .env.example .env
       - run: php artisan key:generate
+      # ADR-157: Larastan level 1, no baseline (backend/phpstan.neon).
+      - run: vendor/bin/phpstan analyse --memory-limit=2G --no-progress
       - run: php artisan test
 
   # This is the mechanism that already caught the MySQL 64-char

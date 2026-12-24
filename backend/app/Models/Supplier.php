@@ -11,6 +11,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
+/**
+ * @property string $driver
+ */
 class Supplier extends Model
 {
     /** ADR-125 decision 1: a supplier with no API, whose orders a person fulfils. */
