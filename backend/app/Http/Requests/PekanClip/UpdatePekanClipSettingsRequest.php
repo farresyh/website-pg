@@ -25,6 +25,8 @@ class UpdatePekanClipSettingsRequest extends FormRequest
     {
         return [
             'clipper_signups_open' => ['sometimes', 'boolean'],
+            // Y10: YouTube for every clipper, not only test ones.
+            'clip_youtube_open' => ['sometimes', 'boolean'],
             // Decision 30 (a), (d): which clips an admin reviews.
             'clip_review_first_n' => ['sometimes', 'integer', 'min:0', 'max:20'],
             'clip_review_sample_percent' => ['sometimes', 'integer', 'min:0', 'max:100'],

@@ -79,8 +79,13 @@ final class FakeClipOAuth implements ClipPlatformOAuth
         return new PlatformTokens('access-2', CarbonImmutable::now()->addHour(), null, null, ['yt']);
     }
 
-    public function revoke(string $token): void
+    public function revoke(string $accessToken, ?string $refreshToken = null): void
     {
-        $this->revoked[] = $token;
+        $this->revoked[] = $accessToken;
+    }
+
+    public function revokeEndsEveryGrant(): bool
+    {
+        return false;
     }
 }

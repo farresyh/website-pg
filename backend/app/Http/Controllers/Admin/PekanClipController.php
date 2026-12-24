@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\PekanClip\ListClipsRequest;
+use App\Http\Requests\PekanClip\MarkTestClipperRequest;
 use App\Http\Requests\PekanClip\SuspendClipperRequest;
 use App\Http\Requests\PekanClip\UpdatePekanClipSettingsRequest;
 use App\Models\BudgetEnvelope;
@@ -94,6 +95,7 @@ class PekanClipController extends Controller
                 'language' => $c->language,
                 'status' => $c->status->value,
                 'status_reason' => $c->status_reason,
+                'is_test' => $c->is_test,
                 'joined_at' => $c->created_at->toISOString(),
                 'clips' => $c->clips_count,
                 'balance_sen' => $balances[$c->id] ?? 0,
@@ -118,6 +120,14 @@ class PekanClipController extends Controller
         $accounts->close($clipper, $request->validated('reason'));
 
         return response()->json(['status' => $clipper->refresh()->status->value]);
+    }
+
+    /** Y10: a test clipper reaches a platform before it opens. */
+    public function markTest(MarkTestClipperRequest $request, Clipper $clipper, ClipperAccountService $accounts): JsonResponse
+    {
+        $accounts->markTest($clipper, $request->validated('is_test'));
+
+        return response()->json(['is_test' => $clipper->is_test]);
     }
 
     public function reactivate(Clipper $clipper, ClipperAccountService $accounts): JsonResponse
@@ -151,7 +161,7 @@ class PekanClipController extends Controller
     {
         return [
             ...$s->only([
-                'clipper_signups_open', 'clip_review_first_n', 'clip_review_sample_percent', 'clip_review_earnings_sen', 'clip_spike_hold_sen', 'clip_spike_like_pass_bp',
+                'clipper_signups_open', 'clip_youtube_open', 'clip_review_first_n', 'clip_review_sample_percent', 'clip_review_earnings_sen', 'clip_spike_hold_sen', 'clip_spike_like_pass_bp',
                 'clip_payout_min_my_sen', 'clip_payout_min_foreign_sen', 'clip_tt_fee_sen', 'clip_payout_envelope_id',
             ]),
             'envelopes' => BudgetEnvelope::query()->where('is_active', true)->orderBy('id')->get(['id', 'name']),

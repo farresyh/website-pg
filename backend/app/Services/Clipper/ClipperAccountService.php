@@ -254,6 +254,12 @@ final class ClipperAccountService
         });
     }
 
+    /** Y10: a test clipper may use a platform before it opens to everyone. Its money is real and stays in the books. */
+    public function markTest(Clipper $clipper, bool $isTest): void
+    {
+        $clipper->forceFill(['is_test' => $isTest])->save();
+    }
+
     public function reactivate(Clipper $clipper): void
     {
         DB::transaction(function () use ($clipper) {

@@ -69,6 +69,10 @@ final class ClipSubmissionService
     /** @return array{0: ClipperPlatformAccount, 1: PlatformVideo} */
     private function findOwned(Clipper $clipper, ClipVideoLink $video): array
     {
+        if (! $this->platforms->isOpen($video->platform, $clipper)) {
+            throw new ClipRefused('platform_unavailable', 'This platform is not open for clips yet.');
+        }
+
         $accounts = ClipperPlatformAccount::query()->connected()
             ->where('clipper_id', $clipper->id)->where('platform', $video->platform)->orderBy('id')->get();
         if ($accounts->isEmpty()) {

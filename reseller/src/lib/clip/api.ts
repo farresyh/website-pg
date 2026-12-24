@@ -170,34 +170,37 @@ export async function googleSession(
 }
 
 /** ADR-148 PR 7 (F11): connected platform accounts. */
+export type ClipPlatform = "tiktok" | "youtube";
+
 export interface ConnectedAccount {
   id: number;
-  platform: "tiktok" | "youtube";
+  platform: ClipPlatform;
   display_name: string | null;
   avatar_url: string | null;
   connected_at: string | null;
   needs_reconnect: boolean;
 }
 
-export const getAccounts = (token: string) => request<{ accounts: ConnectedAccount[]; max_per_platform: number }>("/accounts", { token });
+/** `platforms`: what this clipper may connect now (Y10: YouTube only for test clippers until it opens). */
+export const getAccounts = (token: string) => request<{ accounts: ConnectedAccount[]; platforms: ClipPlatform[]; max_per_platform: number }>("/accounts", { token });
 /**
- * Security review 2026-12-06 (connect CSRF): like Google sign-in, a TikTok connect is tied to this
- * tab's nonce. TikTok's callback hands back a one-time code, and only this tab, signed in as the
+ * Security review 2026-12-06 (connect CSRF): like Google sign-in, a platform connect is tied to this
+ * tab's nonce. The platform's callback hands back a one-time code, and only this tab, signed in as the
  * same clipper, can finish it.
  */
-const TIKTOK_NONCE_KEY = "pekanclip_tiktok_nonce";
+const nonceKey = (platform: ClipPlatform) => `pekanclip_${platform}_nonce`;
 
-export async function connectTikTok(token: string): Promise<{ url: string }> {
+export async function connectPlatform(token: string, platform: ClipPlatform): Promise<{ url: string }> {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   const nonce = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-  window.sessionStorage.setItem(TIKTOK_NONCE_KEY, nonce);
-  return request<{ url: string }>("/accounts/tiktok/connect", { method: "POST", token, body: { nonce } });
+  window.sessionStorage.setItem(nonceKey(platform), nonce);
+  return request<{ url: string }>(`/accounts/${platform}/connect`, { method: "POST", token, body: { nonce } });
 }
 
-export async function finishTikTokConnect(token: string, code: string): Promise<void> {
-  const nonce = window.sessionStorage.getItem(TIKTOK_NONCE_KEY) ?? "";
-  window.sessionStorage.removeItem(TIKTOK_NONCE_KEY);
-  await request<{ connected: string }>("/accounts/tiktok/finish", { method: "POST", token, body: { code, nonce } });
+export async function finishConnect(token: string, platform: ClipPlatform, code: string): Promise<void> {
+  const nonce = window.sessionStorage.getItem(nonceKey(platform)) ?? "";
+  window.sessionStorage.removeItem(nonceKey(platform));
+  await request<{ connected: string }>(`/accounts/${platform}/finish`, { method: "POST", token, body: { code, nonce } });
 }
 export const disconnectAccount = (token: string, id: number) => request<{ message: string }>(`/accounts/${id}`, { method: "DELETE", token });
 

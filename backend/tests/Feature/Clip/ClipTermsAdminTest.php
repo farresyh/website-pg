@@ -6,6 +6,7 @@ use App\Models\AdminUser;
 use App\Models\Campaign;
 use App\Models\CampaignClipKolOk;
 use App\Models\CampaignClipTerms;
+use App\Models\PlatformSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
@@ -85,6 +86,8 @@ class ClipTermsAdminTest extends TestCase
         $this->getJson($this->url())->assertJsonPath('defaults.platforms', ['tiktok']);
 
         config(['clip.drivers' => ['tiktok' => 'fake', 'youtube' => 'fake']]);
+        $this->getJson($this->url())->assertJsonPath('defaults.platforms', ['tiktok']); // Y10: the switch is off
+        PlatformSettings::current()->update(['clip_youtube_open' => true]);
         $this->getJson($this->url())->assertJsonPath('defaults.platforms', ['tiktok', 'youtube']);
     }
 

@@ -23,6 +23,9 @@ interface ClipPlatformOAuth
 
     public function refresh(string $refreshToken): PlatformTokens;
 
-    /** Best-effort (M8): a failure is logged, never thrown. */
-    public function revoke(string $token): void;
+    /** Best-effort (M8): a failure is logged, never thrown. Called only through PlatformGrantRevoker. */
+    public function revoke(string $accessToken, ?string $refreshToken = null): void;
+
+    /** Whether one revoke ends every account the same login connected (Google), not only this one (TikTok). */
+    public function revokeEndsEveryGrant(): bool;
 }

@@ -47,6 +47,7 @@ export default function PekanClipSettingsPage() {
 
 function SettingsForm({ settings, onSaved }: { settings: PekanClipSettings; onSaved: (s: PekanClipSettings) => void }) {
   const [signups, setSignups] = useState(settings.clipper_signups_open);
+  const [youtube, setYoutube] = useState(settings.clip_youtube_open);
   const [firstN, setFirstN] = useState(String(settings.clip_review_first_n));
   const [sample, setSample] = useState(String(settings.clip_review_sample_percent));
   const [earnings, setEarnings] = useState(rmText(settings.clip_review_earnings_sen));
@@ -66,6 +67,7 @@ function SettingsForm({ settings, onSaved }: { settings: PekanClipSettings; onSa
     try {
       onSaved(await savePekanClipSettings({
         clipper_signups_open: signups,
+        clip_youtube_open: youtube,
         clip_review_first_n: Number(firstN),
         clip_review_sample_percent: Number(sample),
         clip_review_earnings_sen: toSen(earnings) ?? 0,
@@ -91,6 +93,13 @@ function SettingsForm({ settings, onSaved }: { settings: PekanClipSettings; onSa
         <div className="flex items-center gap-3 text-sm text-ink">
           <Switch checked={signups} onChange={setSignups} ariaLabel="Open sign-ups" />
           <span>{signups ? "Open" : "Closed"}</span>
+        </div>
+      </ReportCard>
+
+      <ReportCard title="YouTube Shorts" subtitle="Turn on only after Google's verification and YouTube's API audit pass. While off, only clippers marked Test can connect a channel and submit Shorts; clips already submitted keep counting.">
+        <div className="flex items-center gap-3 text-sm text-ink">
+          <Switch checked={youtube} onChange={setYoutube} ariaLabel="Open YouTube Shorts to every clipper" />
+          <span>{youtube ? "Open to every clipper" : "Test clippers only"}</span>
         </div>
       </ReportCard>
 

@@ -9,7 +9,7 @@ use App\Models\ClipReview;
 use App\Models\ClipSnapshot;
 use App\Models\LedgerEntry;
 use App\Models\Withdrawal;
-use App\Services\Clip\Platform\ClipPlatformRegistry;
+use App\Services\Clip\Platform\PlatformGrantRevoker;
 use App\Services\Clip\Platform\PlatformTokens;
 use App\Services\Clipper\ClipperPayoutService;
 use App\Services\Ledger\LedgerOwnerType;
@@ -87,13 +87,13 @@ final class ClipperPlatformAccountService
      */
     public function disconnect(ClipperPlatformAccount $account): void
     {
-        [$token, $screenshots] = DB::transaction(function () use ($account) {
+        [$tokens, $screenshots] = DB::transaction(function () use ($account) {
             Clipper::query()->lockForUpdate()->findOrFail($account->clipper_id);
             $account = ClipperPlatformAccount::query()->lockForUpdate()->findOrFail($account->id);
             if ($account->disconnected_at !== null) {
-                return [null, []];
+                return [[null, null], []];
             }
-            $token = $account->access_token;
+            $tokens = [$account->access_token, $account->refresh_token];
 
             $clips = Clip::query()->where('clipper_platform_account_id', $account->id);
             $paid = $this->paidClipIds($account->clipper_id, (clone $clips)->pluck('id')->all());
@@ -113,7 +113,7 @@ final class ClipperPlatformAccountService
                 'scopes' => null, 'reauth_required_at' => null, 'access_checked_at' => null, 'disconnected_at' => now(),
             ])->save();
 
-            return [$token, $screenshots];
+            return [$tokens, $screenshots];
         });
 
         if ($screenshots !== []) {
@@ -121,8 +121,8 @@ final class ClipperPlatformAccountService
         }
         $account->refresh();
         // T1 (Y11): revoked at the account's own platform, whichever it is.
-        if ($token !== null) {
-            app(ClipPlatformRegistry::class)->oauth($account->platform)?->revoke($token);
+        if ($tokens[0] !== null) {
+            app(PlatformGrantRevoker::class)->revoke($account->clipper_id, $account->platform, ...$tokens);
         }
     }
 

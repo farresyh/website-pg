@@ -4,7 +4,6 @@ namespace App\Services\Clip\Platform\TikTok;
 
 use App\Models\ClipperPlatformAccount;
 use App\Services\Clip\ClipVideoLink;
-use App\Services\Clip\Platform\ClipAccountNeedsReconnect;
 use App\Services\Clip\Platform\ClipPlatform;
 use App\Services\Clip\Platform\PlatformTokenStore;
 use App\Services\Clip\Platform\PlatformVideo;
@@ -14,8 +13,7 @@ use App\Services\Clip\Platform\VideoStats;
  * ADR-148 PR 7: TikTok behind the ClipPlatform seam, read with the clipper's own token through
  * `/v2/video/query/` (which also proves ownership: another account's video is not returned).
  *
- * M2: a refused token is retried once with a refreshed one; refused again, the account needs a
- * reconnect and the call throws. It never returns "no videos" for a token problem, which the
+ * M2: it never returns "no videos" for a token problem (PlatformTokenStore::withToken), which the
  * 12-hour check would read as every clip missing and reverse.
  */
 final class TikTokClipPlatform implements ClipPlatform
@@ -50,25 +48,6 @@ final class TikTokClipPlatform implements ClipPlatform
      */
     private function query(ClipperPlatformAccount $account, array $videoIds): array
     {
-        $token = $this->tokens->accessToken($account);
-        try {
-            $videos = $this->api->queryVideos($token, $videoIds);
-            $this->tokens->markChecked($account);
-
-            return $videos;
-        } catch (TikTokRefused) {
-            $token = $this->tokens->accessToken($account, rejected: $token);
-        }
-
-        try {
-            $videos = $this->api->queryVideos($token, $videoIds);
-            $this->tokens->markChecked($account);
-
-            return $videos;
-        } catch (TikTokRefused $e) {
-            $this->tokens->requireReauth($account, $e->getMessage());
-
-            throw new ClipAccountNeedsReconnect('TikTok refused a fresh access token.');
-        }
+        return $this->tokens->withToken($account, fn (string $token) => $this->api->queryVideos($token, $videoIds));
     }
 }
