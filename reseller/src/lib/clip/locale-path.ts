@@ -18,8 +18,13 @@ export function isClipLocale(value: unknown): value is ClipLocale {
 }
 
 /** The pages search engines may index after the launch (G4). */
-export const PUBLIC_PAGES = ["/", "/terms", "/privacy"] as const;
-export type PublicPage = (typeof PUBLIC_PAGES)[number];
+export const PUBLIC_PAGES = ["/", "/campaigns", "/terms", "/privacy"] as const;
+/** P1, P2: `/campaigns` and `/campaigns/<id>` are public too, on the URL a signed-in clipper uses. */
+export type PublicPage = (typeof PUBLIC_PAGES)[number] | `/campaigns/${number}`;
+
+const CAMPAIGN = /^\/campaigns(\/\d+)?$/;
+/** The campaign list or one campaign: the public page, or the panel's for a signed-in clipper. */
+export const isCampaignPage = (page: string) => CAMPAIGN.test(page);
 
 const PREFIX: Record<ClipLocale, string> = { ms: "", id: "/id", en: "/en" };
 
@@ -38,7 +43,8 @@ export function localizedPath(locale: ClipLocale, page: PublicPage): string {
 
 /** A public page's language and page from its path (no trailing slash), or null for any other path. */
 export function parseLocalizedPath(path: string): { locale: ClipLocale; page: PublicPage } | null {
-  const prefixed = /^\/(id|en)(\/terms|\/privacy)?$/.exec(path);
-  if (prefixed) return { locale: prefixed[1] as ClipLocale, page: (prefixed[2] ?? "/") as PublicPage };
-  return (PUBLIC_PAGES as readonly string[]).includes(path) ? { locale: "ms", page: path as PublicPage } : null;
+  const prefixed = /^\/(id|en)(\/.+)?$/.exec(path);
+  const page = prefixed ? (prefixed[2] ?? "/") : path;
+  if (!(PUBLIC_PAGES as readonly string[]).includes(page) && !isCampaignPage(page)) return null;
+  return { locale: prefixed ? (prefixed[1] as ClipLocale) : "ms", page: page as PublicPage };
 }

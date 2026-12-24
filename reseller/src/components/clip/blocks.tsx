@@ -421,7 +421,7 @@ export function CampaignStatusBadge({
 }
 
 /** A marketplace card (FigCraft "Campaign Card"): art, KOL, title, platforms, budget bar, View brief. */
-export function CampaignCardTile({ campaign }: { campaign: CampaignCardData }) {
+export function CampaignCardTile({ campaign, href }: { campaign: CampaignCardData; href?: string }) {
   const { t } = useClip();
   const s = t.site.campaigns;
   return (
@@ -482,7 +482,7 @@ export function CampaignCardTile({ campaign }: { campaign: CampaignCardData }) {
           </p>
         ) : null}
         <ButtonLink
-          href={`/campaigns/${campaign.id}`}
+          href={href ?? `/campaigns/${campaign.id}`}
           className="mt-auto w-full"
         >
           {s.viewBrief}
