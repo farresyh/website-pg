@@ -5161,4 +5161,6 @@ Earlier: #1140 (2026-12-19, Plunk primary with Resend as the fallback, item 231;
 
 - **`ResellerWalletService::assertWithinLimits()`** threw a `LogicException` it never imported, so a call outside a transaction would have died with "class not found" instead of the guard's message. Both callers are inside a transaction, so no top-up was ever affected. Found by a Larastan trial; the test failed first.
 - **`openspout` 5.17.0** (high: a crafted XLSX exhausts memory; we read XLSX settlement files uploaded by an admin) and **`league/commonmark` 2.11.3** (medium). `composer audit` is clean.
+- **`es-toolkit` 1.53.1+** in the admin (high, under `recharts`). `npm audit` is clean there.
+- **Left open: `docs-site`'s `domutils` and `css-what`** (high and moderate: slow or crashing on deeply nested input), under `astro` → `svgo` 4.1.0, the newest `svgo`. They run only at build time on our own files. npm's only offer is an Astro downgrade by two majors, and forcing newer majors under `svgo` is untested by its authors. The weekly audit stays red for `docs-site` until `svgo` updates.
 - **`phpunit.xml` memory 512M → 1G:** the full suite no longer fitted locally, on unchanged `staging` too. It passes with 1G.
