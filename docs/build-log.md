@@ -5106,3 +5106,9 @@ The founder: a visitor who is not signed in cannot see what campaigns there are.
 
 Checked on a production build with sample data, in Chromium at 390 and 1366 px: list, brief, 404 for an ended campaign, sign-in returning to the same campaign with its form and links, a public language link opened while signed in, and no source URL in the public HTML or API. **Not checked:** a link preview in WhatsApp, and the admin hint in a browser (type-checked only).
 
+## 2026-12-24 — PekanClip: the Privacy Policy says what Google asks (item 203, ADR-148 Y13, Y14)
+
+Google Cloud `pekangame-clippers`: `youtube.readonly` added and logo v2.1 saved, then **Verify branding** refused with one finding: the Privacy Policy "does not have sufficient content". The page was reachable (817 words, no block), so the text was the gap. Against Google's list (support.google.com/cloud/answer/13806988, 13464321) and YouTube's Developer Policies §III.A, it lacked how data is protected, the Limited Use statement, and cookies and device storage.
+
+Added in ms/id/en, each checked against the code: a Limited Use paragraph in section 3, "How we protect it" (HTTPS; platform tokens and bank details encrypted; password hashed), "Cookies and browser storage", and where to complain with YouTube data deleted within 7 days of a request. It takes effect only when released; the branding check is run again after that. Google's finding names no missing part, so a pass is not certain.
+
