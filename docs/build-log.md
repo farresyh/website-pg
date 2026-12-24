@@ -5081,3 +5081,16 @@ A rejection is final, so a clipper who forgot the disclosure setting lost the vi
 **Hero video.** The founder's launch video (1920×1080, 13.8 MB) replaces the placeholder: 1280×720, 3 MB, a poster, native controls, nothing downloaded until play. The proxy's matcher now skips `videos/`: without it the clippers host rewrote the file to a page that does not exist. Seen in Chromium at desktop and phone width; it plays.
 
 **The same day:** the founder opened the first campaign (16, "Ombong Live: Klip Momen Viral": RM1 per 1,000 views, 5,000 minimum, RM100 per clip, RM1,000 budget, TikTok), 19:33 MYT. The landing's campaign heading says "Mula klip" (id "Mulai klip"), not "potong".
+
+## 2026-12-24 — PekanClip: the whole clipper journey rehearsed, two defects fixed (item 203)
+
+On a throwaway copy (its own sqlite, fake TikTok and YouTube, a local mail catcher), with campaign 16's real terms, in Chromium: a clipper at 390 px, the admin panel at 1366 px. This covers the screens the step 3 to 5 and "ask for the label" entries left as not checked.
+
+- **Sign-up to dashboard:** email form, Turnstile (Cloudflare's test key), the emailed link, password, sign-in. No console error.
+- **Submit:** refused as they should be: not a TikTok link, a YouTube link, someone else's video, a private one, one posted before the opening, a missing hashtag (the message names the missing ones), a duplicate. Four good clips taken; the first three went to review.
+- **Views and money:** 4,999 views RM0.00, then 5,000 RM5.00; a jump to 90,000 with a 0.1% like rate was held until approved, then RM90.00; a rejected clip went to RM0.00. The January ticket was RM95.00 and left out the RM9.00 still in review; a second run opened nothing.
+- **YouTube for a test clipper:** connected account, submit, "Paid promotion box off", "Ask to fix label" with its email and the clipper's note.
+- **Fixed:** Earnings said "Ready RM0.00, including RM95.00 from clips still counting" once a ticket was open; every clipper paid on the 1st would have seen it. `still_counting_sen` is now never more than Ready. No payout amount was wrong. Also the Refresh button on Clip Review was squeezed by the text beside it.
+- **Prod, read-only:** campaign 16 is open with its full budget; its cover and its Drive folder (the overlay files) open without signing in; both platform drivers are set and the YouTube switch is off; Horizon runs; the only failed job in 7 days is a WhatsApp number that does not exist.
+
+**Not checked:** a real clip on production (none submitted yet), Google's and TikTok's real APIs, and approving or recording a payout in the browser (the test admin has no MFA; the feature tests and the MySQL locking suite cover both and pass).
