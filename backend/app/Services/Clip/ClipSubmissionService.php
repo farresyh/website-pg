@@ -29,6 +29,9 @@ final class ClipSubmissionService
 {
     public const TRACKING_DAYS = 30;
 
+    /** Y5: the longest a YouTube Short can be. */
+    public const MAX_SECONDS = 180;
+
     public function __construct(
         private readonly ClipPlatformRegistry $platforms,
         private readonly ClipTermsService $terms,
@@ -118,6 +121,8 @@ final class ClipSubmissionService
     {
         match (true) {
             ! $found->isPublic => throw new ClipRefused('video_private', 'This video is not public.'),
+            // 0: a live stream, whose length is not known yet.
+            $found->durationSeconds !== null && ($found->durationSeconds < 1 || $found->durationSeconds > self::MAX_SECONDS) => throw new ClipRefused('video_too_long', 'Only Shorts of up to 3 minutes count.'),
             $terms->opened_at === null || $found->postedAt->lt($terms->opened_at) => throw new ClipRefused('posted_before_open', 'This video was posted before the campaign opened.'),
             ! ClipHashtag::allPresent($found->caption, $terms->hashtags) => throw new ClipRefused('hashtag_missing', 'Put '.implode(' ', ClipHashtag::missing($found->caption, $terms->hashtags) ?: $terms->hashtags)." in the video's caption."),
             default => null,
@@ -154,26 +159,27 @@ final class ClipSubmissionService
         ]);
         $clip->save();
 
-        foreach ($this->reviewReasons($clipper, $clip) as $reason) {
+        foreach ($this->reviewReasons($clipper, $clip, $found) as $reason) {
             ClipReviewQueue::open($clip, $reason);
         }
 
         return $clip;
     }
 
-    /** @return list<ClipReviewReason> decision 30 (a) first clips, else (d) the sample */
-    private function reviewReasons(Clipper $clipper, Clip $clip): array
+    /** @return list<ClipReviewReason> decision 30 (a) first clips, else (d) the sample; Y7: and a paid promotion box that is off */
+    private function reviewReasons(Clipper $clipper, Clip $clip, PlatformVideo $found): array
     {
         $settings = PlatformSettings::current();
         $earlier = Clip::query()->where('clipper_id', $clipper->id)->where('id', '<', $clip->id)->count();
 
-        if ($earlier < $settings->clip_review_first_n) {
-            return [ClipReviewReason::FirstClips];
-        }
-
         $percent = $settings->clip_review_sample_percent;
+        $routine = match (true) {
+            $earlier < $settings->clip_review_first_n => ClipReviewReason::FirstClips,
+            $percent > 0 && Lottery::odds($percent, 100)->choose() => ClipReviewReason::Sample,
+            default => null,
+        };
 
-        return $percent > 0 && Lottery::odds($percent, 100)->choose() ? [ClipReviewReason::Sample] : [];
+        return array_values(array_filter([$routine, $found->paidPromotion === false ? ClipReviewReason::Disclosure : null]));
     }
 
     private static function alreadySubmitted(): ClipRefused

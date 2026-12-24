@@ -8,6 +8,7 @@ use App\Services\Clip\Platform\PlatformTokenStore;
 use App\Services\Clip\Platform\PlatformVideo;
 use App\Services\Clip\Platform\VideoStats;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterval;
 
 /**
  * ADR-148 Y3: YouTube behind the ClipPlatform seam, read with the clipper's own token.
@@ -27,7 +28,7 @@ final class YouTubeClipPlatform implements ClipPlatform
     {
         $video = $this->own($account, [$videoId])[$videoId] ?? null;
 
-        return $video === null ? null : new PlatformVideo($videoId, self::caption($video), self::isPublic($video), CarbonImmutable::parse($video['snippet']['publishedAt']));
+        return $video === null ? null : new PlatformVideo($videoId, self::caption($video), self::isPublic($video), CarbonImmutable::parse($video['snippet']['publishedAt']), self::seconds($video), self::paidPromotion($video));
     }
 
     public function readVideos(ClipperPlatformAccount $account, array $videoIds): array
@@ -41,6 +42,7 @@ final class YouTubeClipPlatform implements ClipPlatform
                     self::caption($video),
                     isset($stats['likeCount']) ? (int) $stats['likeCount'] : null,
                     isset($stats['commentCount']) ? (int) $stats['commentCount'] : null,
+                    self::paidPromotion($video),
                 );
             }
         }
@@ -63,6 +65,23 @@ final class YouTubeClipPlatform implements ClipPlatform
     private static function isPublic(array $video): bool
     {
         return ($video['status']['privacyStatus'] ?? null) === 'public';
+    }
+
+    /**
+     * The video's length; 0 when YouTube gives none (a live or upcoming stream reads `P0D`), which
+     * the submit refuses: a stream can grow to hours after it.
+     *
+     * @param  array<string, mixed>  $video
+     */
+    private static function seconds(array $video): int
+    {
+        return (int) CarbonInterval::make($video['contentDetails']['duration'] ?? 'PT0S')?->totalSeconds;
+    }
+
+    /** @param  array<string, mixed>  $video */
+    private static function paidPromotion(array $video): ?bool
+    {
+        return $video['paidProductPlacementDetails']['hasPaidProductPlacement'] ?? null;
     }
 
     /** @param  array<string, mixed>  $video */

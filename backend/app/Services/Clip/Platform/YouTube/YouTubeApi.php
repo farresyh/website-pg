@@ -103,7 +103,7 @@ final class YouTubeApi implements ClipPlatformOAuth
      */
     public function videos(string $accessToken, array $videoIds): array
     {
-        return $this->list('videos', ['part' => 'snippet,statistics,status', 'id' => implode(',', $videoIds), 'maxResults' => self::QUERY_BATCH], $accessToken);
+        return $this->list('videos', ['part' => 'snippet,statistics,status,contentDetails,paidProductPlacementDetails', 'id' => implode(',', $videoIds), 'maxResults' => self::QUERY_BATCH], $accessToken);
     }
 
     /**

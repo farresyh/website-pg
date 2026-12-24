@@ -808,3 +808,11 @@ Tested on 53 of @pekangame's own TikTok videos (1.09 million views) at RM1: no l
 - **Y20. A test clipper's money stays in the books.** Y10 leaves test clippers out of clipper reports; no such report exists yet, so the panel only shows a "Test" tag. The ledger, payouts and accounting never filter on it.
 
 **Consequence to track.** To confirm with the live demo, since Google's pages do not say: that a login with several channels gives a token for the one picked. The switch must stay off until step 4 (the 3-minute limit and the Disclosure flag) is released.
+
+### 2026-12-24 addendum — YouTube build step 4: what Y5 and Y7 left open
+
+**Decision.**
+- **Y21. A video with no length is refused like one over 3 minutes** (`video_too_long`). YouTube gives a live or upcoming stream `P0D`; accepted, it could grow to hours after the submit. The length is read at submit only: YouTube does not let a published video be replaced by a longer one.
+- **Y22. Only a clear "off" raises the Disclosure flag.** A missing `hasPaidProductPlacement` is not a "no". The flag joins the first-clips or sample review when there is one, and once asked, in an open or a decided review, it is not asked again.
+
+**Consequence to track.** The flag holds the clip's money out of a payout while the review is open, as every open review does; it does not stop views from being credited. The switch stays off until both of Google's reviews pass (Y10, Y13).

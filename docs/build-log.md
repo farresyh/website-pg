@@ -5051,3 +5051,11 @@ ADR-148 2026-12-24 step 3 addendum (Y15–Y20) holds the why.
 - **Caught on the way:** once the driver was set on prod, a new campaign would have ticked YouTube by default while only test clippers could submit (the trap fixed for TikTok the same day); the default now follows the switch.
 
 12 new tests, written first. Backend suite 5,219 passed (without `test_store_rejects_a_file_over_the_dimension_limit`, which runs out of memory locally); clip concurrency suite passed on MySQL; admin and portal type-check, lint, tests and builds passed. **Not checked:** the new screens in a browser, and anything against Google's real API.
+
+## 2026-12-24 — PekanClip YouTube, build step 4: the 3-minute limit and the Disclosure flag (item 203)
+
+- **Submit:** a YouTube video over 3 minutes, or a live stream (no length yet), is refused with `video_too_long`, in ms/id/en. TikTok, which gives no length here, is unchanged.
+- **Disclosure:** when YouTube says the paid promotion box is off, at submit or at a 12-hour check, the clip goes to the review queue once as "Paid promotion box off". ADR-148 step 4 addendum (Y21, Y22).
+- **Merged to staging the same day:** #1182, #1183, #1184.
+
+Three new tests, written first. **Not checked:** the panel's new label in a browser, and Google's real API.
