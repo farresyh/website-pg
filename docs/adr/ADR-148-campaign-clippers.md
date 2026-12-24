@@ -789,7 +789,7 @@ Tested on 53 of @pekangame's own TikTok videos (1.09 million views) at RM1: no l
 - **H1. The birth date uses PrimeReact's `DatePicker`,** styled in the clipper kit (`DobPicker.tsx`), instead of the browser's date popup, which looked dated and differs per device. The one exception to F1's rule against PrimeReact components on this site: a calendar with keyboard, language and age limits is not worth writing by hand.
 - **H2. The landing's hero shows a landscape launch video made by PekanGame** (revises the 2026-12-04 refine's placeholder "until creator art is cleared"). The frame becomes 16:9 when the video arrives. It never shows a clipper's TikTok video: the consent (2026-12-02 addendum) forbids downloading or re-hosting them. A KOL appears only with their OK.
 
-**Consequence to track.** The video names no rate, minimum or payout figure, so a panel change never makes it wrong. The placeholder text stays live until the video is in.
+**Consequence to track.** The video as delivered (2026-12-24, English, 37 s) does show figures: RM1 per 1,000 views on its campaign cards, and "min 5,000 views, max RM100 per clip, terms vary by campaign" at the end. Changing those defaults in the panel (M5), or opening YouTube, means a new video. It plays only when asked, because it has music and weighs 3 MB.
 
 ### 2026-12-24 addendum — YouTube build step 3: what Google's API changes in the seam
 

@@ -727,7 +727,7 @@ fallback since 2026-12-19 (ADR-027 2026-12-19 addendum).
 - **Public reseller applications** (ADR-133) are open.
 - **The CS assistant** (ADR-136) runs in **Shadow** since 2026-11-04: it drafts and never sends, until a category meets the Live gate (§16 item 158).
 - **Joki MLBB** (ADR-126): PekanGame's own switch is on but the global switch is off, so no brand sells joki (checked 2026-11-22).
-- **PekanClip** (ADR-148): open since release #1179 (2026-12-24): anyone in Malaysia or Indonesia can sign up and connect TikTok. No campaign takes clips yet; the founder opens the first. YouTube is built on staging but closed to clippers until its two reviews pass. Launch checklist §16 item 203.
+- **PekanClip** (ADR-148): open since release #1179 (2026-12-24): anyone in Malaysia or Indonesia can sign up and connect TikTok. No campaign takes clips yet; the founder opens the first. YouTube is built but closed to clippers until its two reviews pass. Launch checklist §16 item 203.
 - **Digiflazz seller optimizer** (ADR-146): 37 games on Auto (prod, 2026-12-09). Mode Live since 2026-12-13 (first Live run through Chrome: #79). Cloudflare blocks the server from the buyer panel, so every panel call goes through the Chrome relay on the founder's Mac, which must be awake with Chrome open at the run times (§16 item 219).
 - **Multi-region** (ADR-154): PekanGame sells in Singapore and the Philippines since 2026-12-17 (`affiliates.regions` = SG, PH; no other brand). Both quotes come from the daily HitPay probe (buffer 0.5%). Singapore pays with PayNow and has no Membership until §16 item 228; the Philippines pays with QR Ph or GCash and sells Membership through GCash. The first SGD payment (PayNow, 2026-12-17) was paid, confirmed by webhook and delivered; the Philippines has no payment yet, and the region counts as open only after both (§16 item 117).
 - **Reseller dormancy** (ADR-142) is on since 2026-11-17: a reseller with no transaction is warned on day 4 and deactivated on day 7.
@@ -755,10 +755,11 @@ account; PekanGame's own sales stay supported, and the founder confirmed with
 CHIP that PajoStore may collect payments (2026-11-11). CHIP's 2026-12-21 reply on the methods asks for every brand on its merchant portal and a refund to the original payment method in the Refund Policy (§16 item 235). Since 2026-12-17 `paynow_a` (SGD), `qrph_a` and `gcash_a` (PHP) are on (HitPay), sold only in their region. A reseller only buys
 stock through a Purchase Balance top-up. Switch history: build-log.
 
-**Latest release 2026-12-24 (`staging`→`main`, PR #1179, founder asked).** Merge `959f3fac`; one migration (minimum views and cap on `campaign_clip_terms` and `clips`, Malaysian clip payout minimum RM50 → RM20; ran on prod, batch 119). It opens PekanClip, §16 item 203 ([ADR-148](./adr/ADR-148-campaign-clippers.md) 2026-12-24 addenda):
-- #1175: two-step sign-up, the phone field, Turnstile on the clippers host. #1176: the FigCraft v2.1 bar and language dropdown.
-- #1177: payout terms M1–M10, Terms v3; the admin Clips page no longer crashes on a clip without a view count.
-- #1178: a new campaign offers only connected platforms. Docs: #1174.
+**Latest release 2026-12-24 (`staging`→`main`, PR #1188, founder asked).** Merge `09905a32`; two migrations, new columns only (YouTube switch, test clippers, `label_asked_at`; ran on prod, batch 120). PekanClip, §16 item 203 ([ADR-148](./adr/ADR-148-campaign-clippers.md) 2026-12-24 addenda):
+- #1184, #1185: YouTube connect, Shorts reading, the 3-minute limit and the Disclosure flag. Closed: no `CLIP_YOUTUBE_DRIVER` on prod, the panel switch off.
+- #1186: disclosure explained at submit, the review reason shown, Privacy Policy section 3. #1187: "Ask to fix label". #1181: the birth-date picker. Docs: #1180, #1182, #1183.
+
+**Release before it, 2026-12-24 (PR #1179).** Merge `959f3fac`; one migration (batch 119): PekanClip's two-step sign-up, FigCraft v2.1 bar, payout terms M1–M10 (#1175–#1178); docs #1174.
 
 **Release before it, 2026-12-24 (PR #1173).** Merge `728f5850`; one migration (batch 118): PekanClip's TikTok-first copy, connect seam and access check (#1166, #1167, #1169, #1170, #1172), item 234 cleanup (#1164), the seller optimizer stop message (#1165); docs #1168, #1171.
 
@@ -901,7 +902,7 @@ before building.
 **B. Needs a short grill / ADR addendum first**
 
 **C. Founder actions (no code)**
-- **203** PekanClip launch ([ADR-148](./adr/ADR-148-campaign-clippers.md)): open for sign-ups on TikTok since release #1179. Next: the founder opens the first campaign; TikTok reviews the new app icon; the launch video goes in the landing's hero; YouTube is its own track (build step 3 next). Details below.
+- **203** PekanClip launch ([ADR-148](./adr/ADR-148-campaign-clippers.md)): open for sign-ups on TikTok since release #1179. Next: the founder opens the first campaign; TikTok reviews the new app icon; YouTube is its own track (built, closed; next the prod settings, the demo and the two reviews). Details below.
 - **117** Multi-region storefront ([ADR-154](./adr/ADR-154-multi-region-storefront.md)): open on PekanGame in SG and PH since 2026-12-17; the first SGD payment is verified. Left: a trusted payer's first PHP payment (QR Ph or GCash), then the first HitPay payout's check (each charge's `home_currency_amount` and the FX line, about −1% of the booked MYR). Phase 2 (USD by card) waits on Curlec's answers and item 214. Details below.
 - **85** Membership WhatsApp reminder: released, switch on; `night_market_alerts` dropped (released 2026-12-10). Open: the first real member's opt-in and reminder, checked in the database. Details below.
 - **158** Grade the CS assistant's drafts; PR 4 (Live) is built once a category meets the Live gate ([ADR-136](./adr/ADR-136-customer-support-assistant.md)). Details below.
@@ -1368,7 +1369,7 @@ before building.
      - [ ] submit `https://clippers.pekangame.com/sitemap.xml` in Search Console (due since the launch, 2026-12-24)
      - [x] TikTok App Review: Live in production 2026-12-22 (Login Kit, `user.info.basic` + `video.list`); Production credentials on the prod `.env` 2026-12-23; demo data removed (clip #1 rejected, campaign 13 ended, clipper 1 closed)
      - [x] Google sign-in published (OAuth consent screen In production, basic scopes, support email `business@pekangame.com`) 2026-12-23; brand verification (name and logo on the consent screen) goes with the YouTube OAuth verification
-     - [ ] YouTube (ADR-148 2026-12-23 addendum, Y1–Y14): build steps 1 to 5 are built: the one connect seam (Y11), the daily access check (Y4), Google OAuth `youtube.readonly` with the provider, the panel switch and `clippers.is_test` (Y15–Y20), the submit checks, a 3-minute limit and the Disclosure review flag (Y21, Y22), and the copy (Y14, Y23–Y25). Reviewers can ask a clipper to turn a missing label on (Y26). Before the demo the founder enables YouTube Data API v3 on the Google project, registers the redirect URI `/api/clipper/oauth/youtube/callback`, and sets `CLIP_YOUTUBE_DRIVER` and `YOUTUBE_REDIRECT_URI` on prod; then one demo for Google's OAuth verification and YouTube's API Compliance Audit, sent together. Not a launch gate (Y1)
+     - [ ] YouTube (ADR-148 2026-12-23 addendum, Y1–Y14): build steps 1 to 5 are built: the one connect seam (Y11), the daily access check (Y4), Google OAuth `youtube.readonly` with the provider, the panel switch and `clippers.is_test` (Y15–Y20), the submit checks, a 3-minute limit and the Disclosure review flag (Y21, Y22), and the copy (Y14, Y23–Y25). Reviewers can ask a clipper to turn a missing label on (Y26). YouTube Data API v3 is enabled and the redirect URI is registered on the Google client (2026-12-24). Before the demo the founder sets `CLIP_YOUTUBE_DRIVER` and `YOUTUBE_REDIRECT_URI` on prod; then one demo for Google's OAuth verification and YouTube's API Compliance Audit, sent together. Not a launch gate (Y1)
      - [x] the "YouTube Shorts coming soon" copy on the landing, the share card and `llms.txt` (Y1)
      - [x] decision 15's answers (S21), before the first payout: answered by the founder 2026-12-23 (ADR-148 addendum of that date, A1–A7)
      - [ ] after the launch, before they matter: impairment of a banned or inactive clipper's negative balance at the month close (A3); a yearly paid total per clipper for CP58, before 31 March 2027 (A5); the DPO count against PDPA's thresholds (A7)
@@ -1379,7 +1380,7 @@ before building.
      - [x] the release that carries the Turnstile fix (#1179, 2026-12-24): anyone can sign up, so it is the real launch. A real sign-up and TikTok connect were completed on production the same day (the founder)
      - [ ] the first campaign: the KOL's written OK, title, brief, source links, a 1200×900 Gallery cover, TikTok only, then "Open for clips"
      - [ ] TikTok's review of the new app icon (logo v2.1), submitted by the founder 2026-12-24; the approval was for the old "PC" icon. If TikTok asks, record the demo video again: it shows the old logo
-     - [ ] the landing's hero: the founder's landscape launch video replaces the placeholder ("Gambar sementara…"), which is live now; the frame becomes 16:9 (ADR-148 2026-12-24 site addendum)
+     - [x] the landing's hero plays the founder's landscape launch video (H2), on request, not by itself
      - [ ] proposed, not approved: a waiting count on the panel's Review menu; today nobody is told that a clip waits or is held
      - [ ] an "accept the new Terms" step for existing clippers, before the Terms next change with clippers on board
      - [ ] optional: the founder buys `pekanclip.com`; a Cloudflare 301 to `clippers.pekangame.com`
