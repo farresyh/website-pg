@@ -49,7 +49,11 @@ final class ClipRow
      */
     private static function reviewNote(Clip $clip): ?string
     {
-        $reasons = $clip->reviews->firstWhere('id', $clip->open_review_id)->reasons ?? [];
+        $review = $clip->reviews->firstWhere('id', $clip->open_review_id);
+        if ($review?->label_asked_at !== null) {
+            return ClipReviewReason::Disclosure->value; // Y26: a reviewer asked for it
+        }
+        $reasons = $review->reasons ?? [];
 
         return collect([ClipReviewReason::Disclosure, ClipReviewReason::FirstClips])
             ->first(fn (ClipReviewReason $r) => in_array($r->value, $reasons, true))?->value;

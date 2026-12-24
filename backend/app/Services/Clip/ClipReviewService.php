@@ -2,11 +2,13 @@
 
 namespace App\Services\Clip;
 
+use App\Jobs\SendClipperEmailJob;
 use App\Jobs\SendClipReviewEmailJob;
 use App\Models\AdminUser;
 use App\Models\Clip;
 use App\Models\ClipReview;
 use App\Services\Accounting\AccountingFileStore;
+use App\Services\Clipper\ClipperMailCopy;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
@@ -68,5 +70,28 @@ final class ClipReviewService
 
                 return $review;
             }));
+    }
+
+    /**
+     * Y26: asks the clipper, once per review, to turn the platform's disclosure label on. A
+     * rejection is final and both platforms allow the label after posting, so this comes first.
+     * The review stays open: nothing is decided and no money moves.
+     */
+    public function askLabel(Clip $clip): void
+    {
+        $campaignId = ClipCreditService::campaignIdOf($clip->id);
+        DB::transaction(function () use ($campaignId, $clip) {
+            [$terms, $clip] = $this->credits->lock($campaignId, $clip->id);
+            $review = $clip->open_review_id === null ? null : ClipReview::query()->lockForUpdate()->find($clip->open_review_id);
+            if ($review === null || ! in_array($clip->status, [ClipStatus::Tracking, ClipStatus::Final], true)) {
+                throw new ClipRefused('no_open_review', 'This clip is not waiting for review (someone may have just decided it).');
+            }
+            if ($review->label_asked_at !== null) {
+                throw new ClipRefused('label_already_asked', 'The clipper was already asked to turn the label on.');
+            }
+            $review->forceFill(['label_asked_at' => now()])->save();
+
+            SendClipperEmailJob::dispatch($clip->clipper_id, ClipperMailCopy::askLabel($clip->clipper->language, $clip->platform, (string) $terms->title), '/clips')->afterCommit();
+        });
     }
 }

@@ -24,6 +24,7 @@ class ClipReview extends Model
             'clip_id' => 'integer',
             'reasons' => 'array',
             'opened_at' => 'datetime',
+            'label_asked_at' => 'datetime',
             'decided_at' => 'datetime',
             'decided_by' => 'integer',
             'disclosure_label_seen' => 'boolean',

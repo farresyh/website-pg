@@ -9,6 +9,8 @@ export type ClipQueueItem = {
   review_id: number;
   reasons: ClipReviewReason[];
   opened_at: string | null;
+  /** Y26: when a reviewer asked the clipper to turn the disclosure label on. */
+  label_asked_at: string | null;
   clipper: { id: number; display_name: string; country: string };
   campaign: { id: number; title: string | null; hashtags: string[] };
   platform: ClipPlatform;
@@ -55,6 +57,8 @@ export function decideClip(clipId: number, d: ClipDecision) {
   if (d.screenshot) form.append("screenshot", d.screenshot);
   return apiUpload<{ review_id: number; decision: string }>(`/api/clips/${clipId}/review`, form);
 }
+
+export const askClipLabel = (clipId: number) => apiFetch<{ asked: boolean }>(`/api/clips/${clipId}/ask-label`, { method: "POST" });
 
 /** ADR-148 decision 44: a campaign's clips with views and money (PR 5). */
 export type ClipStatusView = "counting" | "in_review" | "held" | "final" | "unavailable" | "rejected";

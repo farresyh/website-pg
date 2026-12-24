@@ -1051,6 +1051,7 @@ Route::middleware(['auth:sanctum', 'admin.session'])->group(function () {
     Route::middleware('admin.role:super_admin,admin')->group(function () {
         Route::get('/clips/review-queue', [ClipReviewController::class, 'queue']);
         Route::post('/clips/{clip}/review', [ClipReviewController::class, 'decide']);
+        Route::post('/clips/{clip}/ask-label', [ClipReviewController::class, 'askLabel']);
         Route::get('/clip-reviews/{review}/screenshot', [ClipReviewController::class, 'screenshot']);
     });
 

@@ -74,7 +74,7 @@ export function SubmitClipForm({
           <Badge kind={review ? "in_review" : "counting"}>{t.site.clip[review ? "in_review" : "counting"]}</Badge>
           <span className="text-sm text-pc-muted">{!review ? s.doneCounting : done.review_note === "first_clips" ? fill(s.doneReview, { n: rules?.first_clips_reviewed ?? 3 }) : s.doneInReview}</span>
         </div>
-        {done.review_note === "disclosure" && <DisclosureFix className="mt-3 rounded-[6px] border-2 border-pc-ink bg-pc-low p-3 text-sm" />}
+        {done.review_note === "disclosure" && <DisclosureFix platform={done.platform} className="mt-3 rounded-[6px] border-2 border-pc-ink bg-pc-low p-3 text-sm" />}
         <Eyebrow className="mt-5">{s.next}</Eyebrow>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
           <li>{fill(s.next1, { days: rules?.tracking_days ?? 30 })}</li>
