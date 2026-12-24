@@ -828,3 +828,16 @@ Tested on 53 of @pekangame's own TikTok videos (1.09 million views) at RM1: no l
 - **Y26. A missing label is asked for before a clip is rejected** (revises decision 11's "rejecting until it is on"; a rejection is final, decision 30). "Ask to fix label" on the review queue emails the clipper, in their language, how to turn it on, once per review (`clip_reviews.label_asked_at`), and My clips shows the same. The review stays open: nothing is decided and no money moves. It works for both platforms; TikTok's API does not show the setting, so there a person looks again.
 
 **Consequence to track.** After the launch, count how many clippers stop at the submit form before changing the rule again. Reviewers must ask before they reject for a missing label (Y26); nothing enforces it.
+
+### 2026-12-24 addendum — Public campaign pages
+
+**Context.** Signed out, a visitor saw at most four campaigns, on the landing, and "View brief" sent them to sign-in: nobody could read a brief before signing up, and a shared campaign link was a login page. Decision 18 already asked for "a public campaign list". The founder pointed to clippersfarm.com, whose list and briefs are public and ask for an account only to join.
+
+**Decision (founder, 2026-12-24).**
+- **P1. One address for everyone.** `/campaigns` and `/campaigns/<id>` stay the only URLs: `proxy.ts` shows a signed-in clipper the panel's page and anyone else the public one (files under `/clip/browse`). A separate `/browse-campaign` would give each campaign two links. The public forms carry a language like the other public pages (`/id/campaigns/16`); a signed-in clipper who opens one lands on the plain URL.
+- **P2. The public page shows the brief, the terms and the budget,** with a calculator on the campaign's own terms, then sign up or sign in (which returns to the campaign). The list holds every campaign the marketplace holds, Budget full included. T19 still bounds the fields. A closed or ended campaign answers 404 with a link to the open ones. The pages are indexed and in the sitemap, and share the campaign's cover. This adds to PR 8's G1: the landing keeps its own four.
+- **P3. The source links open after sign-in.** The public API sends only how many there are, never the URLs. The brief and "Must include" are public text, and the panel says so beside the fields.
+- **P4. Ended campaigns are not shown as results yet.** The only one is the demo; revisit when a real campaign has ended.
+
+**Consequence to track.** The data is cached for a minute on the site's server, so a closed campaign can show for up to about a minute longer; a submit is still refused at once. A link typed into the brief is public, whatever P3 says.
+

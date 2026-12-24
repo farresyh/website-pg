@@ -5094,3 +5094,15 @@ On a throwaway copy (its own sqlite, fake TikTok and YouTube, a local mail catch
 - **Prod, read-only:** campaign 16 is open with its full budget; its cover and its Drive folder (the overlay files) open without signing in; both platform drivers are set and the YouTube switch is off; Horizon runs; the only failed job in 7 days is a WhatsApp number that does not exist.
 
 **Not checked:** a real clip on production (none submitted yet), Google's and TikTok's real APIs, and approving or recording a payout in the browser (the test admin has no MFA; the feature tests and the MySQL locking suite cover both and pass).
+
+## 2026-12-24 — PekanClip: public campaign list and briefs (item 203, ADR-148 P1–P4)
+
+The founder: a visitor who is not signed in cannot see what campaigns there are. `/campaigns` and `/campaigns/<id>` now answer everyone: the panel's page for a signed-in clipper, a public one for anyone else.
+
+- **Backend:** `GET /api/clipper/browse-campaigns` and `/browse-campaigns/{id}`, no sign-in, without the source links (only their count). The test pins the exact fields.
+- **Site:** `proxy.ts` chooses the page by the session cookie. `CampaignView` (the campaign block) and `Calculator` moved out of the panel page and the landing, so both sides show the same thing. Sitemap, `llms.txt`, canonical and language alternates, and the cover as the share image. The landing's cards and "See all campaigns" lead there, now from the first campaign on.
+- **Admin:** the brief and "Must include" are marked public; the source links say only signed-in clippers see them.
+- **Caught on the way:** the phone's sign-up bar was fixed and covered the footer's Terms and Privacy links, which TikTok wants visible; it is sticky and stops above them.
+
+Checked on a production build with sample data, in Chromium at 390 and 1366 px: list, brief, 404 for an ended campaign, sign-in returning to the same campaign with its form and links, a public language link opened while signed in, and no source URL in the public HTML or API. **Not checked:** a link preview in WhatsApp, and the admin hint in a browser (type-checked only).
+
