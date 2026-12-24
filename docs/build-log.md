@@ -5126,3 +5126,9 @@ Nobody was told that a clip waited or was held (found in the 2026-12-24 rehearsa
 - `Clip::awaitingReview()` is the one rule behind the queue and the Dashboard's count.
 
 Test first. Checked in Chromium on the E2E backend with three waiting clips: the strip's link, the menu open, collapsed and on a phone, and 3 becoming 2 after an approval. No email or WhatsApp is sent for a waiting clip.
+
+## 2026-12-25 — Wallet guard, two package advisories, test memory (item 237)
+
+- **`ResellerWalletService::assertWithinLimits()`** threw a `LogicException` it never imported, so a call outside a transaction would have died with "class not found" instead of the guard's message. Both callers are inside a transaction, so no top-up was ever affected. Found by a Larastan trial; the test failed first.
+- **`openspout` 5.17.0** (high: a crafted XLSX exhausts memory; we read XLSX settlement files uploaded by an admin) and **`league/commonmark` 2.11.3** (medium). `composer audit` is clean.
+- **`phpunit.xml` memory 512M → 1G:** the full suite no longer fitted locally, on unchanged `staging` too. It passes with 1G.
