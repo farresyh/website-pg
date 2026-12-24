@@ -5040,3 +5040,14 @@ Checked in Chromium (desktop and phone size, ms/id/en): pick, type, Escape, outs
 - **Switch (founder, in the panel, 05:15 MYT):** `tng_b` on, `tng_f` off. Fiuu holds 71 paid orders of 2026-12-19 to 23, RM2,644.14, none settled past its T+2 term.
 - **Curlec's payouts, read on prod:** six settlements recorded with arrival dates 2026-12-15 to 22, one per working day, each about two working days after its payments (2026-12-22's RM5,272.99 covers the busy 18 December). No delay after the banks' RM10,000 cap of 2026-12-19.
 - **Item 225:** CHIP's documented API returns no QR data; the founder keeps CHIP's page and the item is closed. Why, and the options not taken: ADR-022 2026-12-24 addendum.
+
+## 2026-12-24 — PekanClip YouTube, build step 3: connect a channel, read Shorts, test clippers only (item 203)
+
+ADR-148 2026-12-24 step 3 addendum (Y15–Y20) holds the why.
+
+- **Backend:** `YouTubeApi` and `YouTubeClipPlatform` behind the two clip seams; `PlatformGrantRevoker`; the "refused token, refresh once, then reconnect" rule moved from TikTok's provider into `PlatformTokenStore::withToken()`, shared by both. Migration `2026_12_29_100001_add_youtube_switch_and_test_clippers` (`platform_settings.clip_youtube_open`, `clippers.is_test`, both false).
+- **Panel:** Settings has the YouTube Shorts switch; Clippers has "Mark as test" (super admin).
+- **Site:** the Accounts page connects either platform; YouTube still says "coming soon" to a clipper it is not open to. The connect errors no longer name TikTok.
+- **Caught on the way:** once the driver was set on prod, a new campaign would have ticked YouTube by default while only test clippers could submit (the trap fixed for TikTok the same day); the default now follows the switch.
+
+12 new tests, written first. Backend suite 5,219 passed (without `test_store_rejects_a_file_over_the_dimension_limit`, which runs out of memory locally); clip concurrency suite passed on MySQL; admin and portal type-check, lint, tests and builds passed. **Not checked:** the new screens in a browser, and anything against Google's real API.

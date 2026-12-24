@@ -43,7 +43,7 @@ final class ClipTermsService
      */
     public function formDefaults(): array
     {
-        $open = array_values(array_filter(self::PLATFORMS, fn (string $p) => app(ClipPlatformRegistry::class)->for($p) !== null));
+        $open = array_values(array_filter(self::PLATFORMS, fn (string $p) => app(ClipPlatformRegistry::class)->isOpen($p)));
 
         return [...self::DEFAULTS, 'platforms' => $open ?: ['tiktok']];
     }

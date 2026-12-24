@@ -790,3 +790,21 @@ Tested on 53 of @pekangame's own TikTok videos (1.09 million views) at RM1: no l
 - **H2. The landing's hero shows a landscape launch video made by PekanGame** (revises the 2026-12-04 refine's placeholder "until creator art is cleared"). The frame becomes 16:9 when the video arrives. It never shows a clipper's TikTok video: the consent (2026-12-02 addendum) forbids downloading or re-hosting them. A KOL appears only with their OK.
 
 **Consequence to track.** The video names no rate, minimum or payout figure, so a panel change never makes it wrong. The placeholder text stays live until the video is in.
+
+### 2026-12-24 addendum — YouTube build step 3: what Google's API changes in the seam
+
+**Context.** Step 3 of the 2026-12-23 YouTube addendum (Y2, Y3, Y10). Google's OAuth and YouTube Data API pages, read 2026-12-24, differ from TikTok's in four ways that the seam did not cover:
+- Google's revoke ends every grant of that Google login to our project, not one token. Revoking one channel would end the clipper's other channels on the same login, and the next access check (Y4) would then make their clips Final.
+- An access token lasts an hour, so at a disconnect the stored one has usually expired. The refresh token can be revoked too.
+- With the owner's token the owner's private videos may be read, and any channel's public video is returned: "returned" proves neither ownership nor that the video is public.
+- A 403 can be our own quota or project set-up, not the clipper's access.
+
+**Decision.**
+- **Y15. One revoker** (`PlatformGrantRevoker`) is the only caller of `ClipPlatformOAuth::revoke()`. Where a revoke ends every grant (YouTube), the token is dropped but not revoked while the clipper has another channel connected, or when the channel belongs to another clipper. The last channel is revoked, with its refresh token.
+- **Y16. The provider checks the channel and `privacyStatus` itself.** A video made private or unlisted counts as not returned (S12's two missed checks).
+- **Y17. Only a 401 or `insufficientPermissions` asks for a reconnect.** Quota, rate and set-up errors skip the check and change nothing (M2). `invalid_grant` with a subtype (a Workspace session policy) is not a revocation (Y4).
+- **Y18. `ClipPlatformRegistry::isOpen()` is Y10's one place:** connect, submit, the Accounts page and a new campaign's default platforms ask it. A tracking clip does not: it is checked to its end after the switch goes off.
+- **Y19. YouTube uses the Google client of the sign-in**, with its own redirect URI, so both reviews cover one project.
+- **Y20. A test clipper's money stays in the books.** Y10 leaves test clippers out of clipper reports; no such report exists yet, so the panel only shows a "Test" tag. The ledger, payouts and accounting never filter on it.
+
+**Consequence to track.** To confirm with the live demo, since Google's pages do not say: that a login with several channels gives a token for the one picked. The switch must stay off until step 4 (the 3-minute limit and the Disclosure flag) is released.

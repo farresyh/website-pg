@@ -10,8 +10,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * ADR-148 (PekanClip): a clipper's profile. Its login is an `affiliate_users` row with
- * `owner_type = clipper` (decision 17). Status and email verification are written only by
- * ClipperAccountService.
+ * `owner_type = clipper` (decision 17). Status, email verification and
+ * the test mark (Y10) are written only by ClipperAccountService.
  */
 class Clipper extends Model
 {
@@ -35,6 +35,7 @@ class Clipper extends Model
         return [
             'date_of_birth' => 'date',
             'status' => ClipperStatus::class,
+            'is_test' => 'boolean',
             'status_changed_at' => 'datetime',
             'email_verified_at' => 'datetime',
             'cross_border_consent_at' => 'datetime',

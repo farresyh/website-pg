@@ -10,6 +10,7 @@ use App\Services\Clip\ClipRefused;
 use App\Services\Clip\Platform\ClipPlatformOAuth;
 use App\Services\Clip\Platform\ClipPlatformRefused;
 use App\Services\Clip\Platform\ClipPlatformUnavailable;
+use App\Services\Clip\Platform\PlatformGrantRevoker;
 use App\Services\Clipper\ClipperAccountService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -43,6 +44,7 @@ final class ClipperOAuthService
         private readonly GoogleSignIn $google,
         private readonly ClipperPlatformAccountService $accounts,
         private readonly ClipperAccountService $clipperAccounts,
+        private readonly PlatformGrantRevoker $grants,
     ) {}
 
     public function startGoogle(string $nonce): string
@@ -182,8 +184,12 @@ final class ClipperOAuthService
         }
 
         // M4: the user may untick a scope on the platform's screen; all are needed, or nothing is kept.
+        $account = null;
+        $release = function () use ($clipper, $platform, $tokens, &$account) {
+            $this->grants->revoke($clipper->id, $platform, $tokens->accessToken, $tokens->refreshToken, $account['external_id'] ?? null);
+        };
         if (array_diff($oauth->scopes(), $tokens->scopes) !== []) {
-            $oauth->revoke($tokens->accessToken);
+            $release();
 
             throw new ClipRefused('scope_missing', 'Allow every permission on the platform\'s screen, then try again.');
         }
@@ -192,12 +198,12 @@ final class ClipperOAuthService
             $account = $oauth->account($tokens);
             $this->accounts->connect($clipper, $platform, $account['external_id'], $account['display_name'], $account['avatar_url'], $tokens);
         } catch (ClipRefused $e) {
-            $oauth->revoke($tokens->accessToken);
+            $release();
 
             throw $e;
         } catch (ClipPlatformRefused|ClipPlatformUnavailable $e) {
             Log::warning('Clip platform connect: profile read failed', ['platform' => $platform, 'clipper_id' => $clipper->id, 'error' => $e->getMessage()]);
-            $oauth->revoke($tokens->accessToken);
+            $release();
 
             throw new ClipRefused('connect_failed', 'The platform did not complete the connection. Try again.');
         }

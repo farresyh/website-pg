@@ -10,6 +10,8 @@ export type ClipperRow = {
   language: string;
   status: "active" | "suspended" | "closed";
   status_reason: string | null;
+  /** Y10: reaches YouTube before it opens to everyone. */
+  is_test: boolean;
   joined_at: string;
   clips: number;
   balance_sen: number;
@@ -30,6 +32,9 @@ export const closeClipper = (id: number, reason: string) =>
 
 export const reactivateClipper = (id: number) => apiFetch<{ status: string }>(`/api/pekanclip/clippers/${id}/reactivate`, { method: "POST" });
 
+export const markTestClipper = (id: number, isTest: boolean) =>
+  apiFetch<{ is_test: boolean }>(`/api/pekanclip/clippers/${id}/test`, { method: "POST", body: { is_test: isTest } });
+
 export type ClipperPayoutSkip = "no_bank" | "open_ticket" | "suspended";
 
 /** Decision 38, W12: who got no ticket this month and why. */
@@ -44,6 +49,7 @@ export const getClipperPayoutRun = () => apiFetch<ClipperPayoutRun>("/api/pekanc
 
 export type PekanClipSettings = {
   clipper_signups_open: boolean;
+  clip_youtube_open: boolean;
   clip_review_first_n: number;
   clip_review_sample_percent: number;
   clip_review_earnings_sen: number;

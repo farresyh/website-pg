@@ -16,7 +16,7 @@ import { CardTable, TD, TD_STRONG } from "@/components/tables/CardTable";
 import { ApiError } from "@/lib/api-client";
 import { rm } from "@/lib/campaigns";
 import { useClientSession } from "@/hooks/useClientSession";
-import { closeClipper, listClippers, reactivateClipper, suspendClipper, type ClipperRow, type Paged } from "@/lib/pekanclip";
+import { closeClipper, listClippers, markTestClipper, reactivateClipper, suspendClipper, type ClipperRow, type Paged } from "@/lib/pekanclip";
 
 const STATUS = {
   active: { label: "Active", severity: "success" },
@@ -50,6 +50,19 @@ export default function ClippersPage() {
       if (c.status === "active") await suspendClipper(c.id, reason);
       else await reactivateClipper(c.id);
       notify.success(c.status === "active" ? "Clipper suspended" : "Clipper reactivated");
+      load();
+    } catch (err) {
+      notify.error("Not done", err instanceof ApiError ? err.message : "Try again.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function toggleTest(c: ClipperRow) {
+    setBusy(c.id);
+    try {
+      await markTestClipper(c.id, !c.is_test);
+      notify.success(c.is_test ? "No longer a test clipper" : "Marked as a test clipper");
       load();
     } catch (err) {
       notify.error("Not done", err instanceof ApiError ? err.message : "Try again.");
@@ -92,6 +105,7 @@ export default function ClippersPage() {
           [TD_STRONG, <span key="n">{c.display_name} <span className="font-normal text-ink-subtle">({c.country})</span><span className="block text-theme-xs font-normal text-ink-subtle">{c.email}</span></span>],
           [TD, <span key="s">
             <Tag severity={STATUS[c.status].severity}>{STATUS[c.status].label}</Tag>
+            {c.is_test && <Tag severity="info" className="ml-1">Test</Tag>}
             {c.status_reason && <span className="block text-theme-xs text-ink-subtle">{c.status_reason}</span>}
           </span>],
           [TD, c.clips > 0 ? <Link key="c" href={`/pekanclip/clips?clipper_id=${c.id}`} className="text-cyan-ink hover:underline">{c.clips}</Link> : "0"],
@@ -102,6 +116,9 @@ export default function ClippersPage() {
             <span key="a" className="flex gap-2">
               <Button size="small" variant="outlined" severity={c.status === "active" ? "danger" : undefined} disabled={busy === c.id} onClick={() => void toggle(c)}>
                 {c.status === "active" ? "Suspend" : "Reactivate"}
+              </Button>
+              <Button size="small" variant="text" disabled={busy === c.id} onClick={() => void toggleTest(c)}>
+                {c.is_test ? "Unmark test" : "Mark as test"}
               </Button>
               <Button size="small" variant="text" severity="danger" disabled={busy === c.id} onClick={() => void close(c)}>
                 Close account
