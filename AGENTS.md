@@ -252,6 +252,7 @@ banner). This file covers the whole repo.
 cd backend && docker compose up -d redis  # Horizon needs Redis (ADR-048)
 cd backend && composer run dev            # serve + horizon + reverb + pulse + pail + vite
 cd backend && php artisan test            # fast suite (sqlite, no Docker)
+cd backend && vendor/bin/phpstan analyse --memory-limit=2G  # type check (ADR-157), 5 s
 cd backend && docker compose up -d && php artisan test -c phpunit.concurrency.xml  # locking proofs, real MySQL
 
 # Frontends (each its own dev server)

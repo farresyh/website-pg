@@ -27,6 +27,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
+/**
+ * @property string|null $customer_phone_msisdn
+ */
 class Order extends Model
 {
     /** ADR-057: tenant-scoped to the current affiliate under the affiliate guard. */

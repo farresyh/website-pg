@@ -5174,3 +5174,7 @@ Earlier: #1140 (2026-12-19, Plunk primary with Resend as the fallback, item 231;
 ## 2026-12-25 — The file size cap in CI (item 237, step 0.5)
 
 `scripts/check-file-size.mjs`: 500 lines of code a file, comments and blank lines not counted. The 15 files over it are listed with today's size, which may only fall. It runs inside `theme-preset-drift`, which the ruleset already requires, so no GitHub setting changed.
+
+## 2026-12-25 — Larastan in CI (item 237, step 0.6)
+
+Level 1, no baseline, nothing ignored; dev-only (the deploy installs `--no-dev`), a step in `backend-tests` before the suite, about 5 seconds. It found the wallet guard's missing import (fixed in #1196). The other findings were the checker's blind spots, not defects: it does not read `casts()` methods by default, so an enum looked like a string and the rest of `ClipCreditService`'s check looked unreachable (`parseModelCastsMethod` on); and four columns made in migration loops are declared with `@property` on their models.

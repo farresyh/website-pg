@@ -5,6 +5,7 @@ namespace App\Models;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /**
@@ -20,6 +21,8 @@ use Illuminate\Support\Str;
  *   wallet address it answers, if its host is allowed (ADR-022 2026-12-19 Fiuu addendum, decision 5).
  *
  * `expires_at`, when set, is the payment's window: the hand-off page refuses after it.
+ *
+ * @property Carbon|null $expires_at
  */
 class PaymentHandoff extends Model
 {

@@ -1,0 +1,11 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+# ADR-157: level 1, no baseline. Raise the level only when the new one starts
+# clean; an ignored error needs a reason beside it.
+parameters:
+    level: 1
+    # Our newer models declare casts() as a method; unread, an enum looks like a string.
+    parseModelCastsMethod: true
+    paths:
+        - app

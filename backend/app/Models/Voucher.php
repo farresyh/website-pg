@@ -14,6 +14,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
+/**
+ * @property string|null $customer_phone_msisdn
+ */
 class Voucher extends Model
 {
     /** ADR-004 2026-11-12 addendum, decision 2: the customer's own money (a failed order's compensation). */
