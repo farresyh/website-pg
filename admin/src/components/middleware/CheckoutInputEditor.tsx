@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { SimpleSelect } from "@/components/ui/select";
 import { notify } from "@/components/ui/toast";
+import { ApiError } from "@/lib/api-client";
 import { CUSTOMER_NO_SEPARATOR_OPTIONS, EXTRA_FIELD_OPTIONS, PLAYER_ID_FORMAT_OPTIONS, type GameValidationRules } from "@/lib/games";
 
 /**
@@ -60,7 +61,8 @@ export default function CheckoutInputEditor({
         zone_options: isZoneId ? parsedZoneOptions() : null,
         player_id_format: playerIdFormat === "text" ? "text" : "numeric",
       });
-      notify.success("Checkout input updated");
+    } catch (err) {
+      notify.error("Could not update checkout input", err instanceof ApiError ? err.message : "Action failed.");
     } finally {
       setSaving(false);
     }

@@ -195,6 +195,20 @@ export default function ProductManagerPage() {
     await refreshCategories();
   }
 
+  // Opened from the list and from inside a group, so both screens draw it.
+  const linkModal = (
+    <LinkCategoryModal
+      isOpen={linkingCategory !== null}
+      onClose={() => setLinkingCategory(null)}
+      onSubmit={handleLinkSubmit}
+      supplierId={linkingCategory?.supplier?.id ?? null}
+      groupLabel={linkingCategory?.group_label ?? null}
+      itemCount={linkingCategory?.total ?? 0}
+      currentGameId={linkingCategory?.game?.id}
+      games={games}
+    />
+  );
+
   if (selected) {
     return (
       <div>
@@ -412,6 +426,7 @@ export default function ProductManagerPage() {
           </>
         )}
 
+        {linkModal}
         {selected.game && (
           <RepointProductModal
             isOpen={repointing !== null}
@@ -539,16 +554,7 @@ export default function ProductManagerPage() {
         </div>
       </div>
 
-      <LinkCategoryModal
-        isOpen={linkingCategory !== null}
-        onClose={() => setLinkingCategory(null)}
-        onSubmit={handleLinkSubmit}
-        supplierId={linkingCategory?.supplier?.id ?? null}
-        groupLabel={linkingCategory?.group_label ?? null}
-        itemCount={linkingCategory?.total ?? 0}
-        currentGameId={linkingCategory?.game?.id}
-        games={games}
-      />
+      {linkModal}
     </div>
   );
 }

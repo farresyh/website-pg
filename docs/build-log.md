@@ -5273,3 +5273,13 @@ GitHub answered 429 to a composer download and failed `backend-tests` on #1207 a
 `middleware/product-manager/page.tsx` leaves the size list: the Checkout Input form is `components/middleware/CheckoutInputEditor.tsx`, moved and not rewritten. No admin page is over the cap any more.
 
 Compared before and after in Chromium over 25 steps with a stubbed supplier catalog: same requests (every saved rule included), HTML and notices.
+
+## 2026-12-25 — Admin: Product Manager's link button and save messages
+
+Three old defects found while splitting the page (item 237, step 2.5):
+
+- "Link to Game" / "Change Game" inside a group opened nothing until the admin went back: the dialog was only drawn on the list.
+- A refused Checkout Input save said nothing, so it looked saved. It now shows the server's reason.
+- A good save said "Checkout input updated" twice.
+
+The check is a stubbed step in `admin-refactor-smoke.spec.ts`, sharing its login.
