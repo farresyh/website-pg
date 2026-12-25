@@ -34,10 +34,7 @@ import {
 } from "@/components/ui/datatable";
 import { Button } from "@/components/ui/button";
 import type { PendingPriceChange } from "@/lib/price-sync";
-
-function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
-}
+import { formatRm } from "@/lib/money";
 
 function swingPercent(oldPrice: number, proposedPrice: number): string {
   if (oldPrice === 0) return "—";

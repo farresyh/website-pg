@@ -170,10 +170,6 @@ export function formatMemberQuota(m: Pick<MembershipListItem, "quota_remaining" 
   return m.quota_used && m.quota_total ? `${m.quota_used.display} / ${m.quota_total.display}` : `${m.quota_remaining.display} left`;
 }
 
-export function formatMemberRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
-}
-
 export function formatMemberDate(iso: string | null): string {
   if (!iso) return "—";
   return new Date(iso).toLocaleDateString("en-MY", { day: "numeric", month: "short", year: "numeric" });

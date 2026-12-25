@@ -21,12 +21,9 @@ import { ApiError } from "@/lib/api-client";
 import { formatMyrEquivalent, formatSupplierBalance, getSupplierBuffers, type SupplierBuffer } from "@/lib/dashboard";
 import { listSuppliers, refreshSupplierBalance, supplierDisplayBalance, type Supplier } from "@/lib/suppliers";
 import { listResellers, type ResellerRow } from "@/lib/resellers";
+import { formatRm } from "@/lib/money";
 
 const MALAYSIA = "Asia/Kuala_Lumpur";
-
-function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
-}
 
 function formatChecked(iso: string | null): string {
   if (!iso) return "never";

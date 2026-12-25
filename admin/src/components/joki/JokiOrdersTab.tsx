@@ -40,8 +40,9 @@ import { DATE_RANGE_PRESETS, type DateRangePreset, resolveDateRange } from "@/li
 import { Tag } from "@/components/ui/tag";
 import { StatusText, deliveryStatusSeverity } from "@/components/orders/StatusText";
 import type { OrderListItem } from "@/lib/orders";
-import { JOKI_FILTER_LABELS, getJokiCounts, listJokiOrders, listPenjoki, rm, type Penjoki, type JokiBoardRow, type JokiCounts, type JokiFilter } from "@/lib/joki";
+import { JOKI_FILTER_LABELS, getJokiCounts, listJokiOrders, listPenjoki, type Penjoki, type JokiBoardRow, type JokiCounts, type JokiFilter } from "@/lib/joki";
 import { JokiAssignControl } from "@/components/joki/JokiAssignControl";
+import { formatRm } from "@/lib/money";
 
 const FILTERS: (JokiFilter | "all")[] = ["all", "waiting", "in_progress", "stale", "needs_voucher", "done", "failed"];
 const TH = "px-5 py-3 text-start text-theme-xs font-medium text-ink-muted";
@@ -239,8 +240,8 @@ export function JokiOrdersTab({ initialFilter, reloadKey }: { initialFilter: Jok
                           )}
                         </DataTableCell>
                         <DataTableCell className="whitespace-nowrap px-5 py-4 text-theme-sm">
-                          <span className="font-medium text-ink">{rm(row.selling_price)}</span>
-                          <div className="text-theme-xs text-ink-muted">Payout {rm(row.payout_sen)}</div>
+                          <span className="font-medium text-ink">{formatRm(row.selling_price)}</span>
+                          <div className="text-theme-xs text-ink-muted">Payout {formatRm(row.payout_sen)}</div>
                         </DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm">
                           <div className="flex flex-wrap items-center gap-1.5">

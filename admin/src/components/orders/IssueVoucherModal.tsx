@@ -19,16 +19,13 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api-client";
 import { hasLateSupplierSuccess, issueVoucherFromOrder, type IssueVoucherResult, type OrderDetail } from "@/lib/orders";
+import { formatRm } from "@/lib/money";
 
 interface IssueVoucherModalProps {
   isOpen: boolean;
   onClose: () => void;
   onIssued: (result: IssueVoucherResult) => void;
   order: OrderDetail;
-}
-
-function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
 }
 
 /**

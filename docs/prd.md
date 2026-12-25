@@ -1419,7 +1419,10 @@ before building.
      - [x] 0.5 the size cap in CI
      - [x] 0.6 Larastan level 1 in CI, its findings fixed
      - [x] 0.7 browser tests: the seven admin pages open, a voucher goes through checkout (ADR-023 Trigger C)
-     - [ ] 1 admin shared tools: one RM formatter for the identical copies, one dialog frame, unused files deleted
+     - [x] 1.1 admin: the identical RM formatters are one (`lib/money.ts`)
+     - [ ] 1.2 admin: one dialog frame
+     - [ ] 1.3 admin: unused files and exports deleted
+     - [ ] 1.4 founder's choice, a visible change: one look for the RM formats that differ (thousands separator, space after RM, negatives, empty values)
      - [ ] 2 admin pages: Orders, Affiliates with Resellers, Games, Vouchers, Product Manager, Price Sync
      - [ ] 3 backend layout: `routes/api.php` by area, `AppServiceProvider`, the portal's `lib/portal.ts`; `ReportService` and `TransactionRegisterService` after the December close
      - [ ] 4 checkout screens: `OrderForm`, `ReviewModal`, `JokiOrderForm`; released on its own

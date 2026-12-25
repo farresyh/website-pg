@@ -45,10 +45,7 @@ import { Envelope } from "@primeicons/react/envelope";
 import { Tag } from "@/components/ui/tag";
 import type { OrderDetail } from "@/lib/orders";
 import type { ComponentType, ReactNode } from "react";
-
-function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
-}
+import { formatRm } from "@/lib/money";
 
 const NOTIFICATION_EVENT_LABEL: Record<string, string> = {
   voucher_issued: "Voucher code",

@@ -5193,3 +5193,9 @@ Level 1, no baseline, nothing ignored; dev-only (the deploy installs `--no-dev`)
 - `ReviewFooter` split out of `ReviewModal`, which was over the size cap (569 → 559).
 
 Test first (`storefront-voucher.spec`: held quote, failed quote). The browser suite passes; the three states seen at 390 px. No API change: the amount charged was always the server's own.
+
+## 2026-12-25 — Admin: one RM formatter for the identical copies (item 237, step 1.1)
+
+30 copies became two functions in `admin/src/lib/money.ts`: `formatRm` ("RM 1234.50", 27 copies) and `formatRmGrouped` ("RM 1,234.50", 3 copies). No screen changes. `components/reports/format.ts` passes the grouped one on under its old name, so the Reports files are untouched.
+
+Left as they are, because their output differs: the ones that bracket negatives, print "—" or "unknown" for an empty value, leave out the space after RM, or follow the browser's language (Customer Analytics). Making those look alike is step 1.4, the founder's choice.

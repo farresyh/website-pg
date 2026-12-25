@@ -43,6 +43,7 @@ import {
 } from "@/lib/withdrawals";
 import { DownloadMenu } from "@/components/ui/download-menu";
 import CompleteWithdrawalModal from "@/components/withdrawals/CompleteWithdrawalModal";
+import { formatRm } from "@/lib/money";
 
 const STAT_CARDS: { key: keyof WithdrawalIndexResponse["stats"]; label: string }[] = [
   { key: "pending", label: "Pending" },
@@ -50,10 +51,6 @@ const STAT_CARDS: { key: keyof WithdrawalIndexResponse["stats"]; label: string }
   { key: "completed", label: "Completed" },
   { key: "rejected", label: "Rejected" },
 ];
-
-function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
-}
 
 const SKIP_LABEL: Record<PayoutSkip, string> = {
   no_bank: "Needs bank details",

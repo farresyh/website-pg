@@ -28,6 +28,7 @@ import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
 import { refundVoucherInCash, type RefundSourceOrder, type VoucherDetail } from "@/lib/vouchers";
+import { formatRm } from "@/lib/money";
 
 interface Props {
   isOpen: boolean;
@@ -35,10 +36,6 @@ interface Props {
   voucher: VoucherDetail;
   sourceOrders: RefundSourceOrder[];
   onRefunded: () => void;
-}
-
-function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
 }
 
 /** Malaysia's calendar day, as the backend reads it. */

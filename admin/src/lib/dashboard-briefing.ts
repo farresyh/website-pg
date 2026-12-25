@@ -4,6 +4,8 @@
  * label and link. Every figure comes from the backend; this only phrases it.
  */
 
+import { formatRmGrouped } from "./money.ts";
+
 export interface AttentionItem {
   key: string;
   level: "red" | "amber" | "neutral";
@@ -68,10 +70,6 @@ export function describeAttention(item: AttentionItem): { badge: string | null; 
   }
 }
 
-function rm(sen: number): string {
-  return `RM ${(sen / 100).toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
-
 function longDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-MY", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kuala_Lumpur" });
 }
@@ -102,8 +100,8 @@ export function summarySentence(input: {
         : c?.direction === "flat"
           ? `, level with ${input.previousLabel}`
           : "";
-    parts.push(`${input.periodLabel}: ${rm(input.sales)} from ${input.orders.toLocaleString()} ${input.orders === 1 ? "order" : "orders"}${trend}.`);
-    if (input.topGame) parts.push(`${input.topGame.name} led with ${rm(input.topGame.sales)}.`);
+    parts.push(`${input.periodLabel}: ${formatRmGrouped(input.sales)} from ${input.orders.toLocaleString()} ${input.orders === 1 ? "order" : "orders"}${trend}.`);
+    if (input.topGame) parts.push(`${input.topGame.name} led with ${formatRmGrouped(input.topGame.sales)}.`);
   }
   if (input.paymentsOff) parts.push("Storefront payments are off.");
   return parts.join(" ");

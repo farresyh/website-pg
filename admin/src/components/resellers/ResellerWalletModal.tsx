@@ -37,16 +37,13 @@ import {
   type ResellerWallet,
   type WalletLedgerEntry,
 } from "@/lib/resellers";
+import { formatRm } from "@/lib/money";
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
   reseller: ResellerRow;
   onCredited: () => void;
-}
-
-function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
 }
 
 function formatDate(iso: string): string {

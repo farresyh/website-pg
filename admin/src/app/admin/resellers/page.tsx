@@ -77,10 +77,7 @@ import ResellerPortalUsersModal from "@/components/resellers/ResellerPortalUsers
 import ResellerStatusCell from "@/components/resellers/ResellerStatusCell";
 import Link from "next/link";
 import InviteApplicantModal from "@/components/partner-applications/InviteApplicantModal";
-
-function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
-}
+import { formatRm } from "@/lib/money";
 
 const TH = "px-5 py-3 text-start text-theme-xs font-medium text-ink-muted";
 const TD = "px-5 py-4 text-theme-sm text-ink-muted";
