@@ -1432,7 +1432,7 @@ before building.
      - [x] 2.5 admin: Product Manager, its `CheckoutInputEditor` in its own file
      - [x] 2 done; Price Sync skipped, it is already under the cap
      - [x] 3.1 backend: `routes/api.php` by area (`routes/api/*`, `routes/api/admin/*`)
-     - [ ] 3.2 backend: `AppServiceProvider`
+     - [x] 3.2 backend: `AppServiceProvider`, with suppliers, payments, player validation and rate limits each in their own provider
      - [ ] 3.3 portal: `lib/portal.ts`
      - [ ] 3.4 backend: `ReportService` and `TransactionRegisterService`, after the December close
      - [ ] 4 checkout screens: `OrderForm`, `ReviewModal`, `JokiOrderForm`; released on its own

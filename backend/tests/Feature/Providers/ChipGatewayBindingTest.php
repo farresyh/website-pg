@@ -10,7 +10,7 @@ use Tests\TestCase;
 
 /**
  * ADR-110 PR-C — the `payment-gateway.chip` container binding
- * (`AppServiceProvider`) must never break checkout regardless of
+ * (`PaymentServiceProvider`) must never break checkout regardless of
  * deploy-vs-founder-fills-the-form ordering: it prefers the encrypted
  * `payment_gateways` DB row, but falls back to `config('services.chip')`
  * (`.env`-sourced) per-field whenever the DB row or a specific key

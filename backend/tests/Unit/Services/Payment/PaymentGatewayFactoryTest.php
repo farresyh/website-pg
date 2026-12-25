@@ -19,7 +19,7 @@ class PaymentGatewayFactoryTest extends TestCase
 
     /**
      * ADR-022's 2026-09-01 addendum — CHIP is the only gateway bound in
-     * AppServiceProvider now (Xendit removed).
+     * PaymentServiceProvider now (Xendit removed).
      *
      * ADR-110 PR-C — resolving it now reads the `payment_gateways`
      * table (empty here, falls back to `config('services.chip')`),

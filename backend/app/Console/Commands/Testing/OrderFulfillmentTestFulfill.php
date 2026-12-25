@@ -27,7 +27,7 @@ use RuntimeException;
  * invoked as a genuinely separate OS process so two fulfillment attempts
  * for the same Order race for real. Builds OrderFulfillmentService with a
  * hardcoded always-succeeding fake SupplierAdapter (not the real
- * GamevionAdapter bound in AppServiceProvider) so this test never makes a
+ * GamevionAdapter bound in SupplierServiceProvider) so this test never makes a
  * real network call — the thing being proven is the Order row lock, not
  * supplier connectivity.
  *

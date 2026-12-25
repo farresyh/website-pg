@@ -9,7 +9,7 @@ set -euo pipefail
 # flakiness policy with noise that isn't a real regression.
 #
 # No payment/supplier secrets required. Whenever APP_ENV=e2e
-# (AppServiceProvider::register(), ADR-023 decision #6), both the
+# (SupplierServiceProvider and PaymentServiceProvider, ADR-023 decision #6), both the
 # supplier layer (SupplierAdapter -> FakeSupplierAdapter) and the
 # payment layer (payment-gateway.chip -> FakePaymentGateway, ADR-022's
 # 2026-09-01 addendum — CHIP's RSA-signed webhook can't be forged by the

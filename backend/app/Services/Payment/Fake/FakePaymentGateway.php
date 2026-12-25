@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Cache;
 /**
  * ADR-023 decision #6 — the payment-layer counterpart to
  * FakeSupplierAdapter: a real, zero-network PaymentGateway bound only in
- * the `e2e` environment (AppServiceProvider::register()), so the
+ * the `e2e` environment (PaymentServiceProvider::register()), so the
  * checkout golden-path spec exercises the whole checkout → webhook →
  * fulfillment pipeline against a real, separately-booted server without
  * needing any live payment credential.

@@ -14,7 +14,7 @@ use Symfony\Component\HttpFoundation\Response;
  * ADR-110 PR-C — the one place that reads `payment_gateways` (DB,
  * founder-editable via `/middleware/payment-gateways`) with a
  * `config('services.chip')` (`.env`) fallback per-field. Originally
- * inlined into `AppServiceProvider`'s `payment-gateway.chip` binding;
+ * inlined into `PaymentServiceProvider`'s `payment-gateway.chip` binding;
  * extracted so the two manual smoke-test commands
  * (`app:chip-smoke-test`, `app:chip-webhook-smoke-test`) resolve
  * credentials identically to real production traffic instead of

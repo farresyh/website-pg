@@ -430,7 +430,7 @@ class SupplierControllerTest extends TestCase
      * Regression test for the real 2026-08-28 crash: a supplier row
      * with *some* api_config keys saved (e.g. base_url from a partial
      * Edit save) but not all of them used to bypass the old
-     * empty()-only guard in AppServiceProvider::supplierApiConfig()
+     * empty()-only guard in SupplierServiceProvider::supplierApiConfig()
      * and crash with an uncaught "Undefined array key" deep inside the
      * adapter binding closure, instead of the clean 422 this asserts.
      * Deliberately does not rebind 'supplier-adapter.gamevion' — this
