@@ -5211,3 +5211,11 @@ Seven still build their own frame: the four in `middleware/suppliers` and `middl
 Knip (run once, not installed) found no unused file and no unused package in the admin. Deleted: `extraFieldLabel` and `JOKI_NOTICE`, used nowhere. Four names used only inside their own file are no longer exported; one is `listSupplierProducts`, which returns page 1 only, so a screen can now reach only the version that reads every page.
 
 Kept on purpose: the unused parts of `components/ui` (a kit, copied to the portal), `lib/phone.ts` (a copy of the storefront's), and exported types used in their own file. Two more unused functions, in `lib/budget-envelopes.ts` and `components/reports/format.ts`, go with step 1.1b after the December close.
+
+## 2026-12-25 — Admin: charge and supplier amounts, the accounting dialogs (item 237, step 1.1b)
+
+- `formatCharge` (SGD, PHP, MYR, in minor units) replaces two copies; `formatSupplierAmount` and `formatSupplierNumber` (whole units, IDR without decimals) replace five. They stay apart on purpose: mixing them is wrong by 100 times.
+- The two accounting dialogs use `Modal`, so 80 of 85 do. The Reports RM formatter is the shared one. `formatRm` in `lib/budget-envelopes.ts` and `formatDate` in `components/reports/format.ts`, used nowhere, are deleted.
+- This was first held for the December close, then released from it by the founder: ADR-157's addendum of today.
+
+Compared before and after in Chromium on `FinancialScenarioSeeder` data (2,431 orders, 176 settlements), with an SGD, a PHP and a mismatched RM charge, a voided transfer and balance readings added: Settlements, Supplier Funding, Balance, Reports, both dashboards, Payment Methods and the two dialogs. Every figure is the same.
