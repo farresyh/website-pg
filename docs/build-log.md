@@ -5309,3 +5309,11 @@ The founder agreed that `ReportService` need not wait for the December close (AD
 - `ReportService` keeps date ranges, the summary, trend, order status, compensation and the export. Method names did not change; callers use the class that holds the method, with no pass-through left behind.
 
 **Proof:** the old and the new classes ran side by side on production inside one read-only transaction: every report, for all time, September to December and one single day, by company, region and affiliate. 1,507 results over 2,554 orders and 16 campaigns, none different. The same on the local database (1,329). No test assertion changed except the class it calls.
+
+## 2026-12-26 — Backend: the Transaction Register by source (item 237, step 3.5)
+
+`TransactionRegisterService` (540 lines of code) keeps the merge, sort, filter and paging. The rows moved to `Accounting/Register/`: `OrderRows`, `SupplierRows`, `CustomerRows`, `PartnerRows`. It leaves the size list. The founder agreed it need not wait for the December close (ADR-157 2026-12-26 second addendum).
+
+Two repeats became one: the query for an order's realised profit (`OrderRows`), and the empty columns each row type spelled out (`RegisterRow::of()`; a source now names only the columns it fills).
+
+**Proof:** old and new side by side on production in one read-only transaction: all time, September to December by month, and every single day, as rows and as the accountant's CSV. 385 checks over 2,708 rows, none different; 382 on the local database, none different. Production has no reseller manual credit, account closure or rebate row, so those four types rest on the local data (manual credit) and the existing tests, which did not change.

@@ -1435,7 +1435,7 @@ before building.
      - [x] 3.2 backend: `AppServiceProvider`, with suppliers, payments, player validation and rate limits each in their own provider
      - [x] 3.3 portal: `lib/portal.ts` by screen (`portal-storefront`, `portal-domains`, `portal-reports`)
      - [x] 3.4 backend: `ReportService` by responsibility (`ReportBreakdowns`, `ReportBridges`, `CampaignReport` over one `ReportQuery`)
-     - [ ] 3.5 backend: `TransactionRegisterService`, after the December close (ADR-157 2026-12-26 addendum)
+     - [x] 3.5 backend: `TransactionRegisterService` by source (`Accounting/Register/`)
      - [ ] 4 checkout screens: `OrderForm`, `ReviewModal`, `JokiOrderForm`; released on its own
      - [ ] 5 money core: `OrderFulfillmentService`, `Order`, `OrderController`, `CheckoutController`; one step per release
 
