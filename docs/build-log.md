@@ -5253,3 +5253,9 @@ Compared before and after in Chromium, 97 screenshots at desktop and phone width
 `admin/games/page.tsx` goes from 685 lines of code to 457 and leaves the size list. The package table with its three in-row editors is `components/games/PackagesTable.tsx`, the combo warning is `DeactivateCascadeDialog.tsx`; the page keeps the data and every action. The code was moved, not rewritten.
 
 Compared before and after in Chromium over 45 steps on a throwaway database, with real saves (markup, denomination, catalog code, on/off), refused saves and combo rows added by a stub: same requests, same HTML, same notices.
+
+## 2026-12-25 — Admin: the Vouchers page under the size cap (item 237, step 2.4)
+
+`admin/vouchers/page.tsx` leaves the size list. One voucher's screen is `components/vouchers/VoucherDetailView.tsx`; the page keeps the list, the data, the dialogs and every action, including who may revoke or refund. The code was moved, not rewritten.
+
+Compared before and after in Chromium over 26 steps on a throwaway database: a real merge, stubbed revoke and cash refund (accepted and refused), and a voucher with every optional section filled, then empty. Same requests, HTML and notices, apart from the random code of the merged voucher.
