@@ -5227,3 +5227,11 @@ The founder chose "RM 1,234.50" for the whole admin: a thousands separator and a
 - Brackets for negatives stay where they were (`rmAccounting`); no accounting or Reports figure changes look before the December close (ADR-157 addendum). Two spots there still differ: step 1.4b.
 - Left alone: amounts inside input boxes, campaign deal labels ("RM500 + 2%"), fixed sentences ("at least RM0.01"), "unknown" for a missing supplier cost, and the minus sign before RM in Campaigns and Seller Optimizer.
 - The membership tier warning showed its break-even rounded to a whole ringgit; it now shows sen like the figures beside it.
+
+## 2026-12-25 — Admin: the Orders page in four files (item 237, step 2.1)
+
+`admin/orders/page.tsx` goes from 951 lines of code to 143 and leaves the size list. It loads the data, listens for pushes and picks list or detail; `OrderFilters`, `OrdersTable` and `OrderDetailView` in `components/orders` hold the rest. The code was moved, not rewritten. `useOrderDetail` sits beside its view but is called by the page, because its state must outlive the view.
+
+Compared before and after in Chromium on scenario data, 63 steps: every filter, paging, columns, deep links, search, the dialogs, and the header buttons for combo, wallet, voucher, refunded, delivered, pending and manual-supplier orders (order state stubbed in the browser). The HTML and the API requests are the same.
+
+Found on the way, not fixed here (ADR-157 decision 4): the combo retry's message and override reason are not cleared when another order is opened, and the old reason is sent with the next order's retry.
