@@ -5283,3 +5283,9 @@ Three old defects found while splitting the page (item 237, step 2.5):
 - A good save said "Checkout input updated" twice.
 
 The check is a stubbed step in `admin-refactor-smoke.spec.ts`, sharing its login.
+
+## 2026-12-26 — Backend: the API routes by area (item 237, step 3.1)
+
+`routes/api.php` (859 lines of code) keeps login, health, webhooks and the Reseller API. The rest moved, not rewritten: `routes/api/storefront.php`, `routes/api/partners.php`, and eight files in `routes/api/admin/` that load inside the same `auth:sanctum` + `admin.session` group. It leaves the size list.
+
+Grouping by area changes the order routes are registered in, and the first match wins, so an equal `route:list` (sorted by path) was not proof enough. Compared before and after: all 640 routes the same (method, path, action, name, middleware, constraints), and of the 310 pairs that one request could match, none changed order. The Reseller API spec exports the same, and `route:cache` works.

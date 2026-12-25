@@ -17,7 +17,7 @@ use Illuminate\Http\JsonResponse;
  * Conversions API token, TikTok Events API token), plus the brand's Clarity
  * project ID (not a secret; owned brands only, decision 15). A secret is never
  * returned: only whether it is set and its last four characters. Writes
- * are super_admin and behind `mfa.stepup` (routes/api.php).
+ * are super_admin and behind `mfa.stepup` (routes/api/admin/middleware.php).
  */
 class TrackingCredentialController extends Controller
 {

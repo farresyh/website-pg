@@ -110,7 +110,7 @@ class AuthControllerTest extends TestCase
      * all — so every throttle:N,1 route without its own prefix shares
      * one bucket per IP. A guest hitting /client-errors repeatedly was
      * silently eating into /login's 5/minute budget from the same IP.
-     * Every throttle: route in routes/api.php now carries its own
+     * Every throttle: route in the API route files now carries its own
      * prefix (`throttle:5,1,login`, `throttle:30,1,client-errors`,
      * etc.) precisely so this can't happen — this test pins that.
      */
