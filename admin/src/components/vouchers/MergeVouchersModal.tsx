@@ -1,19 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -118,25 +106,8 @@ function MergeVouchersFields({ vouchers, onClose, onSubmit }: Omit<MergeVouchers
 
 export default function MergeVouchersModal({ isOpen, vouchers, onClose, onSubmit }: MergeVouchersModalProps) {
   return (
-    <Dialog open={isOpen} onOpenChange={(e) => { if (!e.value) onClose(); }}>
-      <DialogPortal>
-        <DialogBackdrop />
-        <DialogPositioner>
-          <DialogPopup className="w-full max-w-md">
-            <DialogHeader>
-              <DialogTitle>Merge Vouchers</DialogTitle>
-              <DialogHeaderActions>
-                <DialogClose aria-label="Close">
-                  <CloseIcon className="h-5 w-5" />
-                </DialogClose>
-              </DialogHeaderActions>
-            </DialogHeader>
-            <DialogContent>
-              {isOpen && <MergeVouchersFields vouchers={vouchers} onClose={onClose} onSubmit={onSubmit} />}
-            </DialogContent>
-          </DialogPopup>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+    <Modal open={isOpen} onClose={onClose} title="Merge Vouchers">
+      {isOpen && <MergeVouchersFields vouchers={vouchers} onClose={onClose} onSubmit={onSubmit} />}
+    </Modal>
   );
 }

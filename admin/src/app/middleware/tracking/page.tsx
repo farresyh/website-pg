@@ -15,17 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Tag } from "@/components/ui/tag";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogTitle,
-  DialogContent,
-  DialogFooter,
-} from "@/components/ui/dialog";
+import Modal from "@/components/common/Modal";
 import { notify } from "@/components/ui/toast";
 import { useClientSession } from "@/hooks/useClientSession";
 import { ApiError } from "@/lib/api-client";
@@ -144,77 +134,73 @@ export default function TrackingPage() {
         ))}
       </div>
 
-      <Dialog open={editing !== null} onOpenChange={(e) => { if (!e.value) setEditing(null); }}>
-        <DialogPortal>
-          <DialogBackdrop />
-          <DialogPositioner>
-            <DialogPopup className="w-full max-w-lg">
-              <DialogHeader>
-                <DialogTitle>{editing?.brand_name} — tracking secrets</DialogTitle>
-              </DialogHeader>
-              <DialogContent>
-                <div className="space-y-5">
-                  {editing &&
-                    TRACKING_SECRET_FIELDS.map((field) => {
-                      const secret = editing.secrets[field.key];
-                      const willClear = clearing.has(field.key);
-                      return (
-                        <div key={field.key}>
-                          <Label htmlFor={field.key}>{field.label}</Label>
-                          <Input
-                            id={field.key}
-                            type="password"
-                            autoComplete="off"
-                            disabled={willClear}
-                            placeholder={secret.set ? `Set (…${secret.last4}). Leave blank to keep it.` : "Not set"}
-                            value={values[field.key] ?? ""}
-                            onChange={(e) => setValues((v) => ({ ...v, [field.key]: e.target.value }))}
-                            hint={field.where}
-                          />
-                          {secret.set && (
-                            <button
-                              type="button"
-                              className="mt-1 text-theme-xs text-danger-ink underline"
-                              onClick={() =>
-                                setClearing((s) => {
-                                  const next = new Set(s);
-                                  if (next.has(field.key)) next.delete(field.key);
-                                  else next.add(field.key);
-                                  return next;
-                                })
-                              }
-                            >
-                              {willClear ? "Keep this secret" : "Remove this secret"}
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })}
-                  <div>
-                    <Label htmlFor="clarity_project_id">Microsoft Clarity project ID</Label>
-                    <Input
-                      id="clarity_project_id"
-                      autoComplete="off"
-                      placeholder="Off"
-                      value={clarityId}
-                      onChange={(e) => setClarityId(e.target.value)}
-                      hint="clarity.microsoft.com → the project → Settings → Overview → Project ID. Empty turns recordings off."
-                    />
-                  </div>
+      <Modal
+        open={editing !== null}
+        onClose={() => setEditing(null)}
+        title={<>{editing?.brand_name} — tracking secrets</>}
+        size="lg"
+        hideClose
+        footer={
+          <>
+            <Button variant="outlined" onClick={() => setEditing(null)} disabled={saving}>
+              Cancel
+            </Button>
+            <Button onClick={save} disabled={saving}>
+              {saving ? "Saving…" : "Save"}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-5">
+          {editing &&
+            TRACKING_SECRET_FIELDS.map((field) => {
+              const secret = editing.secrets[field.key];
+              const willClear = clearing.has(field.key);
+              return (
+                <div key={field.key}>
+                  <Label htmlFor={field.key}>{field.label}</Label>
+                  <Input
+                    id={field.key}
+                    type="password"
+                    autoComplete="off"
+                    disabled={willClear}
+                    placeholder={secret.set ? `Set (…${secret.last4}). Leave blank to keep it.` : "Not set"}
+                    value={values[field.key] ?? ""}
+                    onChange={(e) => setValues((v) => ({ ...v, [field.key]: e.target.value }))}
+                    hint={field.where}
+                  />
+                  {secret.set && (
+                    <button
+                      type="button"
+                      className="mt-1 text-theme-xs text-danger-ink underline"
+                      onClick={() =>
+                        setClearing((s) => {
+                          const next = new Set(s);
+                          if (next.has(field.key)) next.delete(field.key);
+                          else next.add(field.key);
+                          return next;
+                        })
+                      }
+                    >
+                      {willClear ? "Keep this secret" : "Remove this secret"}
+                    </button>
+                  )}
                 </div>
-              </DialogContent>
-              <DialogFooter>
-                <Button variant="outlined" onClick={() => setEditing(null)} disabled={saving}>
-                  Cancel
-                </Button>
-                <Button onClick={save} disabled={saving}>
-                  {saving ? "Saving…" : "Save"}
-                </Button>
-              </DialogFooter>
-            </DialogPopup>
-          </DialogPositioner>
-        </DialogPortal>
-      </Dialog>
+              );
+            })}
+          <div>
+            <Label htmlFor="clarity_project_id">Microsoft Clarity project ID</Label>
+            <Input
+              id="clarity_project_id"
+              autoComplete="off"
+              placeholder="Off"
+              value={clarityId}
+              onChange={(e) => setClarityId(e.target.value)}
+              hint="clarity.microsoft.com → the project → Settings → Overview → Project ID. Empty turns recordings off."
+            />
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

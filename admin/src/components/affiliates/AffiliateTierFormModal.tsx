@@ -1,19 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -108,25 +96,8 @@ function Fields({ onClose, onSubmit, editing }: Omit<Props, "isOpen">) {
 
 export default function AffiliateTierFormModal({ isOpen, onClose, onSubmit, editing }: Props) {
   return (
-    <Dialog open={isOpen} onOpenChange={(e) => { if (!e.value) onClose(); }}>
-      <DialogPortal>
-        <DialogBackdrop />
-        <DialogPositioner>
-          <DialogPopup className="w-full max-w-lg">
-            <DialogHeader>
-              <DialogTitle>{editing ? `Edit ${editing.name}` : "Add Affiliate Tier"}</DialogTitle>
-              <DialogHeaderActions>
-                <DialogClose aria-label="Close">
-                  <CloseIcon className="h-5 w-5" />
-                </DialogClose>
-              </DialogHeaderActions>
-            </DialogHeader>
-            <DialogContent>
-              {isOpen && <Fields key={editing?.id ?? "new"} onClose={onClose} onSubmit={onSubmit} editing={editing} />}
-            </DialogContent>
-          </DialogPopup>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+    <Modal open={isOpen} onClose={onClose} title={editing ? `Edit ${editing.name}` : "Add Affiliate Tier"} size="lg">
+      {isOpen && <Fields key={editing?.id ?? "new"} onClose={onClose} onSubmit={onSubmit} editing={editing} />}
+    </Modal>
   );
 }

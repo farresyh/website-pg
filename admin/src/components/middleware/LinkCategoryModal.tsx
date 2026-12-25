@@ -1,19 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { SimpleSelect } from "@/components/ui/select";
@@ -179,35 +167,18 @@ function LinkCategoryFields({
 
 export default function LinkCategoryModal({ isOpen, onClose, onSubmit, supplierId, groupLabel, itemCount, games, currentGameId }: LinkCategoryModalProps) {
   return (
-    <Dialog open={isOpen} onOpenChange={(e) => { if (!e.value) onClose(); }}>
-      <DialogPortal>
-        <DialogBackdrop />
-        <DialogPositioner>
-          <DialogPopup className="w-full max-w-md">
-            <DialogHeader>
-              <DialogTitle>Link Category to a Game</DialogTitle>
-              <DialogHeaderActions>
-                <DialogClose aria-label="Close">
-                  <CloseIcon className="h-5 w-5" />
-                </DialogClose>
-              </DialogHeaderActions>
-            </DialogHeader>
-            <DialogContent>
-              {isOpen && supplierId !== null && groupLabel !== null && (
-                <LinkCategoryFields
-                  onClose={onClose}
-                  onSubmit={onSubmit}
-                  supplierId={supplierId}
-                  groupLabel={groupLabel}
-                  itemCount={itemCount}
-                  games={games}
-                  currentGameId={currentGameId}
-                />
-              )}
-            </DialogContent>
-          </DialogPopup>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+    <Modal open={isOpen} onClose={onClose} title="Link Category to a Game">
+      {isOpen && supplierId !== null && groupLabel !== null && (
+        <LinkCategoryFields
+          onClose={onClose}
+          onSubmit={onSubmit}
+          supplierId={supplierId}
+          groupLabel={groupLabel}
+          itemCount={itemCount}
+          games={games}
+          currentGameId={currentGameId}
+        />
+      )}
+    </Modal>
   );
 }
