@@ -7,7 +7,7 @@ import {
   getStorefrontGames,
   setStorefrontGameVisibility,
   type StorefrontGamesResponse,
-} from "@/lib/portal";
+} from "@/lib/portal-storefront";
 import { Panel, ErrorNote, EmptyRow } from "@/components/composites";
 import { Input } from "@/components/ui/input";
 import { Toggle, InactiveNotice, TabLoading } from "./shared";

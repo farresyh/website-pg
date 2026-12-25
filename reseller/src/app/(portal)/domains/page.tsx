@@ -23,7 +23,7 @@ import {
   removeDomain,
   type AffiliateDomainRow,
   type DomainsResponse,
-} from "@/lib/portal";
+} from "@/lib/portal-domains";
 import { domainPaymentsBadge, formatDateTime } from "@/lib/format";
 import { PageHeader, Panel, ErrorNote, EmptyRow, StatusTag } from "@/components/composites";
 import { Button } from "@/components/ui/button";

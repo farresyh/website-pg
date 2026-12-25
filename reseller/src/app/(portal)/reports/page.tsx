@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getClientSession } from "@/lib/session";
 import { ApiError } from "@/lib/api-client";
-import { getReport, type ReportResponse } from "@/lib/portal";
+import { getReport, type ReportResponse } from "@/lib/portal-reports";
 import { DATE_RANGE_PRESETS, type DateRangePreset, compareModeFor, resolveDateRange } from "@/lib/date-range";
 import { formatDate, formatRm } from "@/lib/format";
 import { CardHead, ErrorNote, Facts, PageHeader, Panel, Skeleton } from "@/components/composites";

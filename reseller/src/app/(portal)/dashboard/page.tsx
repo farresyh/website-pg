@@ -5,7 +5,8 @@ import Link from "next/link";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
 import { ApiError } from "@/lib/api-client";
-import { getDashboard, getDomains, listOrders, type DashboardStats, type DomainsResponse, type OrderListItem } from "@/lib/portal";
+import { getDashboard, listOrders, type DashboardStats, type OrderListItem } from "@/lib/portal";
+import { getDomains, type DomainsResponse } from "@/lib/portal-domains";
 import {
   getResellerProfile,
   getWallet,

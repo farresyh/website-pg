@@ -5295,3 +5295,7 @@ Grouping by area changes the order routes are registered in, and the first match
 `AppServiceProvider` was under the cap but held six subjects in one 400-line method. Suppliers, payments, player validation and the named rate limiters each have a provider now (`bootstrap/providers.php`); it keeps the listeners, observers, gates and the bindings with no area of their own. Two comments that sat above the wrong code went back to theirs (the manual supplier, the OTP limiter).
 
 Compared the booted application before and after as `local`, `e2e` and `production`: every container binding with its code, scoped instance, tag, rate limiter, gate and event listener (in order) is identical.
+
+## 2026-12-26 — Portal: the API client by screen (item 237, step 3.3)
+
+`reseller/src/lib/portal.ts` (531 lines of code) keeps the account, orders, earnings and withdrawals. The Storefront screen, Domains and Reports each have their own file (`portal-storefront.ts`, `portal-domains.ts`, `portal-reports.ts`), and the pages import from it directly. Every line moved unchanged; only imports differ. Type check, lint, tests and build pass. It leaves the size list.
