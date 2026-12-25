@@ -1431,7 +1431,10 @@ before building.
      - [x] 2.4 admin: Vouchers, the detail view (`VoucherDetailView`) in its own file
      - [x] 2.5 admin: Product Manager, its `CheckoutInputEditor` in its own file
      - [x] 2 done; Price Sync skipped, it is already under the cap
-     - [ ] 3 backend layout: `routes/api.php` by area, `AppServiceProvider`, the portal's `lib/portal.ts`; `ReportService` and `TransactionRegisterService` after the December close
+     - [x] 3.1 backend: `routes/api.php` by area (`routes/api/*`, `routes/api/admin/*`)
+     - [ ] 3.2 backend: `AppServiceProvider`
+     - [ ] 3.3 portal: `lib/portal.ts`
+     - [ ] 3.4 backend: `ReportService` and `TransactionRegisterService`, after the December close
      - [ ] 4 checkout screens: `OrderForm`, `ReviewModal`, `JokiOrderForm`; released on its own
      - [ ] 5 money core: `OrderFulfillmentService`, `Order`, `OrderController`, `CheckoutController`; one step per release
 
