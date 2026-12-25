@@ -4,10 +4,6 @@ export function toRm(sen: number): number {
 
 export { formatRmGrouped as formatRm } from "@/lib/money";
 
-export function formatDate(iso: string): string {
-  return new Date(`${iso}T00:00:00`).toLocaleDateString("en-MY", { day: "numeric", month: "short", year: "numeric" });
-}
-
 /** Chart value in RM (already divided by 100), always two decimals (ADR-104 R20). */
 export function formatRmValue(rm: number): string {
   return `RM ${rm.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
