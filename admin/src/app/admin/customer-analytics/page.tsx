@@ -63,6 +63,7 @@ import {
   getCustomerAnalyticsCustomers,
   exportCustomerAnalytics,
 } from "@/lib/customer-analytics";
+import { formatRm } from "@/lib/money";
 
 const AFFILIATE_ALL = "all";
 const RESELLER_ALL = "all";
@@ -92,10 +93,6 @@ const segmentSeverity: Record<CustomerSegment, "warn" | "info" | "secondary" | "
   new: "success",
   one_time: undefined,
 };
-
-function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
 
 function formatDate(value: string): string {
   return new Date(value).toLocaleDateString("en-MY", { timeZone: KL_TIMEZONE });

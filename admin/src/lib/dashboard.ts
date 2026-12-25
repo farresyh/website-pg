@@ -1,7 +1,7 @@
 import type { JokiCounts } from "@/lib/joki";
 import { apiFetch } from "@/lib/api-client";
 import type { AttentionItem } from "@/lib/dashboard-briefing";
-import { formatSupplierAmount } from "@/lib/money";
+import { formatRm, formatSupplierAmount } from "@/lib/money";
 
 /**
  * DASH-2 (ADR-045) system health, plus the ADR-104 2026-10-15 `attention`
@@ -65,7 +65,7 @@ export function supplierBalanceLabel(balance: number | null, currency: string, i
 export function formatMyrEquivalent(amount: number | null, currency: string): string | null {
   if (amount === null || currency === "MYR") return null;
 
-  return `≈ RM ${amount.toFixed(2)}`;
+  return `≈ ${formatRm(Math.round(amount * 100))}`;
 }
 
 export interface ScheduledTaskHealth {

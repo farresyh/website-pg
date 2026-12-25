@@ -38,6 +38,7 @@ import { ChargeNote } from "@/components/ui/charge-note";
 import { ApiError } from "@/lib/api-client";
 import { KL_TIMEZONE } from "@/lib/date-range";
 import { type CustomerDetail, type CustomerSegment, getCustomerDetail } from "@/lib/customer-analytics";
+import { formatRm } from "@/lib/money";
 
 const segmentSeverity: Record<CustomerSegment, "warn" | "info" | "secondary" | "success" | undefined> = {
   vip: "warn",
@@ -56,10 +57,6 @@ const deliveryStatusSeverity: Record<string, "secondary" | "warn" | "success" | 
   needs_review: "warn",
   partially_delivered: "warn",
 };
-
-function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
 
 function formatDate(value: string): string {
   return new Date(value).toLocaleDateString("en-MY", { timeZone: KL_TIMEZONE });

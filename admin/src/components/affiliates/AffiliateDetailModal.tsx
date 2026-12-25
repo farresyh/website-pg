@@ -25,6 +25,7 @@ import {
   type AffiliateSubscriptionStatus,
   type AffiliateTier,
 } from "@/lib/affiliates";
+import { formatRm } from "@/lib/money";
 
 interface Props {
   isOpen: boolean;
@@ -47,11 +48,6 @@ const domainStatusSeverity: Record<AffiliateDomainStatus, "success" | "warn" | "
   failed: "danger",
   suspended: "secondary",
 };
-
-function formatRm(sen: number | null | undefined): string {
-  if (sen === null || sen === undefined) return "—";
-  return `RM ${(sen / 100).toFixed(2)}`;
-}
 
 function formatDate(iso: string | null): string {
   if (!iso) return "—";
@@ -91,7 +87,7 @@ function Body({ detail, tiers, onChanged, onRefresh, onClose }: Omit<Props, "isO
 
   const tierOptions = tiers
     .filter((t) => t.is_active || String(t.id) === tierId)
-    .map((t) => ({ value: String(t.id), label: `${t.name} (RM${(t.monthly_fee_sen / 100).toFixed(2)}/mo, +${t.markup_percent}%)` }));
+    .map((t) => ({ value: String(t.id), label: `${t.name} (${formatRm(t.monthly_fee_sen)}/mo, +${t.markup_percent}%)` }));
 
   return (
     <div className="space-y-6">

@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
 import { formatRebateDate, rebateCeilingSen, saveRebateLadder, type RebateLadder, type RebateLadders, type RebateTier } from "@/lib/rebate";
+import { formatRm } from "@/lib/money";
 
 /** Decision 1's starting thresholds, in RM, for a first version. */
 const STARTING_THRESHOLDS = ["500", "1500", "3000", "5000", "10000", "20000"];
@@ -141,7 +142,7 @@ function Content({ data, onSaved }: Omit<Props, "isOpen" | "onClose">) {
                           error={over}
                           onChange={(e) => setCell(i, String(t.id), e.target.value)}
                         />
-                        {over && <p className="mt-1 text-theme-xs text-danger-ink">Above the {ceilingPct}% ceiling (max RM {(ceiling / 100).toFixed(2)})</p>}
+                        {over && <p className="mt-1 text-theme-xs text-danger-ink">Above the {ceilingPct}% ceiling (max {formatRm(ceiling)})</p>}
                       </td>
                     );
                   })}

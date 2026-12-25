@@ -61,10 +61,7 @@ import { SimpleSelect } from "@/components/ui/select";
 import LinkCategoryModal from "@/components/middleware/LinkCategoryModal";
 import PromoteProductModal from "@/components/middleware/PromoteProductModal";
 import RepointProductModal from "@/components/middleware/RepointProductModal";
-
-function formatRm(sen: number | null): string {
-  return sen === null ? "—" : `RM ${(sen / 100).toFixed(2)}`;
-}
+import { formatRm } from "@/lib/money";
 
 /**
  * ADR-069 — the "IDR 20,000" sanity line under the converted MYR price.

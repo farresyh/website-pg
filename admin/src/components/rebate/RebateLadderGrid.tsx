@@ -9,7 +9,7 @@
 import type { ReactNode } from "react";
 import type { RebateLadder, RebateTier } from "@/lib/rebate";
 import { CardTable, TD_STRONG } from "@/components/tables/CardTable";
-import { formatRmGrouped } from "@/lib/money";
+import { formatRm } from "@/lib/money";
 
 
 export function RebateLadderGrid({ title, ladder, tiers }: { title: ReactNode; ladder: RebateLadder; tiers: RebateTier[] }) {
@@ -30,14 +30,14 @@ export function RebateLadderGrid({ title, ladder, tiers }: { title: ReactNode; l
       rows={rows}
       empty="No steps: the rebate is off from this month."
       cells={({ step, previous }) => [
-        [TD_STRONG, formatRmGrouped(step.threshold_sen)],
+        [TD_STRONG, formatRm(step.threshold_sen)],
         ...columns.map((t): [string, ReactNode] => {
           const cumulative = step.rewards[String(t.id)] ?? 0;
           return [
             "px-5 py-4 font-mono text-theme-sm text-ink",
             <>
-              {formatRmGrouped(cumulative)}
-              <span className="block font-sans text-theme-xs text-ink-subtle">+{formatRmGrouped(cumulative - (previous?.rewards[String(t.id)] ?? 0))} this step</span>
+              {formatRm(cumulative)}
+              <span className="block font-sans text-theme-xs text-ink-subtle">+{formatRm(cumulative - (previous?.rewards[String(t.id)] ?? 0))} this step</span>
             </>,
           ];
         }),

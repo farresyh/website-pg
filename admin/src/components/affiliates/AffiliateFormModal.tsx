@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import type { AffiliateRow, AffiliateTier } from "@/lib/affiliates";
 import { listReportRegions, type ReportRegion } from "@/lib/reports";
 import { Textarea } from "@/components/ui/textarea";
+import { formatRm } from "@/lib/money";
 
 export interface AffiliateFormSubmitValues {
   business_name: string;
@@ -135,7 +136,7 @@ function Fields({ onClose, onSubmit, editing, tiers }: Omit<Props, "isOpen">) {
     { value: "", label: "— No tier (walk-in rate) —" },
     ...tiers
       .filter((t) => t.is_active)
-      .map((t) => ({ value: String(t.id), label: `${t.name} (RM${(t.monthly_fee_sen / 100).toFixed(2)}/mo, +${t.markup_percent}%)` })),
+      .map((t) => ({ value: String(t.id), label: `${t.name} (${formatRm(t.monthly_fee_sen)}/mo, +${t.markup_percent}%)` })),
   ];
 
   return (

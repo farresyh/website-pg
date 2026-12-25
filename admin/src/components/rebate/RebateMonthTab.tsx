@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { StatusText } from "@/components/orders/StatusText";
 import { CardTable, TD, TD_STRONG } from "@/components/tables/CardTable";
-import { formatRmGrouped } from "@/lib/money";
+import { formatRm } from "@/lib/money";
 import { ApiError } from "@/lib/api-client";
 import { downloadRebateMonth, formatRebatePeriod, getRebateMonth, type RebateMonth } from "@/lib/rebate";
 
@@ -93,7 +93,7 @@ export function RebateMonthTab({ reloadKey }: { reloadKey: number }) {
             ].map(([label, sen, note]) => (
               <div key={label as string} className="rounded-lg border border-border bg-surface p-5">
                 <p className="text-theme-sm text-ink-muted">{label}</p>
-                <p className="mt-2 text-2xl font-semibold text-ink">{formatRmGrouped(sen as number)}</p>
+                <p className="mt-2 text-2xl font-semibold text-ink">{formatRm(sen as number)}</p>
                 <p className="mt-1 text-theme-xs text-ink-muted">{note}</p>
               </div>
             ))}
@@ -117,14 +117,14 @@ export function RebateMonthTab({ reloadKey }: { reloadKey: number }) {
                   {r.adjusted && <span className="block text-theme-xs font-normal text-warning-ink">A reward was cut to the cap</span>}
                 </>,
               ],
-              [TD, formatRmGrouped(r.sales_sen)],
-              [TD, formatRmGrouped(r.profit_sen)],
+              [TD, formatRm(r.sales_sen)],
+              [TD, formatRm(r.profit_sen)],
               [TD, r.reached_step === 0 ? "—" : r.reached_step],
-              [TD, formatRmGrouped(r.cap_sen)],
-              [TD_STRONG, formatRmGrouped(r.entitlement_sen)],
-              [TD, formatRmGrouped(r.claimed_sen)],
-              [TD, formatRmGrouped(r.available_sen)],
-              [TD, formatRmGrouped(r.expired_sen)],
+              [TD, formatRm(r.cap_sen)],
+              [TD_STRONG, formatRm(r.entitlement_sen)],
+              [TD, formatRm(r.claimed_sen)],
+              [TD, formatRm(r.available_sen)],
+              [TD, formatRm(r.expired_sen)],
             ]}
           />
 
@@ -139,13 +139,13 @@ export function RebateMonthTab({ reloadKey }: { reloadKey: number }) {
               [
                 TD_STRONG,
                 <>
-                  {formatRmGrouped(row.amount_sen)}
+                  {formatRm(row.amount_sen)}
                   {row.adjusted && <span className="block text-theme-xs font-normal text-warning-ink">cut to the cap</span>}
                 </>,
               ],
               [TD, <StatusText key="s" severity={stateSeverity[row.state]}>{row.state === "available" ? "waiting" : row.state === "expired" ? "lapsed" : "claimed"}</StatusText>],
-              [TD, `${formatRmGrouped(row.sales_sen)} / ${formatRmGrouped(row.profit_sen)}`],
-              [TD, `${formatRmGrouped(row.ladder_cumulative_sen)} / ${formatRmGrouped(row.cap_sen)}`],
+              [TD, `${formatRm(row.sales_sen)} / ${formatRm(row.profit_sen)}`],
+              [TD, `${formatRm(row.ladder_cumulative_sen)} / ${formatRm(row.cap_sen)}`],
               [TD, when(row.claimed_at)],
               [TD, when(row.expired_at)],
             ]}
