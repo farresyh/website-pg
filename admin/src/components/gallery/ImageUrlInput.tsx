@@ -1,19 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Times as CloseIcon } from "@primeicons/react/times";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
+import Modal from "@/components/common/Modal";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useClientSession } from "@/hooks/useClientSession";
@@ -50,34 +38,17 @@ export function ImageUrlInput({
           Choose from gallery
         </Button>
       </div>
-      <Dialog open={pickerOpen} onOpenChange={(e) => setPickerOpen(!!e.value)}>
-        <DialogPortal>
-          <DialogBackdrop />
-          <DialogPositioner>
-            <DialogPopup className="w-full max-w-3xl">
-              <DialogHeader>
-                <DialogTitle>Choose from gallery</DialogTitle>
-                <DialogHeaderActions>
-                  <DialogClose aria-label="Close">
-                    <CloseIcon className="h-5 w-5" />
-                  </DialogClose>
-                </DialogHeaderActions>
-              </DialogHeader>
-              <DialogContent>
-                {pickerOpen && (
-                  <GalleryGrid
-                    selectedUrl={value}
-                    onPick={(url) => {
-                      onChange(url);
-                      setPickerOpen(false);
-                    }}
-                  />
-                )}
-              </DialogContent>
-            </DialogPopup>
-          </DialogPositioner>
-        </DialogPortal>
-      </Dialog>
+      <Modal open={pickerOpen} onClose={() => setPickerOpen(false)} title="Choose from gallery" size="3xl">
+        {pickerOpen && (
+          <GalleryGrid
+            selectedUrl={value}
+            onPick={(url) => {
+              onChange(url);
+              setPickerOpen(false);
+            }}
+          />
+        )}
+      </Modal>
     </>
   );
 }

@@ -20,17 +20,7 @@ import {
   DataTableRow,
   DataTableCell,
 } from "@/components/ui/datatable";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogTitle,
-  DialogContent,
-  DialogFooter,
-} from "@/components/ui/dialog";
+import Modal from "@/components/common/Modal";
 import { Tag } from "@/components/ui/tag";
 import { Button } from "@/components/ui/button";
 import { Plus as PlusIcon } from "@primeicons/react/plus";
@@ -447,114 +437,99 @@ export default function AffiliatesPage() {
       />
 
       {/* Deactivate confirm */}
-      <Dialog open={statusTarget !== null} onOpenChange={(e) => !e.value && setStatusTarget(null)}>
-        <DialogPortal>
-          <DialogBackdrop />
-          <DialogPositioner>
-            <DialogPopup>
-              <DialogHeader>
-                <DialogTitle>Deactivate {statusTarget?.business_name}?</DialogTitle>
-              </DialogHeader>
-              <DialogContent>
-                <p className="text-sm text-ink-muted">
-                  Their branded storefront shows &quot;store unavailable&quot; and takes no new orders, their partner portal
-                  turns read-only, and any live impersonation session ends. Existing earnings stay withdrawable.
-                </p>
-              </DialogContent>
-              <DialogFooter>
-                <Button variant="outlined" onClick={() => setStatusTarget(null)}>Cancel</Button>
-                <Button
-                  severity="danger"
-                  disabled={busy === statusTarget?.id}
-                  onClick={() =>
-                    statusTarget &&
-                    guard(statusTarget.id, async () => {
-                      await updateAffiliateStatus(statusTarget.id, "inactive");
-                      setStatusTarget(null);
-                      await refresh();
-                    }, "Affiliate deactivated")
-                  }
-                >
-                  Deactivate
-                </Button>
-              </DialogFooter>
-            </DialogPopup>
-          </DialogPositioner>
-        </DialogPortal>
-      </Dialog>
+      <Modal
+        open={statusTarget !== null}
+        onClose={() => setStatusTarget(null)}
+        title={<>Deactivate {statusTarget?.business_name}?</>}
+        hideClose
+        footer={
+          <>
+            <Button variant="outlined" onClick={() => setStatusTarget(null)}>Cancel</Button>
+            <Button
+              severity="danger"
+              disabled={busy === statusTarget?.id}
+              onClick={() =>
+                statusTarget &&
+                guard(statusTarget.id, async () => {
+                  await updateAffiliateStatus(statusTarget.id, "inactive");
+                  setStatusTarget(null);
+                  await refresh();
+                }, "Affiliate deactivated")
+              }
+            >
+              Deactivate
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-ink-muted">
+          Their branded storefront shows &quot;store unavailable&quot; and takes no new orders, their partner portal
+          turns read-only, and any live impersonation session ends. Existing earnings stay withdrawable.
+        </p>
+      </Modal>
 
       {/* Delete confirm */}
-      <Dialog open={deleteTarget !== null} onOpenChange={(e) => !e.value && setDeleteTarget(null)}>
-        <DialogPortal>
-          <DialogBackdrop />
-          <DialogPositioner>
-            <DialogPopup>
-              <DialogHeader>
-                <DialogTitle>Delete {deleteTarget?.business_name}?</DialogTitle>
-              </DialogHeader>
-              <DialogContent>
-                <p className="text-sm text-ink-muted">
-                  Soft-delete — order history is kept. Only allowed when the earnings balance is exactly zero and no
-                  withdrawal is pending or approved.
-                </p>
-              </DialogContent>
-              <DialogFooter>
-                <Button variant="outlined" onClick={() => setDeleteTarget(null)}>Cancel</Button>
-                <Button
-                  severity="danger"
-                  disabled={busy === deleteTarget?.id}
-                  onClick={() =>
-                    deleteTarget &&
-                    guard(deleteTarget.id, async () => {
-                      await deleteAffiliate(deleteTarget.id);
-                      setDeleteTarget(null);
-                      await refresh();
-                    }, "Affiliate deleted")
-                  }
-                >
-                  Delete
-                </Button>
-              </DialogFooter>
-            </DialogPopup>
-          </DialogPositioner>
-        </DialogPortal>
-      </Dialog>
+      <Modal
+        open={deleteTarget !== null}
+        onClose={() => setDeleteTarget(null)}
+        title={<>Delete {deleteTarget?.business_name}?</>}
+        hideClose
+        footer={
+          <>
+            <Button variant="outlined" onClick={() => setDeleteTarget(null)}>Cancel</Button>
+            <Button
+              severity="danger"
+              disabled={busy === deleteTarget?.id}
+              onClick={() =>
+                deleteTarget &&
+                guard(deleteTarget.id, async () => {
+                  await deleteAffiliate(deleteTarget.id);
+                  setDeleteTarget(null);
+                  await refresh();
+                }, "Affiliate deleted")
+              }
+            >
+              Delete
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-ink-muted">
+          Soft-delete — order history is kept. Only allowed when the earnings balance is exactly zero and no
+          withdrawal is pending or approved.
+        </p>
+      </Modal>
 
       {/* Delete tier confirm */}
-      <Dialog open={deleteTierTarget !== null} onOpenChange={(e) => !e.value && setDeleteTierTarget(null)}>
-        <DialogPortal>
-          <DialogBackdrop />
-          <DialogPositioner>
-            <DialogPopup>
-              <DialogHeader>
-                <DialogTitle>Delete tier {deleteTierTarget?.name}?</DialogTitle>
-              </DialogHeader>
-              <DialogContent>
-                <p className="text-sm text-ink-muted">
-                  Soft-delete. Blocked if any affiliate has an active or grace subscription on this tier.
-                </p>
-              </DialogContent>
-              <DialogFooter>
-                <Button variant="outlined" onClick={() => setDeleteTierTarget(null)}>Cancel</Button>
-                <Button
-                  severity="danger"
-                  disabled={busy === deleteTierTarget?.id}
-                  onClick={() =>
-                    deleteTierTarget &&
-                    guard(deleteTierTarget.id, async () => {
-                      await deleteAffiliateTier(deleteTierTarget.id);
-                      setDeleteTierTarget(null);
-                      await refresh();
-                    }, "Tier deleted")
-                  }
-                >
-                  Delete
-                </Button>
-              </DialogFooter>
-            </DialogPopup>
-          </DialogPositioner>
-        </DialogPortal>
-      </Dialog>
+      <Modal
+        open={deleteTierTarget !== null}
+        onClose={() => setDeleteTierTarget(null)}
+        title={<>Delete tier {deleteTierTarget?.name}?</>}
+        hideClose
+        footer={
+          <>
+            <Button variant="outlined" onClick={() => setDeleteTierTarget(null)}>Cancel</Button>
+            <Button
+              severity="danger"
+              disabled={busy === deleteTierTarget?.id}
+              onClick={() =>
+                deleteTierTarget &&
+                guard(deleteTierTarget.id, async () => {
+                  await deleteAffiliateTier(deleteTierTarget.id);
+                  setDeleteTierTarget(null);
+                  await refresh();
+                }, "Tier deleted")
+              }
+            >
+              Delete
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-ink-muted">
+          Soft-delete. Blocked if any affiliate has an active or grace subscription on this tier.
+        </p>
+      </Modal>
     </div>
   );
 }

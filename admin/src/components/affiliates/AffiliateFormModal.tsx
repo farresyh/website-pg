@@ -1,19 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { SimpleSelect } from "@/components/ui/select";
@@ -327,33 +315,16 @@ function Fields({ onClose, onSubmit, editing, tiers }: Omit<Props, "isOpen">) {
 
 export default function AffiliateFormModal({ isOpen, onClose, onSubmit, editing, tiers }: Props) {
   return (
-    <Dialog open={isOpen} onOpenChange={(e) => { if (!e.value) onClose(); }}>
-      <DialogPortal>
-        <DialogBackdrop />
-        <DialogPositioner>
-          <DialogPopup className="w-full max-w-2xl">
-            <DialogHeader>
-              <DialogTitle>{editing !== null ? `Edit ${editing.business_name}` : "Add Affiliate"}</DialogTitle>
-              <DialogHeaderActions>
-                <DialogClose aria-label="Close">
-                  <CloseIcon className="h-5 w-5" />
-                </DialogClose>
-              </DialogHeaderActions>
-            </DialogHeader>
-            <DialogContent>
-              {isOpen && (
-                <Fields
-                  key={editing?.id ?? "new"}
-                  onClose={onClose}
-                  onSubmit={onSubmit}
-                  editing={editing}
-                  tiers={tiers}
-                />
-              )}
-            </DialogContent>
-          </DialogPopup>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+    <Modal open={isOpen} onClose={onClose} title={editing !== null ? `Edit ${editing.business_name}` : "Add Affiliate"} size="2xl">
+      {isOpen && (
+        <Fields
+          key={editing?.id ?? "new"}
+          onClose={onClose}
+          onSubmit={onSubmit}
+          editing={editing}
+          tiers={tiers}
+        />
+      )}
+    </Modal>
   );
 }

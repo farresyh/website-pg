@@ -1,19 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -257,27 +245,10 @@ function HeroSlideFields({
 
 export default function HeroSlideModal({ isOpen, onClose, onSubmit, onDelete, slide, nextSortOrder }: HeroSlideModalProps) {
   return (
-    <Dialog open={isOpen} onOpenChange={(e) => { if (!e.value) onClose(); }}>
-      <DialogPortal>
-        <DialogBackdrop />
-        <DialogPositioner>
-          <DialogPopup className="w-full max-w-lg">
-            <DialogHeader>
-              <DialogTitle>{slide ? "Edit Hero Slide" : "Add Hero Slide"}</DialogTitle>
-              <DialogHeaderActions>
-                <DialogClose aria-label="Close">
-                  <CloseIcon className="h-5 w-5" />
-                </DialogClose>
-              </DialogHeaderActions>
-            </DialogHeader>
-            <DialogContent>
-              {isOpen && (
-                <HeroSlideFields onClose={onClose} onSubmit={onSubmit} onDelete={onDelete} slide={slide} nextSortOrder={nextSortOrder} />
-              )}
-            </DialogContent>
-          </DialogPopup>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+    <Modal open={isOpen} onClose={onClose} title={slide ? "Edit Hero Slide" : "Add Hero Slide"} size="lg">
+      {isOpen && (
+        <HeroSlideFields onClose={onClose} onSubmit={onSubmit} onDelete={onDelete} slide={slide} nextSortOrder={nextSortOrder} />
+      )}
+    </Modal>
   );
 }

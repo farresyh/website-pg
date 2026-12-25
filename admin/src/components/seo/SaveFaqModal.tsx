@@ -1,19 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import SharedTextNote from "@/components/seo/SharedTextNote";
 import { Input } from "@/components/ui/input";
@@ -99,25 +87,8 @@ function Fields({ faq, nextSortOrder, onClose, onSubmit }: Omit<Props, "isOpen">
 
 export default function SaveFaqModal({ isOpen, faq, nextSortOrder, onClose, onSubmit }: Props) {
   return (
-    <Dialog open={isOpen} onOpenChange={(e) => { if (!e.value) onClose(); }}>
-      <DialogPortal>
-        <DialogBackdrop />
-        <DialogPositioner>
-          <DialogPopup className="w-full max-w-lg">
-            <DialogHeader>
-              <DialogTitle>{faq ? "Edit Question" : "Add Question"}</DialogTitle>
-              <DialogHeaderActions>
-                <DialogClose aria-label="Close">
-                  <CloseIcon className="h-5 w-5" />
-                </DialogClose>
-              </DialogHeaderActions>
-            </DialogHeader>
-            <DialogContent>
-              {isOpen && <Fields faq={faq} nextSortOrder={nextSortOrder} onClose={onClose} onSubmit={onSubmit} />}
-            </DialogContent>
-          </DialogPopup>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+    <Modal open={isOpen} onClose={onClose} title={faq ? "Edit Question" : "Add Question"} size="lg">
+      {isOpen && <Fields faq={faq} nextSortOrder={nextSortOrder} onClose={onClose} onSubmit={onSubmit} />}
+    </Modal>
   );
 }

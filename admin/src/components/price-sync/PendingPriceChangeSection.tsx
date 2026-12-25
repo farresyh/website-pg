@@ -8,19 +8,7 @@
  */
 
 import { useState } from "react";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import {
   DataTable,
   DataTableTableContainer,
@@ -138,32 +126,15 @@ export default function PendingPriceChangeSection({ items, loading, busyId, onAp
           )}
         </div>
       </div>
-      <Dialog open={confirming !== null} onOpenChange={(e) => { if (!e.value) setConfirming(null); }}>
-        <DialogPortal>
-          <DialogBackdrop />
-          <DialogPositioner>
-            <DialogPopup className="w-full max-w-md">
-              <DialogHeader>
-                <DialogTitle>Approve all {confirming?.name} prices?</DialogTitle>
-                <DialogHeaderActions>
-                  <DialogClose aria-label="Close">
-                    <CloseIcon className="h-5 w-5" />
-                  </DialogClose>
-                </DialogHeaderActions>
-              </DialogHeader>
-              <DialogContent>
-                <p className="mb-4 text-sm text-ink-muted">
-                  {confirming?.count} packages will change to their held price now. If many moved at once, check the latest deposit first: a mistyped transfer moves every price.
-                </p>
-                <div className="flex justify-end gap-2">
-                  <Button variant="outlined" disabled={approvingAll} onClick={() => setConfirming(null)}>Cancel</Button>
-                  <Button disabled={approvingAll} onClick={approveAll}>{approvingAll ? "Approving…" : "Approve all"}</Button>
-                </div>
-              </DialogContent>
-            </DialogPopup>
-          </DialogPositioner>
-        </DialogPortal>
-      </Dialog>
+      <Modal open={confirming !== null} onClose={() => setConfirming(null)} title={<>Approve all {confirming?.name} prices?</>}>
+        <p className="mb-4 text-sm text-ink-muted">
+          {confirming?.count} packages will change to their held price now. If many moved at once, check the latest deposit first: a mistyped transfer moves every price.
+        </p>
+        <div className="flex justify-end gap-2">
+          <Button variant="outlined" disabled={approvingAll} onClick={() => setConfirming(null)}>Cancel</Button>
+          <Button disabled={approvingAll} onClick={approveAll}>{approvingAll ? "Approving…" : "Approve all"}</Button>
+        </div>
+      </Modal>
     </>
   );
 }

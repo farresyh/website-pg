@@ -1,19 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -152,27 +140,10 @@ function MarkDeliveredFields({ onClose, onConfirmed, order, sandbox }: Omit<Mark
 
 export default function MarkDeliveredModal({ isOpen, onClose, onConfirmed, order, sandbox }: MarkDeliveredModalProps) {
   return (
-    <Dialog open={isOpen} onOpenChange={(e) => { if (!e.value) onClose(); }}>
-      <DialogPortal>
-        <DialogBackdrop />
-        <DialogPositioner>
-          <DialogPopup className="w-full max-w-lg">
-            <DialogHeader>
-              <DialogTitle>Mark as Delivered</DialogTitle>
-              <DialogHeaderActions>
-                <DialogClose aria-label="Close">
-                  <CloseIcon className="h-5 w-5" />
-                </DialogClose>
-              </DialogHeaderActions>
-            </DialogHeader>
-            <DialogContent>
-              {isOpen && (
-                <MarkDeliveredFields onClose={onClose} onConfirmed={onConfirmed} order={order} sandbox={sandbox} />
-              )}
-            </DialogContent>
-          </DialogPopup>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+    <Modal open={isOpen} onClose={onClose} title="Mark as Delivered" size="lg">
+      {isOpen && (
+        <MarkDeliveredFields onClose={onClose} onConfirmed={onConfirmed} order={order} sandbox={sandbox} />
+      )}
+    </Modal>
   );
 }

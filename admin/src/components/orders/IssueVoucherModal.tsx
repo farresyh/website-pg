@@ -1,19 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -146,25 +134,8 @@ function IssueVoucherFields({ onClose, onIssued, order }: Omit<IssueVoucherModal
 
 export default function IssueVoucherModal({ isOpen, onClose, onIssued, order }: IssueVoucherModalProps) {
   return (
-    <Dialog open={isOpen} onOpenChange={(e) => { if (!e.value) onClose(); }}>
-      <DialogPortal>
-        <DialogBackdrop />
-        <DialogPositioner>
-          <DialogPopup className="w-full max-w-lg">
-            <DialogHeader>
-              <DialogTitle>{isRestoreOnly(order) ? "Restore Voucher" : "Issue Voucher"}</DialogTitle>
-              <DialogHeaderActions>
-                <DialogClose aria-label="Close">
-                  <CloseIcon className="h-5 w-5" />
-                </DialogClose>
-              </DialogHeaderActions>
-            </DialogHeader>
-            <DialogContent>
-              {isOpen && <IssueVoucherFields onClose={onClose} onIssued={onIssued} order={order} />}
-            </DialogContent>
-          </DialogPopup>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+    <Modal open={isOpen} onClose={onClose} title={isRestoreOnly(order) ? "Restore Voucher" : "Issue Voucher"} size="lg">
+      {isOpen && <IssueVoucherFields onClose={onClose} onIssued={onIssued} order={order} />}
+    </Modal>
   );
 }

@@ -1,19 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -170,25 +158,8 @@ function Fields({ initial, onClose, onSubmit }: { initial: EvalCase | null; onCl
 
 export default function EvalCaseModal({ editing, onClose, onSubmit }: Props) {
   return (
-    <Dialog open={editing !== null} onOpenChange={(e) => { if (!e.value) onClose(); }}>
-      <DialogPortal>
-        <DialogBackdrop />
-        <DialogPositioner>
-          <DialogPopup className="w-full max-w-2xl">
-            <DialogHeader>
-              <DialogTitle>{editing === "new" ? "New test case" : "Edit test case"}</DialogTitle>
-              <DialogHeaderActions>
-                <DialogClose aria-label="Close">
-                  <CloseIcon className="h-5 w-5" />
-                </DialogClose>
-              </DialogHeaderActions>
-            </DialogHeader>
-            <DialogContent>
-              {editing !== null && <Fields initial={editing === "new" ? null : editing} onClose={onClose} onSubmit={onSubmit} />}
-            </DialogContent>
-          </DialogPopup>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+    <Modal open={editing !== null} onClose={onClose} title={editing === "new" ? "New test case" : "Edit test case"} size="2xl">
+      {editing !== null && <Fields initial={editing === "new" ? null : editing} onClose={onClose} onSubmit={onSubmit} />}
+    </Modal>
   );
 }

@@ -29,17 +29,7 @@ import {
   DataTableRow,
   DataTableCell,
 } from "@/components/ui/datatable";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogTitle,
-  DialogContent,
-  DialogFooter,
-} from "@/components/ui/dialog";
+import Modal from "@/components/common/Modal";
 import { Tag } from "@/components/ui/tag";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -510,89 +500,79 @@ export default function ResellersPage() {
       />
 
       {/* Deactivate confirm */}
-      <Dialog open={statusTarget !== null} onOpenChange={(e) => !e.value && setStatusTarget(null)}>
-        <DialogPortal>
-          <DialogBackdrop />
-          <DialogPositioner>
-            <DialogPopup>
-              <DialogHeader>
-                <DialogTitle>Deactivate {statusTarget?.business_name}?</DialogTitle>
-              </DialogHeader>
-              <DialogContent>
-                <p className="text-sm text-ink-muted">
-                  This reseller can&apos;t place new orders on either channel. The wallet balance stays untouched and
-                  refundable.
-                </p>
-              </DialogContent>
-              <DialogFooter>
-                <Button variant="outlined" onClick={() => setStatusTarget(null)}>Cancel</Button>
-                <Button
-                  severity="danger"
-                  disabled={busy === statusTarget?.id}
-                  onClick={() =>
-                    statusTarget &&
-                    guard(statusTarget.id, async () => {
-                      await updateResellerStatus(statusTarget.id, false);
-                      setStatusTarget(null);
-                      await refresh();
-                    }, "Reseller deactivated")
-                  }
-                >
-                  Deactivate
-                </Button>
-              </DialogFooter>
-            </DialogPopup>
-          </DialogPositioner>
-        </DialogPortal>
-      </Dialog>
+      <Modal
+        open={statusTarget !== null}
+        onClose={() => setStatusTarget(null)}
+        title={<>Deactivate {statusTarget?.business_name}?</>}
+        hideClose
+        footer={
+          <>
+            <Button variant="outlined" onClick={() => setStatusTarget(null)}>Cancel</Button>
+            <Button
+              severity="danger"
+              disabled={busy === statusTarget?.id}
+              onClick={() =>
+                statusTarget &&
+                guard(statusTarget.id, async () => {
+                  await updateResellerStatus(statusTarget.id, false);
+                  setStatusTarget(null);
+                  await refresh();
+                }, "Reseller deactivated")
+              }
+            >
+              Deactivate
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-ink-muted">
+          This reseller can&apos;t place new orders on either channel. The wallet balance stays untouched and
+          refundable.
+        </p>
+      </Modal>
 
       {/* Change tier — direct FK swap, no billing cycle/history (ADR-073 decision 1) */}
-      <Dialog open={tierTarget !== null} onOpenChange={(e) => !e.value && setTierTarget(null)}>
-        <DialogPortal>
-          <DialogBackdrop />
-          <DialogPositioner>
-            <DialogPopup>
-              <DialogHeader>
-                <DialogTitle>Change tier — {tierTarget?.business_name}</DialogTitle>
-              </DialogHeader>
-              <DialogContent>
-                <Label htmlFor="reseller_tier_select">Wallet tier</Label>
-                <SimpleSelect
-                  options={[
-                    { value: "", label: "— No tier —" },
-                    ...tiers
-                      .filter((t) => t.is_active || String(t.id) === tierSelectValue)
-                      .map((t) => ({ value: String(t.id), label: `${t.name} (+${t.markup_percent}% over cost)` })),
-                  ]}
-                  value={tierSelectValue}
-                  onChange={setTierSelectValue}
-                />
-                <p className="mt-2 text-theme-xs text-ink-muted">
-                  {tierTarget?.reseller_tier_id
-                    ? `Takes effect on ${formatTierDate(nextFirstInKL())} (Malaysia time), so a month is priced and rewarded on one tier. Until then the current tier's prices apply. Choosing the current tier cancels a waiting change.`
-                    : "Takes effect immediately on the reseller's next wallet order."}
-                </p>
-              </DialogContent>
-              <DialogFooter>
-                <Button variant="outlined" onClick={() => setTierTarget(null)}>Cancel</Button>
-                <Button
-                  disabled={busy === tierTarget?.id || tierSelectValue === ""}
-                  onClick={() =>
-                    tierTarget &&
-                    guard(tierTarget.id, async () => {
-                      await assignResellerTier(tierTarget.id, Number(tierSelectValue));
-                      setTierTarget(null);
-                      await refresh();
-                    }, "Tier saved")
-                  }
-                >
-                  Apply
-                </Button>
-              </DialogFooter>
-            </DialogPopup>
-          </DialogPositioner>
-        </DialogPortal>
-      </Dialog>
+      <Modal
+        open={tierTarget !== null}
+        onClose={() => setTierTarget(null)}
+        title={<>Change tier — {tierTarget?.business_name}</>}
+        hideClose
+        footer={
+          <>
+            <Button variant="outlined" onClick={() => setTierTarget(null)}>Cancel</Button>
+            <Button
+              disabled={busy === tierTarget?.id || tierSelectValue === ""}
+              onClick={() =>
+                tierTarget &&
+                guard(tierTarget.id, async () => {
+                  await assignResellerTier(tierTarget.id, Number(tierSelectValue));
+                  setTierTarget(null);
+                  await refresh();
+                }, "Tier saved")
+              }
+            >
+              Apply
+            </Button>
+          </>
+        }
+      >
+        <Label htmlFor="reseller_tier_select">Wallet tier</Label>
+        <SimpleSelect
+          options={[
+            { value: "", label: "— No tier —" },
+            ...tiers
+              .filter((t) => t.is_active || String(t.id) === tierSelectValue)
+              .map((t) => ({ value: String(t.id), label: `${t.name} (+${t.markup_percent}% over cost)` })),
+          ]}
+          value={tierSelectValue}
+          onChange={setTierSelectValue}
+        />
+        <p className="mt-2 text-theme-xs text-ink-muted">
+          {tierTarget?.reseller_tier_id
+            ? `Takes effect on ${formatTierDate(nextFirstInKL())} (Malaysia time), so a month is priced and rewarded on one tier. Until then the current tier's prices apply. Choosing the current tier cancels a waiting change.`
+            : "Takes effect immediately on the reseller's next wallet order."}
+        </p>
+      </Modal>
 
       {closeTarget && (
         <ResellerCloseModal
@@ -619,40 +599,35 @@ export default function ResellersPage() {
       )}
 
       {/* Delete tier confirm */}
-      <Dialog open={deleteTierTarget !== null} onOpenChange={(e) => !e.value && setDeleteTierTarget(null)}>
-        <DialogPortal>
-          <DialogBackdrop />
-          <DialogPositioner>
-            <DialogPopup>
-              <DialogHeader>
-                <DialogTitle>Delete tier {deleteTierTarget?.name}?</DialogTitle>
-              </DialogHeader>
-              <DialogContent>
-                <p className="text-sm text-ink-muted">
-                  Soft-delete. Blocked if any reseller is currently assigned to this tier.
-                </p>
-              </DialogContent>
-              <DialogFooter>
-                <Button variant="outlined" onClick={() => setDeleteTierTarget(null)}>Cancel</Button>
-                <Button
-                  severity="danger"
-                  disabled={busy === deleteTierTarget?.id}
-                  onClick={() =>
-                    deleteTierTarget &&
-                    guard(deleteTierTarget.id, async () => {
-                      await deleteResellerTier(deleteTierTarget.id);
-                      setDeleteTierTarget(null);
-                      await refresh();
-                    })
-                  }
-                >
-                  Delete
-                </Button>
-              </DialogFooter>
-            </DialogPopup>
-          </DialogPositioner>
-        </DialogPortal>
-      </Dialog>
+      <Modal
+        open={deleteTierTarget !== null}
+        onClose={() => setDeleteTierTarget(null)}
+        title={<>Delete tier {deleteTierTarget?.name}?</>}
+        hideClose
+        footer={
+          <>
+            <Button variant="outlined" onClick={() => setDeleteTierTarget(null)}>Cancel</Button>
+            <Button
+              severity="danger"
+              disabled={busy === deleteTierTarget?.id}
+              onClick={() =>
+                deleteTierTarget &&
+                guard(deleteTierTarget.id, async () => {
+                  await deleteResellerTier(deleteTierTarget.id);
+                  setDeleteTierTarget(null);
+                  await refresh();
+                })
+              }
+            >
+              Delete
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-ink-muted">
+          Soft-delete. Blocked if any reseller is currently assigned to this tier.
+        </p>
+      </Modal>
     </div>
   );
 }

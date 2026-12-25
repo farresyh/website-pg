@@ -73,19 +73,7 @@ import ComboOverrideModal from "@/components/games/ComboOverrideModal";
 import LoginGameModal from "@/components/games/LoginGameModal";
 import { CreateManualPackageModal, ManualCostModal } from "@/components/games/ManualPackageModals";
 import { type PlayerValidatorProfile, listPlayerValidatorProfiles } from "@/lib/player-validators";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/reports/ReportKit";
@@ -119,46 +107,29 @@ function DeactivateCascadeDialog({
   }
 
   return (
-    <Dialog open={pkg !== null} onOpenChange={(e) => { if (!e.value) onClose(); }}>
-      <DialogPortal>
-        <DialogBackdrop />
-        <DialogPositioner>
-          <DialogPopup className="w-full max-w-md">
-            <DialogHeader>
-              <DialogTitle>Deactivate Package</DialogTitle>
-              <DialogHeaderActions>
-                <DialogClose aria-label="Close">
-                  <CloseIcon className="h-5 w-5" />
-                </DialogClose>
-              </DialogHeaderActions>
-            </DialogHeader>
-            <DialogContent>
-              {pkg && (
-                <div className="space-y-4">
-                  <p className="text-sm text-ink">
-                    <span className="font-medium">{pkg.active_combo_dependents.length}</span> active combo(s) use{" "}
-                    <span className="font-medium">{pkg.name}</span> — deactivating it will deactivate them too:
-                  </p>
-                  <ul className="list-inside list-disc text-sm text-ink-muted">
-                    {pkg.active_combo_dependents.map((c) => (
-                      <li key={c.id}>{c.name}</li>
-                    ))}
-                  </ul>
-                  <div className="flex items-center justify-end gap-3 pt-2">
-                    <Button type="button" variant="outlined" onClick={onClose} disabled={submitting}>
-                      Cancel
-                    </Button>
-                    <Button type="button" severity="danger" onClick={handleConfirm} disabled={submitting}>
-                      {submitting ? "Deactivating…" : "Deactivate Anyway"}
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </DialogContent>
-          </DialogPopup>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+    <Modal open={pkg !== null} onClose={onClose} title="Deactivate Package">
+      {pkg && (
+        <div className="space-y-4">
+          <p className="text-sm text-ink">
+            <span className="font-medium">{pkg.active_combo_dependents.length}</span> active combo(s) use{" "}
+            <span className="font-medium">{pkg.name}</span> — deactivating it will deactivate them too:
+          </p>
+          <ul className="list-inside list-disc text-sm text-ink-muted">
+            {pkg.active_combo_dependents.map((c) => (
+              <li key={c.id}>{c.name}</li>
+            ))}
+          </ul>
+          <div className="flex items-center justify-end gap-3 pt-2">
+            <Button type="button" variant="outlined" onClick={onClose} disabled={submitting}>
+              Cancel
+            </Button>
+            <Button type="button" severity="danger" onClick={handleConfirm} disabled={submitting}>
+              {submitting ? "Deactivating…" : "Deactivate Anyway"}
+            </Button>
+          </div>
+        </div>
+      )}
+    </Modal>
   );
 }
 
