@@ -61,16 +61,13 @@ import ReadinessCell from "@/components/partners/ReadinessCell";
 import AffiliateFormModal, { type AffiliateFormSubmitValues } from "@/components/affiliates/AffiliateFormModal";
 import AffiliateDetailModal from "@/components/affiliates/AffiliateDetailModal";
 import AffiliateTierFormModal from "@/components/affiliates/AffiliateTierFormModal";
+import { formatRm } from "@/lib/money";
 
 const subSeverity: Record<AffiliateSubscriptionStatus, "success" | "warn" | "danger"> = {
   active: "success",
   grace: "warn",
   lapsed: "danger",
 };
-
-function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
-}
 
 const TH = "px-5 py-3 text-start text-theme-xs font-medium text-ink-muted";
 const TD = "px-5 py-4 text-theme-sm text-ink-muted";

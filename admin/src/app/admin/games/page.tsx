@@ -89,6 +89,7 @@ import { Times as CloseIcon } from "@primeicons/react/times";
 import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/reports/ReportKit";
+import { formatRm } from "@/lib/money";
 
 /**
  * ADR-094 decision 13: the deactivate-cascade confirm — shown only
@@ -159,10 +160,6 @@ function DeactivateCascadeDialog({
       </DialogPortal>
     </Dialog>
   );
-}
-
-function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
 }
 
 /**

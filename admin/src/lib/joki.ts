@@ -199,4 +199,3 @@ export const JOKI_FILTER_LABELS: Record<JokiFilter, string> = {
   failed: "Failed",
 };
 
-export const rm = (sen: number) => `RM ${(sen / 100).toFixed(2)}`;

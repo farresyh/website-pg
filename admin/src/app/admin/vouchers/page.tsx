@@ -49,6 +49,7 @@ import MergeVouchersModal from "@/components/vouchers/MergeVouchersModal";
 import VoucherRevokeModal from "@/components/vouchers/VoucherRevokeModal";
 import VoucherCashRefundModal from "@/components/vouchers/VoucherCashRefundModal";
 import MarketingVoucherSettingsCard from "@/components/vouchers/MarketingVoucherSettingsCard";
+import { formatRm } from "@/lib/money";
 
 const STAT_CARDS: { key: keyof VoucherIndexResponse["stats"]; label: string }[] = [
   { key: "active", label: "Active" },
@@ -56,10 +57,6 @@ const STAT_CARDS: { key: keyof VoucherIndexResponse["stats"]; label: string }[] 
   { key: "total_used", label: "Total Used" },
   { key: "expired", label: "Expired" },
 ];
-
-function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
-}
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleString("en-MY", { dateStyle: "medium", timeStyle: "short" });

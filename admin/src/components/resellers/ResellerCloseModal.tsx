@@ -26,16 +26,13 @@ import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
 import { closeReseller, getResellerCloseCheck, type ResellerCloseCheck, type ResellerRow } from "@/lib/resellers";
+import { formatRm } from "@/lib/money";
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
   reseller: ResellerRow;
   onClosed: () => void;
-}
-
-function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
 }
 
 /** Malaysia's calendar day, as the backend reads it (the closure is dated by it). */

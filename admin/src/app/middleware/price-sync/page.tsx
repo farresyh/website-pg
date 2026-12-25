@@ -51,10 +51,7 @@ import SyncDetailsModal from "@/components/price-sync/SyncDetailsModal";
 import PendingPriceChangeSection from "@/components/price-sync/PendingPriceChangeSection";
 import FxRateHistorySection from "@/components/price-sync/FxRateHistorySection";
 import OffAtSupplierSection from "@/components/price-sync/OffAtSupplierSection";
-
-function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
-}
+import { formatRm } from "@/lib/money";
 
 function daysInactive(deactivatedAt: string): number {
   return Math.max(0, Math.floor((Date.now() - new Date(deactivatedAt).getTime()) / 86_400_000));

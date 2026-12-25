@@ -16,8 +16,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { StatusText } from "@/components/orders/StatusText";
 import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
-import { listPenjoki, rm, type Penjoki } from "@/lib/joki";
+import { listPenjoki, type Penjoki } from "@/lib/joki";
 import SupplierTransferModal from "@/components/accounting/SupplierTransferModal";
+import { formatRm } from "@/lib/money";
 
 const TH = "px-5 py-3 text-start text-theme-xs font-medium text-ink-muted";
 const TD = "px-5 py-4 text-theme-sm text-ink-muted";
@@ -69,7 +70,7 @@ export function JokiPenjokiTab({ canRecordPayment, reloadKey }: { canRecordPayme
                         <DataTableCell className={TD}><StatusText severity={p.has_group ? "success" : "warn"}>{p.has_group ? "linked" : "not linked"}</StatusText></DataTableCell>
                         <DataTableCell className={TD}>{p.open_orders}</DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm">
-                          {p.owed_sen > 0 ? <span className="font-medium text-ink">{rm(p.owed_sen)}</span> : <span className="text-ink-muted">—</span>}
+                          {p.owed_sen > 0 ? <span className="font-medium text-ink">{formatRm(p.owed_sen)}</span> : <span className="text-ink-muted">—</span>}
                         </DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm">
                           {canRecordPayment ? (

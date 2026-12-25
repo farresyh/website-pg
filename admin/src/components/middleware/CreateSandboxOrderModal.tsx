@@ -20,15 +20,12 @@ import { SimpleSelect } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { listGames, listGamePackages, type Game, type GamePackage } from "@/lib/games";
 import type { CreateSandboxOrderValues } from "@/lib/sandboxOrders";
+import { formatRm } from "@/lib/money";
 
 interface CreateSandboxOrderModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSubmit: (values: CreateSandboxOrderValues) => Promise<void>;
-}
-
-function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
 }
 
 /**

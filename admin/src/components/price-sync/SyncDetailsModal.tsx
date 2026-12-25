@@ -27,15 +27,12 @@ import {
 } from "@/components/ui/datatable";
 import { ApiError } from "@/lib/api-client";
 import { getPriceSyncRunDetails, type SyncDetails, type SyncDetailsGame } from "@/lib/price-sync";
+import { formatRm } from "@/lib/money";
 
 interface SyncDetailsModalProps {
   isOpen: boolean;
   onClose: () => void;
   runId: number | null;
-}
-
-function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
 }
 
 /**

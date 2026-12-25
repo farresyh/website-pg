@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api-client";
 import { getResendOptions, hasLateSupplierSuccess, resendOrderDelivery, validatePlayerForResend, type OrderDetail, type ResendOption } from "@/lib/orders";
 import { getSandboxResendOptions, resendSandboxOrderDelivery } from "@/lib/sandboxOrders";
+import { formatRm } from "@/lib/money";
 
 interface ResendDeliveryModalProps {
   isOpen: boolean;
@@ -36,10 +37,6 @@ interface ResendDeliveryModalProps {
    * gate) behaves identically in both contexts.
    */
   sandbox?: boolean;
-}
-
-function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
 }
 
 /**

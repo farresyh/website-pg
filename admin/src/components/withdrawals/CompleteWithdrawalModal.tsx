@@ -29,15 +29,12 @@ import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
 import { completeWithdrawal, type Withdrawal } from "@/lib/withdrawals";
+import { formatRm } from "@/lib/money";
 
 interface Props {
   withdrawal: Withdrawal | null;
   onClose: () => void;
   onCompleted: () => void;
-}
-
-function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
 }
 
 /** Malaysia's calendar day, as the backend reads it. */

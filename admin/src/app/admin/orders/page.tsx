@@ -94,6 +94,7 @@ import DeliveryLogsTable from "@/components/orders/DeliveryLogsTable";
 import ComboLegBreakdown from "@/components/orders/ComboLegBreakdown";
 import ManualCheckButtons from "@/components/orders/ManualCheckButtons";
 import ManualOrderActions from "@/components/orders/ManualOrderActions";
+import { formatRm } from "@/lib/money";
 
 // ADR-092: cards poll on this interval while the page is open — the one
 // piece of "proactive" behaviour kept from the dropped WhatsApp-alert
@@ -168,10 +169,6 @@ function loadHiddenColumns(): Set<ToggleableColumnKey> {
   } catch {
     return new Set();
   }
-}
-
-function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
 }
 
 

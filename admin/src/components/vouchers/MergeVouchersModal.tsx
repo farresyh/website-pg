@@ -19,16 +19,13 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { todayInKL } from "@/lib/date-range";
 import type { MergeVouchersValues, Voucher } from "@/lib/vouchers";
+import { formatRm } from "@/lib/money";
 
 interface MergeVouchersModalProps {
   isOpen: boolean;
   vouchers: Voucher[];
   onClose: () => void;
   onSubmit: (values: MergeVouchersValues) => Promise<void>;
-}
-
-function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
 }
 
 /**

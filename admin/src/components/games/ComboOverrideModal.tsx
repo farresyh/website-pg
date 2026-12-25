@@ -19,10 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import type { GamePackage, UpdateComboOverrideValues } from "@/lib/games";
 import { SegmentedControl } from "@/components/reports/ReportKit";
-
-function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
-}
+import { formatRm } from "@/lib/money";
 
 interface ComboOverrideModalProps {
   isOpen: boolean;

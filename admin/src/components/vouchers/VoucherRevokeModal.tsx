@@ -27,15 +27,12 @@ import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
 import { revokeVoucher, type Voucher } from "@/lib/vouchers";
+import { formatRm } from "@/lib/money";
 
 interface Props {
   voucher: Voucher | null;
   onClose: () => void;
   onRevoked: () => void;
-}
-
-function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
 }
 
 function Content({ voucher, onRevoked }: { voucher: Voucher; onRevoked: () => void }) {
