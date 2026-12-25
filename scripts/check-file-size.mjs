@@ -21,7 +21,6 @@ const LIMITS = {
   'backend/routes/api.php': 859,
   'backend/app/Models/Order.php': 613,
   'storefront/src/components/order/OrderForm.tsx': 582,
-  'admin/src/app/middleware/product-manager/page.tsx': 574,
   'backend/app/Http/Controllers/Admin/OrderController.php': 574,
   'storefront/src/components/order/ReviewModal.tsx': 559,
   'backend/app/Services/Accounting/TransactionRegisterService.php': 540,
