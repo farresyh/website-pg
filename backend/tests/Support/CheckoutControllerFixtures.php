@@ -98,7 +98,7 @@ trait CheckoutControllerFixtures
         $gateway = $this->fakeGateway($createSucceeds);
         // Rebinding this container key (not PaymentGateway::class
         // directly) is what PaymentGatewayFactory::make('chip')
-        // resolves through — see AppServiceProvider.
+        // resolves through — see PaymentServiceProvider.
         $this->app->bind('payment-gateway.chip', fn () => $gateway);
     }
 

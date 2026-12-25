@@ -11,7 +11,7 @@ use Symfony\Component\HttpFoundation\Response;
  * ADR-022 2026-12-04 addendum, decision 18: what a gateway's adapter
  * declares about its own credentials, so the Middleware controller only
  * calls it. Each implementation is tagged `payment-gateway-credentials`
- * in AppServiceProvider; a gateway key with no tagged implementation has
+ * in PaymentServiceProvider; a gateway key with no tagged implementation has
  * no credentials screen (404).
  */
 interface PaymentGatewayCredentials

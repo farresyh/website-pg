@@ -149,7 +149,7 @@ Route::post('/webhooks/openwa', [OpenWaWebhookController::class, 'handle'])
 // own, deliberately separate auth boundary (decision 1) — never the
 // portal-login `reseller` Sanctum guard. Rate-limited per Reseller
 // account in two buckets, orders and reads (decision 4 + its 2026-10-13
-// addendum; limiters in AppServiceProvider).
+// addendum; limiters in RateLimitServiceProvider).
 Route::prefix('reseller/v1')->middleware(EnsureResellerApiKey::class)->group(function () {
     Route::middleware('throttle:reseller-api-reads')->group(function () {
         Route::get('/catalog', [ResellerApiCatalogController::class, 'index']);

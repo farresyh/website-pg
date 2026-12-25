@@ -8,7 +8,7 @@ use Illuminate\Contracts\Container\Container;
  * Resolves a PlayerValidator by name, keyed on
  * `player_validator_profiles.key` — mirrors PaymentGatewayFactory's
  * role for `payment_methods.gateway`. Each key is bound in
- * AppServiceProvider; another game family with its own region split is
+ * PlayerValidationServiceProvider; another game family with its own region split is
  * added the same way, without touching any existing binding.
  */
 final class PlayerValidatorRegistry

@@ -5289,3 +5289,9 @@ The check is a stubbed step in `admin-refactor-smoke.spec.ts`, sharing its login
 `routes/api.php` (859 lines of code) keeps login, health, webhooks and the Reseller API. The rest moved, not rewritten: `routes/api/storefront.php`, `routes/api/partners.php`, and eight files in `routes/api/admin/` that load inside the same `auth:sanctum` + `admin.session` group. It leaves the size list.
 
 Grouping by area changes the order routes are registered in, and the first match wins, so an equal `route:list` (sorted by path) was not proof enough. Compared before and after: all 640 routes the same (method, path, action, name, middleware, constraints), and of the 310 pairs that one request could match, none changed order. The Reseller API spec exports the same, and `route:cache` works.
+
+## 2026-12-26 — Backend: service providers by area (item 237, step 3.2)
+
+`AppServiceProvider` was under the cap but held six subjects in one 400-line method. Suppliers, payments, player validation and the named rate limiters each have a provider now (`bootstrap/providers.php`); it keeps the listeners, observers, gates and the bindings with no area of their own. Two comments that sat above the wrong code went back to theirs (the manual supplier, the OTP limiter).
+
+Compared the booted application before and after as `local`, `e2e` and `production`: every container binding with its code, scoped instance, tag, rate limiter, gate and event listener (in order) is identical.

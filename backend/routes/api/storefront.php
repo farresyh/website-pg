@@ -32,7 +32,7 @@ use Illuminate\Support\Facades\Route;
 // ADR-014: throttle:10,1 — 10/minute/IP, loose enough for a genuine
 // customer retrying a failed attempt, tight enough to blunt a flood.
 // ADR-014 addendum (2026-09-29): now the named `checkout` limiter —
-// 10/min per IP+email, 60/min per IP (mobile CGNAT), AppServiceProvider.
+// 10/min per IP+email, 60/min per IP (mobile CGNAT), RateLimitServiceProvider.
 //
 // ADR-060 PR-4c: `storefront.brand` resolves the `X-Storefront-Host`
 // brand so checkout prices against THAT brand's wholesale tier +
@@ -117,7 +117,7 @@ Route::post('/orders/{orderNumber}/review', [ReviewController::class, 'store'])-
 
 // ADR-027's 2026-08-29 addendum, decisions 23/26/27 — membership
 // identity verification (email + OTP, no login/account). `send` uses
-// the named `otp-request` limiter (registered in AppServiceProvider,
+// the named `otp-request` limiter (registered in RateLimitServiceProvider,
 // 3/hour keyed by email — not IP, unlike every other throttle: route
 // in this file, since the abuse case is flooding one target inbox).
 // `verify` gets a plain IP throttle same shape as checkout/validate
@@ -159,7 +159,7 @@ Route::middleware('storefront.brand')->group(function () {
 
     // ADR-068 — self-serve subscription payment. Both session-token gated
     // inside the controller. `subscribe` carries the `membership-subscribe`
-    // limiter (registered in AppServiceProvider — keyed on the bearer
+    // limiter (registered in RateLimitServiceProvider — keyed on the bearer
     // token, one bucket per member session, so a shared NAT can't starve
     // other members).
     Route::get('/membership/subscribe-options', [MembershipController::class, 'subscribeOptions'])

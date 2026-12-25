@@ -5,7 +5,7 @@ namespace App\Services\Supplier;
 /**
  * ADR-046 decision 3, extracted (previously a private const duplicated
  * only in intent, not in code, across SupplierController and
- * AppServiceProvider — see the fix/supplier-config-guard branch that
+ * SupplierServiceProvider — see the fix/supplier-config-guard branch that
  * introduced this class). Single source of truth for which
  * `api_config` keys a supplier driver needs and how each is classified
  * (`text`/`number`/`secret`/`boolean`/`list`). Mirrored (not shared — different
@@ -16,7 +16,7 @@ namespace App\Services\Supplier;
 final class SupplierConfigSchema
 {
     /**
-     * Keys an adapter binding (AppServiceProvider) reads directly off
+     * Keys an adapter binding (SupplierServiceProvider) reads directly off
      * `$apiConfig[...]` with NO `??` fallback — a key absent from a
      * partially-filled config must be caught before construction.
      * `missingKeys()` / the "fully configured" gate check exactly these.
@@ -133,7 +133,7 @@ final class SupplierConfigSchema
     }
 
     /**
-     * Every key an adapter binding (AppServiceProvider) reads directly
+     * Every key an adapter binding (SupplierServiceProvider) reads directly
      * off `$apiConfig[...]` without a `??` fallback — so a key simply
      * absent from a partially-filled config, not just an empty array,
      * is exactly what must be caught before construction, not after.
