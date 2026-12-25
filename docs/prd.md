@@ -1430,7 +1430,7 @@ before building.
      - [x] 2.3 admin: Games, its package table (`PackagesTable`) and deactivate dialog in their own files
      - [x] 2.4 admin: Vouchers, the detail view (`VoucherDetailView`) in its own file
      - [x] 2.5 admin: Product Manager, its `CheckoutInputEditor` in its own file
-     - [ ] 2 the last admin page: Price Sync (already under the cap)
+     - [x] 2 done; Price Sync skipped, it is already under the cap
      - [ ] 3 backend layout: `routes/api.php` by area, `AppServiceProvider`, the portal's `lib/portal.ts`; `ReportService` and `TransactionRegisterService` after the December close
      - [ ] 4 checkout screens: `OrderForm`, `ReviewModal`, `JokiOrderForm`; released on its own
      - [ ] 5 money core: `OrderFulfillmentService`, `Order`, `OrderController`, `CheckoutController`; one step per release

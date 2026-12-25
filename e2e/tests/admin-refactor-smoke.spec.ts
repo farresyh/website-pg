@@ -32,5 +32,36 @@ test("the admin pages being split still load and open their dialogs", async ({ p
       if (open) await expect(page.getByRole("dialog")).toBeVisible();
     });
   }
+
+  // Here to share this test's login. The supplier catalog is stubbed: the e2e seed has none.
+  await test.step("Product Manager: change game and save from inside a group", async () => {
+    let refuse = true;
+    await page.route(/\/api\/middleware\/supplier-products/, (route) => {
+      const url = route.request().url();
+      if (route.request().method() === "POST") {
+        return refuse ? route.fulfill({ status: 422, json: { message: "Rule refused." } }) : route.fulfill({ json: { game: { id: 1, name: "Test Game" } } });
+      }
+      if (!url.includes("/categories")) return route.fulfill({ json: { data: [], current_page: 1, last_page: 1, total: 0 } });
+      return route.fulfill({
+        json: [{ supplier: { id: 1, slug: "gamevion", name: "Gamevion" }, group_label: "Test Group", total: 0, promoted_count: 0, game_id: 1, game: { id: 1, name: "Test Game", validation_rules: null } }],
+      });
+    });
+    await page.goto(`${ADMIN_URL}/middleware/product-manager`);
+    await page.getByRole("button", { name: "View", exact: true }).click();
+
+    await page.getByRole("button", { name: "Change Game" }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+
+    await page.getByRole("button", { name: "Checkout Input" }).click();
+    await page.getByRole("button", { name: "Update", exact: true }).click();
+    await expect(page.getByText("Rule refused.")).toBeVisible();
+    refuse = false;
+    await page.getByRole("button", { name: "Update", exact: true }).click();
+    await expect(page.getByText("Checkout input updated")).toHaveCount(1);
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByText("Checkout input updated")).toHaveCount(1);
+  });
   expect(errors).toEqual([]);
 });
