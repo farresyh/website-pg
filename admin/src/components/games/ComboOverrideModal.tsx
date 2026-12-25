@@ -1,28 +1,13 @@
 "use client";
 
 import React, { useState } from "react";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import type { GamePackage, UpdateComboOverrideValues } from "@/lib/games";
 import { SegmentedControl } from "@/components/reports/ReportKit";
-
-function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
-}
+import { formatRm } from "@/lib/money";
 
 interface ComboOverrideModalProps {
   isOpen: boolean;
@@ -179,25 +164,8 @@ function ComboOverrideFields({
 
 export default function ComboOverrideModal({ isOpen, onClose, onSubmit, onDelete, pkg }: ComboOverrideModalProps) {
   return (
-    <Dialog open={isOpen} onOpenChange={(e) => { if (!e.value) onClose(); }}>
-      <DialogPortal>
-        <DialogBackdrop />
-        <DialogPositioner>
-          <DialogPopup className="w-full max-w-md">
-            <DialogHeader>
-              <DialogTitle>Edit Combo Package</DialogTitle>
-              <DialogHeaderActions>
-                <DialogClose aria-label="Close">
-                  <CloseIcon className="h-5 w-5" />
-                </DialogClose>
-              </DialogHeaderActions>
-            </DialogHeader>
-            <DialogContent>
-              {isOpen && pkg && <ComboOverrideFields onClose={onClose} onSubmit={onSubmit} onDelete={onDelete} pkg={pkg} />}
-            </DialogContent>
-          </DialogPopup>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+    <Modal open={isOpen} onClose={onClose} title="Edit Combo Package">
+      {isOpen && pkg && <ComboOverrideFields onClose={onClose} onSubmit={onSubmit} onDelete={onDelete} pkg={pkg} />}
+    </Modal>
   );
 }

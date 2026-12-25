@@ -5,7 +5,6 @@
 // Run: node scripts/check-docs.mjs            (repo check, exit 1 on a finding)
 //      node scripts/check-docs.mjs --self-test
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import assert from 'node:assert/strict';
 
@@ -106,39 +105,17 @@ function checkBacklog(problems) {
   for (const n of next) if (closed.includes(n)) problems.push(`prd.md §16: item ${n} is in Next up and Recently closed`);
 }
 
-// PRD: "on staging" is only for code not yet on `main`. A PR numbered below the
-// latest release (§14) went out with it, so it reads "released via #N". (A PR
-// opened before a release but merged after it would be a false alarm: reword it.)
-export function staleStagingLabels(prd) {
-  const release = Number((prd.match(/\*\*Latest release [^*]*?PR #(\d+)/) || [])[1]);
-  if (!release) return [];
-  return [...prd.matchAll(/PR #(\d+)[^|]{0,80}?\bon staging\b/g)].map((m) => Number(m[1])).filter((n) => n < release);
+// The PRD never records a release or an "on staging" label: git knows both
+// (`origin/main`), and either line turns false at the next release with nobody
+// editing it. That kept docs-check red on `main` after every release.
+export function releaseClaims(prd) {
+  return [...prd.matchAll(/\*\*(?:Latest release|Release before it)\b|PR #\d+[^|\n]{0,80}?\bon staging\b/g)].map((m) => m[0]);
 }
 
-function checkStagingLabels(problems) {
-  for (const n of staleStagingLabels(readFileSync(join(ROOT, 'docs/prd.md'), 'utf8'))) {
-    problems.push(`prd.md: PR #${n} still says "on staging", but it is older than the latest release; say "released via #N"`);
+function checkReleaseClaims(problems) {
+  for (const c of releaseClaims(readFileSync(join(ROOT, 'docs/prd.md'), 'utf8'))) {
+    problems.push(`prd.md: "${c}" is release history; git and build-log.md hold it`);
   }
-}
-
-// PRD §14's "Latest release … PR #N" must be the last staging→main merge on
-// origin/main. A stale line also blinds checkStagingLabels. CI fetches main.
-export function releaseFromSubject(subject) {
-  return Number((subject.match(/^Merge pull request #(\d+) from [^/]+\/staging$/) || [])[1]) || 0;
-}
-
-function checkLatestRelease(problems) {
-  let subject;
-  try {
-    subject = execFileSync('git', ['log', 'origin/main', '--first-parent', '--merges', '--grep=/staging$', '-1', '--format=%s'], { cwd: ROOT, encoding: 'utf8' }).trim();
-  } catch {
-    console.log('latest-release check skipped: no origin/main');
-    return;
-  }
-  const onMain = releaseFromSubject(subject);
-  const prd = readFileSync(join(ROOT, 'docs/prd.md'), 'utf8');
-  const documented = Number((prd.match(/\*\*Latest release [^*]*?PR #(\d+)/) || [])[1]);
-  if (onMain && documented !== onMain) problems.push(`prd.md §14: Latest release says PR #${documented || '?'}, but origin/main's last release is #${onMain}`);
 }
 
 // Class names the agent-facing docs cite must still exist, so a renamed or
@@ -182,8 +159,6 @@ function checkGatewaysNamed(problems) {
 }
 
 function selfTest() {
-  assert.equal(releaseFromSubject('Merge pull request #970 from farresyh/staging'), 970);
-  assert.equal(releaseFromSubject('Merge pull request #971 from farresyh/hotfix/x'), 0);
   assert.deepEqual(codeNames('`ChipGateway`, `App\\Support\\Csv`, `VoucherService::refundInCash()`, `HitPayWebhookControllerTest::test_a()`, `PaymentGateway`'),
     ['ChipGateway', 'VoucherService', 'HitPayWebhookControllerTest', 'PaymentGateway']);
   assert.equal(lastAddendum('### 2026-10-01 addendum — a\n**Build addendum, 2026-11-02 — b**\n### 2026-09-01 note'), '2026-11-02');
@@ -194,9 +169,8 @@ function selfTest() {
   assert.deepEqual(s, { next: [4, 9], details: [4], closed: [7] });
   assert.deepEqual(privateTerms('Check the new price against your own margin.'), []);
   assert.deepEqual(privateTerms('ADR-084: Digiflazz cost_price and platform_profit'), ['ADR-084', 'Digiflazz', 'cost_price', 'platform_profit']);
-  const prd = '**Latest release 2026-11-28 (`staging`→`main`, PR #897, founder asked).**\n| X | **2026-11-27 (PR #884), on staging:** a. **2026-11-28 (PR #899), on staging:** b |';
-  assert.deepEqual(staleStagingLabels(prd), [884]);
-  assert.deepEqual(staleStagingLabels('no release line, PR #1, on staging'), []);
+  assert.deepEqual(releaseClaims('**Latest release 2026-11-28 (PR #897).**\n| X | **2026-11-27 (PR #884), on staging:** a |'), ['**Latest release', 'PR #884), on staging']);
+  assert.deepEqual(releaseClaims('open since release #1179; a branch is cut from staging'), []);
   console.log('check-docs self-test passed');
 }
 
@@ -206,8 +180,7 @@ else {
   checkAdrs(problems);
   checkLinks(problems);
   checkBacklog(problems);
-  checkStagingLabels(problems);
-  checkLatestRelease(problems);
+  checkReleaseClaims(problems);
   checkCodeNames(problems);
   checkGatewaysNamed(problems);
   checkPublicDocs(problems);

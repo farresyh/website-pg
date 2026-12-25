@@ -18,19 +18,7 @@ import {
   DataTableTHeadCell,
   DataTableTHeadRow,
 } from "@/components/ui/datatable";
-import {
-  Dialog,
-  DialogBackdrop,
-  DialogClose,
-  DialogContent,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogPopup,
-  DialogPortal,
-  DialogPositioner,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { OptionSelect } from "@/components/ui/option-select";
@@ -40,8 +28,9 @@ import { DATE_RANGE_PRESETS, type DateRangePreset, resolveDateRange } from "@/li
 import { Tag } from "@/components/ui/tag";
 import { StatusText, deliveryStatusSeverity } from "@/components/orders/StatusText";
 import type { OrderListItem } from "@/lib/orders";
-import { JOKI_FILTER_LABELS, getJokiCounts, listJokiOrders, listPenjoki, rm, type Penjoki, type JokiBoardRow, type JokiCounts, type JokiFilter } from "@/lib/joki";
+import { JOKI_FILTER_LABELS, getJokiCounts, listJokiOrders, listPenjoki, type Penjoki, type JokiBoardRow, type JokiCounts, type JokiFilter } from "@/lib/joki";
 import { JokiAssignControl } from "@/components/joki/JokiAssignControl";
+import { formatRm } from "@/lib/money";
 
 const FILTERS: (JokiFilter | "all")[] = ["all", "waiting", "in_progress", "stale", "needs_voucher", "done", "failed"];
 const TH = "px-5 py-3 text-start text-theme-xs font-medium text-ink-muted";
@@ -239,8 +228,8 @@ export function JokiOrdersTab({ initialFilter, reloadKey }: { initialFilter: Jok
                           )}
                         </DataTableCell>
                         <DataTableCell className="whitespace-nowrap px-5 py-4 text-theme-sm">
-                          <span className="font-medium text-ink">{rm(row.selling_price)}</span>
-                          <div className="text-theme-xs text-ink-muted">Payout {rm(row.payout_sen)}</div>
+                          <span className="font-medium text-ink">{formatRm(row.selling_price)}</span>
+                          <div className="text-theme-xs text-ink-muted">Payout {formatRm(row.payout_sen)}</div>
                         </DataTableCell>
                         <DataTableCell className="px-5 py-4 text-theme-sm">
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -279,41 +268,24 @@ export function JokiOrdersTab({ initialFilter, reloadKey }: { initialFilter: Jok
         </div>
       )}
 
-      <Dialog open={assigning !== null} onOpenChange={(e) => { if (!e.value) setAssigning(null); }}>
-        <DialogPortal>
-          <DialogBackdrop />
-          <DialogPositioner>
-            <DialogPopup className="w-full max-w-lg">
-              <DialogHeader>
-                <DialogTitle>Assign {assigning?.order_number}</DialogTitle>
-                <DialogHeaderActions>
-                  <DialogClose aria-label="Close">
-                    <CloseIcon className="h-5 w-5" />
-                  </DialogClose>
-                </DialogHeaderActions>
-              </DialogHeader>
-              <DialogContent>
-                {assigning && (
-                  <>
-                    <p className="mb-5 text-sm text-ink-muted">
-                      {assigning.from_rank} → {assigning.to_rank}
-                      {assigning.role ? ` · ${assigning.role}` : ""}. The penjoki gets the order and a fresh login link in their WhatsApp group.
-                    </p>
-                    <JokiAssignControl
-                      orderId={assigning.id}
-                      currentSupplierId={null}
-                      onDone={() => {
-                        setAssigning(null);
-                        board.reload();
-                      }}
-                    />
-                  </>
-                )}
-              </DialogContent>
-            </DialogPopup>
-          </DialogPositioner>
-        </DialogPortal>
-      </Dialog>
+      <Modal open={assigning !== null} onClose={() => setAssigning(null)} title={<>Assign {assigning?.order_number}</>} size="lg">
+        {assigning && (
+          <>
+            <p className="mb-5 text-sm text-ink-muted">
+              {assigning.from_rank} → {assigning.to_rank}
+              {assigning.role ? ` · ${assigning.role}` : ""}. The penjoki gets the order and a fresh login link in their WhatsApp group.
+            </p>
+            <JokiAssignControl
+              orderId={assigning.id}
+              currentSupplierId={null}
+              onDone={() => {
+                setAssigning(null);
+                board.reload();
+              }}
+            />
+          </>
+        )}
+      </Modal>
     </div>
   );
 }

@@ -1,19 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { SimpleSelect } from "@/components/ui/select";
@@ -21,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api-client";
 import { getResendOptions, hasLateSupplierSuccess, resendOrderDelivery, validatePlayerForResend, type OrderDetail, type ResendOption } from "@/lib/orders";
 import { getSandboxResendOptions, resendSandboxOrderDelivery } from "@/lib/sandboxOrders";
+import { formatRm } from "@/lib/money";
 
 interface ResendDeliveryModalProps {
   isOpen: boolean;
@@ -36,10 +25,6 @@ interface ResendDeliveryModalProps {
    * gate) behaves identically in both contexts.
    */
   sandbox?: boolean;
-}
-
-function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
 }
 
 /**
@@ -417,27 +402,10 @@ function ResendDeliveryFields({ onClose, onResent, order, sandbox }: Omit<Resend
 
 export default function ResendDeliveryModal({ isOpen, onClose, onResent, order, sandbox }: ResendDeliveryModalProps) {
   return (
-    <Dialog open={isOpen} onOpenChange={(e) => { if (!e.value) onClose(); }}>
-      <DialogPortal>
-        <DialogBackdrop />
-        <DialogPositioner>
-          <DialogPopup className="w-full max-w-lg">
-            <DialogHeader>
-              <DialogTitle>Resend Delivery</DialogTitle>
-              <DialogHeaderActions>
-                <DialogClose aria-label="Close">
-                  <CloseIcon className="h-5 w-5" />
-                </DialogClose>
-              </DialogHeaderActions>
-            </DialogHeader>
-            <DialogContent>
-              {isOpen && (
-                <ResendDeliveryFields onClose={onClose} onResent={onResent} order={order} sandbox={sandbox} />
-              )}
-            </DialogContent>
-          </DialogPopup>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+    <Modal open={isOpen} onClose={onClose} title="Resend Delivery" size="lg">
+      {isOpen && (
+        <ResendDeliveryFields onClose={onClose} onResent={onResent} order={order} sandbox={sandbox} />
+      )}
+    </Modal>
   );
 }

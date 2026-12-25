@@ -2,17 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogTitle,
-  DialogContent,
-  DialogFooter,
-} from "@/components/ui/dialog";
+import Modal from "@/components/common/Modal";
 import { Button } from "@/components/ui/button";
 import { Tag } from "@/components/ui/tag";
 import { notify } from "@/components/ui/toast";
@@ -214,51 +204,43 @@ export default function ApplicationDetailView({
         </Card>
       </div>
 
-      <Dialog open={confirm !== null} onOpenChange={(e) => !e.value && setConfirm(null)}>
-        <DialogPortal>
-          <DialogBackdrop />
-          <DialogPositioner>
-            <DialogPopup>
-              <DialogHeader>
-                <DialogTitle>
-                  {confirm === "decline" && `Decline ${a.business_name || a.owner_name}?`}
-                  {confirm === "delete" && "Delete this applicant's data?"}
-                </DialogTitle>
-              </DialogHeader>
-              <DialogContent>
-                {confirm === "decline" && (
-                  <p className="text-sm text-ink-muted">
-                    {a.email_verified_at
-                      ? "We send one short email with no reasons. The application is deleted 90 days from now."
-                      : "The email was never confirmed, so nothing is sent. The application is deleted 90 days from now."}
-                  </p>
-                )}
-                {confirm === "delete" && (
-                  <p className="text-sm text-ink-muted">
-                    Deletes the application and every uploaded file now, for a data-subject request. This cannot be undone.
-                    {a.reseller ? " The reseller account stays; it will show “KYC outside the system”." : ""}
-                  </p>
-                )}
-              </DialogContent>
-              <DialogFooter>
-                <Button variant="outlined" onClick={() => setConfirm(null)}>
-                  Cancel
-                </Button>
-                {confirm === "decline" && (
-                  <Button severity="danger" disabled={busy} onClick={() => run(() => declineApplication(a.id), "Application declined")}>
-                    Decline
-                  </Button>
-                )}
-                {confirm === "delete" && (
-                  <Button severity="danger" disabled={busy} onClick={() => run(async () => { await deleteApplicationData(a.id); return null; }, "Applicant data deleted")}>
-                    Delete
-                  </Button>
-                )}
-              </DialogFooter>
-            </DialogPopup>
-          </DialogPositioner>
-        </DialogPortal>
-      </Dialog>
+      <Modal
+        open={confirm !== null}
+        onClose={() => setConfirm(null)}
+        title={confirm === "delete" ? "Delete this applicant's data?" : confirm === "decline" ? `Decline ${a.business_name || a.owner_name}?` : null}
+        hideClose
+        footer={
+          <>
+            <Button variant="outlined" onClick={() => setConfirm(null)}>
+              Cancel
+            </Button>
+            {confirm === "decline" && (
+              <Button severity="danger" disabled={busy} onClick={() => run(() => declineApplication(a.id), "Application declined")}>
+                Decline
+              </Button>
+            )}
+            {confirm === "delete" && (
+              <Button severity="danger" disabled={busy} onClick={() => run(async () => { await deleteApplicationData(a.id); return null; }, "Applicant data deleted")}>
+                Delete
+              </Button>
+            )}
+          </>
+        }
+      >
+        {confirm === "decline" && (
+          <p className="text-sm text-ink-muted">
+            {a.email_verified_at
+              ? "We send one short email with no reasons. The application is deleted 90 days from now."
+              : "The email was never confirmed, so nothing is sent. The application is deleted 90 days from now."}
+          </p>
+        )}
+        {confirm === "delete" && (
+          <p className="text-sm text-ink-muted">
+            Deletes the application and every uploaded file now, for a data-subject request. This cannot be undone.
+            {a.reseller ? " The reseller account stays; it will show “KYC outside the system”." : ""}
+          </p>
+        )}
+      </Modal>
     </div>
   );
 }

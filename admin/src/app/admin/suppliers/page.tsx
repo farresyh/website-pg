@@ -22,20 +22,8 @@ import {
   DataTableRow,
   DataTableCell,
 } from "@/components/ui/datatable";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import ConfirmModal from "@/components/common/ConfirmModal";
+import Modal from "@/components/common/Modal";
 import { Tag } from "@/components/ui/tag";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -189,110 +177,65 @@ export default function PartnerSuppliersPage() {
       )}
 
       {/* WhatsApp group: link from the shared pending list, unlink, relink */}
-      <Dialog open={groupTarget !== null} onOpenChange={(e) => !e.value && setGroupTarget(null)}>
-        <DialogPortal>
-          <DialogBackdrop />
-          <DialogPositioner>
-            <DialogPopup className="w-full max-w-2xl">
-              <DialogHeader>
-                <DialogTitle>{groupTarget?.name} — WhatsApp Group</DialogTitle>
-                <DialogHeaderActions>
-                  <DialogClose aria-label="Close">
-                    <CloseIcon className="h-5 w-5" />
-                  </DialogClose>
-                </DialogHeaderActions>
-              </DialogHeader>
-              <DialogContent>
-                <p className="mb-4 text-theme-xs text-ink-muted">
-                  One active group per supplier. New orders, the login link and SLA reminders are posted there. To
-                  unlink the group of an active supplier, deactivate the supplier first.
-                </p>
-                {groupTarget && (
-                  <WhatsAppGroupLinker
-                    key={groupTarget.id}
-                    ownerNoun="supplier"
-                    loadGroups={() => listPartnerSuppliers().then((list) => list.find((x) => x.id === groupTarget.id)?.whatsapp_groups ?? [])}
-                    link={(groupId) => linkSupplierWhatsAppGroup(groupTarget.id, groupId)}
-                    setActive={(groupId, isActive) => updateSupplierWhatsAppGroupStatus(groupTarget.id, groupId, isActive)}
-                    onChanged={refresh}
-                  />
-                )}
-              </DialogContent>
-            </DialogPopup>
-          </DialogPositioner>
-        </DialogPortal>
-      </Dialog>
+      <Modal open={groupTarget !== null} onClose={() => setGroupTarget(null)} title={<>{groupTarget?.name} — WhatsApp Group</>} size="2xl">
+        <p className="mb-4 text-theme-xs text-ink-muted">
+          One active group per supplier. New orders, the login link and SLA reminders are posted there. To
+          unlink the group of an active supplier, deactivate the supplier first.
+        </p>
+        {groupTarget && (
+          <WhatsAppGroupLinker
+            key={groupTarget.id}
+            ownerNoun="supplier"
+            loadGroups={() => listPartnerSuppliers().then((list) => list.find((x) => x.id === groupTarget.id)?.whatsapp_groups ?? [])}
+            link={(groupId) => linkSupplierWhatsAppGroup(groupTarget.id, groupId)}
+            setActive={(groupId, isActive) => updateSupplierWhatsAppGroupStatus(groupTarget.id, groupId, isActive)}
+            onChanged={refresh}
+          />
+        )}
+      </Modal>
 
       {/* Reply SLA */}
-      <Dialog open={slaTarget !== null} onOpenChange={(e) => !e.value && setSlaTarget(null)}>
-        <DialogPortal>
-          <DialogBackdrop />
-          <DialogPositioner>
-            <DialogPopup>
-              <DialogHeader>
-                <DialogTitle>Reply SLA — {slaTarget?.name}</DialogTitle>
-              </DialogHeader>
-              <DialogContent>
-                <Label htmlFor="reply_sla_minutes">Minutes before a reminder is posted</Label>
-                <Input
-                  id="reply_sla_minutes"
-                  type="number"
-                  min={5}
-                  max={4320}
-                  value={slaValue}
-                  onChange={(e) => setSlaValue(e.target.value)}
-                  hint="5 to 4320 (3 days). The reminder goes out at the next 15-minute check after this."
-                />
-              </DialogContent>
-              <DialogFooter>
-                <Button variant="outlined" onClick={() => setSlaTarget(null)}>Cancel</Button>
-                <Button
-                  disabled={busy === slaTarget?.id}
-                  onClick={async () => {
-                    if (!slaTarget) return;
-                    if (await guard(slaTarget.id, () => updateSupplierSla(slaTarget.id, Number(slaValue)))) setSlaTarget(null);
-                  }}
-                >
-                  Save
-                </Button>
-              </DialogFooter>
-            </DialogPopup>
-          </DialogPositioner>
-        </DialogPortal>
-      </Dialog>
+      <ConfirmModal
+        open={slaTarget !== null}
+        onClose={() => setSlaTarget(null)}
+        title={<>Reply SLA — {slaTarget?.name}</>}
+        confirmLabel="Save"
+        disabled={busy === slaTarget?.id}
+        onConfirm={async () => {
+          if (!slaTarget) return;
+          if (await guard(slaTarget.id, () => updateSupplierSla(slaTarget.id, Number(slaValue)))) setSlaTarget(null);
+        }}
+      >
+        <Label htmlFor="reply_sla_minutes">Minutes before a reminder is posted</Label>
+        <Input
+          id="reply_sla_minutes"
+          type="number"
+          min={5}
+          max={4320}
+          value={slaValue}
+          onChange={(e) => setSlaValue(e.target.value)}
+          hint="5 to 4320 (3 days). The reminder goes out at the next 15-minute check after this."
+        />
+      </ConfirmModal>
 
       {/* Deactivate confirm */}
-      <Dialog open={offTarget !== null} onOpenChange={(e) => !e.value && setOffTarget(null)}>
-        <DialogPortal>
-          <DialogBackdrop />
-          <DialogPositioner>
-            <DialogPopup>
-              <DialogHeader>
-                <DialogTitle>Deactivate {offTarget?.name}?</DialogTitle>
-              </DialogHeader>
-              <DialogContent>
-                <p className="text-sm text-ink-muted">
-                  Its packages go off sale at once. Orders already waiting stay with this supplier, and it can still
-                  close them in its group. Activating it again puts back exactly the packages this switched off.
-                </p>
-              </DialogContent>
-              <DialogFooter>
-                <Button variant="outlined" onClick={() => setOffTarget(null)}>Cancel</Button>
-                <Button
-                  severity="danger"
-                  disabled={busy === offTarget?.id}
-                  onClick={async () => {
-                    if (!offTarget) return;
-                    if (await guard(offTarget.id, () => updatePartnerSupplierStatus(offTarget.id, false))) setOffTarget(null);
-                  }}
-                >
-                  Deactivate
-                </Button>
-              </DialogFooter>
-            </DialogPopup>
-          </DialogPositioner>
-        </DialogPortal>
-      </Dialog>
+      <ConfirmModal
+        open={offTarget !== null}
+        onClose={() => setOffTarget(null)}
+        title={<>Deactivate {offTarget?.name}?</>}
+        confirmLabel="Deactivate"
+        danger
+        disabled={busy === offTarget?.id}
+        onConfirm={async () => {
+          if (!offTarget) return;
+          if (await guard(offTarget.id, () => updatePartnerSupplierStatus(offTarget.id, false))) setOffTarget(null);
+        }}
+      >
+        <p className="text-sm text-ink-muted">
+          Its packages go off sale at once. Orders already waiting stay with this supplier, and it can still
+          close them in its group. Activating it again puts back exactly the packages this switched off.
+        </p>
+      </ConfirmModal>
     </div>
   );
 }

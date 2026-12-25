@@ -1,19 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import {
   DataTable,
   DataTableTableContainer,
@@ -27,15 +15,12 @@ import {
 } from "@/components/ui/datatable";
 import { ApiError } from "@/lib/api-client";
 import { getPriceSyncRunDetails, type SyncDetails, type SyncDetailsGame } from "@/lib/price-sync";
+import { formatRm } from "@/lib/money";
 
 interface SyncDetailsModalProps {
   isOpen: boolean;
   onClose: () => void;
   runId: number | null;
-}
-
-function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
 }
 
 /**
@@ -151,25 +136,8 @@ function SyncDetailsContent({ runId }: { runId: number }) {
 
 export default function SyncDetailsModal({ isOpen, onClose, runId }: SyncDetailsModalProps) {
   return (
-    <Dialog open={isOpen} onOpenChange={(e) => { if (!e.value) onClose(); }}>
-      <DialogPortal>
-        <DialogBackdrop />
-        <DialogPositioner>
-          <DialogPopup className="w-full max-w-3xl">
-            <DialogHeader>
-              <DialogTitle>Sync Details{runId !== null ? ` — Run #${runId}` : ""}</DialogTitle>
-              <DialogHeaderActions>
-                <DialogClose aria-label="Close">
-                  <CloseIcon className="h-5 w-5" />
-                </DialogClose>
-              </DialogHeaderActions>
-            </DialogHeader>
-            <DialogContent>
-              {isOpen && runId !== null && <SyncDetailsContent key={runId} runId={runId} />}
-            </DialogContent>
-          </DialogPopup>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+    <Modal open={isOpen} onClose={onClose} title={<>Sync Details{runId !== null ? ` — Run #${runId}` : ""}</>} size="3xl">
+      {isOpen && runId !== null && <SyncDetailsContent key={runId} runId={runId} />}
+    </Modal>
   );
 }

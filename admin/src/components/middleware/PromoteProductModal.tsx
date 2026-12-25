@@ -1,23 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import type { SupplierProduct, PromoteValues } from "@/lib/supplier-products";
+import { formatRm } from "@/lib/money";
 
 interface PromoteProductModalProps {
   isOpen: boolean;
@@ -75,7 +64,7 @@ function PromoteProductFields({
       <div className="mb-4 rounded-lg bg-subtle px-3 py-2 text-sm">
         <span className="text-ink-muted">Supplier Cost (from Gamevion, not editable): </span>
         <span className="font-medium text-ink">
-          {product.price_sen !== null ? `RM ${(product.price_sen / 100).toFixed(2)}` : "unknown"}
+          {product.price_sen !== null ? formatRm(product.price_sen) : "unknown"}
         </span>
       </div>
 
@@ -123,32 +112,15 @@ function PromoteProductFields({
 
 export default function PromoteProductModal({ isOpen, onClose, onSubmit, product, gameName }: PromoteProductModalProps) {
   return (
-    <Dialog open={isOpen} onOpenChange={(e) => { if (!e.value) onClose(); }}>
-      <DialogPortal>
-        <DialogBackdrop />
-        <DialogPositioner>
-          <DialogPopup className="w-full max-w-md">
-            <DialogHeader>
-              <DialogTitle>Add to Catalog</DialogTitle>
-              <DialogHeaderActions>
-                <DialogClose aria-label="Close">
-                  <CloseIcon className="h-5 w-5" />
-                </DialogClose>
-              </DialogHeaderActions>
-            </DialogHeader>
-            <DialogContent>
-              {isOpen && product && (
-                <PromoteProductFields
-                  onClose={onClose}
-                  onSubmit={onSubmit}
-                  product={product}
-                  gameName={gameName}
-                />
-              )}
-            </DialogContent>
-          </DialogPopup>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+    <Modal open={isOpen} onClose={onClose} title="Add to Catalog">
+      {isOpen && product && (
+        <PromoteProductFields
+          onClose={onClose}
+          onSubmit={onSubmit}
+          product={product}
+          gameName={gameName}
+        />
+      )}
+    </Modal>
   );
 }

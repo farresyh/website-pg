@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { E2E_VOUCHER_FIXTURE_ORDER_NUMBER } from "./constants";
+import { ADMIN_URL, E2E_VOUCHER_FIXTURE_ORDER_NUMBER } from "./constants";
 import { loginAsAdmin, openOrder } from "./helpers";
 
 // Golden path — ADR-023. Covers ADR-004's other resolution path
@@ -29,4 +29,10 @@ test("admin login -> failed order -> Issue Voucher", async ({ page }) => {
   // "Compensation Voucher Issued" title.
   await expect(page.getByRole("button", { name: "Issue Voucher…" })).toHaveCount(0);
   await expect(page.getByText("Refund Information")).toBeVisible();
+
+  // A voucher that can't be loaded says so on the list, not nothing. Here to share this spec's login.
+  await page.route(/\/api\/vouchers\/\d+$/, (route) => route.fulfill({ status: 404, json: { message: "Voucher unavailable." } }));
+  await page.goto(`${ADMIN_URL}/admin/vouchers`);
+  await page.getByRole("button", { name: "View", exact: true }).first().click();
+  await expect(page.getByText("Voucher unavailable.")).toBeVisible();
 });

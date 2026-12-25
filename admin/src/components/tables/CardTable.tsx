@@ -3,7 +3,7 @@
 /**
  * A table in a card, on the components/ui DataTable kit with the /admin/orders
  * cell spacing (ADR-038, the style benchmark): the same card, header row and
- * empty state for the rebate screens and the campaign's PekanClip clips.
+ * empty state for the rebate, Affiliates and Resellers screens and PekanClip.
  */
 
 import type { ReactNode } from "react";
@@ -19,7 +19,7 @@ import {
   DataTableTHeadRow,
 } from "@/components/ui/datatable";
 
-export const TH = "px-5 py-3 text-start text-theme-xs font-medium text-ink-muted";
+const TH = "px-5 py-3 text-start text-theme-xs font-medium text-ink-muted";
 export const TD = "px-5 py-4 text-theme-sm text-ink-muted";
 export const TD_STRONG = "px-5 py-4 text-theme-sm font-medium text-ink";
 
@@ -27,14 +27,17 @@ interface Props<T extends { id: number | string }> {
   title?: ReactNode;
   headers: ReactNode[];
   rows: T[];
-  empty: string;
+  /** Shown when there are no rows. */
+  empty?: string;
   /** The cells of one row, in header order: each a [className, content] pair. */
   cells: (row: T) => [string, ReactNode][];
+  /** Space around the card, or its shadow. */
+  className?: string;
 }
 
-export function CardTable<T extends { id: number | string }>({ title, headers, rows, empty, cells }: Props<T>) {
+export function CardTable<T extends { id: number | string }>({ title, headers, rows, empty, cells, className = "mb-6" }: Props<T>) {
   return (
-    <section className="mb-6 overflow-hidden rounded-lg border border-border bg-surface">
+    <section className={`overflow-hidden rounded-lg border border-border bg-surface ${className}`}>
       {title && <div className="border-b border-border px-5 py-3.5">{title}</div>}
       <div className="max-w-full overflow-x-auto">
         <DataTable data={rows as unknown as Record<string, unknown>[]} dataKey="id">
@@ -62,7 +65,7 @@ export function CardTable<T extends { id: number | string }>({ title, headers, r
             </DataTableTable>
           </DataTableTableContainer>
         </DataTable>
-        {rows.length === 0 && <p className="p-6 text-center text-sm text-ink-muted">{empty}</p>}
+        {empty && rows.length === 0 && <p className="p-6 text-center text-sm text-ink-muted">{empty}</p>}
       </div>
     </section>
   );

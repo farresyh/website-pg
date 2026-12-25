@@ -1,0 +1,18 @@
+# Fills the composer cache that PRs into `staging` read
+# (.github/actions/backend-setup). CI itself never runs on `staging`.
+# With the cache already there it downloads nothing.
+name: Composer cache
+
+on:
+  push:
+    branches: [staging]
+
+permissions:
+  contents: read
+
+jobs:
+  fill:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/backend-setup

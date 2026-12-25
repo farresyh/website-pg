@@ -8,6 +8,7 @@ use App\Models\Clip;
 use App\Models\ClipReview;
 use App\Services\Clip\ClipStatus;
 use App\Services\Clip\Platform\FakeClipPlatform;
+use App\Services\Dashboard\DashboardService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
@@ -66,6 +67,22 @@ class ClipReviewTest extends TestCase
         Sanctum::actingAs($admin);
 
         return $admin;
+    }
+
+    /** The Dashboard's count and the queue are one figure: it appears with the clip and goes with the decision. */
+    public function test_the_dashboard_counts_the_clips_awaiting_review(): void
+    {
+        $waiting = fn () => collect(app(DashboardService::class)->health()['attention']['items'])->firstWhere('key', 'clips_to_review');
+        $this->assertNull($waiting());
+
+        $clip = $this->queuedClip();
+        $this->actingAsAdmin();
+        $this->assertSame(['key' => 'clips_to_review', 'level' => 'amber', 'count' => 1, 'subject' => null], $waiting());
+        $this->getJson('/api/clips/review-queue')->assertJsonPath('meta.total', 1);
+
+        Bus::fake([SendClipReviewEmailJob::class]);
+        $this->postJson("/api/clips/{$clip->id}/review", ['decision' => 'approve', 'disclosure_label_seen' => true])->assertOk();
+        $this->assertNull($waiting());
     }
 
     public function test_the_queue_lists_clips_awaiting_review_with_what_the_admin_needs(): void

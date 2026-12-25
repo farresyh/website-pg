@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\Clip\ClipStatus;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -75,6 +76,12 @@ class Clip extends Model
     public function latestSnapshot(): HasOne
     {
         return $this->hasOne(ClipSnapshot::class)->latestOfMany();
+    }
+
+    /** The review queue, and every count of it (the panel's menu, the Dashboard). */
+    public function scopeAwaitingReview(Builder $query): void
+    {
+        $query->whereNotNull('open_review_id');
     }
 
     public function awaitsReview(): bool

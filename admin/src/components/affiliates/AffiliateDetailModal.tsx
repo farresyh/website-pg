@@ -1,19 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { SimpleSelect } from "@/components/ui/select";
@@ -37,6 +25,7 @@ import {
   type AffiliateSubscriptionStatus,
   type AffiliateTier,
 } from "@/lib/affiliates";
+import { formatRm } from "@/lib/money";
 
 interface Props {
   isOpen: boolean;
@@ -59,11 +48,6 @@ const domainStatusSeverity: Record<AffiliateDomainStatus, "success" | "warn" | "
   failed: "danger",
   suspended: "secondary",
 };
-
-function formatRm(sen: number | null | undefined): string {
-  if (sen === null || sen === undefined) return "—";
-  return `RM ${(sen / 100).toFixed(2)}`;
-}
 
 function formatDate(iso: string | null): string {
   if (!iso) return "—";
@@ -103,7 +87,7 @@ function Body({ detail, tiers, onChanged, onRefresh, onClose }: Omit<Props, "isO
 
   const tierOptions = tiers
     .filter((t) => t.is_active || String(t.id) === tierId)
-    .map((t) => ({ value: String(t.id), label: `${t.name} (RM${(t.monthly_fee_sen / 100).toFixed(2)}/mo, +${t.markup_percent}%)` }));
+    .map((t) => ({ value: String(t.id), label: `${t.name} (${formatRm(t.monthly_fee_sen)}/mo, +${t.markup_percent}%)` }));
 
   return (
     <div className="space-y-6">
@@ -433,77 +417,43 @@ function Body({ detail, tiers, onChanged, onRefresh, onClose }: Omit<Props, "isO
       </div>
 
       {/* ADR-131 decision 21: approving takes CHIP's written approval first; revoking stops new payments. */}
-      <Dialog open={approval !== null} onOpenChange={(e) => { if (!e.value) setApproval(null); }}>
-        <DialogPortal>
-          <DialogBackdrop />
-          <DialogPositioner>
-            <DialogPopup className="w-full max-w-md">
-              <DialogHeader>
-                <DialogTitle>{approval?.approved ? "Approve payments?" : "Revoke payments?"}</DialogTitle>
-                <DialogHeaderActions>
-                  <DialogClose aria-label="Close">
-                    <CloseIcon className="h-5 w-5" />
-                  </DialogClose>
-                </DialogHeaderActions>
-              </DialogHeader>
-              <DialogContent>
-                <p className="mb-4 text-theme-sm text-ink-muted">
-                  {approval?.approved
-                    ? `Only approve after CHIP has approved this domain in writing. Customers on ${approval.domain.hostname} can then pay.`
-                    : `Customers on ${approval?.domain.hostname} will no longer be able to start a payment (a link already created stays payable until it expires).`}
-                </p>
-                <div className="flex justify-end gap-2">
-                  <Button type="button" variant="outlined" onClick={() => setApproval(null)}>
-                    Cancel
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={approval?.approved ? undefined : "outlined"}
-                    disabled={busy !== null}
-                    onClick={() => {
-                      if (!approval) return;
-                      const { domain, approved } = approval;
-                      void run(`domain-approval-${domain.id}`, async () => {
-                        onChanged(await approveAffiliateDomainPayments(r.id, domain.id, approved));
-                        setApproval(null);
-                      }, { success: approved ? `Payments approved for ${domain.hostname}` : `Payments revoked for ${domain.hostname}`, sticky: true });
-                    }}
-                  >
-                    {busy?.startsWith("domain-approval-") ? "…" : approval?.approved ? "Approve payments" : "Revoke payments"}
-                  </Button>
-                </div>
-              </DialogContent>
-            </DialogPopup>
-          </DialogPositioner>
-        </DialogPortal>
-      </Dialog>
+      <Modal open={approval !== null} onClose={() => setApproval(null)} title={approval?.approved ? "Approve payments?" : "Revoke payments?"}>
+        <p className="mb-4 text-theme-sm text-ink-muted">
+          {approval?.approved
+            ? `Only approve after CHIP has approved this domain in writing. Customers on ${approval.domain.hostname} can then pay.`
+            : `Customers on ${approval?.domain.hostname} will no longer be able to start a payment (a link already created stays payable until it expires).`}
+        </p>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="outlined" onClick={() => setApproval(null)}>
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant={approval?.approved ? undefined : "outlined"}
+            disabled={busy !== null}
+            onClick={() => {
+              if (!approval) return;
+              const { domain, approved } = approval;
+              void run(`domain-approval-${domain.id}`, async () => {
+                onChanged(await approveAffiliateDomainPayments(r.id, domain.id, approved));
+                setApproval(null);
+              }, { success: approved ? `Payments approved for ${domain.hostname}` : `Payments revoked for ${domain.hostname}`, sticky: true });
+            }}
+          >
+            {busy?.startsWith("domain-approval-") ? "…" : approval?.approved ? "Approve payments" : "Revoke payments"}
+          </Button>
+        </div>
+      </Modal>
     </div>
   );
 }
 
 export default function AffiliateDetailModal({ isOpen, onClose, detail, tiers, onChanged, onRefresh }: Props) {
   return (
-    <Dialog open={isOpen} onOpenChange={(e) => { if (!e.value) onClose(); }}>
-      <DialogPortal>
-        <DialogBackdrop />
-        <DialogPositioner>
-          <DialogPopup className="w-full max-w-3xl">
-            <DialogHeader>
-              <DialogTitle>{detail.affiliate.business_name}</DialogTitle>
-              <DialogHeaderActions>
-                <DialogClose aria-label="Close">
-                  <CloseIcon className="h-5 w-5" />
-                </DialogClose>
-              </DialogHeaderActions>
-            </DialogHeader>
-            <DialogContent>
-              {isOpen && (
-                <Body detail={detail} tiers={tiers} onChanged={onChanged} onRefresh={onRefresh} onClose={onClose} />
-              )}
-            </DialogContent>
-          </DialogPopup>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+    <Modal open={isOpen} onClose={onClose} title={detail.affiliate.business_name} size="3xl">
+      {isOpen && (
+        <Body detail={detail} tiers={tiers} onChanged={onChanged} onRefresh={onRefresh} onClose={onClose} />
+      )}
+    </Modal>
   );
 }

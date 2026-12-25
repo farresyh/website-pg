@@ -17,8 +17,8 @@
 # CI-minute controls (ADR-066 addendum, 2026-09-07) were for a private
 # repo with billed minutes. The repo is public by the founder's choice
 # (unlimited Actions minutes), so ADR-037's 2026-10-22 addendum dropped the
-# docs-only `paths-ignore`: every PR now reports the checks the `staging`/
-# `main` ruleset requires (a skipped run would wedge a docs PR forever).
+# docs-only `paths-ignore` (a workflow that never starts would wedge a docs
+# PR forever). The `changes` job skips the heavy jobs instead.
 #   - `concurrency` still cancels a superseded PR run when a newer commit
 #     is pushed to the same PR. NOT applied to `push:main` — a deploy run
 #     must always finish.
@@ -38,19 +38,44 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # A docs-only PR runs `docs-check` and nothing else (ADR-037 2026-12-25
+  # addendum). The jobs below are skipped with `if:`, never with
+  # `paths-ignore`: GitHub counts a skipped job as passed, while a workflow
+  # that never starts leaves the ruleset's required checks pending forever.
+  # Only an exact `true` skips them, so an error here runs everything. A push
+  # to `main` always runs everything.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      docs_only: ${{ steps.diff.outputs.docs_only }}
+    steps:
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2 # the PR's merge commit and its two parents
+      - id: diff
+        if: github.event_name == 'pull_request'
+        # --no-renames: a code file moved into docs/ still lists its old path.
+        run: |
+          files=$(git diff --name-only --no-renames HEAD^1 HEAD)
+          if [ -n "$files" ] && ! grep -qvE '^docs/|(^|/)(AGENTS|CLAUDE)\.md$' <<< "$files"; then
+            echo "docs_only=true" >> "$GITHUB_OUTPUT"
+          fi
+
   backend-tests:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: backend
     steps:
       - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: "8.4"
-      - run: composer install --no-progress --prefer-dist
+      - uses: ./.github/actions/backend-setup
       - run: cp .env.example .env
       - run: php artisan key:generate
+      # ADR-157: Larastan level 1, no baseline (backend/phpstan.neon).
+      - run: vendor/bin/phpstan analyse --memory-limit=2G --no-progress
       - run: php artisan test
 
   # This is the mechanism that already caught the MySQL 64-char
@@ -59,6 +84,8 @@ jobs:
   # which is why this session deliberately didn't build a separate
   # bespoke static-analysis test for the same thing.
   backend-concurrency:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     # Normally about 4 min since the snapshot below (it was 14–26 min when
     # every test ran every migration, then every down()). Without a limit a
@@ -90,10 +117,7 @@ jobs:
           --health-interval=5s --health-timeout=5s --health-retries=10
     steps:
       - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: "8.4"
-      - run: composer install --no-progress --prefer-dist
+      - uses: ./.github/actions/backend-setup
       - run: cp .env.example .env
       - run: php artisan key:generate
       # Every migration, every down(), then every migration again: the tests no
@@ -109,6 +133,8 @@ jobs:
       - run: php artisan test -c phpunit.concurrency.xml
 
   admin:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -127,6 +153,8 @@ jobs:
       - run: npx eslint .
 
   storefront:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -148,6 +176,8 @@ jobs:
   # ADR-059 — the reseller portal (third Next.js app). Same tsc/build/lint
   # gate as admin and storefront.
   reseller:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -169,6 +199,8 @@ jobs:
   # Astro + Starlight). Same build/check gate as the other frontends.
   # Versions are pinned exact in docs-site/package.json.
   docs-site:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -190,14 +222,12 @@ jobs:
   # diff. `--no-ansi --silent` + `--path` (not command substitution) dodges
   # the GITHUB_ACTIONS ANSI-injection gotcha (repo-root AGENTS.md).
   scramble-drift:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: "8.4"
-      - run: composer install --no-progress --prefer-dist
-        working-directory: backend
+      - uses: ./.github/actions/backend-setup
       - run: cp .env.example .env
         working-directory: backend
       - run: php artisan key:generate
@@ -226,12 +256,17 @@ jobs:
   # the storefront actually ships). Regenerate and fail on any diff, same
   # pattern as scramble-drift above.
   theme-preset-drift:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      # ADR-157's size cap. Here because this job is required and needs only Node.
+      - run: node scripts/check-file-size.mjs --self-test
+      - run: node scripts/check-file-size.mjs
       # Job name kept: it is a required check in the branch ruleset (ADR-037).
       - run: node scripts/sync-shared-files.mjs
       - name: Fail if a reseller copy is stale
@@ -254,8 +289,6 @@ jobs:
         with:
           node-version: "22"
       - run: node scripts/check-docs.mjs --self-test
-      # The latest-release check reads origin/main's last staging merge.
-      - run: git fetch --no-tags --depth=30 origin main:refs/remotes/origin/main
       - run: node scripts/check-docs.mjs
 
   # ADR-023 — golden-path specs in e2e/tests (guest checkout, admin
@@ -264,21 +297,16 @@ jobs:
   # payment layer (CHIP) are faked unconditionally when APP_ENV=e2e
   # (AppServiceProvider::register() — ADR-022's 2026-09-01 addendum
   # moved payment onto the same fake-for-e2e footing as the supplier
-  # layer), so this job needs no external secret at all. Deliberately
-  # absent from the deploy job's `needs:` list — ADR-020 decision #9
-  # explicitly does not require Playwright to gate a deploy, since
-  # Phase 1's existing test gate (backend tests, concurrency proofs) is
-  # already strong; this job surfaces regressions without blocking
-  # shipping on it.
+  # layer), so this job needs no external secret at all. It gates the deploy
+  # since 2026-12-25 (ADR-037 addendum): it passed all of the last 102 runs
+  # and finishes before backend-tests, so it adds no waiting.
   playwright:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: "8.4"
-      - run: composer install --no-progress --prefer-dist
-        working-directory: backend
+      - uses: ./.github/actions/backend-setup
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -330,7 +358,7 @@ jobs:
   # `main` deploy from the Forge cutover until 2026-09-02).
   deploy:
     if: github.ref == 'refs/heads/main'
-    needs: [backend-tests, backend-concurrency, admin, storefront, reseller, docs-site, scramble-drift, theme-preset-drift]
+    needs: [backend-tests, backend-concurrency, admin, storefront, reseller, docs-site, scramble-drift, theme-preset-drift, playwright]
     runs-on: ubuntu-latest
     steps:
       - run: curl -sS --fail-with-body --max-time 30 -X POST "${{ secrets.FORGE_DEPLOY_HOOK }}"

@@ -12,10 +12,7 @@ import { CreditCard } from "@primeicons/react/credit-card";
 import { InfoCircle } from "@primeicons/react/info-circle";
 import { PRICING_BASIS_TAGS, type OrderDetail } from "@/lib/orders";
 import { paidThroughLabel } from "@/lib/payment-methods";
-
-function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
-}
+import { formatRm } from "@/lib/money";
 
 /**
  * ADR-108 2026-10-04 addendum — earned profit (null: the order earned

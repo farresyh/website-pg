@@ -4,6 +4,8 @@
  * label and link. Every figure comes from the backend; this only phrases it.
  */
 
+import { formatRm } from "./money.ts";
+
 export interface AttentionItem {
   key: string;
   level: "red" | "amber" | "neutral";
@@ -44,6 +46,8 @@ export function describeAttention(item: AttentionItem): { badge: string | null; 
       return { badge: "Withdrawals", tone: "warning", text: `${n} to process`, href: "/admin/withdrawals" };
     case "price_changes_pending":
       return { badge: "Price sync", tone: "warning", text: `${n} ${n === 1 ? "change" : "changes"} to review`, href: "/middleware/price-sync" };
+    case "clips_to_review":
+      return { badge: "PekanClip", tone: "warning", text: `${n} ${n === 1 ? "clip" : "clips"} to review`, href: "/pekanclip" };
     case "whatsapp_links_pending":
       return { badge: "WhatsApp", tone: "warning", text: `${n} ${n === 1 ? "group" : "groups"} to link`, href: "/admin/resellers" };
     // ADR-125 decision 21: a manual supplier has no drift check, so a missing drawdown shows here.
@@ -64,10 +68,6 @@ export function describeAttention(item: AttentionItem): { badge: string | null; 
     default:
       return { badge: null, tone: null, text: item.key, href: null };
   }
-}
-
-function rm(sen: number): string {
-  return `RM ${(sen / 100).toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 function longDate(iso: string): string {
@@ -100,8 +100,8 @@ export function summarySentence(input: {
         : c?.direction === "flat"
           ? `, level with ${input.previousLabel}`
           : "";
-    parts.push(`${input.periodLabel}: ${rm(input.sales)} from ${input.orders.toLocaleString()} ${input.orders === 1 ? "order" : "orders"}${trend}.`);
-    if (input.topGame) parts.push(`${input.topGame.name} led with ${rm(input.topGame.sales)}.`);
+    parts.push(`${input.periodLabel}: ${formatRm(input.sales)} from ${input.orders.toLocaleString()} ${input.orders === 1 ? "order" : "orders"}${trend}.`);
+    if (input.topGame) parts.push(`${input.topGame.name} led with ${formatRm(input.topGame.sales)}.`);
   }
   if (input.paymentsOff) parts.push("Storefront payments are off.");
   return parts.join(" ");

@@ -1,19 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -173,34 +161,17 @@ function Fields({ onClose, onSubmit, editing, tiers, internal = false }: Omit<Pr
 
 export default function ResellerFormModal({ isOpen, onClose, onSubmit, editing, tiers, internal = false }: Props) {
   return (
-    <Dialog open={isOpen} onOpenChange={(e) => { if (!e.value) onClose(); }}>
-      <DialogPortal>
-        <DialogBackdrop />
-        <DialogPositioner>
-          <DialogPopup className="w-full max-w-2xl">
-            <DialogHeader>
-              <DialogTitle>{editing !== null ? `Edit ${editing.business_name}` : internal ? "Create Internal Account" : "Add Reseller"}</DialogTitle>
-              <DialogHeaderActions>
-                <DialogClose aria-label="Close">
-                  <CloseIcon className="h-5 w-5" />
-                </DialogClose>
-              </DialogHeaderActions>
-            </DialogHeader>
-            <DialogContent>
-              {isOpen && (
-                <Fields
-                  key={editing?.id ?? (internal ? "new-internal" : "new")}
-                  onClose={onClose}
-                  onSubmit={onSubmit}
-                  editing={editing}
-                  tiers={tiers}
-                  internal={internal}
-                />
-              )}
-            </DialogContent>
-          </DialogPopup>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+    <Modal open={isOpen} onClose={onClose} title={editing !== null ? `Edit ${editing.business_name}` : internal ? "Create Internal Account" : "Add Reseller"} size="2xl">
+      {isOpen && (
+        <Fields
+          key={editing?.id ?? (internal ? "new-internal" : "new")}
+          onClose={onClose}
+          onSubmit={onSubmit}
+          editing={editing}
+          tiers={tiers}
+          internal={internal}
+        />
+      )}
+    </Modal>
   );
 }

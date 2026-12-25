@@ -49,10 +49,7 @@ import NeedsReviewBanner from "@/components/orders/NeedsReviewBanner";
 import OrderDetailCards from "@/components/orders/OrderDetailCards";
 import DeliveryLogsTable from "@/components/orders/DeliveryLogsTable";
 import CreateSandboxOrderModal from "@/components/middleware/CreateSandboxOrderModal";
-
-function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
-}
+import { formatRm } from "@/lib/money";
 
 const paymentStatusSeverity: Record<OrderListItem["payment_status"], "warn" | "success" | "danger"> = {
   pending: "warn",

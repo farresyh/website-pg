@@ -12,6 +12,7 @@ use App\Services\Ledger\LedgerService;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
 use App\Services\Region\Region;
+use App\Services\Report\ReportBreakdowns;
 use App\Services\Report\ReportScope;
 use App\Services\Report\ReportService;
 use Carbon\CarbonImmutable;
@@ -119,7 +120,7 @@ class ReportRegionFilterTest extends TestCase
         $this->assertSame(1080, $this->reports->summary($from, $to, new ReportScope(region: Region::SG))['total_sales']);
         $this->assertSame(90, $this->reports->summary($from, $to, new ReportScope(region: Region::SG))['platform_profit']);
 
-        $games = fn (ReportScope $s) => array_sum(array_column($this->reports->gameBreakdown($from, $to, $s), 'platform_profit'));
+        $games = fn (ReportScope $s) => array_sum(array_column(app(ReportBreakdowns::class)->gameBreakdown($from, $to, $s), 'platform_profit'));
         $this->assertSame($games($all), $sum($games));
     }
 
@@ -139,15 +140,15 @@ class ReportRegionFilterTest extends TestCase
         }
         [$from, $to] = $this->december();
 
-        $this->assertSame(630, $this->reports->membershipBreakdown($from, $to, new ReportScope(region: Region::SG))['membership_fee_revenue']);
-        $this->assertSame(890 + 630 + 319, $this->reports->membershipBreakdown($from, $to, ReportScope::all())['membership_fee_revenue']);
+        $this->assertSame(630, app(ReportBreakdowns::class)->membershipBreakdown($from, $to, new ReportScope(region: Region::SG))['membership_fee_revenue']);
+        $this->assertSame(890 + 630 + 319, app(ReportBreakdowns::class)->membershipBreakdown($from, $to, ReportScope::all())['membership_fee_revenue']);
         $this->assertSame(319, $this->reports->outstandingStoreCredit(new ReportScope(region: Region::PH)));
         $this->assertSame(890 + 630 + 319, $this->reports->outstandingStoreCredit(ReportScope::all()));
 
         // Item 229: the Report Assistant's view splits fees by region as this page does.
         foreach (Region::cases() as $region) {
             $this->assertSame(
-                $this->reports->membershipBreakdown($from, $to, new ReportScope(region: $region))['membership_fee_revenue'],
+                app(ReportBreakdowns::class)->membershipBreakdown($from, $to, new ReportScope(region: $region))['membership_fee_revenue'],
                 (int) DB::table('llm_report_membership_fees')->where('region', $region->value)->sum('amount'),
                 $region->value,
             );
@@ -158,8 +159,8 @@ class ReportRegionFilterTest extends TestCase
     {
         [$from, $to] = $this->december();
 
-        $this->assertNotNull($this->reports->resellerRebates($from, $to, ReportScope::all()));
-        $this->assertNull($this->reports->resellerRebates($from, $to, new ReportScope(region: Region::MY)));
+        $this->assertNotNull(app(ReportBreakdowns::class)->resellerRebates($from, $to, ReportScope::all()));
+        $this->assertNull(app(ReportBreakdowns::class)->resellerRebates($from, $to, new ReportScope(region: Region::MY)));
         $this->assertTrue(ReportScope::all()->isCompanyWide());
         $this->assertFalse((new ReportScope(region: Region::MY))->isCompanyWide());
     }

@@ -12,7 +12,7 @@ import {
   type StorefrontHeroSlide,
   type StorefrontHeroSlidesResponse,
   type HeroSlideInput,
-} from "@/lib/portal";
+} from "@/lib/portal-storefront";
 import { Panel, ErrorNote, EmptyRow } from "@/components/composites";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

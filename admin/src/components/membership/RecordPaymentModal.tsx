@@ -1,25 +1,14 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { SimpleSelect } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { notify } from "@/components/ui/toast";
 import type { MembershipBrand, MembershipPlan, RecordMembershipPaymentValues } from "@/lib/membership";
+import { formatRm } from "@/lib/money";
 
 interface RecordPaymentModalProps {
   isOpen: boolean;
@@ -147,7 +136,7 @@ function RecordPaymentFields({ onClose, plans, brands, presetAffiliateId, preset
           <Input id="membership_amount" type="text" value={amountRm} onChange={(e) => setAmountRm(e.target.value)} placeholder="0.00" required />
           {selectedPlan && (
             <p className="mt-1 text-theme-xs text-ink-muted">
-              This tier&apos;s fee is RM{toRm(selectedPlan.fee_sen)} — adjust only for partial/promo/waived payments.
+              This tier&apos;s fee is {formatRm(selectedPlan.fee_sen)} — adjust only for partial/promo/waived payments.
             </p>
           )}
         </div>
@@ -171,34 +160,17 @@ function RecordPaymentFields({ onClose, plans, brands, presetAffiliateId, preset
 
 export default function RecordPaymentModal({ isOpen, onClose, plans, brands, presetAffiliateId, presetEmail, onSubmit }: RecordPaymentModalProps) {
   return (
-    <Dialog open={isOpen} onOpenChange={(e) => { if (!e.value) onClose(); }}>
-      <DialogPortal>
-        <DialogBackdrop />
-        <DialogPositioner>
-          <DialogPopup className="w-full max-w-md">
-            <DialogHeader>
-              <DialogTitle>Record Payment</DialogTitle>
-              <DialogHeaderActions>
-                <DialogClose aria-label="Close">
-                  <CloseIcon className="h-5 w-5" />
-                </DialogClose>
-              </DialogHeaderActions>
-            </DialogHeader>
-            <DialogContent>
-              {isOpen && (
-                <RecordPaymentFields
-                  onClose={onClose}
-                  plans={plans}
-                  brands={brands}
-                  presetAffiliateId={presetAffiliateId}
-                  presetEmail={presetEmail}
-                  onSubmit={onSubmit}
-                />
-              )}
-            </DialogContent>
-          </DialogPopup>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+    <Modal open={isOpen} onClose={onClose} title="Record Payment">
+      {isOpen && (
+        <RecordPaymentFields
+          onClose={onClose}
+          plans={plans}
+          brands={brands}
+          presetAffiliateId={presetAffiliateId}
+          presetEmail={presetEmail}
+          onSubmit={onSubmit}
+        />
+      )}
+    </Modal>
   );
 }

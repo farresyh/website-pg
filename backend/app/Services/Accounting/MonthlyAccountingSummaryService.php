@@ -608,7 +608,7 @@ final class MonthlyAccountingSummaryService
 
     /**
      * ADR-086's "profit is ledger-sourced, never `Order.affiliate_profit`
-     * directly" rule — same join shape as `ReportService::profitTotals()`.
+     * directly" rule — same join shape as `ReportQuery::profitTotals()`.
      * Filed by `recognised_at`, with the revenue it is earned on (ADR-127).
      */
     private function affiliateCommissionExpense(Carbon $from, Carbon $toExclusive): int

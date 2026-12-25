@@ -20,6 +20,7 @@ import {
   type MembershipPlan,
   type MembershipPricingPreview,
 } from "@/lib/membership";
+import { formatRm } from "@/lib/money";
 
 function PreviewCard({ preview }: { preview: MembershipPricingPreview }) {
   if (preview.package_name === null) {
@@ -40,15 +41,15 @@ function PreviewCard({ preview }: { preview: MembershipPricingPreview }) {
 
       <div className="mt-3 flex items-center justify-between">
         <p className="text-theme-xs text-ink-muted">
-          You give up RM{(preview.margin_forgone_sen / 100).toFixed(2)} margin per sale at this tier.
+          You give up {formatRm(preview.margin_forgone_sen)} margin per sale at this tier.
         </p>
         <div className="flex items-center gap-2">
           <span className="rounded-full bg-success-surface px-2 py-0.5 text-theme-xs font-bold text-success-ink">
             Save {preview.savings_percent}%
           </span>
           <div className="text-right">
-            <p className="text-sm font-bold text-success-ink">RM{(preview.member_price_sen / 100).toFixed(2)}</p>
-            <p className="text-theme-xs text-ink-subtle line-through">RM{(preview.normal_price_sen / 100).toFixed(2)}</p>
+            <p className="text-sm font-bold text-success-ink">{formatRm(preview.member_price_sen)}</p>
+            <p className="text-theme-xs text-ink-subtle line-through">{formatRm(preview.normal_price_sen)}</p>
           </div>
         </div>
       </div>
@@ -203,8 +204,8 @@ export default function TierCard({ plan, onSaved }: { plan: MembershipPlan; onSa
 
       {quotaExposure && (
         <p className="mt-3 rounded-lg bg-warning-surface px-3 py-2 text-theme-xs text-warning-ink">
-          This tier&apos;s quota (RM{quotaRm}) sits above its break-even (RM{quotaExposure.breakEvenRm.toFixed(0)}) — a member who
-          uses the full quota costs up to <strong>RM{quotaExposure.maxMonthlyLossRm.toFixed(2)}/month</strong> more than a
+          This tier&apos;s quota ({formatRm(Math.round(parseFloat(quotaRm) * 100))}) sits above its break-even ({formatRm(Math.round(quotaExposure.breakEvenRm * 100))}) — a member who
+          uses the full quota costs up to <strong>{formatRm(Math.round(quotaExposure.maxMonthlyLossRm * 100))}/month</strong> more than a
           standard-price customer. Not blocked — just worth knowing before saving.
         </p>
       )}

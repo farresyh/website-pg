@@ -1,34 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { SimpleSelect } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { listGames, listGamePackages, type Game, type GamePackage } from "@/lib/games";
 import type { CreateSandboxOrderValues } from "@/lib/sandboxOrders";
+import { formatRm } from "@/lib/money";
 
 interface CreateSandboxOrderModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSubmit: (values: CreateSandboxOrderValues) => Promise<void>;
-}
-
-function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
 }
 
 /**
@@ -178,25 +163,8 @@ function CreateSandboxOrderFields({ onClose, onSubmit }: Omit<CreateSandboxOrder
 
 export default function CreateSandboxOrderModal({ isOpen, onClose, onSubmit }: CreateSandboxOrderModalProps) {
   return (
-    <Dialog open={isOpen} onOpenChange={(e) => { if (!e.value) onClose(); }}>
-      <DialogPortal>
-        <DialogBackdrop />
-        <DialogPositioner>
-          <DialogPopup className="w-full max-w-md">
-            <DialogHeader>
-              <DialogTitle>Create Test Order</DialogTitle>
-              <DialogHeaderActions>
-                <DialogClose aria-label="Close">
-                  <CloseIcon className="h-5 w-5" />
-                </DialogClose>
-              </DialogHeaderActions>
-            </DialogHeader>
-            <DialogContent>
-              {isOpen && <CreateSandboxOrderFields onClose={onClose} onSubmit={onSubmit} />}
-            </DialogContent>
-          </DialogPopup>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+    <Modal open={isOpen} onClose={onClose} title="Create Test Order">
+      {isOpen && <CreateSandboxOrderFields onClose={onClose} onSubmit={onSubmit} />}
+    </Modal>
   );
 }

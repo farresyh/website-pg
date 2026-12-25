@@ -672,7 +672,7 @@ Unscheduled ideas, not on the backlog:
 - **Purchase Balance :** The name a Reseller sees for the wallet below (portal, Reseller API text, bot, receipts), and "Add Balance" for a top-up, per CHIP's activation condition (ADR-131 decision 1): "wallet" and "e-wallet" suggest a regulated e-money product. Display name only: the code, the admin panel, the ledger types and the API field names keep "wallet".
 - **Wallet ledger types :** The `ledger_entries.type` values a `Reseller` (wallet) account's own ledger carries (owner type `reseller_wallet`). The one list is the `WalletEntryType` enum; every writer takes its type from there. **Wallet Top-up** — a credit, written by either of two equal-standing paths: an admin's manual credit (`ResellerWalletService::manualCredit()`, PR-C, with an optional receipt/proof file) or the reseller's own self-serve CHIP checkout (`ResellerWalletService::completeTopup()`, PR-G, ADR-073 decision 3(a) — a `wallet_topup_attempts` row, `pending → paid/failed/expired`, capped at one `pending` attempt at a time). **Wallet Debit** — the synchronous spend at order-placement time (`ResellerOrderPlacementService::placeOrder()`, PR-D), the tier-priced cost of one order, debited from the same `LedgerService::debit()` primitive every other debit in this codebase uses. **Wallet Refund** — a credit reversing a specific debit, written only by `OrderSettlementService::settle()`: automatically within a minute for a Failed order (ADR-139 decisions 26–29), by an admin for a partial delivery or a Failed order held for a late supplier success. An internal-credit reversal, not a reopening of [ADR-004](./adr/ADR-004-no-cash-refunds-ever.md)'s "no cash refund" policy: the money stays in Purchase Balance. **Wallet Rebate** — a credit when the reseller claims a rebate milestone (`RebateClaimService`, ADR-139). **Wallet Rebate Forfeit** and **Wallet Closure Refund** — the two debits at account closure (`ResellerClosureService`, ADR-131 decisions 12–16): unspent rebate is forfeited, then the remaining balance is refunded by bank transfer.
 - **`reseller_code` / `catalog_code` :** The stable, human-readable product-code scheme both Reseller channels order against, since a raw `Package.id` is unstable across a supplier swap (ADR-031/SYNC-5/6). `games.reseller_code` (`[A-Z]{2,10}`, globally unique) identifies the game; a package resolves via `{reseller_code}-{denomination}` for a numeric-value package (e.g. `MLMY-14`) or `{reseller_code}-{catalog_code}` for a bundle/pass with no inherent numeric value (e.g. `MLMY-P1`, `packages.catalog_code` — must contain a letter, mutually exclusive with `denomination`). Two independent equivalence-key spaces by construction, so a bundle can never falsely dedup against an unrelated real-value package. Resolved by the shared `Package::cheapestActiveFor()` / `ResellerCatalogService::resolveByCode()` seam ([ADR-074](./adr/ADR-074-reseller-api-channel.md)/[ADR-075](./adr/ADR-075-reseller-bot-channel.md) catalog-code addendum, built PR-E0).
-- **Campaign :** A KOL/influencer marketing push — the grouping parent for one-or-more `PromoCode`s, with its own monthly fee schedule, and the unit `ReportService::campaignBreakdown()` rolls a KOL's attributed sales and ledger profit up against (Customer Analytics has no campaign filter in v1). Distinct from `Affiliate` (a branded storefront the KOL would have to actively run) — a `Campaign` lets the platform pay a KOL without them operating any storefront at all ([ADR-118](./adr/ADR-118-marketing-campaigns.md)).
+- **Campaign :** A KOL/influencer marketing push — the grouping parent for one-or-more `PromoCode`s, with its own monthly fee schedule, and the unit `CampaignReport::campaignBreakdown()` rolls a KOL's attributed sales and ledger profit up against (Customer Analytics has no campaign filter in v1). Distinct from `Affiliate` (a branded storefront the KOL would have to actively run) — a `Campaign` lets the platform pay a KOL without them operating any storefront at all ([ADR-118](./adr/ADR-118-marketing-campaigns.md)).
 - **PromoCode :** A multi-use discount code under one `Campaign`, redeemable by many different customers (contrast `Voucher`, below, which is locked to one named customer). A percentage off the Standard price only (never Member pricing, ResellerWallet or Joki), shown to the customer as RM saved, one per customer per brand, for new customers only, with its own budget cap — never shares a budget with a sibling `PromoCode` under the same `Campaign`, so multiple codes (e.g. one per KOL or platform) can be compared fairly ([ADR-118](./adr/ADR-118-marketing-campaigns.md)).
 - **Attributed order :** An order stamped once, at creation, with the KOL code that brought its customer (`orders.attributed_promo_code_id`): the code redeemed on it, or for a later order the code that customer redeemed before on that brand. Never rewritten; the scorecard shows redeemed and attributed-only orders apart ([ADR-118](./adr/ADR-118-marketing-campaigns.md) V6).
 - **Qualified new customer :** A customer a KOL code brought in whose first order is at least the panel minimum (RM10) or who bought again. The scorecard's CAC divides by this count, so tiny one-off orders can't pad it ([ADR-118](./adr/ADR-118-marketing-campaigns.md) V14).
@@ -755,28 +755,9 @@ account; PekanGame's own sales stay supported, and the founder confirmed with
 CHIP that PajoStore may collect payments (2026-11-11). CHIP's 2026-12-21 reply on the methods asks for every brand on its merchant portal and a refund to the original payment method in the Refund Policy (§16 item 235). Since 2026-12-17 `paynow_a` (SGD), `qrph_a` and `gcash_a` (PHP) are on (HitPay), sold only in their region. A reseller only buys
 stock through a Purchase Balance top-up. Switch history: build-log.
 
-**Latest release 2026-12-24 (`staging`→`main`, PR #1188, founder asked).** Merge `09905a32`; two migrations, new columns only (YouTube switch, test clippers, `label_asked_at`; ran on prod, batch 120). PekanClip, §16 item 203 ([ADR-148](./adr/ADR-148-campaign-clippers.md) 2026-12-24 addenda):
-- #1184, #1185: YouTube connect, Shorts reading, the 3-minute limit and the Disclosure flag. Closed: no `CLIP_YOUTUBE_DRIVER` on prod, the panel switch off.
-- #1186: disclosure explained at submit, the review reason shown, Privacy Policy section 3. #1187: "Ask to fix label". #1181: the birth-date picker. Docs: #1180, #1182, #1183.
-
-**Release before it, 2026-12-24 (PR #1179).** Merge `959f3fac`; one migration (batch 119): PekanClip's two-step sign-up, FigCraft v2.1 bar, payout terms M1–M10 (#1175–#1178); docs #1174.
-
-**Release before it, 2026-12-24 (PR #1173).** Merge `728f5850`; one migration (batch 118): PekanClip's TikTok-first copy, connect seam and access check (#1166, #1167, #1169, #1170, #1172), item 234 cleanup (#1164), the seller optimizer stop message (#1165); docs #1168, #1171.
-
-**Release before it, 2026-12-23 (PR #1162).** Merge `9bd0958d`; three migrations (batch 117): the self-serve reseller sign-up, §16 item 234 (#1158–#1161); docs #1155–#1157.
-
-**Release before it, 2026-12-21 (PR #1154).** Merge `08698654`; one migration (batch 116): #1149 the supplier buffer per clock hour and "Alert emails", #1153 request context on log lines and the 90-day log, phpseclib 4.0.5 and jmespath 2.9.4; docs #1148, #1150–#1152.
-
-**Release before it, 2026-12-19 (PR #1147).** Merge `02d0e759`; no migration: #1146 Fiuu's notification currency `RM` read as MYR, the seller optimizer retries a passing panel 5xx on a read; docs #1145.
-
-**Release before it, 2026-12-19 (PR #1144).** Merge `378cb477`; one migration (`payment_handoffs.expires_at`, `payment_transaction_id` on orders and membership attempts, Fiuu's `tng_f` and `grab_f` rows, off; checked on prod). It shipped:
-- #1143: Fiuu Seamless PR A for Touch 'n Go and GrabPay, built and off ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-19 addendum, item 232): our own hand-off script, form-encoded webhook with callback acknowledgement, the second-Paid alert, Middleware "Open payment page". Curlec still takes both wallets.
-- Docs: #1142 (the Fiuu addendum), #1141 (release record of #1140).
-
-Earlier: #1140 (2026-12-19, Plunk primary with Resend as the fallback, item 231; the dependency audit; MCP `query-reports` fix), #1135 (2026-12-18, the admin MCP server, ADR-155, item 230), #1132 (2026-12-18, the seller optimizer reads a SKU whose seller is gone, "Off at supplier" split), #1129 (2026-12-18, item 229, multi-region outside checkout), #1124 (2026-12-18, the home `<h1>` visually hidden, PayNow, QR Ph and GCash marks), #1119 (2026-12-17, a membership plan sold only where a method can pay it), #1116 (2026-12-17, SEO/GEO for the primary brand, `games.content_*` dropped), #1112 (2026-12-17, game content per locale, multi-region hardening), #1105 (2026-12-17, Reverb CSP, the last `*_sen` keys, Curlec settlement sync), #1100 (2026-12-17, ADR-154 PR 5 to 7b-3, shipped off), #1087 (2026-12-15, Curlec checkout URL as `text`), #1085 (2026-12-14, decision 15 and item 226 step 1), #1081 (2026-12-14, the multi-region money core, shipped off). Details and prod checks: `build-log.md`.
-
 **Not yet seen on prod:**
 - the first rebate month and claim (ADR-139, from 2026-12-01);
+- the first real self-serve reseller sign-up, paid through to the portal (ADR-133);
 - a step-up save by an MFA admin (ADR-131);
 - Google crawling the new game pages (ADR-140; checks on 25 Nov, 9 Dec and 6 Jan 2027, §16 item 178);
 - a KOL link in a real TikTok or Instagram browser (auto-apply, the saved note, the bank logos), and the membership page on a real phone;
@@ -784,10 +765,10 @@ Earlier: #1140 (2026-12-19, Plunk primary with Resend as the fallback, item 231;
 - the first rc 58 hold (ADR-147); a held order's "Held until" status on the storefront has only been seen in tests (automatic failover has run 8 times, checked 2026-12-06);
 - the Price Sync card showing "running" during a sync, and the Horizon long-wait email no longer arriving (#774).
 
-**Earlier releases** are recorded release by release in `docs/build-log.md`
-(2026-11-20 onward) and `docs/build-log-archive.md` (before that, including
-PRD §14's own per-release paragraphs from #514 to #687, moved 2026-11-04).
-This section keeps only the current state.
+**Releases:** `git log origin/main --first-parent` lists them, and
+`docs/build-log.md` (before 2026-11-20, `docs/build-log-archive.md`) says what
+each one shipped. This section never names the latest one: that line turned
+false at every release.
 
 **Storefront domain:** `pekangame.com` (`pekangame.space` and both `www.`
 hosts 308-redirect to it since 2026-10-08). `api.`, `admin.`, `reseller.`,
@@ -810,8 +791,7 @@ hosts 308-redirect to it since 2026-10-08). `api.`, `admin.`, `reseller.`,
 
 What is built and in use, one row per feature area. **Each row is the current
 state only**, written as true today; it is rewritten, not appended to.
-- Which switches are on, which brands, suppliers and campaigns are live, and
-  the latest release: §14.
+- Which switches are on, and which brands, suppliers and campaigns are live: §14.
 - What is open: §16.
 - Why it is built that way: the ADRs in the last column.
 - What shipped when (PR numbers, dates, build notes): `docs/build-log.md`.
@@ -882,7 +862,7 @@ dated history of earlier re-checks is in `build-log-archive.md` ("PRD §16 text
 moved 2026-11-11") and in each `build-log.md` docs-audit entry. This list
 holds only **open** items. "Next up" is the one place they are sorted, one
 short entry each; "Details" holds the full text once, by number. Everything
-closed is one line under "Recently closed", pointing to where the full story
+closed is one line under "Recently closed" on the day it is released, pointing to where the full story
 lives (`docs/build-log.md` / `docs/adr.md`); items closed more than 30 days
 ago move verbatim to `build-log-archive.md` at the next docs audit. Item
 numbers are kept stable so older build-log and memory references still
@@ -896,8 +876,7 @@ feature.** Every open item, sorted by what it needs to finish. Re-verify
 before building.
 
 **A. Buildable now: code, no new design**
-- **220** Curlec for Touch 'n Go, GrabPay and Boost ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-11 Curlec addenda). Released in #1052; the founder set it up and switched Touch 'n Go and GrabPay on 2026-12-11 (HitPay's rows off). Touch 'n Go was on Fiuu from 2026-12-19 to 24 (item 232) and is back on `tng_b`. Touch 'n Go is paid end to end (4 orders, webhook received, fee read back). The first GrabPay payment was paid on 2026-12-17. Open: Boost on (its mark is #1054, released). The fee rounding gap (Curlec rounds its fee up, our surcharge rounded to the nearest sen) is fixed by #1056 (released #1063) (build-log 2026-12-11 and 2026-12-12). PR B: `CurlecPayoutSource`, built after the first two settlements (2026-12-15 and 16) matched our orders to the sen and reached Maybank the same day; released in #1105. The founder's first Sync now (2026-12-17) recorded the three settlements so far, all matched; a false "bank returned it" line for Curlec's `processed` status is fixed by #1107 (released). Curlec's own customer receipt cannot be switched off (Curlec FAQ, build-log 2026-12-18). Open: Grab's page offers "Pay in instalments" on a Curlec GrabPay payment, which ADR-022 assumed only HitPay's PayLater row could take; the founder asked Curlec (2026-12-18) the fee, who bears default, how disputes are deducted, whether the webhook tells it apart and whether it can be switched off. An ADR-022 addendum follows the answer.
-- **232** Fiuu takes Touch 'n Go and GrabPay through Seamless ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-19 addendum, grilled and stress-tested; founder, to start Fiuu's 6-month clock for Indonesia and the Philippines). Our own script on the existing hand-off page, Curlec's rows kept as the fallback. PR A released in #1144 (adapter, `seamless` hand-off, form-body webhook and callback acknowledgement, the second-Paid alert, rows, Middleware). Touch 'n Go ran on it 2026-12-19 to 23: 71 paid orders, RM2,644.14; #1147 fixed the notification's `RM` currency. **Off since 2026-12-24** (founder): Fiuu had settled nothing past its T+2 term, so Touch 'n Go went back to Curlec; both rows stay built. Open: Fiuu's written reason and the date of the first settlement; then PR B, `FiuuPayoutSource`, which needs 2–3 real settlements. **The December close waits on it** (decision 18's close guard).
+- **237** Refactor and cleanup ([ADR-157](./adr/ADR-157-code-health-and-refactor.md)): checks first, then shared tools, admin pages, backend layout, checkout, and the money core last. Details below.
 
 **B. Needs a short grill / ADR addendum first**
 
@@ -906,14 +885,18 @@ before building.
 - **117** Multi-region storefront ([ADR-154](./adr/ADR-154-multi-region-storefront.md)): open on PekanGame in SG and PH since 2026-12-17; the first SGD payment is verified. Left: a trusted payer's first PHP payment (QR Ph or GCash), then the first HitPay payout's check (each charge's `home_currency_amount` and the FX line, about −1% of the booked MYR). Phase 2 (USD by card) waits on Curlec's answers and item 214. Details below.
 - **85** Membership WhatsApp reminder: released, switch on; `night_market_alerts` dropped (released 2026-12-10). Open: the first real member's opt-in and reminder, checked in the database. Details below.
 - **158** Grade the CS assistant's drafts; PR 4 (Live) is built once a category meets the Live gate ([ADR-136](./adr/ADR-136-customer-support-assistant.md)). Details below.
-- **235** CHIP's 2026-12-21 reply on the extra payment methods ([ADR-004](./adr/ADR-004-no-cash-refunds-ever.md) 2026-12-21 addendum). Done 2026-12-21: the Refund Policy offers a refund to the original payment method as the customer's choice (one template, every brand), Terms and About Us aligned; OhahaStore, SabiqMarket and PajoStore added as brands on CHIP's portal (Pending Approval), PekanGame's brand now links `/refund-policy`. Open: the founder answers CHIP, then CHIP's brand approvals and its decision on the methods.
 - **11** Sentry (error tracking) is still not set up. Details below.
-- **230** Admin MCP server ([ADR-155](./adr/ADR-155-admin-mcp-server.md)): released and switched on 2026-12-18 (Passport keys set, the new report views granted; no Cloudflare rule was needed, Claude reaches `/mcp` and `/oauth` as is). Open: record the Cloudflare finding as an ADR-155 addendum. Details below.
+- **231** 2026-12-19: Plunk primary again, Resend as the fallback ([ADR-027](./adr/ADR-027-vip-membership.md) 2026-12-19 addendum, grilled with the founder): any Plunk failure falls back at once, an account or connection failure skips Plunk for 10 minutes with one admin alert, a Settings → Customers & orders switch, one sender for both. Released in #1140; open: the founder confirms `pekangame.com` is verified in Plunk and sets a monthly spend cap there. Details: build-log 2026-12-19.
+- **218** The accountant's books in the month-end pack ([ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-09 addendum): built and released (#1031). Open, both questions for the founder to ask: the company secretary (the financial year end, where an 18-month first period is allowed; a board resolution adopting the pre-incorporation transactions; the share issue date; decisions 25, 26, 31), and whether the Digiflazz deposit can be withdrawn as cash (decision 15).
+
+**W. Waiting on someone else: nothing to build until they answer**
+- **232** Fiuu takes Touch 'n Go and GrabPay through Seamless ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-19 addendum, grilled and stress-tested; founder, to start Fiuu's 6-month clock for Indonesia and the Philippines). Our own script on the existing hand-off page, Curlec's rows kept as the fallback. PR A released in #1144 (adapter, `seamless` hand-off, form-body webhook and callback acknowledgement, the second-Paid alert, rows, Middleware). Touch 'n Go ran on it 2026-12-19 to 23: 71 paid orders, RM2,644.14; #1147 fixed the notification's `RM` currency. **Off since 2026-12-24** (founder): Fiuu had settled nothing past its T+2 term, so Touch 'n Go went back to Curlec; both rows stay built. Open: Fiuu's written reason and the date of the first settlement; then PR B, `FiuuPayoutSource`, which needs 2–3 real settlements. **The December close waits on it** (decision 18's close guard).
+- **220** Curlec for Touch 'n Go, GrabPay and Boost ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-11 Curlec addenda). Released in #1052; the founder set it up and switched Touch 'n Go and GrabPay on 2026-12-11 (HitPay's rows off). Touch 'n Go was on Fiuu from 2026-12-19 to 24 (item 232) and is back on `tng_b`. Touch 'n Go is paid end to end (4 orders, webhook received, fee read back). The first GrabPay payment was paid on 2026-12-17. Open: Boost on (its mark is #1054, released). The fee rounding gap (Curlec rounds its fee up, our surcharge rounded to the nearest sen) is fixed by #1056 (released #1063) (build-log 2026-12-11 and 2026-12-12). PR B: `CurlecPayoutSource`, built after the first two settlements (2026-12-15 and 16) matched our orders to the sen and reached Maybank the same day; released in #1105. The founder's first Sync now (2026-12-17) recorded the three settlements so far, all matched; a false "bank returned it" line for Curlec's `processed` status is fixed by #1107 (released). Curlec's own customer receipt cannot be switched off (Curlec FAQ, build-log 2026-12-18). Open: Grab's page offers "Pay in instalments" on a Curlec GrabPay payment, which ADR-022 assumed only HitPay's PayLater row could take; the founder asked Curlec (2026-12-18) the fee, who bears default, how disputes are deducted, whether the webhook tells it apart and whether it can be switched off. An ADR-022 addendum follows the answer.
+- **235** CHIP's 2026-12-21 reply on the extra payment methods ([ADR-004](./adr/ADR-004-no-cash-refunds-ever.md) 2026-12-21 addendum). Done 2026-12-21: the Refund Policy offers a refund to the original payment method as the customer's choice (one template, every brand), Terms and About Us aligned; OhahaStore, SabiqMarket and PajoStore added as brands on CHIP's portal (Pending Approval), PekanGame's brand now links `/refund-policy`. Open: the founder answers CHIP, then CHIP's brand approvals and its decision on the methods.
 
 **D. Waiting on a trigger: don't build early**
 - **206** e-Invoicing: exempt below RM3M a year (accountant, 2026-12-09); revisit as annual turnover nears RM3M or when a reseller asks for an invoice. Details below.
 - **223** Resend stays on the Free plan (founder, 2026-12-12; [ADR-027](./adr/ADR-027-vip-membership.md) 2026-12-12 second addendum): 3,000 a month and 100 a day. Since the 2026-12-19 addendum Resend is only the fallback behind Plunk, so the cap matters only during a Plunk outage. Trigger: a Plunk outage that crosses a busy day (about 60 emails a day, peaks over 100), or a 429 from Resend in the log → Pro ($20 a month, no daily cap). Also open: Plunk's answer on which email it flagged.
-- **231** 2026-12-19: Plunk primary again, Resend as the fallback ([ADR-027](./adr/ADR-027-vip-membership.md) 2026-12-19 addendum, grilled with the founder): any Plunk failure falls back at once, an account or connection failure skips Plunk for 10 minutes with one admin alert, a Settings → Customers & orders switch, one sender for both. Released in #1140; open: the founder confirms `pekangame.com` is verified in Plunk and sets a monthly spend cap there. Details: build-log 2026-12-19.
 - **222** Record a PayLater dispute ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-12 dispute addendum; grilled Q1–Q14 and stress-tested, not built). Record dispute by hand; a Payer-refunded order counts as compensated; an open dispute holds the order's store credit; refunded closes only that order's share; its own ledger reason; account 4040; the deduction offsets the HitPay payout; PayLater storefront-only in code. Trigger: early January 2027, after the December close.
 - **233** ShopeePay on Fiuu (ADR-022 2026-12-19 addendum, decision 1): Fiuu's Seamless shows its own QR page for ShopeePay, on an iPhone too (`app_url: null`), so it stays out. Trigger: Fiuu enables app-to-app (Jump App) for our account (asked 2026-12-19) and a phone opens the ShopeePay app straight from our hand-off; then a short ADR-022 addendum adds the row and its mark.
 - **221** HitPay wallets beyond Touch 'n Go (founder, 2026-12-11). HitPay's GrabPay row is off since the wallets moved to Curlec; its first-payment checks wait until it is used. **Grab PayLater is built, off** (ADR-022 2026-12-11 PayLater and 2026-12-12 addenda; §15 Payment Gateway). HitPay answered in writing on 2026-12-12: no default risk for us; disputes are deducted from our HitPay balance; game credits are Grab's call (we go ahead and switch off if Grab objects through HitPay); PajoStore may take it. Fee 6.5% flat, no SST; no maximum order. PayLater is held through the December close: item 222 (dispute recording, designed 2026-12-12) in early January, then the brands' refund-policy pages and Grab's display terms, one real payment, and a 4-week pilot on PekanGame only before the affiliates (ADR-022 2026-12-12 dispute addendum). ShopeePay stays QR only for Malaysia (no app-to-app; on HitPay's product list, no date) (build-log 2026-12-11 and 2026-12-12).
@@ -935,7 +918,6 @@ before building.
 - **171** Campaign promos beyond new PekanGame customers (needs an [ADR-118](./adr/ADR-118-marketing-campaigns.md) addendum; money-critical), when the founder wants one.
 
 **E. New features: after the backlog** (each needs its own ADR + grill; the founder decides when)
-- **218** The accountant's books in the month-end pack ([ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-12-09 addendum, designed and stress-tested): one frozen summary journal per close, with the profit and loss, balance sheet, cash flow and bank reconciliation drawn from it, a README, and a chart-of-accounts tab. The share-capital fix, the RM10.94 transfer and item 212 are done; open: the company secretary's and the Digiflazz-deposit questions. Details below.
 - **184** Send every Delivered receipt without opt-in (founder, 2026-11-14). Reopens ADR-116 decision 5 and its cold-reachout rationale; needs an addendum with opt-in and volume data first. The narrower 2026-11-26 ask (opt in the checkout number on an order-number message) is built: ADR-116 second 2026-11-26 addendum, PR #875. Details below.
 - **214** Domestic cards through a gateway's hosted or embedded card form (Curlec Checkout or HitPay drop-in; no PCI DSS), founder, 2026-12-04 ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) second 2026-12-04 addendum, decision 4). Its own grill: third-party script and CSP (ADR-101), fee per gateway (Curlec 2.4%, HitPay 1.2% + RM1), chargebacks, card fraud. Curlec's cards were switched off when S2S was enabled (2026-12-11, the founder chose S2S for FPX and wallets), so HitPay's drop-in is the remaining route.
 - **216** Hashed email and phone in the server purchase events to Meta and TikTok (founder, 2026-12-05). Meta's Event Match Quality for Purchase is 4.4/10 and TikTok flags "no email or phone" on its Purchase event (EMQ 38), because ADR-151 sends neither and parks Meta Advanced Matching. Revising that needs an [ADR-151](./adr/ADR-151-storefront-tracking-redesign.md) addendum and grill, the Privacy Policy naming the hashed contact sent to each vendor, and possibly the lawyer. Trigger: the founder starts paid ads on Meta or TikTok (TikTok reports a 13% lower CPA on average with both).
@@ -944,7 +926,6 @@ before building.
 - **151** A partner sandbox (test-type reseller API key), its own money-critical ADR. Its trigger (item 146) has fallen.
 - **152** Refresh the admin sandbox (`/middleware/sandbox`) for wallet and combo orders; do it with item 151, which shares `FakeSupplierAdapter`.
 - **228** Pay a Pass with a QR (PayNow, QR Ph) on the Membership page (founder, 2026-12-17; [ADR-154](./adr/ADR-154-multi-region-storefront.md) 2026-12-17 sold-in addendum). Needs an [ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) addendum relaxing decision 9 and a grill (money path): `PaymentQr` and its image endpoint serve an order only; a membership attempt needs its own QR state, a waiting page reusing `PaymentQrCard`, and a first real PayNow payment. Until then Singapore sells no Pass.
-- **234** Self-serve reseller sign-up ([ADR-133](./adr/ADR-133-partner-onboarding.md) 2026-12-23 addendum, grilled Q1–Q24 and stress-tested; founder, 2026-12-21): sign up with a password, documents, choose a tier and pay its fixed first top-up (S RM100, SS RM300, SSS RM500, all balance), then straight into the portal; no hand approval; an unfinished sign-up signs in and lands on its step. Released in #1162 (2026-12-23); each self-serve tier needs its first top-up set in the tier form before sign-up can be paid. The old screened flow is removed (cleanup PR) and the stage-1 privacy notice rewritten (version 2026-12-23). Details below.
 - **236** Portal MFA for affiliates and resellers (founder, 2026-12-23, left out of item 234; descoped with [ADR-059](./adr/ADR-059-reseller-portal.md)). Needs its own ADR and grill.
 - **194** Leader and agents on a Telegram bot ([ADR-143](./adr/ADR-143-leader-agent-telegram-bot.md), Proposed, founder, 2026-11-18): a reseller becomes a leader with their own agents (agent balances, leader markup, top-ups paid to the leader). Gated on the founder confirming demand with resellers. Details below.
 
@@ -1383,36 +1364,9 @@ before building.
      - [ ] one real clip through campaign 16 on production: a public TikTok submit, then its first 12-hour view check. Everything else was rehearsed 2026-12-24 (build-log), but only with the fake platform
      - [ ] TikTok's review of the new app icon (logo v2.1), submitted by the founder 2026-12-24; the approval was for the old "PC" icon. If TikTok asks, record the demo video again: it shows the old logo
      - [x] the landing's hero plays the founder's landscape launch video (H2), on request, not by itself
-     - [ ] proposed, not approved: a waiting count on the panel's Review menu; today nobody is told that a clip waits or is held
+     - [x] how many clips wait for review, on the PekanClip panel's Review menu and in the Dashboard's "need action" strip (founder, 2026-12-25)
      - [ ] an "accept the new Terms" step for existing clippers, before the Terms next change with clippers on board
      - [ ] optional: the founder buys `pekanclip.com`; a Cloudflare 301 to `clippers.pekangame.com`
-
-218. **The accountant's books in the month-end pack** ([ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md)
-     2026-12-09 addendum, decisions 1–35; grilled Q1–Q50 with the founder,
-     dry-run on production for September to November, stress-tested by
-     three forks). Before the build, by the founder:
-     - [x] Share capital (done 2026-12-09, build-log): reopen November and October, void envelope posting
-       #35, record three share-capital fundings dated 19 Oct 2026 (Lokman
-       RM400, Wheng RM400, Farres RM200), close both months again with the
-       same figures (decision 31). Before the December close.
-     - [x] Transfer RM10.94 to Maybank LWF with no envelope posting
-       (decision 32). Done by the founder on 2026-12-05.
-     - [x] Item 212 (HitPay payouts) before the December close (decision 33): released #1039, payouts 1–3 recorded by the sync (2026-12-10).
-     - [ ] Ask the company secretary: the financial year end (an
-       18-month first period is allowed), a board resolution adopting the
-       pre-incorporation transactions, and the share issue date
-       (decisions 25, 26, 31).
-     - [ ] Can the Digiflazz deposit be withdrawn as cash? (decision 15)
-     Build, one PR each into `staging` (decision 2): (1) the README;
-     (2) the cash flow statement and the bank reconciliation; (3) the
-     frozen journal, trial balance, profit and loss and balance sheet, the
-     chart-of-accounts tab, the close guard and the unmapped-key test. The
-     journal seam may land with PR 2, which reads it.
-     **State (2026-12-09):** all three PRs built and released in #1031
-     (#1026–#1030; the README's text approved by the founder, decision
-     35). Open: the founder's questions above (build-log
-     2026-12-09).
-
 
 219. **Seller optimizer through the founder's Chrome (found 2026-12-09, designed and built 2026-12-10).**
      Since run 61 (2026-12-09 11:00 UTC), `member.digiflazz.com` answers
@@ -1455,26 +1409,40 @@ before building.
      stripped, 300 characters). The week of complete Live runs restarts
      from run #128.
 
-230. **Admin MCP server** ([ADR-155](./adr/ADR-155-admin-mcp-server.md), founder,
-     2026-12-18; grilled Q1–Q21, stress-tested S1–S14). Released in
-     #1135 (build-log 2026-12-18). Before switching it on:
-     - [x] the release, with its migrations (Passport tables, the switch, the call log, the masked and widened report views)
-     - [ ] the founder generates Passport keys on the box and puts them in the prod `.env` (`PASSPORT_PRIVATE_KEY`, `PASSPORT_PUBLIC_KEY`)
-     - [ ] the founder grants `report_assistant` SELECT on the seven new views
-     - [ ] a Cloudflare WAF skip rule for `/mcp`, `/oauth/*` and `/.well-known/oauth-*` on `api.` (set from the founder's Chrome, rule shown first)
-     - [ ] switch on in Admin → Settings → AI agents, connect the Claude app, ask it a question, and check `mcp_calls`
-
-234. **Self-serve reseller sign-up** (founder, 2026-12-21). Designed in the
-     [ADR-133](./adr/ADR-133-partner-onboarding.md) 2026-12-23 addendum
-     (decisions 1–14). Build order, each its own PR, test-first:
-     - [x] PR 1a, the money half: `reseller_tiers.self_serve_first_topup_sen` and its admin field; Pay provisions with the tier and starts the first `initiate()` (amount from the tier, `first_tier_id` on the attempt); the paid path sets the tier that payment bought, moves the application to `approved`, invites and alerts; the tier switch before the first top-up; the two-process race test; Admin → Applications "Waiting for payment" (build-log 2026-12-23). Inert until PR 1b sets `self_serve`
-     - [x] PR 1b: the application password and the "onboarding" answer on the portal login (one lockout); the computed step; forgot password before payment; new sign-ups and Invite directly set `self_serve`; the hash moves to the portal login at activation (build-log 2026-12-23). Release together with PR 3: until then Invite directly has no Pay page
-     - [x] PR 2: the API-key gate on "Documents reviewed", the dormancy variant line, the 30-day close of unpaid self-serve accounts, the derived "onboarding" state in the admin list, rebate broadcasts and counts (decisions 9–11; build-log 2026-12-23). Release with 1a, 1b and PR 3
-     - [x] PR 3, the onboarding pages: sign-up with password, sign-in landing on the step, documents, tier and pay with sample prices; the reseller terms with the two clauses (decisions 2–5, 12; build-log 2026-12-23). Terms wording approved by the founder 2026-12-23. Release 1a, 1b, 2 and 3 together
-     - [x] cleanup once the nine open applications close: delete the `new` screening, `invited` stage-2 link and hand `approve()` paths (decision 13); stage-1 privacy notice version 2026-12-23
+237. **Refactor and cleanup** (founder, 2026-12-25). Rules:
+     [ADR-157](./adr/ADR-157-code-health-and-refactor.md). One PR per line, in
+     order; no behaviour changes.
+     - [x] 0.1 docs-only PRs skip the tests, `docs-check` stays green on `main`, Playwright gates the deploy (ADR-037 2026-12-25 addendum)
+     - [x] 0.2 the wallet limits guard, two package advisories, test memory
+     - [x] 0.3 this plan
+     - [x] 0.4 backlog and vault tidy: finished items to Recently closed, a "waiting on others" group, no release numbers in the vault
+     - [x] 0.5 the size cap in CI
+     - [x] 0.6 Larastan level 1 in CI, its findings fixed
+     - [x] 0.7 browser tests: the seven admin pages open, a voucher goes through checkout (ADR-023 Trigger C)
+     - [x] 1.1 admin: the identical RM formatters are one (`lib/money.ts`)
+     - [x] 1.1b admin: one formatter each for a customer's charge (SGD, PHP) and a supplier's amount (IDR), and the Reports RM copy
+     - [x] 1.2 admin: one dialog frame (`components/common/Modal.tsx`)
+     - [x] 1.3 admin: unused files and exports (no unused file or package; four unused pieces deleted)
+     - [x] 1.4 admin: ringgit reads "RM 1,234.50" everywhere outside accounting and Reports (founder's choice, a visible change)
+     - [ ] 1.4b the same look in the last accounting and Reports spots, after the December close: `formatCharge` for ringgit on Settlements, `formatRebateRm` in `lib/reports.ts`
+     - [x] 2.1 admin: Orders in four files (page, `OrderFilters`, `OrdersTable`, `OrderDetailView`)
+     - [x] 2.2 admin: Affiliates and Resellers on the shared `CardTable` and one `ConfirmModal`, as do the two Suppliers pages and Backups for their dialogs
+     - [x] 2.3 admin: Games, its package table (`PackagesTable`) and deactivate dialog in their own files
+     - [x] 2.4 admin: Vouchers, the detail view (`VoucherDetailView`) in its own file
+     - [x] 2.5 admin: Product Manager, its `CheckoutInputEditor` in its own file
+     - [x] 2 done; Price Sync skipped, it is already under the cap
+     - [x] 3.1 backend: `routes/api.php` by area (`routes/api/*`, `routes/api/admin/*`)
+     - [x] 3.2 backend: `AppServiceProvider`, with suppliers, payments, player validation and rate limits each in their own provider
+     - [x] 3.3 portal: `lib/portal.ts` by screen (`portal-storefront`, `portal-domains`, `portal-reports`)
+     - [x] 3.4 backend: `ReportService` by responsibility (`ReportBreakdowns`, `ReportBridges`, `CampaignReport` over one `ReportQuery`)
+     - [x] 3.5 backend: `TransactionRegisterService` by source (`Accounting/Register/`)
+     - [ ] 4 checkout screens: `OrderForm`, `ReviewModal`, `JokiOrderForm`; released on its own
+     - [ ] 5 money core: `OrderFulfillmentService`, `Order`, `OrderController`, `CheckoutController`; one step per release
 
 ## Recently closed (full detail in `docs/build-log.md` or, before 2026-11-20, `docs/build-log-archive.md`; why in `docs/adr.md`)
 
+- **234** 2026-12-25: self-serve reseller sign-up ([ADR-133](./adr/ADR-133-partner-onboarding.md) 2026-12-23 addendum). Released in #1162, the cleanup in #1173. Each self-serve tier needs its first top-up set in the tier form before sign-up can be paid.
+- **230** 2026-12-25: the admin MCP server ([ADR-155](./adr/ADR-155-admin-mcp-server.md)). Released in #1135 and switched on 2026-12-18; no Cloudflare rule was needed (2026-12-25 addendum).
 - **229** 2026-12-18: every feature outside checkout checked against multi-region ([ADR-154](./adr/ADR-154-multi-region-storefront.md)). No wrong money; regional links, the vouchers page, Customer Analytics, the partner portal and the Report Assistant fixed at shared seams, with the missing tests (KOL code on a SGD order). The founder kept admin-created vouchers MYR only, and no game hidden per region: a brand's own hidden list applies in every region, and only joki and login top-up stay Malaysian (ADR-154). The CS assistant's region is a condition before item 158's Live. Details: build-log 2026-12-18.
 - **227** 2026-12-17: refunds of a foreign charge ([ADR-154](./adr/ADR-154-multi-region-storefront.md) PR 5 addendum, points 1–6). A refund is a voucher in the charge currency for what was paid less the fee, never cash. A HitPay dashboard refund raises the settlement alert. Released in #1100 (PR 5a, #1091).
 - **226** 2026-12-17: the customer API's old `*_sen` money keys dropped for order, checkout and voucher preview ([ADR-154](./adr/ADR-154-multi-region-storefront.md) 4c addendum, decision 2). Step 1 was released in #1085 and step 2 (#1089) in #1100. The catalog, hero and membership `*_sen` keys go in their own step (item 117).

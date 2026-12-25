@@ -7,35 +7,20 @@
  */
 
 import React, { useState } from "react";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import { DialogFooter } from "@/components/ui/dialog";
+import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
 import { revokeVoucher, type Voucher } from "@/lib/vouchers";
+import { formatRm } from "@/lib/money";
 
 interface Props {
   voucher: Voucher | null;
   onClose: () => void;
   onRevoked: () => void;
-}
-
-function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
 }
 
 function Content({ voucher, onRevoked }: { voucher: Voucher; onRevoked: () => void }) {
@@ -85,23 +70,8 @@ function Content({ voucher, onRevoked }: { voucher: Voucher; onRevoked: () => vo
 
 export default function VoucherRevokeModal({ voucher, onClose, onRevoked }: Props) {
   return (
-    <Dialog open={voucher !== null} onOpenChange={(e) => { if (!e.value) onClose(); }}>
-      <DialogPortal>
-        <DialogBackdrop />
-        <DialogPositioner>
-          <DialogPopup className="w-full max-w-md">
-            <DialogHeader>
-              <DialogTitle>Revoke {voucher?.code}?</DialogTitle>
-              <DialogHeaderActions>
-                <DialogClose aria-label="Close">
-                  <CloseIcon className="h-5 w-5" />
-                </DialogClose>
-              </DialogHeaderActions>
-            </DialogHeader>
-            <DialogContent>{voucher && <Content key={voucher.id} voucher={voucher} onRevoked={onRevoked} />}</DialogContent>
-          </DialogPopup>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+    <Modal open={voucher !== null} onClose={onClose} title={<>Revoke {voucher?.code}?</>}>
+      {voucher && <Content key={voucher.id} voucher={voucher} onRevoked={onRevoked} />}
+    </Modal>
   );
 }

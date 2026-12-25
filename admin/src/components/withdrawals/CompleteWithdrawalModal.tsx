@@ -9,35 +9,20 @@
  */
 
 import React, { useState } from "react";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import { DialogFooter } from "@/components/ui/dialog";
+import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
 import { completeWithdrawal, type Withdrawal } from "@/lib/withdrawals";
+import { formatRm } from "@/lib/money";
 
 interface Props {
   withdrawal: Withdrawal | null;
   onClose: () => void;
   onCompleted: () => void;
-}
-
-function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
 }
 
 /** Malaysia's calendar day, as the backend reads it. */
@@ -151,25 +136,8 @@ function Content({ withdrawal, onCompleted }: { withdrawal: Withdrawal; onComple
 
 export default function CompleteWithdrawalModal({ withdrawal, onClose, onCompleted }: Props) {
   return (
-    <Dialog open={withdrawal !== null} onOpenChange={(e) => { if (!e.value) onClose(); }}>
-      <DialogPortal>
-        <DialogBackdrop />
-        <DialogPositioner>
-          <DialogPopup className="w-full max-w-lg">
-            <DialogHeader>
-              <DialogTitle>Record payout{withdrawal?.owner.name ? ` to ${withdrawal.owner.name}` : ""}</DialogTitle>
-              <DialogHeaderActions>
-                <DialogClose aria-label="Close">
-                  <CloseIcon className="h-5 w-5" />
-                </DialogClose>
-              </DialogHeaderActions>
-            </DialogHeader>
-            <DialogContent>
-              {withdrawal !== null && <Content key={withdrawal.id} withdrawal={withdrawal} onCompleted={onCompleted} />}
-            </DialogContent>
-          </DialogPopup>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+    <Modal open={withdrawal !== null} onClose={onClose} title={<>Record payout{withdrawal?.owner.name ? ` to ${withdrawal.owner.name}` : ""}</>} size="lg">
+      {withdrawal !== null && <Content key={withdrawal.id} withdrawal={withdrawal} onCompleted={onCompleted} />}
+    </Modal>
   );
 }

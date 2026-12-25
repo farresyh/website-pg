@@ -14,6 +14,7 @@ use App\Models\PlatformSettings;
 use App\Models\PromoCode;
 use App\Models\Redirect;
 use App\Models\Supplier;
+use App\Models\Voucher;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
@@ -165,6 +166,22 @@ class E2ESeeder extends Seeder
                 // Ignored by FakeSupplierAdapter (ADR-023 decision #6)
                 // — never reaches a real Gamevion catalog lookup.
                 'supplier_package_ref' => 'E2E-TEST-REF',
+            ],
+        );
+
+        // storefront-voucher.spec: RM2 of store credit, less than the package,
+        // so the order still goes to the payment gateway.
+        Voucher::query()->firstOrCreate(
+            ['code' => 'VC-E2E-CHECKOUT'],
+            [
+                'source' => Voucher::SOURCE_GIFT,
+                'affiliate_id' => $affiliate->id,
+                'customer_email' => 'e2e-voucher@example.com',
+                'amount' => 200,
+                'remaining' => 200,
+                'status' => 'active',
+                'expires_at' => now()->addYear(),
+                'reason' => 'E2E fixture',
             ],
         );
 

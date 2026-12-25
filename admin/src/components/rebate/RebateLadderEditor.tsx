@@ -10,26 +10,15 @@
  */
 
 import { useState } from "react";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import { DialogFooter } from "@/components/ui/dialog";
+import Modal from "@/components/common/Modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
 import { formatRebateDate, rebateCeilingSen, saveRebateLadder, type RebateLadder, type RebateLadders, type RebateTier } from "@/lib/rebate";
+import { formatRm } from "@/lib/money";
 
 /** Decision 1's starting thresholds, in RM, for a first version. */
 const STARTING_THRESHOLDS = ["500", "1500", "3000", "5000", "10000", "20000"];
@@ -153,7 +142,7 @@ function Content({ data, onSaved }: Omit<Props, "isOpen" | "onClose">) {
                           error={over}
                           onChange={(e) => setCell(i, String(t.id), e.target.value)}
                         />
-                        {over && <p className="mt-1 text-theme-xs text-danger-ink">Above the {ceilingPct}% ceiling (max RM {(ceiling / 100).toFixed(2)})</p>}
+                        {over && <p className="mt-1 text-theme-xs text-danger-ink">Above the {ceilingPct}% ceiling (max {formatRm(ceiling)})</p>}
                       </td>
                     );
                   })}
@@ -194,23 +183,8 @@ function Content({ data, onSaved }: Omit<Props, "isOpen" | "onClose">) {
 
 export default function RebateLadderEditor({ isOpen, onClose, data, onSaved }: Props) {
   return (
-    <Dialog open={isOpen} onOpenChange={(e) => { if (!e.value) onClose(); }}>
-      <DialogPortal>
-        <DialogBackdrop />
-        <DialogPositioner>
-          <DialogPopup className="w-full max-w-5xl">
-            <DialogHeader>
-              <DialogTitle>New rebate ladder version</DialogTitle>
-              <DialogHeaderActions>
-                <DialogClose aria-label="Close">
-                  <CloseIcon className="h-5 w-5" />
-                </DialogClose>
-              </DialogHeaderActions>
-            </DialogHeader>
-            <DialogContent>{isOpen && <Content data={data} onSaved={onSaved} />}</DialogContent>
-          </DialogPopup>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+    <Modal open={isOpen} onClose={onClose} title="New rebate ladder version" size="5xl">
+      {isOpen && <Content data={data} onSaved={onSaved} />}
+    </Modal>
   );
 }

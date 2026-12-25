@@ -28,19 +28,7 @@ import {
 } from "@/components/ui/datatable";
 import { Tag } from "@/components/ui/tag";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import { Send } from "@primeicons/react/send";
 import { Refresh } from "@primeicons/react/refresh";
 import { Verified } from "@primeicons/react/verified";
@@ -190,35 +178,13 @@ export default function DeliveryLogsTable({ order, attempts = [] }: DeliveryLogs
         )}
       </div>
 
-      <Dialog
-        open={activeResponse !== null}
-        onOpenChange={(e) => {
-          if (!e.value) setActiveResponse(null);
-        }}
-      >
-        <DialogPortal>
-          <DialogBackdrop />
-          <DialogPositioner>
-            <DialogPopup className="w-full max-w-2xl">
-              <DialogHeader>
-                <DialogTitle>{activeResponse?.title ?? "Supplier Response"}</DialogTitle>
-                <DialogHeaderActions>
-                  <DialogClose aria-label="Close" onClick={() => setActiveResponse(null)}>
-                    <CloseIcon className="h-5 w-5" />
-                  </DialogClose>
-                </DialogHeaderActions>
-              </DialogHeader>
-              <DialogContent>
-                <div className="max-h-96 overflow-y-auto">
-                  <pre className="rounded-lg bg-subtle p-4 font-mono text-xs text-ink">
-                    {JSON.stringify(activeResponse?.data, null, 2)}
-                  </pre>
-                </div>
-              </DialogContent>
-            </DialogPopup>
-          </DialogPositioner>
-        </DialogPortal>
-      </Dialog>
+      <Modal open={activeResponse !== null} onClose={() => setActiveResponse(null)} title={activeResponse?.title ?? "Supplier Response"} size="2xl">
+        <div className="max-h-96 overflow-y-auto">
+          <pre className="rounded-lg bg-subtle p-4 font-mono text-xs text-ink">
+            {JSON.stringify(activeResponse?.data, null, 2)}
+          </pre>
+        </div>
+      </Modal>
     </>
   );
 }

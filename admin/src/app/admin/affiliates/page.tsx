@@ -9,28 +9,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  DataTable,
-  DataTableTableContainer,
-  DataTableTable,
-  DataTableTHead,
-  DataTableTHeadRow,
-  DataTableTHeadCell,
-  DataTableTBody,
-  DataTableRow,
-  DataTableCell,
-} from "@/components/ui/datatable";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogTitle,
-  DialogContent,
-  DialogFooter,
-} from "@/components/ui/dialog";
+import { CardTable, TD, TD_STRONG } from "@/components/tables/CardTable";
+import ConfirmModal from "@/components/common/ConfirmModal";
 import { Tag } from "@/components/ui/tag";
 import { Button } from "@/components/ui/button";
 import { Plus as PlusIcon } from "@primeicons/react/plus";
@@ -61,19 +41,13 @@ import ReadinessCell from "@/components/partners/ReadinessCell";
 import AffiliateFormModal, { type AffiliateFormSubmitValues } from "@/components/affiliates/AffiliateFormModal";
 import AffiliateDetailModal from "@/components/affiliates/AffiliateDetailModal";
 import AffiliateTierFormModal from "@/components/affiliates/AffiliateTierFormModal";
+import { formatRm } from "@/lib/money";
 
 const subSeverity: Record<AffiliateSubscriptionStatus, "success" | "warn" | "danger"> = {
   active: "success",
   grace: "warn",
   lapsed: "danger",
 };
-
-function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
-}
-
-const TH = "px-5 py-3 text-start text-theme-xs font-medium text-ink-muted";
-const TD = "px-5 py-4 text-theme-sm text-ink-muted";
 
 export default function AffiliatesPage() {
   const router = useRouter();
@@ -192,95 +166,73 @@ export default function AffiliatesPage() {
         <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">{error}</p>
       )}
 
-      <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
-        <div className="max-w-full overflow-x-auto">
-          <DataTable data={affiliates} dataKey="id">
-            <DataTableTableContainer>
-              <DataTableTable>
-                <DataTableTHead className="border-b border-border">
-                  <DataTableTHeadRow>
-                    <DataTableTHeadCell className={TH}>Business</DataTableTHeadCell>
-                    <DataTableTHeadCell className={TH}>Tier</DataTableTHeadCell>
-                    <DataTableTHeadCell className={TH}>Earnings</DataTableTHeadCell>
-                    <DataTableTHeadCell className={TH}>Orders</DataTableTHeadCell>
-                    <DataTableTHeadCell className={TH}>Setup</DataTableTHeadCell>
-                    <DataTableTHeadCell className={TH}>Status</DataTableTHeadCell>
-                    <DataTableTHeadCell className={TH}>Actions</DataTableTHeadCell>
-                  </DataTableTHeadRow>
-                </DataTableTHead>
-                <DataTableTBody className="divide-y divide-border">
-                  {({ item }) => {
-                    const r = item as unknown as AffiliateRow;
-                    return (
-                      <DataTableRow key={r.id}>
-                        <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-ink">
-                          {r.business_name}
-                          {r.is_primary && <span className="ml-2 text-theme-xs text-ink-subtle">(primary)</span>}
-                          {r.is_owned && !r.is_primary && <span className="ml-2 text-theme-xs text-ink-subtle">(our brand)</span>}
-                          {r.membership_enabled && <span className="ml-2 text-theme-xs text-cyan-ink">membership</span>}
-                          {r.joki_enabled && <span className="ml-2 text-theme-xs text-cyan-ink">joki</span>}
-                          {r.night_market_enabled && <span className="ml-2 text-theme-xs text-cyan-ink">night market</span>}
-                          {r.contact_name && <p className="text-theme-xs font-normal text-ink-muted">{r.contact_name}</p>}
-                        </DataTableCell>
-                        <DataTableCell className={TD}>
-                          {r.subscription ? (
-                            <span className="flex items-center gap-2">
-                              {r.subscription.tier_name ?? "—"}
-                              <Tag severity={subSeverity[r.subscription.status]}>{r.subscription.status}</Tag>
-                            </span>
-                          ) : (
-                            <span className="text-ink-subtle">walk-in rate</span>
-                          )}
-                        </DataTableCell>
-                        <DataTableCell className={TD}>{formatRm(r.earnings_balance_sen)}</DataTableCell>
-                        <DataTableCell className={TD}>{r.orders_count}</DataTableCell>
-                        <DataTableCell className={TD}>
-                          <ReadinessCell readiness={r.readiness} />
-                        </DataTableCell>
-                        <DataTableCell className="px-5 py-4">
-                          <Tag severity={r.status === "active" ? "success" : "secondary"}>{r.status}</Tag>
-                        </DataTableCell>
-                        <DataTableCell className="px-5 py-4">
-                          <div className="flex flex-wrap gap-1.5">
-                            <Button size="small" variant="outlined" disabled={busy === r.id} onClick={() => openDetail(r.id)}>
-                              Manage
-                            </Button>
-                            <Button size="small" variant="outlined" onClick={() => { setEditing(r); setFormOpen(true); }}>
-                              Edit
-                            </Button>
-                            {!r.is_primary && (
-                              <>
-                                <Button
-                                  size="small"
-                                  variant="outlined"
-                                  disabled={busy === r.id}
-                                  onClick={() =>
-                                    r.status === "active"
-                                      ? setStatusTarget(r)
-                                      : guard(r.id, async () => {
-                                          await updateAffiliateStatus(r.id, "active");
-                                          await refresh();
-                                        }, "Affiliate activated")
-                                  }
-                                >
-                                  {r.status === "active" ? "Deactivate" : "Activate"}
-                                </Button>
-                                <Button size="small" variant="outlined" severity="danger" onClick={() => setDeleteTarget(r)}>
-                                  Delete
-                                </Button>
-                              </>
-                            )}
-                          </div>
-                        </DataTableCell>
-                      </DataTableRow>
-                    );
-                  }}
-                </DataTableTBody>
-              </DataTableTable>
-            </DataTableTableContainer>
-          </DataTable>
-        </div>
-      </div>
+      <CardTable
+        className="shadow-xs"
+        headers={["Business", "Tier", "Earnings", "Orders", "Setup", "Status", "Actions"]}
+        rows={affiliates}
+        cells={(r) => [
+          [
+            TD_STRONG,
+            <>
+              {r.business_name}
+              {r.is_primary && <span className="ml-2 text-theme-xs text-ink-subtle">(primary)</span>}
+              {r.is_owned && !r.is_primary && <span className="ml-2 text-theme-xs text-ink-subtle">(our brand)</span>}
+              {r.membership_enabled && <span className="ml-2 text-theme-xs text-cyan-ink">membership</span>}
+              {r.joki_enabled && <span className="ml-2 text-theme-xs text-cyan-ink">joki</span>}
+              {r.night_market_enabled && <span className="ml-2 text-theme-xs text-cyan-ink">night market</span>}
+              {r.contact_name && <p className="text-theme-xs font-normal text-ink-muted">{r.contact_name}</p>}
+            </>,
+          ],
+          [
+            TD,
+            r.subscription ? (
+              <span className="flex items-center gap-2">
+                {r.subscription.tier_name ?? "—"}
+                <Tag severity={subSeverity[r.subscription.status]}>{r.subscription.status}</Tag>
+              </span>
+            ) : (
+              <span className="text-ink-subtle">walk-in rate</span>
+            ),
+          ],
+          [TD, formatRm(r.earnings_balance_sen)],
+          [TD, r.orders_count],
+          [TD, <ReadinessCell key="setup" readiness={r.readiness} />],
+          ["px-5 py-4", <Tag key="status" severity={r.status === "active" ? "success" : "secondary"}>{r.status}</Tag>],
+          [
+            "px-5 py-4",
+            <div key="actions" className="flex flex-wrap gap-1.5">
+              <Button size="small" variant="outlined" disabled={busy === r.id} onClick={() => openDetail(r.id)}>
+                Manage
+              </Button>
+              <Button size="small" variant="outlined" onClick={() => { setEditing(r); setFormOpen(true); }}>
+                Edit
+              </Button>
+              {!r.is_primary && (
+                <>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    disabled={busy === r.id}
+                    onClick={() =>
+                      r.status === "active"
+                        ? setStatusTarget(r)
+                        : guard(r.id, async () => {
+                            await updateAffiliateStatus(r.id, "active");
+                            await refresh();
+                          }, "Affiliate activated")
+                    }
+                  >
+                    {r.status === "active" ? "Deactivate" : "Activate"}
+                  </Button>
+                  <Button size="small" variant="outlined" severity="danger" onClick={() => setDeleteTarget(r)}>
+                    Delete
+                  </Button>
+                </>
+              )}
+            </div>,
+          ],
+        ]}
+      />
 
       {/* Affiliate tiers */}
       <div className="mt-10">
@@ -298,53 +250,30 @@ export default function AffiliatesPage() {
           </Button>
         </div>
 
-        <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
-          <div className="max-w-full overflow-x-auto">
-            <DataTable data={tiers} dataKey="id">
-              <DataTableTableContainer>
-                <DataTableTable>
-                  <DataTableTHead className="border-b border-border">
-                    <DataTableTHeadRow>
-                      <DataTableTHeadCell className={TH}>Name</DataTableTHeadCell>
-                      <DataTableTHeadCell className={TH}>Monthly fee</DataTableTHeadCell>
-                      <DataTableTHeadCell className={TH}>Markup %</DataTableTHeadCell>
-                      <DataTableTHeadCell className={TH}>Subscribers</DataTableTHeadCell>
-                      <DataTableTHeadCell className={TH}>Active</DataTableTHeadCell>
-                      <DataTableTHeadCell className={TH}>Actions</DataTableTHeadCell>
-                    </DataTableTHeadRow>
-                  </DataTableTHead>
-                  <DataTableTBody className="divide-y divide-border">
-                    {({ item }) => {
-                      const t = item as unknown as AffiliateTier;
-                      return (
-                        <DataTableRow key={t.id}>
-                          <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-ink">{t.name}</DataTableCell>
-                          <DataTableCell className={TD}>{formatRm(t.monthly_fee_sen)}</DataTableCell>
-                          <DataTableCell className={TD}>{t.markup_percent}%</DataTableCell>
-                          <DataTableCell className={TD}>{t.subscriptions_count}</DataTableCell>
-                          <DataTableCell className="px-5 py-4">
-                            <Tag severity={t.is_active ? "success" : "secondary"}>{t.is_active ? "yes" : "no"}</Tag>
-                          </DataTableCell>
-                          <DataTableCell className="px-5 py-4">
-                            <div className="flex gap-1.5">
-                              <Button size="small" variant="outlined" onClick={() => { setEditingTier(t); setTierFormOpen(true); }}>
-                                Edit
-                              </Button>
-                              <Button size="small" variant="outlined" severity="danger" onClick={() => setDeleteTierTarget(t)}>
-                                Delete
-                              </Button>
-                            </div>
-                          </DataTableCell>
-                        </DataTableRow>
-                      );
-                    }}
-                  </DataTableTBody>
-                </DataTableTable>
-              </DataTableTableContainer>
-            </DataTable>
-          </div>
-          {tiers.length === 0 && <p className="p-6 text-center text-sm text-ink-muted">No tiers yet.</p>}
-        </div>
+        <CardTable
+          className="shadow-xs"
+          headers={["Name", "Monthly fee", "Markup %", "Subscribers", "Active", "Actions"]}
+          rows={tiers}
+          empty="No tiers yet."
+          cells={(t) => [
+            [TD_STRONG, t.name],
+            [TD, formatRm(t.monthly_fee_sen)],
+            [TD, <>{t.markup_percent}%</>],
+            [TD, t.subscriptions_count],
+            ["px-5 py-4", <Tag key="active" severity={t.is_active ? "success" : "secondary"}>{t.is_active ? "yes" : "no"}</Tag>],
+            [
+              "px-5 py-4",
+              <div key="actions" className="flex gap-1.5">
+                <Button size="small" variant="outlined" onClick={() => { setEditingTier(t); setTierFormOpen(true); }}>
+                  Edit
+                </Button>
+                <Button size="small" variant="outlined" severity="danger" onClick={() => setDeleteTierTarget(t)}>
+                  Delete
+                </Button>
+              </div>,
+            ],
+          ]}
+        />
       </div>
 
       {/* Impersonation log */}
@@ -353,60 +282,37 @@ export default function AffiliatesPage() {
         <p className="mb-4 text-theme-xs text-ink-muted">
           {activeSessions.length} active. Every session is audited with the acting admin&apos;s identity (RES-4).
         </p>
-        <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
-          <div className="max-w-full overflow-x-auto">
-            <DataTable data={sessions} dataKey="id">
-              <DataTableTableContainer>
-                <DataTableTable>
-                  <DataTableTHead className="border-b border-border">
-                    <DataTableTHeadRow>
-                      <DataTableTHeadCell className={TH}>Affiliate</DataTableTHeadCell>
-                      <DataTableTHeadCell className={TH}>Admin</DataTableTHeadCell>
-                      <DataTableTHeadCell className={TH}>Acting as</DataTableTHeadCell>
-                      <DataTableTHeadCell className={TH}>Started</DataTableTHeadCell>
-                      <DataTableTHeadCell className={TH}>Ended</DataTableTHeadCell>
-                      <DataTableTHeadCell className={TH}>Actions</DataTableTHeadCell>
-                    </DataTableTHeadRow>
-                  </DataTableTHead>
-                  <DataTableTBody className="divide-y divide-border">
-                    {({ item }) => {
-                      const s = item as unknown as ImpersonationSessionRow;
-                      return (
-                        <DataTableRow key={s.id}>
-                          <DataTableCell className="px-5 py-4 text-theme-sm text-ink">{s.affiliate ?? "—"}</DataTableCell>
-                          <DataTableCell className={TD}>{s.admin ?? "—"}</DataTableCell>
-                          <DataTableCell className={TD}>{s.acting_as ?? "—"}</DataTableCell>
-                          <DataTableCell className={TD}>{new Date(s.started_at).toLocaleString("en-MY")}</DataTableCell>
-                          <DataTableCell className={TD}>
-                            {s.ended_at ? `${new Date(s.ended_at).toLocaleString("en-MY")} (${s.ended_reason})` : <Tag severity="warn">active</Tag>}
-                          </DataTableCell>
-                          <DataTableCell className="px-5 py-4">
-                            {s.active && (
-                              <Button
-                                size="small"
-                                variant="outlined"
-                                disabled={busy === s.id}
-                                onClick={() =>
-                                  guard(s.id, async () => {
-                                    await endImpersonationSession(s.id);
-                                    await refresh();
-                                  }, "Impersonation ended")
-                                }
-                              >
-                                End
-                              </Button>
-                            )}
-                          </DataTableCell>
-                        </DataTableRow>
-                      );
-                    }}
-                  </DataTableTBody>
-                </DataTableTable>
-              </DataTableTableContainer>
-            </DataTable>
-          </div>
-          {sessions.length === 0 && <p className="p-6 text-center text-sm text-ink-muted">No impersonation sessions yet.</p>}
-        </div>
+        <CardTable
+          className="shadow-xs"
+          headers={["Affiliate", "Admin", "Acting as", "Started", "Ended", "Actions"]}
+          rows={sessions}
+          empty="No impersonation sessions yet."
+          cells={(s) => [
+            ["px-5 py-4 text-theme-sm text-ink", s.affiliate ?? "—"],
+            [TD, s.admin ?? "—"],
+            [TD, s.acting_as ?? "—"],
+            [TD, new Date(s.started_at).toLocaleString("en-MY")],
+            [TD, s.ended_at ? `${new Date(s.ended_at).toLocaleString("en-MY")} (${s.ended_reason})` : <Tag severity="warn">active</Tag>],
+            [
+              "px-5 py-4",
+              s.active && (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  disabled={busy === s.id}
+                  onClick={() =>
+                    guard(s.id, async () => {
+                      await endImpersonationSession(s.id);
+                      await refresh();
+                    }, "Impersonation ended")
+                  }
+                >
+                  End
+                </Button>
+              ),
+            ],
+          ]}
+        />
       </div>
 
       <AffiliateFormModal
@@ -450,114 +356,72 @@ export default function AffiliatesPage() {
       />
 
       {/* Deactivate confirm */}
-      <Dialog open={statusTarget !== null} onOpenChange={(e) => !e.value && setStatusTarget(null)}>
-        <DialogPortal>
-          <DialogBackdrop />
-          <DialogPositioner>
-            <DialogPopup>
-              <DialogHeader>
-                <DialogTitle>Deactivate {statusTarget?.business_name}?</DialogTitle>
-              </DialogHeader>
-              <DialogContent>
-                <p className="text-sm text-ink-muted">
-                  Their branded storefront shows &quot;store unavailable&quot; and takes no new orders, their partner portal
-                  turns read-only, and any live impersonation session ends. Existing earnings stay withdrawable.
-                </p>
-              </DialogContent>
-              <DialogFooter>
-                <Button variant="outlined" onClick={() => setStatusTarget(null)}>Cancel</Button>
-                <Button
-                  severity="danger"
-                  disabled={busy === statusTarget?.id}
-                  onClick={() =>
-                    statusTarget &&
-                    guard(statusTarget.id, async () => {
-                      await updateAffiliateStatus(statusTarget.id, "inactive");
-                      setStatusTarget(null);
-                      await refresh();
-                    }, "Affiliate deactivated")
-                  }
-                >
-                  Deactivate
-                </Button>
-              </DialogFooter>
-            </DialogPopup>
-          </DialogPositioner>
-        </DialogPortal>
-      </Dialog>
+      <ConfirmModal
+        open={statusTarget !== null}
+        onClose={() => setStatusTarget(null)}
+        title={<>Deactivate {statusTarget?.business_name}?</>}
+        confirmLabel="Deactivate"
+        danger
+        disabled={busy === statusTarget?.id}
+        onConfirm={() =>
+          statusTarget &&
+          guard(statusTarget.id, async () => {
+            await updateAffiliateStatus(statusTarget.id, "inactive");
+            setStatusTarget(null);
+            await refresh();
+          }, "Affiliate deactivated")
+        }
+      >
+        <p className="text-sm text-ink-muted">
+          Their branded storefront shows &quot;store unavailable&quot; and takes no new orders, their partner portal
+          turns read-only, and any live impersonation session ends. Existing earnings stay withdrawable.
+        </p>
+      </ConfirmModal>
 
       {/* Delete confirm */}
-      <Dialog open={deleteTarget !== null} onOpenChange={(e) => !e.value && setDeleteTarget(null)}>
-        <DialogPortal>
-          <DialogBackdrop />
-          <DialogPositioner>
-            <DialogPopup>
-              <DialogHeader>
-                <DialogTitle>Delete {deleteTarget?.business_name}?</DialogTitle>
-              </DialogHeader>
-              <DialogContent>
-                <p className="text-sm text-ink-muted">
-                  Soft-delete — order history is kept. Only allowed when the earnings balance is exactly zero and no
-                  withdrawal is pending or approved.
-                </p>
-              </DialogContent>
-              <DialogFooter>
-                <Button variant="outlined" onClick={() => setDeleteTarget(null)}>Cancel</Button>
-                <Button
-                  severity="danger"
-                  disabled={busy === deleteTarget?.id}
-                  onClick={() =>
-                    deleteTarget &&
-                    guard(deleteTarget.id, async () => {
-                      await deleteAffiliate(deleteTarget.id);
-                      setDeleteTarget(null);
-                      await refresh();
-                    }, "Affiliate deleted")
-                  }
-                >
-                  Delete
-                </Button>
-              </DialogFooter>
-            </DialogPopup>
-          </DialogPositioner>
-        </DialogPortal>
-      </Dialog>
+      <ConfirmModal
+        open={deleteTarget !== null}
+        onClose={() => setDeleteTarget(null)}
+        title={<>Delete {deleteTarget?.business_name}?</>}
+        confirmLabel="Delete"
+        danger
+        disabled={busy === deleteTarget?.id}
+        onConfirm={() =>
+          deleteTarget &&
+          guard(deleteTarget.id, async () => {
+            await deleteAffiliate(deleteTarget.id);
+            setDeleteTarget(null);
+            await refresh();
+          }, "Affiliate deleted")
+        }
+      >
+        <p className="text-sm text-ink-muted">
+          Soft-delete — order history is kept. Only allowed when the earnings balance is exactly zero and no
+          withdrawal is pending or approved.
+        </p>
+      </ConfirmModal>
 
       {/* Delete tier confirm */}
-      <Dialog open={deleteTierTarget !== null} onOpenChange={(e) => !e.value && setDeleteTierTarget(null)}>
-        <DialogPortal>
-          <DialogBackdrop />
-          <DialogPositioner>
-            <DialogPopup>
-              <DialogHeader>
-                <DialogTitle>Delete tier {deleteTierTarget?.name}?</DialogTitle>
-              </DialogHeader>
-              <DialogContent>
-                <p className="text-sm text-ink-muted">
-                  Soft-delete. Blocked if any affiliate has an active or grace subscription on this tier.
-                </p>
-              </DialogContent>
-              <DialogFooter>
-                <Button variant="outlined" onClick={() => setDeleteTierTarget(null)}>Cancel</Button>
-                <Button
-                  severity="danger"
-                  disabled={busy === deleteTierTarget?.id}
-                  onClick={() =>
-                    deleteTierTarget &&
-                    guard(deleteTierTarget.id, async () => {
-                      await deleteAffiliateTier(deleteTierTarget.id);
-                      setDeleteTierTarget(null);
-                      await refresh();
-                    }, "Tier deleted")
-                  }
-                >
-                  Delete
-                </Button>
-              </DialogFooter>
-            </DialogPopup>
-          </DialogPositioner>
-        </DialogPortal>
-      </Dialog>
+      <ConfirmModal
+        open={deleteTierTarget !== null}
+        onClose={() => setDeleteTierTarget(null)}
+        title={<>Delete tier {deleteTierTarget?.name}?</>}
+        confirmLabel="Delete"
+        danger
+        disabled={busy === deleteTierTarget?.id}
+        onConfirm={() =>
+          deleteTierTarget &&
+          guard(deleteTierTarget.id, async () => {
+            await deleteAffiliateTier(deleteTierTarget.id);
+            setDeleteTierTarget(null);
+            await refresh();
+          }, "Tier deleted")
+        }
+      >
+        <p className="text-sm text-ink-muted">
+          Soft-delete. Blocked if any affiliate has an active or grace subscription on this tier.
+        </p>
+      </ConfirmModal>
     </div>
   );
 }

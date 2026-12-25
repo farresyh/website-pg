@@ -1,6 +1,5 @@
 "use client";
 
-import { SecurePaymentNote } from "@/components/payment/PaymentMarks";
 import type { JokiSelection } from "@/lib/joki";
 import { useEffect, useRef, useState } from "react";
 import RegionLink, { useRegion } from "@/components/RegionLink";
@@ -9,6 +8,7 @@ import Button from "@/components/ui/Button";
 import PhoneInput from "@/components/ui/PhoneInput";
 import { isPossiblePhone, type Phone } from "@/lib/phone";
 import { ApiError } from "@/lib/api-client";
+import ReviewFooter from "@/components/order/ReviewFooter";
 import { previewVoucher, type VoucherPreviewResult } from "@/lib/vouchers";
 import { rememberedPromoCode } from "@/lib/promo";
 import type { CheckoutTotalPreview } from "@/lib/checkout";
@@ -55,7 +55,7 @@ interface ReviewModalProps {
   /** ADR-118: the applied KOL promo code (OrderForm's totals preview validates it), its refusal, and the setter. Omitted on the joki form: no promo there (V2). */
   promoCode?: string | null;
   /** The totals preview for the current inputs failed (network, timeout), so a promo can't be confirmed yet. */
-  previewFailed?: boolean;
+  previewFailed: boolean;
   promoError?: string | null;
   onPromoChange?: (code: string | null) => void;
   /** The player account the promo's new-customer rule checks, also sent with a voucher preview. */
@@ -113,7 +113,7 @@ export default function ReviewModal({
   quotaRemaining = null,
   joki,
   promoCode = null,
-  previewFailed = false,
+  previewFailed,
   promoError = null,
   onPromoChange,
   promoPlayerId = "",
@@ -242,12 +242,10 @@ export default function ReviewModal({
 
   if (!open) return null;
 
-  const canConfirm =
-    tcChecked &&
+  const contactFilled =
     customerEmail.trim().length > 0 &&
     customerName.trim().length > 0 &&
-    customerPhone.number.trim().length > 0 &&
-    !submitting;
+    customerPhone.number.trim().length > 0;
 
   async function handleApplyVoucher() {
     if (voucherCode.trim().length === 0) return;
@@ -634,7 +632,7 @@ export default function ReviewModal({
           )}
           <div className="flex items-center justify-between pt-1">
             <span className="text-base font-extrabold">Total</span>
-            <span className="font-mono text-xl font-bold text-primary-on-surface">{show(payable)}</span>
+            <span className="font-mono text-xl font-bold text-primary-on-surface">{preview ? show(payable) : previewFailed ? `${show(payable)} + fee` : "…"}</span>
           </div>
         </div>
 
@@ -668,28 +666,16 @@ export default function ReviewModal({
         </label>
         </div>
 
-        {/* Sticky footer — the confirm CTA is always in view above the
-          * mobile bottom nav, no matter how far the sheet scrolls
-          * (ADR-071 PR3). */}
-        <div className="sticky bottom-0 mt-4 border-t-2 border-ink bg-surface px-6 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] lg:pb-6">
-          {submitError && (
-            <p className="mb-3 rounded-md border-2 border-danger bg-danger-container p-3 text-[13px] text-on-danger-container">
-              {submitError}
-            </p>
-          )}
-          {!tcChecked && (
-            <p className="mb-2 text-center text-[12px] text-on-surface-variant">Tick the box above to continue.</p>
-          )}
-          <Button onClick={handleConfirmWithRemember} disabled={!canConfirm} className="w-full justify-center">
-            {submitting
-              ? "Processing…"
-              : payable === 0
-                ? "Confirm: Fully Covered by Voucher"
-                : `Confirm & Pay ${show(payable)}`}
-          </Button>
-
-          <SecurePaymentNote compact className="mt-3" />
-        </div>
+        <ReviewFooter
+          total={preview ? show(payable) : null}
+          free={preview !== null && payable === 0}
+          totalFailed={previewFailed}
+          termsAccepted={tcChecked}
+          contactFilled={contactFilled}
+          submitting={submitting}
+          submitError={submitError}
+          onConfirm={handleConfirmWithRemember}
+        />
       </div>
     </div>
   );

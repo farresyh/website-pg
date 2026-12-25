@@ -1,19 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -68,54 +56,37 @@ export default function StepUpDialog() {
   }
 
   return (
-    <Dialog open={open} onOpenChange={(e) => { if (!e.value) settle(false); }}>
-      <DialogPortal>
-        <DialogBackdrop />
-        <DialogPositioner>
-          <DialogPopup className="w-full max-w-sm">
-            <DialogHeader>
-              <DialogTitle>Confirm it&apos;s you</DialogTitle>
-              <DialogHeaderActions>
-                <DialogClose aria-label="Close">
-                  <CloseIcon className="h-5 w-5" />
-                </DialogClose>
-              </DialogHeaderActions>
-            </DialogHeader>
-            <DialogContent>
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <p className="text-sm">
-                  This action needs a code from your authenticator app. It stays unlocked for 5 minutes.
-                </p>
-                {error && (
-                  <p role="alert" className="text-sm text-danger-ink">
-                    {error}
-                  </p>
-                )}
-                <div className="space-y-1">
-                  <Label htmlFor="step_up_code">Code</Label>
-                  <Input
-                    id="step_up_code"
-                    autoComplete="one-time-code"
-                    autoFocus
-                    required
-                    value={code}
-                    onChange={(e) => setCode(e.target.value)}
-                    className="font-mono tracking-widest"
-                  />
-                </div>
-                <div className="flex justify-end gap-2">
-                  <Button type="button" variant="outlined" onClick={() => settle(false)} disabled={submitting}>
-                    Cancel
-                  </Button>
-                  <Button type="submit" disabled={submitting}>
-                    {submitting ? "Checking…" : "Confirm"}
-                  </Button>
-                </div>
-              </form>
-            </DialogContent>
-          </DialogPopup>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+    <Modal open={open} onClose={() => settle(false)} title={<>Confirm it&apos;s you</>} size="sm">
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <p className="text-sm">
+          This action needs a code from your authenticator app. It stays unlocked for 5 minutes.
+        </p>
+        {error && (
+          <p role="alert" className="text-sm text-danger-ink">
+            {error}
+          </p>
+        )}
+        <div className="space-y-1">
+          <Label htmlFor="step_up_code">Code</Label>
+          <Input
+            id="step_up_code"
+            autoComplete="one-time-code"
+            autoFocus
+            required
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            className="font-mono tracking-widest"
+          />
+        </div>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="outlined" onClick={() => settle(false)} disabled={submitting}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={submitting}>
+            {submitting ? "Checking…" : "Confirm"}
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }

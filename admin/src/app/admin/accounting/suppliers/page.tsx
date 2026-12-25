@@ -32,6 +32,7 @@ import { formatReadingTime, getLatestBalanceReadings, READING_OUTCOME_LABEL, typ
 import { ErrorNote, PageHeader, TD, TD_NUM, TD_STRONG, TH, TH_NUM, TableCard } from "@/components/accounting/kit";
 import { Pending } from "@/components/reports/ReportKit";
 import SupplierTransferModal from "@/components/accounting/SupplierTransferModal";
+import { formatSupplierNumber } from "@/lib/money";
 
 export default function AccountingSuppliersPage() {
   const router = useRouter();
@@ -142,12 +143,6 @@ export default function AccountingSuppliersPage() {
   );
 }
 
-function formatAmount(amount: string, currency: string): string {
-  const decimals = currency === "IDR" ? 0 : 2;
-
-  return Number(amount).toLocaleString("en-MY", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
-}
-
 /** ADR-083 2026-12-04 addendum, decision 10: the supplier's balance and our ledger at the same instant. */
 function LastReading({ reading, currency, isApiBacked }: { reading: SupplierBalanceReading | undefined; currency: string; isApiBacked: boolean }) {
   if (!isApiBacked) return <span className="text-ink-muted">Ledger only</span>;
@@ -157,7 +152,7 @@ function LastReading({ reading, currency, isApiBacked }: { reading: SupplierBala
     <div>
       {reading.reported_balance !== null ? (
         <span className="text-ink">
-          {currency} {formatAmount(reading.reported_balance, currency)} vs ledger {formatAmount(reading.ledger_balance, currency)}
+          {currency} {formatSupplierNumber(reading.reported_balance, currency)} vs ledger {formatSupplierNumber(reading.ledger_balance, currency)}
         </span>
       ) : (
         <span className="text-ink">Could not read</span>

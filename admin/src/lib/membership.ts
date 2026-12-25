@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api-client";
+import { formatRm } from "@/lib/money";
 
 /** ADR-027's 2026-08-29 addendum — /admin/membership's data layer. */
 
@@ -167,11 +168,10 @@ export interface MoneyJson {
 
 /** "used / total", or what is left when the plan has no price in the membership's currency. */
 export function formatMemberQuota(m: Pick<MembershipListItem, "quota_remaining" | "quota_used" | "quota_total">): string {
-  return m.quota_used && m.quota_total ? `${m.quota_used.display} / ${m.quota_total.display}` : `${m.quota_remaining.display} left`;
-}
-
-export function formatMemberRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
+  // `display` is the customer's look ("RM100.00"); the admin prints ringgit its own way.
+  // No-break space: in the narrow Members column "RM" must not part from its figure.
+  const show = (money: MoneyJson) => (money.currency === "MYR" ? formatRm(money.minor).replace(" ", "\u00a0") : money.display);
+  return m.quota_used && m.quota_total ? `${show(m.quota_used)} / ${show(m.quota_total)}` : `${show(m.quota_remaining)} left`;
 }
 
 export function formatMemberDate(iso: string | null): string {

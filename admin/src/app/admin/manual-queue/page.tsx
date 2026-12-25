@@ -16,8 +16,7 @@ import { ApiError } from "@/lib/api-client";
 import { useClientSession } from "@/hooks/useClientSession";
 import { type ManualQueueItem, listManualQueue } from "@/lib/orders";
 import ManualOrderActions from "@/components/orders/ManualOrderActions";
-
-const rm = (sen: number) => `RM ${(sen / 100).toFixed(2)}`;
+import { formatRm } from "@/lib/money";
 
 export default function ManualQueuePage() {
   const session = useClientSession();
@@ -77,7 +76,7 @@ export default function ManualQueuePage() {
                   {item.package ?? "—"} · {item.game ?? "—"} · {item.supplier ?? "—"}
                 </p>
                 <p className="text-ink-muted">
-                  Login: <span className="font-mono">{item.player_id}</span> · Cost {rm(item.cost_price)} · Sold {rm(item.selling_price)}
+                  Login: <span className="font-mono">{item.player_id}</span> · Cost {formatRm(item.cost_price)} · Sold {formatRm(item.selling_price)}
                 </p>
                 <p className="text-theme-xs text-ink-subtle">Paid {item.paid_at ? new Date(item.paid_at).toLocaleString() : "—"}</p>
               </div>

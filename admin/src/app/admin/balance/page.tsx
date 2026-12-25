@@ -18,15 +18,12 @@ import { Tag } from "@/components/ui/tag";
 import { KpiCard, Pending, ReportCard, ReportTable, type ReportColumn } from "@/components/reports/ReportKit";
 import { getClientSession } from "@/lib/session";
 import { ApiError } from "@/lib/api-client";
-import { formatMyrEquivalent, formatSupplierBalance, getSupplierBuffers, type SupplierBuffer } from "@/lib/dashboard";
+import { formatMyrEquivalent, getSupplierBuffers, type SupplierBuffer } from "@/lib/dashboard";
 import { listSuppliers, refreshSupplierBalance, supplierDisplayBalance, type Supplier } from "@/lib/suppliers";
 import { listResellers, type ResellerRow } from "@/lib/resellers";
+import { formatRm, formatSupplierAmount } from "@/lib/money";
 
 const MALAYSIA = "Asia/Kuala_Lumpur";
-
-function formatRm(sen: number): string {
-  return `RM ${(sen / 100).toFixed(2)}`;
-}
 
 function formatChecked(iso: string | null): string {
   if (!iso) return "never";
@@ -40,7 +37,7 @@ function formatHour(iso: string): string {
 
 function BufferCards({ buffer }: { buffer: SupplierBuffer }) {
   const amount = (value: number, myr: number | null) => ({
-    value: formatSupplierBalance(value, buffer.currency),
+    value: formatSupplierAmount(value, buffer.currency),
     myr: formatMyrEquivalent(myr, buffer.currency),
   });
   const balance = amount(buffer.balance, buffer.balance_myr);
@@ -48,7 +45,7 @@ function BufferCards({ buffer }: { buffer: SupplierBuffer }) {
   const urgent = amount(buffer.urgent, buffer.urgent_myr);
   const byFloor = buffer.floor !== null && buffer.required <= buffer.floor;
   const window = buffer.busiest_from
-    ? `busiest ${buffer.cover_hours} hours of the last 60 days (from ${formatHour(buffer.busiest_from)}), ${formatSupplierBalance(buffer.forecast, buffer.currency)}`
+    ? `busiest ${buffer.cover_hours} hours of the last 60 days (from ${formatHour(buffer.busiest_from)}), ${formatSupplierAmount(buffer.forecast, buffer.currency)}`
     : "no spend in the last 60 days";
   const status = buffer.is_urgent ? "Urgent" : buffer.is_short ? "Top up now" : "Enough";
 
@@ -71,12 +68,12 @@ function BufferCards({ buffer }: { buffer: SupplierBuffer }) {
         <KpiCard lead label={`Needed for ${buffer.cover_hours} hours`} value={required.value} sub={[required.myr, byFloor ? "your floor" : "busiest window"].filter(Boolean).join(" · ")} />
         <KpiCard
           label={buffer.is_short ? "Short by" : "Headroom"}
-          value={formatSupplierBalance(Math.abs(buffer.balance - buffer.required), buffer.currency)}
+          value={formatSupplierAmount(Math.abs(buffer.balance - buffer.required), buffer.currency)}
           sub={buffer.is_short ? "top up at least this much" : "above what is needed"}
         />
       </div>
       <p className="mt-4 text-theme-xs text-ink-muted">
-        How it is worked out: the higher of your floor ({buffer.floor === null ? "not set" : formatSupplierBalance(buffer.floor, buffer.currency)}) and the {window}
+        How it is worked out: the higher of your floor ({buffer.floor === null ? "not set" : formatSupplierAmount(buffer.floor, buffer.currency)}) and the {window}
         {buffer.margin_pct > 0 ? `, plus ${buffer.margin_pct}%` : ""}; refunded orders are left out. Urgent below {urgent.value}
         {urgent.myr ? ` (${urgent.myr})` : ""}, the busiest {buffer.urgent_hours} hours. Floor, hours and margin:{" "}
         <Link href="/middleware/suppliers" className="underline">

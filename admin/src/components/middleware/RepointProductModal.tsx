@@ -1,24 +1,13 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import { SimpleSelect } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { listGamePackages, type GamePackage } from "@/lib/games";
 import type { SupplierProduct } from "@/lib/supplier-products";
+import { formatRm } from "@/lib/money";
 
 interface RepointProductModalProps {
   isOpen: boolean;
@@ -29,7 +18,7 @@ interface RepointProductModalProps {
   gameName: string;
 }
 
-const rm = (sen: number | null) => (sen === null ? "unknown" : `RM ${(sen / 100).toFixed(2)}`);
+const rm = (sen: number | null) => (sen === null ? "unknown" : formatRm(sen));
 
 /**
  * ADR-137 decision 21: when a supplier changes system, point one of this
@@ -132,27 +121,10 @@ function RepointFields({
 
 export default function RepointProductModal({ isOpen, onClose, onSubmit, product, gameId, gameName }: RepointProductModalProps) {
   return (
-    <Dialog open={isOpen} onOpenChange={(e) => { if (!e.value) onClose(); }}>
-      <DialogPortal>
-        <DialogBackdrop />
-        <DialogPositioner>
-          <DialogPopup className="w-full max-w-lg">
-            <DialogHeader>
-              <DialogTitle>Link to an existing package</DialogTitle>
-              <DialogHeaderActions>
-                <DialogClose aria-label="Close">
-                  <CloseIcon className="h-5 w-5" />
-                </DialogClose>
-              </DialogHeaderActions>
-            </DialogHeader>
-            <DialogContent>
-              {isOpen && product && (
-                <RepointFields onClose={onClose} onSubmit={onSubmit} product={product} gameId={gameId} gameName={gameName} />
-              )}
-            </DialogContent>
-          </DialogPopup>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+    <Modal open={isOpen} onClose={onClose} title="Link to an existing package" size="lg">
+      {isOpen && product && (
+        <RepointFields onClose={onClose} onSubmit={onSubmit} product={product} gameId={gameId} gameName={gameName} />
+      )}
+    </Modal>
   );
 }

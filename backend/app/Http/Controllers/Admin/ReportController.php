@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Affiliate;
 use App\Services\Region\Region;
+use App\Services\Report\ReportBreakdowns;
+use App\Services\Report\ReportBridges;
 use App\Services\Report\ReportScope;
 use App\Services\Report\ReportService;
 use App\Support\Csv;
@@ -32,7 +34,11 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class ReportController extends Controller
 {
-    public function __construct(private readonly ReportService $reports) {}
+    public function __construct(
+        private readonly ReportService $reports,
+        private readonly ReportBreakdowns $breakdowns,
+        private readonly ReportBridges $bridges,
+    ) {}
 
     /**
      * Minimal affiliate list for the Reports filter dropdown only — full
@@ -66,7 +72,7 @@ class ReportController extends Controller
      */
     public function summary(Request $request): JsonResponse
     {
-        return response()->json($this->withCompare($request, 'summary', 'summaryComparison'));
+        return response()->json($this->withCompare($request, $this->reports->summary(...), $this->reports->summaryComparison(...)));
     }
 
     /** ADR-104 2026-10-15 — Dashboard Busy hours: paid orders per KL hour over the range. */
@@ -95,7 +101,7 @@ class ReportController extends Controller
         [$from, $toExclusive] = $this->rangeFromRequest($request);
 
         return response()->json([
-            'days' => $this->reports->dailyBreakdown($from, $toExclusive, $this->scope($request)),
+            'days' => $this->breakdowns->dailyBreakdown($from, $toExclusive, $this->scope($request)),
         ]);
     }
 
@@ -105,11 +111,11 @@ class ReportController extends Controller
         $request->validate(['compare' => ['nullable', 'in:previous,month_to_date']]);
         [$from, $toExclusive] = $this->rangeFromRequest($request);
         $scope = $this->scope($request);
-        $games = $this->reports->gameBreakdown($from, $toExclusive, $scope, (int) $request->query('limit', 5));
+        $games = $this->breakdowns->gameBreakdown($from, $toExclusive, $scope, (int) $request->query('limit', 5));
         $response = ['games' => $games];
 
         if ($request->filled('compare')) {
-            $response['compare'] = $this->reports->gameComparison(
+            $response['compare'] = $this->breakdowns->gameComparison(
                 $games, $from, $toExclusive, $scope, $request->query('compare') === 'month_to_date',
             );
         }
@@ -122,7 +128,7 @@ class ReportController extends Controller
         [$from, $toExclusive] = $this->rangeFromRequest($request);
 
         return response()->json([
-            'games' => $this->reports->gameBreakdown($from, $toExclusive, $this->scope($request)),
+            'games' => $this->breakdowns->gameBreakdown($from, $toExclusive, $this->scope($request)),
         ]);
     }
 
@@ -132,7 +138,7 @@ class ReportController extends Controller
         [$from, $toExclusive] = $this->rangeFromRequest($request);
 
         return response()->json([
-            'products' => $this->reports->productBreakdown($from, $toExclusive, $this->scope($request)),
+            'products' => $this->breakdowns->productBreakdown($from, $toExclusive, $this->scope($request)),
         ]);
     }
 
@@ -141,7 +147,7 @@ class ReportController extends Controller
         [$from, $toExclusive] = $this->rangeFromRequest($request);
 
         return response()->json([
-            'payment_methods' => $this->reports->paymentMethodBreakdown($from, $toExclusive, $this->scope($request)),
+            'payment_methods' => $this->breakdowns->paymentMethodBreakdown($from, $toExclusive, $this->scope($request)),
         ]);
     }
 
@@ -150,7 +156,7 @@ class ReportController extends Controller
         [$from, $toExclusive] = $this->rangeFromRequest($request);
 
         return response()->json([
-            'affiliates' => $this->reports->affiliateBreakdown($from, $toExclusive, $this->scope($request)),
+            'affiliates' => $this->breakdowns->affiliateBreakdown($from, $toExclusive, $this->scope($request)),
         ]);
     }
 
@@ -160,14 +166,14 @@ class ReportController extends Controller
         [$from, $toExclusive] = $this->rangeFromRequest($request);
 
         return response()->json([
-            'resellers' => $this->reports->resellerBreakdown($from, $toExclusive, $this->scope($request)),
+            'resellers' => $this->breakdowns->resellerBreakdown($from, $toExclusive, $this->scope($request)),
         ]);
     }
 
     /** ADR-104 R15/R16 — sales by channel, plus the reseller-wallet API vs Bot split. */
     public function channelBreakdown(Request $request): JsonResponse
     {
-        return response()->json($this->withCompare($request, 'channelBreakdown', 'channelComparison'));
+        return response()->json($this->withCompare($request, $this->breakdowns->channelBreakdown(...), $this->breakdowns->channelComparison(...)));
     }
 
     public function deliveryByGame(Request $request): JsonResponse
@@ -175,7 +181,7 @@ class ReportController extends Controller
         [$from, $toExclusive] = $this->rangeFromRequest($request);
 
         return response()->json([
-            'games' => $this->reports->deliveryByGame($from, $toExclusive, $this->scope($request)),
+            'games' => $this->breakdowns->deliveryByGame($from, $toExclusive, $this->scope($request)),
         ]);
     }
 
@@ -187,8 +193,8 @@ class ReportController extends Controller
         $companyWide = $scope->isCompanyWide();
 
         return response()->json([
-            'bridge' => $companyWide ? $this->reports->accountingBridge($from, $toExclusive) : null,
-            'profit_bridge' => $companyWide ? $this->reports->profitBridge($from, $toExclusive) : null,
+            'bridge' => $companyWide ? $this->bridges->accountingBridge($from, $toExclusive) : null,
+            'profit_bridge' => $companyWide ? $this->bridges->profitBridge($from, $toExclusive) : null,
             'foreign_exchange' => $this->reports->foreignExchange($from, $toExclusive, $scope),
         ]);
     }
@@ -217,7 +223,7 @@ class ReportController extends Controller
 
     public function membershipBreakdown(Request $request): JsonResponse
     {
-        return response()->json($this->withCompare($request, 'membershipBreakdown', 'membershipComparison'));
+        return response()->json($this->withCompare($request, $this->breakdowns->membershipBreakdown(...), $this->breakdowns->membershipComparison(...)));
     }
 
     public function export(Request $request): JsonResponse|StreamedResponse|Response
@@ -233,7 +239,7 @@ class ReportController extends Controller
         $rangeLabel .= $scope->region ? ' · '.$scope->region->label() : '';
 
         // ADR-139 decision 24: the rebate is month-level, so it is a closing line, never in an order's row.
-        $rebates = $this->reports->resellerRebates($from, $toExclusive, $scope) ?: null;
+        $rebates = $this->breakdowns->resellerRebates($from, $toExclusive, $scope) ?: null;
 
         return $format === 'pdf'
             ? $this->exportPdf($rows, $rangeLabel, $affiliateLabel, $rebates)
@@ -241,18 +247,18 @@ class ReportController extends Controller
     }
 
     /**
-     * `ReportService::$fetch` over the request's range, plus its Compare
-     * block (`ReportService::$compare`) when `?compare=` asks for one.
+     * `$fetch` over the request's range, plus its Compare block (`$compare`)
+     * when `?compare=` asks for one.
      */
-    private function withCompare(Request $request, string $fetch, string $compare): array
+    private function withCompare(Request $request, \Closure $fetch, \Closure $compare): array
     {
         $request->validate(['compare' => ['nullable', 'in:previous,month_to_date']]);
         [$from, $toExclusive] = $this->rangeFromRequest($request);
         $scope = $this->scope($request);
-        $current = $this->reports->{$fetch}($from, $toExclusive, $scope);
+        $current = $fetch($from, $toExclusive, $scope);
 
         if ($request->filled('compare')) {
-            $current['compare'] = $this->reports->{$compare}(
+            $current['compare'] = $compare(
                 $current, $from, $toExclusive, $scope, $request->query('compare') === 'month_to_date',
             );
         }

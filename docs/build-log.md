@@ -5112,3 +5112,208 @@ Google Cloud `pekangame-clippers`: `youtube.readonly` added and logo v2.1 saved,
 
 Added in ms/id/en, each checked against the code: a Limited Use paragraph in section 3, "How we protect it" (HTTPS; platform tokens and bank details encrypted; password hashed), "Cookies and browser storage", and where to complain with YouTube data deleted within 7 days of a request. It takes effect only when released; the branding check is run again after that. Google's finding names no missing part, so a pass is not certain.
 
+**Released 2026-12-24 23:56 in #1192, no migration.** On production: `/campaigns` and the briefs of campaigns 16 and 13 answer 200 signed out, without a source URL. Google's branding check, run again after the release, passed.
+
+**2026-12-25, YouTube demo, part 1 (Y12, Y13).** Recorded on production with the founder's test clipper: Google sign-in, @pekangame connected through the full consent screen (client ID, unverified-app screen, "View your YouTube account"), a Short submitted to campaign 13 and accepted (clip 2, in review). Campaign 13 is closed again; its clip keeps counting. A first Google sign-in with a partner's email was refused, as S1 intends. Still open: the first view check (due from 12:30 MYT on 25 December), a short part 2 showing it, then Google's verification and YouTube's audit.
+
+
+## 2026-12-25 — PekanClip: how many clips wait, on the Review menu and the Dashboard (item 203)
+
+Nobody was told that a clip waited or was held (found in the 2026-12-24 rehearsal). The founder, who works mostly in the Admin Panel, asked for the count there too.
+
+- **Dashboard:** `clips_to_review`, an amber item in the status strip ("3 clips to review"), opens the queue.
+- **PekanClip panel:** the count beside Review, read on load, every minute, and right after a decision or a "send to review" made in that tab. Nothing shows at 0. It is the queue's own `meta.total`, so there is no new endpoint.
+- `Clip::awaitingReview()` is the one rule behind the queue and the Dashboard's count.
+
+Test first. Checked in Chromium on the E2E backend with three waiting clips: the strip's link, the menu open, collapsed and on a phone, and 3 becoming 2 after an approval. No email or WhatsApp is sent for a waiting clip.
+
+## 2026-12-25 — CI: a docs-only PR runs `docs-check` only, and `docs-check` stops failing on `main` (item 237, ADR-037 addendum)
+
+The founder asked whether a docs change needs the whole CI. 86 of the 231 PRs merged into `staging` since 1 December touched docs only, and each waited about 11 minutes or more for tests that read no docs.
+
+- **`changes` job:** reads the PR's files; when all are `docs/**`, `AGENTS.md` or `CLAUDE.md`, the nine test jobs are skipped by `if:`, which GitHub counts as passed. `docs-site/` is not docs: it is built and deployed. A push to `main` always runs everything.
+- **`docs-check` was red on every one of the last 20 `main` runs** (the eight opened failed on nothing else): it wanted PRD §14 to name the release that had just merged. The other time-based check, "on staging" labels, could fail the same way. Both are gone; the PRD may no longer hold either kind of line.
+- **`playwright` gates the deploy now:** 102 of the last 102 runs passed, in about 3 minutes, inside the backend tests' 11.
+- PRD §14's release paragraphs moved here, verbatim, below.
+
+**Latest release 2026-12-24 (`staging`→`main`, PR #1192, founder asked).** Merge `c7678bfa`; no migration. PekanClip, §16 item 203:
+- #1191: public campaign list and briefs on `/campaigns`; the Privacy Policy states protection, Google's Limited Use terms, and cookies. #1190: the Earnings "still counting" figure. #1189: the hero launch video.
+
+**Release before it, 2026-12-24 (PR #1188).** Merge `09905a32`; two migrations, new columns only (batch 120): PekanClip's YouTube build, closed to clippers (#1184, #1185), disclosure copy and "Ask to fix label" (#1186, #1187), the birth-date picker (#1181); docs #1180, #1182, #1183.
+
+**Release before it, 2026-12-24 (PR #1179).** Merge `959f3fac`; one migration (batch 119): PekanClip's two-step sign-up, FigCraft v2.1 bar, payout terms M1–M10 (#1175–#1178); docs #1174.
+
+**Release before it, 2026-12-24 (PR #1173).** Merge `728f5850`; one migration (batch 118): PekanClip's TikTok-first copy, connect seam and access check (#1166, #1167, #1169, #1170, #1172), item 234 cleanup (#1164), the seller optimizer stop message (#1165); docs #1168, #1171.
+
+**Release before it, 2026-12-23 (PR #1162).** Merge `9bd0958d`; three migrations (batch 117): the self-serve reseller sign-up, §16 item 234 (#1158–#1161); docs #1155–#1157.
+
+**Release before it, 2026-12-21 (PR #1154).** Merge `08698654`; one migration (batch 116): #1149 the supplier buffer per clock hour and "Alert emails", #1153 request context on log lines and the 90-day log, phpseclib 4.0.5 and jmespath 2.9.4; docs #1148, #1150–#1152.
+
+**Release before it, 2026-12-19 (PR #1147).** Merge `02d0e759`; no migration: #1146 Fiuu's notification currency `RM` read as MYR, the seller optimizer retries a passing panel 5xx on a read; docs #1145.
+
+**Release before it, 2026-12-19 (PR #1144).** Merge `378cb477`; one migration (`payment_handoffs.expires_at`, `payment_transaction_id` on orders and membership attempts, Fiuu's `tng_f` and `grab_f` rows, off; checked on prod). It shipped:
+- #1143: Fiuu Seamless PR A for Touch 'n Go and GrabPay, built and off ([ADR-022](./adr/ADR-022-multi-gateway-payment-strategy.md) 2026-12-19 addendum, item 232): our own hand-off script, form-encoded webhook with callback acknowledgement, the second-Paid alert, Middleware "Open payment page". Curlec still takes both wallets.
+- Docs: #1142 (the Fiuu addendum), #1141 (release record of #1140).
+
+Earlier: #1140 (2026-12-19, Plunk primary with Resend as the fallback, item 231; the dependency audit; MCP `query-reports` fix), #1135 (2026-12-18, the admin MCP server, ADR-155, item 230), #1132 (2026-12-18, the seller optimizer reads a SKU whose seller is gone, "Off at supplier" split), #1129 (2026-12-18, item 229, multi-region outside checkout), #1124 (2026-12-18, the home `<h1>` visually hidden, PayNow, QR Ph and GCash marks), #1119 (2026-12-17, a membership plan sold only where a method can pay it), #1116 (2026-12-17, SEO/GEO for the primary brand, `games.content_*` dropped), #1112 (2026-12-17, game content per locale, multi-region hardening), #1105 (2026-12-17, Reverb CSP, the last `*_sen` keys, Curlec settlement sync), #1100 (2026-12-17, ADR-154 PR 5 to 7b-3, shipped off), #1087 (2026-12-15, Curlec checkout URL as `text`), #1085 (2026-12-14, decision 15 and item 226 step 1), #1081 (2026-12-14, the multi-region money core, shipped off). Details and prod checks: `build-log.md`.
+
+## 2026-12-25 — Wallet guard, two package advisories, test memory (item 237)
+
+- **`ResellerWalletService::assertWithinLimits()`** threw a `LogicException` it never imported, so a call outside a transaction would have died with "class not found" instead of the guard's message. Both callers are inside a transaction, so no top-up was ever affected. Found by a Larastan trial; the test failed first.
+- **`openspout` 5.17.0** (high: a crafted XLSX exhausts memory; we read XLSX settlement files uploaded by an admin) and **`league/commonmark` 2.11.3** (medium). `composer audit` is clean.
+- **`es-toolkit` 1.53.1+** in the admin (high, under `recharts`). `npm audit` is clean there.
+- **Left open: `docs-site`'s `domutils` and `css-what`** (high and moderate: slow or crashing on deeply nested input), under `astro` → `svgo` 4.1.0, the newest `svgo`. They run only at build time on our own files. npm's only offer is an Astro downgrade by two majors, and forcing newer majors under `svgo` is untested by its authors. The weekly audit stays red for `docs-site` until `svgo` updates.
+- **`phpunit.xml` memory 512M → 1G:** the full suite no longer fitted locally, on unchanged `staging` too. It passes with 1G.
+
+## 2026-12-25 — Refactor plan accepted; backlog and vault tidied (item 237)
+
+- ADR-157 and item 237 accepted. Their docs-only PR (#1197) was the first to skip the test jobs: mergeable in about a minute.
+- PRD §16: 230 and 234 closed; 218 and 231 moved to the founder's actions, where their open points are; 220, 232 and 235 moved to a new group W, because group A said "buildable now" and nothing can be built until Curlec, Fiuu and CHIP answer.
+- The vault no longer copies the latest release number; it says how to read it from git.
+
+## 2026-12-25 — The file size cap in CI (item 237, step 0.5)
+
+`scripts/check-file-size.mjs`: 500 lines of code a file, comments and blank lines not counted. The 15 files over it are listed with today's size, which may only fall. It runs inside `theme-preset-drift`, which the ruleset already requires, so no GitHub setting changed.
+
+## 2026-12-25 — Larastan in CI (item 237, step 0.6)
+
+Level 1, no baseline, nothing ignored; dev-only (the deploy installs `--no-dev`), a step in `backend-tests` before the suite, about 5 seconds. It found the wallet guard's missing import (fixed in #1196). The other findings were the checker's blind spots, not defects: it does not read `casts()` methods by default, so an enum looked like a string and the rest of `ClipCreditService`'s check looked unreachable (`parseModelCastsMethod` on); and four columns made in migration loops are declared with `@property` on their models.
+
+## 2026-12-25 — Browser tests before the split (item 237, step 0.7, ADR-023 Trigger C)
+
+`admin-refactor-smoke.spec` opens the seven admin pages to be split, with their main dialogs. `storefront-voucher.spec` pays with a voucher: the total on the button is the total charged, and the credit is spent after payment.
+
+**Found:** for the moment between applying a voucher and the server's quote (a 150 ms wait plus the request), the review modal shows the package price less the voucher, without the transaction fee, and Confirm & Pay can be pressed. The charge itself is always right. Fixed next (below), on the founder's word.
+
+## 2026-12-25 — Checkout: the pay button waits for the real total
+
+- Until the server's quote lands, the button reads "Calculating total…" and is locked, and Total shows "…". It never again names an amount without the transaction fee.
+- A quote that fails opens the button without an amount ("Confirm & Pay"), Total reads "RM5.00 + fee", and a line says the payment page shows the exact amount. Nobody is stuck.
+- The joki form never told the modal that a quote had failed, so it would have stayed locked. `previewFailed` is now a required prop: a form that forgets it does not compile.
+- `ReviewFooter` split out of `ReviewModal`, which was over the size cap (569 → 559).
+
+Test first (`storefront-voucher.spec`: held quote, failed quote). The browser suite passes; the three states seen at 390 px. No API change: the amount charged was always the server's own.
+
+## 2026-12-25 — Admin: one RM formatter for the identical copies (item 237, step 1.1)
+
+29 copies became two functions in `admin/src/lib/money.ts`: `formatRm` ("RM 1234.50", 27 copies) and `formatRmGrouped` ("RM 1,234.50", 2 copies). No screen changes. The third grouped copy, `components/reports/format.ts`, waits for the December close (ADR-157 decision 10).
+
+Left as they are, because their output differs: the ones that bracket negatives, print "—" or "unknown" for an empty value, leave out the space after RM, or follow the browser's language (Customer Analytics). Making those look alike is step 1.4, the founder's choice.
+
+## 2026-12-25 — Admin: one dialog frame (item 237, step 1.2)
+
+78 of the 85 dialogs use `components/common/Modal.tsx`: open, onClose, title, size, an optional footer, and `hideClose` for the ones that never had an X. `affiliates/page.tsx` drops under the size cap.
+
+Seven still build their own frame: the four in `middleware/suppliers` and `middleware/payment-gateways` whose form holds the header and footer, `ResellerStatusCell` (its X has another size, so moving it is a visible change: step 1.4), and two accounting dialogs that wait for the December close (ADR-157 decision 10).
+
+## 2026-12-25 — Admin: unused code (item 237, step 1.3)
+
+Knip (run once, not installed) found no unused file and no unused package in the admin. Deleted: `extraFieldLabel` and `JOKI_NOTICE`, used nowhere. Four names used only inside their own file are no longer exported; one is `listSupplierProducts`, which returns page 1 only, so a screen can now reach only the version that reads every page.
+
+Kept on purpose: the unused parts of `components/ui` (a kit, copied to the portal), `lib/phone.ts` (a copy of the storefront's), and exported types used in their own file. Two more unused functions, in `lib/budget-envelopes.ts` and `components/reports/format.ts`, go with step 1.1b after the December close.
+
+## 2026-12-25 — Admin: charge and supplier amounts, the accounting dialogs (item 237, step 1.1b)
+
+- `formatCharge` (SGD, PHP, MYR, in minor units) replaces two copies; `formatSupplierAmount` and `formatSupplierNumber` (whole units, IDR without decimals) replace five. They stay apart on purpose: mixing them is wrong by 100 times.
+- The two accounting dialogs use `Modal`, so 80 of 85 do. The Reports RM formatter is the shared one. `formatRm` in `lib/budget-envelopes.ts` and `formatDate` in `components/reports/format.ts`, used nowhere, are deleted.
+- This was first held for the December close, then released from it by the founder: ADR-157's addendum of today.
+
+Compared before and after in Chromium on `FinancialScenarioSeeder` data (2,431 orders, 176 settlements), with an SGD, a PHP and a mismatched RM charge, a voided transfer and balance readings added: Settlements, Supplier Funding, Balance, Reports, both dashboards, Payment Methods and the two dialogs. Every figure is the same.
+
+## 2026-12-25 — Admin: one look for ringgit (item 237, step 1.4)
+
+The founder chose "RM 1,234.50" for the whole admin: a thousands separator and a space after RM. This is a visible change, unlike the steps before it. `formatRm` in `admin/src/lib/money.ts` now prints it, takes an empty value as "—", and replaces `formatRmGrouped` and the copies that differed (Customer Analytics, Product Manager, Affiliates, membership tiers, CS assistant spend and others).
+
+- Brackets for negatives stay where they were (`rmAccounting`); no accounting or Reports figure changes look before the December close (ADR-157 addendum). Two spots there still differ: step 1.4b.
+- Left alone: amounts inside input boxes, campaign deal labels ("RM500 + 2%"), fixed sentences ("at least RM0.01"), "unknown" for a missing supplier cost, and the minus sign before RM in Campaigns and Seller Optimizer.
+- The membership tier warning showed its break-even rounded to a whole ringgit; it now shows sen like the figures beside it.
+
+## 2026-12-25 — Admin: the Orders page in four files (item 237, step 2.1)
+
+`admin/orders/page.tsx` goes from 951 lines of code to 143 and leaves the size list. It loads the data, listens for pushes and picks list or detail; `OrderFilters`, `OrdersTable` and `OrderDetailView` in `components/orders` hold the rest. The code was moved, not rewritten. `useOrderDetail` sits beside its view but is called by the page, because its state must outlive the view.
+
+Compared before and after in Chromium on scenario data, 63 steps: every filter, paging, columns, deep links, search, the dialogs, and the header buttons for combo, wallet, voucher, refunded, delivered, pending and manual-supplier orders (order state stubbed in the browser). The HTML and the API requests are the same.
+
+Found on the way, not fixed here (ADR-157 decision 4): the combo retry's message and override reason are not cleared when another order is opened, and the old reason is sent with the next order's retry.
+
+## 2026-12-25 — Admin: a combo retry's reason stays with its order
+
+The override reason typed for one combo order, and its "retry queued" message, stayed when another order was opened, and the reason was sent with that order's retry. `openOrder` now clears both. No money was affected: the reason is a note on the delivery log and passes one "not empty" check. Test first, in `admin-resend-delivery.spec`.
+
+## 2026-12-25 — Admin: Affiliates and Resellers share their pieces (item 237, step 2.2)
+
+- `components/common/ConfirmModal.tsx` (new): a question with Cancel and one action. It replaces 12 written-out copies on Affiliates, Resellers, Suppliers, Middleware Suppliers and Backups.
+- The five tables on Affiliates and Resellers use the existing `CardTable`, which gains an optional `className` and an optional `empty`.
+- `resellers/page.tsx` leaves the size list. `guard` stays written out in both pages: two copies, and Suppliers' behaves differently (ADR-157 decision 5).
+
+Compared before and after in Chromium, 97 screenshots at desktop and phone width with every one of the 12 dialogs opened: same text, same requests, same picture (the sidebar was caught mid-animation in two).
+
+## 2026-12-25 — Admin: the Games page under the size cap (item 237, step 2.3)
+
+`admin/games/page.tsx` goes from 685 lines of code to 457 and leaves the size list. The package table with its three in-row editors is `components/games/PackagesTable.tsx`, the combo warning is `DeactivateCascadeDialog.tsx`; the page keeps the data and every action. The code was moved, not rewritten.
+
+Compared before and after in Chromium over 45 steps on a throwaway database, with real saves (markup, denomination, catalog code, on/off), refused saves and combo rows added by a stub: same requests, same HTML, same notices.
+
+## 2026-12-25 — Admin: the Vouchers page under the size cap (item 237, step 2.4)
+
+`admin/vouchers/page.tsx` leaves the size list. One voucher's screen is `components/vouchers/VoucherDetailView.tsx`; the page keeps the list, the data, the dialogs and every action, including who may revoke or refund. The code was moved, not rewritten.
+
+Compared before and after in Chromium over 26 steps on a throwaway database: a real merge, stubbed revoke and cash refund (accepted and refused), and a voucher with every optional section filled, then empty. Same requests, HTML and notices, apart from the random code of the merged voucher.
+
+## 2026-12-25 — Admin: a voucher that won't open says why
+
+Pressing View on the Vouchers list did nothing visible when the server refused: the message was only drawn on the detail screen, which never opened. The list now shows it, and going back from a voucher clears it. Found while splitting the page (item 237, step 2.4); the check is in `admin-issue-voucher.spec.ts`.
+
+## 2026-12-25 — CI keeps the composer packages
+
+GitHub answered 429 to a composer download and failed `backend-tests` on #1207 and #1215 before any test ran. The four PHP jobs now share `.github/actions/backend-setup`, which caches the package archives per lockfile. A PR can only read caches from itself, its base branch or `main`, and CI does not run on `staging`, so `composer-cache.yml` fills the cache on each push there. A PR that changes `composer.lock` still downloads what is new.
+
+## 2026-12-25 — Admin: Product Manager under the size cap (item 237, step 2.5)
+
+`middleware/product-manager/page.tsx` leaves the size list: the Checkout Input form is `components/middleware/CheckoutInputEditor.tsx`, moved and not rewritten. No admin page is over the cap any more.
+
+Compared before and after in Chromium over 25 steps with a stubbed supplier catalog: same requests (every saved rule included), HTML and notices.
+
+## 2026-12-25 — Admin: Product Manager's link button and save messages
+
+Three old defects found while splitting the page (item 237, step 2.5):
+
+- "Link to Game" / "Change Game" inside a group opened nothing until the admin went back: the dialog was only drawn on the list.
+- A refused Checkout Input save said nothing, so it looked saved. It now shows the server's reason.
+- A good save said "Checkout input updated" twice.
+
+The check is a stubbed step in `admin-refactor-smoke.spec.ts`, sharing its login.
+
+## 2026-12-26 — Backend: the API routes by area (item 237, step 3.1)
+
+`routes/api.php` (859 lines of code) keeps login, health, webhooks and the Reseller API. The rest moved, not rewritten: `routes/api/storefront.php`, `routes/api/partners.php`, and eight files in `routes/api/admin/` that load inside the same `auth:sanctum` + `admin.session` group. It leaves the size list.
+
+Grouping by area changes the order routes are registered in, and the first match wins, so an equal `route:list` (sorted by path) was not proof enough. Compared before and after: all 640 routes the same (method, path, action, name, middleware, constraints), and of the 310 pairs that one request could match, none changed order. The Reseller API spec exports the same, and `route:cache` works.
+
+## 2026-12-26 — Backend: service providers by area (item 237, step 3.2)
+
+`AppServiceProvider` was under the cap but held six subjects in one 400-line method. Suppliers, payments, player validation and the named rate limiters each have a provider now (`bootstrap/providers.php`); it keeps the listeners, observers, gates and the bindings with no area of their own. Two comments that sat above the wrong code went back to theirs (the manual supplier, the OTP limiter).
+
+Compared the booted application before and after as `local`, `e2e` and `production`: every container binding with its code, scoped instance, tag, rate limiter, gate and event listener (in order) is identical.
+
+## 2026-12-26 — Portal: the API client by screen (item 237, step 3.3)
+
+`reseller/src/lib/portal.ts` (531 lines of code) keeps the account, orders, earnings and withdrawals. The Storefront screen, Domains and Reports each have their own file (`portal-storefront.ts`, `portal-domains.ts`, `portal-reports.ts`), and the pages import from it directly. Every line moved unchanged; only imports differ. Type check, lint, tests and build pass. It leaves the size list.
+
+## 2026-12-26 — Backend: ReportService by responsibility (item 237, step 3.4)
+
+The founder agreed that `ReportService` need not wait for the December close (ADR-157 2026-12-26 addendum). It was 929 lines of code; it is 288 and leaves the size list.
+
+- `ReportQuery`: which orders are sales and which ledger rows are profit. Everything below reads through it. The profit filter, written out twice before, is one method.
+- `ReportBreakdowns` (day, game, product, payment method, partner, channel, membership), `ReportBridges` (to the accounts), `CampaignReport` (the KOL scorecard), `ReportComparison` (the Compare block).
+- `ReportService` keeps date ranges, the summary, trend, order status, compensation and the export. Method names did not change; callers use the class that holds the method, with no pass-through left behind.
+
+**Proof:** the old and the new classes ran side by side on production inside one read-only transaction: every report, for all time, September to December and one single day, by company, region and affiliate. 1,507 results over 2,554 orders and 16 campaigns, none different. The same on the local database (1,329). No test assertion changed except the class it calls.
+
+## 2026-12-26 — Backend: the Transaction Register by source (item 237, step 3.5)
+
+`TransactionRegisterService` (540 lines of code) keeps the merge, sort, filter and paging. The rows moved to `Accounting/Register/`: `OrderRows`, `SupplierRows`, `CustomerRows`, `PartnerRows`. It leaves the size list. The founder agreed it need not wait for the December close (ADR-157 2026-12-26 second addendum).
+
+Two repeats became one: the query for an order's realised profit (`OrderRows`), and the empty columns each row type spelled out (`RegisterRow::of()`; a source now names only the columns it fills).
+
+**Proof:** old and new side by side on production in one read-only transaction: all time, September to December by month, and every single day, as rows and as the accountant's CSV. 385 checks over 2,708 rows, none different; 382 on the local database, none different. Production has no reseller manual credit, account closure or rebate row, so those four types rest on the local data (manual credit) and the existing tests, which did not change.

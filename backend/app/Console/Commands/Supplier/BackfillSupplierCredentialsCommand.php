@@ -9,7 +9,7 @@ use Illuminate\Console\Command;
 
 /**
  * ADR-046 decision 2/13 — one-time step run before the
- * AppServiceProvider cutover ships: copies the fields
+ * SupplierServiceProvider cutover ships: copies the fields
  * GamevionAdapter/DigiflazzAdapter actually need out of
  * config('services.<slug>') (i.e. .env) into that Supplier row's
  * api_config, so the cutover doesn't break a supplier whose row

@@ -80,17 +80,6 @@ export const CUSTOMER_NO_SEPARATOR_OPTIONS = [
   { value: "pipe", label: "Pipe ( | )" },
 ];
 
-export function extraFieldLabel(extraField: "server_id" | "zone_id" | null | undefined): string {
-  switch (extraField) {
-    case "server_id":
-      return "UID + Server ID";
-    case "zone_id":
-      return "UID + Zone ID";
-    default:
-      return "UID only";
-  }
-}
-
 export interface Game {
   id: number;
   name: string;

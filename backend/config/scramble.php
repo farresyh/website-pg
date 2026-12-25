@@ -20,7 +20,7 @@ return [
      * Override with `servers`, or use Scramble::registerApi() for separate bases.
      */
     // ADR-074 decision 3: scoped to the Reseller API channel only — the
-    // rest of routes/api.php (admin, storefront, middleware) is a
+    // rest of the API routes (admin, storefront, middleware) is a
     // private internal API and must never be auto-documented here.
     'api_path' => [
         'include' => 'api/reseller',

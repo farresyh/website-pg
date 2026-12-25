@@ -116,13 +116,14 @@ banner). This file covers the whole repo.
    When `build-log.md` grows long, move its oldest entries verbatim to
    `build-log-archive.md` and update both headers and every pointer to them.
    `node scripts/check-docs.mjs` checks the mechanical rules (ADR index rows,
-   Standing words, Last addendum dates, links, PRD §16 Details, an "on staging" label on a PR older than the latest release, §14's
-   latest release against `origin/main`, every class name cited in the AGENTS files and
+   Standing words, Last addendum dates, links, PRD §16 Details, no release
+   history or "on staging" label in the PRD (git holds both), every class name cited in the AGENTS files and
    `foundation-security.md` still existing, every payment gateway named in
    `backend/AGENTS.md`); CI runs it as `docs-check`. It cannot check meaning:
    a docs audit still reads the content against code and prod.
 8. **Commit** (granular), **push**, **open a PR into `staging`**. CI green is
-   the only merge gate. When CI fails, read the actual PR page
+   the only merge gate. A PR that touches only `docs/`, `AGENTS.md` or
+   `CLAUDE.md` runs `docs-check` alone; the other jobs show as skipped. When CI fails, read the actual PR page
    (`gh pr view <n> --json mergeable,statusCheckRollup`) before theorizing —
    a "CI problem" has been a plain merge conflict before. For stacked PRs,
    retarget every downstream PR to its final base *before* merging a parent
@@ -134,7 +135,7 @@ banner). This file covers the whole repo.
   status, `git fetch` and diff `origin/main..origin/staging`. Local branch refs
   go stale silently, and a doc or memory "LIVE PROD" label can be wrong.
 - A push to `main` auto-deploys the backend (CI `deploy` job → Forge hook,
-  gated on every CI job except `playwright` and `docs-check`, ADR-066); the four frontends auto-deploy from `main`
+  gated on every CI job except `docs-check`, ADR-066, ADR-037 2026-12-25 addendum); the four frontends auto-deploy from `main`
   on Vercel. A `staging`→`main` release happens only when the founder asks.
 - A fix merged to `staging` is **not** live. If a bug was patched in prod data
   but its code fix is still staging-only, the bug can recur — say so plainly
@@ -194,9 +195,13 @@ banner). This file covers the whole repo.
   files or tests to the repo root.
 - Always read a file before editing it. Never commit secrets, credentials,
   or `.env` files.
-- Keep files under ~500 lines where reasonable. Validate input at system
-  boundaries (a FormRequest for every mutating backend route; Zod/equivalent
-  at the frontend's API boundary).
+- **Refactor rules (ADR-157):** a refactor PR changes no behaviour and carries
+  no feature; the third copy of the same code becomes one shared piece; before
+  adding a feature to a file over the size cap (500 lines of code, comments
+  not counted, `scripts/check-file-size.mjs` in CI), split the part you touch.
+  A rule that matters gets a CI check; without one it is only guidance.
+- Validate input at system boundaries (a FormRequest for every mutating
+  backend route; Zod/equivalent at the frontend's API boundary).
 
 ## Branch Workflow (ADR-037)
 
@@ -247,6 +252,7 @@ banner). This file covers the whole repo.
 cd backend && docker compose up -d redis  # Horizon needs Redis (ADR-048)
 cd backend && composer run dev            # serve + horizon + reverb + pulse + pail + vite
 cd backend && php artisan test            # fast suite (sqlite, no Docker)
+cd backend && vendor/bin/phpstan analyse --memory-limit=2G  # type check (ADR-157), 5 s
 cd backend && docker compose up -d && php artisan test -c phpunit.concurrency.xml  # locking proofs, real MySQL
 
 # Frontends (each its own dev server)

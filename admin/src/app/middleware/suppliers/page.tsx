@@ -15,17 +15,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Tag } from "@/components/ui/tag";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogTitle,
-  DialogContent,
-  DialogFooter,
-} from "@/components/ui/dialog";
+import ConfirmModal from "@/components/common/ConfirmModal";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
 import { ApiError } from "@/lib/api-client";
@@ -369,100 +359,59 @@ export default function SuppliersPage() {
       {/* ADR-046 decision 5: activating is a real, immediate action —
           the next scheduled sync/price-sync run picks this supplier up
           automatically (ADR-031 decision 4). */}
-      <Dialog open={activateConfirmTarget !== null} onOpenChange={(e) => !e.value && setActivateConfirmTarget(null)}>
-        <DialogPortal>
-          <DialogBackdrop />
-          <DialogPositioner>
-            <DialogPopup className="w-full max-w-md">
-              <DialogHeader>
-                <DialogTitle>Activate {activateConfirmTarget?.name}?</DialogTitle>
-              </DialogHeader>
-              <DialogContent>
-                <p className="text-sm text-ink-muted">
-                  This supplier will be included in the next scheduled price sync — make sure its credentials are
-                  correct first (Edit → Refresh Balance to verify).
-                </p>
-                {activateConfirmTarget?.is_api_backed && (
-                  <p className="mt-2 text-sm text-ink-muted">
-                    Its packages stay off. After the next sync, use Manage Packages → Reactivate to put them back on sale.
-                  </p>
-                )}
-              </DialogContent>
-              <DialogFooter>
-                <Button variant="outlined" onClick={() => setActivateConfirmTarget(null)}>
-                  Cancel
-                </Button>
-                <Button disabled={busySlug === activateConfirmTarget?.slug} onClick={() => activateConfirmTarget && handleToggleActive(activateConfirmTarget)}>
-                  Activate
-                </Button>
-              </DialogFooter>
-            </DialogPopup>
-          </DialogPositioner>
-        </DialogPortal>
-      </Dialog>
+      <ConfirmModal
+        open={activateConfirmTarget !== null}
+        onClose={() => setActivateConfirmTarget(null)}
+        title={<>Activate {activateConfirmTarget?.name}?</>}
+        confirmLabel="Activate"
+        disabled={busySlug === activateConfirmTarget?.slug}
+        onConfirm={() => activateConfirmTarget && handleToggleActive(activateConfirmTarget)}
+      >
+        <p className="text-sm text-ink-muted">
+          This supplier will be included in the next scheduled price sync — make sure its credentials are
+          correct first (Edit → Refresh Balance to verify).
+        </p>
+        {activateConfirmTarget?.is_api_backed && (
+          <p className="mt-2 text-sm text-ink-muted">
+            Its packages stay off. After the next sync, use Manage Packages → Reactivate to put them back on sale.
+          </p>
+        )}
+      </ConfirmModal>
 
       {/* ADR-138 decision 20: switching a supplier off takes its packages and combos off sale. */}
-      <Dialog open={deactivateConfirmTarget !== null} onOpenChange={(e) => !e.value && setDeactivateConfirmTarget(null)}>
-        <DialogPortal>
-          <DialogBackdrop />
-          <DialogPositioner>
-            <DialogPopup className="w-full max-w-md">
-              <DialogHeader>
-                <DialogTitle>Deactivate {deactivateConfirmTarget?.name}?</DialogTitle>
-              </DialogHeader>
-              <DialogContent>
-                <p className="text-sm text-ink-muted">
-                  On sale now, and going off: {deactivateConfirmTarget?.on_sale.packages} package(s),{" "}
-                  {deactivateConfirmTarget?.on_sale.combos} combo(s).
-                </p>
-                <p className="mt-2 text-sm text-ink-muted">
-                  {deactivateConfirmTarget?.is_api_backed
-                    ? "Activating it again restores nothing: after the next sync, use Manage Packages → Reactivate."
-                    : "They come back when you activate it again."}
-                </p>
-              </DialogContent>
-              <DialogFooter>
-                <Button variant="outlined" onClick={() => setDeactivateConfirmTarget(null)}>
-                  Cancel
-                </Button>
-                <Button
-                  severity="danger"
-                  disabled={busySlug === deactivateConfirmTarget?.slug}
-                  onClick={() => deactivateConfirmTarget && handleToggleActive(deactivateConfirmTarget)}
-                >
-                  Deactivate
-                </Button>
-              </DialogFooter>
-            </DialogPopup>
-          </DialogPositioner>
-        </DialogPortal>
-      </Dialog>
+      <ConfirmModal
+        open={deactivateConfirmTarget !== null}
+        onClose={() => setDeactivateConfirmTarget(null)}
+        title={<>Deactivate {deactivateConfirmTarget?.name}?</>}
+        confirmLabel="Deactivate"
+        danger
+        disabled={busySlug === deactivateConfirmTarget?.slug}
+        onConfirm={() => deactivateConfirmTarget && handleToggleActive(deactivateConfirmTarget)}
+      >
+        <p className="text-sm text-ink-muted">
+          On sale now, and going off: {deactivateConfirmTarget?.on_sale.packages} package(s),{" "}
+          {deactivateConfirmTarget?.on_sale.combos} combo(s).
+        </p>
+        <p className="mt-2 text-sm text-ink-muted">
+          {deactivateConfirmTarget?.is_api_backed
+            ? "Activating it again restores nothing: after the next sync, use Manage Packages → Reactivate."
+            : "They come back when you activate it again."}
+        </p>
+      </ConfirmModal>
 
-      <Dialog open={deleteConfirmTarget !== null} onOpenChange={(e) => !e.value && setDeleteConfirmTarget(null)}>
-        <DialogPortal>
-          <DialogBackdrop />
-          <DialogPositioner>
-            <DialogPopup className="w-full max-w-md">
-              <DialogHeader>
-                <DialogTitle>Delete {deleteConfirmTarget?.name}?</DialogTitle>
-              </DialogHeader>
-              <DialogContent>
-                <p className="text-sm text-ink-muted">
-                  Permanently removes this supplier row. This cannot be undone.
-                </p>
-              </DialogContent>
-              <DialogFooter>
-                <Button variant="outlined" onClick={() => setDeleteConfirmTarget(null)}>
-                  Cancel
-                </Button>
-                <Button severity="danger" disabled={busySlug === deleteConfirmTarget?.slug} onClick={handleDelete}>
-                  Delete
-                </Button>
-              </DialogFooter>
-            </DialogPopup>
-          </DialogPositioner>
-        </DialogPortal>
-      </Dialog>
+      <ConfirmModal
+        open={deleteConfirmTarget !== null}
+        onClose={() => setDeleteConfirmTarget(null)}
+        title={<>Delete {deleteConfirmTarget?.name}?</>}
+        confirmLabel="Delete"
+        danger
+        disabled={busySlug === deleteConfirmTarget?.slug}
+        onConfirm={handleDelete}
+      >
+        <p className="text-sm text-ink-muted">
+          Permanently removes this supplier row. This cannot be undone.
+        </p>
+      </ConfirmModal>
     </div>
   );
 }

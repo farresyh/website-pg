@@ -6,16 +6,7 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
+import Modal from "@/components/common/Modal";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { notify } from "@/components/ui/toast";
@@ -127,31 +118,19 @@ export default function EvalCasesPanel() {
 
       <EvalCaseModal editing={editing} onClose={() => setEditing(null)} onSubmit={save} />
 
-      <Dialog open={importing} onOpenChange={(e) => { if (!e.value) setImporting(false); }}>
-        <DialogPortal>
-          <DialogBackdrop />
-          <DialogPositioner>
-            <DialogPopup className="w-full max-w-2xl">
-              <DialogHeader>
-                <DialogTitle>Import test cases</DialogTitle>
-              </DialogHeader>
-              <DialogContent>
-                <p className="mb-3 text-sm text-ink-muted">Paste a JSON array. Each case: title, kind, messages, expected_action, and optionally expected_reason, order_facts, must_not_contain, notes.</p>
-                {importError && <p className="mb-3 rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{importError}</p>}
-                <Textarea value={json} onChange={(e) => setJson(e.target.value)} rows={12} className="font-mono text-xs" aria-label="Cases JSON" />
-                <div className="mt-4 flex justify-end gap-3">
-                  <Button variant="outlined" onClick={() => setImporting(false)}>
-                    Cancel
-                  </Button>
-                  <Button onClick={runImport} disabled={!json.trim()}>
-                    Import
-                  </Button>
-                </div>
-              </DialogContent>
-            </DialogPopup>
-          </DialogPositioner>
-        </DialogPortal>
-      </Dialog>
+      <Modal open={importing} onClose={() => setImporting(false)} title="Import test cases" size="2xl" hideClose>
+        <p className="mb-3 text-sm text-ink-muted">Paste a JSON array. Each case: title, kind, messages, expected_action, and optionally expected_reason, order_facts, must_not_contain, notes.</p>
+        {importError && <p className="mb-3 rounded-lg bg-danger-surface px-3 py-2 text-sm text-danger-ink">{importError}</p>}
+        <Textarea value={json} onChange={(e) => setJson(e.target.value)} rows={12} className="font-mono text-xs" aria-label="Cases JSON" />
+        <div className="mt-4 flex justify-end gap-3">
+          <Button variant="outlined" onClick={() => setImporting(false)}>
+            Cancel
+          </Button>
+          <Button onClick={runImport} disabled={!json.trim()}>
+            Import
+          </Button>
+        </div>
+      </Modal>
     </div>
   );
 }

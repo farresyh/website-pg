@@ -34,12 +34,12 @@ import { ApiError } from "@/lib/api-client";
 import {
   getMembershipDetail,
   formatMemberQuota,
-  formatMemberRm,
   formatMemberDate,
   type MembershipDetail,
   type MemberCheckoutAttemptStatus,
   type MemberReminderStatus,
 } from "@/lib/membership";
+import { formatRm } from "@/lib/money";
 
 const attemptSeverity: Record<MemberCheckoutAttemptStatus, "success" | "info" | "danger" | "secondary"> = {
   paid: "success",
@@ -194,7 +194,7 @@ export default function MemberDetailPage() {
                         <DataTableRow key={f.id}>
                           <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{formatMemberDate(f.date)}</DataTableCell>
                           <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{f.plan_name ?? "—"}</DataTableCell>
-                          <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-ink">{formatMemberRm(f.amount_sen)}</DataTableCell>
+                          <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-ink">{formatRm(f.amount_sen)}</DataTableCell>
                           <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{f.source}</DataTableCell>
                           <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{f.reason ?? "—"}</DataTableCell>
                           <DataTableCell className="px-5 py-4 text-theme-sm text-ink-subtle">{f.ledger_entry_id ?? "—"}</DataTableCell>
@@ -247,8 +247,8 @@ export default function MemberDetailPage() {
                           <DataTableCell className="px-5 py-4 text-theme-sm">
                             <Tag severity={attemptSeverity[a.status]}>{a.status}</Tag>
                           </DataTableCell>
-                          <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{formatMemberRm(a.fee_sen)}</DataTableCell>
-                          <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{formatMemberRm(a.total_charged_sen)}</DataTableCell>
+                          <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{formatRm(a.fee_sen)}</DataTableCell>
+                          <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{formatRm(a.total_charged_sen)}</DataTableCell>
                           <DataTableCell className="px-5 py-4 text-theme-sm text-ink-muted">{a.channel_code}</DataTableCell>
                         </DataTableRow>
                       );
@@ -325,8 +325,8 @@ export default function MemberDetailPage() {
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <StatCard label="Member-priced orders">{orders_summary.count}</StatCard>
-          <StatCard label="Total spent">{formatMemberRm(orders_summary.total_spent_sen)}</StatCard>
-          <StatCard label="Margin given up">{formatMemberRm(orders_summary.margin_forgone_sen)}</StatCard>
+          <StatCard label="Total spent">{formatRm(orders_summary.total_spent_sen)}</StatCard>
+          <StatCard label="Margin given up">{formatRm(orders_summary.margin_forgone_sen)}</StatCard>
         </div>
       </section>
     </div>

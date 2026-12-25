@@ -32,7 +32,7 @@ use Illuminate\Validation\ValidationException;
  * ADR-046 — Supplier Management, trimmed to SUPP-1/CRUD/SUPP-5 (SUPP-2/3/4
  * are deliberately not built here; Product Manager already covers
  * catalog browse/add/search — see ADR-046's Context). Super Admin only,
- * per routes/api.php's own "supplier config, per PRD §3" convention.
+ * per routes/api/admin/middleware.php's own "supplier config, per PRD §3" convention.
  */
 class SupplierController extends Controller
 {

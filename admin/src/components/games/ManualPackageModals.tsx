@@ -1,19 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { SimpleSelect } from "@/components/ui/select";
@@ -26,6 +14,7 @@ import {
   getPackagePriceHistory,
   listManualSuppliers,
 } from "@/lib/games";
+import { formatRm } from "@/lib/money";
 
 /** "40.00" → 4000 sen; null when not a positive amount. */
 function rmToSen(value: string): number | null {
@@ -33,28 +22,11 @@ function rmToSen(value: string): number | null {
   return Number.isFinite(amount) && amount > 0 ? Math.round(amount * 100) : null;
 }
 
-const rm = (sen: number) => `RM ${(sen / 100).toFixed(2)}`;
-
 function Shell({ open, title, onClose, children }: { open: boolean; title: string; onClose: () => void; children: React.ReactNode }) {
   return (
-    <Dialog open={open} onOpenChange={(e) => { if (!e.value) onClose(); }}>
-      <DialogPortal>
-        <DialogBackdrop />
-        <DialogPositioner>
-          <DialogPopup className="w-full max-w-lg">
-            <DialogHeader>
-              <DialogTitle>{title}</DialogTitle>
-              <DialogHeaderActions>
-                <DialogClose aria-label="Close">
-                  <CloseIcon className="h-5 w-5" />
-                </DialogClose>
-              </DialogHeaderActions>
-            </DialogHeader>
-            <DialogContent>{open && children}</DialogContent>
-          </DialogPopup>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+    <Modal open={open} onClose={onClose} title={title} size="lg">
+      {open && children}
+    </Modal>
   );
 }
 
@@ -133,7 +105,7 @@ function CreateFields({ onClose, onSubmit }: { onClose: () => void; onSubmit: (v
         </div>
       </div>
       <p className="text-sm text-ink-muted">
-        Selling price: <span className="font-medium text-ink">{sellingSen !== null ? rm(sellingSen) : "—"}</span>
+        Selling price: <span className="font-medium text-ink">{sellingSen !== null ? formatRm(sellingSen) : "—"}</span>
       </p>
       <div className="flex justify-end gap-3 pt-2">
         <Button type="button" variant="outlined" onClick={onClose} disabled={submitting}>Cancel</Button>
@@ -196,8 +168,8 @@ function CostFields({ pkg, onClose, onSubmit }: { pkg: GamePackage; onClose: () 
         <ul className="space-y-1.5 text-sm text-ink-muted">
           {history?.map((h) => (
             <li key={h.id}>
-              {new Date(h.created_at).toLocaleString()} — cost {rm(h.old_cost_price)} → {rm(h.new_cost_price)}, price{" "}
-              {rm(h.old_standard_selling_price)} → {rm(h.new_standard_selling_price)} ·{" "}
+              {new Date(h.created_at).toLocaleString()} — cost {formatRm(h.old_cost_price)} → {formatRm(h.new_cost_price)}, price{" "}
+              {formatRm(h.old_standard_selling_price)} → {formatRm(h.new_standard_selling_price)} ·{" "}
               {h.admin_user?.name ?? (h.price_sync_run_id ? "Price Sync" : "—")}
             </li>
           ))}

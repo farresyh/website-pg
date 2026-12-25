@@ -2,7 +2,7 @@ import { apiFetch } from "@/lib/api-client";
 
 /**
  * ADR-087 — the LLM Report Assistant. `super_admin`-only
- * (backend/routes/api.php: `admin.role:super_admin` on
+ * (backend/routes/api/admin/reports.php: `admin.role:super_admin` on
  * `/api/reports/assistant/ask`). `history` is sent back on every call —
  * decision 7 keeps chat state session-scoped only, never persisted
  * server-side, so this client is the sole holder of the conversation

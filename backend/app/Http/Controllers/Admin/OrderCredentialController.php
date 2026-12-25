@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * ADR-124 decisions 5 and 6: a super_admin reveals or replaces one secret
- * field of a customer's game login, behind MFA step-up (routes/api.php,
+ * field of a customer's game login, behind MFA step-up (routes/api/admin/orders.php,
  * pinned in AdminMfaStepUpTest). Every call that succeeds writes a
  * `credential_reveals` row first, so no value leaves without its audit
  * row. Sandbox orders are refused, like OrderController::show().

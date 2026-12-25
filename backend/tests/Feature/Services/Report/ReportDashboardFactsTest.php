@@ -26,7 +26,7 @@ class ReportDashboardFactsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->reports = new ReportService;
+        $this->reports = app(ReportService::class);
         $this->travelTo(CarbonImmutable::parse('2026-10-15 18:40', 'Asia/Kuala_Lumpur'));
     }
 

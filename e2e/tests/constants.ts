@@ -17,3 +17,7 @@ export const E2E_NEEDS_REVIEW_FIXTURE_ORDER_NUMBER = "PG-E2E-NEEDSREVIEW-FIXTURE
 /** ADR-068 — pre-verifiable OTP fixture for the membership-subscribe golden path (E2ESeeder). */
 export const E2E_MEMBER_EMAIL = "e2e-member@example.com";
 export const E2E_MEMBER_OTP = "123456";
+
+/** RM2.00 of store credit for storefront-voucher.spec (E2ESeeder). */
+export const E2E_VOUCHER_EMAIL = "e2e-voucher@example.com";
+export const E2E_VOUCHER_CODE = "VC-E2E-CHECKOUT";

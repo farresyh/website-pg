@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSidebar } from "@/context/SidebarContext";
+import { Tag } from "@/components/ui/tag";
 import { ChevronDown as ChevronDownIcon } from "@primeicons/react/chevron-down";
 import { EllipsisH as HorizontaLDots } from "@primeicons/react/ellipsis-h";
 import { ExternalLink as ExternalLinkIcon } from "@primeicons/react/external-link";
@@ -22,7 +23,8 @@ import { ExternalLink as ExternalLinkIcon } from "@primeicons/react/external-lin
  * viewport with no way to reach them.
  */
 
-type LinkItem = { kind: "link"; name: string; href: string; icon: React.ReactNode };
+/** `count`: how many wait there; nothing is shown at 0. */
+type LinkItem = { kind: "link"; name: string; href: string; icon: React.ReactNode; count?: number };
 type PlaceholderItem = { kind: "placeholder"; name: string; icon: React.ReactNode };
 type ButtonItem = {
   kind: "button";
@@ -179,6 +181,12 @@ function PanelItem({
       <Link href={item.href} className={`menu-item group ${active ? "menu-item-active" : "menu-item-inactive"}`}>
         <span className={active ? "menu-item-icon-active" : "menu-item-icon-inactive"}>{item.icon}</span>
         {showLabels && <span className="menu-item-text">{item.name}</span>}
+        {!!item.count && (
+          <Tag severity="warn" rounded className={showLabels ? "ml-auto" : "absolute right-0 top-0"}>
+            {item.count}
+            <span className="sr-only"> waiting</span>
+          </Tag>
+        )}
       </Link>
     </li>
   );

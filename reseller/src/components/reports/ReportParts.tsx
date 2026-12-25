@@ -1,4 +1,5 @@
-import type { CustomerSegmentKey, DeliveryStatus, KpiChange } from "@/lib/portal";
+import type { DeliveryStatus } from "@/lib/portal";
+import type { CustomerSegmentKey, KpiChange } from "@/lib/portal-reports";
 
 /**
  * ADR-149: the Reports page's small pieces. Bars are plain CSS (decision 9);

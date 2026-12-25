@@ -15,7 +15,7 @@ use Symfony\Component\HttpFoundation\Response;
  * `payment_methods.gateway` — the per-channel widening of ADR-001's
  * originally single-gateway seam (see the create_payment_methods_table
  * migration's doc comment for why). Only `'chip'` is bound today, as
- * `payment-gateway.chip` in AppServiceProvider (ADR-022's 2026-09-01
+ * `payment-gateway.chip` in PaymentServiceProvider (ADR-022's 2026-09-01
  * addendum removed Xendit); any other value throws rather than
  * silently defaulting, since that would misroute a real payment to the
  * wrong processor. The factory is kept even with one gateway because a

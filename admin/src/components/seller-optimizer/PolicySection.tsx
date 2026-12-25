@@ -18,17 +18,7 @@ import {
   DataTableRow,
   DataTableCell,
 } from "@/components/ui/datatable";
-import {
-  Dialog,
-  DialogBackdrop,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogPopup,
-  DialogPortal,
-  DialogPositioner,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import Modal from "@/components/common/Modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { OptionSelect } from "@/components/ui/option-select";
@@ -204,45 +194,41 @@ export default function PolicySection({
         )}
       </div>
 
-      <Dialog open={editing !== null} onOpenChange={(e) => !e.value && setEditing(null)}>
-        <DialogPortal>
-          <DialogBackdrop />
-          <DialogPositioner>
-            <DialogPopup className="max-w-lg">
-              <DialogHeader>
-                <DialogTitle>Trusted sellers · {editing?.name}</DialogTitle>
-              </DialogHeader>
-              <DialogContent>
-                {sellers.length === 0 ? (
-                  <p className="mb-3 text-theme-sm text-ink-subtle">No sellers seen for this game yet. They appear after the first Dry run; you can type names below.</p>
-                ) : (
-                  <div className="mb-3 max-h-72 space-y-1 overflow-y-auto">
-                    {sellers.map((name) => (
-                      <label key={name} className="flex items-center gap-2 text-theme-sm text-ink">
-                        <input
-                          type="checkbox"
-                          checked={picked.includes(name)}
-                          onChange={() => setPicked((prev) => (prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name]))}
-                        />
-                        {name}
-                      </label>
-                    ))}
-                  </div>
-                )}
-                <Input aria-label="More seller names" placeholder="More names, comma-separated (exact, as the panel shows them)" value={extra} onChange={(e) => setExtra(e.target.value)} />
-              </DialogContent>
-              <DialogFooter>
-                <Button variant="outlined" onClick={() => setEditing(null)}>
-                  Cancel
-                </Button>
-                <Button disabled={busy} onClick={saveTrusted}>
-                  Save
-                </Button>
-              </DialogFooter>
-            </DialogPopup>
-          </DialogPositioner>
-        </DialogPortal>
-      </Dialog>
+      <Modal
+        open={editing !== null}
+        onClose={() => setEditing(null)}
+        title={<>Trusted sellers · {editing?.name}</>}
+        size="lg"
+        hideClose
+        footer={
+          <>
+            <Button variant="outlined" onClick={() => setEditing(null)}>
+              Cancel
+            </Button>
+            <Button disabled={busy} onClick={saveTrusted}>
+              Save
+            </Button>
+          </>
+        }
+      >
+        {sellers.length === 0 ? (
+          <p className="mb-3 text-theme-sm text-ink-subtle">No sellers seen for this game yet. They appear after the first Dry run; you can type names below.</p>
+        ) : (
+          <div className="mb-3 max-h-72 space-y-1 overflow-y-auto">
+            {sellers.map((name) => (
+              <label key={name} className="flex items-center gap-2 text-theme-sm text-ink">
+                <input
+                  type="checkbox"
+                  checked={picked.includes(name)}
+                  onChange={() => setPicked((prev) => (prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name]))}
+                />
+                {name}
+              </label>
+            ))}
+          </div>
+        )}
+        <Input aria-label="More seller names" placeholder="More names, comma-separated (exact, as the panel shows them)" value={extra} onChange={(e) => setExtra(e.target.value)} />
+      </Modal>
     </>
   );
 }
