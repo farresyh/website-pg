@@ -5259,3 +5259,7 @@ Compared before and after in Chromium over 45 steps on a throwaway database, wit
 `admin/vouchers/page.tsx` leaves the size list. One voucher's screen is `components/vouchers/VoucherDetailView.tsx`; the page keeps the list, the data, the dialogs and every action, including who may revoke or refund. The code was moved, not rewritten.
 
 Compared before and after in Chromium over 26 steps on a throwaway database: a real merge, stubbed revoke and cash refund (accepted and refused), and a voucher with every optional section filled, then empty. Same requests, HTML and notices, apart from the random code of the merged voucher.
+
+## 2026-12-25 — Admin: a voucher that won't open says why
+
+Pressing View on the Vouchers list did nothing visible when the server refused: the message was only drawn on the detail screen, which never opened. The list now shows it, and going back from a voucher clears it. Found while splitting the page (item 237, step 2.4); the check is in `admin-issue-voucher.spec.ts`.

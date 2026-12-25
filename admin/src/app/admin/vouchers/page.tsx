@@ -158,6 +158,7 @@ export default function VouchersPage() {
 
   async function closeDetail() {
     setSelected(null);
+    setDetailError(null);
     if (session) refresh();
   }
 
@@ -212,9 +213,9 @@ export default function VouchersPage() {
         </div>
       </div>
 
-      {error && (
+      {(detailError ?? error) && (
         <p className="mb-4 rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">
-          {error}
+          {detailError ?? error}
         </p>
       )}
 
