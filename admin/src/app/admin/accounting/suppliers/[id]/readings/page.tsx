@@ -37,6 +37,7 @@ import {
   READING_SOURCE_LABEL,
   type SupplierBalanceReading,
 } from "@/lib/supplier-transfers";
+import { formatSupplierNumber } from "@/lib/money";
 
 const OUTCOME_OPTIONS = [
   { label: "All", value: "" },
@@ -44,10 +45,7 @@ const OUTCOME_OPTIONS = [
 ];
 
 function amount(value: string | null, currency: string): string {
-  if (value === null) return "—";
-  const decimals = currency === "IDR" ? 0 : 2;
-
-  return Number(value).toLocaleString("en-MY", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+  return value === null ? "—" : formatSupplierNumber(value, currency);
 }
 
 export default function SupplierBalanceReadingsPage() {

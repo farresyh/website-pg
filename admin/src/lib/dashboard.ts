@@ -1,6 +1,7 @@
 import type { JokiCounts } from "@/lib/joki";
 import { apiFetch } from "@/lib/api-client";
 import type { AttentionItem } from "@/lib/dashboard-briefing";
+import { formatSupplierAmount } from "@/lib/money";
 
 /**
  * DASH-2 (ADR-045) system health, plus the ADR-104 2026-10-15 `attention`
@@ -49,30 +50,15 @@ export interface DashboardHealthSupplier {
 }
 
 /**
- * 2026-09-15 addendum: the one place a supplier's own-currency balance
- * gets formatted for display — both /middleware's dashboard and
- * /admin's System Health render `DashboardHealthSupplier` (same
- * endpoint), and both used to either hardcode "RM" or show a bare
- * unlabeled number regardless of the real currency. Same IDR-has-no-
- * decimals convention `SupplierTransferModal`'s own `formatForeign()`
- * already uses, kept consistent rather than duplicated with drift.
- */
-export function formatSupplierBalance(amount: number, currency: string): string {
-  const decimals = currency === "IDR" ? 0 : 2;
-
-  return `${currency} ${amount.toLocaleString("en-MY", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
-}
-
-/**
  * ADR-125 decision 18: every supplier balance on screen goes through
  * this. A pay-after supplier below zero is owed money, so it reads
  * "Owed: …" rather than a negative balance.
  */
 export function supplierBalanceLabel(balance: number | null, currency: string, isPayAfter: boolean): string {
   if (balance === null) return "—";
-  if (isPayAfter && balance < 0) return `Owed: ${formatSupplierBalance(-balance, currency)}`;
+  if (isPayAfter && balance < 0) return `Owed: ${formatSupplierAmount(-balance, currency)}`;
 
-  return formatSupplierBalance(balance, currency);
+  return formatSupplierAmount(balance, currency);
 }
 
 /** Null for an MYR supplier: its balance already reads in ringgit (and "Owed" for a pay-after one). */

@@ -13,19 +13,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { OptionSelect } from "@/components/ui/option-select";
@@ -35,19 +23,13 @@ import { notify } from "@/components/ui/toast";
 import { formatReadingTime, getSupplierTransfers, recordSupplierTransfer, spreadConfirmation, type SupplierFundingLedger, SOURCE_CHANNELS, type SourceChannel } from "@/lib/supplier-transfers";
 import type { Supplier } from "@/lib/suppliers";
 import { todayInKL } from "@/lib/date-range";
+import { formatSupplierAmount } from "@/lib/money";
 
 interface Props {
   isOpen: boolean;
   onClose: () => void;
   /** Only what the form reads, so Admin → Joki's penjoki list can open it too (ADR-126 decision 12). */
   supplier: Pick<Supplier, "id" | "name" | "currency" | "funding_mode" | "is_api_backed" | "balance">;
-}
-
-function formatForeign(amount: string, currency: string): string {
-  const n = Number(amount);
-  const decimals = currency === "IDR" ? 0 : 2;
-
-  return `${currency} ${n.toLocaleString("en-MY", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
 }
 
 function Content({ supplier }: Omit<Props, "isOpen" | "onClose">) {
@@ -136,15 +118,15 @@ function Content({ supplier }: Omit<Props, "isOpen" | "onClose">) {
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-theme-xs text-ink-muted">Funding ledger balance ({ledger.currency})</p>
-            <p className="text-2xl font-semibold tabular-nums text-ink">{formatForeign(ledger.ledger_balance, ledger.currency)}</p>
+            <p className="text-2xl font-semibold tabular-nums text-ink">{formatSupplierAmount(ledger.ledger_balance, ledger.currency)}</p>
             {/* ADR-125: a manual supplier has no API; its ledger is the balance. */}
             {/* ADR-083 2026-12-04 addendum, decision 10: the supplier's own figure only as a dated reading, beside our ledger at that moment. */}
             {supplier.is_api_backed && (
               <p className="mt-1 text-theme-xs text-ink-muted">
                 {ledger.last_reading?.reported_balance != null ? (
                   <>
-                    Supplier said {formatForeign(ledger.last_reading.reported_balance, ledger.currency)} at {formatReadingTime(ledger.last_reading.taken_at)}, when our ledger was{" "}
-                    {formatForeign(ledger.last_reading.ledger_balance, ledger.currency)}.{" "}
+                    Supplier said {formatSupplierAmount(ledger.last_reading.reported_balance, ledger.currency)} at {formatReadingTime(ledger.last_reading.taken_at)}, when our ledger was{" "}
+                    {formatSupplierAmount(ledger.last_reading.ledger_balance, ledger.currency)}.{" "}
                     <Link href={`/admin/accounting/suppliers/${supplier.id}/readings`} className="text-cyan-ink hover:underline">Readings →</Link>
                   </>
                 ) : (
@@ -251,25 +233,8 @@ function Content({ supplier }: Omit<Props, "isOpen" | "onClose">) {
 
 export default function SupplierTransferModal({ isOpen, onClose, supplier }: Props) {
   return (
-    <Dialog open={isOpen} onOpenChange={(e) => { if (!e.value) onClose(); }}>
-      <DialogPortal>
-        <DialogBackdrop />
-        <DialogPositioner>
-          <DialogPopup className="w-full max-w-3xl">
-            <DialogHeader>
-              <DialogTitle>{supplier.name} — Funding Ledger</DialogTitle>
-              <DialogHeaderActions>
-                <DialogClose aria-label="Close">
-                  <CloseIcon className="h-5 w-5" />
-                </DialogClose>
-              </DialogHeaderActions>
-            </DialogHeader>
-            <DialogContent>
-              {isOpen && <Content key={supplier.id} supplier={supplier} />}
-            </DialogContent>
-          </DialogPopup>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+    <Modal open={isOpen} onClose={onClose} title={<>{supplier.name} — Funding Ledger</>} size="3xl">
+      {isOpen && <Content key={supplier.id} supplier={supplier} />}
+    </Modal>
   );
 }

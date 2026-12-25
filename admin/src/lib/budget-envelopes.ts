@@ -162,11 +162,6 @@ export async function downloadEnvelopeExport(): Promise<void> {
   await apiDownload("/api/accounting/envelopes/export", "envelope-ledger.csv");
 }
 
-export function formatRm(sen: number): string {
-  const formatted = `RM ${(Math.abs(sen) / 100).toFixed(2)}`;
-  return sen < 0 ? `(${formatted})` : formatted;
-}
-
 /** "12.34" → 1234; NaN for anything that isn't a plain amount. */
 export function rmToSen(rm: string): number {
   return /^\d+(\.\d{1,2})?$/.test(rm.trim()) ? Math.round(parseFloat(rm) * 100) : NaN;

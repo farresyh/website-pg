@@ -1,6 +1,6 @@
 # ADR-157: Code health — CI-checked limits, and a refactor that changes no behaviour
 
-> **Standing (2026-12-25):** In force.
+> **Standing (2026-12-25):** In force. The 2026-12-25 addendum narrows decision 10: until the December close, figures and their look wait, a same-output refactor of the screens does not.
 
 **Status:** Accepted, 2026-12-25 (founder). The plan was stress-tested against the code before any refactor was written. Work order: PRD §16 item 237.
 
@@ -34,3 +34,10 @@ Checks come before the refactor so that what is cleaned stays clean. The order r
 
 - The list of oversized files is the progress measure. It should be empty, or hold only files we chose to keep, at the end.
 - A cap can push people to split badly. If a split makes a flow harder to follow, raise that file's limit and say why in the list.
+
+### 2026-12-25 addendum — What waits for the December close is a figure, not a file
+
+Founder, 2026-12-25. Decision 10 read literally held back every accounting and Reports screen. Its reason covers less: a figure that moves in the middle of a close. So until the close is done:
+
+- **Waits:** code that works a figure out (`ReportService`, `TransactionRegisterService` and what they call), and any change to how a figure looks on an accounting or Reports screen.
+- **Does not wait:** a refactor of those screens that prints the same thing, once the screens it touches are compared before and after in a browser.
