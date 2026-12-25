@@ -19,20 +19,7 @@ import {
   DataTableRow,
   DataTableCell,
 } from "@/components/ui/datatable";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import { Tag } from "@/components/ui/tag";
 import { Button } from "@/components/ui/button";
 import { useClientSession } from "@/hooks/useClientSession";
@@ -316,39 +303,23 @@ function ReviewsPageInner() {
         </div>
       )}
 
-      <Dialog
+      <Modal
         open={confirmingBulkApprove}
-        onOpenChange={(e) => {
-          if (!e.value) setConfirmingBulkApprove(false);
-        }}
+        onClose={() => setConfirmingBulkApprove(false)}
+        title="Approve All Pending"
+        footer={
+          <>
+            <Button variant="outlined" onClick={() => setConfirmingBulkApprove(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleBulkApprove}>Approve All</Button>
+          </>
+        }
       >
-        <DialogPortal>
-          <DialogBackdrop />
-          <DialogPositioner>
-            <DialogPopup className="w-full max-w-md">
-              <DialogHeader>
-                <DialogTitle>Approve All Pending</DialogTitle>
-                <DialogHeaderActions>
-                  <DialogClose aria-label="Close">
-                    <CloseIcon className="h-5 w-5" />
-                  </DialogClose>
-                </DialogHeaderActions>
-              </DialogHeader>
-              <DialogContent>
-                <p className="text-sm text-ink-muted">
-                  Approve all {data?.stats.pending ?? 0} pending review{data?.stats.pending === 1 ? "" : "s"}?
-                </p>
-              </DialogContent>
-              <DialogFooter>
-                <Button variant="outlined" onClick={() => setConfirmingBulkApprove(false)}>
-                  Cancel
-                </Button>
-                <Button onClick={handleBulkApprove}>Approve All</Button>
-              </DialogFooter>
-            </DialogPopup>
-          </DialogPositioner>
-        </DialogPortal>
-      </Dialog>
+        <p className="text-sm text-ink-muted">
+          Approve all {data?.stats.pending ?? 0} pending review{data?.stats.pending === 1 ? "" : "s"}?
+        </p>
+      </Modal>
     </div>
   );
 }

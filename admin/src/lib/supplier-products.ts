@@ -74,7 +74,7 @@ export interface PromoteValues {
   denomination?: number | null;
 }
 
-export function listSupplierProducts(
+function listSupplierProducts(
   params: { search?: string; supplier_id?: number; group_label?: string; page?: number } = {},
 ) {
   const query = new URLSearchParams();

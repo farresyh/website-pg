@@ -1,19 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import { Input, inputVariants } from "@/components/ui/input";
 import { SimpleSelect } from "@/components/ui/select";
@@ -395,34 +383,17 @@ function EditGameFields({
 
 export default function EditGameModal({ isOpen, onClose, onSubmit, onDelete, game, validatorProfiles, familyOptions }: EditGameModalProps) {
   return (
-    <Dialog open={isOpen} onOpenChange={(e) => { if (!e.value) onClose(); }}>
-      <DialogPortal>
-        <DialogBackdrop />
-        <DialogPositioner>
-          <DialogPopup className="w-full max-w-2xl">
-            <DialogHeader>
-              <DialogTitle>Edit Game</DialogTitle>
-              <DialogHeaderActions>
-                <DialogClose aria-label="Close">
-                  <CloseIcon className="h-5 w-5" />
-                </DialogClose>
-              </DialogHeaderActions>
-            </DialogHeader>
-            <DialogContent>
-              {isOpen && game && (
-                <EditGameFields
-                  onClose={onClose}
-                  onSubmit={onSubmit}
-                  onDelete={onDelete}
-                  game={game}
-                  validatorProfiles={validatorProfiles}
-                  familyOptions={familyOptions}
-                />
-              )}
-            </DialogContent>
-          </DialogPopup>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+    <Modal open={isOpen} onClose={onClose} title="Edit Game" size="2xl">
+      {isOpen && game && (
+        <EditGameFields
+          onClose={onClose}
+          onSubmit={onSubmit}
+          onDelete={onDelete}
+          game={game}
+          validatorProfiles={validatorProfiles}
+          familyOptions={familyOptions}
+        />
+      )}
+    </Modal>
   );
 }

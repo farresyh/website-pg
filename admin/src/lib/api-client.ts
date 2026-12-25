@@ -155,7 +155,7 @@ export async function apiFetch<T>(path: string, { body, headers, ...init }: Requ
  * browser sets the multipart boundary itself).
  */
 /** What the server takes in one request; nginx refuses more before Laravel or CORS headers see it (PHP and nginx set to 12 MB in Forge, 2026-10-25). */
-export const MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
+const MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
 
 export async function apiUpload<T>(path: string, formData: FormData): Promise<T> {
   const tooBig = [...formData.values()].find((v): v is File => v instanceof File && v.size > MAX_UPLOAD_BYTES);

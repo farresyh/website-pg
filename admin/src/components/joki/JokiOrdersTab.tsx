@@ -18,19 +18,7 @@ import {
   DataTableTHeadCell,
   DataTableTHeadRow,
 } from "@/components/ui/datatable";
-import {
-  Dialog,
-  DialogBackdrop,
-  DialogClose,
-  DialogContent,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogPopup,
-  DialogPortal,
-  DialogPositioner,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { OptionSelect } from "@/components/ui/option-select";
@@ -280,41 +268,24 @@ export function JokiOrdersTab({ initialFilter, reloadKey }: { initialFilter: Jok
         </div>
       )}
 
-      <Dialog open={assigning !== null} onOpenChange={(e) => { if (!e.value) setAssigning(null); }}>
-        <DialogPortal>
-          <DialogBackdrop />
-          <DialogPositioner>
-            <DialogPopup className="w-full max-w-lg">
-              <DialogHeader>
-                <DialogTitle>Assign {assigning?.order_number}</DialogTitle>
-                <DialogHeaderActions>
-                  <DialogClose aria-label="Close">
-                    <CloseIcon className="h-5 w-5" />
-                  </DialogClose>
-                </DialogHeaderActions>
-              </DialogHeader>
-              <DialogContent>
-                {assigning && (
-                  <>
-                    <p className="mb-5 text-sm text-ink-muted">
-                      {assigning.from_rank} → {assigning.to_rank}
-                      {assigning.role ? ` · ${assigning.role}` : ""}. The penjoki gets the order and a fresh login link in their WhatsApp group.
-                    </p>
-                    <JokiAssignControl
-                      orderId={assigning.id}
-                      currentSupplierId={null}
-                      onDone={() => {
-                        setAssigning(null);
-                        board.reload();
-                      }}
-                    />
-                  </>
-                )}
-              </DialogContent>
-            </DialogPopup>
-          </DialogPositioner>
-        </DialogPortal>
-      </Dialog>
+      <Modal open={assigning !== null} onClose={() => setAssigning(null)} title={<>Assign {assigning?.order_number}</>} size="lg">
+        {assigning && (
+          <>
+            <p className="mb-5 text-sm text-ink-muted">
+              {assigning.from_rank} → {assigning.to_rank}
+              {assigning.role ? ` · ${assigning.role}` : ""}. The penjoki gets the order and a fresh login link in their WhatsApp group.
+            </p>
+            <JokiAssignControl
+              orderId={assigning.id}
+              currentSupplierId={null}
+              onDone={() => {
+                setAssigning(null);
+                board.reload();
+              }}
+            />
+          </>
+        )}
+      </Modal>
     </div>
   );
 }

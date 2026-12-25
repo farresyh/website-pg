@@ -35,7 +35,7 @@ function formatWhen(iso: string): string {
   return new Date(iso).toLocaleString("en-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
-export function deactivationLabel(r: Pick<ResellerRow, "deactivation_reason">): string | null {
+function deactivationLabel(r: Pick<ResellerRow, "deactivation_reason">): string | null {
   return r.deactivation_reason ? REASON[r.deactivation_reason] ?? r.deactivation_reason : null;
 }
 

@@ -1,19 +1,7 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { SimpleSelect } from "@/components/ui/select";
@@ -171,34 +159,17 @@ function RecordPaymentFields({ onClose, plans, brands, presetAffiliateId, preset
 
 export default function RecordPaymentModal({ isOpen, onClose, plans, brands, presetAffiliateId, presetEmail, onSubmit }: RecordPaymentModalProps) {
   return (
-    <Dialog open={isOpen} onOpenChange={(e) => { if (!e.value) onClose(); }}>
-      <DialogPortal>
-        <DialogBackdrop />
-        <DialogPositioner>
-          <DialogPopup className="w-full max-w-md">
-            <DialogHeader>
-              <DialogTitle>Record Payment</DialogTitle>
-              <DialogHeaderActions>
-                <DialogClose aria-label="Close">
-                  <CloseIcon className="h-5 w-5" />
-                </DialogClose>
-              </DialogHeaderActions>
-            </DialogHeader>
-            <DialogContent>
-              {isOpen && (
-                <RecordPaymentFields
-                  onClose={onClose}
-                  plans={plans}
-                  brands={brands}
-                  presetAffiliateId={presetAffiliateId}
-                  presetEmail={presetEmail}
-                  onSubmit={onSubmit}
-                />
-              )}
-            </DialogContent>
-          </DialogPopup>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+    <Modal open={isOpen} onClose={onClose} title="Record Payment">
+      {isOpen && (
+        <RecordPaymentFields
+          onClose={onClose}
+          plans={plans}
+          brands={brands}
+          presetAffiliateId={presetAffiliateId}
+          presetEmail={presetEmail}
+          onSubmit={onSubmit}
+        />
+      )}
+    </Modal>
   );
 }

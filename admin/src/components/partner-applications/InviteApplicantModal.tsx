@@ -1,19 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { SimpleSelect } from "@/components/ui/select";
@@ -106,23 +94,8 @@ function Fields({ onClose, onInvited }: { onClose: () => void; onInvited: (appli
 
 export default function InviteApplicantModal({ isOpen, onClose, onInvited }: { isOpen: boolean; onClose: () => void; onInvited: (application: ApplicationDetail) => void }) {
   return (
-    <Dialog open={isOpen} onOpenChange={(e) => { if (!e.value) onClose(); }}>
-      <DialogPortal>
-        <DialogBackdrop />
-        <DialogPositioner>
-          <DialogPopup className="w-full max-w-2xl">
-            <DialogHeader>
-              <DialogTitle>Invite a reseller directly</DialogTitle>
-              <DialogHeaderActions>
-                <DialogClose aria-label="Close">
-                  <CloseIcon className="h-5 w-5" />
-                </DialogClose>
-              </DialogHeaderActions>
-            </DialogHeader>
-            <DialogContent>{isOpen && <Fields onClose={onClose} onInvited={onInvited} />}</DialogContent>
-          </DialogPopup>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+    <Modal open={isOpen} onClose={onClose} title="Invite a reseller directly" size="2xl">
+      {isOpen && <Fields onClose={onClose} onInvited={onInvited} />}
+    </Modal>
   );
 }

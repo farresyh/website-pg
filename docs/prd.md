@@ -1421,8 +1421,8 @@ before building.
      - [x] 0.7 browser tests: the seven admin pages open, a voucher goes through checkout (ADR-023 Trigger C)
      - [x] 1.1 admin: the identical RM formatters are one (`lib/money.ts`)
      - [ ] 1.1b admin: one formatter each for a customer's charge (SGD, PHP) and a supplier's amount (IDR), and the Reports RM copy; after the December close, nearly all of it is accounting screens
-     - [ ] 1.2 admin: one dialog frame; the accounting and Reports dialogs after the December close
-     - [ ] 1.3 admin: unused files and exports deleted
+     - [x] 1.2 admin: one dialog frame (`components/common/Modal.tsx`); its two accounting dialogs after the December close, with 1.1b
+     - [x] 1.3 admin: unused files and exports (no unused file or package; two unused pieces deleted, two in accounting and Reports go with 1.1b)
      - [ ] 1.4 founder's choice, a visible change: one look for the RM formats that differ (thousands separator, space after RM, negatives, empty values)
      - [ ] 2 admin pages: Orders, Affiliates with Resellers, Games, Vouchers, Product Manager, Price Sync
      - [ ] 3 backend layout: `routes/api.php` by area, `AppServiceProvider`, the portal's `lib/portal.ts`; `ReportService` and `TransactionRegisterService` after the December close

@@ -1,19 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -112,23 +100,8 @@ function Fields({ suggestion, entries, onClose, onSubmit }: Props & { suggestion
 export default function MergeSuggestionModal(props: Props) {
   const { suggestion, onClose } = props;
   return (
-    <Dialog open={suggestion !== null} onOpenChange={(e) => { if (!e.value) onClose(); }}>
-      <DialogPortal>
-        <DialogBackdrop />
-        <DialogPositioner>
-          <DialogPopup className="w-full max-w-2xl">
-            <DialogHeader>
-              <DialogTitle>Merge into an existing entry</DialogTitle>
-              <DialogHeaderActions>
-                <DialogClose aria-label="Close">
-                  <CloseIcon className="h-5 w-5" />
-                </DialogClose>
-              </DialogHeaderActions>
-            </DialogHeader>
-            <DialogContent>{suggestion && <Fields key={suggestion.id} {...props} suggestion={suggestion} />}</DialogContent>
-          </DialogPopup>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+    <Modal open={suggestion !== null} onClose={onClose} title="Merge into an existing entry" size="2xl">
+      {suggestion && <Fields key={suggestion.id} {...props} suggestion={suggestion} />}
+    </Modal>
   );
 }

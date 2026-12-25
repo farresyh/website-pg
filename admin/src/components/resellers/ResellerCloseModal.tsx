@@ -6,20 +6,8 @@
  */
 
 import React, { useEffect, useState } from "react";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import { DialogFooter } from "@/components/ui/dialog";
+import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -152,25 +140,8 @@ function Content({ reseller, onClosed }: Omit<Props, "isOpen" | "onClose">) {
 
 export default function ResellerCloseModal({ isOpen, onClose, reseller, onClosed }: Props) {
   return (
-    <Dialog open={isOpen} onOpenChange={(e) => { if (!e.value) onClose(); }}>
-      <DialogPortal>
-        <DialogBackdrop />
-        <DialogPositioner>
-          <DialogPopup className="w-full max-w-lg">
-            <DialogHeader>
-              <DialogTitle>Close {reseller.business_name}?</DialogTitle>
-              <DialogHeaderActions>
-                <DialogClose aria-label="Close">
-                  <CloseIcon className="h-5 w-5" />
-                </DialogClose>
-              </DialogHeaderActions>
-            </DialogHeader>
-            <DialogContent>
-              {isOpen && <Content key={reseller.id} reseller={reseller} onClosed={onClosed} />}
-            </DialogContent>
-          </DialogPopup>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+    <Modal open={isOpen} onClose={onClose} title={<>Close {reseller.business_name}?</>} size="lg">
+      {isOpen && <Content key={reseller.id} reseller={reseller} onClosed={onClosed} />}
+    </Modal>
   );
 }

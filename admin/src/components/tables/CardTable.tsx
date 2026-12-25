@@ -19,7 +19,7 @@ import {
   DataTableTHeadRow,
 } from "@/components/ui/datatable";
 
-export const TH = "px-5 py-3 text-start text-theme-xs font-medium text-ink-muted";
+const TH = "px-5 py-3 text-start text-theme-xs font-medium text-ink-muted";
 export const TD = "px-5 py-4 text-theme-sm text-ink-muted";
 export const TD_STRONG = "px-5 py-4 text-theme-sm font-medium text-ink";
 

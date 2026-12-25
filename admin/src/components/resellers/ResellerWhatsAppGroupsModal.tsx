@@ -7,19 +7,7 @@
  */
 
 import React from "react";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import WhatsAppGroupLinker from "@/components/whatsapp/WhatsAppGroupLinker";
 import {
   listResellerWhatsAppGroups,
@@ -36,33 +24,16 @@ interface Props {
 
 export default function ResellerWhatsAppGroupsModal({ isOpen, onClose, reseller }: Props) {
   return (
-    <Dialog open={isOpen} onOpenChange={(e) => { if (!e.value) onClose(); }}>
-      <DialogPortal>
-        <DialogBackdrop />
-        <DialogPositioner>
-          <DialogPopup className="w-full max-w-2xl">
-            <DialogHeader>
-              <DialogTitle>{reseller.business_name} — WhatsApp Groups</DialogTitle>
-              <DialogHeaderActions>
-                <DialogClose aria-label="Close">
-                  <CloseIcon className="h-5 w-5" />
-                </DialogClose>
-              </DialogHeaderActions>
-            </DialogHeader>
-            <DialogContent>
-              {isOpen && (
-                <WhatsAppGroupLinker
-                  key={reseller.id}
-                  ownerNoun="reseller"
-                  loadGroups={() => listResellerWhatsAppGroups(reseller.id)}
-                  link={(groupId) => linkResellerWhatsAppGroup(reseller.id, groupId)}
-                  setActive={(groupId, isActive) => updateResellerWhatsAppGroupStatus(reseller.id, groupId, isActive)}
-                />
-              )}
-            </DialogContent>
-          </DialogPopup>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+    <Modal open={isOpen} onClose={onClose} title={<>{reseller.business_name} — WhatsApp Groups</>} size="2xl">
+      {isOpen && (
+        <WhatsAppGroupLinker
+          key={reseller.id}
+          ownerNoun="reseller"
+          loadGroups={() => listResellerWhatsAppGroups(reseller.id)}
+          link={(groupId) => linkResellerWhatsAppGroup(reseller.id, groupId)}
+          setActive={(groupId, isActive) => updateResellerWhatsAppGroupStatus(reseller.id, groupId, isActive)}
+        />
+      )}
+    </Modal>
   );
 }

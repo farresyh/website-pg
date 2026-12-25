@@ -1,19 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -141,36 +129,19 @@ export default function ManualOrderActions({ order, onDone }: { order: ManualOrd
         )}
       </div>
 
-      <Dialog open={action !== null} onOpenChange={(e) => { if (!e.value) setAction(null); }}>
-        <DialogPortal>
-          <DialogBackdrop />
-          <DialogPositioner>
-            <DialogPopup className="w-full max-w-md">
-              <DialogHeader>
-                <DialogTitle>{action ? TITLES[action] : ""}</DialogTitle>
-                <DialogHeaderActions>
-                  <DialogClose aria-label="Close">
-                    <CloseIcon className="h-5 w-5" />
-                  </DialogClose>
-                </DialogHeaderActions>
-              </DialogHeader>
-              <DialogContent>
-                {action && (
-                  <ActionForm
-                    order={order}
-                    action={action}
-                    onClose={() => setAction(null)}
-                    onDone={() => {
-                      setAction(null);
-                      onDone();
-                    }}
-                  />
-                )}
-              </DialogContent>
-            </DialogPopup>
-          </DialogPositioner>
-        </DialogPortal>
-      </Dialog>
+      <Modal open={action !== null} onClose={() => setAction(null)} title={action ? TITLES[action] : ""}>
+        {action && (
+          <ActionForm
+            order={order}
+            action={action}
+            onClose={() => setAction(null)}
+            onDone={() => {
+              setAction(null);
+              onDone();
+            }}
+          />
+        )}
+      </Modal>
     </>
   );
 }

@@ -20,9 +20,9 @@ const LIMITS = {
   'admin/src/app/admin/orders/page.tsx': 951,
   'backend/app/Services/Report/ReportService.php': 929,
   'backend/routes/api.php': 859,
-  'admin/src/app/admin/games/page.tsx': 714,
+  'admin/src/app/admin/games/page.tsx': 685,
   'backend/app/Models/Order.php': 613,
-  'admin/src/app/admin/resellers/page.tsx': 600,
+  'admin/src/app/admin/resellers/page.tsx': 575,
   'storefront/src/components/order/OrderForm.tsx': 582,
   'admin/src/app/middleware/product-manager/page.tsx': 576,
   'backend/app/Http/Controllers/Admin/OrderController.php': 574,
@@ -30,7 +30,6 @@ const LIMITS = {
   'backend/app/Services/Accounting/TransactionRegisterService.php': 540,
   'reseller/src/lib/portal.ts': 531,
   'admin/src/app/admin/vouchers/page.tsx': 526,
-  'admin/src/app/admin/affiliates/page.tsx': 521,
 };
 
 // ponytail: line-based, so a line opening with `*` or `//` inside a string

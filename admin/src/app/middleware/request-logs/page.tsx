@@ -26,17 +26,7 @@ import {
   DataTableRow,
   DataTableCell,
 } from "@/components/ui/datatable";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogTitle,
-  DialogContent,
-  DialogFooter,
-} from "@/components/ui/dialog";
+import Modal from "@/components/common/Modal";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
 import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
@@ -310,83 +300,77 @@ export default function RequestLogsPage() {
         </div>
       )}
 
-      <Dialog open={detailLog !== null} onOpenChange={(e) => !e.value && setDetailLog(null)}>
-        <DialogPortal>
-          <DialogBackdrop />
-          <DialogPositioner>
-            <DialogPopup className="max-w-2xl">
-              <DialogHeader>
-                <DialogTitle>
-                  {detailLog?.supplier?.name ?? "Unknown supplier"} · {detailLog?.call_type}
-                </DialogTitle>
-              </DialogHeader>
-              <DialogContent>
-                {detailLog && (
-                  <div className="space-y-4 text-theme-sm">
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <p className="text-theme-xs text-ink-muted">Outcome</p>
-                        <Tag severity={outcomeSeverity[detailLog.outcome]}>{detailLog.outcome}</Tag>
-                      </div>
-                      <div>
-                        <p className="text-theme-xs text-ink-muted">Status code</p>
-                        <p className="text-ink">{detailLog.status_code ?? "—"}</p>
-                      </div>
-                      <div>
-                        <p className="text-theme-xs text-ink-muted">Duration</p>
-                        <p className="text-ink">{detailLog.duration_ms !== null ? `${detailLog.duration_ms}ms` : "—"}</p>
-                      </div>
-                      <div>
-                        <p className="text-theme-xs text-ink-muted">Order</p>
-                        <p className="text-ink">{detailLog.order_id ?? "—"}</p>
-                      </div>
-                    </div>
+      <Modal
+        open={detailLog !== null}
+        onClose={() => setDetailLog(null)}
+        title={<>{detailLog?.supplier?.name ?? "Unknown supplier"} · {detailLog?.call_type}</>}
+        size="2xl"
+        hideClose
+        footer={
+          <>
+            <Button variant="outlined" onClick={() => setDetailLog(null)}>
+              Close
+            </Button>
+          </>
+        }
+      >
+        {detailLog && (
+          <div className="space-y-4 text-theme-sm">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <p className="text-theme-xs text-ink-muted">Outcome</p>
+                <Tag severity={outcomeSeverity[detailLog.outcome]}>{detailLog.outcome}</Tag>
+              </div>
+              <div>
+                <p className="text-theme-xs text-ink-muted">Status code</p>
+                <p className="text-ink">{detailLog.status_code ?? "—"}</p>
+              </div>
+              <div>
+                <p className="text-theme-xs text-ink-muted">Duration</p>
+                <p className="text-ink">{detailLog.duration_ms !== null ? `${detailLog.duration_ms}ms` : "—"}</p>
+              </div>
+              <div>
+                <p className="text-theme-xs text-ink-muted">Order</p>
+                <p className="text-ink">{detailLog.order_id ?? "—"}</p>
+              </div>
+            </div>
 
-                    {detailLog.method && detailLog.url && (
-                      <div>
-                        <p className="text-theme-xs text-ink-muted">Request</p>
-                        <p className="break-all font-mono text-theme-xs text-ink">
-                          {detailLog.method} {detailLog.url}
-                        </p>
-                      </div>
-                    )}
+            {detailLog.method && detailLog.url && (
+              <div>
+                <p className="text-theme-xs text-ink-muted">Request</p>
+                <p className="break-all font-mono text-theme-xs text-ink">
+                  {detailLog.method} {detailLog.url}
+                </p>
+              </div>
+            )}
 
-                    {detailLog.error_message && (
-                      <div>
-                        <p className="text-theme-xs text-ink-muted">Error</p>
-                        <p className="text-danger-ink">{detailLog.error_message}</p>
-                      </div>
-                    )}
+            {detailLog.error_message && (
+              <div>
+                <p className="text-theme-xs text-ink-muted">Error</p>
+                <p className="text-danger-ink">{detailLog.error_message}</p>
+              </div>
+            )}
 
-                    {detailLog.request_payload && (
-                      <div>
-                        <p className="mb-1 text-theme-xs text-ink-muted">Request payload (redacted)</p>
-                        <pre className="max-h-48 overflow-auto rounded-lg bg-subtle p-3 text-theme-xs text-ink">
-                          {JSON.stringify(detailLog.request_payload, null, 2)}
-                        </pre>
-                      </div>
-                    )}
+            {detailLog.request_payload && (
+              <div>
+                <p className="mb-1 text-theme-xs text-ink-muted">Request payload (redacted)</p>
+                <pre className="max-h-48 overflow-auto rounded-lg bg-subtle p-3 text-theme-xs text-ink">
+                  {JSON.stringify(detailLog.request_payload, null, 2)}
+                </pre>
+              </div>
+            )}
 
-                    {detailLog.response_payload && (
-                      <div>
-                        <p className="mb-1 text-theme-xs text-ink-muted">Response payload</p>
-                        <pre className="max-h-48 overflow-auto rounded-lg bg-subtle p-3 text-theme-xs text-ink">
-                          {JSON.stringify(detailLog.response_payload, null, 2)}
-                        </pre>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </DialogContent>
-              <DialogFooter>
-                <Button variant="outlined" onClick={() => setDetailLog(null)}>
-                  Close
-                </Button>
-              </DialogFooter>
-            </DialogPopup>
-          </DialogPositioner>
-        </DialogPortal>
-      </Dialog>
+            {detailLog.response_payload && (
+              <div>
+                <p className="mb-1 text-theme-xs text-ink-muted">Response payload</p>
+                <pre className="max-h-48 overflow-auto rounded-lg bg-subtle p-3 text-theme-xs text-ink">
+                  {JSON.stringify(detailLog.response_payload, null, 2)}
+                </pre>
+              </div>
+            )}
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }
