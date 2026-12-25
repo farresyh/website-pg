@@ -2,16 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
+import Modal from "@/components/common/Modal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -172,41 +163,29 @@ function ConfirmBankDateDialog({ payout, name, onClose, onDone }: { payout: Gate
   }
 
   return (
-    <Dialog open={payout !== null} onOpenChange={(e) => { if (!e.value) onClose(); }}>
-      <DialogPortal>
-        <DialogBackdrop />
-        <DialogPositioner>
-          <DialogPopup className="w-full max-w-md">
-            <DialogHeader>
-              <DialogTitle>Confirm the bank date</DialogTitle>
-            </DialogHeader>
-            <DialogContent>
-              {payout && (
-                <form onSubmit={submit} className="space-y-4 text-theme-sm">
-                  <p>
-                    {name} payout of <strong className="tabular-nums">{payout.amount_sen === null ? "—" : rmAccounting(payout.amount_sen)}</strong>, arrival
-                    date {payout.arrival_date ?? "unknown"}. Find it on the bank statement and enter the date printed there,
-                    not the day you saw it. It is recorded on that date and can&apos;t be changed after.
-                  </p>
-                  <div>
-                    <Label htmlFor="bank_date">Date on the bank statement</Label>
-                    <Input id="bank_date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
-                  </div>
-                  {error && <ErrorNote>{error}</ErrorNote>}
-                  <div className="flex justify-end gap-2">
-                    <Button type="button" variant="outlined" onClick={onClose}>
-                      Cancel
-                    </Button>
-                    <Button type="submit" disabled={busy || !date}>
-                      {busy ? "Recording…" : "Record payout"}
-                    </Button>
-                  </div>
-                </form>
-              )}
-            </DialogContent>
-          </DialogPopup>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+    <Modal open={payout !== null} onClose={onClose} title="Confirm the bank date" hideClose>
+      {payout && (
+        <form onSubmit={submit} className="space-y-4 text-theme-sm">
+          <p>
+            {name} payout of <strong className="tabular-nums">{payout.amount_sen === null ? "—" : rmAccounting(payout.amount_sen)}</strong>, arrival
+            date {payout.arrival_date ?? "unknown"}. Find it on the bank statement and enter the date printed there,
+            not the day you saw it. It is recorded on that date and can&apos;t be changed after.
+          </p>
+          <div>
+            <Label htmlFor="bank_date">Date on the bank statement</Label>
+            <Input id="bank_date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+          </div>
+          {error && <ErrorNote>{error}</ErrorNote>}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outlined" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={busy || !date}>
+              {busy ? "Recording…" : "Record payout"}
+            </Button>
+          </div>
+        </form>
+      )}
+    </Modal>
   );
 }

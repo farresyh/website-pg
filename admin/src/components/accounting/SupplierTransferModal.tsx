@@ -13,19 +13,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  Dialog,
-  DialogPortal,
-  DialogBackdrop,
-  DialogPositioner,
-  DialogPopup,
-  DialogHeader,
-  DialogHeaderActions,
-  DialogClose,
-  DialogTitle,
-  DialogContent,
-} from "@/components/ui/dialog";
-import { Times as CloseIcon } from "@primeicons/react/times";
+import Modal from "@/components/common/Modal";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { OptionSelect } from "@/components/ui/option-select";
@@ -245,25 +233,8 @@ function Content({ supplier }: Omit<Props, "isOpen" | "onClose">) {
 
 export default function SupplierTransferModal({ isOpen, onClose, supplier }: Props) {
   return (
-    <Dialog open={isOpen} onOpenChange={(e) => { if (!e.value) onClose(); }}>
-      <DialogPortal>
-        <DialogBackdrop />
-        <DialogPositioner>
-          <DialogPopup className="w-full max-w-3xl">
-            <DialogHeader>
-              <DialogTitle>{supplier.name} — Funding Ledger</DialogTitle>
-              <DialogHeaderActions>
-                <DialogClose aria-label="Close">
-                  <CloseIcon className="h-5 w-5" />
-                </DialogClose>
-              </DialogHeaderActions>
-            </DialogHeader>
-            <DialogContent>
-              {isOpen && <Content key={supplier.id} supplier={supplier} />}
-            </DialogContent>
-          </DialogPopup>
-        </DialogPositioner>
-      </DialogPortal>
-    </Dialog>
+    <Modal open={isOpen} onClose={onClose} title={<>{supplier.name} — Funding Ledger</>} size="3xl">
+      {isOpen && <Content key={supplier.id} supplier={supplier} />}
+    </Modal>
   );
 }
