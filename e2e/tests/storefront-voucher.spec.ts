@@ -19,16 +19,25 @@ test("guest checkout with a voucher charges the reduced total and spends the cre
   await page.locator("#reviewPhone").fill("0123456789");
   const pay = page.getByRole("button", { name: /Confirm & Pay/ });
   const sen = async () => Math.round(Number((await pay.innerText()).replace(/[^\d.]/g, "")) * 100);
-  // Until the server's quote lands the button shows the package price alone.
-  const dialog = page.getByRole("dialog");
-  await expect(dialog.getByText("Transaction Fee")).toBeVisible();
+  await page.getByRole("checkbox", { name: /I agree to the Terms/i }).check();
+  await expect(pay).toBeEnabled();
   const before = await sen();
 
+  // Hold the server's quote: until it lands the total is not known, so the
+  // customer can't pay an amount the button got wrong (it left out the fee).
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/checkout/preview-totals", async (route) => {
+    await held;
+    await route.continue();
+  });
   await page.locator("#reviewVoucher").fill(E2E_VOUCHER_CODE);
   await page.getByRole("button", { name: "Apply" }).first().click();
   await expect(page.getByText("Voucher Discount")).toBeVisible();
-  await expect.poll(sen).toBe(before - 200);
-  await page.getByRole("checkbox", { name: /I agree to the Terms/i }).check();
+  await expect(page.getByRole("button", { name: "Calculating total…" })).toBeDisabled();
+  release();
+  await expect(pay).toBeEnabled();
+  expect(await sen()).toBe(before - 200);
 
   let checkout: { order_number: string; final_amount_money: { minor: number } } | undefined;
   await page.route("**/api/checkout", async (route) => {
@@ -57,4 +66,24 @@ test("guest checkout with a voucher charges the reduced total and spends the cre
       { timeout: 30_000 },
     )
     .toBe(0);
+});
+
+// A quote that fails must not trap the customer: the button opens again, but
+// names no amount, since the only one it knows has no fee in it.
+test("a failed quote still lets the customer pay, without naming an amount", async ({ page }) => {
+  await page.route("**/api/checkout/preview-totals", (route) => route.abort());
+  await page.goto(`${STOREFRONT_URL}/order/${E2E_GAME_SLUG}`);
+  await page.locator("#playerId").fill("900000003");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: "E2E Test Package" }).click();
+  await page.getByRole("button", { name: "Maybank2u" }).click();
+  await page.getByRole("button", { name: /Review & Pay/ }).click();
+  await page.locator("#reviewEmail").fill(E2E_VOUCHER_EMAIL);
+  await page.locator("#reviewName").fill("E2E Quote Tester");
+  await page.locator("#reviewPhone").fill("0123456789");
+  await page.getByRole("checkbox", { name: /I agree to the Terms/i }).check();
+
+  await expect(page.getByRole("button", { name: "Confirm & Pay", exact: true })).toBeEnabled();
+  await expect(page.getByText("The payment page shows the exact amount")).toBeVisible();
+  await expect(page.getByText(/^RM[\d.]+ \+ fee$/)).toBeVisible();
 });

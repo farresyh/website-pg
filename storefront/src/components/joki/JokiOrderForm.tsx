@@ -182,6 +182,7 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
     ? JSON.stringify([purchase.packageId, mode === "calculator" ? [from, to, isExpress] : null, channelCode, voucherCode, ...contactForVoucher, checkoutAttempt])
     : null;
   const [totalState, setTotalState] = useState<{ key: string; result: CheckoutTotalPreview } | null>(null);
+  const [failedTotalKey, setFailedTotalKey] = useState<string | null>(null);
   const currentPreview = totalState && totalState.key === totalKey ? totalState.result : null;
   const preview = channelCode ? currentPreview : null;
   const [methodFitState, setMethodFitState] = useState<{ key: string; fits: MethodFits } | null>(null);
@@ -218,6 +219,7 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
         })
         .catch(() => {
           // No breakdown shown; checkout still prices server-side (ORD-9).
+          if (!cancelled) setFailedTotalKey(totalKey);
         });
     }, 150);
     return () => {
@@ -516,6 +518,7 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
           game={game}
           pkg={summaryPackage}
           preview={preview}
+          previewFailed={failedTotalKey !== null && failedTotalKey === totalKey}
           playerId={accountValue}
           playerLabel={accountLabel}
           loginGame

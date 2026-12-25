@@ -5183,4 +5183,13 @@ Level 1, no baseline, nothing ignored; dev-only (the deploy installs `--no-dev`)
 
 `admin-refactor-smoke.spec` opens the seven admin pages to be split, with their main dialogs. `storefront-voucher.spec` pays with a voucher: the total on the button is the total charged, and the credit is spent after payment.
 
-**Found, not changed:** for the moment between applying a voucher and the server's quote (a 150 ms wait plus the request), the review modal shows the package price less the voucher, without the transaction fee, and Confirm & Pay can be pressed. The charge itself is always right. Waiting for the quote would change how checkout behaves, so it is the founder's call.
+**Found:** for the moment between applying a voucher and the server's quote (a 150 ms wait plus the request), the review modal shows the package price less the voucher, without the transaction fee, and Confirm & Pay can be pressed. The charge itself is always right. Fixed next (below), on the founder's word.
+
+## 2026-12-25 — Checkout: the pay button waits for the real total
+
+- Until the server's quote lands, the button reads "Calculating total…" and is locked, and Total shows "…". It never again names an amount without the transaction fee.
+- A quote that fails opens the button without an amount ("Confirm & Pay"), Total reads "RM5.00 + fee", and a line says the payment page shows the exact amount. Nobody is stuck.
+- The joki form never told the modal that a quote had failed, so it would have stayed locked. `previewFailed` is now a required prop: a form that forgets it does not compile.
+- `ReviewFooter` split out of `ReviewModal`, which was over the size cap (569 → 559).
+
+Test first (`storefront-voucher.spec`: held quote, failed quote). The browser suite passes; the three states seen at 390 px. No API change: the amount charged was always the server's own.
