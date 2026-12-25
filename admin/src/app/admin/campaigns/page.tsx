@@ -2,7 +2,7 @@
 
 /**
  * ADR-118 V14/V15 (PR 4): Campaigns. Is each KOL worth paying again? The
- * scorecard is ReportService::campaignBreakdown(): profit from the ledger
+ * scorecard is CampaignReport::campaignBreakdown(): profit from the ledger
  * (as Reports), fees from the accrued schedule (never payment dates), CAC
  * on qualified new customers. Super admin only (the API enforces it).
  * Layout follows Reports: header, filter row, KPI cards, a ReportTable.

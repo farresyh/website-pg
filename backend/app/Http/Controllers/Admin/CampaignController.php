@@ -23,6 +23,7 @@ use App\Services\Campaign\CampaignService;
 use App\Services\Campaign\CampaignStatementPdf;
 use App\Services\Pricing\OrderPricingResolver;
 use App\Services\Region\RegionPrice;
+use App\Services\Report\CampaignReport;
 use App\Services\Report\ReportService;
 use App\Support\MalaysiaTime;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -36,7 +37,7 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * ADR-118 V15/V17/V19, PR 4: the admin Campaigns page. Money rules live in
  * CampaignFeeSchedule (fees, closed months) and CampaignService (the
- * margin floor); the scorecard is ReportService::campaignBreakdown(), so
+ * margin floor); the scorecard is CampaignReport::campaignBreakdown(), so
  * its profit is the ledger's, as on Reports.
  */
 class CampaignController extends Controller
@@ -45,6 +46,7 @@ class CampaignController extends Controller
         private readonly CampaignFeeSchedule $fees,
         private readonly CampaignService $campaigns,
         private readonly ReportService $reports,
+        private readonly CampaignReport $campaignReport,
     ) {}
 
     /** The list with its scorecard: the chosen range beside the cumulative figures. */
@@ -144,7 +146,7 @@ class CampaignController extends Controller
             'range' => $range[$campaign->id],
             'cumulative' => $cumulative[$campaign->id],
             'verdict' => $this->verdict($campaign, $cumulative[$campaign->id], PlatformSettings::current()),
-            'customers' => $this->reports->campaignCustomers($campaign),
+            'customers' => $this->campaignReport->campaignCustomers($campaign),
         ]);
     }
 
@@ -270,7 +272,7 @@ class CampaignController extends Controller
         $request->validate(['from' => ['nullable', 'date_format:Y-m-d'], 'to' => ['nullable', 'date_format:Y-m-d']]);
         [$from, $toExclusive] = $this->reports->dateRangeFromDates($request->query('from'), $request->query('to'));
 
-        return [$this->reports->campaignBreakdown($from, $toExclusive), $this->reports->campaignBreakdown(null, null)];
+        return [$this->campaignReport->campaignBreakdown($from, $toExclusive), $this->campaignReport->campaignBreakdown(null, null)];
     }
 
     /** @return array<string, mixed> */

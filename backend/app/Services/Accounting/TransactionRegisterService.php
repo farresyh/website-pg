@@ -132,7 +132,7 @@ final class TransactionRegisterService
 
         // `Order.platform_profit` is stamped at checkout time, before the
         // delivery outcome is known — reading it directly here would be
-        // the exact anti-pattern ReportService::profitTotals() and
+        // the exact anti-pattern ReportQuery::profitTotals() and
         // DashboardService::summary() both exist to avoid (a
         // paid-but-undelivered — or never-delivered — order would show a
         // "net" it never actually earned). `ledger_entries` (type

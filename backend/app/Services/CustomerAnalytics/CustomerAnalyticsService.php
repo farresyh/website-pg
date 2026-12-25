@@ -526,7 +526,7 @@ final class CustomerAnalyticsService
             ->get(['reference_id', 'owner_type', 'amount']);
     }
 
-    /** Same scope ReportService::scopedOrders() applies (ADR-049 decision 2). */
+    /** Same scope ReportQuery::scopedOrders() applies (ADR-049 decision 2). */
     /** Every paid, non-test order; only the brand's own when the filters are brand-scoped (ADR-149). */
     private function paidOrders(?CustomerFilters $filters = null): Builder
     {

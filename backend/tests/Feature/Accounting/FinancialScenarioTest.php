@@ -46,6 +46,8 @@ use App\Services\Order\DeliveryStatus;
 use App\Services\Pricing\PricingBasis;
 use App\Services\Rebate\RebateClaimService;
 use App\Services\Rebate\RebateMonthService;
+use App\Services\Report\ReportBreakdowns;
+use App\Services\Report\ReportBridges;
 use App\Services\Report\ReportScope;
 use App\Services\Report\ReportService;
 use App\Services\Reseller\ResellerWalletService;
@@ -590,14 +592,14 @@ class FinancialScenarioTest extends TestCase
         $this->assertSame(0, (clone $wallet)->where('affiliate_id', '!=', $s->platform->id)->count(), 'the premise: a wallet order carries the primary brand');
 
         $total = $reports->summary($from, $to, ReportScope::all())['total_sales'];
-        $brands = array_sum(array_column($reports->affiliateBreakdown($from, $to, ReportScope::all()), 'sales'));
-        $resellers = array_sum(array_column(array_filter($reports->resellerBreakdown($from, $to, ReportScope::all()), fn ($r) => $r['reseller_id'] !== null), 'sales'));
+        $brands = array_sum(array_column(app(ReportBreakdowns::class)->affiliateBreakdown($from, $to, ReportScope::all()), 'sales'));
+        $resellers = array_sum(array_column(array_filter(app(ReportBreakdowns::class)->resellerBreakdown($from, $to, ReportScope::all()), fn ($r) => $r['reseller_id'] !== null), 'sales'));
         $this->assertGreaterThan(0, $resellers);
         $this->assertSame($total, $brands + $resellers);
 
         $byFilter = $reports->summary($from, $to, new ReportScope(affiliateId: $s->platform->id))['total_sales'] + $reports->summary($from, $to, new ReportScope(affiliateId: $s->affiliate->id))['total_sales'];
         $this->assertSame($total, $byFilter + $resellers);
-        $this->assertSame([], array_filter($reports->resellerBreakdown($from, $to, new ReportScope(affiliateId: $s->platform->id)), fn ($r) => $r['reseller_id'] !== null));
+        $this->assertSame([], array_filter(app(ReportBreakdowns::class)->resellerBreakdown($from, $to, new ReportScope(affiliateId: $s->platform->id)), fn ($r) => $r['reseller_id'] !== null));
 
         $storefront = Order::query()->where('affiliate_id', $s->platform->id)->whereNull('wallet_reseller_id')->where('payment_status', 'paid')->where('is_test', false);
         $analytics = app(CustomerAnalyticsService::class)->stats(new CustomerFilters(affiliateId: $s->platform->id));
@@ -621,7 +623,7 @@ class FinancialScenarioTest extends TestCase
         $september = app(MonthlyAccountingSummaryService::class)->forPeriod(2026, 9);
 
         $this->assertSame($fee, $september['membership_revenue_sen']);
-        $this->assertSame($fee, app(ReportService::class)->membershipBreakdown(...self::month(2026, 9), scope: ReportScope::all())['membership_fee_revenue']);
+        $this->assertSame($fee, app(ReportBreakdowns::class)->membershipBreakdown(...self::month(2026, 9), scope: ReportScope::all())['membership_fee_revenue']);
         $this->assertSame(PricingBasis::Member, $this->memberOrder->fresh()->pricing_basis);
     }
 
@@ -881,7 +883,7 @@ class FinancialScenarioTest extends TestCase
     public function test_the_bridge_explains_every_month(): void
     {
         foreach ([[2026, 9], [2026, 10]] as [$year, $month]) {
-            $bridge = app(ReportService::class)->accountingBridge(...self::month($year, $month));
+            $bridge = app(ReportBridges::class)->accountingBridge(...self::month($year, $month));
 
             $this->assertSame(0, $bridge['unexplained_difference'], "{$year}-{$month}");
             $this->assertSame(app(MonthlyAccountingSummaryService::class)->forPeriod($year, $month)['sales_revenue_sen'], $bridge['recognised_revenue']);
@@ -959,7 +961,7 @@ class FinancialScenarioTest extends TestCase
 
         $this->assertSame($septemberBefore, $september());
         $this->assertSame($octoberBefore - 50, $october());
-        $this->assertSame(0, app(ReportService::class)->profitBridge(...self::month(2026, 10))['unexplained_difference']);
+        $this->assertSame(0, app(ReportBridges::class)->profitBridge(...self::month(2026, 10))['unexplained_difference']);
     }
 
     /**
@@ -979,7 +981,7 @@ class FinancialScenarioTest extends TestCase
         $this->scenario->at('2026-09-28 10:00');
         app(LedgerService::class)->credit(LedgerOwnerType::Platform, null, -10, 'order_profit', 'order', $septemberOrder->id, $this->scenario->admin->id, 'Scenario: resend over-credited the ledger');
 
-        $bridge = app(ReportService::class)->profitBridge(...self::month(2026, 9));
+        $bridge = app(ReportBridges::class)->profitBridge(...self::month(2026, 9));
 
         $this->assertSame(0, $bridge['ledger_vs_order_figures']);
         $this->assertSame(0, $bridge['unexplained_difference']);
@@ -989,7 +991,7 @@ class FinancialScenarioTest extends TestCase
     public function test_the_profit_bridge_explains_every_month(): void
     {
         foreach ([[2026, 9], [2026, 10]] as [$year, $month]) {
-            $bridge = app(ReportService::class)->profitBridge(...self::month($year, $month));
+            $bridge = app(ReportBridges::class)->profitBridge(...self::month($year, $month));
 
             $this->assertSame(0, $bridge['unexplained_difference'], "{$year}-{$month}: ".json_encode($bridge));
             $this->assertSame(app(MonthlyAccountingSummaryService::class)->forPeriod($year, $month)['operating_profit_sen'], $bridge['operating_profit']);
@@ -1034,7 +1036,7 @@ class FinancialScenarioTest extends TestCase
         $this->assertSame($gapBefore, $gap(), 'finalised: the rows say what the live figure said');
         $this->assertNull(app(MonthCloseService::class)->preview(2026, 10)['blocked_reason']);
 
-        $bridge = app(ReportService::class)->profitBridge(...self::month(2026, 10));
+        $bridge = app(ReportBridges::class)->profitBridge(...self::month(2026, 10));
         $this->assertSame([-5, 5], [$bridge['reseller_rebates'], $bridge['reseller_rebate_breakage']]);
         $this->assertSame(0, $bridge['unexplained_difference'], json_encode($bridge));
     }

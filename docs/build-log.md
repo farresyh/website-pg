@@ -5299,3 +5299,13 @@ Compared the booted application before and after as `local`, `e2e` and `producti
 ## 2026-12-26 — Portal: the API client by screen (item 237, step 3.3)
 
 `reseller/src/lib/portal.ts` (531 lines of code) keeps the account, orders, earnings and withdrawals. The Storefront screen, Domains and Reports each have their own file (`portal-storefront.ts`, `portal-domains.ts`, `portal-reports.ts`), and the pages import from it directly. Every line moved unchanged; only imports differ. Type check, lint, tests and build pass. It leaves the size list.
+
+## 2026-12-26 — Backend: ReportService by responsibility (item 237, step 3.4)
+
+The founder agreed that `ReportService` need not wait for the December close (ADR-157 2026-12-26 addendum). It was 929 lines of code; it is 288 and leaves the size list.
+
+- `ReportQuery`: which orders are sales and which ledger rows are profit. Everything below reads through it. The profit filter, written out twice before, is one method.
+- `ReportBreakdowns` (day, game, product, payment method, partner, channel, membership), `ReportBridges` (to the accounts), `CampaignReport` (the KOL scorecard), `ReportComparison` (the Compare block).
+- `ReportService` keeps date ranges, the summary, trend, order status, compensation and the export. Method names did not change; callers use the class that holds the method, with no pass-through left behind.
+
+**Proof:** the old and the new classes ran side by side on production inside one read-only transaction: every report, for all time, September to December and one single day, by company, region and affiliate. 1,507 results over 2,554 orders and 16 campaigns, none different. The same on the local database (1,329). No test assertion changed except the class it calls.

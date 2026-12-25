@@ -10,6 +10,7 @@ use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
+use App\Services\Report\ReportBridges;
 use App\Services\Report\ReportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Support\PartialComboOrders;
@@ -44,7 +45,7 @@ class ReportAccountingBridgeTest extends TestCase
 
     private function october(): array
     {
-        return (new ReportService)->dateRangeFromDates('2026-10-01', '2026-10-31');
+        return app(ReportService::class)->dateRangeFromDates('2026-10-01', '2026-10-31');
     }
 
     private function seedEveryShape(): void
@@ -76,7 +77,7 @@ class ReportAccountingBridgeTest extends TestCase
     {
         $this->seedEveryShape();
 
-        $bridge = (new ReportService)->accountingBridge(...$this->october());
+        $bridge = app(ReportBridges::class)->accountingBridge(...$this->october());
 
         // 1100 + 800 + 0 + 1100 + (1000 − 1000 refund) + 600 + 5100 + 5100
         $this->assertSame(13800, $bridge['paid_sales']);
@@ -94,7 +95,7 @@ class ReportAccountingBridgeTest extends TestCase
     {
         $this->seedEveryShape();
 
-        $bridge = (new ReportService)->accountingBridge(...$this->october());
+        $bridge = app(ReportBridges::class)->accountingBridge(...$this->october());
 
         $this->assertSame(
             (new MonthlyAccountingSummaryService)->forPeriod(2026, 10)['sales_revenue_sen'],
@@ -108,7 +109,7 @@ class ReportAccountingBridgeTest extends TestCase
         $this->order(['delivery_status' => DeliveryStatus::Delivered]);
         $this->order(['delivery_status' => DeliveryStatus::Delivered, 'payment_status' => PaymentStatus::Pending]);
 
-        $bridge = (new ReportService)->accountingBridge(...$this->october());
+        $bridge = app(ReportBridges::class)->accountingBridge(...$this->october());
 
         $this->assertSame(-1000, $bridge['unexplained_difference']);
     }
@@ -117,7 +118,7 @@ class ReportAccountingBridgeTest extends TestCase
     {
         $this->order(['delivery_status' => DeliveryStatus::Delivered]);
 
-        $bridge = (new ReportService)->accountingBridge(null, null);
+        $bridge = app(ReportBridges::class)->accountingBridge(null, null);
 
         $this->assertSame(1000, $bridge['recognised_revenue']);
         $this->assertSame(0, $bridge['unexplained_difference']);
@@ -128,8 +129,8 @@ class ReportAccountingBridgeTest extends TestCase
     {
         $this->order(['delivery_status' => DeliveryStatus::Delivered, 'paid_at' => '2026-09-30 15:50:00', 'recognised_at' => '2026-09-30 16:10:00']);
 
-        $october = (new ReportService)->accountingBridge(...$this->october());
-        $september = (new ReportService)->accountingBridge(...(new ReportService)->dateRangeFromDates('2026-09-01', '2026-09-30'));
+        $october = app(ReportBridges::class)->accountingBridge(...$this->october());
+        $september = app(ReportBridges::class)->accountingBridge(...app(ReportService::class)->dateRangeFromDates('2026-09-01', '2026-09-30'));
 
         $this->assertSame(1000, $october['recognised_from_other_periods']);
         $this->assertSame(1000, $october['recognised_revenue']);
