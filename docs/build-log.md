@@ -5264,6 +5264,10 @@ Compared before and after in Chromium over 26 steps on a throwaway database: a r
 
 Pressing View on the Vouchers list did nothing visible when the server refused: the message was only drawn on the detail screen, which never opened. The list now shows it, and going back from a voucher clears it. Found while splitting the page (item 237, step 2.4); the check is in `admin-issue-voucher.spec.ts`.
 
+## 2026-12-25 — CI keeps the composer packages
+
+GitHub answered 429 to a composer download and failed `backend-tests` on #1207 and #1215 before any test ran. The four PHP jobs now share `.github/actions/backend-setup`, which caches the package archives per lockfile. A PR can only read caches from itself, its base branch or `main`, and CI does not run on `staging`, so `composer-cache.yml` fills the cache on each push there. A PR that changes `composer.lock` still downloads what is new.
+
 ## 2026-12-25 — Admin: Product Manager under the size cap (item 237, step 2.5)
 
 `middleware/product-manager/page.tsx` leaves the size list: the Checkout Input form is `components/middleware/CheckoutInputEditor.tsx`, moved and not rewritten. No admin page is over the cap any more.

@@ -71,10 +71,7 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: "8.4"
-      - run: composer install --no-progress --prefer-dist
+      - uses: ./.github/actions/backend-setup
       - run: cp .env.example .env
       - run: php artisan key:generate
       # ADR-157: Larastan level 1, no baseline (backend/phpstan.neon).
@@ -120,10 +117,7 @@ jobs:
           --health-interval=5s --health-timeout=5s --health-retries=10
     steps:
       - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: "8.4"
-      - run: composer install --no-progress --prefer-dist
+      - uses: ./.github/actions/backend-setup
       - run: cp .env.example .env
       - run: php artisan key:generate
       # Every migration, every down(), then every migration again: the tests no
@@ -233,11 +227,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: "8.4"
-      - run: composer install --no-progress --prefer-dist
-        working-directory: backend
+      - uses: ./.github/actions/backend-setup
       - run: cp .env.example .env
         working-directory: backend
       - run: php artisan key:generate
@@ -316,11 +306,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: "8.4"
-      - run: composer install --no-progress --prefer-dist
-        working-directory: backend
+      - uses: ./.github/actions/backend-setup
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
