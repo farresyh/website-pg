@@ -251,7 +251,7 @@ class TransactionRegisterControllerTest extends TestCase
      * before the delivery outcome is known — a paid-but-undelivered
      * order must show net_sen=0 here (no ledger_entries row exists yet
      * for it), never the stale checkout-time column value, mirroring
-     * ReportService::profitTotals()/DashboardService's own rule.
+     * ReportQuery::profitTotals()/DashboardService's own rule.
      */
     /** ADR-094 decision 41 — a partial delivery drew down its delivered legs' cost. */
     public function test_index_shows_the_delivered_legs_cost_for_a_settled_partial_delivery(): void

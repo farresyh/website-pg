@@ -21,7 +21,7 @@ use App\Services\Order\DeliveryStatus;
 use App\Services\Order\PaymentStatus;
 use App\Services\Rebate\RebateClaimService;
 use App\Services\Rebate\RebateMonthService;
-use App\Services\Report\ReportService;
+use App\Services\Report\ReportBridges;
 use App\Services\Reseller\ResellerClosureService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -234,7 +234,7 @@ class RebateAccountingTest extends TestCase
 
         foreach ([[2026, 12, -600, 0], [2027, 1, 500, 100]] as [$year, $month, $rebates, $breakage]) {
             [$from, $to] = MonthlyAccountingSummaryService::monthBounds($year, $month);
-            $bridge = app(ReportService::class)->profitBridge(CarbonImmutable::instance($from), CarbonImmutable::instance($to));
+            $bridge = app(ReportBridges::class)->profitBridge(CarbonImmutable::instance($from), CarbonImmutable::instance($to));
             $this->assertSame([$rebates, $breakage], [$bridge['reseller_rebates'], $bridge['reseller_rebate_breakage']], "{$year}-{$month}");
             $this->assertSame(0, $bridge['unexplained_difference'], "{$year}-{$month}");
         }

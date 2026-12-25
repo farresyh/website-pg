@@ -3,6 +3,9 @@
 namespace App\Mcp\Tools;
 
 use App\Services\Region\Region;
+use App\Services\Report\CampaignReport;
+use App\Services\Report\ReportBreakdowns;
+use App\Services\Report\ReportBridges;
 use App\Services\Report\ReportScope;
 use App\Services\Report\ReportService;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -13,26 +16,26 @@ use Laravel\Mcp\Server\Attributes\Description;
 #[Description('Sales, profit and order figures for a period, exactly as the admin Reports and Dashboard pages show them (ReportService). Pick one section. Money is integer MYR sen (divide by 100). Dates are Malaysia days; leave both out for all time.')]
 class SalesReport extends AdminTool
 {
-    /** section => [ReportService method, takes a scope] */
+    /** section => [report class, method, takes a scope] */
     private const SECTIONS = [
-        'summary' => ['summary', true],
-        'highlights' => ['highlights', true],
-        'daily' => ['dailyBreakdown', true],
-        'games' => ['gameBreakdown', true],
-        'products' => ['productBreakdown', true],
-        'payment_methods' => ['paymentMethodBreakdown', true],
-        'channels' => ['channelBreakdown', true],
-        'affiliates' => ['affiliateBreakdown', true],
-        'resellers' => ['resellerBreakdown', true],
-        'delivery_by_game' => ['deliveryByGame', true],
-        'membership' => ['membershipBreakdown', true],
-        'order_status_funnel' => ['orderStatusFunnel', true],
-        'failed_and_compensated' => ['failedAndCompensated', true],
-        'busy_hours' => ['busyHours', true],
-        'foreign_exchange' => ['foreignExchange', true],
-        'campaigns' => ['campaignBreakdown', false],
-        'accounting_bridge' => ['accountingBridge', false],
-        'profit_bridge' => ['profitBridge', false],
+        'summary' => [ReportService::class, 'summary', true],
+        'highlights' => [ReportService::class, 'highlights', true],
+        'daily' => [ReportBreakdowns::class, 'dailyBreakdown', true],
+        'games' => [ReportBreakdowns::class, 'gameBreakdown', true],
+        'products' => [ReportBreakdowns::class, 'productBreakdown', true],
+        'payment_methods' => [ReportBreakdowns::class, 'paymentMethodBreakdown', true],
+        'channels' => [ReportBreakdowns::class, 'channelBreakdown', true],
+        'affiliates' => [ReportBreakdowns::class, 'affiliateBreakdown', true],
+        'resellers' => [ReportBreakdowns::class, 'resellerBreakdown', true],
+        'delivery_by_game' => [ReportBreakdowns::class, 'deliveryByGame', true],
+        'membership' => [ReportBreakdowns::class, 'membershipBreakdown', true],
+        'order_status_funnel' => [ReportService::class, 'orderStatusFunnel', true],
+        'failed_and_compensated' => [ReportService::class, 'failedAndCompensated', true],
+        'busy_hours' => [ReportService::class, 'busyHours', true],
+        'foreign_exchange' => [ReportService::class, 'foreignExchange', true],
+        'campaigns' => [CampaignReport::class, 'campaignBreakdown', false],
+        'accounting_bridge' => [ReportBridges::class, 'accountingBridge', false],
+        'profit_bridge' => [ReportBridges::class, 'profitBridge', false],
     ];
 
     protected function answer(Request $request): array
@@ -44,15 +47,14 @@ class SalesReport extends AdminTool
             'region' => ['nullable', Rule::enum(Region::class)],
             'affiliate_id' => ['nullable', 'integer'],
         ]);
-        $reports = app(ReportService::class);
-        [$from, $toExclusive] = $reports->dateRangeFromDates($input['from'] ?? null, $input['to'] ?? null);
-        [$method, $scoped] = self::SECTIONS[$input['section']];
+        [$from, $toExclusive] = app(ReportService::class)->dateRangeFromDates($input['from'] ?? null, $input['to'] ?? null);
+        [$report, $method, $scoped] = self::SECTIONS[$input['section']];
         $scope = new ReportScope(
             affiliateId: isset($input['affiliate_id']) ? (int) $input['affiliate_id'] : null,
             region: isset($input['region']) ? Region::from($input['region']) : null,
         );
 
-        $result = $scoped ? $reports->{$method}($from, $toExclusive, $scope) : $reports->{$method}($from, $toExclusive);
+        $result = app($report)->{$method}(...($scoped ? [$from, $toExclusive, $scope] : [$from, $toExclusive]));
 
         return ['section' => $input['section'], 'from' => $input['from'] ?? null, 'to' => $input['to'] ?? null, 'data' => $result];
     }

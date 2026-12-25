@@ -6,6 +6,7 @@ use App\Models\Affiliate;
 use App\Models\PaymentMethod;
 use App\Services\CustomerAnalytics\CustomerAnalyticsService;
 use App\Services\CustomerAnalytics\CustomerFilters;
+use App\Services\Report\ReportBreakdowns;
 use App\Services\Report\ReportScope;
 use App\Services\Report\ReportService;
 use App\Support\PeriodComparison;
@@ -31,6 +32,7 @@ final class AffiliateReportService
 
     public function __construct(
         private readonly ReportService $reports,
+        private readonly ReportBreakdowns $breakdowns,
         private readonly CustomerAnalyticsService $customers,
     ) {}
 
@@ -67,14 +69,14 @@ final class AffiliateReportService
                 'orders' => $g['orders_count'],
                 'earnings' => $earnings($g),
                 'pct_of_sales' => $g['pct_of_sales'],
-            ], $this->reports->gameBreakdown($from, $toExclusive, $scope, self::TOP)),
+            ], $this->breakdowns->gameBreakdown($from, $toExclusive, $scope, self::TOP)),
             'products' => array_map(fn (array $p) => [
                 'game_name' => $p['game_name'],
                 'product_name' => $p['product_name'],
                 'sales' => $p['sales'],
                 'orders' => $p['orders_count'],
                 'earnings' => $earnings($p),
-            ], array_slice($this->reports->productBreakdown($from, $toExclusive, $scope), 0, self::TOP)),
+            ], array_slice($this->breakdowns->productBreakdown($from, $toExclusive, $scope), 0, self::TOP)),
             'payment_methods' => $this->paymentMethods($from, $toExclusive, $id),
             'customers' => [
                 ...$this->customers->segmentSplit($filters),
@@ -150,7 +152,7 @@ final class AffiliateReportService
     private function paymentMethods(?CarbonImmutable $from, ?CarbonImmutable $toExclusive, int $affiliateId): array
     {
         $rows = [];
-        foreach ($this->reports->paymentMethodBreakdown($from, $toExclusive, new ReportScope(affiliateId: $affiliateId)) as $m) {
+        foreach ($this->breakdowns->paymentMethodBreakdown($from, $toExclusive, new ReportScope(affiliateId: $affiliateId)) as $m) {
             $rows[$m['payment_method']] ??= ['payment_method' => $m['payment_method'], 'payment_method_label' => PaymentMethod::orderMethodLabel($m['payment_method']), 'sales' => 0, 'orders' => 0, 'pct_of_sales' => 0.0];
             $rows[$m['payment_method']]['sales'] += $m['sales'];
             $rows[$m['payment_method']]['orders'] += $m['orders_count'];

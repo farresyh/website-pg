@@ -1,6 +1,6 @@
 # ADR-157: Code health — CI-checked limits, and a refactor that changes no behaviour
 
-> **Standing (2026-12-25):** In force. The 2026-12-25 addendum narrows decision 10: until the December close, figures and their look wait, a same-output refactor of the screens does not.
+> **Standing (2026-12-26):** In force. The 2026-12-25 and 2026-12-26 addenda narrow decision 10: until the December close, figures and their look wait; a same-output refactor of the screens and of `ReportService` does not.
 
 **Status:** Accepted, 2026-12-25 (founder). The plan was stress-tested against the code before any refactor was written. Work order: PRD §16 item 237.
 
@@ -41,3 +41,11 @@ Founder, 2026-12-25. Decision 10 read literally held back every accounting and R
 
 - **Waits:** code that works a figure out (`ReportService`, `TransactionRegisterService` and what they call), and any change to how a figure looks on an accounting or Reports screen.
 - **Does not wait:** a refactor of those screens that prints the same thing, once the screens it touches are compared before and after in a browser.
+
+### 2026-12-26 addendum — `ReportService` does not wait for the December close
+
+Founder, 2026-12-26. Read against the code, the close takes no sales or profit figure from `ReportService`: accounting only uses its `dateRangeFromDates()`, which turns two dates into a time range. So of the two services named above:
+
+- **`ReportService` goes now,** provided its old and new versions return the same for every figure on production data (read-only) before the merge. `dateRangeFromDates()` stays as it is.
+- **`TransactionRegisterService` still waits.** Its rows go into the accountant's month-end pack, and it is 40 lines over the cap, so waiting costs little.
+- What works out the close itself (`MonthlyAccountingSummaryService`, `MonthCloseService`, the settlement matching) and any change to how a figure looks still wait.

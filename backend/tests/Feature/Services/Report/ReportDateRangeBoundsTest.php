@@ -30,7 +30,7 @@ class ReportDateRangeBoundsTest extends TestCase
 
     public function test_the_shared_parser_bounds_every_caller(): void
     {
-        $reports = new ReportService;
+        $reports = app(ReportService::class);
 
         $this->assertCount(2, $reports->dateRangeFromDates('2020-01-01', '2100-12-31'));
         foreach ([['2019-12-31', null], [null, '2101-01-01'], ['26-10-01', null]] as [$from, $to]) {
