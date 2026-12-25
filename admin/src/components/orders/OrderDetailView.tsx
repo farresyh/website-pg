@@ -63,7 +63,10 @@ export function useOrderDetail(session: SessionPayload | null) {
 
   async function openOrder(id: number) {
     setSelected(null);
+    // Each belongs to the order it was shown or typed for.
     setResendMessage(null);
+    setRetryMessage(null);
+    setRetryOverrideReason("");
     try {
       setSelected(await getOrder(id));
     } catch (err) {

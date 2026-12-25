@@ -5235,3 +5235,7 @@ The founder chose "RM 1,234.50" for the whole admin: a thousands separator and a
 Compared before and after in Chromium on scenario data, 63 steps: every filter, paging, columns, deep links, search, the dialogs, and the header buttons for combo, wallet, voucher, refunded, delivered, pending and manual-supplier orders (order state stubbed in the browser). The HTML and the API requests are the same.
 
 Found on the way, not fixed here (ADR-157 decision 4): the combo retry's message and override reason are not cleared when another order is opened, and the old reason is sent with the next order's retry.
+
+## 2026-12-25 — Admin: a combo retry's reason stays with its order
+
+The override reason typed for one combo order, and its "retry queued" message, stayed when another order was opened, and the reason was sent with that order's retry. `openOrder` now clears both. No money was affected: the reason is a note on the delivery log and passes one "not empty" check. Test first, in `admin-resend-delivery.spec`.
