@@ -1,0 +1,23 @@
+# PHP and the backend's composer packages, for every CI job that needs them.
+# The package archives are cached per lockfile: GitHub answered 429 to the
+# phpstan download and failed #1207 and #1215 before any test ran.
+# A PR reads only its own caches and those of its base branch and `main`, so
+# composer-cache.yml fills this one on `staging`.
+name: Backend setup
+description: PHP 8.4 and composer install, with the package archives cached
+runs:
+  using: composite
+  steps:
+    - uses: shivammathur/setup-php@v2
+      with:
+        php-version: "8.4"
+    - uses: actions/cache@v4
+      with:
+        path: ~/.cache/composer/files
+        key: composer-${{ runner.os }}-${{ hashFiles('backend/composer.lock') }}
+        restore-keys: composer-${{ runner.os }}-
+    - run: composer install --no-progress --prefer-dist
+      shell: bash
+      working-directory: backend
+      env:
+        COMPOSER_CACHE_DIR: /home/runner/.cache/composer
