@@ -5205,3 +5205,9 @@ Left as they are, because their output differs: the ones that bracket negatives,
 78 of the 85 dialogs use `components/common/Modal.tsx`: open, onClose, title, size, an optional footer, and `hideClose` for the ones that never had an X. `affiliates/page.tsx` drops under the size cap.
 
 Seven still build their own frame: the four in `middleware/suppliers` and `middleware/payment-gateways` whose form holds the header and footer, `ResellerStatusCell` (its X has another size, so moving it is a visible change: step 1.4), and two accounting dialogs that wait for the December close (ADR-157 decision 10).
+
+## 2026-12-25 — Admin: unused code (item 237, step 1.3)
+
+Knip (run once, not installed) found no unused file and no unused package in the admin. Deleted: `extraFieldLabel` and `JOKI_NOTICE`, used nowhere. Four names used only inside their own file are no longer exported; one is `listSupplierProducts`, which returns page 1 only, so a screen can now reach only the version that reads every page.
+
+Kept on purpose: the unused parts of `components/ui` (a kit, copied to the portal), `lib/phone.ts` (a copy of the storefront's), and exported types used in their own file. Two more unused functions, in `lib/budget-envelopes.ts` and `components/reports/format.ts`, go with step 1.1b after the December close.

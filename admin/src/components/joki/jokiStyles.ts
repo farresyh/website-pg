@@ -5,4 +5,3 @@ export const JOKI_CARD_HINT = "mt-1 text-sm text-ink-muted";
 export const JOKI_TH = "px-5 py-3 text-start text-theme-xs font-medium text-ink-muted";
 export const JOKI_TD = "px-5 py-3 align-middle text-theme-sm text-ink-muted";
 export const JOKI_ERROR = "rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink";
-export const JOKI_NOTICE = "rounded-lg bg-success-surface px-4 py-3 text-sm text-success-ink";
