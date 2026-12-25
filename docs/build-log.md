@@ -5263,3 +5263,9 @@ Compared before and after in Chromium over 26 steps on a throwaway database: a r
 ## 2026-12-25 — Admin: a voucher that won't open says why
 
 Pressing View on the Vouchers list did nothing visible when the server refused: the message was only drawn on the detail screen, which never opened. The list now shows it, and going back from a voucher clears it. Found while splitting the page (item 237, step 2.4); the check is in `admin-issue-voucher.spec.ts`.
+
+## 2026-12-25 — Admin: Product Manager under the size cap (item 237, step 2.5)
+
+`middleware/product-manager/page.tsx` leaves the size list: the Checkout Input form is `components/middleware/CheckoutInputEditor.tsx`, moved and not rewritten. No admin page is over the cap any more.
+
+Compared before and after in Chromium over 25 steps with a stubbed supplier catalog: same requests (every saved rule included), HTML and notices.
