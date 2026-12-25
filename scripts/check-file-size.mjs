@@ -26,7 +26,6 @@ const LIMITS = {
   'storefront/src/components/order/ReviewModal.tsx': 559,
   'backend/app/Services/Accounting/TransactionRegisterService.php': 540,
   'reseller/src/lib/portal.ts': 531,
-  'admin/src/app/admin/vouchers/page.tsx': 526,
 };
 
 // ponytail: line-based, so a line opening with `*` or `//` inside a string
