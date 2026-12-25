@@ -1,6 +1,6 @@
 # ADR-157: Code health — CI-checked limits, and a refactor that changes no behaviour
 
-> **Standing (2026-12-26):** In force. The 2026-12-25 and 2026-12-26 addenda narrow decision 10: until the December close, figures and their look wait; a same-output refactor of the screens and of `ReportService` does not.
+> **Standing (2026-12-26):** In force. The 2026-12-25 and 2026-12-26 addenda narrow decision 10: until the December close, figures and their look wait; a same-output refactor of the screens, `ReportService` and `TransactionRegisterService` does not.
 
 **Status:** Accepted, 2026-12-25 (founder). The plan was stress-tested against the code before any refactor was written. Work order: PRD §16 item 237.
 
@@ -49,3 +49,9 @@ Founder, 2026-12-26. Read against the code, the close takes no sales or profit f
 - **`ReportService` goes now,** provided its old and new versions return the same for every figure on production data (read-only) before the merge. `dateRangeFromDates()` stays as it is.
 - **`TransactionRegisterService` still waits.** Its rows go into the accountant's month-end pack, and it is 40 lines over the cap, so waiting costs little.
 - What works out the close itself (`MonthlyAccountingSummaryService`, `MonthCloseService`, the settlement matching) and any change to how a figure looks still wait.
+
+### 2026-12-26 second addendum — nor does `TransactionRegisterService`
+
+Founder, 2026-12-26, the same day. This replaces the "still waits" point above. The register calculates nothing for the close: it lists existing rows, and only its screen, its export and the month-end pack's CSV read it. The reason to wait was that a difference during the close would be hard to trace, and a comparison on production answers that: old and new must give the same rows and the same CSV for every closed month, or it does not merge.
+
+The third point stands: what works out the close itself, and how a figure looks, still wait.
