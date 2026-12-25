@@ -5317,3 +5317,9 @@ The founder agreed that `ReportService` need not wait for the December close (AD
 Two repeats became one: the query for an order's realised profit (`OrderRows`), and the empty columns each row type spelled out (`RegisterRow::of()`; a source now names only the columns it fills).
 
 **Proof:** old and new side by side on production in one read-only transaction: all time, September to December by month, and every single day, as rows and as the accountant's CSV. 385 checks over 2,708 rows, none different; 382 on the local database, none different. Production has no reseller manual credit, account closure or rebate row, so those four types rest on the local data (manual credit) and the existing tests, which did not change.
+
+## 2026-12-26 — predis 3.8.2 (two advisories)
+
+`composer update predis/predis`, 3.8.1 → 3.8.2, the lock file only. It clears the two advisories behind the red `composer` audit job. Neither reaches production, which uses predis on one local Redis: the medium one needs TLS with a cluster or replication (GHSA-694h-p8j6-pw4j), the low one needs an outsider to control a client option (GHSA-wq5p-q267-q2qv).
+
+3.8.2 also starts applying the key prefix to 49 commands that ignored it, so a key could have changed name under a running queue. And the test suite would not show it: tests use the `array` cache and `sync` queue, and `.env.example` picks phpredis. So 3.8.1 and 3.8.2 ran the same script against a throwaway Redis with a live Horizon: cache, tags, locks, rate limits, delayed, retried and failed jobs, the combo queue, Pulse. All 27 checks pass on both, and the commands and key names sent are the same.
