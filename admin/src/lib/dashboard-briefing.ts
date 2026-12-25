@@ -4,7 +4,7 @@
  * label and link. Every figure comes from the backend; this only phrases it.
  */
 
-import { formatRmGrouped } from "./money.ts";
+import { formatRm } from "./money.ts";
 
 export interface AttentionItem {
   key: string;
@@ -100,8 +100,8 @@ export function summarySentence(input: {
         : c?.direction === "flat"
           ? `, level with ${input.previousLabel}`
           : "";
-    parts.push(`${input.periodLabel}: ${formatRmGrouped(input.sales)} from ${input.orders.toLocaleString()} ${input.orders === 1 ? "order" : "orders"}${trend}.`);
-    if (input.topGame) parts.push(`${input.topGame.name} led with ${formatRmGrouped(input.topGame.sales)}.`);
+    parts.push(`${input.periodLabel}: ${formatRm(input.sales)} from ${input.orders.toLocaleString()} ${input.orders === 1 ? "order" : "orders"}${trend}.`);
+    if (input.topGame) parts.push(`${input.topGame.name} led with ${formatRm(input.topGame.sales)}.`);
   }
   if (input.paymentsOff) parts.push("Storefront payments are off.");
   return parts.join(" ");

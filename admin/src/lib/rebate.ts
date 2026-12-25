@@ -1,4 +1,5 @@
 import { apiDownload, apiFetch } from "@/lib/api-client";
+import { formatRm } from "@/lib/money";
 
 /** ADR-139 PR 4b — the admin side of the reseller milestone rebate (endpoints from PR 4a). */
 
@@ -120,12 +121,11 @@ export function formatRebatePeriod(period: string): string {
   return new Date(`${period}-01T00:00:00`).toLocaleDateString("en-MY", { month: "long", year: "numeric" });
 }
 
-/** Decision 43: a statement line's detail, e.g. "RM5,000.00 step (December 2026)". */
+/** Decision 43: a statement line's detail, e.g. "RM 5,000.00 step (December 2026)". */
 export function rebateEntryLabel(rebate: { period: string; kind: "step" | "adjustment"; step: number; threshold_sen: number | null }): string {
   const month = formatRebatePeriod(rebate.period);
   if (rebate.kind === "adjustment") return `Monthly adjustment (${month})`;
-  const rm = ((rebate.threshold_sen ?? 0) / 100).toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return `RM${rm} step (${month})`;
+  return `${formatRm(rebate.threshold_sen ?? 0)} step (${month})`;
 }
 
 /**

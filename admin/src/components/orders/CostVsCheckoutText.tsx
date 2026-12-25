@@ -1,4 +1,5 @@
 import type { CostVsCheckoutFigure } from "@/lib/delivery-log-entries";
+import { formatRm } from "@/lib/money";
 
 /**
  * ADR-106 2026-11-02 addendum: a delivered unit's cost against its checkout
@@ -17,7 +18,7 @@ export default function CostVsCheckoutText({ figure }: { figure: CostVsCheckoutF
 
   return (
     <span className={tone}>
-      {figure.sen > 0 ? "+" : figure.sen < 0 ? "−" : ""}RM {(Math.abs(figure.sen) / 100).toFixed(2)}
+      {figure.sen > 0 ? "+" : figure.sen < 0 ? "−" : ""}{formatRm(Math.abs(figure.sen))}
       {figure.basis !== "real" && <span className="ms-1 text-theme-xs font-normal text-ink-subtle">(catalog)</span>}
     </span>
   );

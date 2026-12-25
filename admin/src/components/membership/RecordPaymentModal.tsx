@@ -8,6 +8,7 @@ import { SimpleSelect } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { notify } from "@/components/ui/toast";
 import type { MembershipBrand, MembershipPlan, RecordMembershipPaymentValues } from "@/lib/membership";
+import { formatRm } from "@/lib/money";
 
 interface RecordPaymentModalProps {
   isOpen: boolean;
@@ -135,7 +136,7 @@ function RecordPaymentFields({ onClose, plans, brands, presetAffiliateId, preset
           <Input id="membership_amount" type="text" value={amountRm} onChange={(e) => setAmountRm(e.target.value)} placeholder="0.00" required />
           {selectedPlan && (
             <p className="mt-1 text-theme-xs text-ink-muted">
-              This tier&apos;s fee is RM{toRm(selectedPlan.fee_sen)} — adjust only for partial/promo/waived payments.
+              This tier&apos;s fee is {formatRm(selectedPlan.fee_sen)} — adjust only for partial/promo/waived payments.
             </p>
           )}
         </div>

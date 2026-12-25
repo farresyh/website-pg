@@ -2,7 +2,7 @@ export function toRm(sen: number): number {
   return sen / 100;
 }
 
-export { formatRmGrouped as formatRm } from "@/lib/money";
+export { formatRm } from "@/lib/money";
 
 /** Chart value in RM (already divided by 100), always two decimals (ADR-104 R20). */
 export function formatRmValue(rm: number): string {

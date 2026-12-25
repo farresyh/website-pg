@@ -7,6 +7,7 @@ import { SimpleSelect } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { listGamePackages, type GamePackage } from "@/lib/games";
 import type { SupplierProduct } from "@/lib/supplier-products";
+import { formatRm } from "@/lib/money";
 
 interface RepointProductModalProps {
   isOpen: boolean;
@@ -17,7 +18,7 @@ interface RepointProductModalProps {
   gameName: string;
 }
 
-const rm = (sen: number | null) => (sen === null ? "unknown" : `RM ${(sen / 100).toFixed(2)}`);
+const rm = (sen: number | null) => (sen === null ? "unknown" : formatRm(sen));
 
 /**
  * ADR-137 decision 21: when a supplier changes system, point one of this

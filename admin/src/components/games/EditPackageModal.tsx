@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import type { GamePackage, UpdatePackageValues } from "@/lib/games";
+import { formatRm } from "@/lib/money";
 
 interface EditPackageModalProps {
   isOpen: boolean;
@@ -62,7 +63,7 @@ function EditPackageFields({
     <>
       <div className="mb-4 rounded-lg bg-subtle px-3 py-2 text-sm">
         <span className="text-ink-muted">Supplier Cost (from Gamevion, not editable): </span>
-        <span className="font-medium text-ink">RM {(pkg.cost_price / 100).toFixed(2)}</span>
+        <span className="font-medium text-ink">{formatRm(pkg.cost_price)}</span>
       </div>
 
       {error && (

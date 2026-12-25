@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { notify } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api-client";
 import { getSettings, saveSettings, type AssistantSettings, type SettingsResponse } from "@/lib/cs-shadow";
+import { formatRm } from "@/lib/money";
 
 type NumberKey =
   | "reassure_minutes"
@@ -44,8 +45,6 @@ const NUMBERS: { key: NumberKey; label: string; hint: string }[] = [
     hint: "A \"should have handed over\" older than this no longer blocks; it still counts against the %.",
   },
 ];
-
-const rm = (sen: number) => `RM${(sen / 100).toFixed(2)}`;
 
 export default function AssistantSettingsPanel() {
   const [res, setRes] = useState<SettingsResponse | null>(null);
@@ -121,8 +120,8 @@ export default function AssistantSettingsPanel() {
         </div>
         <p className="mt-3 text-theme-xs text-ink-muted">
           In Shadow the assistant writes an answer to every customer message on the support number and sends nothing. Each night its
-          drafts are graded against what staff replied. Live (sending answers) comes later. Spent today: {rm(res.spent_today_sen)} of{" "}
-          {rm(res.data.daily_cost_cap_sen)}.
+          drafts are graded against what staff replied. Live (sending answers) comes later. Spent today: {formatRm(res.spent_today_sen)} of{" "}
+          {formatRm(res.data.daily_cost_cap_sen)}.
         </p>
       </div>
 

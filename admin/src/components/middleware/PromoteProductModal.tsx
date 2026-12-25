@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import type { SupplierProduct, PromoteValues } from "@/lib/supplier-products";
+import { formatRm } from "@/lib/money";
 
 interface PromoteProductModalProps {
   isOpen: boolean;
@@ -63,7 +64,7 @@ function PromoteProductFields({
       <div className="mb-4 rounded-lg bg-subtle px-3 py-2 text-sm">
         <span className="text-ink-muted">Supplier Cost (from Gamevion, not editable): </span>
         <span className="font-medium text-ink">
-          {product.price_sen !== null ? `RM ${(product.price_sen / 100).toFixed(2)}` : "unknown"}
+          {product.price_sen !== null ? formatRm(product.price_sen) : "unknown"}
         </span>
       </div>
 

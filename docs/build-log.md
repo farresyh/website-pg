@@ -5219,3 +5219,11 @@ Kept on purpose: the unused parts of `components/ui` (a kit, copied to the porta
 - This was first held for the December close, then released from it by the founder: ADR-157's addendum of today.
 
 Compared before and after in Chromium on `FinancialScenarioSeeder` data (2,431 orders, 176 settlements), with an SGD, a PHP and a mismatched RM charge, a voided transfer and balance readings added: Settlements, Supplier Funding, Balance, Reports, both dashboards, Payment Methods and the two dialogs. Every figure is the same.
+
+## 2026-12-25 — Admin: one look for ringgit (item 237, step 1.4)
+
+The founder chose "RM 1,234.50" for the whole admin: a thousands separator and a space after RM. This is a visible change, unlike the steps before it. `formatRm` in `admin/src/lib/money.ts` now prints it, takes an empty value as "—", and replaces `formatRmGrouped` and the copies that differed (Customer Analytics, Product Manager, Affiliates, membership tiers, CS assistant spend and others).
+
+- Brackets for negatives stay where they were (`rmAccounting`); no accounting or Reports figure changes look before the December close (ADR-157 addendum). Two spots there still differ: step 1.4b.
+- Left alone: amounts inside input boxes, campaign deal labels ("RM500 + 2%"), fixed sentences ("at least RM0.01"), "unknown" for a missing supplier cost, and the minus sign before RM in Campaigns and Seller Optimizer.
+- The membership tier warning showed its break-even rounded to a whole ringgit; it now shows sen like the figures beside it.

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api-client";
 import { notify } from "@/components/ui/toast";
 import { confirmManualDelivered, confirmManualFailed, correctManualToDelivered } from "@/lib/orders";
+import { formatRm } from "@/lib/money";
 
 type Action = "delivered" | "failed" | "correct";
 
@@ -85,7 +86,7 @@ function ActionForm({ order, action, onClose, onDone }: { order: ManualOrder; ac
         <div>
           <Label htmlFor="manual_real_cost">Real cost paid to the supplier (RM)</Label>
           <Input id="manual_real_cost" inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} required />
-          <p className="mt-1.5 text-xs text-ink-muted">Agreed cost: RM {agreed}. Change it only if the supplier charged differently.</p>
+          <p className="mt-1.5 text-xs text-ink-muted">Agreed cost: {formatRm(order.cost_price)}. Change it only if the supplier charged differently.</p>
         </div>
       )}
       <div>
