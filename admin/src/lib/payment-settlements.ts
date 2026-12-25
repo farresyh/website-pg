@@ -1,4 +1,5 @@
 import { apiFetch, apiUpload, apiDownload } from "@/lib/api-client";
+import { formatCharge } from "@/lib/money";
 
 /** Plain Laravel `LengthAwarePaginator` JSON shape — mirrors `OrderPage` (`lib/orders.ts`). */
 export interface Paginated<T> {
@@ -71,15 +72,9 @@ export interface SettledTransaction {
   settled_on: string;
 }
 
-/** `SGD 3.36`; ringgit as `RM3.36`. */
-export function chargeLabel(currency: string, minor: number): string {
-  const amount = (minor / 100).toFixed(2);
-  return currency === "MYR" ? `RM${amount}` : `${currency} ${amount}`;
-}
-
 /** A foreign row's charge beside its ringgit (`SGD 3.36 →`), or null for a ringgit row. */
 export function foreignCharge(t: SettledTransaction): string | null {
-  return t.charge_currency === "MYR" ? null : `${chargeLabel(t.charge_currency, t.charge_amount_minor ?? 0)} →`;
+  return t.charge_currency === "MYR" ? null : `${formatCharge(t.charge_amount_minor ?? 0, t.charge_currency)} →`;
 }
 
 /** A CHIP-paid record in this window that has never appeared in ANY settlement file uploaded to date — recomputed live, never a stale snapshot. */

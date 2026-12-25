@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api-client";
+import { formatCharge } from "@/lib/money";
 
 /**
  * SET-7/SET-11 — see backend/app/Http/Controllers/Middleware/PaymentMethodController.php
@@ -107,14 +108,9 @@ export function previewPaymentMethod(id: number) {
   });
 }
 
-/** A row's amount in its own currency: "RM1.00", "SGD 0.20". */
-export function formatMethodMinor(minor: number, currency: string): string {
-  return `${currency === "MYR" ? "RM" : `${currency} `}${(minor / 100).toFixed(2)}`;
-}
-
 /** The parts of a fee that only some rows have (minimum fee, ceiling, bands), for display; empty when none. */
 export function feeLimitsSummary(method: PaymentMethod): string {
-  const money = (minor: number) => formatMethodMinor(minor, method.currency);
+  const money = (minor: number) => formatCharge(minor, method.currency);
   return [
     method.min_fee_minor > 0 ? `min fee ${money(method.min_fee_minor)}` : null,
     method.max_order_minor !== null ? `max ${money(method.max_order_minor)}` : null,

@@ -38,13 +38,7 @@ import {
   SOURCE_CHANNELS,
   type SourceChannel,
 } from "@/lib/supplier-transfers";
-
-function formatForeign(amount: string, currency: string): string {
-  const n = Number(amount);
-  const decimals = currency === "IDR" ? 0 : 2;
-
-  return `${currency} ${n.toLocaleString("en-MY", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
-}
+import { formatSupplierAmount } from "@/lib/money";
 
 function formatRm(sen: number): string {
   return rmAccounting(sen);
@@ -251,7 +245,7 @@ export default function SupplierFundingHistoryPage() {
     <div>
       <PageHeader title={`${supplier?.name ?? "Supplier"}: funding history`} back={{ href: "/admin/accounting/suppliers", label: "Supplier Funding" }} />
       <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <KpiCard label={`Funding ledger balance (${ledger.currency})`} value={formatForeign(ledger.ledger_balance, ledger.currency)} sub="Our deposits less what orders used" />
+        <KpiCard label={`Funding ledger balance (${ledger.currency})`} value={formatSupplierAmount(ledger.ledger_balance, ledger.currency)} sub="Our deposits less what orders used" />
       </div>
 
       <div className="mb-4 flex flex-wrap items-end gap-3 rounded-lg border border-border bg-surface p-4 shadow-xs">
@@ -318,11 +312,11 @@ export default function SupplierFundingHistoryPage() {
                       <td className={`px-4 py-2 text-ink ${isVoided ? "line-through" : ""}`}>{formatRm(transfer.amount_myr_sent)}</td>
                       <td className="px-4 py-2">
                         <span className={`font-medium ${isVoided ? "text-ink-muted line-through" : "text-success-ink"}`}>
-                          {formatForeign(String(netForeign(transfer)), transfer.currency)}
+                          {formatSupplierAmount(String(netForeign(transfer)), transfer.currency)}
                         </span>
                         {hasFee && !isVoided && (
                           <div className="text-theme-xs text-ink-muted">
-                            gross {formatForeign(transfer.amount_foreign_received, transfer.currency)} − fee {formatForeign(transfer.supplier_fee ?? "0", transfer.currency)}
+                            gross {formatSupplierAmount(transfer.amount_foreign_received, transfer.currency)} − fee {formatSupplierAmount(transfer.supplier_fee ?? "0", transfer.currency)}
                           </div>
                         )}
                         {isVoided && <Tag severity="danger">Voided</Tag>}
@@ -368,7 +362,7 @@ export default function SupplierFundingHistoryPage() {
                         <td colSpan={4} className="px-4 py-1.5 text-theme-xs">
                           <span className={Number(adjustment.amount) < 0 ? "text-danger-ink" : "text-success-ink"}>
                             {Number(adjustment.amount) > 0 ? "+" : ""}
-                            {formatForeign(adjustment.amount, adjustment.currency)}
+                            {formatSupplierAmount(adjustment.amount, adjustment.currency)}
                           </span>
                           <span className="ml-2 text-ink-muted">{adjustment.reason}</span>
                         </td>
@@ -422,7 +416,7 @@ export default function SupplierFundingHistoryPage() {
 
                             {correctionMode === "void" && (
                               <p className="text-theme-xs text-ink-muted">
-                                Reverses this transfer&apos;s full net credit ({formatForeign(String(netForeign(transfer)), transfer.currency)}) plus any prior adjustments — the money never reached {supplier?.name ?? "the supplier"} at all.
+                                Reverses this transfer&apos;s full net credit ({formatSupplierAmount(String(netForeign(transfer)), transfer.currency)}) plus any prior adjustments — the money never reached {supplier?.name ?? "the supplier"} at all.
                               </p>
                             )}
 

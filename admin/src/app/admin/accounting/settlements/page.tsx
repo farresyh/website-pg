@@ -53,9 +53,9 @@ import {
   uploadPaymentSettlement,
   updatePaymentSettlement,
   getSettlementTransactionsByDateRange,
-  chargeLabel,
   foreignCharge,
 } from "@/lib/payment-settlements";
+import { formatCharge } from "@/lib/money";
 
 function rm(sen: number | null): string {
   return sen === null ? "—" : rmAccounting(sen);
@@ -428,7 +428,7 @@ function PaymentSettlements() {
                               <Tag severity="warn">unmatched</Tag>
                             ) : grossMismatch ? (
                               <Tag severity="danger">
-                                {t.matched_type.replace(/_/g, " ")} #{t.matched_id} — ours {chargeLabel(t.local_charge_currency ?? "MYR", t.local_charge_minor ?? 0)} vs gateway {chargeLabel(t.charge_currency, t.charge_amount_minor ?? t.amount_sen)}
+                                {t.matched_type.replace(/_/g, " ")} #{t.matched_id} — ours {formatCharge(t.local_charge_minor ?? 0, t.local_charge_currency ?? "MYR")} vs gateway {formatCharge(t.charge_amount_minor ?? t.amount_sen, t.charge_currency)}
                               </Tag>
                             ) : (
                               <Tag severity="success">{t.matched_type.replace(/_/g, " ")} #{t.matched_id}</Tag>
