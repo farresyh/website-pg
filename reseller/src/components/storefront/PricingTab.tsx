@@ -9,7 +9,7 @@ import {
   previewStorefrontMarkup,
   type StorefrontPricing,
   type MarkupPreview,
-} from "@/lib/portal";
+} from "@/lib/portal-storefront";
 import { formatRm } from "@/lib/format";
 import { Panel, ErrorNote } from "@/components/composites";
 import { Input } from "@/components/ui/input";

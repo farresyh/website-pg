@@ -7,7 +7,7 @@ import {
   getStorefrontBranding,
   updateStorefrontBranding,
   type StorefrontBrandingResponse,
-} from "@/lib/portal";
+} from "@/lib/portal-storefront";
 import { affiliateThemes, getTheme } from "@/lib/theme-presets";
 import { Panel, ErrorNote } from "@/components/composites";
 import { SaveButton, InactiveNotice, TabLoading } from "./shared";

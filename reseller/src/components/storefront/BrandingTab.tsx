@@ -12,7 +12,7 @@ import {
   uploadStorefrontFavicon,
   deleteStorefrontFavicon,
   type StorefrontBrandingResponse,
-} from "@/lib/portal";
+} from "@/lib/portal-storefront";
 import { Panel, ErrorNote } from "@/components/composites";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
