@@ -25,7 +25,7 @@ import {
   DataTableRow,
   DataTableCell,
 } from "@/components/ui/datatable";
-import Modal from "@/components/common/Modal";
+import ConfirmModal from "@/components/common/ConfirmModal";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
 import { listErrorMessage, useListQuery } from "@/hooks/useListQuery";
@@ -387,27 +387,20 @@ export default function BackupsPage() {
       {/* BAK-4 delete confirmation — ADR-039 decision 5: this is the only
           destructive action on this screen; deleting a backup FILE is not
           the same as a restore, which stays CLI/artisan-only. */}
-      <Modal
+      <ConfirmModal
         open={confirmDeleteRun !== null}
         onClose={() => setConfirmDeleteRun(null)}
         title="Delete this backup?"
-        hideClose
-        footer={
-          <>
-            <Button variant="outlined" onClick={() => setConfirmDeleteRun(null)}>
-              Cancel
-            </Button>
-            <Button severity="danger" disabled={busyId === confirmDeleteRun?.id} onClick={handleConfirmDelete}>
-              Delete
-            </Button>
-          </>
-        }
+        confirmLabel="Delete"
+        danger
+        disabled={busyId === confirmDeleteRun?.id}
+        onConfirm={handleConfirmDelete}
       >
         <p className="text-sm text-ink-muted">
           Permanently deletes {confirmDeleteRun ? filenameOf(confirmDeleteRun) : "this archive"} from disk.
           This cannot be undone.
         </p>
-      </Modal>
+      </ConfirmModal>
     </div>
   );
 }

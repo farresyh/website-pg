@@ -21,7 +21,6 @@ const LIMITS = {
   'backend/routes/api.php': 859,
   'admin/src/app/admin/games/page.tsx': 685,
   'backend/app/Models/Order.php': 613,
-  'admin/src/app/admin/resellers/page.tsx': 575,
   'storefront/src/components/order/OrderForm.tsx': 582,
   'admin/src/app/middleware/product-manager/page.tsx': 574,
   'backend/app/Http/Controllers/Admin/OrderController.php': 574,

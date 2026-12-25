@@ -18,18 +18,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  DataTable,
-  DataTableTableContainer,
-  DataTableTable,
-  DataTableTHead,
-  DataTableTHeadRow,
-  DataTableTHeadCell,
-  DataTableTBody,
-  DataTableRow,
-  DataTableCell,
-} from "@/components/ui/datatable";
-import Modal from "@/components/common/Modal";
+import { CardTable, TD, TD_STRONG } from "@/components/tables/CardTable";
+import ConfirmModal from "@/components/common/ConfirmModal";
 import { Tag } from "@/components/ui/tag";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -68,9 +58,6 @@ import ResellerStatusCell from "@/components/resellers/ResellerStatusCell";
 import Link from "next/link";
 import InviteApplicantModal from "@/components/partner-applications/InviteApplicantModal";
 import { formatRm } from "@/lib/money";
-
-const TH = "px-5 py-3 text-start text-theme-xs font-medium text-ink-muted";
-const TD = "px-5 py-4 text-theme-sm text-ink-muted";
 
 type StatusFilter = "all" | "active" | "dormant" | "manual" | "onboarding";
 
@@ -234,124 +221,110 @@ export default function ResellersPage() {
         )}
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
-        <div className="max-w-full overflow-x-auto">
-          <DataTable data={shown} dataKey="id">
-            <DataTableTableContainer>
-              <DataTableTable>
-                <DataTableTHead className="border-b border-border">
-                  <DataTableTHeadRow>
-                    <DataTableTHeadCell className={TH}>Business</DataTableTHeadCell>
-                    <DataTableTHeadCell className={TH}>Tier</DataTableTHeadCell>
-                    <DataTableTHeadCell className={TH}>Wallet balance</DataTableTHeadCell>
-                    <DataTableTHeadCell className={TH}>Setup</DataTableTHeadCell>
-                    <DataTableTHeadCell className={TH}>Status</DataTableTHeadCell>
-                    <DataTableTHeadCell className={TH}>Actions</DataTableTHeadCell>
-                  </DataTableTHeadRow>
-                </DataTableTHead>
-                <DataTableTBody className="divide-y divide-border">
-                  {({ item }) => {
-                    const r = item as unknown as ResellerRow;
-                    return (
-                      <DataTableRow key={r.id}>
-                        <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-ink">
-                          {r.business_name}
-                          {r.contact_name && <p className="text-theme-xs font-normal text-ink-muted">{r.contact_name}</p>}
-                          {r.kyc === "on_file" ? (
-                            <p className="text-theme-xs font-normal text-success-ink">KYC on file</p>
-                          ) : r.kyc === "none" ? (
-                            <span title={r.internal_reason ?? undefined}>
-                              <Tag severity="warn" className="mt-1">Internal · No KYC on file</Tag>
-                            </span>
-                          ) : (
-                            <p className="text-theme-xs font-normal text-ink-subtle">KYC outside the system</p>
-                          )}
-                        </DataTableCell>
-                        <DataTableCell className={TD}>
-                          {r.tier_name ? (
-                            <span>
-                              {r.tier_name} <span className="text-theme-xs text-ink-subtle">(+{r.markup_percent}%)</span>
-                            </span>
-                          ) : (
-                            <span className="text-ink-subtle">— no tier —</span>
-                          )}
-                          {r.pending_tier_change && (
-                            <p className="text-theme-xs text-ink-subtle">
-                              → {r.pending_tier_change.to_tier_name} from {formatTierDate(r.pending_tier_change.effective_on)}
-                            </p>
-                          )}
-                        </DataTableCell>
-                        <DataTableCell className={TD}>{formatRm(r.wallet_balance_sen)}</DataTableCell>
-                        <DataTableCell className={TD}>
-                          <ReadinessCell readiness={r.readiness} />
-                        </DataTableCell>
-                        <DataTableCell className="px-5 py-4">
-                          <ResellerStatusCell reseller={r} />
-                          {!r.rebate_eligible && <p className="mt-1 text-theme-xs text-ink-subtle">rebate off</p>}
-                        </DataTableCell>
-                        <DataTableCell className="px-5 py-4">
-                          <div className="flex flex-wrap gap-1.5">
-                            <Button size="small" variant="outlined" onClick={() => setWalletTarget(r)}>
-                              Wallet
-                            </Button>
-                            <Button size="small" variant="outlined" onClick={() => setApiKeysTarget(r)}>
-                              API Keys
-                            </Button>
-                            <Button size="small" variant="outlined" onClick={() => setWebhookTarget(r)}>
-                              Webhook
-                            </Button>
-                            <Button size="small" variant="outlined" onClick={() => setWhatsAppGroupsTarget(r)}>
-                              WhatsApp Groups
-                            </Button>
-                            <Button size="small" variant="outlined" onClick={() => setPortalUsersTarget(r)}>
-                              Portal Users
-                            </Button>
-                            <Button size="small" variant="outlined" onClick={() => { setEditing(r); setFormOpen(true); }}>
-                              Edit
-                            </Button>
-                            <Button
-                              size="small"
-                              variant="outlined"
-                              onClick={() => {
-                                setTierTarget(r);
-                                setTierSelectValue(r.reseller_tier_id ? String(r.reseller_tier_id) : "");
-                              }}
-                            >
-                              Change Tier
-                            </Button>
-                            <Button
-                              size="small"
-                              variant="outlined"
-                              disabled={busy === r.id}
-                              onClick={() =>
-                                r.is_active
-                                  ? setStatusTarget(r)
-                                  : guard(r.id, async () => {
-                                      await updateResellerStatus(r.id, true);
-                                      await refresh();
-                                    }, "Reseller activated")
-                              }
-                            >
-                              {r.is_active ? "Deactivate" : "Activate"}
-                            </Button>
-                            <Button size="small" variant="outlined" onClick={() => setRebateTarget(r)}>
-                              Rebate
-                            </Button>
-                            <Button size="small" variant="outlined" severity="danger" onClick={() => setCloseTarget(r)}>
-                              Close account
-                            </Button>
-                          </div>
-                        </DataTableCell>
-                      </DataTableRow>
-                    );
-                  }}
-                </DataTableTBody>
-              </DataTableTable>
-            </DataTableTableContainer>
-          </DataTable>
-        </div>
-        {resellers.length === 0 && <p className="p-6 text-center text-sm text-ink-muted">No resellers yet.</p>}
-      </div>
+      <CardTable
+        className="shadow-xs"
+        headers={["Business", "Tier", "Wallet balance", "Setup", "Status", "Actions"]}
+        rows={shown}
+        empty={resellers.length === 0 ? "No resellers yet." : undefined}
+        cells={(r) => [
+          [
+            TD_STRONG,
+            <>
+              {r.business_name}
+              {r.contact_name && <p className="text-theme-xs font-normal text-ink-muted">{r.contact_name}</p>}
+              {r.kyc === "on_file" ? (
+                <p className="text-theme-xs font-normal text-success-ink">KYC on file</p>
+              ) : r.kyc === "none" ? (
+                <span title={r.internal_reason ?? undefined}>
+                  <Tag severity="warn" className="mt-1">Internal · No KYC on file</Tag>
+                </span>
+              ) : (
+                <p className="text-theme-xs font-normal text-ink-subtle">KYC outside the system</p>
+              )}
+            </>,
+          ],
+          [
+            TD,
+            <>
+              {r.tier_name ? (
+                <span>
+                  {r.tier_name} <span className="text-theme-xs text-ink-subtle">(+{r.markup_percent}%)</span>
+                </span>
+              ) : (
+                <span className="text-ink-subtle">— no tier —</span>
+              )}
+              {r.pending_tier_change && (
+                <p className="text-theme-xs text-ink-subtle">
+                  → {r.pending_tier_change.to_tier_name} from {formatTierDate(r.pending_tier_change.effective_on)}
+                </p>
+              )}
+            </>,
+          ],
+          [TD, formatRm(r.wallet_balance_sen)],
+          [TD, <ReadinessCell key="setup" readiness={r.readiness} />],
+          [
+            "px-5 py-4",
+            <>
+              <ResellerStatusCell reseller={r} />
+              {!r.rebate_eligible && <p className="mt-1 text-theme-xs text-ink-subtle">rebate off</p>}
+            </>,
+          ],
+          [
+            "px-5 py-4",
+            <div key="actions" className="flex flex-wrap gap-1.5">
+              <Button size="small" variant="outlined" onClick={() => setWalletTarget(r)}>
+                Wallet
+              </Button>
+              <Button size="small" variant="outlined" onClick={() => setApiKeysTarget(r)}>
+                API Keys
+              </Button>
+              <Button size="small" variant="outlined" onClick={() => setWebhookTarget(r)}>
+                Webhook
+              </Button>
+              <Button size="small" variant="outlined" onClick={() => setWhatsAppGroupsTarget(r)}>
+                WhatsApp Groups
+              </Button>
+              <Button size="small" variant="outlined" onClick={() => setPortalUsersTarget(r)}>
+                Portal Users
+              </Button>
+              <Button size="small" variant="outlined" onClick={() => { setEditing(r); setFormOpen(true); }}>
+                Edit
+              </Button>
+              <Button
+                size="small"
+                variant="outlined"
+                onClick={() => {
+                  setTierTarget(r);
+                  setTierSelectValue(r.reseller_tier_id ? String(r.reseller_tier_id) : "");
+                }}
+              >
+                Change Tier
+              </Button>
+              <Button
+                size="small"
+                variant="outlined"
+                disabled={busy === r.id}
+                onClick={() =>
+                  r.is_active
+                    ? setStatusTarget(r)
+                    : guard(r.id, async () => {
+                        await updateResellerStatus(r.id, true);
+                        await refresh();
+                      }, "Reseller activated")
+                }
+              >
+                {r.is_active ? "Deactivate" : "Activate"}
+              </Button>
+              <Button size="small" variant="outlined" onClick={() => setRebateTarget(r)}>
+                Rebate
+              </Button>
+              <Button size="small" variant="outlined" severity="danger" onClick={() => setCloseTarget(r)}>
+                Close account
+              </Button>
+            </div>,
+          ],
+        ]}
+      />
 
       {/* Wallet tiers */}
       <div className="mt-10">
@@ -370,55 +343,30 @@ export default function ResellersPage() {
           </Button>
         </div>
 
-        <div className="overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
-          <div className="max-w-full overflow-x-auto">
-            <DataTable data={tiers} dataKey="id">
-              <DataTableTableContainer>
-                <DataTableTable>
-                  <DataTableTHead className="border-b border-border">
-                    <DataTableTHeadRow>
-                      <DataTableTHeadCell className={TH}>Name</DataTableTHeadCell>
-                      <DataTableTHeadCell className={TH}>Markup %</DataTableTHeadCell>
-                      <DataTableTHeadCell className={TH}>Resellers</DataTableTHeadCell>
-                      <DataTableTHeadCell className={TH}>Active</DataTableTHeadCell>
-                      <DataTableTHeadCell className={TH}>Price List</DataTableTHeadCell>
-                      <DataTableTHeadCell className={TH}>Actions</DataTableTHeadCell>
-                    </DataTableTHeadRow>
-                  </DataTableTHead>
-                  <DataTableTBody className="divide-y divide-border">
-                    {({ item }) => {
-                      const t = item as unknown as ResellerTier;
-                      return (
-                        <DataTableRow key={t.id}>
-                          <DataTableCell className="px-5 py-4 text-theme-sm font-medium text-ink">{t.name}</DataTableCell>
-                          <DataTableCell className={TD}>{t.markup_percent}%</DataTableCell>
-                          <DataTableCell className={TD}>{t.resellers_count}</DataTableCell>
-                          <DataTableCell className="px-5 py-4">
-                            <Tag severity={t.is_active ? "success" : "secondary"}>{t.is_active ? "yes" : "no"}</Tag>
-                          </DataTableCell>
-                          <DataTableCell className="px-5 py-4">
-                            <Tag severity={t.show_on_price_list ? "success" : "secondary"}>{t.show_on_price_list ? "shown" : "hidden"}</Tag>
-                          </DataTableCell>
-                          <DataTableCell className="px-5 py-4">
-                            <div className="flex gap-1.5">
-                              <Button size="small" variant="outlined" onClick={() => { setEditingTier(t); setTierFormOpen(true); }}>
-                                Edit
-                              </Button>
-                              <Button size="small" variant="outlined" severity="danger" onClick={() => setDeleteTierTarget(t)}>
-                                Delete
-                              </Button>
-                            </div>
-                          </DataTableCell>
-                        </DataTableRow>
-                      );
-                    }}
-                  </DataTableTBody>
-                </DataTableTable>
-              </DataTableTableContainer>
-            </DataTable>
-          </div>
-          {tiers.length === 0 && <p className="p-6 text-center text-sm text-ink-muted">No tiers yet.</p>}
-        </div>
+        <CardTable
+          className="shadow-xs"
+          headers={["Name", "Markup %", "Resellers", "Active", "Price List", "Actions"]}
+          rows={tiers}
+          empty="No tiers yet."
+          cells={(t) => [
+            [TD_STRONG, t.name],
+            [TD, <>{t.markup_percent}%</>],
+            [TD, t.resellers_count],
+            ["px-5 py-4", <Tag key="active" severity={t.is_active ? "success" : "secondary"}>{t.is_active ? "yes" : "no"}</Tag>],
+            ["px-5 py-4", <Tag key="price-list" severity={t.show_on_price_list ? "success" : "secondary"}>{t.show_on_price_list ? "shown" : "hidden"}</Tag>],
+            [
+              "px-5 py-4",
+              <div key="actions" className="flex gap-1.5">
+                <Button size="small" variant="outlined" onClick={() => { setEditingTier(t); setTierFormOpen(true); }}>
+                  Edit
+                </Button>
+                <Button size="small" variant="outlined" severity="danger" onClick={() => setDeleteTierTarget(t)}>
+                  Delete
+                </Button>
+              </div>,
+            ],
+          ]}
+        />
       </div>
 
       {walletTarget && (
@@ -500,60 +448,42 @@ export default function ResellersPage() {
       />
 
       {/* Deactivate confirm */}
-      <Modal
+      <ConfirmModal
         open={statusTarget !== null}
         onClose={() => setStatusTarget(null)}
         title={<>Deactivate {statusTarget?.business_name}?</>}
-        hideClose
-        footer={
-          <>
-            <Button variant="outlined" onClick={() => setStatusTarget(null)}>Cancel</Button>
-            <Button
-              severity="danger"
-              disabled={busy === statusTarget?.id}
-              onClick={() =>
-                statusTarget &&
-                guard(statusTarget.id, async () => {
-                  await updateResellerStatus(statusTarget.id, false);
-                  setStatusTarget(null);
-                  await refresh();
-                }, "Reseller deactivated")
-              }
-            >
-              Deactivate
-            </Button>
-          </>
+        confirmLabel="Deactivate"
+        danger
+        disabled={busy === statusTarget?.id}
+        onConfirm={() =>
+          statusTarget &&
+          guard(statusTarget.id, async () => {
+            await updateResellerStatus(statusTarget.id, false);
+            setStatusTarget(null);
+            await refresh();
+          }, "Reseller deactivated")
         }
       >
         <p className="text-sm text-ink-muted">
           This reseller can&apos;t place new orders on either channel. The wallet balance stays untouched and
           refundable.
         </p>
-      </Modal>
+      </ConfirmModal>
 
       {/* Change tier — direct FK swap, no billing cycle/history (ADR-073 decision 1) */}
-      <Modal
+      <ConfirmModal
         open={tierTarget !== null}
         onClose={() => setTierTarget(null)}
         title={<>Change tier — {tierTarget?.business_name}</>}
-        hideClose
-        footer={
-          <>
-            <Button variant="outlined" onClick={() => setTierTarget(null)}>Cancel</Button>
-            <Button
-              disabled={busy === tierTarget?.id || tierSelectValue === ""}
-              onClick={() =>
-                tierTarget &&
-                guard(tierTarget.id, async () => {
-                  await assignResellerTier(tierTarget.id, Number(tierSelectValue));
-                  setTierTarget(null);
-                  await refresh();
-                }, "Tier saved")
-              }
-            >
-              Apply
-            </Button>
-          </>
+        confirmLabel="Apply"
+        disabled={busy === tierTarget?.id || tierSelectValue === ""}
+        onConfirm={() =>
+          tierTarget &&
+          guard(tierTarget.id, async () => {
+            await assignResellerTier(tierTarget.id, Number(tierSelectValue));
+            setTierTarget(null);
+            await refresh();
+          }, "Tier saved")
         }
       >
         <Label htmlFor="reseller_tier_select">Wallet tier</Label>
@@ -572,7 +502,7 @@ export default function ResellersPage() {
             ? `Takes effect on ${formatTierDate(nextFirstInKL())} (Malaysia time), so a month is priced and rewarded on one tier. Until then the current tier's prices apply. Choosing the current tier cancels a waiting change.`
             : "Takes effect immediately on the reseller's next wallet order."}
         </p>
-      </Modal>
+      </ConfirmModal>
 
       {closeTarget && (
         <ResellerCloseModal
@@ -599,35 +529,26 @@ export default function ResellersPage() {
       )}
 
       {/* Delete tier confirm */}
-      <Modal
+      <ConfirmModal
         open={deleteTierTarget !== null}
         onClose={() => setDeleteTierTarget(null)}
         title={<>Delete tier {deleteTierTarget?.name}?</>}
-        hideClose
-        footer={
-          <>
-            <Button variant="outlined" onClick={() => setDeleteTierTarget(null)}>Cancel</Button>
-            <Button
-              severity="danger"
-              disabled={busy === deleteTierTarget?.id}
-              onClick={() =>
-                deleteTierTarget &&
-                guard(deleteTierTarget.id, async () => {
-                  await deleteResellerTier(deleteTierTarget.id);
-                  setDeleteTierTarget(null);
-                  await refresh();
-                })
-              }
-            >
-              Delete
-            </Button>
-          </>
+        confirmLabel="Delete"
+        danger
+        disabled={busy === deleteTierTarget?.id}
+        onConfirm={() =>
+          deleteTierTarget &&
+          guard(deleteTierTarget.id, async () => {
+            await deleteResellerTier(deleteTierTarget.id);
+            setDeleteTierTarget(null);
+            await refresh();
+          })
         }
       >
         <p className="text-sm text-ink-muted">
           Soft-delete. Blocked if any reseller is currently assigned to this tier.
         </p>
-      </Modal>
+      </ConfirmModal>
     </div>
   );
 }
