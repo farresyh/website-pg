@@ -17,7 +17,6 @@ const EXEMPT = /\.test\.tsx?$|\.generated\.|\/lib\/theme-presets\.ts$|\/clip\/di
 
 const LIMITS = {
   'backend/app/Services/Fulfillment/OrderFulfillmentService.php': 1021,
-  'admin/src/app/admin/orders/page.tsx': 951,
   'backend/app/Services/Report/ReportService.php': 929,
   'backend/routes/api.php': 859,
   'admin/src/app/admin/games/page.tsx': 685,
