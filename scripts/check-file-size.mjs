@@ -19,7 +19,6 @@ const LIMITS = {
   'backend/app/Services/Fulfillment/OrderFulfillmentService.php': 1021,
   'backend/app/Services/Report/ReportService.php': 929,
   'backend/routes/api.php': 859,
-  'admin/src/app/admin/games/page.tsx': 685,
   'backend/app/Models/Order.php': 613,
   'storefront/src/components/order/OrderForm.tsx': 582,
   'admin/src/app/middleware/product-manager/page.tsx': 574,

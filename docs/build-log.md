@@ -5247,3 +5247,9 @@ The override reason typed for one combo order, and its "retry queued" message, s
 - `resellers/page.tsx` leaves the size list. `guard` stays written out in both pages: two copies, and Suppliers' behaves differently (ADR-157 decision 5).
 
 Compared before and after in Chromium, 97 screenshots at desktop and phone width with every one of the 12 dialogs opened: same text, same requests, same picture (the sidebar was caught mid-animation in two).
+
+## 2026-12-25 — Admin: the Games page under the size cap (item 237, step 2.3)
+
+`admin/games/page.tsx` goes from 685 lines of code to 457 and leaves the size list. The package table with its three in-row editors is `components/games/PackagesTable.tsx`, the combo warning is `DeactivateCascadeDialog.tsx`; the page keeps the data and every action. The code was moved, not rewritten.
+
+Compared before and after in Chromium over 45 steps on a throwaway database, with real saves (markup, denomination, catalog code, on/off), refused saves and combo rows added by a stub: same requests, same HTML, same notices.
