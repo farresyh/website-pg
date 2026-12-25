@@ -5239,3 +5239,11 @@ Found on the way, not fixed here (ADR-157 decision 4): the combo retry's message
 ## 2026-12-25 — Admin: a combo retry's reason stays with its order
 
 The override reason typed for one combo order, and its "retry queued" message, stayed when another order was opened, and the reason was sent with that order's retry. `openOrder` now clears both. No money was affected: the reason is a note on the delivery log and passes one "not empty" check. Test first, in `admin-resend-delivery.spec`.
+
+## 2026-12-25 — Admin: Affiliates and Resellers share their pieces (item 237, step 2.2)
+
+- `components/common/ConfirmModal.tsx` (new): a question with Cancel and one action. It replaces 12 written-out copies on Affiliates, Resellers, Suppliers, Middleware Suppliers and Backups.
+- The five tables on Affiliates and Resellers use the existing `CardTable`, which gains an optional `className` and an optional `empty`.
+- `resellers/page.tsx` leaves the size list. `guard` stays written out in both pages: two copies, and Suppliers' behaves differently (ADR-157 decision 5).
+
+Compared before and after in Chromium, 97 screenshots at desktop and phone width with every one of the 12 dialogs opened: same text, same requests, same picture (the sidebar was caught mid-animation in two).

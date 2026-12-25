@@ -15,7 +15,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Tag } from "@/components/ui/tag";
-import Modal from "@/components/common/Modal";
+import ConfirmModal from "@/components/common/ConfirmModal";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
 import { ApiError } from "@/lib/api-client";
@@ -359,21 +359,13 @@ export default function SuppliersPage() {
       {/* ADR-046 decision 5: activating is a real, immediate action —
           the next scheduled sync/price-sync run picks this supplier up
           automatically (ADR-031 decision 4). */}
-      <Modal
+      <ConfirmModal
         open={activateConfirmTarget !== null}
         onClose={() => setActivateConfirmTarget(null)}
         title={<>Activate {activateConfirmTarget?.name}?</>}
-        hideClose
-        footer={
-          <>
-            <Button variant="outlined" onClick={() => setActivateConfirmTarget(null)}>
-              Cancel
-            </Button>
-            <Button disabled={busySlug === activateConfirmTarget?.slug} onClick={() => activateConfirmTarget && handleToggleActive(activateConfirmTarget)}>
-              Activate
-            </Button>
-          </>
-        }
+        confirmLabel="Activate"
+        disabled={busySlug === activateConfirmTarget?.slug}
+        onConfirm={() => activateConfirmTarget && handleToggleActive(activateConfirmTarget)}
       >
         <p className="text-sm text-ink-muted">
           This supplier will be included in the next scheduled price sync — make sure its credentials are
@@ -384,28 +376,17 @@ export default function SuppliersPage() {
             Its packages stay off. After the next sync, use Manage Packages → Reactivate to put them back on sale.
           </p>
         )}
-      </Modal>
+      </ConfirmModal>
 
       {/* ADR-138 decision 20: switching a supplier off takes its packages and combos off sale. */}
-      <Modal
+      <ConfirmModal
         open={deactivateConfirmTarget !== null}
         onClose={() => setDeactivateConfirmTarget(null)}
         title={<>Deactivate {deactivateConfirmTarget?.name}?</>}
-        hideClose
-        footer={
-          <>
-            <Button variant="outlined" onClick={() => setDeactivateConfirmTarget(null)}>
-              Cancel
-            </Button>
-            <Button
-              severity="danger"
-              disabled={busySlug === deactivateConfirmTarget?.slug}
-              onClick={() => deactivateConfirmTarget && handleToggleActive(deactivateConfirmTarget)}
-            >
-              Deactivate
-            </Button>
-          </>
-        }
+        confirmLabel="Deactivate"
+        danger
+        disabled={busySlug === deactivateConfirmTarget?.slug}
+        onConfirm={() => deactivateConfirmTarget && handleToggleActive(deactivateConfirmTarget)}
       >
         <p className="text-sm text-ink-muted">
           On sale now, and going off: {deactivateConfirmTarget?.on_sale.packages} package(s),{" "}
@@ -416,28 +397,21 @@ export default function SuppliersPage() {
             ? "Activating it again restores nothing: after the next sync, use Manage Packages → Reactivate."
             : "They come back when you activate it again."}
         </p>
-      </Modal>
+      </ConfirmModal>
 
-      <Modal
+      <ConfirmModal
         open={deleteConfirmTarget !== null}
         onClose={() => setDeleteConfirmTarget(null)}
         title={<>Delete {deleteConfirmTarget?.name}?</>}
-        hideClose
-        footer={
-          <>
-            <Button variant="outlined" onClick={() => setDeleteConfirmTarget(null)}>
-              Cancel
-            </Button>
-            <Button severity="danger" disabled={busySlug === deleteConfirmTarget?.slug} onClick={handleDelete}>
-              Delete
-            </Button>
-          </>
-        }
+        confirmLabel="Delete"
+        danger
+        disabled={busySlug === deleteConfirmTarget?.slug}
+        onConfirm={handleDelete}
       >
         <p className="text-sm text-ink-muted">
           Permanently removes this supplier row. This cannot be undone.
         </p>
-      </Modal>
+      </ConfirmModal>
     </div>
   );
 }

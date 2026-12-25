@@ -1426,7 +1426,8 @@ before building.
      - [x] 1.4 admin: ringgit reads "RM 1,234.50" everywhere outside accounting and Reports (founder's choice, a visible change)
      - [ ] 1.4b the same look in the last accounting and Reports spots, after the December close: `formatCharge` for ringgit on Settlements, `formatRebateRm` in `lib/reports.ts`
      - [x] 2.1 admin: Orders in four files (page, `OrderFilters`, `OrdersTable`, `OrderDetailView`)
-     - [ ] 2 the other admin pages: Affiliates with Resellers, Games, Vouchers, Product Manager, Price Sync
+     - [x] 2.2 admin: Affiliates and Resellers on the shared `CardTable` and one `ConfirmModal`, as do the two Suppliers pages and Backups for their dialogs
+     - [ ] 2 the other admin pages: Games, Vouchers, Product Manager, Price Sync
      - [ ] 3 backend layout: `routes/api.php` by area, `AppServiceProvider`, the portal's `lib/portal.ts`; `ReportService` and `TransactionRegisterService` after the December close
      - [ ] 4 checkout screens: `OrderForm`, `ReviewModal`, `JokiOrderForm`; released on its own
      - [ ] 5 money core: `OrderFulfillmentService`, `Order`, `OrderController`, `CheckoutController`; one step per release

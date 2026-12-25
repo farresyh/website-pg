@@ -22,6 +22,7 @@ import {
   DataTableRow,
   DataTableCell,
 } from "@/components/ui/datatable";
+import ConfirmModal from "@/components/common/ConfirmModal";
 import Modal from "@/components/common/Modal";
 import { Tag } from "@/components/ui/tag";
 import { Button } from "@/components/ui/button";
@@ -194,25 +195,16 @@ export default function PartnerSuppliersPage() {
       </Modal>
 
       {/* Reply SLA */}
-      <Modal
+      <ConfirmModal
         open={slaTarget !== null}
         onClose={() => setSlaTarget(null)}
         title={<>Reply SLA — {slaTarget?.name}</>}
-        hideClose
-        footer={
-          <>
-            <Button variant="outlined" onClick={() => setSlaTarget(null)}>Cancel</Button>
-            <Button
-              disabled={busy === slaTarget?.id}
-              onClick={async () => {
-                if (!slaTarget) return;
-                if (await guard(slaTarget.id, () => updateSupplierSla(slaTarget.id, Number(slaValue)))) setSlaTarget(null);
-              }}
-            >
-              Save
-            </Button>
-          </>
-        }
+        confirmLabel="Save"
+        disabled={busy === slaTarget?.id}
+        onConfirm={async () => {
+          if (!slaTarget) return;
+          if (await guard(slaTarget.id, () => updateSupplierSla(slaTarget.id, Number(slaValue)))) setSlaTarget(null);
+        }}
       >
         <Label htmlFor="reply_sla_minutes">Minutes before a reminder is posted</Label>
         <Input
@@ -224,35 +216,26 @@ export default function PartnerSuppliersPage() {
           onChange={(e) => setSlaValue(e.target.value)}
           hint="5 to 4320 (3 days). The reminder goes out at the next 15-minute check after this."
         />
-      </Modal>
+      </ConfirmModal>
 
       {/* Deactivate confirm */}
-      <Modal
+      <ConfirmModal
         open={offTarget !== null}
         onClose={() => setOffTarget(null)}
         title={<>Deactivate {offTarget?.name}?</>}
-        hideClose
-        footer={
-          <>
-            <Button variant="outlined" onClick={() => setOffTarget(null)}>Cancel</Button>
-            <Button
-              severity="danger"
-              disabled={busy === offTarget?.id}
-              onClick={async () => {
-                if (!offTarget) return;
-                if (await guard(offTarget.id, () => updatePartnerSupplierStatus(offTarget.id, false))) setOffTarget(null);
-              }}
-            >
-              Deactivate
-            </Button>
-          </>
-        }
+        confirmLabel="Deactivate"
+        danger
+        disabled={busy === offTarget?.id}
+        onConfirm={async () => {
+          if (!offTarget) return;
+          if (await guard(offTarget.id, () => updatePartnerSupplierStatus(offTarget.id, false))) setOffTarget(null);
+        }}
       >
         <p className="text-sm text-ink-muted">
           Its packages go off sale at once. Orders already waiting stay with this supplier, and it can still
           close them in its group. Activating it again puts back exactly the packages this switched off.
         </p>
-      </Modal>
+      </ConfirmModal>
     </div>
   );
 }
