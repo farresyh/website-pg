@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Affiliate;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Services\Order\DeliveryStatus;
+use App\Services\Order\EarnedProfit;
 use App\Services\Order\PaymentStatus;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -52,7 +53,7 @@ class OrderController extends Controller
             ->orderByDesc('created_at')
             ->paginate($validated['per_page'] ?? 20);
 
-        $earned = Order::earnedProfitsFor($orders->getCollection());
+        $earned = EarnedProfit::forOrders($orders->getCollection());
 
         return response()->json($orders->through(fn (Order $order): array => $this->shape($order, $earned[$order->id])));
     }
@@ -72,7 +73,7 @@ class OrderController extends Controller
             throw new NotFoundHttpException('No order found with that order number.');
         }
 
-        return response()->json($this->shape($order, $order->earnedProfit(), detail: true));
+        return response()->json($this->shape($order, EarnedProfit::of($order), detail: true));
     }
 
     /**

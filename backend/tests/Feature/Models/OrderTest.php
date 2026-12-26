@@ -8,9 +8,11 @@ use App\Models\OrderDeliveryLeg;
 use App\Models\Package;
 use App\Models\Supplier;
 use App\Models\Voucher;
+use App\Services\Fulfillment\ResendSafety;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
 use App\Services\Order\DeliveryStatus;
+use App\Services\Order\EarnedProfit;
 use App\Services\Order\OrderStatusService;
 use App\Services\Order\PaymentStatus;
 use App\Services\Order\ReferenceNumberService;
@@ -142,8 +144,8 @@ class OrderTest extends TestCase
     {
         $order = $this->makeOrder(['platform_profit' => 1001, 'affiliate_profit' => 5]);
 
-        $this->assertNull($order->earnedProfit());
-        $this->assertSame([$order->id => null], Order::earnedProfitsFor(collect([$order])));
+        $this->assertNull(EarnedProfit::of($order));
+        $this->assertSame([$order->id => null], EarnedProfit::forOrders(collect([$order])));
     }
 
     public function test_earned_profit_sums_the_ledger_including_a_reasoned_correction(): void
@@ -155,10 +157,10 @@ class OrderTest extends TestCase
         $other = $this->makeOrder(['order_number' => 'KRS-TEST-2', 'reference_number' => null, 'platform_profit' => 9, 'affiliate_profit' => 5]);
         $ledger->creditOrderProfit($other);
 
-        $this->assertSame(['platform' => 27, 'affiliate' => 0], $order->earnedProfit());
+        $this->assertSame(['platform' => 27, 'affiliate' => 0], EarnedProfit::of($order));
         $this->assertSame(
             [$order->id => ['platform' => 27, 'affiliate' => 0], $other->id => ['platform' => 9, 'affiliate' => 5]],
-            Order::earnedProfitsFor(collect([$order, $other])),
+            EarnedProfit::forOrders(collect([$order, $other])),
         );
     }
 
@@ -202,7 +204,7 @@ class OrderTest extends TestCase
             'supplier_response' => ['error_code' => '02', 'error_message' => 'Transaksi Gagal'],
         ]);
 
-        $this->assertTrue($order->deliveryRetryUnsafeWithSameReference());
+        $this->assertTrue(ResendSafety::unsafeWithSameReference($order));
     }
 
     public function test_delivery_retry_unsafe_with_same_reference_false_for_a_digiflazz_retriable_rc(): void
@@ -213,7 +215,7 @@ class OrderTest extends TestCase
             'supplier_response' => ['error_code' => '44', 'error_message' => 'Saldo tidak cukup'],
         ]);
 
-        $this->assertFalse($order->deliveryRetryUnsafeWithSameReference());
+        $this->assertFalse(ResendSafety::unsafeWithSameReference($order));
     }
 
     public function test_delivery_retry_unsafe_with_same_reference_true_for_gamevion_duplicate_reference(): void
@@ -224,7 +226,7 @@ class OrderTest extends TestCase
             'supplier_response' => ['error_code' => 'duplicate_reference', 'error_message' => 'dup'],
         ]);
 
-        $this->assertTrue($order->deliveryRetryUnsafeWithSameReference());
+        $this->assertTrue(ResendSafety::unsafeWithSameReference($order));
     }
 
     /** Collision-safety: a non-Digiflazz order sharing a Digiflazz rc string must never be flagged. */
@@ -236,14 +238,14 @@ class OrderTest extends TestCase
             'supplier_response' => ['error_code' => '02', 'error_message' => 'Some unrelated Gamevion error'],
         ]);
 
-        $this->assertFalse($order->deliveryRetryUnsafeWithSameReference());
+        $this->assertFalse(ResendSafety::unsafeWithSameReference($order));
     }
 
     public function test_delivery_retry_unsafe_with_same_reference_false_when_no_error_code_is_recorded(): void
     {
         $order = $this->makeOrder();
 
-        $this->assertFalse($order->deliveryRetryUnsafeWithSameReference());
+        $this->assertFalse(ResendSafety::unsafeWithSameReference($order));
     }
 
     /**
@@ -262,8 +264,8 @@ class OrderTest extends TestCase
             'supplier_response' => ['error_code' => '02', 'error_message' => 'Transaksi Gagal'],
         ]);
 
-        $this->assertTrue($order->deliveryRetryUnsafeWithSameReference());
-        $this->assertFalse($order->resendUnsafeToOverride());
+        $this->assertTrue(ResendSafety::unsafeWithSameReference($order));
+        $this->assertFalse(ResendSafety::needsOverride($order));
     }
 
     public function test_resend_unsafe_to_override_true_for_a_non_combo_needs_review_order_with_the_raw_signal_true(): void
@@ -275,7 +277,7 @@ class OrderTest extends TestCase
             'supplier_response' => ['error_code' => 'duplicate_reference', 'error_message' => 'dup'],
         ]);
 
-        $this->assertTrue($order->resendUnsafeToOverride());
+        $this->assertTrue(ResendSafety::needsOverride($order));
     }
 
     /**
@@ -297,7 +299,7 @@ class OrderTest extends TestCase
         ]);
         $this->leg($order, $component, DeliveryStatus::Failed, 1);
 
-        $this->assertFalse($order->resendUnsafeToOverride());
+        $this->assertFalse(ResendSafety::needsOverride($order));
     }
 
     public function test_resend_unsafe_to_override_true_for_a_combo_order_with_a_needs_review_leg_flagged_unsafe(): void
@@ -306,7 +308,7 @@ class OrderTest extends TestCase
         $order = $this->makeOrder(['delivery_status' => DeliveryStatus::NeedsReview->value]);
         $this->leg($order, $component, DeliveryStatus::NeedsReview, 1, resendUnsafeWithSameReference: true);
 
-        $this->assertTrue($order->resendUnsafeToOverride());
+        $this->assertTrue(ResendSafety::needsOverride($order));
     }
 
     public function test_resend_unsafe_to_override_false_for_a_combo_order_with_a_needs_review_leg_not_flagged_unsafe(): void
@@ -319,7 +321,7 @@ class OrderTest extends TestCase
         // futile.
         $this->leg($order, $component, DeliveryStatus::NeedsReview, 1, resendUnsafeWithSameReference: null);
 
-        $this->assertFalse($order->resendUnsafeToOverride());
+        $this->assertFalse(ResendSafety::needsOverride($order));
     }
 
     /**
@@ -335,7 +337,7 @@ class OrderTest extends TestCase
         $this->leg($order, $componentA, DeliveryStatus::Delivered, 1);
         $this->leg($order, $componentB, DeliveryStatus::NeedsReview, 2, resendUnsafeWithSameReference: true);
 
-        $this->assertTrue($order->resendUnsafeToOverride());
+        $this->assertTrue(ResendSafety::needsOverride($order));
     }
 
     /**

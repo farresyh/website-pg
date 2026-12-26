@@ -52,7 +52,7 @@ final class SupplierDeliveryCheckService
             return false;
         }
 
-        return $order->sameReferenceWithinWindow();
+        return ResendSafety::sameReferenceWithinWindow($order);
     }
 
     /**

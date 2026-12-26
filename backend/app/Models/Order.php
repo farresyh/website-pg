@@ -11,8 +11,6 @@ use App\Services\Order\PaymentStatus;
 use App\Services\Order\PlacedVia;
 use App\Services\Payment\Charge;
 use App\Services\Pricing\PricingBasis;
-use App\Services\Supplier\Digiflazz\DigiflazzAdapter;
-use App\Services\Supplier\SupplierAdapterFactory;
 use App\Services\Supplier\SupplierOutcome;
 use App\Support\ContactMask;
 use App\Support\CustomerPhone;
@@ -294,20 +292,6 @@ class Order extends Model
     }
 
     /** ADR-125 decision 3: Pending past its supplier's stale window (Supplier::pendingPolicy()). */
-    /**
-     * ADR-102 2026-11-05 addendum: whether this order's stored reference may
-     * still be re-submitted. Past the supplier's `max_reconcile_age_days` the
-     * supplier no longer recognises it, so a re-submit would be a new
-     * purchase. The poll, Check supplier, Confirm Failed and every re-submit
-     * (plain and combo leg) read this one rule. A manual supplier has no window.
-     */
-    public function sameReferenceWithinWindow(): bool
-    {
-        $maxAgeDays = ($this->fulfilmentSupplier()?->pendingPolicy() ?? Supplier::defaultPendingPolicy())['max_age_days'];
-
-        return $maxAgeDays === null || $this->created_at->gt(now()->subDays($maxAgeDays));
-    }
-
     public function isStalePending(): bool
     {
         if ($this->delivery_status !== DeliveryStatus::Pending) {
@@ -342,27 +326,6 @@ class Order extends Model
     }
 
     /**
-     * ADR-094 decision 9 (2026-09-15 Phase 4), widened by ADR-094's
-     * 2026-09-21 addendum decision 25: a combo order's delivery_status
-     * can land in NeedsReview for two structurally different reasons —
-     * real leg-level ambiguity with NOTHING delivered yet (no Delivered
-     * leg present at all) versus a genuine partial delivery (at least
-     * one leg Delivered, alongside at least one leg that is Failed or
-     * itself NeedsReview — an ambiguous duplicate_reference, an
-     * unexpected exception mid-attempt, or a rare Digiflazz malformed-
-     * envelope case; confirmed supplier-agnostic, not Gamevion-only).
-     * Only the second is this decision's carve-out from ADR-026
-     * decision 4c's "Issue Voucher is blocked from needs_review" rule —
-     * the first case still requires a human Retry/Resend call, never a
-     * refund (Mark Delivered is no longer a candidate here either,
-     * decision 24 blocks it for every combo order). Pending is still
-     * excluded — defensive, and structurally unreachable at this point
-     * anyway: `ComboFulfillment::resolveOutcome()`'s own status-priority ordering
-     * means no leg can still be Pending once the order itself has
-     * reached NeedsReview. Non-combo orders (`deliveryLegs` empty) are
-     * always false here — their own needs_review path is unchanged.
-     */
-    /**
      * ADR-111 decision 7 — replaces ADR-107 decision 3's combo-only,
      * negative-only `hasNegativeComboProfit()`: a persisted, universal
      * signal (any order type, not just combo) that fires on any negative
@@ -379,11 +342,6 @@ class Order extends Model
     }
 
     /**
-     * ADR-022 2026-12-04 addendum, decision 24: what paid for the order, as
-     * the register and the orders workbook label it: a reseller's wallet,
-     * a voucher that covered all of it, or the gateway it was paid on.
-     */
-    /**
      * The member quota this order debits, in the membership's own units. Like
      * every charge column, `member_quota_minor` is null on a Malaysian order,
      * whose units are its MYR book (ADR-154 2026-12-15 PR 5 addendum, point 7;
@@ -394,6 +352,11 @@ class Order extends Model
         return $this->member_quota_minor ?? $this->member_quota_sen;
     }
 
+    /**
+     * ADR-022 2026-12-04 addendum, decision 24: what paid for the order, as
+     * the register and the orders workbook label it: a reseller's wallet,
+     * a voucher that covered all of it, or the gateway it was paid on.
+     */
     public function fundingSource(): ?string
     {
         return match (true) {
@@ -487,11 +450,6 @@ class Order extends Model
     }
 
     /**
-     * The platform's profit is what is left of the revenue after cost and
-     * the affiliate's share. The one formula for every recompute: delivery,
-     * resend, settlement, and the cost basis read back from a stored profit.
-     */
-    /**
      * ADR-147 decision 14: when a paid order held through its supplier's
      * cutoff will be sent, while it still waits. Null once it has started
      * (the column is kept as the record of the hold) or when never held.
@@ -503,6 +461,11 @@ class Order extends Model
             : null;
     }
 
+    /**
+     * The platform's profit is what is left of the revenue after cost and
+     * the affiliate's share. The one formula for every recompute: delivery,
+     * resend, settlement, and the cost basis read back from a stored profit.
+     */
     public static function residualProfit(int $revenueSen, int $costSen, int $affiliateProfitSen): int
     {
         return $revenueSen - $costSen - $affiliateProfitSen;
@@ -610,93 +573,6 @@ class Order extends Model
     }
 
     /**
-     * ADR-026 addendum (2026-09-16, found shipping ADR-098), renamed by
-     * ADR-102 decision 3/5 — the raw "resubmitting this reference is
-     * unsafe" signal (never routing — see SupplierResponse's own
-     * doc comment for the split from outcomeConfirmedFailed). Drives
-     * the admin panel's "Resending is unlikely to change this outcome"
-     * warning text. Reconstructs the same classification
-     * `ReconcilePendingDeliveriesCommand`'s catch-up queries use, from
-     * the persisted `error_code` alone (the original `SupplierResponse`
-     * itself is long gone by the time an admin is looking at this
-     * order) — never a second hand-copied rc list,
-     * `DigiflazzAdapter::resendUnsafeWithSameReference()` stays the
-     * single source of truth.
-     */
-    public function deliveryRetryUnsafeWithSameReference(): bool
-    {
-        $errorCode = $this->supplier_response['error_code'] ?? null;
-
-        if ($errorCode === null) {
-            return false;
-        }
-
-        if ($errorCode === 'duplicate_reference') {
-            return true;
-        }
-
-        return $this->supplier?->slug === 'digiflazz'
-            && DigiflazzAdapter::resendUnsafeWithSameReference((string) $errorCode);
-    }
-
-    /**
-     * ADR-102 decision 3 — the SCOPED rule that actually disables the
-     * Resend/Retry button (as opposed to deliveryRetryUnsafeWithSameReference()
-     * above, the raw underlying signal): a non-combo order only
-     * disables from NeedsReview, since a non-combo Failed order always
-     * gets a fresh reference on resend (decision 9) and is therefore
-     * NEVER genuinely futile there — consulting the flag for a Failed
-     * non-combo order would wrongly disable a perfectly resendable
-     * order (e.g. one that just correctly landed on Failed via decision
-     * 4's reclassification) forever.
-     *
-     * ADR-103 decision 8 — a combo order's own "combo" branch (this
-     * method used to short-circuit true for ANY combo order whose own
-     * `supplier_response` looked unsafe, which in practice was always
-     * false — a real combo order never populates that column, only its
-     * legs do) is retired and folded into the same NeedsReview-only
-     * rule via an OR-rollup: unsafe if ANY leg is currently NeedsReview
-     * with its own `resend_unsafe_with_same_reference` flag set. One
-     * Retry click retries every outstanding leg together (decision 7 —
-     * no per-leg admin UI), so one genuinely unsafe leg is enough to
-     * warrant the same disable+override-reason treatment. A Failed leg
-     * is never checked here, same reasoning as the non-combo case above
-     * — decision 3 always mints it a fresh reference on retry.
-     */
-    public function resendUnsafeToOverride(): bool
-    {
-        if ($this->deliveryLegs->isNotEmpty()) {
-            return $this->deliveryLegs
-                ->where('status', DeliveryStatus::NeedsReview)
-                ->contains(fn (OrderDeliveryLeg $leg) => $leg->resend_unsafe_with_same_reference === true);
-        }
-
-        if (! $this->deliveryRetryUnsafeWithSameReference()) {
-            return false;
-        }
-
-        return $this->delivery_status === DeliveryStatus::NeedsReview;
-    }
-
-    public const PAST_WINDOW_MESSAGE = 'This order is too old to re-submit with the same reference: the supplier no longer recognises it, so it would be a new purchase. Use Confirm Failed.';
-
-    public const PACKAGE_SWAP_BLOCKED_MESSAGE = 'This order is still awaiting the supplier\'s final answer for its original package. Retry the same package, or settle it first (Check Supplier / Confirm Failed), then resend a different package from Failed.';
-
-    /**
-     * ADR-102 2026-10-05 addendum, decision 8: a NeedsReview resend reuses
-     * the ref_id (ORD-8), and a replay-safe supplier answers a known ref_id
-     * with the original transaction — so a different package would record
-     * one package's profit while the supplier replays another's. A swap
-     * from Failed takes a fresh reference and stays allowed.
-     */
-    public function blocksPackageSwapTo(Package $target): bool
-    {
-        return $this->delivery_status === DeliveryStatus::NeedsReview
-            && $target->id !== $this->package_id
-            && SupplierAdapterFactory::resubmitReplaysOutcome($this->supplier);
-    }
-
-    /**
      * ADR-024 addendum (2026-09-17, restore-only) — true once this
      * order's own voucher redemption has been given back (Path B's
      * "restore" trigger), independent of whether a compensation Voucher
@@ -712,21 +588,6 @@ class Order extends Model
         return $this->voucherRedemption()->where('status', 'restored')->exists();
     }
 
-    /**
-     * ADR-102 decision 1 — the single source of truth for "this order
-     * is already settled, leave delivery alone": true when a
-     * compensation voucher exists for it (`voucher()`, VCH-7) OR a
-     * reseller-wallet refund has already been paid out
-     * (`isAlreadyRefundedToWallet()`). Every guard that used to
-     * hand-roll `Voucher::where('order_id', ...)->exists()` alone
-     * (`OrderController::retryDelivery()`/`resend()`/`markDelivered()`/
-     * `confirmFailed()`, `OrderResendService::assertResendable()`)
-     * reads this instead — the wallet-refund half was a real gap none
-     * of them checked before (order `PG-CGDZOLEHAIR8`, refunded to
-     * wallet, `delivery_status=failed`, nothing stopped a further
-     * resend from delivering the goods on top of the refund already
-     * given).
-     */
     /** ADR-116 decision 9 — WhatsApp messages sent (or skipped) to this order's customer. */
     public function customerNotifications(): HasMany
     {
@@ -791,6 +652,21 @@ class Order extends Model
         return $this->isForeign() ? array_map(Money::format(...), $this->chargeMoney()) : null;
     }
 
+    /**
+     * ADR-102 decision 1 — the single source of truth for "this order
+     * is already settled, leave delivery alone": true when a
+     * compensation voucher exists for it (`voucher()`, VCH-7) OR a
+     * reseller-wallet refund has already been paid out
+     * (`isAlreadyRefundedToWallet()`). Every guard that used to
+     * hand-roll `Voucher::where('order_id', ...)->exists()` alone
+     * (`OrderController::retryDelivery()`/`resend()`/`markDelivered()`/
+     * `confirmFailed()`, `OrderResendService::assertResendable()`)
+     * reads this instead — the wallet-refund half was a real gap none
+     * of them checked before (order `PG-CGDZOLEHAIR8`, refunded to
+     * wallet, `delivery_status=failed`, nothing stopped a further
+     * resend from delivering the goods on top of the refund already
+     * given).
+     */
     public function isAlreadyCompensated(): bool
     {
         return $this->voucher()->exists() || $this->isAlreadyRefundedToWallet() || $this->isVoucherRestored();
@@ -829,13 +705,6 @@ class Order extends Model
     }
 
     /**
-     * The query-level mirror of isAlreadyCompensated() (ADR-124 2026-10-18
-     * addendum, decision 5): a compensation voucher, a restored voucher
-     * redemption, or a reseller-wallet refund. The one place this rule is
-     * written for queries; OrderCompensationScopeTest holds it equal to
-     * the method.
-     */
-    /**
      * ADR-127 decision 11, as revised by the ADR-102 2026-11-15 addendum: a
      * supplier result that arrived after the order (or one of its combo legs)
      * was final is kept in `late_supplier_results` and never changes
@@ -859,6 +728,13 @@ class Order extends Model
         return $query->whereHas('lateSupplierResults', fn (Builder $q) => $q->where('outcome', SupplierOutcome::Success->value));
     }
 
+    /**
+     * The query-level mirror of isAlreadyCompensated() (ADR-124 2026-10-18
+     * addendum, decision 5): a compensation voucher, a restored voucher
+     * redemption, or a reseller-wallet refund. The one place this rule is
+     * written for queries; OrderCompensationScopeTest holds it equal to
+     * the method.
+     */
     public function scopeCompensated(Builder $query): Builder
     {
         return $query->where(fn (Builder $q) => $q
@@ -958,51 +834,6 @@ class Order extends Model
         $owner = LedgerOwnerType::ResellerWallet->value;
 
         return "COALESCE((SELECT SUM(wr.amount) FROM ledger_entries wr WHERE wr.owner_type = '{$owner}' AND wr.owner_id = orders.wallet_reseller_id AND wr.type = 'wallet_refund' AND wr.reference_type = 'order' AND wr.reference_id = orders.id), 0)";
-    }
-
-    /**
-     * ADR-108 2026-10-04 addendum — the profit this order actually earned:
-     * its `order_profit` ledger entries, a reasoned correction included.
-     * Null when nothing was credited (not delivered, failed, refunded,
-     * unpaid, sandbox). The `platform_profit`/`affiliate_profit` columns
-     * are the expected profit — the plan the credit is made from — and
-     * are not this.
-     *
-     * @return array{platform: int, affiliate: int}|null
-     */
-    public function earnedProfit(): ?array
-    {
-        return self::earnedProfitsFor(new Collection([$this]))[$this->id];
-    }
-
-    /**
-     * earnedProfit() for a page or chunk of orders in one query: every
-     * order id is a key.
-     *
-     * @param  Collection<int, Order>  $orders
-     * @return array<int, array{platform: int, affiliate: int}|null>
-     */
-    public static function earnedProfitsFor(Collection $orders): array
-    {
-        $earned = array_fill_keys($orders->pluck('id')->all(), null);
-        if ($earned === []) {
-            return [];
-        }
-
-        LedgerEntry::query()
-            ->where('type', 'order_profit')
-            ->where('reference_type', 'order')
-            ->whereIn('reference_id', array_keys($earned))
-            ->selectRaw('reference_id, owner_type, SUM(amount) as total')
-            ->groupBy('reference_id', 'owner_type')
-            ->get()
-            ->each(function (LedgerEntry $row) use (&$earned): void {
-                $key = $row->owner_type === LedgerOwnerType::Platform->value ? 'platform' : 'affiliate';
-                $earned[(int) $row->reference_id] ??= ['platform' => 0, 'affiliate' => 0];
-                $earned[(int) $row->reference_id][$key] = (int) $row->total;
-            });
-
-        return $earned;
     }
 
     /**

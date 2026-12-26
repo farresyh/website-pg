@@ -8,6 +8,7 @@ use App\Models\OrderDeliveryLeg;
 use App\Models\Supplier;
 use App\Models\SupplierReference;
 use App\Services\Fulfillment\OrderFulfillmentService;
+use App\Services\Fulfillment\ResendSafety;
 use App\Services\Order\InvalidOrderTransitionException;
 use App\Services\Supplier\Digiflazz\DigiflazzAdapter;
 use App\Services\Supplier\SupplierOutcome;
@@ -327,7 +328,7 @@ class DigiflazzWebhookController extends Controller
      * combo leg `failure_reason`). Every other producer (first attempt,
      * poll, Gamevion webhook) writes a failure as `error_code` /
      * `error_message`, and every reader looks there: the admin's "Latest
-     * supplier result" and leg breakdown, `Order::deliveryRetryUnsafeWithSameReference()`,
+     * supplier result" and leg breakdown, `ResendSafety::unsafeWithSameReference()`,
      * the reconcile reclassification. A Gagal callback adds those two
      * keys (the same `rc` / `message` DigiflazzAdapter maps to its
      * SupplierResponse::failure()) and keeps the raw payload beside them.

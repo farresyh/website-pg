@@ -11,6 +11,7 @@ use App\Models\Supplier;
 use App\Models\SupplierLedgerEntry;
 use App\Services\Fulfillment\OrderFulfillmentException;
 use App\Services\Fulfillment\OrderSettlementService;
+use App\Services\Fulfillment\ResendSafety;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\InvalidOrderTransitionException;
 use App\Services\Supplier\SupplierOutcome;
@@ -208,7 +209,7 @@ class OrderFulfillmentServiceComboSettlementTest extends TestCase
         $this->assertSame(DeliveryStatus::NeedsReview, $finalResult->delivery_status);
         $this->assertSame(DeliveryStatus::NeedsReview, $pendingLeg->fresh()->status);
         $this->assertTrue($pendingLeg->fresh()->resend_unsafe_with_same_reference);
-        $this->assertTrue($order->fresh()->resendUnsafeToOverride());
+        $this->assertTrue(ResendSafety::needsOverride($order->fresh()));
     }
 
     /**

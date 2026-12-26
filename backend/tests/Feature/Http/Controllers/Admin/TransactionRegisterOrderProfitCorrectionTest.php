@@ -6,6 +6,7 @@ use App\Models\AdminUser;
 use App\Models\LedgerEntry;
 use App\Models\Order;
 use App\Services\Ledger\LedgerOwnerType;
+use App\Services\Order\EarnedProfit;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
@@ -92,7 +93,7 @@ class TransactionRegisterOrderProfitCorrectionTest extends TestCase
         $this->profitEntry($plain, -5, 'affiliate fix', '2026-09-19 10:00:00', LedgerOwnerType::Affiliate);
 
         $rows = $this->rows();
-        $earned = Order::earnedProfitsFor(Order::query()->get());
+        $earned = EarnedProfit::forOrders(Order::query()->get());
 
         foreach ([$corrected, $plain] as $order) {
             $registerNet = $rows->where('reference', $order->order_number)->sum('net_sen');

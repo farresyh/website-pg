@@ -21,6 +21,7 @@ use App\Services\Fulfillment\OrderFulfillmentException;
 use App\Services\Fulfillment\OrderFulfillmentService;
 use App\Services\Fulfillment\OrderResendService;
 use App\Services\Fulfillment\OrderSettlementService;
+use App\Services\Fulfillment\ResendSafety;
 use App\Services\Fulfillment\SupplierDeliveryCheckService;
 use App\Services\Order\AdminOrderDetail;
 use App\Services\Order\AdminOrderFilters;
@@ -251,9 +252,9 @@ class OrderController extends Controller
         // ADR-102 2026-11-05 addendum: a retry from NeedsReview re-submits the
         // stored reference, which the supplier forgets after its window.
         // ADR-103 decision 16: a combo past it sends nothing from any status.
-        if (($order->delivery_status === DeliveryStatus::NeedsReview || $order->isCombo()) && ! $order->sameReferenceWithinWindow()) {
+        if (($order->delivery_status === DeliveryStatus::NeedsReview || $order->isCombo()) && ! ResendSafety::sameReferenceWithinWindow($order)) {
             throw ValidationException::withMessages([
-                'delivery_status' => [Order::PAST_WINDOW_MESSAGE],
+                'delivery_status' => [ResendSafety::PAST_WINDOW_MESSAGE],
             ]);
         }
 
@@ -275,7 +276,7 @@ class OrderController extends Controller
 
     /**
      * ADR-102 decision 3 — an admin can still click Resend/Retry on a
-     * scoped-unsafe order (Order::resendUnsafeToOverride()), but only
+     * scoped-unsafe order (ResendSafety::needsOverride()), but only
      * with a mandatory free-text reason, logged: this is money-critical
      * (the resubmit really is unlikely to change anything), so an
      * override needs an audit trail, not a silent bypass. Shared by
@@ -328,7 +329,7 @@ class OrderController extends Controller
 
     private function guardResendUnsafeOverride(Request $request, Order $order): void
     {
-        if (! $order->resendUnsafeToOverride()) {
+        if (! ResendSafety::needsOverride($order)) {
             return;
         }
 
@@ -421,7 +422,7 @@ class OrderController extends Controller
         // the order reached it, inside the age limit).
         // ADR-125 decision 2: never a manual supplier (no API to ask).
         $askable = SupplierDeliveryCheckService::canAsk($order) && (
-            ($order->delivery_status === DeliveryStatus::Pending && $order->sameReferenceWithinWindow())
+            ($order->delivery_status === DeliveryStatus::Pending && ResendSafety::sameReferenceWithinWindow($order))
             || ($order->delivery_status === DeliveryStatus::NeedsReview && SupplierDeliveryCheckService::canAskAboutNeedsReview($order))
         );
 
