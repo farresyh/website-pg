@@ -5323,3 +5323,36 @@ Two repeats became one: the query for an order's realised profit (`OrderRows`), 
 `composer update predis/predis`, 3.8.1 → 3.8.2, the lock file only. It clears the two advisories behind the red `composer` audit job. Neither reaches production, which uses predis on one local Redis: the medium one needs TLS with a cluster or replication (GHSA-694h-p8j6-pw4j), the low one needs an outsider to control a client option (GHSA-wq5p-q267-q2qv).
 
 3.8.2 also starts applying the key prefix to 49 commands that ignored it, so a key could have changed name under a running queue. And the test suite would not show it: tests use the `array` cache and `sync` queue, and `.env.example` picks phpredis. So 3.8.1 and 3.8.2 ran the same script against a throwaway Redis with a live Horizon: cache, tags, locks, rate limits, delayed, retried and failed jobs, the combo queue, Pulse. All 27 checks pass on both, and the commands and key names sent are the same.
+
+## 2026-12-26 — Checkout: the review modal by part (item 237, step 4.1)
+
+`ReviewModal` (559 lines of code) keeps the dialog, the contact details and the terms, and is 348. It leaves the size list. No visible change.
+
+- `lib/review-totals.ts`: which price, saving and member note to show, as one function with no React in it. These rules (member price, quota used up, a promo dearer than the member price) had no test; they have unit tests now.
+- `VoucherField` and `PromoField` hold their own input, messages and rules. The applied voucher stays in the modal, because the breakdown and the promo field read it.
+- `ReviewTotals` draws the breakdown.
+
+New browser test, written and passed on the old code first: after `checkout_closed` the next try has a new idempotency key, no voucher and the terms to accept again; after any other error the key stays the same, so a retry can't charge twice.
+
+**Proof:** the old and the new modal rendered side by side over 32,256 combinations of quote, package, promo, member, quota, Night Market and contact state: the HTML is identical in all of them. An applied voucher needs a click, so that part rests on the browser tests (20 of 20 pass).
+
+## 2026-12-26 — Checkout: the order form by part (item 237, step 4.2)
+
+`OrderForm` goes from 582 to 487 lines of code and leaves the size list. No visible change.
+
+- `hooks/useMemberPricing.ts`: whose prices and email the form shows, following a sign-in or a sign-out while the page is open.
+- `lib/guest-contact.ts`: the one owner of the contact kept on the device. The review modal wrote its format and two forms read it, each with their own parsing. The stored format is unchanged and a unit test holds it.
+- `MobileCheckoutBar` and `RedirectingOverlay`: the same markup in `OrderForm` and `JokiOrderForm`, now one each.
+- `lib/scroll-to-step.ts`: moved as it was.
+
+The preview, voucher, promo and pay steps stay in `OrderForm`: they share one idempotency key, and splitting them would hide that. The joki form keeps its own (ADR-157 decision 5).
+
+New browser tests, passed on the old code first: a member's price and locked email on page load (no browser fetch), on signing in with the page open, and gone after signing out; a remembered contact fills the next review and can be forgotten. The seeder has a paid-up member for them. The full suite is 22 of 22.
+
+## 2026-12-26 — Checkout: the joki form by part (item 237, step 4.3)
+
+`hooks/useJokiClimb.ts` owns what is being bought (the two ranks, Express or a route, and the quote) and `JokiClimbStep` draws it. `JokiOrderForm` keeps the account, the requests and the checkout. The ranks sent to the backend were built in five places; they come from one `climbInput` now. No visible change. Every checkout screen is under the size cap.
+
+The joki browser test now also covers the start pushing the target along, Express, and a route package: asked for by its package alone, with no ranks. It passed on the old code first.
+
+**Proof for all of phase 4:** 12 screenshots of the order and joki pages (phone and desktop; the form, the review, the overlay) from the code before phase 4 and after it: 8 identical, 4 differ in 1 to 47 faint pixels, the edge smoothing between two runs.

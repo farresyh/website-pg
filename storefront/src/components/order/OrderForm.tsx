@@ -13,14 +13,15 @@ import {
   type ValidatePlayerResult,
   type CheckoutTotalPreview,
 } from "@/lib/checkout";
-import { getGamePackages, isLoginGame, type GameDetail, type GamePackage } from "@/lib/catalog";
+import { isLoginGame, type GameDetail, type GamePackage } from "@/lib/catalog";
 import { loginIdentifier } from "@/components/order/LoginAccountFields";
 import { getMembershipToken } from "@/lib/membership-session";
-import { useMembershipToken } from "@/hooks/useMembershipToken";
-import { getMe, memberQuotaView, type MembershipPlan } from "@/lib/membership";
+import { useMemberPricing, type MemberSession } from "@/hooks/useMemberPricing";
+import { readGuestContact } from "@/lib/guest-contact";
+import { scrollToStep } from "@/lib/scroll-to-step";
+import type { MembershipPlan } from "@/lib/membership";
 import type { PaymentChannel } from "@/lib/payment-methods";
 import { belowMinimumNote, methodFits, type MethodFits } from "@/lib/payment-groups";
-import Button from "@/components/ui/Button";
 import Stepper, { type StepInfo } from "@/components/order/Stepper";
 import StepCard from "@/components/order/StepCard";
 import Step1AccountInfo from "@/components/order/Step1AccountInfo";
@@ -28,15 +29,17 @@ import PackageGrid from "@/components/order/PackageGrid";
 import OrderSummarySidebar from "@/components/order/OrderSummarySidebar";
 import MembershipPromoCard from "@/components/order/MembershipPromoCard";
 import ReviewModal from "@/components/order/ReviewModal";
+import MobileCheckoutBar from "@/components/order/MobileCheckoutBar";
+import RedirectingOverlay from "@/components/order/RedirectingOverlay";
 import PaymentChannelPicker from "@/components/order/PaymentChannelPicker";
 import PaymentsUnavailableNotice from "@/components/order/PaymentsUnavailableNotice";
 import { dismissPromoNote, forgetPromoCode } from "@/lib/promo";
 import { beforeLeaving, markCheckoutHere, track, trackingContext } from "@/lib/tracking/track";
 import { useOncePerVisit } from "@/lib/tracking/useOncePerVisit";
 import type { TrackItem } from "@/lib/tracking/adapters";
-import { emptyPhone, phoneFields, savedPhone, type Phone } from "@/lib/phone";
+import { emptyPhone, phoneFields, type Phone } from "@/lib/phone";
 import { REGIONS } from "@/lib/region";
-import { formatMoney, toMajor, type Money } from "@/lib/money";
+import { formatMoney, toMajor } from "@/lib/money";
 
 interface OrderFormProps {
   /** ADR-097 decision 9 — needs GameDetail (not the narrower Game), for zoneOptions. */
@@ -54,7 +57,7 @@ interface OrderFormProps {
    * `null` for a guest.
    */
   memberPackages?: GamePackage[] | null;
-  memberSession?: { tierName: string | null; email: string | null; quotaRemaining: Money | null; membershipElsewhere: string | null; quotaResetsAt: string | null } | null;
+  memberSession?: MemberSession | null;
   ssrMembershipToken?: string | null;
   /** ADR-131 decision 20: false on a branded domain not yet approved for payments. */
   paymentsEnabled?: boolean;
@@ -76,100 +79,14 @@ export default function OrderForm({
   paymentChannels,
   membershipPlans,
   memberPackages = null,
-  memberSession: ssrMemberSession = null,
+  memberSession = null,
   ssrMembershipToken = null,
   paymentsEnabled = true,
 }: OrderFormProps) {
   const router = useRegionRouter();
   const region = useRegion();
-  const membershipToken = useMembershipToken();
-
-  // ADR-055 (bug fix, 2026-08-30) + ADR-071 PR2b: the `packages` prop is
-  // the anonymous "best tier" anchor; a member sees their own tier's
-  // price. Seeded from what `MemberAwareOrderForm` already resolved for
-  // the SSR cookie token (`memberPackages` / `ssrMemberSession`), so a
-  // member who verified before shopping pays no client round trip.
-  // Keyed by token/slug so a stale value never lingers when either
-  // changes.
-  const [personalized, setPersonalized] = useState<{ token: string; slug: string; packages: GamePackage[] } | null>(
-    ssrMembershipToken && memberPackages
-      ? { token: ssrMembershipToken, slug: game.slug, packages: memberPackages }
-      : null,
-  );
-  const packages =
-    personalized && personalized.token === membershipToken && personalized.slug === game.slug
-      ? personalized.packages
-      : initialPackages;
-
-  // ADR-055 decision 2/6: the visitor's own tier (+ ADR-068 decision 16:
-  // their verified email, which the checkout contact field is bound to).
-  const [memberSession, setMemberSession] = useState<{
-    token: string;
-    tierName: string | null;
-    email: string | null;
-    quotaRemaining: Money | null;
-    membershipElsewhere: string | null;
-    quotaResetsAt: string | null;
-  } | null>(
-    ssrMembershipToken
-      ? {
-          token: ssrMembershipToken,
-          tierName: ssrMemberSession?.tierName ?? null,
-          email: ssrMemberSession?.email ?? null,
-          quotaRemaining: ssrMemberSession?.quotaRemaining ?? null,
-          membershipElsewhere: ssrMemberSession?.membershipElsewhere ?? null,
-          quotaResetsAt: ssrMemberSession?.quotaResetsAt ?? null,
-        }
-      : null,
-  );
-  const activeSession = memberSession && memberSession.token === membershipToken ? memberSession : null;
-  const activeTierName = activeSession?.tierName ?? null;
-  const memberEmail = activeSession?.email ?? null;
-  // Quota transparency (2026-09-20): shown on PackageGrid + ReviewModal
-  // so a member sees, before paying, how much member price is left and
-  // where a partial discount stops (ADR-027 2026-12-07 addendum).
-  // In this region only (ADR-154 PR 7b addendum, point 13).
-  const quotaRemaining = activeSession?.quotaRemaining ?? null;
-  const membershipElsewhere = activeSession?.membershipElsewhere ?? null;
-  const quotaResetsAt = activeSession?.quotaResetsAt ?? null;
-
-  useEffect(() => {
-    if (!membershipToken) return;
-    // The server already resolved this exact token in the RSC pass
-    // (MemberAwareOrderForm) — nothing to re-fetch. This effect now only
-    // fires when the live cookie token has diverged from the SSR one
-    // (the visitor signed in or out *while on this page*).
-    if (membershipToken === ssrMembershipToken) return;
-
-    let cancelled = false;
-    getGamePackages(game.slug, membershipToken)
-      .then((fetched) => {
-        if (!cancelled) setPersonalized({ token: membershipToken, slug: game.slug, packages: fetched });
-      })
-      .catch(() => {
-        // Personalization is a display nicety, not the checkout path
-        // (ORD-9) — a failed re-fetch just leaves the anonymous anchor
-        // pricing on screen rather than breaking the order flow.
-      });
-    getMe(membershipToken)
-      .then((me) => {
-        if (!cancelled) {
-          setMemberSession({
-            token: membershipToken,
-            tierName: me.membership?.tierName ?? null,
-            email: me.email,
-            ...memberQuotaView(me.membership, region.code),
-            quotaResetsAt: me.membership?.quotaResetsAt ?? null,
-          });
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setMemberSession({ token: membershipToken, tierName: null, email: null, quotaRemaining: null, membershipElsewhere: null, quotaResetsAt: null });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [membershipToken, game.slug, ssrMembershipToken]);
+  const { membershipToken, packages, tierName: activeTierName, email: memberEmail, quotaRemaining, quotaResetsAt, membershipElsewhere } =
+    useMemberPricing({ slug: game.slug, anonymousPackages: initialPackages, memberPackages, memberSession, ssrMembershipToken });
 
   // ADR-141 (item 187 PR 4a): a Night Market card's Buy opens this page with
   // the card and its package. The card rides along to the preview and the
@@ -213,23 +130,6 @@ export default function OrderForm({
   const checkoutSnapshotRef = useRef<{ item: TrackItem; value: number; currency: string; coupon: string | null; paymentType: string | null } | null>(null);
   const step1Ref = useRef<HTMLDivElement>(null);
   const step3Ref = useRef<HTMLDivElement>(null);
-  // Brings a step into view without a manual scroll — mobile/tablet only
-  // (< lg, the same breakpoint the layout itself switches on): desktop's
-  // two-column layout already keeps the steps and the sidebar in view side
-  // by side, so a scroll jump there would be an unrequested, more jarring
-  // surprise for a mouse-driven visitor. Scrolls by a manually computed
-  // offset, not bare `scrollIntoView`, because the sticky `SiteHeader`
-  // would otherwise sit on top of and hide the step's own title. Skipped
-  // for a visitor who has asked the OS to reduce motion.
-  function scrollToStep(ref: React.RefObject<HTMLDivElement | null>) {
-    if (window.matchMedia("(min-width: 1024px)").matches) return;
-    const target = ref.current;
-    if (!target) return;
-    const headerHeight = document.querySelector("header")?.getBoundingClientRect().height ?? 0;
-    const top = target.getBoundingClientRect().top + window.scrollY - headerHeight - 12;
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    window.scrollTo({ top, behavior: reduceMotion ? "auto" : "smooth" });
-  }
   // ADR-123 decision 5: the Game ID Checker's "Top up now" prefills the
   // ID (and server or zone). Only prefilled: the customer still presses
   // Verify, so opening a link never costs a provider call.
@@ -265,7 +165,7 @@ export default function OrderForm({
   // never land under a mistyped address the member won't see in their
   // /membership history, and the backend enforces the same bind anyway.
   // Derived (not synced into state) to match the token-keyed read-back
-  // pattern used for `personalized`/`memberSession` above. Name and
+  // pattern of `useMemberPricing`. Name and
   // phone stay editable — a member legitimately tops up for others.
   const emailLocked = memberEmail !== null;
   const contactEmail = memberEmail ?? customerEmail;
@@ -326,18 +226,10 @@ export default function OrderForm({
     if (snapshot) trackOnce("begin_checkout", () => track({ name: "begin_checkout", ...snapshot }));
     idempotencyKeyRef.current = crypto.randomUUID();
     setVoucherCode(null);
-    try {
-      const saved = localStorage.getItem("pg_guest_contact");
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed.email && typeof parsed.email === "string") setCustomerEmail((prev) => prev || parsed.email);
-        if (parsed.name && typeof parsed.name === "string") setCustomerName((prev) => prev || parsed.name);
-        const phone = savedPhone(parsed.phone, parsed.phoneCountry);
-        if (phone) setCustomerPhone((prev) => (prev.number ? prev : phone));
-      }
-    } catch {
-      // safe fallback
-    }
+    const saved = readGuestContact();
+    setCustomerEmail((prev) => prev || (saved.email ?? ""));
+    setCustomerName((prev) => prev || (saved.name ?? ""));
+    setCustomerPhone((prev) => (prev.number ? prev : (saved.phone ?? prev)));
     setReviewOpen(true);
   }, [trackOnce]);
 
@@ -737,22 +629,12 @@ export default function OrderForm({
         )}
       </div>
 
-      {/* Sticky mobile summary bar — always in reach, no scrolling to
-        * the bottom of the package list to find the total or the CTA
-        * (ADR-071 PR3). Replaces the bottom nav on this route. */}
-      <div className="fixed inset-x-0 bottom-0 z-50 border-t-2 border-ink bg-surface-container-lowest px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] neo-lg lg:hidden">
-        <div className="mx-auto flex max-w-[560px] items-center gap-3">
-          <div className="min-w-0 flex-1">
-            <p className="font-display text-[10px] font-bold uppercase tracking-wide text-on-surface-variant">Total</p>
-            <p className="font-mono text-lg font-bold text-primary-on-surface">
-              {preview ? preview.final_amount_money.display : (selectedPackage?.price.display ?? formatMoney(0, region.currency))}
-            </p>
-          </div>
-          <Button onClick={openReview} disabled={!canPay} size="sm" className="shrink-0">
-            {!paymentsEnabled ? "Unavailable" : readyForReview ? "Review & Pay" : "Complete steps"}
-          </Button>
-        </div>
-      </div>
+      <MobileCheckoutBar
+        total={preview ? preview.final_amount_money.display : (selectedPackage?.price.display ?? formatMoney(0, region.currency))}
+        ready={readyForReview}
+        paymentsEnabled={paymentsEnabled}
+        onReview={openReview}
+      />
 
       {/* Mounted only while open, so a reopened modal starts from OrderForm's
         * state (a voucher is cleared on every open) instead of showing a
@@ -791,7 +673,7 @@ export default function OrderForm({
           promoServerId={promoServerId}
           showMembershipUpsell={showMembershipUpsell}
           topTierMemberPrice={selectedTier2MemberPrice}
-          // Bug found live-testing: `activeSession` is set for anyone with
+          // Bug found live-testing: a member session exists for anyone with
           // a *verified* membership-session token, which exists before a
           // real paid tier does (email OTP verification vs. actually
           // subscribing are separate steps) — `activeTierName` is only
@@ -802,20 +684,7 @@ export default function OrderForm({
         />
       )}
 
-      {redirecting && (
-        <div
-          className="fixed inset-0 z-[70] flex flex-col items-center justify-center gap-4 bg-surface/95 backdrop-blur-sm"
-          role="status"
-          aria-live="polite"
-        >
-          <span
-            className="h-10 w-10 animate-spin rounded-full border-[3px] border-ink border-t-transparent"
-            aria-hidden="true"
-          />
-          <p className="font-display text-lg font-bold uppercase tracking-tight">Taking you to payment…</p>
-          <p className="text-sm text-on-surface-variant">Please don&apos;t close this window.</p>
-        </div>
-      )}
+      {redirecting && <RedirectingOverlay />}
     </div>
   );
 }

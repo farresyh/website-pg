@@ -18,9 +18,7 @@ const EXEMPT = /\.test\.tsx?$|\.generated\.|\/lib\/theme-presets\.ts$|\/clip\/di
 const LIMITS = {
   'backend/app/Services/Fulfillment/OrderFulfillmentService.php': 1021,
   'backend/app/Models/Order.php': 613,
-  'storefront/src/components/order/OrderForm.tsx': 582,
   'backend/app/Http/Controllers/Admin/OrderController.php': 574,
-  'storefront/src/components/order/ReviewModal.tsx': 559,
 };
 
 // ponytail: line-based, so a line opening with `*` or `//` inside a string
