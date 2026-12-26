@@ -12,7 +12,8 @@ import {
   type CheckoutTotalPreview,
 } from "@/lib/checkout";
 import type { Game, GamePackage } from "@/lib/catalog";
-import { quoteJoki, type JokiCatalog, type JokiQuote, type JokiRank, type JokiSelection } from "@/lib/joki";
+import type { JokiCatalog, JokiSelection } from "@/lib/joki";
+import { useJokiClimb } from "@/hooks/useJokiClimb";
 import type { PaymentChannel } from "@/lib/payment-methods";
 import { belowMinimumNote, methodFits, type MethodFits } from "@/lib/payment-groups";
 import Stepper, { type StepInfo } from "@/components/order/Stepper";
@@ -25,15 +26,10 @@ import ReviewModal from "@/components/order/ReviewModal";
 import MobileCheckoutBar from "@/components/order/MobileCheckoutBar";
 import RedirectingOverlay from "@/components/order/RedirectingOverlay";
 import { idInputClass, idLabelClass } from "@/components/order/idFields";
-import JokiRankStepper, { jokiStops, rankAt } from "@/components/joki/JokiRankStepper";
-import { CaretDoubleRight } from "@phosphor-icons/react/dist/ssr";
-import { useSiteConfig } from "@/context/SiteConfigContext";
-import { jokiQuoteMessage, withPrefill } from "@/lib/whatsapp";
+import JokiClimbStep from "@/components/joki/JokiClimbStep";
 import { readGuestContact } from "@/lib/guest-contact";
 import { emptyPhone, phoneFields, type Phone } from "@/lib/phone";
 import { formatMoney, toMinor, myr } from "@/lib/money";
-
-type Mode = "calculator" | "route";
 
 /**
  * ADR-126 decisions 3-8, 12, 13: the `/joki` order, the same gated
@@ -50,10 +46,7 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
   paymentsEnabled?: boolean;
 }) {
   const router = useRegionRouter();
-  const { branding, supportHref } = useSiteConfig();
-  const { tiers, routes, settings, credentialFields } = catalog;
-  const sellableRoutes = routes.filter((r) => !r.is_quotation);
-  const quotationRoutes = routes.filter((r) => r.is_quotation);
+  const { settings, credentialFields } = catalog;
 
   // The joki game as the shared order components read it.
   const game: Game = {
@@ -72,66 +65,8 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
   };
 
   // Step 1: the climb.
-  const [mode, setMode] = useState<Mode>("calculator");
-  // Start where most customers are, like the reference calculators: the
-  // second-highest divisional tier's lowest division, one step to go.
-  // The price shows at once.
-  const fromStops = jokiStops(tiers, true);
-  const toStops = jokiStops(tiers, false);
-  const divisional = tiers.filter((t) => t.kind === "divisional");
-  const startTier = divisional[Math.max(0, divisional.length - 2)];
-  const startIndex = Math.max(0, fromStops.findIndex((s) => s.tier.id === startTier?.id));
-  const [from, setFromRaw] = useState<JokiRank | null>(() => (fromStops[startIndex] ? rankAt(fromStops[startIndex]) : null));
-  const [to, setTo] = useState<JokiRank | null>(() => (toStops[startIndex + 1] ? rankAt(toStops[startIndex + 1]) : null));
-
-  // Where a rank sits on the target's ladder (Grading = the first Mythic band).
-  function toIndexOf(rank: JokiRank): number {
-    return toStops.findIndex((s) => s.tier.id === rank.tier_id && (rank.stars === null || s.division === rank.division));
-  }
-  // The target never sits below the start; moving the start up pushes it along.
-  const targetMinStop = from ? Math.max(0, toIndexOf(from)) : 0;
-  function setFrom(rank: JokiRank) {
-    setFromRaw(rank);
-    const startAt = toIndexOf(rank);
-    if (to && startAt >= 0 && toIndexOf(to) < startAt) {
-      const next = toStops[rank.stars === null ? startAt : startAt + 1] ?? toStops[startAt];
-      if (next) setTo(rankAt(next));
-    }
-  }
-  const [isExpress, setIsExpress] = useState(false);
-  const [routeId, setRouteId] = useState<number | null>(null);
-  const selectedRoute = sellableRoutes.find((r) => r.package_id === routeId) ?? null;
-
-  const quoteKey = mode === "calculator" && from && to ? JSON.stringify([from, to, isExpress]) : null;
-  const [quoteState, setQuoteState] = useState<{ key: string; quote: JokiQuote | null; error: string | null } | null>(null);
-  const quote = quoteState && quoteState.key === quoteKey ? quoteState.quote : null;
-  const quoteError = quoteState && quoteState.key === quoteKey ? quoteState.error : null;
-
-  useEffect(() => {
-    if (!quoteKey || !from || !to) return;
-    let cancelled = false;
-    const timer = setTimeout(() => {
-      quoteJoki(catalog.calculator_package_id, { from, to, is_express: isExpress })
-        .then((q) => !cancelled && setQuoteState({ key: quoteKey, quote: q, error: null }))
-        .catch((err: unknown) => {
-          if (!cancelled) setQuoteState({ key: quoteKey, quote: null, error: err instanceof ApiError ? err.message : "Couldn't price this climb. Please try again." });
-        });
-    }, 250);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [quoteKey, from, to, isExpress, catalog.calculator_package_id]);
-
-  // What is being bought: the calculator package with its climb, or a route package.
-  const purchase: { packageId: number; name: string; priceRm: number } | null =
-    mode === "route"
-      ? selectedRoute && selectedRoute.price_rm !== null
-        ? { packageId: selectedRoute.package_id, name: selectedRoute.name, priceRm: selectedRoute.price_rm }
-        : null
-      : quote
-        ? { packageId: catalog.calculator_package_id, name: `${quote.from.label} → ${quote.to.label}${quote.is_express ? " (Express)" : ""}`, priceRm: quote.total_rm }
-        : null;
+  const climb = useJokiClimb(catalog);
+  const { purchase, climbInput } = climb;
 
   // Step 2: the login and the customer's requests. React state only, never storage (ADR-124 decision 8).
   const [credentials, setCredentials] = useState<Record<string, string>>({});
@@ -142,7 +77,7 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
 
   // The joki block every backend call takes; the price is never in it.
   const selection: JokiSelection = {
-    ...(mode === "calculator" && from && to ? { from, to, is_express: isExpress } : {}),
+    ...climbInput,
     role: role || undefined,
     hero_request: heroRequest.trim() || undefined,
     play_window: playWindow.trim() || undefined,
@@ -181,7 +116,7 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
   // (ADR-022 2026-12-11 PayLater addendum, decision 9); the breakdown waits for a channel.
   const contactForVoucher = voucherCode ? [customerEmail, customerPhone] : [null, null];
   const totalKey = purchase
-    ? JSON.stringify([purchase.packageId, mode === "calculator" ? [from, to, isExpress] : null, channelCode, voucherCode, ...contactForVoucher, checkoutAttempt])
+    ? JSON.stringify([purchase.packageId, climbInput, channelCode, voucherCode, ...contactForVoucher, checkoutAttempt])
     : null;
   const [totalState, setTotalState] = useState<{ key: string; result: CheckoutTotalPreview } | null>(null);
   const [failedTotalKey, setFailedTotalKey] = useState<string | null>(null);
@@ -189,7 +124,7 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
   const preview = channelCode ? currentPreview : null;
   const [methodFitState, setMethodFitState] = useState<{ key: string; fits: MethodFits } | null>(null);
   // Kept across a channel change (which method fits doesn't depend on it), reset when the purchase changes.
-  const purchaseKey = purchase ? JSON.stringify([purchase.packageId, mode === "calculator" ? [from, to, isExpress] : null]) : null;
+  const purchaseKey = purchase ? JSON.stringify([purchase.packageId, climbInput]) : null;
   const fits = methodFitState && methodFitState.key === purchaseKey ? methodFitState.fits : null;
   const [channelNote, setChannelNote] = useState<string | null>(null);
 
@@ -206,7 +141,7 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
         voucher_code: voucherCode ?? undefined,
         customer_email: voucherCode ? customerEmail : undefined,
         ...(voucherCode ? phoneFields(customerPhone) : {}),
-        joki: mode === "calculator" && from && to ? { from, to, is_express: isExpress } : undefined,
+        joki: climbInput ?? undefined,
       })
         .then((result) => {
           if (cancelled) return;
@@ -228,7 +163,7 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [totalKey, purchaseKey, purchasePackageId, gameId, channelCode, voucherCode, customerEmail, customerPhone, mode, from, to, isExpress, paymentChannels]);
+  }, [totalKey, purchaseKey, purchasePackageId, gameId, channelCode, voucherCode, customerEmail, customerPhone, climbInput, paymentChannels]);
 
   // React Compiler memoizes these; no manual useCallback.
   function changeVoucher(code: string | null) {
@@ -301,10 +236,6 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
   const summaryPackage: GamePackage | null = purchase ? { id: purchase.packageId, name: purchase.name, price: myr(toMinor(purchase.priceRm)) } : null;
   const accountLabel = credentialFields.find((f) => f.isIdentifier)?.label ?? "Login";
   const accountValue = loginIdentifier(credentialFields, credentials);
-  const tabClass = (active: boolean) =>
-    `min-h-9 rounded-md border-2 px-3 py-1 font-display text-[12px] font-bold uppercase tracking-wide transition-all ${
-      active ? "border-primary bg-primary text-on-primary neo-sm" : "border-ink bg-surface-container-lowest text-on-surface hover:bg-surface-container-low"
-    }`;
 
   return (
     <div className="grid gap-5 lg:grid-cols-[1fr_360px] lg:items-start">
@@ -313,117 +244,7 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
         <Stepper steps={steps} />
 
         <StepCard number={1} title="Choose Your Climb" locked={false}>
-          {sellableRoutes.length > 0 && (
-            <div className="mb-4 flex flex-wrap gap-2">
-              <button type="button" className={tabClass(mode === "calculator")} aria-pressed={mode === "calculator"} onClick={() => setMode("calculator")}>
-                Any rank
-              </button>
-              <button type="button" className={tabClass(mode === "route")} aria-pressed={mode === "route"} onClick={() => setMode("route")}>
-                Packages <span className="opacity-75">({sellableRoutes.length})</span>
-              </button>
-            </div>
-          )}
-
-          {mode === "calculator" ? (
-            <div className="flex flex-col gap-5">
-              <div className="rounded-lg border-2 border-ink bg-surface-container-lowest p-3 neo sm:p-4">
-                <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-1 sm:gap-6">
-                  {from && (
-                    <JokiRankStepper id="joki-from" label="Your rank now" tiers={tiers} value={from} onChange={setFrom} allowGrading maxMythicStars={settings.max_mythic_stars} />
-                  )}
-                  <CaretDoubleRight size={22} weight="bold" className="mt-[72px] text-primary-on-surface sm:mt-24" aria-hidden="true" />
-                  {to && (
-                    <JokiRankStepper id="joki-to" label="Target rank" tiers={tiers} value={to} onChange={setTo} minStop={targetMinStop} maxMythicStars={settings.max_mythic_stars} />
-                  )}
-                </div>
-                <div className="mt-5 border-t-2 border-ink/15 pt-4 text-center" aria-live="polite">
-                  {quote ? (
-                    <p className="font-mono text-3xl font-bold text-primary-on-surface" data-testid="joki-climb-price">{formatMoney(toMinor(quote.total_rm), "MYR")}</p>
-                  ) : quoteError ? null : (
-                    <p className="font-mono text-3xl font-bold text-on-surface-variant/50">RM—</p>
-                  )}
-                  <p className="mt-1 text-xs text-on-surface-variant">Minimum {settings.min_stars} stars per order</p>
-                </div>
-              </div>
-
-              <label className="flex items-start gap-3 rounded-md border-2 border-ink bg-surface-container-lowest p-3">
-                <input type="checkbox" checked={isExpress} onChange={(e) => setIsExpress(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0" />
-                <span>
-                  <span className="font-display text-[13px] font-bold uppercase">Express</span>
-                  <span className="block text-xs text-on-surface-variant">{settings.express_description || "Played first, at the Express rate."}</span>
-                </span>
-              </label>
-
-              {quoteError && <p className="rounded-md border-2 border-danger bg-danger/10 px-3 py-2 text-sm text-danger">{quoteError}</p>}
-              {quote && (
-                <div className="rounded-md border-2 border-ink bg-surface-container p-3">
-                  <ul className="flex flex-col gap-1 text-sm">
-                    {quote.lines.map((line, i) => (
-                      <li key={i} className="flex justify-between gap-3">
-                        <span className="text-on-surface-variant">
-                          {line.label}
-                          {line.stars !== null && line.rate_rm !== null && ` · ${line.stars}★ × ${formatMoney(toMinor(line.rate_rm), "MYR", { compact: true })}`}
-                        </span>
-                        <span className="font-mono font-semibold">{formatMoney(toMinor(line.amount_rm), "MYR")}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <div className="mt-2 flex justify-between border-t-2 border-ink/15 pt-2 font-display text-sm font-bold uppercase">
-                    <span>Total</span>
-                    <span className="font-mono text-primary-on-surface">{formatMoney(toMinor(quote.total_rm), "MYR")}</span>
-                  </div>
-                  {quote.cheaper_route && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMode("route");
-                        setRouteId(quote.cheaper_route!.package_id);
-                      }}
-                      className="mt-3 w-full rounded-md border-2 border-ink bg-tertiary px-3 py-2 text-left text-sm font-semibold text-on-tertiary"
-                    >
-                      Cheaper: the {quote.cheaper_route.name} package is {formatMoney(toMinor(quote.cheaper_route.price_rm), "MYR")}. Switch →
-                    </button>
-                  )}
-                </div>
-              )}
-              {settings.grading_price_rm > 0 && (
-                <p className="text-xs text-on-surface-variant">
-                  Climbing into Mythic includes Mythic Grading ({formatMoney(toMinor(settings.grading_price_rm), "MYR", { compact: true })}), which guarantees Mythic {settings.grading_lands_at_stars}★.
-                </p>
-              )}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              {sellableRoutes.map((route) => {
-                const selected = route.package_id === routeId;
-                return (
-                  <button
-                    key={route.package_id}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => setRouteId(route.package_id)}
-                    className={`flex min-h-11 flex-col items-start gap-1 rounded-md border-2 p-3 text-left transition-all ${
-                      selected ? "border-primary bg-primary-fixed neo" : "border-ink bg-surface-container-lowest neo-hover hover:bg-surface-container-low"
-                    }`}
-                  >
-                    <span className="font-display text-[13px] font-bold">{route.name}</span>
-                    <span className="text-xs text-on-surface-variant">{route.from.label} → {route.to.label}</span>
-                    <span className="font-mono text-[15px] font-bold">{formatMoney(toMinor(route.price_rm ?? 0), "MYR")}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {quotationRoutes.length > 0 && supportHref && (
-            <p className="mt-4 text-xs text-on-surface-variant">
-              Need {quotationRoutes.map((r) => r.name).join(", ")}?{" "}
-              <a href={withPrefill(supportHref, jokiQuoteMessage(branding.storeName))} target="_blank" rel="noopener noreferrer" className="font-semibold text-primary-on-surface underline">
-                Ask us on WhatsApp for a quote
-              </a>
-              .
-            </p>
-          )}
+          <JokiClimbStep climb={climb} catalog={catalog} />
         </StepCard>
 
         <StepCard number={2} title="Your Account & Requests" locked={!step1Complete} lockHint="Choose your climb first">

@@ -1438,7 +1438,7 @@ before building.
      - [x] 3.5 backend: `TransactionRegisterService` by source (`Accounting/Register/`)
      - [x] 4.1 checkout: `ReviewModal`, with the shown totals (`lib/review-totals.ts`), voucher, promo code and price breakdown each in their own file
      - [x] 4.2 checkout: `OrderForm`, with the member's prices and session (`useMemberPricing`), and the pieces it shares with the joki form (mobile bar, leaving-for-payment overlay, the contact kept on the device) in their own files
-     - [ ] 4.3 checkout: `JokiOrderForm`, the climb in its own file; its checkout logic stays its own (two copies, ADR-157 decision 5)
+     - [x] 4.3 checkout: `JokiOrderForm`, with the climb (`useJokiClimb`, `JokiClimbStep`) in its own files; its checkout logic stays its own (two copies, ADR-157 decision 5)
      - [ ] 4 released on its own, after 4.3
      - [ ] 5 money core: `OrderFulfillmentService`, `Order`, `OrderController`, `CheckoutController`; one step per release
 
