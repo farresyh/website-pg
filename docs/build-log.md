@@ -5390,3 +5390,11 @@ Three `staging`→`main` releases, each asked for by the founder: PR #1222 (merg
 - `RecoveryPoll`: the first check on an unknown outcome, used by the single order, the combo and the reconcile sweep.
 - `SupplierOrderCallSitesTest` now allows one supplier call in each of the two classes, two in all as before.
 
+## 2026-12-26 — Money core: the admin order controller by part (item 237, step 5.3)
+
+`OrderController` goes from 574 to under 400 lines of code and leaves the size list. No behaviour change: same routes, same responses.
+
+- `AdminOrderFilters`: which orders the screen shows, one definition for the list, the KPI cards and the Excel export.
+- `AdminOrderDetail`: everything the Order Detail screen shows; every action that returns the order answers with it.
+- The controller keeps the actions and their guards.
+
