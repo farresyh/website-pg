@@ -1,6 +1,6 @@
 # ADR-136: Customer-support assistant on the CS WhatsApp number — answers from approved knowledge, learns only through admin approval, hands order problems to a human
 
-> **Standing (2026-12-26):** In force; Live in every category without the gate, the handover design and no paid grading (2026-12-26 addendum: design, not built, some points await the founder); one text check for replies and knowledge, knowledge only (not the FAQ), the brand when unknown, takeover in Shadow, knowledge gaps kept apart from wrong answers (2026-11-30 addendum); decision 27's Live gate kept as decided (2026-11-10 addendum), a missed handover blocks only for 7 days (2026-11-23 addendum). Extends [ADR-116](./ADR-116-customer-order-notifications-over-whatsapp.md) (the CS session, opt-in, status card, STOP/START) and [ADR-075](./ADR-075-reseller-bot-channel.md) (OpenWA). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-26):** In force; Live in every category without the gate, the handover design and no paid grading (2026-12-26 addendum); one text check for replies and knowledge, knowledge only (not the FAQ), the brand when unknown, takeover in Shadow, knowledge gaps kept apart from wrong answers (2026-11-30 addendum); decision 27's Live gate kept as decided (2026-11-10 addendum), a missed handover blocks only for 7 days (2026-11-23 addendum). Extends [ADR-116](./ADR-116-customer-order-notifications-over-whatsapp.md) (the CS session, opt-in, status card, STOP/START) and [ADR-075](./ADR-075-reseller-bot-channel.md) (OpenWA). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted (design), 2026-11-03, by the founder after four grill rounds (Q1–Q18) and a stress test against the real code (Q19–Q21 and the fixes in decision 33). Decisions 1–34 were made with the founder in Malay. The model itself is chosen at build time by decision 28's test. Not money-critical: the assistant reads order status and never writes money, orders or vouchers. PRD §16 item 158.
 
@@ -320,7 +320,7 @@ Google's deprecation page (read 2026-11-03): `gemini-3.1-flash-lite` (version `3
 
 ### 2026-12-26 addendum — Live in every category, the handover to staff, and what the stress test changed
 
-**Status:** Design, agreed with the founder in part (marked F); the rest is proposed and waits for the founder's confirmation. Nothing is built.
+**Status:** Agreed; the founder settled the points marked F and asked for PR 1 on 2026-12-26. What is built: [`prd.md` §15](../prd.md).
 
 **Context.** All 411 drafts since 2026-12-01 failed: the Anthropic credit ran out and nothing said so. Of the AI spend before that ($4.70), 89% was grading drafts and writing suggestions, 11% was the answers. The founder decided to go Live in every category without waiting for decision 27's gate, accepting that some answers will be wrong, because low-volume categories would never reach it. Measured on production (read-only, 2026-12-26):
 
@@ -356,6 +356,15 @@ Google's deprecation page (read 2026-11-03): `gemini-3.1-flash-lite` (version `3
 15. **Reply cap:** 10 per chat per hour, then a handover (decision 25, unchanged). The word "modal" stays allowed in a customer's question and never in a reply.
 
 **Build order.** PR 1: handover, group, hours, reminders, admin list. PR 2: Live sending, the one rule, memory, region, category switches. PR 3: failure alert, removal of paid grading and writing, the page of sent replies with "wrong answer" marking. All three are on production before the founder switches Live.
+
+**PR 1 build notes.**
+- `CsHandovers` is the one writer of `cs_handovers`. The unique `open_key` holds the chat hash while open and null once closed, so MySQL itself allows one open handover per chat (proved with four processes on real MySQL: one row, the customer and the group each told once).
+- The customer's text goes through `CustomerNotificationService` and the group post through `WhatsAppOutbox`, both on the reply lane; only the customer's text expires after five minutes.
+- A staff message closes a handover only if it was sent after the handover opened, so a late or redelivered event cannot close a newer one.
+- Several overdue handovers share one reminder post, so the morning brings one message, not a burst.
+- A send with no order (a STOP answer, the handover text) no longer decides the chat's brand.
+- Closed handovers are deleted after 90 days, like the chats.
+- Nothing calls `open()` until PR 2.
 
 **Rationale.** The group post is a convenience on top of a stored state, so reminders, silence and "not attended" all read one row. Reusing the outbox, the group linking and the takeover check adds a rule to each seam instead of a parallel path. No money, order or voucher is written.
 
