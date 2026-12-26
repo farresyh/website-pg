@@ -117,6 +117,24 @@ class CsAnswererTest extends TestCase
         $this->assertSame('reply', $fine['action']);
     }
 
+    /** Model test run 4: the assistant told a customer whose payment was pending that nothing was charged and to order again. */
+    public function test_an_unpaid_order_never_argues_with_a_customer_who_says_they_paid(): void
+    {
+        $claimed = FakeChatModel::json(['action' => 'handover', 'handover_reason' => 'payment_claimed', 'reply' => 'Team akan semak ya', 'category' => 'payment', 'entry_ids' => []]);
+        $fake = $this->fake([$claimed, $claimed]);
+
+        foreach (['pending', 'failed'] as $i => $status) {
+            $draft = $this->draft(['duit dah tolak'], ['payment_status' => $status, 'delivery_status' => 'not_started']);
+
+            $this->assertSame(['handover', 'payment_claimed'], [$draft['action'], $draft['handover_reason']]);
+            $facts = $fake->requests[$i]->messages[0]['text'];
+            $this->assertStringContainsString('hand over with reason payment_claimed', $facts);
+            $this->assertStringNotContainsString('charged', $facts);
+        }
+        $this->assertStringContainsString('not confirmed yet', $fake->requests[0]->messages[0]['text']);
+        $this->assertStringContainsString('place a new order', $fake->requests[1]->messages[0]['text']);
+    }
+
     public function test_a_manual_game_uses_its_own_expected_time(): void
     {
         $this->fake([FakeChatModel::json(['action' => 'reply', 'reply' => 'Tengah diproses', 'category' => 'order_status', 'entry_ids' => []])]);

@@ -102,6 +102,19 @@ class CsHandoverTest extends TestCase
         $this->assertSame(2, substr_count($this->posts()[0], '*'));
     }
 
+    public function test_a_customer_whose_payment_is_in_doubt_is_told_not_to_pay_again(): void
+    {
+        $this->group();
+        $this->open(overrides: ['reason' => 'payment_claimed']);
+        $this->open('60111111111@c.us', ['reason' => 'payment_claimed', 'malaysian' => false]);
+
+        $texts = CustomerNotification::query()->where('event', WhatsAppOutbox::EVENT_CS_REPLY)->orderBy('id')->pluck('message');
+        $this->assertStringContainsString('saya dah pass pada team', $texts[0]);
+        $this->assertStringContainsString('Jangan bayar semula dulu', $texts[0]);
+        $this->assertStringContainsString("don't pay again", $texts[1]);
+        $this->assertStringContainsString('Kata dah bayar, order belum dibayar', $this->posts()[0]);
+    }
+
     public function test_outside_staff_hours_the_customer_hears_when_staff_are_online(): void
     {
         $this->at('03:00');

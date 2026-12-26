@@ -16,6 +16,9 @@ final readonly class CsOrderSituation
 
     public const LATE = 'late';
 
+    /** The customer says they paid, the order says otherwise: only staff can look at the gateway. */
+    public const PAYMENT_CLAIMED = 'payment_claimed';
+
     private function __construct(
         public string $situation,
         public ?string $forcedHandover,
@@ -32,9 +35,13 @@ final readonly class CsOrderSituation
         $limit = (int) ($facts['expected_minutes'] ?? $settings->handover_minutes);
         $minutes = (int) ($facts['minutes_since_paid'] ?? 0);
 
+        // The money may have left the customer's bank whatever the order says, so a claim of it is never argued with.
         if ($facts['payment_status'] !== 'paid') {
-            return new self('payment_not_completed', null,
-                'The payment for this order did not go through, so nothing was charged and nothing is late. Explain that kindly and tell the customer to place the order again; do not hand over.');
+            $claimed = 'If the customer says they paid, or that money left their account, hand over with reason '.self::PAYMENT_CLAIMED.' and ask them not to pay again until the team replies. Otherwise ';
+
+            return $facts['payment_status'] === 'failed'
+                ? new self('payment_failed', null, $claimed.'say the payment for this order did not complete, so it will not be processed, and that they can place a new order.')
+                : new self('payment_pending', null, $claimed.'say the payment for this order is not confirmed yet, that the order starts by itself once it is, and not to pay twice for it.');
         }
 
         return match ($facts['delivery_status']) {

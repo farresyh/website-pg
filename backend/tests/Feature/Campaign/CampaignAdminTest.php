@@ -86,6 +86,17 @@ class CampaignAdminTest extends TestCase
             ->assertJsonValidationErrors('budget_sen');
     }
 
+    public function test_the_tracker_link_carries_the_code_and_its_utm_tags(): void
+    {
+        config(['services.storefront.url' => 'https://store.test']);
+        $campaign = $this->campaign();
+        $this->promoCode('INAOKI', ['campaign_id' => $campaign->id]);
+
+        $this->getJson("/api/campaigns/{$campaign->id}")
+            ->assertOk()
+            ->assertJsonPath('codes.0.tracker_url', 'https://store.test/?promo=INAOKI&utm_source=inaoki&utm_medium=affiliate&utm_campaign=kol');
+    }
+
     public function test_the_percentage_is_fixed_after_the_first_redemption_but_budget_and_max_stay_editable(): void
     {
         $code = $this->promoCode('KOL5', ['campaign_id' => $this->campaign()->id]);

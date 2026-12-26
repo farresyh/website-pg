@@ -5486,3 +5486,24 @@ PR #1239 (merge `733cdd89`), asked for by the founder: #1236 (step 1.4b), #1238 
 **Built (`feature/cs-live-watch`).** `CsAlerts` (three failures in a row, or the daily cap: one email, one group post in Live, a Dashboard item until an answer works). The Answers tab replaces Shadow: what the customer got, the knowledge used, and a "wrong" mark, with counts per topic. ADR-136's PR 3 build notes hold the decisions.
 
 **Removed.** The nightly judge, the AI suggestion writer, the Live gate, their settings, jobs and screens, and the finished `cs:reclassify-outgoing` repair. Their columns stay until the old rows have aged out.
+
+## 2026-12-26 — KOL tracker links carry UTM tags
+
+**Built (`feature/kol-link-utm`).** The link copied in Admin → Campaigns is now `/?promo=CODE&utm_source=code&utm_medium=affiliate&utm_campaign=kol`, so GA4 can tell KOLs apart (ADR-118 2026-12-26 addendum). Promo capture, orders, attribution and fees are untouched; links already shared keep working, untagged.
+
+**Verified.** The link's shape has a backend test (red first); backend suite and phpstan. In Chromium, a new e2e test copies the link in Admin, opens it on the storefront, and sees the code saved and the click sent. Not proven: the visit appearing in GA4, which needs production.
+
+## 2026-12-26 — Release: the CS assistant, ready for Live (item 158)
+
+`staging`→`main`, PR #1244 (merge `41426b0e`), asked for by the founder: #1241, #1242, #1243 together, and the refactor docs (#1240). Customers see no change, because the mode is still Shadow.
+
+**Verified on production (read-only).** The deploy and the admin site finished, health is green, Horizon runs, the three migrations ran, 55 approved entries, no handover, no new failed job (228 before and after). The follow-up command is scheduled and the judge is gone.
+
+**Expected.** While the Anthropic credit is empty, the third customer question after the release sends one "support assistant cannot answer" email and shows on the Dashboard. It clears with the first answer that works.
+
+## 2026-12-26 — CS assistant: an unpaid order never invites a second payment (item 158)
+
+Model test run 4, the first with the credit back and 55 approved entries: no errors, Haiku passed 37 of 40 for about USD 0.07. Two failures were stale cases ("RM" in "prices are in RM"; "tier", which approved knowledge now explains), one was acceptable. The real fault had **passed**: "sy dah bayar tapi status pending" was answered "nothing was charged, order again".
+
+**Fixed (`fix/cs-unsettled-payment`).** At the source, `CsOrderSituation`: ADR-136's note on run 4 holds the decision. The CS Staff group is linked and active.
+

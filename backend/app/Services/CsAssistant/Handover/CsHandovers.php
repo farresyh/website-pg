@@ -4,6 +4,7 @@ namespace App\Services\CsAssistant\Handover;
 
 use App\Models\CsAssistantSettings;
 use App\Models\CsHandover;
+use App\Services\CsAssistant\CsOrderSituation;
 use App\Services\CsAssistant\CsTextRedactor;
 use App\Services\Notification\CustomerNotificationService;
 use App\Services\Notification\WhatsAppOutbox;
@@ -34,6 +35,7 @@ final class CsHandovers
         'order_failed' => 'Order gagal',
         'late' => 'Order lewat',
         'not_received' => 'Item tak sampai',
+        CsOrderSituation::PAYMENT_CLAIMED => 'Kata dah bayar, order belum dibayar',
         'no_knowledge' => 'Bot tiada jawapan',
         'wants_human' => 'Nak cakap dengan orang',
         'guard' => 'Jawapan bot ditahan',
@@ -84,7 +86,7 @@ final class CsHandovers
                     'opened_at' => now(),
                 ]);
 
-                $this->customers->supportAssistantReply($customer, "handover:{$handover->id}", $this->customerText($malaysian));
+                $this->customers->supportAssistantReply($customer, "handover:{$handover->id}", $this->customerText($reason, $malaysian));
                 $this->post("cs_handover:{$handover->id}:group", $this->groupText($handover));
 
                 return $handover;
@@ -144,7 +146,19 @@ final class CsHandovers
         return $query->update(['open_key' => null, 'closed_at' => now(), 'closed_by' => $by]);
     }
 
-    private function customerText(bool $malaysian): string
+    /** Whatever the panel's text says, a customer whose payment is in doubt must not pay twice meanwhile. */
+    private function customerText(string $reason, bool $malaysian): string
+    {
+        $text = $this->teamWillReply($malaysian);
+
+        return match (true) {
+            $reason !== CsOrderSituation::PAYMENT_CLAIMED => $text,
+            $malaysian => $text."\n\nJangan bayar semula dulu ya, takut terbayar dua kali.",
+            default => $text."\n\nPlease don't pay again until they reply.",
+        };
+    }
+
+    private function teamWillReply(bool $malaysian): string
     {
         $settings = CsAssistantSettings::current();
         $hours = CsStaffHours::current();
