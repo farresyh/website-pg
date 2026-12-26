@@ -5450,3 +5450,19 @@ PR #1239 (merge `733cdd89`), asked for by the founder: #1236 (step 1.4b), #1238 
 - **Live and checked:** `docs.pekangame.space` and `pekangame.com/price-list` show the new text; the four frontends are deployed; backend live by 10:00 UTC, health ok, Horizon running, 228 failed jobs (unchanged).
 - Not looked at: the two changed ringgit spots on the live admin, which need the founder's login. They rest on the 20.8 million old-against-new comparisons in the 1.4b entry.
 - **Item 237 is closed.** Every step is live. Joki's form was not checked live because joki is off.
+
+## 2026-12-26 — CS assistant: Live decided, the knowledge book reviewed, the handover built (item 158, PR 1 of 3)
+
+**Found.** Every draft since 2026-12-01 failed (411): Anthropic answers "credit balance is too low", and nothing alerted anyone. Of the spend before that, 89% was grading and writing suggestions, 11% the answers.
+
+**Decided with the founder** (ADR-136 2026-12-26 addendum): Live in every category without the gate; Haiku 5.5 for answers only; Claude Code reviews the suggestions; staff take a chat by replying in it.
+
+**Production knowledge, approved by the founder.** All 204 waiting suggestions reviewed: 189 rejected, 9 merged, 6 approved. Ten entries corrected (E5, E10, E12, E16 to E22: staff hours 11:00 to 02:00, self-serve reseller sign-up) and seven added (E68 to E74, with resellers outside Malaysia and where to find the order number). 55 approved entries, all passing the text check; nothing pending; the mode is still Shadow. A copy of the rows from before is kept off the repo.
+
+**Built (`feature/cs-handover`).** `CsHandovers`, `CsStaffHours`, `cs:follow-up-handovers` (every 5 minutes), the CS Staff group as a third owner in `WhatsAppGroupService`, the Handovers tab and its settings. The admin order search also matches player ID and the full phone. Customers see no change: nothing opens a handover until PR 2.
+
+**Bugs fixed on the way.**
+- CS Knowledge → "All suggestions" answered 500 whenever an approved suggestion was in the list: the entry text check was run on a suggestion. In production until this is released.
+- A send with no order (a STOP answer) hid the chat's brand.
+
+**Verified.** Backend suite, phpstan, admin `tsc`, lint, tests and build; four processes on real MySQL opened one handover and told the customer and the group once. In a browser on a throwaway database: the waiting list, linking a group, saving the settings. Not proven: a real post into a real WhatsApp group.

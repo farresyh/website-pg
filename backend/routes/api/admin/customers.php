@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\BlacklistController;
 use App\Http\Controllers\Admin\CsEvalController;
+use App\Http\Controllers\Admin\CsHandoverController;
 use App\Http\Controllers\Admin\CsKnowledgeController;
 use App\Http\Controllers\Admin\CsShadowController;
 use App\Http\Controllers\Admin\MembershipController as AdminMembershipController;
@@ -93,6 +94,11 @@ Route::middleware('admin.role:super_admin')->prefix('cs-knowledge')->group(funct
     Route::get('/shadow-drafts', [CsShadowController::class, 'drafts']);
     Route::patch('/shadow-drafts/{draft}/grade', [CsShadowController::class, 'grade']);
     Route::get('/shadow-accuracy', [CsShadowController::class, 'accuracy']);
+    // ADR-136 2026-12-26 addendum, decisions 8 and 9: chats waiting for staff, and the group told about them.
+    Route::get('/handovers', [CsHandoverController::class, 'index']);
+    Route::get('/staff-groups', [CsHandoverController::class, 'groups']);
+    Route::post('/staff-groups', [CsHandoverController::class, 'linkGroup']);
+    Route::patch('/staff-groups/{group}/status', [CsHandoverController::class, 'updateGroupStatus']);
 });
 
 // ADR-027's 2026-08-29 addendum, decisions 14/15: /admin/membership's

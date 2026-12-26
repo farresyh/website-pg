@@ -30,6 +30,7 @@ import MergeSuggestionModal from "@/components/cs-knowledge/MergeSuggestionModal
 import EvalCasesPanel from "@/components/cs-knowledge/EvalCasesPanel";
 import ModelTestPanel from "@/components/cs-knowledge/ModelTestPanel";
 import ShadowPanel from "@/components/cs-knowledge/ShadowPanel";
+import HandoversPanel from "@/components/cs-knowledge/HandoversPanel";
 import AssistantSettingsPanel from "@/components/cs-knowledge/AssistantSettingsPanel";
 import { getClientSession } from "@/lib/session";
 import { useClientSession } from "@/hooks/useClientSession";
@@ -61,6 +62,7 @@ type Tab =
   | { kind: "cases"; status?: undefined }
   | { kind: "model-test"; status?: undefined }
   | { kind: "shadow"; status?: undefined }
+  | { kind: "handovers"; status?: undefined }
   | { kind: "settings"; status?: undefined };
 
 const TABS: { tab: Tab; label: string }[] = [
@@ -73,6 +75,7 @@ const TABS: { tab: Tab; label: string }[] = [
   { tab: { kind: "model-test" }, label: "Model test" },
   // ADR-136 PR 3b: Shadow drafts and the assistant's settings.
   { tab: { kind: "shadow" }, label: "Shadow" },
+  { tab: { kind: "handovers" }, label: "Handovers" },
   { tab: { kind: "settings" }, label: "Settings" },
 ];
 
@@ -218,6 +221,7 @@ export default function CsKnowledgePage() {
       {tab.kind === "cases" && <EvalCasesPanel />}
       {tab.kind === "model-test" && <ModelTestPanel />}
       {tab.kind === "shadow" && <ShadowPanel />}
+      {tab.kind === "handovers" && <HandoversPanel />}
       {tab.kind === "settings" && <AssistantSettingsPanel />}
 
       {(tab.kind === "suggestions" || tab.kind === "entries") && (

@@ -16,6 +16,13 @@ export interface AssistantSettings {
   manual_handover_minutes: number;
   burst_wait_seconds: number;
   takeover_hours: number;
+  /** Malaysia time, "HH:MM"; closing may be after midnight. */
+  staff_opens_at: string;
+  staff_closes_at: string;
+  handover_remind_minutes: number;
+  handover_give_up_hours: number;
+  handover_text_open: string;
+  handover_text_closed: string;
   daily_cost_cap_sen: number;
   live_min_drafts: number;
   live_min_accuracy_pct: number;

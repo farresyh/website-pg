@@ -388,6 +388,19 @@ final class CustomerNotificationService
         );
     }
 
+    /** ADR-136: what the support assistant tells a customer who just wrote (a handover; Live's answers). */
+    public function supportAssistantReply(WhatsAppRecipient $to, string $dedupeKey, string $message): void
+    {
+        $this->queue(
+            event: WhatsAppOutbox::EVENT_CS_REPLY,
+            dedupeKey: WhatsAppOutbox::EVENT_CS_REPLY.':'.$dedupeKey,
+            to: $to,
+            message: $message,
+            orderId: null,
+            voucherId: null,
+        );
+    }
+
     /**
      * ADR-126 decision 10 and S23: a joki order's rank moved. Only for a
      * customer who opted in (as receipts). The first update goes at once;

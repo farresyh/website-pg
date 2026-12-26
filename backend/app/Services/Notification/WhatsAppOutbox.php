@@ -42,6 +42,12 @@ final class WhatsAppOutbox
     /** ADR-125 decision 58: the supplier bot's answer to a supplier's command. */
     public const EVENT_SUPPLIER_BOT_REPLY = 'supplier_bot_reply';
 
+    /** ADR-136: what the support assistant tells a customer who just wrote. Late, it is worse than silence. */
+    public const EVENT_CS_REPLY = 'cs_reply';
+
+    /** ADR-136: a handover or its reminder, to the CS Staff group. */
+    public const EVENT_CS_STAFF_POST = 'cs_staff_post';
+
     /** Decision 6: a reply to someone's command goes at once, on its own lane. */
     public const REPLY_EVENTS = [
         self::EVENT_BOT_REPLY,
@@ -50,6 +56,8 @@ final class WhatsAppOutbox
         self::EVENT_BOT_REFUND,
         self::EVENT_BOT_TOPUP,
         self::EVENT_SUPPLIER_BOT_REPLY,
+        self::EVENT_CS_REPLY,
+        self::EVENT_CS_STAFF_POST,
     ];
 
     /** Decision 8: messages that report an order's newer status. */
@@ -60,6 +68,8 @@ final class WhatsAppOutbox
     public const LANE_PACED = 'whatsapp';
 
     private const READ_REPLY_LIFETIME_MINUTES = 3;
+
+    private const CS_REPLY_LIFETIME_MINUTES = 5;
 
     private const LIFETIME_DAYS = 2;
 
@@ -76,9 +86,11 @@ final class WhatsAppOutbox
     {
         $created = CarbonImmutable::instance($notification->created_at);
 
-        return $notification->event === self::EVENT_BOT_REPLY
-            ? $created->addMinutes(self::READ_REPLY_LIFETIME_MINUTES)
-            : $created->addDays(self::LIFETIME_DAYS);
+        return match ($notification->event) {
+            self::EVENT_BOT_REPLY => $created->addMinutes(self::READ_REPLY_LIFETIME_MINUTES),
+            self::EVENT_CS_REPLY => $created->addMinutes(self::CS_REPLY_LIFETIME_MINUTES),
+            default => $created->addDays(self::LIFETIME_DAYS),
+        };
     }
 
     /** Decision 8: an order's "received" reply is overtaken by any newer status row for that order. */
@@ -110,7 +122,7 @@ final class WhatsAppOutbox
     }
 
     /**
-     * A bot reply to a group (reseller or supplier), on the reply lane.
+     * A bot message to a group (reseller, supplier or CS Staff), on the reply lane.
      * The dedupe key names what it answers, so a redelivered webhook or a
      * repeated status event never sends it twice.
      */

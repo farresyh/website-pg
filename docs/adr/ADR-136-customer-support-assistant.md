@@ -1,6 +1,6 @@
 # ADR-136: Customer-support assistant on the CS WhatsApp number — answers from approved knowledge, learns only through admin approval, hands order problems to a human
 
-> **Standing (2026-11-30):** In force; one text check for replies and knowledge, knowledge only (not the FAQ), the brand when unknown, takeover in Shadow, knowledge gaps kept apart from wrong answers (2026-11-30 addendum); decision 27's Live gate kept as decided (2026-11-10 addendum), a missed handover blocks only for 7 days (2026-11-23 addendum). Extends [ADR-116](./ADR-116-customer-order-notifications-over-whatsapp.md) (the CS session, opt-in, status card, STOP/START) and [ADR-075](./ADR-075-reseller-bot-channel.md) (OpenWA). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-26):** In force; Live in every category without the gate, the handover design and no paid grading (2026-12-26 addendum); one text check for replies and knowledge, knowledge only (not the FAQ), the brand when unknown, takeover in Shadow, knowledge gaps kept apart from wrong answers (2026-11-30 addendum); decision 27's Live gate kept as decided (2026-11-10 addendum), a missed handover blocks only for 7 days (2026-11-23 addendum). Extends [ADR-116](./ADR-116-customer-order-notifications-over-whatsapp.md) (the CS session, opt-in, status card, STOP/START) and [ADR-075](./ADR-075-reseller-bot-channel.md) (OpenWA). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted (design), 2026-11-03, by the founder after four grill rounds (Q1–Q18) and a stress test against the real code (Q19–Q21 and the fixes in decision 33). Decisions 1–34 were made with the founder in Malay. The model itself is chosen at build time by decision 28's test. Not money-critical: the assistant reads order status and never writes money, orders or vouchers. PRD §16 item 158.
 
@@ -317,3 +317,57 @@ Google's deprecation page (read 2026-11-03): `gemini-3.1-flash-lite` (version `3
 - E19 is rewritten through the panel (RM10 minimum deposit, the founder's answer on 2026-11-30; no "markup"; no storefront link). Until then it is left out of the prompt.
 - The 33 grades the review proposed to overrule by hand are not overruled: the gate now measures those cases correctly.
 - Decision 23's staff hours (11:00–00:00) are out of date: the founder gave 11:00–01:00 on 2026-11-30 (knowledge entry E10). The hours setting is PR 4's.
+
+### 2026-12-26 addendum — Live in every category, the handover to staff, and what the stress test changed
+
+**Status:** Agreed; the founder settled the points marked F and asked for PR 1 on 2026-12-26. What is built: [`prd.md` §15](../prd.md).
+
+**Context.** All 411 drafts since 2026-12-01 failed: the Anthropic credit ran out and nothing said so. Of the AI spend before that ($4.70), 89% was grading drafts and writing suggestions, 11% was the answers. The founder decided to go Live in every category without waiting for decision 27's gate, accepting that some answers will be wrong, because low-volume categories would never reach it. Measured on production (read-only, 2026-12-26):
+
+| Measure | Value |
+| --- | --- |
+| Drafts a day, December | about 16; busiest day 38 |
+| Asked between 02:00 and 11:00 (staff offline) | 27% |
+| Drafts that hand over (16–30 November, last working weeks) | 33% |
+| In staff hours, first staff message within 30 minutes / none in 24 hours | 50% / 26% |
+| Brand unknown | 15% |
+| Accuracy where counted | `order_failed` 97% (38), `order_status` and `other` 81% (27 each), `how_to_buy` 33% (6), `price_package` and `partner` 25% (4 each) |
+
+**Decision.**
+1. **F. Every category may go Live without the gate** (replaces decision 27 and the 2026-11-10 addendum). The gate's figures stay on the page as information; they block nothing. Each category keeps its own switch, so one bad category is turned off alone.
+2. **F. Claude Haiku 5.5 answers, on paid Anthropic credit. No paid grading or suggestion writing** (revises decisions 10 and 18 and PR 3b's decisions 5 and 6). `cs:judge-drafts`, `JudgeCsDraftJob`, `WriteCsSuggestionJob` and the judge model setting are deleted, not switched off, so no unused path remains. The nightly pairing (`cs:suggest-knowledge`, no AI) stays; the founder and Claude Code review it (decision 20).
+3. **One pipeline.** Live is the Shadow drafter plus a send. The draft row records what was sent (`customer_notification_id`). No second answer path.
+4. **One rule for "may the assistant speak in this chat"**, read before the model call and **again at the moment of sending**: mode Live, category on, no staff takeover, no open handover, no newer customer message, under the hourly cap. The second read goes in the send job's existing re-check (`prepare()`, where a null means "no longer applies"), so Off, a category switch or a staff reply also stops a message already queued.
+5. **The recipient travels with the job.** `cs_messages` holds only a keyed hash of the chat, by design (PR 1 note 1), so there is no address to answer. The webhook passes the chat id and WhatsApp name inside an encrypted job payload; the outbox row holds the address as it does for every send. Nothing new is stored with the masked chats.
+6. **A reply is worth sending for 5 minutes**, not the outbox's default two days. It uses the existing `whatsapp-reply` lane. Expired: a handover, never a late answer.
+7. **The assistant reads its own recent replies.** Our sends keep no text in `cs_messages`, so today it would see "yang mana?" with no idea what it had said. The last two hours of the chat (customer, assistant from the draft row, staff) go into the prompt, masked.
+8. **F. The handover** (settles decision 24):
+   - `cs_handovers`: chat hash, reason, order number, brand, opened, reminded, closed, and how it closed. At most one open per chat, by a unique key, so two messages at once open one.
+   - The customer gets one fixed text, not model text: one for staff hours, one for outside. The group gets one post from the bot number: reason, brand, order number, WhatsApp name and last 4 digits, and the customer's own (masked) words, so staff can find the chat by search when WhatsApp hides the number.
+   - **Staff take it by simply replying in the customer's chat.** No command, no button. That reply closes the handover and starts the 12-hour takeover.
+   - No staff reply in 30 minutes inside hours: one reminder. Outside hours: posted at once, reminder at opening. None in 24 hours: closed as "not attended" and the assistant answers the next message.
+   - The group is only the bell. The admin page lists open handovers from the table, so a failed group post loses nothing.
+9. **The CS Staff group** is a third owner type in `WhatsAppGroupService`, one active. Live cannot be switched on without it, and it cannot be unlinked while Live (the rule an active manual supplier already has). The webhook drops ordinary chat in it; without that branch it would fall through to the reseller bot.
+10. **F. Staff hours are 11:00 to 02:00** Malaysia time, panel settings; the window crosses midnight.
+11. **F. An image with no text:** the assistant asks for the order number and says where it is (the receipt email or the order page; a bank or TNG receipt does not carry it). Still none after that: it asks for the checkout email, then hands over. The admin order search (order number, email, game) gains player ID and phone, so staff can find the order from what the customer can give. OCR (decision 34) is a later improvement, not a condition for Live.
+12. **Region.** An order outside Malaysia, or a sender on a non-Malaysian number, is handed over; the knowledge and `game_info` are Malaysian. A hidden number with no order is treated as Malaysian. This meets item 229's condition; regional knowledge comes when volume asks for it.
+13. **Partner knowledge applies when the brand is unknown.** The reseller programme belongs to the platform, yet its entries are scoped to PekanGame, so a sender with no brand (as in the question that led to E73) never gets them.
+14. **When the AI cannot answer** (no credit, provider down, daily cap): the same fixed handover, which needs no AI (revises decision 13's "sends nothing"). Three failures in a row send one ops alert email and one group post, and the health check shows it until an answer succeeds.
+15. **Reply cap:** 10 per chat per hour, then a handover (decision 25, unchanged). The word "modal" stays allowed in a customer's question and never in a reply.
+
+**Build order.** PR 1: handover, group, hours, reminders, admin list. PR 2: Live sending, the one rule, memory, region, category switches. PR 3: failure alert, removal of paid grading and writing, the page of sent replies with "wrong answer" marking. All three are on production before the founder switches Live.
+
+**PR 1 build notes.**
+- `CsHandovers` is the one writer of `cs_handovers`. The unique `open_key` holds the chat hash while open and null once closed, so MySQL itself allows one open handover per chat (proved with four processes on real MySQL: one row, the customer and the group each told once).
+- The customer's text goes through `CustomerNotificationService` and the group post through `WhatsAppOutbox`, both on the reply lane; only the customer's text expires after five minutes.
+- A staff message closes a handover only if it was sent after the handover opened, so a late or redelivered event cannot close a newer one.
+- Several overdue handovers share one reminder post, so the morning brings one message, not a burst.
+- A send with no order (a STOP answer, the handover text) no longer decides the chat's brand.
+- Closed handovers are deleted after 90 days, like the chats.
+- Nothing calls `open()` until PR 2.
+
+**Rationale.** The group post is a convenience on top of a stored state, so reminders, silence and "not attended" all read one row. Reusing the outbox, the group linking and the takeover check adds a rule to each seam instead of a parallel path. No money, order or voucher is written.
+
+**Scale.** One worker handles the busiest day many times over (an answer takes about 3 seconds; 38 a day). More volume needs more workers on the `cs-assistant` lane, not a new design; the send-time check and the unique key are what keep two workers safe. Knowledge is 55 entries against decision 17's limit of about 150.
+
+**To prove while building.** The WhatsApp name's field in a real OpenWA payload; two workers on one chat open one handover and send one reply (real MySQL and Redis); a staff reply typed during the model call stops the send. Known limit: a staff message is recognised about 10 seconds after it is typed, so a reply in that gap can still cross.

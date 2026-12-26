@@ -33,12 +33,6 @@ class CsKnowledgeController extends Controller
             ->latest('asked_at')
             ->paginate(25);
 
-        // 2026-11-30 addendum (1): an entry the check rejects is left out of the prompt; say so here.
-        $check = app(CsTextCheck::class);
-        foreach ($page->items() as $entry) {
-            $entry->setAttribute('problems', $entry->status === CsKnowledgeEntry::STATUS_APPROVED ? $check->entryProblems($entry) : []);
-        }
-
         return response()->json([
             'data' => $page->items(),
             'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total()],

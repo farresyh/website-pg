@@ -56,7 +56,7 @@ test("admin login -> failed order -> Resend Delivery", async ({ page }) => {
 
   // Through the list, not openOrder(): a page load would clear the state by itself.
   await page.getByRole("button", { name: "← Back to orders" }).click();
-  await page.getByPlaceholder("Search order #, email or game…").fill(E2E_NEEDS_REVIEW_FIXTURE_ORDER_NUMBER);
+  await page.getByLabel("Search orders", { exact: true }).fill(E2E_NEEDS_REVIEW_FIXTURE_ORDER_NUMBER);
   await page.locator("tr", { hasText: E2E_NEEDS_REVIEW_FIXTURE_ORDER_NUMBER }).getByRole("button", { name: "View" }).click();
   await expect(page.getByRole("heading", { name: E2E_NEEDS_REVIEW_FIXTURE_ORDER_NUMBER })).toBeVisible();
   await expect(reason).toHaveValue("");

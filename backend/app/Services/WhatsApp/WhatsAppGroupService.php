@@ -13,7 +13,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * ADR-075 decision 2, generalised by ADR-125 decision 11: the one place a
  * bot-session WhatsApp group is resolved, captured as pending, linked and
- * unlinked, for a reseller or a manual supplier.
+ * unlinked, for a reseller, a manual supplier or the support team (ADR-136).
  *
  * Ownership rules (ADR-125 decisions 55-56): a group never moves to another
  * owner, a supplier has one active group, and an active manual supplier
@@ -44,6 +44,12 @@ final class WhatsAppGroupService
             ->where('owner_id', $supplier->id)
             ->where('is_active', true)
             ->first();
+    }
+
+    /** ADR-136 2026-12-26 addendum, decision 9: where handovers are posted. */
+    public function activeCsStaffGroup(): ?WhatsAppGroup
+    {
+        return WhatsAppGroup::query()->where('owner_type', WhatsAppGroup::OWNER_CS_STAFF)->where('is_active', true)->first();
     }
 
     /**
@@ -77,6 +83,11 @@ final class WhatsAppGroupService
         return $this->link(WhatsAppGroup::OWNER_SUPPLIER, $supplier->id, $whatsappGroupId);
     }
 
+    public function linkCsStaff(string $whatsappGroupId): WhatsAppGroup
+    {
+        return $this->link(WhatsAppGroup::OWNER_CS_STAFF, 0, $whatsappGroupId);
+    }
+
     public function unlink(WhatsAppGroup $group): void
     {
         DB::transaction(function () use ($group) {
@@ -94,7 +105,7 @@ final class WhatsAppGroupService
     {
         DB::transaction(function () use ($group) {
             $locked = WhatsAppGroup::query()->lockForUpdate()->findOrFail($group->id);
-            $this->assertNoOtherActiveSupplierGroup($locked->owner_type, $locked->owner_id, $locked->id);
+            $this->assertNoOtherActiveGroup($locked->owner_type, $locked->owner_id, $locked->id);
             $locked->update(['is_active' => true]);
         });
     }
@@ -123,7 +134,7 @@ final class WhatsAppGroupService
                 throw ValidationException::withMessages(['whatsapp_group_id' => ['This WhatsApp group is already linked to another account. Unlink and remove it there first.']]);
             }
 
-            $this->assertNoOtherActiveSupplierGroup($ownerType, $ownerId, $group?->id);
+            $this->assertNoOtherActiveGroup($ownerType, $ownerId, $group?->id);
 
             $group ??= new WhatsAppGroup(['whatsapp_group_id' => $whatsappGroupId, 'owner_type' => $ownerType, 'owner_id' => $ownerId]);
             $group->is_active = true;
@@ -135,9 +146,15 @@ final class WhatsAppGroupService
         });
     }
 
-    private function assertNoOtherActiveSupplierGroup(string $ownerType, int $ownerId, ?int $exceptGroupId): void
+    /** A supplier and the support team post to one group; a reseller may have several. */
+    private function assertNoOtherActiveGroup(string $ownerType, int $ownerId, ?int $exceptGroupId): void
     {
-        if ($ownerType !== WhatsAppGroup::OWNER_SUPPLIER) {
+        $owner = match ($ownerType) {
+            WhatsAppGroup::OWNER_SUPPLIER => 'This supplier',
+            WhatsAppGroup::OWNER_CS_STAFF => 'The support team',
+            default => null,
+        };
+        if ($owner === null) {
             return;
         }
 
@@ -149,7 +166,7 @@ final class WhatsAppGroupService
             ->exists();
 
         if ($other) {
-            throw ValidationException::withMessages(['whatsapp_group_id' => ['This supplier already has an active WhatsApp group. Unlink it first.']]);
+            throw ValidationException::withMessages(['whatsapp_group_id' => ["{$owner} already has an active WhatsApp group. Unlink it first."]]);
         }
     }
 }

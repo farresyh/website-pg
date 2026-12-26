@@ -5,6 +5,7 @@ namespace App\Services\Order;
 use App\Services\Region\Region;
 use App\Services\Report\ReportService;
 use App\Support\MalaysiaTime;
+use App\Support\PhoneNumber;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -45,7 +46,12 @@ final class AdminOrderFilters
             $query->where(function ($q) use ($search) {
                 $q->where('order_number', 'like', "%{$search}%")
                     ->orWhere('customer_email', 'like', "%{$search}%")
+                    // ADR-136 2026-12-26 addendum, 11: what a customer without an order number can give.
+                    ->orWhere('player_id', 'like', "%{$search}%")
                     ->orWhereHas('game', fn ($gq) => $gq->where('name', 'like', "%{$search}%"));
+                if ($phone = PhoneNumber::canonical($search)) {
+                    $q->orWhere('customer_phone_msisdn', $phone);
+                }
             });
         }
 
