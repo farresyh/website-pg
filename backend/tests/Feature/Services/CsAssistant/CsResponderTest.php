@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Services\CsAssistant;
 
+use App\Console\Commands\CsAssistant\PruneCsMessagesCommand;
 use App\Jobs\DraftCsReplyJob;
 use App\Jobs\SendCustomerWhatsAppJob;
 use App\Models\Affiliate;
@@ -14,6 +15,7 @@ use App\Models\CustomerNotification;
 use App\Models\Order;
 use App\Models\PlatformSettings;
 use App\Models\WhatsAppGroup;
+use App\Services\Backup\BackupFailureAlerter;
 use App\Services\CsAssistant\CsChatContext;
 use App\Services\CsAssistant\CsResponder;
 use App\Services\Llm\ChatModel;
@@ -511,5 +513,60 @@ class CsResponderTest extends TestCase
         $this->msg(CsMessage::SENDER_CUSTOMER, 'boleh guna tng?', now()->subSeconds(50)->toDateTimeString(), [], 'chat-q');
         $last = $this->msg(CsMessage::SENDER_CUSTOMER, 'START', now()->subSeconds(40)->toDateTimeString(), [], 'chat-q');
         $this->assertSame('boleh guna tng?', $this->respond($last, answered: true)->question);
+    }
+
+    public function test_drafts_are_pruned_after_90_days(): void
+    {
+        $old = CsBotDraft::query()->create($this->draftRow(['last_message_id' => 1]));
+        $old->forceFill(['created_at' => now()->subDays(PruneCsMessagesCommand::DRAFT_RETENTION_DAYS + 1)])->save();
+        CsBotDraft::query()->create($this->draftRow(['last_message_id' => 2]));
+
+        $this->artisan('cs:prune-messages')->assertSuccessful();
+
+        $this->assertSame([2], CsBotDraft::query()->pluck('last_message_id')->all());
+    }
+
+    public function test_three_failures_in_a_row_tell_everyone_once_until_an_answer_succeeds(): void
+    {
+        Queue::fake();
+        $this->live();
+        $this->mock(BackupFailureAlerter::class)->shouldReceive('alert')->twice()
+            ->withArgs(fn (string $subject, string $message) => str_contains($message, 'credit balance is too low'));
+        $down = new ChatModelException('credit balance is too low');
+        $ok = FakeChatModel::json(['action' => 'reply', 'reply' => 'ok', 'category' => 'other', 'entry_ids' => []]);
+        $this->fake('claude-haiku-5-5', [$down, $down, $ok, $down, $down, $down, $down, $ok, $down, $down, $down]);
+        $say = fn (int $i) => $this->respond($this->msg(CsMessage::SENDER_CUSTOMER, 'hai', now()->subMinute()->toDateTimeString(), [], "chat-{$i}-"));
+        $failing = fn () => CsAssistantSettings::current()->failing_since !== null;
+        $posts = fn () => collect($this->sent(WhatsAppOutbox::EVENT_CS_STAFF_POST))->filter(fn (string $m) => str_contains($m, 'Bot tak dapat menjawab*'."\n".'Semua'))->count();
+
+        foreach (range(1, 5) as $i) {
+            $say($i);
+        }
+        $this->assertFalse($failing(), 'never three in a row yet');
+        $say(6);
+        $say(7);
+        $this->assertTrue($failing());
+        $this->assertSame(1, $posts());
+
+        $say(8);
+        $this->assertFalse($failing(), 'an answer succeeded');
+        foreach (range(9, 11) as $i) {
+            $say($i);
+        }
+        $this->assertSame(2, $posts());
+    }
+
+    public function test_reaching_the_cap_in_live_hands_this_chat_over_and_tells_the_group(): void
+    {
+        Queue::fake();
+        $this->live(['daily_cost_cap_sen' => 100]);
+        $this->mock(BackupFailureAlerter::class)->shouldReceive('alert')->once();
+        CsBotDraft::query()->create($this->draftRow(['cost_usd_micros' => 300_000, 'last_message_id' => 999]));
+
+        $this->respond($this->ask());
+
+        $this->assertSame(CsAssistantSettings::MODE_OFF, CsAssistantSettings::current()->mode);
+        $this->assertSame('model_error', CsHandover::query()->sole()->reason);
+        $this->assertStringContainsString('had kos harian', implode($this->sent(WhatsAppOutbox::EVENT_CS_STAFF_POST)));
     }
 }

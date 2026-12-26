@@ -9,9 +9,8 @@ use Carbon\CarbonInterface;
 /**
  * ADR-136 decision 11's staff takeover, the one reading of it (2026-11-30
  * addendum, 4): a chat is under takeover when staff sent a message in it
- * within `takeover_hours` before the moment asked about. Shadow drafts
- * nothing then, the Live gate does not count a draft asked then, and PR 4's
- * sender stays silent then.
+ * within `takeover_hours` before the moment asked about. The
+ * assistant stays silent then (CsChatRule).
  */
 final class CsTakeover
 {

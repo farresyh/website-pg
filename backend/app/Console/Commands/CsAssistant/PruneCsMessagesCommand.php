@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Log;
  * knowledge entries are not customer data and stay until archived.
  */
 #[Signature('cs:prune-messages')]
-#[Description('Delete masked CS messages and suggestions older than two years, and Shadow drafts and closed handovers older than 90 days.')]
+#[Description('Delete masked CS messages and suggestions older than two years, and assistant drafts and closed handovers older than 90 days.')]
 class PruneCsMessagesCommand extends Command
 {
     public const RETENTION_YEARS = 2;
@@ -30,13 +30,13 @@ class PruneCsMessagesCommand extends Command
 
         $messages = CsMessage::query()->where('sent_at', '<', $cutoff)->delete();
         $suggestions = CsKnowledgeSuggestion::query()->where('asked_at', '<', $cutoff)->delete();
-        // Decision 18: Shadow drafts follow the 90-day retention.
+        // Decision 18: drafts follow the 90-day retention.
         $drafts = CsBotDraft::query()->where('created_at', '<', now()->subDays(self::DRAFT_RETENTION_DAYS))->delete();
 
         // 2026-12-26 addendum, 8: a handover names its customer, so it goes with the drafts.
         $handovers = CsHandover::query()->whereNotNull('closed_at')->where('opened_at', '<', now()->subDays(self::DRAFT_RETENTION_DAYS))->delete();
 
-        $this->info("Pruned {$messages} CS message(s) and {$suggestions} suggestion(s) older than ".self::RETENTION_YEARS." years, {$drafts} Shadow draft(s) and {$handovers} handover(s) older than ".self::DRAFT_RETENTION_DAYS.' days.');
+        $this->info("Pruned {$messages} CS message(s) and {$suggestions} suggestion(s) older than ".self::RETENTION_YEARS." years, {$drafts} draft(s) and {$handovers} handover(s) older than ".self::DRAFT_RETENTION_DAYS.' days.');
         Log::info('Pruned CS messages', ['messages' => $messages, 'suggestions' => $suggestions, 'drafts' => $drafts, 'handovers' => $handovers]);
 
         return self::SUCCESS;

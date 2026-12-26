@@ -10,7 +10,6 @@ use App\Models\CsIgnoredChat;
 use App\Models\CsMessage;
 use App\Models\CustomerNotification;
 use App\Services\CsAssistant\Handover\CsHandovers;
-use App\Services\CsAssistant\Shadow\CsSpend;
 use App\Services\Llm\ChatModels;
 use App\Services\Notification\CustomerNotificationService;
 use App\Services\Notification\WhatsAppRecipient;
@@ -39,6 +38,7 @@ final class CsResponder
         private readonly ChatModels $models,
         private readonly CsHandovers $handovers,
         private readonly CustomerNotificationService $customers,
+        private readonly CsAlerts $alerts,
     ) {}
 
     /**
@@ -107,7 +107,12 @@ final class CsResponder
             $decision = ['action' => 'handover', 'handover_reason' => 'category_off'] + $decision;
         }
 
-        return $this->keep($settings->live(), $last, $customer, $name, $decision + $burstData);
+        $draft = $this->keep($settings->live(), $last, $customer, $name, $decision + $burstData);
+        if ($draft?->model !== null) {
+            $this->alerts->answered($draft);
+        }
+
+        return $draft;
     }
 
     /** The job died before it could decide: the customer still reaches a person. */
@@ -189,8 +194,11 @@ final class CsResponder
     private function ask(CsAssistantSettings $settings, array $burst, ?array $facts, array $recent): ?array
     {
         $model = $settings->answer_model;
-        if (! $this->models->has($model) || ! $this->models->configured([$model]) || ! $this->spend->allow()) {
-            // Decision 14: in Live the customer still reaches a person, without any AI.
+        // Decision 14: in Live the customer still reaches a person, without any AI.
+        if (! $this->models->has($model) || ! $this->models->configured([$model])) {
+            return $settings->live() ? self::handover('model_error') + ['model' => $model, 'error' => "No key is set on the server for {$model}."] : null;
+        }
+        if (! $this->spend->allow()) {
             return $settings->live() ? self::handover('model_error') : null;
         }
 

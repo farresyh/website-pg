@@ -77,7 +77,6 @@ class TaskSchedule
         'reseller-bot-command-log-pruning',
         'partner-application-pruning',
         'cs-knowledge-suggestions',
-        'cs-shadow-judging',
         'cs-message-pruning',
         'cs-handover-follow-up',
         'stale-cache-pruning',
@@ -411,13 +410,6 @@ class TaskSchedule
         $schedule->command('cs:suggest-knowledge')
             ->dailyAt('19:00')
             ->name('cs-knowledge-suggestions')
-            ->withoutOverlapping($overlap);
-
-        // ADR-136 decision 18 (PR 3b): Shadow drafts graded against staff's
-        // replies, after the day's chats have ended (19:30 UTC = 03:30 MYT).
-        $schedule->command('cs:judge-drafts')
-            ->dailyAt('19:30')
-            ->name('cs-shadow-judging')
             ->withoutOverlapping($overlap);
 
         // ADR-136 2026-12-26 addendum, decision 8: remind staff, or give the chat back.

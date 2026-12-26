@@ -7,9 +7,7 @@ use App\Models\CsKnowledgeEntry;
 
 /**
  * ADR-136 decision 17 and the 2026-11-30 addendum (1, 2, 5): the approved
- * knowledge the assistant may use for one brand, as the model reads it. The
- * answerer writes from it; the judge reads the same text to tell a knowledge
- * gap from a question the assistant should have answered.
+ * knowledge the assistant may use for one brand, as the model reads it.
  */
 final class CsKnowledgeBook
 {

@@ -8,7 +8,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
-/** ADR-136 2026-11-30 addendum (7): the one split the drafter, judge and suggester read. */
+/** ADR-136 2026-11-30 addendum (7): the one split the assistant and the suggester read. */
 class CsConversationTest extends TestCase
 {
     use RefreshDatabase;
