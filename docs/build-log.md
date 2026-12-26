@@ -5520,3 +5520,14 @@ Model test run 4, the first with the credit back and 55 approved entries: no err
 - "Hello ..saya order 345 diamond" got an English answer. An opening greeting no longer decides the language.
 
 **Fixed (`fix/cs-failed-payment-wording`).** The new wording against real Haiku: 45 of 45 right over nine questions, five times each. Not proven: a real answer reaching a customer, and a real post in the CS Staff group; both need Live.
+
+## 2026-12-27 — The CS assistant is Live (item 158)
+
+**Release.** `staging`→`main`, PR #1250 (merge `a80e26e5`), approved by the founder: #1249 only. Verified on production (read-only): the new code is live, health is green, Horizon runs, failed jobs unchanged at 228.
+
+**Live.** The founder switched it on at 00:01 (Malaysia), every category on. Proven with the founder's test chat:
+- A first message was answered in 38 seconds (30 of them the wait for the customer to finish), status sent.
+- "nak cakap dengan orang" opened handover 1; the customer got the handover text and the founder saw the post in the CS Staff group.
+- A message in a chat the CS number had written in that day got no answer: the 12-hour takeover works.
+
+**Not proven yet:** a staff reply closing a handover, and the 30-minute reminder.
