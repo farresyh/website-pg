@@ -40,7 +40,7 @@ final readonly class CsOrderSituation
             $claimed = 'If the customer says they paid, or that money left their account, hand over with reason '.self::PAYMENT_CLAIMED.' and ask them not to pay again until the team replies. Otherwise ';
 
             return $facts['payment_status'] === 'failed'
-                ? new self('payment_failed', null, $claimed.'say the payment for this order did not complete, so it will not be processed, and that they can place a new order.')
+                ? new self('payment_failed', null, $claimed.'say the payment for this order did not complete, so it will not be processed. Then ask them to message here, and not pay again, if money already left their account; if it did not, they can place a new order.')
                 : new self('payment_pending', null, $claimed.'say the payment for this order is not confirmed yet, that the order starts by itself once it is, and not to pay twice for it.');
         }
 

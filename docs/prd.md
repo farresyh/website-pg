@@ -725,7 +725,7 @@ fallback since 2026-12-19 (ADR-027 2026-12-19 addendum).
 - **Customer WhatsApp notifications** (ADR-116) are on.
 - **Night Market** (ADR-141) is on, globally and for the three owned brands.
 - **Self-serve reseller sign-up** (ADR-133) is open, on Tier S (first top-up RM100), Tier SS (RM300) and Tier SSS (RM500).
-- **The CS assistant** (ADR-136) runs in **Shadow** since 2026-11-04: it drafts and never sends, until the founder switches it Live (§16 item 158). Every draft since 2026-12-01 has failed: the Anthropic credit ran out.
+- **The CS assistant** (ADR-136) runs in **Shadow** since 2026-11-04: it drafts and never sends, until the founder switches it Live (§16 item 158). The Anthropic credit is back since 2026-12-26 and model test run 5 passed every safety case.
 - **Joki MLBB** (ADR-126): PekanGame's own switch is on but the global switch is off, so no brand sells joki.
 - **PekanClip** (ADR-148): open since release #1179 (2026-12-24): anyone in Malaysia or Indonesia can sign up and connect TikTok. The first campaign (16, Ombong Live, RM1,000 budget) takes clips since 2026-12-24. YouTube is built but closed to clippers until its two reviews pass. Launch checklist §16 item 203.
 - **Digiflazz seller optimizer** (ADR-146): 37 games on Auto. Mode Live since 2026-12-13 (first Live run through Chrome: #79). Cloudflare blocks the server from the buyer panel, so every panel call goes through the Chrome relay on the founder's Mac, which must be awake with Chrome open at the run times (§16 item 219).
@@ -876,7 +876,7 @@ feature.** Every open item, sorted by what it needs to finish. Re-verify
 before building.
 
 **A. Buildable now: code, no new design**
-- **158** The CS assistant is built for Live in every category without the gate ([ADR-136](./adr/ADR-136-customer-support-assistant.md) 2026-12-26 addendum). Waiting on the founder to link the group, add credit, run the model test and switch it on. Details below.
+- **158** The CS assistant is built for Live in every category without the gate ([ADR-136](./adr/ADR-136-customer-support-assistant.md) 2026-12-26 addendum). The group is linked, the credit is in and the model test passed (run 5); only the founder's switch is left. Details below.
 
 **B. Needs a short grill / ADR addendum first**
 
