@@ -33,23 +33,24 @@ The machine-readable OpenAPI 3.1 spec is at
 Postman. It is generated from the API's code, so it matches what the server
 sends.
 
-## Access is by application
-
-You cannot sign yourself up: you apply and PekanGame reviews your application.
-If it is approved, PekanGame:
-
-1. Creates your reseller account and sets your pricing.
-2. Issues your first API key (a `pgrk_` token, shown once).
-3. Gives you a login to the partner portal, where you manage keys, the webhook,
-   and adding balance yourself.
-
 <a id="request-access"></a>
 
-### Request access
+## Getting access
 
-Apply at **[onboarding.pekangame.space/apply](https://onboarding.pekangame.space/apply)**
-with your business name, the platform you sell through, and your expected
-monthly volume. PekanGame will email you the next step.
+Sign up at **[onboarding.pekangame.space/apply](https://onboarding.pekangame.space/apply)**:
+
+1. Create your account with your name, email, WhatsApp number and a password,
+   then confirm the email.
+2. Add your details and documents.
+3. Choose a tier and pay its first amount. This is your opening **Purchase
+   Balance**, not a fee, and the tier sets your prices.
+
+Your account opens when the payment is confirmed. Sign in to the partner portal
+with the same email and password; you can order there straight away.
+
+**API keys open once PekanGame has reviewed your documents.** You then create
+your first key in the portal (a `pgrk_` token, shown once), where you also
+manage the webhook and add balance.
 
 ## What is out of scope
 
