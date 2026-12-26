@@ -876,7 +876,7 @@ feature.** Every open item, sorted by what it needs to finish. Re-verify
 before building.
 
 **A. Buildable now: code, no new design**
-- **237** Refactor and cleanup ([ADR-157](./adr/ADR-157-code-health-and-refactor.md)): every step is built; the last visible one (1.4b) waits for its release, then the item closes. Details below.
+Nothing now.
 
 **B. Needs a short grill / ADR addendum first**
 
@@ -1413,48 +1413,9 @@ before building.
      the Chrome profile; #132 to #139 (to 2026-12-26 06:20 MYT) all completed, so
      the week counts from #132, to 2026-12-30.
 
-237. **Refactor and cleanup** (founder, 2026-12-25). Rules:
-     [ADR-157](./adr/ADR-157-code-health-and-refactor.md). One PR per line, in
-     order; no behaviour changes.
-     - [x] 0.1 docs-only PRs skip the tests, `docs-check` stays green on `main`, Playwright gates the deploy (ADR-037 2026-12-25 addendum)
-     - [x] 0.2 the wallet limits guard, two package advisories, test memory
-     - [x] 0.3 this plan
-     - [x] 0.4 backlog and vault tidy: finished items to Recently closed, a "waiting on others" group, no release numbers in the vault
-     - [x] 0.5 the size cap in CI
-     - [x] 0.6 Larastan level 1 in CI, its findings fixed
-     - [x] 0.7 browser tests: the seven admin pages open, a voucher goes through checkout (ADR-023 Trigger C)
-     - [x] 1.1 admin: the identical RM formatters are one (`lib/money.ts`)
-     - [x] 1.1b admin: one formatter each for a customer's charge (SGD, PHP) and a supplier's amount (IDR), and the Reports RM copy
-     - [x] 1.2 admin: one dialog frame (`components/common/Modal.tsx`)
-     - [x] 1.3 admin: unused files and exports (no unused file or package; four unused pieces deleted)
-     - [x] 1.4 admin: ringgit reads "RM 1,234.50" everywhere outside accounting and Reports (founder's choice, a visible change)
-     - [x] 1.4b the same look in the last accounting and Reports spots: `formatCharge` for ringgit on Settlements, the reseller rebate note on Reports (founder: no wait for the December close, ADR-157 fifth addendum)
-     - [x] 2.1 admin: Orders in four files (page, `OrderFilters`, `OrdersTable`, `OrderDetailView`)
-     - [x] 2.2 admin: Affiliates and Resellers on the shared `CardTable` and one `ConfirmModal`, as do the two Suppliers pages and Backups for their dialogs
-     - [x] 2.3 admin: Games, its package table (`PackagesTable`) and deactivate dialog in their own files
-     - [x] 2.4 admin: Vouchers, the detail view (`VoucherDetailView`) in its own file
-     - [x] 2.5 admin: Product Manager, its `CheckoutInputEditor` in its own file
-     - [x] 2 done; Price Sync skipped, it is already under the cap
-     - [x] 3.1 backend: `routes/api.php` by area (`routes/api/*`, `routes/api/admin/*`)
-     - [x] 3.2 backend: `AppServiceProvider`, with suppliers, payments, player validation and rate limits each in their own provider
-     - [x] 3.3 portal: `lib/portal.ts` by screen (`portal-storefront`, `portal-domains`, `portal-reports`)
-     - [x] 3.4 backend: `ReportService` by responsibility (`ReportBreakdowns`, `ReportBridges`, `CampaignReport` over one `ReportQuery`)
-     - [x] 3.5 backend: `TransactionRegisterService` by source (`Accounting/Register/`)
-     - [x] 4.1 checkout: `ReviewModal`, with the shown totals (`lib/review-totals.ts`), voucher, promo code and price breakdown each in their own file
-     - [x] 4.2 checkout: `OrderForm`, with the member's prices and session (`useMemberPricing`), and the pieces it shares with the joki form (mobile bar, leaving-for-payment overlay, the contact kept on the device) in their own files
-     - [x] 4.3 checkout: `JokiOrderForm`, with the climb (`useJokiClimb`, `JokiClimbStep`) in its own files; its checkout logic stays its own (two copies, ADR-157 decision 5)
-     - [x] 4 released on its own, after 4.3
-     - [x] 5.1 money core: `OrderFulfillmentService`, with what a delivery books (`DeliveryBooking`), its history (`DeliveryAttempts`) and late supplier answers (`LateSupplierResults`) each in their own class
-     - [x] 5.2 money core: the combo (`ComboFulfillment`) in its own class
-     - [x] 5.3 money core: `OrderController`, with the list's filters (`AdminOrderFilters`) and the detail (`AdminOrderDetail`) in their own classes
-     - [x] 5.4 money core: `Order`, with the resend rules (`ResendSafety`) and the earned profit (`EarnedProfit`) in their own classes
-     - [x] 5.4b money core: an order's cost (`OrderCost`) out of `Order`; it leaves the size list (founder: no wait for the December close, ADR-157 fourth addendum)
-     - [x] 5 `CheckoutController` skipped, it is already under the cap (ADR-157 2026-12-26 third addendum)
-     - [x] 5 released on its own (2026-12-26)
-     - [ ] 1.4b released, when the founder asks; then this item closes
-
 ## Recently closed (full detail in `docs/build-log.md` or, before 2026-11-20, `docs/build-log-archive.md`; why in `docs/adr.md`)
 
+- **237** 2026-12-26: refactor and cleanup ([ADR-157](./adr/ADR-157-code-health-and-refactor.md)): size cap and type check in CI, shared admin tools, admin pages, backend layout, checkout and the money core split by responsibility, one ringgit look. The size list is empty. Released in #1222, #1228, #1235 and #1239. Details: build-log 2026-12-25 and 2026-12-26.
 - **234** 2026-12-25: self-serve reseller sign-up ([ADR-133](./adr/ADR-133-partner-onboarding.md) 2026-12-23 addendum). Released in #1162, the cleanup in #1173. Each self-serve tier needs its first top-up set in the tier form before sign-up can be paid.
 - **230** 2026-12-25: the admin MCP server ([ADR-155](./adr/ADR-155-admin-mcp-server.md)). Released in #1135 and switched on 2026-12-18; no Cloudflare rule was needed (2026-12-25 addendum).
 - **229** 2026-12-18: every feature outside checkout checked against multi-region ([ADR-154](./adr/ADR-154-multi-region-storefront.md)). No wrong money; regional links, the vouchers page, Customer Analytics, the partner portal and the Report Assistant fixed at shared seams, with the missing tests (KOL code on a SGD order). The founder kept admin-created vouchers MYR only, and no game hidden per region: a brand's own hidden list applies in every region, and only joki and login top-up stay Malaysian (ADR-154). The CS assistant's region is a condition before item 158's Live. Details: build-log 2026-12-18.
