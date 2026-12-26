@@ -2,7 +2,7 @@
 
 /**
  * ADR-136 decisions 7, 11, 22, 25, 27 and 33 (PR 3b): the assistant's settings.
- * Off stops everything; Shadow drafts answers and never sends them. Live is PR 4.
+ * Off stops everything; Shadow drafts answers and never sends them; Live sends them.
  */
 
 import { useEffect, useState } from "react";
@@ -10,10 +10,12 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { SimpleSelect } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { notify } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api-client";
 import { getSettings, saveSettings, type AssistantSettings, type SettingsResponse } from "@/lib/cs-shadow";
+import { CATEGORIES } from "@/lib/cs-knowledge";
 import { formatRm } from "@/lib/money";
 
 type NumberKey =
@@ -91,7 +93,7 @@ export default function AssistantSettingsPanel() {
     <div className="max-w-3xl space-y-6">
       {res.data.cost_cap_tripped_at && res.data.mode === "off" && (
         <p className="rounded-lg bg-warning-surface px-4 py-3 text-sm text-warning-ink">
-          The daily cost cap switched the assistant Off at {new Date(res.data.cost_cap_tripped_at).toLocaleString()}. Switch it back to Shadow to resume.
+          The daily cost cap switched the assistant Off at {new Date(res.data.cost_cap_tripped_at).toLocaleString()}. Switch it back on to resume.
         </p>
       )}
       {res.missing_keys.length > 0 && (
@@ -111,6 +113,7 @@ export default function AssistantSettingsPanel() {
               options={[
                 { value: "off", label: "Off" },
                 { value: "shadow", label: "Shadow (drafts only)" },
+                { value: "live", label: "Live (answers customers)" },
               ]}
             />
           </div>
@@ -125,10 +128,31 @@ export default function AssistantSettingsPanel() {
         </div>
         <p className="mt-3 text-theme-xs text-ink-muted">
           In Shadow the assistant writes an answer to every customer message on the support number and sends nothing. Each night its
-          drafts are graded against what staff replied. Live (sending answers) comes later. Spent today: {formatRm(res.spent_today_sen)} of{" "}
+          drafts are graded against what staff replied. In Live it sends the answer, or hands the chat to the CS Staff group; it needs that
+          group linked (Handovers tab). Spent today: {formatRm(res.spent_today_sen)} of{" "}
           {formatRm(res.data.daily_cost_cap_sen)}.
         </p>
       </div>
+
+      <fieldset className="rounded-lg border border-border bg-surface p-5">
+        <legend className="sr-only">Topics the assistant answers in Live</legend>
+        <p className="text-sm font-medium text-ink">Topics it answers in Live</p>
+        <p className="mt-1 mb-4 text-theme-xs text-ink-subtle">A topic switched off goes to staff instead.</p>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {CATEGORIES.map((c) => (
+            <div key={c.value} className="flex items-center gap-3 text-sm text-ink">
+              <Switch
+                ariaLabel={c.label}
+                checked={!form.categories_off.includes(c.value)}
+                onChange={(on) =>
+                  setForm({ ...form, categories_off: on ? form.categories_off.filter((x) => x !== c.value) : [...form.categories_off, c.value] })
+                }
+              />
+              {c.label}
+            </div>
+          ))}
+        </div>
+      </fieldset>
 
       <div className="grid gap-4 rounded-lg border border-border bg-surface p-5 sm:grid-cols-2">
         {NUMBERS.map(({ key, label, hint }) => (
@@ -164,6 +188,11 @@ export default function AssistantSettingsPanel() {
           <Label htmlFor="cs-text-closed">Customer is told, staff offline</Label>
           <Textarea id="cs-text-closed" rows={3} maxLength={500} value={form.handover_text_closed} onChange={(e) => setForm({ ...form, handover_text_closed: e.target.value })} />
           <p className="mt-1 text-theme-xs text-ink-subtle">{"{opens}"} becomes the opening time, for example &quot;11 pagi&quot;.</p>
+        </div>
+        <div className="sm:col-span-2">
+          <Label htmlFor="cs-text-picture">Customer sends a picture with no words</Label>
+          <Textarea id="cs-text-picture" rows={3} maxLength={500} value={form.picture_text} onChange={(e) => setForm({ ...form, picture_text: e.target.value })} />
+          <p className="mt-1 text-theme-xs text-ink-subtle">Asked once. A second picture goes to staff.</p>
         </div>
       </div>
 

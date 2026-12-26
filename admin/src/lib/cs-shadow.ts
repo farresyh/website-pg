@@ -2,13 +2,15 @@ import { apiFetch } from "@/lib/api-client";
 
 /**
  * ADR-136 PR 3b: the CS Assistant's settings and its Shadow drafts. Mirrors
- * `Admin\CsShadowController`. Shadow drafts are never sent to customers.
+ * `Admin\CsShadowController`. Shadow keeps its drafts to itself; Live sends them.
  */
 
-export type Mode = "off" | "shadow";
+export type Mode = "off" | "shadow" | "live";
 
 export interface AssistantSettings {
   mode: Mode;
+  /** In Live, these go to staff instead of being answered. */
+  categories_off: string[];
   answer_model: string;
   judge_model: string;
   reassure_minutes: number;
@@ -23,6 +25,7 @@ export interface AssistantSettings {
   handover_give_up_hours: number;
   handover_text_open: string;
   handover_text_closed: string;
+  picture_text: string;
   daily_cost_cap_sen: number;
   live_min_drafts: number;
   live_min_accuracy_pct: number;
