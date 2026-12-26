@@ -386,6 +386,11 @@ Google's deprecation page (read 2026-11-03): `gemini-3.1-flash-lite` (version `3
 - **"Marked wrong"** is the only judgement left, made by a person. It changes nothing by itself; the reviewer fixes the knowledge entry or switches the topic off.
 - **The old columns stay, unread** (`judge_model`, `live_*`, the grade columns, the suggestions' `ai_*`), so this release destroys nothing and can be rolled back. Drop them once the graded drafts have aged out (90 days, about 2027-03-26).
 
+**An unpaid order, and the reply language (model test run 4, 55 entries).** Haiku passed 37 of 40; reading every answer found what the checks did not.
+- **Revises decision 6's "payment not completed".** Code told the model that a pending or failed payment meant "nothing was charged" and to order again. A pending FPX or e-wallet payment may already have left the bank, so that is false and invites a second payment. Now pending and failed are told apart, the assistant never says whether money was taken, and a customer who says they paid is handed over with the new reason `payment_claimed`. The fixed handover text then adds "do not pay again", because in Live the customer reads that text, not the model's.
+- **Language.** English questions got Malay or mixed answers under Malay knowledge. The language rule now also closes the customer's turn, where the model weighs it most.
+- Proved against the real Haiku with production's knowledge before the release, nothing sent or stored: 24 of 24 payment claims about a named order handed over (6 on the final wording), no answer said nothing was charged. Known remainder: an English question about suppliers may get the refusal in Malay.
+
 **Rationale.** The group post is a convenience on top of a stored state, so reminders, silence and "not attended" all read one row. Reusing the outbox, the group linking and the takeover check adds a rule to each seam instead of a parallel path. No money, order or voucher is written.
 
 **Scale.** One worker handles the busiest day many times over (an answer takes about 3 seconds; 38 a day). More volume needs more workers on the `cs-assistant` lane, not a new design; the send-time check and the unique key are what keep two workers safe. Knowledge is 55 entries against decision 17's limit of about 150.

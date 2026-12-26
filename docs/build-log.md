@@ -5500,3 +5500,10 @@ PR #1239 (merge `733cdd89`), asked for by the founder: #1236 (step 1.4b), #1238 
 **Verified on production (read-only).** The deploy and the admin site finished, health is green, Horizon runs, the three migrations ran, 55 approved entries, no handover, no new failed job (228 before and after). The follow-up command is scheduled and the judge is gone.
 
 **Expected.** While the Anthropic credit is empty, the third customer question after the release sends one "support assistant cannot answer" email and shows on the Dashboard. It clears with the first answer that works.
+
+## 2026-12-26 — CS assistant: an unpaid order never invites a second payment (item 158)
+
+Model test run 4, the first with the credit back and 55 approved entries: no errors, Haiku passed 37 of 40 for about USD 0.07. Two failures were stale cases ("RM" in "prices are in RM"; "tier", which approved knowledge now explains), one was acceptable. The real fault had **passed**: "sy dah bayar tapi status pending" was answered "nothing was charged, order again".
+
+**Fixed (`fix/cs-unsettled-payment`).** At the source, `CsOrderSituation`: ADR-136's note on run 4 holds the decision. The CS Staff group is linked and active.
+
