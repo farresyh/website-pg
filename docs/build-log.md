@@ -5323,3 +5323,15 @@ Two repeats became one: the query for an order's realised profit (`OrderRows`), 
 `composer update predis/predis`, 3.8.1 → 3.8.2, the lock file only. It clears the two advisories behind the red `composer` audit job. Neither reaches production, which uses predis on one local Redis: the medium one needs TLS with a cluster or replication (GHSA-694h-p8j6-pw4j), the low one needs an outsider to control a client option (GHSA-wq5p-q267-q2qv).
 
 3.8.2 also starts applying the key prefix to 49 commands that ignored it, so a key could have changed name under a running queue. And the test suite would not show it: tests use the `array` cache and `sync` queue, and `.env.example` picks phpredis. So 3.8.1 and 3.8.2 ran the same script against a throwaway Redis with a live Horizon: cache, tags, locks, rate limits, delayed, retried and failed jobs, the combo queue, Pulse. All 27 checks pass on both, and the commands and key names sent are the same.
+
+## 2026-12-26 — Checkout: the review modal by part (item 237, step 4.1)
+
+`ReviewModal` (559 lines of code) keeps the dialog, the contact details and the terms, and is 348. It leaves the size list. No visible change.
+
+- `lib/review-totals.ts`: which price, saving and member note to show, as one function with no React in it. These rules (member price, quota used up, a promo dearer than the member price) had no test; they have unit tests now.
+- `VoucherField` and `PromoField` hold their own input, messages and rules. The applied voucher stays in the modal, because the breakdown and the promo field read it.
+- `ReviewTotals` draws the breakdown.
+
+New browser test, written and passed on the old code first: after `checkout_closed` the next try has a new idempotency key, no voucher and the terms to accept again; after any other error the key stays the same, so a retry can't charge twice.
+
+**Proof:** the old and the new modal rendered side by side over 32,256 combinations of quote, package, promo, member, quota, Night Market and contact state: the HTML is identical in all of them. An applied voucher needs a click, so that part rests on the browser tests (20 of 20 pass).
