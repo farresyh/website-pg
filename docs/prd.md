@@ -404,7 +404,7 @@ Rank boosting: the customer picks a current and target MLBB rank, pays, and hand
 
 ## 6.26 Marketing Campaigns — KOL promo codes (per [ADR-118](./adr/ADR-118-marketing-campaigns.md))
 
-A KOL (influencer) is paid a monthly fee, a share of the sales their code brings, or both, to bring new customers to PekanGame with their own promo code. The platform answers one question per KOL and month: is this KOL worth paying again? v1 is the ADR's 2026-11-04 addendum (V1–V20): PekanGame only, new customers only.
+A KOL (influencer) is paid a monthly fee, a share of the sales their code brings, or both, to bring new customers to PekanGame with their own promo code. The platform answers one question per KOL and month: is this KOL worth paying again? v1 is the ADR's 2026-11-04 addendum (V1–V20): PekanGame only, new customers only. Event promos for every customer and brand are designed, not built ([ADR-158](./adr/ADR-158-event-promos-and-affiliate-funded-discounts.md), §16 item 171); this section describes KOL codes only.
 
 | ID | Functional Requirement | Priority |
 | --- | --- | --- |
@@ -599,7 +599,7 @@ The scheduled roadmap lives in §16 and build status in §15; neither is restate
 
 Unscheduled ideas, not on the backlog:
 
-- ~~**Automated Customer Support Chatbot.**~~ Now on the roadmap as the CS WhatsApp assistant ([ADR-136](./adr/ADR-136-customer-support-assistant.md), §16 item 158; Shadow since 2026-11-04). The WhatsApp status card (ADR-116) and the Reseller bot (ADR-075) cover order tracking.
+- ~~**Automated Customer Support Chatbot.**~~ Built as the CS WhatsApp assistant ([ADR-136](./adr/ADR-136-customer-support-assistant.md); status: §14). The WhatsApp status card (ADR-116) and the Reseller bot (ADR-075) cover order tracking.
 - **Mobile Native Apps.** React Native or Flutter apps for the customer storefront experience.
 - **Loyalty & Rewards Program.** Points system for customers based on order frequency/value.
 - **Affiliate Marketing Module.** Third-party affiliate referral with commission tracking.
@@ -877,6 +877,7 @@ before building.
 
 **A. Buildable now: code, no new design**
 - **158** The CS assistant is Live since 2026-12-27 ([ADR-136](./adr/ADR-136-customer-support-assistant.md)). Open: read its answers in the first days, then drop the old grading columns about 2027-03-26. Details below.
+- **238** The receipt and status page understate what a member would have saved on an order that used a promo code: `BuyerPromo::membership()` takes the promo off `selling_price`, which is already after it (in both the MYR figure and the order's own currency). Display only, no money moves; its test repeats the mistake. Fix it on its own, before item 171.
 
 **B. Needs a short grill / ADR addendum first**
 
@@ -1210,24 +1211,11 @@ before building.
 151. **A partner sandbox** (a test-type reseller API key: orders flagged `is_test`, no Purchase Balance debit, `FakeSupplierAdapter` outcomes, webhook still sent), its own money-critical ADR (grill + code trace: wallet, ledger, reports, receipts, rate limits, bot) after item 146's PR 1 ships (it did: item 146 closed 2026-11-01, so the item now waits on the founder). The checklist's first-order step changes to "test in the sandbox, then order" when it exists ([ADR-133](./adr/ADR-133-partner-onboarding.md) "Not decided here"; the admin-only sandbox is [ADR-018](./adr/ADR-018-sandbox-test-orders.md)).
 
 158. **Customer-support assistant on the CS number** ([ADR-136](./adr/ADR-136-customer-support-assistant.md)).
-     In Shadow since 2026-11-04 (Claude Haiku 5.5). **Founder, 2026-12-26: Live
-     in every category without the gate**, no paid AI grading or writing, staff
-     hours 11:00 to 02:00 (2026-12-26 addendum, which holds the full design).
-     Three PRs, all on production before the switch:
-     1. **Built:** the handover, the CS Staff group, staff hours, the reminder,
-        the admin list, order search by player ID and phone. Customers see no
-        change.
-     2. **Built:** sending. One "may the assistant speak" rule checked before the
-        model call and again at the send, the recipient inside an encrypted job,
-        the assistant's memory of its own replies, orders outside Malaysia to
-        staff (this meets item 229's condition), partner knowledge when the
-        brand is unknown, a switch per category, 10 replies per chat per hour.
-        Live needs an active CS Staff group, which then cannot be unlinked.
-     3. **Built:** one alert after three failures in a row or the daily cap, the
-        Answers tab with a "wrong" mark, the paid judge and writer deleted.
-
-     **Live 2026-12-27 00:01 (founder).** A real answer and a real post into the
-     group are proven (build log). Event promos (item 171) wait until it is steady.
+     Live in every category (status: §14; design: the 2026-12-26 addendum; how
+     it was built and proven: build log 2026-12-26 and 2026-12-27).
+     **Open:** read the Answers tab in the first days; see a staff reply close a
+     handover, and the 30-minute reminder arrive. Event promos (item 171) wait
+     until it is steady.
 
      **Later:** drop the old grading columns once their rows have aged out (about
      2027-03-26, PR 3 build notes). Local OCR of receipts (decision 34).
