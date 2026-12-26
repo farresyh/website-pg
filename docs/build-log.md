@@ -5419,7 +5419,8 @@ PR #1235 (merge `452874d1`), asked for by the founder: steps 5.1 to 5.4b (#1230 
 
 - **After the deploy:** health ok, storefront ok, Horizon running the new code, 228 failed jobs (unchanged, the latest from 2026-12-19), no new error logged.
 - **First real order on the new code:** PG-XUPDDZBBJ1W9 (single package, CHIP), paid 08:54:04 UTC and delivered 24 s later. Booked right: price RM32.02 less real cost RM27.84 is RM4.18, one platform profit row of RM4.18 and one affiliate row of RM0.00.
-- **Combo:** none had come in yet when this was written (09:02 UTC); its proof so far is the tests and the old-against-new comparison of step 5.2.
+- **Two more single orders** the same hour, one on an affiliate brand (RM5.40 split RM2.99 platform, RM2.41 affiliate), booked right.
+- **First combo:** PG-OLKAAK5MU8RK, two legs, paid 09:20 UTC, both delivered 09:36. Booked right: price RM85.15 less real cost 2 × RM37.18 is RM10.79, split RM5.97 platform and RM4.82 affiliate.
 - **To undo one step:** revert its PR's merge commit, the newest first.
 
 ## 2026-12-26 — The last ringgit look in accounting and Reports (item 237, step 1.4b)
@@ -5441,3 +5442,11 @@ Asked by the founder after the refactor. Read: the PRD, the ADR index, the secur
 - **Refreshed from production:** the order snapshot, members, resellers, campaigns, payment counts, the optimizer runs, failovers.
 - **Found, for the founder:** three HitPay payouts for the Singapore orders (RM3.23, RM3.24, RM5.34, created 2026-12-21 to 24) still read `request_pending`. FixFast, the reseller login given to CHIP for its review, was switched off as dormant on 2026-12-25.
 - Nine items closed before 2026-11-26 moved to the archive.
+
+## 2026-12-26 — Release: the last ringgit look, reseller sign-up copy; item 237 closed
+
+PR #1239 (merge `733cdd89`), asked for by the founder: #1236 (step 1.4b), #1238 (the API docs and price list describe self-serve sign-up) and #1237 (docs audit). No migration.
+
+- **Live and checked:** `docs.pekangame.space` and `pekangame.com/price-list` show the new text; the four frontends are deployed; backend live by 10:00 UTC, health ok, Horizon running, 228 failed jobs (unchanged).
+- Not looked at: the two changed ringgit spots on the live admin, which need the founder's login. They rest on the 20.8 million old-against-new comparisons in the 1.4b entry.
+- **Item 237 is closed.** Every step is live. Joki's form was not checked live because joki is off.
