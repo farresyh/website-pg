@@ -101,7 +101,7 @@ Laravel-specific, loaded only when working inside `backend/`.
   `RetriesCustomerEmail`. Both channels
   take the brand from `App\Support\BrandIdentity`. A manual supplier's
   WhatsApp group is told only through `SupplierGroupNotifier` (bot session,
-  ADR-125), the CS Staff group only through `CsHandovers` (ADR-136). All go through the one persisted queue, `WhatsAppOutbox`; never
+  ADR-125), the CS Staff group only through `CsHandovers`, its commands' replies through `CsStaffCommands` (ADR-136). All go through the one persisted queue, `WhatsAppOutbox`; never
   call `OpenWaClient::sendNow()` yourself.
 - **Public API responses never leak internal financial fields** —
   `cost_price`, `standard_selling_price`, `platform_profit`, `affiliate_profit`,

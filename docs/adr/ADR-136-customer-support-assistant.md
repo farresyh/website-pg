@@ -1,6 +1,6 @@
 # ADR-136: Customer-support assistant on the CS WhatsApp number — answers from approved knowledge, learns only through admin approval, hands order problems to a human
 
-> **Standing (2026-12-26):** In force; Live in every category without the gate, the handover design and no paid grading (2026-12-26 addendum); one text check for replies and knowledge, knowledge only (not the FAQ), the brand when unknown, takeover in Shadow, knowledge gaps kept apart from wrong answers (2026-11-30 addendum); decision 27's Live gate and all paid grading are removed (2026-12-26 addendum). Extends [ADR-116](./ADR-116-customer-order-notifications-over-whatsapp.md) (the CS session, opt-in, status card, STOP/START) and [ADR-075](./ADR-075-reseller-bot-channel.md) (OpenWA). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-27):** In force; staff may give a chat back before the takeover ends, in Admin or in the CS Staff group (2026-12-27 addendum); Live in every category without the gate, the handover design and no paid grading (2026-12-26 addendum); one text check for replies and knowledge, knowledge only (not the FAQ), the brand when unknown, takeover in Shadow, knowledge gaps kept apart from wrong answers (2026-11-30 addendum); decision 27's Live gate and all paid grading are removed (2026-12-26 addendum). Extends [ADR-116](./ADR-116-customer-order-notifications-over-whatsapp.md) (the CS session, opt-in, status card, STOP/START) and [ADR-075](./ADR-075-reseller-bot-channel.md) (OpenWA). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted (design), 2026-11-03, by the founder after four grill rounds (Q1–Q18) and a stress test against the real code (Q19–Q21 and the fixes in decision 33). Decisions 1–34 were made with the founder in Malay. The model itself is chosen at build time by decision 28's test. Not money-critical: the assistant reads order status and never writes money, orders or vouchers. PRD §16 item 158.
 
@@ -396,3 +396,18 @@ Google's deprecation page (read 2026-11-03): `gemini-3.1-flash-lite` (version `3
 **Scale.** One worker handles the busiest day many times over (an answer takes about 3 seconds; 38 a day). More volume needs more workers on the `cs-assistant` lane, not a new design; the send-time check and the unique key are what keep two workers safe. Knowledge is 55 entries against decision 17's limit of about 150.
 
 **To prove while building.** The WhatsApp name's field in a real OpenWA payload; two workers on one chat open one handover and send one reply (real MySQL and Redis); a staff reply typed during the model call stops the send. Known limit: a staff message is recognised about 10 seconds after it is typed, so a reply in that gap can still cross.
+
+### 2026-12-27 addendum — staff give a chat back to the assistant
+
+**Context.** After a staff reply the assistant stays silent for 12 hours, and an unanswered handover for 24. The only way to shorten that was the panel setting, which changes every chat. The founder asked for a way to return one chat, in Admin and in the CS Staff group.
+
+**Decision.**
+1. **F. One action, two doors:** "Give back to the assistant" on Admin → CS Knowledge → Handovers, and `.bot 12` in the CS Staff group. Both call `CsHandovers::giveBack()`. Taking a chat still needs no command (2026-12-26 addendum, 8): staff reply to the customer.
+2. **What it does.** A waiting handover closes as `returned`; one staff answered keeps `staff`. `cs_handovers.returned_at` records the moment, and `CsTakeover` ignores staff messages sent up to it. A staff message sent after it takes the chat again. The comparison uses when a message was sent, not stored, because a staff message is recorded some seconds after it is typed.
+3. **The assistant answers the customer's next message**, not an earlier one: the chat's address is not kept (2026-12-26 addendum, 5). The confirmation says so.
+4. **A question that was handed over and given back is settled.** Without this, "nak cakap dengan orang" would join the customer's next question within two hours and hand the chat over again.
+5. **It acts on the chat, through its newest handover**, so an old number typed in the group cannot leave a newer handover open.
+6. **The number is in every post and reminder.** `.senarai` lists the chats waiting and those staff hold; `.bantu` lists the commands. Other text in the group stays unanswered.
+7. **Permission.** In Admin, super_admin. In the group, being in the linked group, as for a supplier's group (ADR-125). The commands show only what the group's posts already show and never write to a customer. Who gave a chat back is logged.
+
+**Consequence to track.** A chat staff started without a handover has no number, so it waits out the 12 hours. An order that is still failed or late is handed over again when the customer asks about it, by design (decision 6).

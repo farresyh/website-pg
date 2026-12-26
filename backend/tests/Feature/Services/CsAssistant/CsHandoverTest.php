@@ -12,6 +12,7 @@ use App\Models\WhatsAppGroup;
 use App\Models\WhatsAppPendingLink;
 use App\Services\CsAssistant\CsChatContext;
 use App\Services\CsAssistant\CsMessageRecorder;
+use App\Services\CsAssistant\CsTakeover;
 use App\Services\CsAssistant\Handover\CsHandovers;
 use App\Services\CsAssistant\Handover\CsStaffHours;
 use App\Services\Notification\WhatsAppOutbox;
@@ -249,6 +250,113 @@ class CsHandoverTest extends TestCase
         $question = CsMessage::query()->create(['wa_message_id' => 'Q', 'chat_hash' => 'c', 'direction' => 'in', 'sender' => 'customer', 'type' => 'text', 'body' => 'hi', 'source' => 'webhook', 'sent_at' => now()]);
 
         $this->assertSame($brand->id, CsChatContext::brand([], $chat->push($question), $question));
+    }
+
+    /** The group's answer to one message typed in it, or null when it stayed silent. */
+    private function groupSays(string $text, string $group = 'staff@g.us'): ?string
+    {
+        config(['services.openwa.webhook_secret' => 's', 'services.openwa.session_id' => 'bot']);
+        $last = (int) CustomerNotification::query()->max('id');
+        $payload = json_encode(['event' => 'message.received', 'sessionId' => 'bot', 'data' => [
+            'kind' => 'group', 'chatId' => $group, 'from' => $group, 'author' => '60177777777@c.us', 'body' => $text, 'id' => uniqid('M'), 'fromMe' => false,
+        ]]);
+        $this->call('POST', '/api/webhooks/openwa', [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_X_OPENWA_SIGNATURE' => 'sha256='.hash_hmac('sha256', $payload, 's')], $payload)->assertOk();
+
+        return CustomerNotification::query()->where('id', '>', $last)->where('chat_id', $group)->value('message');
+    }
+
+    private function held(): bool
+    {
+        return CsTakeover::at(CsMessageRecorder::chatHash(self::CHAT), now());
+    }
+
+    public function test_the_group_gives_a_chat_back_after_a_staff_reply_until_staff_write_again(): void
+    {
+        $this->group();
+        $id = $this->open()->id;
+        $this->assertStringContainsString(".bot {$id}", $this->posts()[0]);
+        $this->travel(5)->minutes();
+        $this->staffReplies();
+        $this->assertTrue($this->held());
+        $this->travel(1)->minutes();
+
+        $reply = $this->groupSays(".Bot #{$id}");
+
+        $this->assertStringContainsString('Dipulangkan kepada bot', $reply);
+        $this->assertStringContainsString('Ali (hujung 6789)', $reply);
+        $this->assertFalse($this->held());
+        $this->assertSame(CsHandover::CLOSED_BY_STAFF, CsHandover::query()->sole()->closed_by, 'who answered it stays on record');
+        $this->assertStringContainsString('memang dah dengan bot', $this->groupSays(".bot {$id}"));
+
+        $this->travel(1)->minutes();
+        $this->staffReplies();
+        $this->assertTrue($this->held(), 'staff writing again take it again');
+        $this->assertStringContainsString('Dipulangkan', $this->groupSays(".bot {$id}"));
+        $this->assertFalse($this->held());
+    }
+
+    public function test_a_waiting_chat_can_be_given_back_and_an_old_number_reaches_the_newest_handover(): void
+    {
+        $this->group();
+        $old = $this->open();
+        $this->staffReplies();
+        $this->travel(13)->hours();
+        $new = $this->open();
+
+        $this->assertStringContainsString('Dipulangkan', $this->groupSays(".bot {$old->id}"));
+
+        $this->assertSame(CsHandover::CLOSED_RETURNED, $new->fresh()->closed_by);
+        $this->assertNotNull($new->fresh()->returned_at);
+        $this->assertNull($old->fresh()->returned_at);
+    }
+
+    public function test_a_staff_message_typed_before_the_return_but_stored_after_it_does_not_take_the_chat(): void
+    {
+        $this->open();
+        $typedAt = now();
+        $this->travel(5)->seconds();
+        $this->assertTrue(app(CsHandovers::class)->giveBack(CsHandover::query()->sole()));
+
+        app(CsMessageRecorder::class)->recordOutbound(self::CHAT, 'WA-LATE', 'text', 'done boss', $typedAt, CsMessage::SENDER_STAFF, null, CsMessage::SOURCE_WEBHOOK);
+
+        $this->assertFalse($this->held());
+    }
+
+    public function test_giving_one_chat_back_leaves_the_others_with_staff(): void
+    {
+        $this->group();
+        $id = $this->open()->id;
+        $this->open('60111111111@c.us', ['customerName' => 'Abu']);
+        $this->open('60122222222@c.us', ['customerName' => 'Chong']);
+        $this->staffReplies();
+        $this->staffReplies('60111111111@c.us');
+        $this->travel(1)->minutes();
+
+        $list = $this->groupSays('.senarai');
+        $this->assertStringContainsString('Menunggu staff (1)', $list);
+        $this->assertStringContainsString('Dengan staff, bot senyap (2)', $list);
+
+        $this->groupSays(".bot {$id}");
+        $list = $this->groupSays('.senarai');
+        $this->assertStringContainsString('bot senyap (1)', $list);
+        $this->assertStringContainsString('Abu', $list);
+        $this->assertStringNotContainsString('Ali', $list);
+    }
+
+    public function test_the_group_answers_only_its_commands_and_only_in_the_linked_group(): void
+    {
+        $this->group();
+        $id = $this->open()->id;
+
+        $this->assertNull($this->groupSays('saya ambil'));
+        $this->assertNull($this->groupSays('... kejap'));
+        $this->assertStringContainsString('.senarai', $this->groupSays('.apa'));
+        $this->assertStringContainsString('nombor serahan', $this->groupSays('.bot'));
+        $this->assertStringContainsString('tak dijumpai', $this->groupSays('.bot 999'));
+
+        $this->groupSays(".bot {$id}", 'lain@g.us');
+        $this->assertSame(1, CsHandover::query()->open()->count(), 'another group has no say');
+        $this->assertStringNotContainsString('Dipulangkan', (string) CustomerNotification::query()->latest('id')->value('message'));
     }
 
     public function test_chat_in_the_staff_group_is_not_offered_as_a_group_to_link(): void

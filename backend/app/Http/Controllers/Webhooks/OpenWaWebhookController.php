@@ -7,6 +7,7 @@ use App\Models\CustomerNotification;
 use App\Models\WhatsAppGroup;
 use App\Services\CsAssistant\CsMessageRecorder;
 use App\Services\CsAssistant\CsResponder;
+use App\Services\CsAssistant\Handover\CsStaffCommands;
 use App\Services\Notification\CustomerWhatsAppInboundService;
 use App\Services\Notification\WhatsAppRecipient;
 use App\Services\OpenWa\OpenWaSessionStatus;
@@ -50,6 +51,7 @@ class OpenWaWebhookController extends Controller
         private readonly CustomerWhatsAppInboundService $customerInbound,
         private readonly CsMessageRecorder $csMessages,
         private readonly CsResponder $csResponder,
+        private readonly CsStaffCommands $csStaff,
     ) {}
 
     /** @param  array<string, mixed>  $data */
@@ -184,8 +186,10 @@ class OpenWaWebhookController extends Controller
             return;
         }
 
-        // ADR-136: the support team's group only receives posts; its chat is not a command.
+        // ADR-136 2026-12-27 addendum: the support team's group has its own few commands.
         if ($group?->owner_type === WhatsAppGroup::OWNER_CS_STAFF) {
+            $this->csStaff->handle($groupId, $text, $this->sender($data), $messageId);
+
             return;
         }
 
