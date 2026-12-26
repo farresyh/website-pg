@@ -168,7 +168,7 @@ class OrderFulfillmentServiceComboProfitTest extends TestCase
      * ADR-111 decision 2 — the leg-scoped capture: attemptLeg()'s own
      * Success branch converts the supplier's real price into
      * `real_cost_price_sen`, unconditionally (regardless of the feature
-     * flag — only resolveComboOutcome()'s own USE of it is gated).
+     * flag — only ComboFulfillment::resolveOutcome()'s own USE of it is gated).
      */
     public function test_attempt_leg_captures_real_cost_price_sen_on_delivery(): void
     {
@@ -194,13 +194,13 @@ class OrderFulfillmentServiceComboProfitTest extends TestCase
     }
 
     /**
-     * ADR-111 decision 3/8: when the flag is enabled, resolveComboOutcome()
+     * ADR-111 decision 3/8: when the flag is enabled, ComboFulfillment::resolveOutcome()
      * sums each leg's REAL cost instead of its catalog `cost_price` — and
      * falls back to that leg's own catalog cost only when ITS real cost
      * is genuinely missing (decision 6's per-delivery fallback), never
      * failing the whole reconciliation over one leg. Legs are pre-seeded
      * directly as already-Delivered so fulfill()'s combo loop skips
-     * attemptLeg() entirely and goes straight to resolveComboOutcome() —
+     * attemptLeg() entirely and goes straight to ComboFulfillment::resolveOutcome() —
      * same direct-model pattern this file already uses for
      * isPartialComboDelivery() coverage above.
      */
@@ -238,7 +238,7 @@ class OrderFulfillmentServiceComboProfitTest extends TestCase
     }
 
     /**
-     * ADR-111 decision 9, extended to combo: resolveComboOutcome()'s own
+     * ADR-111 decision 9, extended to combo: ComboFulfillment::resolveOutcome()'s own
      * aggregation formula never branches on `pricing_basis` (same
      * basis-agnostic identity as the non-combo case — ADR-105 decision
      * 8's precedent) — proven directly for all 4 bases a combo order can

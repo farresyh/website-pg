@@ -21,7 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * leg lands on NeedsReview.
  *
  * ADR-107 decision 1: `selling_price_sen` freezes this leg's own
- * component-package `standard_selling_price` at `seedDeliveryLegs()`
+ * component-package `standard_selling_price` at `ComboFulfillment::seedLegs()`
  * time (checkout) — feeds decision 4's partial-combo voucher
  * apportionment. No `cost_price_sen` twin: decision 2's platformProfit
  * reconciliation reads `componentPackage->cost_price` LIVE at final

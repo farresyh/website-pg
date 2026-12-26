@@ -213,7 +213,7 @@ class OrderFulfillmentServiceComboSettlementTest extends TestCase
 
     /**
      * A leg still stuck Pending after one resolves must leave the order
-     * at Pending, not throw — resolveComboOutcome() re-evaluated from a
+     * at Pending, not throw — ComboFulfillment::resolveOutcome() re-evaluated from a
      * Pending entry state with an incomplete leg set is a no-op.
      */
     public function test_finalizing_one_of_two_pending_legs_leaves_the_order_pending(): void

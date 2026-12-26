@@ -128,7 +128,7 @@ class OrderTest extends TestCase
             'order_id' => $order->id, 'component_package_id' => $component->id,
             'supplier_id' => $component->supplier_id, 'leg_number' => $legNumber, 'status' => $status->value,
             'resend_unsafe_with_same_reference' => $resendUnsafeWithSameReference,
-            // ADR-107 decision 1 — mirrors what seedDeliveryLegs() itself
+            // ADR-107 decision 1 — mirrors what ComboFulfillment::seedLegs() itself
             // freezes at checkout, so this fixture matches real behavior.
             'selling_price_sen' => $component->standard_selling_price,
         ]);
@@ -314,7 +314,7 @@ class OrderTest extends TestCase
         $component = $this->componentPackage();
         $order = $this->makeOrder(['delivery_status' => DeliveryStatus::NeedsReview->value]);
         // A NeedsReview leg reached via an unexpected exception
-        // (OrderFulfillmentService::attemptLeg()'s catch block) never
+        // (attemptLeg()'s catch block) never
         // sets the flag — genuinely worth retrying, not confirmed
         // futile.
         $this->leg($order, $component, DeliveryStatus::NeedsReview, 1, resendUnsafeWithSameReference: null);

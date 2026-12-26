@@ -684,7 +684,7 @@ class OrderController extends Controller
         // the WHOLE order Delivered with no per-leg awareness at all, which
         // is never safe for a multi-leg entity: a combo order can only ever
         // become genuinely fully-delivered through its own per-leg tracking
-        // (resolveComboOutcome() already reaches Delivered on its own once
+        // (ComboFulfillment::resolveOutcome() already reaches Delivered on its own once
         // every leg does). A leg still outstanding here needs Retry Delivery
         // (resolves it automatically) or Confirm Failed (rolls up to
         // PartiallyDelivered, ADR-094 decision 31) — never this button.

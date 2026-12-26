@@ -5382,3 +5382,11 @@ Three `staging`→`main` releases, each asked for by the founder: PR #1222 (merg
 - `LateSupplierResults`: an answer that contradicts a final status, or is for a replaced reference: kept, and the admin told.
 - Every dependency of the service is required, and only the container builds it. Thirteen places built it by hand, among them the sandbox resend.
 
+## 2026-12-26 — Money core: the combo in its own class (item 237, step 5.2)
+
+`OrderFulfillmentService` goes from 800 to 435 lines of code and leaves the size list. No behaviour change.
+
+- `ComboFulfillment`: a combo's pass, its legs, the roll-up, the recovery of a dead pass and the late answer for one leg. `OrderFulfillmentService` stays the only way in: `fulfill()`, `finalizePendingDeliveryLeg()` and `recoverDeadComboPass()` keep their names and hand a combo over.
+- `RecoveryPoll`: the first check on an unknown outcome, used by the single order, the combo and the reconcile sweep.
+- `SupplierOrderCallSitesTest` now allows one supplier call in each of the two classes, two in all as before.
+

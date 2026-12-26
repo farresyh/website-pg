@@ -1441,7 +1441,7 @@ before building.
      - [x] 4.3 checkout: `JokiOrderForm`, with the climb (`useJokiClimb`, `JokiClimbStep`) in its own files; its checkout logic stays its own (two copies, ADR-157 decision 5)
      - [x] 4 released on its own, after 4.3
      - [x] 5.1 money core: `OrderFulfillmentService`, with what a delivery books (`DeliveryBooking`), its history (`DeliveryAttempts`) and late supplier answers (`LateSupplierResults`) each in their own class
-     - [ ] 5.2 money core: the combo in its own class; `OrderFulfillmentService` leaves the size list
+     - [x] 5.2 money core: the combo (`ComboFulfillment`) in its own class
      - [ ] 5.3 money core: `OrderController`
      - [ ] 5.4 money core: `Order`, its cost and compensation groups
      - [x] 5 `CheckoutController` skipped, it is already under the cap (ADR-157 2026-12-26 third addendum)
