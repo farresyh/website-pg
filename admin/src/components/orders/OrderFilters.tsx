@@ -256,6 +256,7 @@ export default function OrderFilters({ filters }: { filters: ReturnType<typeof u
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <input
           type="text"
+          aria-label="Search orders"
           placeholder="Search order #, email, phone, player ID or game…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
