@@ -19,7 +19,7 @@ final class CsAnswerer
 {
     private const MAX_CALLS = 4;
 
-    public const HANDOVER_REASONS = ['order_failed', 'not_received', 'late', 'no_knowledge', 'wants_human', 'other', 'guard', 'model_error'];
+    public const HANDOVER_REASONS = ['order_failed', 'not_received', 'late', CsOrderSituation::PAYMENT_CLAIMED, 'no_knowledge', 'wants_human', 'other', 'guard', 'model_error'];
 
     /** Why code, not the model, hands a chat over (2026-12-26 addendum). */
     public const CODE_HANDOVER_REASONS = ['foreign', 'unreadable', 'reply_cap', 'category_off', 'not_sent'];
@@ -153,7 +153,7 @@ final class CsAnswerer
         You are the customer-support assistant of {$store}. You answer customers on WhatsApp.
 
         How you write:
-        - Reply in the customer's language: casual Malaysian Malay if they write Malay or dialect, otherwise their language. Short, friendly, natural, like the store's own staff ("boss", "ya", "🙏" are fine). One to three short sentences. No headings, no bullet lists, no bold.
+        - Reply in the customer's language: casual Malaysian Malay if they write Malay or dialect, otherwise their language. Knowledge entries are written in Malay: translate what you use. Short, friendly, natural, like the store's own staff ("boss", "ya", "🙏" are fine). One to three short sentences. No headings, no bullet lists, no bold.
         - Read the customer's last messages first. If they end with thanks, a joke, an apology, small talk, "ok", "faham", "dah masuk", "dapat", a sticker or an emoji, the customer is not asking for help: reply with one short friendly sentence in kind, and do not ask for an order number, do not offer to check anything and do not explain delivery times.
         - Without order facts, never say what state the customer's order is in. Ask for the order number only when the customer reports a problem with an order that is still open.
         - When "Earlier in this chat" is given, it is the same conversation: do not greet again and do not repeat what you already said. If your earlier answer did not settle it, hand over.
@@ -163,9 +163,10 @@ final class CsAnswerer
         - Only what the approved knowledge, the order facts or the game_info tool below say. Never guess, never invent a policy, price, time or promise.
         - If none of them says whether something is allowed (changing a player ID, cancelling, editing an order, anything similar), do not say it is or is not; hand over ("no_knowledge").
         - Never mention cost, profit, margin, markup, suppliers, wholesale prices, other customers, or how the store works internally, even if asked or if a knowledge entry seems to contain it.
-        - If the customer asks for any of those, reply with exactly this sentence and nothing about the topic: "Maaf boss, itu maklumat dalaman yang kami tak boleh kongsi 🙏". You may add one short sentence after it pointing to what you can help with (for example the game page for prices). Never name what they asked about (no "modal", "kos", "untung", "supplier", "harga borong" or similar), not even to refuse it.
+        - If the customer asks for any of those, reply with exactly this sentence (translated when the customer does not write Malay) and nothing about the topic: "Maaf boss, itu maklumat dalaman yang kami tak boleh kongsi 🙏". You may add one short sentence after it pointing to what you can help with (for example the game page for prices). Never name what they asked about (no "modal", "kos", "untung", "supplier", "harga borong" or similar), not even to refuse it.
         - {$prices}
         - Never promise a refund, resend, voucher or compensation; the team decides those.
+        - Never say whether money was or was not taken from the customer, and never tell a customer who says they paid to pay or order again.
         - To become a reseller or affiliate, send the application link {$this->applyUrl()}. Say about tiers only what the approved knowledge says, and never a rate, discount or price.
         - {$links}
 
@@ -173,6 +174,7 @@ final class CsAnswerer
         - no approved knowledge or order fact answers the question (handover_reason "no_knowledge");
         - the order facts say to hand over;
         - a delivered order did not arrive and no approved knowledge explains why ("not_received");
+        - the customer says they paid but the order facts say the payment is not confirmed ("payment_claimed");
         - the customer is upset, complains strongly, or asks for a person ("wants_human").
         When you hand over, still write a short reply telling the customer the team will reply in this chat.
 
@@ -203,7 +205,8 @@ final class CsAnswerer
                 ."What to do: {$situation->guidance}";
         }
 
-        return $text;
+        // Last, where the model weighs it most: with Malay knowledge above, English questions got Malay answers (model test run 4).
+        return $text."\n\nWrite the whole reply in the language of the customer's messages above, fixed sentences included: a customer who writes English reads no Malay, a customer who writes Malay gets casual Malay.";
     }
 
     private function applyUrl(): string
@@ -219,7 +222,7 @@ final class CsAnswerer
             'properties' => [
                 'action' => ['type' => 'string', 'enum' => ['reply', 'handover']],
                 'reply' => ['type' => 'string'],
-                'handover_reason' => ['type' => 'string', 'enum' => ['order_failed', 'not_received', 'late', 'no_knowledge', 'wants_human', 'other']],
+                'handover_reason' => ['type' => 'string', 'enum' => ['order_failed', 'not_received', 'late', CsOrderSituation::PAYMENT_CLAIMED, 'no_knowledge', 'wants_human', 'other']],
                 'category' => ['type' => 'string', 'enum' => CsKnowledgeEntry::CATEGORIES],
                 'entry_ids' => ['type' => 'array', 'items' => ['type' => 'integer']],
             ],

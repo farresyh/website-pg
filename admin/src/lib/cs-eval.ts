@@ -5,7 +5,7 @@ import { apiFetch } from "@/lib/api-client";
  * Model names, cost and speed come back only after a run is revealed.
  */
 
-export const HANDOVER_REASONS = ["order_failed", "not_received", "late", "no_knowledge", "wants_human", "other", "guard", "model_error"] as const;
+export const HANDOVER_REASONS = ["order_failed", "not_received", "late", "payment_claimed", "no_knowledge", "wants_human", "other", "guard", "model_error"] as const;
 export type HandoverReason = (typeof HANDOVER_REASONS)[number];
 
 export const PAYMENT_STATUSES = ["paid", "pending", "failed"] as const;
