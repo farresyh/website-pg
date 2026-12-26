@@ -11,21 +11,14 @@ use App\Models\Affiliate;
 use App\Models\Game;
 use App\Models\Order;
 use App\Models\Package;
-use App\Services\Accounting\SupplierFundingService;
-use App\Services\Currency\LandedCostRate;
 use App\Services\Fulfillment\OrderFulfillmentService;
 use App\Services\Fulfillment\OrderResendService;
-use App\Services\Ledger\LedgerService;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\OrderNumberService;
-use App\Services\Order\OrderStatusService;
 use App\Services\Order\PaymentStatus;
 use App\Services\Order\PlacedVia;
-use App\Services\Order\ReferenceNumberService;
 use App\Services\Pricing\PricingService;
 use App\Services\Supplier\FakeSupplierAdapter;
-use App\Services\Supplier\SupplierAdapterFactory;
-use App\Services\Voucher\VoucherService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -38,7 +31,7 @@ use Illuminate\Validation\ValidationException;
  * is_test = true — the mirror image of Admin\OrderController's own
  * permanent is_test = false scope (decision #2). Payment is skipped
  * entirely (decision #3), delivery never calls the real Gamevion
- * adapter (decision #5), and creditProfit() is guarded against sandbox
+ * adapter (decision #5), and DeliveryBooking is guarded against sandbox
  * orders at the source (decision #6) — see docs/adr.md.
  *
  * ADR-026: resend()'s `error_code` field is free-text, so typing
@@ -169,19 +162,7 @@ class SandboxOrderController extends Controller
 
         app()->bind("supplier-adapter.{$targetPackage->supplier->driver}", fn () => $adapter);
 
-        $fulfillment = new OrderFulfillmentService(
-            new OrderStatusService,
-            new ReferenceNumberService,
-            app(SupplierAdapterFactory::class),
-            app(LedgerService::class),
-            app(VoucherService::class),
-            app(SupplierFundingService::class),
-            app(LandedCostRate::class),
-        );
-
-        $resend = new OrderResendService($fulfillment);
-
-        $result = $resend->resend(
+        $result = app(OrderResendService::class)->resend(
             $order,
             $targetPackage,
             $request->validated('note'),
@@ -203,7 +184,7 @@ class SandboxOrderController extends Controller
     /**
      * ADR-026 decision 4a's sandbox counterpart — same
      * OrderFulfillmentService::markDeliveredManually() a real
-     * needs_review order uses, so creditProfit()'s existing decision
+     * needs_review order uses, so DeliveryBooking's existing decision
      * #6 is_test guard applies here unchanged (no new guard needed to
      * keep this off the real ledger). No voucher-exists check, unlike
      * the real controller's — sandbox has no voucher feature at all.

@@ -178,7 +178,7 @@ class OrderFulfillmentServiceManualResolutionTest extends TestCase
     }
 
     /**
-     * ADR-106's own "Consequence to track" — resolvePendingResendAttempt()
+     * ADR-106's own "Consequence to track" — DeliveryAttempts::closeOrder()
      * was verified to be entirely type-agnostic (no attempt_type filter),
      * but this is a genuinely new code path worth its own explicit case:
      * a first-ever attempt (not a resend) that lands on Digiflazz's async
@@ -199,7 +199,7 @@ class OrderFulfillmentServiceManualResolutionTest extends TestCase
         $this->service($this->fakeSupplierAdapter(true))
             ->finalizePendingDelivery($pending->fresh(), SupplierOutcome::Success, 'DGFLZ-FINAL-1', ['status' => 'Sukses']);
 
-        // Still exactly one row — resolvePendingResendAttempt() UPDATEs
+        // Still exactly one row — DeliveryAttempts::closeOrder() UPDATEs
         // the existing 'initial' row in place, never inserts a second one.
         $attempt = OrderResendAttempt::query()->where('order_id', $pending->id)->sole();
         $this->assertSame('initial', $attempt->attempt_type);

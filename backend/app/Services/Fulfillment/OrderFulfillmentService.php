@@ -4,19 +4,11 @@ namespace App\Services\Fulfillment;
 
 use App\Jobs\CheckSupplierDeliveryJob;
 use App\Jobs\FulfillOrderJob;
-use App\Models\LateSupplierResult;
 use App\Models\Order;
 use App\Models\OrderDeliveryLeg;
-use App\Models\OrderResendAttempt;
 use App\Models\Supplier;
 use App\Models\SupplierReference;
 use App\Services\Accounting\SupplierFundingService;
-use App\Services\Backup\BackupFailureAlerter;
-use App\Services\Campaign\CampaignService;
-use App\Services\Currency\LandedCostRate;
-use App\Services\Ledger\LedgerService;
-use App\Services\NightMarket\NightMarketCardService;
-use App\Services\Notification\CustomerNotificationService;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\InvalidOrderTransitionException;
 use App\Services\Order\OrderStatusService;
@@ -25,7 +17,6 @@ use App\Services\Supplier\Manual\SupplierGroupNotifier;
 use App\Services\Supplier\SupplierAdapterFactory;
 use App\Services\Supplier\SupplierOrderRequest;
 use App\Services\Supplier\SupplierOutcome;
-use App\Services\Voucher\VoucherService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -58,26 +49,12 @@ final class OrderFulfillmentService
         private readonly OrderStatusService $orderStatus,
         private readonly ReferenceNumberService $referenceNumbers,
         private readonly SupplierAdapterFactory $supplierAdapters,
-        private readonly LedgerService $ledger,
-        private readonly VoucherService $vouchers,
         private readonly SupplierFundingService $supplierFunding,
-        private readonly LandedCostRate $landedCost,
-        // A default, not a required argument: the console test commands and
-        // fixtures build this service by hand, and CampaignService has no
-        // dependencies of its own.
-        private readonly CampaignService $campaigns = new CampaignService,
-        // Same reason: resolved from the container when a fixture builds this by hand.
-        private readonly ?BackupFailureAlerter $alerter = null,
-        // Same reason.
-        private readonly ?OrderFailoverService $failover = null,
-        // Same reason: no dependencies of its own (ADR-141 decision 15).
-        private readonly NightMarketCardService $nightMarketCards = new NightMarketCardService,
+        private readonly OrderFailoverService $failover,
+        private readonly DeliveryBooking $booking,
+        private readonly DeliveryAttempts $attempts,
+        private readonly LateSupplierResults $lateResults,
     ) {}
-
-    private function failover(): OrderFailoverService
-    {
-        return $this->failover ?? app(OrderFailoverService::class);
-    }
 
     /**
      * ADR-147 decisions 10 and 14: the next attempt of a requeued order runs
@@ -327,7 +304,7 @@ final class OrderFulfillmentService
                     ]);
 
                     if ($recordAttempt) {
-                        $this->recordFulfillmentAttempt($locked, $wasNotStarted, $triggeredBy, $note);
+                        $this->attempts->recordOrder($locked, $wasNotStarted, $triggeredBy, $note);
                     }
 
                     Log::info('Delivery pending — awaiting async supplier confirmation', [
@@ -380,9 +357,9 @@ final class OrderFulfillmentService
                         $locked->update(['supplier_response' => $supplierResponse]);
 
                         if ($recordAttempt) {
-                            $this->recordFulfillmentAttempt($locked, $wasNotStarted, $triggeredBy, $note);
+                            $this->attempts->recordOrder($locked, $wasNotStarted, $triggeredBy, $note);
                             $attemptRecorded = true;
-                            $requeueAt = $this->failover()->requeue($locked, $result->errorCode, $supplierResponse);
+                            $requeueAt = $this->failover->requeue($locked, $result->errorCode, $supplierResponse);
                         }
 
                         if ($requeueAt === null) {
@@ -391,7 +368,7 @@ final class OrderFulfillmentService
                     }
 
                     if ($recordAttempt && ! $attemptRecorded) {
-                        $this->recordFulfillmentAttempt($locked, $wasNotStarted, $triggeredBy, $note);
+                        $this->attempts->recordOrder($locked, $wasNotStarted, $triggeredBy, $note);
                     }
 
                     // ADR-014: the one line a file-log admin actually needs
@@ -420,34 +397,26 @@ final class OrderFulfillmentService
                 // as the biggest latent one — a plain successful delivery
                 // (first attempt or retry) never reconciled platform_profit
                 // against anything beyond the checkout-time catalog estimate.
-                $realCostPriceSen = $this->captureRealCostSen($result->data, $locked->supplier);
+                $realCostPriceSen = $this->booking->realCostSen($result->data, $locked->supplier);
 
-                $updateData = [
-                    'supplier_ref' => $result->data['supplier_ref'] ?? null,
-                    'supplier_response' => $result->data,
-                    'delivery_status' => $this->orderStatus->markDelivered($locked->delivery_status)->value,
-                    'delivered_at' => now(),
-                    'real_cost_price_sen' => $realCostPriceSen,
-                ];
-
-                if ($realCostPriceSen !== null) {
-                    $updateData += $this->reconcileRealCostProfit($locked, $realCostPriceSen);
-                }
-
-                $locked->update($updateData);
+                $locked->update($this->booking->deliveredColumns(
+                    $locked,
+                    $this->orderStatus->markDelivered($locked->delivery_status),
+                    $result->data['supplier_ref'] ?? null,
+                    $result->data,
+                    $realCostPriceSen,
+                ));
 
                 if ($recordAttempt) {
-                    $this->recordFulfillmentAttempt($locked, $wasNotStarted, $triggeredBy, $note);
+                    $this->attempts->recordOrder($locked, $wasNotStarted, $triggeredBy, $note);
                 }
-
-                $this->creditProfit($locked);
 
                 // ADR-024 decision #6 — both payment and delivery succeeded,
                 // the third and final outcome of the voucher-redemption
                 // three-outcome model: any reserved redemption this order
                 // made is now permanent, never restored. No-op if this
                 // order never used a voucher.
-                $this->commitInstruments($locked->id);
+                $this->booking->book($locked);
 
                 if (isset($result->data['price'])) {
                     $drawdownPrice = (float) $result->data['price'];
@@ -498,7 +467,7 @@ final class OrderFulfillmentService
                 }
 
                 if ($recordAttempt) {
-                    $this->recordFulfillmentAttempt($locked, $wasNotStarted, $triggeredBy, $note);
+                    $this->attempts->recordOrder($locked, $wasNotStarted, $triggeredBy, $note);
                 }
 
                 return $locked->fresh();
@@ -528,13 +497,7 @@ final class OrderFulfillmentService
      */
     private function closesFollowUpAfterLateSuccess(Order $locked): bool
     {
-        $followUp = OrderResendAttempt::query()
-            ->where('order_id', $locked->id)
-            ->whereNull('order_delivery_leg_id')
-            ->whereIn('attempt_type', [OrderFailoverService::FAILOVER, OrderFailoverService::HOLD])
-            ->where('outcome', 'pending')
-            ->latest('id')
-            ->first();
+        $followUp = $this->attempts->pendingFollowUp($locked);
 
         if ($followUp === null || ! $locked->lateSupplierResults()->where('outcome', SupplierOutcome::Success->value)->exists()) {
             return false;
@@ -721,7 +684,7 @@ final class OrderFulfillmentService
                 if ($result->outcome === SupplierOutcome::Pending) {
                     $lockedLeg->update(['status' => DeliveryStatus::Pending->value]);
 
-                    $this->resolvePendingLegAttempt($lockedLeg->id, 'pending', $result->data);
+                    $this->attempts->closeLeg($lockedLeg->id, 'pending', $result->data);
 
                     Log::info('Combo leg pending — awaiting async supplier confirmation', ['leg_id' => $lockedLeg->id]);
 
@@ -745,7 +708,7 @@ final class OrderFulfillmentService
 
                     $lockedLeg->update(['status' => DeliveryStatus::Failed->value, 'failure_reason' => $result->errorMessage]);
 
-                    $this->resolvePendingLegAttempt($lockedLeg->id, 'failed', $attemptData);
+                    $this->attempts->closeLeg($lockedLeg->id, 'failed', $attemptData);
 
                     Log::warning('Combo leg failed', ['leg_id' => $lockedLeg->id] + $attemptData);
 
@@ -756,7 +719,7 @@ final class OrderFulfillmentService
                 // own capture; no order-level platform_profit recompute
                 // here (that's resolveComboOutcome()'s job, once every
                 // leg has settled).
-                $realLegCostPriceSen = $this->captureRealCostSen($result->data, $component->supplier);
+                $realLegCostPriceSen = $this->booking->realCostSen($result->data, $component->supplier);
 
                 $lockedLeg->update([
                     'status' => DeliveryStatus::Delivered->value,
@@ -765,7 +728,7 @@ final class OrderFulfillmentService
                     'real_cost_price_sen' => $realLegCostPriceSen,
                 ]);
 
-                $this->resolvePendingLegAttempt($lockedLeg->id, 'success', $result->data);
+                $this->attempts->closeLeg($lockedLeg->id, 'success', $result->data);
 
                 if (isset($result->data['price'])) {
                     $drawdownPrice = (float) $result->data['price'];
@@ -843,7 +806,7 @@ final class OrderFulfillmentService
             $component = $lockedLeg->componentPackage;
             SupplierReference::register($component->supplier_id, $legReferenceNumber, $order->id, $lockedLeg->id, $component->supplier_package_ref);
 
-            $this->recordLegAttempt($lockedLeg, $wasLegNotStarted, $triggeredBy, $note);
+            $this->attempts->openLeg($lockedLeg, $wasLegNotStarted, $triggeredBy, $note);
 
             return [$legReferenceNumber, $resubmit];
         });
@@ -864,14 +827,14 @@ final class OrderFulfillmentService
         if (SupplierAdapterFactory::resubmitReplaysOutcome($lockedLeg->componentPackage?->supplier)) {
             $lockedLeg->update(['status' => DeliveryStatus::Pending->value]);
 
-            $this->resolvePendingLegAttempt($lockedLeg->id, 'pending', $attemptData + ['auto_recovery' => self::AUTO_RECOVERY_NOTE]);
+            $this->attempts->closeLeg($lockedLeg->id, 'pending', $attemptData + ['auto_recovery' => self::AUTO_RECOVERY_NOTE]);
 
             return true;
         }
 
         $lockedLeg->update(['status' => DeliveryStatus::NeedsReview->value, 'failure_reason' => $reason] + $reviewColumns);
 
-        $this->resolvePendingLegAttempt($lockedLeg->id, 'failed', $attemptData);
+        $this->attempts->closeLeg($lockedLeg->id, 'failed', $attemptData);
 
         return false;
     }
@@ -1013,7 +976,7 @@ final class OrderFulfillmentService
                 // both universal, not combo-only any more) is the
                 // after-the-fact signal an admin needs to actually
                 // notice it — the UI-facing half of the same signal.
-                $flagged = $this->isProfitDriftFlagged($locked->platform_profit, $reconciledPlatformProfit, $locked->selling_price);
+                $flagged = $this->booking->isDriftFlagged($locked->platform_profit, $reconciledPlatformProfit, $locked->selling_price);
 
                 if ($flagged) {
                     Log::warning('Combo order platform profit reconciled negative or drifted materially on final delivery', [
@@ -1032,8 +995,7 @@ final class OrderFulfillmentService
                     'profit_reconciled_flagged' => $flagged,
                 ]);
 
-                $this->creditProfit($locked);
-                $this->commitInstruments($locked->id);
+                $this->booking->book($locked);
 
                 return $locked->fresh();
             }
@@ -1099,8 +1061,8 @@ final class OrderFulfillmentService
             Log::withContext(['order_delivery_leg_id' => $lockedLeg->id, 'leg_number' => $lockedLeg->leg_number]);
 
             // Decision 3, leg form: no evidence column on a leg, so log only.
-            if (self::contradictsFinalStatus($lockedLeg->status, $outcome)) {
-                $lateResult = $this->recordLateResult($lockedOrder, $lockedLeg, $outcome, $supplierResponse);
+            if (LateSupplierResults::contradicts($lockedLeg->status, $outcome)) {
+                $lateResult = $this->lateResults->record($lockedOrder, $lockedLeg, $outcome, $supplierResponse);
                 $contradicted = true;
 
                 return $lockedOrder;
@@ -1112,7 +1074,7 @@ final class OrderFulfillmentService
                 // ADR-111 decision 2 — the async counterpart to
                 // attemptLeg()'s own capture, for a Digiflazz rc=03 leg
                 // whose real price only ever arrives via webhook/poll.
-                $realLegCostPriceSen = $this->captureRealCostSen(
+                $realLegCostPriceSen = $this->booking->realCostSen(
                     is_array($supplierResponse) ? $supplierResponse : null,
                     $lockedLeg->supplier,
                 );
@@ -1126,7 +1088,7 @@ final class OrderFulfillmentService
 
                 Log::info('Combo leg finalized as delivered');
 
-                $this->resolvePendingLegAttempt($lockedLeg->id, 'success', $supplierResponse);
+                $this->attempts->closeLeg($lockedLeg->id, 'success', $supplierResponse);
 
                 if (is_array($supplierResponse) && isset($supplierResponse['price'])) {
                     $drawdownPrice = (float) $supplierResponse['price'];
@@ -1154,7 +1116,7 @@ final class OrderFulfillmentService
                 'resend_unsafe_with_same_reference' => true,
             ] : []));
 
-            $this->resolvePendingLegAttempt($lockedLeg->id, 'failed', $supplierResponse);
+            $this->attempts->closeLeg($lockedLeg->id, 'failed', $supplierResponse);
 
             Log::warning($requiresManualReview ? 'Combo leg finalized as needs-review' : 'Combo leg finalized as failed', ['supplier_response' => $supplierResponse]);
 
@@ -1162,7 +1124,7 @@ final class OrderFulfillmentService
         });
 
         if ($contradicted) {
-            $this->alertLateResult($lateResult);
+            $this->lateResults->alert($lateResult);
 
             throw new InvalidOrderTransitionException("Combo leg #{$leg->id} is already final ({$leg->fresh()->status->value}); a contradicting supplier result was recorded");
         }
@@ -1224,9 +1186,9 @@ final class OrderFulfillmentService
             // compensated is refused the same way, whoever reports it
             // (a webhook, the poll, Manual Queue, a supplier's `.done`):
             // the customer keeps the compensation, never both.
-            if (self::contradictsFinalStatus($locked->delivery_status, $outcome)
+            if (LateSupplierResults::contradicts($locked->delivery_status, $outcome)
                 || ($outcome === SupplierOutcome::Success && $locked->isAlreadyCompensated())) {
-                $lateResult = $this->recordLateResult($locked, null, $outcome, $supplierResponse);
+                $lateResult = $this->lateResults->record($locked, null, $outcome, $supplierResponse);
                 $contradicted = true;
 
                 return $locked;
@@ -1239,28 +1201,21 @@ final class OrderFulfillmentService
                 // fulfill()'s own Success branch: a Digiflazz rc=03
                 // order's real price only ever arrives here (webhook or
                 // reconcile poll), never at the initial Pending response.
-                $realCostPriceSen = $this->captureRealCostSen(
+                $realCostPriceSen = $this->booking->realCostSen(
                     is_array($supplierResponse) ? $supplierResponse : null,
                     $locked->supplier,
                 );
 
-                $updateData = [
-                    'supplier_ref' => $supplierRef ?? $locked->supplier_ref,
-                    'supplier_response' => $supplierResponse ?? $locked->supplier_response,
-                    'delivery_status' => $deliveredStatus->value,
-                    'delivered_at' => now(),
-                    'real_cost_price_sen' => $realCostPriceSen,
-                ];
+                $locked->update($this->booking->deliveredColumns(
+                    $locked,
+                    $deliveredStatus,
+                    $supplierRef ?? $locked->supplier_ref,
+                    $supplierResponse ?? $locked->supplier_response,
+                    $realCostPriceSen,
+                ));
 
-                if ($realCostPriceSen !== null) {
-                    $updateData += $this->reconcileRealCostProfit($locked, $realCostPriceSen);
-                }
-
-                $locked->update($updateData);
-
-                $this->creditProfit($locked);
-                $this->commitInstruments($locked->id);
-                $this->resolvePendingResendAttempt($locked->id, 'success', $locked->supplier_response);
+                $this->booking->book($locked);
+                $this->attempts->closeOrder($locked->id, 'success', $locked->supplier_response);
 
                 Log::info('Pending delivery finalized as delivered', ['supplier_ref' => $supplierRef]);
 
@@ -1302,11 +1257,11 @@ final class OrderFulfillmentService
             // next is the one left pending. An admin's own package resend
             // that went Pending is never swapped.
             if (! $requiresManualReview) {
-                $closed = $this->resolvePendingResendAttempt($locked->id, 'failed', $evidence);
+                $closed = $this->attempts->closeOrder($locked->id, 'failed', $evidence);
                 $errorCode = is_array($evidence) && isset($evidence['error_code']) ? (string) $evidence['error_code'] : null;
 
                 if ($closed?->attempt_type !== 'resend'
-                    && ($requeueAt = $this->failover()->requeue($locked, $errorCode, is_array($evidence) ? $evidence : null)) !== null) {
+                    && ($requeueAt = $this->failover->requeue($locked, $errorCode, is_array($evidence) ? $evidence : null)) !== null) {
                     return $locked->fresh();
                 }
             }
@@ -1317,7 +1272,7 @@ final class OrderFulfillmentService
             ]);
 
             if ($requiresManualReview) {
-                $this->resolvePendingResendAttempt($locked->id, 'failed', $locked->supplier_response);
+                $this->attempts->closeOrder($locked->id, 'failed', $locked->supplier_response);
             }
 
             // Deliberately no voucher/retail-ledger action here — a
@@ -1345,7 +1300,7 @@ final class OrderFulfillmentService
         });
 
         if ($contradicted) {
-            $this->alertLateResult($lateResult);
+            $this->lateResults->alert($lateResult);
 
             throw new InvalidOrderTransitionException("Order #{$order->id} is already final ({$finalized->delivery_status->value}); a contradicting supplier result was recorded");
         }
@@ -1361,319 +1316,10 @@ final class OrderFulfillmentService
         return $finalized;
     }
 
-    /**
-     * ADR-102 2026-11-24 addendum, decisions 4 and 7 (Q1, Q2, Q7): a supplier
-     * result for a reference this order or leg has since replaced. It never
-     * changes the order or leg. A Success may mean the player has the item:
-     * it is kept as a late result (alert, Order Detail banner, refunds held)
-     * whatever the current status. A Failure or Pending agrees with the
-     * reference having been replaced, so nothing is kept.
-     *
-     * Decided under the order lock, then the leg's (F4), so it serializes
-     * with fulfill(), finalize and a failover. False when the reference is
-     * the current one after all: the caller retries the normal path.
-     */
+    /** The webhooks' way in: a result for a reference this order or leg has since replaced. */
     public function recordSupersededResult(SupplierReference $sent, SupplierOutcome $outcome, mixed $supplierResponse): bool
     {
-        $lateResult = null;
-
-        $superseded = DB::transaction(function () use ($sent, $outcome, $supplierResponse, &$lateResult) {
-            $order = Order::query()->lockForUpdate()->findOrFail($sent->order_id);
-            $leg = $sent->order_delivery_leg_id === null
-                ? null
-                : OrderDeliveryLeg::query()->lockForUpdate()->findOrFail($sent->order_delivery_leg_id);
-
-            if (($leg?->reference_number ?? $order->reference_number) === $sent->reference) {
-                return false;
-            }
-
-            if ($outcome === SupplierOutcome::Success) {
-                $lateResult = $this->recordLateResult($order, $leg, $outcome, $supplierResponse, $sent->reference);
-            } else {
-                Log::info('Supplier result on a superseded reference agrees with it; nothing kept', ['outcome' => $outcome->value]);
-            }
-
-            return true;
-        });
-
-        $this->alertLateResult($lateResult);
-
-        return $superseded;
-    }
-
-    /**
-     * ADR-102 2026-11-15 addendum: the one writer of a contradicting supplier
-     * result, for an order or a combo leg, under the caller's lock. Returns
-     * the new row, or null when the same result (same reference and outcome)
-     * was already recorded: a redelivered webhook or a repeated poll alerts once.
-     */
-    private function recordLateResult(Order $order, ?OrderDeliveryLeg $leg, SupplierOutcome $outcome, mixed $supplierResponse, ?string $reference = null): ?LateSupplierResult
-    {
-        // A superseded reference (ADR-102 2026-11-24 addendum) is passed in; otherwise the current one.
-        $reference ??= (string) ($leg?->reference_number ?? $order->reference_number);
-
-        Log::error('Supplier result contradicts the final status — kept as evidence, status unchanged', [
-            'order_id' => $order->id,
-            'order_delivery_leg_id' => $leg?->id,
-            'status' => ($leg?->status ?? $order->delivery_status)->value,
-            'outcome' => $outcome->value,
-        ]);
-
-        $inserted = LateSupplierResult::query()->insertOrIgnore([
-            'order_id' => $order->id,
-            'order_delivery_leg_id' => $leg?->id,
-            'outcome' => $outcome->value,
-            'supplier_reference' => $reference,
-            'payload' => json_encode(is_array($supplierResponse) ? $supplierResponse : ['outcome' => $outcome->value]),
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        return $inserted === 0 ? null : LateSupplierResult::query()
-            ->where('supplier_reference', $reference)->where('outcome', $outcome->value)->first();
-    }
-
-    /**
-     * ADR-139 decision 29 and the ADR-102 2026-11-15 addendum: a Success after
-     * Failed (or after compensation) may mean the player has the item and a
-     * refund too; a Failure after Delivered may mean the player has nothing.
-     * Either way the supplier balance moved without a ledger row, so the
-     * admin records the adjustment. Best effort: an alert failure never
-     * changes the outcome.
-     */
-    private function alertLateResult(?LateSupplierResult $result): void
-    {
-        if ($result === null) {
-            return;
-        }
-
-        try {
-            $order = $result->order;
-            $leg = $result->leg;
-            $price = $result->payload['price'] ?? null;
-            $priceText = is_numeric($price) ? number_format((float) $price).' '.($leg?->supplier ?? $order->supplier)?->currency : 'an unreported amount';
-            $where = "Order {$order->order_number}".($leg !== null ? " (combo leg {$leg->leg_number})" : '');
-
-            $status = $leg?->status ?? $order->delivery_status;
-            $current = $leg?->reference_number ?? $order->reference_number;
-            $which = $result->supplier_reference === $current ? 'reference' : 'an earlier reference';
-            $adjustment = "The supplier ledger has no row for this charge: once confirmed, record a manual adjustment of -{$priceText}.";
-
-            // ADR-102 2026-11-24 addendum, decision 10 (F3): a Success is worded by
-            // where the order stands now; Delivered and in flight only happen on a
-            // superseded reference.
-            [$context, $message] = match (true) {
-                $result->outcome !== SupplierOutcome::Success => ['Supplier reported failure after the order was delivered',
-                    "{$where} is delivered, but the supplier later reported failure for reference {$result->supplier_reference}. "
-                    .'The customer may not have the credit: check with the supplier and the customer. '
-                    // ADR-102 2026-12-01 addendum: Reopen records the supplier's refund itself; a manual adjustment as well would count it twice.
-                    .'If it was not delivered, a super admin reopens the order from Order Detail (Reopen), which records the supplier refund of '
-                    ."{$priceText} and reverses the profit; then resend or issue a voucher. Do not also record a manual adjustment."],
-                $status === DeliveryStatus::Delivered => ['Supplier reported success on an earlier reference of a delivered order',
-                    "{$where} was delivered under reference {$current}, but the supplier also reported success for {$which} {$result->supplier_reference}, charging {$priceText}. "
-                    .'The credit may have been delivered twice: check with the supplier. '.$adjustment],
-                in_array($status, [DeliveryStatus::NotStarted, DeliveryStatus::Processing, DeliveryStatus::Pending, DeliveryStatus::NeedsReview], true) => ['Supplier reported success while the order is being sent again',
-                    "{$where} is {$status->value} on a newer attempt, but the supplier reported success for {$which} {$result->supplier_reference}, charging {$priceText}. "
-                    .'No further automatic attempt will be sent; the one in flight may still deliver, so the credit may arrive twice. '
-                    .'Check with the supplier and the customer before any refund, resend or settlement. '.$adjustment],
-                default => ['Supplier reported success after the order failed',
-                    "{$where} is {$status->value}".($order->isAlreadyCompensated() ? ' and already compensated' : '')
-                    .", but the supplier later reported success for {$which} {$result->supplier_reference}, charging {$priceText}. "
-                    .'The credit may have been delivered: check with the supplier and the customer before any refund, resend or settlement. '.$adjustment],
-            };
-
-            ($this->alerter ?? app(BackupFailureAlerter::class))->alert($context, $message, 'Late supplier result');
-        } catch (Throwable $e) {
-            Log::error('Late supplier result alert failed', ['late_supplier_result_id' => $result->id, 'exception' => $e->getMessage()]);
-        }
-    }
-
-    /** ADR-102 2026-10-05 addendum, decision 3 — Sukses after a Gagal-backed status, or Gagal after Delivered. */
-    private static function contradictsFinalStatus(DeliveryStatus $status, SupplierOutcome $outcome): bool
-    {
-        return $outcome === SupplierOutcome::Success
-            ? in_array($status, [DeliveryStatus::Failed, DeliveryStatus::PartiallyDelivered], true)
-            : $status === DeliveryStatus::Delivered;
-    }
-
-    /**
-     * 2026-09-15 bugfix (Delivery Logs outcome bug A): a resend of a
-     * `Pending`-outcome async order (Digiflazz rc=03) used to record its
-     * `order_resend_attempts.outcome` as a hard 'failed' the moment the
-     * resend's own fulfill() call returned — coercing "not yet resolved"
-     * into "definitely failed" — and never revisited that row once the
-     * real outcome later arrived via webhook, the scheduled reconcile
-     * poll, or ADR-096's manual "Check from Supplier" button. All three
-     * of those callers funnel through this same finalizePendingDelivery(),
-     * so correcting the historical attempt row here (instead of in each
-     * caller separately) keeps it accurate regardless of which one
-     * actually resolved it.
-     *
-     * "The most recent still-pending attempt for this order" is
-     * unambiguous, not a guess: `reference_number` is reused (never
-     * regenerated) across every retry/resend of the same order
-     * (ReferenceNumberService's own doc comment), and `assertResendable()`
-     * blocks a NEW resend while the order is Pending — so at most one
-     * order_resend_attempts row for a given order can genuinely be
-     * "awaiting an async answer" at a time. A combo order never reaches
-     * THIS method at all (OrderResendService::assertSameGamePackage()
-     * rejects every combo resend, ADR-094 decision 10) — its `whereNull`
-     * guard keeps it scoped to order-level rows regardless. A combo
-     * DOES have its own leg-scoped counterpart now, resolvePendingLegAttempt()
-     * below, for the retryDelivery()/attemptLeg() path resend() can
-     * never reach.
-     *
-     * ADR-106 decision 2 (2026-09-18): this query is entirely
-     * type-agnostic (no `attempt_type` filter), so it keeps working
-     * unchanged now that an `initial` attempt can also land on
-     * `outcome=pending` (a first-ever call that happens to hit
-     * Digiflazz's async rc=03) — `recordFulfillmentAttempt()` below
-     * writes that row, this method resolves it exactly like it always
-     * resolved a resend's pending row. Still a genuine no-op for an
-     * order whose very first attempt landed on a terminal outcome
-     * (nothing pending to resolve).
-     */
-    private function resolvePendingResendAttempt(int $orderId, string $outcome, mixed $supplierResponse): ?OrderResendAttempt
-    {
-        $attempt = OrderResendAttempt::query()
-            ->where('order_id', $orderId)
-            ->whereNull('order_delivery_leg_id')
-            ->where('outcome', 'pending')
-            ->latest('id')
-            ->first();
-
-        $attempt?->update(['outcome' => $outcome, 'supplier_response' => $supplierResponse]);
-
-        return $attempt;
-    }
-
-    /**
-     * ADR-106 addendum (2026-09-21) — the leg-scoped twin of
-     * resolvePendingResendAttempt() above: a combo leg's own `pending`
-     * attempt row (written with the claim, ADR-103 decision 10) is
-     * resolved here by whichever writer learns the outcome: the supplier
-     * call itself, or finalizePendingDeliveryLeg() (webhook or poll). So
-     * no leg leaves its attempt history stuck at `outcome=pending`.
-     */
-    private function resolvePendingLegAttempt(int $legId, string $outcome, mixed $supplierResponse): void
-    {
-        OrderResendAttempt::query()
-            ->where('order_delivery_leg_id', $legId)
-            ->where('outcome', 'pending')
-            ->latest('id')
-            ->first()
-            ?->update(['outcome' => $outcome, 'supplier_response' => $supplierResponse]);
-    }
-
-    /**
-     * ADR-106 decision 3, widened by its 2026-09-21 addendum: the
-     * durable counterpart to the admin's synthesized "Initial Delivery"
-     * row — writes an `order_resend_attempts` row for EVERY fulfillment
-     * attempt now, not just the first (`attempt_type` discriminates
-     * `initial` vs `retry`), called from inside fulfill()'s own
-     * transaction (all three outcome branches) right after $locked's
-     * delivery_status/supplier_response have been updated for this
-     * call's real outcome, so it only ever commits alongside that
-     * outcome — never orphaned by a mid-flight exception.
-     *
-     * `triggered_by`/`note` come from wherever this call originated —
-     * an admin's `retryDelivery()` click, or null for every
-     * system-triggered dispatch (CHIP webhook, checkout, reseller
-     * placement, both reconciliation paths). `package_id`/
-     * `cost_price_sen`/`standard_selling_price_sen` are the order's own
-     * checkout-frozen values — a plain retry never swaps package (only
-     * `OrderResendService::resend()` can, ADR-017). `price_diff_sen` is
-     * always null here (decision 4) — no live-cost comparison is ever
-     * made on this path, unlike a resend's real diff.
-     */
-    private function recordFulfillmentAttempt(Order $locked, bool $wasNotStarted, ?string $triggeredBy, ?string $note): void
-    {
-        $outcome = match ($locked->delivery_status) {
-            DeliveryStatus::Delivered => 'success',
-            DeliveryStatus::Pending => 'pending',
-            default => 'failed',
-        };
-
-        // ADR-147 decisions 11 and 14: the attempt after a failover or a
-        // hold closes that row (written pending with the package it sends)
-        // instead of adding an `initial` one, so the order's history reads
-        // refused, failover, outcome.
-        $requeued = OrderResendAttempt::query()
-            ->where('order_id', $locked->id)
-            ->whereNull('order_delivery_leg_id')
-            ->whereIn('attempt_type', [OrderFailoverService::FAILOVER, OrderFailoverService::HOLD])
-            ->where('outcome', 'pending')
-            ->latest('id')
-            ->first();
-
-        if ($requeued !== null) {
-            $requeued->update(['outcome' => $outcome, 'supplier_response' => $locked->supplier_response]);
-
-            return;
-        }
-
-        OrderResendAttempt::query()->create([
-            'order_id' => $locked->id,
-            'attempt_type' => $wasNotStarted ? 'initial' : 'retry',
-            'package_id' => $locked->package_id,
-            'cost_price_sen' => $locked->cost_price,
-            'standard_selling_price_sen' => $locked->standard_selling_price,
-            'price_diff_sen' => null,
-            'outcome' => match ($locked->delivery_status) {
-                DeliveryStatus::Delivered => 'success',
-                DeliveryStatus::Pending => 'pending',
-                // Mirrors OrderResendService::resend()'s own match —
-                // NeedsReview collapses into 'failed' here too, the
-                // same established convention this table's outcome
-                // column already uses for a resend attempt.
-                default => 'failed',
-            },
-            'supplier_response' => $locked->supplier_response,
-            'note' => $note,
-            'triggered_by' => $triggeredBy,
-        ]);
-    }
-
-    /**
-     * ADR-106 addendum (2026-09-21) — the leg-scoped twin of
-     * recordFulfillmentAttempt() above, closing decision 1's own
-     * "non-combo only for now" deferral: a combo leg's own mutable
-     * columns (`status`/`failure_reason`/`supplier_reference`) get
-     * overwritten on every attempt exactly like a plain order's used to
-     * before ADR-106 — this writes the leg's own durable per-attempt
-     * row instead. ADR-103 decision 10: written `pending` with the claim,
-     * so a killed worker still leaves it with the right `attempt_type`;
-     * resolvePendingLegAttempt() closes it with the real outcome.
-     *
-     * `package_id` here is the LEG's own component package, not the
-     * order's (a combo order's own `package_id` is the combo SKU
-     * itself, meaningless per-leg). `standard_selling_price_sen` reads
-     * the leg's own frozen `selling_price_sen` (ADR-107 decision 1).
-     * `cost_price_sen` reads the component's LIVE cost — no frozen
-     * snapshot exists for it (same reason `resolveComboOutcome()`'s own
-     * profit reconciliation reads it live, see that method's doc
-     * comment) — and `price_diff_sen` stays null (grill Q3, deferred):
-     * this addendum closes the missing-audit-trail gap, not a
-     * leg-level cost-drift reconciliation, which is ADR-107's own
-     * domain.
-     */
-    private function recordLegAttempt(OrderDeliveryLeg $lockedLeg, bool $wasLegNotStarted, ?string $triggeredBy, ?string $note): void
-    {
-        OrderResendAttempt::query()->create([
-            'order_id' => $lockedLeg->order_id,
-            'order_delivery_leg_id' => $lockedLeg->id,
-            'attempt_type' => $wasLegNotStarted ? 'initial' : 'retry',
-            'package_id' => $lockedLeg->component_package_id,
-            'cost_price_sen' => $lockedLeg->componentPackage->cost_price,
-            'standard_selling_price_sen' => $lockedLeg->selling_price_sen,
-            'price_diff_sen' => null,
-            // ADR-103 decision 10: written with the claim, so a killed worker
-            // still leaves it. resolvePendingLegAttempt() closes it.
-            'outcome' => 'pending',
-            'supplier_response' => null,
-            'note' => $note,
-            'triggered_by' => $triggeredBy,
-        ]);
+        return $this->lateResults->recordSuperseded($sent, $outcome, $supplierResponse);
     }
 
     /**
@@ -1729,37 +1375,19 @@ final class OrderFulfillmentService
             ];
             $realCostPriceSen = $locked->supplier === null
                 ? null
-                : $this->captureRealCostSen($supplierResponse, $locked->supplier);
+                : $this->booking->realCostSen($supplierResponse, $locked->supplier);
 
-            $updateData = [
-                'supplier_ref' => $supplierRef,
-                'supplier_response' => $supplierResponse,
-                'delivery_status' => $deliveredStatus->value,
-                'delivered_at' => now(),
-                'real_cost_price_sen' => $realCostPriceSen,
-            ];
+            $locked->update($this->booking->deliveredColumns(
+                $locked,
+                $deliveredStatus,
+                $supplierRef,
+                $supplierResponse,
+                $realCostPriceSen,
+            ));
 
-            if ($realCostPriceSen !== null) {
-                $updateData += $this->reconcileRealCostProfit($locked, $realCostPriceSen);
-            }
+            $this->attempts->recordManualConfirmation($locked, $note, $confirmedBy);
 
-            $locked->update($updateData);
-
-            OrderResendAttempt::query()->create([
-                'order_id' => $locked->id,
-                'attempt_type' => 'manual_confirm',
-                'package_id' => $locked->package_id,
-                'cost_price_sen' => $locked->cost_price,
-                'standard_selling_price_sen' => $locked->standard_selling_price,
-                'price_diff_sen' => null,
-                'outcome' => 'success',
-                'supplier_response' => $locked->supplier_response,
-                'note' => $note,
-                'triggered_by' => $confirmedBy,
-            ]);
-
-            $this->creditProfit($locked);
-            $this->commitInstruments($locked->id);
+            $this->booking->book($locked);
 
             Log::info('Delivery manually confirmed after needs_review', [
                 'supplier_ref' => $supplierRef,
@@ -1910,105 +1538,6 @@ final class OrderFulfillmentService
     }
 
     /**
-     * ADR-111 decision 2/6, ADR-134 decisions 5–6: converts the supplier's
-     * own real per-transaction price (`$resultData['price']`, when present)
-     * into MYR sen at the supplier's landed cost rate — what its deposit
-     * cost — rounded like the pool, so this order's cost is the cost its
-     * drawdown gets in COGS. Returns null — never throws, never blocks
-     * delivery — when no price was reported or the supplier has no
-     * deposit; the caller then keeps the checkout cost for this delivery.
-     */
-    private function captureRealCostSen(?array $resultData, Supplier $supplier): ?int
-    {
-        if (! isset($resultData['price'])) {
-            return null;
-        }
-
-        $sen = $this->landedCost->toCostSen($supplier, (float) $resultData['price']);
-
-        if ($sen === null) {
-            // A foreign supplier with no recorded deposit can't be priced (ADR-134 decision 4); the order keeps its checkout cost.
-            Log::warning('Real-cost reconciliation: no landed cost rate for this supplier, falling back to catalog cost for this delivery', [
-                'supplier_id' => $supplier->id,
-            ]);
-        }
-
-        return $sen;
-    }
-
-    /**
-     * ADR-111 decision 3: the one basis-agnostic residual formula,
-     * `platform_profit = selling_price (frozen) − real_cost − affiliate_profit`
-     * — the same identity ADR-105 decision 8 established, now fed by
-     * the real per-transaction cost instead of a catalog snapshot.
-     * `affiliate_profit` is never touched: whatever checkout or
-     * `OrderResendService::resend()`'s own per-basis formula already
-     * determined for it stays exactly as-is (decision 3's own text) —
-     * only `platform_profit` absorbs the gap between what was assumed
-     * and what was actually paid. Returns the fields to merge into the
-     * caller's own `update()` call, never writes directly, so this
-     * stays a plain calculation the caller applies alongside whatever
-     * else that same call is already updating (decision 2's "no extra
-     * query, no extra transaction").
-     *
-     * @return array{platform_profit: int, profit_reconciled_flagged: bool, cost_rate: string}
-     */
-    private function reconcileRealCostProfit(Order $locked, int $realCostPriceSen): array
-    {
-        $reconciledProfit = Order::residualProfit($locked->selling_price, $realCostPriceSen, $locked->affiliate_profit);
-        $flagged = $this->isProfitDriftFlagged($locked->platform_profit, $reconciledProfit, $locked->selling_price);
-
-        if ($flagged) {
-            Log::warning('Real-cost profit reconciliation flagged this delivery', [
-                'order_id' => $locked->id,
-                'estimated_platform_profit' => $locked->platform_profit,
-                'reconciled_platform_profit' => $reconciledProfit,
-                'real_cost_price_sen' => $realCostPriceSen,
-            ]);
-        }
-
-        return [
-            'platform_profit' => $reconciledProfit,
-            'profit_reconciled_flagged' => $flagged,
-            // The profit now rests on a landed cost, whatever the checkout estimate was (ADR-134 decision 13).
-            'cost_rate' => Order::COST_RATE_LANDED,
-        ];
-    }
-
-    /**
-     * ADR-111 decision 7: the universal visibility signal — fires on any
-     * negative reconciled profit (unconditionally), OR a material drift
-     * from the pre-reconciliation estimate that's BOTH more than RM1
-     * (100 sen) AND more than 1% of `selling_price` (a flat sen
-     * threshold alone under-protects a large order; a percentage alone
-     * over-fires on a small, normally-volatile one). Starting numbers,
-     * not empirically tuned — revisit once real resend/combo volume at
-     * varied order sizes exists (ADR-111's own Consequence-to-track).
-     */
-    private function isProfitDriftFlagged(int $previousEstimatedProfit, int $reconciledProfit, int $sellingPrice): bool
-    {
-        if ($reconciledProfit < 0) {
-            return true;
-        }
-
-        $driftSen = abs($reconciledProfit - $previousEstimatedProfit);
-
-        return $driftSen > 100 && $driftSen > (int) round($sellingPrice * 0.01);
-    }
-
-    /**
-     * Every delivered order writes exactly two order_profit credit
-     * entries (PRD §8 LedgerEntry) — kept as two rows even though MVP
-     * has only the single internal owner-affiliate, so this never needs
-     * to change when Phase 2 onboards real third-party affiliates.
-     *
-     * ADR-018 decision #6: the single, explicit guard that keeps a
-     * sandbox order from ever reaching the real ledger — chosen over a
-     * parallel "sandbox fulfillment service" so every other line above
-     * this method stays 100% shared and unduplicated between real and
-     * test orders.
-     */
-    /**
      * ADR-125 decision 49: a manual supplier's Pending is the moment its
      * WhatsApp group is told. After commit (never post a rolled-back
      * attempt), and never allowed to fail the delivery; the notifier skips
@@ -2026,40 +1555,6 @@ final class OrderFulfillmentService
                 app(SupplierGroupNotifier::class)->orderPosted($orderId);
             } catch (Throwable $e) {
                 Log::warning('Supplier group post not queued', ['order_id' => $orderId, 'exception' => $e->getMessage()]);
-            }
-        });
-    }
-
-    /**
-     * ADR-024 decision 6 + ADR-118 V9 + ADR-141 decision 15: both payment and
-     * delivery succeeded, so any reserved voucher, promo redemption or Night
-     * Market card on the order is now
-     * permanent. No-op for an order that used none of them.
-     */
-    private function commitInstruments(int $orderId): void
-    {
-        $this->vouchers->commit($orderId);
-        $this->campaigns->commit($orderId);
-        $this->nightMarketCards->commit($orderId);
-    }
-
-    private function creditProfit(Order $order): void
-    {
-        if ($order->is_test) {
-            return;
-        }
-
-        $this->ledger->creditOrderProfit($order);
-
-        // ADR-116 decision 4: every path into Delivered runs through here,
-        // so this is the one receipt trigger. After commit (never message
-        // for a rolled-back delivery), and never allowed to fail the delivery.
-        $orderId = $order->id;
-        DB::afterCommit(function () use ($orderId) {
-            try {
-                app(CustomerNotificationService::class)->orderDelivered($orderId);
-            } catch (Throwable $e) {
-                Log::warning('Delivered receipt not queued', ['order_id' => $orderId, 'exception' => $e->getMessage()]);
             }
         });
     }

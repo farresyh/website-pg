@@ -5372,3 +5372,13 @@ Three `staging`→`main` releases, each asked for by the founder: PR #1222 (merg
 - **The pay button, live, without making an order:** the final `POST /api/checkout` was caught in the browser. On both sizes it is sent once, with the right game, package, player, channel, bank and contact, and a refusal is shown to the customer. The real endpoint answers an empty request with 422.
 - **State at 06:16 UTC:** health ok, 12 supervisors, 228 failed jobs (the latest from 2026-12-19, unchanged), no error logged after the deploy. No order had come in since 05:31 UTC, so a real paid order through the new screens was not yet seen. Gaps that long are about 1 in 10 in the same daytime hours of the last 14 days.
 - **Not checked live:** the joki form, because joki is switched off in production; a physical phone.
+
+## 2026-12-26 — Money core: what a delivery books, its history and late answers (item 237, step 5.1)
+
+`OrderFulfillmentService` goes from 1,021 to 800 lines of code. No behaviour change; its public methods are the same. The decisions behind phase 5 were tested against the code first (ADR-157 2026-12-26 third addendum).
+
+- `DeliveryBooking`: the real cost, the profit left after it, and `book()`, the one place that credits the profit and makes the voucher, promo and Night Market card permanent. Four places did those two calls themselves. The columns of a delivered order were written out three times and are one method now.
+- `DeliveryAttempts`: the `order_resend_attempts` rows, written and closed under the caller's lock.
+- `LateSupplierResults`: an answer that contradicts a final status, or is for a replaced reference: kept, and the admin told.
+- Every dependency of the service is required, and only the container builds it. Thirteen places built it by hand, among them the sandbox resend.
+
