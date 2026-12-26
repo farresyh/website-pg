@@ -44,7 +44,9 @@
 >   "Recently closed" items from 2026-10-27 to 2026-11-05, under "PRD §16
 >   closed items moved 2026-12-06".
 > - **2026-12-21:** PRD §16's "Recently closed" items from 2026-11-06 to
->   2026-11-20, under "PRD §16 closed items moved 2026-12-21" (the last section).
+>   2026-11-20, under "PRD §16 closed items moved 2026-12-21".
+> - **2026-12-26:** PRD §16's "Recently closed" items from 2026-11-21 to
+>   2026-11-25, under "PRD §16 closed items moved 2026-12-26" (the last section).
 >
 > `docs/build-log.md` holds 2026-11-20 onward. Open this file only if you need
 > older detail.
@@ -13124,3 +13126,17 @@ Moved verbatim from `docs/prd.md` §16 "Recently closed" (items closed 2026-10-1
 - **168** 2026-11-07: a voucher in use can't be closed ([ADR-036](./adr/ADR-036-voucher-merge.md) 2026-11-07 addendum), released via #723; no reservation sat on a merged or revoked voucher.
 - **167** 2026-11-07: combo leg safety ([ADR-103](./adr/ADR-103-combo-order-per-leg-independence.md) 2026-11-07 addendum), released via #723; no leg at `Processing` at release.
 - **166** 2026-11-06: ADR-138, package sale lifecycle, built in four PRs (#711–#714) and released via #715. `closeRow()`'s old-rule branch removed afterwards. Seams A, E, F and G closed.
+
+---
+
+# PRD §16 closed items moved 2026-12-26 (docs audit after #1236)
+
+- **105** 2026-11-25: compensation reads batched and the Monthly Summary in one request ([ADR-102](./adr/ADR-102-order-delivery-failure-guard-unification.md) and [ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-11-25 addenda). Customer Detail and `forPeriod()` run a fixed number of queries; proof files found once are remembered (Close and the pack always ask R2); a nightly check stores each closed month's live figure and emails if one moves. PR #865, released via #870; the Monthly Summary filter restyle follows as its own PR. `docs/build-log.md` 2026-11-25.
+- **81** 2026-11-25: month-end pack for the outside accountant ([ADR-083](./adr/ADR-083-internal-accounting-financial-reconciliation.md) 2026-11-25 addendum; grill Q1–Q19, three-fork stress test, code trace). Released in four steps: #856 (withdrawal payout proof, CHIP upload refused in a closed month), #860 (proof gate and evidence store, frozen balance listings, month-end supplier balance snapshot, the pack), #863 (summary order). Every close now builds one ZIP (summary PDF, Register, ledgers, balance listings, CHIP, supplier balances, director accounts, KOL statements, every proof, outside-documents checklist). September and October packs built on prod (v2 current): 0 proofs missing, Digiflazz against our ledger 0 difference in both months.
+- **193** 2026-11-25: reseller dormancy (ADR-142) seen working on prod. The first deactivation ran 2026-11-24 10:00 MYT (Naeem Industries) and its group WhatsApp was sent; FixFast ordered after its 2026-11-21 warning, so its clock restarted (deactivation 2026-11-28 unless it transacts).
+- **190** 2026-11-24: supplier reference registry ([ADR-102](./adr/ADR-102-order-delivery-failure-guard-unification.md) 2026-11-24 addendum). Every reference sent is kept in `supplier_references`, written where `fulfill()` and `claimLeg()` set it. A webhook for a superseded reference finds its order: a late Success is kept as a late result (alert worded by the current status, refunds held), and an automatic failover or hold follow-up is then closed Failed instead of sent. The current references are backfilled by the migration (939 on prod). Released via #853 (2026-11-24).
+- **122** 2026-11-24: closed with no code. Every combo leg delivered since 2026-10-31 stores its real cost (`order_delivery_legs.real_cost_price_sen`, 224 of 229 on prod), and the Monthly Summary fallback reads it before the catalog cost. The 5 without one are September legs, from before real cost existed, in a closed month; they stay as history.
+- **185** 2026-11-24: closed with no code (founder). The bot's typing pause was already shortened and is acceptable, so no upstream OpenWA issue is opened.
+- **199** 2026-11-23: the box's PHP source moved from Ondrej's PPA mirror (`ppa.setup-php.com`) to `packages.sury.org/php` ([ADR-145](./adr/ADR-145-server-patching-policy-and-alert.md) 2026-11-21 addendum). The founder ran the swap; `apt-cache policy php8.4-fpm` shows sury.org as the only origin (candidate 8.4.28-3, installed 8.4.28-2, upgraded in the next patch window). Detail in `build-log.md`.
+- **201** 2026-11-22: `cs:reclassify-outgoing` ran on prod after release #832 (ADR-136 2026-11-21 addendum): the dry run and the real run each found 129 of our own sends kept as staff and 188 Shadow drafts to grade again; a second run found 0. Item 158's Live gate can now be read.
+- **198** 2026-11-21: first server patch window ([ADR-145](./adr/ADR-145-server-patching-policy-and-alert.md) 2026-11-21 addendum): PHP 8.4.27 → 8.4.28, kernel 6.8.0-124 → 151 after the reboot, nginx 1.31.9, Redis 8.10.3 bound to localhost, Memcached and six unused PHP extensions purged; health, Horizon, scheduler and both OpenWA sessions checked after. `docs/build-log.md` 2026-11-21.
