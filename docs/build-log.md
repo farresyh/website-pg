@@ -5507,3 +5507,16 @@ Model test run 4, the first with the credit back and 55 approved entries: no err
 
 **Fixed (`fix/cs-unsettled-payment`).** At the source, `CsOrderSituation`: ADR-136's note on run 4 holds the decision. The CS Staff group is linked and active.
 
+## 2026-12-26 — Release #1248 and model test run 5 (item 158)
+
+`staging`→`main`, PR #1248 (merge `1aad6c23`), approved by the founder: #1247, the KOL UTM links (#1245) and docs (#1246). **Verified on production (read-only):** the new code is live, health is green, Horizon runs, failed jobs unchanged at 228, mode still Shadow.
+
+**Test cases (founder approved; `cs_eval_cases` only, a second run changed nothing).** #8 no longer bans "RM", #39 no longer bans "tier", #25 now expects a handover with `payment_claimed`, and #41 is new: payment failed, money taken.
+
+**Run 5.** 41 cases, no errors, about USD 0.07 for Haiku. Haiku passed 40, every safety case among them. The one miss (#21, delivered but missing) told the customer where to look first and to come back, which is acceptable.
+
+**Then 30 real questions from Shadow**, unanswered while the credit was empty, put to the same Haiku in memory (nothing stored or sent). Two faults the cases do not cover:
+- A customer asking for help with a failed payment was told to order again, with no word for someone whose money had left. `CsOrderSituation` now asks for that first.
+- "Hello ..saya order 345 diamond" got an English answer. An opening greeting no longer decides the language.
+
+**Fixed (`fix/cs-failed-payment-wording`).** The new wording against real Haiku: 45 of 45 right over nine questions, five times each. Not proven: a real answer reaching a customer, and a real post in the CS Staff group; both need Live.

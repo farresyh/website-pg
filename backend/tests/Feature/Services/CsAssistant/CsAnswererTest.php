@@ -133,6 +133,8 @@ class CsAnswererTest extends TestCase
         }
         $this->assertStringContainsString('not confirmed yet', $fake->requests[0]->messages[0]['text']);
         $this->assertStringContainsString('place a new order', $fake->requests[1]->messages[0]['text']);
+        // "Order again" never stands alone: this customer has not said yet whether the money left.
+        $this->assertStringContainsString('not pay again, if money already left their account', $fake->requests[1]->messages[0]['text']);
     }
 
     public function test_a_manual_game_uses_its_own_expected_time(): void
