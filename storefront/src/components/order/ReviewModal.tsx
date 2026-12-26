@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import RegionLink, { useRegion } from "@/components/RegionLink";
 import { X } from "@phosphor-icons/react/dist/ssr";
 import PhoneInput from "@/components/ui/PhoneInput";
+import { forgetGuestContact, saveGuestContact } from "@/lib/guest-contact";
 import type { Phone } from "@/lib/phone";
 import PromoField from "@/components/order/PromoField";
 import ReviewFooter from "@/components/order/ReviewFooter";
@@ -125,23 +126,8 @@ export default function ReviewModal({
   const [appliedVoucher, setAppliedVoucher] = useState<AppliedVoucher | null>(null);
 
   function handleConfirmWithRemember() {
-    try {
-      if (rememberMe) {
-        localStorage.setItem(
-          "pg_guest_contact",
-          JSON.stringify({
-            name: customerName,
-            email: customerEmail,
-            phone: customerPhone.number,
-            phoneCountry: customerPhone.country,
-          }),
-        );
-      } else {
-        localStorage.removeItem("pg_guest_contact");
-      }
-    } catch {
-      // safe fallback if storage blocked
-    }
+    if (rememberMe) saveGuestContact({ email: customerEmail, name: customerName, phone: customerPhone });
+    else forgetGuestContact();
     onConfirm();
   }
 

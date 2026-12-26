@@ -15,7 +15,6 @@ import type { Game, GamePackage } from "@/lib/catalog";
 import { quoteJoki, type JokiCatalog, type JokiQuote, type JokiRank, type JokiSelection } from "@/lib/joki";
 import type { PaymentChannel } from "@/lib/payment-methods";
 import { belowMinimumNote, methodFits, type MethodFits } from "@/lib/payment-groups";
-import Button from "@/components/ui/Button";
 import Stepper, { type StepInfo } from "@/components/order/Stepper";
 import StepCard from "@/components/order/StepCard";
 import LoginAccountFields, { loginFormReady, loginIdentifier } from "@/components/order/LoginAccountFields";
@@ -23,12 +22,15 @@ import PaymentChannelPicker from "@/components/order/PaymentChannelPicker";
 import OrderSummarySidebar from "@/components/order/OrderSummarySidebar";
 import PaymentsUnavailableNotice from "@/components/order/PaymentsUnavailableNotice";
 import ReviewModal from "@/components/order/ReviewModal";
+import MobileCheckoutBar from "@/components/order/MobileCheckoutBar";
+import RedirectingOverlay from "@/components/order/RedirectingOverlay";
 import { idInputClass, idLabelClass } from "@/components/order/idFields";
 import JokiRankStepper, { jokiStops, rankAt } from "@/components/joki/JokiRankStepper";
 import { CaretDoubleRight } from "@phosphor-icons/react/dist/ssr";
 import { useSiteConfig } from "@/context/SiteConfigContext";
 import { jokiQuoteMessage, withPrefill } from "@/lib/whatsapp";
-import { emptyPhone, phoneFields, savedPhone, type Phone } from "@/lib/phone";
+import { readGuestContact } from "@/lib/guest-contact";
+import { emptyPhone, phoneFields, type Phone } from "@/lib/phone";
 import { formatMoney, toMinor, myr } from "@/lib/money";
 
 type Mode = "calculator" | "route";
@@ -237,18 +239,10 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
   function openReview() {
     idempotencyKeyRef.current = crypto.randomUUID();
     setVoucherCode(null);
-    try {
-      const saved = localStorage.getItem("pg_guest_contact");
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (typeof parsed.email === "string") setCustomerEmail((prev) => prev || parsed.email);
-        if (typeof parsed.name === "string") setCustomerName((prev) => prev || parsed.name);
-        const phone = savedPhone(parsed.phone, parsed.phoneCountry);
-        if (phone) setCustomerPhone((prev) => (prev.number ? prev : phone));
-      }
-    } catch {
-      // per-visitor convenience only
-    }
+    const saved = readGuestContact();
+    setCustomerEmail((prev) => prev || (saved.email ?? ""));
+    setCustomerName((prev) => prev || (saved.name ?? ""));
+    setCustomerPhone((prev) => (prev.number ? prev : (saved.phone ?? prev)));
     setReviewOpen(true);
   }
   function closeReview() {
@@ -497,17 +491,12 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
         </div>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-50 border-t-2 border-ink bg-surface-container-lowest px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] neo-lg lg:hidden">
-        <div className="mx-auto flex max-w-[560px] items-center gap-3">
-          <div className="min-w-0 flex-1">
-            <p className="font-display text-[10px] font-bold uppercase tracking-wide text-on-surface-variant">Total</p>
-            <p className="font-mono text-lg font-bold text-primary-on-surface">{preview ? preview.final_amount_money.display : formatMoney(toMinor(purchase?.priceRm ?? 0), "MYR")}</p>
-          </div>
-          <Button onClick={openReview} disabled={!canPay} size="sm" className="shrink-0">
-            {!paymentsEnabled ? "Unavailable" : readyForReview ? "Review & Pay" : "Complete steps"}
-          </Button>
-        </div>
-      </div>
+      <MobileCheckoutBar
+        total={preview ? preview.final_amount_money.display : formatMoney(toMinor(purchase?.priceRm ?? 0), "MYR")}
+        ready={readyForReview}
+        paymentsEnabled={paymentsEnabled}
+        onReview={openReview}
+      />
 
       {/* Mounted only while open, as in OrderForm: openReview() clears the voucher. */}
       {summaryPackage && selectedChannel && reviewOpen && (
@@ -538,13 +527,7 @@ export default function JokiOrderForm({ catalog, paymentChannels, paymentsEnable
         />
       )}
 
-      {redirecting && (
-        <div className="fixed inset-0 z-[70] flex flex-col items-center justify-center gap-4 bg-surface/95 backdrop-blur-sm" role="status" aria-live="polite">
-          <span className="h-10 w-10 animate-spin rounded-full border-[3px] border-ink border-t-transparent" aria-hidden="true" />
-          <p className="font-display text-lg font-bold uppercase tracking-tight">Taking you to payment…</p>
-          <p className="text-sm text-on-surface-variant">Please don&apos;t close this window.</p>
-        </div>
-      )}
+      {redirecting && <RedirectingOverlay />}
     </div>
   );
 }

@@ -5335,3 +5335,16 @@ Two repeats became one: the query for an order's realised profit (`OrderRows`), 
 New browser test, written and passed on the old code first: after `checkout_closed` the next try has a new idempotency key, no voucher and the terms to accept again; after any other error the key stays the same, so a retry can't charge twice.
 
 **Proof:** the old and the new modal rendered side by side over 32,256 combinations of quote, package, promo, member, quota, Night Market and contact state: the HTML is identical in all of them. An applied voucher needs a click, so that part rests on the browser tests (20 of 20 pass).
+
+## 2026-12-26 — Checkout: the order form by part (item 237, step 4.2)
+
+`OrderForm` goes from 582 to 487 lines of code and leaves the size list. No visible change.
+
+- `hooks/useMemberPricing.ts`: whose prices and email the form shows, following a sign-in or a sign-out while the page is open.
+- `lib/guest-contact.ts`: the one owner of the contact kept on the device. The review modal wrote its format and two forms read it, each with their own parsing. The stored format is unchanged and a unit test holds it.
+- `MobileCheckoutBar` and `RedirectingOverlay`: the same markup in `OrderForm` and `JokiOrderForm`, now one each.
+- `lib/scroll-to-step.ts`: moved as it was.
+
+The preview, voucher, promo and pay steps stay in `OrderForm`: they share one idempotency key, and splitting them would hide that. The joki form keeps its own (ADR-157 decision 5).
+
+New browser tests, passed on the old code first: a member's price and locked email on page load (no browser fetch), on signing in with the page open, and gone after signing out; a remembered contact fills the next review and can be forgotten. The seeder has a paid-up member for them. The full suite is 22 of 22.

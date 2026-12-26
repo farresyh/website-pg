@@ -21,3 +21,6 @@ export const E2E_MEMBER_OTP = "123456";
 /** RM2.00 of store credit for storefront-voucher.spec (E2ESeeder). */
 export const E2E_VOUCHER_EMAIL = "e2e-voucher@example.com";
 export const E2E_VOUCHER_CODE = "VC-E2E-CHECKOUT";
+
+/** A paid-up Tier 2 member with RM50.00 of quota, for storefront-member-price.spec (E2ESeeder). */
+export const E2E_ACTIVE_MEMBER_EMAIL = "e2e-active-member@example.com";

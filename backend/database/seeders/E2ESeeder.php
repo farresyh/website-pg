@@ -6,7 +6,9 @@ use App\Models\Affiliate;
 use App\Models\AffiliateSeoSettings;
 use App\Models\Campaign;
 use App\Models\Game;
+use App\Models\Membership;
 use App\Models\MembershipOtpCode;
+use App\Models\MembershipPlan;
 use App\Models\Order;
 use App\Models\Package;
 use App\Models\PaymentMethod;
@@ -94,6 +96,22 @@ class E2ESeeder extends Seeder
         MembershipOtpCode::query()->firstOrCreate(
             ['affiliate_id' => $affiliate->id, 'email' => 'e2e-landing@example.com', 'consumed_at' => null],
             ['code_hash' => Hash::make('123456'), 'expires_at' => now()->addYear()],
+        );
+
+        // storefront-member-price.spec: a paid-up member with quota to spend.
+        MembershipOtpCode::query()->firstOrCreate(
+            ['affiliate_id' => $affiliate->id, 'email' => 'e2e-active-member@example.com', 'consumed_at' => null],
+            ['code_hash' => Hash::make('123456'), 'expires_at' => now()->addYear()],
+        );
+        Membership::query()->firstOrCreate(
+            ['affiliate_id' => $affiliate->id, 'email' => 'e2e-active-member@example.com'],
+            [
+                'membership_plan_id' => MembershipPlan::query()->where('name', 'Tier 2')->firstOrFail()->id,
+                'status' => 'active',
+                'cycle_started_at' => now(),
+                'quota_remaining_minor' => 5000,
+                'expires_at' => now()->addDays(20),
+            ],
         );
 
         $supplier = Supplier::query()->firstOrCreate(
