@@ -7,10 +7,11 @@ test("formatRm: two decimals with a thousands separator, a dash when there is no
   assert.deepEqual([null, undefined].map(formatRm), ["—", "—"]);
 });
 
-test("formatCharge: minor units, two decimals, RM without a space", () => {
+test("formatCharge: minor units, two decimals; ringgit in the admin's one look", () => {
   assert.equal(formatCharge(336, "SGD"), "SGD 3.36");
   assert.equal(formatCharge(123450, "PHP"), "PHP 1234.50");
-  assert.equal(formatCharge(336, "MYR"), "RM3.36");
+  assert.equal(formatCharge(336, "MYR"), "RM 3.36");
+  assert.equal(formatCharge(123450, "MYR"), "RM 1,234.50");
 });
 
 test("a supplier's amount is in whole units; IDR has no decimals", () => {

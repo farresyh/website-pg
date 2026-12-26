@@ -5413,3 +5413,9 @@ The founder agreed that this need not wait for the December close (ADR-157 2026-
 
 **Proof on production,** for all of phase 5 at once (36 classes): the live code, then the new code, then the live code again, each in one read-only transaction, over the orders up to 25 December. The new code was held in memory; nothing was written on the server. 7,580 results, none different: cost, basis and earned profit of 3,300 orders (cost total RM218,486.26 both times) and whether each may be sent again, 727 order details, the cost of sales for August to December by month and for each of 147 days, five months of summary and register, 60 customers, 26 filtered lists.
 
+## 2026-12-26 — The last ringgit look in accounting and Reports (item 237, step 1.4b)
+
+The founder agreed that this need not wait for the December close (ADR-157 2026-12-26 fifth addendum). A small visible change: the "ours … vs gateway …" line on a mismatched settlement row (list and detail) and the reseller rebate note on Reports read "RM 1,234.50", like the rest of the admin.
+
+- `formatCharge` writes ringgit with `formatRm`; the rebate note uses `rmAccounting`, so its own copy is gone. SGD, PHP and bracketed negatives are unchanged.
+- Old against new over every sen from −RM2,000 to RM50,000: the same digits each time, SGD and PHP identical to the letter. Not looked at in a browser.
