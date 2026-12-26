@@ -1,4 +1,5 @@
 import { apiFetch, apiDownload } from "@/lib/api-client";
+import { rmAccounting } from "@/components/accounting/summaryLines";
 
 /**
  * RPT-1..3. Mirrors backend/app/Services/Report/ReportService.php — see
@@ -450,12 +451,7 @@ export async function exportReport(
 export function resellerRebateNote(rebatesSen: number | null | undefined): string | undefined {
   if (!rebatesSen) return undefined;
   // A month's rebate counts in full in the range holding its 1st (RebateLiability::reductionSen), so say so.
-  return `Before reseller rebates of ${formatRebateRm(rebatesSen)}: each month whose 1st is in this range counts in full, less rewards that lapsed in it (Accounting › Monthly Summary).`;
-}
-
-function formatRebateRm(sen: number): string {
-  const rm = `RM ${(Math.abs(sen) / 100).toFixed(2)}`;
-  return sen < 0 ? `(${rm})` : rm;
+  return `Before reseller rebates of ${rmAccounting(rebatesSen)}: each month whose 1st is in this range counts in full, less rewards that lapsed in it (Accounting › Monthly Summary).`;
 }
 
 export function marketRateNote(s: ReportSummary | null | undefined): string | undefined {

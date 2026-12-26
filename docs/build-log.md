@@ -5413,3 +5413,31 @@ The founder agreed that this need not wait for the December close (ADR-157 2026-
 
 **Proof on production,** for all of phase 5 at once (36 classes): the live code, then the new code, then the live code again, each in one read-only transaction, over the orders up to 25 December. The new code was held in memory; nothing was written on the server. 7,580 results, none different: cost, basis and earned profit of 3,300 orders (cost total RM218,486.26 both times) and whether each may be sent again, 727 order details, the cost of sales for August to December by month and for each of 147 days, five months of summary and register, 60 customers, 26 filtered lists.
 
+## 2026-12-26 — Release: the money core, phase 5 on its own (item 237)
+
+PR #1235 (merge `452874d1`), asked for by the founder: steps 5.1 to 5.4b (#1230 to #1234) and nothing else. CI green; backend live 08:38 UTC.
+
+- **After the deploy:** health ok, storefront ok, Horizon running the new code, 228 failed jobs (unchanged, the latest from 2026-12-19), no new error logged.
+- **First real order on the new code:** PG-XUPDDZBBJ1W9 (single package, CHIP), paid 08:54:04 UTC and delivered 24 s later. Booked right: price RM32.02 less real cost RM27.84 is RM4.18, one platform profit row of RM4.18 and one affiliate row of RM0.00.
+- **Combo:** none had come in yet when this was written (09:02 UTC); its proof so far is the tests and the old-against-new comparison of step 5.2.
+- **To undo one step:** revert its PR's merge commit, the newest first.
+
+## 2026-12-26 — The last ringgit look in accounting and Reports (item 237, step 1.4b)
+
+The founder agreed that this need not wait for the December close (ADR-157 2026-12-26 fifth addendum). A small visible change: the "ours … vs gateway …" line on a mismatched settlement row (list and detail) and the reseller rebate note on Reports read "RM 1,234.50", like the rest of the admin.
+
+- `formatCharge` writes ringgit with `formatRm`; the rebate note uses `rmAccounting`, so its own copy is gone. SGD, PHP and bracketed negatives are unchanged.
+- Old against new over every sen from −RM2,000 to RM50,000: the same digits each time, SGD and PHP identical to the letter. Not looked at in a browser.
+
+## 2026-12-26 — Docs audit after #1236: the docs and the vault against code and production
+
+Asked by the founder after the refactor. Read: the PRD, the ADR index, the security checklist, every AGENTS file, the README and the public API docs, against the code and read-only production. No decision changed. Where two places disagreed, code or production decided:
+
+- **Refund.** The PRD said voucher only, never the original payment method. ADR-004's 2026-12-21 addendum and the published policy let the customer choose a refund, paid by hand. The PRD now says so (§5, ORD-7, §7.2, the Voucher row).
+- **HitPay.** Described as a switched-off fallback, and the README named CHIP as the only gateway. HitPay has taken PayNow, QR Ph and GCash since 2026-12-17; four gateways are in the code.
+- **Reseller sign-up.** The PRD's Partner onboarding row, the security checklist and the public API docs still described a screened application and hand approval; sign-up has been self-serve since item 234. The API docs and the price list page are fixed in their own PR, since customers read them.
+- **Security checklist.** The price guard still had ADR-025's old rule (50%, package switched off); the rule is ADR-138's. The ID checker's MLBB chain lacked Synostore.
+- **PRD smaller ones:** `LOG_STACK=daily` is set in production, so Security logging is done; PekanClip does count the clips waiting for review; the custom scripts row (SEO-6) was dropped by ADR-151; a reboot is pending again (`libc6`).
+- **Refreshed from production:** the order snapshot, members, resellers, campaigns, payment counts, the optimizer runs, failovers.
+- **Found, for the founder:** three HitPay payouts for the Singapore orders (RM3.23, RM3.24, RM5.34, created 2026-12-21 to 24) still read `request_pending`. FixFast, the reseller login given to CHIP for its review, was switched off as dormant on 2026-12-25.
+- Nine items closed before 2026-11-26 moved to the archive.
