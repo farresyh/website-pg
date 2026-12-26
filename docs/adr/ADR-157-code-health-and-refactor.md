@@ -55,3 +55,14 @@ Founder, 2026-12-26. Read against the code, the close takes no sales or profit f
 Founder, 2026-12-26, the same day. This replaces the "still waits" point above. The register calculates nothing for the close: it lists existing rows, and only its screen, its export and the month-end pack's CSV read it. The reason to wait was that a difference during the close would be hard to trace, and a comparison on production answers that: old and new must give the same rows and the same CSV for every closed month, or it does not merge.
 
 The third point stands: what works out the close itself, and how a figure looks, still wait.
+
+### 2026-12-26 third addendum — Phase 5, the money core, step by step
+
+Decisions 5, 6, 7, 9 and 11 were tested against the code before phase 5 began, at the founder's request. They hold. What the trace added:
+
+1. **Four steps, small pieces first.** 5.1 takes the shared pieces out of `OrderFulfillmentService`; 5.2 the combo; 5.3 `OrderController`; 5.4 `Order`. The combo and the single order use the same pieces, so moving the combo first would have copied them or made two classes call each other.
+2. **`CheckoutController` leaves the list.** It holds 434 lines of code, under the cap, with one responsibility. It is skipped for the reason Price Sync was. Splitting working checkout code to no end is risk without gain.
+3. **The service is built one way, by the container.** Thirteen places in twelve files built it by hand, so each new dependency had been added as an optional argument with a default to spare them. A missing one would then have been silent. All its dependencies are now required and nothing builds it by hand.
+4. **Passing tests are not enough proof.** Swapping the order of the profit credit and the voucher commit left all 225 fulfillment tests green. So each step also records every query with its values, every transaction edge, log line and queued job, test by test, on the old code and the new, and the two must match. The swap above shows up in 118 tests.
+5. **Lock and transaction edges do not move.** An extracted class works under the caller's lock and in its transaction, and says so. The supplier call inside the lock (decision 11) stays as it is.
+6. **Built like phase 4** (founder, 2026-12-26): one PR per step, merged to `staging` in order, released when the founder asks. Each step stays its own merge commit, so a release can still stop at any one of them and a fault can be reverted alone (decision 9).

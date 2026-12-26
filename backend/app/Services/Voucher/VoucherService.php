@@ -534,7 +534,7 @@ final class VoucherService
      * Marks a reserved redemption permanent — the order it paid for
      * was delivered (ADR-024 decision #6: both payment and delivery
      * succeeded). No-op if this order never redeemed a voucher, so
-     * callers (OrderFulfillmentService::creditProfit()) can call this
+     * callers (DeliveryBooking::book()) can call this
      * unconditionally for every delivered order.
      */
     public function commit(int $orderId): void

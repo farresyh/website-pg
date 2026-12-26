@@ -175,7 +175,7 @@ final class OrderFailoverService
             'cost_price_sen' => $locked->cost_price,
             'standard_selling_price_sen' => $sibling->standard_selling_price,
             'price_diff_sen' => $locked->cost_price - $costBefore,
-            // Closed by the next attempt (OrderFulfillmentService::recordFulfillmentAttempt()).
+            // Closed by the next attempt (DeliveryAttempts::recordOrder()).
             'outcome' => 'pending',
             'note' => "Automatic failover after rc {$errorCode}: {$fromRef} to {$sibling->supplier_package_ref}",
         ]);

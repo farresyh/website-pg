@@ -146,7 +146,7 @@ final class ManualDeliveryService
     /** @return array<string, mixed> */
     private function response(int $realCostSen, ?string $reason, string $confirmedBy, string $channel): array
     {
-        // `price` in RM: captureRealCostSen() and the drawdown read it
+        // `price` in RM: DeliveryBooking::realCostSen() and the drawdown read it
         // through the MYR rate of 1.0, so it round-trips to the sen.
         return [
             'manual' => true,

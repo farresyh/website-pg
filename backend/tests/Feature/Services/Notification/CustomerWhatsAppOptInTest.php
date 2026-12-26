@@ -217,7 +217,7 @@ class CustomerWhatsAppOptInTest extends TestCase
         $second = $this->order(['delivery_status' => DeliveryStatus::NeedsReview->value, 'customer_phone' => '+60 12-345 6789']);
         Sanctum::actingAs(AdminUser::factory()->create(['role' => 'admin']));
 
-        // Admin Mark Delivered: one of the four paths into Delivered, all through creditProfit().
+        // Admin Mark Delivered: one of the four paths into Delivered, all through DeliveryBooking::book().
         $this->postJson("/api/orders/{$second->id}/mark-delivered", ['supplier_ref' => 'X1', 'supplier_price' => 4.75, 'note' => 'confirmed'])->assertOk();
 
         $receipt = CustomerNotification::query()->where('order_id', $second->id)->sole();

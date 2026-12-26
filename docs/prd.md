@@ -1440,7 +1440,12 @@ before building.
      - [x] 4.2 checkout: `OrderForm`, with the member's prices and session (`useMemberPricing`), and the pieces it shares with the joki form (mobile bar, leaving-for-payment overlay, the contact kept on the device) in their own files
      - [x] 4.3 checkout: `JokiOrderForm`, with the climb (`useJokiClimb`, `JokiClimbStep`) in its own files; its checkout logic stays its own (two copies, ADR-157 decision 5)
      - [x] 4 released on its own, after 4.3
-     - [ ] 5 money core: `OrderFulfillmentService`, `Order`, `OrderController`, `CheckoutController`; one step per release
+     - [x] 5.1 money core: `OrderFulfillmentService`, with what a delivery books (`DeliveryBooking`), its history (`DeliveryAttempts`) and late supplier answers (`LateSupplierResults`) each in their own class
+     - [ ] 5.2 money core: the combo in its own class; `OrderFulfillmentService` leaves the size list
+     - [ ] 5.3 money core: `OrderController`
+     - [ ] 5.4 money core: `Order`, its cost and compensation groups
+     - [x] 5 `CheckoutController` skipped, it is already under the cap (ADR-157 2026-12-26 third addendum)
+     - [ ] 5 released, apart from other work, when the founder asks
 
 ## Recently closed (full detail in `docs/build-log.md` or, before 2026-11-20, `docs/build-log-archive.md`; why in `docs/adr.md`)
 

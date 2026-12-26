@@ -6,22 +6,15 @@ use App\Models\Game;
 use App\Models\Order;
 use App\Models\Package;
 use App\Models\Supplier;
-use App\Services\Accounting\SupplierFundingService;
-use App\Services\Currency\LandedCostRate;
 use App\Services\Fulfillment\OrderFulfillmentService;
 use App\Services\Fulfillment\OrderResendService;
-use App\Services\Ledger\LedgerService;
 use App\Services\Order\DeliveryStatus;
-use App\Services\Order\OrderStatusService;
 use App\Services\Order\PaymentStatus;
-use App\Services\Order\ReferenceNumberService;
 use App\Services\Supplier\SupplierAdapter;
-use App\Services\Supplier\SupplierAdapterFactory;
 use App\Services\Supplier\SupplierOrderRequest;
 use App\Services\Supplier\SupplierResponse;
 use App\Services\Supplier\SupplierStatusCheckRequest;
 use App\Services\Supplier\ValidationNotSupportedException;
-use App\Services\Voucher\VoucherService;
 use RuntimeException;
 
 /** Shared setup and helpers for the OrderResendServiceTest split (one file per feature). */
@@ -37,17 +30,7 @@ trait OrderResendFixtures
     {
         $this->app->bind("supplier-adapter.{$supplierSlug}", fn () => $adapter);
 
-        return new OrderResendService(
-            new OrderFulfillmentService(
-                new OrderStatusService,
-                new ReferenceNumberService,
-                $this->app->make(SupplierAdapterFactory::class),
-                new LedgerService,
-                app(VoucherService::class),
-                new SupplierFundingService,
-                app(LandedCostRate::class),
-            ),
-        );
+        return $this->app->make(OrderResendService::class);
     }
 
     private function fakeSupplierAdapter(bool $success, array $data = []): SupplierAdapter
@@ -125,15 +108,7 @@ trait OrderResendFixtures
 
     private function fulfillmentService(): OrderFulfillmentService
     {
-        return new OrderFulfillmentService(
-            new OrderStatusService,
-            new ReferenceNumberService,
-            $this->app->make(SupplierAdapterFactory::class),
-            new LedgerService,
-            app(VoucherService::class),
-            new SupplierFundingService,
-            app(LandedCostRate::class),
-        );
+        return $this->app->make(OrderFulfillmentService::class);
     }
 
     private function supplier(): Supplier

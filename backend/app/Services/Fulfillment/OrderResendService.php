@@ -158,7 +158,7 @@ final class OrderResendService
             // Decision 13: against the cost assigned before this attempt.
             'price_diff_sen' => $result->cost_price - $costBefore,
             // 2026-09-15 bugfix: a still-Pending async result self-corrects
-            // later via OrderFulfillmentService::resolvePendingResendAttempt().
+            // later via DeliveryAttempts::closeOrder().
             'outcome' => match ($result->delivery_status) {
                 DeliveryStatus::Delivered => 'success',
                 DeliveryStatus::Pending => 'pending',

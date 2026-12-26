@@ -32,7 +32,7 @@ use Tests\TestCase;
  *    primary's,
  *  - freeze the split onto the Order (`platform_profit` = wholesale − cost,
  *    `affiliate_profit` = the affiliate's margin) so the unchanged
- *    `OrderFulfillmentService::creditProfit()` books the ledger split to
+ *    `DeliveryBooking::book()` books the ledger split to
  *    the right owners at delivery,
  *  - attribute the Order to the brand (`affiliate_id`), and
  *  - charge exactly what `/checkout/preview-totals` quoted for that brand
