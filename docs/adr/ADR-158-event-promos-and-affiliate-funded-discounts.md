@@ -64,6 +64,17 @@
 27. **The once-per-customer check narrows in SQL** (email, phone or player ID, inside that promo's redemptions), then `sameAs()` decides. Today's check loads every row into PHP, on each total preview; an event would grow it on its busiest day.
 28. **A hold can delay a payout by a month.** The payout opens once, on the 1st. A promo still open then keeps its hold out of that payout, and what it frees on the 5th waits for the next 1st. The form warns when the dates cross a 1st, and the payout worklist and the portal show the held amount as the reason.
 
+29. **An affiliate's voucher is not cash in the accountant's cash flow.** Its movement (issued less returned) leaves the Affiliates line and the Customers line and is listed as a non-cash item, as a director-paid expense is. Without this the statement shows cash "paid to affiliates" and "received from customers" that never moved; the total is right either way. The month-end pack lists each voucher's issue and return as rows.
+
+## Accounting proof (simulated, 2026-12-26)
+
+The design's figures were put through the real checkout, delivery, settlement and month-close code in a throwaway test: a promo that left the affiliate a small profit, two that cost it money, one order failed and refunded, one paid on 30 September and delivered on 1 October, and an affiliate's voucher issued in September and spent in October. September and October were both closed.
+
+- Close gap 0, journal debits equal credits, profit and accounting bridges unexplained 0, and the commission statement tallies, in both months of every run.
+- Order profit on the platform ledger: RM20.21 with and without the promos. Operating profit differed by 33 and 5 sen, all of it gateway fees: the customer paid less, so the gateway took less.
+- The voucher left sales, commission, breakage and profit unchanged, and showed the mislabelled cash flow that decision 29 fixes.
+- Not simulated, since the code does not exist yet: the hold, the return of an expired voucher (decision 20) and a foreign order. They stay in the build's tests.
+
 ## Worked example (affiliate, 5% off)
 
 An order of RM81.16 where the affiliate normally earns RM4.56, with a RM30 budget:
@@ -102,6 +113,7 @@ At 10% off, the order costs the affiliate RM3.56 net.
 
 - **A balance can still go slightly below zero:** an order that failed, then was delivered after its promo closed and the money was paid out (ADR-118 V9 never blocks a delivery). It is flagged `over_cap` and the next profits cover it.
 - **A customer whose promo order is refunded after the promo ended** gets back what they paid, so buying the same package again costs them the discount. Resend first: it keeps the price (founder informed).
+- **For the accountant, at the December pack:** an affiliate-paid discount is shown as a lower sale (4010) and an equally lower commission (6100). Profit is the same if they prefer it as money recovered from the affiliate; only the lines change. A month's commission can be negative if promos cost more than the affiliate earned.
 - **One per person is by details, not identity.** New email, phone and player account together pass. The budget limits the damage.
 - **A KOL can lose a new customer to an event.** One code per order: a new visitor from a KOL's link who uses the 11.11 code instead is not credited to that KOL (decision 7).
 - **Fix first, on its own:** `BuyerPromo::membership()` takes `promo_discount_sen` off `selling_price`, which is already after the promo, so a receipt understates what a member would have saved. Display only; its test repeats the mistake.
