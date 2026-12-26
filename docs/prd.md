@@ -881,7 +881,7 @@ before building.
 **B. Needs a short grill / ADR addendum first**
 
 **C. Founder actions (no code)**
-- **203** PekanClip launch ([ADR-148](./adr/ADR-148-campaign-clippers.md)): open for sign-ups on TikTok since release #1179. The first campaign is open. Next: TikTok reviews the new app icon; YouTube is its own track (built, closed; next the prod settings, the demo and the two reviews). Details below.
+- **203** PekanClip launch ([ADR-148](./adr/ADR-148-campaign-clippers.md)): open for sign-ups on TikTok since release #1179. The first campaign is open. TikTok's new app icon is live. YouTube is its own track: built, closed, and waiting for Google's and YouTube's reviews, both sent 2026-12-26. Details below.
 - **117** Multi-region storefront ([ADR-154](./adr/ADR-154-multi-region-storefront.md)): open on PekanGame in SG and PH since 2026-12-17; the first SGD payment is verified. Left: a trusted payer's first PHP payment (QR Ph or GCash), then the first HitPay payout's check (each charge's `home_currency_amount` and the FX line, about −1% of the booked MYR). Phase 2 (USD by card) waits on Curlec's answers and item 214. Details below.
 - **85** Membership WhatsApp reminder: released, switch on; `night_market_alerts` dropped (released 2026-12-10). Open: the first real member's opt-in and reminder, checked in the database. Details below.
 - **158** Grade the CS assistant's drafts; PR 4 (Live) is built once a category meets the Live gate ([ADR-136](./adr/ADR-136-customer-support-assistant.md)). Details below.
@@ -1350,7 +1350,7 @@ before building.
      - [ ] submit `https://clippers.pekangame.com/sitemap.xml` in Search Console (due since the launch, 2026-12-24)
      - [x] TikTok App Review: Live in production 2026-12-22 (Login Kit, `user.info.basic` + `video.list`); Production credentials on the prod `.env` 2026-12-23; demo data removed (clip #1 rejected, campaign 13 ended, clipper 1 closed)
      - [x] Google sign-in published (OAuth consent screen In production, basic scopes, support email `business@pekangame.com`) 2026-12-23; brand verification (name and logo on the consent screen) goes with the YouTube OAuth verification
-     - [ ] YouTube (ADR-148 2026-12-23 addendum, Y1–Y14): build steps 1 to 5 are built: the one connect seam (Y11), the daily access check (Y4), Google OAuth `youtube.readonly` with the provider, the panel switch and `clippers.is_test` (Y15–Y20), the submit checks, a 3-minute limit and the Disclosure review flag (Y21, Y22), and the copy (Y14, Y23–Y25). Reviewers can ask a clipper to turn a missing label on (Y26). YouTube Data API v3 is enabled and the redirect URI is registered on the Google client (2026-12-24). `CLIP_YOUTUBE_DRIVER` and `YOUTUBE_REDIRECT_URI` are set on prod (read 2026-12-24). Next: one demo for Google's OAuth verification and YouTube's API Compliance Audit, sent together. Not a launch gate (Y1)
+     - [ ] YouTube (ADR-148 2026-12-23 addendum, Y1–Y14): build steps 1 to 5 are built: the one connect seam (Y11), the daily access check (Y4), Google OAuth `youtube.readonly` with the provider, the panel switch and `clippers.is_test` (Y15–Y20), the submit checks, a 3-minute limit and the Disclosure review flag (Y21, Y22), and the copy (Y14, Y23–Y25). Reviewers can ask a clipper to turn a missing label on (Y26). YouTube Data API v3 is enabled and the redirect URI is registered on the Google client (2026-12-24). `CLIP_YOUTUBE_DRIVER` and `YOUTUBE_REDIRECT_URI` are set on prod (read 2026-12-24). Google's OAuth verification (brand already verified) and YouTube's API Compliance Audit were both sent on 2026-12-26 with one demo; no answer yet. The panel switch stays off until both pass. Not a launch gate (Y1)
      - [x] the "YouTube Shorts coming soon" copy on the landing, the share card and `llms.txt` (Y1)
      - [x] decision 15's answers (S21), before the first payout: answered by the founder 2026-12-23 (ADR-148 addendum of that date, A1–A7)
      - [ ] after the launch, before they matter: impairment of a banned or inactive clipper's negative balance at the month close (A3); a yearly paid total per clipper for CP58, before 31 March 2027 (A5); the DPO count against PDPA's thresholds (A7)
@@ -1362,7 +1362,7 @@ before building.
      - [x] the first campaign (16, opened by the founder 2026-12-24): the KOL's written OK, title, brief, source links, a 1200×900 Gallery cover, TikTok only, then "Open for clips"
      - [x] public campaign list and briefs (ADR-148 2026-12-24 public campaigns addendum, P1–P4)
      - [ ] one real clip through campaign 16 on production: a public TikTok submit, then its first 12-hour view check. Everything else was rehearsed 2026-12-24 (build-log), but only with the fake platform
-     - [ ] TikTok's review of the new app icon (logo v2.1), submitted by the founder 2026-12-24; the approval was for the old "PC" icon. If TikTok asks, record the demo video again: it shows the old logo
+     - [x] TikTok's review of the new app icon (logo v2.1), submitted by the founder 2026-12-24: live, confirmed in the developer portal 2026-12-26
      - [x] the landing's hero plays the founder's landscape launch video (H2), on request, not by itself
      - [x] how many clips wait for review, on the PekanClip panel's Review menu and in the Dashboard's "need action" strip (founder, 2026-12-25)
      - [ ] an "accept the new Terms" step for existing clippers, before the Terms next change with clippers on board
@@ -1439,7 +1439,7 @@ before building.
      - [x] 4.1 checkout: `ReviewModal`, with the shown totals (`lib/review-totals.ts`), voucher, promo code and price breakdown each in their own file
      - [x] 4.2 checkout: `OrderForm`, with the member's prices and session (`useMemberPricing`), and the pieces it shares with the joki form (mobile bar, leaving-for-payment overlay, the contact kept on the device) in their own files
      - [x] 4.3 checkout: `JokiOrderForm`, with the climb (`useJokiClimb`, `JokiClimbStep`) in its own files; its checkout logic stays its own (two copies, ADR-157 decision 5)
-     - [ ] 4 released on its own, after 4.3
+     - [x] 4 released on its own, after 4.3
      - [ ] 5 money core: `OrderFulfillmentService`, `Order`, `OrderController`, `CheckoutController`; one step per release
 
 ## Recently closed (full detail in `docs/build-log.md` or, before 2026-11-20, `docs/build-log-archive.md`; why in `docs/adr.md`)
