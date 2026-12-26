@@ -358,6 +358,18 @@ class OrderControllerTest extends TestCase
         $this->assertCount(1, $response->json('data'));
     }
 
+    /** ADR-136 2026-12-26 addendum, 11 — what a customer without an order number can give. */
+    public function test_index_can_search_by_player_id_or_phone_however_typed(): void
+    {
+        $this->order(['order_number' => 'KRS-A', 'player_id' => '51049607', 'customer_phone_msisdn' => '60123456789']);
+        $this->order(['order_number' => 'KRS-B', 'player_id' => '77777777', 'customer_phone_msisdn' => '60199999999']);
+        $this->actingAsAdmin();
+
+        foreach (['51049607', '0123456789', '012-345 6789', '%2B60123456789'] as $search) {
+            $this->assertSame(['KRS-A'], $this->getJson("/api/orders?search={$search}")->assertOk()->json('data.*.order_number'), $search);
+        }
+    }
+
     /** ADR-108 decision 4 — search widened to match game name too, not just order#/email. */
     public function test_index_can_search_by_game_name(): void
     {
