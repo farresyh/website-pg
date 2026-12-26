@@ -16,9 +16,6 @@ const SOURCES = ['backend/app', 'backend/routes', 'admin/src', 'storefront/src',
 const EXEMPT = /\.test\.tsx?$|\.generated\.|\/lib\/theme-presets\.ts$|\/clip\/dict\//;
 
 const LIMITS = {
-  'backend/app/Services/Fulfillment/OrderFulfillmentService.php': 1021,
-  'backend/app/Models/Order.php': 613,
-  'backend/app/Http/Controllers/Admin/OrderController.php': 574,
 };
 
 // ponytail: line-based, so a line opening with `*` or `//` inside a string

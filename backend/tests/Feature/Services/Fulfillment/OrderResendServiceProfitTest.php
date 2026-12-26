@@ -60,7 +60,7 @@ class OrderResendServiceProfitTest extends TestCase
      * Decision #5: platform_profit/affiliate_profit are recomputed from
      * this attempt's live package economics and only actually credited
      * to the ledger when this attempt is the one that succeeds —
-     * mirrors OrderFulfillmentService::creditProfit()'s existing
+     * mirrors DeliveryBooking::book()'s existing
      * "fires exactly once" guarantee, unchanged.
      */
     public function test_credits_the_ledger_with_the_recomputed_profit_for_the_swapped_package(): void

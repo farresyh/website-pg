@@ -47,7 +47,7 @@ class JokiAdminController extends Controller
             'date_to' => ['nullable', 'date_format:Y-m-d'],
         ]);
 
-        // The same search and KL-day date bounds as /orders (OrderController::applyFilters).
+        // The same search and KL-day date bounds as /orders (AdminOrderFilters).
         [$from, $toExclusive] = app(ReportService::class)->dateRangeFromDates($request->query('date_from'), $request->query('date_to'));
         $search = $request->query('search');
 

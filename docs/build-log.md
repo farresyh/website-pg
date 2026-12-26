@@ -5356,3 +5356,60 @@ New browser tests, passed on the old code first: a member's price and locked ema
 The joki browser test now also covers the start pushing the target along, Express, and a route package: asked for by its package alone, with no ranks. It passed on the old code first.
 
 **Proof for all of phase 4:** 12 screenshots of the order and joki pages (phone and desktop; the form, the review, the overlay) from the code before phase 4 and after it: 8 identical, 4 differ in 1 to 47 faint pixels, the edge smoothing between two runs.
+
+## 2026-12-26 — PekanClip: the unused YouTube API key removed (item 203)
+
+The key was made on 2026-12-23 for hand tests, for the first design (a code in the channel description). The build uses each clipper's own Google authorization, so no code ever read it: a search of the code and of its git history finds no `YOUTUBE_API_KEY`. Google showed 11 uses in 30 days, taken to be those hand tests.
+
+The founder deleted the key in Google Cloud (restorable for 30 days) and approved removing `YOUTUBE_API_KEY` from the production `.env`. Before: 153 lines, one match. After: 152 lines, no match, that line the only difference, same owner and mode. The cached config never held the name, so nothing was restarted; `/api/health` answered 200. This closes the "restrict to the prod IP" task from the 2026-12-23 entry.
+
+## 2026-12-26 — Releases: refactor phases 0 to 3, predis 3.8.2, then phase 4 on its own (item 237)
+
+Three `staging`→`main` releases, each asked for by the founder: PR #1222 (merge `ba87c70c`, phases 0 to 3), PR #1227 (merge `26f507b6`, predis 3.8.1 to 3.8.2) and PR #1228 (merge `dc1880c8`, phase 4, the checkout screens). The last two went one after the other so a fault would point to one of them.
+
+- **predis:** backend live 05:09 UTC. Health ok, Horizon running with its 12 supervisors, two later paid orders delivered, no new failed job.
+- **Phase 4:** storefront live 05:32 UTC, backend 05:52 UTC. The live PUBG checkout was compared before and after on a desktop and a phone size: same text and prices, the four screenshots byte-identical, no page errors.
+- **The pay button, live, without making an order:** the final `POST /api/checkout` was caught in the browser. On both sizes it is sent once, with the right game, package, player, channel, bank and contact, and a refusal is shown to the customer. The real endpoint answers an empty request with 422.
+- **State at 06:16 UTC:** health ok, 12 supervisors, 228 failed jobs (the latest from 2026-12-19, unchanged), no error logged after the deploy. No order had come in since 05:31 UTC, so a real paid order through the new screens was not yet seen. Gaps that long are about 1 in 10 in the same daytime hours of the last 14 days.
+- **Not checked live:** the joki form, because joki is switched off in production; a physical phone.
+
+## 2026-12-26 — Money core: what a delivery books, its history and late answers (item 237, step 5.1)
+
+`OrderFulfillmentService` goes from 1,021 to 800 lines of code. No behaviour change; its public methods are the same. The decisions behind phase 5 were tested against the code first (ADR-157 2026-12-26 third addendum).
+
+- `DeliveryBooking`: the real cost, the profit left after it, and `book()`, the one place that credits the profit and makes the voucher, promo and Night Market card permanent. Four places did those two calls themselves. The columns of a delivered order were written out three times and are one method now.
+- `DeliveryAttempts`: the `order_resend_attempts` rows, written and closed under the caller's lock.
+- `LateSupplierResults`: an answer that contradicts a final status, or is for a replaced reference: kept, and the admin told.
+- Every dependency of the service is required, and only the container builds it. Thirteen places built it by hand, among them the sandbox resend.
+
+## 2026-12-26 — Money core: the combo in its own class (item 237, step 5.2)
+
+`OrderFulfillmentService` goes from 800 to 435 lines of code and leaves the size list. No behaviour change.
+
+- `ComboFulfillment`: a combo's pass, its legs, the roll-up, the recovery of a dead pass and the late answer for one leg. `OrderFulfillmentService` stays the only way in: `fulfill()`, `finalizePendingDeliveryLeg()` and `recoverDeadComboPass()` keep their names and hand a combo over.
+- `RecoveryPoll`: the first check on an unknown outcome, used by the single order, the combo and the reconcile sweep.
+- `SupplierOrderCallSitesTest` now allows one supplier call in each of the two classes, two in all as before.
+
+## 2026-12-26 — Money core: the admin order controller by part (item 237, step 5.3)
+
+`OrderController` goes from 574 to under 400 lines of code and leaves the size list. No behaviour change: same routes, same responses.
+
+- `AdminOrderFilters`: which orders the screen shows, one definition for the list, the KPI cards and the Excel export.
+- `AdminOrderDetail`: everything the Order Detail screen shows; every action that returns the order answers with it.
+- The controller keeps the actions and their guards.
+
+## 2026-12-26 — Money core: the order model by meaning (item 237, step 5.4)
+
+`Order` goes from 613 to 550 lines of code. No behaviour change.
+
+- `ResendSafety`: whether an order can be sent again without buying twice, with the two messages that say why not.
+- `EarnedProfit`: the profit an order really earned, from the ledger, for one order or a page of them.
+- Five comment blocks that had drifted above the wrong method are back above their own; one that described a removed method is gone.
+- The cost group stays until the December close is done (step 5.4b, ADR-157 third addendum point 7).
+
+## 2026-12-26 — Money core: an order's cost (item 237, step 5.4b)
+
+The founder agreed that this need not wait for the December close (ADR-157 2026-12-26 fourth addendum). `OrderCost` holds what an order cost and whether that is the supplier's real price or an estimate. `Order` goes from 550 to 486 lines of code; the size list is empty. No figure changes.
+
+**Proof on production,** for all of phase 5 at once (36 classes): the live code, then the new code, then the live code again, each in one read-only transaction, over the orders up to 25 December. The new code was held in memory; nothing was written on the server. 7,580 results, none different: cost, basis and earned profit of 3,300 orders (cost total RM218,486.26 both times) and whether each may be sent again, 727 order details, the cost of sales for August to December by month and for each of 147 days, five months of summary and register, 60 customers, 26 filtered lists.
+

@@ -35,7 +35,7 @@ class OrderTestRefundToWallet extends Command
         $request = Request::create('/');
         $request->setUserResolver(fn () => $admin);
 
-        $controller = new OrderController();
+        $controller = app(OrderController::class);
 
         try {
             app()->call([$controller, 'refundToWallet'], ['request' => $request, 'order' => $order]);

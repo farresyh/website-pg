@@ -11,6 +11,7 @@ use App\Models\Supplier;
 use App\Models\SupplierLedgerEntry;
 use App\Services\Fulfillment\OrderFulfillmentException;
 use App\Services\Fulfillment\OrderSettlementService;
+use App\Services\Fulfillment\ResendSafety;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\InvalidOrderTransitionException;
 use App\Services\Supplier\SupplierOutcome;
@@ -208,12 +209,12 @@ class OrderFulfillmentServiceComboSettlementTest extends TestCase
         $this->assertSame(DeliveryStatus::NeedsReview, $finalResult->delivery_status);
         $this->assertSame(DeliveryStatus::NeedsReview, $pendingLeg->fresh()->status);
         $this->assertTrue($pendingLeg->fresh()->resend_unsafe_with_same_reference);
-        $this->assertTrue($order->fresh()->resendUnsafeToOverride());
+        $this->assertTrue(ResendSafety::needsOverride($order->fresh()));
     }
 
     /**
      * A leg still stuck Pending after one resolves must leave the order
-     * at Pending, not throw — resolveComboOutcome() re-evaluated from a
+     * at Pending, not throw — ComboFulfillment::resolveOutcome() re-evaluated from a
      * Pending entry state with an incomplete leg set is a no-op.
      */
     public function test_finalizing_one_of_two_pending_legs_leaves_the_order_pending(): void

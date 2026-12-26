@@ -17,7 +17,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * of OrderFulfillmentService::fulfill()/markDeliveredManually() or
  * OrderResendService::resend() wrote a given row. Same table, no
  * rename, no second model — a query like
- * `resolvePendingResendAttempt()`'s stays entirely type-agnostic.
+ * `DeliveryAttempts::closeOrder()`'s stays entirely type-agnostic.
  *
  * ADR-106 addendum (2026-09-21): `order_delivery_leg_id` extends this
  * same table to a combo leg's own per-attempt history — null for an

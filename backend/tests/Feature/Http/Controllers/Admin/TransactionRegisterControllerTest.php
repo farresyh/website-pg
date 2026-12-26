@@ -87,7 +87,7 @@ class TransactionRegisterControllerTest extends TestCase
             'paid_at' => now(),
             'recognised_at' => now(),
         ]);
-        // Mirrors OrderFulfillmentService::creditProfit() — the real
+        // Mirrors DeliveryBooking::book() — the real
         // source of truth for a delivered order's realized profit.
         LedgerEntry::query()->create([
             'owner_type' => LedgerOwnerType::Platform->value, 'owner_id' => null,
@@ -295,7 +295,7 @@ class TransactionRegisterControllerTest extends TestCase
             'delivery_status' => DeliveryStatus::Pending->value,
             'paid_at' => now(),
         ]);
-        // Deliberately no LedgerEntry row — creditProfit() only runs on delivery.
+        // Deliberately no LedgerEntry row — DeliveryBooking::book() only runs on delivery.
 
         $response = $this->getJson('/api/accounting/transactions')->assertOk();
 

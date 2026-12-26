@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\OrderDeliveryLeg;
 use App\Models\OrderResendAttempt;
 use App\Models\Supplier;
+use App\Services\Fulfillment\ComboFulfillment;
 use App\Services\Fulfillment\OrderFulfillmentException;
 use App\Services\Fulfillment\OrderFulfillmentService;
 use App\Services\Fulfillment\SupplierDeliveryCheckService;
@@ -218,7 +219,7 @@ class OrderFulfillmentServiceComboSafetyTest extends TestCase
         $this->assertSame(DeliveryStatus::Delivered, $order->fresh()->delivery_status);
 
         // What a slow pass's own end runs after a webhook already finished it.
-        (new ReflectionMethod($service, 'resolveComboOutcome'))->invoke($service, $order->fresh());
+        (new ReflectionMethod(ComboFulfillment::class, 'resolveOutcome'))->invoke(app(ComboFulfillment::class), $order->fresh());
         $service->recoverDeadComboPass($order->fresh());
 
         $this->assertSame(DeliveryStatus::Delivered, $order->fresh()->delivery_status);

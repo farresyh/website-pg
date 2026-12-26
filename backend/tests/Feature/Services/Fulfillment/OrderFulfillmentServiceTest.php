@@ -11,23 +11,17 @@ use App\Models\OrderResendAttempt;
 use App\Models\Supplier;
 use App\Models\Voucher;
 use App\Models\VoucherRedemption;
-use App\Services\Accounting\SupplierFundingService;
-use App\Services\Currency\LandedCostRate;
 use App\Services\Fulfillment\OrderFulfillmentException;
 use App\Services\Fulfillment\OrderFulfillmentService;
-use App\Services\Ledger\LedgerService;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\InvalidOrderTransitionException;
-use App\Services\Order\OrderStatusService;
 use App\Services\Order\PaymentStatus;
-use App\Services\Order\ReferenceNumberService;
 use App\Services\Supplier\SupplierAdapter;
 use App\Services\Supplier\SupplierAdapterFactory;
 use App\Services\Supplier\SupplierOrderRequest;
 use App\Services\Supplier\SupplierResponse;
 use App\Services\Supplier\SupplierStatusCheckRequest;
 use App\Services\Supplier\ValidationNotSupportedException;
-use App\Services\Voucher\VoucherService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Log;
@@ -84,15 +78,7 @@ class OrderFulfillmentServiceTest extends TestCase
 
         $order = $this->paidOrder(['supplier_id' => $supplierA->id]);
 
-        $service = new OrderFulfillmentService(
-            new OrderStatusService,
-            new ReferenceNumberService,
-            $this->app->make(SupplierAdapterFactory::class),
-            new LedgerService,
-            app(VoucherService::class),
-            new SupplierFundingService,
-            app(LandedCostRate::class),
-        );
+        $service = $this->app->make(OrderFulfillmentService::class);
 
         $result = $service->fulfill($order);
 
@@ -243,7 +229,7 @@ class OrderFulfillmentServiceTest extends TestCase
      * ADR-060 PR-4c: an `affiliate`-basis order (a real third-party
      * branded storefront sale) splits its frozen profit between the
      * Platform (wholesale − cost) and the affiliate's OWN ledger account
-     * (their margin) — `creditProfit()` books the affiliate credit to
+     * (their margin) — `DeliveryBooking::book()` books the affiliate credit to
      * `owner_id = order.affiliate_id`, not the primary.
      */
     public function test_fulfill_credits_a_third_party_affiliates_own_ledger_account(): void

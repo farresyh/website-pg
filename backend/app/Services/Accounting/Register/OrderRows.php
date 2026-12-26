@@ -5,6 +5,7 @@ namespace App\Services\Accounting\Register;
 use App\Models\LedgerEntry;
 use App\Models\Order;
 use App\Services\Ledger\LedgerOwnerType;
+use App\Services\Order\OrderCost;
 use App\Services\Order\PaymentStatus;
 use App\Support\MalaysiaTime;
 use App\Support\Money;
@@ -28,7 +29,7 @@ final class OrderRows
     private function orderRows(?CarbonInterface $from, ?CarbonInterface $toExclusive): array
     {
         $orders = Order::query()
-            // effectiveCostPriceSen() reads combo legs and, for a partial, its compensation.
+            // OrderCost::sen() reads combo legs and, for a partial, its compensation.
             ->with(['supplier', 'deliveryLegs.componentPackage:id,cost_price', 'voucher', 'voucherRedemption'])
             ->where('is_test', false)
             ->where('payment_status', PaymentStatus::Paid->value)
@@ -70,7 +71,7 @@ final class OrderRows
                 // `MonthlyAccountingSummaryService::cogs()` already uses.
                 // ADR-094 decision 41: a partial delivery drew down only its delivered legs.
                 // §16 item 115: the cost its profit used (ADR-111), never the checkout estimate.
-                'cost_sen' => self::recognisedInPaidMonth($order) ? $order->effectiveCostPriceSen() : null,
+                'cost_sen' => self::recognisedInPaidMonth($order) ? OrderCost::sen($order) : null,
                 // ADR-134 decision 13: the rate that cost is at, market before ADR-134, landed after.
                 'cost_rate' => self::recognisedInPaidMonth($order) ? $order->cost_rate : null,
                 'net_sen' => self::recognisedInPaidMonth($order) ? (int) ($realizedProfitByOrderId[$order->id] ?? 0) : 0,
@@ -121,7 +122,7 @@ final class OrderRows
                 'currency' => 'MYR',
                 'gross_sen' => null,
                 'fee_sen' => null,
-                'cost_sen' => $order->effectiveCostPriceSen(),
+                'cost_sen' => OrderCost::sen($order),
                 'cost_rate' => $order->cost_rate,
                 'net_sen' => (int) ($realizedProfitByOrderId[$order->id] ?? 0),
                 'amount_foreign' => null,

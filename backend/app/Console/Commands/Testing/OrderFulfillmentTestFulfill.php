@@ -3,20 +3,13 @@
 namespace App\Console\Commands\Testing;
 
 use App\Models\Order;
-use App\Services\Accounting\SupplierFundingService;
-use App\Services\Currency\LandedCostRate;
 use App\Services\Fulfillment\OrderFulfillmentService;
-use App\Services\Ledger\LedgerService;
 use App\Services\Order\InvalidOrderTransitionException;
-use App\Services\Order\OrderStatusService;
-use App\Services\Order\ReferenceNumberService;
 use App\Services\Supplier\SupplierAdapter;
-use App\Services\Supplier\SupplierAdapterFactory;
 use App\Services\Supplier\SupplierOrderRequest;
 use App\Services\Supplier\SupplierResponse;
 use App\Services\Supplier\SupplierStatusCheckRequest;
 use App\Services\Supplier\ValidationNotSupportedException;
-use App\Services\Voucher\VoucherService;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -94,15 +87,7 @@ class OrderFulfillmentTestFulfill extends Command
 
         app()->bind("supplier-adapter.{$driver}", fn () => $adapter);
 
-        $service = new OrderFulfillmentService(
-            new OrderStatusService,
-            new ReferenceNumberService,
-            app(SupplierAdapterFactory::class),
-            new LedgerService,
-            app(VoucherService::class),
-            app(SupplierFundingService::class),
-            app(LandedCostRate::class),
-        );
+        $service = app(OrderFulfillmentService::class);
 
         try {
             $service->fulfill($order);

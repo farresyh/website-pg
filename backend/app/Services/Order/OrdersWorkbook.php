@@ -28,7 +28,7 @@ use OpenSpout\Writer\XLSX\Writer;
  * StringCell — never Cell::fromValue(), which turns a leading "=" into a
  * live formula in the admin's spreadsheet.
  *
- * Profit columns: "Earned" is the ledger (Order::earnedProfitsFor());
+ * Profit columns: "Earned" is the ledger (EarnedProfit::forOrders());
  * "Expected" is the order's own plan columns. Totals count paid orders
  * only, like Reports.
  */
@@ -77,9 +77,9 @@ final class OrdersWorkbook
             ['header' => 'Wallet Refund (RM)', 'value' => fn (Order $o, array $x) => $rm($x['wallet_refund']), 'money' => true, 'meaning' => 'Credited back to a reseller\'s wallet (all of it for a failed order, the undelivered share for a partial one).', 'use' => 'Subtracted from Gross Sales'],
             ['header' => 'Voucher Issued (RM)', 'value' => fn (Order $o) => $rm($o->voucher?->amount), 'money' => true, 'meaning' => 'Store-credit voucher issued to the buyer as compensation. A liability until spent; not subtracted from sales (same as Reports).', 'use' => 'Information only'],
             ['header' => 'Voucher Restored (RM)', 'value' => fn (Order $o) => $rm($o->voucherRedemption?->restored_amount), 'money' => true, 'meaning' => 'Balance given back to the voucher this order was paid with.', 'use' => 'Information only'],
-            ['header' => 'Cost Price (RM)', 'value' => fn (Order $o) => $rm($o->effectiveCostPriceSen()), 'money' => true, 'meaning' => 'Supplier cost that produced the profit figures, at the rate in Cost Rate. See Cost Basis. For a fixed (joki) order it is the penjoki\'s agreed payout, not an estimate.', 'use' => 'Information only'],
+            ['header' => 'Cost Price (RM)', 'value' => fn (Order $o) => $rm(OrderCost::sen($o)), 'money' => true, 'meaning' => 'Supplier cost that produced the profit figures, at the rate in Cost Rate. See Cost Basis. For a fixed (joki) order it is the penjoki\'s agreed payout, not an estimate.', 'use' => 'Information only'],
             ['header' => 'Cost Rate', 'value' => fn (Order $o) => ucfirst($o->cost_rate), 'meaning' => 'Landed = converted at what the supplier deposit really cost (fees and the bank\'s spread included), matching the Monthly Accounting Summary. Market = the market mid-rate, used before ADR-134 (November 2026); it understated a foreign supplier\'s cost, so those orders\' profit reads high.', 'use' => 'Reference'],
-            ['header' => 'Cost Basis', 'value' => fn (Order $o) => ucfirst($o->costBasis()), 'meaning' => 'Real = the supplier\'s actual charge; Mixed = a combo with some real legs; Estimated = catalog cost (not delivered yet, or real-cost tracking off).', 'use' => 'Reference'],
+            ['header' => 'Cost Basis', 'value' => fn (Order $o) => ucfirst(OrderCost::basis($o)), 'meaning' => 'Real = the supplier\'s actual charge; Mixed = a combo with some real legs; Estimated = catalog cost (not delivered yet, or real-cost tracking off).', 'use' => 'Reference'],
             ['header' => 'Member Markup %', 'value' => fn (Order $o) => $o->markup_percent !== null ? (float) $o->markup_percent : null, 'meaning' => 'Markup frozen on a member order.', 'use' => 'Reference'],
             ['header' => 'Affiliate Markup %', 'value' => fn (Order $o) => $o->affiliate_markup_pct !== null ? (float) $o->affiliate_markup_pct : null, 'meaning' => 'The affiliate brand\'s own markup on top.', 'use' => 'Reference'],
             ['header' => 'Wholesale Markup %', 'value' => fn (Order $o) => $o->wholesale_markup_pct !== null ? (float) $o->wholesale_markup_pct : null, 'meaning' => 'The reseller/affiliate wholesale tier markup frozen on the order.', 'use' => 'Reference'],
@@ -124,7 +124,7 @@ final class OrdersWorkbook
             'game:id,name', 'package:id,name', 'affiliate:id,business_name,is_primary', 'walletReseller:id,business_name',
             'deliveryLegs.componentPackage:id,cost_price', 'voucher:id,order_id,amount', 'voucherRedemption', 'walletRefunds',
         ])->chunk(500, function ($orders) use ($writer, $columns, $letters, $money, &$rowNumber) {
-            $earned = Order::earnedProfitsFor($orders);
+            $earned = EarnedProfit::forOrders($orders);
             $settled = SettledTransaction::forOrders($orders->modelKeys());
 
             foreach ($orders as $order) {

@@ -8,9 +8,12 @@ use App\Models\OrderDeliveryLeg;
 use App\Models\Package;
 use App\Models\Supplier;
 use App\Models\Voucher;
+use App\Services\Fulfillment\ResendSafety;
 use App\Services\Ledger\LedgerOwnerType;
 use App\Services\Ledger\LedgerService;
 use App\Services\Order\DeliveryStatus;
+use App\Services\Order\EarnedProfit;
+use App\Services\Order\OrderCost;
 use App\Services\Order\OrderStatusService;
 use App\Services\Order\PaymentStatus;
 use App\Services\Order\ReferenceNumberService;
@@ -128,7 +131,7 @@ class OrderTest extends TestCase
             'order_id' => $order->id, 'component_package_id' => $component->id,
             'supplier_id' => $component->supplier_id, 'leg_number' => $legNumber, 'status' => $status->value,
             'resend_unsafe_with_same_reference' => $resendUnsafeWithSameReference,
-            // ADR-107 decision 1 — mirrors what seedDeliveryLegs() itself
+            // ADR-107 decision 1 — mirrors what ComboFulfillment::seedLegs() itself
             // freezes at checkout, so this fixture matches real behavior.
             'selling_price_sen' => $component->standard_selling_price,
         ]);
@@ -142,8 +145,8 @@ class OrderTest extends TestCase
     {
         $order = $this->makeOrder(['platform_profit' => 1001, 'affiliate_profit' => 5]);
 
-        $this->assertNull($order->earnedProfit());
-        $this->assertSame([$order->id => null], Order::earnedProfitsFor(collect([$order])));
+        $this->assertNull(EarnedProfit::of($order));
+        $this->assertSame([$order->id => null], EarnedProfit::forOrders(collect([$order])));
     }
 
     public function test_earned_profit_sums_the_ledger_including_a_reasoned_correction(): void
@@ -155,10 +158,10 @@ class OrderTest extends TestCase
         $other = $this->makeOrder(['order_number' => 'KRS-TEST-2', 'reference_number' => null, 'platform_profit' => 9, 'affiliate_profit' => 5]);
         $ledger->creditOrderProfit($other);
 
-        $this->assertSame(['platform' => 27, 'affiliate' => 0], $order->earnedProfit());
+        $this->assertSame(['platform' => 27, 'affiliate' => 0], EarnedProfit::of($order));
         $this->assertSame(
             [$order->id => ['platform' => 27, 'affiliate' => 0], $other->id => ['platform' => 9, 'affiliate' => 5]],
-            Order::earnedProfitsFor(collect([$order, $other])),
+            EarnedProfit::forOrders(collect([$order, $other])),
         );
     }
 
@@ -187,10 +190,10 @@ class OrderTest extends TestCase
 
         $fresh = $order->fresh();
         $this->assertSame(27500, $fresh->compensationAmountSen());
-        $this->assertSame(40000, $fresh->effectiveCostPriceSen());
+        $this->assertSame(40000, OrderCost::sen($fresh));
         // No leg carries a real cost, so the catalog total is the cost:
         // 'estimated' (item 63 — this asserted 'mixed', the bug).
-        $this->assertSame('estimated', $fresh->costBasis());
+        $this->assertSame('estimated', OrderCost::basis($fresh));
     }
 
     /** ADR-026 addendum (2026-09-16), renamed by ADR-102 decision 3/5 — the same generic signal ADR-098 wired into fulfillment, reconstructed from the persisted error_code alone. */
@@ -202,7 +205,7 @@ class OrderTest extends TestCase
             'supplier_response' => ['error_code' => '02', 'error_message' => 'Transaksi Gagal'],
         ]);
 
-        $this->assertTrue($order->deliveryRetryUnsafeWithSameReference());
+        $this->assertTrue(ResendSafety::unsafeWithSameReference($order));
     }
 
     public function test_delivery_retry_unsafe_with_same_reference_false_for_a_digiflazz_retriable_rc(): void
@@ -213,7 +216,7 @@ class OrderTest extends TestCase
             'supplier_response' => ['error_code' => '44', 'error_message' => 'Saldo tidak cukup'],
         ]);
 
-        $this->assertFalse($order->deliveryRetryUnsafeWithSameReference());
+        $this->assertFalse(ResendSafety::unsafeWithSameReference($order));
     }
 
     public function test_delivery_retry_unsafe_with_same_reference_true_for_gamevion_duplicate_reference(): void
@@ -224,7 +227,7 @@ class OrderTest extends TestCase
             'supplier_response' => ['error_code' => 'duplicate_reference', 'error_message' => 'dup'],
         ]);
 
-        $this->assertTrue($order->deliveryRetryUnsafeWithSameReference());
+        $this->assertTrue(ResendSafety::unsafeWithSameReference($order));
     }
 
     /** Collision-safety: a non-Digiflazz order sharing a Digiflazz rc string must never be flagged. */
@@ -236,14 +239,14 @@ class OrderTest extends TestCase
             'supplier_response' => ['error_code' => '02', 'error_message' => 'Some unrelated Gamevion error'],
         ]);
 
-        $this->assertFalse($order->deliveryRetryUnsafeWithSameReference());
+        $this->assertFalse(ResendSafety::unsafeWithSameReference($order));
     }
 
     public function test_delivery_retry_unsafe_with_same_reference_false_when_no_error_code_is_recorded(): void
     {
         $order = $this->makeOrder();
 
-        $this->assertFalse($order->deliveryRetryUnsafeWithSameReference());
+        $this->assertFalse(ResendSafety::unsafeWithSameReference($order));
     }
 
     /**
@@ -262,8 +265,8 @@ class OrderTest extends TestCase
             'supplier_response' => ['error_code' => '02', 'error_message' => 'Transaksi Gagal'],
         ]);
 
-        $this->assertTrue($order->deliveryRetryUnsafeWithSameReference());
-        $this->assertFalse($order->resendUnsafeToOverride());
+        $this->assertTrue(ResendSafety::unsafeWithSameReference($order));
+        $this->assertFalse(ResendSafety::needsOverride($order));
     }
 
     public function test_resend_unsafe_to_override_true_for_a_non_combo_needs_review_order_with_the_raw_signal_true(): void
@@ -275,7 +278,7 @@ class OrderTest extends TestCase
             'supplier_response' => ['error_code' => 'duplicate_reference', 'error_message' => 'dup'],
         ]);
 
-        $this->assertTrue($order->resendUnsafeToOverride());
+        $this->assertTrue(ResendSafety::needsOverride($order));
     }
 
     /**
@@ -297,7 +300,7 @@ class OrderTest extends TestCase
         ]);
         $this->leg($order, $component, DeliveryStatus::Failed, 1);
 
-        $this->assertFalse($order->resendUnsafeToOverride());
+        $this->assertFalse(ResendSafety::needsOverride($order));
     }
 
     public function test_resend_unsafe_to_override_true_for_a_combo_order_with_a_needs_review_leg_flagged_unsafe(): void
@@ -306,7 +309,7 @@ class OrderTest extends TestCase
         $order = $this->makeOrder(['delivery_status' => DeliveryStatus::NeedsReview->value]);
         $this->leg($order, $component, DeliveryStatus::NeedsReview, 1, resendUnsafeWithSameReference: true);
 
-        $this->assertTrue($order->resendUnsafeToOverride());
+        $this->assertTrue(ResendSafety::needsOverride($order));
     }
 
     public function test_resend_unsafe_to_override_false_for_a_combo_order_with_a_needs_review_leg_not_flagged_unsafe(): void
@@ -314,12 +317,12 @@ class OrderTest extends TestCase
         $component = $this->componentPackage();
         $order = $this->makeOrder(['delivery_status' => DeliveryStatus::NeedsReview->value]);
         // A NeedsReview leg reached via an unexpected exception
-        // (OrderFulfillmentService::attemptLeg()'s catch block) never
+        // (attemptLeg()'s catch block) never
         // sets the flag — genuinely worth retrying, not confirmed
         // futile.
         $this->leg($order, $component, DeliveryStatus::NeedsReview, 1, resendUnsafeWithSameReference: null);
 
-        $this->assertFalse($order->resendUnsafeToOverride());
+        $this->assertFalse(ResendSafety::needsOverride($order));
     }
 
     /**
@@ -335,12 +338,12 @@ class OrderTest extends TestCase
         $this->leg($order, $componentA, DeliveryStatus::Delivered, 1);
         $this->leg($order, $componentB, DeliveryStatus::NeedsReview, 2, resendUnsafeWithSameReference: true);
 
-        $this->assertTrue($order->resendUnsafeToOverride());
+        $this->assertTrue(ResendSafety::needsOverride($order));
     }
 
     /**
-     * ADR-111 addendum (2026-09-22) — `effectiveCostPriceSen()`/
-     * `costBasis()` reverse-engineer which cost figure actually produced
+     * ADR-111 addendum (2026-09-22) — `OrderCost::sen()`/
+     * `basis()` reverse-engineer which cost figure actually produced
      * the stored `platform_profit`, rather than trusting whether
      * `real_cost_price_sen` merely happens to be non-null (the
      * reconciliation feature flag can be off at capture time — decision
@@ -357,8 +360,8 @@ class OrderTest extends TestCase
             'real_cost_price_sen' => 850,
         ]);
 
-        $this->assertSame('estimated', $order->costBasis());
-        $this->assertSame(900, $order->effectiveCostPriceSen());
+        $this->assertSame('estimated', OrderCost::basis($order));
+        $this->assertSame(900, OrderCost::sen($order));
     }
 
     /** The mirror case — platform_profit genuinely was derived from the real cost. */
@@ -371,8 +374,8 @@ class OrderTest extends TestCase
             'platform_profit' => 150,
         ]);
 
-        $this->assertSame('real', $order->costBasis());
-        $this->assertSame(850, $order->effectiveCostPriceSen());
+        $this->assertSame('real', OrderCost::basis($order));
+        $this->assertSame(850, OrderCost::sen($order));
     }
 
     /** No real cost ever captured (order not yet delivered, or FX was unavailable) — falls back to the catalog figure. */
@@ -380,8 +383,8 @@ class OrderTest extends TestCase
     {
         $order = $this->makeOrder(['cost_price' => 900, 'real_cost_price_sen' => null]);
 
-        $this->assertSame('estimated', $order->costBasis());
-        $this->assertSame(900, $order->effectiveCostPriceSen());
+        $this->assertSame('estimated', OrderCost::basis($order));
+        $this->assertSame(900, OrderCost::sen($order));
     }
 
     /** Combo, every leg's real cost known and actually used — 'real', not 'mixed'. */
@@ -401,8 +404,8 @@ class OrderTest extends TestCase
             'selling_price_sen' => $b->standard_selling_price, 'real_cost_price_sen' => 500,
         ]);
 
-        $this->assertSame('real', $order->fresh()->costBasis());
-        $this->assertSame(1200, $order->fresh()->effectiveCostPriceSen());
+        $this->assertSame('real', OrderCost::basis($order->fresh()));
+        $this->assertSame(1200, OrderCost::sen($order->fresh()));
     }
 
     /** Combo, one leg's real cost was genuinely unavailable — falls back to that leg's catalog cost, basis 'mixed'. */
@@ -422,9 +425,9 @@ class OrderTest extends TestCase
             'selling_price_sen' => $b->standard_selling_price, 'real_cost_price_sen' => null,
         ]);
 
-        $this->assertSame('mixed', $order->fresh()->costBasis());
+        $this->assertSame('mixed', OrderCost::basis($order->fresh()));
         // 700 (real) + 500 (catalog fallback) = 1200.
-        $this->assertSame(1200, $order->fresh()->effectiveCostPriceSen());
+        $this->assertSame(1200, OrderCost::sen($order->fresh()));
     }
 
     /**
@@ -444,8 +447,8 @@ class OrderTest extends TestCase
             ]);
         }
 
-        $this->assertSame('estimated', $order->fresh()->costBasis());
-        $this->assertSame(1000, $order->fresh()->effectiveCostPriceSen());
+        $this->assertSame('estimated', OrderCost::basis($order->fresh()));
+        $this->assertSame(1000, OrderCost::sen($order->fresh()));
     }
 
     /** Combo, real-cost-reconciliation flag was off at delivery — stored profit used the catalog total, basis 'estimated'. */
@@ -466,8 +469,8 @@ class OrderTest extends TestCase
         ]);
 
         // 1500 - (500 + 500 catalog) - 0 = 500 — matches the catalog total, not the real total (1200).
-        $this->assertSame('estimated', $order->fresh()->costBasis());
-        $this->assertSame(1000, $order->fresh()->effectiveCostPriceSen());
+        $this->assertSame('estimated', OrderCost::basis($order->fresh()));
+        $this->assertSame(1000, OrderCost::sen($order->fresh()));
     }
 
     /** A delivered combo with two estimated legs, costed 500 + 500 at delivery (profit 1500 - 1000 - 0). */
@@ -488,8 +491,8 @@ class OrderTest extends TestCase
         [$order, $a] = $this->deliveredEstimatedCombo();
         $a->update(['cost_price' => 650]);
 
-        $this->assertSame('estimated', $order->fresh()->costBasis());
-        $this->assertSame(1000, $order->fresh()->effectiveCostPriceSen());
+        $this->assertSame('estimated', OrderCost::basis($order->fresh()));
+        $this->assertSame(1000, OrderCost::sen($order->fresh()));
     }
 
     /** The profit was set from the catalog at delivery (ADR-107), not the checkout snapshot. */
@@ -498,7 +501,7 @@ class OrderTest extends TestCase
         // Leg A cost 550 at delivery (500 now), so profit = 1500 - 1050 - 100.
         [$order] = $this->deliveredEstimatedCombo(['cost_price' => 900, 'affiliate_profit' => 100, 'platform_profit' => 350]);
 
-        $this->assertSame(1050, $order->fresh()->effectiveCostPriceSen());
+        $this->assertSame(1050, OrderCost::sen($order->fresh()));
     }
 
     /** Not realised yet: its profit is still the checkout estimate, so the delivered legs' catalog cost stays. */
@@ -507,7 +510,7 @@ class OrderTest extends TestCase
         [$order, $a] = $this->deliveredEstimatedCombo(['delivery_status' => DeliveryStatus::Processing->value]);
         $a->update(['cost_price' => 650]);
 
-        $this->assertSame(1150, $order->fresh()->effectiveCostPriceSen());
+        $this->assertSame(1150, OrderCost::sen($order->fresh()));
     }
 
     public function test_residual_profit_is_what_is_left_after_cost_and_the_affiliate(): void

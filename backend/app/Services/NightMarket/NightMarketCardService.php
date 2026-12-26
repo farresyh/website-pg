@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Log;
  * and call sites: reserved in `CheckoutService::reserveAll` (under the
  * Order lock), given back in `OrderPaymentOutcomeService::applyFailed` and,
  * on a full failure only, in `OrderSettlementService::settle`; made
- * permanent in `OrderFulfillmentService::commitInstruments`. Shaped like
+ * permanent in `DeliveryBooking::book()`. Shaped like
  * `CampaignService`'s reserve / commit / restore. Every method is a no-op
  * for an order that used no card, and idempotent per order.
  */

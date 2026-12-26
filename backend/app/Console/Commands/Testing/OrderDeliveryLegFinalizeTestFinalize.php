@@ -3,16 +3,9 @@
 namespace App\Console\Commands\Testing;
 
 use App\Models\OrderDeliveryLeg;
-use App\Services\Accounting\SupplierFundingService;
-use App\Services\Currency\LandedCostRate;
 use App\Services\Fulfillment\OrderFulfillmentService;
-use App\Services\Ledger\LedgerService;
 use App\Services\Order\InvalidOrderTransitionException;
-use App\Services\Order\OrderStatusService;
-use App\Services\Order\ReferenceNumberService;
-use App\Services\Supplier\SupplierAdapterFactory;
 use App\Services\Supplier\SupplierOutcome;
-use App\Services\Voucher\VoucherService;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -38,15 +31,7 @@ class OrderDeliveryLegFinalizeTestFinalize extends Command
         $leg = OrderDeliveryLeg::query()->findOrFail((int) $this->argument('legId'));
         $resultFile = $this->argument('resultFile');
 
-        $service = new OrderFulfillmentService(
-            new OrderStatusService,
-            new ReferenceNumberService,
-            app(SupplierAdapterFactory::class),
-            new LedgerService,
-            app(VoucherService::class),
-            app(SupplierFundingService::class),
-            app(LandedCostRate::class),
-        );
+        $service = app(OrderFulfillmentService::class);
 
         try {
             $this->argument('outcome') === 'success'

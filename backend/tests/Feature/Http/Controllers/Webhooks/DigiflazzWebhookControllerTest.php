@@ -178,7 +178,7 @@ class DigiflazzWebhookControllerTest extends TestCase
 
         $this->assertSame(DeliveryStatus::Failed, $order->fresh()->delivery_status);
         // The evidence carries the standard keys every reader shows (admin
-        // "Latest supplier result", Order::deliveryRetryUnsafeWithSameReference),
+        // "Latest supplier result", ResendSafety::unsafeWithSameReference()),
         // and keeps the raw payload too.
         $this->assertSame('44', $order->fresh()->supplier_response['error_code']);
         $this->assertSame('Saldo tidak cukup', $order->fresh()->supplier_response['error_message']);

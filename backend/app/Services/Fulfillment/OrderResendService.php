@@ -158,7 +158,7 @@ final class OrderResendService
             // Decision 13: against the cost assigned before this attempt.
             'price_diff_sen' => $result->cost_price - $costBefore,
             // 2026-09-15 bugfix: a still-Pending async result self-corrects
-            // later via OrderFulfillmentService::resolvePendingResendAttempt().
+            // later via DeliveryAttempts::closeOrder().
             'outcome' => match ($result->delivery_status) {
                 DeliveryStatus::Delivered => 'success',
                 DeliveryStatus::Pending => 'pending',
@@ -211,8 +211,8 @@ final class OrderResendService
         }
 
         // ADR-102 2026-11-05 addendum: a resend from NeedsReview reuses the stored reference.
-        if ($order->delivery_status === DeliveryStatus::NeedsReview && ! $order->sameReferenceWithinWindow()) {
-            return ['delivery_status', Order::PAST_WINDOW_MESSAGE];
+        if ($order->delivery_status === DeliveryStatus::NeedsReview && ! ResendSafety::sameReferenceWithinWindow($order)) {
+            return ['delivery_status', ResendSafety::PAST_WINDOW_MESSAGE];
         }
 
         if ($targetPackage->game_id !== $order->game_id) {
@@ -237,8 +237,8 @@ final class OrderResendService
         }
 
         // ADR-102 2026-10-05 addendum, decision 8.
-        if ($order->blocksPackageSwapTo($targetPackage)) {
-            return ['package_id', Order::PACKAGE_SWAP_BLOCKED_MESSAGE];
+        if (ResendSafety::blocksPackageSwapTo($order, $targetPackage)) {
+            return ['package_id', ResendSafety::PACKAGE_SWAP_BLOCKED_MESSAGE];
         }
 
         return null;

@@ -15,8 +15,10 @@ use RecursiveIteratorIterator;
 class SupplierOrderCallSitesTest extends TestCase
 {
     private const ALLOWED = [
-        // fulfill() (plain order) and attemptLeg() (combo leg), registered in phase 1 / claimLeg().
-        'Services/Fulfillment/OrderFulfillmentService.php' => 2,
+        // A plain order, registered in phase 1 of fulfill().
+        'Services/Fulfillment/OrderFulfillmentService.php' => 1,
+        // A combo leg, registered in claimLeg().
+        'Services/Fulfillment/ComboFulfillment.php' => 1,
         // Wraps the adapter the two calls above resolve.
         'Services/Supplier/CircuitBreakingSupplierAdapter.php' => 1,
         // DEVTEST- references with no order: never registered, answered 404.
