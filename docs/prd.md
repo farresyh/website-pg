@@ -1442,7 +1442,7 @@ before building.
      - [x] 4 released on its own, after 4.3
      - [x] 5.1 money core: `OrderFulfillmentService`, with what a delivery books (`DeliveryBooking`), its history (`DeliveryAttempts`) and late supplier answers (`LateSupplierResults`) each in their own class
      - [x] 5.2 money core: the combo (`ComboFulfillment`) in its own class
-     - [ ] 5.3 money core: `OrderController`
+     - [x] 5.3 money core: `OrderController`, with the list's filters (`AdminOrderFilters`) and the detail (`AdminOrderDetail`) in their own classes
      - [ ] 5.4 money core: `Order`, its cost and compensation groups
      - [x] 5 `CheckoutController` skipped, it is already under the cap (ADR-157 2026-12-26 third addendum)
      - [ ] 5 released, apart from other work, when the founder asks
