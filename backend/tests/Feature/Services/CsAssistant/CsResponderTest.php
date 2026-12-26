@@ -491,10 +491,11 @@ class CsResponderTest extends TestCase
         $this->assertTrue(app(CsHandovers::class)->giveBack($handover));
 
         $this->travelTo('2026-11-05 04:11:00');
-        $this->answer();
+        $fake = $this->answer();
         $draft = $this->respond($this->msg(CsMessage::SENDER_CUSTOMER, 'boleh bayar guna fpx?', '2026-11-05 04:10:30'));
 
         $this->assertSame("hello?\nboleh bayar guna fpx?", $draft->question);
+        $this->assertStringContainsString("Customer: nak cakap dengan orang\nTeam: (dealt with the request above", $fake->requests[0]->messages[0]['text']);
         $this->assertNotNull($draft->customer_notification_id);
         $this->assertSame(1, CsHandover::query()->count());
     }

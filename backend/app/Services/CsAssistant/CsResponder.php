@@ -83,7 +83,7 @@ final class CsResponder
             return null;
         }
 
-        $recent = CsChatContext::recent($chat, $answers, $burst->first());
+        $recent = CsChatContext::recent($chat, $answers, $burst->first(), CsHandover::query()->where('chat_hash', $last->chat_hash)->whereNotNull('returned_at')->pluck('returned_at'));
         // "Dah sejam ni" is about the order named a moment ago.
         $orderNumbers = $burst->flatMap(fn (CsMessage $m) => $m->order_numbers ?? [])->unique()->values()->all() ?: $recent['order_numbers'];
         $burstData = [

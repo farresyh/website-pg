@@ -12,6 +12,7 @@ use App\Services\Affiliate\AffiliateStatus;
 use App\Services\Order\PaymentStatus;
 use App\Services\Region\Region;
 use App\Support\BrandIdentity;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
 /**
@@ -93,16 +94,20 @@ final class CsChatContext
             : $regions->contains(fn (Region|string|null $region) => ($region instanceof Region ? $region : Region::tryFrom((string) $region)) !== Region::MY);
     }
 
+    private const GIVEN_BACK = 'Team: (dealt with the request above and gave this chat back to you)';
+
     /**
      * Decision 7: the last two hours of the chat before this burst, for the
      * model: the customer, the assistant (its answers are on the draft rows,
-     * not in `cs_messages`) and staff.
+     * not in `cs_messages`) and staff. A chat staff gave back says so: without
+     * that line the model hands "nak cakap dengan orang" over again (2026-12-27 addendum).
      *
      * @param  Collection<int, CsMessage>  $chat  oldest first
      * @param  Collection<int, CsBotDraft>  $answers  the assistant's answered drafts in this chat
+     * @param  Collection<int, CarbonInterface>  $givenBackAt  when staff gave this chat back
      * @return array{lines: list<string>, order_numbers: list<string>, answered: bool}
      */
-    public static function recent(Collection $chat, Collection $answers, CsMessage $first): array
+    public static function recent(Collection $chat, Collection $answers, CsMessage $first, Collection $givenBackAt): array
     {
         $since = $first->sent_at->copy()->subMinutes(CsConversation::GAP_MINUTES);
         $messages = $chat->filter(fn (CsMessage $m) => $m->sent_at->gte($since) && ($m->sent_at->lt($first->sent_at) || ($m->sent_at->eq($first->sent_at) && $m->id < $first->id)));
@@ -112,6 +117,9 @@ final class CsChatContext
             ->filter(fn (CsMessage $m) => $m->sender !== CsMessage::SENDER_SYSTEM)
             ->map(fn (CsMessage $m) => ['at' => $m->sent_at, 'line' => ($m->sender === CsMessage::SENDER_STAFF ? 'Team: ' : 'Customer: ').($m->body ?? "[{$m->type}]")])
             ->concat($answers->map(fn (CsBotDraft $d) => ['at' => $d->created_at, 'line' => 'You: '.CsTextRedactor::redact((string) $d->reply)]))
+            ->whenNotEmpty(fn (Collection $lines) => $lines->concat($givenBackAt
+                ->filter(fn (CarbonInterface $at) => $at->gte($since))
+                ->map(fn (CarbonInterface $at) => ['at' => $at, 'line' => self::GIVEN_BACK])))
             ->sortBy(fn (array $l) => $l['at']->getTimestamp())
             ->pluck('line')->values()->all();
 

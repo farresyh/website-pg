@@ -5536,7 +5536,7 @@ Model test run 4, the first with the credit back and 55 approved entries: no err
 
 Asked by the founder after the first real handover. Design: ADR-136 2026-12-27 addendum. A button in Admin → CS Knowledge → Handovers (with a new "With staff" list), and `.bot 12`, `.senarai` and `.bantu` in the CS Staff group. One nullable column, `cs_handovers.returned_at`.
 
-**Found while building.** A handed-over question stayed open in the conversation, so a chat given back within two hours would have been handed over again by the same old words. A test covers it, and fails without the fix.
+**Found while building.** A handed-over question stayed open in the conversation, so a chat given back within two hours would have been handed over again by the same old words. A test covers it, and fails without the fix. The real Haiku, asked in memory with nothing sent or stored, then showed the same fault through the chat history; one line there fixes it (ADR-136 2026-12-27 addendum, 4).
 
 **Checked.** The handover tests on sqlite and on real MySQL, the existing two-worker test, phpstan, and the Admin screen in a browser against made-up data.
 
