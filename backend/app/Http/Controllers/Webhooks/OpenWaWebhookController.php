@@ -6,8 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\CustomerNotification;
 use App\Models\WhatsAppGroup;
 use App\Services\CsAssistant\CsMessageRecorder;
-use App\Services\CsAssistant\Shadow\CsShadowDrafter;
+use App\Services\CsAssistant\CsResponder;
 use App\Services\Notification\CustomerWhatsAppInboundService;
+use App\Services\Notification\WhatsAppRecipient;
 use App\Services\OpenWa\OpenWaSessionStatus;
 use App\Services\Reseller\Bot\ResellerBotService;
 use App\Services\Supplier\Bot\SupplierBotService;
@@ -48,18 +49,19 @@ class OpenWaWebhookController extends Controller
         private readonly OpenWaSessionStatus $sessionStatus,
         private readonly CustomerWhatsAppInboundService $customerInbound,
         private readonly CsMessageRecorder $csMessages,
-        private readonly CsShadowDrafter $csShadow,
+        private readonly CsResponder $csResponder,
     ) {}
 
     /** @param  array<string, mixed>  $data */
     private function csInbound(array $data): void
     {
-        $this->customerInbound->handle($data);
+        $answered = $this->customerInbound->handle($data);
         $message = $this->csMessages->recordInbound($data);
 
         // ADR-136 decision 33: the assistant's one entry point, after ADR-116's own work.
         if ($message !== null) {
-            $this->csShadow->onCustomerMessage($message);
+            $name = $data['contact']['pushName'] ?? null;
+            $this->csResponder->onCustomerMessage($message, WhatsAppRecipient::ofSender($data), is_string($name) ? $name : null, $answered);
         }
     }
 
@@ -179,6 +181,11 @@ class OpenWaWebhookController extends Controller
         if ($group?->owner_type === WhatsAppGroup::OWNER_SUPPLIER && $group->supplier !== null) {
             $this->supplierBot->handle($group->supplier, $groupId, $text, $this->sender($data), $messageId);
 
+            return;
+        }
+
+        // ADR-136: the support team's group only receives posts; its chat is not a command.
+        if ($group?->owner_type === WhatsAppGroup::OWNER_CS_STAFF) {
             return;
         }
 

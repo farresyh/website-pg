@@ -4,6 +4,7 @@ namespace App\Services\CsAssistant;
 
 use App\Jobs\ClassifyCsOutgoingMessageJob;
 use App\Models\CsMessage;
+use App\Services\CsAssistant\Handover\CsHandovers;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -17,6 +18,8 @@ final class CsMessageRecorder
 {
     /** Seconds before an outgoing message is classified: the webhook can beat our send's response. */
     public const CLASSIFY_DELAY_SECONDS = 10;
+
+    public function __construct(private readonly CsHandovers $handovers) {}
 
     /**
      * @param  array<string, mixed>  $data  OpenWA `message.received` data
@@ -52,6 +55,12 @@ final class CsMessageRecorder
     public function recordOutbound(string $chatId, string $id, string $type, ?string $body, CarbonInterface $at, string $sender, ?int $notificationId, string $source): void
     {
         $this->store($chatId, $id, 'out', $sender, $type, $body, $at, $notificationId, $source);
+
+        // Staff take a handed-over chat by replying in it (2026-12-26 addendum, 8). Outside the
+        // store: a redelivered event must still close it if the first run died in between.
+        if ($sender === CsMessage::SENDER_STAFF) {
+            $this->handovers->staffReplied(self::chatHash($chatId), $at);
+        }
     }
 
     /** @param  array<string, mixed>  $row  one message from OpenWA's `GET /messages` */

@@ -5419,7 +5419,8 @@ PR #1235 (merge `452874d1`), asked for by the founder: steps 5.1 to 5.4b (#1230 
 
 - **After the deploy:** health ok, storefront ok, Horizon running the new code, 228 failed jobs (unchanged, the latest from 2026-12-19), no new error logged.
 - **First real order on the new code:** PG-XUPDDZBBJ1W9 (single package, CHIP), paid 08:54:04 UTC and delivered 24 s later. Booked right: price RM32.02 less real cost RM27.84 is RM4.18, one platform profit row of RM4.18 and one affiliate row of RM0.00.
-- **Combo:** none had come in yet when this was written (09:02 UTC); its proof so far is the tests and the old-against-new comparison of step 5.2.
+- **Two more single orders** the same hour, one on an affiliate brand (RM5.40 split RM2.99 platform, RM2.41 affiliate), booked right.
+- **First combo:** PG-OLKAAK5MU8RK, two legs, paid 09:20 UTC, both delivered 09:36. Booked right: price RM85.15 less real cost 2 × RM37.18 is RM10.79, split RM5.97 platform and RM4.82 affiliate.
 - **To undo one step:** revert its PR's merge commit, the newest first.
 
 ## 2026-12-26 — The last ringgit look in accounting and Reports (item 237, step 1.4b)
@@ -5441,3 +5442,47 @@ Asked by the founder after the refactor. Read: the PRD, the ADR index, the secur
 - **Refreshed from production:** the order snapshot, members, resellers, campaigns, payment counts, the optimizer runs, failovers.
 - **Found, for the founder:** three HitPay payouts for the Singapore orders (RM3.23, RM3.24, RM5.34, created 2026-12-21 to 24) still read `request_pending`. FixFast, the reseller login given to CHIP for its review, was switched off as dormant on 2026-12-25.
 - Nine items closed before 2026-11-26 moved to the archive.
+
+## 2026-12-26 — Release: the last ringgit look, reseller sign-up copy; item 237 closed
+
+PR #1239 (merge `733cdd89`), asked for by the founder: #1236 (step 1.4b), #1238 (the API docs and price list describe self-serve sign-up) and #1237 (docs audit). No migration.
+
+- **Live and checked:** `docs.pekangame.space` and `pekangame.com/price-list` show the new text; the four frontends are deployed; backend live by 10:00 UTC, health ok, Horizon running, 228 failed jobs (unchanged).
+- Not looked at: the two changed ringgit spots on the live admin, which need the founder's login. They rest on the 20.8 million old-against-new comparisons in the 1.4b entry.
+- **Item 237 is closed.** Every step is live. Joki's form was not checked live because joki is off.
+
+## 2026-12-26 — CS assistant: Live decided, the knowledge book reviewed, the handover built (item 158, PR 1 of 3)
+
+**Found.** Every draft since 2026-12-01 failed (411): Anthropic answers "credit balance is too low", and nothing alerted anyone. Of the spend before that, 89% was grading and writing suggestions, 11% the answers.
+
+**Decided with the founder** (ADR-136 2026-12-26 addendum): Live in every category without the gate; Haiku 5.5 for answers only; Claude Code reviews the suggestions; staff take a chat by replying in it.
+
+**Production knowledge, approved by the founder.** All 204 waiting suggestions reviewed: 189 rejected, 9 merged, 6 approved. Ten entries corrected (E5, E10, E12, E16 to E22: staff hours 11:00 to 02:00, self-serve reseller sign-up) and seven added (E68 to E74, with resellers outside Malaysia and where to find the order number). 55 approved entries, all passing the text check; nothing pending; the mode is still Shadow. A copy of the rows from before is kept off the repo.
+
+**Built (`feature/cs-handover`).** `CsHandovers`, `CsStaffHours`, `cs:follow-up-handovers` (every 5 minutes), the CS Staff group as a third owner in `WhatsAppGroupService`, the Handovers tab and its settings. The admin order search also matches player ID and the full phone. Customers see no change: nothing opens a handover until PR 2.
+
+**Bugs fixed on the way.**
+- CS Knowledge → "All suggestions" answered 500 whenever an approved suggestion was in the list: the entry text check was run on a suggestion. In production until this is released.
+- A send with no order (a STOP answer) hid the chat's brand.
+
+**Verified.** Backend suite, phpstan, admin `tsc`, lint, tests and build; four processes on real MySQL opened one handover and told the customer and the group once. In a browser on a throwaway database: the waiting list, linking a group, saving the settings. Not proven: a real post into a real WhatsApp group.
+
+## 2026-12-26 — CS assistant: Live sending (item 158, PR 2 of 3)
+
+**Built (`feature/cs-live-sending`).** The Shadow drafter became `CsResponder`, one pipeline for Shadow and Live; ADR-136's PR 2 build notes hold the decisions. Settings gain Live, a switch per topic and the text for a picture without words. The mode is unchanged by the release: Shadow until the founder switches it.
+
+**Found by the stress test, before any customer could meet it.**
+- The send job re-checks a message only on its first attempt; the assistant's answer is now checked on every attempt.
+- The text check would have blocked every reseller answer to a customer whose store is unknown.
+- A question the assistant had answered was asked again with the next message.
+- An expired answer, a dead job or a stopped queue would have left the customer with nothing.
+
+**Read on production (read-only).** 320 chats wrote in the last 30 days; 21 of them started with a staff message and stay outside the assistant (decision 16). Customers sent 372 pictures and 7 voice notes since September.
+
+**Verified.** New tests, the backend suite, phpstan, admin `tsc` and lint; four processes on real MySQL answer one message once. No real model was asked (no credit) and no real message was sent.
+
+## 2026-12-26 — CS assistant: failure alert, the Answers page, paid grading removed (item 158, PR 3 of 3)
+
+**Built (`feature/cs-live-watch`).** `CsAlerts` (three failures in a row, or the daily cap: one email, one group post in Live, a Dashboard item until an answer works). The Answers tab replaces Shadow: what the customer got, the knowledge used, and a "wrong" mark, with counts per topic. ADR-136's PR 3 build notes hold the decisions.
+
+**Removed.** The nightly judge, the AI suggestion writer, the Live gate, their settings, jobs and screens, and the finished `cs:reclassify-outgoing` repair. Their columns stay until the old rows have aged out.

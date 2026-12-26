@@ -4,6 +4,7 @@ namespace Tests\Feature\Services\Dashboard;
 
 use App\Models\AdminUser;
 use App\Models\BackupRun;
+use App\Models\CsAssistantSettings;
 use App\Models\LedgerEntry;
 use App\Models\Order;
 use App\Models\PaymentMethod;
@@ -334,6 +335,13 @@ class DashboardServiceTest extends TestCase
         return collect($this->dashboard->health()['attention']['items'])
             ->keyBy(fn (array $item) => $item['key'].($item['subject'] ? ':'.$item['subject'] : ''))
             ->all();
+    }
+
+    public function test_attention_says_when_the_support_assistant_cannot_answer(): void
+    {
+        CsAssistantSettings::current()->update(['failing_since' => now()]);
+
+        $this->assertSame('amber', $this->attentionItems()['support_assistant_failing']['level']);
     }
 
     public function test_attention_is_empty_when_all_is_well(): void

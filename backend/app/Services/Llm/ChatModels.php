@@ -13,10 +13,10 @@ class ChatModels
     /** @var array<string, ChatModel> */
     private array $fakes = [];
 
-    /** @return list<string> the model test's candidates (decision 28) */
+    /** @return list<string> every configured model; a model test asks each (decision 28) */
     public function ids(): array
     {
-        return array_keys(array_filter((array) config('services.cs_assistant.models'), fn (array $m) => $m['candidate'] ?? true));
+        return array_keys((array) config('services.cs_assistant.models'));
     }
 
     public function has(string $id): bool
@@ -47,14 +47,14 @@ class ChatModels
         };
     }
 
-    /** Every provider the given models (default: the test candidates) need has its key set. */
+    /** Every provider the given models (default: all) need has its key set. */
     public function configured(?array $ids = null): bool
     {
         return $this->missingKeys($ids) === [];
     }
 
     /**
-     * @param  list<string>|null  $ids  default: the test candidates
+     * @param  list<string>|null  $ids  default: all
      * @return list<string> the env names of the keys still unset
      */
     public function missingKeys(?array $ids = null): array

@@ -54,3 +54,12 @@ test("clips waiting for review open the PekanClip review queue (ADR-148)", () =>
   });
   assert.equal(describeAttention({ key: "clips_to_review", level: "amber", count: 1, subject: null }).text, "1 clip to review");
 });
+
+test("a support assistant that cannot answer opens CS Knowledge (ADR-136)", () => {
+  assert.deepEqual(describeAttention({ key: "support_assistant_failing", level: "amber", count: 1, subject: null }), {
+    badge: "Support assistant",
+    tone: "warning",
+    text: "Cannot answer customers",
+    href: "/admin/cs-knowledge",
+  });
+});

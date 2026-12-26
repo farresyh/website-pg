@@ -4,6 +4,7 @@ namespace App\Services\Dashboard;
 
 use App\Models\BackupRun;
 use App\Models\Clip;
+use App\Models\CsAssistantSettings;
 use App\Models\LedgerEntry;
 use App\Models\Order;
 use App\Models\PaymentMethod;
@@ -307,6 +308,8 @@ final class DashboardService
             'clips_to_review' => Clip::query()->awaitingReview()->count(),
             'whatsapp_links_pending' => WhatsAppPendingLink::query()->count(),
             'backup_failed' => (int) $backupFailed,
+            // ADR-136 2026-12-26 addendum, 14: customers still reach staff, so amber, and /api/health stays green.
+            'support_assistant_failing' => (int) (CsAssistantSettings::current()->failing_since !== null),
             'customer_whatsapp_disconnected' => (int) ($openWaCsSession !== null && $openWaCsSession['status'] !== 'connected'),
             // ADR-022 2026-12-04 addendum, decision 25: the count the daily email lists.
             // ponytail: reads every settled ref per gateway on each load; cache it if the dashboard slows.

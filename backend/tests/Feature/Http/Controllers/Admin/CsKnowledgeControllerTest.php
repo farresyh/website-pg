@@ -73,6 +73,14 @@ class CsKnowledgeControllerTest extends TestCase
         $this->postJson('/api/cs-knowledge/entries', $this->entryPayload())->assertForbidden();
     }
 
+    public function test_the_full_list_loads_with_an_approved_suggestion_in_it(): void
+    {
+        $this->superAdmin();
+        $this->suggestion(['status' => CsKnowledgeSuggestion::STATUS_APPROVED]);
+
+        $this->getJson('/api/cs-knowledge/suggestions')->assertOk()->assertJsonCount(1, 'data');
+    }
+
     public function test_the_suggestion_list_filters_by_status_counts_each_and_hides_the_chat_hash(): void
     {
         $this->superAdmin();

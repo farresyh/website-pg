@@ -2,6 +2,7 @@
 
 namespace App\Services\CsAssistant;
 
+use App\Models\CsBotDraft;
 use App\Models\CsIgnoredChat;
 use App\Models\CsKnowledgeSuggestion;
 use App\Models\CsMessage;
@@ -49,7 +50,7 @@ final class CsKnowledgeSuggester
                 continue;
             }
 
-            foreach (CsConversation::turns($messages) as $turn) {
+            foreach (CsConversation::turns($messages, CsBotDraft::query()->where('chat_hash', $chat)->answered()->pluck('last_message_id')->all()) as $turn) {
                 if (collect($turn['answer'])->contains(fn (CsMessage $m) => filled($m->body))) {
                     $added += $this->store($chat, $turn['question'], $turn['answer'], $messages) ? 1 : 0;
                 }

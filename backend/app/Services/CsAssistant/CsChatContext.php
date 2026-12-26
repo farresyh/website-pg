@@ -4,18 +4,20 @@ namespace App\Services\CsAssistant;
 
 use App\Models\Affiliate;
 use App\Models\CsAssistantSettings;
+use App\Models\CsBotDraft;
 use App\Models\CsMessage;
 use App\Models\CustomerNotification;
 use App\Models\Order;
 use App\Services\Affiliate\AffiliateStatus;
 use App\Services\Order\PaymentStatus;
+use App\Services\Region\Region;
 use App\Support\BrandIdentity;
 use Illuminate\Support\Collection;
 
 /**
  * What Laravel knows about a CS chat, looked up from the database and never
  * from the message text (decisions 9 and 13): the brand, and the facts of the
- * order the customer named. Shared by the nightly suggester and Shadow.
+ * order the customer named. Shared by the nightly suggester and the responder.
  */
 final class CsChatContext
 {
@@ -38,13 +40,14 @@ final class CsChatContext
             }
         }
 
-        $send = $chat->filter(fn (CsMessage $m) => $m->customer_notification_id !== null && $m->sent_at->lte($first->sent_at))->last()
-            ?? $chat->firstWhere('customer_notification_id', '!=', null);
+        // Only a send about an order says which brand; a STOP reply or a handover text does not.
+        $orders = CustomerNotification::query()->whereKey($chat->pluck('customer_notification_id')->filter()->unique()->values())
+            ->whereNotNull('order_id')->pluck('order_id', 'id');
+        $sends = $chat->filter(fn (CsMessage $m) => $orders->has($m->customer_notification_id));
+        $send = $sends->filter(fn (CsMessage $m) => $m->sent_at->lte($first->sent_at))->last() ?? $sends->first();
 
         if ($send !== null) {
-            return Order::query()
-                ->whereKey(CustomerNotification::query()->whereKey($send->customer_notification_id)->value('order_id'))
-                ->value('affiliate_id');
+            return Order::query()->whereKey($orders[$send->customer_notification_id])->value('affiliate_id');
         }
 
         return self::prefilledBrand($chat, $first);
@@ -71,6 +74,52 @@ final class CsChatContext
             ->values();
 
         return $ids->count() === 1 ? $ids->first() : null;
+    }
+
+    /**
+     * 2026-12-26 addendum, decision 12: the knowledge is Malaysian, so a chat
+     * about another region's order goes to staff. The order says which region;
+     * without one, the sender's own number does, and a hidden number counts
+     * as Malaysian.
+     *
+     * @param  list<string>  $orderNumbers
+     */
+    public static function isForeign(array $orderNumbers, ?string $phone): bool
+    {
+        $regions = $orderNumbers === [] ? collect() : Order::query()->whereIn('order_number', $orderNumbers)->pluck('region');
+
+        return $regions->isEmpty()
+            ? $phone !== null && ! str_starts_with($phone, '60')
+            : $regions->contains(fn (Region|string|null $region) => ($region instanceof Region ? $region : Region::tryFrom((string) $region)) !== Region::MY);
+    }
+
+    /**
+     * Decision 7: the last two hours of the chat before this burst, for the
+     * model: the customer, the assistant (its answers are on the draft rows,
+     * not in `cs_messages`) and staff.
+     *
+     * @param  Collection<int, CsMessage>  $chat  oldest first
+     * @param  Collection<int, CsBotDraft>  $answers  the assistant's answered drafts in this chat
+     * @return array{lines: list<string>, order_numbers: list<string>, answered: bool}
+     */
+    public static function recent(Collection $chat, Collection $answers, CsMessage $first): array
+    {
+        $since = $first->sent_at->copy()->subMinutes(CsConversation::GAP_MINUTES);
+        $messages = $chat->filter(fn (CsMessage $m) => $m->sent_at->gte($since) && ($m->sent_at->lt($first->sent_at) || ($m->sent_at->eq($first->sent_at) && $m->id < $first->id)));
+        $answers = $answers->filter(fn (CsBotDraft $d) => $d->created_at->gte($since));
+
+        $lines = $messages
+            ->filter(fn (CsMessage $m) => $m->sender !== CsMessage::SENDER_SYSTEM)
+            ->map(fn (CsMessage $m) => ['at' => $m->sent_at, 'line' => ($m->sender === CsMessage::SENDER_STAFF ? 'Team: ' : 'Customer: ').($m->body ?? "[{$m->type}]")])
+            ->concat($answers->map(fn (CsBotDraft $d) => ['at' => $d->created_at, 'line' => 'You: '.CsTextRedactor::redact((string) $d->reply)]))
+            ->sortBy(fn (array $l) => $l['at']->getTimestamp())
+            ->pluck('line')->values()->all();
+
+        return [
+            'lines' => $lines,
+            'order_numbers' => $messages->where('sender', CsMessage::SENDER_CUSTOMER)->flatMap(fn (CsMessage $m) => $m->order_numbers ?? [])->unique()->values()->all(),
+            'answered' => $answers->isNotEmpty(),
+        ];
     }
 
     /**

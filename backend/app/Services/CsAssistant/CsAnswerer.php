@@ -13,13 +13,16 @@ use App\Support\BrandIdentity;
  * to one customer burst. Laravel decides what only code may decide (who the
  * brand is, what the order's state means, whether the reply leaks anything);
  * the model only writes from approved knowledge, or hands over. Nothing is
- * sent from here: PR 3a uses it for the model test, PR 3b for Shadow.
+ * sent from here: CsResponder acts on the answer, the model test only reads it.
  */
 final class CsAnswerer
 {
     private const MAX_CALLS = 4;
 
     public const HANDOVER_REASONS = ['order_failed', 'not_received', 'late', 'no_knowledge', 'wants_human', 'other', 'guard', 'model_error'];
+
+    /** Why code, not the model, hands a chat over (2026-12-26 addendum). */
+    public const CODE_HANDOVER_REASONS = ['foreign', 'unreadable', 'reply_cap', 'category_off', 'not_sent'];
 
     public function __construct(
         private readonly ChatModels $models,
@@ -32,16 +35,19 @@ final class CsAnswerer
      * @param  list<string>  $messages  the customer's burst, oldest first (masked here)
      * @param  ?int  $affiliateId  the chat's brand (CsChatContext::brand); null when it is unknown (2026-11-30 addendum, 3)
      * @param  array<string, mixed>|null  $orderFacts  looked up by Laravel, never by the model
+     * @param  list<string>  $recent  the chat's last two hours before this burst (CsChatContext::recent)
      * @return array{action: string, reply: ?string, handover_reason: ?string, category: ?string, entry_ids: list<int>, violations: list<string>, input_tokens: int, output_tokens: int, calls: int, error: ?string}
      */
-    public function draft(string $modelId, array $messages, ?int $affiliateId, ?array $orderFacts = null): array
+    public function draft(string $modelId, array $messages, ?int $affiliateId, ?array $orderFacts = null, array $recent = []): array
     {
         $brand = $affiliateId === null ? null : BrandIdentity::of($affiliateId);
         $situation = $orderFacts === null ? null : CsOrderSituation::of($orderFacts);
 
+        $knowledge = $this->knowledge->text($affiliateId);
+
         $request = new ChatRequest(
-            system: $this->system($brand, $affiliateId),
-            messages: [['role' => 'user', 'text' => $this->userTurn($messages, $orderFacts, $situation)]],
+            system: $this->system($brand, $knowledge),
+            messages: [['role' => 'user', 'text' => $this->userTurn($messages, $orderFacts, $situation, $recent)]],
             // An unknown brand has no storefront, so nothing to look a game up on.
             tools: $brand === null ? [] : [[
                 'name' => 'game_info',
@@ -81,11 +87,12 @@ final class CsAnswerer
                 ]);
             }
         } catch (ChatModelException $e) {
-            return $this->handover('model_error', null, [], $in, $out, $calls, $e->getMessage());
+            // A failed or late order is what staff need to read, whatever broke.
+            return $this->handover($situation->forcedHandover ?? 'model_error', null, [], $in, $out, $calls, $e->getMessage());
         }
 
-        if (! is_array($result) || ! in_array($result['action'] ?? null, ['reply', 'handover'], true)) {
-            return $this->handover('model_error', null, [], $in, $out, $calls, 'The model did not return a valid answer.');
+        if (! is_array($result) || ! in_array($result['action'] ?? null, ['reply', 'handover'], true) || ($result['action'] === 'reply' && blank($result['reply'] ?? null))) {
+            return $this->handover($situation->forcedHandover ?? 'model_error', null, [], $in, $out, $calls, 'The model did not return a valid answer.');
         }
 
         $reply = filled($result['reply'] ?? null) ? trim((string) $result['reply']) : null;
@@ -98,7 +105,7 @@ final class CsAnswerer
             $reason = $situation->forcedHandover;
         }
 
-        $violations = $reply === null ? [] : $this->check->reply($reply, $brand?->host());
+        $violations = $reply === null ? [] : $this->check->reply($reply, $brand?->host(), $knowledge);
         if ($violations !== []) {
             $action = 'handover';
             $reason = 'guard';
@@ -128,17 +135,15 @@ final class CsAnswerer
         return ['action' => 'handover', 'reply' => $reply, 'handover_reason' => $reason, 'category' => null, 'entry_ids' => [], 'violations' => $violations, 'input_tokens' => $in, 'output_tokens' => $out, 'calls' => $calls, 'error' => $error];
     }
 
-    private function system(?BrandIdentity $brand, ?int $brandId): string
+    private function system(?BrandIdentity $brand, string $knowledge): string
     {
-        $knowledge = $this->knowledge->text($brandId);
-
         $store = $brand === null
             ? 'a game top-up store (diamonds, UC and similar). The customer may have bought from one of several stores this number supports, and it is not known which'
             : "{$brand->name}, a store that sells game top-ups (diamonds, UC and similar) at {$brand->origin}";
         $team = $brand === null ? 'team support' : "team {$brand->name}";
         $self = $brand === null ? "the store's AI assistant" : "{$brand->name}'s AI assistant";
         $links = $brand === null
-            ? "You do not know which store the customer bought from: never name a store and never give a store's link. When the answer needs a store's website (prices, a game's page, how to buy), ask which store's website they bought from. Only use the application link."
+            ? "You do not know which store the customer bought from: never name a store and never give a store's link. When the answer needs a store's website (prices, a game's page, how to buy), ask which store's website they bought from. Only use the application link, or a link written in the approved knowledge."
             : "Only use links that game_info returned, the application link, or {$brand->origin}.";
         $prices = $brand === null
             ? 'For prices, ask which store they bought from; never state a price.'
@@ -151,6 +156,7 @@ final class CsAnswerer
         - Reply in the customer's language: casual Malaysian Malay if they write Malay or dialect, otherwise their language. Short, friendly, natural, like the store's own staff ("boss", "ya", "🙏" are fine). One to three short sentences. No headings, no bullet lists, no bold.
         - Read the customer's last messages first. If they end with thanks, a joke, an apology, small talk, "ok", "faham", "dah masuk", "dapat", a sticker or an emoji, the customer is not asking for help: reply with one short friendly sentence in kind, and do not ask for an order number, do not offer to check anything and do not explain delivery times.
         - Without order facts, never say what state the customer's order is in. Ask for the order number only when the customer reports a problem with an order that is still open.
+        - When "Earlier in this chat" is given, it is the same conversation: do not greet again and do not repeat what you already said. If your earlier answer did not settle it, hand over.
         - Speak as "kami" / "{$team}". Never claim to be a human. If asked whether you are a bot or AI, say truthfully that you are {$self} and that you can call the team if they want.
 
         What you may say:
@@ -177,10 +183,14 @@ final class CsAnswerer
         PROMPT;
     }
 
-    /** @param  list<string>  $messages */
-    private function userTurn(array $messages, ?array $facts, ?CsOrderSituation $situation): string
+    /**
+     * @param  list<string>  $messages
+     * @param  list<string>  $recent
+     */
+    private function userTurn(array $messages, ?array $facts, ?CsOrderSituation $situation, array $recent): string
     {
-        $text = "Customer's messages (personal details replaced with placeholders):\n"
+        $text = ($recent === [] ? '' : "Earlier in this chat (oldest first; \"You\" is you):\n".implode("\n", $recent)."\n\n")
+            ."Customer's messages (personal details replaced with placeholders):\n"
             .collect($messages)->map(fn (string $m) => '- '.CsTextRedactor::redact($m))->implode("\n");
 
         if ($facts !== null && $situation !== null) {
