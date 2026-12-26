@@ -75,13 +75,15 @@ final class CsResponder
 
         // The burst is the question of the turn this message ends (it is the chat's last, so nothing answered it yet).
         $answers = CsBotDraft::query()->where('chat_hash', $last->chat_hash)->answered()->get();
-        $turn = CsConversation::turnEndingWith($chat, $last->id, $answers->pluck('last_message_id')->all());
+        // A question staff took and gave back is theirs, not part of the next one (2026-12-27 addendum).
+        $settled = CsBotDraft::query()->where('chat_hash', $last->chat_hash)->givenBack()->pluck('last_message_id');
+        $turn = CsConversation::turnEndingWith($chat, $last->id, $answers->pluck('last_message_id')->concat($settled)->all());
         $burst = collect($turn['question'] ?? [])->reject(fn (CsMessage $m) => $answered && $m->id === $last->id)->values();
         if ($burst->isEmpty()) {
             return null;
         }
 
-        $recent = CsChatContext::recent($chat, $answers, $burst->first());
+        $recent = CsChatContext::recent($chat, $answers, $burst->first(), CsHandover::query()->where('chat_hash', $last->chat_hash)->whereNotNull('returned_at')->pluck('returned_at'));
         // "Dah sejam ni" is about the order named a moment ago.
         $orderNumbers = $burst->flatMap(fn (CsMessage $m) => $m->order_numbers ?? [])->unique()->values()->all() ?: $recent['order_numbers'];
         $burstData = [

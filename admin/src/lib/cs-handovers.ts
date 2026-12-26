@@ -6,7 +6,7 @@ import type { WhatsAppGroup } from "@/lib/whatsapp-groups";
  * handed to staff, and the CS Staff WhatsApp group told about them. Mirrors
  * `Admin\CsHandoverController`.
  */
-export type HandoverStatus = "open" | "closed";
+export type HandoverStatus = "open" | "with_staff" | "closed";
 
 export interface Handover {
   id: number;
@@ -18,7 +18,9 @@ export interface Handover {
   opened_at: string;
   reminded_at: string | null;
   closed_at: string | null;
-  closed_by: "staff" | "not_attended" | null;
+  closed_by: "staff" | "not_attended" | "returned" | null;
+  /** When staff last gave the chat back to the assistant. */
+  returned_at: string | null;
   brand: string | null;
 }
 
@@ -44,6 +46,7 @@ const BASE = "/api/cs-knowledge";
 
 export const listHandovers = (status: HandoverStatus, page: number) =>
   apiFetch<{ data: Handover[]; meta: { current_page: number; last_page: number; total: number } }>(`${BASE}/handovers?status=${status}&page=${page}`);
+export const giveBack = (id: number) => apiFetch<{ returned: boolean }>(`${BASE}/handovers/${id}/give-back`, { method: "POST" });
 export const listStaffGroups = () => apiFetch<WhatsAppGroup[]>(`${BASE}/staff-groups`);
 export const linkStaffGroup = (whatsappGroupId: string) =>
   apiFetch<WhatsAppGroup>(`${BASE}/staff-groups`, { method: "POST", body: { whatsapp_group_id: whatsappGroupId } });

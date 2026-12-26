@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\LinkWhatsAppGroupRequest;
 use App\Http\Requests\Admin\UpdateResellerStatusRequest;
 use App\Models\CsHandover;
 use App\Models\WhatsAppGroup;
+use App\Services\CsAssistant\Handover\CsHandovers;
 use App\Services\WhatsApp\WhatsAppGroupService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,29 +15,44 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * ADR-136 2026-12-26 addendum, decisions 8 and 9, super_admin only: the chats
- * handed to staff (read only; staff close one by replying to the customer)
- * and the CS Staff WhatsApp group.
+ * handed to staff (staff take one by replying to the customer, and may give it
+ * back here) and the CS Staff WhatsApp group.
  */
 class CsHandoverController extends Controller
 {
-    public function __construct(private readonly WhatsAppGroupService $groups) {}
+    public function __construct(
+        private readonly WhatsAppGroupService $groups,
+        private readonly CsHandovers $handovers,
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
-        $request->validate(['status' => ['nullable', 'in:open,closed'], 'page' => ['nullable', 'integer', 'min:1']]);
+        $request->validate(['status' => ['nullable', 'in:open,with_staff,closed'], 'page' => ['nullable', 'integer', 'min:1']]);
 
-        $page = CsHandover::query()
-            ->with('affiliate:id,business_name')
+        $query = match ($request->query('status')) {
+            'closed' => CsHandover::query()->whereNotNull('closed_at')->latest('closed_at'),
+            'with_staff' => $this->handovers->withStaff()->latest('closed_at'),
             // Waiting ones oldest first: the longest wait is the most urgent.
-            ->when($request->query('status') === 'closed', fn ($q) => $q->whereNotNull('closed_at')->latest('closed_at'), fn ($q) => $q->open()->oldest('opened_at'))
-            ->paginate(25);
+            default => CsHandover::query()->open()->oldest('opened_at'),
+        };
+        $page = $query->with('affiliate:id,business_name')->paginate(25);
 
         return response()->json([
             'data' => collect($page->items())->map(fn (CsHandover $h) => $h->only([
-                'id', 'reason', 'order_number', 'customer_name', 'phone_last4', 'summary', 'opened_at', 'reminded_at', 'closed_at', 'closed_by',
+                'id', 'reason', 'order_number', 'customer_name', 'phone_last4', 'summary', 'opened_at', 'reminded_at', 'closed_at', 'closed_by', 'returned_at',
             ]) + ['brand' => $h->affiliate?->business_name]),
             'meta' => ['current_page' => $page->currentPage(), 'last_page' => $page->lastPage(), 'total' => $page->total()],
         ]);
+    }
+
+    /** 2026-12-27 addendum: the assistant answers this customer's next message. */
+    public function giveBack(Request $request, CsHandover $handover): JsonResponse
+    {
+        abort_unless($this->handovers->giveBack($handover), 422, 'The assistant already has this chat.');
+
+        Log::info('CS chat given back to the assistant', ['cs_handover_id' => $handover->id, 'by' => 'admin:'.$request->user()->id]);
+
+        return response()->json(['returned' => true]);
     }
 
     public function groups(): JsonResponse

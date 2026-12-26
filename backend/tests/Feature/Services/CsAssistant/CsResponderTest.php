@@ -18,6 +18,7 @@ use App\Models\WhatsAppGroup;
 use App\Services\Backup\BackupFailureAlerter;
 use App\Services\CsAssistant\CsChatContext;
 use App\Services\CsAssistant\CsResponder;
+use App\Services\CsAssistant\Handover\CsHandovers;
 use App\Services\Llm\ChatModel;
 use App\Services\Llm\ChatModelException;
 use App\Services\Llm\ChatModels;
@@ -475,6 +476,28 @@ class CsResponderTest extends TestCase
         $this->live();
 
         $this->assertSame('model_error', $this->respond($this->msg(CsMessage::SENDER_CUSTOMER, 'hai', now()->subMinutes(20)->toDateTimeString()))->handover_reason);
+    }
+
+    public function test_a_question_staff_gave_back_is_not_asked_again_with_the_next_one(): void
+    {
+        Queue::fake();
+        $this->live();
+        $this->answer(['action' => 'handover', 'handover_reason' => 'wants_human', 'reply' => null]);
+        $this->respond($this->msg(CsMessage::SENDER_CUSTOMER, 'nak cakap dengan orang', '2026-11-05 03:59:30'));
+        $handover = CsHandover::query()->sole();
+
+        $this->travelTo('2026-11-05 04:10:00');
+        $this->assertNull($this->respond($this->msg(CsMessage::SENDER_CUSTOMER, 'hello?', '2026-11-05 04:09:50')), 'staff have the chat');
+        $this->assertTrue(app(CsHandovers::class)->giveBack($handover));
+
+        $this->travelTo('2026-11-05 04:11:00');
+        $fake = $this->answer();
+        $draft = $this->respond($this->msg(CsMessage::SENDER_CUSTOMER, 'boleh bayar guna fpx?', '2026-11-05 04:10:30'));
+
+        $this->assertSame("hello?\nboleh bayar guna fpx?", $draft->question);
+        $this->assertStringContainsString("Customer: nak cakap dengan orang\nTeam: (dealt with the request above", $fake->requests[0]->messages[0]['text']);
+        $this->assertNotNull($draft->customer_notification_id);
+        $this->assertSame(1, CsHandover::query()->count());
     }
 
     public function test_an_answer_that_never_went_out_is_handed_over_once(): void
