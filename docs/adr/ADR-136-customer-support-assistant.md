@@ -1,6 +1,6 @@
 # ADR-136: Customer-support assistant on the CS WhatsApp number — answers from approved knowledge, learns only through admin approval, hands order problems to a human
 
-> **Standing (2026-12-26):** In force; Live in every category without the gate, the handover design and no paid grading (2026-12-26 addendum); one text check for replies and knowledge, knowledge only (not the FAQ), the brand when unknown, takeover in Shadow, knowledge gaps kept apart from wrong answers (2026-11-30 addendum); decision 27's Live gate kept as decided (2026-11-10 addendum), a missed handover blocks only for 7 days (2026-11-23 addendum). Extends [ADR-116](./ADR-116-customer-order-notifications-over-whatsapp.md) (the CS session, opt-in, status card, STOP/START) and [ADR-075](./ADR-075-reseller-bot-channel.md) (OpenWA). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
+> **Standing (2026-12-26):** In force; Live in every category without the gate, the handover design and no paid grading (2026-12-26 addendum); one text check for replies and knowledge, knowledge only (not the FAQ), the brand when unknown, takeover in Shadow, knowledge gaps kept apart from wrong answers (2026-11-30 addendum); decision 27's Live gate and all paid grading are removed (2026-12-26 addendum). Extends [ADR-116](./ADR-116-customer-order-notifications-over-whatsapp.md) (the CS session, opt-in, status card, STOP/START) and [ADR-075](./ADR-075-reseller-bot-channel.md) (OpenWA). Build and live status: [`prd.md` §15](../prd.md). The text below is a dated record; a later addendum in this file overrides earlier text, including the **Status** line.
 
 **Status:** Accepted (design), 2026-11-03, by the founder after four grill rounds (Q1–Q18) and a stress test against the real code (Q19–Q21 and the fixes in decision 33). Decisions 1–34 were made with the founder in Malay. The model itself is chosen at build time by decision 28's test. Not money-critical: the assistant reads order status and never writes money, orders or vouchers. PRD §16 item 158.
 
@@ -377,6 +377,14 @@ Google's deprecation page (read 2026-11-03): `gemini-3.1-flash-lite` (version `3
 - **No customer is left in silence.** A job that dies, a queue that stood still for ten minutes, and an answer that failed or expired in the outbox (read every five minutes) all end in a handover.
 - Checked on the live OpenWA 0.30.3: the WhatsApp name is `contact.pushName`, absent when WhatsApp gives none. It is on the handover only, never with the kept chat.
 - Live also needs the model's key and the WhatsApp notifications switch, for the same reason it needs the group.
+
+**PR 3 build notes.**
+- **The alert (14).** `CsAlerts` reads the last three answers a model was asked for. All failed: `failing_since` is set by a conditional update, so two workers send one alert. The next answer that works clears it. The ops alert email always goes; the group post only in Live, because in Shadow no chat became theirs. The daily cost cap uses the same path.
+- **The Dashboard, not `/api/health`** (revises 14's "the health check shows it"). A false there answers 503, which means "the shop is down" to the uptime monitor. The assistant failing sends its chats to staff, so it is an amber attention item instead.
+- **Paid grading is deleted (2):** the judge, the suggestion writer, their jobs, command, schedule entry, settings and screens, and the Sonnet entry only they used. The one-off `cs:reclassify-outgoing` repair, long finished, went with them.
+- **The gate's figures are gone too** (revises 1's "stay on the page as information"). Nothing grades drafts any more, so they would be frozen numbers that look current. The Answers page counts, per topic over 30 days: answered, handed to staff, marked wrong.
+- **"Marked wrong"** is the only judgement left, made by a person. It changes nothing by itself; the reviewer fixes the knowledge entry or switches the topic off.
+- **The old columns stay, unread** (`judge_model`, `live_*`, the grade columns, the suggestions' `ai_*`), so this release destroys nothing and can be rolled back. Drop them once the graded drafts have aged out (90 days, about 2027-03-26).
 
 **Rationale.** The group post is a convenience on top of a stored state, so reminders, silence and "not attended" all read one row. Reusing the outbox, the group linking and the takeover check adds a rule to each seam instead of a parallel path. No money, order or voucher is written.
 

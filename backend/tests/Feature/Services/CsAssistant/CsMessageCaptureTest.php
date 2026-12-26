@@ -6,7 +6,6 @@ use App\Jobs\ClassifyCsOutgoingMessageJob;
 use App\Jobs\DraftCsReplyJob;
 use App\Jobs\SendCustomerWhatsAppJob;
 use App\Models\CsAssistantSettings;
-use App\Models\CsBotDraft;
 use App\Models\CsMessage;
 use App\Models\CustomerNotification;
 use App\Services\CsAssistant\CsMessageRecorder;
@@ -228,33 +227,6 @@ class CsMessageCaptureTest extends TestCase
         $verdict = app(CsSenderClassifier::class)->classify('9F00FFF666', 'some text', now());
 
         $this->assertSame(CsSenderClassifier::WAIT, $verdict['sender']);
-    }
-
-    public function test_the_repair_command_turns_our_sends_kept_as_staff_into_system_and_regrades_once(): void
-    {
-        $chat = CsMessageRecorder::chatHash(self::LID);
-        $sentAt = now()->subDays(3)->startOfMinute();
-        $notification = $this->notification(['wa_message_id' => '3EB0ABC777', 'sent_at' => $sentAt]);
-        $ask = CsMessage::query()->create(['wa_message_id' => 'IN7', 'chat_hash' => $chat, 'direction' => 'in', 'sender' => CsMessage::SENDER_CUSTOMER, 'type' => 'text', 'body' => 'dah masuk?', 'source' => CsMessage::SOURCE_WEBHOOK, 'sent_at' => $sentAt->copy()->subMinutes(5)]);
-        $card = CsMessage::query()->create(['wa_message_id' => '3EB0ABC777', 'chat_hash' => $chat, 'direction' => 'out', 'sender' => CsMessage::SENDER_STAFF, 'type' => 'text', 'body' => 'Status card text', 'source' => CsMessage::SOURCE_WEBHOOK, 'sent_at' => $sentAt]);
-        $staff = CsMessage::query()->create(['wa_message_id' => 'STAFF7', 'chat_hash' => $chat, 'direction' => 'out', 'sender' => CsMessage::SENDER_STAFF, 'type' => 'text', 'body' => 'dah masuk boss', 'source' => CsMessage::SOURCE_WEBHOOK, 'sent_at' => $sentAt->copy()->addMinutes(2)]);
-        $draft = CsBotDraft::query()->create([
-            'chat_hash' => $chat, 'last_message_id' => $ask->id, 'first_message_id' => $ask->id, 'question' => 'dah masuk?',
-            'asked_at' => $ask->sent_at, 'model' => 'm', 'action' => 'reply', 'reply' => 'Boleh semak dalam game boss',
-            'staff_answer' => 'Status card text', 'grade' => 'different', 'judged_at' => $sentAt->copy()->addHours(3), 'judge_cost_usd_micros' => 10,
-        ]);
-
-        $this->artisan('cs:reclassify-outgoing', ['--dry-run' => true])->expectsOutputToContain('[dry run] 1 outgoing message(s)')->assertSuccessful();
-        $this->assertSame(CsMessage::SENDER_STAFF, $card->fresh()->sender);
-
-        $this->artisan('cs:reclassify-outgoing')->expectsOutputToContain('1 outgoing message(s) are our own sends; 1 Shadow draft(s)')->assertSuccessful();
-        $this->assertSame(CsMessage::SENDER_SYSTEM, $card->fresh()->sender);
-        $this->assertSame($notification->id, $card->fresh()->customer_notification_id);
-        $this->assertSame(CsMessage::SENDER_STAFF, $staff->fresh()->sender);
-        $this->assertNull($draft->fresh()->judged_at);
-        $this->assertNull($draft->fresh()->grade);
-
-        $this->artisan('cs:reclassify-outgoing')->expectsOutputToContain('0 outgoing message(s) are our own sends; 0 Shadow draft(s)')->assertSuccessful();
     }
 
     public function test_the_send_job_stores_openwas_message_id(): void

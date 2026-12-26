@@ -61,6 +61,9 @@ export function describeAttention(item: AttentionItem): { badge: string | null; 
       return { badge: "Not settled", tone: "warning", text: `${n} ${n === 1 ? "payment" : "payments"} past the gateway's settlement days`, href: "/admin/accounting/settlements" };
     case "customer_whatsapp_disconnected":
       return { badge: "Disconnected", tone: "warning", text: "Customer WhatsApp", href: "/admin/settings?tab=customers" };
+    // ADR-136 2026-12-26 addendum, decision 14: its chats go to staff meanwhile.
+    case "support_assistant_failing":
+      return { badge: "Support assistant", tone: "warning", text: "Cannot answer customers", href: "/admin/cs-knowledge" };
     case "payments_off":
       return { badge: null, tone: null, text: "Storefront payments are off", href: "/middleware/payment-methods" };
     case "reviews_pending":

@@ -585,7 +585,7 @@ Not modelled here; each ADR holds its own schema: the reseller rebate tables ([A
 | **Plunk**, **Resend** fallback | Transactional email — the order payment receipt (ADR-116 2026-12-06 addendum), membership OTP, receipts and renewal reminders, Night Market opening, partner-portal invites, domain-status mails, and ops alerts (backup failure, Horizon long-wait, stale FX rate, email fallback). Every other customer order message goes by WhatsApp (ADR-116). Customer emails go out in the storefront brand's name from `noreply@pekangame.com` (`MAIL_SENDER_EMAIL`, one sender for both) | API-based, both behind `TransactionalMailer` (ADR-027 2026-12-19 addendum). Plunk first (`PLUNK_API_KEY`, pay-as-you-go €0.001 an email, no daily cap); any Plunk failure sends through Resend (`RESEND_API_KEY`, Free plan: 3,000 a month, 100 a day, §16 item 223), and an account or connection failure skips Plunk for 10 minutes with one admin alert. Settings → Customers & orders "Send email through Plunk first" off = Resend only. `pekangame.com` verified in both; Resend click and open tracking off. ADR-027/068. |
 | **Laravel Reverb** | Realtime broadcasting — order-status push, replaces application-level polling on the customer buy-flow | Self-hosted WebSocket server + Echo client. ADR-047, ADR-071 PR4. |
 | **Vercel** | Custom-domain provisioning for Affiliate whitelabel storefronts | `AffiliateDomainProvider` seam (Vercel / no-op). `affiliate_domains` table, self-serve onboarding, provider opacity in the portal; a domain may bring a `www` redirect twin (`redirects_to_domain_id`, ADR-060 second 2026-10-30 addendum). ADR-060 (reverses decision 3's Cloudflare-for-SaaS), ADR-078. |
-| **Anthropic (Claude)** | CS assistant drafts on the CS WhatsApp number (Claude Haiku 5.5, chosen in run #3) | [ADR-136](./adr/ADR-136-customer-support-assistant.md); the answer and judge models are set in the panel; the API does not train on inputs. |
+| **Anthropic (Claude)** | CS assistant drafts on the CS WhatsApp number (Claude Haiku 5.5, chosen in run #3) | [ADR-136](./adr/ADR-136-customer-support-assistant.md); the answer model is set in the panel; the API does not train on inputs. |
 | **Google Gemini** | Admin Reports assistant over curated read-only SQL views; also selectable as a CS assistant model | [ADR-087](./adr/ADR-087-admin-reports-llm-assistant.md), ADR-136; paid tier, no training on inputs. |
 | **Player validators (isan, UniPlay, Synostore; RedxGame, off)** | Pre-payment player-ID check where a game has a validator profile (MID-8) | Supplier-independent ([ADR-005](./adr/ADR-005-player-id-pre-payment-validation-is-not.md) addenda); the public Game ID Checker uses the same chain ([ADR-123](./adr/ADR-123-public-game-id-checker.md)). |
 | **Cloudflare** | Proxy in front of `api.`; Turnstile (Game ID Checker, reseller sign-up, PekanClip sign-up); R2 storage (gallery, backups, accounting receipts, KYC documents) | [ADR-095](./adr/ADR-095-cloudflare-r2-storage-cutover.md) (R2), [ADR-123](./adr/ADR-123-public-game-id-checker.md) and [ADR-133](./adr/ADR-133-partner-onboarding.md) (Turnstile). |
@@ -725,7 +725,7 @@ fallback since 2026-12-19 (ADR-027 2026-12-19 addendum).
 - **Customer WhatsApp notifications** (ADR-116) are on.
 - **Night Market** (ADR-141) is on, globally and for the three owned brands.
 - **Self-serve reseller sign-up** (ADR-133) is open, on Tier S (first top-up RM100), Tier SS (RM300) and Tier SSS (RM500).
-- **The CS assistant** (ADR-136) runs in **Shadow** since 2026-11-04: it drafts and never sends, until Live is built and the founder switches it on (§16 item 158). Every draft since 2026-12-01 has failed: the Anthropic credit ran out.
+- **The CS assistant** (ADR-136) runs in **Shadow** since 2026-11-04: it drafts and never sends, until the founder switches it Live (§16 item 158). Every draft since 2026-12-01 has failed: the Anthropic credit ran out.
 - **Joki MLBB** (ADR-126): PekanGame's own switch is on but the global switch is off, so no brand sells joki.
 - **PekanClip** (ADR-148): open since release #1179 (2026-12-24): anyone in Malaysia or Indonesia can sign up and connect TikTok. The first campaign (16, Ombong Live, RM1,000 budget) takes clips since 2026-12-24. YouTube is built but closed to clippers until its two reviews pass. Launch checklist §16 item 203.
 - **Digiflazz seller optimizer** (ADR-146): 37 games on Auto. Mode Live since 2026-12-13 (first Live run through Chrome: #79). Cloudflare blocks the server from the buyer panel, so every panel call goes through the Chrome relay on the founder's Mac, which must be awake with Chrome open at the run times (§16 item 219).
@@ -822,7 +822,7 @@ Status: 🟢 built and in use · 🟡 built, not fully in use (the row says what
 | Membership (VIP, per-brand) | 🟢 Per-brand VIP with 2 fixed tiers: email-OTP identity, member pricing and quota (an order above the remaining quota gets the discount on the quota's share only; the catalog shows that same price), self-serve subscribe through the payment gateway, renewal reminder emails. Every customer email (OTP, receipt, reminder, Night Market) goes out in the brand's name; a queued one is retried, then alerted on Email. The WhatsApp reminder is built and switched on (§16 item 85). A Standard-price buyer on an owned brand sees what the top tier would have paid for that order (or the typical saving below a panel threshold) on the order status page once delivered, and in one line of the payment receipt email and WhatsApp receipt, each with a switch. Switch state: §14. | ADR-027, ADR-055, ADR-068, ADR-080 |
 | Night Market | 🟢 Weekly cards dealt from a customer's purchase history cut part of the markup (never below cost + 1.5%): one card per player account per package per week. The `/night-market` page, the Friday banner and opt-in messages; admin price labels and loss reporting. On for PekanGame and OhahaStore (§14). The order status page and receipts point Standard-price buyers to it. Six-week review: §16 item 187. | ADR-141, ADR-055 |
 | Customer notifications (WhatsApp) | 🟢 Sent from the OpenWA `customer-support` session: voucher codes, Delivered receipts to opted-in numbers, status cards and not-found replies, STOP/START. `@lid` chats are tied to their checkout phone. One outbox with idempotency, a reply lane, retries, health checks and alerts (Middleware → WhatsApp). One order message goes by email instead: the order payment receipt at Paid, in the brand's name, on every gateway and a voucher full cover, with its status on the admin order page; released and switched on (Settings → Customers & orders). A brand whose storefront is not on our sending domain (`pekangame.com`) gets no link in any brand email (receipt, membership, Night Market), only plain text; PekanGame keeps its links (ADR-116 2026-12-12 and 2026-12-13). All email goes through Plunk, with Resend as the fallback (ADR-027 2026-12-19). Every phone field (checkout, admin voucher, PekanClip) has a country selector; a number is read once in its country (libphonenumber) and stored as `customer_phone_msisdn` beside the raw value, which every send and comparison reads (ADR-116 2026-12-13 second addendum). | ADR-075, ADR-116 |
-| Customer-support assistant (CS WhatsApp) | 🟡 Shadow only: it drafts and never sends. Chats are kept masked in `cs_messages`; there is a knowledge book with nightly suggestions (`/admin/cs-knowledge`). `CsAnswerer` (Claude Haiku 5.5) drafts, and the drafts are graded nightly. The handover to staff is built (one open handover per chat, the CS Staff group, staff hours, one reminder, the admin list) and so is sending (`CsResponder`), with a switch per topic. The failure alert and the page of sent answers are not (§16 item 158). | ADR-136 |
+| Customer-support assistant (CS WhatsApp) | 🟡 Built, in Shadow until the founder switches it Live. `CsResponder` (Claude Haiku 5.5) answers from the approved knowledge book (`/admin/cs-knowledge`), or hands the chat to the CS Staff group: one open handover per chat, staff hours, one reminder. Each topic has its own switch. Three failures in a row, or the daily cost cap, send one alert and show on the Dashboard. The Answers tab lists every answer and what the customer got, with a "wrong" mark. Nightly suggestions pair customer questions with staff answers without AI. Chats are kept masked in `cs_messages`. | ADR-136 |
 | Reviews (REV-1..5) | 🟢 Guest review after Delivered, admin moderation, shown on the homepage marquee and each game page (brand-scoped). | ADR-053, ADR-082 |
 | Security logging | 🟢 Every request's log lines carry `ip`, `method` and the route pattern; a Reseller API rejection is not reported as an error. Production writes one log file a day (`LOG_STACK=daily`), kept 90 days. | ADR-156 |
 | Server patching | 🟢 The daily `server-patch-check` emails when PHP is behind its branch's latest release or the box waits for a reboot. PHP comes from packages.sury.org. | ADR-114, ADR-145 |
@@ -876,7 +876,7 @@ feature.** Every open item, sorted by what it needs to finish. Re-verify
 before building.
 
 **A. Buildable now: code, no new design**
-- **158** The CS assistant goes Live in every category without the gate ([ADR-136](./adr/ADR-136-customer-support-assistant.md) 2026-12-26 addendum). The handover and the sending are built; next are the failure alert and the removal of paid grading. Details below.
+- **158** The CS assistant is built for Live in every category without the gate ([ADR-136](./adr/ADR-136-customer-support-assistant.md) 2026-12-26 addendum). Waiting on the founder to link the group, add credit, run the model test and switch it on. Details below.
 
 **B. Needs a short grill / ADR addendum first**
 
@@ -1223,15 +1223,18 @@ before building.
         staff (this meets item 229's condition), partner knowledge when the
         brand is unknown, a switch per category, 10 replies per chat per hour.
         Live needs an active CS Staff group, which then cannot be unlinked.
-     3. **Next:** the alert after three failures, removal of the paid judge and writer,
-        the page of sent replies.
+     3. **Built:** one alert after three failures in a row or the daily cap, the
+        Answers tab with a "wrong" mark, the paid judge and writer deleted.
 
-     **The founder, before Live:** make a "CS Staff" WhatsApp group with the
-     staff and the Reseller Bot number and link it in CS Knowledge → Handovers;
-     top up the Anthropic credit once PR 2 is ready to test. The knowledge book
-     was reviewed on 2026-12-26 (55 approved entries, nothing pending; build-log).
-     Local OCR of receipts (decision 34) comes after Live. **Optional later:**
-     match the sender's WhatsApp number to the checkout phone.
+     **The founder, before Live, in this order:** top up the Anthropic credit; run
+     CS Knowledge → Model test (the prompt changed, decision 28); make a "CS
+     Staff" WhatsApp group with the staff and the Reseller Bot number and link it
+     in the Handovers tab; set the mode to Live in Settings. Not proven until
+     then: a real answer, and a real post into the group.
+
+     **Later:** drop the old grading columns once their rows have aged out (about
+     2027-03-26, PR 3 build notes). Local OCR of receipts (decision 34).
+     **Optional:** match the sender's WhatsApp number to the checkout phone.
 
 162. **Gamevion v2 API** ([ADR-137](./adr/ADR-137-gamevion-v2-api.md), money-critical). All code is live: #701–#704 released via #705, and the sync scope fix (#706) via #707. **Trigger: the founder decides to use Gamevion.** Decided 2026-11-07: not yet, so the repoint stops at 6 of 71 packages, and all 71 stay off.
 

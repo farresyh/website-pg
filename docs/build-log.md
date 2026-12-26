@@ -5480,3 +5480,9 @@ PR #1239 (merge `733cdd89`), asked for by the founder: #1236 (step 1.4b), #1238 
 **Read on production (read-only).** 320 chats wrote in the last 30 days; 21 of them started with a staff message and stay outside the assistant (decision 16). Customers sent 372 pictures and 7 voice notes since September.
 
 **Verified.** New tests, the backend suite, phpstan, admin `tsc` and lint; four processes on real MySQL answer one message once. No real model was asked (no credit) and no real message was sent.
+
+## 2026-12-26 — CS assistant: failure alert, the Answers page, paid grading removed (item 158, PR 3 of 3)
+
+**Built (`feature/cs-live-watch`).** `CsAlerts` (three failures in a row, or the daily cap: one email, one group post in Live, a Dashboard item until an answer works). The Answers tab replaces Shadow: what the customer got, the knowledge used, and a "wrong" mark, with counts per topic. ADR-136's PR 3 build notes hold the decisions.
+
+**Removed.** The nightly judge, the AI suggestion writer, the Live gate, their settings, jobs and screens, and the finished `cs:reclassify-outgoing` repair. Their columns stay until the old rows have aged out.

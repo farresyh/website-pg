@@ -8,8 +8,7 @@ use Illuminate\Support\Collection;
 /**
  * ADR-136 decisions 16, 18 and 22, and the 2026-11-30 addendum (7): the one
  * way a CS chat is split into turns, read by the responder (the burst it
- * answers), the judge (staff's answer to that burst) and the nightly
- * suggester (question and answer pairs).
+ * answers) and the nightly suggester (question and answer pairs).
  *
  * A turn's question is a run of customer messages; a gap of two hours ends it.
  * Its answer is the staff messages that follow within two hours of the last

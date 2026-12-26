@@ -21,10 +21,10 @@ class CsAssistantSettings extends Model
     public const MODES = [self::MODE_OFF, self::MODE_SHADOW, self::MODE_LIVE];
 
     protected $fillable = [
-        'mode', 'categories_off', 'answer_model', 'judge_model', 'reassure_minutes', 'handover_minutes', 'manual_handover_minutes',
+        'mode', 'categories_off', 'answer_model', 'reassure_minutes', 'handover_minutes', 'manual_handover_minutes',
         'burst_wait_seconds', 'takeover_hours',
         'staff_opens_at', 'staff_closes_at', 'handover_remind_minutes', 'handover_give_up_hours', 'handover_text_open', 'handover_text_closed', 'picture_text',
-        'daily_cost_cap_sen', 'live_min_drafts', 'live_min_accuracy_pct', 'live_handover_window_days', 'cost_cap_tripped_at', 'updated_by',
+        'daily_cost_cap_sen', 'cost_cap_tripped_at', 'failing_since', 'updated_by',
     ];
 
     protected $casts = [
@@ -37,10 +37,8 @@ class CsAssistantSettings extends Model
         'handover_remind_minutes' => 'integer',
         'handover_give_up_hours' => 'integer',
         'daily_cost_cap_sen' => 'integer',
-        'live_min_drafts' => 'integer',
-        'live_min_accuracy_pct' => 'integer',
-        'live_handover_window_days' => 'integer',
         'cost_cap_tripped_at' => 'datetime',
+        'failing_since' => 'datetime',
     ];
 
     public static function current(): self

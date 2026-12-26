@@ -1,10 +1,11 @@
 <?php
 
 use App\Http\Controllers\Admin\BlacklistController;
+use App\Http\Controllers\Admin\CsAnswersController;
+use App\Http\Controllers\Admin\CsAssistantSettingsController;
 use App\Http\Controllers\Admin\CsEvalController;
 use App\Http\Controllers\Admin\CsHandoverController;
 use App\Http\Controllers\Admin\CsKnowledgeController;
-use App\Http\Controllers\Admin\CsShadowController;
 use App\Http\Controllers\Admin\MembershipController as AdminMembershipController;
 use App\Http\Controllers\Admin\MembershipPlanController;
 use App\Http\Controllers\Admin\ReviewController as AdminReviewController;
@@ -88,12 +89,11 @@ Route::middleware('admin.role:super_admin')->prefix('cs-knowledge')->group(funct
     Route::get('/eval-runs/{run}', [CsEvalController::class, 'showRun']);
     Route::post('/eval-runs/{run}/results/{result}/pick', [CsEvalController::class, 'pick']);
     Route::post('/eval-runs/{run}/reveal', [CsEvalController::class, 'reveal']);
-    // ADR-136 PR 3b: settings, Shadow drafts and their grades.
-    Route::get('/assistant-settings', [CsShadowController::class, 'settings']);
-    Route::put('/assistant-settings', [CsShadowController::class, 'updateSettings']);
-    Route::get('/shadow-drafts', [CsShadowController::class, 'drafts']);
-    Route::patch('/shadow-drafts/{draft}/grade', [CsShadowController::class, 'grade']);
-    Route::get('/shadow-accuracy', [CsShadowController::class, 'accuracy']);
+    // ADR-136 decision 33: the assistant's settings, and what it answered.
+    Route::get('/assistant-settings', [CsAssistantSettingsController::class, 'show']);
+    Route::put('/assistant-settings', [CsAssistantSettingsController::class, 'update']);
+    Route::get('/answers', [CsAnswersController::class, 'index']);
+    Route::patch('/answers/{draft}/wrong', [CsAnswersController::class, 'mark']);
     // ADR-136 2026-12-26 addendum, decisions 8 and 9: chats waiting for staff, and the group told about them.
     Route::get('/handovers', [CsHandoverController::class, 'index']);
     Route::get('/staff-groups', [CsHandoverController::class, 'groups']);
