@@ -5356,3 +5356,19 @@ New browser tests, passed on the old code first: a member's price and locked ema
 The joki browser test now also covers the start pushing the target along, Express, and a route package: asked for by its package alone, with no ranks. It passed on the old code first.
 
 **Proof for all of phase 4:** 12 screenshots of the order and joki pages (phone and desktop; the form, the review, the overlay) from the code before phase 4 and after it: 8 identical, 4 differ in 1 to 47 faint pixels, the edge smoothing between two runs.
+
+## 2026-12-26 — PekanClip: the unused YouTube API key removed (item 203)
+
+The key was made on 2026-12-23 for hand tests, for the first design (a code in the channel description). The build uses each clipper's own Google authorization, so no code ever read it: a search of the code and of its git history finds no `YOUTUBE_API_KEY`. Google showed 11 uses in 30 days, taken to be those hand tests.
+
+The founder deleted the key in Google Cloud (restorable for 30 days) and approved removing `YOUTUBE_API_KEY` from the production `.env`. Before: 153 lines, one match. After: 152 lines, no match, that line the only difference, same owner and mode. The cached config never held the name, so nothing was restarted; `/api/health` answered 200. This closes the "restrict to the prod IP" task from the 2026-12-23 entry.
+
+## 2026-12-26 — Releases: refactor phases 0 to 3, predis 3.8.2, then phase 4 on its own (item 237)
+
+Three `staging`→`main` releases, each asked for by the founder: PR #1222 (merge `ba87c70c`, phases 0 to 3), PR #1227 (merge `26f507b6`, predis 3.8.1 to 3.8.2) and PR #1228 (merge `dc1880c8`, phase 4, the checkout screens). The last two went one after the other so a fault would point to one of them.
+
+- **predis:** backend live 05:09 UTC. Health ok, Horizon running with its 12 supervisors, two later paid orders delivered, no new failed job.
+- **Phase 4:** storefront live 05:32 UTC, backend 05:52 UTC. The live PUBG checkout was compared before and after on a desktop and a phone size: same text and prices, the four screenshots byte-identical, no page errors.
+- **The pay button, live, without making an order:** the final `POST /api/checkout` was caught in the browser. On both sizes it is sent once, with the right game, package, player, channel, bank and contact, and a refusal is shown to the customer. The real endpoint answers an empty request with 422.
+- **State at 06:16 UTC:** health ok, 12 supervisors, 228 failed jobs (the latest from 2026-12-19, unchanged), no error logged after the deploy. No order had come in since 05:31 UTC, so a real paid order through the new screens was not yet seen. Gaps that long are about 1 in 10 in the same daytime hours of the last 14 days.
+- **Not checked live:** the joki form, because joki is switched off in production; a physical phone.
