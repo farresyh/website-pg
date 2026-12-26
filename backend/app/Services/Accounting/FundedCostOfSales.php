@@ -8,6 +8,7 @@ use App\Models\Supplier;
 use App\Models\SupplierLedgerEntry;
 use App\Models\SupplierTransfer;
 use App\Services\Order\DeliveryStatus;
+use App\Services\Order\OrderCost;
 use App\Support\MalaysiaTime;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -17,7 +18,7 @@ use Illuminate\Support\Collection;
  * funded cost. A prepaid supplier deposit can't be withdrawn, so it is a
  * non-monetary prepayment (IFRIC 22): what an order cost is its drawdown
  * at the MYR paid per unit of deposit, not the market rate at delivery
- * that `Order::effectiveCostPriceSen()` uses.
+ * that `OrderCost::sen()` uses.
  *
  * Costed per "unit": a plain order, or each delivered leg of a combo (a
  * leg draws down on its own, ADR-094 decision 11). A unit with drawdowns
@@ -71,13 +72,13 @@ final class FundedCostOfSales
             }
 
             $fallbackSen += $unit instanceof Order
-                ? $unit->effectiveCostPriceSen()
+                ? OrderCost::sen($unit)
                 : (int) ($unit->real_cost_price_sen ?? $unit->componentPackage?->cost_price ?? 0);
             $fallbackOrders[$unit instanceof Order ? $unit->id : $unit->order_id] = true;
         }
 
         $cogs = -$valuer->value($funded) + $fallbackSen;
-        $atOrderCost = (int) $orders->sum(fn (Order $o) => $o->effectiveCostPriceSen());
+        $atOrderCost = (int) $orders->sum(fn (Order $o) => OrderCost::sen($o));
 
         return [
             'cogs_sen' => $cogs,

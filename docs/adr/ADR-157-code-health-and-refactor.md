@@ -1,6 +1,6 @@
 # ADR-157: Code health — CI-checked limits, and a refactor that changes no behaviour
 
-> **Standing (2026-12-26):** In force. The 2026-12-25 and 2026-12-26 addenda narrow decision 10: until the December close, figures and their look wait; a same-output refactor of the screens, `ReportService` and `TransactionRegisterService` does not.
+> **Standing (2026-12-26):** In force. The 2026-12-25 and 2026-12-26 addenda narrow decision 10: until the December close, figures and their look wait; a same-output refactor of the screens, `ReportService`, `TransactionRegisterService` and an order's cost does not.
 
 **Status:** Accepted, 2026-12-25 (founder). The plan was stress-tested against the code before any refactor was written. Work order: PRD §16 item 237.
 
@@ -67,3 +67,9 @@ Decisions 5, 6, 7, 9 and 11 were tested against the code before phase 5 began, a
 5. **Lock and transaction edges do not move.** An extracted class works under the caller's lock and in its transaction, and says so. The supplier call inside the lock (decision 11) stays as it is.
 6. **Built like phase 4** (founder, 2026-12-26): one PR per step, merged to `staging` in order, released when the founder asks. Each step stays its own merge commit, so a release can still stop at any one of them and a fault can be reverted alone (decision 9).
 7. **An order's cost waits for the December close.** `Order::effectiveCostPriceSen()` and the cost basis behind it feed the cost of sales in the close (`FundedCostOfSales`), which the addenda above hold back. So 5.4 moves the resend rules and the earned profit now, and 5.4b moves the cost after the close; `Order` leaves the size list then.
+
+### 2026-12-26 fourth addendum — an order's cost does not wait for the December close
+
+Founder, 2026-12-26, the same day. This replaces point 7 above. An order's cost moves now, provided the old and new code give the same figures on production data (read-only) before the merge, and it stays its own PR so it can be reverted alone. The comparison covers what the close reads from it: the cost of sales by month and by day, the monthly summary and the register.
+
+The rest of decision 10 stands: the classes that work out the close itself are not refactored, and how a figure looks does not change, until the December close is done.
