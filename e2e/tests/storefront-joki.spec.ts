@@ -32,6 +32,16 @@ test("joki: switch on -> price a climb on /joki -> pay -> waits for a penjoki", 
   const jokiSettings = await (await request.get(`${BACKEND_URL}/api/joki-admin/settings`, { headers: setupHeaders })).json();
   expect(jokiSettings.settings.is_enabled).toBe(true);
 
+  // A fixed route package beside the calculator: Epic V 0★ → Epic IV 1★ for RM11.
+  const epic = jokiSettings.tiers.find((t: { name: string }) => t.name === "Epic");
+  const { token: csrf } = await (await request.get(`${BACKEND_URL}/api/csrf-token`, { headers: setupHeaders })).json();
+  const created = await request.post(`${BACKEND_URL}/api/joki-admin/routes`, {
+    headers: { ...setupHeaders, "X-CSRF-TOKEN": csrf },
+    data: { name: "E2E Epic Climb", from: { tier_id: epic.id, division: 5, stars: 0 }, to: { tier_id: epic.id, division: 4, stars: 1 }, price_rm: 11 },
+  });
+  expect(created.ok()).toBeTruthy();
+  const { routes } = await (await request.get(`${BACKEND_URL}/api/joki-admin/settings`, { headers: setupHeaders })).json();
+
   // 2. Storefront: /joki appears once the admin saves' purge reaches the
   // storefront (the same queued webhook as production, boot-backend.sh).
   // Its menu item reads the same `branding.capabilities`, so it is there too.
@@ -50,6 +60,38 @@ test("joki: switch on -> price a climb on /joki -> pay -> waits for a penjoki", 
   await expect(page.getByTestId("joki-from-label")).toHaveText("Epic V");
   await expect(page.getByTestId("joki-to-label")).toHaveText("Epic IV");
   await expect(page.getByTestId("joki-climb-price")).toHaveText("RM10.00");
+  // Moving the start past the target pushes the target along, one step to go.
+  await page.getByRole("button", { name: "Your rank now: higher rank" }).click();
+  await page.getByRole("button", { name: "Your rank now: higher rank" }).click();
+  await expect(page.getByTestId("joki-from-label")).toHaveText("Epic III");
+  await expect(page.getByTestId("joki-to-label")).toHaveText("Epic II");
+  await page.getByRole("button", { name: "Your rank now: lower rank" }).click();
+  await page.getByRole("button", { name: "Your rank now: lower rank" }).click();
+  await page.getByRole("button", { name: "Target rank: lower rank" }).click();
+  await page.getByRole("button", { name: "Target rank: lower rank" }).click();
+  await expect(page.getByTestId("joki-climb-price")).toHaveText("RM10.00");
+
+  // The preview is asked for a route by its package alone; for the
+  // calculator with its ranks and Express. Never with a price.
+  const previews: { package_id: number; joki?: { is_express?: boolean } }[] = [];
+  page.on("request", (r) => {
+    if (r.url().endsWith("/api/checkout/preview-totals")) previews.push(r.postDataJSON());
+  });
+  await page.getByRole("checkbox", { name: /Express/ }).check();
+  await expect.poll(() => previews.at(-1)?.joki?.is_express).toBe(true);
+  await page.getByRole("button", { name: /^Packages/ }).click();
+  await page.getByRole("button", { name: /E2E Epic Climb/ }).click();
+  await expect.poll(() => previews.at(-1)?.package_id).toBe(routes[0].package_id);
+  expect(previews.at(-1)?.joki).toBeUndefined();
+  await page.getByRole("button", { name: "Any rank" }).click();
+  await page.getByRole("checkbox", { name: /Express/ }).uncheck();
+  await expect(page.getByTestId("joki-climb-price")).toHaveText("RM10.00");
+  // Nothing changes, so nothing is asked again.
+  await expect.poll(() => previews.at(-1)?.joki?.is_express).toBe(false);
+  const asked = previews.length;
+  await page.waitForTimeout(1_000);
+  expect(previews.length).toBe(asked);
+
   // One more target star: 6 stars.
   await page.getByRole("button", { name: "Target rank: more stars" }).click();
   await expect(page.getByTestId("joki-climb-price")).toHaveText("RM12.00");

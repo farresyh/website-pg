@@ -5348,3 +5348,11 @@ New browser test, written and passed on the old code first: after `checkout_clos
 The preview, voucher, promo and pay steps stay in `OrderForm`: they share one idempotency key, and splitting them would hide that. The joki form keeps its own (ADR-157 decision 5).
 
 New browser tests, passed on the old code first: a member's price and locked email on page load (no browser fetch), on signing in with the page open, and gone after signing out; a remembered contact fills the next review and can be forgotten. The seeder has a paid-up member for them. The full suite is 22 of 22.
+
+## 2026-12-26 — Checkout: the joki form by part (item 237, step 4.3)
+
+`hooks/useJokiClimb.ts` owns what is being bought (the two ranks, Express or a route, and the quote) and `JokiClimbStep` draws it. `JokiOrderForm` keeps the account, the requests and the checkout. The ranks sent to the backend were built in five places; they come from one `climbInput` now. No visible change. Every checkout screen is under the size cap.
+
+The joki browser test now also covers the start pushing the target along, Express, and a route package: asked for by its package alone, with no ranks. It passed on the old code first.
+
+**Proof for all of phase 4:** 12 screenshots of the order and joki pages (phone and desktop; the form, the review, the overlay) from the code before phase 4 and after it: 8 identical, 4 differ in 1 to 47 faint pixels, the edge smoothing between two runs.
