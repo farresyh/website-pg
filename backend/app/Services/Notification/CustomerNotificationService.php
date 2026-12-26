@@ -389,9 +389,9 @@ final class CustomerNotificationService
     }
 
     /** ADR-136: what the support assistant tells a customer who just wrote (a handover; Live's answers). */
-    public function supportAssistantReply(WhatsAppRecipient $to, string $dedupeKey, string $message): void
+    public function supportAssistantReply(WhatsAppRecipient $to, string $dedupeKey, string $message): ?CustomerNotification
     {
-        $this->queue(
+        return $this->queue(
             event: WhatsAppOutbox::EVENT_CS_REPLY,
             dedupeKey: WhatsAppOutbox::EVENT_CS_REPLY.':'.$dedupeKey,
             to: $to,
@@ -668,12 +668,12 @@ final class CustomerNotificationService
     }
 
     /** `$to->phone` is a number as read (an MSISDN); checked once more here. A chat id is used only when there is no phone. */
-    private function queue(string $event, string $dedupeKey, WhatsAppRecipient $to, string $message, ?int $orderId, ?int $voucherId, ?DateTimeInterface $notBefore = null, ?int $subscriptionId = null): void
+    private function queue(string $event, string $dedupeKey, WhatsAppRecipient $to, string $message, ?int $orderId, ?int $voucherId, ?DateTimeInterface $notBefore = null, ?int $subscriptionId = null): ?CustomerNotification
     {
         $phone = PhoneNumber::international($to->phone);
         $chatId = $phone === null ? $to->chatId : null;
 
-        $this->outbox->enqueue(
+        return $this->outbox->enqueue(
             session: CustomerNotification::SESSION_CUSTOMER_SUPPORT,
             event: $event,
             dedupeKey: $dedupeKey,

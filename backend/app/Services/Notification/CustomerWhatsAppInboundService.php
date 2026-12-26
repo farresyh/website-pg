@@ -10,7 +10,6 @@ use App\Models\WhatsappContact;
 use App\Services\Membership\MembershipWhatsAppReminders;
 use App\Services\NightMarket\NightMarketAlerts;
 use App\Services\OpenWa\OpenWaClient;
-use App\Support\PhoneNumber;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -51,29 +50,35 @@ final class CustomerWhatsAppInboundService
         $this->optIns = [$nightMarketAlerts, $membershipReminders];
     }
 
-    /** @param  array<string, mixed>  $data  OpenWA `message.received` data */
-    public function handle(array $data): void
+    /**
+     * True when the whole message was one of ours to answer (STOP, START, an
+     * opt-in keyword), so the support assistant leaves it alone (ADR-136
+     * decision 33). An order number is answered here too, but what the
+     * customer wrote around it is not.
+     *
+     * @param  array<string, mixed>  $data  OpenWA `message.received` data
+     */
+    public function handle(array $data): bool
     {
         if (($data['fromMe'] ?? false) === true || ! $this->isDirectMessage($data)) {
-            return;
+            return false;
         }
 
         $text = trim((string) ($data['body'] ?? $data['text'] ?? ''));
         $messageId = (string) ($data['id'] ?? $data['messageId'] ?? '');
-        $phone = $this->senderPhone($data);
-        $lidChat = $this->senderLidChat($data);
+        [$phone, $lidChat] = WhatsAppRecipient::sender($data);
 
         if ($messageId === '' || $text === '') {
-            return;
+            return false;
         }
 
         if ($phone === null && $lidChat === null) {
             Log::warning('Customer WhatsApp: inbound message with no phone and no privacy-id chat, ignored', ['from' => $data['from'] ?? null]);
 
-            return;
+            return false;
         }
 
-        $to = $phone !== null ? WhatsAppRecipient::phone($phone) : new WhatsAppRecipient(null, $lidChat);
+        $to = WhatsAppRecipient::ofSender($data);
 
         // Second 2026-11-26 addendum, decision 2: a checkout number opted in
         // because someone asked about its order has now written itself.
@@ -91,7 +96,7 @@ final class CustomerWhatsAppInboundService
             }
             $stop ? $this->notifications->stopReply($to, $messageId) : $this->notifications->startReply($to, $messageId);
 
-            return;
+            return true;
         }
 
         // Opt-in keywords come before the order-number match: a store host may
@@ -102,12 +107,12 @@ final class CustomerWhatsAppInboundService
             if ($optIn->matches($text)) {
                 $optIn->handleWhatsApp($text, $this->rememberSender($phone, $lidChat), $to, $messageId);
 
-                return;
+                return true;
             }
         }
 
         if (preg_match('/\bPG-[A-Z0-9]{6,}\b/i', $text, $match) !== 1) {
-            return;
+            return false;
         }
 
         $this->rememberSender($phone, $lidChat);
@@ -119,11 +124,13 @@ final class CustomerWhatsAppInboundService
         if ($order === null) {
             $this->notifications->orderNotFound($orderNumber, $to, $messageId);
 
-            return;
+            return false;
         }
 
         $this->notifications->orderStatusCard($order, $to, $messageId);
         $this->queueCheckoutResolution($order, $phone, $lidChat);
+
+        return false;
     }
 
     /**
@@ -279,31 +286,5 @@ final class CustomerWhatsAppInboundService
         }
 
         return ! (bool) ($data['isGroup'] ?? false);
-    }
-
-    /**
-     * OpenWA gives `from` as `<digits>@c.us`. For a WhatsApp privacy id (`@lid`)
-     * it adds a best-effort `senderPhone` instead, often null for a stranger.
-     *
-     * @param  array<string, mixed>  $data
-     */
-    private function senderPhone(array $data): ?string
-    {
-        $candidate = $data['senderPhone'] ?? null;
-        $from = (string) ($data['from'] ?? $data['chatId'] ?? '');
-
-        if (! is_string($candidate) && str_ends_with($from, '@c.us')) {
-            $candidate = substr($from, 0, -5);
-        }
-
-        return PhoneNumber::international(is_string($candidate) ? $candidate : null);
-    }
-
-    /** @param  array<string, mixed>  $data */
-    private function senderLidChat(array $data): ?string
-    {
-        $from = (string) ($data['from'] ?? $data['chatId'] ?? '');
-
-        return preg_match('/^\d+@lid$/', $from) === 1 ? $from : null;
     }
 }
