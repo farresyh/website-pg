@@ -9,6 +9,7 @@ use App\Models\OrderResendAttempt;
 use App\Models\Package;
 use App\Models\Supplier;
 use App\Services\Order\DeliveryStatus;
+use App\Services\Order\OrderCost;
 use App\Services\Order\PaymentStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -59,7 +60,7 @@ class OrderCostVsCheckoutTest extends TestCase
     /** @return array<int, array{cost_vs_checkout_sen: int, cost_basis: string}> */
     private function byAttempt(Order $order): array
     {
-        return collect(Order::query()->findOrFail($order->id)->costVsCheckout())->keyBy('attempt_id')
+        return collect(OrderCost::vsCheckout(Order::query()->findOrFail($order->id)))->keyBy('attempt_id')
             ->map(fn (array $row) => ['cost_vs_checkout_sen' => $row['cost_vs_checkout_sen'], 'cost_basis' => $row['cost_basis']])
             ->all();
     }

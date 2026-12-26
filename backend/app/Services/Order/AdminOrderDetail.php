@@ -75,8 +75,8 @@ final class AdminOrderDetail
             // id), which doesn't tell admin WHICH product SKU was
             // submitted for that leg — real gap when two components
             // share a denomination across suppliers.
-            // ADR-111 addendum: cost_price added — Order::costBasis()/
-            // effectiveCostPriceSen() need each leg's live catalog cost
+            // ADR-111 addendum: cost_price added — OrderCost::basis()/
+            // OrderCost::sen() need each leg's live catalog cost
             // as the fallback figure alongside its own real_cost_price_sen.
             'deliveryLegs.componentPackage:id,name,denomination,standard_selling_price,supplier_package_ref,cost_price',
             'deliveryLegs.supplier:id,name',
@@ -196,10 +196,10 @@ final class AdminOrderDetail
             // so the figure is never ambiguous to read. Reverse-calculate
             // Selling Price − Cost Price − Affiliate Profit and it always
             // equals Platform Profit.
-            'effective_cost_price' => $order->effectiveCostPriceSen(),
-            'cost_basis' => $order->costBasis(),
+            'effective_cost_price' => OrderCost::sen($order),
+            'cost_basis' => OrderCost::basis($order),
             // ADR-106 2026-11-02 addendum: Delivery Logs' "Cost vs checkout", per delivered unit.
-            'cost_vs_checkout' => $order->costVsCheckout(),
+            'cost_vs_checkout' => OrderCost::vsCheckout($order),
             // ADR-134 decision 13: the rate that cost is at — `market` (before ADR-134) or `landed` (what the deposit cost).
             'cost_rate' => $order->cost_rate,
             // ADR-126 decisions 10, 16: the Joki card — what was bought, who

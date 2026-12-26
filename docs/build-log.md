@@ -5407,3 +5407,9 @@ Three `staging`→`main` releases, each asked for by the founder: PR #1222 (merg
 - Five comment blocks that had drifted above the wrong method are back above their own; one that described a removed method is gone.
 - The cost group stays until the December close is done (step 5.4b, ADR-157 third addendum point 7).
 
+## 2026-12-26 — Money core: an order's cost (item 237, step 5.4b)
+
+The founder agreed that this need not wait for the December close (ADR-157 2026-12-26 fourth addendum). `OrderCost` holds what an order cost and whether that is the supplier's real price or an estimate. `Order` goes from 550 to 486 lines of code; the size list is empty. No figure changes.
+
+**Proof on production,** for all of phase 5 at once (36 classes): the live code, then the new code, then the live code again, each in one read-only transaction, over the orders up to 25 December. The new code was held in memory; nothing was written on the server. 7,580 results, none different: cost, basis and earned profit of 3,300 orders (cost total RM218,486.26 both times) and whether each may be sent again, 727 order details, the cost of sales for August to December by month and for each of 147 days, five months of summary and register, 60 customers, 26 filtered lists.
+

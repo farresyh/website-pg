@@ -9,6 +9,7 @@ use App\Models\Package;
 use App\Models\PlatformSettings;
 use App\Models\Reseller;
 use App\Services\Ledger\LedgerOwnerType;
+use App\Services\Order\OrderCost;
 use App\Services\Order\PaymentStatus;
 use App\Support\MalaysiaTime;
 use Carbon\CarbonImmutable;
@@ -363,7 +364,7 @@ final class CustomerAnalyticsService
                 foreach ($orders as $order) {
                     $totals['total_revenue'] += $order->final_amount - $order->cashCompensationSen();
                     // §16 item 115: the cost its profit used (ADR-111), never the checkout estimate.
-                    $totals['supplier_cost'] += $order->effectiveCostPriceSen();
+                    $totals['supplier_cost'] += OrderCost::sen($order);
                     $totals['transaction_fees'] += $order->transaction_fee;
                 }
 

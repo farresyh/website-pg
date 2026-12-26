@@ -14,6 +14,7 @@ use App\Models\Package;
 use App\Services\Fulfillment\OrderFulfillmentService;
 use App\Services\Fulfillment\OrderResendService;
 use App\Services\Order\DeliveryStatus;
+use App\Services\Order\OrderCost;
 use App\Services\Order\OrderNumberService;
 use App\Services\Order\PaymentStatus;
 use App\Services\Order\PlacedVia;
@@ -69,7 +70,7 @@ class SandboxOrderController extends Controller
         ]);
 
         // ADR-106 2026-11-02 addendum: the same Delivery Logs figure as the admin detail.
-        return response()->json([...$order->toArray(), 'cost_vs_checkout' => $order->costVsCheckout()]);
+        return response()->json([...$order->toArray(), 'cost_vs_checkout' => OrderCost::vsCheckout($order)]);
     }
 
     /**
