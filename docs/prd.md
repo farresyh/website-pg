@@ -1424,7 +1424,7 @@ before building.
      - [x] 1.2 admin: one dialog frame (`components/common/Modal.tsx`)
      - [x] 1.3 admin: unused files and exports (no unused file or package; four unused pieces deleted)
      - [x] 1.4 admin: ringgit reads "RM 1,234.50" everywhere outside accounting and Reports (founder's choice, a visible change)
-     - [ ] 1.4b the same look in the last accounting and Reports spots, after the December close: `formatCharge` for ringgit on Settlements, `formatRebateRm` in `lib/reports.ts`
+     - [x] 1.4b the same look in the last accounting and Reports spots: `formatCharge` for ringgit on Settlements, the reseller rebate note on Reports (founder: no wait for the December close, ADR-157 fifth addendum)
      - [x] 2.1 admin: Orders in four files (page, `OrderFilters`, `OrdersTable`, `OrderDetailView`)
      - [x] 2.2 admin: Affiliates and Resellers on the shared `CardTable` and one `ConfirmModal`, as do the two Suppliers pages and Backups for their dialogs
      - [x] 2.3 admin: Games, its package table (`PackagesTable`) and deactivate dialog in their own files

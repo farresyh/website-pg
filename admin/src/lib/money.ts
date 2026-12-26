@@ -5,9 +5,9 @@ export function formatRm(sen: number | null | undefined): string {
   return `RM ${(sen / 100).toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-/** What a customer was charged, stored in minor units (336 = "SGD 3.36"); ringgit as "RM3.36". */
+/** What a customer was charged, stored in minor units (336 = "SGD 3.36"); ringgit as `formatRm` writes it. */
 export function formatCharge(minor: number, currency: string): string {
-  return `${currency === "MYR" ? "RM" : `${currency} `}${(minor / 100).toFixed(2)}`;
+  return currency === "MYR" ? formatRm(minor) : `${currency} ${(minor / 100).toFixed(2)}`;
 }
 
 /** A supplier's amount, stored in whole units, never sen (3700000 = "3,700,000" IDR). IDR has no decimals. */

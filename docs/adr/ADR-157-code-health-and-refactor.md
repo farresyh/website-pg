@@ -1,6 +1,6 @@
 # ADR-157: Code health — CI-checked limits, and a refactor that changes no behaviour
 
-> **Standing (2026-12-26):** In force. The 2026-12-25 and 2026-12-26 addenda narrow decision 10: until the December close, figures and their look wait; a same-output refactor of the screens, `ReportService`, `TransactionRegisterService` and an order's cost does not.
+> **Standing (2026-12-26):** In force. The 2026-12-25 and 2026-12-26 addenda narrow decision 10: until the December close, figures wait; a same-output refactor of the screens, `ReportService`, `TransactionRegisterService`, an order's cost and the ringgit look of step 1.4b does not.
 
 **Status:** Accepted, 2026-12-25 (founder). The plan was stress-tested against the code before any refactor was written. Work order: PRD §16 item 237.
 
@@ -73,3 +73,9 @@ Decisions 5, 6, 7, 9 and 11 were tested against the code before phase 5 began, a
 Founder, 2026-12-26, the same day. This replaces point 7 above. An order's cost moves now, provided the old and new code give the same figures on production data (read-only) before the merge, and it stays its own PR so it can be reverted alone. The comparison covers what the close reads from it: the cost of sales by month and by day, the monthly summary and the register.
 
 The rest of decision 10 stands: the classes that work out the close itself are not refactored, and how a figure looks does not change, until the December close is done.
+
+### 2026-12-26 fifth addendum — the last ringgit look does not wait either
+
+Founder, 2026-12-26, the same day. Step 1.4b is three texts on two accounting screens and Reports: the "ours … vs gateway …" line on a mismatched settlement row (list and detail), and the reseller rebate note. They get the thousands separator and the space the rest of the admin has. The figure comes from the backend unchanged, and the accountant's pack and every CSV are built there, so nothing the close reads or files moves. SGD and PHP charges and bracketed negatives stay as they are.
+
+What still waits for the close, if anyone wants to change it: the classes that work out the close itself. No refactor of them is planned; they are under the size cap.
