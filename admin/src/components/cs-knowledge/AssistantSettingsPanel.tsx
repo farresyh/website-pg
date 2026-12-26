@@ -14,7 +14,7 @@ import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { notify } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api-client";
-import { getSettings, saveSettings, type AssistantSettings, type SettingsResponse } from "@/lib/cs-shadow";
+import { getSettings, saveSettings, type AssistantSettings, type SettingsResponse } from "@/lib/cs-assistant";
 import { CATEGORIES } from "@/lib/cs-knowledge";
 import { formatRm } from "@/lib/money";
 
@@ -26,10 +26,7 @@ type NumberKey =
   | "takeover_hours"
   | "handover_remind_minutes"
   | "handover_give_up_hours"
-  | "daily_cost_cap_sen"
-  | "live_min_drafts"
-  | "live_min_accuracy_pct"
-  | "live_handover_window_days";
+  | "daily_cost_cap_sen";
 
 const NUMBERS: { key: NumberKey; label: string; hint: string }[] = [
   { key: "reassure_minutes", label: "Reassure until (minutes after paid)", hint: "Below this, a paid order that has not arrived is simply reassured." },
@@ -39,18 +36,11 @@ const NUMBERS: { key: NumberKey; label: string; hint: string }[] = [
   {
     key: "takeover_hours",
     label: "Staff takeover (hours)",
-    hint: "After staff reply in a chat, the assistant stays out of it this long. Drafts asked then are not counted for Live.",
+    hint: "After staff reply in a chat, the assistant stays out of it this long.",
   },
   { key: "handover_remind_minutes", label: "Remind staff after (minutes)", hint: "Once per handover. Time outside staff hours does not count." },
   { key: "handover_give_up_hours", label: "Give the chat back after (hours)", hint: "If staff never reply, the assistant may answer the customer's next message." },
-  { key: "daily_cost_cap_sen", label: "Daily cost cap (sen)", hint: "Reaching it switches the assistant Off for the rest of the day." },
-  { key: "live_min_drafts", label: "Ready for Live: at least this many graded drafts", hint: "Per category." },
-  { key: "live_min_accuracy_pct", label: "Ready for Live: at least this % right", hint: "Same meaning, partly right or correct handover." },
-  {
-    key: "live_handover_window_days",
-    label: "Ready for Live: no missed handover in the last (days)",
-    hint: "A \"should have handed over\" older than this no longer blocks; it still counts against the %.",
-  },
+  { key: "daily_cost_cap_sen", label: "Daily cost cap (sen)", hint: "Reaching it switches the assistant Off until you switch it back on." },
 ];
 
 export default function AssistantSettingsPanel() {
@@ -96,14 +86,20 @@ export default function AssistantSettingsPanel() {
           The daily cost cap switched the assistant Off at {new Date(res.data.cost_cap_tripped_at).toLocaleString()}. Switch it back on to resume.
         </p>
       )}
+      {res.data.failing_since && res.data.mode !== "off" && (
+        <p className="rounded-lg bg-danger-surface px-4 py-3 text-sm text-danger-ink">
+          The assistant has not been able to answer since {new Date(res.data.failing_since).toLocaleString()}. The reason is on its latest rows
+          in the Answers tab. This clears by itself when an answer works again.
+        </p>
+      )}
       {res.missing_keys.length > 0 && (
         <p className="rounded-lg bg-warning-surface px-4 py-3 text-sm text-warning-ink">
-          Not set on the server: {res.missing_keys.join(", ")}. Nothing is drafted or graded until it is.
+          Not set on the server: {res.missing_keys.join(", ")}. Nothing is answered until it is.
         </p>
       )}
 
       <div className="rounded-lg border border-border bg-surface p-5">
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <Label htmlFor="cs-mode">Mode</Label>
             <SimpleSelect
@@ -121,14 +117,9 @@ export default function AssistantSettingsPanel() {
             <Label htmlFor="cs-answer">Answers with</Label>
             <SimpleSelect id="cs-answer" value={form.answer_model} onChange={(v) => setForm({ ...form, answer_model: v })} options={models} />
           </div>
-          <div>
-            <Label htmlFor="cs-judge">Grades and writes suggestions with</Label>
-            <SimpleSelect id="cs-judge" value={form.judge_model} onChange={(v) => setForm({ ...form, judge_model: v })} options={models} />
-          </div>
         </div>
         <p className="mt-3 text-theme-xs text-ink-muted">
-          In Shadow the assistant writes an answer to every customer message on the support number and sends nothing. Each night its
-          drafts are graded against what staff replied. In Live it sends the answer, or hands the chat to the CS Staff group; it needs that
+          In Shadow the assistant writes an answer to every customer message on the support number and sends nothing. In Live it sends the answer, or hands the chat to the CS Staff group; it needs that
           group linked (Handovers tab). Spent today: {formatRm(res.spent_today_sen)} of{" "}
           {formatRm(res.data.daily_cost_cap_sen)}.
         </p>

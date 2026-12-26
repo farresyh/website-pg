@@ -29,7 +29,7 @@ import EntryFormModal, { type Option } from "@/components/cs-knowledge/EntryForm
 import MergeSuggestionModal from "@/components/cs-knowledge/MergeSuggestionModal";
 import EvalCasesPanel from "@/components/cs-knowledge/EvalCasesPanel";
 import ModelTestPanel from "@/components/cs-knowledge/ModelTestPanel";
-import ShadowPanel from "@/components/cs-knowledge/ShadowPanel";
+import AnswersPanel from "@/components/cs-knowledge/AnswersPanel";
 import HandoversPanel from "@/components/cs-knowledge/HandoversPanel";
 import AssistantSettingsPanel from "@/components/cs-knowledge/AssistantSettingsPanel";
 import { getClientSession } from "@/lib/session";
@@ -61,7 +61,7 @@ type Tab =
   | { kind: "entries"; status: EntryStatus }
   | { kind: "cases"; status?: undefined }
   | { kind: "model-test"; status?: undefined }
-  | { kind: "shadow"; status?: undefined }
+  | { kind: "answers"; status?: undefined }
   | { kind: "handovers"; status?: undefined }
   | { kind: "settings"; status?: undefined };
 
@@ -73,8 +73,8 @@ const TABS: { tab: Tab; label: string }[] = [
   // ADR-136 decision 28 (PR 3a): the model test.
   { tab: { kind: "cases" }, label: "Test cases" },
   { tab: { kind: "model-test" }, label: "Model test" },
-  // ADR-136 PR 3b: Shadow drafts and the assistant's settings.
-  { tab: { kind: "shadow" }, label: "Shadow" },
+  // What the assistant answered, the chats waiting for staff, and its settings.
+  { tab: { kind: "answers" }, label: "Answers" },
   { tab: { kind: "handovers" }, label: "Handovers" },
   { tab: { kind: "settings" }, label: "Settings" },
 ];
@@ -181,7 +181,7 @@ export default function CsKnowledgePage() {
         <div>
           <h1 className="text-page-title font-semibold text-ink">CS knowledge</h1>
           <p className="mt-1 max-w-3xl text-sm text-ink-muted">
-            What the support assistant will be allowed to say. Every night, finished chats on the support number become
+            What the support assistant is allowed to say. Every night, finished chats on the support number become
             suggestions: the customer&apos;s question and the staff answer, with phone numbers, names and IDs removed. Nothing
             is used until you approve it.
           </p>
@@ -220,7 +220,7 @@ export default function CsKnowledgePage() {
 
       {tab.kind === "cases" && <EvalCasesPanel />}
       {tab.kind === "model-test" && <ModelTestPanel />}
-      {tab.kind === "shadow" && <ShadowPanel />}
+      {tab.kind === "answers" && <AnswersPanel />}
       {tab.kind === "handovers" && <HandoversPanel />}
       {tab.kind === "settings" && <AssistantSettingsPanel />}
 
@@ -245,23 +245,13 @@ export default function CsKnowledgePage() {
                     {({ item }) => {
                       const s = item as unknown as Suggestion;
                       const busy = busyId === s.id;
-                      const match = allEntries.find((e) => e.id === s.ai_entry_id);
                       return (
                         <DataTableRow key={s.id}>
                           <DataTableCell className="min-w-[200px] max-w-xs px-5 py-4 align-top text-theme-sm whitespace-pre-line text-ink">
                             {s.question}
-                            {s.ai_question && <p className="mt-2 text-theme-xs text-cyan-ink">Suggested: {s.ai_question}</p>}
                           </DataTableCell>
                           <DataTableCell className="min-w-[200px] max-w-xs px-5 py-4 align-top text-theme-sm whitespace-pre-line text-ink-muted">
                             {s.answer}
-                            {s.ai_answer && <p className="mt-2 text-theme-xs text-cyan-ink">Suggested: {s.ai_answer}</p>}
-                            {s.ai_entry_id && (
-                              <p className="mt-1 text-theme-xs text-ink-subtle">
-                                Looks like entry #{s.ai_entry_id}
-                                {match && ` (${categoryLabel(match.category)}: ${match.questions[0]})`}
-                                : consider Merge.
-                              </p>
-                            )}
                           </DataTableCell>
                           <DataTableCell className="px-5 py-4 align-top text-theme-sm text-ink-muted">{s.affiliate?.business_name ?? "Unknown"}</DataTableCell>
                           <DataTableCell className="px-5 py-4 align-top text-theme-sm text-ink-muted">{new Date(s.asked_at).toLocaleString()}</DataTableCell>
@@ -431,9 +421,8 @@ export default function CsKnowledgePage() {
             : editing?.mode === "approve"
               ? {
                   ...BLANK,
-                  category: editing.suggestion.ai_category ?? BLANK.category,
-                  questions: [editing.suggestion.ai_question ?? editing.suggestion.question.split("\n")[0] ?? ""],
-                  answer: editing.suggestion.ai_answer ?? editing.suggestion.answer,
+                  questions: [editing.suggestion.question.split("\n")[0] ?? ""],
+                  answer: editing.suggestion.answer,
                 }
               : BLANK
         }
