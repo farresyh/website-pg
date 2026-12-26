@@ -141,12 +141,23 @@ class CampaignController extends Controller
                 // V17: the percentage is fixed once a redemption exists.
                 'has_redemptions' => $p->redemptions_count > 0,
                 'over_cap' => $p->redemptions()->where('over_cap', true)->exists(),
-                'tracker_url' => "{$origin}/?promo={$p->code}",
+                'tracker_url' => $this->trackerUrl($origin, $p->code),
             ]),
             'range' => $range[$campaign->id],
             'cumulative' => $cumulative[$campaign->id],
             'verdict' => $this->verdict($campaign, $cumulative[$campaign->id], PlatformSettings::current()),
             'customers' => $this->campaignReport->campaignCustomers($campaign),
+        ]);
+    }
+
+    /** V16: the storefront reads `promo`; the UTM tags are for GA4 only (2026-12-26 addendum). */
+    private function trackerUrl(string $origin, string $code): string
+    {
+        return "{$origin}/?".http_build_query([
+            'promo' => $code,
+            'utm_source' => strtolower($code),
+            'utm_medium' => 'affiliate',
+            'utm_campaign' => 'kol',
         ]);
     }
 

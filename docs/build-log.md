@@ -5486,3 +5486,9 @@ PR #1239 (merge `733cdd89`), asked for by the founder: #1236 (step 1.4b), #1238 
 **Built (`feature/cs-live-watch`).** `CsAlerts` (three failures in a row, or the daily cap: one email, one group post in Live, a Dashboard item until an answer works). The Answers tab replaces Shadow: what the customer got, the knowledge used, and a "wrong" mark, with counts per topic. ADR-136's PR 3 build notes hold the decisions.
 
 **Removed.** The nightly judge, the AI suggestion writer, the Live gate, their settings, jobs and screens, and the finished `cs:reclassify-outgoing` repair. Their columns stay until the old rows have aged out.
+
+## 2026-12-26 — KOL tracker links carry UTM tags
+
+**Built (`feature/kol-link-utm`).** The link copied in Admin → Campaigns is now `/?promo=CODE&utm_source=code&utm_medium=affiliate&utm_campaign=kol`, so GA4 can tell KOLs apart (ADR-118 2026-12-26 addendum). Promo capture, orders, attribution and fees are untouched; links already shared keep working, untagged.
+
+**Verified.** The link's shape has a backend test (red first); backend suite and phpstan. In Chromium, a new e2e test copies the link in Admin, opens it on the storefront, and sees the code saved and the click sent. Not proven: the visit appearing in GA4, which needs production.
