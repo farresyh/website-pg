@@ -38,13 +38,14 @@ final class CsChatContext
             }
         }
 
-        $send = $chat->filter(fn (CsMessage $m) => $m->customer_notification_id !== null && $m->sent_at->lte($first->sent_at))->last()
-            ?? $chat->firstWhere('customer_notification_id', '!=', null);
+        // Only a send about an order says which brand; a STOP reply or a handover text does not.
+        $orders = CustomerNotification::query()->whereKey($chat->pluck('customer_notification_id')->filter()->unique()->values())
+            ->whereNotNull('order_id')->pluck('order_id', 'id');
+        $sends = $chat->filter(fn (CsMessage $m) => $orders->has($m->customer_notification_id));
+        $send = $sends->filter(fn (CsMessage $m) => $m->sent_at->lte($first->sent_at))->last() ?? $sends->first();
 
         if ($send !== null) {
-            return Order::query()
-                ->whereKey(CustomerNotification::query()->whereKey($send->customer_notification_id)->value('order_id'))
-                ->value('affiliate_id');
+            return Order::query()->whereKey($orders[$send->customer_notification_id])->value('affiliate_id');
         }
 
         return self::prefilledBrand($chat, $first);

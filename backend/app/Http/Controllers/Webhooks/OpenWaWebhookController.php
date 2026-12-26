@@ -182,6 +182,11 @@ class OpenWaWebhookController extends Controller
             return;
         }
 
+        // ADR-136: the support team's group only receives posts; its chat is not a command.
+        if ($group?->owner_type === WhatsAppGroup::OWNER_CS_STAFF) {
+            return;
+        }
+
         $timestamp = $data['timestamp'] ?? null;
         $this->bot->handle($groupId, $text, $messageId, is_numeric($timestamp) ? (int) $timestamp : null);
     }

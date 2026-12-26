@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * ADR-125 decision 11: one bot-session WhatsApp group, owned by a reseller
- * (ADR-075) or a manual supplier. Linking and every ownership rule live in
+ * (ADR-075), a manual supplier, or the support team (ADR-136). Linking and every ownership rule live in
  * WhatsAppGroupService (decisions 55-56).
  */
 class WhatsAppGroup extends Model
@@ -15,6 +15,9 @@ class WhatsAppGroup extends Model
     public const OWNER_RESELLER = 'reseller';
 
     public const OWNER_SUPPLIER = 'supplier';
+
+    /** ADR-136: the support team's own group. There is one team, so `owner_id` is always 0. */
+    public const OWNER_CS_STAFF = 'cs_staff';
 
     // Eloquent would pluralise "WhatsApp" to whats_app_groups.
     protected $table = 'whatsapp_groups';

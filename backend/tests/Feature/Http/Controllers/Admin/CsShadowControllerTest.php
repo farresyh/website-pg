@@ -22,6 +22,8 @@ class CsShadowControllerTest extends TestCase
         return $overrides + [
             'mode' => 'shadow', 'answer_model' => 'claude-haiku-5-5', 'judge_model' => 'claude-sonnet-5-5',
             'reassure_minutes' => 15, 'handover_minutes' => 30, 'manual_handover_minutes' => 180, 'burst_wait_seconds' => 30, 'takeover_hours' => 12,
+            'staff_opens_at' => '11:00', 'staff_closes_at' => '02:00', 'handover_remind_minutes' => 30, 'handover_give_up_hours' => 24,
+            'handover_text_open' => 'ok', 'handover_text_closed' => 'ok {opens}',
             'daily_cost_cap_sen' => 1000, 'live_min_drafts' => 20, 'live_min_accuracy_pct' => 90, 'live_handover_window_days' => 7,
         ];
     }
@@ -193,5 +195,14 @@ class CsShadowControllerTest extends TestCase
 
         $this->putJson(self::BASE.'/assistant-settings', $this->settings(['takeover_hours' => 0]))->assertUnprocessable();
         $this->putJson(self::BASE.'/assistant-settings', $this->settings(['takeover_hours' => 24]))->assertOk()->assertJsonPath('data.takeover_hours', 24);
+    }
+
+    public function test_staff_hours_must_be_two_different_times(): void
+    {
+        Sanctum::actingAs(AdminUser::factory()->create(['role' => 'super_admin']));
+
+        $this->putJson(self::BASE.'/assistant-settings', $this->settings(['staff_opens_at' => '25:00']))->assertJsonValidationErrors('staff_opens_at');
+        $this->putJson(self::BASE.'/assistant-settings', $this->settings(['staff_closes_at' => '11:00']))->assertJsonValidationErrors('staff_closes_at');
+        $this->putJson(self::BASE.'/assistant-settings', $this->settings(['staff_closes_at' => '01:00']))->assertOk()->assertJsonPath('data.staff_closes_at', '01:00');
     }
 }

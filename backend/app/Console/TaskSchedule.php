@@ -79,6 +79,7 @@ class TaskSchedule
         'cs-knowledge-suggestions',
         'cs-shadow-judging',
         'cs-message-pruning',
+        'cs-handover-follow-up',
         'stale-cache-pruning',
         'affiliate-domain-status-sync',
         'horizon-snapshot',
@@ -417,6 +418,12 @@ class TaskSchedule
         $schedule->command('cs:judge-drafts')
             ->dailyAt('19:30')
             ->name('cs-shadow-judging')
+            ->withoutOverlapping($overlap);
+
+        // ADR-136 2026-12-26 addendum, decision 8: remind staff, or give the chat back.
+        $schedule->command('cs:follow-up-handovers')
+            ->everyFiveMinutes()
+            ->name('cs-handover-follow-up')
             ->withoutOverlapping($overlap);
 
         // ADR-136 decision 30: masked CS messages and suggestions kept 2 years.
