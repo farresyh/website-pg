@@ -41,7 +41,7 @@ export default async function ResellerPriceListPage() {
             Reseller Price List
           </h1>
           <p className="mt-3 max-w-[62ch] text-sm leading-relaxed text-on-surface-variant">
-            Real-time wholesale pricing for our top-up reseller tiers. Top up your wallet once, order at these
+            Real-time wholesale pricing for our top-up reseller tiers. Add balance once, order at these
             rates across every eligible game, synced automatically with our live catalog.
           </p>
 
@@ -53,7 +53,7 @@ export default async function ResellerPriceListPage() {
             <div>
               <h2 className="font-display text-lg font-bold text-on-surface">Want in on these rates?</h2>
               <p className="mt-1 text-sm text-on-surface-variant">
-                Reseller accounts are approved by our team. Apply online and we&apos;ll reply by email with the next step.
+                Sign up online: confirm your email, add your documents, then choose a tier and pay. Your first payment is your opening balance, not a fee.
               </p>
             </div>
             {list.applyUrl && (
