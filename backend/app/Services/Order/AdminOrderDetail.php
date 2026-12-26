@@ -14,6 +14,7 @@ use App\Models\WhatsappContact;
 use App\Services\Fulfillment\LateFailureReopenService;
 use App\Services\Fulfillment\OrderFulfillmentException;
 use App\Services\Fulfillment\OrderSettlementService;
+use App\Services\Fulfillment\ResendSafety;
 use App\Services\Fulfillment\SupplierDeliveryCheckService;
 use App\Services\Payment\PaymentGatewayFactory;
 use Illuminate\Http\JsonResponse;
@@ -146,12 +147,12 @@ final class AdminOrderDetail
             // outcome" warning next to the Resend Delivery button,
             // computed server-side so the frontend never hand-copies
             // Digiflazz's own rc table.
-            'delivery_retry_unsafe_with_same_reference' => $order->deliveryRetryUnsafeWithSameReference(),
+            'delivery_retry_unsafe_with_same_reference' => ResendSafety::unsafeWithSameReference($order),
             // ADR-102 decision 3 — the SCOPED rule (non-combo: NeedsReview
             // only; combo: regardless of Failed/NeedsReview) that
             // actually disables the Resend/Retry button and requires a
             // logged override reason to proceed anyway.
-            'resend_unsafe_to_override' => $order->resendUnsafeToOverride(),
+            'resend_unsafe_to_override' => ResendSafety::needsOverride($order),
             // ADR-103 decision 17: true with or without seeded legs, so the
             // panel never offers a plain order's actions on a combo.
             'is_combo' => $order->isCombo(),
@@ -181,7 +182,7 @@ final class AdminOrderDetail
             // ADR-108 2026-10-04 addendum — what the ledger holds for this
             // order (null: earned nothing). platform_profit/affiliate_profit
             // above stay the expected figures.
-            'earned_profit' => $order->earnedProfit(),
+            'earned_profit' => EarnedProfit::of($order),
             // ADR-102 2026-12-01 addendum: shows Reopen on the late-result banner.
             'reopenable_after_late_failure' => $order->delivery_status === DeliveryStatus::Delivered
                 && ! $order->isCombo()

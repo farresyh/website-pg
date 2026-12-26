@@ -9,6 +9,7 @@ use App\Models\OrderDeliveryLeg;
 use App\Models\Supplier;
 use App\Services\Backup\BackupFailureAlerter;
 use App\Services\Fulfillment\OrderFulfillmentService;
+use App\Services\Fulfillment\ResendSafety;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Order\OrderStatusService;
 use App\Services\Order\PaymentStatus;
@@ -288,7 +289,7 @@ class ReconcilePendingDeliveriesCommand extends Command
             // that hasn't moved in `pending_max_hours` — updated_at marks
             // entry into Pending, since a still-Pending/ambiguous poll never
             // writes to the order.
-            if (! $order->sameReferenceWithinWindow() || $order->updated_at->lte(now()->subHours($maxHours))) {
+            if (! ResendSafety::sameReferenceWithinWindow($order) || $order->updated_at->lte(now()->subHours($maxHours))) {
                 DB::transaction(function () use ($order, $orderStatus) {
                     $locked = Order::query()->lockForUpdate()->find($order->id);
 

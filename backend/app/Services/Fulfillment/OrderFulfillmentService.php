@@ -225,7 +225,7 @@ final class OrderFulfillmentService
 
             // ADR-102 2026-11-05 addendum: past the supplier's window the
             // stored reference is unknown to it, so a re-submit would buy again.
-            if ($resubmit && ! $locked->sameReferenceWithinWindow()) {
+            if ($resubmit && ! ResendSafety::sameReferenceWithinWindow($locked)) {
                 throw new OrderFulfillmentException(
                     "Order #{$locked->id} is too old to re-submit with the same reference; use Confirm Failed",
                 );

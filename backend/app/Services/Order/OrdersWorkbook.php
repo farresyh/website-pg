@@ -28,7 +28,7 @@ use OpenSpout\Writer\XLSX\Writer;
  * StringCell — never Cell::fromValue(), which turns a leading "=" into a
  * live formula in the admin's spreadsheet.
  *
- * Profit columns: "Earned" is the ledger (Order::earnedProfitsFor());
+ * Profit columns: "Earned" is the ledger (EarnedProfit::forOrders());
  * "Expected" is the order's own plan columns. Totals count paid orders
  * only, like Reports.
  */
@@ -124,7 +124,7 @@ final class OrdersWorkbook
             'game:id,name', 'package:id,name', 'affiliate:id,business_name,is_primary', 'walletReseller:id,business_name',
             'deliveryLegs.componentPackage:id,cost_price', 'voucher:id,order_id,amount', 'voucherRedemption', 'walletRefunds',
         ])->chunk(500, function ($orders) use ($writer, $columns, $letters, $money, &$rowNumber) {
-            $earned = Order::earnedProfitsFor($orders);
+            $earned = EarnedProfit::forOrders($orders);
             $settled = SettledTransaction::forOrders($orders->modelKeys());
 
             foreach ($orders as $order) {

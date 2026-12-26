@@ -5398,3 +5398,12 @@ Three `staging`→`main` releases, each asked for by the founder: PR #1222 (merg
 - `AdminOrderDetail`: everything the Order Detail screen shows; every action that returns the order answers with it.
 - The controller keeps the actions and their guards.
 
+## 2026-12-26 — Money core: the order model by meaning (item 237, step 5.4)
+
+`Order` goes from 613 to 550 lines of code. No behaviour change.
+
+- `ResendSafety`: whether an order can be sent again without buying twice, with the two messages that say why not.
+- `EarnedProfit`: the profit an order really earned, from the ledger, for one order or a page of them.
+- Five comment blocks that had drifted above the wrong method are back above their own; one that described a removed method is gone.
+- The cost group stays until the December close is done (step 5.4b, ADR-157 third addendum point 7).
+

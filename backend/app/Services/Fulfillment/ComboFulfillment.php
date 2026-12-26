@@ -75,7 +75,7 @@ final class ComboFulfillment
             // nothing, not even under a fresh reference. The window counts
             // from the order's age, so a leg killed mid-call there would age
             // out at once and reach Confirm Failed without being asked about.
-            if (! $locked->sameReferenceWithinWindow()) {
+            if (! ResendSafety::sameReferenceWithinWindow($locked)) {
                 throw new OrderFulfillmentException(
                     "Order #{$locked->id} is too old to re-submit with the same reference; use Confirm Failed",
                 );

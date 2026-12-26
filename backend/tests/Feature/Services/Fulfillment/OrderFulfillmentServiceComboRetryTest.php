@@ -10,6 +10,7 @@ use App\Models\OrderResendAttempt;
 use App\Models\Package;
 use App\Models\Supplier;
 use App\Models\SupplierLedgerEntry;
+use App\Services\Fulfillment\ResendSafety;
 use App\Services\Order\DeliveryStatus;
 use App\Services\Supplier\SupplierAdapter;
 use App\Services\Supplier\SupplierOrderRequest;
@@ -422,6 +423,6 @@ class OrderFulfillmentServiceComboRetryTest extends TestCase
         // ADR-103 decision 8 — the order-level OR-rollup now reflects
         // this leg's own unsafe flag, retiring the old combo branch
         // that read the (always-empty) Order.supplier_response instead.
-        $this->assertTrue($order->fresh()->resendUnsafeToOverride());
+        $this->assertTrue(ResendSafety::needsOverride($order->fresh()));
     }
 }
