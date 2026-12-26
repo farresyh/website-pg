@@ -36,7 +36,6 @@ export async function openOrder(page: Page, orderNumber: string): Promise<void> 
   // momentarily both in the DOM (a stale render lingering alongside
   // the settled one), tripping Playwright's strict-mode locator.
   await page.waitForLoadState("networkidle");
-  // ADR-108: search widened to game name — placeholder text updated to match.
   await page.getByLabel("Search orders", { exact: true }).fill(orderNumber);
   // Scoped to the matching row, not `.first()` — search is server-side
   // and re-fetches on every keystroke, so the table briefly still shows
