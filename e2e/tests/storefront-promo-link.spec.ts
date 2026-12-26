@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
-import { STOREFRONT_URL, E2E_GAME_SLUG } from "./constants";
+import { ADMIN_URL, STOREFRONT_URL, E2E_GAME_SLUG } from "./constants";
+import { loginAsAdmin } from "./helpers";
 
 // ADR-118 2026-11-07 addendum. A KOL link says the code is saved, and the
 // code applies itself once the contact details are in, so a customer can't
@@ -55,4 +56,23 @@ test("no link, no note", async ({ page }) => {
   await page.goto(`${STOREFRONT_URL}/`);
   await expect(page.getByRole("heading").first()).toBeVisible();
   await expect(page.getByText(/Promo code .* saved\./)).toHaveCount(0);
+});
+
+// ADR-118 2026-12-26 addendum: the link the admin copies carries UTM tags
+// for GA4, and the storefront still reads its code and logs the click.
+test("the link copied in Campaigns has UTM tags and its code is still captured", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: ADMIN_URL });
+  await loginAsAdmin(page);
+  await page.goto(`${ADMIN_URL}/admin/campaigns`);
+  await page.getByText("E2E KOL", { exact: true }).click();
+  await page.getByRole("button", { name: "Link", exact: true }).click();
+  await expect(page.getByText("Tracker link copied")).toBeVisible();
+
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  expect(link).toBe(`${STOREFRONT_URL}/?promo=E2EKOL&utm_source=e2ekol&utm_medium=affiliate&utm_campaign=kol`);
+
+  const click = page.waitForRequest((r) => r.url().endsWith("/api/promo-clicks") && r.method() === "POST");
+  await page.goto(link);
+  expect((await click).postDataJSON()).toEqual({ code: "E2EKOL" });
+  await expect(page.getByText("Promo code E2EKOL saved.")).toBeVisible();
 });
