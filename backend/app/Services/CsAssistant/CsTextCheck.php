@@ -22,12 +22,15 @@ final class CsTextCheck
 
     /**
      * A reply for one brand. A null host means the brand is unknown, so no
-     * storefront link is allowed at all.
+     * storefront link is allowed, except one the approved knowledge spells out:
+     * that exact page or email address was checked with its entry.
      *
+     * @param  string  $knowledge  the approved knowledge the reply was written from
      * @return list<string> what the text broke; empty when it is safe
      */
-    public function reply(string $text, ?string $brandHost): array
+    public function reply(string $text, ?string $brandHost, string $knowledge = ''): array
     {
+        $text = self::withoutApprovedAddresses($text, $knowledge);
         $found = [];
         $lower = mb_strtolower($text);
 
@@ -92,6 +95,18 @@ final class CsTextCheck
             (string) parse_url((string) config('services.onboarding.url'), PHP_URL_HOST),
             (string) parse_url((string) config('services.docs_site.url'), PHP_URL_HOST),
         ])));
+    }
+
+    private static function withoutApprovedAddresses(string $text, string $knowledge): string
+    {
+        preg_match_all('~https?://[^\s()<>"\']+[^\s()<>"\'.,;:!?]|[\w.+-]+@[\w-]+(?:\.[\w-]+)+~u', $knowledge, $m);
+
+        foreach (array_unique($m[0]) as $address) {
+            $bare = preg_replace('~^https?://~', '', $address);
+            $text = (string) preg_replace('~(?<![\w.@-])(?:https?://)?'.preg_quote($bare, '~').'(?![\w/@-])~iu', '', $text);
+        }
+
+        return $text;
     }
 
     private static function bareHost(string $host): string

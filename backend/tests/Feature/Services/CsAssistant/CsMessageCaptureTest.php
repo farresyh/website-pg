@@ -3,12 +3,15 @@
 namespace Tests\Feature\Services\CsAssistant;
 
 use App\Jobs\ClassifyCsOutgoingMessageJob;
+use App\Jobs\DraftCsReplyJob;
 use App\Jobs\SendCustomerWhatsAppJob;
+use App\Models\CsAssistantSettings;
 use App\Models\CsBotDraft;
 use App\Models\CsMessage;
 use App\Models\CustomerNotification;
 use App\Services\CsAssistant\CsMessageRecorder;
 use App\Services\CsAssistant\CsSenderClassifier;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -305,5 +308,19 @@ class CsMessageCaptureTest extends TestCase
             'attempts' => 1,
             'sent_at' => now()->subSeconds(5),
         ]);
+    }
+
+    public function test_the_assistants_job_carries_who_to_answer_and_nothing_readable_is_queued(): void
+    {
+        CsAssistantSettings::current()->update(['mode' => CsAssistantSettings::MODE_LIVE]);
+
+        $this->event('message.received', $this->message('hai', ['contact' => ['pushName' => 'Ali']]));
+        $this->event('message.received', $this->message('hai', ['from' => self::LID, 'chatId' => self::LID]));
+        $this->event('message.received', $this->message('STOP'));
+
+        $jobs = Queue::pushed(DraftCsReplyJob::class)->map(fn (DraftCsReplyJob $j) => [$j->customer->phone, $j->customer->chatId, $j->name, $j->answered])->all();
+        $this->assertSame([[self::PHONE, null, 'Ali', false], [null, self::LID, null, false], [self::PHONE, null, null, true]], $jobs);
+        $this->assertInstanceOf(ShouldBeEncrypted::class, Queue::pushed(DraftCsReplyJob::class)->first());
+        $this->assertStringNotContainsString('Ali', json_encode(CsMessage::query()->get()->toArray()), 'the name is not kept with the chat');
     }
 }

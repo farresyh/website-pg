@@ -2,6 +2,7 @@
 
 namespace App\Services\CsAssistant;
 
+use App\Models\Affiliate;
 use App\Models\CsKnowledgeEntry;
 
 /**
@@ -14,13 +15,21 @@ final class CsKnowledgeBook
 {
     public function __construct(private readonly CsTextCheck $check) {}
 
-    /** @param  ?int  $brandId  null when the brand is unknown: only entries for every brand */
+    /**
+     * An unknown brand (null) reads the entries for every brand, and the
+     * primary's partner entries: the reseller programme is the platform's, not
+     * one store's (2026-12-26 addendum, 13).
+     */
     public function text(?int $brandId): string
     {
         // ponytail: every entry rides in the prompt; past ~150 entries (~20K tokens) add retrieval (decision 17).
         $text = CsKnowledgeEntry::query()
             ->where('status', CsKnowledgeEntry::STATUS_APPROVED)
-            ->where(fn ($q) => $brandId === null ? $q->whereNull('affiliate_id') : $q->whereNull('affiliate_id')->orWhere('affiliate_id', $brandId))
+            ->where(fn ($q) => $q->whereNull('affiliate_id')->when(
+                $brandId === null,
+                fn ($q) => $q->orWhere(fn ($q) => $q->where('category', 'partner')->where('affiliate_id', Affiliate::primary()->id)),
+                fn ($q) => $q->orWhere('affiliate_id', $brandId),
+            ))
             ->where(fn ($q) => $q->whereNull('valid_until')->orWhere('valid_until', '>=', today()))
             ->with('game:id,name')
             ->orderBy('id')

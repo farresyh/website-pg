@@ -366,6 +366,18 @@ Google's deprecation page (read 2026-11-03): `gemini-3.1-flash-lite` (version `3
 - Closed handovers are deleted after 90 days, like the chats.
 - Nothing calls `open()` until PR 2.
 
+**PR 2 build notes.**
+- `CsResponder` replaces the Shadow drafter: one pipeline for both modes. It keeps one `cs_bot_drafts` row per burst and, in Live, links it to the message sent or the handover opened, in one transaction. The row's unique `last_message_id` is what stops a second worker (proved with four processes on real MySQL: one message).
+- `CsChatRule` is decision 4's rule. It is read before the model, after it, and by the send job on **every** attempt (`WhatsAppOutbox::isSuperseded`), because `prepare()` runs only on the first and a retry can be minutes later.
+- `CsBurst` decides by code what needs no model: a picture (asked for its order number once, then staff), a voice note (staff), a sticker or a STOP (nobody), an order number alone (the status card answers it; staff when the order failed or is late).
+- An answered question closes its turn, so the next message is a new question and the earlier ones are only context. An answer that never went out leaves its question open.
+- An order number given in the last two hours still counts for a message without one.
+- **Region (refines 12).** The order's region decides when an order is named; the sender's number only when none is. A Malaysian order from a Singapore number is answered normally. Customers outside Malaysia read the handover text in English.
+- **Exact addresses (needed by 13).** The text check refused every link when the brand is unknown, which would have blocked each partner entry (they carry the price list page and the business email). A page or email spelled out in the knowledge the model was given is allowed, that exact address only.
+- **No customer is left in silence.** A job that dies, a queue that stood still for ten minutes, and an answer that failed or expired in the outbox (read every five minutes) all end in a handover.
+- Checked on the live OpenWA 0.30.3: the WhatsApp name is `contact.pushName`, absent when WhatsApp gives none. It is on the handover only, never with the kept chat.
+- Live also needs the model's key and the WhatsApp notifications switch, for the same reason it needs the group.
+
 **Rationale.** The group post is a convenience on top of a stored state, so reminders, silence and "not attended" all read one row. Reusing the outbox, the group linking and the takeover check adds a rule to each seam instead of a parallel path. No money, order or voucher is written.
 
 **Scale.** One worker handles the busiest day many times over (an answer takes about 3 seconds; 38 a day). More volume needs more workers on the `cs-assistant` lane, not a new design; the send-time check and the unique key are what keep two workers safe. Knowledge is 55 entries against decision 17's limit of about 150.

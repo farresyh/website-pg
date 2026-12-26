@@ -4,6 +4,7 @@ namespace App\Services\Notification;
 
 use App\Jobs\SendCustomerWhatsAppJob;
 use App\Models\CustomerNotification;
+use App\Services\CsAssistant\CsChatRule;
 use App\Support\MalaysiaTime;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
@@ -93,9 +94,17 @@ final class WhatsAppOutbox
         };
     }
 
-    /** Decision 8: an order's "received" reply is overtaken by any newer status row for that order. */
+    /**
+     * Decision 8: an order's "received" reply is overtaken by any newer status
+     * row for that order. The support assistant's answer is overtaken once the
+     * chat is no longer its own (ADR-136). Read on every attempt.
+     */
     public static function isSuperseded(CustomerNotification $notification): bool
     {
+        if ($notification->event === self::EVENT_CS_REPLY) {
+            return ! CsChatRule::stillWanted($notification);
+        }
+
         return $notification->event === self::EVENT_BOT_MONEY_REPLY
             && $notification->order_id !== null
             && CustomerNotification::query()
@@ -148,6 +157,7 @@ final class WhatsAppOutbox
      * Sent, queued or failed: never again for the same dedupe key. Only a
      * row skipped for a reason that no longer applies gets its one real
      * chance, via a conditional update so two callers can't both revive it.
+     * Returns the row this call wrote, null when an earlier one stands.
      */
     public function enqueue(
         string $session,
@@ -164,7 +174,7 @@ final class WhatsAppOutbox
         ?DateTimeInterface $notBefore = null,
         // ADR-068 2026-11-29 addendum, decision 17: the opt-in this message is sent for, re-checked at send time.
         ?int $subscriptionId = null,
-    ): void {
+    ): ?CustomerNotification {
         try {
             $notification = CustomerNotification::query()->create([
                 'session' => $session,
@@ -181,7 +191,7 @@ final class WhatsAppOutbox
             ]);
         } catch (UniqueConstraintViolationException) {
             if ($skipReason !== null) {
-                return;
+                return null;
             }
 
             $revived = CustomerNotification::query()
@@ -190,7 +200,7 @@ final class WhatsAppOutbox
                 ->update(['status' => CustomerNotification::STATUS_QUEUED, 'phone' => $phone, 'chat_id' => $chatId, 'message' => $message, 'message_subscription_id' => $subscriptionId, 'error' => null, 'attempts' => 0]);
 
             if ($revived === 0) {
-                return;
+                return null;
             }
 
             $notification = CustomerNotification::query()->where('dedupe_key', $dedupeKey)->firstOrFail();
@@ -209,6 +219,8 @@ final class WhatsAppOutbox
             // Decision 2: after commit, so the job never runs before its row exists.
             SendCustomerWhatsAppJob::dispatch($notification->id)->onQueue($lane)->delay($due)->afterCommit();
         }
+
+        return $notification;
     }
 
     /**

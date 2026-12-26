@@ -256,4 +256,24 @@ class CsAnswererTest extends TestCase
         // 1,000 in at $0.25/M + 1,000 out at $1.50/M = $0.00175 = 1,750 micros.
         $this->assertSame(1750, app(ChatModels::class)->costMicros('gemini-3.1-flash-lite', 1000, 1000));
     }
+
+    public function test_an_unknown_brand_reads_the_platforms_partner_entries_and_may_repeat_their_exact_addresses(): void
+    {
+        foreach (['partner' => 'Daftar sendiri. Harga kat https://pekangame.com/price-list. Luar Malaysia: email ke business@pekangame.com ya', 'how_to_buy' => 'PRIMARY ONLY'] as $category => $answer) {
+            CsKnowledgeEntry::query()->create(['category' => $category, 'questions' => ['q'], 'answer' => $answer, 'affiliate_id' => Affiliate::primary()->id, 'status' => CsKnowledgeEntry::STATUS_APPROVED]);
+        }
+        $reply = fn (string $text) => FakeChatModel::json(['action' => 'reply', 'reply' => $text, 'category' => 'partner', 'entry_ids' => []]);
+        $fake = $this->fake([$reply('Tengok pekangame.com/price-list, atau email business@pekangame.com.'), $reply('Beli kat https://pekangame.com/order/ml')]);
+
+        $this->assertSame('reply', $this->draft(['nak jadi reseller'], brand: null)['action']);
+        $this->assertStringNotContainsString('PRIMARY ONLY', $fake->requests[0]->system);
+        $this->assertSame(['link: pekangame.com'], $this->draft(['nak beli'], brand: null)['violations'], 'any other page is still blocked');
+    }
+
+    public function test_a_reply_with_no_words_is_a_model_error(): void
+    {
+        $this->fake([FakeChatModel::json(['action' => 'reply', 'reply' => ' ', 'category' => 'other', 'entry_ids' => []])]);
+
+        $this->assertSame('model_error', $this->draft(['hi'])['handover_reason']);
+    }
 }

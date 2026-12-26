@@ -30,6 +30,11 @@ const REASONS: Record<string, string> = {
   wants_human: "Asked for a person",
   guard: "Answer blocked by the text check",
   model_error: "The AI could not answer",
+  foreign: "Customer outside Malaysia",
+  unreadable: "Sent a picture or voice note",
+  reply_cap: "Too many answers in an hour",
+  category_off: "Topic switched off",
+  not_sent: "The answer never went out",
   other: "Needs help",
 };
 export const reasonLabel = (reason: string) => REASONS[reason] ?? REASONS.other;

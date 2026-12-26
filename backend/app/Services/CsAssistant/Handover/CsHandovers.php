@@ -29,7 +29,7 @@ use Illuminate\Support\Str;
  */
 final class CsHandovers
 {
-    /** What the group reads for each of CsAnswerer::HANDOVER_REASONS. */
+    /** What the group reads for each of CsAnswerer's reasons, the model's and the code's. */
     private const REASONS = [
         'order_failed' => 'Order gagal',
         'late' => 'Order lewat',
@@ -38,6 +38,11 @@ final class CsHandovers
         'wants_human' => 'Nak cakap dengan orang',
         'guard' => 'Jawapan bot ditahan',
         'model_error' => 'Bot tak dapat menjawab',
+        'foreign' => 'Pelanggan luar Malaysia',
+        'unreadable' => 'Pelanggan hantar gambar atau suara',
+        'reply_cap' => 'Chat terlalu panjang untuk bot',
+        'category_off' => 'Bot dimatikan untuk topik ini',
+        'not_sent' => 'Jawapan bot tak sampai',
         'other' => 'Perlukan bantuan',
     ];
 
@@ -63,9 +68,10 @@ final class CsHandovers
         ?string $customerName = null,
         ?string $orderNumber = null,
         ?int $affiliateId = null,
+        bool $malaysian = true,
     ): ?CsHandover {
         try {
-            return DB::transaction(function () use ($chatHash, $customer, $reason, $messages, $customerName, $orderNumber, $affiliateId) {
+            return DB::transaction(function () use ($chatHash, $customer, $reason, $messages, $customerName, $orderNumber, $affiliateId, $malaysian) {
                 $handover = CsHandover::query()->create([
                     'chat_hash' => $chatHash,
                     'open_key' => $chatHash,
@@ -78,7 +84,7 @@ final class CsHandovers
                     'opened_at' => now(),
                 ]);
 
-                $this->customers->supportAssistantReply($customer, "handover:{$handover->id}", $this->customerText());
+                $this->customers->supportAssistantReply($customer, "handover:{$handover->id}", $this->customerText($malaysian));
                 $this->post("cs_handover:{$handover->id}:group", $this->groupText($handover));
 
                 return $handover;
@@ -138,10 +144,17 @@ final class CsHandovers
         return $query->update(['open_key' => null, 'closed_at' => now(), 'closed_by' => $by]);
     }
 
-    private function customerText(): string
+    private function customerText(bool $malaysian): string
     {
         $settings = CsAssistantSettings::current();
         $hours = CsStaffHours::current();
+
+        // The panel's texts are Malay; the store's other regions read English.
+        if (! $malaysian) {
+            return $hours->isOpen(now())
+                ? 'Thanks for your message! Our team will check and reply to you in this chat 🙏'
+                : "Thanks for your message! Our team is online from {$hours->opensInEnglish()} (Malaysia time) and will check and reply to you in this chat 🙏";
+        }
 
         return $hours->isOpen(now())
             ? $settings->handover_text_open

@@ -822,7 +822,7 @@ Status: 🟢 built and in use · 🟡 built, not fully in use (the row says what
 | Membership (VIP, per-brand) | 🟢 Per-brand VIP with 2 fixed tiers: email-OTP identity, member pricing and quota (an order above the remaining quota gets the discount on the quota's share only; the catalog shows that same price), self-serve subscribe through the payment gateway, renewal reminder emails. Every customer email (OTP, receipt, reminder, Night Market) goes out in the brand's name; a queued one is retried, then alerted on Email. The WhatsApp reminder is built and switched on (§16 item 85). A Standard-price buyer on an owned brand sees what the top tier would have paid for that order (or the typical saving below a panel threshold) on the order status page once delivered, and in one line of the payment receipt email and WhatsApp receipt, each with a switch. Switch state: §14. | ADR-027, ADR-055, ADR-068, ADR-080 |
 | Night Market | 🟢 Weekly cards dealt from a customer's purchase history cut part of the markup (never below cost + 1.5%): one card per player account per package per week. The `/night-market` page, the Friday banner and opt-in messages; admin price labels and loss reporting. On for PekanGame and OhahaStore (§14). The order status page and receipts point Standard-price buyers to it. Six-week review: §16 item 187. | ADR-141, ADR-055 |
 | Customer notifications (WhatsApp) | 🟢 Sent from the OpenWA `customer-support` session: voucher codes, Delivered receipts to opted-in numbers, status cards and not-found replies, STOP/START. `@lid` chats are tied to their checkout phone. One outbox with idempotency, a reply lane, retries, health checks and alerts (Middleware → WhatsApp). One order message goes by email instead: the order payment receipt at Paid, in the brand's name, on every gateway and a voucher full cover, with its status on the admin order page; released and switched on (Settings → Customers & orders). A brand whose storefront is not on our sending domain (`pekangame.com`) gets no link in any brand email (receipt, membership, Night Market), only plain text; PekanGame keeps its links (ADR-116 2026-12-12 and 2026-12-13). All email goes through Plunk, with Resend as the fallback (ADR-027 2026-12-19). Every phone field (checkout, admin voucher, PekanClip) has a country selector; a number is read once in its country (libphonenumber) and stored as `customer_phone_msisdn` beside the raw value, which every send and comparison reads (ADR-116 2026-12-13 second addendum). | ADR-075, ADR-116 |
-| Customer-support assistant (CS WhatsApp) | 🟡 Shadow only: it drafts and never sends. Chats are kept masked in `cs_messages`; there is a knowledge book with nightly suggestions (`/admin/cs-knowledge`). `CsAnswerer` (Claude Haiku 5.5) drafts, and the drafts are graded nightly. The handover to staff is built (one open handover per chat, the CS Staff group, staff hours, one reminder, the admin list) but nothing opens one yet: Live sending is not built (§16 item 158). | ADR-136 |
+| Customer-support assistant (CS WhatsApp) | 🟡 Shadow only: it drafts and never sends. Chats are kept masked in `cs_messages`; there is a knowledge book with nightly suggestions (`/admin/cs-knowledge`). `CsAnswerer` (Claude Haiku 5.5) drafts, and the drafts are graded nightly. The handover to staff is built (one open handover per chat, the CS Staff group, staff hours, one reminder, the admin list) and so is sending (`CsResponder`), with a switch per topic. The failure alert and the page of sent answers are not (§16 item 158). | ADR-136 |
 | Reviews (REV-1..5) | 🟢 Guest review after Delivered, admin moderation, shown on the homepage marquee and each game page (brand-scoped). | ADR-053, ADR-082 |
 | Security logging | 🟢 Every request's log lines carry `ip`, `method` and the route pattern; a Reseller API rejection is not reported as an error. Production writes one log file a day (`LOG_STACK=daily`), kept 90 days. | ADR-156 |
 | Server patching | 🟢 The daily `server-patch-check` emails when PHP is behind its branch's latest release or the box waits for a reboot. PHP comes from packages.sury.org. | ADR-114, ADR-145 |
@@ -876,7 +876,7 @@ feature.** Every open item, sorted by what it needs to finish. Re-verify
 before building.
 
 **A. Buildable now: code, no new design**
-- **158** The CS assistant goes Live in every category without the gate ([ADR-136](./adr/ADR-136-customer-support-assistant.md) 2026-12-26 addendum). The handover is built; next are the sending, then the failure alert and the removal of paid grading. Details below.
+- **158** The CS assistant goes Live in every category without the gate ([ADR-136](./adr/ADR-136-customer-support-assistant.md) 2026-12-26 addendum). The handover and the sending are built; next are the failure alert and the removal of paid grading. Details below.
 
 **B. Needs a short grill / ADR addendum first**
 
@@ -1217,13 +1217,13 @@ before building.
      1. **Built:** the handover, the CS Staff group, staff hours, the reminder,
         the admin list, order search by player ID and phone. Customers see no
         change.
-     2. **Next:** sending. One "may the assistant speak" rule checked before the
+     2. **Built:** sending. One "may the assistant speak" rule checked before the
         model call and again at the send, the recipient inside an encrypted job,
         the assistant's memory of its own replies, orders outside Malaysia to
         staff (this meets item 229's condition), partner knowledge when the
         brand is unknown, a switch per category, 10 replies per chat per hour.
         Live needs an active CS Staff group, which then cannot be unlinked.
-     3. The alert after three failures, removal of the paid judge and writer,
+     3. **Next:** the alert after three failures, removal of the paid judge and writer,
         the page of sent replies.
 
      **The founder, before Live:** make a "CS Staff" WhatsApp group with the

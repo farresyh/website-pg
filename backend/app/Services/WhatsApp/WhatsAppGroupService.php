@@ -2,6 +2,7 @@
 
 namespace App\Services\WhatsApp;
 
+use App\Models\CsAssistantSettings;
 use App\Models\Reseller;
 use App\Models\Supplier;
 use App\Models\WhatsAppGroup;
@@ -17,7 +18,7 @@ use Illuminate\Validation\ValidationException;
  *
  * Ownership rules (ADR-125 decisions 55-56): a group never moves to another
  * owner, a supplier has one active group, and an active manual supplier
- * never loses its last one. A supplier group receives customer logins, so
+ * never loses its last one; nor does the support team while the assistant is Live. A supplier group receives customer logins, so
  * none of this is left to a caller.
  */
 final class WhatsAppGroupService
@@ -95,6 +96,11 @@ final class WhatsAppGroupService
 
             if ($locked->owner_type === WhatsAppGroup::OWNER_SUPPLIER && $locked->is_active && $locked->supplier?->is_active) {
                 throw ValidationException::withMessages(['whatsapp_group_id' => ['Deactivate this supplier before unlinking its WhatsApp group.']]);
+            }
+
+            // The assistant hands chats to this group; the settings row is locked so Live cannot start meanwhile.
+            if ($locked->owner_type === WhatsAppGroup::OWNER_CS_STAFF && $locked->is_active && CsAssistantSettings::query()->lockForUpdate()->firstOrFail()->live()) {
+                throw ValidationException::withMessages(['whatsapp_group_id' => ['Switch the support assistant out of Live before unlinking its WhatsApp group.']]);
             }
 
             $locked->update(['is_active' => false]);

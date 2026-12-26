@@ -46,6 +46,14 @@ final readonly class CsStaffHours
         return $this->shiftStart($at) !== null;
     }
 
+    /** "11 am", "2:30 pm". */
+    public function opensInEnglish(): string
+    {
+        $opens = CarbonImmutable::createFromFormat('H:i', $this->opens);
+
+        return $opens->format($opens->minute === 0 ? 'g a' : 'g:i a');
+    }
+
     /** "11 pagi", "2.30 petang": how the customer reads the opening time. */
     public function opensInWords(): string
     {

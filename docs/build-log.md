@@ -5466,3 +5466,17 @@ PR #1239 (merge `733cdd89`), asked for by the founder: #1236 (step 1.4b), #1238 
 - A send with no order (a STOP answer) hid the chat's brand.
 
 **Verified.** Backend suite, phpstan, admin `tsc`, lint, tests and build; four processes on real MySQL opened one handover and told the customer and the group once. In a browser on a throwaway database: the waiting list, linking a group, saving the settings. Not proven: a real post into a real WhatsApp group.
+
+## 2026-12-26 — CS assistant: Live sending (item 158, PR 2 of 3)
+
+**Built (`feature/cs-live-sending`).** The Shadow drafter became `CsResponder`, one pipeline for Shadow and Live; ADR-136's PR 2 build notes hold the decisions. Settings gain Live, a switch per topic and the text for a picture without words. The mode is unchanged by the release: Shadow until the founder switches it.
+
+**Found by the stress test, before any customer could meet it.**
+- The send job re-checks a message only on its first attempt; the assistant's answer is now checked on every attempt.
+- The text check would have blocked every reseller answer to a customer whose store is unknown.
+- A question the assistant had answered was asked again with the next message.
+- An expired answer, a dead job or a stopped queue would have left the customer with nothing.
+
+**Read on production (read-only).** 320 chats wrote in the last 30 days; 21 of them started with a staff message and stay outside the assistant (decision 16). Customers sent 372 pictures and 7 voice notes since September.
+
+**Verified.** New tests, the backend suite, phpstan, admin `tsc` and lint; four processes on real MySQL answer one message once. No real model was asked (no credit) and no real message was sent.

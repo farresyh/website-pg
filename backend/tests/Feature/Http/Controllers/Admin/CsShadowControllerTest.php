@@ -6,6 +6,8 @@ use App\Models\AdminUser;
 use App\Models\CsAssistantSettings;
 use App\Models\CsBotDraft;
 use App\Models\CsMessage;
+use App\Models\PlatformSettings;
+use App\Services\WhatsApp\WhatsAppGroupService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -20,7 +22,7 @@ class CsShadowControllerTest extends TestCase
     private function settings(array $overrides = []): array
     {
         return $overrides + [
-            'mode' => 'shadow', 'answer_model' => 'claude-haiku-5-5', 'judge_model' => 'claude-sonnet-5-5',
+            'mode' => 'shadow', 'categories_off' => [], 'picture_text' => 'nombor order?', 'answer_model' => 'claude-haiku-5-5', 'judge_model' => 'claude-sonnet-5-5',
             'reassure_minutes' => 15, 'handover_minutes' => 30, 'manual_handover_minutes' => 180, 'burst_wait_seconds' => 30, 'takeover_hours' => 12,
             'staff_opens_at' => '11:00', 'staff_closes_at' => '02:00', 'handover_remind_minutes' => 30, 'handover_give_up_hours' => 24,
             'handover_text_open' => 'ok', 'handover_text_closed' => 'ok {opens}',
@@ -67,14 +69,36 @@ class CsShadowControllerTest extends TestCase
         $this->assertSame($admin->id, CsAssistantSettings::current()->updated_by);
     }
 
-    public function test_live_a_self_grading_judge_and_bad_thresholds_are_rejected(): void
+    public function test_a_self_grading_judge_and_bad_thresholds_are_rejected(): void
     {
         Sanctum::actingAs(AdminUser::factory()->create(['role' => 'super_admin']));
 
-        $this->putJson(self::BASE.'/assistant-settings', $this->settings(['mode' => 'live']))->assertJsonValidationErrors('mode');
+        $this->putJson(self::BASE.'/assistant-settings', $this->settings(['mode' => 'loud']))->assertJsonValidationErrors('mode');
+        $this->putJson(self::BASE.'/assistant-settings', $this->settings(['categories_off' => ['weather']]))->assertJsonValidationErrors('categories_off.0');
         $this->putJson(self::BASE.'/assistant-settings', $this->settings(['judge_model' => 'claude-haiku-5-5']))->assertJsonValidationErrors('judge_model');
         $this->putJson(self::BASE.'/assistant-settings', $this->settings(['answer_model' => 'gpt-9']))->assertJsonValidationErrors('answer_model');
         $this->putJson(self::BASE.'/assistant-settings', $this->settings(['handover_minutes' => 10]))->assertJsonValidationErrors('handover_minutes');
+    }
+
+    public function test_live_needs_a_staff_group_a_key_and_sending_and_then_keeps_its_group(): void
+    {
+        Sanctum::actingAs(AdminUser::factory()->create(['role' => 'super_admin']));
+        $goLive = fn () => $this->putJson(self::BASE.'/assistant-settings', $this->settings(['mode' => 'live', 'categories_off' => ['partner']]));
+
+        $goLive()->assertJsonValidationErrors(['mode' => 'Link the CS Staff WhatsApp group']);
+        $group = app(WhatsAppGroupService::class)->linkCsStaff('staff@g.us');
+        config(['services.anthropic.api_key' => null]);
+        $goLive()->assertJsonValidationErrors(['mode' => 'ANTHROPIC_API_KEY']);
+        config(['services.anthropic.api_key' => 'k']);
+        PlatformSettings::current()->update(['whatsapp_notifications_enabled' => false]);
+        $goLive()->assertJsonValidationErrors(['mode' => 'switched off']);
+        PlatformSettings::current()->update(['whatsapp_notifications_enabled' => true]);
+        $goLive()->assertOk()->assertJsonPath('data.mode', 'live')->assertJsonPath('data.categories_off', ['partner']);
+
+        $status = self::BASE."/staff-groups/{$group->id}/status";
+        $this->patchJson($status, ['is_active' => false])->assertJsonValidationErrors('whatsapp_group_id');
+        $this->putJson(self::BASE.'/assistant-settings', $this->settings(['mode' => 'shadow']))->assertOk();
+        $this->patchJson($status, ['is_active' => false])->assertOk();
     }
 
     public function test_an_admin_grade_overrules_the_judge_and_filters_by_it(): void
