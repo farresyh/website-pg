@@ -37,8 +37,9 @@ Laravel-specific, loaded only when working inside `backend/`.
   resolved per-order by `supplier_id` via `SupplierAdapterFactory`, ADR-031)
   and `PaymentGateway`
   (`ChipGateway` for FPX and DuitNow QR, `CurlecGateway` for Touch 'n Go
-  and GrabPay (Boost built, off), `HitPayGateway` for the
-  same wallets as the fallback (rows off), `FiuuGateway` for the same
+  and GrabPay (Boost built, off), `HitPayGateway` for
+  PayNow, QR Ph and GCash abroad and, as the fallback, the same wallets
+  (rows off), `FiuuGateway` for the same
   wallets through Seamless (rows off since 2026-12-24);
   each payment method names its gateway and
   `PaymentGatewayFactory` resolves it, ADR-022 2026-12-04, 2026-12-11

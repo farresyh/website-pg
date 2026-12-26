@@ -73,12 +73,12 @@ its own does not start a worker for you. More local gotchas:
 `backend/AGENTS.md`.
 
 You'll need real credentials to exercise supplier/payment integrations
-end-to-end — Digiflazz (the live supplier), `GAMEVION_BEARER_TOKEN`/`GAMEVION_API_KEY`
-(set `GAMEVION_SANDBOX=true` to avoid touching production), and
-`CHIP_SECRET_KEY`/`CHIP_BRAND_ID` for the payment gateway (CHIP is the sole
-gateway since ADR-022's 2026-09-01 addendum — Xendit was removed). Without
-them, everything up to the supplier/payment call still works against the
-local DB.
+end-to-end. Supplier keys (Digiflazz, Gamevion) live in each supplier's row and
+gateway keys (CHIP, Curlec, HitPay, Fiuu) in `payment_gateways`, all entered in
+the admin's `/middleware` screens and encrypted at rest; the env names in
+`backend/config/services.php` are the fallback. Each payment method names its
+gateway (ADR-022). Without keys, everything up to the supplier/payment call
+still works against the local DB.
 
 ## Testing
 
@@ -87,7 +87,7 @@ cd backend
 php artisan test                                              # fast suite, sqlite, no Docker needed
 docker compose up -d && php artisan test -c phpunit.concurrency.xml   # locking/concurrency proofs, needs real MySQL
 php artisan app:chip-smoke-test        # hits the real CHIP API
-php artisan app:gamevion-smoke-test    # hits the real Gamevion API (GAMEVION_SANDBOX=true for sandbox)
+php artisan app:gamevion-smoke-test    # hits the real Gamevion API (free calls: balance and catalog)
 php artisan app:digiflazz-smoke-test   # hits the real Digiflazz API
 ```
 
@@ -98,7 +98,7 @@ cd reseller && npm run lint && npx tsc --noEmit
 ```
 
 ```bash
-cd e2e && npm test   # Playwright golden paths (ADR-023, 9 specs) — boots its own throwaway backend+DB, real Chromium
+cd e2e && npm test   # Playwright golden paths (ADR-023) — boots its own throwaway backend+DB, real Chromium
 ```
 
 ## Documentation
@@ -106,7 +106,7 @@ cd e2e && npm test   # Playwright golden paths (ADR-023, 9 specs) — boots its 
 | Doc | What's in it |
 | --- | --- |
 | `docs/prd.md` | Full product spec (§1–13), the current-state headline (§14), a coarse per-feature tracker (§15) and the live backlog (§16) — check §15 first for "how much of X is actually built" |
-| `docs/build-log.md` | Chronological record of what shipped and why, 2026-10-15 onward; older entries in `docs/build-log-archive.md` |
+| `docs/build-log.md` | Chronological record of what shipped and why, 2026-11-20 onward; older entries in `docs/build-log-archive.md` |
 | `docs/adr.md` + `docs/adr/` | Architecture Decision Log — `adr.md` is the index (one row per decision, with its Standing), each decision is its own file in `docs/adr/`. Every non-trivial trade-off, numbered, with context/rationale, stress-tested before being accepted. The source of truth for *why* |
 | `docs/foundation-security.md` | Actionable security checklist derived from the ADRs |
 | `docs/legacy-reference-notes.md` | Notes from studying a prior/reference system — read as reference material, not as facts about this codebase |
@@ -115,11 +115,12 @@ cd e2e && npm test   # Playwright golden paths (ADR-023, 9 specs) — boots its 
 
 ## Current status
 
-**Live in production with real money** (FPX and DuitNow QR are on, FPX Business is off; the current payment state is in `docs/prd.md` §14). The backend runs on a Laravel
+**Live in production with real money** (which payment methods are on: `docs/prd.md` §14). The backend runs on a Laravel
 Forge–managed DigitalOcean droplet at `api.pekangame.space`; the four
 frontends are on Vercel (storefront `pekangame.com`, `admin.pekangame.space`,
-`reseller.pekangame.space`, `docs.pekangame.space`) — see
+`reseller.pekangame.space`, `docs.pekangame.space`; the partner portal app also
+serves `onboarding.pekangame.space` and PekanClip on `clippers.pekangame.com`) — see
 [ADR-066](docs/adr/ADR-066-production-deploy-via-laravel-forge.md)
-and ADR-114. CHIP is the sole payment gateway and Digiflazz the live supplier;
+and ADR-114. Digiflazz is the live supplier;
 reseller wallet orders are real customer orders. `docs/prd.md` §14 has the
 current state, §15 the per-feature status and §16 the live backlog.
