@@ -914,7 +914,7 @@ before building.
 - **59** OpenWA engine switch, with item 4.
 - **111** Turnstile on the admin and portal logins (ADR-019 2026-10-17 addendum), at the first "Account locked" alert that isn't the founder.
 - **192** Reactivating an affiliate gives the primary flag to its first domain to go active ([ADR-058](./adr/ADR-058-reseller-authentication-admin-reseller.md) 2026-11-16 addendum), when an affiliate with several custom domains is reactivated.
-- **171** Campaign promos beyond new PekanGame customers (needs an [ADR-118](./adr/ADR-118-marketing-campaigns.md) addendum; money-critical), when the founder wants one.
+- **171** Event promos (11.11, payday, Christmas) on every brand, and affiliate-paid promos and vouchers ([ADR-158](./adr/ADR-158-event-promos-and-affiliate-funded-discounts.md), Proposed 2026-12-26; money-critical; three PRs). Trigger: the CS assistant is Live and steady, and the founder has approved the ADR.
 
 **E. New features: after the backlog** (each needs its own ADR + grill; the founder decides when)
 - **184** Send every Delivered receipt without opt-in (founder, 2026-11-14). Reopens ADR-116 decision 5 and its cold-reachout rationale; needs an addendum with opt-in and volume data first. The narrower 2026-11-26 ask (opt in the checkout number on an order-number message) is built: ADR-116 second 2026-11-26 addendum, PR #875. Details below.
