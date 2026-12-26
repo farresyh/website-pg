@@ -206,7 +206,7 @@ final class CsAnswerer
         }
 
         // Last, where the model weighs it most: with Malay knowledge above, English questions got Malay answers (model test run 4).
-        return $text."\n\nWrite the whole reply in the language of the customer's messages above, fixed sentences included: a customer who writes English reads no Malay, a customer who writes Malay gets casual Malay.";
+        return $text."\n\nWrite the whole reply in the language of the customer's messages above, fixed sentences included: a customer who writes English reads no Malay, a customer who writes Malay gets casual Malay. An opening \"hi\" or \"hello\" does not decide it; the question does.";
     }
 
     private function applyUrl(): string
