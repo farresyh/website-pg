@@ -16,7 +16,6 @@ const SOURCES = ['backend/app', 'backend/routes', 'admin/src', 'storefront/src',
 const EXEMPT = /\.test\.tsx?$|\.generated\.|\/lib\/theme-presets\.ts$|\/clip\/dict\//;
 
 const LIMITS = {
-  'backend/app/Services/Fulfillment/OrderFulfillmentService.php': 759,
   'backend/app/Models/Order.php': 613,
   'backend/app/Http/Controllers/Admin/OrderController.php': 574,
 };

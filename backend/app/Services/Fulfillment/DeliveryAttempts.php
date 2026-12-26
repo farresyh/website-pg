@@ -88,7 +88,7 @@ final class DeliveryAttempts
      * itself, meaningless per-leg). `standard_selling_price_sen` reads
      * the leg's own frozen `selling_price_sen` (ADR-107 decision 1).
      * `cost_price_sen` reads the component's LIVE cost — no frozen
-     * snapshot exists for it (same reason `resolveComboOutcome()`'s own
+     * snapshot exists for it (same reason `ComboFulfillment::resolveOutcome()`'s own
      * profit reconciliation reads it live, see that method's doc
      * comment) — and `price_diff_sen` stays null (grill Q3, deferred):
      * this addendum closes the missing-audit-trail gap, not a

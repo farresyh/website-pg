@@ -15,7 +15,7 @@ use Tests\Concerns\FreshMigratedDatabase;
 use Tests\TestCase;
 
 /**
- * ADR-094 decision 7: fulfillCombo() reuses OrderFulfillmentService::
+ * ADR-094 decision 7: ComboFulfillment::fulfill() reuses OrderFulfillmentService::
  * fulfill()'s exact lockForUpdate()+startDelivery() guard on the Order
  * row before touching any leg — proves that guard serializes two
  * near-simultaneous combo fulfillment attempts exactly like the plain

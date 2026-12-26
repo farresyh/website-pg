@@ -357,7 +357,7 @@ class Order extends Model
      * refund (Mark Delivered is no longer a candidate here either,
      * decision 24 blocks it for every combo order). Pending is still
      * excluded — defensive, and structurally unreachable at this point
-     * anyway: `resolveComboOutcome()`'s own status-priority ordering
+     * anyway: `ComboFulfillment::resolveOutcome()`'s own status-priority ordering
      * means no leg can still be Pending once the order itself has
      * reached NeedsReview. Non-combo orders (`deliveryLegs` empty) are
      * always false here — their own needs_review path is unchanged.
