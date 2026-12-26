@@ -7,6 +7,7 @@
 
 import { useEffect, useState } from "react";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { SimpleSelect } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
@@ -21,6 +22,8 @@ type NumberKey =
   | "manual_handover_minutes"
   | "burst_wait_seconds"
   | "takeover_hours"
+  | "handover_remind_minutes"
+  | "handover_give_up_hours"
   | "daily_cost_cap_sen"
   | "live_min_drafts"
   | "live_min_accuracy_pct"
@@ -36,6 +39,8 @@ const NUMBERS: { key: NumberKey; label: string; hint: string }[] = [
     label: "Staff takeover (hours)",
     hint: "After staff reply in a chat, the assistant stays out of it this long. Drafts asked then are not counted for Live.",
   },
+  { key: "handover_remind_minutes", label: "Remind staff after (minutes)", hint: "Once per handover. Time outside staff hours does not count." },
+  { key: "handover_give_up_hours", label: "Give the chat back after (hours)", hint: "If staff never reply, the assistant may answer the customer's next message." },
   { key: "daily_cost_cap_sen", label: "Daily cost cap (sen)", hint: "Reaching it switches the assistant Off for the rest of the day." },
   { key: "live_min_drafts", label: "Ready for Live: at least this many graded drafts", hint: "Per category." },
   { key: "live_min_accuracy_pct", label: "Ready for Live: at least this % right", hint: "Same meaning, partly right or correct handover." },
@@ -139,6 +144,27 @@ export default function AssistantSettingsPanel() {
             <p className="mt-1 text-theme-xs text-ink-subtle">{hint}</p>
           </div>
         ))}
+      </div>
+
+      <div className="grid gap-4 rounded-lg border border-border bg-surface p-5 sm:grid-cols-2">
+        <div>
+          <Label htmlFor="cs-opens">Staff online from (Malaysia time)</Label>
+          <Input id="cs-opens" type="time" value={form.staff_opens_at} onChange={(e) => setForm({ ...form, staff_opens_at: e.target.value })} />
+        </div>
+        <div>
+          <Label htmlFor="cs-closes">Staff online until</Label>
+          <Input id="cs-closes" type="time" value={form.staff_closes_at} onChange={(e) => setForm({ ...form, staff_closes_at: e.target.value })} />
+          <p className="mt-1 text-theme-xs text-ink-subtle">Earlier than the opening time means the next morning.</p>
+        </div>
+        <div>
+          <Label htmlFor="cs-text-open">Customer is told, staff online</Label>
+          <Textarea id="cs-text-open" rows={3} maxLength={500} value={form.handover_text_open} onChange={(e) => setForm({ ...form, handover_text_open: e.target.value })} />
+        </div>
+        <div>
+          <Label htmlFor="cs-text-closed">Customer is told, staff offline</Label>
+          <Textarea id="cs-text-closed" rows={3} maxLength={500} value={form.handover_text_closed} onChange={(e) => setForm({ ...form, handover_text_closed: e.target.value })} />
+          <p className="mt-1 text-theme-xs text-ink-subtle">{"{opens}"} becomes the opening time, for example &quot;11 pagi&quot;.</p>
+        </div>
       </div>
 
       <div className="flex justify-end">
